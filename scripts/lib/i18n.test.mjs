@@ -5,6 +5,7 @@
 // Usage: node scripts/lib/i18n.test.mjs      (npm run test:i18n)
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { catalogStatus, COUNT_ONE_NOTE, COUNT_OTHER_NOTE, countForms, extractFromRust, likeness, merge, parsePo, placeholders, placeholdersDiffer, template, tokenize, writePo } from "./i18n.mjs";
 
 const texts = (source) => extractFromRust(source).texts.map((t) => t.text);
@@ -34,6 +35,14 @@ fn view() {
     let q = plural(count, if folders { "folder" } else { "drive" });
     let r = plural(count, kind.noun());
     let s = t!(name);
+    let u = plural_sentence(count, "{n} day ago", "{n} days ago", &[]);
+    let v = glint_model::format::plural_sentence(
+        count,
+        "{n} entry in {name}",
+        "{n} entries in {name}",
+        &[("name", &name)],
+    );
+    let w = plural_sentence(count, one, "{n} things", &[]);
 }
 fn plural(n: usize, word: &str) -> String { t!("from inside plural's own body") }
 macro_rules! t { ($text:expr) => { $crate::i18n::translate($text) }; }
@@ -64,12 +73,19 @@ mod testing;
         "{n} folders",
         "{n} drive",
         "{n} drives",
+        "{n} day ago",
+        "{n} days ago",
+        "{n} entry in {name}",
+        "{n} entries in {name}",
         "from inside plural's own body",
     ]);
     assert.deepEqual(found.testModules, ["testing"]);
-    assert.deepEqual(found.variables.map((v) => v.call), ["plural(n, …)", "t!(…)"]);
+    assert.deepEqual(found.variables.map((v) => v.call), ["plural(n, …)", "t!(…)", "plural_sentence(n, …)"]);
     assert.equal(found.texts.find((t) => t.text === "Delete {name}?").line, 6, "the string's own line");
-    assert.equal(found.texts.find((t) => t.text === "{n} file").note, "a count of one: {n} is 1");
+    const note = (text) => found.texts.find((t) => t.text === text).note;
+    assert.equal(note("{n} file"), "a count of one: {n} is 1");
+    assert.deepEqual([note("{n} day ago"), note("{n} days ago")], [COUNT_ONE_NOTE, COUNT_OTHER_NOTE]);
+    assert.deepEqual([note("{n} entry in {name}"), note("{n} entries in {name}")], [COUNT_ONE_NOTE, COUNT_OTHER_NOTE]);
 }
 
 {
@@ -291,6 +307,52 @@ msgstr "ملفان"
         [2, "{n} files (many)", "the translation lacks {n}"],
         [6, "Open (few)", "a count's form, but the English has no {n} to count"],
     ]);
+}
+
+{
+    // A count's whole sentences, plural_sentence(n, "{n} day ago", "{n} days ago", …): the "other" sentence gets
+    // the language's forms, and the sentence for one may leave {n} out because the extractor notes it, as it notes
+    // "{n} file". A text without the note needs its {n}, whatever its words.
+    const tmpl = template([
+        { msgid: "{n} day ago", refs: ["a.rs"], notes: [COUNT_ONE_NOTE] },
+        { msgid: "{n} days ago", refs: ["a.rs"], notes: [COUNT_OTHER_NOTE] },
+        { msgid: "{n} item left", refs: ["a.rs"], notes: [] },
+    ]);
+    const old = parsePo(`msgid "{n} day ago"
+msgstr "منذ يوم"
+
+msgid "{n} days ago"
+msgstr "منذ {n} يوم"
+
+msgctxt "two"
+msgid "{n} days ago"
+msgstr "منذ يومين"
+
+msgid "{n} item left"
+msgstr "بقي عنصر"
+`);
+    const merged = merge(tmpl, old, "ar");
+    assert.deepEqual(
+        merged.entries.map((e) => [e.context, e.msgid, e.msgstr]),
+        [
+            [null, "{n} day ago", "منذ يوم"],
+            [null, "{n} days ago", "منذ {n} يوم"],
+            ["zero", "{n} days ago", ""],
+            ["two", "{n} days ago", "منذ يومين"],
+            ["few", "{n} days ago", ""],
+            ["many", "{n} days ago", ""],
+            [null, "{n} item left", "بقي عنصر"],
+        ],
+    );
+    const written = writePo(merged);
+    assert.match(written, /#\. a count of one: \{n\} is 1\n#: a\.rs\nmsgid "\{n\} day ago"/);
+    assert.deepEqual(catalogStatus(tmpl, parsePo(written)).problems.map((p) => [p.msgid, p.why]), [["{n} item left", "the translation lacks {n}"]]);
+}
+
+{
+    // build.rs reads the note on a count's text for one by its words (src/po.rs's COUNT_ONE_NOTE).
+    const po = readFileSync(new URL("../../crates/glint-model/src/po.rs", import.meta.url), "utf8");
+    assert.ok(po.includes(`pub const COUNT_ONE_NOTE: &str = ${JSON.stringify(COUNT_ONE_NOTE)};`), "src/po.rs's COUNT_ONE_NOTE says the same");
 }
 
 console.log("i18n: all checks passed");

@@ -8,6 +8,7 @@
 //   keyed("…"), keyed_with("…")   a menu's text with its shortcut's place in it, "Cut ({0})" (command_bar/menus.rs)
 //   bind!(keys, context, action, "…")  what a key does, as the shortcuts sheet says it (actions.rs)
 //   plural(n, "file")             a count: two texts, "{n} file" for one and "{n} files" for any other count
+//   plural_sentence(n, "{n} day ago", "{n} days ago", vars)  a count's whole sentences, the same two texts
 // Code under #[cfg(test)], #[cfg(any(test, feature = "test-support"))] and #[test] is left out, and so are the
 // test modules it declares (`mod tests;`).
 // A comment that starts "For translators:" on the lines just above a text goes to the translators with it;
@@ -354,6 +355,15 @@ export function extractFromRust(source) {
                 add(`{n} ${noun.value}`, noun.line, COUNT_ONE_NOTE);
                 add(`{n} ${noun.value}s`, noun.line, COUNT_OTHER_NOTE);
             }
+        } else if (t.value === "plural_sentence") {
+            // One literal each: with a choice of sentences in each, which one goes with which can't be told.
+            const { args } = callArguments(tokens, i + 1);
+            const [one, other] = [args[1], args[2]].map((arg) => (arg?.length === 1 && arg[0].kind === "str" ? arg[0] : null));
+            if (!one || !other) variables.push({ line: t.line, call: "plural_sentence(n, …)" });
+            else {
+                add(one.value, one.line, COUNT_ONE_NOTE);
+                add(other.value, other.line, COUNT_OTHER_NOTE);
+            }
         } else if (t.value === "translate" && tokens[i - 1]?.value === ":") {
             // i18n::translate(text) in the window, glint_model::i18n::translate(language, text).
             const { args } = callArguments(tokens, i + 1);
@@ -429,7 +439,11 @@ export function extractAll(root, read = (path) => readFileSync(join(root, path),
 
 // --------------------------------------------------------------------------------------------------- PO
 
-/** The extractor's notes on a count's two texts, `plural(n, "file")`'s "{n} file" and "{n} files". */
+/**
+ * The extractor's notes on a count's two texts, `plural(n, "file")`'s "{n} file" and "{n} files", and
+ * `plural_sentence`'s. A text noted as a count of one may leave {n} out: src/po.rs's `COUNT_ONE_NOTE` reads the
+ * same words.
+ */
 export const COUNT_ONE_NOTE = "a count of one: {n} is 1";
 export const COUNT_OTHER_NOTE = "a count other than one: {n} is the number";
 
@@ -450,11 +464,6 @@ const FORM_NOTES = {
 /** The forms besides one and other that `code`'s catalog gives each count ("ar": zero, two, few, many). */
 export function countForms(code) {
     return COUNT_FORMS[String(code ?? "").split(/[-_]/)[0].toLowerCase()] ?? [];
-}
-
-/** Whether `msgid` is a count of one ("{n} file") among `msgids`, which then has its "{n} files". */
-function countOfOne(msgid, msgids) {
-    return msgid.startsWith("{n} ") && msgids.has(`${msgid}s`);
 }
 
 /** The `{name}`, `%1` and `%` placeholders in a text, each once, in order: as src/po.rs's `placeholders`. */
@@ -746,7 +755,6 @@ export function catalogStatus(tmpl, catalog) {
     const wanted = new Set(tmpl.entries.map((e) => e.msgid));
     const base = catalog.entries.filter((e) => e.context === null);
     const have = new Map(base.map((e) => [e.msgid, e]));
-    const msgids = new Set(base.map((e) => e.msgid));
     let translated = 0;
     let fuzzy = 0;
     for (const msgid of wanted) {
@@ -766,7 +774,7 @@ export function catalogStatus(tmpl, catalog) {
         else if (e.context !== null && !e.msgid.includes("{n}")) why = "a count's form, but the English has no {n} to count";
         else if (e.plural !== null) why = 'it has gettext\'s plural forms: Glint\'s counts are two texts, "{n} file" and "{n} files", and a language\'s other forms are entries with a msgctxt';
         else if (e.msgstr && !e.flags.includes("fuzzy")) {
-            const numberKnown = e.context === "zero" || e.context === "two" || (e.context === null && countOfOne(e.msgid, msgids));
+            const numberKnown = e.context === "zero" || e.context === "two" || (e.context === null && e.notes.includes(COUNT_ONE_NOTE));
             why = placeholdersDiffer(e.msgid, e.msgstr, numberKnown);
         }
         const key = `${e.context ?? ""}\u0004${e.msgid}`;

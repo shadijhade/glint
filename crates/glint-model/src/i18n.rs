@@ -185,6 +185,15 @@ pub fn translate_form(language: Language, form: &str, other: &str) -> Option<&'s
         .map(|at| table[at].1)
 }
 
+/// The text for a count of `n` in `language`, before its placeholders are filled in. It is the catalog's form of
+/// `other` that `n` takes ([`translate_form`]) where there is one, else `one` ("{n} day ago") translated for 1 and
+/// `other` ("{n} days ago") for any other count.
+pub(crate) fn count_text<'a>(language: Language, n: usize, one: &'a str, other: &'a str) -> &'a str {
+    count_form(language, n)
+        .and_then(|form| translate_form(language, form, other))
+        .unwrap_or_else(|| translate(language, if n == 1 { one } else { other }))
+}
+
 /// `text` in `language` before any `{name}` parts are filled in: the catalog's translation, else the English.
 #[must_use]
 pub fn translate(language: Language, text: &str) -> &str {
@@ -301,7 +310,12 @@ pub fn translated_count(language: Language) -> usize {
 /// `{other}` in a file's name stays as it is. Numbers are passed as text.
 #[must_use]
 pub fn t<'a>(language: Language, text: &'a str, vars: &[(&str, &str)]) -> Cow<'a, str> {
-    let out = translate(language, text);
+    fill(translate(language, text), vars)
+}
+
+/// `out`, a text already in the interface's language, with its `{name}` parts filled from `vars` in one pass, as
+/// [`t`] fills them.
+pub(crate) fn fill<'a>(out: &'a str, vars: &[(&str, &str)]) -> Cow<'a, str> {
     if vars.is_empty() || !out.contains('{') {
         return Cow::Borrowed(out);
     }

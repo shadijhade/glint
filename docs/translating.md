@@ -41,8 +41,9 @@ first drafts: corrections from people who speak them are welcome.
   Type column's words is the file's extension in capitals ("% image" reads "PNG image"). Keep every one the
   English has, in whatever order your language needs, and add none. A translation that loses or adds one is left
   out, and the English shows instead.
-- **Counts are two texts:** "{n} file" (for 1) and "{n} files" (for any other number). In Chinese both are
-  usually the same: "{n} 个文件". The text for 1 may leave `{n}` out ("eine Datei", "ملف واحد").
+- **Counts are two texts:** "{n} file" (for 1) and "{n} files" (for any other number), or two whole sentences
+  such as "{n} day ago" and "{n} days ago". In Chinese both are usually the same: "{n} 个文件". The text for 1,
+  noted "a count of one: {n} is 1", may leave `{n}` out ("eine Datei", "ملف واحد", "منذ يوم").
 - **Arabic counts have four more forms.** In `ar.po`, each count's "{n} files" is followed by entries of the same
   English with a `msgctxt`. Glint picks the form by CLDR's rules for the number:
 
@@ -75,7 +76,9 @@ first drafts: corrections from people who speak them are welcome.
 - Text written in a table and translated where it's shown (a column's label, a known folder's name) is
   `english!("…")` where it's written. The view shows it with `i18n::translate(text)`.
 - Counts go through `glint_model::format::plural(n, "file")`, with the noun written as text right there. The
-  extractor turns it into "{n} file" and "{n} files".
+  extractor turns it into "{n} file" and "{n} files". A count inside a sentence, and a noun whose plural isn't
+  the word and an "s", go through `plural_sentence(n, "{n} day ago", "{n} days ago", &[])` with both sentences
+  written right there, so each language says the whole sentence its way ("vor 3 Tagen").
 - The parts of one line are joined with `i18n::join(&parts, Separator::Dot)`, or drawn with `kit::set_apart` when
   they look different, so each language puts its own separator between them. A " · " or ", " written in the code
   stays English. A sentence with a value in it is one `t!` with a placeholder, not two texts put side by side.

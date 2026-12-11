@@ -191,6 +191,40 @@ fn counts_go_through_the_catalog_as_two_texts() {
 }
 
 #[test]
+fn a_counts_sentences_are_two_texts_filled_in_one_pass() {
+    let ago = |n, language| plural_sentence_in(n, "{n} day ago", "{n} days ago", &[], Some("en-US"), language);
+    assert_eq!(ago(1, Language::En), "1 day ago");
+    assert_eq!(ago(0, Language::En), "0 days ago");
+    assert_eq!(ago(1234, Language::En), "1,234 days ago");
+    // The pseudo-language translates every text, so it shows which one was asked for.
+    assert_eq!(ago(1, Language::Pseudo), "[1 ďáý áğó ··]");
+    assert_eq!(ago(3, Language::Pseudo), "[3 ďáýš áğó ···]");
+    // The sentence's other parts are filled in the same pass, so a value goes in as it is.
+    assert_eq!(
+        plural_sentence_in(
+            2,
+            "{n} entry in {name}",
+            "{n} entries in {name}",
+            &[("name", "{n}.zip")],
+            Some("en-US"),
+            Language::En
+        ),
+        "2 entries in {n}.zip"
+    );
+}
+
+#[test]
+fn a_counts_whole_sentence_keeps_the_languages_grammar() {
+    // German puts the noun in the dative after "vor": the count on its own ("3 Tage") can't be built into the
+    // sentence, so the whole sentence is translated.
+    assert_eq!(plural_in(3, "day", Some("en-US"), Language::De), "3 Tage");
+    assert_eq!(
+        plural_sentence_in(3, "{n} day ago", "{n} days ago", &[], Some("en-US"), Language::De),
+        "vor 3 Tagen"
+    );
+}
+
+#[test]
 fn grouping_strings_become_numfmt_codes() {
     assert_eq!(grouping_code("3;0"), 3);
     assert_eq!(grouping_code("3;2;0"), 32);

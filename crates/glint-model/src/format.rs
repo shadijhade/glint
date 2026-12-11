@@ -6,8 +6,8 @@
 //! user's locale. The `_in` functions take a locale name such as "en-US", or `None` for the user's locale, so tests
 //! don't depend on this PC's settings.
 //!
-//! Dates are local time. "Today" and "Yesterday" are judged against local midnight. Those two words and
-//! [`plural`]'s counts come from the i18n catalog for the given `Language`.
+//! Dates are local time. "Today" and "Yesterday" are judged against local midnight. Those two words, [`plural`]'s
+//! counts and [`plural_sentence`]'s sentences come from the i18n catalog for the given `Language`.
 
 use crate::cut::Cut;
 use crate::num::{nearest_f64, saturating_u64};
@@ -17,7 +17,7 @@ use std::fmt::Write as _;
 use std::sync::{Arc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::i18n::{Language, translate};
+use crate::i18n::{Language, count_text, fill, translate};
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone, Timelike};
 use glint_win::locale::{DatePicture, Locale, Moment, Seconds, Setting};
 
@@ -97,30 +97,42 @@ fn ascii_digits(mut n: u64, buf: &mut [u8; 20]) -> &str {
 /// 1 becomes "1 item" and 3 becomes "3 items", in the interface's language. A catalog translates the two
 /// texts, "{n} item" for one and "{n} items" for any other count (Chinese uses "{n} 项" for both).
 /// `node scripts/i18n.mjs` lists the two texts for each noun written as a literal, as in `plural(n, "file")`.
-/// Where a catalog has neither, the English text is used.
+/// Where a catalog has neither, the English text is used. A noun whose plural isn't the word and an "s", and a
+/// count inside a sentence, take [`plural_sentence`].
 #[must_use]
 pub fn plural(n: usize, word: &str) -> String {
     plural_in(n, word, None, crate::i18n::current())
 }
 
 fn plural_in(n: usize, word: &str, locale: Option<&str>, language: Language) -> String {
+    let one = format!("{{n}} {word}");
+    let other = format!("{one}s");
+    plural_sentence_in(n, &one, &other, &[], locale, language)
+}
+
+/// `one` ("{n} day ago") for a count of one and `other` ("{n} days ago") for any other count, in the interface's
+/// language, with `{n}` grouped as [`format_count`] groups it and the other `{name}` parts filled from `vars`.
+/// `node scripts/i18n.mjs` lists both texts, and a language's other forms of `other`, when the call writes them
+/// as literals.
+#[must_use]
+pub fn plural_sentence(n: usize, one: &str, other: &str, vars: &[(&str, &str)]) -> String {
+    plural_sentence_in(n, one, other, vars, None, crate::i18n::current())
+}
+
+fn plural_sentence_in(
+    n: usize,
+    one: &str,
+    other: &str,
+    vars: &[(&str, &str)],
+    locale: Option<&str>,
+    language: Language,
+) -> String {
     let count = format_count_in(n, locale);
-    let s = if n == 1 { "" } else { "s" };
-    if language != Language::En {
-        // Arabic's two, few and many forms are entries of the "other" text, with the form as context.
-        if let Some(form) = crate::i18n::count_form(language, n)
-            && let Some(said) = crate::i18n::translate_form(language, form, &format!("{{n}} {word}s"))
-        {
-            return said.replace("{n}", &count);
-        }
-        let english = format!("{{n}} {word}{s}");
-        let said = translate(language, &english);
-        // The catalog's text is used even where it equals the English, as in "{n} PDF".
-        if !std::ptr::eq(said, english.as_str()) {
-            return said.replace("{n}", &count);
-        }
-    }
-    format!("{count} {word}{s}")
+    let vars: Vec<(&str, &str)> = [("n", count.as_str())]
+        .into_iter()
+        .chain(vars.iter().copied())
+        .collect();
+    fill(count_text(language, n, one, other), &vars).into_owned()
 }
 
 /// 0.42 becomes "0.4 ms", 12.3 becomes "12 ms", 1234 becomes "1.23 s".

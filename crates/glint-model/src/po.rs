@@ -3,10 +3,11 @@
 //! without building Glint. It uses only std, so build.rs can include this file as is (`#[path = "src/po.rs"]`).
 //!
 //! Only the syntax Glint's catalogs use is supported: `msgid`, `msgstr`, strings continued over several lines,
-//! the `fuzzy` flag, comments and obsolete (`#~`) entries. A count has two texts, "{n} file" and "{n} files". A
-//! language with more forms (Arabic: zero, two, few, many) gives each as an entry of the "other" text with the
-//! form as its `msgctxt` ([`COUNT_FORMS`]). Any other `msgctxt`, and gettext's own plural forms, are read so
-//! they can be reported, but are not used.
+//! the `fuzzy` flag, comments and obsolete (`#~`) entries. A count has two texts, one for a count of one ("{n}
+//! file", noted [`COUNT_ONE_NOTE`]) and one for any other count ("{n} files"). A language with more forms (Arabic:
+//! zero, two, few, many) gives each as an entry of the "other" text with the form as its `msgctxt`
+//! ([`COUNT_FORMS`]). Any other `msgctxt`, and gettext's own plural forms, are read so they can be reported, but
+//! are not used.
 
 use std::fmt;
 
@@ -14,6 +15,10 @@ use std::fmt;
 /// text ("{n} files") with the form as the `msgctxt`. Glint requests one when the language's rules call for it
 /// (`i18n::count_form`), and a form the catalog lacks shows the "other" text.
 pub const COUNT_FORMS: &[&str] = &["zero", "two", "few", "many"];
+
+/// The note (`#.`) that `node scripts/i18n.mjs` writes above a count's text for one, "{n} file" or "{n} day ago".
+/// Its translation may leave `{n}` out, since the number is known. scripts/lib/i18n.mjs has the same words.
+pub const COUNT_ONE_NOTE: &str = "a count of one: {n} is 1";
 
 /// What separates a count's form from its English in a table's key ("few\u{4}{n} files"), as gettext keys a
 /// context.
@@ -33,6 +38,8 @@ pub struct Entry {
     pub context: Option<String>,
     /// The entry has plural forms (`msgid_plural`).
     pub plural: bool,
+    /// Noted as a count's text for one ([`COUNT_ONE_NOTE`]).
+    pub count_of_one: bool,
     /// The line its `msgid` is on, for messages.
     pub line: usize,
 }
@@ -127,6 +134,7 @@ struct Partial {
     fuzzy: bool,
     context: Option<String>,
     plural: bool,
+    count_of_one: bool,
     line: usize,
 }
 
@@ -161,6 +169,13 @@ pub fn parse(text: &str) -> Result<Catalog, ParseError> {
             if rest.split(',').any(|flag| flag.trim() == "fuzzy") {
                 entry.fuzzy = true;
             }
+            continue;
+        }
+        if line
+            .strip_prefix("#.")
+            .is_some_and(|note| note.trim() == COUNT_ONE_NOTE)
+        {
+            entry.count_of_one = true;
             continue;
         }
         if line.starts_with('#') {
@@ -258,6 +273,7 @@ fn finish(catalog: &mut Catalog, entry: Partial) -> Result<(), ParseError> {
         fuzzy: entry.fuzzy,
         context: entry.context,
         plural: entry.plural,
+        count_of_one: entry.count_of_one,
         line: entry.line,
     });
     Ok(())
@@ -309,17 +325,11 @@ pub struct Rejected {
 /// gettext plural forms, or a duplicate English text. An untranslated entry, or one marked `fuzzy`, is neither
 /// usable nor rejected. Its English shows, which is correct.
 ///
-/// The key is the English, and a count's form is keyed "few\u{4}{n} files" ([`FORM_SEPARATOR`]). A count of
-/// one ("{n} file", beside "{n} files") and the forms "zero" and "two" may leave `{n}` out ("ملفان" is "two
+/// The key is the English, and a count's form is keyed "few\u{4}{n} files" ([`FORM_SEPARATOR`]). A count's text
+/// for one (noted [`COUNT_ONE_NOTE`]) and the forms "zero" and "two" may leave `{n}` out ("ملفان" is "two
 /// files"): the number is known.
 #[must_use]
 pub fn usable(catalog: Catalog) -> (Vec<(String, String)>, Vec<Rejected>) {
-    let englishes: std::collections::HashSet<String> = catalog
-        .entries
-        .iter()
-        .filter(|entry| entry.context.is_none())
-        .map(|entry| entry.english.clone())
-        .collect();
     let mut rejected = Vec::new();
     let mut pairs: Vec<(String, String, usize)> = Vec::new();
     for entry in catalog.entries {
@@ -340,10 +350,7 @@ pub fn usable(catalog: Catalog) -> (Vec<(String, String)>, Vec<Rejected>) {
         } else if entry.fuzzy || entry.translation.is_empty() {
             continue;
         } else {
-            let one = form.is_none()
-                && entry.english.starts_with("{n} ")
-                && englishes.contains(&format!("{}s", entry.english));
-            let number_known = one || matches!(form, Some("zero" | "two"));
+            let number_known = (form.is_none() && entry.count_of_one) || matches!(form, Some("zero" | "two"));
             if number_known && !entry.translation.contains("{n}") {
                 placeholders_differ(&entry.english.replace("{n}", ""), &entry.translation)
             } else {
@@ -593,9 +600,11 @@ msgstr[0] "{n} 个文件"
 
     #[test]
     fn a_counts_other_forms_are_entries_of_its_other_text() {
-        let text = r#"msgid "{n} file"
+        let text = r#"#. a count of one: {n} is 1
+msgid "{n} file"
 msgstr "ملف واحد"
 
+#. a count other than one: {n} is the number
 msgid "{n} files"
 msgstr "{n} ملف"
 
@@ -615,25 +624,43 @@ msgctxt "few"
 msgid "Open"
 msgstr "فتح"
 
-msgid "{n} items left"
-msgstr "بقيت عناصر"
+#. a count of one: {n} is 1
+msgid "{n} day ago"
+msgstr "منذ يوم"
+
+msgid "{n} item left"
+msgstr "بقي عنصر"
 "#;
-        let (kept, rejected) = usable(parse(text).unwrap());
+        let catalog = parse(text).unwrap();
+        let noted: Vec<&str> = catalog
+            .entries
+            .iter()
+            .filter(|e| e.count_of_one)
+            .map(|e| e.english.as_str())
+            .collect();
+        assert_eq!(noted, ["{n} file", "{n} day ago"]);
+        let (kept, rejected) = usable(catalog);
         let keys: Vec<&str> = kept.iter().map(|(key, _)| key.as_str()).collect();
         assert_eq!(
             keys,
-            ["few\u{4}{n} files", "two\u{4}{n} files", "{n} file", "{n} files"],
+            [
+                "few\u{4}{n} files",
+                "two\u{4}{n} files",
+                "{n} day ago",
+                "{n} file",
+                "{n} files"
+            ],
             "a form is keyed by its name and the English; one, and the forms zero and two, may leave {{n}} out"
         );
         let why: Vec<(usize, &str)> = rejected.iter().map(|r| (r.line, r.why.as_str())).collect();
         assert_eq!(
             why,
             [
-                (16, "the translation lacks {n}"),
-                (20, "a count's form, but the English has no {n} to count"),
-                (23, "the translation lacks {n}"),
+                (18, "the translation lacks {n}"),
+                (22, "a count's form, but the English has no {n} to count"),
+                (29, "the translation lacks {n}"),
             ],
-            "many needs its number, a form needs a count, and only a count of one (with its other beside it) is known"
+            "many needs its number, a form needs a count, and only a text noted as a count of one is known"
         );
     }
 
