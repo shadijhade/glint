@@ -8,6 +8,7 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::{said, shell};
 use glint_model::cut::after_prefix;
 use glint_model::english;
+use glint_model::entries::attr::REPARSE_POINT;
 use glint_model::paths::into_text;
 use shadui_index::shadow::{DEVICES, Snapshot};
 use std::io;
@@ -511,20 +512,37 @@ fn copy_into_with(
 
 /// A file, or a folder and all in it, copied (`CopyFileEx` keeps dates and attributes).
 ///
+/// A junction or link inside the folder is left out rather than followed: it may lead anywhere, even back
+/// into the folder, so following it would copy the same tree again at every level until the path ran out.
+/// The folder given itself is copied as it resolves, as the person asked for it.
+///
 /// # Errors
 ///
 /// When something can't be read, made or copied.
 fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
-    if std::fs::metadata(from)?.is_dir() {
-        std::fs::create_dir_all(to)?;
-        for item in std::fs::read_dir(from)? {
-            let item = item?;
-            copy_tree(&item.path(), &to.join(item.file_name()))?;
-        }
-        Ok(())
-    } else {
-        std::fs::copy(from, to).map(drop)
+    if !std::fs::metadata(from)?.is_dir() {
+        return std::fs::copy(from, to).map(drop);
     }
+    std::fs::create_dir_all(to)?;
+    // The folders still to copy and where each goes: a deep tree must not run the thread's stack out.
+    let mut pending = vec![(from.to_path_buf(), to.to_path_buf())];
+    while let Some((from, to)) = pending.pop() {
+        for item in crate::fsx::read_dir(&from)? {
+            // A cloud file's placeholder has no reparse point here, so what has one is a link.
+            if item.attrs & REPARSE_POINT != 0 {
+                continue;
+            }
+            let source = from.join(&item.name);
+            let target = to.join(&item.name);
+            if item.dir {
+                std::fs::create_dir_all(&target)?;
+                pending.push((source, target));
+            } else {
+                std::fs::copy(source, &target)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -666,6 +684,40 @@ mod tests {
             std::fs::read_to_string(dir.join("to").join("inner").join("b.txt")).unwrap(),
             "b"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Makes a directory junction at `link` to `target` (`mklink /J`, which needs no administrator rights).
+    fn junction(link: &Path, target: &Path) {
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(link)
+            .arg(target)
+            .output()
+            .unwrap();
+        assert!(
+            made.status.success(),
+            "mklink /J: {}",
+            String::from_utf8_lossy(&made.stderr)
+        );
+    }
+
+    /// A junction inside the copied folder is left out, not entered: entering it would copy another tree,
+    /// and a junction that loops back would copy the folder again at every level.
+    #[test]
+    fn a_junction_in_a_copied_folder_is_not_followed() {
+        let dir = scratch("junction");
+        let outside = dir.join("outside");
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(outside.join("big.txt"), "x").unwrap();
+        let from = dir.join("from");
+        std::fs::create_dir_all(&from).unwrap();
+        std::fs::write(from.join("a.txt"), "a").unwrap();
+        junction(&from.join("link"), &outside);
+        let to = dir.join("to");
+        copy_tree(&from, &to).unwrap();
+        assert_eq!(names(&to), ["a.txt"]);
+        let _ = std::fs::remove_dir(from.join("link"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
