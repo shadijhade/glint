@@ -58,7 +58,9 @@ fn has_drive_letter(s: &str) -> bool {
 #[must_use]
 pub fn safe_href(href: &str) -> Option<&str> {
     let value = trim(href);
-    if value.is_empty() {
+    // A browser drops leading control characters before reading the scheme, so a link that starts with one
+    // could still be a script URL: it goes nowhere.
+    if value.is_empty() || value.starts_with(char::is_control) {
         return None;
     }
     if ["http:", "https:", "mailto:"]
@@ -180,6 +182,13 @@ mod tests {
         assert_eq!(safe_href(" JavaScript:alert(1)"), None);
         assert_eq!(safe_href("data:text/html,<b>"), None);
         assert_eq!(safe_href("file:///C:/x"), None);
+    }
+
+    #[test]
+    fn safe_href_refuses_a_scheme_hidden_behind_a_control_character() {
+        // A browser drops leading control characters before reading the scheme, so the link must not pass.
+        assert_eq!(safe_href("\u{1}javascript:alert(1)"), None);
+        assert_eq!(safe_href("\u{85}javascript:alert(1)"), None);
     }
 
     #[test]
