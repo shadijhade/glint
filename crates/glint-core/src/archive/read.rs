@@ -696,16 +696,22 @@ fn precise_time(mut extra: &[u8]) -> Option<i64> {
         };
         match u16::from_le_bytes([id_0, id_1]) {
             0x000a => {
-                // 4 reserved bytes, then tagged attributes; tag 1 holds mtime, atime, ctime.
-                let mut tags = field.get(4..)?;
-                while let Some((&[tag_0, tag_1, len_0, len_1], rest)) = tags.split_first_chunk() {
-                    let (body, after) = rest.split_at_checked(usize::from(u16::from_le_bytes([len_0, len_1])))?;
-                    if u16::from_le_bytes([tag_0, tag_1]) == 1
-                        && let Some(ticks) = body.first_chunk()
-                    {
-                        return glint_win::time::unix_ms(u64::from_le_bytes(*ticks));
+                // 4 reserved bytes, then tagged attributes; tag 1 holds mtime, atime, ctime. A
+                // malformed field is passed over, not the end of every field after it.
+                if let Some(mut tags) = field.get(4..) {
+                    while let Some((&[tag_0, tag_1, len_0, len_1], rest)) = tags.split_first_chunk() {
+                        let Some((body, next)) = rest.split_at_checked(usize::from(u16::from_le_bytes([len_0, len_1])))
+                        else {
+                            break;
+                        };
+                        if u16::from_le_bytes([tag_0, tag_1]) == 1
+                            && let Some(ticks) = body.first_chunk()
+                            && let Some(ms) = glint_win::time::unix_ms(u64::from_le_bytes(*ticks))
+                        {
+                            return Some(ms);
+                        }
+                        tags = next;
                     }
-                    tags = after;
                 }
             }
             0x5455 if field.first().is_some_and(|flags| flags & 1 != 0) => {
@@ -914,6 +920,16 @@ mod tests {
         assert_eq!(precise_time(&ntfs), Some(1_704_067_200_000));
         let ut = [0x55, 0x54, 5, 0, 1, 0x00, 0x2D, 0x92, 0x65];
         assert_eq!(precise_time(&ut), Some(1_704_078_592_000));
+        // A malformed NTFS field is passed over, and the Info-ZIP time after it still counts.
+        let mut bad_ntfs = vec![0x0a, 0x00, 8, 0x00, 0, 0, 0, 0, 0x01, 0x00, 0xFF, 0x00];
+        bad_ntfs.extend(ut);
+        assert_eq!(precise_time(&bad_ntfs), Some(1_704_078_592_000));
+        // An NTFS time that converts to nothing doesn't hide the Info-ZIP time beside it either.
+        let mut no_time = vec![0x0a, 0x00, 32, 0x00, 0, 0, 0, 0, 0x01, 0x00, 24, 0x00];
+        no_time.extend(u64::MAX.to_le_bytes());
+        no_time.extend([0u8; 16]);
+        no_time.extend(ut);
+        assert_eq!(precise_time(&no_time), Some(1_704_078_592_000));
         assert_eq!(precise_time(&[0x55, 0x54, 9, 0]), None);
         assert_eq!(precise_time(&[]), None);
     }
