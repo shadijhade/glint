@@ -40,7 +40,7 @@ pub struct FolderDiff {
     pub to_right: Vec<Copy>,
     /// What Sync copies to the left, each into the folder it goes in.
     pub to_left: Vec<Copy>,
-    /// The number of files compared.
+    /// The number of entries met, files and folders, paired or not: what [`MAX_FILES`] bounds.
     pub files: usize,
     /// How long the comparison took, in milliseconds.
     pub elapsed_ms: f64,
@@ -190,6 +190,12 @@ fn compare_dirs(
         if (options.stop)() {
             return Err(Error::Cancelled);
         }
+        // Every entry counts against the limit, not only the paired files: the maps and the Sync lists keep
+        // one of each.
+        diff.files += 1;
+        if diff.files > MAX_FILES {
+            return Err(Error::TooManyFiles);
+        }
         let Some(b) = theirs.get(key) else {
             same = false;
             diff.to_right.push(copy(&a.name, left, right));
@@ -213,10 +219,6 @@ fn compare_dirs(
                 ("differ", "differ")
             }
         } else {
-            diff.files += 1;
-            if diff.files > MAX_FILES {
-                return Err(Error::TooManyFiles);
-            }
             compare_files(&left.join(&a.name), a, &right.join(&b.name), b, options.contents)
         };
         if status == "newer" {
@@ -232,6 +234,10 @@ fn compare_dirs(
     }
     for (key, b) in &theirs {
         if !ours.contains_key(key) {
+            diff.files += 1;
+            if diff.files > MAX_FILES {
+                return Err(Error::TooManyFiles);
+            }
             same = false;
             diff.to_left.push(copy(&b.name, right, left));
             if let Some(top) = top.as_deref_mut() {
