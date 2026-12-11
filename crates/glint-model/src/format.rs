@@ -17,7 +17,7 @@ use std::fmt::Write as _;
 use std::sync::{Arc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::i18n::{Language, count_text, fill, translate};
+use crate::i18n::{Language, count_text, fill};
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone, Timelike};
 use glint_win::locale::{DatePicture, Locale, Moment, Seconds, Setting};
 
@@ -370,9 +370,9 @@ fn format_date_with_today_cached(
         .or_insert_with(|| format_time(&date, None, Seconds::Hidden))
         .clone();
     if ms >= today && ms < today + DAY {
-        format!("{} {time}", translate(language, crate::english!("Today")))
+        crate::i18n::t(language, crate::english!("Today {time}"), &[("time", &time)]).into_owned()
     } else if ms >= today - DAY && ms < today {
-        format!("{} {time}", translate(language, crate::english!("Yesterday")))
+        crate::i18n::t(language, crate::english!("Yesterday {time}"), &[("time", &time)]).into_owned()
     } else {
         let day_key = (date.year(), date.month(), date.day());
         if cache.days.len() >= MAX_CACHE_SIZE {
@@ -388,8 +388,12 @@ fn format_date_with_today_cached(
 
 fn format_date_with_today(ms: i64, today: i64, locale: Option<&str>, language: Language) -> String {
     match dated_in(ms, today, locale) {
-        Some(Dated::Today(time)) => format!("{} {time}", translate(language, crate::english!("Today"))),
-        Some(Dated::Yesterday(time)) => format!("{} {time}", translate(language, crate::english!("Yesterday"))),
+        Some(Dated::Today(time)) => {
+            crate::i18n::t(language, crate::english!("Today {time}"), &[("time", &time)]).into_owned()
+        }
+        Some(Dated::Yesterday(time)) => {
+            crate::i18n::t(language, crate::english!("Yesterday {time}"), &[("time", &time)]).into_owned()
+        }
         Some(Dated::Other(when)) => when,
         None => String::new(),
     }

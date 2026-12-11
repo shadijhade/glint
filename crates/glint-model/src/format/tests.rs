@@ -136,13 +136,16 @@ fn short_dates_follow_the_locales_order() {
 #[test]
 fn today_and_yesterday_go_through_the_catalog() {
     let noon = noon_oct_14_2026();
-    let language = Language::En;
-    let today = translate(language, "Today").to_owned();
-    let yesterday = translate(language, "Yesterday").to_owned();
-    let a = format_date_in(noon - 3_600_000, Some(noon), Some("en-US"), language);
-    let b = format_date_in(noon - 86_400_000, Some(noon), Some("en-US"), language);
-    assert!(a.starts_with(&format!("{today} ")), "got {a:?}");
-    assert!(b.starts_with(&format!("{yesterday} ")), "got {b:?}");
+    let a = format_date_in(noon - 3_600_000, Some(noon), Some("en-US"), Language::En);
+    let b = format_date_in(noon - 86_400_000, Some(noon), Some("en-US"), Language::En);
+    assert!(a.starts_with("Today "), "got {a:?}");
+    assert!(b.starts_with("Yesterday "), "got {b:?}");
+    // The pseudo-language brackets each whole text: the time goes inside the day sentence's brackets, so the
+    // day and the time are one text and not two put side by side.
+    let pseudo = |ms| format_date_in(ms, Some(noon), Some("en-US"), Language::Pseudo);
+    for said in [pseudo(noon - 3_600_000), pseudo(noon - 86_400_000)] {
+        assert!(said.starts_with('[') && said.ends_with(']'), "got {said:?}");
+    }
 }
 
 #[test]
