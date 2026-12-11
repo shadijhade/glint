@@ -1181,6 +1181,25 @@ fn every_control_has_a_name_and_no_two_share_one(cx: &mut TestAppContext) {
     testing::set_rtl(false);
 }
 
+/// A name with braces in it (Windows allows them) is filled in as it is: never filled in again by the next name.
+#[test]
+fn a_name_with_braces_is_filled_in_as_it_is() {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let compare = |a: &str, b: &str| {
+        keyed_with(
+            "Compare “{a}” and “{b}” ({0})",
+            &[&actions::CompareFiles],
+            &[("a", a), ("b", b)],
+        )
+    };
+    assert_eq!(compare("x{b}.txt", "y.txt"), "Compare “x{b}.txt” and “y.txt” (Ctrl+M)");
+    assert_eq!(
+        compare("x{0}.txt", "{a}.txt"),
+        "Compare “x{0}.txt” and “{a}.txt” (Ctrl+M)"
+    );
+}
+
 #[test]
 fn the_tooltips_name_the_keys_the_bindings_table_gives_each_action() {
     let _guard = testing::lock();
