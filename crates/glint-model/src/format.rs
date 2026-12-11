@@ -427,10 +427,13 @@ fn local_datetime(ms: i64) -> Option<DateTime<Local>> {
 /// Unix milliseconds of local midnight at the start of the day `ms` falls in. Where a daylight-saving change
 /// skips midnight, this uses 1 AM, which is what JavaScript's setHours(0) does too.
 fn local_midnight(ms: i64) -> i64 {
+    // A time outside the calendar's range is floored to its day without wrapping: the floor may be below
+    // i64::MIN, which saturates.
+    let floor = ms.saturating_sub(ms.rem_euclid(DAY));
     let Some(date) = local_datetime(ms).map(|d| d.date_naive()) else {
-        return ms - ms.rem_euclid(DAY);
+        return floor;
     };
-    midnight_of(date).unwrap_or_else(|| ms - ms.rem_euclid(DAY))
+    midnight_of(date).unwrap_or(floor)
 }
 
 /// The first moment of the local day `date` begins: midnight, or 1 AM where a change skips midnight.

@@ -235,6 +235,16 @@ fn the_full_date_of_a_named_locale_is_not_taken_from_the_cache() {
 }
 
 #[test]
+fn a_now_outside_the_calendar_does_not_overflow_its_day() {
+    let ms = local_ms(2026, 10, 14, 12, 0);
+    for now in [i64::MIN, i64::MAX] {
+        // A `now` past the calendar still has a day to compare against, without wrapping around.
+        let _ = format_date(ms, Some(now), Language::En);
+        let _ = format_date_shared(ms, now, Language::En);
+    }
+}
+
+#[test]
 fn a_zero_date_is_empty() {
     assert_eq!(format_date(0, None, Language::En), "");
     assert_eq!(format_full_date(0), "");
