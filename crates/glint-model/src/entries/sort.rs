@@ -337,8 +337,13 @@ where
     let marks = MarkOrder::new(marks, sort.key);
     let facts = FactOrder::new(facts_of, sort.key);
     let group = move |e: &FileEntry| usize::from(!(folders_first && e.dir));
-    let size = move |e: &FileEntry| size_of.map_or(e.size, |f| f(e));
-    let taken = move |e: &FileEntry| taken_of.and_then(|f| f(e)).unwrap_or(e.modified);
+    // A row's size and taken time are asked of its closures once, like the facts and the marks: a sort
+    // compares a row many times, and each ask is a hash lookup by path in the app.
+    let sizes = PerRow::<u64>::new();
+    let takens = PerRow::<i64>::new();
+    let size = move |e: &FileEntry| size_of.map_or(e.size, |f| *sizes.get(e, || Rc::new(f(e))));
+    let taken =
+        move |e: &FileEntry| taken_of.map_or(e.modified, |f| *takens.get(e, || Rc::new(f(e).unwrap_or(e.modified))));
     move |item_a, item_b| {
         let (a, b) = (entry(item_a), entry(item_b));
         group(a)

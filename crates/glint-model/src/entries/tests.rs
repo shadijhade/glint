@@ -633,6 +633,73 @@ fn a_sort_by_artist_or_album_reads_a_rows_facts_once_a_row_not_once_a_comparison
     }
 }
 
+#[test]
+fn a_sort_by_size_or_date_taken_reads_a_rows_value_once_a_row_not_once_a_comparison() {
+    let list: Vec<FileEntry> = (0..1_000)
+        .map(|i| {
+            let n = u64::try_from(i).unwrap_or(u64::MAX);
+            entry_with(&format!("f{i:05}.jpg"), n * 37 % 500, i64::from(i))
+        })
+        .collect();
+    let taken: HashMap<String, i64> = list.iter().map(|e| (e.name.clone(), -e.modified)).collect();
+
+    let asked = std::cell::Cell::new(0usize);
+    let size_of = |e: &FileEntry| {
+        asked.set(asked.get() + 1);
+        e.size
+    };
+    let reads = Reads {
+        size_of: Some(&size_of),
+        taken_of: None,
+        facts_of: None,
+        marks: None,
+    };
+    let mut sorted = list.clone();
+    sorted.sort_by(entry_order_by(
+        Sort {
+            key: SortKey::Size,
+            desc: false,
+        },
+        false,
+        false,
+        reads,
+        entry_itself,
+        by_name,
+    ));
+    assert_eq!(asked.get(), 1_000, "size: once a row");
+    assert!(sorted.windows(2).all(|pair| pair[0].size <= pair[1].size));
+
+    asked.set(0);
+    let taken_of = |e: &FileEntry| {
+        asked.set(asked.get() + 1);
+        taken.get(&e.name).copied()
+    };
+    let reads = Reads {
+        size_of: None,
+        taken_of: Some(&taken_of),
+        facts_of: None,
+        marks: None,
+    };
+    let mut sorted = list.clone();
+    sorted.sort_by(entry_order_by(
+        Sort {
+            key: SortKey::Taken,
+            desc: false,
+        },
+        false,
+        false,
+        reads,
+        entry_itself,
+        by_name,
+    ));
+    assert_eq!(asked.get(), 1_000, "taken: once a row");
+    assert!(
+        sorted
+            .windows(2)
+            .all(|pair| taken[&pair[0].name] <= taken[&pair[1].name])
+    );
+}
+
 /// Prints the milliseconds of 10,000 songs sorted by artist.
 #[test]
 #[ignore = "a measurement"]
