@@ -256,8 +256,8 @@ fn seven_z(
     Ok(skipped)
 }
 
-/// Writes `items` into `archive` with its content methods (LZMA2 unless set otherwise), each with its dates and
-/// attributes. A file that can't be opened goes to `skipped`. Returns how many files were written.
+/// Writes `items` into `archive` with its content methods (LZMA2 unless set otherwise), each with its dates. A file
+/// that can't be opened goes to `skipped`. Returns how many files were written.
 ///
 /// # Errors
 ///
@@ -276,7 +276,8 @@ pub(super) fn seven_z_items<W: Write + Seek>(
                 path: item.path.clone(),
                 error,
             })?;
-            archive.push_archive_entry::<File>(folder_entry(item.name.trim_end_matches('/'), &meta), None)?;
+            let folder = ArchiveEntry::new_directory(item.name.trim_end_matches('/'));
+            archive.push_archive_entry::<File>(with_dates(folder, &meta), None)?;
             continue;
         }
         let file = match File::open(&item.path) {
@@ -292,31 +293,39 @@ pub(super) fn seven_z_items<W: Write + Seek>(
     Ok(written)
 }
 
-/// Writes `file`, opened from `item`'s path, into `archive` as `item`.
+/// Writes `file`, opened from `item`'s path, into `archive` as `item`, with the dates of the file that is open.
 ///
 /// # Errors
 ///
-/// When the 7z can't be written, the file can't be read to its end, or the tab cancels.
+/// When the file's metadata can't be read, the 7z can't be written, the file can't be read to its end, or the tab
+/// cancels.
 fn seven_z_file<W: Write + Seek>(
     archive: &mut ArchiveWriter<W>,
     item: &Item,
     file: File,
     tally: &Tally,
 ) -> Result<(), Error> {
+    // The open file's, as a folder may have taken its path since, and a folder's entry leaves the file's bytes out.
+    let meta = file.metadata().map_err(|error| Error::Read {
+        path: item.path.clone(),
+        error,
+    })?;
+    let entry = with_dates(ArchiveEntry::new_file(&item.name), &meta);
     let mut source = Source::new(file, &item.path, tally);
     archive
-        .push_archive_entry(
-            ArchiveEntry::from_path(&item.path, item.name.clone()),
-            Some(&mut source),
-        )
+        .push_archive_entry(entry, Some(&mut source))
         .map_err(|e| source.failure(e))?;
     Ok(())
 }
 
-/// The 7z entry of the folder `name`, with the dates of `meta`.
-fn folder_entry(name: &str, meta: &fs::Metadata) -> ArchiveEntry {
-    let date = |time: std::io::Result<SystemTime>| time.ok().and_then(|time| NtTime::try_from(time).ok());
-    let mut entry = ArchiveEntry::new_directory(name);
+/// `entry` with the three dates of `meta`. A date of zero, which Windows gives for one the file system doesn't keep,
+/// stays out.
+fn with_dates(mut entry: ArchiveEntry, meta: &fs::Metadata) -> ArchiveEntry {
+    let date = |time: std::io::Result<SystemTime>| {
+        time.ok()
+            .and_then(|time| NtTime::try_from(time).ok())
+            .filter(|date| u64::from(*date) != 0)
+    };
     if let Some(date) = date(meta.modified()) {
         (entry.last_modified_date, entry.has_last_modified_date) = (date, true);
     }
@@ -1172,6 +1181,39 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Bug: a file whose path a folder took once the file was open went into a 7z as that folder, without the file's
+    /// bytes or dates.
+    #[test]
+    fn a_file_whose_path_a_folder_takes_once_it_is_open_goes_into_a_7z_whole() {
+        let dir = scratch("taken7z");
+        let path = dir.join("a.txt");
+        fs::write(&path, b"bytes").unwrap();
+        let modified = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000);
+        File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(modified)
+            .unwrap();
+        let (items, _) = items_of(std::slice::from_ref(&path));
+        let file = File::open(&path).unwrap();
+        // Another program moves the open file away and makes a folder of its name.
+        fs::rename(&path, dir.join("moved.txt")).unwrap();
+        fs::create_dir(&path).unwrap();
+        let cancel = AtomicBool::new(false);
+        let tally = Tally::new(5, &cancel, &|_, _| {});
+        let mut archive = ArchiveWriter::new(std::io::Cursor::new(Vec::new())).unwrap();
+        seven_z_file(&mut archive, &items[0], file, &tally).unwrap();
+        let made = archive.finish().unwrap().into_inner();
+        let mut reader =
+            sevenz_rust2::ArchiveReader::new(std::io::Cursor::new(made), sevenz_rust2::Password::empty()).unwrap();
+        let entry = reader.archive().files[0].clone();
+        assert_eq!((entry.name(), entry.is_directory()), ("a.txt", false));
+        assert_eq!(entry.last_modified_date(), NtTime::try_from(modified).unwrap());
+        assert_eq!(reader.read_file("a.txt").unwrap(), b"bytes");
         fs::remove_dir_all(&dir).unwrap();
     }
 
