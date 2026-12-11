@@ -75,31 +75,39 @@ impl Message {
             return None;
         }
         let mut text = Vec::new();
-        let mut at = std::ptr::with_exposed_provenance::<u16>(self.lparam.cast_unsigned());
+        let mut at = self.lparam.cast_unsigned();
         while text.len() < LONGEST_AREA {
             let take = readable_units(at)?.min(LONGEST_AREA - text.len());
             for index in 0..take {
                 // SAFETY: `readable_units` found the `take` units from `at` in this process's committed, readable,
                 // non-guard memory. Another thread of this process could free them in between, which no check can
-                // rule out, but the read stays inside the range that was found.
-                let unit = unsafe { std::ptr::read_volatile(at.add(index)) };
+                // rule out, but the read stays inside the range that was found, and a unit is read with no
+                // alignment requirement.
+                let unit =
+                    unsafe { std::ptr::with_exposed_provenance::<u16>(at + index * size_of::<u16>()).read_unaligned() };
                 if unit == 0 {
                     return String::from_utf16(&text).ok();
                 }
                 text.push(unit);
             }
-            at = at.wrapping_add(take);
+            at += take * size_of::<u16>();
         }
         None
     }
 }
 
-/// How many UTF-16 units from `at` can be read before the end of their memory region, or `None` when `at` is not in
-/// memory this process can read.
-fn readable_units(at: *const u16) -> Option<usize> {
+/// How many UTF-16 units from the address `at` can be read before the end of their memory region, or `None` when it
+/// is not in memory this process can read.
+fn readable_units(at: usize) -> Option<usize> {
     let mut info = MEMORY_BASIC_INFORMATION::default();
     // SAFETY: `info` is a local of the size passed, which the call fills.
-    let written = unsafe { VirtualQuery(Some(at.cast()), &raw mut info, size_of::<MEMORY_BASIC_INFORMATION>()) };
+    let written = unsafe {
+        VirtualQuery(
+            Some(std::ptr::with_exposed_provenance(at)),
+            &raw mut info,
+            size_of::<MEMORY_BASIC_INFORMATION>(),
+        )
+    };
     if written == 0 || info.State != MEM_COMMIT {
         return None;
     }
@@ -114,13 +122,12 @@ fn readable_units(at: *const u16) -> Option<usize> {
     if readable == 0 || protection & (PAGE_GUARD.0 | PAGE_NOACCESS.0) != 0 {
         return None;
     }
-    let start = at as usize;
     let base = info.BaseAddress as usize;
     let end = base.checked_add(info.RegionSize)?;
-    if start < base || start >= end {
+    if at < base || at >= end {
         return None;
     }
-    Some((end - start) / size_of::<u16>())
+    Some((end - at) / size_of::<u16>())
 }
 
 /// The window's own handling of a message, for the subclass to hand the message on to, at most once.
