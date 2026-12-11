@@ -144,7 +144,7 @@ impl TimeMachineView {
             for (n, source) in present.iter().copied().enumerate() {
                 let color = rail::source_color(source, t);
                 let label = source_label(source);
-                let count = state.moments.iter().filter(|m| m.source == source).count();
+                let count = state.moments.iter().filter(|m| m.kind.source() == source).count();
                 row = row.child(
                     pill(
                         ("tm-source", n),
@@ -213,14 +213,14 @@ impl TimeMachineView {
             .map(|(v, &mi)| {
                 let m = &state.moments[mi];
                 let active = mi == state.selected;
-                let color = rail::source_color(m.source, t);
+                let color = rail::source_color(m.kind.source(), t);
                 let name = rail::stop_name(m, now_ms);
                 let when: SharedString = if m.timestamp_ms > 0 {
                     format_date(m.timestamp_ms, Some(now_ms), lang).into()
                 } else {
                     m.detail.clone().into()
                 };
-                let tip = SharedString::from(i18n::join(&[m.label.as_str(), &when], i18n::Separator::Dot));
+                let tip = SharedString::from(i18n::join(&[rail::kind_label(m.kind), when], i18n::Separator::Dot));
                 div()
                     .id(("tm-moment", mi))
                     .role(Role::Button)
@@ -267,7 +267,7 @@ impl TimeMachineView {
         let rtl = i18n::is_rtl();
         visible_ix.iter().position(|&i| i == state.selected).map(|v| {
             let m = &state.moments[state.selected];
-            let color = rail::source_color(m.source, t);
+            let color = rail::source_color(m.kind.source(), t);
             div()
                 .id(("tm-playhead", self.pane))
                 .role(Role::Slider)
@@ -397,7 +397,7 @@ impl TimeMachineView {
                         div()
                             .text_size(theme::size::XS)
                             .font_weight(FontWeight::MEDIUM)
-                            .child(m.label.clone()),
+                            .child(rail::kind_label(m.kind)),
                     )
                     .child(
                         div()

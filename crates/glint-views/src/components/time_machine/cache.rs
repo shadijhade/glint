@@ -31,7 +31,7 @@ impl Key {
     pub(super) fn new(folder: &str, moment: &Moment) -> Self {
         Key {
             folder: folder.to_lowercase(),
-            source: moment.source,
+            source: moment.kind.source(),
             id: moment.id.clone(),
         }
     }
@@ -129,16 +129,15 @@ impl ScrubCache {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glint_model::time_machine::{EntryDelta, RestoreSource};
+    use glint_model::time_machine::{EntryDelta, MomentKind, RestoreSource};
     use std::path::PathBuf;
 
     fn moment(id: &str) -> Moment {
         Moment {
             id: id.into(),
             timestamp_ms: 1,
-            label: String::new(),
+            kind: MomentKind::RestorePoint,
             detail: String::new(),
-            source: MomentSource::VssShadow,
             shadow_path: None,
         }
     }

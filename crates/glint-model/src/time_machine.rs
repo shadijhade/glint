@@ -16,6 +16,28 @@ pub enum MomentSource {
     UsnActivity,
 }
 
+/// What a [`Moment`] is, which the window names it by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum MomentKind {
+    /// A shadow copy whose time is VSS's own.
+    RestorePoint,
+    /// A shadow copy found by its name, whose time is that of its newest entry.
+    ShadowCopy,
+    /// A day of changes read from the NTFS USN journal.
+    JournalDay,
+}
+
+impl MomentKind {
+    /// The provider that produces moments of this kind.
+    #[must_use]
+    pub const fn source(self) -> MomentSource {
+        match self {
+            MomentKind::RestorePoint | MomentKind::ShadowCopy => MomentSource::VssShadow,
+            MomentKind::JournalDay => MomentSource::UsnActivity,
+        }
+    }
+}
+
 /// One historical point in time for a folder across all available history providers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Moment {
@@ -23,12 +45,10 @@ pub struct Moment {
     pub id: String,
     /// Unix milliseconds: when the snapshot was taken, or the journal's last change of its day.
     pub timestamp_ms: i64,
-    /// A short name for the moment.
-    pub label: String,
+    /// What it is, which also says the provider that produced it.
+    pub kind: MomentKind,
     /// A second line about it, such as the drive or the number of changes.
     pub detail: String,
-    /// The provider that produced the moment.
-    pub source: MomentSource,
     /// The folder's path inside the snapshot, or `None` for a journal moment.
     pub shadow_path: Option<String>,
 }
@@ -162,7 +182,7 @@ pub fn summarize_entries(entries: &[TimeEntry]) -> (usize, usize, usize) {
 pub fn merge_moments(mut moments: Vec<Moment>) -> Vec<Moment> {
     moments.sort_by(|a, b| b.timestamp_ms.cmp(&a.timestamp_ms).then_with(|| a.id.cmp(&b.id)));
     let mut seen: HashSet<(MomentSource, String)> = HashSet::with_capacity(moments.len());
-    moments.retain(|m| seen.insert((m.source, m.id.clone())));
+    moments.retain(|m| seen.insert((m.kind.source(), m.id.clone())));
     moments
 }
 
@@ -218,21 +238,30 @@ mod tests {
 
     #[test]
     fn merges_and_deduplicates_moments_newest_first() {
-        let m = |id: &str, ts: i64, source: MomentSource| Moment {
+        let m = |id: &str, ts: i64, kind: MomentKind| Moment {
             id: id.into(),
             timestamp_ms: ts,
-            label: id.into(),
+            kind,
             detail: String::new(),
-            source,
             shadow_path: None,
         };
         let merged = merge_moments(vec![
-            m("c1", 100, MomentSource::VssShadow),
-            m("c2", 300, MomentSource::VssShadow),
-            m("c1", 100, MomentSource::VssShadow),
-            m("c3", 200, MomentSource::UsnActivity),
+            m("c1", 100, MomentKind::RestorePoint),
+            m("c2", 300, MomentKind::RestorePoint),
+            // The same shadow copy again: one source and one id, whatever its kind.
+            m("c1", 100, MomentKind::ShadowCopy),
+            m("c3", 200, MomentKind::JournalDay),
+            m("c2", 300, MomentKind::JournalDay),
         ]);
-        let ids: Vec<&str> = merged.iter().map(|x| x.id.as_str()).collect();
-        assert_eq!(ids, ["c2", "c3", "c1"]);
+        let ids: Vec<(&str, MomentSource)> = merged.iter().map(|x| (x.id.as_str(), x.kind.source())).collect();
+        assert_eq!(
+            ids,
+            [
+                ("c2", MomentSource::VssShadow),
+                ("c2", MomentSource::UsnActivity),
+                ("c3", MomentSource::UsnActivity),
+                ("c1", MomentSource::VssShadow),
+            ]
+        );
     }
 }

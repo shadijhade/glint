@@ -8,7 +8,7 @@ use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file};
 use crate::testing;
 use glint_model::location::Location;
-use glint_model::time_machine::EntryDelta;
+use glint_model::time_machine::{EntryDelta, MomentKind};
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext, point};
 use std::path::PathBuf;
@@ -17,12 +17,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 fn moment(id: &str, ts: i64, source: MomentSource) -> Moment {
+    let kind = match source {
+        MomentSource::VssShadow => MomentKind::RestorePoint,
+        MomentSource::UsnActivity => MomentKind::JournalDay,
+    };
     Moment {
         id: id.into(),
         timestamp_ms: ts,
-        label: "Restore point".into(),
+        kind,
         detail: id.chars().take(7).collect(),
-        source,
         shadow_path: matches!(source, MomentSource::VssShadow).then(|| format!("\\\\?\\shadow\\{id}")),
     }
 }

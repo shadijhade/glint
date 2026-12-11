@@ -125,7 +125,7 @@ impl TabState {
         self.moments
             .iter()
             .enumerate()
-            .filter(|(_, m)| self.source_filter.is_none_or(|s| m.source == s))
+            .filter(|(_, m)| self.source_filter.is_none_or(|s| m.kind.source() == s))
             .map(|(i, _)| i)
             .collect()
     }
@@ -134,7 +134,7 @@ impl TabState {
     fn sources_present(&self) -> Vec<MomentSource> {
         rail::SOURCES
             .into_iter()
-            .filter(|s| self.moments.iter().any(|m| m.source == *s))
+            .filter(|s| self.moments.iter().any(|m| m.kind.source() == *s))
             .collect()
     }
 
@@ -350,7 +350,7 @@ impl TimeMachineModel {
         let Some(state) = self.tabs.get_mut(&tab) else {
             return;
         };
-        let kept = state.selected_moment().map(|m| (m.source, m.id.clone()));
+        let kept = state.selected_moment().map(|m| (m.kind.source(), m.id.clone()));
         let mut all: Vec<Moment> = state.moments.iter().cloned().collect();
         all.extend(batch);
         let mut merged = merge_moments(all);
@@ -358,7 +358,10 @@ impl TimeMachineModel {
         merged.reverse();
         state.moments = Arc::new(merged);
         if let Some((source, id)) = kept
-            && let Some(at) = state.moments.iter().position(|m| m.source == source && m.id == id)
+            && let Some(at) = state
+                .moments
+                .iter()
+                .position(|m| m.kind.source() == source && m.id == id)
         {
             state.selected = at;
         }

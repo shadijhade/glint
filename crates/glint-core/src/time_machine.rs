@@ -9,7 +9,7 @@ use crate::{fsx, said};
 use glint_model::english;
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::paths::{into_text, join_path};
-use glint_model::time_machine::{Moment, MomentSource, RestoreSource, TimeEntry, diff_entries};
+use glint_model::time_machine::{Moment, MomentKind, MomentSource, RestoreSource, TimeEntry, diff_entries};
 use std::collections::HashMap;
 use std::io;
 use std::ops::ControlFlow;
@@ -129,9 +129,8 @@ fn journal_day(day: i64, latest: i64, count: usize) -> Moment {
     Moment {
         id: format!("usn-{day}"),
         timestamp_ms: latest,
-        label: "Journal activity".to_string(),
+        kind: MomentKind::JournalDay,
         detail: glint_model::format::plural(count, "change"),
-        source: MomentSource::UsnActivity,
         shadow_path: None,
     }
 }
@@ -173,13 +172,12 @@ fn vss_moments(folder: &str, unwanted: &AtomicBool) -> Vec<Moment> {
                 moments.push(Moment {
                     id: format!("vss-{}", snap.root),
                     timestamp_ms: snap.created,
-                    label: if snap.exact {
-                        "Restore point".to_string()
+                    kind: if snap.exact {
+                        MomentKind::RestorePoint
                     } else {
-                        "Shadow copy".to_string()
+                        MomentKind::ShadowCopy
                     },
                     detail: snap.drive,
-                    source: MomentSource::VssShadow,
                     shadow_path: Some(at),
                 });
             }
@@ -231,7 +229,7 @@ pub(crate) fn inspect_moment_sync(folder: &Path, moment: &Moment) -> Result<Vec<
     let now_raw = fsx::read_dir(folder).unwrap_or_default();
     let now_entries = to_model_entries(folder, now_raw);
 
-    match moment.source {
+    match moment.kind.source() {
         MomentSource::VssShadow => {
             let shadow_path = Path::new(moment.shadow_path.as_deref().ok_or(Error::NoShadowPath)?);
             let then_raw = fsx::read_dir(shadow_path).map_err(Error::ReadShadow)?;
@@ -380,9 +378,8 @@ mod tests {
         Moment {
             id: id.into(),
             timestamp_ms: 0,
-            label: "Activity".into(),
+            kind: MomentKind::JournalDay,
             detail: String::new(),
-            source: MomentSource::UsnActivity,
             shadow_path: None,
         }
     }
@@ -436,9 +433,8 @@ mod tests {
         let moment = Moment {
             id: "vss-test".into(),
             timestamp_ms: 0,
-            label: "Restore point".into(),
+            kind: MomentKind::RestorePoint,
             detail: "C:".into(),
-            source: MomentSource::VssShadow,
             shadow_path: Some(then.clone()),
         };
         let diff = inspect_moment_sync(&now, &moment).unwrap();
@@ -469,8 +465,8 @@ mod tests {
         use glint_model::i18n::{Language, speaking};
         let one = speaking(Language::En, || journal_day(20_000, 5, 1));
         assert_eq!(
-            (one.id.as_str(), one.timestamp_ms, one.detail.as_str()),
-            ("usn-20000", 5, "1 change")
+            (one.id.as_str(), one.timestamp_ms, one.kind, one.detail.as_str()),
+            ("usn-20000", 5, MomentKind::JournalDay, "1 change")
         );
         let (said, two) = speaking(Language::Ar, || (journal_day(20_000, 5, 2).detail, plural(2, "change")));
         assert_eq!(said, two);

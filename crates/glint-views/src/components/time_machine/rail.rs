@@ -6,7 +6,7 @@
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::format::plural_sentence;
-use glint_model::time_machine::{Moment, MomentSource};
+use glint_model::time_machine::{Moment, MomentKind, MomentSource};
 
 /// The closest two neighbouring stops are drawn, as a fraction of the rail's width, when time alone would put
 /// them on top of each other (many snapshots in one afternoon). The rail knows its real width only after it
@@ -130,6 +130,15 @@ pub(super) fn age_phrase(ms_ago: i64) -> SharedString {
     said.into()
 }
 
+/// A moment's name, the kind of history it is: "Restore point".
+pub(super) fn kind_label(kind: MomentKind) -> SharedString {
+    match kind {
+        MomentKind::RestorePoint => t!("Restore point"),
+        MomentKind::ShadowCopy => t!("Shadow copy"),
+        MomentKind::JournalDay => t!("Journal activity"),
+    }
+}
+
 /// What a screen reader says of a stop: "Windows restore point of C:, 2 hours ago".
 pub(super) fn stop_name(m: &Moment, now_ms: i64) -> SharedString {
     let age = if m.timestamp_ms > 0 {
@@ -137,13 +146,12 @@ pub(super) fn stop_name(m: &Moment, now_ms: i64) -> SharedString {
     } else {
         SharedString::default()
     };
-    let what = match m.source {
-        MomentSource::VssShadow => t!(
-            "Windows {kind} of {drive}",
-            kind = m.label.to_lowercase(),
-            drive = m.detail.clone()
-        ),
-        MomentSource::UsnActivity => t!("Journal activity, {changes}", changes = m.detail.clone()),
+    let what = match m.kind {
+        // For translators: a stop on the Time Machine's rail as a screen reader names it, with its drive.
+        MomentKind::RestorePoint => t!("Windows restore point of {drive}", drive = m.detail.clone()),
+        // For translators: a stop on the Time Machine's rail as a screen reader names it, with its drive.
+        MomentKind::ShadowCopy => t!("Windows shadow copy of {drive}", drive = m.detail.clone()),
+        MomentKind::JournalDay => t!("Journal activity, {changes}", changes = m.detail.clone()),
     };
     i18n::join(&[what, age], i18n::Separator::Comma).into()
 }
@@ -205,9 +213,8 @@ mod tests {
         let m = Moment {
             id: "vss-1".into(),
             timestamp_ms: 1_000_000_000_000,
-            label: "Restore point".into(),
+            kind: MomentKind::RestorePoint,
             detail: "C:".into(),
-            source: MomentSource::VssShadow,
             shadow_path: None,
         };
         assert_eq!(
@@ -218,5 +225,31 @@ mod tests {
         assert_eq!(age_phrase(86_400_000), "1 day ago");
         assert_eq!(age_phrase(3 * 86_400_000), "3 days ago");
         assert_eq!(age_phrase(90 * 86_400_000), "3 months ago");
+    }
+
+    /// A shadow copy's stop is named by the language's whole sentence for its kind, not by English words put into
+    /// one.
+    #[test]
+    fn a_shadow_copys_stop_is_named_in_the_languages_words() {
+        use glint_model::i18n::{Language, speaking};
+        let _guard = crate::testing::lock();
+        let stop = |kind| Moment {
+            id: "vss-2".into(),
+            timestamp_ms: 0,
+            kind,
+            detail: "D:".into(),
+            shadow_path: None,
+        };
+        assert_eq!(
+            speaking(Language::En, || stop_name(&stop(MomentKind::ShadowCopy), 0)),
+            "Windows shadow copy of D:"
+        );
+        for kind in [MomentKind::RestorePoint, MomentKind::ShadowCopy] {
+            let said = speaking(Language::Pseudo, || stop_name(&stop(kind), 0));
+            assert!(
+                said.starts_with('[') && !said.contains("point") && !said.contains("copy"),
+                "{said}"
+            );
+        }
     }
 }
