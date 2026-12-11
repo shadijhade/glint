@@ -303,12 +303,25 @@ where
         stopped: stop.load(Ordering::SeqCst),
         ..Report::default()
     };
-    let kept = if *output == Output::Replace {
-        recycle_originals(owner, jobs, &results, &mut report)
+    let kept_work = if *output == Output::Replace {
+        let mut recycle = |originals: &[PathBuf]| -> RecycledTo {
+            // The window's previews know a path as text.
+            crate::host::previews::release(&originals.iter().map(into_text).collect::<Vec<_>>());
+            crate::shell::recycle(owner, originals.to_vec())
+                .map(|performed| {
+                    performed
+                        .items
+                        .into_iter()
+                        .filter_map(|item| Some((item.from, item.to?)))
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        replace_results(jobs, results, tag, &mut recycle, &mut report)
     } else {
-        Vec::new()
+        place_results(jobs, results, output, &mut report);
+        BTreeSet::new()
     };
-    place_results(jobs, results, output, &kept, &mut report);
     // Sizes of what was replaced come from the Recycle Bin's copies.
     if *output == Output::Replace {
         report.before = report
@@ -318,7 +331,10 @@ where
             .sum();
     }
     for work in jobs.iter().map(|j| work_of(j.first(), tag)).collect::<BTreeSet<_>>() {
-        fsx::tidy(fs::remove_dir_all(work));
+        // A made file that couldn't be placed stays in its work folder rather than being deleted with it.
+        if !kept_work.contains(&work) {
+            fsx::tidy(fs::remove_dir_all(work));
+        }
     }
     report.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
     Ok(report)
@@ -393,57 +409,84 @@ where
     results
 }
 
-/// Recycles the originals of the jobs that worked together first, so their names are free. Returns the
-/// marks of each single original, for the file that takes its place.
-fn recycle_originals<E>(
-    owner: isize,
+/// What one recycling did: each original that went, and where in the Recycle Bin.
+type RecycledTo = Vec<(PathBuf, PathBuf)>;
+
+/// Places what each job made beside its files and recycles the job's originals. Returns the work folders
+/// that still hold an unplaced made file.
+fn replace_results<E: Display>(
     jobs: &[Job],
-    results: &[Made<E>],
+    results: Vec<Made<E>>,
+    tag: &str,
+    recycle: &mut dyn FnMut(&[PathBuf]) -> RecycledTo,
     report: &mut Report,
-) -> Vec<(usize, glint_model::marks::Marks)> {
-    let mut kept = Vec::new();
-    let originals: Vec<PathBuf> = results
-        .iter()
-        .filter(|(_, made)| made.is_ok())
-        .flat_map(|(i, _)| jobs[*i].inputs.iter().cloned())
-        .collect();
-    if originals.is_empty() {
-        return kept;
-    }
+) -> BTreeSet<PathBuf> {
+    let mut kept_work = BTreeSet::new();
     for (i, made) in results {
-        if let (true, [only]) = (made.is_ok(), jobs[*i].inputs.as_slice()) {
-            // Marks take a path as text.
-            let marks = crate::marks::carry::taken(&into_text(only));
-            if !marks.is_empty() {
-                kept.push((*i, marks));
+        let job = &jobs[i];
+        // The report is the window's, and its paths are text.
+        let first = into_text(job.first());
+        let files = match made {
+            Ok(files) => files,
+            Err(why) => {
+                report.failed.push((first, why.to_string()));
+                continue;
+            }
+        };
+        // The marks of a single original, for the file that takes its place.
+        let marks = match job.inputs.as_slice() {
+            [only] => {
+                let marks = crate::marks::carry::taken(&into_text(only));
+                (!marks.is_empty()).then_some(marks)
+            }
+            _ => None,
+        };
+        let mut placed = Vec::new();
+        let mut failure = None;
+        for file in &files {
+            let (folder, name) = destination(job.first(), file, &Output::Replace);
+            let wanted = folder.join(&name);
+            match place(file, &folder, &name) {
+                Ok(to) => placed.push((to, wanted)),
+                Err(why) => {
+                    failure = Some(why);
+                    break;
+                }
             }
         }
+        if failure.is_none() {
+            // Every output of the job is beside the originals now, so the originals may go.
+            let recycled = recycle(&job.inputs);
+            report.recycled.extend(recycled.iter().map(|(path, bin)| Recycled {
+                path: into_text(path),
+                bin: into_text(bin),
+            }));
+        } else {
+            kept_work.insert(work_of(job.first(), tag));
+        }
+        let was_recycled = report.recycled.iter().any(|r| r.path.eq_ignore_ascii_case(&first));
+        for (to, wanted) in placed {
+            // The original is gone now: a result meant for its name takes it.
+            let to = if to != wanted && !wanted.exists() {
+                fs::rename(&to, &wanted).map_or(to, |()| wanted)
+            } else {
+                to
+            };
+            if was_recycled && let Some(marks) = &marks {
+                crate::marks::carry::given(&into_text(&to), marks);
+            }
+            report.after += fs::metadata(&to).map_or(0, |m| m.len());
+            report.made.push(into_text(&to));
+        }
+        if let Some(why) = failure {
+            report.failed.push((first, why.to_string()));
+        }
     }
-    // The window's previews and its report know a path as text.
-    crate::host::previews::release(&originals.iter().map(into_text).collect::<Vec<_>>());
-    if let Ok(performed) = crate::shell::recycle(owner, originals) {
-        report.recycled = performed
-            .items
-            .into_iter()
-            .filter_map(|item| {
-                Some(Recycled {
-                    path: into_text(item.from),
-                    bin: into_text(item.to?),
-                })
-            })
-            .collect();
-    }
-    kept
+    kept_work
 }
 
 /// Moves what each job made to where `output` says, and records the outcome in `report`.
-fn place_results<E: Display>(
-    jobs: &[Job],
-    results: Vec<Made<E>>,
-    output: &Output,
-    kept: &[(usize, glint_model::marks::Marks)],
-    report: &mut Report,
-) {
+fn place_results<E: Display>(jobs: &[Job], results: Vec<Made<E>>, output: &Output, report: &mut Report) {
     for (i, made) in results {
         let job = &jobs[i];
         // The report is the window's, and its paths are text.
@@ -463,11 +506,6 @@ fn place_results<E: Display>(
                     }
                 }
                 // A file in the original's place, once the original is in the Recycle Bin, has its marks.
-                if let ([only], Some((_, marks))) = (placed.as_slice(), kept.iter().find(|(k, _)| *k == i))
-                    && report.recycled.iter().any(|r| r.path.eq_ignore_ascii_case(&first))
-                {
-                    crate::marks::carry::given(&into_text(only), marks);
-                }
                 report.after += placed
                     .iter()
                     .map(|p| fs::metadata(p).map_or(0, |m| m.len()))
@@ -648,6 +686,77 @@ mod tests {
                 && check(&Output::Folder { name: " ".into() }).is_err()
                 && check(&Output::Replace).is_ok()
         );
+    }
+
+    #[test]
+    fn a_made_file_that_cannot_be_placed_leaves_its_original_alone() {
+        let dir = std::env::temp_dir().join(format!("glint-actions-replace-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let original = dir.join("a.txt");
+        fs::write(&original, "old").unwrap();
+        let work = dir.join(format!(".glint-test-1-{}", std::process::id()));
+        fs::create_dir_all(&work).unwrap();
+        let jobs = [Job::one(original.clone())];
+        // The made file is gone, so placing it fails.
+        let results: Vec<Made<io::Error>> = vec![(0, Ok(vec![work.join("a.txt")]))];
+        let mut recycled: Vec<Vec<PathBuf>> = Vec::new();
+        let mut report = Report::default();
+        let kept = replace_results(
+            &jobs,
+            results,
+            "test-1",
+            &mut |originals| {
+                recycled.push(originals.to_vec());
+                Vec::new()
+            },
+            &mut report,
+        );
+        assert!(
+            recycled.is_empty(),
+            "nothing could be placed, so no original may be recycled: {recycled:?}"
+        );
+        assert_eq!(report.failed.len(), 1);
+        assert!(kept.contains(&work), "the unplaced file's work folder is kept");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_placed_result_takes_the_originals_name_once_it_is_recycled() {
+        let dir = std::env::temp_dir().join(format!("glint-actions-take-name-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let original = dir.join("a.txt");
+        fs::write(&original, "old").unwrap();
+        let work = dir.join(format!(".glint-test-2-{}", std::process::id()));
+        fs::create_dir_all(&work).unwrap();
+        let made = work.join("a.txt");
+        fs::write(&made, "new").unwrap();
+        let bin = dir.join("$Recycle.Bin").join("$Ra.txt");
+        fs::create_dir_all(bin.parent().unwrap()).unwrap();
+        let jobs = [Job::one(original.clone())];
+        let results: Vec<Made<io::Error>> = vec![(0, Ok(vec![made]))];
+        let mut report = Report::default();
+        let kept = replace_results(
+            &jobs,
+            results,
+            "test-2",
+            &mut |originals| {
+                let mut moved = Vec::new();
+                for path in originals {
+                    fs::rename(path, &bin).unwrap();
+                    moved.push((path.clone(), bin.clone()));
+                }
+                moved
+            },
+            &mut report,
+        );
+        assert!(kept.is_empty());
+        // Placed under a free name while the original was there, then given its name back.
+        assert_eq!(fs::read_to_string(&original).unwrap(), "new");
+        assert_eq!(report.recycled.len(), 1);
+        assert_eq!(report.made, [into_text(&original)]);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
