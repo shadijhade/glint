@@ -4,10 +4,12 @@
 use crate::chardiff;
 use crate::entries::{natural_compare, terms};
 use crate::flashfill::{Example, synthesize_with_doubt};
+use crate::json_tree::{parse_json, preview, tree_rows};
 use crate::keyboard::ascii_syntax;
 use crate::paths::*;
 use crate::plain::plain_query;
 use crate::po::placeholders;
+use crate::rank::{fuzzy_indices, fuzzy_score, typo_distance};
 use crate::store::{MatchOptions, SearchOptions};
 use crate::text::replace_text;
 use proptest::prelude::*;
@@ -180,6 +182,28 @@ proptest! {
             ..SearchOptions::default()
         };
         prop_assert_eq!(replace_text(&text, &word, &options, &with).unwrap(), text.replace(&word, &with));
+    }
+
+    #[test]
+    fn any_text_is_read_as_json_or_refused(text in any_text()) {
+        if let Ok(value) = parse_json(&text) {
+            // A parsed value must render without panicking, in a row and in the tree.
+            let _ = preview(&value, 80);
+            let _ = tree_rows(&[value], &std::collections::HashMap::new());
+        }
+    }
+
+    #[test]
+    fn any_query_and_text_rank_without_panicking(query in any_text(), text in any_text()) {
+        for tight in [false, true] {
+            let _ = fuzzy_score(&query, &text, tight);
+            let _ = typo_distance(&query, &text);
+            if let Some(indices) = fuzzy_indices(&query, &text, tight) {
+                // Highlights are byte offsets on character boundaries, each after the one before.
+                prop_assert!(indices.iter().all(|&i| text.is_char_boundary(i)), "{indices:?}");
+                prop_assert!(indices.windows(2).all(|w| w[0] < w[1]), "{indices:?}");
+            }
+        }
     }
 
     #[test]
