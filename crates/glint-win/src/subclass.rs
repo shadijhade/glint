@@ -67,8 +67,8 @@ impl Message {
     /// sender gave one.
     ///
     /// The name is only read from a message whose WPARAM is zero, which is how Windows sends an area's name, and at
-    /// most [`LONGEST_AREA`] units from memory that is readable in this process. Any process can send the message
-    /// with any LPARAM, and for `SPI_SETWORKAREA` it points to a `RECT`, not text.
+    /// most 64 units from memory that is readable in this process. Any process can send the message with any LPARAM,
+    /// and for `SPI_SETWORKAREA` it points to a `RECT`, not text.
     #[must_use]
     pub fn setting_area(&self) -> Option<String> {
         if self.id != WM_SETTINGCHANGE || self.wparam != 0 || self.lparam == 0 {
