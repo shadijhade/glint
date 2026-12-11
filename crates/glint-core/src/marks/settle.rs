@@ -132,6 +132,7 @@ fn run_with(seam: &Seam<'_>, labels: &[Label], file: &Path, stop: &dyn Fn() -> b
         paths.sort_by_cached_key(|p| p.to_lowercase());
         let last = marker.drives.get(&drive).map(|d| d.last.clone()).unwrap_or_default();
         paths.retain(|p| p.to_lowercase() > last);
+        let mut all_settled = true;
         for batch in paths.chunks(BATCH) {
             if stop() {
                 return;
@@ -143,10 +144,26 @@ fn run_with(seam: &Seam<'_>, labels: &[Label], file: &Path, stop: &dyn Fn() -> b
                 add: Vec::new(),
                 remove: Vec::new(),
             };
-            (seam.set)(batch.iter().map(|p| (p.clone(), nothing())).collect());
+            let outcomes = (seam.set)(batch.iter().map(|p| (p.clone(), nothing())).collect());
+            // The marker goes past only what was settled: a refused write is asked again next run.
+            let refused = outcomes.iter().position(|o| o.after.is_err());
             let done = marker.drives.entry(drive.clone()).or_default();
-            done.last = batch.last().map(|p| p.to_lowercase()).unwrap_or_default();
+            let before = done.last.clone();
+            done.last = match refused {
+                Some(i) => batch
+                    .get(..i)
+                    .and_then(|settled| settled.last())
+                    .map_or(before, |p| p.to_lowercase()),
+                None => batch.last().map(|p| p.to_lowercase()).unwrap_or_default(),
+            };
             save(file, &marker);
+            if refused.is_some() {
+                all_settled = false;
+                break;
+            }
+        }
+        if !all_settled {
+            continue;
         }
         marker.drives.entry(drive).or_default().done = true;
         save(file, &marker);
@@ -298,6 +315,61 @@ mod tests {
         // The marker says it is done for every drive: it never runs again.
         run_with(&seam, &labels, &marker, &|| false);
         assert_eq!(sets.borrow().len(), 3);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A file whose marks couldn't be settled stops the marker before it and keeps the drive from being done: the
+    /// next run asks for it again. The marker used to go past the whole batch, so the file was never tried again.
+    #[test]
+    fn a_file_whose_marks_were_refused_is_asked_again_next_run_and_the_drive_is_not_done() {
+        use glint_model::marks::{Home, NotMarked};
+        let dir = folder("retry");
+        let marker = dir.join("marks-settled.json");
+        let paths: Vec<String> = ["a.txt", "b.txt", "c.txt"]
+            .map(|n| dir.join(n).to_string_lossy().into_owned())
+            .to_vec();
+        let drives = || Some(vec!["C:".to_string()]);
+        let list = |_: &str, _: &[String]| Some(paths.clone());
+        let asked: RefCell<Vec<Vec<String>>> = RefCell::default();
+        let refused = |items: Vec<(String, Change)>| {
+            let names: Vec<String> = items.iter().map(|(p, _)| p.clone()).collect();
+            asked.borrow_mut().push(names);
+            items
+                .into_iter()
+                .map(|(path, _)| Outcome {
+                    before: Marks::default(),
+                    after: if path.ends_with("b.txt") {
+                        Err(NotMarked::Ledger {
+                            kind: std::io::ErrorKind::PermissionDenied,
+                            message: "no".into(),
+                        })
+                    } else {
+                        Ok((Marks::default(), Home::Beside))
+                    },
+                    path,
+                })
+                .collect()
+        };
+        let seam = Seam {
+            drives: &drives,
+            list: &list,
+            set: &refused,
+        };
+        run_with(&seam, &default_labels(), &marker, &|| false);
+        assert!(!load(&marker).drives["C:"].done, "a file was left unsettled");
+        run_with(&seam, &default_labels(), &marker, &|| false);
+        let asked = asked.borrow();
+        assert_eq!(asked.len(), 2, "the drive is run again");
+        assert!(
+            asked[1].iter().any(|p| p.ends_with("b.txt")),
+            "the refused file is asked again: {:?}",
+            asked[1]
+        );
+        assert!(
+            !asked[1].iter().any(|p| p.ends_with("a.txt")),
+            "the settled one is not: {:?}",
+            asked[1]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
