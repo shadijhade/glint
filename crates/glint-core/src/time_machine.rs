@@ -26,6 +26,9 @@ pub enum Error {
     /// The file couldn't be read in the shadow copy.
     #[error("{}", said(english!("Couldn't read the shadow copy: {error}"), &[("error", &.0.to_string())]))]
     ReadShadow(io::Error),
+    /// The folder couldn't be listed as it is now.
+    #[error("{}", said(english!("Couldn't read the folder: {error}"), &[("error", &.0.to_string())]))]
+    ReadFolder(io::Error),
     /// The item isn't where it was moved or recycled to, and no shadow copy has it. Holds its name.
     #[error(
         "{}",
@@ -226,7 +229,8 @@ pub async fn inspect_moment(folder: PathBuf, moment: Moment) -> Result<Vec<TimeE
 ///
 /// When the moment has no shadow copy path or the folder can't be read there, or the journal can't be read.
 pub(crate) fn inspect_moment_sync(folder: &Path, moment: &Moment) -> Result<Vec<TimeEntry>, Error> {
-    let now_raw = fsx::read_dir(folder).unwrap_or_default();
+    // An empty listing would say every file in the shadow copy was deleted, each with a Restore offer.
+    let now_raw = fsx::read_dir(folder).map_err(Error::ReadFolder)?;
     let now_entries = to_model_entries(folder, now_raw);
 
     match moment.kind.source() {
@@ -458,6 +462,27 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// A folder that can't be listed is an error, not an empty folder: every file in the shadow copy would
+    /// otherwise show as deleted, each with a Restore offer that makes a duplicate beside the original.
+    #[test]
+    fn a_folder_that_cannot_be_listed_is_an_error_not_all_deleted() {
+        let dir = std::env::temp_dir().join(format!("glint-tm-unlisted-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let then = dir.join("then");
+        std::fs::create_dir_all(&then).unwrap();
+        std::fs::write(then.join("kept.txt"), "x").unwrap();
+        let moment = Moment {
+            id: "vss-test".into(),
+            timestamp_ms: 0,
+            kind: MomentKind::RestorePoint,
+            detail: "C:".into(),
+            shadow_path: Some(then.to_string_lossy().into_owned()),
+        };
+        let answer = inspect_moment_sync(&dir.join("gone"), &moment);
+        assert!(matches!(answer, Err(Error::ReadFolder(_))), "{answer:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// A day of the journal counts its changes in the forms the interface's language has for a count, such as
     /// Arabic's for two. It said "2 change(s)" in every language.
     #[test]
@@ -487,6 +512,7 @@ mod tests {
                 Error::Copy(io::Error::other("Access is denied.")),
                 Error::NotAFile,
                 Error::NotOnDisk,
+                Error::ReadFolder(io::Error::other("Access is denied.")),
             ]
             .map(|error| error.to_string())
         });
