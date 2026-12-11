@@ -100,10 +100,24 @@ fn number(field: &[u8]) -> Option<u64> {
     Some(if any { value } else { 0 })
 }
 
-/// A header's time field (seconds since 1970) in milliseconds, 0 when it doesn't read. A base-256 field can hold more
-/// than `i64` does, so the time saturates at the latest there is.
+/// A header's time field (seconds since 1970) in milliseconds, 0 when it doesn't read. A base-256 field is two's
+/// complement (GNU writes times before 1970 that way) and can hold more than `i64` does, so the time saturates at
+/// the earliest and the latest there is.
 fn header_time(field: &[u8]) -> i64 {
-    i64::try_from(number(field).unwrap_or(0)).map_or(i64::MAX, |secs| secs.saturating_mul(1000))
+    let seconds = match field.split_first() {
+        Some((&first, rest)) if first & 0x80 != 0 => {
+            let mut value = i128::from(first & 0x7F);
+            for &b in rest {
+                value = value * 256 + i128::from(b);
+            }
+            if first & 0x40 != 0 {
+                value -= 1i128 << (8 * field.len() - 1);
+            }
+            i64::try_from(value).unwrap_or(if value < 0 { i64::MIN } else { i64::MAX })
+        }
+        _ => i64::try_from(number(field).unwrap_or(0)).unwrap_or(i64::MAX),
+    };
+    seconds.saturating_mul(1000)
 }
 
 /// A NUL-ended text field.
@@ -531,6 +545,13 @@ mod tests {
         assert_eq!(number(b"   1750 \0"), Some(1000));
         assert_eq!(number(b"\0\0\0\0"), Some(0));
         assert_eq!(number(&[0x80, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0]), Some(2 << 32));
+    }
+
+    #[test]
+    fn a_gnu_time_before_1970_reads_negative() {
+        // GNU writes a time before 1970 as two's complement in base-256, where all ones is -1 second.
+        assert_eq!(header_time(&[0xFF; 12]), -1000);
+        assert_eq!(header_time(&[0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), 0);
     }
 
     #[test]
