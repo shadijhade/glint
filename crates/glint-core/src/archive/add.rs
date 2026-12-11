@@ -902,6 +902,33 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_that_went_is_left_out_of_a_zip_and_a_7z_alike() {
+        use crate::archive::compress::{seven_z_items, zip_items};
+        use crate::archive::pack::{Tally, items_of};
+        use sevenz_rust2::ArchiveWriter;
+        use std::io::Cursor;
+        use std::sync::atomic::AtomicBool;
+
+        let dir = Scratch::new("compress-gone-folder");
+        let folder = dir.join("gone");
+        fs::create_dir(&folder).unwrap();
+        let (items, skipped) = items_of(std::slice::from_ref(&folder));
+        assert!(skipped.is_empty() && items.len() == 1 && items[0].dir);
+        // Gone between being gathered and being written, as a folder may be.
+        fs::remove_dir(&folder).unwrap();
+        let cancel = AtomicBool::new(false);
+        let tally = Tally::new(0, &cancel, &|_: u64, _: u64| {});
+        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+        let mut left_out = Vec::new();
+        assert_eq!(zip_items(&mut zip, &items, None, &tally, &mut left_out).unwrap(), 0);
+        assert_eq!(left_out.len(), 1, "the zip reports the folder");
+        let mut seven = ArchiveWriter::new(Cursor::new(Vec::new())).unwrap();
+        let mut left_out = Vec::new();
+        assert_eq!(seven_z_items(&mut seven, &items, &tally, &mut left_out).unwrap(), 0);
+        assert_eq!(left_out.len(), 1, "the 7z reports the folder");
+    }
+
+    #[test]
     fn a_cancel_part_way_leaves_the_zip_as_it_was_and_no_temp_file() {
         let dir = Scratch::new("add-zip-cancel");
         let zip = dir.join("bundle.zip");

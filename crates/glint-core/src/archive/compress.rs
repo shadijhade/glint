@@ -33,7 +33,7 @@ pub enum Error {
     /// No file could be read. This is the first item that was left out.
     #[error("{}", unreadable(&.0.path, &.0.reason))]
     NoneRead(Skipped),
-    /// A file went, was locked or got shorter while it was read, or a folder went before a tar or a 7z took it in.
+    /// A file went, was locked or got shorter while it was read, or a folder went before a tar took it in.
     #[error("{}", unreadable(.path.display(), .error))]
     Read {
         /// The file or folder that was being read.
@@ -153,14 +153,18 @@ pub(super) fn zip_items<W: Write + Seek>(
         if let Some(password) = password {
             options = options.with_aes_encryption(zip::AesMode::Aes256, password);
         }
-        if let Some(time) = fs::metadata(&item.path)
-            .and_then(|m| m.modified())
-            .ok()
-            .and_then(zip_time)
-        {
-            options = options.last_modified_time(time);
-        }
         if item.dir {
+            let date = match fs::metadata(&item.path) {
+                Ok(meta) => meta.modified().ok().and_then(zip_time),
+                // As a file that can't be opened: left out and reported.
+                Err(e) => {
+                    skipped.push(left_out(&item.path, &e));
+                    continue;
+                }
+            };
+            if let Some(time) = date {
+                options = options.last_modified_time(time);
+            }
             zip.add_directory(item.name.as_str(), options)?;
             continue;
         }
@@ -171,6 +175,10 @@ pub(super) fn zip_items<W: Write + Seek>(
                 continue;
             }
         };
+        // The open file's date, not the path's: a swap after the listing mustn't date these bytes as another file.
+        if let Some(time) = file.metadata().and_then(|m| m.modified()).ok().and_then(zip_time) {
+            options = options.last_modified_time(time);
+        }
         zip.start_file(item.name.as_str(), options)?;
         loop {
             if tally.stopped() {
@@ -273,10 +281,14 @@ pub(super) fn seven_z_items<W: Write + Seek>(
     for item in items {
         if item.dir {
             // Read here rather than by `from_path`, which makes a folder that has gone an empty file.
-            let meta = fs::metadata(&item.path).map_err(|error| Error::Read {
-                path: item.path.clone(),
-                error,
-            })?;
+            let meta = match fs::metadata(&item.path) {
+                Ok(meta) => meta,
+                // As a file that can't be opened: left out and reported, as the zip does.
+                Err(error) => {
+                    skipped.push(left_out(&item.path, &error));
+                    continue;
+                }
+            };
             let folder = ArchiveEntry::new_directory(item.name.trim_end_matches('/'));
             archive.push_archive_entry::<File>(with_dates(folder, &meta), None)?;
             continue;
@@ -1166,9 +1178,10 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// Bug: a folder gone before a 7z took it in went in as an empty file.
+    /// A folder gone before a 7z takes it in is left out and named, as a zip leaves it out (it once went in as an
+    /// empty file).
     #[test]
-    fn a_folder_gone_before_a_7z_takes_it_in_is_named() {
+    fn a_folder_gone_before_a_7z_takes_it_in_is_left_out() {
         let dir = scratch("gone7z");
         let folder = dir.join("folder");
         fs::create_dir_all(&folder).unwrap();
@@ -1177,13 +1190,9 @@ mod tests {
         let cancel = AtomicBool::new(false);
         let tally = Tally::new(0, &cancel, &|_, _| {});
         let mut archive = ArchiveWriter::new(std::io::Cursor::new(Vec::new())).unwrap();
-        match seven_z_items(&mut archive, &items, &tally, &mut skipped) {
-            Err(Error::Read { path, error }) => {
-                assert_eq!(path, folder);
-                assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
-            }
-            other => panic!("{other:?}"),
-        }
+        assert_eq!(seven_z_items(&mut archive, &items, &tally, &mut skipped).unwrap(), 0);
+        assert_eq!(skipped.len(), 1);
+        assert_eq!(skipped[0].path, folder.to_string_lossy());
         fs::remove_dir_all(&dir).unwrap();
     }
 
