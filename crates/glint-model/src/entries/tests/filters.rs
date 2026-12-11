@@ -47,6 +47,9 @@ fn path_terms_match_the_whole_path() {
     assert_eq!(find("x\\\\\\b"), "b,B.txt");
     assert_eq!(find("\\\\?\\c:\\x\\a.txt"), "a.txt");
     assert_eq!(find("c:\\x\\"), "b,a.txt,c.md,B.txt");
+    // Each of two path terms asks for the one path folded.
+    assert_eq!(find("x\\b path:B.TXT"), "B.txt");
+    assert_eq!(find("x\\b path:c.md"), "");
 }
 
 #[test]
@@ -220,6 +223,31 @@ fn facts_of_map<'a>(
     said: &'a HashMap<String, Option<MediaFacts>>,
 ) -> impl Fn(&FileEntry) -> Option<&'a MediaFacts> + 'a {
     move |e| said.get(&e.name).and_then(|f| f.as_ref())
+}
+
+#[test]
+fn in_a_folder_a_taken_filter_keeps_the_files_taken_in_its_days() {
+    let pictures = named_files(&["june.png", "july.png", "undated.png"]);
+    let mut said: HashMap<String, Option<MediaFacts>> = HashMap::new();
+    said.insert("june.png".into(), Some(photo()));
+    let july = MediaFacts {
+        taken: Some(day(2024, 7, 1)),
+        ..photo()
+    };
+    said.insert("july.png".into(), Some(july));
+    let undated = MediaFacts { taken: None, ..photo() };
+    said.insert("undated.png".into(), Some(undated));
+    let of = facts_of_map(&said);
+    let find = |query: &str| {
+        let test = matcher(query, Some(&of)).unwrap();
+        let hits: Vec<FileEntry> = pictures.iter().filter(|e| test(e)).cloned().collect();
+        names(&hits)
+    };
+    assert_eq!(find("taken:2024-06-15"), "june.png");
+    assert_eq!(find("taken:2024-06"), "june.png");
+    assert_eq!(find("taken:>=2024-06-16"), "july.png");
+    assert_eq!(find("taken:2024 width:>4000"), "june.png,july.png");
+    assert_eq!(find("taken:<2024-06-15 taken:>2024-07"), "");
 }
 
 #[test]

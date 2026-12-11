@@ -13,6 +13,7 @@ use crate::paths::into_text;
 use chrono::{Local, NaiveDate, TimeDelta, TimeZone};
 use glint_query::{Day, Item, Kind, Prop, Query, Taken, TimeUnit, age_secs, clean_term, fold, parse};
 use regex::Regex;
+use std::cell::OnceCell;
 
 pub use glint_query::{is_filter_term, is_marks_term, is_path_term, is_prop_term, terms};
 
@@ -63,7 +64,8 @@ pub type FactsTest = Box<dyn Fn(&MediaFacts) -> bool>;
 #[must_use]
 pub fn prop_test(key: &str, value: &str, now: i64) -> Option<FactsTest> {
     let prop = Prop::read(key, value)?.ok()?;
-    Some(Box::new(move |facts| facts.holds(&prop, now)))
+    let span = Span::of(&prop, &Local);
+    Some(Box::new(move |facts| holds_with(facts, &prop, now, span)))
 }
 
 impl MediaFacts {
@@ -77,27 +79,57 @@ impl MediaFacts {
 
 /// `MediaFacts::holds`, a day starting at midnight in `zone`.
 fn holds_in<Tz: TimeZone>(facts: &MediaFacts, prop: &Prop, now: i64, zone: &Tz) -> bool {
+    holds_with(facts, prop, now, Span::of(prop, zone))
+}
+
+/// `MediaFacts::holds`, with `span` what `prop` spans when it is `taken:` between days ([`Span::of`]).
+fn holds_with(facts: &MediaFacts, prop: &Prop, now: i64, span: Option<Span>) -> bool {
     let has = |text: Option<&str>, part: &str| text.is_some_and(|t| fold(t).contains(part));
     match prop {
         Prop::Width(range) => facts.width.is_some_and(|w| range.holds(w.into())),
         Prop::Height(range) => facts.height.is_some_and(|h| range.holds(h.into())),
         // A song of 187.4 seconds is 187 seconds long, as the search counts.
         Prop::Duration(range) => facts.duration.is_some_and(|d| range.holds(saturating_u64(d))),
-        Prop::Taken(taken) => facts.taken.is_some_and(|ms| taken_in(*taken, ms, now, zone)),
+        // In whole seconds, as the index counts a modified time's age.
+        Prop::Taken(Taken::Age(range)) => facts
+            .taken
+            .is_some_and(|ms| range.holds_age(age_secs(now, ms, TimeUnit::Millis))),
+        Prop::Taken(Taken::Days { .. }) => facts.taken.is_some_and(|ms| span.is_some_and(|span| span.holds(ms))),
         Prop::Camera(part) => has(facts.camera.as_deref(), part),
         Prop::Artist(part) => has(facts.artist.as_deref(), part),
         Prop::Album(part) => has(facts.album.as_deref(), part),
     }
 }
 
-/// Whether `ms` (since the epoch) falls in `taken` at `now`, a day starting at midnight in `zone`.
-fn taken_in<Tz: TimeZone>(taken: Taken, ms: i64, now: i64, zone: &Tz) -> bool {
-    match taken {
-        // In whole seconds, as the index counts a modified time's age.
-        Taken::Age(range) => range.holds_age(age_secs(now, ms, TimeUnit::Millis)),
-        Taken::Days { from, to } => {
-            from.is_none_or(|day| midnight(zone, day).is_some_and(|start| ms >= start))
-                && to.is_none_or(|day| midnight(zone, day).is_some_and(|end| ms < end))
+/// The times that `taken:` between days spans, found once for all the files it tests, as the start of each day is
+/// asked of the time zone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Span {
+    /// From the start of the first day, included, to the start of the day after the last, excluded, in ms since the
+    /// epoch. A side that is None is open.
+    Times { from: Option<i64>, to: Option<i64> },
+    /// A day that has no start in the zone, so no time is in the span.
+    Empty,
+}
+
+impl Span {
+    /// What `prop` spans, a day starting at midnight in `zone`. None when it isn't `taken:` between days.
+    fn of<Tz: TimeZone>(prop: &Prop, zone: &Tz) -> Option<Span> {
+        let Prop::Taken(Taken::Days { from, to }) = prop else {
+            return None;
+        };
+        let start = |day: Option<Day>| day.map(|day| midnight(zone, day).ok_or(())).transpose();
+        Some(match (start(*from), start(*to)) {
+            (Ok(from), Ok(to)) => Span::Times { from, to },
+            _ => Span::Empty,
+        })
+    }
+
+    /// Whether `ms` (since the epoch) is in the span.
+    fn holds(self, ms: i64) -> bool {
+        match self {
+            Span::Times { from, to } => from.is_none_or(|start| ms >= start) && to.is_none_or(|end| ms < end),
+            Span::Empty => false,
         }
     }
 }
@@ -150,16 +182,28 @@ impl NameTerm {
         glob.unwrap_or(NameTerm::Unusable)
     }
 
-    fn matches(&self, e: &FileEntry) -> bool {
-        // What was typed is text, so the path is matched as text.
-        let path = || fold(&into_text(e.path.as_path())).replace('/', "\\");
+    /// Whether `e` matches the term. `path` holds the entry's path as [`folded_path`] gives it, made the first time a
+    /// term asks for it.
+    fn matches(&self, e: &FileEntry, path: &OnceCell<String>) -> bool {
+        let folded = || path.get_or_init(|| folded_path(e)).as_str();
         match self {
             NameTerm::Name(part) => e.lower.contains(part.as_str()),
-            NameTerm::Path(part) => path().contains(part.as_str()),
+            NameTerm::Path(part) => folded().contains(part.as_str()),
             NameTerm::NameGlob(re) => re.is_match(&e.lower),
-            NameTerm::PathGlob(re) => re.is_match(&path()),
+            NameTerm::PathGlob(re) => re.is_match(folded()),
             NameTerm::Unusable => false,
         }
+    }
+}
+
+/// An entry's path as a path term matches it: folded, with `\` between its parts.
+fn folded_path(e: &FileEntry) -> String {
+    // What was typed is text, so the path is matched as text.
+    let path = fold(&into_text(e.path.as_path()));
+    if path.contains('/') {
+        path.replace('/', "\\")
+    } else {
+        path
     }
 }
 
@@ -198,6 +242,8 @@ pub fn matcher_marks<'a, 'f: 'a>(
     }
     let names: Vec<NameTerm> = names.iter().map(|t| NameTerm::new(t)).collect();
     let facts = facts.filter(|_| !filters.props().is_empty());
+    // Found once for all the entries, as the start of each day is asked of the time zone.
+    let spans: Vec<Option<Span>> = filters.props().iter().map(|prop| Span::of(prop, &Local)).collect();
     let marks = marks.filter(|_| !filters.marks().is_empty());
     let unmarked = Marks::default();
     Some(Box::new(move |e| {
@@ -208,10 +254,16 @@ pub fn matcher_marks<'a, 'f: 'a>(
             size: e.size,
             age_secs: age_secs(now, e.modified, TimeUnit::Millis),
         };
+        let path = OnceCell::new();
         filters.accepts(item)
-            && facts.is_none_or(|of| of(e).is_some_and(|said| filters.props().iter().all(|p| said.holds(p, now))))
+            && facts.is_none_or(|of| {
+                of(e).is_some_and(|said| {
+                    let mut props = filters.props().iter().zip(&spans);
+                    props.all(|(prop, &span)| holds_with(said, prop, now, span))
+                })
+            })
             && marks.is_none_or(|of| passes(filters.marks(), of(e).unwrap_or(&unmarked)))
-            && names.iter().all(|n| n.matches(e))
+            && names.iter().all(|n| n.matches(e, &path))
     }))
 }
 
