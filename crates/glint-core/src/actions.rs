@@ -227,20 +227,40 @@ pub fn destination(first: &Path, made: &Path, output: &Output) -> (PathBuf, OsSt
 ///
 /// When `folder` can't be created, no free name can be made in it, or `made` can be neither renamed nor copied there.
 pub fn place(made: &Path, folder: &Path, name: &OsStr) -> Result<PathBuf, PlaceError> {
+    place_with(made, folder, name, |from, to| fs::copy(from, to))
+}
+
+/// [`place`], with `copy` doing the fallback for a rename across drives.
+///
+/// # Errors
+///
+/// As [`place`].
+fn place_with(
+    made: &Path,
+    folder: &Path,
+    name: &OsStr,
+    copy: impl FnOnce(&Path, &Path) -> io::Result<u64>,
+) -> Result<PathBuf, PlaceError> {
     fs::create_dir_all(folder).map_err(|error| PlaceError::Folder {
         folder: folder.to_path_buf(),
         error,
     })?;
     // A file of the name, made new (so nothing's overwritten), that the rename then replaces.
     let to = fsx::create_numbered_in(folder, name, fsx::NewItem::File)?;
-    if let Err(e) = fs::rename(made, &to) {
+    if fs::rename(made, &to).is_err() {
         fsx::tidy(fs::remove_file(&to));
         // Another drive than the work folder's (it never is, but a link may say so): copy instead.
-        if fs::copy(made, &to).is_ok() {
-            fsx::tidy(fs::remove_file(made));
-            return Ok(to);
-        }
-        return Err(fsx::Error::File(e).into());
+        return match copy(made, &to) {
+            Ok(_) => {
+                fsx::tidy(fs::remove_file(made));
+                Ok(to)
+            }
+            Err(copy_error) => {
+                // A copy cut short leaves part of the file under the name meant for the whole one.
+                fsx::tidy(fs::remove_file(&to));
+                Err(fsx::Error::File(copy_error).into())
+            }
+        };
     }
     Ok(to)
 }
@@ -756,6 +776,24 @@ mod tests {
         assert_eq!(fs::read_to_string(&original).unwrap(), "new");
         assert_eq!(report.recycled.len(), 1);
         assert_eq!(report.made, [into_text(&original)]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_failed_copy_fallback_leaves_no_partial_file() {
+        let dir = std::env::temp_dir().join(format!("glint-actions-partial-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let folder = dir.join("out");
+        // No made file: the rename fails, and the copy fallback is the one that runs.
+        let placed = place_with(&dir.join("made.txt"), &folder, OsStr::new("x.txt"), |_, to| {
+            fs::write(to, "half")?;
+            Err(io::Error::other("no room"))
+        });
+        assert!(placed.is_err());
+        assert!(
+            !folder.join("x.txt").exists(),
+            "a copy cut short is not left under the name meant for the whole file"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
