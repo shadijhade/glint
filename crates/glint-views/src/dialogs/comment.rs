@@ -89,7 +89,7 @@ pub struct CommentDialog {
     model: Entity<CommentEdit>,
     comment: Entity<TextareaState>,
     title: SharedString,
-    /// What the box held when it was filled from the files: the box is untouched while it still holds this.
+    /// What the items' comments held when they were read: a box that still holds it has nothing to save.
     baseline: String,
     /// The box was filled from the files once; after that the person's typing is theirs.
     filled: bool,
@@ -133,7 +133,7 @@ impl CommentDialog {
         this
     }
 
-    /// Puts the comment the items share in the box once it is read.
+    /// Puts the comment the items share in the box once it is read, unless the person has typed already.
     fn fill(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let model = self.model.read(cx);
         if self.filled || *model.state() == State::Loading {
@@ -143,14 +143,16 @@ impl CommentDialog {
         self.several = model.differ;
         let (shared, differ) = (model.shared.clone(), model.differ);
         self.comment.update(cx, |comment, cx| {
-            if !shared.is_empty() {
-                comment.set_value(shared, window, cx);
+            if !shared.is_empty() && comment.value().is_empty() {
+                comment.set_value(shared.clone(), window, cx);
             }
             if differ {
                 comment.set_placeholder(t!("Several comments"), window, cx);
             }
         });
-        self.baseline = self.comment.read(cx).value().to_string();
+        // What the items hold, not what the box holds: a comment typed while the read ran still differs from it,
+        // so Save writes it instead of taking it for the read's answer.
+        self.baseline = shared;
     }
 
     /// The box, so [`open`] can start typing at once.
@@ -327,6 +329,8 @@ mod tests {
     struct Fake {
         comments: Vec<(String, Option<String>)>,
         read_fails: bool,
+        /// When set, `read_marks` waits for a message before answering.
+        hold: Mutex<Option<async_channel::Receiver<()>>>,
         /// What the failed read said, as text.
         read_failure: Mutex<Option<String>>,
         sets: Mutex<Vec<(Vec<String>, Change)>>,
@@ -340,6 +344,7 @@ mod tests {
                     .map(|(p, c)| ((*p).to_string(), c.map(String::from)))
                     .collect(),
                 read_fails,
+                hold: Mutex::new(None),
                 read_failure: Mutex::new(None),
                 sets: Mutex::new(Vec::new()),
             })
@@ -364,8 +369,12 @@ mod tests {
             if let (Some(error), Ok(mut said)) = (&failure, self.read_failure.lock()) {
                 *said = Some(error.to_string());
             }
+            let hold = self.hold.lock().ok().and_then(|mut hold| hold.take());
             let known = self.comments.clone();
             Box::pin(async move {
+                if let Some(hold) = hold {
+                    let _ = hold.recv().await;
+                }
                 if let Some(error) = failure {
                     return Err(error);
                 }
@@ -397,6 +406,19 @@ mod tests {
 
     /// A window with the dialog layer and the hub on `fake`, the dialog open on `paths` and read.
     fn opened(cx: &mut TestAppContext, fake: &Arc<Fake>, paths: &[&str]) -> (VisualTestContext, Entity<CommentDialog>) {
+        let (mut visual, view) = opened_reading(cx, fake, paths);
+        settle(&mut visual, |cx| {
+            view.read_with(cx, |view, cx| *view.model.read(cx).state() != State::Loading)
+        });
+        (visual, view)
+    }
+
+    /// [`opened`] without waiting for the read, for a test that types while it runs.
+    fn opened_reading(
+        cx: &mut TestAppContext,
+        fake: &Arc<Fake>,
+        paths: &[&str],
+    ) -> (VisualTestContext, Entity<CommentDialog>) {
         cx.update(testing::init);
         let backend: Arc<dyn Backend> = fake.clone();
         cx.update(|cx| tags::init_with(cx, backend));
@@ -410,9 +432,6 @@ mod tests {
             let comment = view.read(cx).input().clone();
             comment.update(cx, |comment, cx| comment.focus(window, cx));
             view
-        });
-        settle(&mut visual, |cx| {
-            view.read_with(cx, |view, cx| *view.model.read(cx).state() != State::Loading)
         });
         (visual, view)
     }
@@ -490,6 +509,49 @@ mod tests {
         let (mut visual, view) = opened(cx, &fake, &[A, B, C]);
         assert_eq!(text(&mut visual, &view), "same");
         assert!(has(&mut visual, "Comment of 3 items"));
+    }
+
+    /// Bug: the read's answer replaced what was typed while it ran, and the baseline became the typed
+    /// text, so Save wrote the read's comment over it or nothing at all.
+    #[gpui_kit::test]
+    fn a_comment_typed_while_the_read_runs_is_kept_and_saved(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let fake = Fake::new(&[(A, Some("old"))], false);
+        let (release, held) = async_channel::unbounded();
+        *fake.hold.lock().unwrap() = Some(held);
+        let (mut visual, view) = opened_reading(cx, &fake, &[A]);
+        type_text(&mut visual, "mine");
+        assert_eq!(text(&mut visual, &view), "mine");
+        release.try_send(()).unwrap();
+        settle(&mut visual, |cx| {
+            view.read_with(cx, |view, cx| *view.model.read(cx).state() != State::Loading)
+        });
+        assert_eq!(
+            text(&mut visual, &view),
+            "mine",
+            "the read must not replace what was typed"
+        );
+        press(&mut visual, "ctrl-enter");
+        settle(&mut visual, |_| !fake.asked().is_empty());
+        assert_eq!(fake.asked(), [(strings(&[A]), Change::Comment(Some("mine".into())))]);
+    }
+
+    /// Bug: with no comment to fill, the baseline became what was typed, so Save closed and wrote nothing.
+    #[gpui_kit::test]
+    fn a_comment_typed_while_a_read_with_nothing_answers_is_still_saved(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let fake = Fake::new(&[(A, None)], false);
+        let (release, held) = async_channel::unbounded();
+        *fake.hold.lock().unwrap() = Some(held);
+        let (mut visual, view) = opened_reading(cx, &fake, &[A]);
+        type_text(&mut visual, "mine");
+        release.try_send(()).unwrap();
+        settle(&mut visual, |cx| {
+            view.read_with(cx, |view, cx| *view.model.read(cx).state() != State::Loading)
+        });
+        press(&mut visual, "ctrl-enter");
+        settle(&mut visual, |_| !fake.asked().is_empty());
+        assert_eq!(fake.asked(), [(strings(&[A]), Change::Comment(Some("mine".into())))]);
     }
 
     #[gpui_kit::test]
