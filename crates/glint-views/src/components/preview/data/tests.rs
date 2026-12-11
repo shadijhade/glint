@@ -544,7 +544,7 @@ fn a_filter_without_jaq_offers_to_install_it_and_runs_again_once_it_is_there(cx:
     });
     // The previewer makes the tree, as it does in the app.
     let (mut visual, preview) = testing::open_window(cx, move |window, cx| {
-        cx.new(|cx| DataPreview::with_source("C:\\data\\a.json".into(), source, window, cx))
+        cx.new(|cx| DataPreview::with_source(&entry_of("C:\\data\\a.json"), source, window, cx))
     });
     let view = preview.read_with(&visual, |preview, _| match &preview.shown {
         Shown::Tree(tree) => tree.clone(),
@@ -603,7 +603,7 @@ fn the_table_shows_its_rows_and_filters_them(cx: &mut TestAppContext) {
     let (source, _, _) = fake(Ok(vec![]), Ok(table));
     cx.update(testing::init);
     let (mut visual, view) = testing::open_window(cx, move |window, cx| {
-        cx.new(|cx| TableViewer::with_source("C:\\data\\sheet.csv".into(), source, window, cx))
+        cx.new(|cx| TableViewer::with_source(&entry_of("C:\\data\\sheet.csv"), source, window, cx))
     });
     settle(&mut visual, |cx| {
         view.read_with(cx, |v, _| matches!(v.load, TableLoad::Ready { .. }))
@@ -639,7 +639,7 @@ fn the_table_header_trades_the_filter_for_the_text_and_back(cx: &mut TestAppCont
     let (source, _, _) = fake(Ok(vec![]), Ok(table_of(&[("name", ColumnKind::Text)], &[&["alpha"]])));
     cx.update(testing::init);
     let (mut visual, view) = testing::open_window(cx, move |window, cx| {
-        cx.new(|cx| TableViewer::with_source("C:\\data\\sheet.csv".into(), source, window, cx))
+        cx.new(|cx| TableViewer::with_source(&entry_of("C:\\data\\sheet.csv"), source, window, cx))
     });
     settle(&mut visual, |cx| {
         view.read_with(cx, |v, _| matches!(v.load, TableLoad::Ready { .. }))
@@ -672,7 +672,7 @@ fn a_long_table_only_draws_its_visible_rows_and_says_it_is_a_sample(cx: &mut Tes
     let (source, _, _) = fake(Ok(vec![]), Ok(table));
     cx.update(testing::init);
     let (mut visual, view) = testing::open_window(cx, move |window, cx| {
-        cx.new(|cx| TableViewer::with_source("C:\\data\\big.csv".into(), source, window, cx))
+        cx.new(|cx| TableViewer::with_source(&entry_of("C:\\data\\big.csv"), source, window, cx))
     });
     settle(&mut visual, |cx| {
         view.read_with(cx, |v, _| matches!(v.load, TableLoad::Ready { .. }))
@@ -703,7 +703,7 @@ fn the_previewer_picks_a_tree_a_table_or_neither(cx: &mut TestAppContext) {
     let (mut visual, neither) = {
         let source = source.clone();
         testing::open_window(cx, move |window, cx| {
-            cx.new(|cx| DataPreview::with_source("C:\\data\\c.txt".into(), source, window, cx))
+            cx.new(|cx| DataPreview::with_source(&entry_of("C:\\data\\c.txt"), source, window, cx))
         })
     };
     assert!(neither.read_with(&visual, |v, _| matches!(v.shown, Shown::Neither)));
@@ -713,7 +713,7 @@ fn the_previewer_picks_a_tree_a_table_or_neither(cx: &mut TestAppContext) {
     ));
     let mut made = |path: &str| {
         let (path, source) = (path.to_string(), source.clone());
-        visual.update(|window, cx| cx.new(|cx| DataPreview::with_source(path, source, window, cx)))
+        visual.update(|window, cx| cx.new(|cx| DataPreview::with_source(&entry_of(&path), source, window, cx)))
     };
     let (tree, table) = (made("C:\\data\\a.json"), made("C:\\data\\b.csv"));
     assert!(tree.read_with(&visual, |v, _| matches!(v.shown, Shown::Tree(_))));

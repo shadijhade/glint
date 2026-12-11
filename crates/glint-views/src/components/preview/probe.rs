@@ -119,7 +119,7 @@ impl TextProbe {
             Ok(Probe { empty: true, .. }) => Probed::Empty,
             Ok(_) => match kind {
                 As::Text => {
-                    let text = cx.new(|cx| TextPreview::new(path, window, cx));
+                    let text = cx.new(|cx| TextPreview::new(&entry, window, cx));
                     self.inner.hold(cx.observe(&text, |_, _, cx| cx.notify()));
                     Probed::Text(text.into())
                 }

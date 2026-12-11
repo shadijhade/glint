@@ -10,7 +10,9 @@ use crate::kit::prelude::*;
 use crate::theme::Tailwind;
 use crate::{actions, t, theme};
 use glint_core::data_lens::TablePreview;
+use glint_model::entries::FileEntry;
 use glint_model::format::plural;
+use glint_model::paths::into_text;
 use gpui_kit::Task;
 use std::sync::Arc;
 use std::time::Instant;
@@ -27,6 +29,8 @@ pub(super) enum TableLoad {
 
 /// A table's rows, filtered and sorted by a click on a column, with the file's text on offer.
 pub struct TableViewer {
+    /// The file as its listing has it, for the text view (`raw`).
+    entry: FileEntry,
     path: String,
     source: DataSource,
     pub(super) load: TableLoad,
@@ -41,8 +45,8 @@ pub struct TableViewer {
 }
 
 impl TableViewer {
-    /// The table of the delimited file at `path`, read through `source` (tests pass fakes).
-    pub fn with_source(path: String, source: DataSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// The table of `entry`'s delimited file, read through `source` (tests pass fakes).
+    pub fn with_source(entry: &FileEntry, source: DataSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let filter = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Filter rows…")));
         let events = cx.subscribe(&filter, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
@@ -50,7 +54,9 @@ impl TableViewer {
             }
         });
         let mut this = Self {
-            path,
+            entry: entry.clone(),
+            // The previews read the file through glint-core, which takes paths as text.
+            path: into_text(entry.path.clone()),
             source,
             load: TableLoad::Waiting,
             filter,
@@ -138,8 +144,8 @@ impl TableViewer {
     pub fn toggle_raw(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.showing_raw = !self.showing_raw;
         if self.showing_raw && self.raw.is_none() {
-            let path = self.path.clone();
-            self.raw = Some(cx.new(|cx| TextPreview::new(path, window, cx)));
+            let entry = self.entry.clone();
+            self.raw = Some(cx.new(|cx| TextPreview::new(&entry, window, cx)));
         }
         cx.notify();
     }

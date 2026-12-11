@@ -1,6 +1,7 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::*;
 use crate::testing::{self, Host, has, read_of};
+use glint_model::entries::attr;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::fmt::Write as _;
@@ -52,19 +53,37 @@ fn held(source: TextSource<glint_core::fsx::Error>) -> (TextSource<glint_core::f
     (held, release)
 }
 
-/// Opens a previewer for `path` reading through `source`, in a window of its own.
+/// Opens a previewer for the file at `path` on disk, reading through `source`, in a window of its own.
 fn preview(
     cx: &mut TestAppContext,
     path: &str,
     source: TextSource<glint_core::fsx::Error>,
 ) -> (Entity<TextPreview>, VisualTestContext) {
+    preview_of(cx, entry_of(path), source)
+}
+
+/// [`preview`] for an entry as its listing has it.
+fn preview_of(
+    cx: &mut TestAppContext,
+    entry: FileEntry,
+    source: TextSource<glint_core::fsx::Error>,
+) -> (Entity<TextPreview>, VisualTestContext) {
     cx.update(testing::init);
-    let path = path.to_string();
     let (visual, view) = testing::open_window(cx, move |window, cx| {
-        cx.new(|cx| TextPreview::with_source(path, source, window, cx))
+        cx.new(|cx| TextPreview::with_source(&entry, source, window, cx))
     });
     (view, visual)
 }
+
+/// The listing's entry for the file at `path` with `attrs` set: in an archive, the Recycle Bin or a closed folder.
+fn marked(path: &str, attrs: u32) -> FileEntry {
+    let mut entry = entry_of(path);
+    entry.attrs |= attrs;
+    entry
+}
+
+/// Where the Recycle Bin keeps a recycled file, as core lists it.
+const RECYCLED: &str = r"C:\$Recycle.Bin\S-1-5-21-1-2-3-1001\$R8K2J1Q.txt";
 
 fn settle(cx: &mut VisualTestContext, done: impl FnMut(&mut VisualTestContext) -> bool) {
     testing::settle(cx, "the text", done);
@@ -361,7 +380,9 @@ fn the_real_core_reads_a_file_from_disk(cx: &mut TestAppContext) {
     let (mut visual, view) = {
         cx.update(testing::init);
         let path = file.to_string_lossy().into_owned();
-        testing::open_window(cx, move |window, cx| cx.new(|cx| TextPreview::new(path, window, cx)))
+        testing::open_window(cx, move |window, cx| {
+            cx.new(|cx| TextPreview::new(&entry_of(&path), window, cx))
+        })
     };
     settle(&mut visual, |cx| {
         view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
@@ -374,16 +395,24 @@ fn the_real_core_reads_a_file_from_disk(cx: &mut TestAppContext) {
 }
 
 #[test]
-fn convert_to_utf8_is_for_files_on_this_pc_that_are_not_utf8() {
+fn convert_to_utf8_is_for_files_on_disk_that_are_not_utf8() {
     // Read as an old encoding, on disk: offered.
-    assert!(can_convert_to_utf8("C:\\old\\a.txt", Some("windows-1256")));
-    assert!(can_convert_to_utf8("C:\\old\\a.txt", Some("UTF-16LE")));
+    let on_disk = entry_of("C:\\old\\a.txt");
+    assert!(can_convert_to_utf8(&on_disk, Some("windows-1256")));
+    assert!(can_convert_to_utf8(&on_disk, Some("UTF-16LE")));
     // Plain UTF-8 (no encoding noted, or named as such in any case): nothing to convert.
-    assert!(!can_convert_to_utf8("C:\\old\\a.txt", None));
-    assert!(!can_convert_to_utf8("C:\\old\\a.txt", Some("UTF-8")));
-    assert!(!can_convert_to_utf8("C:\\old\\a.txt", Some("utf-8")));
-    // Inside an archive: read, never rewritten.
-    assert!(!can_convert_to_utf8("C:\\old\\bundle.zip\\a.txt", Some("windows-1256")));
+    assert!(!can_convert_to_utf8(&on_disk, None));
+    assert!(!can_convert_to_utf8(&on_disk, Some("UTF-8")));
+    assert!(!can_convert_to_utf8(&on_disk, Some("utf-8")));
+    // In an archive, the Recycle Bin or a closed folder: read, never rewritten where it is.
+    let inside = marked("C:\\old\\bundle.zip\\a.txt", attr::IN_ARCHIVE);
+    assert!(!can_convert_to_utf8(&inside, Some("windows-1256")));
+    assert!(!can_convert_to_utf8(
+        &marked(RECYCLED, attr::RECYCLED),
+        Some("windows-1256")
+    ));
+    let closed = marked("C:\\Users\\Other\\a.txt", attr::CLOSED);
+    assert!(!can_convert_to_utf8(&closed, Some("windows-1256")));
 }
 
 /// A conversion that answers `report` and remembers what it was asked (the files, the encoding).
@@ -474,16 +503,19 @@ fn the_encoding_menu_offers_convert_only_for_a_file_that_is_not_utf8(cx: &mut Te
     assert!(has_heading(&view, &visual, "Read as"));
     assert!(!has(&mut visual, "Convert to UTF-8"));
 
-    // A file in an archive is read, never rewritten.
-    let (source, _) = fake(Ok(old_arabic_read()));
-    let (view, mut visual) = preview(cx, "C:\\old\\bundle.zip\\a.txt", source);
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
-    });
-    visual.update(|window, cx| view.update(cx, |v, cx| v.open_encoding_menu(point(px(10.), px(10.)), window, cx)));
-    visual.run_until_parked();
-    assert!(has_heading(&view, &visual, "Read as"));
-    assert!(!has(&mut visual, "Convert to UTF-8"));
+    // A file in an archive or the Recycle Bin is read, never rewritten.
+    let inside = marked("C:\\old\\bundle.zip\\a.txt", attr::IN_ARCHIVE);
+    for entry in [inside, marked(RECYCLED, attr::RECYCLED)] {
+        let (source, _) = fake(Ok(old_arabic_read()));
+        let (view, mut visual) = preview_of(cx, entry, source);
+        settle(&mut visual, |cx| {
+            view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
+        });
+        visual.update(|window, cx| view.update(cx, |v, cx| v.open_encoding_menu(point(px(10.), px(10.)), window, cx)));
+        visual.run_until_parked();
+        assert!(has_heading(&view, &visual, "Read as"));
+        assert!(!has(&mut visual, "Convert to UTF-8"));
+    }
 }
 
 #[gpui_kit::test]

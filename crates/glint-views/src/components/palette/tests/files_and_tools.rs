@@ -7,6 +7,7 @@ use crate::components::menus::{CompressFormat, MenuEvent};
 use crate::explorer::JobKind;
 use crate::explorer::fake::{file, folder};
 use glint_core::openers::Opener;
+use glint_model::entries::attr;
 use glint_model::location::Location;
 use glint_model::paths::into_text;
 use glint_model::store::SavedSearch;
@@ -352,14 +353,20 @@ fn converting_to_utf8_is_offered_for_a_selection_of_text_files_only() {
         let commands = actions(&with_selected(names));
         assert!(find(&commands, "to-utf8").is_none(), "{names:?}");
     }
-    // A file inside an archive is not rewritten.
-    let mut inside = with_selected(&[]);
-    let mut entry = file(r"C:\work\bundle.zip", "a.txt", 10, 0);
-    entry.attrs |= glint_model::entries::attr::IN_ARCHIVE;
-    inside.selected = vec![entry.path.clone()];
-    inside.chosen_entries = vec![entry];
-    inside.selection.chosen = true;
-    assert!(find(&actions(&inside), "to-utf8").is_none());
+    // A file in an archive, the Recycle Bin or a closed folder is not rewritten where it is.
+    for (folder, name, mark) in [
+        (r"C:\work\bundle.zip", "a.txt", attr::IN_ARCHIVE),
+        (r"C:\$Recycle.Bin\S-1-5-21-1-2-3-1001", "$R8K2J1Q.txt", attr::RECYCLED),
+        (r"C:\Users\Other", "a.txt", attr::CLOSED),
+    ] {
+        let mut chosen = with_selected(&[]);
+        let mut entry = file(folder, name, 10, 0);
+        entry.attrs |= mark;
+        chosen.selected = vec![entry.path.clone()];
+        chosen.chosen_entries = vec![entry];
+        chosen.selection.chosen = true;
+        assert!(find(&actions(&chosen), "to-utf8").is_none(), "{folder}");
+    }
 }
 
 #[test]

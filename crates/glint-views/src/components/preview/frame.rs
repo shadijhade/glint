@@ -369,7 +369,7 @@ impl EntryView {
                 self.body_watch.hold(cx.observe(&view, |_, _, cx| cx.notify()));
                 view.into()
             }
-            Body::Data => cx.new(|cx| DataPreview::new(path, window, cx)).into(),
+            Body::Data => cx.new(|cx| DataPreview::new(&entry, window, cx)).into(),
             Body::Hex => cx.new(|cx| HexPreview::new(path, window, cx)).into(),
             Body::Sheet => cx.new(|cx| SheetPreview::new(path, window, cx)).into(),
             Body::Player(kind) => cx.new(|cx| PlayerView::new(entry.clone(), kind, window, cx)).into(),

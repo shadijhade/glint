@@ -16,8 +16,10 @@ use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{clipboard, t, theme};
 use glint_model::cut::Cut;
+use glint_model::entries::FileEntry;
 use glint_model::file_types::{DataFormat, data_format};
 use glint_model::json_tree::{JsonValue, PAGE, initially_open};
+use glint_model::paths::into_text;
 use gpui_kit::{ScrollStrategy, Task, UniformListScrollHandle};
 use rows::{Body, Row, build_rows, pretty_json, value_at, walk_open};
 use std::collections::HashMap;
@@ -431,20 +433,22 @@ pub struct DataPreview {
 }
 
 impl DataPreview {
-    /// The previewer for the file at `path`. Reading happens in the background; the view shows its loading state
-    /// until then.
-    pub fn new(path: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::with_source(path, core_data_source(), window, cx)
+    /// The previewer for `entry`'s file. Reading happens in the background; the view shows its loading state until
+    /// then.
+    pub fn new(entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::with_source(entry, core_data_source(), window, cx)
     }
 
     /// [`DataPreview::new`] reading through `source` (tests pass fakes).
-    pub fn with_source(path: String, source: DataSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn with_source(entry: &FileEntry, source: DataSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // The previews read the file through glint-core, which takes paths as text.
+        let path = into_text(entry.path.clone());
         let file = path.clone();
         let shown = match data_kind(&path) {
             Some(DataKind::Tree(format)) => {
                 Shown::Tree(cx.new(|cx| DataTree::with_source(file, format, source, window, cx)))
             }
-            Some(DataKind::Table) => Shown::Table(cx.new(|cx| TableViewer::with_source(file, source, window, cx))),
+            Some(DataKind::Table) => Shown::Table(cx.new(|cx| TableViewer::with_source(entry, source, window, cx))),
             None => Shown::Neither,
         };
         Self { path, shown }

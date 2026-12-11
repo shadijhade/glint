@@ -6,6 +6,7 @@
 use super::hex::HexPreview;
 use super::more::{self, OpenMore};
 use super::on_core::{self, TaskError};
+use crate::components::menus::kinds::on_disk;
 use crate::components::menus::{Entry, Node};
 use crate::dialogs::action_run::{self, CoreError, Fut};
 use crate::explorer::UndoWhat;
@@ -16,7 +17,9 @@ use crate::theme::Tailwind;
 use crate::{actions, clipboard, core_bridge, i18n, state, t, theme};
 use glint_core::actions::{Output, Report};
 use glint_core::fsx::TextPreview as TextRead;
+use glint_model::entries::FileEntry;
 use glint_model::format::plural;
+use glint_model::paths::into_text;
 use gpui_kit::Task;
 use std::future::Future;
 use std::path::PathBuf;
@@ -178,7 +181,7 @@ pub(super) fn name_of(path: &str) -> SharedString {
 }
 
 /// The listing's entry for a path we only know the name of, for the kind of file it is.
-pub(super) fn entry_of(path: &str) -> glint_model::entries::FileEntry {
+pub(super) fn entry_of(path: &str) -> FileEntry {
     glint_model::entries::with_details(
         glint_model::entries::RawEntry {
             name: glint_model::paths::base_name(path).into(),
@@ -356,16 +359,11 @@ fn converter(cx: &App) -> Convert {
     }
 }
 
-/// Whether the encoding menu offers Convert to UTF-8 for the file at `path`, read as `encoding` (None: plain
-/// UTF-8): a file on this PC (not in an archive, the Recycle Bin, a connection or a closed folder) that isn't
-/// UTF-8 already.
+/// Whether the encoding menu offers Convert to UTF-8 for `entry`, read as `encoding` (None for plain UTF-8). It does
+/// for a file on disk, not in an archive, the Recycle Bin or a closed folder, that isn't UTF-8 already.
 #[must_use]
-pub fn can_convert_to_utf8(path: &str, encoding: Option<&str>) -> bool {
-    let entry = entry_of(path);
-    let local = !is_archived_path(path)
-        && !glint_model::entries::is_recycled(&entry)
-        && !glint_model::entries::is_closed(&entry);
-    local && encoding.is_some_and(|label| !label.eq_ignore_ascii_case("utf-8"))
+pub fn can_convert_to_utf8(entry: &FileEntry, encoding: Option<&str>) -> bool {
+    !entry.dir && on_disk(entry) && encoding.is_some_and(|label| !label.eq_ignore_ascii_case("utf-8"))
 }
 
 /// Convert to UTF-8: `paths` rewritten as UTF-8, read as `encoding` (None: as detected), the originals recycled. A
@@ -452,6 +450,8 @@ struct Shown {
 
 /// Text and code, highlighted with the kit's Editor (read-only).
 pub struct TextPreview {
+    /// The file as its listing has it, whose attributes say whether it can be rewritten where it is.
+    entry: FileEntry,
     path: String,
     source: TextSource<TextError>,
     state: Load,
@@ -473,15 +473,15 @@ pub struct TextPreview {
 }
 
 impl TextPreview {
-    /// The previewer for the file at `path`. Reading happens in the background; the view shows its loading state
-    /// until then.
-    pub fn new(path: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::with_source(path, core_text_source(), window, cx)
+    /// The previewer for `entry`'s file. Reading happens in the background; the view shows its loading state until
+    /// then.
+    pub fn new(entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::with_source(entry, core_text_source(), window, cx)
     }
 
     /// [`TextPreview::new`] reading through `source` (tests pass fakes).
     pub fn with_source<E: Into<TextError> + Send + 'static>(
-        path: String,
+        entry: &FileEntry,
         source: TextSource<E>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -489,7 +489,9 @@ impl TextPreview {
         let settings = cx.observe_global_in::<state::UiState>(window, TextPreview::apply_settings);
         let spot = cx.observe_global::<super::Spot>(TextPreview::show_spot);
         let mut this = Self {
-            path,
+            entry: entry.clone(),
+            // The previews read the file through glint-core, which takes paths as text.
+            path: into_text(entry.path.clone()),
             source: typed_source(source),
             state: Load::Waiting,
             started: Instant::now(),
@@ -721,7 +723,7 @@ impl TextPreview {
         };
         let current = shown.encoding.clone().unwrap_or_default();
         let mut nodes = Vec::new();
-        if can_convert_to_utf8(&self.path, shown.encoding.as_deref()) {
+        if can_convert_to_utf8(&self.entry, shown.encoding.as_deref()) {
             nodes.push(Node::Item(Entry::pick(
                 t!("Convert to UTF-8"),
                 IconName::FileCheck,

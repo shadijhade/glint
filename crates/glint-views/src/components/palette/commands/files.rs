@@ -3,7 +3,7 @@
 use super::groups::{Place, menu};
 use super::{ActionMaker, Command, Inputs, Kind, Run, describe_keys, shortcut_of};
 use crate::actions;
-use crate::components::menus::kinds::is_marks_file;
+use crate::components::menus::kinds::{is_marks_file, on_disk};
 use crate::components::menus::{CompressFormat, MenuEvent};
 use crate::explorer::JobKind;
 use crate::kit::prelude::*;
@@ -12,13 +12,13 @@ use glint_model::entries::{FileEntry, is_archive_file, is_archived};
 use glint_model::file_types::PreviewKind;
 use glint_model::paths::into_text;
 
-/// Whether "Convert the selected text files to UTF-8" is offered: a selection of text files, none a folder or inside an
-/// archive.
+/// Whether "Convert the selected text files to UTF-8" is offered. It is for a selection of text files on disk, none a
+/// folder, nor in an archive, the Recycle Bin or a closed folder, which can't be rewritten where they are.
 pub(super) fn converts_to_utf8(entries: &[FileEntry]) -> bool {
     !entries.is_empty()
-        && entries.iter().all(|e| {
-            !e.dir && !is_archived(e) && glint_model::file_types::kind_of(e).preview == Some(PreviewKind::Text)
-        })
+        && entries
+            .iter()
+            .all(|e| !e.dir && on_disk(e) && glint_model::file_types::kind_of(e).preview == Some(PreviewKind::Text))
 }
 
 /// The paths of `entries` as text, which the commands' events carry.
