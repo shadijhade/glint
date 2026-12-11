@@ -309,12 +309,17 @@ pub fn fuzzy_indices(query: &str, text: &str, tight: bool) -> Option<Vec<usize>>
         next = folded.index_of(head, start + 1);
     }
     let best = best?;
-    Some(
-        best.found
-            .iter()
-            .filter_map(|&i| folded.from.get(i).and_then(|&o| folded.bytes.get(o)).copied())
-            .collect(),
-    )
+    // A lowercase form of two characters (İ is i and a combining dot) maps both back to the one
+    // character they came from: the highlight is that character once.
+    let mut out = Vec::with_capacity(best.found.len());
+    for &i in &best.found {
+        if let Some(&byte) = folded.from.get(i).and_then(|&o| folded.bytes.get(o))
+            && out.last() != Some(&byte)
+        {
+            out.push(byte);
+        }
+    }
+    Some(out)
 }
 
 /// How many edits a word may differ by in a close match. One edit from 4 letters and two from 8. A shorter word,
@@ -646,6 +651,12 @@ mod tests {
         assert_eq!(picked, vec!['x', 'd']);
         // Arabic letters are two bytes each.
         assert_eq!(fuzzy_indices("من", "ملف من", false).map(|v| v.len()), Some(2));
+    }
+
+    #[test]
+    fn a_letter_whose_lowercase_is_two_characters_is_marked_once() {
+        // İ lowercases to i and a combining dot, both from the same character.
+        assert_eq!(fuzzy_indices("i\u{307}", "İstanbul", false), Some(vec![0]));
     }
 
     #[test]
