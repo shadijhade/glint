@@ -239,3 +239,14 @@ fn toggle_sizes(e: &mut Explorer, cx: &mut Context<Explorer>) {
         e.calc_sizes(cx);
     }
 }
+
+/// The Recycle Bin's rows among `paths`: a set, since restoring or purging thousands of a big bin's items
+/// compared every row with each.
+fn recycled_rows(tab: &explorer::Tab, paths: &[PathBuf]) -> Vec<FileEntry> {
+    let wanted: std::collections::HashSet<&std::ffi::OsStr> = paths.iter().map(|path| path.as_os_str()).collect();
+    tab.rows
+        .iter()
+        .filter(|entry| wanted.contains(entry.path.as_os_str()))
+        .cloned()
+        .collect()
+}

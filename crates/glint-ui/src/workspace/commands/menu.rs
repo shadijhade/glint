@@ -11,8 +11,6 @@ use crate::platform::{haptics, pickers};
 use crate::workspace::Workspace;
 use crate::{clipboard, core_bridge, dialogs, explorer, state, t};
 use glint_model::location::Location;
-use std::collections::HashSet;
-use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 impl Workspace {
@@ -34,17 +32,9 @@ impl Workspace {
 
     /// Restores the items at `paths` from the Recycle Bin shown in the active tab.
     fn restore_paths(e: &mut Explorer, paths: &[PathBuf], cx: &mut Context<Explorer>) {
-        let entries: Vec<_> = e
+        let entries = e
             .active_tab()
-            .map(|tab| {
-                // A set: restoring or purging thousands of a big bin's items compared every row with each.
-                let wanted: HashSet<&OsStr> = paths.iter().map(|path| path.as_os_str()).collect();
-                tab.rows
-                    .iter()
-                    .filter(|entry| wanted.contains(entry.path.as_os_str()))
-                    .cloned()
-                    .collect()
-            })
+            .map(|tab| super::recycled_rows(tab, paths))
             .unwrap_or_default();
         Explorer::restore_recycled(&entries, cx).detach();
     }

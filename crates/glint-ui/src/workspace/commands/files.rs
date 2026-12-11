@@ -8,8 +8,6 @@ use crate::workspace::Workspace;
 use crate::{clipboard, dialogs, explorer, t};
 use glint_model::format::plural;
 use glint_model::paths::into_text;
-use std::collections::HashSet;
-use std::ffi::OsStr;
 use std::path::PathBuf;
 
 /// Where Delete sends the selection.
@@ -106,17 +104,9 @@ impl Workspace {
         let next = Self::after_deleting(cx);
         Self::explorer(cx, |e, cx| {
             if e.active_tab().is_some_and(Tab::is_recycle_bin) {
-                let entries: Vec<_> = e
+                let entries = e
                     .active_tab()
-                    .map(|tab| {
-                        // A set: restoring or purging thousands of a big bin's items compared every row with each.
-                        let wanted: HashSet<&OsStr> = paths.iter().map(|path| path.as_os_str()).collect();
-                        tab.rows
-                            .iter()
-                            .filter(|entry| wanted.contains(entry.path.as_os_str()))
-                            .cloned()
-                            .collect()
-                    })
+                    .map(|tab| super::recycled_rows(tab, &paths))
                     .unwrap_or_default();
                 e.purge_recycled(&entries, next.as_deref(), cx);
             } else {
