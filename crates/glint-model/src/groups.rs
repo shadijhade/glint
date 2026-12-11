@@ -422,12 +422,14 @@ fn ungrouped_order<E: std::borrow::Borrow<FileEntry>>(rows: &[E], size_of: Optio
 
 /// A file's group by its type, through the labels already made.
 fn type_group<'a>(entry: &'a FileEntry, labels: &mut GroupLabels<'a>) -> Group {
+    // Without an extension the label depends on the whole name (".env", "LICENSE"), so the name is the key.
     let ext = entry.ext();
-    let label = if let Some(cached) = labels.types.get(ext) {
+    let key = if ext.is_empty() { entry.lower.as_str() } else { ext };
+    let label = if let Some(cached) = labels.types.get(key) {
         cached.clone()
     } else {
         let made: Cow<'static, str> = Cow::Owned(type_label(entry));
-        labels.types.insert(ext, made.clone());
+        labels.types.insert(key, made.clone());
         made
     };
     Group { rank: 0, label }
