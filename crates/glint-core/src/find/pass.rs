@@ -231,7 +231,7 @@ impl Pass<'_> {
                 max_results: left,
                 ..options
             };
-            limited |= search_fd(slot, &fd_roots, &fd_query, &options, out)?;
+            limited |= search_fd(slot, &fd_roots, &fd_query, &options, stop, out)?;
         } else if !fd_roots.is_empty() {
             limited = true;
         }

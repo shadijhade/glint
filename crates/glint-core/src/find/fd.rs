@@ -7,7 +7,8 @@ use glint_model::marks::Wanted;
 use glint_query::{Kind, Query, parse, without_marks};
 use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
-use std::process::Stdio;
+use std::process::{Child, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// fd arguments for a query: every term must match the file name (like Everything), case-insensitively.
 /// Terms with * or ? are globs over the whole name; the rest match anywhere in it. `None` when no item can pass
@@ -129,6 +130,7 @@ pub(super) fn search_fd(
     roots: &[String],
     query: &str,
     options: &FindOptions,
+    stop: &AtomicBool,
     out: &mut Out<'_>,
 ) -> Result<bool, Error> {
     let Some(args) = fd_args(query, roots, options)? else {
@@ -142,11 +144,29 @@ pub(super) fn search_fd(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = proc::spawn_tool(&mut command).map_err(Error::StartFd)?;
+    let child = proc::spawn_tool(&mut command).map_err(Error::StartFd)?;
+    read_fd(slot, child, stop, options, out)
+}
+
+/// Registers fd in the run's slot and reads what it finds. A run stopped before fd starts, or while it prints,
+/// reads nothing more.
+///
+/// # Errors
+///
+/// When fd's output or errors can't be taken, or fd failed and said why.
+fn read_fd(
+    slot: &Slot,
+    mut child: Child,
+    stop: &AtomicBool,
+    options: &FindOptions,
+    out: &mut Out<'_>,
+) -> Result<bool, Error> {
     let stdout = child.stdout.take().ok_or(Error::NoOutput)?;
     let mut stderr = child.stderr.take().ok_or(Error::NoErrors)?;
-    let pid = slot.replace(child);
-
+    // The stop may have come between the check before this and now: then the child is stopped instead of kept.
+    let Some(pid) = slot.replace_if(child, || !stop.load(Ordering::SeqCst)) else {
+        return Ok(false);
+    };
     let stderr_reader = crate::named_thread("fd-stderr", move || {
         let mut text = String::new();
         crate::fsx::unreported(stderr.read_to_string(&mut text), crate::fsx::Unreported::ChildMessages);
@@ -154,6 +174,9 @@ pub(super) fn search_fd(
     });
     let before = out.count;
     for line in BufReader::new(stdout).lines() {
+        if stop.load(Ordering::SeqCst) {
+            break;
+        }
         let Ok(line) = line else { break };
         // fd marks folders with a trailing separator.
         let dir = line.ends_with(['\\', '/']);
@@ -170,4 +193,44 @@ pub(super) fn search_fd(
         return Err(Error::Fd(errors.trim().to_string()));
     }
     Ok(options.max_results.is_some_and(|max| max > 0 && found >= max))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::find::FindEvent;
+    use crate::host::ipc::Channel;
+    use std::process::Command;
+
+    fn options() -> FindOptions {
+        FindOptions {
+            hidden: false,
+            respect_ignore: false,
+            exclude: Vec::new(),
+            max_results: None,
+            index: crate::find::IndexOptions::default(),
+        }
+    }
+
+    #[test]
+    fn a_run_stopped_before_fd_starts_starts_nothing() {
+        let channel: Channel<FindEvent> = Channel::new(|_| Ok(()));
+        let mut out = Out::new(&channel, None);
+        let slot = Slot::default();
+        let stop = AtomicBool::new(true);
+        let child = Command::new("ping")
+            .args(["-n", "10", "127.0.0.1"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let started = std::time::Instant::now();
+        read_fd(&slot, child, &stop, &options(), &mut out).unwrap();
+        assert_eq!(out.count, 0, "a stopped run reads nothing");
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(3),
+            "a stopped run waits for nothing: took {:?}",
+            started.elapsed()
+        );
+    }
 }
