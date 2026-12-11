@@ -944,17 +944,13 @@ impl SettingsView {
                 cx,
             ),
             setting_row(
-                if searches == 1 {
-                    t!(
-                        "{n} search in the history",
-                        n = glint_model::format::format_count(searches)
-                    )
-                } else {
-                    t!(
-                        "{n} searches in the history",
-                        n = glint_model::format::format_count(searches)
-                    )
-                },
+                glint_model::format::plural_sentence(
+                    searches,
+                    "{n} search in the history",
+                    "{n} searches in the history",
+                    &[],
+                )
+                .into(),
                 None,
                 vec![
                     widgets::button("history-clear", t!("Clear history"), None)

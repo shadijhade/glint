@@ -10,7 +10,7 @@ use crate::persistence::{
 };
 use crate::platform::pickers;
 use crate::{core_bridge, t, theme};
-use glint_model::format::{format_count, format_date, plural};
+use glint_model::format::{format_count, format_date, plural, plural_sentence};
 use glint_model::paths::{base_name, into_text};
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -66,9 +66,9 @@ pub fn took_words(took: &Took) -> String {
         Part::Settings => return settings_took(took.left_out),
         Part::Labels => plural(n, "label"),
         Part::Pinned => plural(n, "pinned folder"),
-        Part::SavedSearches => saved_searches(n),
+        Part::SavedSearches => plural_sentence(n, "{n} saved search", "{n} saved searches", &[]),
         Part::Remotes => plural(n, "connection"),
-        Part::History => searches_in_the_history(n),
+        Part::History => plural_sentence(n, "{n} search in the history", "{n} searches in the history", &[]),
         Part::Visits => folders_remembered(n),
         Part::FolderViews => plural(n, "folder view"),
     };
@@ -93,28 +93,6 @@ fn settings_took(left_out: usize) -> String {
         0 => t!("the settings").to_string(),
         left_out => t!("the settings, {options} left out", options = plural(left_out, "option")).to_string(),
     }
-}
-
-/// How many saved searches an import took.
-fn saved_searches(n: usize) -> String {
-    let count = format_count(n);
-    if n == 1 {
-        t!("{n} saved search", n = count)
-    } else {
-        t!("{n} saved searches", n = count)
-    }
-    .to_string()
-}
-
-/// How many searches of the history an import took.
-fn searches_in_the_history(n: usize) -> String {
-    let count = format_count(n);
-    if n == 1 {
-        t!("{n} search in the history", n = count)
-    } else {
-        t!("{n} searches in the history", n = count)
-    }
-    .to_string()
 }
 
 /// The name Export settings offers for the file, in the interface's language: "Glint settings 2026-12-11.json".

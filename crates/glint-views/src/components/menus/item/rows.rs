@@ -8,6 +8,7 @@ use crate::explorer::{JobKind, is_disk_image};
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::entries::{FileEntry, is_archive_file, is_online_only, is_recycled};
+use glint_model::format::plural_sentence;
 use glint_model::location::Location;
 use glint_model::paths::{is_gallery, is_recent, is_recycle_bin};
 use std::path::PathBuf;
@@ -43,7 +44,7 @@ impl Facts<'_> {
             if one.is_some() {
                 Entry::command(t!("Rename"), IconName::PenLine, Command::Rename)
             } else {
-                Entry::command(t!("Rename {n} items…", n = n), IconName::PenLine, Command::BatchRename).hinted("F2")
+                rename_many(n)
             }
             .disabled_because(fixed, why_fixed.as_ref()),
         );
@@ -100,7 +101,7 @@ impl Facts<'_> {
                 } else if browses || n == 1 {
                     t!("Open")
                 } else {
-                    t!("Open {n} items", n = n)
+                    plural_sentence(n, "Open {n} item", "Open {n} items", &[]).into()
                 },
                 if browses {
                     if one.is_some_and(|e| e.dir) {
@@ -142,7 +143,13 @@ impl Facts<'_> {
             m.push(Some(
                 Entry::task(
                     if folders.len() > 1 {
-                        t!("Open {n} folders in new tabs", n = folders.len())
+                        plural_sentence(
+                            folders.len(),
+                            "Open {n} folder in a new tab",
+                            "Open {n} folders in new tabs",
+                            &[],
+                        )
+                        .into()
                     } else {
                         t!("Open in new tab")
                     },
@@ -384,7 +391,7 @@ impl Facts<'_> {
             when(!blocked.is_empty(), || {
                 entry_node(Entry::ask(
                     if blocked.len() > 1 {
-                        t!("Unblock {n} files", n = blocked.len())
+                        plural_sentence(blocked.len(), "Unblock {n} file", "Unblock {n} files", &[]).into()
                     } else {
                         t!("Unblock")
                     },
@@ -552,11 +559,7 @@ impl Facts<'_> {
             ));
         }
         if one.is_none() && !fixed {
-            m.push(Some(
-                Entry::command(t!("Rename {n} items…", n = n), IconName::PenLine, Command::BatchRename)
-                    .hinted("F2")
-                    .node(),
-            ));
+            m.push(Some(rename_many(n).node()));
             // Beside it, as renaming many is what the menu is for; one item's is under More.
             m.push(quick::rename_as_menu(targets, &c.data));
         }
@@ -597,4 +600,14 @@ impl Facts<'_> {
             ],
         )
     }
+}
+
+/// The row that renames `n` items in one go, in the quick strip and in the menu.
+fn rename_many(n: usize) -> Entry {
+    Entry::command(
+        plural_sentence(n, "Rename {n} item…", "Rename {n} items…", &[]).into(),
+        IconName::PenLine,
+        Command::BatchRename,
+    )
+    .hinted("F2")
 }

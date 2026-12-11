@@ -5,6 +5,7 @@
 
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
+use glint_model::format::plural_sentence;
 use glint_model::time_machine::{Moment, MomentSource};
 
 /// The closest two neighbouring stops are drawn, as a fraction of the rail's width, when time alone would put
@@ -113,33 +114,20 @@ pub(super) fn age_phrase(ms_ago: i64) -> SharedString {
     const DAY: i64 = 24 * HOUR;
     let n = |unit: i64| usize::try_from(ms_ago / unit).unwrap_or_default();
     if ms_ago < MINUTE {
-        t!("just now")
-    } else if ms_ago < HOUR {
-        match n(MINUTE) {
-            1 => t!("1 minute ago"),
-            m => t!("{n} minutes ago", n = m),
-        }
-    } else if ms_ago < DAY {
-        match n(HOUR) {
-            1 => t!("1 hour ago"),
-            h => t!("{n} hours ago", n = h),
-        }
-    } else if ms_ago < 30 * DAY {
-        match n(DAY) {
-            1 => t!("1 day ago"),
-            d => t!("{n} days ago", n = d),
-        }
-    } else if ms_ago < 365 * DAY {
-        match n(30 * DAY) {
-            1 => t!("1 month ago"),
-            m => t!("{n} months ago", n = m),
-        }
-    } else {
-        match n(365 * DAY) {
-            1 => t!("1 year ago"),
-            y => t!("{n} years ago", n = y),
-        }
+        return t!("just now");
     }
+    let said = if ms_ago < HOUR {
+        plural_sentence(n(MINUTE), "{n} minute ago", "{n} minutes ago", &[])
+    } else if ms_ago < DAY {
+        plural_sentence(n(HOUR), "{n} hour ago", "{n} hours ago", &[])
+    } else if ms_ago < 30 * DAY {
+        plural_sentence(n(DAY), "{n} day ago", "{n} days ago", &[])
+    } else if ms_ago < 365 * DAY {
+        plural_sentence(n(30 * DAY), "{n} month ago", "{n} months ago", &[])
+    } else {
+        plural_sentence(n(365 * DAY), "{n} year ago", "{n} years ago", &[])
+    };
+    said.into()
 }
 
 /// What a screen reader says of a stop: "Windows restore point of C:, 2 hours ago".

@@ -5,7 +5,7 @@
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::aware::{Clip, ClipboardMode};
-use glint_model::format::format_count;
+use glint_model::format::plural_sentence;
 use glint_model::paths::base_name;
 
 /// How many names Paste's tooltip lists before it says how many more there are.
@@ -22,13 +22,11 @@ pub fn paste_words(clip: &Clip) -> Option<SharedString> {
     let Clip::Files { count, mode, .. } = clip else {
         return None;
     };
-    let n = format_count(*count);
-    Some(match (mode, *count == 1) {
-        (ClipboardMode::Copy, true) => t!("Paste 1 file"),
-        (ClipboardMode::Copy, false) => t!("Paste {n} files", n = n),
-        (ClipboardMode::Cut, true) => t!("Move 1 file here"),
-        (ClipboardMode::Cut, false) => t!("Move {n} files here", n = n),
-    })
+    let said = match mode {
+        ClipboardMode::Copy => plural_sentence(*count, "Paste {n} file", "Paste {n} files", &[]),
+        ClipboardMode::Cut => plural_sentence(*count, "Move {n} file here", "Move {n} files here", &[]),
+    };
+    Some(said.into())
 }
 
 /// The Paste button's tooltip while something is on the clipboard. `keys` is Paste's key as text ("Ctrl+V").

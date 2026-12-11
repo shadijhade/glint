@@ -183,6 +183,20 @@ fn open_names_the_app_a_file_opens_in_and_says_open_where_glint_opens_it() {
 }
 
 #[test]
+fn the_count_in_a_rows_words_is_grouped_as_the_interface_groups_numbers() {
+    let _guard = english();
+    let many: Vec<_> = (0..12_345).map(|i| text(&format!("{i}.txt"))).collect();
+    let menu = item_menu(&many, &ctx());
+    let n = glint_model::format::format_count(12_345);
+    assert_eq!(open_row(&menu).label, format!("Open {n} items"));
+    assert!(
+        find(&menu, &format!("Rename {n} items…")).is_some(),
+        "{:?}",
+        labels(&menu)
+    );
+}
+
+#[test]
 fn an_arabic_app_name_in_the_open_row_reads_as_its_own_right_to_left_run() {
     let _guard = english();
     let menu = item_menu(&[text("notes.txt")], &opens_in("المفكرة"));

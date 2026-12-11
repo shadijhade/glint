@@ -49,7 +49,7 @@ pub use unlock::archive_unlock;
 use crate::host::async_runtime::JoinError;
 use crate::{fsx, said};
 use glint_model::english;
-use glint_model::format::{format_count, format_size};
+use glint_model::format::{format_count, format_size, plural_sentence};
 use glint_model::num::usize_from_u64;
 pub use read::Format;
 use read::Source;
@@ -174,12 +174,11 @@ impl fmt::Display for Failure {
                 english!("There isn't enough free space: it needs {need}, and {free} is free."),
                 &[("need", &format_size(*need)), ("free", &format_size(*free))],
             ),
-            Failure::TooManyEntries(count) => said(
-                english!("This archive has {count} entries, more than Glint opens ({most})."),
-                &[
-                    ("count", &format_count(*count)),
-                    ("most", &format_count(read::MAX_ENTRIES)),
-                ],
+            Failure::TooManyEntries(count) => plural_sentence(
+                *count,
+                "This archive has {n} entry, more than Glint opens ({most}).",
+                "This archive has {n} entries, more than Glint opens ({most}).",
+                &[("most", &format_count(read::MAX_ENTRIES))],
             ),
             Failure::NotFound => said(english!("It isn't there (anymore)."), &[]),
             Failure::NotAFolder => said(english!("It's a file, not a folder."), &[]),
