@@ -143,6 +143,30 @@ fn an_update_the_service_stops_reading_is_given_up_on() {
     assert!(took < limit + Duration::from_secs(2), "{took:?}");
 }
 
+/// A service that refuses the update and closes after saying why, before it reads the executable: the
+/// client reads the answer instead of taking the hung-up write for a service from before.
+#[test]
+fn an_update_refused_before_reading_the_executable_reports_why() {
+    let (app, service) = by_hand("refuse");
+    let asked = asking(Duration::from_secs(30), move || {
+        update_on(app, &vec![b'M'; 4 << 20], "c2ln")
+    });
+    assert!(matches!(request_on(&service), Request::Update { size, .. } if size == 4 << 20));
+    proto::write_message(
+        &mut PipeIo(&service),
+        &Message::Error {
+            message: "an executable of 4194304 bytes isn't the service".into(),
+        },
+    )
+    .unwrap();
+    drop(service);
+    let (said, _) = asked.join().unwrap();
+    assert!(
+        matches!(&said, Err(Error::Service(message)) if message.contains("isn't the service")),
+        "{said:?}"
+    );
+}
+
 /// An answer that keeps coming, a frame at a time, for longer than the limit in all: never cut off.
 #[test]
 fn a_streamed_answer_that_keeps_coming_is_not_cut_off() {

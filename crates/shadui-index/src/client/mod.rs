@@ -749,17 +749,22 @@ fn update_ref(pipe: &Handle, exe: &[u8], signature: &str) -> Result<Option<Strin
         size: exe.len() as u64,
     };
     let hung_up = |e: &io::Error| matches!(e.raw_os_error(), Some(109 | 232)); // ERROR_BROKEN_PIPE, ERROR_NO_DATA
-    match proto::write_request(&mut io, &request).and_then(|()| io.write_all(exe)) {
-        Ok(()) => {}
-        Err(e) if hung_up(&e) => return Ok(None),
+    let sent = proto::write_request(&mut io, &request).and_then(|()| io.write_all(exe));
+    let hung_up_after = match sent {
+        Ok(()) => false,
+        Err(e) if hung_up(&e) => true,
         Err(e) => return Err(Error::Io(e)),
-    }
-    match proto::read_frame(&mut io, MAX_FRAME).map_err(Error::Io)? {
-        None => Ok(None),
-        Some((kind, payload)) => match message(kind, &payload)? {
+    };
+    // The service may have refused the request and answered before closing: that answer is still in
+    // the pipe, so it is read even when the write hung up.
+    match proto::read_frame(&mut io, MAX_FRAME) {
+        Ok(None) => Ok(None),
+        Ok(Some((kind, payload))) => match message(kind, &payload)? {
             Message::Updating { version } => Ok(Some(version)),
             _ => Err(unexpected()),
         },
+        Err(_) if hung_up_after => Ok(None),
+        Err(e) => Err(Error::Io(e)),
     }
 }
 
