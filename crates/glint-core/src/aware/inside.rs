@@ -158,12 +158,20 @@ impl Drop for NotifyOnDrop<'_> {
     }
 }
 
-/// Links, junctions and cloud placeholders are never followed: junctions loop, and a placeholder read would
-/// download it.
-fn is_link(meta: &std::fs::Metadata) -> bool {
+/// `FILE_ATTRIBUTE_REPARSE_POINT`.
+const REPARSE_POINT: u32 = 0x400;
+
+/// Whether an entry with these properties is a link that must not be followed: a symlink, or a folder that is
+/// a junction or a cloud placeholder. A file with a reparse point (a cloud placeholder) is counted by the size
+/// its metadata gives, which reads nothing.
+fn is_link(dir: bool, symlink: bool, attrs: u32) -> bool {
+    symlink || (dir && attrs & REPARSE_POINT != 0)
+}
+
+/// [`is_link`] for an entry's metadata.
+fn is_link_entry(meta: &std::fs::Metadata) -> bool {
     use std::os::windows::fs::MetadataExt;
-    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-    meta.file_type().is_symlink() || meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+    is_link(meta.is_dir(), meta.file_type().is_symlink(), meta.file_attributes())
 }
 
 /// Counts what is in `dir`, one task for each folder below it. `in_junk`: `dir` is inside a junk folder;
@@ -176,7 +184,7 @@ fn visit<'s, 'a: 's>(scope: &rayon::Scope<'s>, dir: &Path, walk: &'s Walk<'a>, i
     let (mut files, mut folders, mut bytes, mut junk) = (0u64, 0u64, 0u64, 0u64);
     for entry in read.flatten() {
         let Ok(meta) = entry.metadata() else { continue };
-        if is_link(&meta) {
+        if is_link_entry(&meta) {
             continue;
         }
         if meta.is_dir() {
@@ -306,6 +314,19 @@ mod tests {
         let mut reports = Vec::new();
         walk(path, Lane::Now, stop, &mut |inside| reports.push(inside));
         reports
+    }
+
+    #[test]
+    fn a_file_placeholder_is_counted_but_a_folder_link_is_not_followed() {
+        // A cloud file placeholder carries a reparse point: it is counted by the size its metadata gives, which
+        // reads nothing.
+        assert!(!is_link(false, false, REPARSE_POINT));
+        assert!(!is_link(false, false, 0));
+        // A junction, or a cloud folder, is not followed: it would loop or download.
+        assert!(is_link(true, false, REPARSE_POINT));
+        assert!(!is_link(true, false, 0));
+        // A symlink of either kind is not followed.
+        assert!(is_link(false, true, 0) && is_link(true, true, 0));
     }
 
     #[test]
