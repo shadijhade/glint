@@ -82,18 +82,30 @@ fn parse_record(r: &[u8]) -> Option<UsnRecord> {
 /// A page of journal output: the USN to continue from, then the records.
 #[must_use]
 pub fn parse_page(page: &[u8]) -> Option<(i64, Vec<UsnRecord>)> {
+    parse_page_counted(page).map(|(next, records, _)| (next, records))
+}
+
+/// [`parse_page`] with how many records in the page couldn't be read: one whose length runs past the page
+/// (which ends it), or one whose fields don't parse (which is skipped and the rest read).
+#[must_use]
+pub fn parse_page_counted(page: &[u8]) -> Option<(i64, Vec<UsnRecord>, usize)> {
     let next = i64_at(page, 0)?;
     let mut records = Vec::new();
+    let mut lost = 0;
     let mut at = 8;
     while let Some(len) = u32_at(page, at) {
         let len = len as usize;
         let Some(record) = page.get(at..at + len).filter(|_| len >= 8) else {
+            lost += 1;
             break;
         };
-        records.extend(parse_record(record));
+        match parse_record(record) {
+            Some(record) => records.push(record),
+            None => lost += 1,
+        }
         at += len;
     }
-    Some((next, records))
+    Some((next, records, lost))
 }
 
 /// The file records a batch touched, each once, in the order first seen. Every changed file and every folder
@@ -179,5 +191,38 @@ pub(crate) mod tests {
         assert_eq!(touched(&records, None), [200, 30, 201, 202, 31]);
         assert_eq!(touched(&records, Some(1150)), [201, 202, 31]);
         assert!(parse_page(&[1, 2, 3]).is_none());
+    }
+
+    #[test]
+    fn a_page_says_how_many_records_in_it_could_not_be_read() {
+        let mut page = 9000i64.to_le_bytes().to_vec();
+        page.extend(record(
+            100,
+            0xc8 | (1 << 48),
+            0x1e | (1 << 48),
+            REASON_FILE_CREATE,
+            "a.txt",
+        ));
+        // A length that runs past the page ends it: the record and everything after it are lost.
+        let mut torn = record(110, 0xc9 | (1 << 48), 0xc8 | (1 << 48), REASON_FILE_DELETE, "b.txt");
+        torn[0..4].copy_from_slice(&u32::MAX.to_le_bytes());
+        page.extend(torn);
+        page.extend(record(
+            120,
+            0xca | (1 << 48),
+            0xc8 | (1 << 48),
+            REASON_FILE_CREATE,
+            "c.txt",
+        ));
+        let (next, records, lost) = parse_page_counted(&page).unwrap();
+        assert_eq!((next, records.len(), lost), (9000, 1, 1));
+        // A record whose fields don't read is counted, and the rest of the page is read.
+        let mut bad = record(130, 0, 0, 0, "x");
+        bad[4..6].copy_from_slice(&9u16.to_le_bytes());
+        let mut page = 9000i64.to_le_bytes().to_vec();
+        page.extend(bad);
+        page.extend(record(140, 5, 5, 0, "ok.txt"));
+        let (_, records, lost) = parse_page_counted(&page).unwrap();
+        assert_eq!((records.len(), lost), (1, 1));
     }
 }

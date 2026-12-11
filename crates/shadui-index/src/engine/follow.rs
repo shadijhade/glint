@@ -160,7 +160,13 @@ impl Engine {
             self.log
                 .line(&format!("{}: {why}; trying again in {}s", slot.letter, wait.as_secs()));
             slot.ready.store(false, Ordering::SeqCst);
-            *slot.tree.write().unwrap_or_else(PoisonError::into_inner) = Tree::default();
+            {
+                // The growth record is saved state that a retry can still use, so it outlives the failed index.
+                let mut tree = slot.tree.write().unwrap_or_else(PoisonError::into_inner);
+                let growth = std::mem::take(&mut tree.growth);
+                *tree = Tree::default();
+                tree.growth = growth;
+            }
             {
                 let mut status = slot.status.lock().unwrap_or_else(PoisonError::into_inner);
                 status.state = VolumeState::Error;
@@ -200,7 +206,7 @@ impl Engine {
         } else {
             journal.next_usn
         };
-        self.catch_up_history(&volume, slot, &journal, stands_at, &mut page);
+        self.catch_up_history(&volume, slot, &journal, stands_at, &mut page)?;
         let Some(replayed) = self.replay_journal(slot, &volume, &journal, &mut cursor, since, &mut page)? else {
             return Ok(());
         };
@@ -286,10 +292,7 @@ impl Engine {
         // The growth record carries over a new read of the disk as far as it can, from the last index
         // or from a snapshot the journal no longer reaches.
         let (saved, mut growth) = if rescan {
-            (
-                None,
-                std::mem::take(&mut slot.tree.write().unwrap_or_else(PoisonError::into_inner).growth),
-            )
+            (None, Growth::default())
         } else {
             self.load(slot.letter, path, volume, journal)
         };
@@ -318,6 +321,11 @@ impl Engine {
             Err(_) if self.stop.is_set() => return Ok(None),
             Err(e) => return Err(retry(&format!("can't read {what}"), &e)),
         };
+        if rescan {
+            // Only now that the disk was read does the old index give up its growth record, so a failed
+            // read keeps it for the retry.
+            growth = std::mem::take(&mut slot.tree.write().unwrap_or_else(PoisonError::into_inner).growth);
+        }
         self.log
             .line(&format!("{}: read {what} in {:.0} ms", slot.letter, ms(started)));
         // On ReFS the file references are the index's own numbers, and this read gave them out anew.
@@ -643,8 +651,42 @@ impl Engine {
     /// Brings the history of renames, moves and deletions up to `to`, the index's position, when it is behind.
     /// It can be behind because none was kept, an older service kept none, or it was saved less often.
     /// The journal records from its cursor (the last 256 MB at most) are read twice. The first pass learns
-    /// how the folders stood, and the second records what happened.
-    fn catch_up_history(&self, volume: &Volume, slot: &Slot, journal: &Journal, to: i64, page: &mut [u8]) {
+    /// how the folders stood, and the second records what happened. A read that fails leaves the history at
+    /// the last position it read and returns `Retry`, so the next attempt reads the gap again.
+    ///
+    /// # Errors
+    ///
+    /// `Retry` when the journal can't be read.
+    fn catch_up_history(
+        &self,
+        volume: &Volume,
+        slot: &Slot,
+        journal: &Journal,
+        to: i64,
+        page: &mut [u8],
+    ) -> Result<(), Restart> {
+        self.catch_up_history_reading(
+            |cursor, page| volume.read_journal(cursor, journal.id, page),
+            slot,
+            journal,
+            to,
+            page,
+        )
+    }
+
+    /// [`catch_up_history`](Self::catch_up_history) with the journal's reads given, so a test can fail one.
+    ///
+    /// # Errors
+    ///
+    /// `Retry` when the journal can't be read.
+    fn catch_up_history_reading(
+        &self,
+        read: impl Fn(i64, &mut [u8]) -> Result<usize, JournalError>,
+        slot: &Slot,
+        journal: &Journal,
+        to: i64,
+        page: &mut [u8],
+    ) -> Result<(), Restart> {
         let mut history = slot.history.lock().unwrap_or_else(PoisonError::into_inner);
         let kept = if history.journal == journal.id {
             history.next_usn
@@ -659,23 +701,41 @@ impl Engine {
             let started = Instant::now();
             let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
             let mut paths = Paths::new(&tree, slot.letter);
-            let mut read = 0;
+            let mut read_count = 0;
             for learning in [true, false] {
                 let mut cursor = from;
                 while cursor < to {
-                    let Ok(len) = volume.read_journal(cursor, journal.id, page) else {
-                        break;
+                    let len = match read(cursor, page) {
+                        Ok(len) => len,
+                        Err(e) => {
+                            let why = match e {
+                                JournalError::Lost => "the change journal no longer goes back far enough".to_string(),
+                                JournalError::Io(e) => format!("can't read the change journal: {e}"),
+                            };
+                            self.log.line(&format!("{}: the history is behind: {why}", slot.letter));
+                            return Err(Restart::Retry(why));
+                        }
                     };
-                    let Some((next, records)) = usn::parse_page(&page[..len]) else {
-                        break;
+                    let Some((next, records, lost)) = usn::parse_page_counted(&page[..len]) else {
+                        self.log.line(&format!(
+                            "{}: the change journal gave the history a page it can't read",
+                            slot.letter
+                        ));
+                        return Err(Restart::Retry("a change journal page the history can't read".into()));
                     };
+                    if lost > 0 {
+                        self.log.line(&format!(
+                            "{}: {lost} change journal records couldn't be read, so the history lost them",
+                            slot.letter
+                        ));
+                    }
                     let end = records.partition_point(|r| r.usn < to);
                     let start = records[..end].partition_point(|r| r.usn < oldest);
                     if learning {
                         paths.learn(&records[start..end]);
                     } else {
                         history.feed(&records[start..end], &mut paths);
-                        read += end - start;
+                        read_count += end - start;
                     }
                     if end < records.len() || records.is_empty() {
                         break;
@@ -684,7 +744,7 @@ impl Engine {
                 }
             }
             self.log.line(&format!(
-                "{}: read {read} journal records for history in {:.0} ms: {} events kept",
+                "{}: read {read_count} journal records for history in {:.0} ms: {} events kept",
                 slot.letter,
                 ms(started),
                 history.len()
@@ -692,6 +752,7 @@ impl Engine {
         }
         history.journal = journal.id;
         history.next_usn = history.next_usn.max(to);
+        Ok(())
     }
 
     /// Reads the next journal page and updates every record it touched. Returns how many journal records
@@ -713,9 +774,16 @@ impl Engine {
             JournalError::Lost => Restart::Rescan("the change journal no longer goes back far enough".into()),
             JournalError::Io(e) => Restart::Retry(format!("can't read the change journal: {e}")),
         })?;
-        let Some((next, records)) = usn::parse_page(&page[..len]) else {
+        let Some((next, records, lost)) = usn::parse_page_counted(&page[..len]) else {
             return Ok(0);
         };
+        // The page's cursor moves past a record that can't be read, so the loss is said here or nowhere.
+        if lost > 0 && slot.unreadable_due(UNREADABLE_EVERY) {
+            self.log.line(&format!(
+                "{}: {lost} change journal records couldn't be read and were skipped",
+                slot.letter
+            ));
+        }
         if records.is_empty() {
             *cursor = next.max(*cursor);
             return Ok(0);
@@ -772,5 +840,56 @@ impl Engine {
         volume.settle_ids(&states, &slot.tree.read().unwrap_or_else(PoisonError::into_inner));
         *cursor = next;
         Ok(records.len())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A page holding one record at `usn`, continuing at `next`.
+    fn page_of(next: i64, usn: i64) -> Vec<u8> {
+        let mut page = next.to_le_bytes().to_vec();
+        page.extend(usn::tests::record(
+            usn,
+            0xc8 | (1 << 48),
+            0x1e | (1 << 48),
+            usn::REASON_FILE_CREATE,
+            "a.txt",
+        ));
+        page
+    }
+
+    #[test]
+    fn a_failed_read_leaves_the_history_behind_and_asks_for_a_retry() {
+        let engine = Engine::with_tree('T', Tree::default());
+        let slot = engine.slots.read().unwrap()[0].clone();
+        let journal = Journal {
+            id: 7,
+            first_usn: 0,
+            next_usn: 2000,
+        };
+        let page = page_of(1000, 100);
+        let mut buf = vec![0u8; 1 << 20];
+        let result = engine.catch_up_history_reading(
+            |cursor, buf| {
+                if cursor == 0 {
+                    buf[..page.len()].copy_from_slice(&page);
+                    Ok(page.len())
+                } else {
+                    Err(JournalError::Io(io::Error::other("the disk went away")))
+                }
+            },
+            &slot,
+            &journal,
+            2000,
+            &mut buf,
+        );
+        assert!(result.is_err(), "a failed read is not caught up");
+        assert_eq!(
+            slot.history.lock().unwrap().next_usn,
+            0,
+            "the history stays at the last position it read"
+        );
     }
 }

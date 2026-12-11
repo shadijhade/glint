@@ -1,6 +1,6 @@
 //! Tests of the engine module.
 
-use super::follow::set_aside;
+use super::follow::{Restart, set_aside};
 use super::marks::{put_marks, remove_stale_tags, save_marks, write_marks};
 use super::queries::split_drive;
 use super::stop::{Woken, poke_bit};
@@ -1048,6 +1048,23 @@ fn after_a_panic_the_snapshot_is_tried_and_then_the_whole_drive() {
     // Other work that panics is caught too.
     assert_eq!(engine.log.catch("a test", || 5), Some(5));
     assert_eq!(engine.log.catch("a test", || -> u32 { panic!("on purpose") }), None);
+}
+
+/// A retry starts from a default tree, but the growth record is saved state the next attempt can still use.
+#[test]
+fn a_failed_index_keeps_the_growth_record_for_the_retry() {
+    let engine = marked_engine();
+    let slot = engine.slots.read().unwrap()[0].clone();
+    slot.tree.write().unwrap().growth.mark(0, 100);
+    let mut calls = 0;
+    engine.keep_following(&slot, Duration::ZERO, |_| {
+        calls += 1;
+        if calls == 1 { Err(Restart::Panicked) } else { Ok(()) }
+    });
+    assert!(
+        slot.tree.read().unwrap().growth.tracking(),
+        "the daily marks survived the failed index"
+    );
 }
 
 #[test]
