@@ -153,8 +153,8 @@ struct Top {
     right: HashMap<OsString, &'static str>,
 }
 
-/// Compares two folders' items; true when they hold the same things. At the top (`top`), it says how
-/// each item compares, for the panes' rows.
+/// Compares two folders' items, down through their subfolders. At the top (`top`), it says how each item
+/// compares, for the panes' rows.
 ///
 /// # Errors
 ///
@@ -165,7 +165,7 @@ fn compare_dirs(
     options: &Options<'_>,
     diff: &mut FolderDiff,
     mut top: Option<&mut Top>,
-) -> Result<bool, Error> {
+) -> Result<(), Error> {
     // Keyed by name in lower case, with every unpaired surrogate kept: two names that differ only in one are two items.
     let list = |dir: &Path| -> Result<HashMap<OsString, fsx::Entry>, Error> {
         let entries = fsx::read_dir(dir).map_err(|error| Error::Folder {
@@ -179,73 +179,96 @@ fn compare_dirs(
             .filter(|(key, _)| !options.exclude.iter().any(|name| key == name.as_str()))
             .collect())
     };
-    let (ours, theirs) = (list(left)?, list(right)?);
     // Sync's copies go to the window, which takes paths as text.
     let copy = |name: &OsStr, from: &Path, to: &Path| Copy {
         path: into_text(from.join(name)),
         folder: into_text(to),
     };
-    let mut same = true;
-    for (key, a) in &ours {
-        if (options.stop)() {
-            return Err(Error::Cancelled);
+    // The folders still to compare, each with the item at the top it belongs to: a difference anywhere
+    // below marks that item "differ". A stack, not a call per folder, so a deep tree can't run the
+    // thread's stack out.
+    let mut pending: Vec<(PathBuf, PathBuf, Option<OsString>)> = vec![(left.to_path_buf(), right.to_path_buf(), None)];
+    let mut top_same: HashMap<OsString, bool> = HashMap::new();
+    let mut noted = |under: &Option<OsString>, same: bool| {
+        if let Some(key) = under {
+            *top_same.entry(key.clone()).or_insert(true) &= same;
         }
-        // Every entry counts against the limit, not only the paired files: the maps and the Sync lists keep
-        // one of each.
-        diff.files += 1;
-        if diff.files > MAX_FILES {
-            return Err(Error::TooManyFiles);
-        }
-        let Some(b) = theirs.get(key) else {
-            same = false;
-            diff.to_right.push(copy(&a.name, left, right));
-            if let Some(top) = top.as_deref_mut() {
-                top.left.insert(key.clone(), "unique");
+    };
+    while let Some((left, right, under)) = pending.pop() {
+        let (ours, theirs) = (list(&left)?, list(&right)?);
+        for (key, a) in &ours {
+            if (options.stop)() {
+                return Err(Error::Cancelled);
             }
-            continue;
-        };
-        let (status, other) = if a.dir != b.dir {
-            // A file and a folder of one name: Sync leaves them be.
-            ("differ", "differ")
-        } else if a.dir {
-            // A link to a folder isn't followed, as it may lead anywhere (back here, say).
-            let linked = (a.attrs | b.attrs) & REPARSE_POINT != 0;
-            if !options.subfolders || linked {
-                continue;
-            }
-            if compare_dirs(&left.join(&a.name), &right.join(&b.name), options, diff, None)? {
-                ("same", "same")
-            } else {
-                ("differ", "differ")
-            }
-        } else {
-            compare_files(&left.join(&a.name), a, &right.join(&b.name), b, options.contents)
-        };
-        if status == "newer" {
-            diff.to_right.push(copy(&a.name, left, right));
-        } else if status == "older" {
-            diff.to_left.push(copy(&b.name, right, left));
-        }
-        same &= status == "same";
-        if let Some(top) = top.as_deref_mut() {
-            top.left.insert(key.clone(), status);
-            top.right.insert(key.clone(), other);
-        }
-    }
-    for (key, b) in &theirs {
-        if !ours.contains_key(key) {
+            // Every entry counts against the limit, not only the paired files: the maps and the Sync lists keep
+            // one of each.
             diff.files += 1;
             if diff.files > MAX_FILES {
                 return Err(Error::TooManyFiles);
             }
-            same = false;
-            diff.to_left.push(copy(&b.name, right, left));
-            if let Some(top) = top.as_deref_mut() {
-                top.right.insert(key.clone(), "unique");
+            let Some(b) = theirs.get(key) else {
+                noted(&under, false);
+                diff.to_right.push(copy(&a.name, &left, &right));
+                if let Some(top) = top.as_deref_mut()
+                    && under.is_none()
+                {
+                    top.left.insert(key.clone(), "unique");
+                }
+                continue;
+            };
+            let (status, other) = if a.dir != b.dir {
+                // A file and a folder of one name: Sync leaves them be.
+                ("differ", "differ")
+            } else if a.dir {
+                // A link to a folder isn't followed, as it may lead anywhere (back here, say).
+                let linked = (a.attrs | b.attrs) & REPARSE_POINT != 0;
+                if !options.subfolders || linked {
+                    continue;
+                }
+                let below = under.clone().or_else(|| Some(key.clone()));
+                pending.push((left.join(&a.name), right.join(&b.name), below));
+                continue;
+            } else {
+                compare_files(&left.join(&a.name), a, &right.join(&b.name), b, options.contents)
+            };
+            if status == "newer" {
+                diff.to_right.push(copy(&a.name, &left, &right));
+            } else if status == "older" {
+                diff.to_left.push(copy(&b.name, &right, &left));
+            }
+            noted(&under, status == "same");
+            if let Some(top) = top.as_deref_mut()
+                && under.is_none()
+            {
+                top.left.insert(key.clone(), status);
+                top.right.insert(key.clone(), other);
+            }
+        }
+        for (key, b) in &theirs {
+            if !ours.contains_key(key) {
+                diff.files += 1;
+                if diff.files > MAX_FILES {
+                    return Err(Error::TooManyFiles);
+                }
+                noted(&under, false);
+                diff.to_left.push(copy(&b.name, &right, &left));
+                if let Some(top) = top.as_deref_mut()
+                    && under.is_none()
+                {
+                    top.right.insert(key.clone(), "unique");
+                }
             }
         }
     }
-    Ok(same)
+    if let Some(top) = top {
+        // A top-level folder is "same" only when everything below it is.
+        for (key, same) in top_same {
+            let word = if same { "same" } else { "differ" };
+            top.left.insert(key.clone(), word);
+            top.right.insert(key, word);
+        }
+    }
+    Ok(())
 }
 
 /// How the left file compares with the right one, and the right with the left: by date first (the
@@ -339,6 +362,36 @@ mod tests {
         let copied: Vec<&str> = diff.to_right.iter().map(|c| c.path.as_str()).collect();
         assert_eq!(copied, [into_text(l.join(&second))]);
         assert_eq!(diff.to_left, []);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A folder is "same" only when everything below it is, however many levels down, and a file at the
+    /// bottom is still synced.
+    #[test]
+    fn compares_all_the_way_down_a_tree() {
+        let root = std::env::temp_dir().join(format!("glint-compare-deep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (mut left, mut right) = (root.join("left"), root.join("right"));
+        std::fs::create_dir_all(&left).unwrap();
+        std::fs::create_dir_all(&right).unwrap();
+        for _ in 0..50 {
+            left.push("d");
+            right.push("d");
+            std::fs::create_dir_all(&left).unwrap();
+            std::fs::create_dir_all(&right).unwrap();
+        }
+        std::fs::write(left.join("deep.txt"), "deep").unwrap();
+        let options = Options {
+            subfolders: true,
+            contents: true,
+            hidden: true,
+            exclude: Vec::new(),
+            stop: &|| false,
+        };
+        let diff = compare(&root.join("left"), &root.join("right"), &options).unwrap();
+        assert_eq!(diff.to_right.len(), 1);
+        assert!(diff.to_right[0].path.ends_with("deep.txt"));
+        assert_eq!(diff.left["d"], "differ");
         let _ = std::fs::remove_dir_all(&root);
     }
 
