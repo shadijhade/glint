@@ -626,34 +626,48 @@ const SIBLINGS: [&str; 5] = ["", ".new", ".old", ".failed", ".removed"];
 /// aside and deleted at the next restart, as is the folder if nothing is in it by then (a service installed there again
 /// before that puts its executable back under its own name). What couldn't be deleted, each as it happened.
 pub(crate) fn remove_installed(dir: &Path, names: &Names, own: &Path) -> Vec<String> {
+    remove_installed_with(dir, names, own, &|path| {
+        move_file(path, None, MOVEFILE_DELAY_UNTIL_REBOOT)
+    })
+}
+
+/// `remove_installed`, asking `at_restart` to delete at the next restart what can't be deleted now.
+fn remove_installed_with(
+    dir: &Path,
+    names: &Names,
+    own: &Path,
+    at_restart: &dyn Fn(&Path) -> io::Result<()>,
+) -> Vec<String> {
     let mut failures = Vec::new();
-    let mut later = false;
+    let mut running = None;
     for suffix in SIBLINGS {
         let file = dir.join(format!("{}{suffix}", names.exe));
         if !file.exists() {
             continue;
         }
-        let deleted = if same_file(&file, own) {
-            later = true;
-            let aside = dir.join(format!("{}.removed", names.exe));
-            move_file(&file, Some(&aside), MOVEFILE_REPLACE_EXISTING)
-                .and_then(|()| move_file(&aside, None, MOVEFILE_DELAY_UNTIL_REBOOT))
-        } else {
-            retrying(|| fs::remove_file(&file))
-        };
-        if let Err(e) = deleted {
+        if same_file(&file, own) {
+            // Set aside until the rest, a .removed from before included, is gone: moved there now, it would come up
+            // again in this loop as a leftover to delete.
+            running = Some(file);
+        } else if let Err(e) = retrying(|| fs::remove_file(&file)) {
             failures.push(format!("couldn't delete {}: {e}", file.display()));
         }
     }
-    if later {
-        if let Err(e) = move_file(dir, None, MOVEFILE_DELAY_UNTIL_REBOOT) {
-            failures.push(format!(
-                "couldn't have {} deleted at the next restart: {e}",
-                dir.display()
-            ));
+    let Some(running) = running else {
+        if let Err(e) = remove_if_empty(dir) {
+            failures.push(format!("couldn't delete {}: {e}", dir.display()));
         }
-    } else if let Err(e) = remove_if_empty(dir) {
-        failures.push(format!("couldn't delete {}: {e}", dir.display()));
+        return failures;
+    };
+    let aside = dir.join(format!("{}.removed", names.exe));
+    if let Err(e) = move_file(&running, Some(&aside), MOVEFILE_REPLACE_EXISTING).and_then(|()| at_restart(&aside)) {
+        failures.push(format!("couldn't delete {}: {e}", running.display()));
+    }
+    if let Err(e) = at_restart(dir) {
+        failures.push(format!(
+            "couldn't have {} deleted at the next restart: {e}",
+            dir.display()
+        ));
     }
     failures
 }

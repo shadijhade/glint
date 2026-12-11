@@ -567,3 +567,32 @@ fn the_installed_executable_goes_with_what_its_updates_left() {
         .collect();
     assert_eq!(left, ["kept.txt"]);
 }
+
+#[test]
+fn the_executable_this_process_runs_waits_for_a_restart() {
+    let scratch = Scratch::new("running");
+    let dir = &scratch.places.former.dir;
+    fs::create_dir_all(dir).unwrap();
+    // Among the rest, a .removed that an earlier removal left for a restart that hasn't come.
+    for suffix in SIBLINGS {
+        let file = dir.join(format!("{}{suffix}", Names::FORMER.exe));
+        fs::write(file, format!("exe{suffix}")).unwrap();
+    }
+    let running = dir.join(Names::FORMER.exe);
+    let aside_name = format!("{}.removed", Names::FORMER.exe);
+    let aside = dir.join(&aside_name);
+    let asked = RefCell::new(Vec::new());
+    let failures = remove_installed_with(dir, &Names::FORMER, &running, &|path: &Path| {
+        asked.borrow_mut().push(path.to_path_buf());
+        Ok(())
+    });
+    assert_eq!(failures, Vec::<String>::new());
+    // Only the running executable is left, moved aside for the restart to delete, and the folder after it.
+    assert_eq!(fs::read_to_string(&aside).unwrap(), "exe");
+    let left: Vec<_> = fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(left, [aside_name.as_str()]);
+    assert_eq!(*asked.borrow(), [aside, dir.clone()]);
+}
