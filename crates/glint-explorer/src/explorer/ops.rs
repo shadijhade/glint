@@ -19,7 +19,7 @@ use super::types::{ExplorerEvent, NavOptions, Notice, TabId};
 use super::undo_types::{UndoAction, UndoWhat};
 use glint_core::marks::carry::Uncarried;
 use glint_model::entries::child_path;
-use glint_model::format::plural;
+use glint_model::format::plural_sentence;
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text, is_recycle_bin};
 use gpui_kit::{App, AsyncApp, Context, Task, WeakEntity};
@@ -127,18 +127,21 @@ fn marks_left(uncarried: &[Uncarried]) -> Option<String> {
     let said = if uncarried.len() == 1 {
         crate::t!("The marks of “{name}” didn't come along: {why}", name = name, why = why)
     } else if uncarried.iter().all(|left| left.why == first.why) {
-        crate::t!(
-            "The marks of {what} didn't come along: {why}",
-            what = plural(uncarried.len(), "item"),
-            why = why
+        plural_sentence(
+            uncarried.len(),
+            "The marks of {n} item didn't come along: {why}",
+            "The marks of {n} items didn't come along: {why}",
+            &[("why", &why)],
         )
+        .into()
     } else {
-        crate::t!(
-            "The marks of {what} didn't come along. The first is “{name}”: {why}",
-            what = plural(uncarried.len(), "item"),
-            name = name,
-            why = why
+        plural_sentence(
+            uncarried.len(),
+            "The marks of {n} item didn't come along. The first is “{name}”: {why}",
+            "The marks of {n} items didn't come along. The first is “{name}”: {why}",
+            &[("name", name), ("why", &why)],
         )
+        .into()
     };
     Some(said.to_string())
 }
