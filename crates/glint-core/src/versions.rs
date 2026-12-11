@@ -435,12 +435,7 @@ pub async fn version_copy(path: PathBuf) -> Result<String, Error> {
             return Err(Error::NotAVersion);
         }
         let source = &path;
-        let name = source.file_name().ok_or(Error::NoName)?;
-        let copy = std::env::temp_dir()
-            .join("Glint")
-            .join("Previous versions")
-            .join(stamp(&text))
-            .join(name);
+        let copy = staged(&text, source)?;
         if let Some(dir) = copy.parent() {
             std::fs::create_dir_all(dir)?;
         }
@@ -468,6 +463,32 @@ fn stamp(path: &str) -> String {
         .and_then(|rest| rest.split('\\').next())
         .unwrap_or("copy")
         .to_string()
+}
+
+/// A digest of a path's own units, for a folder name: two paths that differ only where text can't show it
+/// (an unpaired surrogate) still differ.
+fn digest(path: &Path) -> String {
+    use std::os::windows::ffi::OsStrExt;
+    let mut hasher = blake3::Hasher::new();
+    for unit in path.as_os_str().encode_wide() {
+        hasher.update(&unit.to_le_bytes());
+    }
+    hasher.finalize().to_hex().chars().take(16).collect()
+}
+
+/// Where a version is copied to be read: under the temp folder, in a folder of its own per shadow copy and
+/// item, so two files of one name in different folders never share a staged copy.
+///
+/// # Errors
+///
+/// [`Error::NoName`] when `path` has no file name.
+fn staged(text: &str, path: &Path) -> Result<PathBuf, Error> {
+    let name = path.file_name().ok_or(Error::NoName)?;
+    Ok(std::env::temp_dir()
+        .join("Glint")
+        .join("Previous versions")
+        .join(format!("{}-{}", stamp(text), digest(path)))
+        .join(name))
 }
 
 /// Copy (paste, drag, the other pane) out of a shadow copy: each item into `dest`, under the next free
@@ -769,6 +790,19 @@ mod tests {
         assert_eq!(names(&to), ["a.txt"]);
         let _ = std::fs::remove_dir(from.join("link"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Two files of one name in different folders of one shadow copy are staged apart, so one preview can't
+    /// overwrite the other; the same file is staged in the same place every time.
+    #[test]
+    fn two_files_of_one_name_in_one_copy_are_staged_apart() {
+        let copy = r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy3";
+        let one = PathBuf::from(format!(r"{copy}\a\notes.txt"));
+        let two = PathBuf::from(format!(r"{copy}\b\notes.txt"));
+        let stage = |path: &Path| staged(&into_text(path), path).unwrap();
+        assert_ne!(stage(&one), stage(&two));
+        assert_eq!(stage(&one), stage(&one));
+        assert_eq!(stage(&one).file_name().unwrap(), "notes.txt");
     }
 
     /// A copy made under a name of its own never merges into or replaces what is at the name it was beside.
