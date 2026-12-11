@@ -8,6 +8,7 @@
 //! "Turn on instant search" runs core's installer, which asks for administrator approval. It runs on core's
 //! thread, so no modal loop runs inside a GPUI callback.
 
+use crate::components::status_bar::index::{IndexState, shared_model};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::format::now_ms;
@@ -29,6 +30,7 @@ mod rows;
 mod words;
 
 use list::Shown;
+use model::Problem;
 pub use model::{Filter, History, Source, core_source};
 
 /// The history in a dialog: the search and filters, the day groups, the states (loading, the service off or
@@ -41,6 +43,8 @@ pub struct HistoryDialog {
     list: ListState,
     shown: Shown,
     _redraw_with_model: Subscription,
+    /// The shared instant-search model: when it is turned on in another view, the history is read again.
+    _watching_index: Subscription,
     _typing: Subscription,
 }
 
@@ -59,6 +63,21 @@ impl HistoryDialog {
         });
         input.update(cx, |input, cx| input.focus(window, cx));
         let redraw = cx.observe(&history, |_, _, cx| cx.notify());
+        // Instant search turned on (or updated) in another view: this dialog's Off or Too old notice is stale.
+        let index = shared_model(cx);
+        let watching = cx.observe(&index, |this, index, cx| {
+            let on = index.read(cx).info().is_some_and(|info| info.state == IndexState::On);
+            if on
+                && this
+                    .history
+                    .read(cx)
+                    .problem()
+                    .is_some_and(|p| matches!(p, Problem::Off | Problem::TooOld))
+            {
+                this.history.update(cx, History::load);
+            }
+            cx.notify();
+        });
         let typing = cx.subscribe_in(&input, window, Self::on_input);
         Self {
             history,
@@ -67,6 +86,7 @@ impl HistoryDialog {
             list: ListState::new(0, ListAlignment::Top, px(400.)),
             shown: Shown::default(),
             _redraw_with_model: redraw,
+            _watching_index: watching,
             _typing: typing,
         }
     }
@@ -78,18 +98,10 @@ impl HistoryDialog {
         }
     }
 
-    /// Turns instant search on (or updates it) for every view that shows it, then reads the history. How it went
-    /// is said in a notification.
-    fn enable(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let turned_on = crate::components::status_bar::index::turn_on(window, cx);
-        let history = self.history.downgrade();
-        cx.spawn(async move |_, cx| {
-            if turned_on.await {
-                // Once the dialog has closed there is no history to read again.
-                history.update(cx, History::load).ok();
-            }
-        })
-        .detach();
+    /// Turns instant search on (or updates it) for every view that shows it. How it went is said in a
+    /// notification, and the watcher of the shared index reads the history again once it is on.
+    fn enable(window: &mut Window, cx: &mut Context<Self>) {
+        crate::components::status_bar::index::turn_on(window, cx).detach();
     }
 }
 
@@ -209,3 +221,5 @@ pub fn open_with(window: &mut Window, cx: &mut App, source: Source, query: &str)
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod watch_tests;

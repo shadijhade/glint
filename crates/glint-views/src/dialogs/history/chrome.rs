@@ -126,7 +126,7 @@ impl HistoryDialog {
                             .label(button.clone())
                             .accessibility_label(button)
                             .tooltip(t!("Windows asks for administrator approval"))
-                            .on_click(cx.listener(|this, _, window, cx| this.enable(window, cx))),
+                            .on_click(cx.listener(|_, _, window, cx| HistoryDialog::enable(window, cx))),
                     )
                     .into_any_element()
             }
