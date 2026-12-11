@@ -196,6 +196,15 @@ impl Probed {
         }
     }
 
+    /// Whether the answer for `kind` is final: a folder count that isn't done can still grow.
+    #[must_use]
+    fn finished(&self, kind: Kind) -> bool {
+        match kind {
+            Kind::Inside => self.inside.is_some_and(|inside| inside.done),
+            _ => self.knows(kind),
+        }
+    }
+
     /// Takes in one answer and returns whether it was kept. A count that isn't done, such as a walk still
     /// reporting or one that ran out of time, only says the folder holds at least that much. It is kept only once
     /// it exceeds the previous count in files, folders or bytes. A folder counted again shows its last count until
@@ -284,7 +293,7 @@ impl Want {
         Want {
             kinds: Kind::ALL
                 .into_iter()
-                .filter(|&kind| have.knows(kind))
+                .filter(|&kind| have.finished(kind))
                 .fold(self.kinds, |kinds, kind| kinds.set(kind.bit(), false)),
             sums: self.sums.minus(have.sums.as_ref()),
         }
@@ -412,6 +421,16 @@ mod tests {
             "an empty answer is an answer"
         );
         assert!(left.has(Kind::Origin) && left.has(Kind::Media));
+    }
+
+    #[test]
+    fn a_folder_count_that_is_not_done_is_still_wanted() {
+        let want = Want::of(Kind::Inside);
+        let mut probed = Probed::default();
+        assert!(probed.take(Part::Inside(counted(5, 50, false))));
+        assert_eq!(want.minus(&probed), want, "a walk still reporting can grow");
+        assert!(probed.take(Part::Inside(counted(5, 50, true))));
+        assert!(want.minus(&probed).is_empty(), "a finished count is known");
     }
 
     #[test]
