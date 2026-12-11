@@ -519,22 +519,22 @@ impl Workspace {
                     found
                 }
             });
-            match (wanted, &self.readmes[pane]) {
-                (Some(entry), Some((path, card))) => {
-                    if *path != entry.path {
-                        let path = entry.path.clone();
-                        card.update(cx, |card, cx| card.set_entry(entry, window, cx));
-                        if let Some(kept) = self.readmes[pane].as_mut() {
-                            kept.0 = path;
+            match wanted {
+                Some(entry) => {
+                    let path = entry.path.clone();
+                    match &self.readmes[pane] {
+                        // The card re-reads only what changed: the path, or the file's date.
+                        Some((_, card)) => card.update(cx, |card, cx| card.set_entry(entry, window, cx)),
+                        None => {
+                            self.readmes[pane] = Some((path.clone(), cx.new(|cx| ReadmeCard::new(entry, window, cx))));
                         }
                     }
+                    // Kept in step with what the card shows, so the next look compares the same file.
+                    if let Some((kept, _)) = self.readmes[pane].as_mut() {
+                        *kept = path;
+                    }
                 }
-                (Some(entry), None) => {
-                    let path = entry.path.clone();
-                    self.readmes[pane] = Some((path, cx.new(|cx| ReadmeCard::new(entry, window, cx))));
-                }
-                (None, Some(_)) => self.readmes[pane] = None,
-                (None, None) => {}
+                None => self.readmes[pane] = None,
             }
         }
     }

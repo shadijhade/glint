@@ -1918,3 +1918,77 @@ fn a_rename_waits_while_time_machine_has_the_pane(cx: &mut TestAppContext) {
     wait_for_the_rename_box(&mut visual);
     type_gamma_and_wait_for_the_rename(&mut visual, &disk);
 }
+
+/// A real folder on the disk, emptied first, for what reads files rather than the fake disk.
+fn real_folder(tag: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("glint-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the test folder is made");
+    dir
+}
+
+/// The title of pane 0's README card, once it is read.
+fn readme_title(workspace: &Entity<Workspace>, visual: &VisualTestContext) -> Option<String> {
+    workspace.read_with(visual, |workspace, cx| {
+        workspace.readmes[0]
+            .as_ref()
+            .and_then(|(_, card)| card.read(cx).title().map(str::to_string))
+    })
+}
+
+#[gpui_kit::test]
+fn a_readme_edited_in_place_is_read_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let dir = real_folder("readme-edited");
+    let readme = dir.join("README.md");
+    std::fs::write(&readme, "# Before\n").expect("the README is written");
+    let folder = dir.to_string_lossy().into_owned();
+    let mut kept = None;
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| {
+        disk.folder(&folder, vec![file(&folder, "README.md", 10, 1)]);
+        kept = Some(disk.clone());
+    });
+    let disk = kept.expect("the window's disk");
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            e.navigate(Location::from_path(folder.clone()), explorer::NavOptions::default(), cx);
+        });
+    });
+    testing::until(
+        &mut visual,
+        "the README is read",
+        |visual: &mut VisualTestContext| visual.run_until_parked(),
+        |visual| readme_title(&workspace, visual).as_deref() == Some("Before"),
+    );
+    // Edited in place: the listing has the same name with a newer date.
+    std::fs::write(&readme, "# After\n").expect("the edit is written");
+    disk.folder(&folder, vec![file(&folder, "README.md", 10, 2)]);
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.reload(None, cx).detach()));
+    testing::until(
+        &mut visual,
+        "the README is read again",
+        |visual: &mut VisualTestContext| visual.run_until_parked(),
+        |visual| readme_title(&workspace, visual).as_deref() == Some("After"),
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[gpui_kit::test]
+fn the_readme_card_follows_its_setting_at_once(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut kept = None;
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| kept = Some(disk.clone()));
+    let disk = kept.expect("the window's disk");
+    disk.folder("C:\\Work", vec![file("C:\\Work", "README.md", 10, 1)]);
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.reload(None, cx).detach()));
+    settle(&mut visual);
+    let has_card =
+        |visual: &mut VisualTestContext| workspace.read_with(visual, |workspace, _| workspace.readmes[0].is_some());
+    assert!(has_card(&mut visual), "the folder has a README");
+    visual.update(|_, cx| state::update(cx, |settings| settings.folder.show_readme = false));
+    settle(&mut visual);
+    assert!(!has_card(&mut visual), "the card goes as the setting does");
+    visual.update(|_, cx| state::update(cx, |settings| settings.folder.show_readme = true));
+    settle(&mut visual);
+    assert!(has_card(&mut visual), "and comes back");
+}
