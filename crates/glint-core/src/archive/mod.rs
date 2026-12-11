@@ -368,7 +368,7 @@ impl fmt::Display for Unreadable {
 }
 
 impl From<io::Error> for Failure {
-    /// The failure for an I/O error. One that a reader of Glint's failed with ([`Failure::into_io`]) is that failure.
+    /// The failure for an I/O error. One that a reader of Glint's failed with (`Failure::into_io`) is that failure.
     /// Otherwise a missing file is [`Failure::NotFound`], a file that ends early is [`Failure::Damaged`], and anything
     /// else is [`Failure::Io`].
     fn from(e: io::Error) -> Self {
