@@ -16,8 +16,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// The video codecs taken to play as they are (HEVC plays only with Windows' extension, so it's left out), and the
 /// sounds.
@@ -48,14 +48,6 @@ pub enum Error {
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
-}
-
-/// Shared by every copy being made, since [`media_cancel`] is given no handle to the one it stops.
-static STOP: AtomicBool = AtomicBool::new(false);
-
-/// Stops the copies that are being made.
-pub fn media_cancel() {
-    STOP.store(true, Ordering::SeqCst);
 }
 
 /// FFmpeg, ready to run without a console window.
@@ -276,13 +268,13 @@ fn base() -> Result<Command, tools::Error> {
     Ok(command)
 }
 
-/// Runs FFmpeg, turning its `out_time_us` into how far along `seconds` of output it is.
+/// Runs FFmpeg until it ends or `stop` is set, turning its `out_time_us` into how far along `seconds` of output it is.
 ///
 /// # Errors
 ///
 /// When the tool can't be started, is stopped, or ends with an error (see [`ToolError`]).
-fn run(command: Command, seconds: f64, part: &(dyn Fn(f32) + Sync)) -> Result<(), ToolError> {
-    actions::run_tool(command, "FFmpeg", &STOP, |line| {
+fn run(command: Command, seconds: f64, stop: &AtomicBool, part: &(dyn Fn(f32) + Sync)) -> Result<(), ToolError> {
+    actions::run_tool(command, "FFmpeg", stop, |line| {
         if let Some(us) = line
             .strip_prefix("out_time_us=")
             .and_then(|v| v.trim().parse::<f64>().ok())
@@ -310,22 +302,21 @@ fn h264_args(encoder: &str) -> Vec<OsString> {
 /// A copy of the video at `path` that plays, made once (and kept while its source is unchanged):
 /// its streams remuxed into MP4 as they are when their codecs are among those taken to play, else
 /// converted (H.264 and AAC, 1080p at most, quickly). What it says on the way is how far along it
-/// is.
+/// is. Setting `stop` stops this copy, and no other.
 ///
 /// # Errors
 ///
 /// Any error from `playable`, or from the task that runs it.
-pub async fn media_playable(path: PathBuf, on_progress: Channel<f32>) -> Result<String, Error> {
-    STOP.store(false, Ordering::SeqCst);
-    spawn_blocking(move || playable(&path, &|p| drop(on_progress.send(p)))).await?
+pub async fn media_playable(path: PathBuf, on_progress: Channel<f32>, stop: Arc<AtomicBool>) -> Result<String, Error> {
+    spawn_blocking(move || playable(&path, &stop, &|p| drop(on_progress.send(p)))).await?
 }
 
 /// The path of a copy of `path` the preview can play: remuxed or converted into MP4.
 ///
 /// # Errors
 ///
-/// When `path` can't be read or probed, has nothing to play, or FFmpeg fails or is stopped.
-fn playable(path: &Path, part: &(dyn Fn(f32) + Sync)) -> Result<String, Error> {
+/// When `path` can't be read or probed, has nothing to play, or FFmpeg fails or is stopped by `stop`.
+fn playable(path: &Path, stop: &AtomicBool, part: &(dyn Fn(f32) + Sync)) -> Result<String, Error> {
     let meta = fs::metadata(path)?;
     let info = probe(path)?;
     if info.video.is_empty() && info.audio.is_empty() {
@@ -363,7 +354,7 @@ fn playable(path: &Path, part: &(dyn Fn(f32) + Sync)) -> Result<String, Error> {
         command.args(["-c:a", "aac", "-b:a", "192k"]);
     }
     command.args(["-movflags", "+faststart"]).arg(&partial);
-    if let Err(e) = run(command, info.duration, part) {
+    if let Err(e) = run(command, info.duration, stop, part) {
         crate::fsx::tidy(fs::remove_file(&partial));
         return Err(e.into());
     }

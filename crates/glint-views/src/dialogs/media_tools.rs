@@ -1,7 +1,8 @@
 //! The copy that plays, for a video the player can't play as it is.
 //!
 //! A small view the preview pane places in place of a video's player, not a dialog. It talks to the player with
-//! [`CantPlayEvent::Ready`], so it works with whatever plays. [`Backend`] makes the playable copy and cancels it.
+//! [`CantPlayEvent::Ready`], so it works with whatever plays. [`Backend`] makes the playable copy, which the card
+//! stops with a flag of its own when Stop is pressed or the card goes.
 //!
 //! When a local video fails to play, call `media_tools::cant_play(cx, path, size)`, subscribe to
 //! [`CantPlayEvent::Ready`] and play the copy at that path.
@@ -11,6 +12,7 @@ use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// A video this big waits for a click before a playable copy is made (`512 * 1024 * 1024`).
 const AUTOMATIC_BELOW: u64 = 512 * 1024 * 1024;
@@ -18,9 +20,13 @@ const AUTOMATIC_BELOW: u64 = 512 * 1024 * 1024;
 /// The calls into glint-core for the playable copy. The app uses [`CoreBackend`]; tests a fake.
 pub trait Backend: Send + Sync {
     /// A copy of the video that plays, made once and kept: its path. `progress` gets how far along it is, 0 to 1.
-    fn playable(&self, path: String, progress: glint_core::host::ipc::Channel<f32>) -> Fut<String, CallError>;
-    /// Stops the run under way.
-    fn cancel(&self);
+    /// Setting `stop` stops this copy, which then ends as [`CallError::Cancelled`].
+    fn playable(
+        &self,
+        path: String,
+        progress: glint_core::host::ipc::Channel<f32>,
+        stop: Arc<AtomicBool>,
+    ) -> Fut<String, CallError>;
     /// What the install cards ask about tools (none: every tool counts as there).
     fn tools(&self) -> Option<Arc<dyn crate::components::settings::Backend>>;
 }
@@ -39,13 +45,14 @@ impl CoreBackend {
 }
 
 impl Backend for CoreBackend {
-    fn playable(&self, path: String, progress: glint_core::host::ipc::Channel<f32>) -> Fut<String, CallError> {
-        let making = glint_core::media_tools::media_playable(path.into(), progress);
+    fn playable(
+        &self,
+        path: String,
+        progress: glint_core::host::ipc::Channel<f32>,
+        stop: Arc<AtomicBool>,
+    ) -> Fut<String, CallError> {
+        let making = glint_core::media_tools::media_playable(path.into(), progress, stop);
         core_bridge::call(async move { making.await.map_err(CallError::new) })
-    }
-
-    fn cancel(&self) {
-        glint_core::media_tools::media_cancel();
     }
 
     fn tools(&self) -> Option<Arc<dyn crate::components::settings::Backend>> {
@@ -59,10 +66,14 @@ impl Backend for CoreBackend {
 struct Unavailable;
 
 impl Backend for Unavailable {
-    fn playable(&self, _: String, _: glint_core::host::ipc::Channel<f32>) -> Fut<String, CallError> {
+    fn playable(
+        &self,
+        _: String,
+        _: glint_core::host::ipc::Channel<f32>,
+        _: Arc<AtomicBool>,
+    ) -> Fut<String, CallError> {
         Box::pin(async { Err(CallError::Failed(CoreError::NotRunning.to_string())) })
     }
-    fn cancel(&self) {}
     fn tools(&self) -> Option<Arc<dyn crate::components::settings::Backend>> {
         None
     }
@@ -88,13 +99,16 @@ impl EventEmitter<CantPlayEvent> for CantPlay {}
 /// For a video the player can't play (an AVI, a WMV, an MKV of codecs it lacks): FFmpeg makes a copy it can,
 /// remuxed as stored when only the container is the problem (seconds), converted otherwise; the copy is kept for
 /// next time. A video under 512 MB starts at once; a big one waits for a click, so selecting it doesn't set the PC
-/// converting.
+/// converting. The copy under way stops when the card goes, so arrowing past videos leaves none converting.
 pub struct CantPlay {
     path: String,
+    /// Whether the copy starts without a click: a video under 512 MB, until Stop is pressed.
     automatic: bool,
     started: bool,
     /// How far the copy is, 0 to 1, while it is made.
     part: Option<f32>,
+    /// Stops the copy under way, and only that one.
+    stop: Option<Arc<AtomicBool>>,
     error: Option<SharedString>,
     backend: Arc<dyn Backend>,
     gate: Tooling,
@@ -117,6 +131,7 @@ impl CantPlay {
             automatic: size < AUTOMATIC_BELOW,
             started: false,
             part: None,
+            stop: None,
             error: None,
             backend,
             gate,
@@ -157,7 +172,9 @@ impl CantPlay {
         self.part = Some(0.);
         cx.notify();
         let (channel, receiver) = core_bridge::stream::<f32>();
-        let call = self.backend.playable(self.path.clone(), channel);
+        let stop = Arc::new(AtomicBool::new(false));
+        self.stop = Some(stop.clone());
+        let call = self.backend.playable(self.path.clone(), channel, stop);
         cx.spawn(async move |this, cx| {
             while let Ok(mut latest) = receiver.recv().await {
                 while let Ok(newer) = receiver.try_recv() {
@@ -179,10 +196,12 @@ impl CantPlay {
             let result = call.await;
             this.update(cx, |this, cx| {
                 this.part = None;
+                this.stop = None;
                 match result {
                     Ok(copy) => cx.emit(CantPlayEvent::Ready(copy)),
                     Err(CallError::Failed(reason)) => this.error = Some(reason.into()),
-                    Err(CallError::Cancelled) => {}
+                    // Stopped, it waits for a click from then on, as a big video's card does.
+                    Err(CallError::Cancelled) => this.automatic = false,
                 }
                 cx.notify();
             })
@@ -191,8 +210,17 @@ impl CantPlay {
         .detach();
     }
 
-    fn stop(&mut self) {
-        self.backend.cancel();
+    /// Stops the copy under way, if there is one (`Stop`).
+    fn stop(&self) {
+        if let Some(stop) = &self.stop {
+            stop.store(true, Ordering::SeqCst);
+        }
+    }
+}
+
+impl Drop for CantPlay {
+    fn drop(&mut self) {
+        self.stop();
     }
 }
 
@@ -312,12 +340,12 @@ mod tests {
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::{Mutex, PoisonError};
 
-    /// A backend with canned answers; a run waits for `release` when it has one.
+    /// A backend with canned answers; a run waits for `release` when it has one. Each run's stop flag is kept.
     struct Fake {
         copies: Mutex<Vec<Result<String, CallError>>>,
         release: Option<async_channel::Receiver<()>>,
         made: Mutex<usize>,
-        cancelled: Mutex<usize>,
+        stops: Mutex<Vec<Arc<AtomicBool>>>,
     }
 
     impl Fake {
@@ -326,12 +354,14 @@ mod tests {
                 copies: Mutex::new(vec![Ok("C:\\tmp\\copy.mp4".to_string())]),
                 release: None,
                 made: Mutex::new(0),
-                cancelled: Mutex::new(0),
+                stops: Mutex::new(Vec::new()),
             }
         }
 
-        fn cancelled(&self) -> usize {
-            self.cancelled.lock().map_or(0, |n| *n)
+        /// Whether the `run`th run (from 0) was told to stop.
+        fn stopped(&self, run: usize) -> bool {
+            let stops = self.stops.lock().unwrap_or_else(PoisonError::into_inner);
+            stops.get(run).is_some_and(|stop| stop.load(Ordering::SeqCst))
         }
 
         fn made(&self) -> usize {
@@ -340,10 +370,16 @@ mod tests {
     }
 
     impl Backend for Fake {
-        fn playable(&self, _: String, progress: glint_core::host::ipc::Channel<f32>) -> Fut<String, CallError> {
+        fn playable(
+            &self,
+            _: String,
+            progress: glint_core::host::ipc::Channel<f32>,
+            stop: Arc<AtomicBool>,
+        ) -> Fut<String, CallError> {
             if let Ok(mut n) = self.made.lock() {
                 *n += 1;
             }
+            self.stops.lock().unwrap_or_else(PoisonError::into_inner).push(stop);
             let _ = progress.send(0.4);
             let answer = {
                 let mut copies = self.copies.lock().unwrap_or_else(PoisonError::into_inner);
@@ -363,12 +399,6 @@ mod tests {
                 }
                 answer
             })
-        }
-
-        fn cancel(&self) {
-            if let Ok(mut n) = self.cancelled.lock() {
-                *n += 1;
-            }
         }
 
         fn tools(&self) -> Option<Arc<dyn crate::components::settings::Backend>> {
@@ -441,7 +471,7 @@ mod tests {
         assert_eq!(fake.made(), 1);
         assert!(!present(&mut visual, "cant-play-make"), "it started by itself");
         click(&mut visual, "cant-play-stop");
-        assert_eq!(fake.cancelled(), 1);
+        assert!(fake.stopped(0));
         release.try_send(()).ok();
         settle(&mut visual, |_| !ready.borrow().is_empty());
         assert_eq!(*ready.borrow(), ["C:\\tmp\\copy.mp4"]);
@@ -495,5 +525,61 @@ mod tests {
             Some(Role::Group)
         );
         testing::set_rtl(false);
+    }
+
+    /// The same video in the preview pane and in Quick Look: Stop in one leaves the other's copy going.
+    #[gpui_kit::test]
+    fn stop_stops_its_own_copy_and_no_other(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (_release, held) = async_channel::bounded::<()>(1);
+        let mut fake = Fake::new();
+        fake.release = Some(held);
+        let fake = Arc::new(fake);
+        let (mut pane, _first) = card(cx, &fake, 10 * 1024 * 1024);
+        let (_quick_look, _second) = card(cx, &fake, 10 * 1024 * 1024);
+        assert_eq!(fake.made(), 2);
+        click(&mut pane, "cant-play-stop");
+        assert!(fake.stopped(0));
+        assert!(!fake.stopped(1));
+    }
+
+    /// Arrowing past a video lets its card go, and the copy it was making stops with it.
+    #[gpui_kit::test]
+    fn a_card_that_goes_stops_its_copy(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (_release, held) = async_channel::bounded::<()>(1);
+        let mut fake = Fake::new();
+        fake.release = Some(held);
+        let fake = Arc::new(fake);
+        cx.update(testing::init);
+        let backend: Arc<dyn Backend> = fake.clone();
+        let card = cx.update(|cx| cx.new(|cx| CantPlay::new("C:\\v\\old.avi".into(), 10 * 1024 * 1024, backend, cx)));
+        assert_eq!(fake.made(), 1);
+        assert!(!fake.stopped(0));
+        drop(card);
+        cx.update(|_| {});
+        assert!(fake.stopped(0));
+    }
+
+    /// A copy stopped on a small video's card can be made again from the card.
+    #[gpui_kit::test]
+    fn a_stopped_copy_can_be_made_again(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (release, held) = async_channel::bounded::<()>(1);
+        let mut fake = Fake::new();
+        fake.release = Some(held);
+        // Stopped, a run ends as core's does, cancelled.
+        fake.copies = Mutex::new(vec![Err(CallError::Cancelled), Ok("C:\\tmp\\copy.mp4".to_string())]);
+        let fake = Arc::new(fake);
+        let (mut visual, card) = card(cx, &fake, 10 * 1024 * 1024);
+        let ready = ready_events(&mut visual, &card);
+        click(&mut visual, "cant-play-stop");
+        release.try_send(()).ok();
+        settle(&mut visual, |cx| present(cx, "cant-play-make"));
+        click(&mut visual, "cant-play-make");
+        release.try_send(()).ok();
+        settle(&mut visual, |_| !ready.borrow().is_empty());
+        assert_eq!(fake.made(), 2);
+        assert_eq!(*ready.borrow(), ["C:\\tmp\\copy.mp4"]);
     }
 }
