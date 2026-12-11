@@ -24,8 +24,9 @@ type Found = unsafe extern "system" fn() -> isize;
 /// The functions, looked up once for the process: the DLLs that hold them stay loaded for its life.
 static FUNCTIONS: LazyLock<Option<Functions>> = LazyLock::new(|| {
     // SAFETY: the two functions are looked up by their documented names in system DLLs that stay loaded for the life
-    // of the process, and each is cast to its documented signature: `CHAR RtlSetThreadPlaceholderCompatibilityMode(CHAR)`
-    // and `CF_PLACEHOLDER_STATE CfGetPlaceholderStateFromAttributeTag(DWORD, DWORD)`.
+    // of the process, and each is cast to its documented signature:
+    // `CHAR RtlSetThreadPlaceholderCompatibilityMode(CHAR)` and
+    // `CF_PLACEHOLDER_STATE CfGetPlaceholderStateFromAttributeTag(DWORD, DWORD)`.
     unsafe {
         let set_mode = GetProcAddress(
             GetModuleHandleW(w!("ntdll.dll")).ok()?,

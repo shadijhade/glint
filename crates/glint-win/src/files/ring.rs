@@ -206,8 +206,8 @@ fn read_batch(
     queued
 }
 
-/// Every slice of every file of `batch`, as (file, slice). The entry of a read in the ring carries its index here as its
-/// user data, which no number of slices overflows.
+/// Every slice of every file of `batch`, as (file, slice). The entry of a read in the ring carries its index here
+/// as its user data, which no number of slices overflows.
 fn every_slice(batch: &[Ask<'_>]) -> Vec<(usize, usize)> {
     batch
         .iter()
@@ -294,8 +294,8 @@ struct RingApi {
 fn ring_api() -> Option<&'static RingApi> {
     /// The functions, looked up once for the process: the DLL that holds them stays loaded for its life.
     static API: LazyLock<Option<RingApi>> = LazyLock::new(|| {
-        // SAFETY: each function is looked up by its documented name in the I/O ring's API set DLL, which stays loaded for
-        // the life of the process, and cast to the type `ring_fns` gives it from ioringapi.h.
+        // SAFETY: each function is looked up by its documented name in the I/O ring's API set DLL, which stays
+        // loaded for the life of the process, and cast to the type `ring_fns` gives it from ioringapi.h.
         unsafe {
             use ring_fns::{BuildRead, Close, Create, Found, Pop, Submit};
             use std::mem::transmute;

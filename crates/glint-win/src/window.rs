@@ -328,8 +328,8 @@ impl Hwnd {
     /// When the handle has no window, or Windows doesn't round windows' corners, as Windows 10 doesn't.
     pub fn round_corners(self) -> Result<(), CallError> {
         let preference = DWMWCP_ROUND;
-        // SAFETY: Windows checks the handle, and the value is a DWM_WINDOW_CORNER_PREFERENCE, passed with its size, that
-        // lives until the call returns.
+        // SAFETY: Windows checks the handle, and the value is a DWM_WINDOW_CORNER_PREFERENCE, passed with its
+        // size, that lives until the call returns.
         unsafe {
             DwmSetWindowAttribute(
                 self.get(),
@@ -768,8 +768,9 @@ impl OwnedWindow {
 
 impl Drop for OwnedWindow {
     fn drop(&mut self) {
-        // SAFETY: a window the calling thread made and only this destroys (as `new` requires), destroyed on that thread,
-        // as the value isn't `Send`. A window whose owner was destroyed first is gone already, and then the call fails.
+        // SAFETY: a window the calling thread made and only this destroys (as `new` requires), destroyed on that
+        // thread, as the value isn't `Send`. A window whose owner was destroyed first is gone already, and then the
+        // call fails.
         let _ = unsafe { DestroyWindow(self.handle.get()) };
     }
 }

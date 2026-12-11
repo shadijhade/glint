@@ -944,7 +944,8 @@ pub(crate) mod tests {
     }
 
     /// Speed of parsing many records the way a drive scan does: each has a long name and its DOS alias.
-    /// Run with `cargo test -p shadui-index --release --lib record::tests::parsing_many_records -- --ignored --nocapture`.
+    /// Run with `cargo test -p shadui-index --release --lib record::tests::parsing_many_records -- --ignored`
+    /// `--nocapture`.
     #[test]
     #[ignore = "a speed measurement, not a check"]
     fn parsing_many_records_costs_little() {

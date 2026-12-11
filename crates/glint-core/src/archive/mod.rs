@@ -538,7 +538,8 @@ impl fmt::Debug for Opened {
     }
 }
 
-/// What's read in one go: an archive (lowercase path) and a 7z block in it (true, its index) or a zip entry (false, its index).
+/// What's read in one go: an archive (lowercase path) and a 7z block in it (true, its index) or a zip entry
+/// (false, its index).
 type Unit = (String, (bool, usize));
 
 #[derive(Default)]

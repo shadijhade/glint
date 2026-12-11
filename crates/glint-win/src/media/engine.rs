@@ -185,8 +185,8 @@ impl Inbox {
         crate::com::mta();
         match media::start(Startup::Full) {
             Ok(_running) => {
-                // SAFETY: Media Foundation is started on this thread alone until `_running` is dropped, and every object
-                // made in between is dropped (the session's `Drop` shuts the engine down) before that.
+                // SAFETY: Media Foundation is started on this thread alone until `_running` is dropped, and every
+                // object made in between is dropped (the session's `Drop` shuts the engine down) before that.
                 match unsafe { Session::open(path, kind, callbacks, listener) } {
                     Ok(mut session) => session.run(&messages),
                     Err(error) => listener.heard(Event::Failed(error.into())),

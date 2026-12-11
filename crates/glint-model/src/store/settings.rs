@@ -150,7 +150,8 @@ pub struct Settings {
     pub max_results: Option<u64>,
     /// Program used to open files; empty = system default.
     pub editor_path: PathBuf,
-    /// Glob patterns the text search skips, such as folder names and `*.dll`. The default lists build output, binary formats and lock files.
+    /// Glob patterns the text search skips, such as folder names and `*.dll`. The default lists build output,
+    /// binary formats and lock files.
     pub exclusions: Vec<String>,
     /// The most entries each history list keeps, 1000 by default. At least 10 are always kept.
     pub max_history_items: u32,
@@ -251,7 +252,8 @@ pub struct StartupSettings {
     pub restore_tabs: bool,
     /// Whether closing the window leaves Glint running in the tray, off by default.
     pub keep_in_tray: bool,
-    /// Whether Glint starts when the user signs in to Windows, off by default. It takes effect only with `keep_in_tray`.
+    /// Whether Glint starts when the user signs in to Windows, off by default. It takes effect only with
+    /// `keep_in_tray`.
     pub start_with_windows: bool,
 }
 

@@ -137,7 +137,8 @@ fn without_marks_the_three_keys_keep_the_names_order() {
     }
 }
 
-/// `n` rows with a label (cycling the starting ones, some unknown, every seventh none), two tags and a comment, and their marks.
+/// `n` rows with a label (cycling the starting ones, some unknown, every seventh none), two tags and a comment,
+/// and their marks.
 fn many_marked(n: usize) -> (Vec<FileEntry>, HashMap<String, Marks>) {
     let names = ["Red", "Orange", "Zeta", "Green", "Alpha", "blue"];
     let list: Vec<FileEntry> = (0..n).map(|i| entry(&format!("f{:05}", (i * 7919) % n))).collect();

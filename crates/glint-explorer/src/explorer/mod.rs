@@ -70,7 +70,7 @@
 //! | `start.rs` | start-up, session, watches, hints |
 //! | `requested.rs` | folders a later launch hands over |
 //! | `archive_types.rs` | archives' types: [`CompressFormat`], [`Staged`], [`Doing`], [`ArchiveNotice`]… |
-//! | `archive.rs` | compress, extract here, copying out of archives, drag out, open from an archive, mount, previous versions |
+//! | `archive.rs` | compress, extract here, copy out, drag out, open from an archive, mount, previous versions |
 //! | `ops_types.rs` | file operations' types: [`FileOp`], [`OpNotice`], [`Ask`], [`Failing`]… |
 //! | `ops.rs` | copy, move, delete, drops, the busy toast |
 //! | `ops_state.rs` | the file operations' state in the [`Explorer`] |
@@ -84,9 +84,9 @@
 //! | `view.rs` | focus, marquee selection, columns, the address bar's editing flag, eject |
 //! | `find_types.rs` | searching's types: `FindOptions`, `Found`, [`Wider`], `SearchIndex`, [`FindNotice`] |
 //! | `find.rs` | searching by name: run, as typed, stop, leave, clear, saved searches |
-//! | `inside.rs` | searching inside files as part of the same search: the engines, core's events, the files and their matching lines |
+//! | `inside.rs` | searching inside files in a search: the engines, core's events, the files and their matching lines |
 //! | `actions_types.rs` | the menu actions' types: [`SizeRun`], [`ActionNotice`], [`Request`]… |
-//! | `actions.rs` | open with an app, Sandbox, new window, reveal, Recent, wallpaper, rotate, cloud pins, scripts, on demand |
+//! | `actions.rs` | open with, Sandbox, new window, reveal, Recent, wallpaper, rotate, cloud pins, scripts, on demand |
 //! | `sizes.rs` | folder sizes and what reads them |
 //! | `compare.rs` | compare panes: the [`Comparison`] of each pane, diff only, Ctrl+Shift+M |
 //! | `shell_win.rs` | the shell calls the actions make directly: `open`, and reveal in File Explorer |

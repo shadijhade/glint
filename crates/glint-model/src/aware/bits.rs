@@ -1,4 +1,5 @@
-//! A set of up to sixteen things, one bit each: what [`Want`](super::Want) and [`SumsWant`](super::SumsWant) are made of.
+//! A set of up to sixteen things, one bit each: what [`Want`](super::Want) and [`SumsWant`](super::SumsWant) are
+//! made of.
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Bits(u16);

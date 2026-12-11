@@ -131,7 +131,8 @@ impl Drop for Start {
     fn drop(&mut self) {
         // A start succeeded, so the functions were found.
         if let Some(api) = API.as_ref() {
-            // SAFETY: `MFShutdown`, typed as mfapi.h declares it, takes nothing. It ends the start this value stands for.
+            // SAFETY: `MFShutdown`, typed as mfapi.h declares it, takes nothing. It ends the start this value
+            // stands for.
             let _ = unsafe { (api.shutdown)() };
         }
     }

@@ -27,8 +27,8 @@ use windows::core::{PCWSTR, PWSTR};
 pub struct Share {
     /// The name that `\\server\name` opens it by.
     pub name: OsString,
-    /// Whether File Explorer leaves it out: an administrative share such as `C$` or `ADMIN$`, or another whose name ends
-    /// in `$`.
+    /// Whether File Explorer leaves it out: an administrative share such as `C$` or `ADMIN$`, or another whose
+    /// name ends in `$`.
     pub hidden: bool,
 }
 

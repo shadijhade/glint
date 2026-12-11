@@ -247,8 +247,9 @@ fn a_name_joins_its_folder_as_join_path_does() {
     }
 }
 
-/// A 100,000-name listing's details cost: heap allocations (counted by construction: `path` and `lower`, and the old extension `String`) and time to fill in `path`, `lower` and the
-/// extension, against the old way (the extension a `String` of its own). Prints the numbers.
+/// A 100,000-name listing's details cost: heap allocations (counted by construction: `path` and `lower`, and the
+/// old extension `String`) and time to fill in `path`, `lower` and the extension, against the old way (the
+/// extension a `String` of its own). Prints the numbers.
 #[test]
 fn listing_details_cost_little() {
     let raws = |n: usize| -> Vec<RawEntry> {

@@ -1,7 +1,7 @@
 //! Property tests over what reads an archive's bytes: whatever they are, reading ends in entries or an error, never a
-//! panic. Whole archives are listed and copied out of as the window does, one of each kind Glint reads (`sample_archives`,
-//! RAR and installer packages among them) damaged in many places at once, or a format's first bytes followed by
-//! anything. Tars and cabinets are also read in memory, many more times.
+//! panic. Whole archives are listed and copied out of as the window does, one of each kind Glint reads
+//! (`sample_archives`, RAR and installer packages among them) damaged in many places at once, or a format's first
+//! bytes followed by anything. Tars and cabinets are also read in memory, many more times.
 
 use super::Format;
 use super::cab;

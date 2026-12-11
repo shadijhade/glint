@@ -93,8 +93,8 @@ impl Sta {
     /// Runs `work` with the calling thread in a single-threaded apartment, which it leaves before this returns, unless
     /// it was in that apartment before.
     ///
-    /// Windows' error may hold a COM object of the apartment (`IErrorInfo`), which mustn't be used or released after the
-    /// thread left it, so an error comes back with its code and call only.
+    /// Windows' error may hold a COM object of the apartment (`IErrorInfo`), which mustn't be used or released
+    /// after the thread left it, so an error comes back with its code and call only.
     ///
     /// # Errors
     ///

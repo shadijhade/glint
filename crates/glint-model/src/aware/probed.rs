@@ -121,7 +121,8 @@ pub struct Inside {
     pub from_index: bool,
 }
 
-/// One of the parts [`Want`] can ask for, named as [`Probed`]'s fields are (`sums` is the checksums' own: [`SumsWant`]).
+/// One of the parts [`Want`] can ask for, named as [`Probed`]'s fields are (`sums` is the checksums' own:
+/// [`SumsWant`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     /// The apps that have the file open.

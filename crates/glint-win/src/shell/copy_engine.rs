@@ -1,5 +1,5 @@
-//! Windows' copy engine (`IFileOperation`), which copies, moves, renames and deletes items with File Explorer's progress
-//! window, questions and Recycle Bin, and reports where each item went.
+//! Windows' copy engine (`IFileOperation`), which copies, moves, renames and deletes items with File Explorer's
+//! progress window, questions and Recycle Bin, and reports where each item went.
 
 mod sink;
 
@@ -175,7 +175,8 @@ impl CopyEngine {
     ///
     /// # Errors
     ///
-    /// When the engine fails. A cancel or a skipped item isn't an error, as the outcome says the batch wasn't completed.
+    /// When the engine fails. A cancel or a skipped item isn't an error, as the outcome says the batch wasn't
+    /// completed.
     pub fn perform(self) -> Result<Outcome, CallError> {
         // SAFETY: a method of the engine, without arguments.
         let completed = match unsafe { self.engine.PerformOperations() } {

@@ -136,8 +136,9 @@ pub struct DropTarget {
 }
 
 impl DropTarget {
-    /// Makes `handler` the drop target of `window`, a window of this thread, in place of the target it had. The shell's
-    /// picture of what is dragged goes with the drag when the shell can draw it. OLE must be initialized on this thread.
+    /// Makes `handler` the drop target of `window`, a window of this thread, in place of the target it had.
+    /// The shell's picture of what is dragged goes with the drag when the shell can draw it. OLE must be
+    /// initialized on this thread.
     ///
     /// # Errors
     ///

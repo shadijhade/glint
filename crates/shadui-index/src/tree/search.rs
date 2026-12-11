@@ -437,7 +437,8 @@ impl Tree {
                         known_edits
                             .unwrap_or_else(|| search.and_then(|s| s.matcher.distance(name, folded)).unwrap_or(3))
                     });
-                    // Cache `(dir_path_len, in_system_folder)` per parent folder, because siblings share the ancestor walk.
+                    // Cache `(dir_path_len, in_system_folder)` per parent folder, because siblings share the ancestor
+                    // walk.
                     let (dir_len, is_system) = if link.parent == last_parent {
                         last_info
                     } else {
