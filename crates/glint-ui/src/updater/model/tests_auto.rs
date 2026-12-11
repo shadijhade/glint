@@ -1,6 +1,7 @@
 use super::*;
 use crate::testing;
 use crate::updater::files::READY_FILE;
+use crate::updater::files::read_marks;
 use crate::updater::tests::{
     Failure, Rig, SIG_GOOD, SIG_LEGACY, SIG_NO_VERSION, SIG_OLD_VERSION, Setup, check, first_bytes, idle, install,
     lock, offered, quitting, read, rig, rig_with, runs, settle, start, tick, turn_clock,

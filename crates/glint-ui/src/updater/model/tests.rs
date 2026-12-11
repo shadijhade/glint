@@ -1,6 +1,7 @@
 use super::*;
 use crate::testing;
 use crate::updater::files::READY_FILE;
+use crate::updater::files::read_marks;
 use crate::updater::source::FetchError;
 use crate::updater::tests::{
     CLOCK, Failure, INSTALLER, PUBKEY, Rig, SIG_GOOD, SIG_LEGACY, SIG_NO_VERSION, SIG_OLD_VERSION, SIG_OTHER_KEY,
