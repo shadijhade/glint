@@ -314,9 +314,11 @@ fn camera_name(make: Option<String>, model: Option<String>) -> Option<String> {
 /// An exposure as a camera says it: "1/250 s", "2.5 s".
 fn exposure(seconds: f64) -> String {
     if seconds >= 0.3 {
-        format!("{} s", (seconds * 10.0).round() / 10.0)
+        let n = ((seconds * 10.0).round() / 10.0).to_string();
+        crate::said(english!("{n} s"), &[("n", &n)])
     } else {
-        format!("1/{} s", (1.0 / seconds).round())
+        let n = (1.0 / seconds).round().to_string();
+        crate::said(english!("1/{n} s"), &[("n", &n)])
     }
 }
 
@@ -370,13 +372,14 @@ fn picture_details<R: std::io::Read + std::io::Seek>(
         settings.push(exposure(t));
     }
     if let Some(f) = rational(ExifTag::FNumber) {
-        settings.push(format!("f/{}", (f * 10.0).round() / 10.0));
+        let n = ((f * 10.0).round() / 10.0).to_string();
+        settings.push(crate::said(english!("f/{n}"), &[("n", &n)]));
     }
     if let Some(iso) = get(ExifTag::ISOSpeedRatings)
         .and_then(EntryValue::try_as_integer)
         .filter(|i| *i > 0)
     {
-        settings.push(format!("ISO {iso}"));
+        settings.push(crate::said(english!("ISO {iso}"), &[("iso", &iso.to_string())]));
     }
     if let Some(mm) = rational(ExifTag::FocalLength) {
         let full = get(ExifTag::FocalLengthIn35mmFilm)
@@ -562,8 +565,14 @@ fn song(path: &Path, cover: bool) -> Option<MediaDetails> {
             }
         }
         if let Some(album) = &out.album {
-            let year = tag.date().map(|d| format!(" ({})", d.year)).unwrap_or_default();
-            out.rows.push((english!("Album"), format!("{album}{year}")));
+            let album = match tag.date() {
+                Some(date) => {
+                    let year = date.year.to_string();
+                    crate::said(english!("{album} ({year})"), &[("album", album), ("year", &year)])
+                }
+                None => album.clone(),
+            };
+            out.rows.push((english!("Album"), album));
         }
         if let Some(n) = out.track {
             out.rows.push((english!("Track"), track(n, tag.track_total())));
