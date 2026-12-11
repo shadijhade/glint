@@ -10,21 +10,37 @@ use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+/// What a [`Slot`] holds, under one lock so that a close and a start can't pass each other.
+#[derive(Debug, Default)]
+struct Held {
+    child: Option<Child>,
+    /// Set by [`Lanes::close`]: a run that starts after it is stopped at once.
+    closed: bool,
+}
+
 /// Holds one running sidecar (the text search, or a tab's file search or folder sizing):
 /// starting a new run stops the previous one.
 #[derive(Clone, Debug, Default)]
-pub struct Slot(Arc<Mutex<Option<Child>>>);
+pub struct Slot(Arc<Mutex<Held>>);
 
 impl Slot {
-    fn lock(&self) -> MutexGuard<'_, Option<Child>> {
+    fn lock(&self) -> MutexGuard<'_, Held> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Stops whatever is running and tracks `child` instead; returns its pid.
+    /// Stops whatever is running and tracks `child` instead; returns its pid. A slot its lane closed
+    /// stops `child` at once: the run it was made for is no longer wanted.
     #[must_use]
     pub fn replace(&self, child: Child) -> u32 {
         let pid = child.id();
-        let old = self.lock().replace(child);
+        let mut held = self.lock();
+        if held.closed {
+            drop(held);
+            stop(child);
+            return pid;
+        }
+        let old = held.child.replace(child);
+        drop(held);
         if let Some(old) = old {
             stop(old);
         }
@@ -33,7 +49,7 @@ impl Slot {
 
     /// Stops the current process, if any.
     pub fn kill(&self) {
-        let child = self.lock().take();
+        let child = self.lock().child.take();
         if let Some(child) = child {
             stop(child);
         }
@@ -43,13 +59,15 @@ impl Slot {
     /// still the one wanted; otherwise stops `child`. Its pid, or None when it was stopped.
     pub fn replace_if(&self, child: Child, current: impl FnOnce() -> bool) -> Option<u32> {
         let pid = child.id();
-        let mut slot = self.lock();
-        if !current() {
-            drop(slot);
+        let mut held = self.lock();
+        if held.closed || !current() {
+            drop(held);
             stop(child);
             return None;
         }
-        if let Some(old) = slot.replace(child) {
+        let old = held.child.replace(child);
+        drop(held);
+        if let Some(old) = old {
             stop(old);
         }
         Some(pid)
@@ -57,19 +75,31 @@ impl Slot {
 
     /// Stops `pid` unless a newer run already replaced it.
     pub fn kill_if(&self, pid: u32) {
-        let mut current = self.lock();
-        if let Some(child) = current.take_if(|child| child.id() == pid) {
+        let mut held = self.lock();
+        if let Some(child) = held.child.take_if(|child| child.id() == pid) {
+            drop(held);
             stop(child);
         }
     }
 
     /// Reaps `pid` after it ended on its own, with its exit status. None if it was stopped or
-    /// replaced instead.
+    /// replaced instead. Waits without the slot held, so a stop of it doesn't wait for the exit.
     #[must_use]
     pub fn finish(&self, pid: u32) -> Option<std::process::ExitStatus> {
-        let mut current = self.lock();
-        let mut child = current.take_if(|child| child.id() == pid)?;
+        let mut child = self.lock().child.take_if(|child| child.id() == pid)?;
         child.wait().ok()
+    }
+
+    /// Marks the slot closed and stops what runs in it.
+    fn close(&self) {
+        let child = {
+            let mut held = self.lock();
+            held.closed = true;
+            held.child.take()
+        };
+        if let Some(child) = child {
+            stop(child);
+        }
     }
 }
 
@@ -89,11 +119,12 @@ impl Lanes {
         self.lock().entry(lane.to_string()).or_default().clone()
     }
 
-    /// Stops what runs in the lane and forgets it (a later run makes it again).
+    /// Stops what runs in the lane and forgets it (a later run makes it again). A run that starts
+    /// after this, holding the old slot, is stopped at once.
     pub fn close(&self, lane: &str) {
         let slot = self.lock().remove(lane);
         if let Some(slot) = slot {
-            slot.kill();
+            slot.close();
         }
     }
 
@@ -101,7 +132,7 @@ impl Lanes {
     pub fn close_all(&self) {
         let slots: Vec<Slot> = self.lock().drain().map(|(_, slot)| slot).collect();
         for slot in slots {
-            slot.kill();
+            slot.close();
         }
     }
 }
@@ -332,6 +363,42 @@ mod tests {
 
     /// rg started for a search is in the job that ends it with Glint: one left running held rg.exe, and an
     /// update's setup couldn't replace it.
+    /// Whether a process with `pid` runs, as `tasklist` shows it.
+    fn running(pid: u32) -> bool {
+        Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {pid}"), "/NH"])
+            .output()
+            .is_ok_and(|out| String::from_utf8_lossy(&out.stdout).contains(&pid.to_string()))
+    }
+
+    fn wait_until_gone(pid: u32) -> bool {
+        for _ in 0..40 {
+            if !running(pid) {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        false
+    }
+
+    #[test]
+    fn a_run_that_starts_after_its_lane_closed_is_stopped_at_once() {
+        use std::process::Stdio;
+        let lanes = Lanes::default();
+        let slot = lanes.slot("tab");
+        lanes.close("tab");
+        let child = Command::new("ping")
+            .args(["-n", "30", "127.0.0.1"])
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        let _ = slot.replace(child);
+        let gone = wait_until_gone(pid);
+        let _ = Command::new("taskkill").args(["/PID", &pid.to_string(), "/F"]).output();
+        assert!(gone, "a worker started after its lane closed kept running");
+    }
+
     #[test]
     fn rg_and_fd_end_with_glint() {
         use std::process::Stdio;
