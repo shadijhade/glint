@@ -1,6 +1,7 @@
 //! A change in words: what happened, where it was, and the day and time it is shown under.
 
 use super::{BIN_DIR, DAY};
+use crate::kit::isolate_name;
 use crate::kit::prelude::*;
 use crate::platform::local_time::local_system_time;
 use crate::t;
@@ -43,8 +44,8 @@ pub(super) fn describe(e: &HistoryEvent) -> (String, String) {
             // For translators: a name or a folder before a change and after it, as "a.txt → b.txt".
             t!(
                 "{old} → {new}",
-                old = base_name(&e.path),
-                new = base_name(e.to.as_deref().unwrap_or(""))
+                old = isolate_name(base_name(&e.path)),
+                new = isolate_name(base_name(e.to.as_deref().unwrap_or("")))
             )
             .to_string(),
             parent_path(&e.path),
@@ -54,8 +55,8 @@ pub(super) fn describe(e: &HistoryEvent) -> (String, String) {
             // For translators: a name or a folder before a change and after it, as "a.txt → b.txt".
             t!(
                 "{old} → {new}",
-                old = parent_path(&e.path),
-                new = parent_path(e.to.as_deref().unwrap_or(""))
+                old = isolate_name(parent_path(&e.path)),
+                new = isolate_name(parent_path(e.to.as_deref().unwrap_or("")))
             )
             .to_string(),
         ),

@@ -208,6 +208,21 @@ fn the_arrow_of_a_rename_or_a_move_is_the_languages() {
     assert_eq!(moved, "[C:\\docs → D:\\backup ·]");
 }
 
+/// Each side of the arrow is an isolate of its own, so an Arabic name keeps its order beside an English one.
+#[test]
+fn the_names_around_a_rename_arrow_are_isolated() {
+    let renamed = HistoryEvent {
+        to: Some("C:\\docs\\final.docx".into()),
+        ..event(Kind::Renamed, "C:\\docs\\تقرير.docx")
+    };
+    assert_eq!(describe(&renamed).0, "\u{2068}تقرير.docx\u{2069} → final.docx");
+    let moved = HistoryEvent {
+        to: Some("D:\\نسخة\\a.txt".into()),
+        ..event(Kind::Moved, "C:\\docs\\a.txt")
+    };
+    assert_eq!(describe(&moved).1, "C:\\docs → \u{2068}D:\\نسخة\u{2069}");
+}
+
 /// What went with a deleted folder is counted in the forms the interface's language has for a count, such as Arabic's
 /// for two, and so is what else went in a burst.
 #[test]
