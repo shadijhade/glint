@@ -11,6 +11,8 @@
 use crate::{i18n, theme};
 use glint_model::num::nearest_f64;
 use gpui_kit::component::{h_flex, v_flex};
+use std::cell::RefCell;
+use std::sync::Arc;
 
 /// Everything a view imports.
 pub mod prelude {
@@ -20,9 +22,9 @@ pub mod prelude {
         Switch, TableDelegate, TableState, TitleBar, WindowExt,
     };
     pub use super::{
-        CapacityTone, Logical, Page, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, capacity_bar, col, drive_icon,
-        forward_icon, free_of, icon, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep, menu_max_height,
-        release_images, row, row_start, space, tooltip,
+        CapacityTone, Logical, Page, Picture, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, capacity_bar, col,
+        drive_icon, forward_icon, free_of, icon, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep,
+        menu_max_height, release_images, release_returned, row, row_start, space, tooltip,
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{h_resizable, resizable_panel};
@@ -624,12 +626,58 @@ pub fn take_focus_back(
 
 /// Takes `images` out of `window`'s GPU atlas: pictures no view draws any more, such as those a cache let go of.
 /// GPUI only removes their tiles, which doesn't fail. A failure all the same is noted, as the tiles would then stay
-/// until the window closes.
-pub fn release_images(window: &mut Window, images: impl IntoIterator<Item = std::sync::Arc<gpui_kit::RenderImage>>) {
-    for image in images {
+/// until the window closes. Pictures an [`Picture`] let go of since the last call are freed too.
+pub fn release_images(window: &mut Window, images: impl IntoIterator<Item = Arc<gpui_kit::RenderImage>>) {
+    let returned = RETURNED.with(|returned| std::mem::take(&mut *returned.borrow_mut()));
+    for image in returned.into_iter().chain(images) {
         if let Err(error) = window.drop_image(image) {
             glint_core::crash::note(format_args!("couldn't free a picture's GPU memory: {error}"));
         }
+    }
+}
+
+/// Frees the GPU atlas tiles of the pictures an [`Picture`] let go of since the last call. A view that draws
+/// pictures calls it each frame, as it renders.
+pub fn release_returned(window: &mut Window) {
+    release_images(window, []);
+}
+
+thread_local! {
+    /// Pictures their owner let go of, waiting for a frame to free their GPU atlas tiles: a drop has no window to
+    /// take them from.
+    static RETURNED: RefCell<Vec<Arc<gpui_kit::RenderImage>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// A picture that owns its GPU atlas tile: when it is replaced or dropped, the tile is freed at the next
+/// [`release_images`]. A view that keeps pictures across frames holds them like this instead of releasing each one
+/// by hand, which a new one can be forgotten in.
+#[derive(Default)]
+pub struct Picture(Option<Arc<gpui_kit::RenderImage>>);
+
+impl Picture {
+    /// Takes `image` to own.
+    #[must_use]
+    pub fn new(image: Arc<gpui_kit::RenderImage>) -> Self {
+        Self(Some(image))
+    }
+
+    /// The picture, while it is drawn.
+    #[must_use]
+    pub fn get(&self) -> Option<&Arc<gpui_kit::RenderImage>> {
+        self.0.as_ref()
+    }
+
+    /// Puts `image` in place of this one: the one it held is freed at the next [`release_images`].
+    pub fn set(&mut self, image: Option<Arc<gpui_kit::RenderImage>>) {
+        if let Some(old) = std::mem::replace(&mut self.0, image) {
+            RETURNED.with(|returned| returned.borrow_mut().push(old));
+        }
+    }
+}
+
+impl Drop for Picture {
+    fn drop(&mut self) {
+        self.set(None);
     }
 }
 

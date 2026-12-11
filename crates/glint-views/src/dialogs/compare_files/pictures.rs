@@ -27,12 +27,12 @@ pub(super) enum PictureMode {
 enum Loaded {
     Loading,
     Failed(SharedString),
-    Ready(Arc<RenderImage>),
+    Ready(Picture),
 }
 
 /// The pixel difference of two pictures: a picture of it, and how many pixels differ.
 struct PixelDiff {
-    image: Arc<RenderImage>,
+    image: Picture,
     changed: u64,
     total: u64,
 }
@@ -147,8 +147,6 @@ pub(super) struct PicturesPane {
     drag: Option<(Point<Pixels>, Point<Pixels>)>,
     diff: Option<PixelDiff>,
     diff_generation: u64,
-    /// Difference pictures replaced since the last frame, which the next one lets go of the GPU's atlas.
-    retired: Vec<Arc<RenderImage>>,
     /// The space the pictures may take, measured while drawing (a frame later it is used).
     area: Rc<Cell<Size<Pixels>>>,
     focus: FocusHandle,
@@ -168,7 +166,6 @@ impl PicturesPane {
             drag: None,
             diff: None,
             diff_generation: 0,
-            retired: Vec::new(),
             area: Rc::new(Cell::new(Size::default())),
             focus,
         };
@@ -182,7 +179,7 @@ impl PicturesPane {
                     .await;
                 this.update(cx, |this, cx| {
                     this.pictures[n] = match decoded {
-                        Ok(image) => Loaded::Ready(image),
+                        Ok(image) => Loaded::Ready(Picture::new(image)),
                         Err(reason) => Loaded::Failed(reason.to_string().into()),
                     };
                     this.refresh_diff(cx);
@@ -204,7 +201,7 @@ impl PicturesPane {
     /// The two pictures' sizes once decoded.
     pub(super) fn dimensions(&self) -> [Option<(u32, u32)>; 2] {
         [0, 1].map(|n| match &self.pictures[n] {
-            Loaded::Ready(image) => Some(pixels_of(image)),
+            Loaded::Ready(image) => image.get().map(|image| pixels_of(image)),
             _ => None,
         })
     }
@@ -218,18 +215,16 @@ impl PicturesPane {
     /// The difference picture, once worked out.
     #[cfg(test)]
     pub(super) fn diff_image(&self) -> Option<Arc<RenderImage>> {
-        self.diff.as_ref().map(|d| d.image.clone())
+        self.diff.as_ref().and_then(|d| d.image.get().cloned())
     }
 
     /// Lets the pictures go of the GPU's atlas; call before the pane is dropped.
     pub(super) fn release(&mut self, window: &mut Window) {
         for picture in &mut self.pictures {
-            if let Loaded::Ready(image) = std::mem::replace(picture, Loaded::Loading) {
-                release_images(window, [image]);
-            }
+            let _ = std::mem::replace(picture, Loaded::Loading);
         }
-        release_images(window, self.diff.take().map(|diff| diff.image));
-        release_images(window, self.retired.drain(..));
+        self.diff = None;
+        release_images(window, []);
     }
 
     /// Works the pixel difference out again in the background (when it is the mode shown).
@@ -240,9 +235,12 @@ impl PicturesPane {
         let (Loaded::Ready(a), Loaded::Ready(b)) = (&self.pictures[0], &self.pictures[1]) else {
             return;
         };
+        let (Some(a), Some(b)) = (a.get().cloned(), b.get().cloned()) else {
+            return;
+        };
         self.diff_generation += 1;
         let generation = self.diff_generation;
-        let (a, b, tolerance) = (a.clone(), b.clone(), self.tolerance);
+        let (a, b, tolerance) = (a, b, self.tolerance);
         let renderer = cx.svg_renderer();
         cx.spawn(async move |this, cx| {
             let worked = cx
@@ -250,14 +248,17 @@ impl PicturesPane {
                 .spawn(async move {
                     let (bmp, _, _, changed, total) = pixel_diff(&a, &b, tolerance)?;
                     let image = Image::from_bytes(ImageFormat::Bmp, bmp).to_image_data(renderer).ok()?;
-                    Some(PixelDiff { image, changed, total })
+                    Some(PixelDiff {
+                        image: Picture::new(image),
+                        changed,
+                        total,
+                    })
                 })
                 .await;
             this.update(cx, |this, cx| {
                 if this.diff_generation == generation {
-                    // The picture replaced may have been drawn, so the next frame lets it go of the atlas.
-                    let replaced = std::mem::replace(&mut this.diff, worked);
-                    this.retired.extend(replaced.map(|diff| diff.image));
+                    // The picture replaced may have been drawn: it is freed at the next frame.
+                    this.diff = worked;
                     cx.notify();
                 }
             })
@@ -560,7 +561,7 @@ impl PicturesPane {
     /// The pictures in the current mode.
     fn stage(&self, t: &theme::Tokens) -> AnyElement {
         let ready = |n: usize| match &self.pictures[n] {
-            Loaded::Ready(image) => Some(image.clone()),
+            Loaded::Ready(image) => image.get().cloned(),
             _ => None,
         };
         match (self.mode, ready(0), ready(1)) {
@@ -583,13 +584,17 @@ impl PicturesPane {
             (PictureMode::Diff, _, _) => {
                 let frame = Self::frame(t);
                 match &self.diff {
-                    Some(diff) => frame
-                        .id("compare-picture-diff")
-                        .role(Role::Image)
-                        .aria_label(t!("Pixel diff"))
-                        .test_support()
-                        .child(self.picture(&diff.image))
-                        .into_any_element(),
+                    Some(diff) => {
+                        let mut shown = frame
+                            .id("compare-picture-diff")
+                            .role(Role::Image)
+                            .aria_label(t!("Pixel diff"))
+                            .test_support();
+                        if let Some(image) = diff.image.get() {
+                            shown = shown.child(self.picture(image));
+                        }
+                        shown.into_any_element()
+                    }
                     None => frame
                         .child(
                             TextPane::centered("compare-picture-working", Role::Status, &t!("Loading…"), t)
@@ -654,7 +659,7 @@ impl PicturesPane {
 
 impl Render for PicturesPane {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        release_images(window, self.retired.drain(..));
+        release_returned(window);
         let t = theme::tokens(cx).clone();
         let toolbar = self.toolbar(&t, cx);
         // Measures the space, so the swipe knows how wide the whole picture is.

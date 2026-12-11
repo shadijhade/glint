@@ -327,6 +327,32 @@ fn back_and_forward_arrows_mirror_in_arabic() {
     crate::testing::set_rtl(false);
 }
 
+/// A picture that owns its tile gives it back when it is replaced or dropped, and nothing else does: a view that
+/// forgot to release one kept it in the atlas until the window closed.
+#[test]
+fn a_picture_lets_go_of_its_tile_when_replaced_or_dropped() {
+    let picture_of = || {
+        Arc::new(gpui_kit::RenderImage::new(vec![image::Frame::new(
+            image::RgbaImage::new(1, 1),
+        )]))
+    };
+    let one = picture_of();
+    let two = picture_of();
+    let mut picture = Picture::new(one.clone());
+    assert!(Arc::ptr_eq(picture.get().expect("held"), &one));
+    // Replacing gives the old one back, once.
+    picture.set(Some(two.clone()));
+    assert!(Arc::ptr_eq(picture.get().expect("held"), &two));
+    let returned = RETURNED.with(|returned| std::mem::take(&mut *returned.borrow_mut()));
+    assert_eq!(returned.len(), 1);
+    assert!(Arc::ptr_eq(&returned[0], &one));
+    // Dropping gives the last one back too.
+    drop(picture);
+    let returned = RETURNED.with(|returned| std::mem::take(&mut *returned.borrow_mut()));
+    assert_eq!(returned.len(), 1);
+    assert!(Arc::ptr_eq(&returned[0], &two));
+}
+
 /// Scrollbars over what they scroll (issue #14). Showing while the pointer moves is the vendored scrollbar's
 /// (`docs/gpui/VENDOR.md`), whose own tests no build of Glint runs: these hold it.
 /// A list inside one of the kit's scroll areas, as a dialog's list is when the window is too short for the
