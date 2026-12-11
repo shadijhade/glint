@@ -115,9 +115,10 @@ impl Transient for io::Error {
 }
 
 /// Writes `content` into a temp file next to `path`, then tries `swap`, which is given that file, up to five times
-/// while it fails in a way that trying again may get past ([`Transient`]). A temp file that isn't written in full or
-/// swapped in is removed, unless a failed swap took away the file at `path`, as `ReplaceFileW` can, and then the temp
-/// file takes its place.
+/// while it fails in a way that trying again may get past ([`Transient`]). When a second temp name is refused too, the
+/// folder is taken to allow no new file, and `content` is written over `path` itself. A temp file that isn't written
+/// in full or swapped in is removed, unless a failed swap took away the file at `path`, as `ReplaceFileW` can, and then
+/// the temp file takes its place.
 ///
 /// The swap is the caller's, because files differ in what they must keep:
 ///
@@ -140,13 +141,19 @@ pub(crate) fn through_temp<C: Contents>(
 ) -> Result<(), C::Error> {
     let name = path.file_name().ok_or_else(|| io::Error::other("not a file"))?;
     // The first name that is free: one left by a run that ended mid-write, or held by another write of this file,
-    // is passed over.
+    // is passed over. Windows refuses a name whose file is pending deletion as denied, as it refuses every name in a
+    // folder that allows no new file, so only a second refusal means the folder.
     let mut taken = 0;
+    let mut refused = false;
     let (temp, mut file) = loop {
         let temp = path.with_file_name(temp_name(name, taken));
         match fs::File::create_new(&temp) {
             Ok(file) => break (temp, file),
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists && taken < 99 => taken += 1,
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied && !refused && taken < 99 => {
+                refused = true;
+                taken += 1;
+            }
             Err(e) if e.kind() == io::ErrorKind::PermissionDenied => {
                 return content.write_in_place(path).unwrap_or_else(|| Err(e.into()));
             }
@@ -392,6 +399,78 @@ mod tests {
             "it may be another write's: left alone"
         );
         assert_eq!(fs::read_dir(&top).unwrap().count(), 2);
+        let _ = fs::remove_dir_all(&top);
+    }
+
+    /// A temp name whose file is pending deletion, because a program still holds it open, is refused as denied, as a
+    /// folder that allows no new file is. The next name is free, so the file is still swapped in whole.
+    #[test]
+    fn a_temp_name_pending_deletion_is_passed_over() {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows::Win32::Storage::FileSystem::{
+            FILE_FLAG_DELETE_ON_CLOSE, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+        };
+        let top = std::env::temp_dir().join(format!("glint-replace-pending-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&top);
+        fs::create_dir_all(&top).unwrap();
+        let file = top.join("f.txt");
+        fs::write(&file, b"old").unwrap();
+        let first = top.join(temp_name(OsStr::new("f.txt"), 0));
+        let share = (FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE).0;
+        let deleting = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .share_mode(share)
+            .custom_flags(FILE_FLAG_DELETE_ON_CLOSE.0)
+            .open(&first)
+            .unwrap();
+        // Another program has it open too, so the close that deletes it leaves its name pending deletion until that
+        // program lets go, as a delete on FAT32, exFAT or many shares does.
+        let holder = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(share)
+            .open(&first)
+            .unwrap();
+        drop(deleting);
+        assert_eq!(
+            fs::File::create_new(&first).unwrap_err().kind(),
+            io::ErrorKind::PermissionDenied,
+            "a name pending deletion is refused as denied"
+        );
+        let swapped = std::cell::RefCell::new(None);
+        through_temp(&file, b"new".as_slice(), |temp| {
+            *swapped.borrow_mut() = temp.file_name().map(OsString::from);
+            fs::rename(temp, &file)
+        })
+        .unwrap();
+        assert_eq!(swapped.into_inner(), Some(temp_name(OsStr::new("f.txt"), 1)));
+        assert_eq!(fs::read(&file).unwrap(), b"new");
+        drop(holder);
+        assert_eq!(fs::read_dir(&top).unwrap().count(), 1, "no temp file is left");
+        let _ = fs::remove_dir_all(&top);
+    }
+
+    /// A folder that allows no new file refuses every temp name, so after the second the file is written in place.
+    #[test]
+    fn a_folder_that_allows_no_new_file_has_the_file_written_in_place() {
+        let top = std::env::temp_dir().join(format!("glint-replace-shut-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&top);
+        fs::create_dir_all(&top).unwrap();
+        let file = top.join("f.txt");
+        fs::write(&file, b"old").unwrap();
+        // Everyone (S-1-1-0) is refused making a file in the folder, but not writing the one there.
+        crate::testing::icacls(&top, &["/deny", "*S-1-1-0:(WD)"]);
+        let swaps = std::cell::Cell::new(0);
+        let written = through_temp(&file, b"new".as_slice(), |temp| {
+            swaps.set(swaps.get() + 1);
+            fs::rename(temp, &file)
+        });
+        // Allowed again before anything is checked, so a failure leaves nothing that can't be deleted.
+        crate::testing::icacls(&top, &["/remove:d", "*S-1-1-0"]);
+        written.unwrap();
+        assert_eq!(swaps.get(), 0, "no temp file was made to swap in");
+        assert_eq!(fs::read(&file).unwrap(), b"new");
+        assert_eq!(fs::read_dir(&top).unwrap().count(), 1, "no temp file is left");
         let _ = fs::remove_dir_all(&top);
     }
 
