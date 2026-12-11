@@ -14,7 +14,7 @@ mod sort;
 mod tests;
 
 pub use filter::{
-    EntryTest, FactsTest, has_filter_or_path, has_marks_filter, has_prop_filter, is_filter_term, is_marks_term,
+    EntryTest, FactsTest, Span, has_filter_or_path, has_marks_filter, has_prop_filter, is_filter_term, is_marks_term,
     is_path_term, is_prop_term, matcher, matcher_at, matcher_marks, prop_test, terms,
 };
 pub use sort::{

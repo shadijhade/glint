@@ -75,6 +75,12 @@ impl MediaFacts {
     pub fn holds(&self, prop: &Prop, now: i64) -> bool {
         holds_in(self, prop, now, &Local)
     }
+
+    /// `holds`, with `span` what `prop` spans ([`Span::of`]), found once for many files.
+    #[must_use]
+    pub fn holds_with(&self, prop: &Prop, now: i64, span: Option<Span>) -> bool {
+        holds_with(self, prop, now, span)
+    }
 }
 
 /// `MediaFacts::holds`, a day starting at midnight in `zone`.
@@ -102,19 +108,24 @@ fn holds_with(facts: &MediaFacts, prop: &Prop, now: i64, span: Option<Span>) -> 
 }
 
 /// The times that `taken:` between days spans, found once for all the files it tests, as the start of each day is
-/// asked of the time zone.
+/// asked of the time zone ([`MediaFacts::holds_with`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Span {
+pub enum Span {
     /// From the start of the first day, included, to the start of the day after the last, excluded, in ms since the
     /// epoch. A side that is None is open.
-    Times { from: Option<i64>, to: Option<i64> },
+    Times {
+        /// The first time in the span, or None from the beginning.
+        from: Option<i64>,
+        /// The first time after the span, or None to the end.
+        to: Option<i64>,
+    },
     /// A day that has no start in the zone, so no time is in the span.
     Empty,
 }
 
 impl Span {
     /// What `prop` spans, a day starting at midnight in `zone`. None when it isn't `taken:` between days.
-    fn of<Tz: TimeZone>(prop: &Prop, zone: &Tz) -> Option<Span> {
+    pub fn of<Tz: TimeZone>(prop: &Prop, zone: &Tz) -> Option<Span> {
         let Prop::Taken(Taken::Days { from, to }) = prop else {
             return None;
         };
