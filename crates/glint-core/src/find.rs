@@ -12,6 +12,7 @@ use crate::AppState;
 use crate::fsx::{Entry, ms_since};
 use crate::host::State;
 use crate::host::ipc::Channel;
+use crate::media::PropFilters;
 use crate::proc::{self, Slot};
 use crate::said;
 use fd::fd_side;
@@ -367,7 +368,7 @@ struct Search {
     query: String,
     terms: Vec<String>,
     filters: Filters,
-    props: Vec<Prop>,
+    props: PropFilters,
     wanted_marks: Wanted,
     marks_only: bool,
     options: FindOptions,
@@ -402,7 +403,7 @@ impl Search {
             query,
             terms,
             filters,
-            props,
+            props: PropFilters::new(props),
             wanted_marks,
             marks_only,
             options,

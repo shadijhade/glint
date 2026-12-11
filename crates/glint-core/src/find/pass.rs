@@ -6,9 +6,9 @@ use super::marks::MarkedBy;
 use super::{Engine, Error, FindEvent, FindOptions, IndexCancel, Out, Run, tell};
 use crate::fsx::Entry;
 use crate::host::ipc::Channel;
+use crate::media::PropFilters;
 use crate::proc::Slot;
 use glint_model::paths::{into_text, path_key};
-use glint_query::Prop;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError, mpsc};
@@ -19,7 +19,7 @@ use std::thread;
 pub(super) struct Checker<'a> {
     pub(super) checks: &'a Mutex<mpsc::Receiver<(Entry, bool)>>,
     pub(super) held: &'a AtomicUsize,
-    pub(super) props: &'a [Prop],
+    pub(super) props: &'a PropFilters,
     pub(super) marked: &'a Option<MarkedBy>,
     pub(super) seen: &'a Mutex<HashSet<String>>,
     pub(super) stop: &'a AtomicBool,
@@ -66,7 +66,7 @@ impl Checker<'_> {
                 && !entry
                     .path
                     .as_deref()
-                    .is_some_and(|path| crate::media::matches(path, entry.size, entry.modified, self.props))
+                    .is_some_and(|path| self.props.matches(path, entry.size, entry.modified))
             {
                 continue;
             }
@@ -108,7 +108,7 @@ pub(super) struct Pass<'a> {
     pub(super) roots: &'a [String],
     pub(super) query: &'a str,
     pub(super) terms: &'a [String],
-    pub(super) props: &'a [Prop],
+    pub(super) props: &'a PropFilters,
     pub(super) wanted: Option<usize>,
     pub(super) run: &'a Run,
     pub(super) on_event: &'a Channel<FindEvent>,
@@ -252,7 +252,7 @@ impl Pass<'_> {
             self.props.is_empty()
                 || e.path
                     .as_ref()
-                    .is_some_and(|p| crate::media::matches(p, e.size, e.modified, self.props))
+                    .is_some_and(|p| self.props.matches(p, e.size, e.modified))
         });
         let room = self.wanted.map_or(usize::MAX, |w| w.saturating_sub(count));
         limited |= more.len() > room;

@@ -7,7 +7,7 @@
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use chrono::{Local, NaiveDateTime, TimeZone};
 use glint_model::english;
-use glint_model::entries::MediaFacts;
+use glint_model::entries::{MediaFacts, Span};
 use glint_model::format::plural;
 use glint_model::i18n::{Separator, join};
 use glint_model::num::{nearest_f64, saturating_i64, saturating_u64};
@@ -669,17 +669,139 @@ fn facts(path: &Path, size: u64, modified: i64) -> Option<Arc<MediaFacts>> {
     found
 }
 
-/// Whether a file (this version of it) says all `props` hold, tested as the window's filter tests them: read
-/// once, then from memory.
-pub(crate) fn matches(path: &Path, size: u64, modified: i64, props: &[Prop]) -> bool {
-    let now = Local::now().timestamp_millis();
-    facts(path, size, modified).is_some_and(|facts| props.iter().all(|p| facts.holds(p, now)))
+/// The property filters of one search, with each filter's day span found once for all the files it tests.
+pub(crate) struct PropFilters {
+    props: Vec<Prop>,
+    spans: Vec<Option<Span>>,
+}
+
+impl PropFilters {
+    /// `props`, a day starting at midnight in the PC's time zone.
+    pub(crate) fn new(props: Vec<Prop>) -> Self {
+        Self::in_zone(props, &Local)
+    }
+
+    /// `new`, a day starting at midnight in `zone`: it is asked once per filter, not once per file.
+    fn in_zone<Tz: TimeZone>(props: Vec<Prop>, zone: &Tz) -> Self {
+        let spans = props.iter().map(|prop| Span::of(prop, zone)).collect();
+        Self { props, spans }
+    }
+
+    /// Whether there are no property filters.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.props.is_empty()
+    }
+
+    /// Whether a file (this version of it) says all the filters hold, tested as the window's filter tests them:
+    /// read once, then from memory.
+    pub(crate) fn matches(&self, path: &Path, size: u64, modified: i64) -> bool {
+        let now = Local::now().timestamp_millis();
+        facts(path, size, modified).is_some_and(|facts| self.holds(&facts, now))
+    }
+
+    /// Whether `facts`, read at `now`, say all the filters hold.
+    fn holds(&self, facts: &MediaFacts, now: i64) -> bool {
+        self.props
+            .iter()
+            .zip(&self.spans)
+            .all(|(prop, span)| facts.holds_with(prop, now, *span))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{DateTime, FixedOffset};
+    use chrono::{DateTime, FixedOffset, MappedLocalTime, NaiveDate};
+    use std::cell::Cell;
+
+    /// A time zone that counts how often it is asked, to show a query asks it once, not once per file.
+    #[derive(Clone, Default)]
+    struct Counting(Cell<usize>);
+
+    impl Counting {
+        fn asked(&self) -> usize {
+            self.0.get()
+        }
+
+        fn count(&self) -> FixedOffset {
+            self.0.set(self.0.get() + 1);
+            FixedOffset::east_opt(3600).expect("an offset of one hour")
+        }
+    }
+
+    impl TimeZone for Counting {
+        type Offset = FixedOffset;
+
+        fn from_offset(_: &FixedOffset) -> Self {
+            Self::default()
+        }
+
+        fn offset_from_local_date(&self, _: &NaiveDate) -> MappedLocalTime<FixedOffset> {
+            MappedLocalTime::Single(self.count())
+        }
+
+        fn offset_from_local_datetime(&self, _: &NaiveDateTime) -> MappedLocalTime<FixedOffset> {
+            MappedLocalTime::Single(self.count())
+        }
+
+        fn offset_from_utc_date(&self, _: &NaiveDate) -> FixedOffset {
+            self.count()
+        }
+
+        fn offset_from_utc_datetime(&self, _: &NaiveDateTime) -> FixedOffset {
+            self.count()
+        }
+    }
+
+    #[test]
+    fn a_query_asks_the_time_zone_for_a_days_start_once() {
+        let props = glint_query::parse("taken:2024-03-10").unwrap().filters.props().to_vec();
+        let zone = Counting::default();
+        let filters = PropFilters::in_zone(props, &zone);
+        let asked = zone.asked();
+        assert!(asked > 0, "the day's start is asked for when the filters are made");
+        let facts = MediaFacts {
+            taken: Some(
+                NaiveDate::from_ymd_opt(2024, 3, 10)
+                    .unwrap()
+                    .and_hms_opt(12, 0, 0)
+                    .unwrap()
+                    .and_utc()
+                    .timestamp_millis(),
+            ),
+            ..MediaFacts::default()
+        };
+        for _ in 0..64 {
+            assert!(filters.holds(&facts, 0));
+        }
+        assert_eq!(zone.asked(), asked, "and not again for each file");
+        assert!(!filters.holds(&MediaFacts::default(), 0), "no date taken holds nothing");
+    }
+
+    #[test]
+    fn a_searches_day_filter_holds_what_the_windows_does() {
+        let props = glint_query::parse("taken:2024-03").unwrap().filters.props().to_vec();
+        let filters = PropFilters::new(props.clone());
+        let noon = |month, day| {
+            NaiveDate::from_ymd_opt(2024, month, day)
+                .unwrap()
+                .and_hms_opt(12, 0, 0)
+                .unwrap()
+                .and_utc()
+                .timestamp_millis()
+        };
+        for (month, day) in [(2, 29), (3, 1), (3, 31), (4, 1)] {
+            let facts = MediaFacts {
+                taken: Some(noon(month, day)),
+                ..MediaFacts::default()
+            };
+            assert_eq!(
+                filters.holds(&facts, 0),
+                props.iter().all(|prop| facts.holds(prop, 0)),
+                "{month}-{day}"
+            );
+        }
+    }
 
     /// A date with its offset, as the preview says it (a fixed offset converts without the PC's zone).
     fn aware(t: DateTime<FixedOffset>) -> (String, Option<f64>) {
@@ -710,8 +832,8 @@ mod tests {
                 max: Some(n),
             })
         };
-        assert!(matches(&picture, 14, 0, &[width(16)]));
-        assert!(!matches(&picture, 14, 0, &[width(32)]));
+        assert!(PropFilters::new(vec![width(16)]).matches(&picture, 14, 0));
+        assert!(!PropFilters::new(vec![width(32)]).matches(&picture, 14, 0));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -866,12 +988,12 @@ mod tests {
         std::fs::write(&png, &bytes).unwrap();
         let found = details(&png, false).unwrap();
         assert_eq!((found.width, found.height), (Some(3), Some(2)));
-        assert!(matches(
-            &png,
-            33,
-            1,
-            glint_query::parse("width:3 height:<3").unwrap().filters.props()
-        ));
+        let props = glint_query::parse("width:3 height:<3")
+            .unwrap()
+            .filters
+            .props()
+            .to_vec();
+        assert!(PropFilters::new(props).matches(&png, 33, 1));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

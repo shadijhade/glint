@@ -349,6 +349,7 @@ fn four_checkers_that_panic_stop_the_search_and_leave_nothing_waiting() {
     thread::spawn(move || {
         let checks = Mutex::new(checks);
         let (held, seen, marked) = (AtomicUsize::new(0), Mutex::new(HashSet::new()), None);
+        let no_filters = PropFilters::new(Vec::new());
         let run = Run::default();
         // Whatever a checker sends panics, so each of the four is gone with its first batch: after 10,000 entries
         // at the latest, and more than four times that are found.
@@ -359,7 +360,7 @@ fn four_checkers_that_panic_stop_the_search_and_leave_nothing_waiting() {
                     let checker = Checker {
                         checks: &checks,
                         held: &held,
-                        props: &[],
+                        props: &no_filters,
                         marked: &marked,
                         seen: &seen,
                         stop: &run.stop,
