@@ -107,12 +107,22 @@ fn expand(path: &str) -> Option<PathBuf> {
     Some(PathBuf::from(std::env::var_os(name)?).join(rest.trim_start_matches('\\')))
 }
 
+/// The PATH entries that can be searched: only absolute ones. A relative entry (".", an empty one) would be
+/// searched from wherever the app was started.
+fn searchable(dirs: &[PathBuf]) -> impl Iterator<Item = &PathBuf> {
+    dirs.iter().filter(|dir| dir.is_absolute())
+}
+
 /// Where a program is: one of `places`, else `exe` in one of `path_dirs`.
 fn find_in(places: &[&str], exe: &str, path_dirs: &[PathBuf]) -> Option<PathBuf> {
     places
         .iter()
         .filter_map(|p| expand(p))
-        .chain(path_dirs.iter().filter(|_| !exe.is_empty()).map(|dir| dir.join(exe)))
+        .chain(
+            searchable(path_dirs)
+                .filter(|_| !exe.is_empty())
+                .map(|dir| dir.join(exe)),
+        )
         .find(|p| p.is_file())
 }
 
@@ -231,6 +241,13 @@ pub async fn open_in(id: String, path: PathBuf) -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_relative_path_entry_is_not_searched() {
+        // "." and an empty entry resolve against wherever the app was started from.
+        let dirs = [PathBuf::from("."), PathBuf::from(""), PathBuf::from(r"C:\Windows")];
+        assert_eq!(searchable(&dirs).collect::<Vec<_>>(), [&PathBuf::from(r"C:\Windows")]);
+    }
 
     #[test]
     fn opens_each_the_way_it_takes_it() {
