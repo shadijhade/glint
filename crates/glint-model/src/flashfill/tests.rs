@@ -212,6 +212,22 @@ fn two_examples_with_the_same_number_keep_it() {
 }
 
 #[test]
+fn a_falling_step_keeps_its_sign_in_the_description() {
+    let falling = describe_atoms(&[Atom::Seq {
+        start: 9,
+        step: -2,
+        pad: 2,
+    }]);
+    assert_eq!(falling, "{n=9-2i:02}");
+    let rising = describe_atoms(&[Atom::Seq {
+        start: 9,
+        step: 2,
+        pad: 2,
+    }]);
+    assert_eq!(rising, "{n=9+2i:02}");
+}
+
+#[test]
 fn numbers_that_fall_by_a_step_keep_falling() {
     let inputs = names(&["a_x.txt", "b_y.txt", "c_z.txt", "d_w.txt"]);
     let rule = synthesize(

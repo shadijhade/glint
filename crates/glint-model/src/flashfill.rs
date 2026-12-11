@@ -756,7 +756,7 @@ fn describe_atoms(atoms: &[Atom]) -> String {
                 if *start == 1 && *step == 1 {
                     parts.push(format!("{{n{width}}}"));
                 } else {
-                    parts.push(format!("{{n={start}+{step}i{width}}}"));
+                    parts.push(format!("{{n={start}{step:+}i{width}}}"));
                 }
             }
             Atom::Ext { case } => parts.push(match case {
