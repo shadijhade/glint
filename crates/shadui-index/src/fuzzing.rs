@@ -401,6 +401,13 @@ pub fn query(data: &[u8]) {
     }
 }
 
+/// A request as the service's pipe carries it: its length and JSON, read as the service reads them. Only read: an
+/// update request is decoded, never applied.
+pub fn pipe_request(data: &[u8]) {
+    let mut bytes = data;
+    let _ = crate::proto::read_request(&mut bytes);
+}
+
 /// [`small_tree`] with files under `C:\Users\me`: names with spaces, cases, accents and several dots, sizes from
 /// none to past 4 GiB, dates on both sides of [`NOW`], a hidden system file, a folder with a file in it, and each
 /// kind of mark.

@@ -105,3 +105,10 @@ path = "fuzz_targets/query.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "pipe_request"
+path = "fuzz_targets/pipe_request.rs"
+test = false
+doc = false
+bench = false

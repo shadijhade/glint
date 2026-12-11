@@ -375,6 +375,68 @@ fn queries() -> Vec<Vec<u8>> {
     .into()
 }
 
+/// Requests of every kind the pipe carries, written as the client writes them.
+fn requests() -> Vec<Vec<u8>> {
+    use crate::proto::{
+        HistoryRequest, Request, SearchAnswer, SearchMatching, SearchRequest, UsageRequest, write_request,
+    };
+    let search = SearchRequest {
+        query: "notes ext:pdf".into(),
+        roots: vec![r"C:\Users\me".into()],
+        hidden: false,
+        exclude: vec!["target".into()],
+        max_results: Some(50),
+        matching: SearchMatching::default(),
+        answer: SearchAnswer::default(),
+    };
+    let usage = UsageRequest {
+        path: r"D:\Media".into(),
+        depth: 2,
+        max_items: 100,
+        since: Some(1_700_000_000_000),
+    };
+    let history = HistoryRequest {
+        query: "report".into(),
+        since: 0,
+        max: 100,
+    };
+    let folder = r"C:\Windows";
+    [
+        Request::Status,
+        Request::Search { search, wtf8: true },
+        Request::Sizes {
+            path: folder.into(),
+            count: true,
+            wide: Some(folder.encode_utf16().collect()),
+        },
+        Request::Usage { usage, wtf8: false },
+        Request::List {
+            path: folder.into(),
+            wide: None,
+            wtf8: false,
+        },
+        Request::History(history),
+        Request::Claim,
+        Request::Update {
+            signature: "sig".into(),
+            size: 1024,
+        },
+        Request::Tags,
+        Request::Snapshots,
+        Request::Marks,
+        Request::MarksIn {
+            path: r"C:\Users\me".into(),
+        },
+    ]
+    .iter()
+    .map(|request| {
+        let mut bytes = Vec::new();
+        write_request(&mut bytes, request).unwrap();
+        bytes
+    })
+    .collect()
+}
+
 /// The names [`query`]'s index gives for `query`, sorted.
 fn found(query: &str, hidden: bool) -> Vec<String> {
     let tree = files_tree();
@@ -496,6 +558,7 @@ fn targets() -> Vec<Target> {
         ("snapshot", snapshot, snapshots()),
         ("history_file", history_file, histories()),
         ("query", query, queries()),
+        ("pipe_request", pipe_request, requests()),
     ];
     #[cfg(windows)]
     targets.extend([
@@ -541,6 +604,9 @@ fn the_seeds_say_what_they_are_meant_to() {
     }
     for bytes in histories() {
         assert!(history::decode(&bytes).is_ok());
+    }
+    for bytes in requests() {
+        assert!(crate::proto::read_request(&mut bytes.as_slice()).is_ok());
     }
     assert!(record::parse_runs(&parts()[0]).is_ok());
     #[cfg(windows)]
@@ -600,6 +666,7 @@ fn every_entry_has_its_target_and_every_target_its_entry() {
         "snapshot",
         "history_file",
         "query",
+        "pipe_request",
         "mft_scan",
         "refs_journal",
         "refs_ids",
