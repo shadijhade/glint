@@ -717,14 +717,14 @@ fn opens_with_every_current_name_and_the_cards_named(cx: &mut TestAppContext) {
     assert_eq!(role_of(&mut visual, "Reset"), Some(Role::Button));
 }
 
-/// The ready line counts the items in the forms the interface's language has for a count, such as Arabic's for two.
+/// The ready line words its count as one sentence, so a language puts it in its own order.
 #[test]
-fn the_ready_line_counts_the_items_in_the_languages_forms() {
+fn the_ready_line_words_its_count_as_one_sentence() {
     use glint_model::format::plural;
     use glint_model::i18n::{Language, speaking};
     let _guard = testing::lock();
-    let (said, two) = speaking(Language::Ar, || (ready_line(1, 2), plural(2, "item")));
-    assert!(said.contains(&two), "{said}");
+    let (said, item) = speaking(Language::Pseudo, || (ready_line(1, 2), plural(2, "item")));
+    assert!(!said.contains(&item), "{said}");
 }
 
 #[gpui_kit::test]

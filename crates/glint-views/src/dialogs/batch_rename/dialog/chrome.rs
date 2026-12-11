@@ -7,7 +7,7 @@ use crate::dialogs::batch_rename::model::{Applied, RenameMode, undo_batch};
 use crate::explorer::UndoId;
 use crate::kit::prelude::*;
 use crate::{notices, t, theme};
-use glint_model::format::{format_count, plural};
+use glint_model::format::{format_count, plural, plural_sentence};
 
 impl BatchRenameDialog {
     /// The mode switch.
@@ -200,9 +200,11 @@ impl BatchRenameDialog {
 
 /// The status line once every change can be made: how many of the items will be renamed.
 pub(in super::super) fn ready_line(changed: usize, total: usize) -> SharedString {
-    t!(
-        "Ready to rename {changed} of {items}: all of them, or none if one can't be",
-        changed = format_count(changed),
-        items = plural(total, "item")
+    plural_sentence(
+        total,
+        "Ready to rename {changed} of {n} item: all of them, or none if one can't be",
+        "Ready to rename {changed} of {n} items: all of them, or none if one can't be",
+        &[("changed", &format_count(changed))],
     )
+    .into()
 }
