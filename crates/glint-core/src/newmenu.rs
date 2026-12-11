@@ -147,7 +147,8 @@ mod imp {
         indirect_string(text).ok()
     }
 
-    /// Where a file type's New menu entry is: under the type its extension names (`.docx\Word.Document.12\ShellNew`), or the extension's own.
+    /// Where a file type's New menu entry is: under the type its extension names (`.docx\Word.Document.12\ShellNew`),
+    /// or the extension's own.
     fn shell_new(classes: &Key, ext: &str) -> Option<String> {
         let progid = string(classes, ext, "").filter(|p| !p.is_empty() && !p.contains('\\'));
         progid

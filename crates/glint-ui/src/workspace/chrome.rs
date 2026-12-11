@@ -136,7 +136,8 @@ impl Workspace {
         ]
     }
 
-    /// Opens or closes the app's own menu under Glint's logo mark using [`MenuView`](crate::components::menus::MenuView).
+    /// Opens or closes the app's own menu under Glint's logo mark using
+    /// [`MenuView`](crate::components::menus::MenuView).
     fn toggle_mark_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.mark_menu.take().is_some() {
             cx.notify();

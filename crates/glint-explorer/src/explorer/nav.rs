@@ -278,8 +278,8 @@ impl Explorer {
         }
         let claim = (!target.is_this_pc()).then(|| self.claim_prefetch(&target)).flatten();
         let source = self.source.clone();
-        // Listing a big .tar.gz reads it whole: while it does, a notice says how far along that is, with Stop. glint-core
-        // finds the read by the folder's text, and the notice names it so.
+        // Listing a big .tar.gz reads it whole: while it does, a notice says how far along that is, with Stop.
+        // glint-core finds the read by the folder's text, and the notice names it so.
         let watch = (!target.is_this_pc()).then(|| Self::watch_archive_reading(&target.text(), cx));
         cx.spawn(async move |this, cx| {
             let outcome = if target.is_this_pc() {

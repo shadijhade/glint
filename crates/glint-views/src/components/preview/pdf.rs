@@ -433,7 +433,8 @@ impl PdfView {
                     s.x = 0.;
                     s.y = 0.;
                 });
-                // Not focused: the file list keeps the keyboard while the selection moves; a click on the pages takes it.
+                // Not focused: the file list keeps the keyboard while the selection moves; a click on the pages takes
+                // it.
                 self.state = State::Ready;
             }
             Reply::Failed(error) => {

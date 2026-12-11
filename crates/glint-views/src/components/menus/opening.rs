@@ -201,11 +201,12 @@ impl MenuHost {
     /// The folder's own menu: right-click on the empty part of the list, the grid, or a folder with nothing
     /// selected for the keyboard.
     ///
-    /// For a real folder on a drive, its date is read off the UI thread first ([`crate::explorer::Explorer::folder_date`]): with
-    /// it, the folder's own menu and its row in the parent's list share what Aware finds out until the folder
-    /// changes. Then what isn't known about it yet (its size, what a build left in it) is asked for at once, and
-    /// the menu waits for it as the item menus do (`LOOK_FIRST`, the read included), so that its Suggested rows
-    /// can offer "Clean up…" in a project folder; what comes in later, the date too, still goes into its head.
+    /// For a real folder on a drive, its date is read off the UI thread first
+    /// ([`crate::explorer::Explorer::folder_date`]): with it, the folder's own menu and its row in the parent's list
+    /// share what Aware finds out until the folder changes. Then what isn't known about it yet (its size, what a build
+    /// left in it) is asked for at once, and the menu waits for it as the item menus do (`LOOK_FIRST`, the read
+    /// included), so that its Suggested rows can offer "Clean up…" in a project folder; what comes in later, the date
+    /// too, still goes into its head.
     pub fn open_background_menu(
         &mut self,
         pane: usize,

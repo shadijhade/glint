@@ -1338,7 +1338,8 @@ fn files_dropped_on_the_map_go_into_the_folder_mapped(cx: &mut TestAppContext) {
     let outside = "C:\\other\\ملف.txt";
     let files = Dragging::new(&[outside]);
 
-    // Over the map (a tile or not, the folder mapped takes them): the drag says "Copy to data", and the map is outlined.
+    // Over the map (a tile or not, the folder mapped takes them): the drag says "Copy to data", and the map is
+    // outlined.
     let Answer::Accept(under) = files.over(&mut env, on_a_tile, true) else {
         panic!("the map takes files")
     };

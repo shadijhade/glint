@@ -20,7 +20,8 @@ pub(super) const DRIVE_TILE_REM: f32 = 21.;
 /// See [`DRIVE_TILE_REM`].
 pub(super) const DRIVE_GAP_REM: f32 = 0.75;
 
-/// How much of a drive is used, as a whole percentage (halves up). A drive with no size reads 0. Free space above the size (which Windows never reports) counts as nothing used.
+/// How much of a drive is used, as a whole percentage (halves up). A drive with no size reads 0. Free space above the
+/// size (which Windows never reports) counts as nothing used.
 pub(super) fn used_percent(total: u64, free: u64) -> u32 {
     if total == 0 {
         return 0;

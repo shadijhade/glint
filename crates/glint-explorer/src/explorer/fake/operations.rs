@@ -245,7 +245,8 @@ pub(super) fn make_numbered(
 ///
 /// # Errors
 ///
-/// The message a test set to fail the next operation, or when an item to copy, move, delete or rename isn't on the fake disk, or a rename's name is taken.
+/// The message a test set to fail the next operation, or when an item to copy, move, delete or rename isn't on the fake
+/// disk, or a rename's name is taken.
 pub(super) fn apply(state: &mut State, op: &FileOp) -> Result<Performed, DiskError> {
     if let Some(message) = state.fail.take() {
         return Err(DiskError::Told(message));

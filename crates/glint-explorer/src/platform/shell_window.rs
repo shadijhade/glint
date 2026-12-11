@@ -44,7 +44,8 @@ pub fn stand_in(folder: String, hold: Duration, heard: impl Fn(Heard) + Send + '
                     shell_windows::Heard::Activated => Heard::Activated,
                 });
             };
-            // Without a stand-in, an app looking for the folder waits until it gives up, as it did before Glint had one.
+            // Without a stand-in, an app looking for the folder waits until it gives up, as it did before Glint had
+            // one.
             let _ = shell_windows::stand_in(&path, &name, hold, tell);
         })
         .ok()

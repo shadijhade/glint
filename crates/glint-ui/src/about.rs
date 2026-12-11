@@ -306,7 +306,8 @@ fn checked_ago(checked: SystemTime) -> SharedString {
     }
 }
 
-/// Glint's logo (src/assets/logo.svg, drawn at 128 px, which GPUI rasterizes at twice that: it is shown at under 50, and the full 1024 would hold 4 MB).
+/// Glint's logo (src/assets/logo.svg, drawn at 128 px, which GPUI rasterizes at twice that: it is shown at under 50,
+/// and the full 1024 would hold 4 MB).
 const LOGO_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 1024 1024">
   <defs>
     <linearGradient id="back" x1="0" y1="168" x2="0" y2="832" gradientUnits="userSpaceOnUse">

@@ -391,10 +391,12 @@ impl HexPreview {
         let Some(size) = self.size.filter(|&size| size > 0) else {
             return;
         };
-        let to = u64::try_from(to.clamp(0, i128::from(size) - 1)).unwrap_or_default(); // clamped into 0..size, which is a u64
+        // clamped into 0..size, which is a u64
+        let to = u64::try_from(to.clamp(0, i128::from(size) - 1)).unwrap_or_default();
         let before = self.base();
         self.at = Some(to);
-        let row = glint_model::num::usize_from_u64((to - self.base()) / self.cols()); // a page holds PAGE_ROWS rows, which fit
+        // a page holds PAGE_ROWS rows, which fit
+        let row = glint_model::num::usize_from_u64((to - self.base()) / self.cols());
         if self.base() == before {
             self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
         } else {

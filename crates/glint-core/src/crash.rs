@@ -1,9 +1,9 @@
 //! What panicked, kept in `panics.log` with Glint's data: when, in which thread, the message and where
 //! in the code, so a crash can be told about (Settings → About → Copy diagnostics adds the last one).
 //! Nothing is sent anywhere. Glint carries on after some (a damaged archive's decoder, caught), and
-//! those are kept too. So are the failures it carries on from (`note`): a release build has no console to print them on.
-//! Known limit: no backtrace, as release builds carry no symbols. `debug = "line-tables-only"` in the release profile
-//! and `std::backtrace::Backtrace::force_capture()` here would give one, if reports need more.
+//! those are kept too. So are the failures it carries on from (`note`): a release build has no console to print them
+//! on. Known limit: no backtrace, as release builds carry no symbols. `debug = "line-tables-only"` in the release
+//! profile and `std::backtrace::Backtrace::force_capture()` here would give one, if reports need more.
 
 use glint_model::cut::Cut;
 use std::io::Write;

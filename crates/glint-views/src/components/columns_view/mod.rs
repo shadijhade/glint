@@ -4,7 +4,8 @@
 //! list while the tab's view is `ViewMode::Columns`. It reads the pane's tab, lists the two side folders itself
 //! through glint-core (filtering again, not listing again, when "show hidden" changes), opens things through the
 //! explorer, and emits no events. Each side column is a tab stop, and its rows are named with their column
-//! ("name, in the folder above") so a name in two columns can be told apart. For a file, the last column is its inspector.
+//! ("name, in the folder above") so a name in two columns can be told apart. For a file, the last column is its
+//! inspector.
 
 mod columns;
 mod drag;

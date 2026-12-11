@@ -210,7 +210,8 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Goes {
             Goes::ToExplorer(path)
         };
     }
-    // A zip or 7z archive opens like a folder (when it's opened with Glint), unless `/select` asked to highlight the archive file itself.
+    // A zip or 7z archive opens like a folder (when it's opened with Glint), unless `/select` asked to highlight the
+    // archive file itself.
     if !info.dir && !force_select && archive::is_archive_name(&path) {
         return Goes::Here(Target { path, select: None });
     }
@@ -254,7 +255,8 @@ fn file_url_to_path(url: &str) -> Option<String> {
     }
 }
 
-/// Resolves Windows virtual shell locations (`This PC`, `Recycle Bin`, and `shell:<KnownFolder>`) directly into Glint targets.
+/// Resolves Windows virtual shell locations (`This PC`, `Recycle Bin`, and `shell:<KnownFolder>`) directly into Glint
+/// targets.
 fn resolve_virtual_location(arg: &str) -> Option<Target> {
     let lower = arg.trim().to_ascii_lowercase();
     match lower.as_str() {
@@ -530,10 +532,10 @@ fn with_asked(mut request: Request, asked: Request) -> Request {
     request
 }
 
-/// While `hold` lasts, each folder `request` opens waits among the shell's windows ([`shell_window`]) for an app's "Show
-/// in folder" to say which item in it to select. Only when folders open in Glint, the only way such a request reaches
-/// it, and only for folders on disk. What each heard asks for goes to `send` as a request: the item to select, or the
-/// window to come forward (an empty request brings it).
+/// While `hold` lasts, each folder `request` opens waits among the shell's windows ([`shell_window`]) for an app's
+/// "Show in folder" to say which item in it to select. Only when folders open in Glint, the only way such a request
+/// reaches it, and only for folders on disk. What each heard asks for goes to `send` as a request: the item to select,
+/// or the window to come forward (an empty request brings it).
 fn stand_in_for(
     request: &Request,
     hold: Duration,

@@ -1,4 +1,5 @@
-//! What a tile draws in its square: a picture, a stand-in from another size, or the kind's icon, and how big it is drawn.
+//! What a tile draws in its square: a picture, a stand-in from another size, or the kind's icon, and how big it is
+//! drawn.
 
 use super::{App, Arc, Div, FluentBuilder, Kind, ParentElement, Pixels, RenderImage, Styled, div, img, px, theme};
 

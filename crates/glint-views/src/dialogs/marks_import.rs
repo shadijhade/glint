@@ -57,8 +57,8 @@ pub struct ImportDialog {
     options: ImportOptions,
     phase: Phase,
     digest: Digest,
-    /// The source's extra columns, kept from the first plan that had them: a plan made without extras may not list them,
-    /// and the switch that brings them back must stay.
+    /// The source's extra columns, kept from the first plan that had them: a plan made without extras may not list
+    /// them, and the switch that brings them back must stay.
     extras: Vec<XyExtra>,
     /// The plan being asked for (the newest answer wins).
     seq: u64,

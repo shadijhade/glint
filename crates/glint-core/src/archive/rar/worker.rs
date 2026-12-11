@@ -2,8 +2,8 @@
 //! input, answers it in frames on its standard output and exits, before anything of the app starts (main.rs).
 //!
 //! UnRAR is C++, so a crash in it can't be caught: here it ends the worker, and Glint reports that archive as damaged.
-//! Before it reads an archive, the worker gives up the right to change the person's files ([`lower_integrity`]). Its job ends
-//! it with Glint, lets it start no other program and caps its memory ([`MEMORY`]).
+//! Before it reads an archive, the worker gives up the right to change the person's files ([`lower_integrity`]). Its
+//! job ends it with Glint, lets it start no other program and caps its memory ([`MEMORY`]).
 //!
 //! Glint doesn't trust what the worker says either. Each frame has a size limit, and anything unexpected ends the read
 //! as if the worker had stopped.

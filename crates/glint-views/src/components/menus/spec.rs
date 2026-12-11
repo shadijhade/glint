@@ -411,7 +411,8 @@ impl Command {
     }
 }
 
-/// A GPUI keystroke ("ctrl-shift-c") as menus word it ("Ctrl+Shift+C"; Delete is "Del", as File Explorer's menu has it).
+/// A GPUI keystroke ("ctrl-shift-c") as menus word it ("Ctrl+Shift+C"; Delete is "Del", as File Explorer's menu has
+/// it).
 #[must_use]
 pub fn key_text(keys: &str) -> String {
     let mut rest = keys;

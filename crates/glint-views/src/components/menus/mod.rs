@@ -1,10 +1,10 @@
 //! The item, background and folder menus, and Windows' own menu.
 //!
-//! A menu is data first (`spec`): `item_menu` and `folder_menu` read the items and the facts about their pane and return
-//! a list of [`Node`]s, and the tests read that list. [`MenuHost`] fills in the facts, shows the list in a [`MenuView`]
-//! at a point in the window, and runs what is chosen. File operations go out as workspace actions to what had the
-//! keyboard, so the workspace's handlers do them with Undo; navigation is done here; Windows' own menu comes from
-//! `glint_core::shellmenu`, posted to the UI thread's message window. What has no handler here is a [`MenuEvent`].
+//! A menu is data first (`spec`): `item_menu` and `folder_menu` read the items and the facts about their pane and
+//! return a list of [`Node`]s, and the tests read that list. [`MenuHost`] fills in the facts, shows the list in a
+//! [`MenuView`] at a point in the window, and runs what is chosen. File operations go out as workspace actions to what
+//! had the keyboard, so the workspace's handlers do them with Undo; navigation is done here; Windows' own menu comes
+//! from `glint_core::shellmenu`, posted to the UI thread's message window. What has no handler here is a [`MenuEvent`].
 //! Make the host once per window, draw it as the last child of the root, and subscribe to its events.
 
 mod data;
@@ -227,8 +227,8 @@ pub struct MenuHost {
 }
 
 /// The folder at `path` as Aware keeps what it finds out about it: like its row in its parent's list, with no size
-/// and the folder's date (`modified`, [`crate::explorer::Explorer::folder_date`]), so the row and the folder's own menu share what is
-/// found out. Another date is another folder to Aware: one that changed is asked about again.
+/// and the folder's date (`modified`, [`crate::explorer::Explorer::folder_date`]), so the row and the folder's own menu
+/// share what is found out. Another date is another folder to Aware: one that changed is asked about again.
 fn folder_entry(path: &str, modified: i64) -> FileEntry {
     let name = base_name(path).to_string();
     FileEntry {

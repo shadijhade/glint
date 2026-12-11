@@ -66,8 +66,8 @@ fn state_of(status: HRESULT) -> State {
     }
 }
 
-/// Checks the signature of the file at `path`. A file with none of its own gets its catalog signature when one covers it,
-/// except files over 100 MB. Blocks while Windows reads the file.
+/// Checks the signature of the file at `path`. A file with none of its own gets its catalog signature when one covers
+/// it, except files over 100 MB. Blocks while Windows reads the file.
 #[must_use]
 pub fn verify(path: &Path) -> Signature {
     let own = signature(trust::verify_file(path), false);

@@ -3,10 +3,10 @@
 //! # How a search runs
 //!
 //! [`Explorer::run_find`] puts a [`FindRun`] in the tab (the file list then draws its states: searching,
-//! nothing found, failed, the results) and asks the [`Source`](super::Source) to start the search. In the app that is glint-core's
-//! `find_files`: the instant search index when its service runs and has the drives, else the bundled fd, streaming
-//! results as they come. Each tab searches in its own lane (its id), so a newer search in a tab ends that tab's
-//! older one and no other tab's.
+//! nothing found, failed, the results) and asks the [`Source`](super::Source) to start the search. In the app that is
+//! glint-core's `find_files`: the instant search index when its service runs and has the drives, else the bundled fd,
+//! streaming results as they come. Each tab searches in its own lane (its id), so a newer search in a tab ends that
+//! tab's older one and no other tab's.
 //!
 //! The stream is read by a GPUI task kept in the explorer, one per tab. What has come is added to the run at most
 //! once per wake of the task (everything waiting is taken in one go), and, so a search of 50,000 names doesn't
@@ -251,9 +251,9 @@ impl Explorer {
         self.indexed(&location.text())
     }
 
-    /// Whether a search for `query` from `location` is the index's alone, answered in milliseconds, so it can run as it's
-    /// typed. fd's walks, .gitignore rules and what photos, videos and songs say (read from each file) wait for Enter,
-    /// while typing filters what's shown; so do filters and paths while the service is older than the app, as fd
+    /// Whether a search for `query` from `location` is the index's alone, answered in milliseconds, so it can run as
+    /// it's typed. fd's walks, .gitignore rules and what photos, videos and songs say (read from each file) wait for
+    /// Enter, while typing filters what's shown; so do filters and paths while the service is older than the app, as fd
     /// answers them until it's updated. Until where instant search stands is known (see
     /// [`Explorer::refresh_search_index`]) nothing is the index's alone.
     pub fn finds_as_typed(&self, query: &str, location: &Location, cx: &App) -> bool {

@@ -471,7 +471,8 @@ fn both_sections_are_found_by_search_and_the_keyboard_reaches_the_controls(cx: &
         );
     }
     // Tab leaves the first name box for the next control (Move up is off on the first row): Move down; Space
-    // presses it (Enter does not reach a button under the headless keyboard; the dialog's own Enter is the main button).
+    // presses it (Enter does not reach a button under the headless keyboard; the dialog's own Enter is the main
+    // button).
     reveal(&mut visual, &view, "settings-labelrow-0");
     let first = name_box(&mut visual, 0);
     visual.update(|window, cx| first.update(cx, |input, cx| input.focus(window, cx)));

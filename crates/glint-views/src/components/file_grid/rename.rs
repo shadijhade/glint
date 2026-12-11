@@ -1,10 +1,11 @@
 //! The box a tile shows, in place of its name, while it is being renamed.
 //!
 //! It holds the name with everything but the extension selected, as File Explorer does. Enter (or leaving the
-//! box: a click elsewhere) renames, Tab and Shift+Tab rename and go on to the next or previous tile, Escape cancels, and a character no Windows name can hold is refused with the
-//! hint. Committing is the explorer's rename part (`Explorer::commit_rename_in`): this only says what was
-//! typed. The box is a small multi-line editor, so a long name wraps over the tile's two lines as its label
-//! does; Enter still commits, and Shift+Enter adds nothing (a name has no line breaks).
+//! box: a click elsewhere) renames, Tab and Shift+Tab rename and go on to the next or previous tile, Escape cancels,
+//! and a character no Windows name can hold is refused with the hint. Committing is the explorer's rename part
+//! (`Explorer::commit_rename_in`): this only says what was typed. The box is a small multi-line editor, so a long name
+//! wraps over the tile's two lines as its label does; Enter still commits, and Shift+Enter adds nothing (a name has no
+//! line breaks).
 //!
 //! The box lives in the grid, not in the tile: tiles are drawn again every frame (and move to other places as
 //! the grid reflows), but the box and its text stay, and each frame's tile for the item draws the same box.

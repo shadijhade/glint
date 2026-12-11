@@ -117,7 +117,8 @@ impl HistoryDialog {
             .px(space(3.))
             .py(space(2.))
             .text_size(theme::size::XS)
-            // The day's card: its sides and the line under each row, its top on the first row, its corners at both ends.
+            // The day's card: its sides and the line under each row, its top on the first row, its corners at both
+            // ends.
             .border_x_1()
             .border_b_1()
             .border_color(t.border)

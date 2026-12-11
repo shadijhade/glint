@@ -1,9 +1,9 @@
 //! The bar's menus as plain data, drawn by the menus' own view.
 //!
-//! A menu is a list of [`Node`]s. What a row does is its [`Run`]: a workspace command is `Run::Command`; what a dialog or
-//! another part does is `Run::Ask(MenuEvent)`, passed on as a [`CommandBarEvent::Menu`](super::CommandBarEvent); what only
-//! the bar knows how to do is a [`Pick`], carried as it is ([`Run::pick`]) and read back when the row comes back. The
-//! bar draws these menus itself, not the shared `MenuHost`, which leaves a pick alone.
+//! A menu is a list of [`Node`]s. What a row does is its [`Run`]: a workspace command is `Run::Command`; what a dialog
+//! or another part does is `Run::Ask(MenuEvent)`, passed on as a [`CommandBarEvent::Menu`](super::CommandBarEvent);
+//! what only the bar knows how to do is a [`Pick`], carried as it is ([`Run::pick`]) and read back when the row comes
+//! back. The bar draws these menus itself, not the shared `MenuHost`, which leaves a pick alone.
 
 use super::facts::{Facts, Pair};
 use crate::actions::BINDINGS;

@@ -123,7 +123,8 @@ fn pair(text: &str, separators: &[char]) -> Option<(i32, i32)> {
 ///
 /// # Errors
 ///
-/// An [`ArgError`] when an option has no value or a bad one, is given twice, comes without `--window`, or the command line has something else.
+/// An [`ArgError`] when an option has no value or a bad one, is given twice, comes without `--window`, or the command
+/// line has something else.
 pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Option<SecondaryWindow>, ArgError> {
     let args: Vec<OsString> = args.into_iter().collect();
     let mut folder: Option<Location> = None;

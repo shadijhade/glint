@@ -285,7 +285,8 @@ mod tests {
         assert_eq!(*sets.borrow(), [198]);
         assert!(!load(&marker).drives["C:"].done);
 
-        // The next run takes it up where it was: the other red files; the two that need nothing (sorted among the first 200) are never written.
+        // The next run takes it up where it was: the other red files; the two that need nothing (sorted among the
+        // first 200) are never written.
         run_with(&seam, &labels, &marker, &|| false);
         assert_eq!(*sets.borrow(), [198, 200, 52]);
         assert!(load(&marker).drives["C:"].done);

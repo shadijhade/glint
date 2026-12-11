@@ -54,8 +54,8 @@ pub(super) fn run(job: &Job) {
     // What each item made there: a folder that wasn't there is Undo's to take back whole; a file, or
     // what went into a folder that was there already, is taken back file by file (never what was there).
     let fresh: Vec<bool> = sources.iter().map(|s| !item_root(&dest, s).exists()).collect();
-    // Skip per-file `to.exists()` checks for items going into a newly created destination root when all roots are distinct.
-    // The roots are made of the job's sources and destination, which are text (`JobView`).
+    // Skip per-file `to.exists()` checks for items going into a newly created destination root when all roots are
+    // distinct. The roots are made of the job's sources and destination, which are text (`JobView`).
     let distinct_roots = {
         let mut seen = std::collections::HashSet::with_capacity(sources.len());
         sources

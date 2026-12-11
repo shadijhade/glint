@@ -3,8 +3,9 @@
 //! when each was taken. Instant search's index lists them at once where it covers the folders; else
 //! they're walked. When each was taken comes from what it says (a photo's EXIF, a video's recording
 //! date), read once and kept by path, size and date (gallery-meta.bin, with Glint's data: `meta.rs`, which
-//! also holds where each was taken and how big it is), so the gallery opens at once the next time; while new ones are read, in the background, they're dated when they were modified, and the app
-//! is told once they're done ("gallery-dated").
+//! also holds where each was taken and how big it is), so the gallery opens at once the next time; while new ones are
+//! read, in the background, they're dated when they were modified, and the app is told once they're done
+//! ("gallery-dated").
 
 use crate::fsx::{self, Entry};
 use crate::host::{AppHandle, Event};

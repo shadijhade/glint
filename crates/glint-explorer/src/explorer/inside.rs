@@ -11,11 +11,12 @@
 //! typed looks only at names, since it must answer at once.
 //!
 //! Core has one content search at a time: a newer one ends the older (in any tab), which keeps what it found.
-//! Which engine answers follows the search box's switches (`persistence::app(cx).options`): the documents' reader when Documents is on, else ripgrep.
+//! Which engine answers follows the search box's switches (`persistence::app(cx).options`): the documents' reader when
+//! Documents is on, else ripgrep.
 //!
 //! What core finds comes as `search-event`s ([`Explorer::inside_heard`]). One pump reads them in order: each is
-//! parsed on a background thread, the files not seen yet are read for their size and date through the [`Source`](super::Source),
-//! then the lot is added to the run ([`Explorer::inside_apply`]).
+//! parsed on a background thread, the files not seen yet are read for their size and date through the
+//! [`Source`](super::Source), then the lot is added to the run ([`Explorer::inside_apply`]).
 //!
 //! # What a run holds
 //!

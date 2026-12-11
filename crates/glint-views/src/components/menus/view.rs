@@ -296,7 +296,8 @@ impl MenuView {
     }
 
     /// Replaces the head of the top menu (what is known about the item changed while the menu is open). Nothing
-    /// else moves: its height is fixed, and the keyboard stays where it was (a menu's rows never move once it is on screen).
+    /// else moves: its height is fixed, and the keyboard stays where it was (a menu's rows never move once it is on
+    /// screen).
     pub fn set_head(&mut self, head: Head, cx: &mut Context<Self>) {
         let Some(top) = self.levels.first_mut() else { return };
         let Some(slot) = top.nodes.iter_mut().find(|node| matches!(node, Node::Head(_))) else {

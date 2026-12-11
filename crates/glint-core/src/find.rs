@@ -411,8 +411,8 @@ impl Search {
         })
     }
 
-    /// Runs the search on this thread, then adds what only this PC knows of and sends `Finished`. One that fails partway
-    /// sends the error last instead, as one that panics does.
+    /// Runs the search on this thread, then adds what only this PC knows of and sends `Finished`. One that fails
+    /// partway sends the error last instead, as one that panics does.
     fn run(self, run: &Run, on_event: &Channel<FindEvent>) {
         let Search {
             roots,

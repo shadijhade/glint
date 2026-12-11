@@ -178,8 +178,8 @@ pub(super) fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Co
 }
 
 /// Import marks… and Export marks…. Import is always offered, with the file when exactly one
-/// marks file on disk is selected (named like one: nothing is read); Export is for a folder on this PC, the selected one
-/// else the one the tab shows.
+/// marks file on disk is selected (named like one: nothing is read); Export is for a folder on this PC, the selected
+/// one else the one the tab shows.
 pub(super) fn marks_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     use IconName as I;
     let on_disk = !inputs.listing.in_archive && !place.bin && !place.closed_items;

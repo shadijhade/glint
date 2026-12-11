@@ -1,8 +1,8 @@
 //! Edit comment…: a box of several lines for the comment of one item or of several.
 //!
 //! The marks are read through the tags hub's backend (so tests give the hub a fake) and saved through
-//! [`set_marks`] (Undo, [`tags::TagsChanged`], the words of a failure). `Enter` is a new line, `Ctrl+Enter` saves, `Escape`
-//! leaves without saving.
+//! [`set_marks`] (Undo, [`tags::TagsChanged`], the words of a failure). `Enter` is a new line, `Ctrl+Enter` saves,
+//! `Escape` leaves without saving.
 
 use super::tags::set_marks;
 use crate::explorer::tags;

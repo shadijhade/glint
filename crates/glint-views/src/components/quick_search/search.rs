@@ -216,8 +216,8 @@ pub fn status_line(engine: &str, fuzzy: bool, count: usize, limited: bool, elaps
     i18n::join(&parts.into_iter().flatten().collect::<Vec<_>>(), Separator::Dot).into()
 }
 
-/// The folders used most, best first. A folder visited under several spellings (in upper and lower case) is listed once,
-/// under the last one.
+/// The folders used most, best first. A folder visited under several spellings (in upper and lower case) is listed
+/// once, under the last one.
 ///
 /// The command palette ranks the folders it offers the same way, with its own copy.
 pub fn used_folders<'a>(

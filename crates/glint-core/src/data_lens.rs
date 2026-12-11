@@ -234,7 +234,8 @@ fn jsonl_preview(lines: &[&str], truncated: bool) -> Result<TablePreview, Error>
 
 /// A table of a delimited file, split at the first line's most frequent delimiter (a tab for `.tsv`).
 fn delimited_preview(lines: &[&str], tsv: bool, truncated: bool) -> TablePreview {
-    // Auto-detect delimiter from the first line (preferring \t for .tsv, otherwise most frequent of `,`, `\t`, `;`, `|`).
+    // Auto-detect delimiter from the first line (preferring \t for .tsv, otherwise most frequent of `,`, `\t`, `;`,
+    // `|`).
     let first = lines[0];
     let delim = if tsv || first.contains('\t') {
         '\t'

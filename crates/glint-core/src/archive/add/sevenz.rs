@@ -772,8 +772,8 @@ mod tests {
             "{result:?}"
         );
         assert_eq!(fs::read(&seven).unwrap(), cut);
-        // A byte of a.txt changed in the block it shares with the marks. The new line has that block packed again, where
-        // the marks still read and a.txt fails its CRC.
+        // A byte of a.txt changed in the block it shares with the marks. The new line has that block packed again,
+        // where the marks still read and a.txt fails its CRC.
         let mut flipped = whole.clone();
         flipped[middle] ^= 0x55;
         fs::write(&seven, &flipped).unwrap();

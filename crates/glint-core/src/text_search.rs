@@ -148,8 +148,8 @@ pub struct TextSearch {
     pub everything: bool,
 }
 
-/// The arguments to ripgrep for `search` in `folder` (already resolved by [`text_folder`]), without the program name. The
-/// query follows `--`, so it is never read as a flag.
+/// The arguments to ripgrep for `search` in `folder` (already resolved by [`text_folder`]), without the program name.
+/// The query follows `--`, so it is never read as a flag.
 pub fn rg_args(search: &TextSearch, folder: &str) -> Vec<String> {
     // --no-messages hides per-file errors (e.g. Access Denied); pattern errors still reach stderr.
     // The total result limit is enforced while reading (--max-count is per file).

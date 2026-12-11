@@ -310,7 +310,8 @@ impl Journal {
         }
     }
 
-    /// Stops journaling after a failed write: what the import changes from here on can't be taken back from the journal.
+    /// Stops journaling after a failed write: what the import changes from here on can't be taken back from the
+    /// journal.
     fn give_up(&mut self, at: &Path, error: &std::io::Error) {
         crate::crash::note(format_args!(
             "couldn't write the import journal at {}: {error}",

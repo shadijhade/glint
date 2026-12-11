@@ -2,8 +2,9 @@
 //! the window, a press on the empty part that turns into a rectangle selecting the rows it crosses, and the middle
 //! button's scrolling (`crate::components::autoscroll`).
 //!
-//! A canvas under the list registers window-level mouse listeners while a press or a marquee is under way ([`FileList::tracking`] says so), so the drag follows the pointer
-//! wherever it goes in the window, and the button going up anywhere ends it.
+//! A canvas under the list registers window-level mouse listeners while a press or a marquee is under way
+//! ([`FileList::tracking`] says so), so the drag follows the pointer wherever it goes in the window, and the button
+//! going up anywhere ends it.
 
 use super::{DragFromArchive, FileList, FileListEvent, Press, ROW_HEIGHT};
 use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};

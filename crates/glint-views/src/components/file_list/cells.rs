@@ -338,7 +338,8 @@ impl FileList {
             frame.sizes.as_ref().map(|sizes| &*sizes.by_name),
         );
         let dropping = frame.drop_row.as_deref() == Some(entry.path.as_path());
-        // A row selected just now eases its fill in (`calm::Eased`); one that was already selected, or dropped on, doesn't.
+        // A row selected just now eases its fill in (`calm::Eased`); one that was already selected, or dropped on,
+        // doesn't.
         let easing =
             !frame.fresh.is_empty() && selected && !dropping && !frame.inactive && frame.fresh.contains(&entry.path);
         let fill = if dropping {

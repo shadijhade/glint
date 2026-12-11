@@ -505,8 +505,8 @@ impl Explorer {
             .find(|&id| self.tabs.get(&id).is_some_and(|t| !t.is_this_pc()) && self.shows(id, dest))
     }
 
-    /// Moves to the Recycle Bin or deletes for good, as `how` says, then selects `next` like Explorer does. Windows asks
-    /// first where Settings say so. Read-only places say so instead.
+    /// Moves to the Recycle Bin or deletes for good, as `how` says, then selects `next` like Explorer does. Windows
+    /// asks first where Settings say so. Read-only places say so instead.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn delete_paths(
         &mut self,

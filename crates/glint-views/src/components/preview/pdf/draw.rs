@@ -127,7 +127,8 @@ impl PdfView {
                     let resized = area.get().viewport.size != bounds.size;
                     area.edit(|state| state.viewport = bounds);
                     if resized {
-                        // Not `cx.notify` here: GPUI drops a redraw asked for during a draw. After this frame it counts.
+                        // Not `cx.notify` here: GPUI drops a redraw asked for during a draw. After this frame it
+                        // counts.
                         window.on_next_frame(move |_, cx| cx.notify(id));
                     }
                 }

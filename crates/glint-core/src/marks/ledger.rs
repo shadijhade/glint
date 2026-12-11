@@ -348,8 +348,8 @@ impl Ledger {
         }
     }
 
-    /// Every line under the folder `from` (any depth, by key prefix, so `C:\\a\\b` never reaches `C:\\a\\bc`) goes to the
-    /// same place under `to`: moved when `moved`, copied when not. Each keeps its marks, `why`, `at` and `rest`.
+    /// Every line under the folder `from` (any depth, by key prefix, so `C:\\a\\b` never reaches `C:\\a\\bc`) goes to
+    /// the same place under `to`: moved when `moved`, copied when not. Each keeps its marks, `why`, `at` and `rest`.
     /// Gives how many lines went. The caller saves once.
     pub fn carry_under(&mut self, from: &str, to: &str, moved: bool) -> usize {
         let prefix = path_key(from);
@@ -410,8 +410,8 @@ impl Ledger {
     }
 
     /// Takes `path`'s line out of sight, as [`take`](Ledger::take) does, but keeps writing it at each save until
-    /// [`drop_aside`](Ledger::drop_aside) drops it or [`restore_aside`](Ledger::restore_aside) puts it back. A save made
-    /// meanwhile, by a write its marks go to, then can't lose the line, nor can the process ending before either.
+    /// [`drop_aside`](Ledger::drop_aside) drops it or [`restore_aside`](Ledger::restore_aside) puts it back. A save
+    /// made meanwhile, by a write its marks go to, then can't lose the line, nor can the process ending before either.
     pub(super) fn set_aside(&mut self, path: &str) -> Option<Line> {
         let k = path_key(path);
         let line = self.lines.remove(&k)?;

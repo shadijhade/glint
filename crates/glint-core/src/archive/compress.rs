@@ -131,8 +131,8 @@ fn zip(
     Ok(skipped)
 }
 
-/// Writes `items` into `zip` with Deflate (zip64 only for a file past 4 GiB) and each one's date, encrypted with AES-256
-/// when there's a password. A file that can't be opened goes to `skipped`. Returns how many files were written.
+/// Writes `items` into `zip` with Deflate (zip64 only for a file past 4 GiB) and each one's date, encrypted with
+/// AES-256 when there's a password. A file that can't be opened goes to `skipped`. Returns how many files were written.
 ///
 /// # Errors
 ///

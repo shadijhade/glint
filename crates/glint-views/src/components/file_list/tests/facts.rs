@@ -134,7 +134,8 @@ fn a_big_folder_reads_only_the_rows_shown_and_a_little_ahead(cx: &mut TestAppCon
     assert_eq!(media.paths_read(), 0, "no media column is shown: no media is read");
 }
 
-/// `C:\m` (mostly text files, so its columns are the usual ones) with a photo that says when it was taken, a video, a song, a photo that says nothing and a text file.
+/// `C:\m` (mostly text files, so its columns are the usual ones) with a photo that says when it was taken, a video, a
+/// song, a photo that says nothing and a text file.
 fn media_disk() -> (FakeDisk, Arc<fake::Media>) {
     let disk = FakeDisk::new();
     disk.folder(

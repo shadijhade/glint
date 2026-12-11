@@ -854,7 +854,8 @@ fn the_view_menu_has_the_toggles_and_the_views_only_when_the_bar_is_that_narrow(
         labels(&narrow),
         ["Show hidden items", FLAT, "Preview pane", "Dual pane", "Compare panes"]
     );
-    // The flat view is on offer in a folder (with its key), off while it can't be shown (This PC), and checked while on.
+    // The flat view is on offer in a folder (with its key), off while it can't be shown (This PC), and checked while
+    // on.
     assert_eq!(entry(&narrow, FLAT).hint.as_deref(), Some("Ctrl+B"));
     assert!(!entry(&narrow, FLAT).disabled && entry(&narrow, FLAT).check == Some(false));
     let mut shown = f.clone();

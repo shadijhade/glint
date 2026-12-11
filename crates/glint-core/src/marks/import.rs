@@ -479,7 +479,8 @@ fn serial_root(serial: u32) -> Option<String> {
         .find(|root| volume_serial(Path::new(root)).is_ok_and(|found| found == serial))
 }
 
-/// The drive or the server's share a path is on, as a root (`C:\`, `\\server\share\`); None for a path that is on neither.
+/// The drive or the server's share a path is on, as a root (`C:\`, `\\server\share\`); None for a path that is on
+/// neither.
 fn root_of(path: &str) -> Option<String> {
     let p = path.strip_prefix("\\\\?\\").unwrap_or(path);
     let b = p.as_bytes();

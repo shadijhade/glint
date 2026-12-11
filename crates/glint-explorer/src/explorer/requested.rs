@@ -50,7 +50,8 @@ impl Explorer {
                 self.navigate_task(location, NavOptions::in_tab(id).selecting(item), cx)
                     .detach();
             } else {
-                // Still opening: what it was opened with is selected once its folder is read, as a tab opened on a file.
+                // Still opening: what it was opened with is selected once its folder is read, as a tab opened on a
+                // file.
                 self.update_tab(id, |tab| tab.selection = Selection::of([item.as_path()]));
             }
         }

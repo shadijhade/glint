@@ -5,8 +5,8 @@
 //! [`frames_of`] makes each a picture, on a background thread. The frames of the last few videos are kept
 //! (`BUDGET` bytes of them) so running the pointer over a tile again is at once.
 //!
-//! Frames a [`Scrub`] drew are let go of the GPU's atlas when the pointer leaves, and by [`crate::components::preview::picture::release_retired`]
-//! if the tile goes away first.
+//! Frames a [`Scrub`] drew are let go of the GPU's atlas when the pointer leaves, and by
+//! [`crate::components::preview::picture::release_retired`] if the tile goes away first.
 
 use super::engine::clock;
 use super::sources::player_sources;

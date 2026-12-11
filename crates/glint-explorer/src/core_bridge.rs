@@ -2,9 +2,9 @@
 //! jobs and its windows.
 //!
 //! Core's events become GPUI events ([`subscribe`]), its main-thread jobs run from the UI thread's message pump
-//! ([`post_to_ui`]), and each GPUI window registers as a `host::Window` ([`register_window`]). Core's `async fn`s run on
-//! core's own runtime (`async_runtime::spawn`, or [`call`] for one that can fail) and are awaited from a GPUI task, so
-//! the UI thread never waits.
+//! ([`post_to_ui`]), and each GPUI window registers as a `host::Window` ([`register_window`]). Core's `async fn`s run
+//! on core's own runtime (`async_runtime::spawn`, or [`call`] for one that can fail) and are awaited from a GPUI task,
+//! so the UI thread never waits.
 
 use crate::unheard::{Unheard, unheard};
 use glint_core::cancel::Cancellable;

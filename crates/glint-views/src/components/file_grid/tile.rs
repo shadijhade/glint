@@ -49,7 +49,8 @@ pub(super) struct Frame {
     pub drop_tile: Option<PathBuf>,
     /// Active File Lego recipe badge `(target_path, summary)` shown over `drop_tile`.
     pub drop_pill: Option<(PathBuf, String)>,
-    /// A File Lego recipe that is arming on this tile's target `(target_path, turn)`: the ring filling around the badge.
+    /// A File Lego recipe that is arming on this tile's target `(target_path, turn)`: the ring filling around the
+    /// badge.
     pub lego_arming: Option<(PathBuf, u64)>,
     pub tile: GridTile,
     pub cols: usize,

@@ -547,7 +547,8 @@ pub enum ExplorerEvent {
     Archive(super::ArchiveNotice),
     /// F2 on several items: the batch rename dialog opens with these paths.
     BatchRename(Vec<String>),
-    /// The items cut to the clipboard changed (they show dimmed until pasted): [`Explorer::cut_paths`](super::Explorer::cut_paths).
+    /// The items cut to the clipboard changed (they show dimmed until pasted):
+    /// [`Explorer::cut_paths`](super::Explorer::cut_paths).
     CutChanged,
     /// What Ctrl+Z would take back changed: [`Explorer::next_undo`](super::Explorer::next_undo).
     UndoChanged,

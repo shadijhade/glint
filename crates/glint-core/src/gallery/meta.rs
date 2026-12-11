@@ -3,8 +3,8 @@
 //! path with the size and date the file had, so a changed file is noticed and read again. It replaces
 //! `gallery-dates.json` and `gallery-geo.json`, which held the same photos twice and were rewritten whole as JSON.
 //!
-//! A cold scan reads the first 64 KB of each JPEG in batches through the I/O ring (`glint_win::files::ring`) and parses the
-//! EXIF from those bytes; a file the ring can't read, whose EXIF is longer than that, or that is not a JPEG
+//! A cold scan reads the first 64 KB of each JPEG in batches through the I/O ring (`glint_win::files::ring`) and parses
+//! the EXIF from those bytes; a file the ring can't read, whose EXIF is longer than that, or that is not a JPEG
 //! is read the plain way. Results are handed on every ~100 ms while the scan runs.
 
 use glint_model::num::{saturating_i32, saturating_i64};

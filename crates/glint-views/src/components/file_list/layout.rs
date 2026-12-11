@@ -1,6 +1,7 @@
 //! The details view's columns as pixels: which ones fit, how wide each is, where a search result is.
 //!
-//! A row is a flex row whose cells have these widths (the name takes what's left). Everything here is pure, so it is easy to test.
+//! A row is a flex row whose cells have these widths (the name takes what's left). Everything here is pure, so it is
+//! easy to test.
 
 use glint_model::columns::{ColumnId, GridTrack, grid_tracks};
 use glint_model::paths::parent_path;
