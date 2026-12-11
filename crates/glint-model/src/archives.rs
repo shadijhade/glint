@@ -18,8 +18,8 @@ pub const BROWSED_OWN: [&str; 15] = [
 /// Whether Enter opens a file with this extension (no dot, any case) like a folder. Covers `BROWSED`.
 #[must_use]
 pub fn is_browsed_ext(ext: &str) -> bool {
-    let lower = ext.to_ascii_lowercase();
-    BROWSED_OWN.contains(&lower.as_str()) || IMAGES_BROWSED.contains(&lower.as_str())
+    BROWSED_OWN.iter().any(|known| known.eq_ignore_ascii_case(ext))
+        || IMAGES_BROWSED.iter().any(|known| known.eq_ignore_ascii_case(ext))
 }
 
 /// Formats that hold one compressed file (shown as a folder of one): Extract here writes the file itself
@@ -72,8 +72,8 @@ pub const ON_REQUEST_OWN: [&str; 38] = [
 /// Whether a file with this extension (no dot, any case) is an archive by another name. Covers `ON_REQUEST`.
 #[must_use]
 pub fn is_on_request_ext(ext: &str) -> bool {
-    let lower = ext.to_ascii_lowercase();
-    ON_REQUEST_OWN.contains(&lower.as_str()) || IMAGES_ON_REQUEST.contains(&lower.as_str())
+    ON_REQUEST_OWN.iter().any(|known| known.eq_ignore_ascii_case(ext))
+        || IMAGES_ON_REQUEST.iter().any(|known| known.eq_ignore_ascii_case(ext))
 }
 
 /// Whether `path` goes into an archive, by its names: a dot, one of the extensions of `BROWSED` or `ON_REQUEST` (any
