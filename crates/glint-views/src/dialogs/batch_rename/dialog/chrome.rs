@@ -3,7 +3,7 @@
 
 use super::BatchRenameDialog;
 use crate::dialogs::batch_rename::engine::Simulation;
-use crate::dialogs::batch_rename::model::{Applied, RenameMode, SourceError, undo_batch};
+use crate::dialogs::batch_rename::model::{Applied, RenameMode, undo_batch};
 use crate::explorer::UndoId;
 use crate::kit::prelude::*;
 use crate::{notices, t, theme};
@@ -89,10 +89,10 @@ impl BatchRenameDialog {
     }
 
     /// The line under the preview when the items' labels and tags couldn't be read, and why.
-    pub(super) fn marks_failed(error: &SourceError, t: &theme::Tokens) -> impl IntoElement + use<> {
+    pub(super) fn marks_failed(reason: &str, t: &theme::Tokens) -> impl IntoElement + use<> {
         let said = t!(
             "Couldn't read the items' labels and tags, so the names leave them out: {reason}",
-            reason = error.to_string()
+            reason = reason
         );
         div()
             .id("batch-rename-marks-failed")

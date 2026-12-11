@@ -1,6 +1,6 @@
 //! The dialog view and the functions that open it.
 
-use super::engine::{Item, Rules};
+use super::engine::{Item, Rules, Simulation};
 use super::model::{Applied, BatchRename, DiffCache, LastBatch, RenameMode, Source, core_source, gather, renamed, run};
 use crate::explorer::{UndoId, try_explorer};
 use crate::kit::prelude::*;
@@ -8,8 +8,9 @@ use crate::{t, theme};
 use glint_model::format::plural;
 use gpui_kit::UniformListScrollHandle;
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// What a text box sets in the rules, once the person has typed in it.
 type SetRule = fn(&mut Rules, String);
@@ -50,7 +51,46 @@ pub struct BatchRenameDialog {
     /// The diffs of the rows By example shows.
     diffs: Rc<RefCell<DiffCache>>,
     scroll: UniformListScrollHandle,
+    /// What the last change left the model as, kept for the frames drawn until the next one: a frame
+    /// draws from it without copying the rules and the examples again.
+    frame: Frame,
     _subscriptions: Vec<Subscription>,
+}
+
+/// What a frame draws of the model, read once when it changes.
+struct Frame {
+    mode: RenameMode,
+    rules: Rules,
+    items: Arc<[Item]>,
+    examples: HashMap<usize, String>,
+    synthesized: Option<glint_model::flashfill::SynthesizedRule>,
+    sim: Arc<Simulation>,
+    doubt: Arc<[bool]>,
+    reading: bool,
+    running: bool,
+    count: usize,
+    can_apply: bool,
+    /// Why the items' labels and tags couldn't be read, as the line under the preview says it.
+    marks_failed: Option<String>,
+}
+
+impl Frame {
+    fn read(model: &BatchRename) -> Self {
+        Frame {
+            mode: model.mode(),
+            rules: model.rules().clone(),
+            items: model.items().clone(),
+            examples: model.examples.clone(),
+            synthesized: model.synthesized().cloned(),
+            sim: model.simulation().clone(),
+            doubt: model.doubt().clone(),
+            reading: model.reading(),
+            running: model.running(),
+            count: model.items().len(),
+            can_apply: model.can_apply(),
+            marks_failed: model.marks_failure().map(ToString::to_string),
+        }
+    }
 }
 
 /// The dialog's text boxes.
@@ -109,16 +149,17 @@ impl Boxes {
 impl BatchRenameDialog {
     /// A dialog over `model`, its Find box focused.
     pub fn new(model: Entity<BatchRename>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let (rules, first_name, second_name) = {
-            let m = model.read(cx);
-            (
-                m.rules().clone(),
-                m.items().first().map(|i| i.name.clone()).unwrap_or_default(),
-                m.items().get(1).map(|i| i.name.clone()).unwrap_or_default(),
-            )
-        };
+        let frame = Frame::read(model.read(cx));
+        let (rules, first_name, second_name) = (
+            frame.rules.clone(),
+            frame.items.first().map(|i| i.name.clone()).unwrap_or_default(),
+            frame.items.get(1).map(|i| i.name.clone()).unwrap_or_default(),
+        );
         let boxes = Boxes::new(&rules, first_name, second_name, window, cx);
-        let mut subscriptions = vec![cx.observe(&model, |_, _, cx| cx.notify())];
+        let mut subscriptions = vec![cx.observe(&model, |this, model, cx| {
+            this.frame = Frame::read(model.read(cx));
+            cx.notify();
+        })];
         subscriptions.extend(Self::feed_rules(&boxes, window, cx));
         subscriptions.extend(Self::feed_examples(&boxes, window, cx));
 
@@ -148,6 +189,7 @@ impl BatchRenameDialog {
             second_row: 1,
             diffs: Rc::default(),
             scroll: UniformListScrollHandle::new(),
+            frame,
             _subscriptions: subscriptions,
         }
     }
@@ -353,41 +395,31 @@ impl Render for BatchRenameDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         let mono = theme::mono_font(cx);
-        let (mode, rules, examples, synthesized, sim, reading, running, count, doubt, marks_failed) = {
-            let model = self.model.read(cx);
-            (
-                model.mode(),
-                model.rules().clone(),
-                model.examples.clone(),
-                model.synthesized().cloned(),
-                model.simulation().clone(),
-                model.reading(),
-                model.running(),
-                model.items().len(),
-                model.doubt().clone(),
-                model.marks_failure().map(|error| Self::marks_failed(error, &t)),
-            )
-        };
-        let can_apply = self.model.read(cx).can_apply();
+        // The model is read once for the frame and borrowed throughout, so the rules and the examples
+        // aren't copied each time it is drawn.
+        let frame = &self.frame;
+        let (mode, reading, running) = (frame.mode, frame.reading, frame.running);
         let header = Self::header(mode, Self::last_batch(cx), running, &t, cx);
         let cards = match mode {
             RenameMode::Rules => vec![
-                self.find_card(&rules, sim.regex_error.as_ref(), &t, &mono, cx)
+                self.find_card(&frame.rules, frame.sim.regex_error.as_ref(), &t, &mono, cx)
                     .into_any_element(),
-                self.pattern_card(&rules, reading, &t, &mono, cx).into_any_element(),
+                self.pattern_card(&frame.rules, reading, &t, &mono, cx)
+                    .into_any_element(),
             ],
-            RenameMode::ByExample => {
-                let items = self.model.read(cx).items().clone();
-                vec![
-                    self.examples_card(&items, &examples, synthesized.as_ref(), &t, &mono, cx)
-                        .into_any_element(),
-                ]
-            }
+            RenameMode::ByExample => vec![
+                self.examples_card(&frame.items, &frame.examples, frame.synthesized.as_ref(), &t, &mono, cx)
+                    .into_any_element(),
+            ],
         };
-        let preview = self.preview_list(&sim, mode == RenameMode::ByExample, &doubt, &t, &mono, cx);
+        let preview = self.preview_list(&frame.sim, mode == RenameMode::ByExample, &frame.doubt, &t, &mono, cx);
 
-        let status = Self::status_line(mode, &sim, count, reading, &t).into_any_element();
-        let footer = Self::footer(status, sim.changed_count, running, can_apply, &t, cx);
+        let status = Self::status_line(mode, &frame.sim, frame.count, reading, &t).into_any_element();
+        let footer = Self::footer(status, frame.sim.changed_count, running, frame.can_apply, &t, cx);
+        let marks_failed = frame
+            .marks_failed
+            .as_deref()
+            .map(|reason| Self::marks_failed(reason, &t));
 
         col()
             .id("batch-rename")
