@@ -9,8 +9,8 @@
 
 use crate::fsx::{self, Entry};
 use crate::host::{AppHandle, Event};
+use glint_index::proto::HitOf;
 use meta::{F_DATE, Job, Meta, Records};
-use shadui_index::proto::HitOf;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -103,16 +103,16 @@ fn files(folders: &[String]) -> Vec<Entry> {
 }
 
 fn from_index(folders: &[String]) -> Option<Vec<Entry>> {
-    use shadui_index::client::{self, PathEvent};
+    use glint_index::client::{self, PathEvent};
     let query = format!("ext:{}", KINDS.join(";"));
-    let request = shadui_index::proto::SearchRequest {
+    let request = glint_index::proto::SearchRequest {
         query,
         roots: folders.to_vec(),
         hidden: false,
         exclude: Vec::new(),
         max_results: Some(MOST),
-        matching: shadui_index::proto::SearchMatching::default(),
-        answer: shadui_index::proto::SearchAnswer::default(),
+        matching: glint_index::proto::SearchMatching::default(),
+        answer: glint_index::proto::SearchAnswer::default(),
     };
     let mut found = Vec::new();
     let mut whole = true;

@@ -2,7 +2,7 @@
 //! Each asks the sources of [`crate::time_machine`] for one hit instead of the whole timeline, and none is meant
 //! for the UI thread.
 
-use shadui_index::shadow::Snapshot;
+use glint_index::shadow::Snapshot;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -36,7 +36,7 @@ pub fn has_history(folder: &str) -> bool {
         return false;
     }
     let rest = rest.trim_start_matches('\\');
-    roots(&SHADOWS, drive, shadui_index::shadow::devices(), copies)
+    roots(&SHADOWS, drive, glint_index::shadow::devices(), copies)
         .iter()
         .any(|root| crate::fsx::stat(Path::new(&format!("{root}{rest}"))).is_some_and(|s| s.dir))
 }
@@ -44,7 +44,7 @@ pub fn has_history(folder: &str) -> bool {
 /// Every drive's copies: the service's list, or found by name. VSS isn't asked in this process: the button needs no
 /// exact times, and Time Machine or Previous versions opened while it lists would be given copies found by name.
 fn copies() -> Vec<Snapshot> {
-    shadui_index::client::snapshots().unwrap_or_else(|_| shadui_index::shadow::probe())
+    glint_index::client::snapshots().unwrap_or_else(|_| glint_index::shadow::probe())
 }
 
 /// The tops of `drive`'s copies, from `list` (every drive's copies) the first time the drive is asked about, and

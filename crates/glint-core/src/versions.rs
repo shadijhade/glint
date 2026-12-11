@@ -6,11 +6,11 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::{said, shell};
+use glint_index::shadow::{DEVICES, Snapshot};
 use glint_model::cut::after_prefix;
 use glint_model::english;
 use glint_model::entries::attr::REPARSE_POINT;
 use glint_model::paths::into_text;
-use shadui_index::shadow::{DEVICES, Snapshot};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -97,13 +97,13 @@ pub fn is_shadow_root(path: &str) -> bool {
 /// at a time), or found by name.
 #[must_use]
 pub fn snapshots() -> Vec<Snapshot> {
-    if let Ok(all) = shadui_index::client::snapshots() {
+    if let Ok(all) = glint_index::client::snapshots() {
         return all;
     }
-    if let Some(all) = within(VSS_WAIT, &VSS_BUSY, shadui_index::shadow::list) {
+    if let Some(all) = within(VSS_WAIT, &VSS_BUSY, glint_index::shadow::list) {
         return all;
     }
-    shadui_index::shadow::probe()
+    glint_index::shadow::probe()
 }
 
 /// Whether a VSS listing is under way. While one is, the copies are found by name: a listing that never answers

@@ -6,8 +6,8 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::marks::streams::stream_of;
+use glint_index::client;
 use glint_model::marks::NotMarked;
-use shadui_index::client;
 use std::fs;
 use std::io::Read;
 use std::path::Path;

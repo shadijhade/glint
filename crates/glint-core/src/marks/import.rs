@@ -554,7 +554,7 @@ fn real_history() -> impl Fn(&str) -> Option<String> {
     }
     let state = std::sync::Mutex::new(Asked::default());
     move |old: &str| {
-        use shadui_index::proto::HistoryRequest;
+        use glint_index::proto::HistoryRequest;
         if !crate::find::same_service() {
             return None;
         }
@@ -569,7 +569,7 @@ fn real_history() -> impl Fn(&str) -> Option<String> {
                 since: now_ms - 30 * 86_400_000,
                 max: 10_000,
             };
-            let answer = shadui_index::client::history(&request).ok()?;
+            let answer = glint_index::client::history(&request).ok()?;
             // Newest first: the first event for a path says where it went last.
             for e in answer.events {
                 if let Some(now) = e.now.filter(|n| *n != e.path) {

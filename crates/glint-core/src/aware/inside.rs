@@ -41,7 +41,7 @@ pub fn inside(path: &Path, lane: Lane, stop: &AtomicBool, on: &mut (dyn FnMut(In
 /// The index's answer for `path`, when it covers it: the sizes, with the files and folders below counted in
 /// the service (one pass over its names, nothing sent but the counts).
 fn from_index(path: &Path) -> Option<Inside> {
-    let sizes = shadui_index::client::sizes_of(path, true).ok()?;
+    let sizes = glint_index::client::sizes_of(path, true).ok()?;
     let junk = sizes
         .sizes
         .iter()
@@ -66,9 +66,9 @@ fn from_index(path: &Path) -> Option<Inside> {
 /// The files below `path` by a search of the index, for a service from before `Sizes` counted them: None when
 /// the index doesn't cover the folder, 0 when there are more than `MOST_FILES_FROM_INDEX`.
 fn files_by_search(path: &Path) -> Option<u64> {
+    use glint_index::client::{self, Event};
+    use glint_index::proto::SearchRequest;
     use glint_model::paths::into_text;
-    use shadui_index::client::{self, Event};
-    use shadui_index::proto::SearchRequest;
     let request = SearchRequest {
         query: "file:".into(),
         // The service's requests are text.
@@ -76,8 +76,8 @@ fn files_by_search(path: &Path) -> Option<u64> {
         hidden: true,
         exclude: Vec::new(),
         max_results: Some(MOST_FILES_FROM_INDEX),
-        matching: shadui_index::proto::SearchMatching::default(),
-        answer: shadui_index::proto::SearchAnswer::default(),
+        matching: glint_index::proto::SearchMatching::default(),
+        answer: glint_index::proto::SearchAnswer::default(),
     };
     let mut covered = false;
     let mut files = None;

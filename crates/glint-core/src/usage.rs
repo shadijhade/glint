@@ -7,10 +7,10 @@ use crate::fsx::{ms_since, stat_sized};
 use crate::host::State;
 use crate::host::async_runtime::spawn_blocking;
 use crate::sizes::{self, Node};
+pub use glint_index::proto::{GrowthSummary, NEW, NO_PARENT, UsageNode, WRITTEN};
 use glint_model::num::{nearest_f32, saturating_i64};
 use glint_model::paths::into_text;
 use glint_model::usage::UsageEngine;
-pub use shadui_index::proto::{GrowthSummary, NEW, NO_PARENT, UsageNode, WRITTEN};
 use std::collections::VecDeque;
 use std::io::Read;
 use std::num::NonZero;
@@ -53,8 +53,8 @@ enum Indexed {
 /// Asks the index for its map of `path`. Junctions and links are resolved first: the index knows each
 /// folder by its real path.
 fn index_usage(path: &Path, depth: u32, max_items: u32, since: Option<i64>) -> Indexed {
-    use shadui_index::client::{Error, usage};
-    use shadui_index::proto::UsageRequest;
+    use glint_index::client::{Error, usage};
+    use glint_index::proto::UsageRequest;
     let Ok(real) = std::fs::canonicalize(path) else {
         return Indexed::No;
     };

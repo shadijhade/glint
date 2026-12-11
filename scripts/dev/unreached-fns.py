@@ -9,7 +9,7 @@ others), it reads every .rs file, blanks comments, strings and character literal
 tests.rs, *_tests.rs, tests_*.rs, fake*.rs or testing.rs, files under a tests/ folder, modules declared under
 #[cfg(test)], and #[cfg(test)] items (or under a test-support feature, or the fuzz targets' cfg). A function is live
 when its name appears in the code of the crates that use it (those whose Cargo.toml lists it as a dependency, and the
-service's main.rs for shadui-index), anywhere in the crate outside function bodies (statics, macros, use lines), in an
+service's main.rs for glint-index), anywhere in the crate outside function bodies (statics, macros, use lines), in an
 attribute that names functions (serde's with, default, serialize_with...), or in the body of a live function; every
 method of a trait impl is live. What is left is printed per file, biggest first, with their line and length; "~" marks a
 function that isn't pub, and "tests" one that tests (or other unreached functions) still call.
@@ -34,8 +34,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 def workspace_users():
     """Each workspace crate's users: the src folders of the crates whose Cargo.toml depends on it (target-specific
-    dependencies too, dev-dependencies not), and the service's main.rs for shadui-index."""
-    users = collections.defaultdict(list, {"shadui-index": ["crates/shadui-index/src/main.rs"]})
+    dependencies too, dev-dependencies not), and the service's main.rs for glint-index."""
+    users = collections.defaultdict(list, {"glint-index": ["crates/glint-index/src/main.rs"]})
     crates = os.path.join(REPO, "crates")
     for name in sorted(os.listdir(crates)):
         manifest = os.path.join(crates, name, "Cargo.toml")
@@ -65,7 +65,7 @@ NAMING_KEY = re.compile(r'\b(?:with|serialize_with|deserialize_with|default|skip
                         r'\s*=\s*"([^"]*)"')
 # Test code: #[test], #[cfg(test)], and #[cfg(any(test, feature = "test-support"))], which a crate's test helpers
 # for the crates above it carry (glint-kit's). The code is searched with its strings blanked, so the feature's name
-# is 14 spaces there. shadui-index's entry points for the fuzz targets (cfg(any(test, fuzzing))) are test code too.
+# is 14 spaces there. glint-index's entry points for the fuzz targets (cfg(any(test, fuzzing))) are test code too.
 TEST_CFG = r'cfg\((?:test|any\(test,\s*(?:fuzzing|feature\s*=\s*(?:"test-support"| {14}))\))\)'
 CFG_TEST = re.compile(rf"#\[(?:{TEST_CFG}|test)\]")
 ITEM = re.compile(r"\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:(?:unsafe|async|const|extern)\s+)*"

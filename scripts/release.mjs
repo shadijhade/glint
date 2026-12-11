@@ -12,7 +12,7 @@
 //   --sign-command   code signing: a command line with %1 where a file's path goes (docs/releasing.md); the
 //                    Azure variables below are the other way, and with neither nothing is code-signed
 //   --pubkey <file>  a trial with a throwaway key: this public key (the .pub that `tauri signer generate`
-//                    writes) in place of crates/shadui-index/update-pubkey.txt. The result is signed with a key
+//                    writes) in place of crates/glint-index/update-pubkey.txt. The result is signed with a key
 //                    no installed Glint trusts; verify-update.mjs checks it with this key. (GLINT_UPDATE_PUBKEY)
 //   --installer      sign and lay out this setup program in place of building one: the release workflow, after
 //                    SignPath has signed the installer. The checks and the build are then the workflow's.
@@ -88,16 +88,16 @@ if (!prebuilt) {
     else if (licenses.status) fail(licenses.stderr.trim());
 }
 
-// 2. Update signing: the public key committed with the service (crates/shadui-index/update-pubkey.txt, also
+// 2. Update signing: the public key committed with the service (crates/glint-index/update-pubkey.txt, also
 // compiled into the app's updater) and the private key work only together.
 const pubkey = updatePubkey();
-if (!parsePublicKey(pubkey)) fail("The update key's public half isn't usable (crates/shadui-index/update-pubkey.txt, or GLINT_UPDATE_PUBKEY).");
+if (!parsePublicKey(pubkey)) fail("The update key's public half isn't usable (crates/glint-index/update-pubkey.txt, or GLINT_UPDATE_PUBKEY).");
 // The app's updater has its own copy of the key (crates/glint-ui/src/updater.rs PUBLIC_KEY): the two must be
 // the same text, or the app would refuse what the service accepts, or the other way round.
 {
     const copy = readFileSync(join(root, "crates", "glint-ui", "src", "updater.rs"), "utf8").match(/pub const PUBLIC_KEY: &str = "([^"]+)"/)?.[1];
     const committed = readFileSync(COMMITTED_PUBKEY_FILE, "utf8").trim();
-    if (copy !== committed) fail("PUBLIC_KEY in crates/glint-ui/src/updater.rs isn't the key in crates/shadui-index/update-pubkey.txt: the app and the service must trust the same one.");
+    if (copy !== committed) fail("PUBLIC_KEY in crates/glint-ui/src/updater.rs isn't the key in crates/glint-index/update-pubkey.txt: the app and the service must trust the same one.");
 }
 if (!hasUpdateKey()) fail("Set TAURI_SIGNING_PRIVATE_KEY (the private key or its path): without it the app couldn't install this release.");
 // The password, asked once and checked now rather than after the build.
@@ -131,8 +131,8 @@ if (prebuilt) {
         for (const exe of ["Glint.exe", "shadui-index.exe"]) if (!existsSync(join(target, "release", exe))) fail(`${join(target, "release", exe)} isn't built (--no-build)`);
         console.log(`\nUsing the build in ${join(target, "release")} (--no-build).`);
     } else {
-        console.log("\nBuilding Glint and the instant search service (cargo build --release -p glint -p shadui-index)…");
-        const build = run("cargo", ["build", "--release", "-p", "glint", "-p", "shadui-index"], { stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: target } });
+        console.log("\nBuilding Glint and the instant search service (cargo build --release -p glint -p glint-index)…");
+        const build = run("cargo", ["build", "--release", "-p", "glint", "-p", "glint-index"], { stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: target } });
         if (build.status) fail("The build failed");
     }
 
@@ -175,7 +175,7 @@ const manifest = {
 };
 writeFileSync(join(out, "latest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 if (run(process.execPath, [join(root, "scripts", "verify-update.mjs"), join(out, "latest.json"), join(out, name)], { stdio: "inherit" }).status) {
-    fail("The update doesn't verify with the app's public key: is TAURI_SIGNING_PRIVATE_KEY the key that goes with crates/shadui-index/update-pubkey.txt?");
+    fail("The update doesn't verify with the app's public key: is TAURI_SIGNING_PRIVATE_KEY the key that goes with crates/glint-index/update-pubkey.txt?");
 }
 const manifests = [join(root, "scripts", "package-manifests.mjs"), version, join(out, name), "--out", join(out, "package-manifests")];
 if (run(process.execPath, manifests, { stdio: "inherit" }).status) fail("Couldn't write the winget and Scoop manifests");

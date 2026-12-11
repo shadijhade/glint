@@ -5,9 +5,9 @@
 use crate::fsx::Entry;
 use crate::host::Window;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
-pub use shadui_index::client::ElevatedError;
-use shadui_index::proto::HitOf;
-pub use shadui_index::proto::{VolumeSource, VolumeState, VolumeStatus};
+pub use glint_index::client::ElevatedError;
+use glint_index::proto::HitOf;
+pub use glint_index::proto::{VolumeSource, VolumeState, VolumeStatus};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -43,13 +43,13 @@ pub struct IndexInfo {
 }
 
 pub(crate) fn info() -> IndexInfo {
-    use shadui_index::client::{self, Error};
+    use glint_index::client::{self, Error};
     use std::sync::atomic::{AtomicBool, Ordering};
     // A copy that isn't the Microsoft Store's says once that it uses the service, so it stays when the
     // Store's copy that installed it goes; a service from before closes the pipe on that.
     static CLAIMED: AtomicBool = AtomicBool::new(false);
     let mut info = IndexInfo {
-        app_version: shadui_index::VERSION,
+        app_version: glint_index::VERSION,
         ..Default::default()
     };
     let status = if crate::store_package().is_none() && !CLAIMED.load(Ordering::SeqCst) {
@@ -111,15 +111,15 @@ pub async fn index_status() -> Result<IndexInfo, JoinError> {
 /// doesn't run, is `Ok(None)`.
 pub async fn index_count(query: String, roots: Vec<String>, max: usize) -> Result<Option<(u64, bool)>, JoinError> {
     spawn_blocking(move || {
-        use shadui_index::client::{self, Event};
-        let request = shadui_index::proto::SearchRequest {
+        use glint_index::client::{self, Event};
+        let request = glint_index::proto::SearchRequest {
             query,
             roots,
             hidden: false,
             exclude: Vec::new(),
             max_results: Some(max.clamp(1, 100_000)),
-            matching: shadui_index::proto::SearchMatching::default(),
-            answer: shadui_index::proto::SearchAnswer {
+            matching: glint_index::proto::SearchMatching::default(),
+            answer: glint_index::proto::SearchAnswer {
                 marks: false,
                 count_only: true,
             },
@@ -143,8 +143,8 @@ pub async fn index_count(query: String, roots: Vec<String>, max: usize) -> Resul
 }
 
 /// What instant search's service remembers of renames, moves and deletions.
-pub use shadui_index::proto::{HistoryAnswer, HistoryEvent, Kind as HistoryKind};
-pub use shadui_index::update::newer;
+pub use glint_index::proto::{HistoryAnswer, HistoryEvent, Kind as HistoryKind};
+pub use glint_index::update::newer;
 
 /// Why the service's history couldn't be read.
 #[derive(Debug, thiserror::Error)]
@@ -157,7 +157,7 @@ pub enum HistoryError {
     Off,
     /// The service couldn't be asked.
     #[error(transparent)]
-    Service(shadui_index::client::Error),
+    Service(glint_index::client::Error),
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
@@ -171,8 +171,8 @@ pub enum HistoryError {
 /// `TooOld` when the service is from before it kept history, `Off` when instant search isn't running, `Service` for any
 /// other error from the service, and `Task` when the blocking task is cancelled or panics.
 pub async fn index_history(query: String, since: f64, max: u32) -> Result<HistoryAnswer, HistoryError> {
-    use shadui_index::client::{Error, history};
-    use shadui_index::proto::HistoryRequest;
+    use glint_index::client::{Error, history};
+    use glint_index::proto::HistoryRequest;
     spawn_blocking(move || {
         match history(&HistoryRequest {
             query,
@@ -211,7 +211,7 @@ pub const CLOSED: u32 = 0x8000_0000;
 /// reads as the system): None when instant search is off, hasn't got the drive, or is from before it
 /// could list folders.
 pub(crate) fn listing(folder: &Path) -> Option<Vec<Entry>> {
-    let hits = shadui_index::client::list_paths(folder).ok()?;
+    let hits = glint_index::client::list_paths(folder).ok()?;
     Some(hits.into_iter().map(listed).collect())
 }
 
@@ -234,7 +234,7 @@ pub enum BundledError {
     #[error(transparent)]
     OwnPath(io::Error),
     /// The service's executable isn't next to the app.
-    #[error("{}", crate::proc::missing(shadui_index::SERVICE_EXE))]
+    #[error("{}", crate::proc::missing(glint_index::SERVICE_EXE))]
     Missing,
 }
 
@@ -247,14 +247,14 @@ pub enum BundledError {
 /// When this program's own path can't be read, or the service's executable isn't next to it.
 pub(crate) fn bundled() -> Result<PathBuf, BundledError> {
     let exe = std::env::current_exe().map_err(BundledError::OwnPath)?;
-    let service = exe.with_file_name(shadui_index::SERVICE_EXE);
+    let service = exe.with_file_name(glint_index::SERVICE_EXE);
     if service.exists() {
         return Ok(service);
     }
     if cfg!(debug_assertions)
         && let Some(other) = ["..\\release", "..\\debug"]
             .iter()
-            .map(|rel| exe.with_file_name(rel).join(shadui_index::SERVICE_EXE))
+            .map(|rel| exe.with_file_name(rel).join(glint_index::SERVICE_EXE))
             .find(|p| p.exists())
     {
         return Ok(other);
@@ -267,9 +267,9 @@ pub(crate) fn bundled() -> Result<PathBuf, BundledError> {
 pub enum QuietUpdateError {
     /// The service couldn't be asked which version it runs.
     #[error(transparent)]
-    Status(shadui_index::client::Error),
+    Status(glint_index::client::Error),
     /// The service runs this app's version or a newer one.
-    #[error("the service runs {running}, which this app ({app}) doesn't update", app = shadui_index::VERSION)]
+    #[error("the service runs {running}, which this app ({app}) doesn't update", app = glint_index::VERSION)]
     NotOlder {
         /// The version the service runs.
         running: String,
@@ -285,10 +285,10 @@ pub enum QuietUpdateError {
     ReadExe(io::Error),
     /// The service couldn't be sent the update, or refused it.
     #[error(transparent)]
-    Update(shadui_index::client::Error),
+    Update(glint_index::client::Error),
     /// The service didn't come back as the new version within two minutes.
     #[error(transparent)]
-    Restart(shadui_index::client::Error),
+    Restart(glint_index::client::Error),
     /// The service is from before it could update itself.
     #[error("the service ({running}) is from before it could update itself")]
     TooOld {
@@ -307,9 +307,9 @@ pub enum QuietUpdateError {
 /// When the service can't be reached, isn't older than this app, has no signature or executable to send here, refuses
 /// the update, or doesn't come back as the new version within two minutes. The variant says which.
 fn update_quietly() -> Result<(), QuietUpdateError> {
-    use shadui_index::{client, update};
+    use glint_index::{client, update};
     let running = client::status().map_err(QuietUpdateError::Status)?.version;
-    if !newer(shadui_index::VERSION, &running) {
+    if !newer(glint_index::VERSION, &running) {
         return Err(QuietUpdateError::NotOlder { running });
     }
     let exe = bundled()?;
@@ -360,7 +360,7 @@ pub async fn index_enable(window: Window) -> Result<IndexInfo, EnableError> {
             return Ok(info());
         }
         let service = bundled()?;
-        shadui_index::client::enable(&service, owner, crate::store_package())?;
+        glint_index::client::enable(&service, owner, crate::store_package())?;
         Ok(info())
     })
     .await?
@@ -412,7 +412,7 @@ pub async fn index_disable(window: Window) -> Result<IndexInfo, DisableError> {
     let owner = window.hwnd().ok().map(|h| h.0 as isize);
     spawn_blocking(move || {
         let service = bundled()?;
-        shadui_index::client::disable(&service, owner)?;
+        glint_index::client::disable(&service, owner)?;
         Ok(info())
     })
     .await?
@@ -439,7 +439,7 @@ pub(crate) fn odd_path() -> PathBuf {
 /// the service sends an app asking for names as the disk has them.
 #[cfg(test)]
 pub(crate) fn answered(items: &[(PathBuf, bool)]) -> Vec<HitOf<PathBuf>> {
-    use shadui_index::{proto, wtf8::Wtf8Buf};
+    use glint_index::{proto, wtf8::Wtf8Buf};
     use std::os::windows::ffi::OsStrExt;
     let mut frame = Vec::new();
     for (path, dir) in items {
@@ -467,7 +467,7 @@ mod tests {
                 QuietUpdateError::NotOlder { running: running() },
                 format!(
                     "the service runs 0.20.0, which this app ({}) doesn't update",
-                    shadui_index::VERSION
+                    glint_index::VERSION
                 ),
             ),
             (
@@ -519,6 +519,6 @@ mod tests {
         use glint_model::i18n::{Language, speaking};
         let said = speaking(Language::Pseudo, || BundledError::Missing.to_string());
         assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
-        assert!(said.contains(shadui_index::SERVICE_EXE), "{said}");
+        assert!(said.contains(glint_index::SERVICE_EXE), "{said}");
     }
 }

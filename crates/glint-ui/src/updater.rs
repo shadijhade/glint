@@ -41,7 +41,7 @@ const RELEASES: &str = "https://github.com/shadijhade/glint/releases";
 
 /// The minisign public key the releases are signed with, in base64 as Tauri's updater stores it.
 ///
-/// `crates/shadui-index/update-pubkey.txt` holds the same key for the instant search service, and a test compares
+/// `crates/glint-index/update-pubkey.txt` holds the same key for the instant search service, and a test compares
 /// the two. `scripts/release.mjs` reads this line with a regular expression, so it stays in this file on one line.
 pub const PUBLIC_KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IENFMzYxRjUwQTI4MTYxQzcKUldUSFlZR2lVQjgyenRlb0tmR1RMMEprZWxKdTNHZVhON0hNU1haSGNUYzdSY0czYkt0dXJLaXgK";
 

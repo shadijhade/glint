@@ -19,11 +19,11 @@ thiserror.workspace = true
 # JSON objects keep their keys' order, as in the app: GPUI turns this on in Glint.exe, so tests see what ships.
 serde_json = { workspace = true, features = ["preserve_order"] }
 notify = "8"
-shadui-index = { path = "../shadui-index" }
+glint-index = { path = "../glint-index" }
 # The search syntax (find.rs, media.rs and archive search), read as the index service reads it.
 glint-query = { path = "../glint-query" }
 # The aware probes (aware/) answer in glint-model's types, which the window ranks with; and they count a text
-# file's lines with memchr (SIMD), which shadui-index already builds.
+# file's lines with memchr (SIMD), which glint-index already builds.
 glint-model = { path = "../glint-model" }
 # Its calls into Windows, behind safe types.
 glint-win = { path = "../glint-win" }

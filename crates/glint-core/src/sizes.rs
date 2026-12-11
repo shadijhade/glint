@@ -252,7 +252,7 @@ fn parse(json: &str) -> Result<(u64, Vec<(String, u64)>), Error> {
 /// resolved first: the index knows each folder by its real path.
 fn index_sizes(path: &str) -> Option<(u64, Vec<(String, u64)>)> {
     let real = std::fs::canonicalize(path).ok()?;
-    let sizes = shadui_index::client::sizes_of(&real, false).ok()?;
+    let sizes = glint_index::client::sizes_of(&real, false).ok()?;
     Some((sizes.total, sizes.sizes))
 }
 

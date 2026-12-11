@@ -3,7 +3,7 @@
 use super::open::{enter, spot};
 use super::tree::{ROOT, number};
 use super::{Failure, Format, guarded};
-use shadui_index::proto::{NO_PARENT, UsageNode};
+use glint_index::proto::{NO_PARENT, UsageNode};
 
 /// A folder's total, each of its subfolders' (by name), and the engine that answered ("zip", "7z").
 pub type Sizes = (u64, Vec<(String, u64)>, &'static str);

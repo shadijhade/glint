@@ -138,7 +138,7 @@ pub fn encode(records: &Records) -> Vec<u8> {
     let mut name = Vec::new();
     for (path, m) in records {
         name.clear();
-        shadui_index::wtf8::push_wide(&mut name, path.as_os_str().encode_wide());
+        glint_index::wtf8::push_wide(&mut name, path.as_os_str().encode_wide());
         let Ok(len) = u16::try_from(name.len()) else {
             continue;
         };
@@ -196,7 +196,7 @@ pub fn decode(bytes: &[u8]) -> Option<Records> {
     for _ in 0..count {
         let Some(record) = (|| {
             let len = usize::from(u16::from_le_bytes(r.array()?));
-            let path = shadui_index::wtf8::to_os_string(r.take(len)?)?;
+            let path = glint_index::wtf8::to_os_string(r.take(len)?)?;
             let m = Meta {
                 size: u64::from_le_bytes(r.array()?),
                 modified: i64::from_le_bytes(r.array()?),

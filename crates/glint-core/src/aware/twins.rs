@@ -3,9 +3,9 @@
 //! The index finds the files of exactly the same size, BLAKE3 proves which of them
 //! are the same bytes.
 
+use glint_index::proto::HitOf;
 use glint_model::paths::into_text;
 use rayon::prelude::*;
-use shadui_index::proto::HitOf;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
@@ -107,8 +107,8 @@ fn roots_cached(
 /// The drives the index has finished scanning, as search roots; None when the service can't say, a drive is
 /// still being scanned (a "no copy" would be a guess) or none is ready.
 fn ready_roots() -> Option<Vec<String>> {
-    use shadui_index::client;
-    use shadui_index::proto::VolumeState;
+    use glint_index::client;
+    use glint_index::proto::VolumeState;
     let status = client::status().ok()?;
     if status.volumes.iter().any(|v| v.state == VolumeState::Scanning) {
         return None;
@@ -124,8 +124,8 @@ fn ready_roots() -> Option<Vec<String>> {
 
 /// The index's files of exactly `size` bytes other than `path`, in its order; None when it can't say.
 fn same_size(path: &Path, size: u64) -> Option<Vec<PathBuf>> {
-    use shadui_index::client::{self, PathEvent};
-    use shadui_index::proto::SearchRequest;
+    use glint_index::client::{self, PathEvent};
+    use glint_index::proto::SearchRequest;
     // Shared by every probe in the app, so that the service is asked once in `ROOTS_FRESH`, not once a file.
     static KNOWN: KnownRoots = std::sync::Mutex::new(None);
     let roots = roots_cached(&KNOWN, std::time::Instant::now(), ready_roots)?;
@@ -135,8 +135,8 @@ fn same_size(path: &Path, size: u64) -> Option<Vec<PathBuf>> {
         hidden: true,
         exclude: Vec::new(),
         max_results: Some(MOST_CANDIDATES),
-        matching: shadui_index::proto::SearchMatching::default(),
-        answer: shadui_index::proto::SearchAnswer::default(),
+        matching: glint_index::proto::SearchMatching::default(),
+        answer: glint_index::proto::SearchAnswer::default(),
     };
     let mut found = Vec::new();
     let mut limited = false;
@@ -283,7 +283,7 @@ mod tests {
 
     #[test]
     fn a_cloud_placeholder_of_the_same_size_is_never_read() {
-        use shadui_index::proto::HitOf;
+        use glint_index::proto::HitOf;
         let hit = |name: &str, attrs: u32| HitOf {
             path: PathBuf::from(name),
             dir: false,

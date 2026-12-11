@@ -1,5 +1,5 @@
 // Builds Glint for the Microsoft Store as an MSIX package (docs/releasing.md, The Microsoft Store): the
-// GPUI build (Glint.exe and the instant search service from cargo build --release -p glint -p shadui-index),
+// GPUI build (Glint.exe and the instant search service from cargo build --release -p glint -p glint-index),
 // rg and fd, the notices, the Store's logos at every scale and AppxManifest.xml (crates/glint/msix), laid
 // out in a folder and packed by the Windows SDK's makeappx into release/v<version>/Glint_<version>_x64.msix.
 // Nothing here signs it: the Store does, once Partner Center has it.
@@ -77,8 +77,8 @@ if (!sdk) fail("The Windows SDK (makeappx) isn't installed: Visual Studio's C++ 
 const tool = (name) => join(kits, sdk, "x64", name);
 
 if (!args.includes("--no-build") && !from) {
-    console.log("Building Glint and the instant search service (cargo build --release -p glint -p shadui-index)…");
-    run("cargo", ["build", "--release", "-p", "glint", "-p", "shadui-index"], { stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: targetDir() } });
+    console.log("Building Glint and the instant search service (cargo build --release -p glint -p glint-index)…");
+    run("cargo", ["build", "--release", "-p", "glint", "-p", "glint-index"], { stdio: "inherit", env: { ...process.env, CARGO_TARGET_DIR: targetDir() } });
 }
 
 // The files the setup program installs, but its uninstaller: the app, the service, the tools Glint
@@ -106,7 +106,7 @@ for (const [file, to] of [["LICENSE", "LICENSE.txt"], ["THIRD_PARTY_LICENSES.md"
 }
 
 // The service's update signature, so the Store's copy updates its service without administrator approval
-// (crates/shadui-index/src/update.rs): the build's own when it's for these very bytes, else made now with the
+// (crates/glint-index/src/update.rs): the build's own when it's for these very bytes, else made now with the
 // update key (TAURI_SIGNING_PRIVATE_KEY).
 const service = join(layout, "shadui-index.exe");
 const builtSignature = join(built, "shadui-index.exe.sig");

@@ -3,8 +3,8 @@
 use crate::{
     SearchError, access, actions, archive, cleanup, compare, fsx, index, jq, media_tools, sizes, thumbs, tools,
 };
-pub use shadui_index::CANCELLED;
-use shadui_index::client::ElevatedError;
+pub use glint_index::CANCELLED;
+use glint_index::client::ElevatedError;
 
 /// An error that can mean the work was stopped, newer work replaced it, or Windows' prompt was declined. The window
 /// shows nothing then.
@@ -17,7 +17,7 @@ impl Cancellable for access::Error {
     fn is_cancelled(&self) -> bool {
         match self {
             Self::Fsx(error) => error.is_cancelled(),
-            Self::Failed(failure) => matches!(failure, shadui_index::access::Failure::Cancelled),
+            Self::Failed(failure) => matches!(failure, glint_index::access::Failure::Cancelled),
             Self::Task(_) => false,
         }
     }
@@ -169,7 +169,7 @@ mod tests {
         check(&media_tools::Error::Tool(tools::Error::Cancelled), true);
         check(&access::Error::Fsx(fsx::Error::Cancelled), true);
         // Windows' prompt was declined.
-        check(&access::Error::Failed(shadui_index::access::Failure::Cancelled), true);
+        check(&access::Error::Failed(glint_index::access::Failure::Cancelled), true);
         check(&index::DisableError::Elevated(ElevatedError::Cancelled), true);
         check(&jq::Error::Stopped, true);
     }
@@ -195,7 +195,7 @@ mod tests {
         check(&media_tools::Error::NothingToPlay, false);
         check(&media_tools::Error::Tool(tools::Error::NoDataFolder), false);
         check(&access::Error::Fsx(fsx::Error::NoFolder), false);
-        check(&access::Error::Failed(shadui_index::access::Failure::Refused), false);
+        check(&access::Error::Failed(glint_index::access::Failure::Refused), false);
         check(&index::DisableError::NoProgram(index::BundledError::Missing), false);
         check(
             &index::DisableError::Elevated(std::io::Error::other("it failed").into()),

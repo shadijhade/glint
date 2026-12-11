@@ -1,5 +1,5 @@
 [package]
-name = "shadui-index"
+name = "glint-index"
 version.workspace = true
 license.workspace = true
 description = "NTFS MFT + USN journal index for Glint: instant name search, folder sizes and disk-usage maps"
@@ -11,8 +11,10 @@ publish.workspace = true
 workspace = true
 
 [lib]
-name = "shadui_index"
+name = "glint_index"
 
+# The program keeps the name it shipped with: an installed service takes an update only to a file of this name
+# (src/update.rs), and installers and older apps run it by this name.
 [[bin]]
 name = "shadui-index"
 path = "src/main.rs"

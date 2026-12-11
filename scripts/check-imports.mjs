@@ -28,7 +28,7 @@ const files = given.length
       ];
 const absent = files.filter((f) => !existsSync(f));
 if (absent.length) {
-    console.error(`✗ Not built: ${absent.join(", ")} (cargo build --release -p glint -p shadui-index, or name the programs to check).`);
+    console.error(`✗ Not built: ${absent.join(", ")} (cargo build --release -p glint -p glint-index, or name the programs to check).`);
     process.exit(1);
 }
 

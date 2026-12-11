@@ -4,7 +4,7 @@
 //
 // Usage: node scripts/verify-update.mjs <latest.json> <installer-setup.exe> [public key]
 // The public key (the minisign box, base64-encoded, or the path to a file holding it) defaults to the one the
-// releases are signed with, crates/shadui-index/update-pubkey.txt (GLINT_UPDATE_PUBKEY names another, for a
+// releases are signed with, crates/glint-index/update-pubkey.txt (GLINT_UPDATE_PUBKEY names another, for a
 // dry run with a throwaway key). `npm run release` runs this on every release, before anything is uploaded.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -29,7 +29,7 @@ const check = (ok, problem) => ok || problems.push(problem);
 const platforms = Object.entries(manifest.platforms ?? {}).filter(([target]) => target.startsWith("windows-x86_64"));
 check(/^\d+\.\d+\.\d+/.test(String(manifest.version)), `latest.json has no valid version (${manifest.version})`);
 check(platforms.length > 0, "latest.json has no windows-x86_64 entry");
-check(!!parsePublicKey(pubkey), "no usable public key (crates/shadui-index/update-pubkey.txt)");
+check(!!parsePublicKey(pubkey), "no usable public key (crates/glint-index/update-pubkey.txt)");
 
 for (const [target, { url, signature }] of parsePublicKey(pubkey) ? platforms : []) {
     check(String(url).endsWith(`/releases/download/v${manifest.version}/${name}`), `${target}: ${url} isn't ${name} from release v${manifest.version}`);

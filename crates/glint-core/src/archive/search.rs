@@ -4,12 +4,12 @@ use super::open::{enter, spot};
 use super::tree::ROOT;
 use super::{Failure, guarded};
 use crate::fsx::Entry;
+use glint_index::query::{Excludes, NameMatcher, is_hidden};
 use glint_query::{Item, Kind, Query, TimeUnit, age_secs, fold, parse};
-use shadui_index::query::{Excludes, NameMatcher, is_hidden};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Searches a folder in an archive and the folders in it by name, with the meaning fd's search has
-/// (`shadui_index::query`), for `find::find_files`. Returns the engine's name ("zip" or "7z") and
+/// (`glint_index::query`), for `find::find_files`. Returns the engine's name ("zip" or "7z") and
 /// whether it stopped at `max`. None when `root` doesn't go into an archive.
 pub fn search(
     root: &str,

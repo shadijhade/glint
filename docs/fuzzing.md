@@ -1,12 +1,12 @@
 # Fuzzing the index's parsers
 
-The instant search service (`crates/shadui-index`) runs as LocalSystem and reads bytes it did not write: file records straight from a volume, the change journal, a file's streams, and its own files as a crash or a full disk left them. Every function that parses such bytes has a fuzz target, which feeds it bytes a machine makes up and waits for a panic, a hang or memory without bound.
+The instant search service (`crates/glint-index`) runs as LocalSystem and reads bytes it did not write: file records straight from a volume, the change journal, a file's streams, and its own files as a crash or a full disk left them. Every function that parses such bytes has a fuzz target, which feeds it bytes a machine makes up and waits for a panic, a hang or memory without bound.
 
-The targets are in `crates/shadui-index/fuzz`, a crate of its own outside the workspace, because libFuzzer needs a nightly compiler. The workspace's build, tests, lock file and CI know nothing of it.
+The targets are in `crates/glint-index/fuzz`, a crate of its own outside the workspace, because libFuzzer needs a nightly compiler. The workspace's build, tests, lock file and CI know nothing of it.
 
 ## The targets
 
-Each target is one line that hands its input to an entry in [`crates/shadui-index/src/fuzzing.rs`](../crates/shadui-index/src/fuzzing.rs). The entries also state what must hold for any input (a page never grows, a name is 255 UTF-16 units at most, a comment keeps to its 4 KB), so a broken promise fails a run the way a panic does.
+Each target is one line that hands its input to an entry in [`crates/glint-index/src/fuzzing.rs`](../crates/glint-index/src/fuzzing.rs). The entries also state what must hold for any input (a page never grows, a name is 255 UTF-16 units at most, a comment keeps to its 4 KB), so a broken promise fails a run the way a panic does.
 
 | Target | Its input | What it runs |
 | --- | --- | --- |
@@ -39,10 +39,10 @@ cargo install cargo-fuzz
 Write the seeds, which are records and files the crate's tests build (they go to `fuzz/corpus/<target>`, where a run looks first):
 
 ```
-cargo test -p shadui-index --lib fuzzing::tests::write_the_seeds -- --ignored
+cargo test -p glint-index --lib fuzzing::tests::write_the_seeds -- --ignored
 ```
 
-Then, from `crates/shadui-index`:
+Then, from `crates/glint-index`:
 
 ```
 cargo +nightly fuzz run mft_record -- -max_total_time=600
@@ -56,7 +56,7 @@ On Windows:
 - The build takes a few gigabytes. `--target-dir D:\somewhere` puts it on another drive.
 - A Rust panic ends a Windows process in a way libFuzzer isn't told about, so the input would not be saved. `fuzz/src/lib.rs` replaces the panic hook with one that ends the process through the C runtime's `abort`, which libFuzzer does see.
 
-The crate's ordinary tests build the entries too and run each over its seeds (`cargo test -p shadui-index fuzzing`), and CI builds the library as the targets do (`--cfg fuzzing`, warnings as errors), so an entry can't stop compiling unnoticed.
+The crate's ordinary tests build the entries too and run each over its seeds (`cargo test -p glint-index fuzzing`), and CI builds the library as the targets do (`--cfg fuzzing`, warnings as errors), so an entry can't stop compiling unnoticed.
 
 ## When a target fails
 
@@ -64,7 +64,7 @@ libFuzzer prints the panic and writes the input to `fuzz/artifacts/<target>/cras
 
 1. Run it again: `cargo +nightly fuzz run <target> fuzz/artifacts/<target>/crash-…`.
 2. Make it small: `cargo +nightly fuzz tmin <target> fuzz/artifacts/<target>/crash-…`. Check that the small input still fails at the same line: the minimizer keeps any failure, not that one.
-3. Copy the small input to `crates/shadui-index/tests/data/fuzz/` under a name that says what it is, and write a test that reads it next to the parser's other tests.
+3. Copy the small input to `crates/glint-index/tests/data/fuzz/` under a name that says what it is, and write a test that reads it next to the parser's other tests.
 4. Fix the parser. A damaged record is skipped or refused; it never gets a panic, and nothing is sized from a number it holds without a check against what was read.
 
 `fuzz/corpus`, `fuzz/artifacts` and the fuzz crate's lock file are not kept in git.

@@ -15,9 +15,9 @@ pub(super) fn index_search(
     hidden: bool,
     skip: &[&str],
     stop: &AtomicBool,
-    mut each: impl FnMut(shadui_index::proto::Hit),
+    mut each: impl FnMut(glint_index::proto::Hit),
 ) -> Option<Vec<String>> {
-    use shadui_index::client::{self, Event};
+    use glint_index::client::{self, Event};
     if !crate::find::same_service() {
         return None;
     }
@@ -27,14 +27,14 @@ pub(super) fn index_search(
         if stop.load(Ordering::Relaxed) {
             return None;
         }
-        let request = shadui_index::proto::SearchRequest {
+        let request = glint_index::proto::SearchRequest {
             query: query.clone(),
             roots: vec![root.to_string()],
             hidden,
             exclude: exclude.clone(),
             max_results: None,
-            matching: shadui_index::proto::SearchMatching::default(),
-            answer: shadui_index::proto::SearchAnswer::default(),
+            matching: glint_index::proto::SearchMatching::default(),
+            answer: glint_index::proto::SearchAnswer::default(),
         };
         let mut answered = false;
         let ran = client::search(&request, |event| {

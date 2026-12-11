@@ -2,10 +2,10 @@
 use super::fd::fd_args;
 use super::index::{Answered, Ask, add_hits, any_service_reads, index_request, search_index};
 use super::*;
+use glint_index::client::{self, PathEvent};
+use glint_index::proto::{HitOf, SearchRequest};
 use glint_model::marks::{Line, Marks};
 use glint_model::paths::path_key;
-use shadui_index::client::{self, PathEvent};
-use shadui_index::proto::{HitOf, SearchRequest};
 use std::path::{Path, PathBuf};
 use std::thread;
 
@@ -569,7 +569,7 @@ fn a_search_whose_fd_fails_says_so_after_every_batch_and_nothing_follows() {
 
 #[test]
 fn a_batch_with_a_hit_by_comment_says_so_before_it_is_found_and_one_without_only_found() {
-    use shadui_index::proto::{HIT_BY_COMMENT, HIT_BY_TAG};
+    use glint_index::proto::{HIT_BY_COMMENT, HIT_BY_TAG};
     let events = sent(vec![
         hit(r"C:\a\notes.txt", 0),
         hit(r"C:\a\bond0.conf", HIT_BY_COMMENT),

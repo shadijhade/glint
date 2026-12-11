@@ -26,7 +26,7 @@ export const packageVersion = () => JSON.parse(readFileSync(join(root, "package.
 export const targetDir = () => resolve(process.env.CARGO_TARGET_DIR ?? join(root, "target", "ui"));
 
 /** The committed public key the releases are signed with: the one the instant search service is built to trust. */
-export const COMMITTED_PUBKEY_FILE = join(root, "crates", "shadui-index", "update-pubkey.txt");
+export const COMMITTED_PUBKEY_FILE = join(root, "crates", "glint-index", "update-pubkey.txt");
 
 /**
  * The update key's public half, as the minisign box base64-encoded (what the old Tauri app's tauri.conf.json `plugins.updater.pubkey`

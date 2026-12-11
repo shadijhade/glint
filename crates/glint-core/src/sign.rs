@@ -95,7 +95,7 @@ fn signature(verdict: Verdict, catalog: bool) -> Signature {
         catalog,
         signer: verdict.signer,
         issuer: verdict.issuer,
-        signed_at: verdict.signed_at.map(shadui_index::proto::unix_ms),
+        signed_at: verdict.signed_at.map(glint_index::proto::unix_ms),
         detail: (status != S_OK).then(|| status.message()),
     }
 }

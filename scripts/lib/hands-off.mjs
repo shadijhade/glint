@@ -21,7 +21,7 @@ export const STORE_WORKFLOW = "store.yml";
 
 /**
  * Whether `key` (the update key's text, or the path to it) with `password` signs updates the app accepts:
- * `publicKey` is the app's (crates/shadui-index/update-pubkey.txt).
+ * `publicKey` is the app's (crates/glint-index/update-pubkey.txt).
  * `{ state, detail }`: "ok", or "empty" (nothing there), "not-a-key", "locked" (the password doesn't open it),
  * "other-key" (a key, but not the app's) or "broken" (it opened and its signature doesn't hold). The detail is a
  * sentence about what was found, and never holds the key or the password.
@@ -37,7 +37,7 @@ export async function keyState({ key, password = "", publicKey }) {
             : { state: "not-a-key", detail: "what is there isn't a minisign key (the key file's whole text is what is wanted)" };
     }
     if (publicKeyText(unlocked) !== String(publicKey ?? "").trim()) {
-        return { state: "other-key", detail: "it is a key, but not the one installed copies trust (crates/shadui-index/update-pubkey.txt)" };
+        return { state: "other-key", detail: "it is a key, but not the one installed copies trust (crates/glint-index/update-pubkey.txt)" };
     }
     // And it signs: a scrap, signed and checked the way the app checks an update.
     const work = mkdtempSync(join(tmpdir(), "glint-key-check-"));

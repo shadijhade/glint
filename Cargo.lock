@@ -2626,6 +2626,7 @@ dependencies = [
  "encoding_rs",
  "flate2",
  "gix-imara-diff",
+ "glint-index",
  "glint-model",
  "glint-query",
  "glint-win",
@@ -2655,7 +2656,6 @@ dependencies = [
  "serde_json",
  "sevenz-rust2",
  "sha2 0.10.9",
- "shadui-index",
  "tar",
  "thiserror 2.0.21",
  "tokio",
@@ -2685,6 +2685,24 @@ dependencies = [
  "thiserror 2.0.21",
  "windows 0.101.0",
  "windows-core 0.101.0",
+ "windows-registry 0.101.0",
+]
+
+[[package]]
+name = "glint-index"
+version = "0.21.0"
+dependencies = [
+ "base64 0.22.1",
+ "glint-num",
+ "glint-query",
+ "memchr",
+ "minisign-verify",
+ "rayon",
+ "semver",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "windows 0.101.0",
  "windows-registry 0.101.0",
 ]
 
@@ -7656,24 +7674,6 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
  "digest 0.11.3",
-]
-
-[[package]]
-name = "shadui-index"
-version = "0.21.0"
-dependencies = [
- "base64 0.22.1",
- "glint-num",
- "glint-query",
- "memchr",
- "minisign-verify",
- "rayon",
- "semver",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "windows 0.101.0",
- "windows-registry 0.101.0",
 ]
 
 [[package]]

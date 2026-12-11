@@ -2,7 +2,7 @@
 # the workspace, because libFuzzer needs a nightly compiler: the repository's build, tests and lock file know
 # nothing of it.
 [package]
-name = "shadui-index-fuzz"
+name = "glint-index-fuzz"
 version = "0.0.0"
 edition = "2024"
 publish = false
@@ -12,7 +12,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-shadui-index = { path = ".." }
+glint-index = { path = ".." }
 
 [workspace]
 

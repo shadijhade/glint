@@ -1,9 +1,9 @@
 //! The marks a search asks for, read for what fd finds and for what only the ledger knows of.
 
 use crate::fsx::{Entry, entry_for_path};
+use glint_index::query::NameMatcher;
 use glint_model::marks::{Beside, Line, Marks, Wanted, tidy};
 use glint_model::paths::path_key;
-use shadui_index::query::NameMatcher;
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::path::Path;

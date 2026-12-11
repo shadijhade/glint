@@ -9,11 +9,11 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::{fsx, said};
+use glint_index::client::{self, Cancel, Event};
+use glint_index::proto::{Hit, SearchAnswer, SearchMatching, SearchRequest};
 use glint_model::english;
 use glint_model::format::now_ms;
 use glint_model::paths::into_text;
-use shadui_index::client::{self, Cancel, Event};
-use shadui_index::proto::{Hit, SearchAnswer, SearchMatching, SearchRequest};
 use std::collections::{HashMap, VecDeque};
 use std::ffi::{OsStr, OsString};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};

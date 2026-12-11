@@ -1,5 +1,5 @@
 // Signs the instant search service, so an installed one takes it in place of itself without administrator
-// approval (crates/shadui-index/src/update.rs): the update key's minisign signature of the exe, the version
+// approval (crates/glint-index/src/update.rs): the update key's minisign signature of the exe, the version
 // sealed in the signature, then checked by the service executable itself, as an installed service checks an
 // update. release.mjs signs the service it packs in the installer; msix.mjs the Store package's copy.
 //
@@ -31,9 +31,9 @@ export async function signService(exe) {
             rmSync(signature, { force: true });
             throw new Error(`The service's signature doesn't hold: ${result.problems.join("; ") || result.trusted}`);
         }
-        return `${exe} is signed with GLINT_UPDATE_PUBKEY's key for ${version}. (The service itself trusts crates/shadui-index/update-pubkey.txt, so no installed service takes this one: a dry run.)`;
+        return `${exe} is signed with GLINT_UPDATE_PUBKEY's key for ${version}. (The service itself trusts crates/glint-index/update-pubkey.txt, so no installed service takes this one: a dry run.)`;
     }
-    // The key that signed it must be the one the service trusts (crates/shadui-index/update-pubkey.txt).
+    // The key that signed it must be the one the service trusts (crates/glint-index/update-pubkey.txt).
     const check = spawnSync(exe, ["verify-update", exe, signature], { encoding: "utf8" });
     if (check.error || check.status !== 0) {
         rmSync(signature, { force: true });

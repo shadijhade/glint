@@ -30,7 +30,7 @@ Per user, with no administrator rights, into `%LOCALAPPDATA%\Glint` (or the fold
 | `Glint.exe` | `cargo build --release -p glint` |
 | `rg.exe`, `fd.exe` | next to the built `Glint.exe` (`crates/glint/build.rs` puts them there from `crates/glint/binaries`), else `crates/glint/binaries` |
 | `LICENSE.txt`, `THIRD_PARTY_LICENSES.md`, `THIRD_PARTY_CRATES.md` | the repository root |
-| `shadui-index.exe`, `shadui-index.exe.sig` | the instant search service (`cargo build --release -p shadui-index`) and its update signature, **when found** |
+| `shadui-index.exe`, `shadui-index.exe.sig` | the instant search service (`cargo build --release -p glint-index`) and its update signature, **when found** |
 | `uninstall.exe` | made by the installer |
 
 Pages, as before: Welcome, the reinstall question (only when Glint is installed), the folder, the Extra tools

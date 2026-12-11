@@ -82,11 +82,13 @@ pub(crate) fn remove_test_files(path: &std::path::Path) {
     };
 }
 
-/// The Windows service's name (as `sc query` shows it).
+/// The Windows service's name (as `sc query` shows it). It keeps the name it was first installed under, the one
+/// older apps and uninstallers find the service by.
 pub const SERVICE_NAME: &str = "ShadUIRipgrepIndex";
 /// What Services and Task Manager call it.
 pub const SERVICE_DISPLAY_NAME: &str = "Glint instant search";
-/// The executable, bundled next to the app and copied to Program Files when installed.
+/// The executable, bundled next to the app and copied to Program Files when installed. It keeps the name it shipped
+/// with: an installed service takes an update only to a file of this name ([`update`]).
 pub const SERVICE_EXE: &str = "shadui-index.exe";
 /// The pipe the service answers on. It is under the prefix where only administrators and SYSTEM can create a
 /// pipe, so nothing else can take the name first. The version changes with incompatible protocol changes.

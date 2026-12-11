@@ -2,9 +2,9 @@
 
 use super::{Engine, Error, FindOptions, IndexCancel, Out};
 use crate::fsx::Entry;
+use glint_index::client::{self, PathEvent};
+use glint_index::proto::{HitOf, SearchRequest};
 use glint_query::Filters;
-use shadui_index::client::{self, PathEvent};
-use shadui_index::proto::{HitOf, SearchRequest};
 use std::path::PathBuf;
 use std::sync::PoisonError;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -97,11 +97,11 @@ pub(super) fn index_request(roots: &[String], query: &str, options: &FindOptions
         hidden: options.hidden,
         exclude: options.exclude.clone(),
         max_results: options.max_results,
-        matching: shadui_index::proto::SearchMatching {
+        matching: glint_index::proto::SearchMatching {
             fuzzy: options.index.fuzzy,
             rank: options.index.rank,
         },
-        answer: shadui_index::proto::SearchAnswer {
+        answer: glint_index::proto::SearchAnswer {
             marks,
             count_only: false,
         },
@@ -131,7 +131,7 @@ pub(crate) fn same_service() -> bool {
     let Ok(status) = client::status() else {
         return false;
     };
-    let same = status.version == shadui_index::VERSION;
+    let same = status.version == glint_index::VERSION;
     *KNOWN.lock().unwrap_or_else(PoisonError::into_inner) = Some((same, std::time::Instant::now()));
     same
 }

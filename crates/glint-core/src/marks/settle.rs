@@ -158,12 +158,12 @@ fn index_drives() -> Option<Vec<String>> {
     if !crate::find::same_service() {
         return None;
     }
-    let status = shadui_index::client::status().ok()?;
+    let status = glint_index::client::status().ok()?;
     Some(
         status
             .volumes
             .into_iter()
-            .filter(|v| v.state == shadui_index::proto::VolumeState::Ready)
+            .filter(|v| v.state == glint_index::proto::VolumeState::Ready)
             .map(|v| v.volume)
             .collect(),
     )
@@ -171,15 +171,15 @@ fn index_drives() -> Option<Vec<String>> {
 
 /// What the index lists on `drive` tagged with one of `names`. None when it didn't answer for the drive.
 fn index_list(drive: &str, names: &[String]) -> Option<Vec<String>> {
-    use shadui_index::client::{self, Event};
-    let request = shadui_index::proto::SearchRequest {
+    use glint_index::client::{self, Event};
+    let request = glint_index::proto::SearchRequest {
         query: format!("tag:{}", names.join(";")),
         roots: vec![format!("{}\\", drive.trim_end_matches('\\'))],
         hidden: true,
         exclude: Vec::new(),
         max_results: None,
-        matching: shadui_index::proto::SearchMatching::default(),
-        answer: shadui_index::proto::SearchAnswer::default(),
+        matching: glint_index::proto::SearchMatching::default(),
+        answer: glint_index::proto::SearchAnswer::default(),
     };
     let (mut found, mut answered) = (Vec::new(), false);
     let ran = client::search(&request, |event| {

@@ -5,8 +5,8 @@ use crate::archive::tree::{clean_name, clean_path};
 use crate::fsx::{expand_vars, normalize};
 use crate::remote::smb::{address, share_of};
 use crate::versions::{is_shadow, is_shadow_root};
+use glint_index::shadow::DEVICES;
 use proptest::prelude::*;
-use shadui_index::shadow::DEVICES;
 
 /// Text as paths are: Windows' separators and starts of paths, what Windows doesn't allow in names, its device names,
 /// and letters of one to four bytes.

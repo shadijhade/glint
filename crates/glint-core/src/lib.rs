@@ -165,7 +165,7 @@ pub fn packaged() -> bool {
 
 /// The package family when this copy is the Microsoft Store's, installed from the Store (it runs from
 /// Program Files\WindowsApps): the instant search service it turns on goes once that package does
-/// (`shadui_index::store`). A test package installed from its folder (npm run msix -- --try) isn't one,
+/// (`glint_index::store`). A test package installed from its folder (npm run msix -- --try) isn't one,
 /// so taking it out leaves the service where it is.
 #[must_use]
 pub fn store_package() -> Option<&'static str> {

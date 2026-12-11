@@ -45,7 +45,7 @@ export function unlockUpdateKey({ expectedPublicKey } = {}) {
         unlocked = unlockSecretKey(text, process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? "");
     }
     if (expectedPublicKey && publicKeyText(unlocked) !== expectedPublicKey.trim()) {
-        throw new Error("this private key isn't the one that goes with the app's public key (crates/shadui-index/update-pubkey.txt)");
+        throw new Error("this private key isn't the one that goes with the app's public key (crates/glint-index/update-pubkey.txt)");
     }
     return unlocked;
 }

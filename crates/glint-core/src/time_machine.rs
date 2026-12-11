@@ -1,6 +1,6 @@
 //! Live Folder Time-Machine Scrubber engine.
 //!
-//! Unifies Windows shadow copies (`versions.rs`) and the NTFS USN journal (`shadui-index`) into a single
+//! Unifies Windows shadow copies (`versions.rs`) and the NTFS USN journal (`glint-index`) into a single
 //! timeline per folder.
 
 use crate::host::Window;
@@ -52,7 +52,7 @@ pub enum Error {
     Version(#[from] crate::versions::Error),
     /// The index service couldn't be asked.
     #[error(transparent)]
-    Index(#[from] shadui_index::client::Error),
+    Index(#[from] glint_index::client::Error),
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
@@ -90,7 +90,7 @@ fn usn_moments(folder: &str) -> Vec<Moment> {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
     let since = now_ms.saturating_sub(30 * 86_400_000);
-    let Ok(ans) = shadui_index::client::history(&shadui_index::proto::HistoryRequest {
+    let Ok(ans) = glint_index::client::history(&glint_index::proto::HistoryRequest {
         query: clean.to_string(),
         since,
         max: 500,
@@ -109,10 +109,10 @@ fn usn_moments(folder: &str) -> Vec<Moment> {
         }
         if matches!(
             ev.kind,
-            shadui_index::proto::Kind::Deleted
-                | shadui_index::proto::Kind::Recycled
-                | shadui_index::proto::Kind::Moved
-                | shadui_index::proto::Kind::Renamed
+            glint_index::proto::Kind::Deleted
+                | glint_index::proto::Kind::Recycled
+                | glint_index::proto::Kind::Moved
+                | glint_index::proto::Kind::Renamed
         ) {
             let day = day_bucket(ev.time);
             let slot = by_day.entry(day).or_insert((ev.time, 0));
@@ -155,7 +155,7 @@ pub async fn stream_moments(folder: String, sink: MomentSink) -> Result<(), Join
     spawn_blocking(move || stream_local_moments(&folder, &*sink)).await
 }
 
-/// Windows shadow copies of the drive that hold `folder` (non-admin via shadui-index or a device probe). Stops, with
+/// Windows shadow copies of the drive that hold `folder` (non-admin via glint-index or a device probe). Stops, with
 /// what it found, once `unwanted` is set.
 fn vss_moments(folder: &str, unwanted: &AtomicBool) -> Vec<Moment> {
     let mut moments = Vec::new();
@@ -255,7 +255,7 @@ pub(crate) fn inspect_moment_sync(folder: &Path, moment: &Moment) -> Result<Vec<
 fn inspect_usn_moment(folder: &str, moment: &Moment, now_entries: &[FileEntry]) -> Result<Vec<TimeEntry>, Error> {
     let clean = folder.trim_end_matches(['\\', '/']);
     let day = day_bucket(moment.timestamp_ms);
-    let ans = shadui_index::client::history(&shadui_index::proto::HistoryRequest {
+    let ans = glint_index::client::history(&glint_index::proto::HistoryRequest {
         query: clean.to_string(),
         since: day,
         max: 500,
@@ -277,10 +277,10 @@ fn inspect_usn_moment(folder: &str, moment: &Moment, now_entries: &[FileEntry]) 
         }
         if !matches!(
             ev.kind,
-            shadui_index::proto::Kind::Deleted
-                | shadui_index::proto::Kind::Recycled
-                | shadui_index::proto::Kind::Moved
-                | shadui_index::proto::Kind::Renamed
+            glint_index::proto::Kind::Deleted
+                | glint_index::proto::Kind::Recycled
+                | glint_index::proto::Kind::Moved
+                | glint_index::proto::Kind::Renamed
         ) {
             continue;
         }

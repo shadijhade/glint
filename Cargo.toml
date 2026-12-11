@@ -1,8 +1,8 @@
 # Glint: a file explorer for Windows, in Rust on GPUI.
 [workspace]
 resolver = "3"
-members = ["crates/glint-model", "crates/glint-query", "crates/glint-num", "crates/glint-win", "crates/glint-core", "crates/glint-kit", "crates/glint-explorer", "crates/glint-views", "crates/glint-ui", "crates/glint", "crates/shadui-index"]
-exclude = ["vendor", "crates/shadui-index/fuzz"]
+members = ["crates/glint-model", "crates/glint-query", "crates/glint-num", "crates/glint-win", "crates/glint-core", "crates/glint-kit", "crates/glint-explorer", "crates/glint-views", "crates/glint-ui", "crates/glint", "crates/glint-index"]
+exclude = ["vendor", "crates/glint-index/fuzz"]
 
 [workspace.package]
 version = "0.21.0"
@@ -15,7 +15,7 @@ publish = false
 # What every crate here is held to (each has `[lints] workspace = true`).
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
-# `--cfg fuzzing` is how cargo-fuzz builds the index's fuzz targets (crates/shadui-index/fuzz).
+# `--cfg fuzzing` is how cargo-fuzz builds the index's fuzz targets (crates/glint-index/fuzz).
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
 # Off by default in rustc: an `extern crate` line nothing needs, a `use<..>` bound that only repeats what
 # edition 2024 captures anyway, a `pub` item nothing outside its crate can reach (it says `pub(crate)` or
@@ -103,7 +103,7 @@ lto = "thin"
 # compiler sees every function of a crate at once, folds duplicates and inlines across what 16 units keep apart.
 # For the UI and core crates that makes Glint.exe 2.7 MB smaller, with `Glint.exe bench`'s listing and sort
 # numbers the same and a build about two minutes longer.
-[profile.release.package.shadui-index]
+[profile.release.package.glint-index]
 codegen-units = 1
 [profile.release.package.glint-kit]
 codegen-units = 1

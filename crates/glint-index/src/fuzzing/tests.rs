@@ -637,7 +637,7 @@ fn the_seeds_say_what_they_are_meant_to() {
 }
 
 /// Writes each target's seeds where `cargo fuzz run <target>` looks first, `fuzz/corpus/<target>`:
-/// `cargo test -p shadui-index --lib fuzzing::tests::write_the_seeds -- --ignored`.
+/// `cargo test -p glint-index --lib fuzzing::tests::write_the_seeds -- --ignored`.
 #[test]
 #[ignore = "writes the fuzz targets' seeds, for a fuzzing session"]
 fn write_the_seeds() {
@@ -656,7 +656,7 @@ fn every_entry_has_its_target_and_every_target_its_entry() {
     let mut named: Vec<&str> = manifest
         .lines()
         .filter_map(|line| line.strip_prefix("name = \"")?.strip_suffix('"'))
-        .filter(|name| *name != "shadui-index-fuzz")
+        .filter(|name| *name != "glint-index-fuzz")
         .collect();
     named.sort_unstable();
     let mut entries: Vec<&str> = [

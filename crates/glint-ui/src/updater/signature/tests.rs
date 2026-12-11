@@ -9,8 +9,8 @@ fn the_key_built_in_is_a_key_the_signer_can_use_and_is_the_services() {
     let text = minisign_text(PUBLIC_KEY).expect("base64 of text");
     assert!(PublicKey::decode(&text).is_ok(), "{text}");
     // The service checks its updates against the same key: a release signs both with one key.
-    let service = Path::new(env!("CARGO_MANIFEST_DIR")).join("../shadui-index/update-pubkey.txt");
-    let service = std::fs::read_to_string(service).expect("crates/shadui-index/update-pubkey.txt");
+    let service = Path::new(env!("CARGO_MANIFEST_DIR")).join("../glint-index/update-pubkey.txt");
+    let service = std::fs::read_to_string(service).expect("crates/glint-index/update-pubkey.txt");
     assert_eq!(
         service.trim(),
         PUBLIC_KEY,

@@ -15,12 +15,12 @@ pub fn report_panics() {
     }));
 }
 
-/// A target that hands its input to `shadui_index::fuzzing::$entry`.
+/// A target that hands its input to `glint_index::fuzzing::$entry`.
 #[macro_export]
 macro_rules! target {
     ($entry:ident) => {
         libfuzzer_sys::fuzz_target!(init: $crate::report_panics(), |data: &[u8]| {
-            shadui_index::fuzzing::$entry(data)
+            glint_index::fuzzing::$entry(data)
         });
     };
 }

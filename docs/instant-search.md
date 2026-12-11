@@ -79,7 +79,7 @@ Before writing it, these were evaluated (October 2026):
 | [UFFS](https://github.com/skyllc-ai/UltraFastFileSearch) (MPL-2.0) | Raw MFT reading, daemon, 40+ filters | Very large, a separate access-broker service, its own clients in mind |
 | [usn-journal-rs](https://crates.io/crates/usn-journal-rs) / [ntfs-reader](https://crates.io/crates/ntfs-reader) crates | Journal reading; a full raw-MFT reader | `FSCTL_ENUM_USN_DATA` has no sizes or dates; ntfs-reader keeps the whole MFT in memory (~1 KiB per record, ~3 GB here) or reads it twice |
 
-What the app needed (folder totals, its exact query rules, results streamed with metadata, a pipe only the opting-in user can open, fast restarts, few dependencies in a SYSTEM service) came out simpler as a purpose-built service of about 4,400 lines of Rust (plus 1,050 of tests) in [`crates/shadui-index`](../crates/shadui-index), with ideas taken from those projects: goz's pipe ACL and server-owner check, everyfind's snapshot and polling tail, Everything's single MFT pass.
+What the app needed (folder totals, its exact query rules, results streamed with metadata, a pipe only the opting-in user can open, fast restarts, few dependencies in a SYSTEM service) came out simpler as a purpose-built service of about 4,400 lines of Rust (plus 1,050 of tests) in [`crates/glint-index`](../crates/glint-index), with ideas taken from those projects: goz's pipe ACL and server-owner check, everyfind's snapshot and polling tail, Everything's single MFT pass.
 
 ## For admins and developers
 

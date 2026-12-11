@@ -604,7 +604,7 @@ pub struct MarkedIn {
 /// When the task panics or is stopped.
 pub async fn marks_in(folder: String) -> Result<Option<Vec<MarkedIn>>, JoinError> {
     spawn_blocking(move || {
-        shadui_index::client::marks_in(&folder).ok().map(|items| {
+        glint_index::client::marks_in(&folder).ok().map(|items| {
             let mut items = items
                 .into_iter()
                 .map(|c| MarkedIn {
@@ -675,7 +675,7 @@ pub async fn marks_move_in(folder: String) -> Result<u64, beside::Error> {
 /// When the task panics or is stopped.
 pub async fn marks_all() -> Result<Counts, JoinError> {
     spawn_blocking(|| {
-        let index = shadui_index::client::marks()
+        let index = glint_index::client::marks()
             .map(|c| Counts {
                 labels: c.labels,
                 tags: c.tags,

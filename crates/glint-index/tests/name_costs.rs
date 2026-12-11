@@ -5,7 +5,7 @@
 // their safety, also makes missing_panics_doc ask every test function for a section saying so.
 #![cfg_attr(test, allow(clippy::missing_panics_doc, reason = "a test panics when it fails"))]
 
-use shadui_index::record::{NAMESPACE_DOS, NAMESPACE_WIN32, file_name};
+use glint_index::record::{NAMESPACE_DOS, NAMESPACE_WIN32, file_name};
 use std::cell::Cell;
 
 /// Counts this thread's heap allocations, so a test can say a path allocates nothing.

@@ -19,7 +19,7 @@
 //   --no-build    packs target/<profile>/Glint.exe as it is, without running cargo.
 //   --out <path>  where to write the setup (default <target>/release/bundle/Glint-setup.exe).
 //   --service     the instant search service to carry (default: shadui-index.exe in <target>/release, which
-//                 `cargo build --release -p shadui-index` writes); --no-service leaves it out. --service-sig is its update
+//                 `cargo build --release -p glint-index` writes); --no-service leaves it out. --service-sig is its update
 //                 signature (default: the .sig next to it, then <target>/service-signature/); without one an
 //                 installed service updates only with administrator approval. --service-signed says the service
 //                 was code-signed already, before its update signature was made (scripts/release.mjs does that),
@@ -150,7 +150,7 @@ if (!flag("--no-service")) {
 }
 
 // 5. The commands.
-const cargoArgs = ["build", "--release", "-p", "glint", ...(flag("--no-service") ? [] : ["-p", "shadui-index"])];
+const cargoArgs = ["build", "--release", "-p", "glint", ...(flag("--no-service") ? [] : ["-p", "glint-index"])];
 const nsisArgs = (setup) => [
     "/V3",
     `/DSTAGE=${stage}`,

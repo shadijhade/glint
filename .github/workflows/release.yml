@@ -137,13 +137,13 @@ jobs:
           cargo clippy --workspace --all-targets --locked -- -D warnings
           # glint-ui's tests run in ci.yml on every push; a release run tests the other three crates again.
           # --no-fail-fast: one run says everything a runner does differently, not the first thing.
-          cargo test -p glint-model -p glint-core -p shadui-index --locked --no-fail-fast
+          cargo test -p glint-model -p glint-core -p glint-index --locked --no-fail-fast
 
       - name: Build Glint.exe and the instant search service
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          cargo build --release --locked -p glint -p shadui-index
+          cargo build --release --locked -p glint -p glint-index
 
       - name: Stage unsigned binaries for SignPath
         id: stage-unsigned

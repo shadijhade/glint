@@ -1,13 +1,13 @@
 //! Get access: into a folder Windows keeps this user out of (C:\PerfLogs, another account's profile),
 //! as File Explorer's Continue button does it. Their account is given read access to the folder and
-//! what's in it, for good (see `shadui_index::access`); Windows asks for administrator approval unless
+//! what's in it, for good (see `glint_index::access`); Windows asks for administrator approval unless
 //! the folder is theirs to change.
 
 use crate::host::Window;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::{fsx, said};
+use glint_index::access::{self, Failure};
 use glint_model::english;
-use shadui_index::access::{self, Failure};
 use std::path::Path;
 use windows::Win32::Foundation::WIN32_ERROR;
 use windows::core::HRESULT;
@@ -26,7 +26,7 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
-/// What `failure` says in the interface's language, as shadui-index has no catalog and words its reasons in English.
+/// What `failure` says in the interface's language, as glint-index has no catalog and words its reasons in English.
 /// A cancel and Windows' errors keep their own words.
 fn failure_words(failure: &Failure) -> String {
     match failure {
@@ -99,7 +99,7 @@ mod tests {
     use glint_model::i18n::{Language, speaking};
 
     /// Bug: Get access on a network share said "Only a folder on this PC can be opened up this way" in English, as
-    /// shadui-index words it, whatever the interface's language.
+    /// glint-index words it, whatever the interface's language.
     #[test]
     fn glints_own_reasons_are_said_in_the_interfaces_language() {
         let own = speaking(Language::Pseudo, || {

@@ -193,21 +193,21 @@ fn short(folder: &str) -> String {
 /// Name search (as typed and with a typo) over every fixed drive, and a folder's size, through the
 /// instant search service, end to end as the app asks (the pipe included). Skipped when it isn't running.
 fn index(runs: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
-    use shadui_index::client::{self, PathEvent};
+    use glint_index::client::{self, PathEvent};
     if client::status().is_err() {
         say("The instant search service isn't running: its measures are skipped.");
         return;
     }
     let roots = fixed_drives();
     let search = |query: &str, fuzzy: bool| {
-        let request = shadui_index::proto::SearchRequest {
+        let request = glint_index::proto::SearchRequest {
             query: query.into(),
             roots: roots.clone(),
             hidden: false,
             exclude: Vec::new(),
             max_results: Some(1000),
-            matching: shadui_index::proto::SearchMatching { fuzzy, rank: true },
-            answer: shadui_index::proto::SearchAnswer::default(),
+            matching: glint_index::proto::SearchMatching { fuzzy, rank: true },
+            answer: glint_index::proto::SearchAnswer::default(),
         };
         let mut count = 0;
         let _ = client::search_paths(&request, |event| {

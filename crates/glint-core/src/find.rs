@@ -83,7 +83,7 @@ pub enum Error {
             &[("error", &.0.to_string())]
         )
     )]
-    IndexStopped(#[source] shadui_index::client::Error),
+    IndexStopped(#[source] glint_index::client::Error),
     /// The search's thread panicked; `panics.log` has what it said.
     #[error("{}", said(english!("Glint's search stopped on an error of its own (see panics.log)"), &[]))]
     Panicked,
@@ -158,8 +158,8 @@ pub enum FindEvent {
     /// right before the `Found` batch that holds them (with property filters, before the checked ones follow).
     /// A search without `marks`, and fd, send none.
     ///
-    /// [`HIT_BY_COMMENT`]: shadui_index::proto::HIT_BY_COMMENT
-    /// [`HIT_BY_TAG`]: shadui_index::proto::HIT_BY_TAG
+    /// [`HIT_BY_COMMENT`]: glint_index::proto::HIT_BY_COMMENT
+    /// [`HIT_BY_TAG`]: glint_index::proto::HIT_BY_TAG
     Marked(Vec<(String, u8)>),
     /// The search failed, so what it found is not all there is.
     Error(Error),
@@ -200,7 +200,7 @@ struct Run {
     fd: Slot,
 }
 
-type IndexCancel = shadui_index::client::Cancel;
+type IndexCancel = glint_index::client::Cancel;
 impl Run {
     fn end(&self) {
         self.stop.store(true, Ordering::SeqCst);

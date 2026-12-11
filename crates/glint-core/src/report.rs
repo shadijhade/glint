@@ -2,7 +2,7 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::{crash, index, installed_by_setup, packaged, proc, tools};
-use shadui_index::proto::VolumeState;
+use glint_index::proto::VolumeState;
 
 /// What a bug report needs (Settings → About → Copy diagnostics): versions, where the tools come
 /// from, and instant search's state. No file names, beyond what an error may quote.
@@ -24,7 +24,7 @@ pub async fn diagnostics(app: crate::host::AppHandle) -> Result<String, JoinErro
             "Scoop or portable"
         };
         let mut out = format!("Glint {version} ({kind})\n");
-        let _ = writeln!(out, "{}", shadui_index::windows_version());
+        let _ = writeln!(out, "{}", glint_index::windows_version());
         for tool in tools::TOOLS {
             let found = proc::locate(tool.exe);
             let version = found
@@ -70,7 +70,7 @@ pub async fn diagnostics(app: crate::host::AppHandle) -> Result<String, JoinErro
             }
             out.push('\n');
         }
-        if let Some(log) = shadui_index::log_path() {
+        if let Some(log) = glint_index::log_path() {
             let _ = writeln!(out, "Service log (administrators can open it): {}", log.display());
         }
         if let Some(panic) = crash::last() {
