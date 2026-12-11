@@ -143,7 +143,7 @@ const STRAY_AFTER: Duration = Duration::from_secs(60);
 
 /// Removes the temp files that writes of `path` left beside it when their process ended mid-write. One less than a
 /// minute old may be another copy's write in progress, and stays.
-pub(super) fn sweep_scratch(path: &Path) {
+pub fn sweep_scratch(path: &Path) {
     if let (Some(dir), Some(name)) = (path.parent(), path.file_name()) {
         // A folder that isn't there yet holds nothing to sweep.
         unreported(sweep_in(dir, name), Unreported::Scratch);

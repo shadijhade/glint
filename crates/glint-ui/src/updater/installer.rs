@@ -174,14 +174,22 @@ impl Launcher for Windows {
 /// same Glint.exe. Another install's Glint.exe (a Scoop copy) doesn't count: the setup program leaves it alone. False
 /// when Windows can't list the processes or give this program's path.
 fn other_glints() -> bool {
-    let Ok(exe) = std::env::current_exe() else {
-        return false;
+    let exe = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(error) => {
+            glint_core::crash::note(format_args!("couldn't find this program's own path: {error}"));
+            return false;
+        }
     };
     let Some(name) = exe.file_name() else {
         return false;
     };
-    let Ok(processes) = process::running() else {
-        return false;
+    let processes = match process::running() {
+        Ok(processes) => processes,
+        Err(error) => {
+            glint_core::crash::note(format_args!("couldn't list the running programs: {error}"));
+            return false;
+        }
     };
     let me = std::process::id();
     processes.iter().any(|process| {

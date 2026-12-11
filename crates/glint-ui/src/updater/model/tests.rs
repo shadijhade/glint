@@ -223,6 +223,28 @@ fn a_version_already_told_about_is_not_told_again_after_a_restart(cx: &mut TestA
     assert!(rig.events.borrow().is_empty(), "{:?}", rig.events.borrow());
 }
 
+/// A temp file a crash left beside the marks is swept at start, so it doesn't stay for good; one a write may still
+/// be using stays.
+#[gpui_kit::test]
+fn a_start_sweeps_the_temp_files_a_crash_left(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let rig = rig(cx, Policy::SelfUpdating, "0.21.0", false);
+    let left = rig.dir.join("updater.json.9999.tmp");
+    let fresh = rig.dir.join("updater.json.4242.tmp");
+    for path in [&left, &fresh] {
+        std::fs::write(path, b"{}").expect("write");
+    }
+    std::fs::File::options()
+        .write(true)
+        .open(&left)
+        .expect("open")
+        .set_modified(SystemTime::now() - Duration::from_secs(120))
+        .expect("set the time");
+    start(cx, &rig);
+    settle(cx, |_| !left.exists());
+    assert!(fresh.exists(), "a write under way is left alone");
+}
+
 #[gpui_kit::test]
 fn a_look_that_answers_while_start_up_reads_the_marks_waits_for_them(cx: &mut TestAppContext) {
     let _guard = testing::lock();

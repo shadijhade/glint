@@ -640,6 +640,10 @@ impl Updater {
                     if let Some(legacy) = &legacy_dir {
                         sweep(legacy, STALE_AFTER);
                     }
+                    // A crash mid-write leaves updater.json.<pid>.tmp behind for good otherwise.
+                    if let Some(path) = marks_path.as_deref() {
+                        persistence::sweep_scratch(path);
+                    }
                     let saved = marks_path.as_deref().filter(|path| path.exists()).map(read_marks);
                     // The setup program's copy keeps its downloads in the folder; a Scoop copy shares it and leaves
                     // them be.

@@ -6,7 +6,7 @@ use crate::{core_bridge, t, theme};
 
 /// The "Update available" or "Update ready" notice (one at a time: a later one takes its place).
 struct OfferToast;
-/// The download's progress notice (`toast.loading` with an id).
+/// The download's progress notice (an info notice with an id).
 struct ProgressToast;
 /// Windows' own notification, while the window is hidden.
 struct SystemToast;

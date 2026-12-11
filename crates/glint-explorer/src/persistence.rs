@@ -27,8 +27,7 @@ use error::SettingsPartError;
 pub use error::{
     ExportError, ExportFileError, NotChanged, ReadSettingsError, SaveError, SettingsFileError, WriteError,
 };
-use file::sweep_scratch;
-pub use file::{load_from, load_read_only, state_path, write_atomic};
+pub use file::{load_from, load_read_only, state_path, sweep_scratch, write_atomic};
 pub use saver::{Said, Saver};
 use settings_file::settings_json;
 pub use settings_file::*;
