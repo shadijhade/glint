@@ -443,9 +443,22 @@ pub(super) fn serve_in_order(
             skipped: &mut *skipped,
             stop: false,
         };
-        if rest > 0 && io::copy(&mut Read::take(&mut *stream, rest), &mut sink).is_err() && sink.stop {
-            again.extend(wanted.iter().skip(k + 1));
-            return (false, again);
+        if rest > 0 {
+            match io::copy(&mut Read::take(&mut *stream, rest), &mut sink) {
+                Ok(n) if n == rest => {}
+                _ if sink.stop => {
+                    again.extend(wanted.iter().skip(k + 1));
+                    return (false, again);
+                }
+                // The stream ended early, so what is left is read no further; the next pass says so.
+                Ok(_) => {}
+                // The stream is broken, so everything after this entry is unreadable, not just skipped.
+                Err(e) => {
+                    let failure = io_failure(e);
+                    failed.extend(wanted.iter().skip(k + 1).map(|&(_, _, i)| (i, failure.clone())));
+                    return (true, again);
+                }
+            }
         }
         // An entry reaching past what a `u64` counts leaves the ones after it nowhere to be read from.
         let Some(end) = offset.checked_add(size) else {
@@ -516,6 +529,40 @@ mod tests {
     fn an_error_that_reads_cancelled_isnt_a_stop() {
         assert!(matches!(io_failure(stopped()), Failure::Cancelled));
         assert!(matches!(io_failure(io::Error::other("cancelled")), Failure::Damaged(_)));
+    }
+
+    /// A stream that fails at once, as a decompressor does on a broken stream.
+    struct Broken;
+
+    impl Read for Broken {
+        fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+            Err(io::Error::new(io::ErrorKind::InvalidData, "broken stream"))
+        }
+    }
+
+    #[test]
+    fn an_error_while_skipping_an_entrys_rest_fails_what_is_left() {
+        // Entry 0 is read short (one byte of its two), so its rest is skipped, and the skip fails.
+        let mut stream = (&b"a"[..]).chain(Broken);
+        let wanted = [(0, 2, 0), (2, 1, 1)];
+        let mut served = Vec::new();
+        let mut each = |item: usize, reader: &mut dyn Read| {
+            served.push(item);
+            let mut byte = [0u8; 1];
+            reader.read_exact(&mut byte).is_ok()
+        };
+        let mut failed = Vec::new();
+        let (go, again) = serve_in_order(&mut stream, &wanted, false, &mut each, &mut |_| true, &mut failed);
+        assert!(go);
+        assert_eq!(again, Vec::new());
+        assert_eq!(
+            served,
+            [0],
+            "the entry after a broken skip is not read as if the stream were fine"
+        );
+        assert_eq!(failed.len(), 1);
+        assert_eq!(failed[0].0, 1);
+        assert!(matches!(failed[0].1, Failure::Damaged(_)), "{:?}", failed[0].1);
     }
 
     #[test]
