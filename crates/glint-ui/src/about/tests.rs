@@ -122,7 +122,7 @@ fn about_says_when_the_diagnostics_could_not_be_copied(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
-fn about_copies_diagnostics_and_closes_itself_for_the_shortcuts_sheet(cx: &mut TestAppContext) {
+fn about_copies_diagnostics_and_closes_settings_for_the_shortcuts_sheet(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Arc::new(Fake::new());
     let (mut visual, view) = open_settings(cx, &fake, None);
@@ -451,4 +451,17 @@ fn about_updates_row_mirrors_in_arabic(cx: &mut TestAppContext) {
     assert!(button < row, "mirrored: Install is at the end, on the left");
     assert!(label_of(&mut visual, "settings-button-about-install").is_some());
     testing::set_rtl(false);
+}
+
+#[gpui_kit::test]
+fn the_logo_decodes_to_a_square_picture(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        let drawn = super::logo()
+            .to_image_data(cx.svg_renderer())
+            .expect("the logo decodes");
+        let size = drawn.size(0);
+        assert_eq!((size.width.0, size.height.0), (256, 256));
+        // The same picture every time: made once.
+        assert!(Arc::ptr_eq(&super::logo(), &super::logo()));
+    });
 }
