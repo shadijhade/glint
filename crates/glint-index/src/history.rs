@@ -208,7 +208,7 @@ impl<'a> Paths<'a> {
                 return None;
             }
             names.push(self.tree.name(rec.first_link));
-            let up = self.tree.link(rec.first_link).parent;
+            let up = self.tree.link(rec.first_link)?.parent;
             at = make_ref(up, self.tree.rec(up).map_or(0, Rec::seq));
         }
         let mut path = format!("{}:", self.letter);

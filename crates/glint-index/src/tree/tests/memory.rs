@@ -28,6 +28,16 @@ fn records_take_24_bytes() {
 }
 
 #[test]
+fn a_link_past_the_last_is_answered_not_a_panic() {
+    let tree = Tree::default();
+    let asked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _ = tree.link(0);
+        let _ = tree.link(NONE);
+    }));
+    assert!(asked.is_ok(), "a link past the last is answered, not a panic");
+}
+
+#[test]
 fn links_with_the_same_name_share_it() {
     let mut tree = sample();
     tree.set_record(40, &file(KB, &[(23, "a.txt")]));

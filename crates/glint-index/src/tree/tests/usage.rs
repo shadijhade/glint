@@ -113,7 +113,7 @@ fn usage_by_hand(tree: &Tree, dir: u32, depth: u32, max: usize) -> (Vec<(String,
         for folder in level {
             open.push(folder);
             for &id in tree.kids.of(folder) {
-                let rec = tree.link(id).rec;
+                let rec = tree.link(id).unwrap().rec;
                 if tree.recs[rec as usize].size() > 0 {
                     found.push((id, tree.recs[rec as usize].size(), true));
                     next.push(rec);
@@ -138,24 +138,27 @@ fn usage_by_hand(tree: &Tree, dir: u32, depth: u32, max: usize) -> (Vec<(String,
     let mut kept: Vec<u32> = order.iter().take(max).map(|&i| found[i].0).collect();
     // Their folders, up to the folder mapped.
     for &id in &kept.clone() {
-        let mut up = tree.link(id).parent;
+        let mut up = tree.link(id).unwrap().parent;
         while up != dir {
             let link = tree.recs[up as usize].first_link;
             if !kept.contains(&link) {
                 kept.push(link);
             }
-            up = tree.link(link).parent;
+            up = tree.link(link).unwrap().parent;
         }
     }
     let mut items: Vec<(String, u64, bool, String)> = kept
         .iter()
         .map(|&id| {
-            let rec = tree.recs[tree.link(id).rec as usize];
+            let rec = tree.recs[tree.link(id).unwrap().rec as usize];
             (
                 tree.name(id).to_string(),
                 rec.size(),
                 rec.dir(),
-                text(tree.dir_path(tree.link(id).parent, &mut cache).map(<[u8]>::to_vec)),
+                text(
+                    tree.dir_path(tree.link(id).unwrap().parent, &mut cache)
+                        .map(<[u8]>::to_vec),
+                ),
             )
         })
         .collect();
@@ -207,7 +210,10 @@ fn deep_maps_skip_only_what_cant_make_the_map() {
                             tree.name(i.link).to_string(),
                             i.size,
                             i.dir,
-                            text(tree.dir_path(tree.link(i.link).parent, &mut cache).map(<[u8]>::to_vec)),
+                            text(
+                                tree.dir_path(tree.link(i.link).unwrap().parent, &mut cache)
+                                    .map(<[u8]>::to_vec),
+                            ),
                         )
                     })
                     .collect();

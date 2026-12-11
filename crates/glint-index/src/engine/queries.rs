@@ -88,8 +88,9 @@ impl Engine {
         // and the drive's names millions, so it walks those records instead of listing the folder.
         let inside = |rec: u32| {
             tree.links_of(rec).filter(move |&id| {
-                let link = tree.link(id);
-                link.flags & tree::LINK_USED != 0 && link.parent == dir && link.rec >= tree::FIRST_USER_RECORD
+                tree.link(id).is_some_and(|link| {
+                    link.flags & tree::LINK_USED != 0 && link.parent == dir && link.rec >= tree::FIRST_USER_RECORD
+                })
             })
         };
         // An item whose marks are still unread (far.rs) would look unmarked, so the app reads the files itself.
@@ -377,7 +378,8 @@ impl Engine {
                     NO_PARENT,
                 )
             } else {
-                (tree.link(item.link).rec, tree.name_bytes(item.link), item.parent)
+                let Some(link) = tree.link(item.link) else { continue };
+                (link.rec, tree.name_bytes(item.link), item.parent)
             };
             let Some(r) = tree.rec(rec) else { continue };
             let node = UsageNodeOf {
@@ -820,7 +822,7 @@ impl<'t> HitEncoder<'t> {
         if !tree.write_path_into(id, &self.drive, &mut self.dirs, &mut self.path) {
             return false;
         }
-        let Some(rec) = tree.rec(tree.link(id).rec) else {
+        let Some(rec) = tree.link(id).and_then(|link| tree.rec(link.rec)) else {
             return false;
         };
         proto::encode_hit_raw(

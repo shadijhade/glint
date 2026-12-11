@@ -394,10 +394,10 @@ impl Tree {
         self.recs.get(n as usize)
     }
 
-    /// The link `id`, which must be below the number of links. Panics otherwise.
+    /// The link `id`, `None` past the last one.
     #[must_use]
-    pub fn link(&self, id: u32) -> &Link {
-        &self.links[id as usize]
+    pub fn link(&self, id: u32) -> Option<&Link> {
+        self.links.get(id as usize)
     }
 
     /// How many records there are, in use or not.

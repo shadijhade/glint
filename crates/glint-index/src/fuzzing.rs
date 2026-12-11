@@ -128,7 +128,7 @@ fn state_of(parsed: Parsed) -> RecordState {
 fn walk(tree: &Tree) {
     let mut cache = HashMap::new();
     for id in 0..num::index_u32(tree.links.len()) {
-        if tree.link(id).flags & LINK_USED != 0 {
+        if tree.link(id).is_some_and(|link| link.flags & LINK_USED != 0) {
             let _ = tree.path(id, &mut cache);
         }
     }
