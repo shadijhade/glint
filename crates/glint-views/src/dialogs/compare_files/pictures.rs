@@ -667,9 +667,9 @@ impl Render for PicturesPane {
                     .size_full()
                     .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
                         // Ctrl and the wheel zoom; so does the wheel once zoomed in.
-                        if event.modifiers.control || this.zoom > 1. {
-                            let up = event.delta.pixel_delta(px(16.)).y > px(0.);
-                            let factor = if up { 1.15 } else { 1. / 1.15 };
+                        if (event.modifiers.control || this.zoom > 1.)
+                            && let Some(factor) = picture::wheel_zoom(event, 1.15)
+                        {
                             this.set_zoom(this.zoom * factor, cx);
                         }
                     }))

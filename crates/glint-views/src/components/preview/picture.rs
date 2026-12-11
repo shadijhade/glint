@@ -321,8 +321,9 @@ impl PictureView {
 
     /// The wheel: up zooms in (a step of 1.2, rounded to two places).
     fn wheel(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
-        let up = event.delta.pixel_delta(px(16.)).y > px(0.);
-        let factor = if up { ZOOM_STEP } else { 1. / ZOOM_STEP };
+        let Some(factor) = wheel_zoom(event, ZOOM_STEP) else {
+            return;
+        };
         let next = ((self.zoom * factor) * 100.).round() / 100.;
         self.set_zoom(next, cx);
     }
@@ -537,6 +538,16 @@ pub fn fit(natural: (f32, f32), area: (f32, f32)) -> (f32, f32) {
     }
     let scale = (area.0 / w).min(area.1 / h).min(1.);
     (w * scale, h * scale)
+}
+
+/// How a turn of the wheel zooms by `step`: in for up, out for down, and not at all for a scroll with no vertical
+/// part (a tilt wheel, or a touchpad moved sideways).
+pub(crate) fn wheel_zoom(event: &ScrollEvent, step: f32) -> Option<f32> {
+    match event.delta.pixel_delta(px(16.)).y.partial_cmp(&px(0.))? {
+        std::cmp::Ordering::Greater => Some(step),
+        std::cmp::Ordering::Less => Some(1. / step),
+        std::cmp::Ordering::Equal => None,
+    }
 }
 
 /// A canvas over the space a picture has that keeps `area` at that space's size, and asks the view `id` for a frame

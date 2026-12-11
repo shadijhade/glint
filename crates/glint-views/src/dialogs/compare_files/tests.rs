@@ -1203,6 +1203,49 @@ fn a_replaced_difference_picture_leaves_the_atlas(cx: &mut TestAppContext) {
     );
 }
 
+/// Zoomed in, a scroll with no vertical part (a tilt wheel, a touchpad moved sideways) zooms neither in nor out.
+#[gpui_kit::test]
+fn a_sideways_scroll_leaves_the_pictures_zoom_alone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let first_path = write_bmp("tilt-a.bmp", 8, 4, [10, 20, 30, 255]);
+    let other_path = write_bmp("tilt-b.bmp", 8, 4, [10, 20, 30, 255]);
+    let fake = Fake::with(&[]);
+    let dialog = open_fake(&mut visual, &fake, Side::new(&first_path), Side::new(&other_path));
+    let pane = dialog
+        .read_with(&visual, |d, _| d.pictures_pane().cloned())
+        .expect("the pictures view");
+    settle(&mut visual, "both pictures", |cx| {
+        pane.read_with(cx, |p, _| p.dimensions() == [Some((8, 4)); 2])
+    });
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.click("compare-zoom-in", cx);
+    });
+    assert_eq!(pane.read_with(&visual, |p, _| p.zoom), 1.25);
+    for sideways in [px(40.), px(-40.)] {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.scroll(
+                ("compare-picture", 0usize),
+                ScrollDelta::Pixels(point(sideways, px(0.))),
+                cx,
+            );
+        });
+        assert_eq!(pane.read_with(&visual, |p, _| p.zoom), 1.25);
+    }
+    // A turn of the wheel still zooms.
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.scroll(
+            ("compare-picture", 0usize),
+            ScrollDelta::Pixels(point(px(0.), px(-40.))),
+            cx,
+        );
+    });
+    assert!(pane.read_with(&visual, |p, _| p.zoom) < 1.25);
+}
+
 #[test]
 fn the_pixel_diff_picture_is_a_bmp_gpui_can_read() {
     let bmp = bmp_of(2, 1, &[1, 2, 3, 255, 4, 5, 6, 255]);

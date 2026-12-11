@@ -1274,6 +1274,30 @@ fn zoom_backdrop_and_windows_tools_work_on_a_picture(cx: &mut TestAppContext) {
     assert_eq!(env.fake.count("wallpaper"), 1);
 }
 
+/// A scroll with no vertical part (a tilt wheel, a touchpad moved sideways) zooms neither in nor out.
+#[gpui_kit::test]
+fn a_sideways_scroll_leaves_a_pictures_zoom_alone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    super::picture::force_inline(Some(2));
+    let mut env = setup(cx);
+    env.select("photo.bmp");
+    let picture = env.picture();
+    env.until("the picture decodes", |env| {
+        picture.read_with(&env.visual, |p, _| p.dimensions().is_some())
+    });
+    env.visual.update(TestWindowExt::render_frame);
+    env.visual.update(|window, cx| {
+        window.scroll("preview-picture", ScrollDelta::Pixels(point(px(0.), px(40.))), cx);
+    });
+    assert_eq!(picture.read_with(&env.visual, |p, _| p.zoom()), 1.2);
+    for sideways in [px(40.), px(-40.)] {
+        env.visual.update(|window, cx| {
+            window.scroll("preview-picture", ScrollDelta::Pixels(point(sideways, px(0.))), cx);
+        });
+        assert_eq!(picture.read_with(&env.visual, |p, _| p.zoom()), 1.2);
+    }
+}
+
 #[gpui_kit::test]
 fn copy_text_puts_the_text_on_the_clipboard(cx: &mut TestAppContext) {
     let _guard = testing::lock();
