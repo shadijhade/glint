@@ -147,6 +147,8 @@ pub(super) struct PicturesPane {
     drag: Option<(Point<Pixels>, Point<Pixels>)>,
     diff: Option<PixelDiff>,
     diff_generation: u64,
+    /// Difference pictures replaced since the last frame, which the next one lets go of the GPU's atlas.
+    retired: Vec<Arc<RenderImage>>,
     /// The space the pictures may take, measured while drawing (a frame later it is used).
     area: Rc<Cell<Size<Pixels>>>,
     focus: FocusHandle,
@@ -166,6 +168,7 @@ impl PicturesPane {
             drag: None,
             diff: None,
             diff_generation: 0,
+            retired: Vec::new(),
             area: Rc::new(Cell::new(Size::default())),
             focus,
         };
@@ -212,6 +215,12 @@ impl PicturesPane {
         self.diff.as_ref().map(|d| (d.changed, d.total))
     }
 
+    /// The difference picture, once worked out.
+    #[cfg(test)]
+    pub(super) fn diff_image(&self) -> Option<Arc<RenderImage>> {
+        self.diff.as_ref().map(|d| d.image.clone())
+    }
+
     /// Lets the pictures go of the GPU's atlas; call before the pane is dropped.
     pub(super) fn release(&mut self, window: &mut Window) {
         for picture in &mut self.pictures {
@@ -220,6 +229,7 @@ impl PicturesPane {
             }
         }
         release_images(window, self.diff.take().map(|diff| diff.image));
+        release_images(window, self.retired.drain(..));
     }
 
     /// Works the pixel difference out again in the background (when it is the mode shown).
@@ -245,7 +255,9 @@ impl PicturesPane {
                 .await;
             this.update(cx, |this, cx| {
                 if this.diff_generation == generation {
-                    this.diff = worked;
+                    // The picture replaced may have been drawn, so the next frame lets it go of the atlas.
+                    let replaced = std::mem::replace(&mut this.diff, worked);
+                    this.retired.extend(replaced.map(|diff| diff.image));
                     cx.notify();
                 }
             })
@@ -641,7 +653,8 @@ impl PicturesPane {
 }
 
 impl Render for PicturesPane {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        release_images(window, self.retired.drain(..));
         let t = theme::tokens(cx).clone();
         let toolbar = self.toolbar(&t, cx);
         // Measures the space, so the swipe knows how wide the whole picture is.

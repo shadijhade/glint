@@ -1153,6 +1153,56 @@ fn two_pictures_open_in_the_pictures_view_and_the_pixel_diff_counts_what_differs
     );
 }
 
+/// A difference picture worked out again (another mode and back, or another tolerance) lets the one it replaces go
+/// of the GPU's atlas.
+#[gpui_kit::test]
+fn a_replaced_difference_picture_leaves_the_atlas(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let first_path = write_bmp("atlas-a.bmp", 8, 4, [10, 20, 30, 255]);
+    let other_path = write_bmp("atlas-c.bmp", 8, 4, [200, 20, 30, 255]);
+    let fake = Fake::with(&[]);
+    let dialog = open_fake(&mut visual, &fake, Side::new(&first_path), Side::new(&other_path));
+    let pane = dialog
+        .read_with(&visual, |d, _| d.pictures_pane().cloned())
+        .expect("the pictures view");
+    settle(&mut visual, "both pictures", |cx| {
+        pane.read_with(cx, |p, _| p.dimensions() == [Some((8, 4)); 2])
+    });
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.click(("compare-picture-mode", 3usize), cx);
+    });
+    settle(&mut visual, "the diff", |cx| {
+        pane.read_with(cx, |p, _| p.difference().is_some())
+    });
+    visual.update(TestWindowExt::render_frame);
+    let first = pane
+        .read_with(&visual, |p, _| p.diff_image())
+        .expect("a difference picture");
+    assert!(
+        visual.update(|window, _| window.has_image_atlas_entry(&first)),
+        "drawn, it is in the atlas"
+    );
+    for n in [0usize, 3] {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.click(("compare-picture-mode", n), cx);
+        });
+        visual.run_until_parked();
+    }
+    settle(&mut visual, "the diff worked out again", |cx| {
+        pane.read_with(cx, |p, _| {
+            p.diff_image().is_some_and(|image| !Arc::ptr_eq(&image, &first))
+        })
+    });
+    visual.update(TestWindowExt::render_frame);
+    assert!(
+        !visual.update(|window, _| window.has_image_atlas_entry(&first)),
+        "the replaced picture is still in the atlas"
+    );
+}
+
 #[test]
 fn the_pixel_diff_picture_is_a_bmp_gpui_can_read() {
     let bmp = bmp_of(2, 1, &[1, 2, 3, 255, 4, 5, 6, 255]);
