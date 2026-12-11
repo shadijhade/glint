@@ -100,28 +100,59 @@ pub enum WorkerError {
     Ended,
 }
 
-/// A document's lines, read by a worker process of its own (kept for the next one), as Documents search
-/// reads them: the way to read a document without risking the app on a hostile one (the PDF preview's too).
+/// A document's lines, read by a worker process of its own (kept for the next one, not shared with a read under
+/// way), as Documents search reads them: the way to read a document without risking the app on a hostile one (the
+/// PDF preview's too).
 ///
 /// # Errors
 ///
 /// When the worker can't be started ([`WorkerError::Start`]), ends before answering ([`WorkerError::Ended`]), or
 /// can't read the document ([`WorkerError::Unread`]).
 pub fn read_isolated(path: &Path) -> Result<Lines, WorkerError> {
-    // One worker kept between calls, so that every read after the first skips starting a process.
-    static READER: Mutex<Option<Reader>> = Mutex::new(None);
-    let mut slot = READER.lock().unwrap_or_else(PoisonError::into_inner);
+    // One worker kept between calls, so that every read after the first skips starting a process. A read
+    // that finds it busy starts one of its own, so a long one doesn't delay another view's.
+    static READERS: Kept<Reader> = Kept::new();
+    let mut reader = READERS.take(Reader::start).map_err(WorkerError::Start)?;
     for _ in 0..2 {
-        if slot.is_none() {
-            *slot = Some(Reader::start().map_err(WorkerError::Start)?);
-        }
-        match slot.as_mut().map(|r| r.read(path, None)) {
+        match reader.read(path, None) {
             // It died on that one, or took too long: a new one for the next.
-            None | Some(Err(WorkerError::Ended)) => *slot = None,
-            Some(read) => return read,
+            Err(WorkerError::Ended) => reader = Reader::start().map_err(WorkerError::Start)?,
+            read => {
+                READERS.keep(reader);
+                return read;
+            }
         }
     }
     Err(WorkerError::Ended)
+}
+
+/// At most one item kept between calls. A caller takes it, or starts its own rather than wait for it.
+struct Kept<T>(Mutex<Option<T>>);
+
+impl<T> Kept<T> {
+    const fn new() -> Self {
+        Kept(Mutex::new(None))
+    }
+
+    /// The kept item, or one `start` makes when none is kept.
+    ///
+    /// # Errors
+    ///
+    /// When nothing is kept and `start` fails.
+    fn take(&self, start: impl FnOnce() -> io::Result<T>) -> io::Result<T> {
+        if let Some(item) = self.0.lock().unwrap_or_else(PoisonError::into_inner).take() {
+            return Ok(item);
+        }
+        start()
+    }
+
+    /// Keeps `item` for the next caller, unless another was kept meanwhile: one is enough.
+    fn keep(&self, item: T) {
+        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if kept.is_none() {
+            *kept = Some(item);
+        }
+    }
 }
 
 /// A worker process and its pipes; dropping it (its job) ends it.
@@ -221,6 +252,31 @@ impl Drop for Reader {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A kept worker is reused; one that is taken is replaced rather than waited for; and only one is kept.
+    #[test]
+    fn a_kept_item_is_reused_and_a_taken_one_is_started_again() {
+        let pool: Kept<u32> = Kept::new();
+        let starts = std::cell::Cell::new(0);
+        let start = || {
+            starts.set(starts.get() + 1);
+            Ok(7)
+        };
+        assert_eq!(pool.take(start).unwrap(), 7, "nothing kept: started");
+        assert_eq!(starts.get(), 1);
+        pool.keep(9);
+        assert_eq!(pool.take(start).unwrap(), 9, "the kept one is reused");
+        assert_eq!(starts.get(), 1);
+        // The kept one is out (a read under way): another caller starts its own instead of waiting.
+        assert_eq!(pool.take(start).unwrap(), 7);
+        assert_eq!(starts.get(), 2);
+        // Two kept at once is one too many: the second is dropped.
+        pool.keep(1);
+        pool.keep(2);
+        assert_eq!(pool.take(start).unwrap(), 1);
+        // A start that fails is passed on.
+        assert!(Kept::<u32>::new().take(|| Err(io::Error::other("no worker"))).is_err());
+    }
 
     /// The worker is a process of its own: it says why a document can't be read in the language it is asked in,
     /// which is the interface's when the question is made.
