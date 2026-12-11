@@ -322,6 +322,7 @@ fn run() -> i32 {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
+    use proptest::prelude::*;
     use std::cell::Cell;
     use std::path::{Path, PathBuf};
 
@@ -473,5 +474,50 @@ pub(super) mod tests {
             read_frame(&mut [SAY, 2, 0, 0, 0, b'{', b'}'].as_slice()).is_err(),
             "nothing it says"
         );
+    }
+
+    /// A frame as a worker that went wrong might send it: of any kind, saying any length, with bytes that may be
+    /// fewer or more, and a body that may be one of the worker's messages.
+    fn any_frame() -> impl Strategy<Value = Vec<u8>> {
+        let said = prop::sample::select(&[r#"{"Through":5}"#, r#"{"Begin":0}"#, r#"{"Done":null}"#, "{}", "["][..]);
+        let body = prop_oneof![
+            prop::collection::vec(any::<u8>(), 0..48),
+            said.prop_map(|text| text.as_bytes().to_vec()),
+        ];
+        let len = prop_oneof![0u32..64, any::<u32>()];
+        (
+            prop_oneof![prop::sample::select(&[DATA, SAY][..]), any::<u8>()],
+            len,
+            body,
+        )
+            .prop_map(|(kind, len, body)| {
+                let mut frame = vec![kind];
+                frame.extend(len.to_le_bytes());
+                frame.extend(body);
+                frame
+            })
+    }
+
+    proptest! {
+        #[test]
+        fn frames_of_any_bytes_are_read_or_refused(frames in prop::collection::vec(any_frame(), 0..6)) {
+            let bytes = frames.concat();
+            let mut from = bytes.as_slice();
+            // Each frame read takes at least its kind and length, so this ends.
+            while read_frame(&mut from).is_ok() {}
+        }
+
+        #[test]
+        fn a_data_frame_gives_back_its_bytes(bytes in prop::collection::vec(any::<u8>(), 0..300)) {
+            let mut out = Vec::new();
+            data(&mut out, &bytes).unwrap();
+            let back = read_frame(&mut out.as_slice());
+            if bytes.is_empty() {
+                // No bytes go in no frame.
+                prop_assert!(back.is_err());
+            } else {
+                prop_assert!(matches!(back, Ok(Frame::Data(ref back)) if *back == bytes));
+            }
+        }
     }
 }

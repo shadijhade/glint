@@ -67,7 +67,7 @@ fn compressed(data: &[u8], codec: Codec) -> Vec<u8> {
 }
 
 /// A fresh folder for one test, deleted when it ends (and with the last one, what the tests extracted).
-fn scratch(name: &str) -> extract::testing::Scratch {
+pub(super) fn scratch(name: &str) -> extract::testing::Scratch {
     extract::testing::Scratch::new(name)
 }
 
@@ -2004,7 +2004,7 @@ fn reads_solid_7z_blocks_once_for_thumbnails() {
 }
 
 /// One archive of each kind Glint reads, for tests that damage them.
-fn sample_archives(dir: &Path) -> Vec<Vec<u8>> {
+pub(super) fn sample_archives(dir: &Path) -> Vec<Vec<u8>> {
     let mut archives = Vec::new();
     for name in ["real.7z", "real.zip", "encrypted.7z", "aes.zip"] {
         archives.push(fs::read(fixture(name, dir)).unwrap());
@@ -2077,21 +2077,38 @@ fn sample_archives(dir: &Path) -> Vec<Vec<u8>> {
     archives
 }
 
+/// The extension an archive of these bytes is saved with, by its first bytes, as Glint itself tells them apart.
+pub(super) fn ext_of(archive: &[u8]) -> String {
+    match Format::detect(archive) {
+        Some(Format::SevenZ) => "7z".to_string(),
+        Some(Format::Cab) => "cab".to_string(),
+        Some(Format::Rar) => "rar".to_string(),
+        Some(Format::Tar(_)) => "tar".to_string(),
+        Some(Format::Single(codec)) => format!("tar.{}", codec.ext()),
+        _ if archive.starts_with(b"\xD0\xCF\x11\xE0") => "msi".to_string(),
+        _ => "zip".to_string(),
+    }
+}
+
+/// Lists the archive at `path` and copies out each thing at its top, as the window would: an error at worst, never
+/// a panic. What was copied out is deleted.
+pub(super) fn list_and_copy_out(path: &Path) {
+    let p = text(path);
+    if let Some(Ok(listed)) = list(&p, Instant::now()) {
+        for (name, ..) in decode(&listed).items {
+            if let Ok(staged) = stage_all(&[format!("{p}\\{name}")]) {
+                extract::remove_tree(Path::new(&staged.folder));
+            }
+        }
+    }
+}
+
 #[test]
 fn never_falls_over_on_damaged_archives() {
     let dir = scratch("damaged");
     let archives = sample_archives(&dir);
     for (n, original) in archives.iter().enumerate() {
-        // By its first bytes, as Glint itself tells them apart.
-        let ext = match Format::detect(original) {
-            Some(Format::SevenZ) => "7z".to_string(),
-            Some(Format::Cab) => "cab".to_string(),
-            Some(Format::Rar) => "rar".to_string(),
-            Some(Format::Tar(_)) => "tar".to_string(),
-            Some(Format::Single(codec)) => format!("tar.{}", codec.ext()),
-            _ if original.starts_with(b"\xD0\xCF\x11\xE0") => "msi".to_string(),
-            _ => "zip".to_string(),
-        };
+        let ext = ext_of(original);
         // Every byte flipped in turn, and every length cut off: an error at worst, never a panic.
         let step = (original.len() / 120).max(1);
         for at in (0..original.len()).step_by(step) {
@@ -2105,14 +2122,7 @@ fn never_falls_over_on_damaged_archives() {
             ] {
                 let path = dir.join(format!("d{n}-{at}-{}.{ext}", damaged.len()));
                 fs::write(&path, &damaged).unwrap();
-                let p = text(&path);
-                if let Some(Ok(listed)) = list(&p, Instant::now()) {
-                    for (name, ..) in decode(&listed).items {
-                        if let Ok(staged) = stage_all(&[format!("{p}\\{name}")]) {
-                            extract::remove_tree(Path::new(&staged.folder));
-                        }
-                    }
-                }
+                list_and_copy_out(&path);
                 let _ = fs::remove_file(&path);
             }
         }

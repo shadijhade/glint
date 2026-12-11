@@ -693,6 +693,7 @@ fn block_entries_here<R: Read + Seek>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
 
     #[test]
     fn reads_7z_numbers() {
@@ -740,5 +741,43 @@ mod tests {
         }
         // A count bigger than what's left can't be.
         assert!(encoded_header_info(&[0x07, 0x0B, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F]).is_none());
+    }
+
+    /// Bytes as a 7z header has them: its property ids, small numbers, the first bytes of long ones, AES's and LZMA's
+    /// method ids, and anything.
+    fn any_header_bytes() -> impl Strategy<Value = Vec<u8>> {
+        const PIECES: &[u8] = &[
+            0x00, 0x01, 0x02, 0x04, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x17, 0x23, 0x24, 0x5D, 0x80, 0xC0, 0xFF,
+        ];
+        let byte = prop_oneof![3 => prop::sample::select(PIECES), 1 => any::<u8>()];
+        prop::collection::vec(byte, 0..200)
+    }
+
+    proptest! {
+        #[test]
+        fn an_encoded_header_of_any_bytes_is_read_or_refused(bytes in any_header_bytes()) {
+            let _ = encoded_header_info(&bytes);
+        }
+
+        #[test]
+        fn a_start_header_saying_anything_is_checked_or_refused(
+            offset in prop_oneof![0u64..64, any::<u64>()],
+            size in prop_oneof![0u64..300, any::<u64>()],
+            next in any_header_bytes(),
+            encoded: bool,
+            password: bool,
+        ) {
+            let mut bytes = b"7z\xBC\xAF\x27\x1C\x00\x04".to_vec();
+            // The start header's CRC, which sevenz-rust2 checks, not this.
+            bytes.extend([0; 4]);
+            bytes.extend(offset.to_le_bytes());
+            bytes.extend(size.to_le_bytes());
+            bytes.extend([0; 4]);
+            if encoded {
+                bytes.push(0x17);
+            }
+            bytes.extend(next);
+            let _ = check_7z_header(&mut io::Cursor::new(bytes), password);
+        }
     }
 }
