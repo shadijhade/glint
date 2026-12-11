@@ -180,7 +180,7 @@ impl CopyEngine {
         // SAFETY: a method of the engine, without arguments.
         let completed = match unsafe { self.engine.PerformOperations() } {
             // SAFETY: a method of the engine, without arguments.
-            Ok(()) => !unsafe { self.engine.GetAnyOperationsAborted() }.is_ok_and(BOOL::as_bool),
+            Ok(()) => finished(unsafe { self.engine.GetAnyOperationsAborted() }),
             Err(error) if cancelled(error.code()) => false,
             Err(error) => return Err(error).named("IFileOperation::PerformOperations"),
         };
@@ -197,6 +197,12 @@ impl Drop for CopyEngine {
         // SAFETY: a method of the engine, with the number it gave for the sink.
         let _ = unsafe { self.engine.Unadvise(self.cookie) };
     }
+}
+
+/// Whether a batch that `PerformOperations` accepted finished: it did unless the person aborted it. A failed question
+/// about that counts as unfinished, as the batch may have stopped partway.
+fn finished(aborted: windows::core::Result<BOOL>) -> bool {
+    aborted.is_ok_and(|aborted| !aborted.as_bool())
 }
 
 /// Whether `code` is how the engine says the person cancelled: in a question it asked (`ERROR_CANCELLED`), or in its
@@ -222,6 +228,13 @@ mod tests {
         let flags = Flags::ALLOW_UNDO | Flags::RECYCLE_ON_DELETE | Flags::NONE;
         assert_eq!(flags.0, FOF_ALLOWUNDO | FOFX_RECYCLEONDELETE);
         assert_eq!(Flags::default(), Flags::NONE);
+    }
+
+    #[test]
+    fn a_failed_abort_check_is_not_a_finished_batch() {
+        assert!(finished(Ok(BOOL(0))), "nothing aborted it");
+        assert!(!finished(Ok(BOOL(1))), "the person aborted it");
+        assert!(!finished(Err(E_FAIL.into())), "the check failed, so it may have");
     }
 
     #[test]
