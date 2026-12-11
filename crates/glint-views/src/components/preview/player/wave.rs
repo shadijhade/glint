@@ -107,6 +107,9 @@ pub enum WaveError {
     /// Windows decoded the sound to samples of a size the waveform doesn't read.
     #[error("Windows decoded the sound to {0}-bit samples, which the waveform doesn't read")]
     SampleSize(usize),
+    /// Windows' decoding of the sound failed before its end.
+    #[error("Windows stopped decoding the sound before its end")]
+    Stopped,
     /// The file gave no samples to draw.
     #[error("the file gave no samples to draw")]
     NoSamples,
@@ -157,20 +160,41 @@ fn decode(path: &Path) -> Result<Vec<f32>, WaveError> {
     if ![8, 16, 24, 32].contains(&bits) {
         return Err(WaveError::SampleSize(bits));
     }
+    fold(channels, bits, |take| {
+        let (flags, sample) = reader.read_sample(stream)?;
+        if let Some(sample) = sample {
+            sample.read_bytes(|bytes| take(bytes))?;
+        }
+        Ok(flags)
+    })
+}
+
+/// The waveform of the sound `read` gives, `bits` bits a sample, until it says the sound has ended. Each call of
+/// `read` hands the bytes of a sample, when there is one, to the function it is given, and returns the source
+/// reader's flags.
+///
+/// # Errors
+///
+/// When `read` fails, the flags say decoding failed ([`WaveError::Stopped`]), or there were no samples.
+fn fold(
+    channels: usize,
+    bits: usize,
+    mut read: impl FnMut(&mut dyn FnMut(&[u8])) -> Result<u32, CallError>,
+) -> Result<Vec<f32>, WaveError> {
     let width = bits / 8;
     let mut peaks = Peaks::new(channels);
     let mut counter = 0usize;
     loop {
-        let (flags, sample) = reader.read_sample(stream)?;
-        if let Some(sample) = sample {
-            sample.read_bytes(|bytes| {
-                for one in bytes.chunks_exact(width) {
-                    peaks.sample(counter % channels, level(one, bits));
-                    counter += 1;
-                }
-            })?;
+        let flags = read(&mut |bytes| {
+            for one in bytes.chunks_exact(width) {
+                peaks.sample(counter % peaks.channels, level(one, bits));
+                counter += 1;
+            }
+        })?;
+        if flags & MF_SOURCE_READERF_ERROR.0.cast_unsigned() != 0 {
+            return Err(WaveError::Stopped);
         }
-        if flags & (MF_SOURCE_READERF_ENDOFSTREAM.0 as u32) != 0 || flags & (MF_SOURCE_READERF_ERROR.0 as u32) != 0 {
+        if flags & MF_SOURCE_READERF_ENDOFSTREAM.0.cast_unsigned() != 0 {
             break;
         }
     }
@@ -310,6 +334,37 @@ mod tests {
         assert_eq!(bars.len(), BARS);
         assert!(bars.iter().all(|v| (0. ..=1.).contains(v)));
         assert_eq!(bars.iter().copied().fold(0., f32::max), 1.);
+    }
+
+    /// What a read does with a sample: hands its bytes to the function it is given.
+    type Take<'a> = &'a mut dyn FnMut(&[u8]);
+
+    /// A fake source reader's reads: each one's flags, and the 16-bit levels of its sample when it has one.
+    fn reads(script: Vec<(u32, Option<Vec<i16>>)>) -> impl FnMut(Take<'_>) -> Result<u32, CallError> {
+        let mut script = script.into_iter();
+        move |take| {
+            let (flags, sample) = script.next().expect("no read after the sound has ended");
+            if let Some(levels) = sample {
+                take(&levels.iter().flat_map(|level| level.to_le_bytes()).collect::<Vec<u8>>());
+            }
+            Ok(flags)
+        }
+    }
+
+    #[test]
+    fn decoding_that_fails_partway_is_an_error_not_a_shorter_waveform() {
+        let (error, end) = (
+            MF_SOURCE_READERF_ERROR.0.cast_unsigned(),
+            MF_SOURCE_READERF_ENDOFSTREAM.0.cast_unsigned(),
+        );
+        let loud = || Some(vec![i16::MAX; 2 * BLOCK]);
+        let whole = fold(1, 16, reads(vec![(0, loud()), (end, loud())]));
+        assert!(whole.is_ok_and(|bars| bars.len() == BARS));
+        // The first part decoded, then decoding failed: not that part stretched over all the bars.
+        let stopped = fold(1, 16, reads(vec![(0, loud()), (error, None)]));
+        assert!(matches!(stopped, Err(WaveError::Stopped)), "{stopped:?}");
+        let with_a_sample = fold(1, 16, reads(vec![(error, loud())]));
+        assert!(matches!(with_a_sample, Err(WaveError::Stopped)), "{with_a_sample:?}");
     }
 
     /// A file that isn't there has no waveform, and the error names the call that failed.
