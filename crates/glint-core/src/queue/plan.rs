@@ -75,6 +75,10 @@ pub(super) fn plan(
 pub(super) fn move_within_drive(job: &Job, sources: Vec<String>, dest: &Path) -> (Vec<String>, Vec<Uncarried>) {
     let (mut left, mut uncarried) = (Vec::new(), Vec::new());
     for source in sources {
+        if !job.hold() {
+            left.push(source);
+            continue;
+        }
         let Some(name) = Path::new(&source).file_name() else {
             continue;
         };

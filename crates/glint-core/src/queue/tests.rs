@@ -581,3 +581,22 @@ fn a_link_to_another_folder_is_left_out_in_the_interfaces_language() {
         "{failures:?}"
     );
 }
+
+/// A cancelled move renames nothing more: the items it didn't rename are left to copy.
+#[test]
+fn a_cancelled_move_leaves_the_rest() {
+    let dir = std::env::temp_dir().join(format!("glint-queue-cancel-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (from, to) = (dir.join("from"), dir.join("to"));
+    std::fs::create_dir_all(&from).unwrap();
+    std::fs::create_dir_all(&to).unwrap();
+    std::fs::write(from.join("a.txt"), "a").unwrap();
+    let text = |path: &Path| path.to_string_lossy().into_owned();
+    let job = quiet();
+    job.steer(|control| control.cancelled = true);
+    let (left, _) = plan::move_within_drive(&job, vec![text(&from.join("a.txt"))], &to);
+    let renamed = to.join("a.txt").exists();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(left.len(), 1, "the item is left to copy");
+    assert!(!renamed, "a cancelled move renamed the item anyway");
+}
