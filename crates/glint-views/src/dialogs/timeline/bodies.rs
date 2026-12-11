@@ -17,6 +17,11 @@ pub(super) fn newest_note(shown: usize, total: usize) -> SharedString {
     )
 }
 
+/// The line under the empty live list: what shows there, and that the toolbar's button asks again.
+pub(super) fn live_empty_hint() -> SharedString {
+    t!("Changes to files in folders open in Glint show here. Make some, then click Refresh.")
+}
+
 impl TimelineDialog {
     /// A centred message in a list's place.
     pub(super) fn message(
@@ -158,9 +163,7 @@ impl TimelineDialog {
                     .max_w(space(96.))
                     .text_size(theme::size::XS)
                     .text_color(t.muted_foreground)
-                    .child(t!(
-                        "Changes to files in folders open in Glint show here. Make some, then click Rescan."
-                    )),
+                    .child(live_empty_hint()),
             )
             .into_any_element()
         } else {

@@ -169,6 +169,13 @@ fn the_newest_note_counts_the_files_in_the_languages_forms() {
     assert!(said.contains(&two), "{said}");
 }
 
+/// The empty live tab names the button that is there: the toolbar's is Refresh, not Rescan.
+#[test]
+fn the_empty_live_hint_names_the_refresh_button() {
+    let _guard = testing::lock();
+    assert!(super::bodies::live_empty_hint().contains("Refresh"));
+}
+
 #[test]
 fn filters_match_names_and_paths_and_the_chosen_subfolder() {
     let r = report();
