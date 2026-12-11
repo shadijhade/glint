@@ -59,21 +59,21 @@ impl IndexedBeside {
     /// O(1) case-insensitive lookup, using a stack buffer for ASCII filenames to avoid heap allocations.
     #[must_use]
     pub fn line(&self, name: &str) -> Option<&Line> {
-        let idx = if name.is_ascii() && name.len() <= 256 {
-            let mut buf = [0u8; 256];
-            for (dst, &src) in buf.iter_mut().zip(name.as_bytes()) {
-                *dst = src.to_ascii_lowercase();
-            }
-            // ASCII bytes lowercased stay ASCII, so the check always passes.
-            match std::str::from_utf8(&buf[..name.len()]) {
-                Ok(lower) => self.index.get(lower).copied(),
-                Err(_) => self.index.get(&name.to_lowercase()).copied(),
-            }
-        } else {
-            self.index.get(&name.to_lowercase()).copied()
+        let mut buf = [0u8; 256];
+        let idx = match ascii_lowercase(name, &mut buf) {
+            Some(lower) => self.index.get(lower),
+            None => self.index.get(&name.to_lowercase()),
         };
-        idx.and_then(|i| self.beside.lines.get(i))
+        idx.and_then(|&i| self.beside.lines.get(i))
     }
+}
+
+/// `name` in lower case, written in `buf`; None when it isn't ASCII or doesn't fit.
+fn ascii_lowercase<'a>(name: &str, buf: &'a mut [u8]) -> Option<&'a str> {
+    let lower = buf.get_mut(..name.len()).filter(|_| name.is_ascii())?;
+    lower.copy_from_slice(name.as_bytes());
+    lower.make_ascii_lowercase();
+    std::str::from_utf8(lower).ok()
 }
 
 /// The folder's `.glint-marks` indexed for O(1) lookups; None when there is none.
@@ -712,6 +712,45 @@ mod tests {
         let seen = std::fs::metadata(dir.join(BESIDE_NAME)).unwrap().file_attributes();
         assert_ne!(seen & FILE_ATTRIBUTE_HIDDEN.0, 0);
         let _ = std::fs::remove_dir_all(&top);
+    }
+
+    #[test]
+    fn an_indexed_sidecar_finds_each_line_by_its_name_in_any_case_and_the_first_of_two_stands() {
+        // The first fills the stack buffer for an ASCII name, and the second is past it.
+        let (full, long) = (format!("{}.txt", "F".repeat(252)), format!("{}.txt", "N".repeat(300)));
+        let named = |name: &str, label: &str| Line {
+            name: name.into(),
+            marks: marks(label),
+            at: 1,
+            why: None,
+            rest: serde_json::Map::new(),
+        };
+        let indexed = IndexedBeside::from_beside(Beside {
+            version: 1,
+            lines: vec![
+                named("Photo.JPG", "short"),
+                named(&full, "full"),
+                named(&long, "long"),
+                named("Ärger.txt", "wide"),
+                named("photo.jpg", "second"),
+            ],
+            refused: 0,
+            unread: Vec::new(),
+            past_caps: false,
+        });
+        let label = |name: &str| indexed.line(name).and_then(|l| l.marks.label.clone());
+        for (name, want) in [
+            ("photo.jpg", Some("short")),
+            ("PHOTO.JPG", Some("short")),
+            (full.to_lowercase().as_str(), Some("full")),
+            (long.to_lowercase().as_str(), Some("long")),
+            ("äRGER.TXT", Some("wide")),
+            ("ärger.txt", Some("wide")),
+            ("photo.jpeg", None),
+            ("", None),
+        ] {
+            assert_eq!(label(name).as_deref(), want, "{name}");
+        }
     }
 
     /// Why a folder's marks couldn't be moved beside its items is said in the interface's language.
