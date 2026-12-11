@@ -220,6 +220,23 @@ fn forget_recycled(recycled: &Path) {
     }
 }
 
+/// The Recycle Bin records to forget after what an operation reported: a restored item's once it came back
+/// (`to` is some), and a purged item's only once its `$R` is gone. A skipped item is reported as done with no
+/// `to` too, and its record must stay, or the item can no longer be restored.
+fn records_to_forget<'a>(items: &'a [Done], restoring: bool, exists: &dyn Fn(&Path) -> bool) -> Vec<&'a Path> {
+    items
+        .iter()
+        .filter(|done| {
+            if restoring {
+                done.to.is_some()
+            } else {
+                !exists(&done.from)
+            }
+        })
+        .map(|done| done.from.as_path())
+        .collect()
+}
+
 /// The engine's flags for a delete. Windows always asks before it deletes for good. A recycle that doesn't ask, as in
 /// Explorer, still warns about an item that can't be recycled.
 fn delete_flags(how: Deleting, confirm: Confirmation) -> Flags {
@@ -333,14 +350,10 @@ fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
     let _ = raiser.join();
     let outcome = performed?;
     let items = asked.reported(outcome.done);
-    if restoring {
-        items
-            .iter()
-            .filter(|d| d.to.is_some())
-            .for_each(|d| forget_recycled(&d.from));
-    } else if purging {
-        for d in &items {
-            forget_recycled(&d.from);
+    if restoring || purging {
+        let exists = |path: &Path| std::fs::symlink_metadata(path).is_ok();
+        for record in records_to_forget(&items, restoring, &exists) {
+            forget_recycled(record);
         }
     }
     Ok(Performed {
@@ -381,6 +394,25 @@ mod tests {
             [Path::new(r"C:\PROGRA~1\Glint\"), Path::new(r"c:\temp\notes.txt")],
             "an item inside a folder asked for is left out"
         );
+    }
+
+    #[test]
+    fn a_skipped_item_keeps_its_recycle_bin_record() {
+        let item = |name: &str, to: Option<&str>| Done {
+            from: PathBuf::from(name),
+            to: to.map(PathBuf::from),
+        };
+        let back = item(r"C:\$Recycle.Bin\S-1\$Rback.txt", Some(r"C:\back.txt"));
+        let busy = item(r"C:\$Recycle.Bin\S-1\$Rbusy.txt", None);
+        let items = [back, busy];
+        let there = |_: &Path| true;
+        // A restore forgets the record of what came back, not of what was skipped.
+        let restored = records_to_forget(&items, true, &there);
+        assert_eq!(restored, [Path::new(r"C:\$Recycle.Bin\S-1\$Rback.txt")]);
+        // A purge forgets a record only when its `$R` is gone: a skipped delete leaves it in place.
+        let exists = |path: &Path| path == Path::new(r"C:\$Recycle.Bin\S-1\$Rbusy.txt");
+        let purged = records_to_forget(&items, false, &exists);
+        assert_eq!(purged, [Path::new(r"C:\$Recycle.Bin\S-1\$Rback.txt")]);
     }
 
     #[test]
