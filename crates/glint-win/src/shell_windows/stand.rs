@@ -12,7 +12,7 @@ use crate::window::Hwnd;
 use std::cell::Cell;
 use std::ffi::c_void;
 use std::os::windows::ffi::OsStrExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{
     DISP_E_MEMBERNOTFOUND, DISP_E_UNKNOWNNAME, E_NOINTERFACE, E_NOTIMPL, E_OUTOFMEMORY, E_POINTER, HWND, LPARAM, RECT,
     SHANDLE_PTR, VARIANT_BOOL, VARIANT_FALSE, VARIANT_TRUE, WPARAM,
@@ -336,12 +336,11 @@ impl IWebBrowserApp_Impl for Stand_Impl {
     }
 
     fn FullName(&self) -> windows::core::Result<BSTR> {
-        let exe = std::env::current_exe().map_err(|_| windows::core::Error::from(E_NOTIMPL))?;
-        Ok(whole(&exe))
+        Ok(named(&exe()?).1)
     }
 
     fn Path(&self) -> windows::core::Result<BSTR> {
-        self.FullName()
+        Ok(named(&exe()?).0)
     }
 
     fn Visible(&self) -> windows::core::Result<VARIANT_BOOL> {
@@ -398,12 +397,36 @@ fn whole(path: &Path) -> BSTR {
     BSTR::from_wide(&path.as_os_str().encode_wide().collect::<Vec<_>>())
 }
 
+/// A program's folder, as `IWebBrowserApp::Path` gives it, and the program itself, as `FullName` does.
+fn named(exe: &Path) -> (BSTR, BSTR) {
+    (whole(exe.parent().unwrap_or(exe)), whole(exe))
+}
+
+/// The running program's path.
+///
+/// # Errors
+///
+/// When Windows can't give it, with Windows' own code.
+fn exe() -> windows::core::Result<PathBuf> {
+    exe_of(std::env::current_exe())
+}
+
+/// `found` as a COM result.
+///
+/// # Errors
+///
+/// When `found` is an error, as a COM error with the I/O error's Windows code.
+fn exe_of(found: std::io::Result<PathBuf>) -> windows::core::Result<PathBuf> {
+    found.map_err(windows::core::Error::from)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::whole;
+    use super::{exe_of, whole};
     use std::ffi::OsString;
     use std::fs;
     use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    use std::path::Path;
 
     #[test]
     fn a_program_in_a_folder_named_with_an_unpaired_surrogate_is_named_whole() {
@@ -415,5 +438,39 @@ mod tests {
         let units: Vec<u16> = exe.as_os_str().encode_wide().collect();
         assert_eq!(*whole(&exe), *units);
         let _ = fs::remove_dir_all(&top);
+    }
+
+    #[test]
+    fn a_stand_ins_path_is_its_folder_and_its_full_name_is_its_program() {
+        use super::{Kept, Stand};
+        use crate::com::OnThread;
+        use crate::window::Hwnd;
+        use std::cell::Cell;
+        use windows::Win32::UI::Shell::IWebBrowserApp;
+        use windows::core::ComObject;
+
+        crate::com::mta();
+        let stand = ComObject::new(Stand {
+            name: "Glint".into(),
+            kept: OnThread::new(Kept {
+                window: Hwnd::from_raw(0),
+                timers: Hwnd::from_raw(0),
+                id_list: crate::shell::IdList::from_path(Path::new(r"C:\")).expect("C: is there"),
+                told: Cell::new(false),
+            }),
+        });
+        let app: IWebBrowserApp = stand.cast().expect("the stand-in is a browser app");
+        let exe = std::env::current_exe().expect("the test has a path");
+        let folder = exe.parent().expect("a test program is in a folder");
+        // SAFETY: the stand-in is alive, and both calls read only its own state.
+        let (path, full) = unsafe { (app.Path().unwrap(), app.FullName().unwrap()) };
+        assert_eq!(*path, *whole(folder));
+        assert_eq!(*full, *whole(&exe));
+    }
+
+    #[test]
+    fn a_program_path_error_keeps_windows_code() {
+        let error = exe_of(Err(std::io::Error::from_raw_os_error(5))).unwrap_err();
+        assert_eq!(error.code(), windows::Win32::Foundation::E_ACCESSDENIED);
     }
 }

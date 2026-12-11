@@ -13,7 +13,7 @@ use crate::error::{CallError, Named};
 use crate::text::wide;
 use std::ffi::c_void;
 use std::path::Path;
-use std::sync::{LazyLock, Once};
+use std::sync::{Arc, LazyLock, OnceLock};
 use windows::Win32::Foundation::{E_POINTER, ERROR_MOD_NOT_FOUND};
 use windows::Win32::Media::MediaFoundation::{
     IMFAttributes, IMFByteStream, IMFDXGIDeviceManager, IMFMediaType, IMFSample, IMFSourceReader, MF_FILE_ACCESSMODE,
@@ -116,11 +116,26 @@ pub enum Startup {
     Lite,
 }
 
-/// One start of Media Foundation, which `MFShutdown` ends when this is dropped. Once the last start has ended, what
-/// Media Foundation made can't be used, so whatever was made under this start is dropped before it.
+/// One start of Media Foundation, which `MFShutdown` ends when the last handle to it is dropped. Once the last start
+/// has ended, what Media Foundation made can't be used, so whatever was made under this start is dropped before it.
+/// A handle clones, and objects that Media Foundation made hold one, so they can't outlive the platform.
+#[derive(Clone, Debug)]
+#[must_use = "Media Foundation stops again when the last handle is dropped"]
+pub struct Running(#[expect(dead_code, reason = "the handle is held for the start's Drop, not read")] Arc<Start>);
+
+/// The start that [`Running`] handles share: `MFShutdown` when the last one drops.
 #[derive(Debug)]
-#[must_use = "Media Foundation stops again when this is dropped"]
-pub struct Running(());
+struct Start(());
+
+impl Drop for Start {
+    fn drop(&mut self) {
+        // A start succeeded, so the functions were found.
+        if let Some(api) = API.as_ref() {
+            // SAFETY: `MFShutdown`, typed as mfapi.h declares it, takes nothing. It ends the start this value stands for.
+            let _ = unsafe { (api.shutdown)() };
+        }
+    }
+}
 
 /// Starts Media Foundation, as `MFStartup` does with `MF_VERSION`.
 ///
@@ -133,34 +148,33 @@ pub fn start(how: Startup) -> Result<Running, CallError> {
         Startup::Lite => MFSTARTUP_LITE,
     };
     let api = api("MFStartup")?;
-    // SAFETY: `MFStartup`, typed as mfapi.h declares it, takes both arguments by value. The `Running` returned ends
-    // this start once.
+    // SAFETY: `MFStartup`, typed as mfapi.h declares it, takes both arguments by value. The last handle returned
+    // ends this start.
     unsafe { (api.startup)(MF_VERSION, flags) }.ok().named("MFStartup")?;
-    Ok(Running(()))
+    Ok(Running(Arc::new(Start(()))))
 }
 
-impl Drop for Running {
-    fn drop(&mut self) {
-        // A start succeeded, so the functions were found.
-        if let Some(api) = API.as_ref() {
-            // SAFETY: `MFShutdown`, typed as mfapi.h declares it, takes nothing. It ends the start this value stands for.
-            let _ = unsafe { (api.shutdown)() };
-        }
+/// The start kept for the rest of the run, made the first time something needs it. Every object that Glint wraps
+/// holds a handle to it, so none can outlive Media Foundation.
+///
+/// # Errors
+///
+/// When Media Foundation can't be loaded, or it fails to start.
+fn kept() -> Result<Running, CallError> {
+    // Process-wide, as Media Foundation's starts are: the handles outlive every caller's own start.
+    static KEPT: OnceLock<Running> = OnceLock::new();
+    if let Some(running) = KEPT.get() {
+        return Ok(running.clone());
     }
+    let running = start(Startup::Full)?;
+    Ok(KEPT.get_or_init(|| running).clone())
 }
 
 /// Starts Media Foundation once for the rest of the run, the first time something needs it. Every user still pairs
 /// its own start with a stop. With this start held those are counts, not a start and a stop of the platform's work
 /// queues each time (a scrubbed video tile, a video's frame, one after another).
 pub fn keep_started() {
-    // Process-wide, as Media Foundation's starts are.
-    static KEPT: Once = Once::new();
-    KEPT.call_once(|| {
-        if let Ok(running) = start(Startup::Full) {
-            // Never ended. The process's end tears the platform down.
-            std::mem::forget(running);
-        }
-    });
+    let _ = kept();
 }
 
 /// A new attribute store, with room for `initial_size` attributes to begin with.
@@ -286,10 +300,14 @@ pub fn u64_of(attributes: &IMFAttributes, key: &GUID) -> Result<u64, CallError> 
     unsafe { attributes.GetUINT64(key) }.named("IMFAttributes::GetUINT64")
 }
 
-/// A source reader, which reads a file's streams and decodes them. Made and dropped while Media Foundation is
-/// started.
+/// A source reader, which reads a file's streams and decodes them. It holds a Media Foundation start as long as
+/// it lives, so it can't outlive the platform.
 #[derive(Debug)]
-pub struct SourceReader(IMFSourceReader);
+pub struct SourceReader {
+    reader: IMFSourceReader,
+    /// The start kept for the rest of the run.
+    running: Running,
+}
 
 impl SourceReader {
     /// A reader for the file at `path`, set up by `attributes` when given. The path is passed as it is.
@@ -298,7 +316,8 @@ impl SourceReader {
     ///
     /// When Media Foundation can't be loaded, or it can't open the file.
     pub fn open(path: &Path, attributes: Option<&IMFAttributes>) -> Result<Self, CallError> {
-        create_source_reader_from_url(path, attributes).map(Self)
+        let running = kept()?;
+        create_source_reader_from_url(path, attributes).map(|reader| Self { reader, running })
     }
 
     /// Selects `stream`, or deselects it. `MF_SOURCE_READER_ALL_STREAMS` stands for every stream.
@@ -308,7 +327,7 @@ impl SourceReader {
     /// When the file has no such stream.
     pub fn select(&self, stream: u32, selected: bool) -> Result<(), CallError> {
         // SAFETY: the reader is live, and both arguments go by value.
-        unsafe { self.0.SetStreamSelection(stream, selected) }.named("IMFSourceReader::SetStreamSelection")
+        unsafe { self.reader.SetStreamSelection(stream, selected) }.named("IMFSourceReader::SetStreamSelection")
     }
 
     /// Asks the reader to decode `stream` to `kind`.
@@ -318,7 +337,7 @@ impl SourceReader {
     /// When the reader has no decoder or converter that gives `kind`.
     pub fn set_media_type(&self, stream: u32, kind: &IMFMediaType) -> Result<(), CallError> {
         // SAFETY: the reader and `kind` are live, and the reserved pointer is null.
-        unsafe { self.0.SetCurrentMediaType(stream, None, kind) }.named("IMFSourceReader::SetCurrentMediaType")
+        unsafe { self.reader.SetCurrentMediaType(stream, None, kind) }.named("IMFSourceReader::SetCurrentMediaType")
     }
 
     /// What the reader decodes `stream` to.
@@ -328,7 +347,7 @@ impl SourceReader {
     /// When the file has no such stream.
     pub fn media_type(&self, stream: u32) -> Result<IMFMediaType, CallError> {
         // SAFETY: the reader is live.
-        unsafe { self.0.GetCurrentMediaType(stream) }.named("IMFSourceReader::GetCurrentMediaType")
+        unsafe { self.reader.GetCurrentMediaType(stream) }.named("IMFSourceReader::GetCurrentMediaType")
     }
 
     /// How long the file plays, in 100-nanosecond units, when it says.
@@ -336,7 +355,7 @@ impl SourceReader {
     pub fn duration(&self) -> Option<u64> {
         // SAFETY: the reader is live, and the key is a reference.
         let value = unsafe {
-            self.0
+            self.reader
                 .GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE.0.cast_unsigned(), &MF_PD_DURATION)
         }
         .ok()?;
@@ -350,7 +369,7 @@ impl SourceReader {
     /// When the file can't be moved in.
     pub fn set_position(&self, at: i64) -> Result<(), CallError> {
         // SAFETY: the reader is live, and the format and the position are references to values that outlive the call.
-        unsafe { self.0.SetCurrentPosition(&GUID::zeroed(), &PROPVARIANT::from(at)) }
+        unsafe { self.reader.SetCurrentPosition(&GUID::zeroed(), &PROPVARIANT::from(at)) }
             .named("IMFSourceReader::SetCurrentPosition")
     }
 
@@ -363,17 +382,27 @@ impl SourceReader {
         let (mut flags, mut sample) = (0u32, None);
         // SAFETY: the reader is live, and the two out pointers are to locals.
         unsafe {
-            self.0
+            self.reader
                 .ReadSample(stream, 0, None, Some(&raw mut flags), None, Some(&raw mut sample))
         }
         .named("IMFSourceReader::ReadSample")?;
-        Ok((flags, sample.map(Sample)))
+        Ok((
+            flags,
+            sample.map(|sample| Sample {
+                sample,
+                _running: self.running.clone(),
+            }),
+        ))
     }
 }
 
-/// A sample that a [`SourceReader`] read.
+/// A sample that a [`SourceReader`] read. It holds a Media Foundation start as long as it lives.
 #[derive(Debug)]
-pub struct Sample(IMFSample);
+pub struct Sample {
+    sample: IMFSample,
+    /// The start kept for the rest of the run.
+    _running: Running,
+}
 
 impl Sample {
     /// Calls `read` with the sample's bytes, joined into one buffer and locked for the call.
@@ -383,7 +412,8 @@ impl Sample {
     /// When the buffers can't be joined or locked.
     pub fn read_bytes<R>(&self, read: impl FnOnce(&[u8]) -> R) -> Result<R, CallError> {
         // SAFETY: the sample is live.
-        let buffer = unsafe { self.0.ConvertToContiguousBuffer() }.named("IMFSample::ConvertToContiguousBuffer")?;
+        let buffer =
+            unsafe { self.sample.ConvertToContiguousBuffer() }.named("IMFSample::ConvertToContiguousBuffer")?;
         let (mut data, mut len) = (std::ptr::null_mut(), 0u32);
         // SAFETY: the buffer is live, and the two out pointers are to locals.
         unsafe { buffer.Lock(&raw mut data, None, Some(&raw mut len)) }.named("IMFMediaBuffer::Lock")?;
@@ -396,7 +426,7 @@ impl Sample {
         };
         let result = read(bytes);
         // SAFETY: the buffer is the one locked above.
-        let _ = unsafe { buffer.Unlock() };
+        unsafe { buffer.Unlock() }.named("IMFMediaBuffer::Unlock")?;
         Ok(result)
     }
 }
@@ -428,14 +458,10 @@ mod tests {
         drop(running);
     }
 
-    #[test]
-    fn a_wav_of_windows_reads_as_pcm_samples() {
-        use windows::Win32::Media::MediaFoundation::{
-            MF_MT_SUBTYPE, MF_SOURCE_READER_FIRST_AUDIO_STREAM, MF_SOURCE_READERF_ENDOFSTREAM, MFAudioFormat_PCM,
-            MFMediaType_Audio,
-        };
+    /// A WAV file Windows ships, if this Windows has one.
+    fn windows_wav() -> Option<std::path::PathBuf> {
         let windows = std::env::var_os("SystemRoot").expect("SystemRoot is set");
-        let Some(wav) = std::fs::read_dir(Path::new(&windows).join("Media"))
+        std::fs::read_dir(Path::new(&windows).join("Media"))
             .ok()
             .and_then(|dir| {
                 dir.flatten().map(|entry| entry.path()).find(|path| {
@@ -443,7 +469,15 @@ mod tests {
                         .is_some_and(|extension| extension.eq_ignore_ascii_case("wav"))
                 })
             })
-        else {
+    }
+
+    #[test]
+    fn a_wav_of_windows_reads_as_pcm_samples() {
+        use windows::Win32::Media::MediaFoundation::{
+            MF_MT_SUBTYPE, MF_SOURCE_READER_FIRST_AUDIO_STREAM, MF_SOURCE_READERF_ENDOFSTREAM, MFAudioFormat_PCM,
+            MFMediaType_Audio,
+        };
+        let Some(wav) = windows_wav() else {
             eprintln!("no WAV in Windows' Media folder: skipped");
             return;
         };
@@ -475,5 +509,29 @@ mod tests {
         );
         drop((current, kind, reader));
         drop(running);
+    }
+
+    #[test]
+    fn a_reader_and_its_sample_outlive_the_start_that_made_them() {
+        use windows::Win32::Media::MediaFoundation::MF_SOURCE_READER_FIRST_AUDIO_STREAM;
+        let Some(wav) = windows_wav() else {
+            eprintln!("no WAV in Windows' Media folder: skipped");
+            return;
+        };
+        let running = start(Startup::Lite).unwrap();
+        let reader = SourceReader::open(&wav, None).unwrap();
+        let stream = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0.cast_unsigned();
+        let sample = reader
+            .read_sample(stream)
+            .unwrap()
+            .1
+            .expect("the first read of a WAV gives a sample");
+        drop(running);
+        // The reader and the sample hold the start kept for the run, so Media Foundation is still up for them.
+        assert!(reader.media_type(stream).is_ok(), "the reader still reads");
+        assert!(
+            sample.read_bytes(<[u8]>::len).is_ok(),
+            "the sample's bytes are still there"
+        );
     }
 }
