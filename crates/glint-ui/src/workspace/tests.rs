@@ -2008,3 +2008,21 @@ fn properties_at_a_place_with_nothing_selected_asks_for_nothing(cx: &mut TestApp
     settle(&mut visual);
     assert_eq!(said(&mut visual), 0, "a place is no path to show the properties of");
 }
+
+#[gpui_kit::test]
+fn the_second_panes_views_are_let_go_when_dual_view_closes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
+    settle(&mut visual);
+    assert!(
+        workspace.read_with(&visual, |workspace, _| workspace.panes[1].is_some()),
+        "dual view made the second pane"
+    );
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
+    settle(&mut visual);
+    assert!(
+        workspace.read_with(&visual, |workspace, _| workspace.panes[1].is_none()),
+        "closing dual view let the second pane go"
+    );
+}

@@ -453,6 +453,12 @@ impl Workspace {
     fn follow_panes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if explorer::explorer(cx).read(cx).shown_panes().len() > 1 {
             self.ensure_pane(1, window, cx);
+        } else if self.panes[1].take().is_some() {
+            // Dual view closed: the second pane's views are let go as they are at start, with what they
+            // observed (each of them follows the explorer). Its spotter holds them until it is replaced.
+            stage::set_spotter(cx, 1, Rc::new(|_, _, _| None));
+            self.shown[1] = None;
+            cx.notify();
         }
         let active = explorer::explorer(cx).read(cx).active_pane().min(1);
         for pane in 0..2 {
