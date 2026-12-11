@@ -1464,6 +1464,38 @@ fn the_basket_pill_is_in_the_island_only_while_the_basket_holds_something(cx: &m
     assert!(!rig.present("Basket 2 · 129 B"), "the pill goes with the last item");
 }
 
+/// The prune a right-click on the basket starts can take longer than a press lasts: the menu it opens is still
+/// the one that press asked for, and a press that closed it must not open it again.
+#[gpui_kit::test]
+fn a_slow_basket_prune_does_not_reopen_the_menu_the_press_closed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, 1400.);
+    rig.go("C:\\Work");
+    rig.act(|e, cx| e.add_to_basket(vec!["C:\\Work\\notes.txt".into()], cx));
+    let press = rig.cx.update(|_, cx| cx.background_executor().now());
+    // The prune ends two seconds after the press, well past the moment a press counts as the same one.
+    rig.cx.executor().advance_clock(SAME_PRESS + Duration::from_millis(50));
+    rig.bar.update_in(&mut rig.cx, |bar, window, cx| {
+        let items = bar.explorer.read(cx).basket().to_vec();
+        let nodes = menus::basket_menu(&items, &bar.facts);
+        bar.dismissed = Some(("basket", press));
+        bar.open_menu_at("basket", nodes, "Basket".into(), press, window, cx);
+    });
+    assert!(
+        !rig.bar.read_with(&rig.cx, |bar, _| bar.menu_open()),
+        "the press that closed it opened it again"
+    );
+    // A press after it is a new one, and opens the menu.
+    rig.bar.update_in(&mut rig.cx, |bar, window, cx| {
+        let items = bar.explorer.read(cx).basket().to_vec();
+        let nodes = menus::basket_menu(&items, &bar.facts);
+        bar.dismissed = Some(("basket", press));
+        let later = press + SAME_PRESS + Duration::from_millis(50);
+        bar.open_menu_at("basket", nodes, "Basket".into(), later, window, cx);
+    });
+    assert!(rig.bar.read_with(&rig.cx, |bar, _| bar.menu_open()));
+}
+
 #[test]
 fn the_baskets_menu_offers_the_four_jobs_lists_what_is_in_it_and_can_be_emptied() {
     let _guard = testing::lock();

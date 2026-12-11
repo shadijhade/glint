@@ -434,10 +434,27 @@ impl CommandBar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let pressed = cx.background_executor().now();
+        self.open_menu_at(by, nodes, label, pressed, window, cx);
+    }
+
+    /// [`open_menu`] for a press at `pressed`: the moment the person pressed, not the moment the menu can open
+    /// (the basket prunes first), so that a slow one doesn't turn the same press into a new one.
+    fn open_menu_at(
+        &mut self,
+        by: &'static str,
+        nodes: Vec<Node>,
+        label: SharedString,
+        pressed: Instant,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // The press that closed this button's menu is this click's own: it closes the menu, not opens it again.
-        if self.dismissed.take().is_some_and(|(button, at)| {
-            button == by && cx.background_executor().now().saturating_duration_since(at) < SAME_PRESS
-        }) {
+        if self
+            .dismissed
+            .take()
+            .is_some_and(|(button, at)| button == by && pressed.saturating_duration_since(at) < SAME_PRESS)
+        {
             return;
         }
         let nodes = visible_items(nodes);
@@ -572,13 +589,14 @@ impl CommandBar {
     /// The basket's menu: what can be done with what it holds, and what it holds. What was moved or deleted since
     /// it was filled is dropped first, so the menu says what is true.
     fn show_basket(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let pressed = cx.background_executor().now();
         let pruning = self.explorer.update(cx, Explorer::prune_basket);
         cx.spawn_in(window, async move |this, cx| {
             pruning.await;
             this.update_in(cx, |this, window, cx| {
                 let items = this.explorer.read(cx).basket().to_vec();
                 let nodes = menus::basket_menu(&items, &this.facts);
-                this.open_menu("basket", nodes, t!("Basket"), window, cx);
+                this.open_menu_at("basket", nodes, t!("Basket"), pressed, window, cx);
             })
             .ok();
         })
