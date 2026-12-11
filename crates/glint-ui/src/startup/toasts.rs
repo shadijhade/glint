@@ -8,6 +8,7 @@ use super::{
 };
 use crate::components::settings::Backend as _;
 use crate::explorer::ReadingNote;
+use crate::i18n::Separator;
 use glint_model::location::Location;
 
 /// Says what the explorer has to say in the main window: a notification, or for an archive whose list of files
@@ -73,17 +74,7 @@ pub(super) fn notice_for(notice: &explorer::Notice) -> Option<Notification> {
             from_index,
             can_get_access,
         } => {
-            let mut said = if *from_index {
-                t!("Glint shows what's in it from instant search, but your account may not open or change anything there.")
-                    .to_string()
-            } else {
-                t!("Your account may not open or change anything there.").to_string()
-            };
-            if *can_get_access {
-                said.push(' ');
-                said.push_str(&t!("Get access to open it."));
-            }
-            let note = Notification::info(said)
+            let note = Notification::info(closed_words(*from_index, *can_get_access))
                 .title(t!("Windows keeps “{name}” closed", name = name_of(path)))
                 .id::<ClosedToast>();
             if !*can_get_access {
@@ -117,6 +108,22 @@ pub(super) fn notice_for(notice: &explorer::Notice) -> Option<Notification> {
         }
         Notice::Message(text) => Notification::info(text.clone()),
     })
+}
+
+/// What the closed-folder notice says: why Windows keeps it shut, and, when it can help, how to open it.
+pub(super) fn closed_words(from_index: bool, can_get_access: bool) -> String {
+    let why = if from_index {
+        t!("Glint shows what's in it from instant search, but your account may not open or change anything there.")
+            .to_string()
+    } else {
+        t!("Your account may not open or change anything there.").to_string()
+    };
+    if can_get_access {
+        // Two whole sentences: the language puts its own joint between them (Chinese runs them together).
+        crate::i18n::join(&[why, t!("Get access to open it.").to_string()], Separator::Sentence)
+    } else {
+        why
+    }
 }
 
 /// How a tool is installed: glint-core's in the app (Settings → Tools' own call), a fake in tests. It gets the

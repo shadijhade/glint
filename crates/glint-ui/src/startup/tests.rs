@@ -1,4 +1,4 @@
-use super::toasts::{ToolInstall, ToolInstaller, notice_for, reading_key, reading_percent};
+use super::toasts::{ToolInstall, ToolInstaller, closed_words, notice_for, reading_key, reading_percent};
 use super::tray_settings::{configure_tray, follow_start_with_windows, one_at_a_time, refused_words};
 use super::*;
 use crate::components::settings::Backend;
@@ -691,4 +691,28 @@ fn a_tray_icon_that_cant_be_made_keeps_the_window_closing_to_a_quit_and_says_so(
     });
     assert!(!tray::keep_running(), "with no tray icon, closing the window quits");
     assert_eq!(w.notifications(), 1, "and the person is told why");
+}
+
+#[test]
+fn a_closed_folders_notice_joins_its_sentences_as_the_language_does() {
+    use glint_model::i18n::{Language, Separator, join, speaking};
+    // In Chinese the catalog runs two sentences together, so a hand-written space shows.
+    for language in [Language::En, Language::ZhHans, Language::Pseudo] {
+        let (said, joined) = speaking(language, || {
+            let said = closed_words(false, true);
+            let parts = [
+                t!("Your account may not open or change anything there.").to_string(),
+                t!("Get access to open it.").to_string(),
+            ];
+            (said, join(&parts, Separator::Sentence))
+        });
+        assert_eq!(said, joined, "{language:?}");
+    }
+    // Nothing to join when Windows offers no way in.
+    let alone = speaking(Language::ZhHans, || closed_words(true, false));
+    let why = speaking(Language::ZhHans, || {
+        t!("Glint shows what's in it from instant search, but your account may not open or change anything there.")
+            .to_string()
+    });
+    assert_eq!(alone, why);
 }
