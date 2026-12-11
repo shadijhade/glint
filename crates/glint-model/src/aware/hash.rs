@@ -127,7 +127,9 @@ impl SumsWant {
     /// What is still to make, given what is known.
     #[must_use]
     pub fn minus(self, have: Option<&Sums>) -> SumsWant {
-        let have = have.cloned().unwrap_or_default();
+        let Some(have) = have else {
+            return self;
+        };
         let known = [
             (Algo::Md5, have.md5.is_some()),
             (Algo::Sha1, have.sha1.is_some()),
