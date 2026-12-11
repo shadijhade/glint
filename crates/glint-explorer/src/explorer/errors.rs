@@ -4,6 +4,7 @@
 use glint_core::SearchError;
 use glint_core::cancel::{CANCELLED, Cancellable as _};
 use glint_core::host::async_runtime::JoinError;
+use glint_core::marks::apply::TakeBackError;
 use glint_core::shell::WindowsError;
 use glint_core::{access, archive, batch_rename, find, fsx, links, newmenu, queue, shell, sizes, versions};
 use std::io;
@@ -51,12 +52,35 @@ pub enum UndoError {
     // For translators: an item whose marks Undo couldn't put back, then why, as in "a.jpg: Access is denied."
     #[error("{}", crate::t!("{name}: {reason}", name = .name, reason = .reason))]
     Marks { name: String, reason: String },
+    /// An import couldn't be taken back at all.
+    #[error(transparent)]
+    TakeBack(#[from] TakeBackError),
+    /// Taking back an import left `items` items as they were, as their marks may have been set since it; `name` is the
+    /// first one's.
+    #[error("{}", left_as_they_are(.name, *.items))]
+    SetSince { name: String, items: usize },
     /// The call on core's runtime gave no answer.
     #[error(transparent)]
     Task(#[from] JoinError),
     /// The settings that a labels step puts back belong to a window that has closed.
     #[error("{}", crate::t!("Glint's window has closed"))]
     WindowClosed,
+}
+
+/// What [`UndoError::SetSince`] says: the items a take back left as they were, by the first one's name or by count.
+fn left_as_they_are(name: &str, items: usize) -> String {
+    let said = if items == 1 {
+        crate::t!(
+            "Left “{name}” as it is, as its marks may have changed since the import",
+            name = name
+        )
+    } else {
+        crate::t!(
+            "Left {what} as they are, as their marks may have changed since the import",
+            what = glint_model::format::plural(items, "item")
+        )
+    };
+    said.to_string()
 }
 
 /// Why the clipboard wasn't read, written or emptied, or what it holds wasn't pasted as a file.

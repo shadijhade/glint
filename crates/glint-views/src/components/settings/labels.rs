@@ -9,15 +9,17 @@
 use super::backend::Fut;
 use super::widgets;
 use crate::explorer::tags::{self, TagsChanged};
+use crate::explorer::{ExplorerEvent, OpNotice, UndoWhat};
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::marks::LastImport;
-use glint_core::marks::apply::TakeBackError;
+use glint_core::marks::apply::{TakeBackError, TakenBack};
 use glint_model::format::{format_count, format_date, plural};
-use glint_model::marks::{Label, MAX_LABELS, Outcome, default_labels, label_of};
+use glint_model::marks::{Label, MAX_LABELS, default_labels, label_of};
 use glint_model::paths::base_name;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 actions!(
@@ -190,8 +192,8 @@ pub(super) fn remove(labels: &[Label], at: usize) -> Vec<Label> {
 pub(super) trait Source: Send + Sync {
     /// The last import whose journal is still kept.
     fn last_import(&self) -> Fut<Option<LastImport>, JoinError>;
-    /// Puts back what the import with this journal changed; answers what became of each item.
-    fn take_back(&self, journal: String) -> Fut<Vec<Outcome>, TakeBackFailed>;
+    /// Puts back what the import with this journal changed; answers what became of its items.
+    fn take_back(&self, journal: PathBuf) -> Fut<TakenBack, TakeBackFailed>;
 }
 
 /// Why an import couldn't be taken back.
@@ -213,7 +215,7 @@ impl Source for CoreSource {
         Box::pin(async { async_runtime::spawn(async { glint_core::marks::last_import() }).await })
     }
 
-    fn take_back(&self, journal: String) -> Fut<Vec<Outcome>, TakeBackFailed> {
+    fn take_back(&self, journal: PathBuf) -> Fut<TakenBack, TakeBackFailed> {
         Box::pin(async move { Ok(async_runtime::spawn(glint_core::marks::import_take_back(journal)).await??) })
     }
 }
@@ -597,6 +599,23 @@ impl MarksRows {
             known: false,
             busy: false,
         };
+        // An import that ends, and Ctrl+Z on one, change what the last import is: the row asks again.
+        if let Some(explorer) = crate::explorer::try_explorer(cx) {
+            cx.subscribe(&explorer, |_, explorer, event, cx| {
+                let import = |what: &UndoWhat| matches!(what, UndoWhat::Import(_) | UndoWhat::ImportLabels);
+                let asks = match event {
+                    ExplorerEvent::UndoChanged => explorer.read(cx).next_undo().is_some_and(|(_, what)| import(what)),
+                    ExplorerEvent::Operation(OpNotice::Undid { what } | OpNotice::UndoFailed { what, .. }) => {
+                        import(what)
+                    }
+                    _ => false,
+                };
+                if asks {
+                    Self::ask(cx);
+                }
+            })
+            .detach();
+        }
         Self::ask(cx);
         this
     }
@@ -621,6 +640,14 @@ impl MarksRows {
             return;
         };
         self.busy = true;
+        // Ctrl+Z would take back what this takes back, the labels too: the step goes.
+        if let Some(explorer) = crate::explorer::try_explorer(cx) {
+            explorer.update(cx, |explorer, cx| {
+                if let Some(step) = explorer.import_undo(&last.journal) {
+                    explorer.forget_undo(step, cx);
+                }
+            });
+        }
         let labels = last.labels.zip(last.made);
         let done = source(cx).take_back(last.journal);
         cx.notify();
@@ -628,30 +655,34 @@ impl MarksRows {
             let result = done.await;
             // The marks are back whatever became of Settings meanwhile, so what follows from them happens on the
             // app: only the words need Settings.
-            if let Ok(outcomes) = &result {
+            if let Ok(taken) = &result {
                 AsyncApp::update(cx, |cx| {
                     // After the marks: the labels the import made go back too, while they are still as it left
                     // them (the same rule as Undo's); said nothing more of either way.
                     if let Some((before, made)) = &labels {
                         crate::explorer::put_labels_back(cx, before, made);
                     }
-                    // Every item it tried is read again: one it couldn't put back may hold some of what it had before
-                    // (`NotMarked::Partly`).
-                    let paths = outcomes.iter().map(|outcome| outcome.path.clone()).collect();
+                    // Every item it wrote to is read again: one it couldn't put back may hold some of what it had
+                    // before (`NotMarked::Partly`).
+                    let paths = taken.touched().map(str::to_string).collect();
                     tags::hub(cx).update(cx, |_, cx| cx.emit(TagsChanged { paths }));
                 });
             }
             this.update_in(cx, |this, window, cx| {
                 this.busy = false;
                 match result {
-                    Ok(outcomes) => {
-                        let n = put_back(&outcomes).count();
-                        let refused = not_put_back(&outcomes);
-                        if n > 0 || refused.is_none() {
+                    Ok(taken) => {
+                        let n = taken.put_back().count();
+                        let refused = not_put_back(&taken);
+                        let left = left_as_they_are(&taken);
+                        if n > 0 || (refused.is_none() && left.is_none()) {
                             window.push_notification(
                                 Notification::success(t!("Took back the import of {n}", n = format_count(n))),
                                 cx,
                             );
+                        }
+                        if let Some(left) = left {
+                            window.push_notification(Notification::warning(left), cx);
                         }
                         if let Some((title, reason)) = refused {
                             window.push_notification(Notification::error(reason).title(title), cx);
@@ -668,24 +699,32 @@ impl MarksRows {
     }
 }
 
-/// The items whose marks a take back put back.
-fn put_back(outcomes: &[Outcome]) -> impl Iterator<Item = &str> {
-    outcomes.iter().filter(|o| o.after.is_ok()).map(|o| o.path.as_str())
-}
-
 /// What a take back says of the items whose marks it couldn't put back: a title and the first reason, or nothing
 /// when every item's went back.
-pub(super) fn not_put_back(outcomes: &[Outcome]) -> Option<(SharedString, String)> {
-    let refused: Vec<(&str, &glint_model::marks::NotMarked)> = outcomes
-        .iter()
-        .filter_map(|o| o.after.as_ref().err().map(|why| (o.path.as_str(), why)))
-        .collect();
+pub(super) fn not_put_back(taken: &TakenBack) -> Option<(SharedString, String)> {
+    let refused: Vec<(&str, &glint_model::marks::NotMarked)> = taken.refused().collect();
     let (first, why) = *refused.first()?;
     let title = match refused.as_slice() {
         [_] => t!("Couldn't put back the marks of “{name}”", name = base_name(first)),
         _ => t!("Couldn't put back the marks of {n}", n = plural(refused.len(), "item")),
     };
     Some((title, why.to_string()))
+}
+
+/// What a take back says of the items it left as they were because their marks may have been set since the import,
+/// or nothing when there are none. Ctrl+Z says the same.
+pub(super) fn left_as_they_are(taken: &TakenBack) -> Option<SharedString> {
+    let first = taken.left.first()?;
+    Some(match taken.left.len() {
+        1 => t!(
+            "Left “{name}” as it is, as its marks may have changed since the import",
+            name = base_name(first)
+        ),
+        n => t!(
+            "Left {what} as they are, as their marks may have changed since the import",
+            what = plural(n, "item")
+        ),
+    })
 }
 
 impl Render for MarksRows {

@@ -14,10 +14,11 @@ use super::undo_types::{BatchPair, UndoAction, UndoFut, UndoId, UndoRun, UndoRun
 use crate::state;
 use glint_core::batch_rename::RenamePair;
 use glint_core::host;
+use glint_core::marks::apply::TakenBack;
 use glint_model::marks::{Label, Marks};
 use glint_model::paths::base_name;
 use gpui_kit::{App, Context, Global, Task};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// glint-core, running the steps that are not Windows' file engine.
@@ -61,6 +62,33 @@ impl UndoRunner for CoreRunner {
             }
         })
     }
+
+    fn take_back_import(&self, journal: PathBuf) -> UndoFut<Result<TakenBack, UndoError>> {
+        let call = host::async_runtime::spawn(glint_core::marks::import_take_back(journal));
+        Box::pin(async move { Ok(call.await??) })
+    }
+}
+
+/// Whether Ctrl+Z took back the whole of an import, as `taken` tells.
+///
+/// # Errors
+///
+/// The first item whose marks couldn't be put back, else the items left as they were because their marks may have
+/// been set since.
+fn import_undone(taken: &TakenBack) -> Result<(), UndoError> {
+    if let Some((path, why)) = taken.refused().next() {
+        return Err(UndoError::Marks {
+            name: base_name(path).to_string(),
+            reason: why.to_string(),
+        });
+    }
+    match taken.left.first() {
+        Some(first) => Err(UndoError::SetSince {
+            name: base_name(first).to_string(),
+            items: taken.left.len(),
+        }),
+        None => Ok(()),
+    }
 }
 
 /// The runner a test installed (the app has none: it uses [`CoreRunner`]).
@@ -99,6 +127,28 @@ impl Explorer {
     #[must_use]
     pub fn has_undo(&self, step: UndoId) -> bool {
         self.ops.undo.iter().any(|s| s.id == step)
+    }
+
+    /// The step that takes back the import whose journal is at `journal`, while it is there to take back.
+    #[must_use]
+    pub fn import_undo(&self, journal: &Path) -> Option<UndoId> {
+        self.ops
+            .undo
+            .iter()
+            .find(|s| s.action.takes_back_import(journal))
+            .map(|s| s.id)
+    }
+
+    /// Drops `step` without taking it back, as what it would take back was taken back another way (Settings' take
+    /// back of the last import). Whether it was there.
+    pub fn forget_undo(&mut self, step: UndoId, cx: &mut Context<Self>) -> bool {
+        let before = self.ops.undo.len();
+        self.ops.undo.retain(|s| s.id != step);
+        let dropped = self.ops.undo.len() < before;
+        if dropped {
+            cx.emit(ExplorerEvent::UndoChanged);
+        }
+        dropped
     }
 
     /// Takes back the last copy, move, rename, deletion or new item (Ctrl+Z), or `step` if it is still there to
@@ -141,13 +191,15 @@ impl Explorer {
                         let put = runner.put_marks(items).await;
                         // What shows marks reads them again, whatever went back: a write that failed may have
                         // changed some of an item's marks (`NotMarked::Partly`).
-                        cx.update(|cx| {
-                            if let Some(hub) = tags::try_hub(cx) {
-                                hub.update(cx, |_, cx| cx.emit(TagsChanged { paths }));
-                            }
-                        });
+                        cx.update(|cx| marks_changed(cx, paths));
                         put
                     }
+                    UndoRun::Import(journal) => runner.take_back_import(journal).await.and_then(|taken| {
+                        // As for `Marks`: every item it wrote to, whether or not its marks went back.
+                        let paths = taken.touched().map(str::to_string).collect();
+                        cx.update(|cx| marks_changed(cx, paths));
+                        import_undone(&taken)
+                    }),
                     // Settings are the interface's: no file, no runner.
                     UndoRun::Labels { before, made } => this
                         .update(cx, |_, cx| {
@@ -179,6 +231,13 @@ impl Explorer {
             })
             .ok();
         })
+    }
+}
+
+/// Tells what shows marks to read those of `paths` again.
+fn marks_changed(cx: &mut App, paths: Vec<String>) {
+    if let Some(hub) = tags::try_hub(cx) {
+        hub.update(cx, |_, cx| cx.emit(TagsChanged { paths }));
     }
 }
 
@@ -640,5 +699,159 @@ mod tests {
         let id = explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::ImportLabels, step, cx));
         undo_now(cx, &explorer, Some(id));
         assert_eq!(cx.update(|cx| state::settings(cx).labels.clone()), theirs);
+    }
+
+    fn journal() -> PathBuf {
+        PathBuf::from("C:\\Glint\\imports\\5.jsonl")
+    }
+
+    /// What a take back did to the item at `path`: its marks before went back, or `why` not.
+    fn outcome(path: &str, why: Option<glint_model::marks::NotMarked>) -> glint_model::marks::Outcome {
+        glint_model::marks::Outcome {
+            path: path.into(),
+            before: Marks::default(),
+            after: match why {
+                Some(why) => Err(why),
+                None => Ok((Marks::default(), glint_model::marks::Home::Stream)),
+            },
+        }
+    }
+
+    #[test]
+    fn an_import_step_is_not_a_file_operation_and_runs_once_through_its_journal() {
+        let (labels, _, _) = labels_step();
+        let step = UndoAction::Sequence(vec![labels, UndoAction::Import(journal())]);
+        assert_eq!(step.ops(), []);
+        assert_eq!(step.renamed_folders(), Vec::<String>::new());
+        let runs = step.runs();
+        assert_eq!(runs[0], UndoRun::Import(journal()), "the marks first");
+        assert!(matches!(runs[1], UndoRun::Labels { .. }), "then the labels");
+        assert!(step.takes_back_import(&journal()));
+        assert!(!step.takes_back_import(Path::new("C:\\Glint\\imports\\6.jsonl")));
+        assert!(!marks_step().takes_back_import(&journal()));
+    }
+
+    /// Ctrl+Z on an import takes its marks back through its journal, has what shows marks read again the items it
+    /// wrote to, and puts the labels back.
+    #[gpui_kit::test]
+    fn ctrl_z_on_an_import_takes_it_back_through_its_journal(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (disk, explorer, runner) = explorer_in_a(cx);
+        let told = told_by(cx, &explorer);
+        let heard = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let sink = heard.clone();
+        cx.update(|cx| {
+            let hub = tags::hub(cx);
+            cx.subscribe(&hub, move |_, event: &TagsChanged, _| {
+                sink.borrow_mut().push(event.paths.clone());
+            })
+            .detach();
+        });
+        *runner.taken_back.lock().unwrap() = TakenBack {
+            outcomes: vec![outcome("C:\\a\\1.txt", None), outcome("C:\\a\\2.txt", None)],
+            ..TakenBack::default()
+        };
+        let (labels, before, made) = labels_step();
+        cx.update(|cx| state::update(cx, |s| s.labels = made));
+        let step = UndoAction::Sequence(vec![labels, UndoAction::Import(journal())]);
+        let id = explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::Import(2), step, cx));
+
+        undo_now(cx, &explorer, Some(id));
+        assert_eq!(runner.imports_taken_back(), [journal()]);
+        assert!(
+            runner.marks_put().is_empty(),
+            "nothing is put back but through the journal"
+        );
+        assert!(disk.ops().is_empty(), "no file operation ran");
+        assert_eq!(
+            *heard.borrow(),
+            [vec!["C:\\a\\1.txt".to_string(), "C:\\a\\2.txt".to_string()]]
+        );
+        assert_eq!(cx.update(|cx| state::settings(cx).labels.clone()), before);
+        assert!(told.borrow().contains(&OpNotice::Undid {
+            what: UndoWhat::Import(2)
+        }));
+    }
+
+    /// Ctrl+Z on an import says which item it couldn't put back, else how many it left as they were because their
+    /// marks may have changed since.
+    #[gpui_kit::test]
+    fn ctrl_z_on_an_import_says_what_it_left_as_it_was(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (_disk, explorer, runner) = explorer_in_a(cx);
+        let told = told_by(cx, &explorer);
+        let failed = |message: &str| OpNotice::UndoFailed {
+            what: UndoWhat::Import(3),
+            message: message.into(),
+        };
+        let mut take_back = |taken: TakenBack| {
+            *runner.taken_back.lock().unwrap() = taken;
+            let step = UndoAction::Import(journal());
+            let id = explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::Import(3), step, cx));
+            undo_now(cx, &explorer, Some(id));
+        };
+
+        take_back(TakenBack {
+            outcomes: vec![outcome("C:\\a\\1.txt", None)],
+            left: vec!["C:\\a\\2.txt".into(), "C:\\a\\3.txt".into()],
+            ..TakenBack::default()
+        });
+        assert!(told.borrow().contains(&failed(
+            "Left 2 items as they are, as their marks may have changed since the import"
+        )));
+        take_back(TakenBack {
+            outcomes: vec![outcome("C:\\a\\1.txt", Some(glint_model::marks::NotMarked::Drive))],
+            left: vec!["C:\\a\\2.txt".into()],
+            ..TakenBack::default()
+        });
+        assert!(
+            told.borrow().contains(&failed("1.txt: A drive itself can't be marked")),
+            "{told:?}"
+        );
+        take_back(TakenBack {
+            left: vec!["C:\\a\\2.txt".into()],
+            ..TakenBack::default()
+        });
+        assert!(told.borrow().contains(&failed(
+            "Left “2.txt” as it is, as its marks may have changed since the import"
+        )));
+    }
+
+    /// Settings' take back finds the step that would take the same import back, and drops it without running it.
+    #[gpui_kit::test]
+    fn the_step_of_an_import_is_found_by_its_journal_and_dropped_unrun(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (_disk, explorer, runner) = explorer_in_a(cx);
+        let changes = std::rc::Rc::new(std::cell::Cell::new(0));
+        let sink = changes.clone();
+        cx.update(|cx| {
+            cx.subscribe(&explorer, move |_, event: &ExplorerEvent, _| {
+                if matches!(event, ExplorerEvent::UndoChanged) {
+                    sink.set(sink.get() + 1);
+                }
+            })
+            .detach();
+        });
+        let (labels, _, _) = labels_step();
+        let (import, other) = explorer.update(cx, |e, cx| {
+            let step = UndoAction::Sequence(vec![labels, UndoAction::Import(journal())]);
+            (
+                e.remember_undo(UndoWhat::Import(2), step, cx),
+                e.remember_undo(UndoWhat::BatchRename(2), batch(), cx),
+            )
+        });
+        assert_eq!(explorer.read_with(cx, |e, _| e.import_undo(&journal())), Some(import));
+        assert_eq!(
+            explorer.read_with(cx, |e, _| e.import_undo(Path::new("C:\\Glint\\imports\\6.jsonl"))),
+            None
+        );
+        let seen = changes.get();
+        assert!(explorer.update(cx, |e, cx| e.forget_undo(import, cx)));
+        assert_eq!(changes.get(), seen + 1);
+        assert!(explorer.read_with(cx, |e, _| !e.has_undo(import) && e.has_undo(other)));
+        assert_eq!(explorer.read_with(cx, |e, _| e.import_undo(&journal())), None);
+        assert!(!explorer.update(cx, |e, cx| e.forget_undo(import, cx)), "it is gone");
+        assert_eq!(changes.get(), seen + 1);
+        assert!(runner.imports_taken_back().is_empty(), "dropping it ran nothing");
     }
 }

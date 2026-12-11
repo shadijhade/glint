@@ -15,6 +15,7 @@ use glint_core::marks::apply::apply_labels;
 use glint_core::marks::{ImportPlan, ImportReport, Progress};
 use glint_model::marks::Label;
 use std::cell::Cell;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -105,19 +106,23 @@ enum Ended {
     Done(ImportReport, Option<UndoId>),
 }
 
-/// The import's one Undo step and what it is: the marks as they were, and the labels as they were when the import
-/// changed them (`Sequence([Labels, Marks])`, run marks first), else `Marks` alone; none when nothing changed.
+/// The import's one Undo step and what it is: its marks taken back through its journal, as Settings' take back does,
+/// and the labels as they were when the import changed them (`Sequence([Labels, Import])`, run marks first), else
+/// either alone; none when it changed nothing. Without a journal its marks can't be taken back.
 pub(super) fn undo_step(report: &ImportReport, before: Vec<Label>, made: Vec<Label>) -> Option<(UndoWhat, UndoAction)> {
-    let marks = (!report.befores.is_empty()).then(|| UndoAction::Marks(report.befores.clone()));
+    let marks = report
+        .journal
+        .as_ref()
+        .map(|journal| UndoAction::Import(PathBuf::from(journal)));
     let labels = (before != made).then_some(UndoAction::Labels { before, made });
+    let what = match &marks {
+        Some(_) => UndoWhat::Import(report.touched().count()),
+        None => UndoWhat::ImportLabels,
+    };
     let action = match (labels, marks) {
         (Some(labels), Some(marks)) => UndoAction::Sequence(vec![labels, marks]),
         (Some(one), None) | (None, Some(one)) => one,
         (None, None) => return None,
-    };
-    let what = match report.befores.len() {
-        0 => UndoWhat::ImportLabels,
-        n => UndoWhat::Import(n),
     };
     Some((what, action))
 }

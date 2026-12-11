@@ -1,27 +1,22 @@
-//! Applying an import's plan: in batches through the homes, the befores in a journal
-//! (`imports\<time>.jsonl` in Glint's data folder) and in the report for one Undo step; what was applied
-//! remembered item by item (`xyplorer.json`), which is what running an import twice and following XYplorer
-//! compare with.
+//! Applying an import's plan: in batches through the homes, the befores in a journal (`imports\<time>.jsonl` in
+//! Glint's data folder, see [`Journal`]) and in the report; what was applied remembered item by item
+//! (`xyplorer.json`), which is what running an import twice and following XYplorer compare with.
 //!
 //! `xyplorer.json`: `{"version":1,"sources":{"<source path, lower case>":{"path","modified"(ms),"size",
 //! "at"(ms applied),"xy","options":{meet,extras,labels,base,have},"items":{"<item path, lower case>":{"hash","at"}}}}}`.
 //! A file written before the version was kept has none, and reads as version 1.
-//! A journal: `{"glint-import":1,"source":…,"at":…}`, then one ledger-format line for each item it set out to change,
-//! written and synced before the change, holding its marks before (a line with `"none":true` where it had none). An
-//! item whose change then failed and left it as it was gets a line with only its path after its batch's writes: a
-//! journal is read as the ledger is, where an item's later line stands, so taking back leaves that item alone.
 
 mod journal;
 
 use super::import::{At, Became, ImportOptions, ImportPlan, ImportReport, LabelPlan, PlanError, Planned, Progress};
-use super::{World, read_known, real, work};
+use super::{World, labels, read_known, real, work};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use crate::said;
 use glint_model::english;
 use glint_model::format::now_ms;
 use glint_model::marks::{
-    Change, Label, Line, MAX_LABELS, Marks, Meet, NotMarked, Outcome, Why, label_of, meet, tidy, write_ledger,
+    Change, Label, Line, MAX_LABELS, Marks, Meet, NotMarked, Outcome, Why, label_of, meet, settled, tidy, write_ledger,
 };
 use glint_model::paths::{into_text, path_key};
 use serde::{Deserialize, Serialize};
@@ -29,6 +24,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::Metadata;
 use std::io::{Seek, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 /// Items a batch holds: one write a folder, one ledger save and one progress message each.
 const BATCH: usize = 200;
@@ -37,6 +33,8 @@ const KEEP_DAYS: u64 = 30;
 /// The version of `xyplorer.json` this Glint writes. A file of a later version is a later Glint's, which may mean
 /// other things by the same fields, so this one reads none of it and never writes over it.
 const MEMORY_VERSION: u32 = 1;
+/// The key of a journal line that holds the marks the import gave the item ([`Journal`]).
+const MADE: &str = "made";
 
 /// Why an import couldn't be taken back.
 #[derive(Debug, thiserror::Error)]
@@ -59,7 +57,7 @@ pub enum TakeBackError {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LastImport {
     /// Its journal of befores.
-    pub journal: String,
+    pub journal: PathBuf,
     /// The file it read.
     pub source: String,
     /// When it ran, Unix ms.
@@ -72,6 +70,45 @@ pub struct LastImport {
     pub labels: Option<Vec<Label>>,
     /// The labels as the import left them: Undo and take back put `labels` back only while Settings still have these.
     pub made: Option<Vec<Label>>,
+}
+
+/// What taking back an import did with the items of its journal.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TakenBack {
+    /// Each item whose marks before it put back or tried to, in the journal's order: its marks before and after, or
+    /// why they couldn't be put back.
+    pub outcomes: Vec<Outcome>,
+    /// The items whose marks couldn't be read to tell whether they were set since, each with why. Their lines stay in
+    /// the journal, to try again.
+    pub unknown: Vec<(String, NotMarked)>,
+    /// The items left as they are because they may hold marks set since the import: what they hold isn't what it
+    /// gave them, or, for a journal of v0.20 or v0.21, can't be told to be.
+    pub left: Vec<String>,
+}
+
+impl TakenBack {
+    /// The items whose marks it put back.
+    pub fn put_back(&self) -> impl Iterator<Item = &str> {
+        self.outcomes
+            .iter()
+            .filter(|o| o.after.is_ok())
+            .map(|o| o.path.as_str())
+    }
+
+    /// The items whose marks it couldn't put back, with why: a write that failed, or marks that couldn't be read.
+    pub fn refused(&self) -> impl Iterator<Item = (&str, &NotMarked)> {
+        let failed = self
+            .outcomes
+            .iter()
+            .filter_map(|o| o.after.as_ref().err().map(|why| (o.path.as_str(), why)));
+        failed.chain(self.unknown.iter().map(|(path, why)| (path.as_str(), why)))
+    }
+
+    /// The items whose marks it changed, or may have changed in part ([`NotMarked::Partly`]): what shows marks reads
+    /// them again.
+    pub fn touched(&self) -> impl Iterator<Item = &str> {
+        self.outcomes.iter().map(|o| o.path.as_str())
+    }
 }
 
 /// What following XYplorer brought in.
@@ -259,8 +296,13 @@ fn remember(memory: &mut Memory, plan: &ImportPlan, done: &mut Done) {
     s.items.extend(std::mem::take(&mut done.applied));
 }
 
-/// The journal of one import, created before its first write. Each batch's befores are written and synced before the
-/// batch's writes, so an item a crash leaves changed can still be taken back. Once a write fails, the import stops.
+/// The journal of one import, created before its first write: `{"glint-import":1,"source","at","labels","made"}`,
+/// then one ledger-format line for each item a batch sets out to change, written and synced before the batch's
+/// writes, so an item a crash leaves changed can still be taken back. A line holds the item's marks before
+/// (`"none":true` where it had none) and, under `"made"`, the marks the import gives it, which taking back compares
+/// with what the item holds then. Lines of v0.20 and v0.21 have no `"made"`. After the writes, an item whose change
+/// left it as it was gets a line with only its path, and one a write changed in part a line with what it holds then.
+/// The journal is read as the ledger is, where an item's later line stands. Once a write fails, the import stops.
 struct Journal {
     /// Where the journal goes. None without a data folder, and then nothing is journaled and nothing can be taken back.
     dir: Option<PathBuf>,
@@ -358,6 +400,26 @@ impl Journal {
         }
     }
 
+    /// Journals again each of `items` (path, marks before) that a write changed in part ([`NotMarked::Partly`]), with
+    /// the marks it holds now as what the import gave it: taking back then puts its marks before back while it still
+    /// holds that mix. An item whose marks can't be read now keeps the line it has, so taking back leaves it as it is
+    /// unless it holds what the import meant to give it.
+    fn changed_in_part(&mut self, items: &[(String, Marks)], w: &World<'_>) {
+        if items.is_empty() {
+            return;
+        }
+        let paths: Vec<String> = items.iter().map(|(path, _)| path.clone()).collect();
+        let mut lines = Vec::new();
+        for ((path, before), now) in items.iter().zip(read_known(&paths, w)) {
+            if let Ok(now) = now {
+                lines.push(journal_line(path, before, Some(&now), w.now));
+            }
+        }
+        if !lines.is_empty() {
+            self.write(&journal_text(&lines));
+        }
+    }
+
     /// Writes `body` at the end of the journal and syncs it, once the journal is there and while no write has failed. A
     /// write that fails is cut off again, so the journal ends with the last write that went in whole, and nothing more
     /// is written.
@@ -415,7 +477,7 @@ impl Journal {
     }
 
     fn path(&self) -> Option<String> {
-        // The report's journal is text, as Take back is handed it.
+        // `ImportReport::journal` is text.
         self.file.as_ref().map(|(_, p)| into_text(p))
     }
 }
@@ -427,12 +489,16 @@ fn journal_text(lines: &[Line]) -> String {
         .map_or_else(String::new, |(_, body)| body.to_owned())
 }
 
-/// A journal line: the item and its marks before.
-fn journal_line(path: &str, before: &Marks, at: i64) -> Line {
+/// A journal line: the item, its marks before, and the marks the import gives it, when they are known.
+fn journal_line(path: &str, before: &Marks, made: Option<&Marks>, at: i64) -> Line {
     let mut rest = serde_json::Map::new();
     if before.is_empty() {
         // A line with no marks and nothing else would not be read back; this says "had none".
         rest.insert("none".into(), serde_json::Value::Bool(true));
+    }
+    if let Some(made) = made {
+        let made = serde_json::json!({ "label": made.label, "tags": made.tags, "comment": made.comment });
+        rest.insert(MADE.into(), made);
     }
     Line {
         name: path.to_string(),
@@ -531,13 +597,16 @@ struct Done {
 }
 
 impl Done {
-    /// Sorts what `outcome`, the write of a journaled item, did not change: an item it left as it was goes into
-    /// `unchanged`, to take out of the journal, and one it changed in part into [`Done::partly`]. Whether it changed
-    /// the item's marks.
-    fn changed(&mut self, outcome: &Outcome, unchanged: &mut Vec<String>) -> bool {
+    /// Sorts what `outcome`, the write of a journaled item, did not change as planned: an item it left as it was goes
+    /// into `unchanged`, to take out of the journal, and one it changed in part into [`Done::partly`] and, with its
+    /// marks before, into `partly`, to journal again with what it holds. Whether it changed the item's marks.
+    fn changed(&mut self, outcome: &Outcome, unchanged: &mut Vec<String>, partly: &mut Vec<(String, Marks)>) -> bool {
         match &outcome.after {
             Ok((after, _)) if *after != outcome.before => return true,
-            Err(NotMarked::Partly { .. }) => self.partly.push(outcome.path.clone()),
+            Err(NotMarked::Partly { .. }) => {
+                self.partly.push(outcome.path.clone());
+                partly.push((outcome.path.clone(), outcome.before.clone()));
+            }
             Ok(_) | Err(_) => unchanged.push(outcome.path.clone()),
         }
         false
@@ -623,7 +692,7 @@ fn take_off(chunk: &[(String, Item)], w: &World<'_>, journal: &mut Journal, done
     for ((key, it), has) in chunk.iter().zip(has) {
         match has {
             Ok(has) if hash_of(&has) == it.hash => {
-                befores.push(journal_line(&it.at, &has, w.now));
+                befores.push(journal_line(&it.at, &has, Some(&Marks::default()), w.now));
                 puts.push((it.at.clone(), Change::Put(Marks::default())));
                 taking.insert(key.as_str());
             }
@@ -642,9 +711,9 @@ fn take_off(chunk: &[(String, Item)], w: &World<'_>, journal: &mut Journal, done
         return Err(why);
     }
     done.forget.extend(chunk.iter().map(|(key, _)| key.clone()));
-    let mut unchanged = Vec::new();
+    let (mut unchanged, mut partly) = (Vec::new(), Vec::new());
     for o in put_all(puts, w) {
-        if done.changed(&o, &mut unchanged) {
+        if done.changed(&o, &mut unchanged, &mut partly) {
             done.gone += 1;
             done.report.befores.push((o.path, o.before));
         } else if let Err(why) = o.after {
@@ -652,6 +721,7 @@ fn take_off(chunk: &[(String, Item)], w: &World<'_>, journal: &mut Journal, done
         }
     }
     journal.unchanged(unchanged.iter().map(String::as_str));
+    journal.changed_in_part(&partly, w);
     journal.stopped()
 }
 
@@ -712,7 +782,7 @@ fn wait_in_ledger(
     }
     let befores: Vec<Line> = changed
         .iter()
-        .map(|(i, has, _)| journal_line(&items[*i].path, has, w.now))
+        .map(|(i, has, after)| journal_line(&items[*i].path, has, Some(after), w.now))
         .collect();
     let refused = if let Err(why) = journal.append(&befores) {
         Some(why)
@@ -780,6 +850,7 @@ fn batch(
     let mut kept = HashSet::new();
     let mut befores = Vec::new();
     let (mut puts, mut put_of) = (Vec::new(), Vec::new());
+    let labels = labels();
 
     // Where each is marked: here, or where it moved to; the others wait.
     let mut targets: Vec<(usize, &str)> = Vec::new();
@@ -827,7 +898,8 @@ fn batch(
             }
             continue;
         }
-        befores.push(journal_line(path, &has, w.now));
+        // What the write gives it: what core writes is settled with the PC's labels.
+        befores.push(journal_line(path, &has, Some(&settled(&labels, &after)), w.now));
         puts.push((path.to_string(), Change::Put(after)));
         put_of.push(i);
     }
@@ -840,10 +912,10 @@ fn batch(
             };
         }
     } else {
-        let mut unchanged = Vec::new();
+        let (mut unchanged, mut partly) = (Vec::new(), Vec::new());
         for (o, i) in put_all(puts, w).into_iter().zip(put_of) {
             let it = &items[i];
-            if done.changed(&o, &mut unchanged) {
+            if done.changed(&o, &mut unchanged, &mut partly) {
                 done.report.marked += 1;
                 became[i] = match &it.at {
                     _ if kept.contains(&i) => Became::KeptComment,
@@ -857,6 +929,7 @@ fn batch(
             }
         }
         journal.unchanged(unchanged.iter().map(String::as_str));
+        journal.changed_in_part(&partly, w);
     }
     // A comment counts as kept where the item has what it was to get: nothing to write, or written. A write that
     // failed kept nothing.
@@ -932,7 +1005,7 @@ fn last_import_capped(data: &Path, max: usize) -> Option<LastImport> {
     };
     let (labels, made) = (labels_of("labels"), labels_of("made"));
     Some(LastImport {
-        journal: into_text(newest.1),
+        journal: newest.1,
         source,
         at,
         // What taking back reads: the first line is the journal's own, and an item's later line stands.
@@ -948,15 +1021,16 @@ pub fn last_import() -> Option<LastImport> {
     last_import_in(&crate::tools::data_dir()?)
 }
 
-/// Puts back what the import with this journal changed: each item's marks as they were before it. The journal is
-/// removed once every item is back, and otherwise keeps the lines of those that aren't, to try again. A journal past
-/// what one take back reads keeps the lines past that too, for the next take back.
+/// Puts back what the import with this journal changed: each item gets its marks before back while it still holds
+/// what the import gave it, and an item whose marks were set since is left as it is. The journal is removed once no
+/// item is left to try again, and otherwise keeps the lines of those whose marks couldn't be read or written. A
+/// journal past what one take back reads keeps the lines past that too, for the next take back.
 ///
 /// # Errors
 ///
 /// When Glint's data folder isn't there, `journal` isn't one of its import journals or can't be read, or the task
 /// fails.
-pub async fn import_take_back(journal: String) -> Result<Vec<Outcome>, TakeBackError> {
+pub async fn import_take_back(journal: PathBuf) -> Result<TakenBack, TakeBackError> {
     let data = crate::tools::data_dir();
     spawn_blocking(move || real(|w| take_back_in(&journal, data.as_deref(), w))).await?
 }
@@ -967,9 +1041,13 @@ pub async fn import_take_back(journal: String) -> Result<Vec<Outcome>, TakeBackE
 ///
 /// `TakeBackError::NoDataFolder` without a data folder, `NotAJournal` for any other file, and `Unreadable` when the
 /// journal can't be read.
-fn take_back_in(journal: &str, data: Option<&Path>, w: &World<'_>) -> Result<Vec<Outcome>, TakeBackError> {
+fn take_back_in(journal: &Path, data: Option<&Path>, w: &World<'_>) -> Result<TakenBack, TakeBackError> {
     take_back_capped(journal, data, journal::MAX, w)
 }
+
+/// One take back at a time in the whole process: Settings' Take back and Ctrl+Z may both ask for the same journal,
+/// and each would put back items the other already dealt with, or write the journal again after the other removed it.
+static TAKING_BACK: Mutex<()> = Mutex::new(());
 
 /// [`take_back_in`] of the first `max` bytes of the journal.
 ///
@@ -977,67 +1055,130 @@ fn take_back_in(journal: &str, data: Option<&Path>, w: &World<'_>) -> Result<Vec
 ///
 /// As [`take_back_in`].
 fn take_back_capped(
-    journal: &str,
+    journal: &Path,
     data: Option<&Path>,
     max: usize,
     w: &World<'_>,
-) -> Result<Vec<Outcome>, TakeBackError> {
+) -> Result<TakenBack, TakeBackError> {
     let data = data.ok_or(TakeBackError::NoDataFolder)?;
+    let _alone = TAKING_BACK.lock().unwrap_or_else(PoisonError::into_inner);
     // A journal is only read from where Glint keeps them.
-    let path = Path::new(journal);
-    let inside = match (path.canonicalize(), data.join("imports").canonicalize()) {
+    let inside = match (journal.canonicalize(), data.join("imports").canonicalize()) {
         (Ok(p), Ok(imports)) => p.parent() == Some(imports.as_path()) && p.extension().is_some_and(|x| x == "jsonl"),
         _ => false,
     };
     if !inside {
         return Err(TakeBackError::NotAJournal);
     }
-    let part = journal::read(path, max).map_err(TakeBackError::Unreadable)?;
-    let outcomes = put_all(
-        part.lines
-            .iter()
-            .map(|l| (l.name.clone(), Change::Put(l.marks.clone())))
-            .collect(),
-        w,
-    );
+    let part = journal::read(journal, max).map_err(TakeBackError::Unreadable)?;
+    let mut memory = load(data);
+    let source = part
+        .head
+        .as_deref()
+        .and_then(|head| serde_json::from_str::<serde_json::Value>(head).ok())
+        .and_then(|head| head["source"].as_str().map(str::to_string));
+    let remembered = Remembered::of(memory.as_ref(), source.as_deref());
+    let labels = labels();
 
-    // What wasn't put back keeps its line, and what the import gave it stays remembered.
-    let mut back = HashSet::new();
-    let mut left = Vec::new();
-    for (line, outcome) in part.lines.into_iter().zip(&outcomes) {
-        if outcome.after.is_ok() {
-            back.insert(path_key(&line.name));
-        } else {
-            left.push(line);
+    let mut taken = TakenBack::default();
+    // The items dealt with, to forget, and the lines to keep for the next take back.
+    let (mut done, mut kept) = (HashSet::new(), Vec::new());
+    // In batches, so what an item holds is read just before its marks before go back.
+    for lines in part.lines.chunks(BATCH) {
+        let paths: Vec<String> = lines.iter().map(|line| line.name.clone()).collect();
+        let mut putting = Vec::new();
+        for (line, now) in lines.iter().zip(read_known(&paths, w)) {
+            match now {
+                Ok(now) if holds_what_it_got(line, &now, &labels, remembered.as_ref()) => putting.push(line),
+                Ok(_) => {
+                    done.insert(path_key(&line.name));
+                    taken.left.push(line.name.clone());
+                }
+                Err(why) => {
+                    kept.push(line.clone());
+                    taken.unknown.push((line.name.clone(), why));
+                }
+            }
+        }
+        let puts = putting
+            .iter()
+            .map(|line| (line.name.clone(), Change::Put(line.marks.clone())))
+            .collect();
+        for (line, outcome) in putting.into_iter().zip(put_all(puts, w)) {
+            // What wasn't put back keeps its line, and what the import gave it stays remembered.
+            if outcome.after.is_ok() {
+                done.insert(path_key(&line.name));
+            } else {
+                kept.push(line.clone());
+            }
+            taken.outcomes.push(outcome);
         }
     }
-    if let Some(mut memory) = load(data) {
+
+    if let Some(memory) = &mut memory {
         for s in memory.sources.values_mut() {
             let before = s.items.len();
             s.items
-                .retain(|k, it| !back.contains(k) && !back.contains(&path_key(&it.at)));
+                .retain(|k, it| !done.contains(k) && !done.contains(&path_key(&it.at)));
             if s.items.len() < before && s.items.is_empty() {
                 s.path.clear();
             }
         }
         memory.sources.retain(|_, s| !s.path.is_empty());
-        save(data, &memory);
+        save(data, memory);
     }
-    if left.is_empty() && part.rest.is_none() {
-        // A journal left behind would be offered for taking back again, over whatever changed since.
-        if let Err(e) = std::fs::remove_file(path) {
+    if kept.is_empty() && part.rest.is_none() {
+        // A journal left behind would be offered for taking back again.
+        if let Err(e) = std::fs::remove_file(journal) {
             crate::crash::note(format_args!(
                 "can't remove the taken-back import journal {}: {e}",
-                path.display()
+                journal.display()
             ));
         }
-    } else if let Err(e) = journal::rewrite(path, part.head.as_deref(), &left, part.rest) {
+    } else if let Err(e) = journal::rewrite(journal, part.head.as_deref(), &kept, part.rest) {
         crate::crash::note(format_args!(
             "can't keep the lines not taken back in the import journal {}: {e}",
-            path.display()
+            journal.display()
         ));
     }
-    Ok(outcomes)
+    Ok(taken)
+}
+
+/// What `xyplorer.json` tells of the import of a journal of v0.20 or v0.21, whose lines don't say what the import
+/// gave: the hash of what the source gave each item, by where it was given, and whether the import replaced marks.
+struct Remembered {
+    /// The hash of what the source gave, by the path key of the item it was given to.
+    given: HashMap<String, String>,
+    /// The import replaced an item's marks (`Meet::Replace`) rather than filling them in.
+    replaced: bool,
+}
+
+impl Remembered {
+    /// What `memory` remembers of `source`, the file a journal's import read.
+    fn of(memory: Option<&Memory>, source: Option<&str>) -> Option<Remembered> {
+        let s = memory?.sources.get(&path_key(source?))?;
+        Some(Remembered {
+            given: s.items.values().map(|it| (path_key(&it.at), it.hash.clone())).collect(),
+            replaced: s.options.meet == Meet::Replace,
+        })
+    }
+}
+
+/// Whether the item of the journal line `line`, which holds `now`, still holds what the import gave it, so its marks
+/// before can go back over `now`. Both are settled with `labels`, so a label renamed since still matches. A line of
+/// v0.20 or v0.21 doesn't say what the import gave: then the item matches only where `remembered` shows that it got
+/// the source's marks whole (the import replaced marks, or the item had none) and that it still holds them.
+fn holds_what_it_got(line: &Line, now: &Marks, labels: &[Label], remembered: Option<&Remembered>) -> bool {
+    match line.rest.get(MADE) {
+        Some(made) => serde_json::from_value::<Marks>(made.clone())
+            .is_ok_and(|made| settled(labels, &made) == settled(labels, now)),
+        None => remembered.is_some_and(|r| {
+            (r.replaced || line.marks.is_empty())
+                && r.given
+                    .get(&path_key(&line.name))
+                    .is_some_and(|hash| *hash == hash_of(now))
+        }),
+    }
 }
 
 /// The XYplorer file to follow if it changed since it was read (one `stat`), and the options to plan it again
@@ -1344,7 +1485,7 @@ mod tests {
         let again = r.import(&super::super::import::plan_here(&source, options).unwrap());
         assert_eq!((again.marked, again.journal.as_deref()), (0, None), "{:?}", again.items);
 
-        take_back_in(&report.journal.unwrap(), Some(&r.data), &r.w()).unwrap();
+        take_back_in(Path::new(&report.journal.unwrap()), Some(&r.data), &r.w()).unwrap();
         assert_eq!(r.read(&[&a, &b]), vec![Marks::default(), Marks::default()]);
     }
 
@@ -1523,21 +1664,21 @@ mod tests {
         assert_eq!(r.read(&[&a, &b]), vec![marked("Imp"), marked("Imp")]);
         let last = last_import_in(&r.data).expect("a last import");
         assert_eq!((last.source.as_str(), last.items), ("C:\\xy\\tag.dat", 3));
-        assert_eq!(Some(last.journal.clone()), report.journal);
+        assert_eq!(report.journal.map(PathBuf::from), Some(last.journal.clone()));
         assert!(memory(&r.data).sources.contains_key(&path_key("C:\\xy\\tag.dat")));
 
         // A journal from anywhere else is refused.
         let other = r.root.join("other.jsonl");
         std::fs::write(&other, std::fs::read(&last.journal).unwrap()).unwrap();
-        let refused = take_back_in(&other.to_string_lossy(), Some(&r.data), &r.w());
+        let refused = take_back_in(&other, Some(&r.data), &r.w());
         assert!(matches!(refused, Err(TakeBackError::NotAJournal)), "{refused:?}");
         assert_eq!(r.read(&[&a]), vec![marked("Imp")]);
 
-        let outcomes = take_back_in(&last.journal, Some(&r.data), &r.w()).unwrap();
-        assert_eq!(outcomes.len(), 3);
+        let taken = take_back_in(&last.journal, Some(&r.data), &r.w()).unwrap();
+        assert_eq!(taken.put_back().count(), 3, "{taken:?}");
         assert_eq!(r.read(&[&a, &b]), vec![marked("Had"), Marks::default()]);
         assert!(r.ledger.lock().unwrap().get(&away).is_none());
-        assert!(!Path::new(&last.journal).exists());
+        assert!(!last.journal.exists());
         assert_eq!(last_import_in(&r.data), None);
         assert!(!memory(&r.data).sources.contains_key(&path_key("C:\\xy\\tag.dat")));
     }
@@ -1627,20 +1768,21 @@ mod tests {
             let side = r.files.join("held").join(".glint-marks");
             std::fs::OpenOptions::new().read(true).share_mode(0).open(side).unwrap()
         };
-        let outcomes = take_back_in(&journal, Some(&r.data), &r.w()).unwrap();
+        let taken = take_back_in(Path::new(&journal), Some(&r.data), &r.w()).unwrap();
         drop(held);
-        assert!(outcomes[0].after.is_ok() && outcomes[1].after.is_err(), "{outcomes:?}");
+        assert_eq!(taken.put_back().collect::<Vec<_>>(), [a.as_str()], "{taken:?}");
+        assert_eq!(taken.refused().map(|(path, _)| path).collect::<Vec<_>>(), [b.as_str()]);
         assert_eq!(r.read(&[&a, &b]), vec![Marks::default(), marked("Imp")]);
         let last = last_import_in(&r.data).expect("the journal is kept");
         assert_eq!(
-            (last.journal.as_str(), last.source.as_str(), last.items),
-            (journal.as_str(), "C:\\xy\\tag.dat", 1)
+            (last.journal.as_path(), last.source.as_str(), last.items),
+            (Path::new(&journal), "C:\\xy\\tag.dat", 1)
         );
         let items = &memory(&r.data).sources[&path_key("C:\\xy\\tag.dat")].items;
         assert!(items.contains_key(&path_key(&b)) && !items.contains_key(&path_key(&a)));
 
-        let again = take_back_in(&journal, Some(&r.data), &r.w()).unwrap();
-        assert_eq!(again.len(), 1);
+        let again = take_back_in(Path::new(&journal), Some(&r.data), &r.w()).unwrap();
+        assert_eq!(again.put_back().count(), 1);
         assert_eq!(r.read(&[&a, &b]), vec![Marks::default(), marked("Had")]);
         assert_eq!(last_import_in(&r.data), None);
         assert!(memory(&r.data).sources.is_empty());
@@ -1659,15 +1801,18 @@ mod tests {
         // Everyone (S-1-1-0) may delete it but not read it, as on a share where another account wrote it.
         let side = r.files.join(".glint-marks");
         crate::testing::icacls(&side, &["/deny", "*S-1-1-0:(RD)"]);
-        let outcomes = take_back_in(&journal, Some(&r.data), &r.w()).unwrap();
+        let taken = take_back_in(Path::new(&journal), Some(&r.data), &r.w()).unwrap();
         crate::testing::icacls(&side, &["/remove:d", "*S-1-1-0"]);
         assert!(
-            matches!(outcomes[0].after, Err(NotMarked::Beside { .. })),
-            "{outcomes:?}"
+            matches!(
+                taken.refused().collect::<Vec<_>>().as_slice(),
+                [(_, NotMarked::Beside { .. })]
+            ),
+            "{taken:?}"
         );
         assert_eq!(r.read(&[&a]), vec![marked("Imp")]);
         assert_eq!(last_import_in(&r.data).map(|last| last.items), Some(1));
-        take_back_in(&journal, Some(&r.data), &r.w()).unwrap();
+        take_back_in(Path::new(&journal), Some(&r.data), &r.w()).unwrap();
         assert_eq!(r.read(&[&a]), vec![Marks::default()]);
         assert_eq!(last_import_in(&r.data), None);
     }
@@ -1698,7 +1843,7 @@ mod tests {
         let journal = report.journal.expect("a journal");
         let lines = journal_items(Path::new(&journal));
         assert_eq!(lines.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), [a.as_str()]);
-        take_back_in(&journal, Some(&r.data), &r.w()).unwrap();
+        take_back_in(Path::new(&journal), Some(&r.data), &r.w()).unwrap();
         assert_eq!(r.read(&[&a, &b]), vec![Marks::default(), marked("Had")]);
     }
 
@@ -1727,9 +1872,128 @@ mod tests {
         assert_eq!(last.items, 1);
         // The person marks b.txt themselves since.
         work(vec![(b.clone(), Change::Put(marked("Mine")))], &r.w());
-        let outcomes = take_back_in(&last.journal, Some(&r.data), &r.w()).unwrap();
-        assert_eq!(outcomes.len(), 1, "{outcomes:?}");
+        let taken = take_back_in(&last.journal, Some(&r.data), &r.w()).unwrap();
+        assert_eq!(taken.outcomes.len(), 1, "{taken:?}");
         assert_eq!(r.read(&[&a, &b]), vec![Marks::default(), marked("Mine")]);
+    }
+
+    /// Taking an import back leaves an item whose marks were set since as it is, and forgets it with the others, so
+    /// neither Undo nor Settings' take back puts the marks from before over newer ones. Every item got its marks
+    /// before back, whatever it held.
+    #[test]
+    fn taking_back_leaves_an_item_whose_marks_were_set_since_the_import() {
+        let r = Rig::new("set-since");
+        let (a, b, c) = (r.file("a.txt"), r.file("b.txt"), r.file("c.txt"));
+        let had = |path: &String| (path.clone(), Change::Put(marked("Had")));
+        work(vec![had(&a), had(&c)], &r.w());
+        let imp = |path: &String| here(path, marked("Imp"));
+        let mut replacing = plan("C:\\xy\\tag.dat", vec![imp(&a), imp(&b), imp(&c)]);
+        replacing.options.meet = Meet::Replace;
+        let journal = r.import(&replacing).journal.expect("a journal");
+        // The person gives b other marks, and takes c's off.
+        work(
+            vec![(b.clone(), Change::Put(marked("Mine"))), (c.clone(), Change::Clear)],
+            &r.w(),
+        );
+
+        let taken = take_back_in(Path::new(&journal), Some(&r.data), &r.w()).unwrap();
+        assert_eq!(
+            r.read(&[&a, &b, &c]),
+            vec![marked("Had"), marked("Mine"), Marks::default()]
+        );
+        assert_eq!(taken.put_back().collect::<Vec<_>>(), [a.as_str()], "{taken:?}");
+        assert_eq!(taken.left, [b, c]);
+        assert!(!Path::new(&journal).exists());
+        assert_eq!(last_import_in(&r.data), None);
+        assert!(memory(&r.data).sources.is_empty());
+    }
+
+    /// `journal` as v0.21 wrote it: lines that don't say what the import gave.
+    fn as_v0_21(journal: &Path) {
+        let text = std::fs::read_to_string(journal).unwrap();
+        let (head, lines) = text.split_once('\n').unwrap();
+        let lines = lines.lines().map(|line| {
+            let mut line: serde_json::Value = serde_json::from_str(line).unwrap();
+            line.as_object_mut().unwrap().remove(MADE);
+            format!("{line}\n")
+        });
+        let old: String = std::iter::once(format!("{head}\n")).chain(lines).collect();
+        std::fs::write(journal, old).unwrap();
+    }
+
+    /// A journal of v0.21, whose lines don't say what the import gave, still reads: an item gets its marks before back
+    /// where `xyplorer.json` shows that it got the source's marks whole and still holds them, and is left as it is
+    /// otherwise. Every item got its marks before back, whatever it held.
+    #[test]
+    fn a_journal_of_v0_21_is_taken_back_where_the_item_still_holds_what_the_source_gave() {
+        let r = Rig::new("v0-21");
+        let (a, b, c) = (r.file("a.txt"), r.file("b.txt"), r.file("c.txt"));
+        work(vec![(a.clone(), Change::Put(marked("Had")))], &r.w());
+        let imp = |path: &String| here(path, marked("Imp"));
+        let mut replacing = plan("C:\\xy\\tag.dat", vec![imp(&a), imp(&b), imp(&c)]);
+        replacing.options.meet = Meet::Replace;
+        let journal = r.import(&replacing).journal.expect("a journal");
+        as_v0_21(Path::new(&journal));
+        work(vec![(b.clone(), Change::Put(marked("Mine")))], &r.w());
+
+        let taken = take_back_in(Path::new(&journal), Some(&r.data), &r.w()).unwrap();
+        assert_eq!(
+            r.read(&[&a, &b, &c]),
+            vec![marked("Had"), marked("Mine"), Marks::default()]
+        );
+        assert_eq!(taken.left, [b], "{taken:?}");
+        assert!(!Path::new(&journal).exists());
+    }
+
+    /// Of a journal of v0.21 whose import filled marks in, an item that had marks before can't be told to hold only
+    /// what the import gave, so it is left as it is, while one that had none gets them taken off again.
+    #[test]
+    fn a_journal_of_v0_21_that_filled_marks_in_leaves_the_items_that_had_some() {
+        let r = Rig::new("v0-21-fill");
+        let (a, b) = (r.file("a.txt"), r.file("b.txt"));
+        let tagged = Marks {
+            tags: vec!["mine".into()],
+            ..Marks::default()
+        };
+        work(vec![(a.clone(), Change::Put(tagged.clone()))], &r.w());
+        let p = plan(
+            "C:\\xy\\tag.dat",
+            vec![here(&a, marked("Imp")), here(&b, marked("Imp"))],
+        );
+        let journal = r.import(&p).journal.expect("a journal");
+        let filled = Marks {
+            label: Some("Imp".into()),
+            ..tagged
+        };
+        assert_eq!(r.read(&[&a, &b]), vec![filled.clone(), marked("Imp")]);
+        as_v0_21(Path::new(&journal));
+
+        let taken = take_back_in(Path::new(&journal), Some(&r.data), &r.w()).unwrap();
+        assert_eq!(r.read(&[&a, &b]), vec![filled, Marks::default()]);
+        assert_eq!(taken.left, [a], "{taken:?}");
+    }
+
+    /// An item a failed write changed in part is journaled again with what it holds then, so taking back puts its
+    /// marks before back while it holds that.
+    #[test]
+    fn an_item_changed_in_part_is_journaled_again_with_what_it_holds() {
+        let r = Rig::new("in-part");
+        let a = r.file("a.txt");
+        let mixed = full("Imp", "old", "c");
+        work(vec![(a.clone(), Change::Put(mixed.clone()))], &r.w());
+        let mut journal = Journal::new(Some(&r.data), &plan("C:\\xy\\tag.dat", Vec::new()));
+        journal
+            .append(&[journal_line(&a, &marked("Had"), Some(&full("Imp", "new", "c")), 1)])
+            .unwrap();
+        journal.changed_in_part(&[(a.clone(), marked("Had"))], &r.w());
+        let path = journal.path().map(PathBuf::from).expect("a journal");
+        drop(journal);
+        let lines = journal_items(&path);
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert_eq!(lines[0].rest.get(MADE), Some(&serde_json::to_value(&mixed).unwrap()));
+
+        take_back_in(&path, Some(&r.data), &r.w()).unwrap();
+        assert_eq!(r.read(&[&a]), vec![marked("Had")]);
     }
 
     /// When the ledger can't be saved, the items whose marks were to wait in it are told so, and left out of the
@@ -1931,7 +2195,9 @@ mod tests {
             ],
             &r.w(),
         );
-        let line = |path: &str, label: &str| journal_text(&[journal_line(path, &marked(label), 1)]);
+        // Each line holds what the import gave its item, Blue, which the item still holds.
+        let line =
+            |path: &str, label: &str| journal_text(&[journal_line(path, &marked(label), Some(&marked("Blue")), 1)]);
         let mut text = String::from("{\"glint-import\":1,\"source\":\"C:\\\\xy\\\\tag.dat\",\"at\":5}\n");
         let (red, green) = (line(&a, "Red"), line(&c, "Green"));
         // a's lines fill what one take back reads, and c's line runs past it.
@@ -1943,16 +2209,12 @@ mod tests {
         std::fs::create_dir_all(r.data.join("imports")).unwrap();
         let journal = r.data.join("imports").join("5.jsonl");
         std::fs::write(&journal, &text).unwrap();
-        let journal = journal.to_string_lossy().into_owned();
         take_back_in(&journal, Some(&r.data), &r.w()).unwrap();
         assert_eq!(r.read(&[&a, &c]), vec![marked("Red"), marked("Blue")]);
-        assert!(
-            Path::new(&journal).exists(),
-            "the journal keeps the lines it didn't read"
-        );
+        assert!(journal.exists(), "the journal keeps the lines it didn't read");
         take_back_in(&journal, Some(&r.data), &r.w()).unwrap();
         assert_eq!(r.read(&[&a, &c]), vec![marked("Red"), marked("Green")]);
-        assert!(!Path::new(&journal).exists());
+        assert!(!journal.exists());
     }
 
     /// The later of two lines for an item stands even past what one take back reads. An item whose change failed after
@@ -1964,26 +2226,29 @@ mod tests {
         let blue = |path: &String| (path.clone(), Change::Put(marked("Blue")));
         put_all(vec![blue(&a), blue(&b), blue(&c)], &r.w());
         let head = "{\"glint-import\":1,\"source\":\"C:\\\\xy\\\\tag.dat\",\"at\":5}\n";
-        let read = journal_text(&[journal_line(&a, &marked("Red"), 1), journal_line(&b, &marked("Red"), 1)]);
+        // Each line holds what the import gave its item, Blue, which the item still holds.
+        let gave = marked("Blue");
+        let line = |path: &str, label: &str| journal_line(path, &marked(label), Some(&gave), 1);
+        let read = journal_text(&[line(&a, "Red"), line(&b, "Red")]);
         // b's change failed and left it as it was, so its later line holds only its path.
         let rest = format!(
             "{{\"path\":{}}}\n{}",
             serde_json::Value::from(b.as_str()),
-            journal_text(&[journal_line(&c, &marked("Green"), 1)])
+            journal_text(&[line(&c, "Green")])
         );
         std::fs::create_dir_all(r.data.join("imports")).unwrap();
         let journal = r.data.join("imports").join("5.jsonl");
         std::fs::write(&journal, format!("{head}{read}{rest}")).unwrap();
-        let (path, max) = (journal.to_string_lossy().into_owned(), head.len() + read.len());
+        let max = head.len() + read.len();
         assert_eq!(last_import_capped(&r.data, max).map(|last| last.items), Some(1));
-        let outcomes = take_back_capped(&path, Some(&r.data), max, &r.w()).unwrap();
-        assert_eq!(outcomes.len(), 1);
+        let taken = take_back_capped(&journal, Some(&r.data), max, &r.w()).unwrap();
+        assert_eq!(taken.outcomes.len(), 1, "{taken:?}");
         assert_eq!(
             r.read(&[&a, &b, &c]),
             vec![marked("Red"), marked("Blue"), marked("Blue")]
         );
         assert_eq!(std::fs::read_to_string(&journal).unwrap(), format!("{head}{rest}"));
-        take_back_capped(&path, Some(&r.data), max, &r.w()).unwrap();
+        take_back_capped(&journal, Some(&r.data), max, &r.w()).unwrap();
         assert_eq!(
             r.read(&[&a, &b, &c]),
             vec![marked("Red"), marked("Blue"), marked("Green")]
@@ -1999,7 +2264,7 @@ mod tests {
         std::fs::create_dir_all(r.data.join("imports")).unwrap();
         let journal = r.data.join("imports").join("5.jsonl");
         std::fs::write(&journal, &text).unwrap();
-        let refused = take_back_capped(&journal.to_string_lossy(), Some(&r.data), 50, &r.w());
+        let refused = take_back_capped(&journal, Some(&r.data), 50, &r.w());
         assert!(matches!(refused, Err(TakeBackError::Unreadable(_))), "{refused:?}");
         assert_eq!(std::fs::read_to_string(&journal).unwrap(), text);
     }
@@ -2018,8 +2283,8 @@ mod tests {
         let cut = text.cut(..ends[1] + (ends[2] - ends[1]) / 2);
         let path = r.data.join("imports").join("1.jsonl");
         std::fs::write(&path, cut).unwrap();
-        let outcomes = take_back_in(&path.to_string_lossy(), Some(&r.data), &r.w()).unwrap();
-        assert_eq!(outcomes.len(), 1);
+        let taken = take_back_in(&path, Some(&r.data), &r.w()).unwrap();
+        assert_eq!(taken.outcomes.len(), 1, "{taken:?}");
         assert_eq!(
             r.read(&[&paths[0], &paths[1], &paths[2]]),
             vec![Marks::default(), marked("Imp"), marked("Imp")]
@@ -2238,7 +2503,7 @@ mod tests {
         p.labels = vec![new];
         let report = r.import(&p);
         let last = last_import_in(&r.data).expect("a last import");
-        assert_eq!(Some(last.journal.clone()), report.journal);
+        assert_eq!(report.journal.map(PathBuf::from), Some(last.journal.clone()));
         assert_eq!(last.labels.as_ref(), Some(&before));
         let made = last.made.clone().expect("the labels it made");
         assert_eq!(

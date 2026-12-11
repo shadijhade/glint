@@ -3,9 +3,10 @@
 
 use super::errors::UndoError;
 use super::ops_types::{Confirmation, Deleting, FileOp, MoveItem};
+use glint_core::marks::apply::TakenBack;
 use glint_model::marks::{Label, Marks};
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// One step Ctrl+Z can take back (`UndoStep`); ids are never reused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -100,6 +101,9 @@ pub enum UndoAction {
     /// Marks changed: each item gets back the marks it had, through glint-core's `marks_put`.
     /// Not a file operation of Windows' file engine.
     Marks(Vec<(String, Marks)>),
+    /// An import's marks taken back through its journal, by glint-core's `import_take_back`: each item gets its marks
+    /// before back while it still holds what the import gave it. Not a file operation of Windows' file engine.
+    Import(PathBuf),
     /// An import's labels taken back: Settings' labels become `before`, but only while
     /// they are still `made` (what the import left them as); the person's own changes since are never undone.
     /// Run in the interface, not a file operation.
@@ -122,6 +126,8 @@ pub enum UndoRun {
     RemoveLinks(Vec<PathBuf>),
     /// Through glint-core's `marks_put`.
     Marks(Vec<(String, Marks)>),
+    /// Through glint-core's `import_take_back`, with the import's journal.
+    Import(PathBuf),
     /// In the interface: Settings' labels (see [`UndoAction::Labels`]).
     Labels {
         /// Settings' labels as they were before the import.
@@ -139,6 +145,7 @@ impl UndoAction {
             UndoAction::RenameBatch(pairs) => vec![UndoRun::RenameBatch(pairs.clone())],
             UndoAction::RemoveLinks(paths) => vec![UndoRun::RemoveLinks(paths.clone())],
             UndoAction::Marks(items) => vec![UndoRun::Marks(items.clone())],
+            UndoAction::Import(journal) => vec![UndoRun::Import(journal.clone())],
             UndoAction::Labels { before, made } => vec![UndoRun::Labels {
                 before: before.clone(),
                 made: made.clone(),
@@ -170,6 +177,7 @@ impl UndoAction {
             | UndoAction::RenameBatch(_)
             | UndoAction::RemoveLinks(_)
             | UndoAction::Marks(_)
+            | UndoAction::Import(_)
             | UndoAction::Labels { .. } => None,
             UndoAction::Recycle(paths) => Some(FileOp::Delete {
                 paths: paths.clone(),
@@ -206,6 +214,16 @@ impl UndoAction {
         walk(self, &mut add);
         folders
     }
+
+    /// Whether taking it back takes back the import whose journal is at `journal`.
+    #[must_use]
+    pub fn takes_back_import(&self, journal: &Path) -> bool {
+        match self {
+            UndoAction::Import(path) => path == journal,
+            UndoAction::Sequence(actions) => actions.iter().any(|action| action.takes_back_import(journal)),
+            _ => false,
+        }
+    }
 }
 
 /// A future the explorer awaits on the UI thread while an undo runs.
@@ -220,6 +238,8 @@ pub trait UndoRunner: Send + Sync {
     fn remove_links(&self, paths: Vec<PathBuf>) -> UndoFut<Result<(), UndoError>>;
     /// Puts these marks back on these items (glint-core's `marks_put`).
     fn put_marks(&self, items: Vec<(String, Marks)>) -> UndoFut<Result<(), UndoError>>;
+    /// Takes back the import with this journal (glint-core's `import_take_back`), saying what became of its items.
+    fn take_back_import(&self, journal: PathBuf) -> UndoFut<Result<TakenBack, UndoError>>;
 }
 
 /// An [`UndoRunner`] for tests: it writes down what it was asked and answers as told.
@@ -232,6 +252,10 @@ pub struct FakeUndoRunner {
     pub links: std::sync::Mutex<Vec<Vec<PathBuf>>>,
     /// Every set of marks it was asked to put back, in order.
     pub marks: std::sync::Mutex<Vec<Vec<(String, Marks)>>>,
+    /// Every import journal it was asked to take back, in order.
+    pub imports: std::sync::Mutex<Vec<PathBuf>>,
+    /// What taking back an import says it did (by default, nothing).
+    pub taken_back: std::sync::Mutex<TakenBack>,
     /// What the next call says, once: it fails with this.
     pub fail: std::sync::Mutex<Option<UndoError>>,
 }
@@ -258,6 +282,11 @@ impl FakeUndoRunner {
     /// The marks asked to be put back, in order.
     pub fn marks_put(&self) -> Vec<Vec<(String, Marks)>> {
         self.marks.lock().map(|m| m.clone()).unwrap_or_default()
+    }
+
+    /// The import journals asked to be taken back, in order.
+    pub fn imports_taken_back(&self) -> Vec<PathBuf> {
+        self.imports.lock().map(|i| i.clone()).unwrap_or_default()
     }
 
     fn failure(&self) -> Option<UndoError> {
@@ -288,6 +317,15 @@ impl UndoRunner for FakeUndoRunner {
             asked.push(items);
         }
         let answer = self.failure().map_or(Ok(()), Err);
+        Box::pin(async move { answer })
+    }
+
+    fn take_back_import(&self, journal: PathBuf) -> UndoFut<Result<TakenBack, UndoError>> {
+        if let Ok(mut asked) = self.imports.lock() {
+            asked.push(journal);
+        }
+        let taken = self.taken_back.lock().map(|t| t.clone()).unwrap_or_default();
+        let answer = self.failure().map_or(Ok(taken), Err);
         Box::pin(async move { answer })
     }
 }

@@ -25,6 +25,7 @@ use glint_win::window::Hwnd;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{AppContext as _, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -128,6 +129,8 @@ impl Backend for Fake {
 
 const A: &str = "C:\\a\\a.txt";
 const B: &str = "C:\\a\\b.txt";
+/// Where an import's journal is, as core's report says it.
+const JOURNAL: &str = "C:\\Users\\me\\AppData\\Roaming\\Glint\\imports\\1700000000000.jsonl";
 const WHEN: i64 = 1_700_000_000_000;
 
 fn marked(label: Option<&str>, tags: &[&str], comment: Option<&str>) -> Marks {
@@ -549,6 +552,7 @@ fn import_asks_apply_once_with_the_plan_shown_then_says_tags_changed_remembers_o
             (B.to_string(), marked(Some("Red"), &[], None)),
         ],
         items: vec![(A.to_string(), Became::Marked), (B.to_string(), Became::Marked)],
+        journal: Some(JOURNAL.to_string()),
         ..ImportReport::default()
     };
     if let Ok(mut r) = fake.report.lock() {
@@ -572,12 +576,12 @@ fn import_asks_apply_once_with_the_plan_shown_then_says_tags_changed_remembers_o
     assert_eq!(rig.next_undo(), Some(UndoWhat::Import(2)));
     assert_eq!(notice_words(&report), "Marked 2 · 61 waiting · 33 not found");
     assert!(rig.has("Undo") && rig.has("What happened"), "the notice offers both");
-    // The step, taken back, puts the befores.
-    let explorer = rig.explorer.clone().expect("an explorer");
-    explorer.update(&mut rig.visual, |e, cx| e.undo(None, cx).detach());
+    // The step takes the import back through its journal, as Settings' take back does. It put the befores back
+    // whatever the items held since, and left the journal for Settings to put them back again.
+    undo_it(&mut rig);
     let runner = rig.runner.clone().expect("a runner");
-    settle(&mut rig.visual, |_| !runner.marks_put().is_empty());
-    assert_eq!(runner.marks_put(), [report.befores]);
+    assert_eq!(runner.imports_taken_back(), [PathBuf::from(JOURNAL)]);
+    assert!(runner.marks_put().is_empty(), "{:?}", runner.marks_put());
 }
 
 #[test]
@@ -933,9 +937,9 @@ fn a_secondary_window_leaves_the_import_to_the_main_window_and_says_so(cx: &mut 
     );
 }
 
-/// An import that renamed Red to 红色 and added 天蓝色, ended with an explorer to hold its step: the labels
-/// as they were before, and the report's befores.
-fn labelled_import(cx: &mut TestAppContext) -> (Rig, Vec<Label>, Vec<(String, Marks)>) {
+/// An import that renamed Red to 红色 and added 天蓝色, ended with an explorer to hold its step, and the labels as
+/// they were before.
+fn labelled_import(cx: &mut TestAppContext) -> (Rig, Vec<Label>) {
     let mut p = plan("C:\\x\\tag.dat", 5, two_items());
     let mut chinese = label("红色", "Red");
     chinese.takes_name = true;
@@ -950,7 +954,8 @@ fn labelled_import(cx: &mut TestAppContext) -> (Rig, Vec<Label>, Vec<(String, Ma
     if let Ok(mut r) = fake.report.lock() {
         *r = Ok(ImportReport {
             marked: 2,
-            befores: befores.clone(),
+            befores,
+            journal: Some(JOURNAL.to_string()),
             ..ImportReport::default()
         });
     }
@@ -961,26 +966,29 @@ fn labelled_import(cx: &mut TestAppContext) -> (Rig, Vec<Label>, Vec<(String, Ma
         cx.update(|_, cx| state::settings(cx).labels.len() == before.len() + 1)
     });
     rig.visual.run_until_parked();
-    (rig, before, befores)
+    (rig, before)
 }
 
 fn undo_it(rig: &mut Rig) {
     let explorer = rig.explorer.clone().expect("an explorer");
     explorer.update(&mut rig.visual, |e, cx| e.undo(None, cx).detach());
     let runner = rig.runner.clone().expect("a runner");
-    settle(&mut rig.visual, |_| !runner.marks_put().is_empty());
+    settle(&mut rig.visual, |_| {
+        !runner.imports_taken_back().is_empty() || !runner.marks_put().is_empty()
+    });
+    rig.visual.run_until_parked();
 }
 
 #[gpui_kit::test]
 fn undo_of_an_import_that_renamed_and_added_labels_puts_marks_and_labels_back_in_one_step(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut rig, before, befores) = labelled_import(cx);
+    let (mut rig, before) = labelled_import(cx);
     assert_eq!(rig.next_undo(), Some(UndoWhat::Import(2)), "one step, for both");
     let made = rig.visual.update(|_, cx| state::settings(cx).labels.clone());
     assert!(made.iter().any(|l| l.name == "红色" && l.was == ["Red"]) && made.iter().any(|l| l.name == "天蓝色"));
     undo_it(&mut rig);
     let runner = rig.runner.clone().expect("a runner");
-    assert_eq!(runner.marks_put(), [befores]);
+    assert_eq!(runner.imports_taken_back(), [PathBuf::from(JOURNAL)]);
     assert_eq!(rig.visual.update(|_, cx| state::settings(cx).labels.clone()), before);
     assert_eq!(rig.next_undo(), None, "the one step is used up");
 }
@@ -988,13 +996,17 @@ fn undo_of_an_import_that_renamed_and_added_labels_puts_marks_and_labels_back_in
 #[gpui_kit::test]
 fn undo_leaves_labels_the_person_changed_since_the_import_and_still_puts_the_marks_back(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut rig, _, befores) = labelled_import(cx);
+    let (mut rig, _) = labelled_import(cx);
     rig.visual
         .update(|_, cx| state::update(cx, |s| s.labels[1].name = "مهم".into()));
     let theirs = rig.visual.update(|_, cx| state::settings(cx).labels.clone());
     undo_it(&mut rig);
     let runner = rig.runner.clone().expect("a runner");
-    assert_eq!(runner.marks_put(), [befores], "the marks come back");
+    assert_eq!(
+        runner.imports_taken_back(),
+        [PathBuf::from(JOURNAL)],
+        "the marks come back"
+    );
     assert_eq!(
         rig.visual.update(|_, cx| state::settings(cx).labels.clone()),
         theirs,
@@ -1023,16 +1035,38 @@ fn an_arabic_label_the_import_made_is_put_back_by_undo_as_it_was() {
     assert_eq!(action, UndoAction::Labels { before, made });
 }
 
+/// An import that changed no label is taken back through its journal alone, counting the items a write changed in
+/// part, and one that changed nothing makes no step. Without a journal, its marks can't be taken back.
 #[test]
-fn an_import_that_changed_no_label_makes_a_marks_step_as_before_and_one_that_changed_nothing_makes_none() {
+fn an_import_that_changed_no_label_makes_a_step_of_its_journal_and_one_that_changed_nothing_makes_none() {
     let labels = glint_model::marks::default_labels();
-    let report = ImportReport {
+    let partly = NotMarked::Partly {
+        kind: std::io::ErrorKind::StorageFull,
+        message: "There is not enough space on the disk.".to_string(),
+    };
+    let mut report = ImportReport {
         befores: vec![(A.to_string(), Marks::default())],
+        items: vec![(
+            B.to_string(),
+            Became::NotMarked {
+                at: B.to_string(),
+                why: partly,
+            },
+        )],
+        journal: Some(JOURNAL.to_string()),
         ..ImportReport::default()
     };
     let step = undo_step(&report, labels.clone(), labels.clone());
-    assert_eq!(step, Some((UndoWhat::Import(1), UndoAction::Marks(report.befores))));
-    assert_eq!(undo_step(&ImportReport::default(), labels.clone(), labels), None);
+    assert_eq!(
+        step,
+        Some((UndoWhat::Import(2), UndoAction::Import(PathBuf::from(JOURNAL))))
+    );
+    assert_eq!(
+        undo_step(&ImportReport::default(), labels.clone(), labels.clone()),
+        None
+    );
+    report.journal = None;
+    assert_eq!(undo_step(&report, labels.clone(), labels), None);
 }
 
 /// An item whose marks in Glint can't be read (the marks file of its folder can't be) is said apart from the items

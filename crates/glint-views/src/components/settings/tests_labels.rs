@@ -4,24 +4,30 @@
 use super::labels::{self, PALETTE, Source, TakeBackFailed};
 use super::tests::*;
 use super::*;
+use crate::explorer::fake::FakeDisk;
 use crate::explorer::tags::{self, TagsChanged};
+use crate::explorer::{Explorer, FakeUndoRunner, UndoAction, UndoWhat};
 use crate::testing;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::marks::LastImport;
+use glint_core::marks::apply::TakenBack;
 use glint_model::marks::{Home, Label, MAX_LABELS, Marks, NotMarked, Outcome, default_labels};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 /// A source with a canned last import, remembering what it was asked.
 struct FakeSource {
     last: Mutex<Option<LastImport>>,
     asked: Mutex<u32>,
-    taken: Mutex<Vec<String>>,
+    taken: Mutex<Vec<PathBuf>>,
     /// The items a take back puts back.
     paths: Vec<String>,
     /// The items whose marks a take back can't put back.
     refused: Mutex<Vec<String>>,
+    /// The items a take back leaves as they are, as their marks may have changed since.
+    left: Mutex<Vec<String>>,
     /// When set, a take back answers only once this lets it.
     gate: Mutex<Option<async_channel::Receiver<()>>>,
 }
@@ -34,6 +40,7 @@ impl FakeSource {
             taken: Mutex::new(Vec::new()),
             paths: vec!["C:\\a.txt".into(), "C:\\b.txt".into()],
             refused: Mutex::new(Vec::new()),
+            left: Mutex::new(Vec::new()),
             gate: Mutex::new(None),
         })
     }
@@ -61,7 +68,7 @@ impl Source for FakeSource {
         ready(Ok(lock(&self.last).clone()))
     }
 
-    fn take_back(&self, journal: String) -> Fut<Vec<Outcome>, TakeBackFailed> {
+    fn take_back(&self, journal: PathBuf) -> Fut<TakenBack, TakeBackFailed> {
         lock(&self.taken).push(journal);
         *lock(&self.last) = None;
         let back = self.paths.iter().map(|path| outcome(path, Ok(())));
@@ -69,13 +76,17 @@ impl Source for FakeSource {
             .iter()
             .map(|path| outcome(path, Err(denied())))
             .collect::<Vec<_>>();
-        let outcomes: Vec<Outcome> = back.chain(refused).collect();
+        let taken = TakenBack {
+            outcomes: back.chain(refused).collect(),
+            left: lock(&self.left).clone(),
+            ..TakenBack::default()
+        };
         let gate = lock(&self.gate).take();
         Box::pin(async move {
             if let Some(gate) = gate {
                 gate.recv().await.ok();
             }
-            Ok(outcomes)
+            Ok(taken)
         })
     }
 }
@@ -336,7 +347,7 @@ fn the_last_import_row_says_its_numbers_and_take_back_asks_the_source_once_with_
     });
     click(&mut visual, "settings-button-take-back-import");
     settle(&mut visual, |_| !lock(&told).is_empty());
-    assert_eq!(*lock(&source.taken), ["j1"]);
+    assert_eq!(*lock(&source.taken), [PathBuf::from("j1")]);
     assert_eq!(*lock(&told), std::slice::from_ref(&source.paths));
     // Asked again afterwards: nothing is left to take back.
     settle(&mut visual, |cx| {
@@ -345,27 +356,72 @@ fn the_last_import_row_says_its_numbers_and_take_back_asks_the_source_once_with_
     assert_eq!(*lock(&source.asked), 2);
 }
 
+/// A take back of these outcomes.
+fn taken(outcomes: Vec<Outcome>) -> TakenBack {
+    TakenBack {
+        outcomes,
+        ..TakenBack::default()
+    }
+}
+
 #[test]
 fn what_a_take_back_could_not_put_back_is_named_or_counted_with_the_first_reason() {
     let _guard = testing::lock();
-    assert_eq!(labels::not_put_back(&[outcome("C:\\a.txt", Ok(()))]), None);
+    assert_eq!(labels::not_put_back(&taken(vec![outcome("C:\\a.txt", Ok(()))])), None);
     assert_eq!(
-        labels::not_put_back(&[outcome("C:\\a.txt", Ok(())), outcome("C:\\b.txt", Err(denied()))]),
+        labels::not_put_back(&taken(vec![
+            outcome("C:\\a.txt", Ok(())),
+            outcome("C:\\b.txt", Err(denied()))
+        ])),
         Some((
             "Couldn't put back the marks of “b.txt”".into(),
             "Access is denied.".into()
         ))
     );
-    let both = [
+    let both = taken(vec![
         outcome("C:\\a.txt", Err(denied())),
         outcome("C:\\b.txt", Err(NotMarked::Drive)),
-    ];
+    ]);
     assert_eq!(
         labels::not_put_back(&both),
         Some((
             "Couldn't put back the marks of 2 items".into(),
             "Access is denied.".into()
         ))
+    );
+    // An item whose marks couldn't be read is one it couldn't put back.
+    let unread = TakenBack {
+        unknown: vec![("C:\\c.txt".into(), NotMarked::Drive)],
+        ..taken(vec![outcome("C:\\a.txt", Ok(()))])
+    };
+    assert_eq!(
+        labels::not_put_back(&unread),
+        Some((
+            "Couldn't put back the marks of “c.txt”".into(),
+            "A drive itself can't be marked".into()
+        ))
+    );
+}
+
+#[test]
+fn what_a_take_back_left_as_it_was_is_named_or_counted() {
+    let _guard = testing::lock();
+    assert_eq!(labels::left_as_they_are(&taken(Vec::new())), None);
+    let one = TakenBack {
+        left: vec!["C:\\a.txt".into()],
+        ..TakenBack::default()
+    };
+    assert_eq!(
+        labels::left_as_they_are(&one).as_deref(),
+        Some("Left “a.txt” as it is, as its marks may have changed since the import")
+    );
+    let two = TakenBack {
+        left: vec!["C:\\a.txt".into(), "C:\\b.txt".into()],
+        ..TakenBack::default()
+    };
+    assert_eq!(
+        labels::left_as_they_are(&two).as_deref(),
+        Some("Left 2 items as they are, as their marks may have changed since the import")
     );
 }
 
@@ -549,7 +605,11 @@ fn take_back_puts_the_labels_back_after_the_marks_only_while_they_are_what_the_i
     settle(&mut visual, |cx| {
         disabled(cx, "settings-button-take-back-import") == Some(true)
     });
-    assert_eq!(*lock(&source.taken), ["j1"], "the marks went back through the source");
+    assert_eq!(
+        *lock(&source.taken),
+        [PathBuf::from("j1")],
+        "the marks went back through the source"
+    );
     assert_eq!(labels_now(&mut visual), before);
 }
 
@@ -587,4 +647,99 @@ fn take_back_leaves_labels_changed_since_and_a_journal_without_labels_puts_back_
     });
     assert_eq!(lock(&source.taken).len(), 1);
     assert_eq!(labels_now(&mut visual), now);
+}
+
+/// Settings on the Files page as [`open_files`] opens it, beside an explorer whose Ctrl+Z steps it sees, with a fake
+/// undo runner.
+fn open_files_beside_an_explorer(
+    cx: &mut TestAppContext,
+    last: Option<LastImport>,
+) -> (
+    VisualTestContext,
+    Arc<FakeSource>,
+    Entity<Explorer>,
+    Arc<FakeUndoRunner>,
+) {
+    let explorer = cx.update(|cx| {
+        testing::init(cx);
+        explorer::init_with(cx, FakeDisk::new().source());
+        explorer::explorer(cx)
+    });
+    let runner = cx.update(FakeUndoRunner::install);
+    let (visual, _, source) = open_files(cx, last);
+    (visual, source, explorer, runner)
+}
+
+/// Ctrl+Z's step for the import `an_import` makes.
+fn its_step() -> UndoAction {
+    UndoAction::Import(PathBuf::from("j1"))
+}
+
+/// Settings' take back drops the Ctrl+Z step that takes back the same import, labels and all, and leaves the others.
+/// The step stayed, so Ctrl+Z put the marks from before back again, over what the person set since.
+#[gpui_kit::test]
+fn take_back_drops_the_ctrl_z_step_of_the_same_import(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, source, explorer, runner) = open_files_beside_an_explorer(cx, Some(an_import()));
+    let (other, import) = visual.update(|_, cx| {
+        explorer.update(cx, |e, cx| {
+            let copy = UndoAction::Recycle(vec!["C:\\a\\copy.txt".into()]);
+            (
+                e.remember_undo(UndoWhat::Copy(1), copy, cx),
+                e.remember_undo(UndoWhat::Import(3), its_step(), cx),
+            )
+        })
+    });
+    settle(&mut visual, |cx| {
+        disabled(cx, "settings-button-take-back-import") == Some(false)
+    });
+    click(&mut visual, "settings-button-take-back-import");
+    settle(&mut visual, |cx| {
+        disabled(cx, "settings-button-take-back-import") == Some(true)
+    });
+    assert_eq!(*lock(&source.taken), [PathBuf::from("j1")]);
+    let (gone, kept) = visual.update(|_, cx| {
+        let e = explorer.read(cx);
+        (!e.has_undo(import), e.has_undo(other))
+    });
+    assert!(gone, "the import's step is gone");
+    assert!(kept, "the other step stays");
+    assert!(runner.imports_taken_back().is_empty(), "Ctrl+Z took nothing back");
+}
+
+/// Once Ctrl+Z took the import back, the row asks again and has nothing left to offer. It went on offering the import
+/// whose journal Ctrl+Z had used.
+#[gpui_kit::test]
+fn the_row_asks_again_once_ctrl_z_took_the_import_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, source, explorer, runner) = open_files_beside_an_explorer(cx, Some(an_import()));
+    let step = visual.update(|_, cx| explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::Import(3), its_step(), cx)));
+    settle(&mut visual, |cx| {
+        disabled(cx, "settings-button-take-back-import") == Some(false)
+    });
+    // Taking it back removes the journal, so no import is left to offer.
+    *lock(&source.last) = None;
+    visual.update(|_, cx| explorer.update(cx, |e, cx| e.undo(Some(step), cx).detach()));
+    settle(&mut visual, |cx| {
+        disabled(cx, "settings-button-take-back-import") == Some(true)
+    });
+    assert_eq!(runner.imports_taken_back(), [PathBuf::from("j1")]);
+    assert!(lock(&source.taken).is_empty(), "Settings took nothing back");
+}
+
+/// A take back that left items as they were, as their marks may have changed since the import, says so beside what
+/// it put back (the words: `what_a_take_back_left_as_it_was_is_named_or_counted`).
+#[gpui_kit::test]
+fn a_take_back_that_left_items_as_they_were_says_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _, source) = open_files(cx, Some(an_import()));
+    lock(&source.left).push("C:\\c.txt".into());
+    let notices = |cx: &mut VisualTestContext| cx.update(|window, cx| window.notifications(cx).len());
+    assert_eq!(notices(&mut visual), 0);
+    settle(&mut visual, |cx| {
+        disabled(cx, "settings-button-take-back-import") == Some(false)
+    });
+    click(&mut visual, "settings-button-take-back-import");
+    // "Took back the import of 2", and the item it left as it was.
+    settle(&mut visual, |cx| notices(cx) == 2);
 }
