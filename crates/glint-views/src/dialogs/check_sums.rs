@@ -10,12 +10,19 @@ use crate::t;
 use glint_core::checksums::Report;
 use glint_model::format::{plural, plural_sentence};
 use glint_model::paths::base_name;
+use std::fmt::Display;
+use std::future::Future;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// How many names of a kind are listed before "and 3 more".
 const NAMES: usize = 4;
 
 /// The toast that says the check is running, replaced by the one that says how it ended.
 struct CheckingToast;
+
+/// The number of the next check: each run's toast has its own id, so a run that ends removes only its own.
+/// Process-wide because a run keeps no state between calls, and the window keeps the toasts by id.
+static RUN: AtomicU64 = AtomicU64::new(0);
 
 /// What the toast says.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,19 +36,30 @@ pub struct Words {
 /// Checks the files the checksum file at `path` lists, off the UI thread, and shows how it went in the window.
 pub fn open(window: &mut Window, cx: &mut App, path: String) {
     let name = base_name(&path).to_string();
+    let checking = core_bridge::call(glint_core::checksums::check_sums(path.into()));
+    follow(window, cx, name, checking);
+}
+
+/// Shows the toast that a check of `name` is running, then the one for its answer.
+fn follow<E: Display + 'static>(
+    window: &mut Window,
+    cx: &mut App,
+    name: String,
+    checking: impl Future<Output = Result<Report, E>> + Send + 'static,
+) {
+    let run = RUN.fetch_add(1, Ordering::Relaxed);
     window.push_notification(
         Notification::info(t!("Checking the files {name} lists…", name = name))
-            .id::<CheckingToast>()
+            .id1::<CheckingToast>(run)
             .autohide(false),
         cx,
     );
-    let checking = core_bridge::call(glint_core::checksums::check_sums(path.into()));
     let handle = window.window_handle();
     cx.spawn(async move |cx| {
         let result = checking.await;
         handle
             .update(cx, |_, window, cx| {
-                window.remove_notification::<CheckingToast>(cx);
+                window.remove_notification1::<CheckingToast>(run, cx);
                 let note = match result {
                     Ok(report) => {
                         let said = words(&report, &name);
@@ -258,5 +276,29 @@ mod tests {
         let said = words(&Report::default(), "empty.sha256");
         assert!(!said.good);
         assert_eq!(said.title.as_ref(), "Nothing to check");
+    }
+
+    /// Bug: every check shared one toast id, so the first to finish took down the second's progress toast.
+    #[gpui_kit::test]
+    fn two_checks_at_once_keep_their_own_progress_toasts(cx: &mut TestAppContext) {
+        use gpui_kit::test::TestWindowExt as _;
+        let _guard = english();
+        let mut visual = crate::testing::window(cx);
+        visual.update(|window, cx| {
+            follow(
+                window,
+                cx,
+                "a.sha256".into(),
+                std::future::pending::<Result<Report, std::io::Error>>(),
+            );
+            follow(
+                window,
+                cx,
+                "b.sha256".into(),
+                std::future::pending::<Result<Report, std::io::Error>>(),
+            );
+            window.render_frame(cx);
+            assert_eq!(window.notifications(cx).len(), 2, "each run keeps its own toast");
+        });
     }
 }
