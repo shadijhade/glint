@@ -74,11 +74,17 @@ fn pool(lane: Lane) -> Option<&'static rayon::ThreadPool> {
     cell.get_or_init(|| build(lane)).as_ref()
 }
 
-/// Runs `job` on the lane's threads, without waiting for it.
+/// Runs `job` on the lane's threads, without waiting for it. A panic in it is noted in the crash log and costs
+/// only that answer: rayon's own threads abort the process on one.
 pub fn spawn(lane: Lane, job: impl FnOnce() + Send + 'static) {
+    let guarded = move || {
+        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)).is_err() {
+            crate::crash::note(format_args!("an awareness probe panicked"));
+        }
+    };
     match pool(lane) {
-        Some(pool) => pool.spawn(job),
-        None => rayon::spawn(job),
+        Some(pool) => pool.spawn(guarded),
+        None => rayon::spawn(guarded),
     }
 }
 
@@ -142,6 +148,31 @@ mod tests {
             assert!(install(lane, in_mta), "{lane:?}'s thread isn't in the MTA");
         }
         assert!(!std::thread::spawn(in_mta).join().unwrap());
+    }
+
+    /// Set in the child this test starts, so that the abort it causes ends the child and not the test runner.
+    const PANIC_CHILD: &str = "GLINT_AWARE_PANIC_CHILD";
+
+    #[test]
+    fn a_panicking_probe_costs_its_answer_and_not_the_process() {
+        if std::env::var_os(PANIC_CHILD).is_some() {
+            spawn(Lane::Now, || panic!("probe"));
+            let ran = Arc::new(AtomicBool::new(false));
+            let flag = ran.clone();
+            spawn(Lane::Now, move || flag.store(true, Ordering::SeqCst));
+            std::process::exit(i32::from(!wait_for(&ran)));
+        }
+        let exe = std::env::current_exe().expect("the test binary");
+        let status = std::process::Command::new(exe)
+            .args([
+                "--exact",
+                "aware::pool::tests::a_panicking_probe_costs_its_answer_and_not_the_process",
+                "--nocapture",
+            ])
+            .env(PANIC_CHILD, "1")
+            .status()
+            .expect("run the child test binary");
+        assert!(status.success(), "a panicking probe ended the process: {status}");
     }
 
     #[test]
