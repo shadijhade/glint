@@ -298,9 +298,13 @@ pub fn picture_source<S: BuildHasher>(
     }
 }
 
-/// The `TextView`'s picture resolver for a document in `folder`.
-fn image_source(folder: String, root: String) -> impl Fn(&SharedUri) -> ImageSource + Send + Sync + 'static {
-    let written: Mutex<HashMap<String, Arc<Image>>> = Mutex::new(HashMap::new());
+/// The `TextView`'s picture resolver for a document in `folder`, keeping what it decodes in `written` (shared with
+/// the other frames of the same document).
+fn image_source(
+    folder: String,
+    root: String,
+    written: Arc<Mutex<HashMap<String, Arc<Image>>>>,
+) -> impl Fn(&SharedUri) -> ImageSource + Send + Sync + 'static {
     move |uri| picture_source(uri.as_ref(), &folder, &root, &written)
 }
 
@@ -330,6 +334,8 @@ pub struct MarkdownPreview {
     load: Load,
     started: Instant,
     generation: u64,
+    /// The pictures written in the document, decoded once however many frames draw it.
+    written: Arc<Mutex<HashMap<String, Arc<Image>>>>,
     read: Keep<Task<()>>,
 }
 
@@ -353,6 +359,7 @@ impl MarkdownPreview {
             load: Load::Waiting,
             started: Instant::now(),
             generation: 0,
+            written: Arc::default(),
             read: Keep::default(),
         };
         this.read(window, cx);
@@ -437,7 +444,7 @@ impl MarkdownPreview {
         TextView::new(&shown.state)
             .selectable(true)
             .scrollable(true)
-            .image_source(image_source(folder, root))
+            .image_source(image_source(folder, root, self.written.clone()))
             .on_link_click(
                 move |url, _, _, cx| match link_action(url.as_ref(), &link_folder, &link_root, &headings) {
                     LinkAction::None => {}
@@ -683,6 +690,21 @@ mod tests {
         assert_eq!(cache.lock().map_or(0, |c| c.len()), 1);
         assert!(data_image("data:text/html;base64,PGI+").is_none());
         assert!(data_image("data:image/png,not-base64").is_none());
+    }
+
+    #[test]
+    fn a_written_picture_is_decoded_once_across_the_frames_that_draw_it() {
+        let written: Arc<Mutex<HashMap<String, Arc<Image>>>> = Arc::default();
+        let data = format!("data:image/png;base64,{BLANK_PNG}");
+        let uri = SharedUri::from(data.as_str());
+        let resolve = |cache: &Arc<Mutex<HashMap<String, Arc<Image>>>>| {
+            image_source("C:\\docs".into(), "C:\\".into(), cache.clone())(&uri)
+        };
+        let (ImageSource::Image(first), ImageSource::Image(second)) = (resolve(&written), resolve(&written)) else {
+            panic!("a data picture is an image");
+        };
+        assert!(Arc::ptr_eq(&first, &second), "decoded again for the next frame");
+        assert_eq!(written.lock().map_or(0, |cache| cache.len()), 1);
     }
 
     #[gpui_kit::test]
