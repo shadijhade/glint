@@ -8,7 +8,6 @@
 //! "Turn on instant search" runs core's installer, which asks for administrator approval. It runs on core's
 //! thread, so no modal loop runs inside a GPUI callback.
 
-use crate::core_bridge::Core;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::format::now_ms;
@@ -79,21 +78,15 @@ impl HistoryDialog {
         }
     }
 
-    /// Turns instant search on, then reads the history. A failure shows in a notification.
-    fn enable(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let turned_on = self.history.update(cx, History::enable);
-        cx.spawn_in(window, async move |_, cx| {
-            if let Err(error) = turned_on.await {
-                cx.update(|window, cx| {
-                    window.push_notification(
-                        Notification::error(t!(
-                            "Couldn't turn on instant search: {reason}",
-                            reason = error.to_string()
-                        )),
-                        cx,
-                    );
-                })
-                .ok();
+    /// Turns instant search on (or updates it) for every view that shows it, then reads the history. How it went
+    /// is said in a notification.
+    fn enable(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let turned_on = crate::components::status_bar::index::turn_on(window, cx);
+        let history = self.history.downgrade();
+        cx.spawn(async move |_, cx| {
+            if turned_on.await {
+                // Once the dialog has closed there is no history to read again.
+                history.update(cx, History::load).ok();
             }
         })
         .detach();
@@ -201,8 +194,7 @@ impl Render for HistoryDialog {
 /// Opens the dialog in `window`, searching for `query` (part of a name, or a folder's path) when given, and reads
 /// the history at once. Reads through glint-core.
 pub fn open(window: &mut Window, cx: &mut App, query: &str) {
-    let source = core_source(&cx.global::<Core>().app);
-    open_with(window, cx, source, query);
+    open_with(window, cx, core_source(), query);
 }
 
 /// [`open`] with a source of its own (tests pass one with fake answers). Returns the dialog's view, so a test can

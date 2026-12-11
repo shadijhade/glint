@@ -1,15 +1,17 @@
-//! Instant search's state for the status bar: whether its service runs, which drives it is reading, and turning it on.
+//! Instant search's state for every view that shows it: whether its service runs, which drives it is reading, and
+//! turning it on or off.
 //!
 //! The explorer doesn't hold the index (it isn't a folder), so this model does: it asks glint-core in the background,
 //! asks again every second while a drive is being read (every five seconds on an error), and keeps the last answer
-//! when a question fails. Tests give it a [`Source`] of their own.
+//! when a question fails. Every turn on or off goes through it ([`turn_on`], [`IndexModel::turn_with`]), so every view
+//! that reads it shows the answer. Tests give it a [`Source`] of their own.
 
 use crate::core_bridge;
+use crate::kit::prelude::*;
 use crate::t;
 use glint_core::cancel::CANCELLED;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::index::{EnableError, UpdateError, VolumeState};
-use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -217,8 +219,12 @@ pub fn init(cx: &mut App) {
     }
 }
 
-/// [`init`] with a source of your own (tests, tools).
+/// [`init`] with a source of your own (tests, tools). The shared model, when made already, reads from it too.
 pub fn init_with(cx: &mut App, source: Source) {
+    if let Some(shared) = cx.try_global::<SharedModel>() {
+        let source = source.clone();
+        shared.0.clone().update(cx, |model, _| model.source = source);
+    }
     cx.set_global(SharedSource(source));
 }
 
@@ -232,8 +238,8 @@ struct SharedModel(Entity<IndexModel>);
 
 impl Global for SharedModel {}
 
-/// The one model of the index the status bar and both panes' This PC read, made (and asked) the first time one of
-/// them needs it: each used to make its own, and each asked the service again while it was scanning.
+/// The one model of the index that every view showing instant search reads, made (and asked) the first time one of
+/// them needs it, so the service is asked once however many views show it.
 pub fn shared_model(cx: &mut App) -> Entity<IndexModel> {
     if let Some(shared) = cx.try_global::<SharedModel>() {
         return shared.0.clone();
@@ -245,12 +251,17 @@ pub fn shared_model(cx: &mut App) -> Entity<IndexModel> {
     model
 }
 
-/// The index as the status bar knows it: the last answer, and the questions under way.
+/// The index as its views know it: the last answer, and the questions and turns under way.
 pub struct IndexModel {
     source: Source,
     info: Option<Index>,
     /// A question is under way; another one waits for it.
     reading: bool,
+    /// A question was asked while one was under way, so it is asked again once that one is answered, and a change
+    /// meanwhile isn't missed.
+    again: bool,
+    /// Instant search is being turned on or off, from any view.
+    turning: bool,
     /// The next question, when the last answer asked for one. Replacing it cancels the older timer.
     poll: Option<Task<()>>,
 }
@@ -263,6 +274,8 @@ impl IndexModel {
             source,
             info: None,
             reading: false,
+            again: false,
+            turning: false,
             poll: None,
         }
     }
@@ -273,9 +286,17 @@ impl IndexModel {
         self.info.as_ref()
     }
 
-    /// Asks the service how it does, in the background. A question already under way isn't repeated.
+    /// Whether instant search is being turned on or off from any view, which their buttons wait for.
+    #[must_use]
+    pub fn turning(&self) -> bool {
+        self.turning
+    }
+
+    /// Asks the service how it does, in the background. Asked while a question is under way, it is asked once that
+    /// one is answered.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         if self.reading {
+            self.again = true;
             return;
         }
         self.reading = true;
@@ -294,7 +315,11 @@ impl IndexModel {
                     }
                     Err(_) => None,
                 };
-                this.schedule(next, cx);
+                if std::mem::take(&mut this.again) {
+                    this.refresh(cx);
+                } else {
+                    this.schedule(next, cx);
+                }
                 cx.notify();
             })
             .ok();
@@ -302,21 +327,48 @@ impl IndexModel {
         .detach();
     }
 
-    /// Turns instant search on (or starts it). The task resolves with what went wrong, if anything; the answer
-    /// replaces the last one when it works.
-    pub fn enable(&mut self, cx: &mut Context<Self>) -> Task<Result<(), IndexError>> {
-        let question = (self.source.enable)();
-        cx.spawn(async move |this, cx| {
-            let answer = core_bridge::call(question).await?;
+    /// Turns instant search on (or starts it, or updates it), as [`IndexModel::turn_with`] runs a turn, with the
+    /// service's answer. The answer replaces the last one when it works. None while another turn is under way.
+    pub fn enable(&mut self, cx: &mut Context<Self>) -> Option<Task<Result<Index, IndexError>>> {
+        let enable = self.source.enable.clone();
+        let turned = self.turn_with(move || core_bridge::call(enable()), cx)?;
+        Some(cx.spawn(async move |this, cx| {
+            let answer = turned.await?;
             this.update(cx, |this, cx| {
                 let next = answer.next_poll();
-                this.info = Some(answer);
+                this.info = Some(answer.clone());
                 this.schedule(next, cx);
                 cx.notify();
             })
             .ok();
-            Ok(())
-        })
+            Ok(answer)
+        }))
+    }
+
+    /// Starts the work `start` makes, which turns instant search on or off, as the one turn under way. The views'
+    /// buttons wait while it runs, and the service is asked again once it ends, so that every view shows how it went.
+    /// None, with nothing started, while another turn is under way.
+    pub fn turn_with<F: Future + 'static>(
+        &mut self,
+        start: impl FnOnce() -> F,
+        cx: &mut Context<Self>,
+    ) -> Option<Task<F::Output>> {
+        if self.turning {
+            return None;
+        }
+        self.turning = true;
+        cx.notify();
+        let work = start();
+        Some(cx.spawn(async move |this, cx| {
+            let answer = work.await;
+            this.update(cx, |this, cx| {
+                this.turning = false;
+                this.refresh(cx);
+                cx.notify();
+            })
+            .ok();
+            answer
+        }))
     }
 
     /// Asks again after `delay`, or not at all when there is no delay.
@@ -328,6 +380,32 @@ impl IndexModel {
             })
         });
     }
+}
+
+/// Turns instant search on (or starts it, or updates an older service) for every view that shows it, and says in
+/// `window` how it went. Windows asks for administrator approval, and a declined prompt says nothing. The task ends
+/// true once it is on, and false when it isn't, or when nothing started because another turn was under way.
+pub fn turn_on(window: &mut Window, cx: &mut App) -> Task<bool> {
+    let Some(turning_on) = shared_model(cx).update(cx, IndexModel::enable) else {
+        return Task::ready(false);
+    };
+    window.spawn(cx, async move |cx| {
+        let answer = turning_on.await;
+        let on = answer.is_ok();
+        let said = match answer {
+            Ok(_) => Some(
+                Notification::success(t!("Each drive is searched with the index as soon as it has been read."))
+                    .title(t!("Instant search is on")),
+            ),
+            Err(IndexError::Cancelled) => None,
+            Err(error) => Some(Notification::error(error.to_string()).title(t!("Couldn't turn on instant search"))),
+        };
+        if let Some(said) = said {
+            // A window that has closed has nowhere to say it.
+            cx.update(|window, cx| window.push_notification(said, cx)).ok();
+        }
+        on
+    })
 }
 
 #[cfg(test)]

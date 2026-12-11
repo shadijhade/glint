@@ -3,10 +3,14 @@
 //! The service runs elevated, so turning it on or off makes Windows ask for administrator approval; that
 //! prompt belongs to the main window (core takes it as the owner). A declined prompt says nothing. Turning on
 //! fails with [`IndexError::Cancelled`] for one, and turning off with [`CallError::Cancelled`].
+//!
+//! Turning it on or off runs as the views' one turn ([`IndexModel::turn_with`]), so that no other view starts one
+//! meanwhile and every view shows how it went. The card reads the service again whenever the shared model changes,
+//! which asks while a drive is being read.
 
 use super::backend::{Backend, IndexInfo, IndexState, Volume};
 use super::widgets::{self, bad, good};
-use crate::components::status_bar::index::IndexError;
+use crate::components::status_bar::index::{IndexError, IndexModel, shared_model};
 use crate::core_bridge::CallError;
 use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
@@ -15,32 +19,32 @@ use glint_core::index::{VolumeSource, VolumeState};
 use glint_model::format::{format_duration, format_size, plural};
 use glint_model::num::usize_from_u64;
 use std::sync::Arc;
-use std::time::Duration;
-
-/// How long to wait before asking again while a drive is being read, or after an error on one.
-const SCANNING_POLL: Duration = Duration::from_secs(1);
-const ERROR_POLL: Duration = Duration::from_secs(5);
 
 /// The Instant search card.
 pub struct InstantSearch {
     backend: Arc<dyn Backend>,
     info: Option<IndexInfo>,
-    /// A turn on or off is under way (a spinner shows and the buttons wait).
+    /// A turn on or off from this card is under way (a spinner shows and the buttons wait).
     working: bool,
     /// The Microsoft Store's copy: uninstalling it runs nothing of Glint's.
     store: bool,
-    poll: Option<Task<()>>,
+    /// The views' shared model of instant search, through which every turn on or off runs.
+    index: Entity<IndexModel>,
+    _index_changed: Subscription,
 }
 
 impl InstantSearch {
-    /// Reads the service's state at once.
+    /// Reads the service's state at once, and again whenever the views' shared model of it changes.
     pub fn new(backend: Arc<dyn Backend>, store: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let index = shared_model(cx);
+        let index_changed = cx.observe_in(&index, window, |this, _, window, cx| this.refresh(window, cx));
         let mut this = Self {
             backend,
             info: None,
             working: false,
             store,
-            poll: None,
+            index,
+            _index_changed: index_changed,
         };
         this.refresh(window, cx);
         this
@@ -52,33 +56,21 @@ impl InstantSearch {
         self.info.as_ref()
     }
 
-    /// Whether a turn on or off is under way.
+    /// Whether a turn on or off is under way, from this card or another view.
     #[must_use]
-    pub fn working(&self) -> bool {
-        self.working
+    pub fn working(&self, cx: &App) -> bool {
+        self.working || self.index.read(cx).turning()
     }
 
-    /// Asks the service how it does. While a drive is read, asks again every second; after an error on one,
-    /// every five. A failed question keeps the last answer.
+    /// Asks the service how it does. A failed question keeps the last answer.
     pub fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let asked = self.backend.index_status();
         cx.spawn_in(window, async move |this, cx| {
             let answer = asked.await;
-            this.update_in(cx, |this, window, cx| {
-                let next = match answer {
-                    Ok(info) => {
-                        let next = next_poll(&info);
-                        this.info = Some(info);
-                        next
-                    }
-                    Err(_) => None,
-                };
-                this.poll = next.map(|delay| {
-                    cx.spawn_in(window, async move |this, cx| {
-                        cx.background_executor().timer(delay).await;
-                        this.update_in(cx, InstantSearch::refresh).ok();
-                    })
-                });
+            this.update(cx, |this, cx| {
+                if let Ok(info) = answer {
+                    this.info = Some(info);
+                }
                 cx.notify();
             })
             .ok();
@@ -86,15 +78,22 @@ impl InstantSearch {
         .detach();
     }
 
-    /// Turns instant search on, starts it, or updates its service.
+    /// Turns instant search on, starts it, or updates its service. Nothing starts while a turn is under way, from
+    /// this card or another view.
     pub fn turn_on(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.working {
             return;
         }
         let updating = self.info.as_ref().is_some_and(IndexInfo::outdated);
+        let backend = self.backend.clone();
+        let Some(asked) = self
+            .index
+            .update(cx, |index, cx| index.turn_with(|| backend.index_enable(), cx))
+        else {
+            return;
+        };
         self.working = true;
         cx.notify();
-        let asked = self.backend.index_enable();
         cx.spawn_in(window, async move |this, cx| {
             let answer = asked.await;
             this.update_in(cx, |this, window, cx| {
@@ -139,14 +138,21 @@ impl InstantSearch {
         .detach();
     }
 
-    /// Stops and removes the service and its index files.
+    /// Stops and removes the service and its index files. Nothing starts while a turn is under way, from this card
+    /// or another view.
     pub fn turn_off(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.working {
             return;
         }
+        let backend = self.backend.clone();
+        let Some(asked) = self
+            .index
+            .update(cx, |index, cx| index.turn_with(|| backend.index_disable(), cx))
+        else {
+            return;
+        };
         self.working = true;
         cx.notify();
-        let asked = self.backend.index_disable();
         cx.spawn_in(window, async move |this, cx| {
             let answer = asked.await;
             this.update_in(cx, |this, window, cx| {
@@ -169,20 +175,6 @@ impl InstantSearch {
             .ok();
         })
         .detach();
-    }
-}
-
-/// When to ask again: every second while a drive is read or none is listed yet, every five seconds after an error on
-/// one, never otherwise; and only a running service is asked again.
-fn next_poll(info: &IndexInfo) -> Option<Duration> {
-    if info.state != IndexState::On {
-        None
-    } else if info.volumes.is_empty() || info.volumes.iter().any(|v| v.state == VolumeState::Scanning) {
-        Some(SCANNING_POLL)
-    } else if info.volumes.iter().any(|v| v.state == VolumeState::Error) {
-        Some(ERROR_POLL)
-    } else {
-        None
     }
 }
 
@@ -303,7 +295,7 @@ impl Render for InstantSearch {
         let title = state_title(state, outdated);
         let enable_label = enable_label(state);
         let details_text = details(&volumes);
-        let working = self.working;
+        let working = self.working(cx);
         let note = self.explanation();
         col()
             .id("settings-instant-search-body")

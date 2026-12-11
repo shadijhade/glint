@@ -52,7 +52,7 @@ impl SettingsView {
 
     fn instant_tile(&self, cx: &mut Context<Self>) -> Tile {
         let instant = self.instant.read(cx);
-        let working = instant.working();
+        let working = instant.working(cx);
         let (value, tone, offer) = match instant.info() {
             None => (t!("Looking…"), Tone::Plain, false),
             Some(info) => match info.state {

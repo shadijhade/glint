@@ -664,7 +664,6 @@ fn the_history_dialog_has_every_control_named(cx: &mut TestAppContext) {
                 let answer = answer.clone();
                 Box::pin(async move { Ok(answer) })
             }),
-            enable: Arc::new(|| Box::pin(async { Ok(()) })),
         };
         visual.update(|window, cx| {
             history::open_with(window, cx, source, "");

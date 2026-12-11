@@ -5,7 +5,7 @@ use super::backend::{IndexState, Volume};
 use super::instant::{describe_volume, state_hint};
 use super::tests::*;
 use super::*;
-use crate::components::status_bar::index::IndexError;
+use crate::components::status_bar::index::{self, Index, IndexError, IndexModel};
 use crate::core_bridge::CallError;
 use crate::testing;
 use glint_core::index::VolumeState;
@@ -57,7 +57,7 @@ fn instant_search_failing_to_start_keeps_offering_it(cx: &mut TestAppContext) {
     settle(&mut visual, |_| fake.calls().contains(&"index_enable".to_string()));
     // The reason is said in a notice, and the service stays off, with the spinner gone.
     let instant = visual.update(|_, cx| view.read(cx).instant.clone());
-    settle(&mut visual, |cx| !cx.update(|_, cx| instant.read(cx).working()));
+    settle(&mut visual, |cx| !cx.update(|_, cx| instant.read(cx).working(cx)));
     assert_eq!(
         visual.update(|_, cx| instant.read(cx).info().map(|i| i.state)),
         Some(IndexState::Off)
@@ -68,7 +68,7 @@ fn instant_search_failing_to_start_keeps_offering_it(cx: &mut TestAppContext) {
     settle(&mut visual, |_| {
         fake.calls().iter().filter(|c| *c == "index_enable").count() == 2
     });
-    settle(&mut visual, |cx| !cx.update(|_, cx| instant.read(cx).working()));
+    settle(&mut visual, |cx| !cx.update(|_, cx| instant.read(cx).working(cx)));
 }
 
 #[gpui_kit::test]
@@ -86,7 +86,7 @@ fn instant_search_that_stays_on_says_why_unless_the_prompt_was_declined(cx: &mut
         *lock(&fake.fail_disable) = Some(error);
         click(&mut visual, "settings-button-instant-off");
         settle(&mut visual, |cx| {
-            lock(&fake.fail_disable).is_none() && !cx.update(|_, cx| instant.read(cx).working())
+            lock(&fake.fail_disable).is_none() && !cx.update(|_, cx| instant.read(cx).working(cx))
         });
         assert_eq!(visual.update(|window, cx| window.notifications(cx).len()), notices);
         assert_eq!(
@@ -94,6 +94,56 @@ fn instant_search_that_stays_on_says_why_unless_the_prompt_was_declined(cx: &mut
             Some(IndexState::On)
         );
     }
+}
+
+/// While a turn from another view (the status bar, This PC, the offer) is under way the card starts none, and it
+/// shows how the turn went once it ends.
+#[gpui_kit::test]
+fn a_turn_from_another_view_is_waited_for_and_heard(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "instant-search");
+    // The other view's turn waits for Windows' approval until the test lets it end. Both views ask the same service.
+    let (release, held) = async_channel::bounded::<()>(1);
+    let service = fake.clone();
+    let now = move || Index {
+        state: lock(&service.index).state,
+        version: None,
+        volumes: Vec::new(),
+        error: None,
+    };
+    let answer = now.clone();
+    let source = index::Source {
+        status: Arc::new(move || {
+            let now = now();
+            Box::pin(async move { Ok(now) })
+        }),
+        enable: Arc::new(move || {
+            let (held, answer) = (held.clone(), answer.clone());
+            Box::pin(async move {
+                held.recv().await.map_err(|_| IndexError::Cancelled)?;
+                Ok(answer())
+            })
+        }),
+    };
+    let turned = visual.update(|_, cx| {
+        index::init_with(cx, source);
+        index::shared_model(cx).update(cx, IndexModel::enable)
+    });
+    assert!(turned.is_some());
+    let instant = visual.update(|_, cx| view.read(cx).instant.clone());
+    assert!(visual.update(|_, cx| instant.read(cx).working(cx)));
+    click(&mut visual, "settings-button-instant-on");
+    visual.run_until_parked();
+    assert!(!fake.calls().contains(&"index_enable".to_string()));
+    // The other view's turn put the service on.
+    lock(&fake.index).state = IndexState::On;
+    release.try_send(()).unwrap();
+    settle(&mut visual, |cx| {
+        cx.update(|_, cx| instant.read(cx).info().is_some_and(|i| i.state == IndexState::On))
+    });
+    assert!(!visual.update(|_, cx| instant.read(cx).working(cx)));
 }
 
 #[gpui_kit::test]

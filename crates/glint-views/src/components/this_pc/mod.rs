@@ -13,7 +13,7 @@ mod tiles;
 #[cfg(test)]
 mod tests;
 
-use crate::components::status_bar::index::{IndexError, IndexModel, shared_model};
+use crate::components::status_bar::index::{self, IndexModel, shared_model};
 use crate::explorer::{Drive, DriveKind, Explorer, ExplorerEvent, KnownId, NavOptions, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::Answer;
@@ -111,8 +111,6 @@ pub struct ThisPc {
     drop_over: drops::Lit,
     /// Instant search's state, for the card.
     index: Entity<IndexModel>,
-    /// Turning on (or retrying) is under way: the card's button is disabled and spins.
-    enabling: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -144,7 +142,6 @@ impl ThisPc {
             drive_bounds: Rc::new(RefCell::new(Vec::new())),
             drop_over: drops::Lit::default(),
             index,
-            enabling: false,
             _subscriptions: subscriptions,
         };
         this.rebuild(cx);
@@ -316,38 +313,6 @@ impl ThisPc {
         .detach();
     }
 
-    /// "Turn on instant search" and "Retry": the service is turned on or restarted through the shared index model
-    /// (Windows asks for administrator approval; declining says nothing), and a notice says how it went.
-    fn turn_on(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.enabling {
-            return;
-        }
-        self.enabling = true;
-        cx.notify();
-        let answer = self.index.update(cx, IndexModel::enable);
-        cx.spawn_in(window, async move |this, cx| {
-            let answer = answer.await;
-            this.update_in(cx, |this, window, cx| {
-                this.enabling = false;
-                match answer {
-                    Ok(()) => window.push_notification(
-                        Notification::success(t!("Each drive is searched with the index as soon as it has been read."))
-                            .title(t!("Instant search is on")),
-                        cx,
-                    ),
-                    Err(IndexError::Cancelled) => {}
-                    Err(error) => window.push_notification(
-                        Notification::error(error.to_string()).title(t!("Couldn't turn on instant search")),
-                        cx,
-                    ),
-                }
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
-    }
-
     /// The instant search card, or nothing when there is nothing to offer or say.
     fn render_index_card(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
         let card = model::card(self.index.read(cx).info())?;
@@ -378,6 +343,8 @@ impl ThisPc {
         } else {
             icon(IconName::Zap).size_4().text_color(t.primary).into_any_element()
         };
+        // While a turn from this card or another view is under way, the button is disabled and spins.
+        let turning = self.index.read(cx).turning();
         let button = card.button.map(|which| {
             let label = match which {
                 model::Button::TurnOn => t!("Turn on instant search"),
@@ -388,10 +355,11 @@ impl ThisPc {
                 .small()
                 .icon(IconName::ShieldCheck)
                 .label(label)
-                .loading(self.enabling)
-                .disabled(self.enabling)
+                .loading(turning)
+                .disabled(turning)
                 .tooltip(t!("Windows asks for administrator approval"))
-                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.turn_on(window, cx)))
+                // "Turn on instant search" and "Retry" both turn it on, or start it again.
+                .on_click(|_: &ClickEvent, window, cx| index::turn_on(window, cx).detach())
         });
         Some(
             row_start()

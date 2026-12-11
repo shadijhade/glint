@@ -17,7 +17,7 @@ use crate::platform::dragdrop::{self, DragEnd, DragError, Offer};
 use crate::platform::haptics::HapticCue;
 use crate::platform::{haptics, secondary};
 use crate::workspace::{MAIN, Workspace};
-use crate::{actions, core_bridge, dialogs, explorer, notices, state, t};
+use crate::{actions, components, core_bridge, dialogs, explorer, state, t};
 use glint_core::file_lego::SingleCheckResult;
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text};
@@ -379,7 +379,9 @@ impl Workspace {
             DiskUsageEvent::FreeUpSpace { folder } => {
                 dialogs::cleanup::open(window, cx, &Location::parse(folder));
             }
-            DiskUsageEvent::EnableInstantSearch => notices::turn_on_instant_search(window, cx),
+            DiskUsageEvent::EnableInstantSearch => {
+                components::status_bar::index::turn_on(window, cx).detach();
+            }
         }
     }
 }

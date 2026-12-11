@@ -319,7 +319,7 @@ pub fn find(notice: &FindNotice, window: &mut Window, cx: &mut App) {
                     .label(t!("Turn on"))
                     .on_click(|_, window, cx| {
                         window.remove_notification::<OfferToast>(cx);
-                        turn_on_instant_search(window, cx);
+                        crate::components::status_bar::index::turn_on(window, cx).detach();
                     })
             });
             window.push_notification(offer, cx);
@@ -333,28 +333,6 @@ pub fn find(notice: &FindNotice, window: &mut Window, cx: &mut App) {
             .detach();
         }
     }
-}
-
-/// Turns instant search on (Windows asks for administrator approval) and says how it went: the instant-search
-/// offer's button and the disk usage map's "Turn on instant search".
-pub fn turn_on_instant_search(window: &mut Window, cx: &mut App) {
-    let source = crate::components::status_bar::index::shared_source(cx);
-    let turning_on = crate::core_bridge::call((source.enable)());
-    let handle = window.window_handle();
-    cx.spawn(async move |cx| {
-        let result = turning_on.await.map(|_| ());
-        handle
-            .update(cx, |_, window, cx| {
-                let note = match result {
-                    Ok(()) => Notification::success(t!("Instant search is on")),
-                    Err(IndexError::Cancelled) => return,
-                    Err(error) => Notification::error(error.to_string()).title(t!("Couldn't turn on instant search")),
-                };
-                window.push_notification(note, cx);
-            })
-            .ok();
-    })
-    .detach();
 }
 
 /// "Updating instant search…", while the service takes its new build.
@@ -1226,7 +1204,7 @@ mod service_tests {
 
     #[gpui_kit::test]
     fn a_declined_approval_prompt_says_nothing_when_turning_on_instant_search(cx: &mut TestAppContext) {
-        use crate::components::status_bar::index::{Fut, Source, init_with};
+        use crate::components::status_bar::index::{Fut, Source, init_with, turn_on};
 
         let _guard = testing::lock();
         let mut rig = rig(
@@ -1244,7 +1222,7 @@ mod service_tests {
                     enable: Arc::new(declined),
                 },
             );
-            turn_on_instant_search(window, cx);
+            turn_on(window, cx).detach();
         });
         rig.settle();
         assert_eq!(rig.notifications(), 0);

@@ -26,7 +26,7 @@ use crate::{clipboard, i18n, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::format::plural;
 use glint_model::paths::into_text;
-use index::{Index, IndexError, IndexModel, Volume};
+use index::{Index, IndexModel, Volume};
 use std::cell::Cell;
 use std::rc::Rc;
 use summary::{Summary, Thumbs, stages, thumbs_stage};
@@ -110,8 +110,6 @@ pub struct StatusBar {
     /// the press closing the popover, so it doesn't open it again.
     dismissed_at: Option<Point<Pixels>>,
     details_focus: FocusHandle,
-    /// Turning instant search on is under way; the button waits for it.
-    enabling: bool,
     /// The file grid's thumbnails: the bar reads the tab's burst from them.
     thumbs: Entity<Thumbnails>,
     /// One focus handle per segment of the breakdown, so the keyboard can reach them (kept across frames).
@@ -177,10 +175,12 @@ impl StatusBar {
         if let Some(aware) = crate::aware::try_shared(cx) {
             subscriptions.push(cx.observe(&aware, |_: &mut Self, _, cx| cx.notify()));
         }
+        // A bar made once the model has answered starts from that answer, as the model won't say it again.
+        let index_info = model.read(cx).info().cloned();
         StatusBar {
             explorer,
             index: model,
-            index_info: None,
+            index_info,
             summary: Summary::default(),
             selected: Vec::new(),
             folder: String::new(),
@@ -195,7 +195,6 @@ impl StatusBar {
             frozen_focus: cx.focus_handle().tab_stop(true),
             dismissed_at: None,
             details_focus: cx.focus_handle(),
-            enabling: false,
             thumbs,
             segment_focus: Vec::new(),
             beside: Rc::default(),
@@ -367,37 +366,6 @@ impl StatusBar {
             }),
         };
         window.push_notification(notice, cx);
-    }
-
-    /// Turns instant search on (or starts it). Windows asks for administrator approval; declining says nothing.
-    fn turn_on(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.enabling {
-            return;
-        }
-        self.enabling = true;
-        cx.notify();
-        let answer = self.index.update(cx, IndexModel::enable);
-        cx.spawn_in(window, async move |this, cx| {
-            let answer = answer.await;
-            this.update_in(cx, |this, window, cx| {
-                this.enabling = false;
-                match answer {
-                    Ok(()) => window.push_notification(
-                        Notification::success(t!("Each drive is searched with the index as soon as it has been read."))
-                            .title(t!("Instant search is on")),
-                        cx,
-                    ),
-                    Err(IndexError::Cancelled) => {}
-                    Err(error) => window.push_notification(
-                        Notification::error(error.to_string()).title(t!("Couldn't turn on instant search")),
-                        cx,
-                    ),
-                }
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
     }
 }
 

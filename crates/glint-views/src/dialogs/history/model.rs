@@ -1,10 +1,9 @@
 //! The history's model: the spans and filters, the service's answers and the problems that come instead.
 
 use super::{DAY, DEBOUNCE, MAX};
-use crate::dialogs::action_run::{CoreError, Fut, main_window};
+use crate::dialogs::action_run::Fut;
 use crate::kit::prelude::*;
 use crate::{core_bridge, t};
-use glint_core::host::AppHandle;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::index::HistoryKind as Kind;
 use glint_core::index::{HistoryAnswer, HistoryError};
@@ -117,36 +116,23 @@ impl From<JoinError> for Problem {
     }
 }
 
-/// Where the dialog gets its answers: glint-core in the app, fakes in tests.
+/// Where the dialog gets its answers: glint-core in the app, fakes in tests. Turning instant search on goes through
+/// the views' shared index model (`status_bar::index::turn_on`).
 #[derive(Clone)]
 pub struct Source {
     /// Changes whose path has `query` in it, since `since` (Unix ms), at most `max` (`index_history`).
     pub answer: Arc<dyn Fn(String, i64, u32) -> Fut<HistoryAnswer, Problem> + Send + Sync>,
-    /// Installs and starts instant search, after the administrator prompt (`index_enable`).
-    pub enable: Arc<dyn Fn() -> Fut<(), CoreError> + Send + Sync>,
 }
 
-/// glint-core's history and instant search, as a [`Source`]. Needs the app handle, which the enable call
-/// uses to find the main window.
+/// glint-core's history, as a [`Source`].
 #[must_use]
-pub fn core_source(app: &AppHandle) -> Source {
-    let enable_app = app.clone();
+pub fn core_source() -> Source {
     Source {
         answer: Arc::new(|query: String, since: i64, max: u32| {
             Box::pin(async move {
                 glint_core::index::index_history(query, glint_model::num::nearest_f64(since), max)
                     .await
                     .map_err(Problem::from)
-            })
-        }),
-        enable: Arc::new(move || {
-            let app = enable_app.clone();
-            Box::pin(async move {
-                let window = main_window::<CoreError>(&app)?;
-                glint_core::index::index_enable(window)
-                    .await
-                    .map(|_| ())
-                    .map_err(|error| CoreError::Failed(error.to_string()))
             })
         }),
     }
@@ -268,18 +254,5 @@ impl History {
     pub fn set_span(&mut self, span: Span, cx: &mut Context<Self>) {
         self.span = span;
         self.load(cx);
-    }
-
-    /// Turns instant search on (or updates it), then asks for the history. The task says whether that worked, so
-    /// the dialog can tell the person when it didn't.
-    pub fn enable(&mut self, cx: &mut Context<Self>) -> Task<Result<(), CoreError>> {
-        let turn_on = (self.source.enable)();
-        cx.spawn(async move |this, cx| {
-            let result = core_bridge::call(turn_on).await;
-            if result.is_ok() {
-                this.update(cx, History::load).ok();
-            }
-            result
-        })
     }
 }

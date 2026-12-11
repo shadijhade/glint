@@ -3,9 +3,10 @@ use super::model::{Filter, History, Problem, Source};
 use super::words::{day_heading, describe, local_day, old_folder};
 use super::words::{long_date, windows_text};
 use super::{DAY, DEBOUNCE, MAX, open_with};
+use crate::components::status_bar::index::{self, Index, IndexError, IndexState};
 use crate::kit::prelude::*;
 use crate::platform::local_time::local_system_time;
-use crate::testing::{self, has, role_of, window};
+use crate::testing::{self, has, notices, role_of, window};
 use glint_core::index::HistoryKind as Kind;
 use glint_core::index::{HistoryAnswer, HistoryEvent};
 use glint_model::format::now_ms;
@@ -17,7 +18,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-/// A source whose answer the test can change, which records what it was asked and counts enables.
+/// A source whose answer the test can change, which records what it was asked and counts the times instant search
+/// was turned on.
 #[derive(Clone)]
 struct Fake {
     answer: Arc<Mutex<Result<HistoryAnswer, Problem>>>,
@@ -43,16 +45,40 @@ impl Fake {
     }
 
     fn source(&self) -> Source {
-        let (answer, asked, enables) = (self.answer.clone(), self.asked.clone(), self.enables.clone());
+        let (answer, asked) = (self.answer.clone(), self.asked.clone());
         Source {
             answer: Arc::new(move |query: String, since: i64, max: u32| {
                 asked.lock().unwrap().push((query, since, max));
                 let answer = answer.lock().unwrap().clone();
                 Box::pin(async move { answer })
             }),
+        }
+    }
+
+    /// The views' instant search, off until turned on, which turning on answers with `turned`. Once it is on, the
+    /// service says so when asked, as a real one does.
+    fn index(&self, turned: Result<(), IndexError>) -> index::Source {
+        let enables = self.enables.clone();
+        let state = Arc::new(Mutex::new(IndexState::Off));
+        let (read, set) = (state.clone(), state);
+        let index = |state| Index {
+            state,
+            version: None,
+            volumes: Vec::new(),
+            error: None,
+        };
+        index::Source {
+            status: Arc::new(move || {
+                let now = *read.lock().unwrap();
+                Box::pin(async move { Ok(index(now)) })
+            }),
             enable: Arc::new(move || {
                 enables.fetch_add(1, Ordering::SeqCst);
-                Box::pin(async { Ok(()) })
+                if turned.is_ok() {
+                    *set.lock().unwrap() = IndexState::On;
+                }
+                let turned = turned.clone().map(|()| index(IndexState::On));
+                Box::pin(async move { turned })
             }),
         }
     }
@@ -449,6 +475,7 @@ fn an_index_that_is_off_offers_to_turn_it_on_and_then_reads_it(cx: &mut TestAppC
     );
     assert_eq!(role_of(&mut visual, "Turn on instant search"), Some(Role::Button));
     // The button turns it on, and the history is read again: with the service answering now.
+    visual.update(|_, cx| index::init_with(cx, fake.index(Ok(()))));
     fake.set_answer(Ok(answer(vec![event(Kind::Deleted, "C:\\gone.txt")])));
     visual.update(|window, cx| {
         window.render_frame(cx);
@@ -457,6 +484,32 @@ fn an_index_that_is_off_offers_to_turn_it_on_and_then_reads_it(cx: &mut TestAppC
     settle(&mut visual, |cx| has(cx, "Deleted: gone.txt, C:\\"));
     assert_eq!(fake.enables.load(Ordering::SeqCst), 1);
     assert_eq!(fake.asked().len(), 2, "read again once it's on");
+    // The model every view reads now has it on.
+    let on = visual.update(|_, cx| index::shared_model(cx).read(cx).info().map(|info| info.state));
+    assert_eq!(on, Some(IndexState::On));
+}
+
+/// A declined approval prompt says nothing, and the history isn't read again.
+#[gpui_kit::test]
+fn a_declined_prompt_to_turn_it_on_says_nothing(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut visual = window(cx);
+    let fake = Fake::new(Err(Problem::Off));
+    visual.update(|window, cx| open_with(window, cx, fake.source(), ""));
+    settle(&mut visual, |cx| {
+        has(cx, "This comes from instant search, which isn't on")
+    });
+    visual.update(|_, cx| index::init_with(cx, fake.index(Err(IndexError::Cancelled))));
+    let before = notices(&mut visual);
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.click("history-enable", cx);
+    });
+    settle(&mut visual, |_| fake.enables.load(Ordering::SeqCst) == 1);
+    testing::settle_notifications(&mut visual);
+    assert_eq!(notices(&mut visual), before);
+    assert_eq!(fake.asked().len(), 1);
 }
 
 #[gpui_kit::test]

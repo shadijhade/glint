@@ -60,7 +60,7 @@ fn setup_with_index(
 ) -> (VisualTestContext, Entity<ThisPc>, Entity<Explorer>, FakeDisk) {
     cx.update(testing::init);
     if let Some(source) = index {
-        cx.update(|cx| crate::components::status_bar::index::init_with(cx, source));
+        cx.update(|cx| index::init_with(cx, source));
     }
     // Start-up shows This PC, not Home (the default start folder).
     cx.update(|cx| state::update(cx, |settings| settings.start_folder = StartFolder::ThisPc));
@@ -624,11 +624,12 @@ use crate::components::status_bar::index::{Index, IndexError, IndexState, Source
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-/// An index source answering `status` (changeable through the returned handle), and turning on as `enable` says.
+/// An index source answering `status` (changeable through the returned handle), and turning on as `enable` says. As
+/// with a real service, a turn-on that works is what it answers from then on.
 fn fake_index(status: Index, enable: Result<Index, IndexError>) -> (Source, Arc<Mutex<Index>>, Arc<AtomicUsize>) {
     let shared = Arc::new(Mutex::new(status));
     let enables = Arc::new(AtomicUsize::new(0));
-    let (read, count) = (shared.clone(), enables.clone());
+    let (read, turned, count) = (shared.clone(), shared.clone(), enables.clone());
     let source = Source {
         status: Arc::new(move || {
             let now = read.lock().map_or_else(|p| p.into_inner().clone(), |g| g.clone());
@@ -636,6 +637,9 @@ fn fake_index(status: Index, enable: Result<Index, IndexError>) -> (Source, Arc<
         }),
         enable: Arc::new(move || {
             count.fetch_add(1, Ordering::SeqCst);
+            if let Ok(on) = &enable {
+                *turned.lock().unwrap_or_else(PoisonError::into_inner) = on.clone();
+            }
             let answer = enable.clone();
             Box::pin(async move { answer })
         }),
@@ -807,4 +811,59 @@ fn a_tile_whose_path_is_not_valid_unicode_is_found_by_that_path(cx: &mut TestApp
     // The same path with U+FFFD for the unpaired surrogate is another folder.
     let lossy = PathBuf::from(odd.to_string_lossy().into_owned());
     assert_eq!(spot(&mut visual, &lossy), None);
+}
+
+/// Instant search turned on from another view (the offer, the disk usage map, History) is seen here, and the card's
+/// offer goes.
+#[gpui_kit::test]
+fn instant_search_turned_on_elsewhere_is_seen_here(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let on = index(IndexState::On, vec![volume("C:", false, false, 0, 0)]);
+    let (mut visual, _shared, enables) = card_setup(cx, index(IndexState::Off, vec![]), Ok(on));
+    wait_until(&mut visual, |cx| has(cx, OFFER));
+    visual.update(|window, cx| index::turn_on(window, cx).detach());
+    wait_until(&mut visual, |_| enables.load(Ordering::SeqCst) == 1);
+    wait_until(&mut visual, |cx| !has(cx, OFFER));
+}
+
+/// Instant search turned off from another view (Settings) is seen here, and the offer comes back.
+#[gpui_kit::test]
+fn instant_search_turned_off_elsewhere_is_seen_here(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let on = index(IndexState::On, vec![volume("C:", false, false, 0, 0)]);
+    let (mut visual, shared, _enables) = card_setup(cx, on.clone(), Ok(on));
+    wait_until(&mut visual, |cx| {
+        cx.update(|_, cx| shared_model(cx).read(cx).info().is_some())
+    });
+    assert!(!has(&mut visual, OFFER));
+    let turned = visual.update(|_, cx| {
+        shared_model(cx).update(cx, |model, cx| {
+            model.turn_with(
+                move || {
+                    *shared.lock().unwrap_or_else(PoisonError::into_inner) = index(IndexState::Off, vec![]);
+                    async {}
+                },
+                cx,
+            )
+        })
+    });
+    assert!(turned.is_some());
+    wait_until(&mut visual, |cx| has(cx, OFFER));
+}
+
+/// A second press while the first turn waits for Windows' approval starts nothing.
+#[gpui_kit::test]
+fn a_second_turn_on_while_one_is_under_way_starts_nothing(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let on = index(IndexState::On, vec![volume("C:", false, false, 0, 0)]);
+    let (mut visual, _shared, enables) = card_setup(cx, index(IndexState::Off, vec![]), Ok(on));
+    wait_until(&mut visual, |cx| has(cx, OFFER));
+    let (first, second) = visual.update(|window, cx| {
+        let first = index::turn_on(window, cx);
+        (first, index::turn_on(window, cx))
+    });
+    wait_until(&mut visual, |cx| !has(cx, OFFER));
+    assert_eq!(enables.load(Ordering::SeqCst), 1);
+    assert!(visual.foreground_executor().block_test(first));
+    assert!(!visual.foreground_executor().block_test(second));
 }

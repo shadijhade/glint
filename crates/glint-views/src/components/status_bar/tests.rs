@@ -22,11 +22,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 /// What the fake service answers now: shared, so a test can change it.
 type Answer = Arc<Mutex<Index>>;
 
-/// An index source answering with what `answer` holds, and turning on as `enable` says. Counts the turn-ons.
+/// An index source answering with what `answer` holds, and turning on as `enable` says. As with a real service, a
+/// turn-on that works is what it answers from then on. Counts the turn-ons.
 fn fake_index(answer: Index, enable: Result<Index, IndexError>) -> (Source, Answer, Arc<AtomicUsize>) {
     let shared: Answer = Arc::new(Mutex::new(answer));
     let enables = Arc::new(AtomicUsize::new(0));
-    let status_answer = shared.clone();
+    let (status_answer, turned) = (shared.clone(), shared.clone());
     let enable_count = enables.clone();
     let source = Source {
         status: Arc::new(move || {
@@ -37,11 +38,25 @@ fn fake_index(answer: Index, enable: Result<Index, IndexError>) -> (Source, Answ
         }),
         enable: Arc::new(move || {
             enable_count.fetch_add(1, Ordering::SeqCst);
+            if let Ok(on) = &enable {
+                *turned.lock().unwrap_or_else(PoisonError::into_inner) = on.clone();
+            }
             let answer = enable.clone();
             Box::pin(async move { answer })
         }),
     };
     (source, shared, enables)
+}
+
+/// A drive that has been read.
+fn done(drive: &str) -> Volume {
+    Volume {
+        drive: drive.into(),
+        scanning: false,
+        error: false,
+        progress: 0,
+        progress_total: 0,
+    }
 }
 
 fn scanning(progress: u64, total: u64) -> Volume {
@@ -414,6 +429,72 @@ fn a_declined_turn_on_says_nothing_and_keeps_the_offer(cx: &mut TestAppContext) 
     // The button says it's working until the answer comes back, then offers again: nothing was turned on.
     settle(&mut setup.visual, |cx| has(cx, "Turn on instant search"));
     assert!(!has(&mut setup.visual, "Instant search is on"));
+}
+
+/// Instant search turned on from another view (the offer, the disk usage map, History) is seen by the bar.
+#[gpui_kit::test]
+fn instant_search_turned_on_elsewhere_is_seen_by_the_bar(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
+    settle(&mut setup.visual, |cx| has(cx, "Turn on instant search"));
+    setup
+        .visual
+        .update(|window, cx| super::index::turn_on(window, cx).detach());
+    let enables = setup.enables.clone();
+    settle(&mut setup.visual, |_| enables.load(Ordering::SeqCst) == 1);
+    settle(&mut setup.visual, |cx| !has(cx, "Turn on instant search"));
+}
+
+/// A bar made once the index has answered (another window's) starts from that answer, which isn't said again.
+#[gpui_kit::test]
+fn a_bar_made_once_the_index_has_answered_starts_from_that_answer(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
+    settle(&mut setup.visual, |cx| has(cx, "Turn on instant search"));
+    let (mut second, _frame) = testing::open_window(cx, |window, cx| {
+        let bar = cx.new(|cx| StatusBar::new(window, cx));
+        cx.new(|_| Frame { bar })
+    });
+    second.run_until_parked();
+    assert!(has(&mut second, "Turn on instant search"));
+}
+
+/// A question asked while one is under way is asked once that one is answered, so a change in between (instant
+/// search turned on meanwhile) isn't missed.
+#[gpui_kit::test]
+fn a_question_asked_while_one_is_under_way_is_asked_once_it_is_answered(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut setup = setup(cx, index(IndexState::Off, vec![]), Ok(index(IndexState::On, vec![])));
+    let answer: Answer = Arc::new(Mutex::new(index(IndexState::Off, vec![])));
+    let asked = Arc::new(AtomicUsize::new(0));
+    let (release, held) = async_channel::unbounded::<()>();
+    let (now, count) = (answer.clone(), asked.clone());
+    let source = Source {
+        status: Arc::new(move || {
+            count.fetch_add(1, Ordering::SeqCst);
+            // The service answers as it was when asked.
+            let then = now.lock().unwrap_or_else(PoisonError::into_inner).clone();
+            let held = held.clone();
+            Box::pin(async move {
+                held.recv().await.ok();
+                Ok(then)
+            })
+        }),
+        enable: Arc::new(|| Box::pin(async { Err(IndexError::Cancelled) })),
+    };
+    let model = setup.visual.update(|_, cx| {
+        let model = cx.new(|_| IndexModel::new(source));
+        model.update(cx, IndexModel::refresh);
+        model
+    });
+    *answer.lock().unwrap_or_else(PoisonError::into_inner) = index(IndexState::On, vec![done("C:")]);
+    setup.visual.update(|_, cx| model.update(cx, IndexModel::refresh));
+    release.try_send(()).unwrap();
+    release.try_send(()).unwrap();
+    settle(&mut setup.visual, |cx| {
+        cx.update(|_, cx| model.read(cx).info().map(|info| info.state)) == Some(IndexState::On)
+    });
+    assert_eq!(asked.load(Ordering::SeqCst), 2);
 }
 
 #[gpui_kit::test]

@@ -587,7 +587,8 @@ impl StatusBar {
 
     /// Instant search's button: turns it on.
     fn turn_on_button(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let label = if self.enabling {
+        let turning = self.index.read(cx).turning();
+        let label = if turning {
             t!("Turning on instant search…")
         } else {
             t!("Turn on instant search")
@@ -601,12 +602,12 @@ impl StatusBar {
                     .active(tint(t.primary, 0.2)),
             )
             .compact()
-            .disabled(self.enabling)
+            .disabled(turning)
             .tooltip(t!(
                 "Find files on every drive in milliseconds (Windows asks for administrator approval)"
             ))
             .accessibility_label(label.clone())
-            .on_click(cx.listener(|this, _, window, cx| this.turn_on(window, cx)))
+            .on_click(|_, window, cx| super::index::turn_on(window, cx).detach())
             .child(
                 row_start()
                     .items_center()
