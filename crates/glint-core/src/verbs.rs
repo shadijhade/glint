@@ -139,6 +139,9 @@ mod imp {
     const CLASSES: &str = r"Software\Classes";
     /// Windows 10/11's Win+E launcher CLSID (`OpenNewWindow` shell delegate).
     const WIN_E_CLSID: &str = r"CLSID\{52205fd8-5dfb-447d-801a-d0b52f2e83e1}";
+    /// Kept under the Win+E command key while it opens here: what it ran before, and its `DelegateExecute` value.
+    const PREVIOUS_WIN_E: &str = "PreviousWinECommand";
+    const PREVIOUS_WIN_E_DELEGATE: &str = "PreviousWinEDelegate";
 
     /// The app's verbs: where they go and what they run.
     pub(super) struct Verbs {
@@ -380,23 +383,86 @@ mod imp {
         ///
         /// # Errors
         ///
-        /// When a registry entry can't be written or deleted.
+        /// When a registry entry can't be read, written or deleted.
         pub(super) fn set_win_e(&self, enabled: bool) -> io::Result<()> {
             if enabled {
-                let cmd = self.win_e_command_key();
-                registry::set_string(&cmd, "", &format!(r#""{}" "this-pc:""#, self.exe.display()))?;
-                registry::set_string(&cmd, "DelegateExecute", "")?;
-            } else if self.win_e_exe().is_some() {
-                registry::delete_tree(&format!(r"{}\{WIN_E_CLSID}", self.classes))?;
-                registry::delete_if_empty(&format!(r"{}\CLSID", self.classes))?;
+                self.take_win_e()?;
             } else {
-                return Ok(());
+                self.give_back_win_e()?;
             }
             if self.classes == CLASSES {
                 glint_win::shell::associations_changed();
             }
             Ok(())
         }
+
+        /// Makes Win+E open Glint, keeping the command and `DelegateExecute` value it replaces.
+        ///
+        /// # Errors
+        ///
+        /// When a registry entry can't be read or written.
+        fn take_win_e(&self) -> io::Result<()> {
+            // Turning it on again, or after a takeover of ours, keeps the first thing replaced.
+            if self.is_win_e() {
+                return Ok(());
+            }
+            let cmd = self.win_e_command_key();
+            keep(&cmd, "", PREVIOUS_WIN_E)?;
+            keep(&cmd, "DelegateExecute", PREVIOUS_WIN_E_DELEGATE)?;
+            registry::set_string(&cmd, "", &format!(r#""{}" "this-pc:""#, self.exe.display()))?;
+            registry::set_string(&cmd, "DelegateExecute", "")
+        }
+
+        /// Puts back what Win+E ran before, and removes what the takeover left.
+        ///
+        /// # Errors
+        ///
+        /// When a registry entry can't be read, written or deleted.
+        fn give_back_win_e(&self) -> io::Result<()> {
+            // Any Glint copy's, as before: a moved copy's entry is taken out too.
+            if self.win_e_exe().is_none() {
+                return Ok(());
+            }
+            let cmd = self.win_e_command_key();
+            give_back(&cmd, "", PREVIOUS_WIN_E)?;
+            give_back(&cmd, "DelegateExecute", PREVIOUS_WIN_E_DELEGATE)?;
+            // Only what the takeover made: another app's entries under the CLSID stay.
+            for key in [
+                cmd,
+                format!(r"{}\{WIN_E_CLSID}\shell\opennewwindow", self.classes),
+                format!(r"{}\{WIN_E_CLSID}\shell", self.classes),
+                format!(r"{}\{WIN_E_CLSID}", self.classes),
+                format!(r"{}\CLSID", self.classes),
+            ] {
+                registry::delete_if_empty(&key)?;
+            }
+            Ok(())
+        }
+    }
+
+    /// Keeps what `name` holds under `key` as `kept`, or notes that it held nothing.
+    ///
+    /// # Errors
+    ///
+    /// When the value can't be read, written or deleted.
+    fn keep(key: &str, name: &str, kept: &str) -> io::Result<()> {
+        match registry::get(key, name) {
+            Some(value) => registry::set(key, kept, &value),
+            None => registry::delete_value(key, kept),
+        }
+    }
+
+    /// Puts back what `kept` holds as `name` under `key`, or removes `name` when there was nothing.
+    ///
+    /// # Errors
+    ///
+    /// When the value can't be read, written or deleted.
+    fn give_back(key: &str, name: &str, kept: &str) -> io::Result<()> {
+        match registry::get(key, kept) {
+            Some(value) => registry::set(key, name, &value)?,
+            None => registry::delete_value(key, name)?,
+        }
+        registry::delete_value(key, kept)
     }
 
     /// The folders' default verb is the app's: its name, as `Verbs::for_app` gives it (`AppHandle::package_info`).
@@ -813,6 +879,20 @@ mod imp {
             assert_eq!(verbs.exes(), [r"D:\Old\Glint.exe"]);
             verbs.set_win_e(false).unwrap();
             assert_eq!(registry::get_string(&verbs.win_e_command_key(), ""), None);
+        }
+
+        #[test]
+        fn another_apps_win_e_command_is_given_back() {
+            let scratch = Scratch::new("win_e_give_back");
+            let verbs = scratch.verbs();
+            let files = r#""C:\Program Files\Files\Files.exe" "%1""#;
+            registry::set_string(&verbs.win_e_command_key(), "", files).unwrap();
+            registry::set_string(&verbs.win_e_command_key(), "DelegateExecute", "{some-guid}").unwrap();
+            let before = dump(&scratch.0);
+            verbs.set_win_e(true).unwrap();
+            assert!(verbs.is_win_e());
+            verbs.set_win_e(false).unwrap();
+            assert_eq!(dump(&scratch.0), before, "what was there comes back exactly");
         }
 
         /// A folder in %TEMP%, removed afterwards (the links in it, not what they lead to).
