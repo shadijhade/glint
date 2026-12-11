@@ -2,6 +2,7 @@
 //! streams and folder can't be written, and an import's items that weren't there. Held in memory by path in
 //! lower case, written at the end of the call that changed it (a call is a moment).
 
+use super::Transfer;
 use crate::said;
 use glint_model::cut::Cut;
 use glint_model::english;
@@ -367,9 +368,9 @@ impl Ledger {
     }
 
     /// Every line under the folder `from` (any depth, by key prefix, so `C:\\a\\b` never reaches `C:\\a\\bc`) goes to
-    /// the same place under `to`: moved when `moved`, copied when not. Each keeps its marks, `why`, `at` and `rest`.
+    /// the same place under `to`, moved or copied as `transfer` says. Each keeps its marks, `why`, `at` and `rest`.
     /// Gives how many lines went. The caller saves once.
-    pub fn carry_under(&mut self, from: &str, to: &str, moved: bool) -> usize {
+    pub fn carry_under(&mut self, from: &str, to: &str, transfer: Transfer) -> usize {
         let prefix = path_key(from);
         let to = to.trim_end_matches(['\\', '/']);
         if prefix.is_empty() || prefix == path_key(to) {
@@ -398,7 +399,7 @@ impl Ledger {
                 })
                 .map_or("", |(i, _)| line.name.cut(i..));
             let name = format!("{to}{below}");
-            if moved {
+            if transfer == Transfer::Move {
                 self.take(&line.name);
             }
             self.set(Line { name, ..line });

@@ -109,6 +109,15 @@ fn real_with<R>(streams: &(dyn Fn(&Path) -> bool + Sync), f: impl FnOnce(&World<
     })
 }
 
+/// How the items whose marks are carried got where they are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Transfer {
+    /// Copied, so each original stays and keeps its marks.
+    Copy,
+    /// Moved or renamed, so each original is gone and its marks go with it.
+    Move,
+}
+
 /// A folder's `.glint-marks` as a batch read it: None when there is none, or why it couldn't be read.
 type Sidecar = Result<Option<beside::IndexedBeside>, Arc<std::io::Error>>;
 

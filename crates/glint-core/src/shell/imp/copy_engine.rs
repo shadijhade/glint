@@ -3,6 +3,7 @@
 
 use super::super::{Confirmation, Deleting, Done, Error, FileOp, Performed, inner};
 use super::in_sta;
+use crate::marks::Transfer;
 use glint_model::paths::into_text;
 use glint_win::shell::ShellItem;
 use glint_win::shell::copy_engine::{self, CopyEngine, Flags};
@@ -133,9 +134,9 @@ impl Asked {
 pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
     // Marks kept beside the files or on this PC, and not in them, go where the items went (marks::carry). An
     // item in the Recycle Bin keeps its line where it was, for when it comes back.
-    let moved = match &op {
-        FileOp::Copy { .. } | FileOp::CopyInto { .. } => Some(false),
-        FileOp::Move { .. } | FileOp::Rename { .. } | FileOp::MoveBack { .. } => Some(true),
+    let transfer = match &op {
+        FileOp::Copy { .. } | FileOp::CopyInto { .. } => Some(Transfer::Copy),
+        FileOp::Move { .. } | FileOp::Rename { .. } | FileOp::MoveBack { .. } => Some(Transfer::Move),
         FileOp::Delete { .. } | FileOp::Restore { .. } | FileOp::Purge { .. } => None,
     };
     // A folder's own marks are in its own streams, and a move to another drive leaves those behind (Windows
@@ -168,13 +169,13 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
     };
     let inside = inner::read_before_move(&going, &inner::same_volume, &crate::marks::carry::taken);
     let mut performed = in_sta(move || perform(owner, op))??;
-    if let Some(moved) = moved {
+    if let Some(transfer) = transfer {
         let pairs: Vec<(String, String)> = performed
             .items
             .iter()
             .filter_map(|done| Some((into_text(&done.from), into_text(done.to.as_deref()?))))
             .collect();
-        performed.uncarried = crate::marks::carry::carry(&pairs, moved);
+        performed.uncarried = crate::marks::carry::carry(&pairs, transfer);
         for (from, marks) in &own {
             let to = pairs
                 .iter()
@@ -186,16 +187,17 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
             }
         }
         // A copy: the folders inside the originals, still there, give theirs to the copies' folders.
-        let inside = if moved {
-            inside
-        } else {
-            let roots: Vec<&Path> = performed
-                .items
-                .iter()
-                .filter(|done| done.to.is_some())
-                .map(|done| done.from.as_path())
-                .collect();
-            inner::read_inside(&roots, &crate::marks::carry::taken)
+        let inside = match transfer {
+            Transfer::Move => inside,
+            Transfer::Copy => {
+                let roots: Vec<&Path> = performed
+                    .items
+                    .iter()
+                    .filter(|done| done.to.is_some())
+                    .map(|done| done.from.as_path())
+                    .collect();
+                inner::read_inside(&roots, &crate::marks::carry::taken)
+            }
         };
         inner::give_inside(
             &pairs,

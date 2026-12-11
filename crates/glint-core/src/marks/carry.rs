@@ -10,7 +10,8 @@
 //! original goes, written to what takes its place). The first three name each item whose marks didn't come along.
 
 use super::{
-    Change, Marks, Sidecars, World, beside, caps, find, find_apart, line_in, real_with, sidecar, split, streams, work,
+    Change, Marks, Sidecars, Transfer, World, beside, caps, find, find_apart, line_in, real_with, sidecar, split,
+    streams, work,
 };
 use glint_model::english;
 use glint_model::marks::NotMarked;
@@ -92,24 +93,33 @@ fn real<R>(f: impl FnOnce(&World<'_>) -> R) -> R {
     real_with(&streams_here, f)
 }
 
-/// After Glint copied (`moved` false) or moved or renamed (`moved` true) each `(source, destination)` pair: a
-/// file's marks that its streams didn't take along, a folder's own always. Gives the pairs whose marks didn't come
-/// along and stay where they were, for the caller to tell.
-#[must_use = "the person is to be told of marks that didn't come along"]
-pub fn carry(pairs: &[(String, String)], moved: bool) -> Vec<Uncarried> {
-    real(|w| carry_in(pairs, moved, true, w))
+/// What a list of pairs may hold.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Items {
+    /// Files and folders, told apart by looking at each destination.
+    Any,
+    /// Files only, as the queue's are, so no destination is looked at.
+    Files,
 }
 
-/// [`carry`] for pairs known to be files (the queue's): no pair is looked at to tell whether it is a folder.
+/// Carries the marks of each `(source, destination)` pair that Glint copied, moved or renamed, as `transfer` says. A
+/// file's marks go when its streams didn't take them along, and a folder's own always go. Gives the pairs whose marks
+/// didn't come along and stay where they were, for the caller to tell.
 #[must_use = "the person is to be told of marks that didn't come along"]
-pub fn carry_files(pairs: &[(String, String)], moved: bool) -> Vec<Uncarried> {
-    real(|w| carry_in(pairs, moved, false, w))
+pub fn carry(pairs: &[(String, String)], transfer: Transfer) -> Vec<Uncarried> {
+    real(|w| carry_in(pairs, transfer, Items::Any, w))
+}
+
+/// [`carry`] for pairs known to be files, as the queue's are, so no pair is looked at to tell whether it is a folder.
+#[must_use = "the person is to be told of marks that didn't come along"]
+pub fn carry_files(pairs: &[(String, String)], transfer: Transfer) -> Vec<Uncarried> {
+    real(|w| carry_in(pairs, transfer, Items::Files, w))
 }
 
 /// One pair (`carry` of a list of one).
 #[must_use = "the person is to be told of marks that didn't come along"]
-pub fn carry_one(source: &str, destination: &str, moved: bool) -> Vec<Uncarried> {
-    carry(&[(source.to_string(), destination.to_string())], moved)
+pub fn carry_one(source: &str, destination: &str, transfer: Transfer) -> Vec<Uncarried> {
+    carry(&[(source.to_string(), destination.to_string())], transfer)
 }
 
 /// The marks of an original about to be recycled (or otherwise replaced), to hand to `given`.
@@ -138,8 +148,8 @@ fn left(source: &str, destination: &str, why: NotCarried) -> Uncarried {
     }
 }
 
-/// `folders`: some pairs may be folders (each destination is looked at to tell).
-fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World<'_>) -> Vec<Uncarried> {
+/// [`carry`] in the world `w`, of pairs that hold what `items` says.
+fn carry_in(pairs: &[(String, String)], transfer: Transfer, items: Items, w: &World<'_>) -> Vec<Uncarried> {
     let sidecars = Sidecars::default();
     let mut uncarried: Vec<Uncarried> = Vec::new();
     let mut puts: Vec<(String, Change)> = Vec::new();
@@ -151,7 +161,7 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World<'_
     // Folder pairs: the ledger's lines under the source go under the destination, whatever the drives keep.
     let mut dirs: Vec<(&str, &str)> = Vec::new();
     for (source, dest) in pairs {
-        let dest_dir = folders && Path::new(dest).is_dir();
+        let dest_dir = items == Items::Any && Path::new(dest).is_dir();
         if dest_dir && source.to_lowercase() != dest.to_lowercase() {
             dirs.push((source, dest));
         }
@@ -189,12 +199,12 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World<'_
             puts.push((dest.clone(), Change::Put(found.marks)));
             put_from.push(source);
         }
-        if moved {
+        if transfer == Transfer::Move {
             after.push((if written { String::new() } else { dest.clone() }, source.clone()));
         }
     }
     if !dirs.is_empty() && !w.ledger_empty() {
-        uncarried.extend(carry_under(&dirs, moved, w));
+        uncarried.extend(carry_under(&dirs, transfer, w));
     }
     let mut wrote: HashSet<String> = HashSet::new();
     if !puts.is_empty() {
@@ -213,11 +223,11 @@ fn carry_in(pairs: &[(String, String)], moved: bool, folders: bool, w: &World<'_
 
 /// The ledger's lines under each folder of `dirs` go under the folder it became; gives the folders whose lines stay
 /// under the source, as the ledger couldn't be saved.
-fn carry_under(dirs: &[(&str, &str)], moved: bool, w: &World<'_>) -> Vec<Uncarried> {
+fn carry_under(dirs: &[(&str, &str)], transfer: Transfer, w: &World<'_>) -> Vec<Uncarried> {
     let mut ledger = w.ledger();
     let carried: Vec<&(&str, &str)> = dirs
         .iter()
-        .filter(|(source, dest)| ledger.carry_under(source, dest, moved) > 0)
+        .filter(|(source, dest)| ledger.carry_under(source, dest, transfer) > 0)
         .collect();
     // A save that fails drops the change.
     match ledger.save() {
@@ -363,9 +373,9 @@ mod tests {
         );
         // A rename as Windows' engine makes it, then a copy as the queue makes it (`CopyFileExW` keeps read-only).
         std::fs::rename(&a, &a_to).unwrap();
-        let moved = carry_in(&[pair(&a, &a_to)], true, true, &w);
+        let moved = carry_in(&[pair(&a, &a_to)], Transfer::Move, Items::Any, &w);
         std::fs::copy(&c, &c_to).unwrap();
-        let copied = carry_in(&[pair(&c, &c_to)], false, false, &w);
+        let copied = carry_in(&[pair(&c, &c_to)], Transfer::Copy, Items::Files, &w);
         let read = |path: &str| {
             let found = find(path, &w, &Sidecars::default());
             (found.marks, found.home)
@@ -404,7 +414,7 @@ mod tests {
         std::fs::create_dir(&sub).unwrap();
         let a_to = sub.join("a.txt").to_string_lossy().into_owned();
         std::fs::rename(&a, &a_to).unwrap();
-        let moved = carry_in(&[pair(&a, &a_to)], true, false, &w);
+        let moved = carry_in(&[pair(&a, &a_to)], Transfer::Move, Items::Files, &w);
         let found = find(&a_to, &w, &Sidecars::default());
         std::fs::set_permissions(&a_to, writable).unwrap();
         assert_eq!(moved, []);
@@ -422,8 +432,14 @@ mod tests {
         beside::change(&src, &[("b.txt".into(), marked("Red"))], 5).unwrap();
         let planted = std::fs::read(src.join(".glint-marks")).unwrap();
         let copy = file(&dst, "a.txt");
-        assert_eq!(carry_in(&[pair(&a, &copy)], false, true, &world(&l, &|_| true)), []);
-        assert_eq!(carry_in(&[pair(&a, &copy)], true, true, &world(&l, &|_| true)), []);
+        assert_eq!(
+            carry_in(&[pair(&a, &copy)], Transfer::Copy, Items::Any, &world(&l, &|_| true)),
+            []
+        );
+        assert_eq!(
+            carry_in(&[pair(&a, &copy)], Transfer::Move, Items::Any, &world(&l, &|_| true)),
+            []
+        );
         assert_eq!(std::fs::read(src.join(".glint-marks")).unwrap(), planted);
         assert!(!dst.join(".glint-marks").exists());
         assert!(l.lock().unwrap().is_empty());
@@ -446,7 +462,7 @@ mod tests {
         beside::change(&src, &[("a.txt".into(), marked("Blue"))], 5).unwrap();
         let to = dst.join("a.txt").to_string_lossy().into_owned();
         std::fs::copy(&a, &to).unwrap();
-        assert_eq!(carry_in(&[pair(&a, &to)], false, true, &w), []);
+        assert_eq!(carry_in(&[pair(&a, &to)], Transfer::Copy, Items::Any, &w), []);
         assert_eq!(streams::read(Path::new(&to)), Some(marked("Red")));
         assert!(!dst.join(".glint-marks").exists());
         assert_eq!(
@@ -456,7 +472,7 @@ mod tests {
         );
         std::fs::remove_file(&to).unwrap();
         std::fs::rename(&a, &to).unwrap();
-        assert_eq!(carry_in(&[pair(&a, &to)], true, true, &w), []);
+        assert_eq!(carry_in(&[pair(&a, &to)], Transfer::Move, Items::Any, &w), []);
         assert_eq!(streams::read(Path::new(&to)), Some(marked("Red")));
         assert_eq!(beside_label(&src, "a.txt"), None);
         let _ = std::fs::remove_dir_all(&src);
@@ -478,7 +494,12 @@ mod tests {
         // A file whose copy lost its streams some other way: between two such drives it is not Glint's to mend.
         let (a, copy) = (file(&src, "a.txt"), file(&dst, "a.txt"));
         streams::write(Path::new(&a), &marked("Blue")).unwrap();
-        carry_in(&[pair(&from, &to), pair(&a, &copy)], false, true, &world(&l, &|_| true));
+        carry_in(
+            &[pair(&from, &to), pair(&a, &copy)],
+            Transfer::Copy,
+            Items::Any,
+            &world(&l, &|_| true),
+        );
         assert_eq!(streams::read(Path::new(&to)), Some(marked("Red")));
         assert_eq!(
             streams::read(Path::new(&from)),
@@ -491,8 +512,8 @@ mod tests {
         std::fs::create_dir(&to2).unwrap();
         carry_in(
             &[pair(&from, &to2.to_string_lossy())],
-            false,
-            false,
+            Transfer::Copy,
+            Items::Files,
             &world(&l, &|_| true),
         );
         assert_eq!(streams::read(&to2), None);
@@ -511,7 +532,12 @@ mod tests {
         beside::change(&src, &[("a.txt".into(), marked("Red"))], 5).unwrap();
         let copy = file(&dst, "a.txt");
         let from = format!("{}{}", src.display(), std::path::MAIN_SEPARATOR);
-        carry_in(&[pair(&a, &copy)], false, true, &world(&l, &|p| !p.starts_with(&from)));
+        carry_in(
+            &[pair(&a, &copy)],
+            Transfer::Copy,
+            Items::Any,
+            &world(&l, &|p| !p.starts_with(&from)),
+        );
         assert_eq!(streams::read(Path::new(&copy)), Some(marked("Red")));
         assert_eq!(
             beside_label(&src, "a.txt").as_deref(),
@@ -533,7 +559,12 @@ mod tests {
         beside::change(&src, &[("a.txt".into(), marked("Red"))], 5).unwrap();
         let copy = file(&dst, "a.txt");
         let from = format!("{}{}", src.display(), std::path::MAIN_SEPARATOR);
-        carry_in(&[pair(&a, &copy)], true, true, &world(&l, &|p| !p.starts_with(&from)));
+        carry_in(
+            &[pair(&a, &copy)],
+            Transfer::Move,
+            Items::Any,
+            &world(&l, &|p| !p.starts_with(&from)),
+        );
         assert_eq!(streams::read(Path::new(&copy)), Some(marked("Red")));
         assert!(!src.join(".glint-marks").exists(), "{}", sidecar_text(&src));
         let _ = std::fs::remove_dir_all(&src);
@@ -551,7 +582,12 @@ mod tests {
         streams::write(Path::new(&a), &marked("Red")).unwrap();
         let copy = file(&dst, "a.txt");
         let to = format!("{}{}", dst.display(), std::path::MAIN_SEPARATOR);
-        carry_in(&[pair(&a, &copy)], true, true, &world(&l, &|p| !p.starts_with(&to)));
+        carry_in(
+            &[pair(&a, &copy)],
+            Transfer::Move,
+            Items::Any,
+            &world(&l, &|p| !p.starts_with(&to)),
+        );
         assert_eq!(beside_label(&dst, "a.txt").as_deref(), Some("Red"));
         assert!(streams::read(Path::new(&copy)).is_none());
         let _ = std::fs::remove_dir_all(&src);
@@ -570,7 +606,7 @@ mod tests {
         let (_a, b) = (file(&dir, "a.txt"), file(&dir, "b.txt"));
         let c = dir.join("c.txt").to_string_lossy().into_owned();
         std::fs::rename(&b, &c).unwrap();
-        carry_in(&[pair(&b, &c)], true, true, &world(&l, &no));
+        carry_in(&[pair(&b, &c)], Transfer::Move, Items::Any, &world(&l, &no));
         let text = sidecar_text(&dir);
         assert_eq!(text.lines().next(), Some("{\"glint-marks\":2}"), "{text}");
         let side = beside::read(&dir).unwrap();
@@ -598,7 +634,7 @@ mod tests {
         l.lock()
             .unwrap()
             .put(&a, &marked("Red"), glint_model::marks::Why::Shut, 1);
-        carry_in(&[pair(&a, &copy)], true, true, &world(&l, &no));
+        carry_in(&[pair(&a, &copy)], Transfer::Move, Items::Any, &world(&l, &no));
         let ledger = l.lock().unwrap();
         assert_eq!(ledger.get(&copy).map(|line| line.marks.clone()), Some(marked("Red")));
         assert!(ledger.get(&a).is_none());
@@ -630,7 +666,7 @@ mod tests {
                 }
                 stamps
             });
-            carry_in(&pairs, false, true, &world(&l, &no));
+            carry_in(&pairs, Transfer::Copy, Items::Any, &world(&l, &no));
             stop.store(true, Ordering::Relaxed);
             sampler.join().unwrap_or_default()
         });
@@ -657,11 +693,11 @@ mod tests {
             pair("notes\\a.txt", "\\\\?\\nope\\x"),
             pair(&a, &a),
         ];
-        for moved in [false, true] {
-            carry_in(&[], moved, true, &world(&l, &no));
-            carry_in(&pairs, moved, true, &world(&l, &no));
+        for transfer in [Transfer::Copy, Transfer::Move] {
+            carry_in(&[], transfer, Items::Any, &world(&l, &no));
+            carry_in(&pairs, transfer, Items::Any, &world(&l, &no));
         }
-        assert_eq!(carry(&[], true), []);
+        assert_eq!(carry(&[], Transfer::Move), []);
         assert_eq!(std::fs::read(src.join(".glint-marks")).unwrap(), planted);
         assert!(!dst.join(".glint-marks").exists());
         assert!(l.lock().unwrap().is_empty());
@@ -701,8 +737,8 @@ mod tests {
         // A copy first (the source is gone, but its lines are what is carried): both stay.
         carry_in(
             &[pair(&old.to_string_lossy(), &new.to_string_lossy())],
-            false,
-            true,
+            Transfer::Copy,
+            Items::Any,
             &world(&l, &no),
         );
         let moved_deep = new.join("a").join("b").join("X.txt").to_string_lossy().into_owned();
@@ -712,8 +748,8 @@ mod tests {
         }
         carry_in(
             &[pair(&old.to_string_lossy(), &new.to_string_lossy())],
-            true,
-            true,
+            Transfer::Move,
+            Items::Any,
             &world(&l, &no),
         );
         let g = l.lock().unwrap();
@@ -747,8 +783,8 @@ mod tests {
         let l = seeded(&dir, &[&inb, &inbc]);
         carry_in(
             &[pair(&b.to_string_lossy(), &to.to_string_lossy())],
-            true,
-            true,
+            Transfer::Move,
+            Items::Any,
             &world(&l, &no),
         );
         let g = l.lock().unwrap();
@@ -778,8 +814,8 @@ mod tests {
         let copy = file(&dst, "a.txt");
         // Everyone (S-1-1-0) may delete it but not read it, as on a share where another account wrote it.
         crate::testing::icacls(&sidecar, &["/deny", "*S-1-1-0:(RD)"]);
-        let copied = carry_in(&[pair(&a, &copy)], false, true, &world(&l, &no));
-        let moved = carry_in(&[pair(&a, &copy)], true, true, &world(&l, &no));
+        let copied = carry_in(&[pair(&a, &copy)], Transfer::Copy, Items::Any, &world(&l, &no));
+        let moved = carry_in(&[pair(&a, &copy)], Transfer::Move, Items::Any, &world(&l, &no));
         crate::testing::icacls(&sidecar, &["/remove:d", "*S-1-1-0"]);
         let unread = |why: &NotCarried| {
             matches!(
@@ -813,7 +849,7 @@ mod tests {
         let theirs = dst.join(".glint-marks");
         let planted = std::fs::read(&theirs).unwrap();
         crate::testing::icacls(&theirs, &["/deny", "*S-1-1-0:(RD)"]);
-        let left = carry_in(&[pair(&a, &copy)], true, true, &world(&l, &no));
+        let left = carry_in(&[pair(&a, &copy)], Transfer::Move, Items::Any, &world(&l, &no));
         crate::testing::icacls(&theirs, &["/remove:d", "*S-1-1-0"]);
         let refused = |why: &NotCarried| matches!(why, NotCarried::Refused(NotMarked::Beside { .. }));
         assert!(names_only(&left, &a, &copy, refused), "{left:?}");
@@ -845,7 +881,7 @@ mod tests {
         let l = Mutex::new(Ledger::open_capped(Some(file.clone()), room));
         std::fs::rename(&old, &new).unwrap();
         let (old, new) = (old.to_string_lossy(), new.to_string_lossy());
-        let left = carry_in(&[pair(&old, &new)], true, true, &world(&l, &no));
+        let left = carry_in(&[pair(&old, &new)], Transfer::Move, Items::Any, &world(&l, &no));
         let unsaved = |why: &NotCarried| {
             matches!(
                 why,

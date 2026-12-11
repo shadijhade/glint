@@ -6,6 +6,7 @@ use super::names::{ask, clear_read_only, free_name};
 use super::plan::{enough_room, item_root, move_within_drive, plan};
 use super::verify::same;
 use super::{Answer, Failure, FailureKind, FileError, Job, JobKind, JobState, Made, Step, finish, tell_left};
+use crate::marks::Transfer;
 use crate::marks::carry::Uncarried;
 use crate::said;
 use glint_model::english;
@@ -342,7 +343,7 @@ impl Work<'_> {
             .iter()
             .map(|(from, to)| (into_text(from), into_text(to)))
             .collect();
-        copies.keep_left(crate::marks::carry::carry(&made_folders, false));
+        copies.keep_left(crate::marks::carry::carry(&made_folders, Transfer::Copy));
         // Undo's list: a new folder whole, else each file made (with where it came from).
         for (i, source) in self.sources.iter().enumerate() {
             let root = item_root(dest, source);
@@ -383,7 +384,7 @@ impl Work<'_> {
                         }),
                     }
                 }
-                copies.keep_left(crate::marks::carry::carry_files(&gone, true));
+                copies.keep_left(crate::marks::carry::carry_files(&gone, Transfer::Move));
                 if Path::new(source).is_dir() {
                     remove_empty(Path::new(source));
                 }
@@ -473,14 +474,14 @@ impl Copies {
             (pairs.len() >= Self::AT_ONCE).then(|| std::mem::take(&mut *pairs))
         };
         if let Some(pairs) = full {
-            self.keep_left(crate::marks::carry::carry_files(&pairs, false));
+            self.keep_left(crate::marks::carry::carry_files(&pairs, Transfer::Copy));
         }
     }
 
     fn carry(&self) {
         let pairs = std::mem::take(&mut *self.pairs.lock().unwrap_or_else(PoisonError::into_inner));
         if !pairs.is_empty() {
-            self.keep_left(crate::marks::carry::carry_files(&pairs, false));
+            self.keep_left(crate::marks::carry::carry_files(&pairs, Transfer::Copy));
         }
     }
 

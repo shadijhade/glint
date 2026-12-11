@@ -2,6 +2,7 @@
 //! checks that the destination has room for them.
 
 use super::{Failure, Job, Made, Step};
+use crate::marks::Transfer;
 use crate::marks::carry::Uncarried;
 use crate::said;
 use glint_model::english;
@@ -87,7 +88,7 @@ pub(super) fn move_within_drive(job: &Job, sources: Vec<String>, dest: &Path) ->
             Ok(()) => {
                 // Undo's list and marks both take a path as text.
                 let to = into_text(to);
-                uncarried.extend(crate::marks::carry::carry_one(&source, &to, true));
+                uncarried.extend(crate::marks::carry::carry_one(&source, &to, Transfer::Move));
                 job.set(|v| v.made.push(Made { from: source, to }));
             }
             Err(_) => left.push(source),
