@@ -6,7 +6,7 @@ use crate::t;
 use glint_core::batch_rename::RenamePair;
 use glint_model::calendar::civil_from_days;
 use glint_model::entries::FileEntry;
-use glint_model::paths::{base_name, into_text, join_path, parent_path};
+use glint_model::paths::{base_name, extension_start, into_text, join_path, parent_path};
 use glint_model::store::{MatchOptions, SearchOptions};
 use glint_model::text::{escape_regex, is_space, replace_text, trim};
 use std::collections::{HashMap, HashSet};
@@ -325,6 +325,19 @@ pub(super) fn transform_case(text: &str, mode: CaseMode) -> String {
         CaseMode::Snake => words.iter().map(|w| w.to_lowercase()).collect::<Vec<_>>().join("_"),
         CaseMode::Kebab => words.iter().map(|w| w.to_lowercase()).collect::<Vec<_>>().join("-"),
         _ => text.to_string(),
+    }
+}
+
+/// A whole new name, extension included, in the chosen case. The word styles leave the extension and its dot as they
+/// are, because their separators would take the dot.
+fn case_with_extension(name: &str, mode: CaseMode, dir: bool) -> String {
+    let by_words = matches!(mode, CaseMode::Title | CaseMode::Snake | CaseMode::Kebab);
+    match extension_start(name, dir)
+        .filter(|_| by_words)
+        .and_then(|dot| name.split_at_checked(dot))
+    {
+        Some((stem, extension)) => format!("{}{extension}", transform_case(stem, mode)),
+        None => transform_case(name, mode),
     }
 }
 
@@ -693,11 +706,12 @@ pub(super) fn simulate(
             .replace("{title}", &safe(details.and_then(|d| d.title.as_deref())))
             .replace("{track}", &track);
         built = put_marks(built, label, tags);
-        built = transform_case(&built, rules.case_mode);
-        let new_name = if pattern_has_ext || ext.is_empty() {
-            built
+        let new_name = if pattern_has_ext {
+            case_with_extension(&built, rules.case_mode, item.dir)
+        } else if ext.is_empty() {
+            transform_case(&built, rules.case_mode)
         } else {
-            format!("{built}.{ext}")
+            format!("{}.{ext}", transform_case(&built, rules.case_mode))
         };
         let to = join_path(&folder, &new_name);
         drafts.push((item, new_name, to));

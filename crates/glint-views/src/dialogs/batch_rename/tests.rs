@@ -149,6 +149,52 @@ fn a_pattern_without_ext_keeps_the_extension_and_with_ext_decides_it() {
 }
 
 #[test]
+fn a_word_case_style_keeps_the_extension_a_pattern_puts_in() {
+    let items = [
+        item("C:\\a", "My Photo.JPG"),
+        item("C:\\a", "Old Backup.tar.gz"),
+        item("C:\\a", "README"),
+        folder_item("C:\\a", "My.Dir"),
+    ];
+    let cased = |case_mode| {
+        let sim = run(
+            &items,
+            &Rules {
+                case_mode,
+                ..rules("{name}.{ext}")
+            },
+        );
+        names(&sim).iter().map(ToString::to_string).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        cased(CaseMode::Snake),
+        ["my_photo.JPG", "old_backup.tar.gz", "readme.", "my_dir"]
+    );
+    assert_eq!(
+        cased(CaseMode::Kebab),
+        ["my-photo.JPG", "old-backup.tar.gz", "readme.", "my-dir"]
+    );
+    assert_eq!(
+        cased(CaseMode::Title),
+        ["My Photo.JPG", "Old Backup.tar.gz", "Readme.", "My Dir"]
+    );
+    // Lowercase and UPPERCASE change every letter the pattern makes, the extension's too.
+    assert_eq!(
+        cased(CaseMode::Lower),
+        ["my photo.jpg", "old backup.tar.gz", "readme.", "my.dir."]
+    );
+    // Without {ext} the extension is put back after the case, and the dots of the name are separators.
+    let sim = run(
+        &[item("C:\\a", "report.v2.PDF")],
+        &Rules {
+            case_mode: CaseMode::Snake,
+            ..rules("{name}")
+        },
+    );
+    assert_eq!(names(&sim), ["report_v2.PDF"]);
+}
+
+#[test]
 fn the_other_tokens_read_the_folder_and_the_date() {
     let mut one = item("C:\\Photos\\Trip", "a.jpg");
     one.modified = 0;
