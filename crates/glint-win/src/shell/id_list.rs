@@ -67,7 +67,10 @@ impl IdList {
         // SAFETY: the name is a NUL-terminated string that outlives the call; `pidl` is a local the call fills with
         // an ID list that `IdList` frees.
         unsafe { SHParseDisplayName(&name, None::<&IBindCtx>, &raw mut pidl, 0, None) }
-            .and_then(|()| IdList::filled(pidl))
+            .and_then(|()| {
+                // SAFETY: a successful call leaves `pidl` null or an ID list allocated for the caller to free.
+                unsafe { IdList::filled(pidl) }
+            })
             .named("SHParseDisplayName")
     }
 
@@ -94,21 +97,25 @@ impl IdList {
                 std::ptr::null_mut(),
             )
         }
-        .and_then(|()| IdList::filled(pidl))
+        .and_then(|()| {
+            // SAFETY: a successful call leaves `pidl` null or an ID list allocated for the caller to free.
+            unsafe { IdList::filled(pidl) }
+        })
         .named("IShellFolder::ParseDisplayName")
     }
 
     /// Takes the ID list a call filled in, or fails with `E_POINTER` when the call left it null.
     ///
+    /// # Safety
+    ///
+    /// `pidl` must be null, or an ID list allocated with `CoTaskMemAlloc` that nothing else frees.
+    ///
     /// # Errors
     ///
     /// When `pidl` is null.
-    fn filled(pidl: *mut ITEMIDLIST) -> windows::core::Result<IdList> {
-        if pidl.is_null() {
-            Err(E_POINTER.into())
-        } else {
-            Ok(IdList(pidl))
-        }
+    unsafe fn filled(pidl: *mut ITEMIDLIST) -> windows::core::Result<IdList> {
+        // SAFETY: the caller says the pointer is null or an allocated ID list that nothing else frees.
+        unsafe { IdList::from_raw(pidl) }.ok_or_else(|| E_POINTER.into())
     }
 
     /// Whether the shell holds the two for one item, as its window list compares the folders it is asked for.
@@ -183,6 +190,16 @@ mod tests {
         }
 
         assert!(IdList::names(Path::new(r"C:\no-such-folder-here\at-all")).is_err());
+    }
+
+    /// A call that succeeded but left no ID list is an error, not an empty one.
+    #[test]
+    fn a_call_that_left_no_id_list_is_an_error() {
+        // SAFETY: null is allowed, and there is no ID list to free.
+        let error = unsafe { IdList::filled(std::ptr::null_mut()) }
+            .err()
+            .map(|error| error.code());
+        assert_eq!(error, Some(E_POINTER));
     }
 
     /// Windows allows an unpaired surrogate in a name, which a path keeps.
