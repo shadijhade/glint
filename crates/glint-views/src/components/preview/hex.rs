@@ -792,7 +792,8 @@ impl Render for HexPreview {
         let cols = self.cols();
         let page_bytes = PAGE_ROWS * cols;
         let base = self.base();
-        let rows = glint_model::num::usize_from_u64(size.saturating_sub(base).min(page_bytes).div_ceil(cols)); // at most PAGE_ROWS
+        // At most PAGE_ROWS.
+        let rows = glint_model::num::usize_from_u64(size.saturating_sub(base).min(page_bytes).div_ceil(cols));
 
         let measure = self.measure(cx);
 
