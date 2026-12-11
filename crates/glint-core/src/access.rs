@@ -119,8 +119,8 @@ mod tests {
         assert_eq!(windows, "Access is denied.");
     }
 
-    /// Bug: a Windows error from the helper was said as Rust words it, "Access is denied. (os error 5)". It is said
-    /// in Windows' words alone, as Glint says Windows' errors elsewhere.
+    /// A Windows error from the helper was said as Rust words it, "Access is denied. (os error 5)". It is said in
+    /// Windows' words alone, as Glint says Windows' errors elsewhere.
     #[test]
     fn a_windows_error_is_said_without_rusts_error_number() {
         let denied = Error::Failed(Failure::Other(std::io::Error::from_raw_os_error(5))).to_string();

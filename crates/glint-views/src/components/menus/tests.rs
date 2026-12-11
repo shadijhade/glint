@@ -654,7 +654,7 @@ fn in_the_recycle_bin_items_go_back_or_for_good() {
 }
 
 /// Restoring several items from the Recycle Bin counts them in the forms the interface's language has for a count,
-/// such as Arabic's for two: in the items' menu, and in the folder's when a search leaves some of them shown.
+/// such as Arabic's for two. The items' menu counts them so, and so does the folder's when a search leaves some shown.
 #[test]
 fn restoring_several_items_counts_them_in_the_languages_forms() {
     use glint_model::format::plural;

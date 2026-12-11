@@ -425,7 +425,7 @@ mod tests {
     }
 
     /// The status line's parts are set apart by the separator the language words, not by one written into its
-    /// fragments: the pseudo-language marks each joint, which the old fragments' " · " left out.
+    /// fragments. The pseudo-language marks each joint, which the old fragments' " · " left out.
     #[test]
     fn the_status_lines_parts_are_set_apart_by_the_languages_separator() {
         use glint_model::i18n::{Language, speaking};

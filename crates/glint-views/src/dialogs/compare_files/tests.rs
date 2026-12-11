@@ -47,7 +47,7 @@ fn paired(n: u32) -> Vec<[Option<u32>; 2]> {
 }
 
 /// A fold's label and how far apart the sizes are count in the forms the interface's language has for a count. The
-/// sizes carry no separator of their own: the toolbar sets them apart from the verdict with the language's.
+/// sizes carry no separator of their own, since the toolbar sets them apart from the verdict with the language's.
 #[test]
 fn the_fold_and_the_sizes_count_in_the_languages_forms() {
     use glint_model::format::plural;
