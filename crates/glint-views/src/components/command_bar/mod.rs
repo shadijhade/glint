@@ -438,7 +438,7 @@ impl CommandBar {
         self.open_menu_at(by, nodes, label, pressed, window, cx);
     }
 
-    /// [`open_menu`] for a press at `pressed`: the moment the person pressed, not the moment the menu can open
+    /// [`Self::open_menu`] for a press at `pressed`: the moment the person pressed, not the moment the menu can open
     /// (the basket prunes first), so that a slow one doesn't turn the same press into a new one.
     fn open_menu_at(
         &mut self,
