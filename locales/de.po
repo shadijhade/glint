@@ -34,9 +34,8 @@ msgstr "Ein Auftrag hat keine Dateien"
 msgid "Nothing was made"
 msgstr "Es wurde nichts erstellt"
 
-#: crates/glint-core/src/actions.rs crates/glint-core/src/links.rs
-#: crates/glint-core/src/media_tools.rs crates/glint-core/src/openers.rs
-#: crates/glint-core/src/text_search.rs
+#: crates/glint-core/src/actions.rs crates/glint-core/src/media_tools.rs
+#: crates/glint-core/src/openers.rs crates/glint-core/src/text_search.rs
 msgid "Couldn't start {name}: {error}"
 msgstr "{name} konnte nicht gestartet werden: {error}"
 
@@ -478,6 +477,12 @@ msgstr "Es ist nicht (mehr) da."
 msgid "It's a file, not a folder."
 msgstr "Es ist eine Datei, kein Ordner."
 
+#. {error} is why, in Windows' words.
+#: crates/glint-core/src/archive/mod.rs
+msgid "Glint couldn't start the process that reads RAR archives: {error}"
+msgstr ""
+"Glint konnte den Prozess, der RAR-Archive liest, nicht starten: {error}"
+
 #: crates/glint-core/src/archive/mod.rs
 msgid ""
 "Glint can't read it: it's split across several cabinet files, which Glint "
@@ -630,12 +635,6 @@ msgstr "{name} ist nicht im Download enthalten"
 msgid "{name} is cut short in the download"
 msgstr "{name} ist im Download abgeschnitten"
 
-#. {error} is why, in Windows' words.
-#: crates/glint-core/src/archive/rar/worker.rs
-msgid "Glint couldn't start the process that reads RAR archives: {error}"
-msgstr ""
-"Glint konnte den Prozess, der RAR-Archive liest, nicht starten: {error}"
-
 #. why the process that reads RAR archives couldn't start, after "Glint couldn't start the process that reads RAR archives:".
 #: crates/glint-core/src/archive/rar/worker.rs
 msgid "it has no pipes to answer through"
@@ -710,16 +709,12 @@ msgid "“{was}” is now “{now}”"
 msgstr "„{was}“ heißt jetzt „{now}“"
 
 #: crates/glint-core/src/batch_rename.rs
-msgid "{names}, and {more} more"
-msgstr "{names} und {more} weitere"
-
-#: crates/glint-core/src/batch_rename.rs
 msgid "{items} couldn't be put back: {names}."
 msgstr "Für {items} war das Zurückbenennen nicht möglich: {names}."
 
 #. a count of one: {n} is 1
 #: crates/glint-core/src/batch_rename.rs crates/glint-core/src/marks/export.rs
-#: crates/glint-explorer/src/explorer/ops.rs
+#: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-ui/src/marks_follow.rs
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -747,14 +742,13 @@ msgstr "Für {items} war das Zurückbenennen nicht möglich: {names}."
 #: crates/glint-views/src/dialogs/marks_import.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/remote.rs
-#: crates/glint-views/src/dialogs/tags/dialog.rs
 #: crates/glint-views/src/dialogs/tags.rs crates/glint-views/src/notices.rs
 msgid "{n} item"
 msgstr "{n} Element"
 
 #. a count other than one: {n} is the number
 #: crates/glint-core/src/batch_rename.rs crates/glint-core/src/marks/export.rs
-#: crates/glint-explorer/src/explorer/ops.rs
+#: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-ui/src/marks_follow.rs
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -782,7 +776,6 @@ msgstr "{n} Element"
 #: crates/glint-views/src/dialogs/marks_import.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/remote.rs
-#: crates/glint-views/src/dialogs/tags/dialog.rs
 #: crates/glint-views/src/dialogs/tags.rs crates/glint-views/src/notices.rs
 msgid "{n} items"
 msgstr "{n} Elemente"
@@ -883,10 +876,6 @@ msgstr ""
 #: crates/glint-core/src/fsx/listing.rs
 msgid "Glint couldn't list the shares on {server}: {error}"
 msgstr "Glint konnte die Freigaben auf {server} nicht auflisten: {error}"
-
-#: crates/glint-core/src/fsx/paths.rs
-msgid "Can't find “{path}”."
-msgstr "„{path}“ wurde nicht gefunden."
 
 #: crates/glint-core/src/fsx.rs
 msgid "No folder given"
@@ -1129,10 +1118,26 @@ msgid "The file they're kept in would be bigger than Glint reads."
 msgstr ""
 "Die Datei, in der sie gespeichert werden, wäre größer, als Glint liest."
 
+#: crates/glint-core/src/marks/ledger.rs
+msgid "The file they're kept in couldn't be read: {error}"
+msgstr ""
+"Die Datei, in der sie gespeichert werden, konnte nicht gelesen werden: "
+"{error}"
+
 #. where a photo or video was taken, under its preview (a link to the map).
 #: crates/glint-core/src/media.rs
 msgid "Place"
 msgstr "Ort"
+
+#: crates/glint-core/src/media.rs
+#: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "{n} s"
+msgstr "{n} s"
+
+#: crates/glint-core/src/media.rs
+msgid "1/{n} s"
+msgstr "1/{n} s"
 
 #: crates/glint-core/src/media.rs
 msgid "Taken"
@@ -1145,6 +1150,14 @@ msgstr "Kamera"
 #: crates/glint-core/src/media.rs
 msgid "Lens"
 msgstr "Objektiv"
+
+#: crates/glint-core/src/media.rs
+msgid "f/{n}"
+msgstr "f/{n}"
+
+#: crates/glint-core/src/media.rs
+msgid "ISO {iso}"
+msgstr "ISO {iso}"
 
 #. a photo's camera settings, under its preview: "1/250 s · f/2.8 · ISO 100".
 #: crates/glint-core/src/media.rs
@@ -1219,6 +1232,10 @@ msgstr "Titel"
 msgid "Artist"
 msgstr "Interpret"
 
+#: crates/glint-core/src/media.rs
+msgid "{album} ({year})"
+msgstr "{album} ({year})"
+
 #: crates/glint-core/src/media.rs crates/glint-model/src/columns.rs
 msgid "Album"
 msgstr "Album"
@@ -1250,10 +1267,11 @@ msgstr "Die zugehörige App wurde nicht gestartet: {error}"
 #: crates/glint-core/src/ocr.rs
 msgid ""
 "Windows has no OCR language installed: Settings → Time & language → Language "
-"adds one with a language"
+"& region adds one with a language"
 msgstr ""
 "In Windows ist keine OCR-Sprache installiert: Eine Sprache, die Sie unter "
-"Einstellungen → Zeit und Sprache → Sprache hinzufügen, bringt eine mit"
+"Einstellungen → Zeit und Sprache → Sprache und Region hinzufügen, bringt "
+"eine mit"
 
 #: crates/glint-core/src/ocr.rs
 msgid "Windows couldn't read this picture: {error}"
@@ -1445,6 +1463,14 @@ msgstr ""
 "Vorschau: Öffnen Sie sie, um sie zu lesen."
 
 #: crates/glint-core/src/sheet.rs
+msgid ""
+"This workbook expands to more than {size} MB, too big to preview: open it to "
+"read it."
+msgstr ""
+"Diese Arbeitsmappe ist entpackt größer als {size} MB und damit zu groß für "
+"die Vorschau: Öffnen Sie sie, um sie zu lesen."
+
+#: crates/glint-core/src/sheet.rs
 msgid "This workbook has no sheet to show."
 msgstr "Diese Arbeitsmappe hat kein Blatt, das angezeigt werden kann."
 
@@ -1493,12 +1519,12 @@ msgstr ""
 "geöffnet"
 
 #: crates/glint-core/src/shell/error.rs
-msgid "Can't find “{path}”"
-msgstr "„{path}“ wurde nicht gefunden"
-
-#: crates/glint-core/src/shell/error.rs
 msgid "Image rotation failed"
 msgstr "Das Drehen des Bildes ist fehlgeschlagen"
+
+#: crates/glint-core/src/shell/error.rs
+msgid "The photo's orientation couldn't be read"
+msgstr "Die Ausrichtung des Fotos konnte nicht gelesen werden"
 
 #: crates/glint-core/src/shell/error.rs
 msgid "The window closed before it could do this"
@@ -1566,6 +1592,10 @@ msgstr ""
 #: crates/glint-core/src/time_machine.rs
 msgid "Couldn't read the shadow copy: {error}"
 msgstr "Die Schattenkopie konnte nicht gelesen werden: {error}"
+
+#: crates/glint-core/src/time_machine.rs
+msgid "Couldn't read the folder: {error}"
+msgstr "Der Ordner konnte nicht gelesen werden: {error}"
 
 #: crates/glint-core/src/time_machine.rs
 msgid ""
@@ -1727,8 +1757,8 @@ msgstr "Dateien nach Namen finden, wo die Sofortsuche nicht greift"
 #. what Glint uses a program for, under its name in Settings → Tools.
 #: crates/glint-core/src/tools.rs
 msgid ""
-"Comparing code by its structure (Compare two files): what changed in it, not "
-"its layout"
+"Comparing code by its structure (Compare files): what changed in it, not its "
+"layout"
 msgstr ""
 "Code nach seiner Struktur vergleichen (Dateien vergleichen): was sich darin "
 "geändert hat, nicht seine Formatierung"
@@ -1776,6 +1806,10 @@ msgid "That isn't a previous version."
 msgstr "Das ist keine vorherige Version."
 
 #: crates/glint-core/src/versions.rs
+msgid "What's there now didn't go to the Recycle Bin"
+msgstr "Was jetzt dort liegt, wurde nicht in den Papierkorb verschoben"
+
+#: crates/glint-core/src/versions.rs
 msgid "Couldn't copy it out: {error}"
 msgstr "Herauskopieren fehlgeschlagen: {error}"
 
@@ -1790,6 +1824,10 @@ msgstr "Diese Datei hat keinen Stream „:{name}“."
 #: crates/glint-core/src/xray.rs
 msgid "Couldn't remove the stream “:{name}”: {error}"
 msgstr "Der Stream „:{name}“ konnte nicht entfernt werden: {error}"
+
+#: crates/glint-explorer/src/explorer/actions.rs
+msgid "{name}: {error}"
+msgstr "{name}: {error}"
 
 #. the name a new folder is given on the disk, as File Explorer names it.
 #: crates/glint-explorer/src/explorer/create.rs crates/glint-kit/src/actions.rs
@@ -1819,6 +1857,21 @@ msgstr "{name}: {reason}"
 #: crates/glint-explorer/src/explorer/errors.rs
 msgid "Glint's window has closed"
 msgstr "Das Fenster von Glint wurde geschlossen"
+
+#: crates/glint-explorer/src/explorer/errors.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Left “{name}” as it is, as its marks may have changed since the import"
+msgstr ""
+"„{name}“ blieb unverändert, da sich seine Markierungen seit dem Import "
+"geändert haben können"
+
+#: crates/glint-explorer/src/explorer/errors.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid ""
+"Left {what} as they are, as their marks may have changed since the import"
+msgstr ""
+"Unverändert gelassen, da sich die Markierungen seit dem Import geändert "
+"haben können: {what}"
 
 #: crates/glint-explorer/src/explorer/errors.rs
 msgid "Glint has no window to reach the clipboard from"
@@ -1866,15 +1919,27 @@ msgstr "Tags: {list}"
 msgid "The marks of “{name}” didn't come along: {why}"
 msgstr "Die Markierungen von „{name}“ wurden nicht mitgenommen: {why}"
 
+#. a count of one: {n} is 1
 #: crates/glint-explorer/src/explorer/ops.rs
-msgid "The marks of {what} didn't come along: {why}"
-msgstr "Für {what} wurden die Markierungen nicht mitgenommen: {why}"
+msgid "The marks of {n} item didn't come along: {why}"
+msgstr "Für {n} Element wurden die Markierungen nicht mitgenommen: {why}"
 
+#. a count other than one: {n} is the number
 #: crates/glint-explorer/src/explorer/ops.rs
-msgid "The marks of {what} didn't come along. The first is “{name}”: {why}"
+msgid "The marks of {n} items didn't come along: {why}"
+msgstr "Für {n} Elemente wurden die Markierungen nicht mitgenommen: {why}"
+
+#. a count of one: {n} is 1
+#: crates/glint-explorer/src/explorer/ops.rs
+msgid "The marks of {n} item didn't come along. The first is “{name}”: {why}"
+msgstr "Für „{name}“ wurden die Markierungen nicht mitgenommen: {why}"
+
+#. a count other than one: {n} is the number
+#: crates/glint-explorer/src/explorer/ops.rs
+msgid "The marks of {n} items didn't come along. The first is “{name}”: {why}"
 msgstr ""
-"Für {what} wurden die Markierungen nicht mitgenommen, zuerst für „{name}“: "
-"{why}"
+"Für {n} Elemente wurden die Markierungen nicht mitgenommen, zuerst für "
+"„{name}“: {why}"
 
 #: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-views/src/components/address_bar/field.rs
@@ -1907,6 +1972,7 @@ msgstr "Papierkorb"
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/preview/pane.rs
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Recent"
 msgstr "Zuletzt verwendet"
@@ -1916,6 +1982,7 @@ msgstr "Zuletzt verwendet"
 #: crates/glint-views/src/components/address_bar/flyout.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Gallery"
 msgstr "Katalog"
@@ -2363,18 +2430,6 @@ msgstr "Die nächste Änderung"
 msgid "Find text in both"
 msgstr "Text in beiden suchen"
 
-#: crates/glint-kit/src/i18n.rs
-msgid "{list} and {last}"
-msgstr "{list} und {last}"
-
-#: crates/glint-kit/src/i18n.rs
-msgid "{names} and {n} more"
-msgstr "{names} und {n} weitere"
-
-#: crates/glint-kit/src/i18n.rs
-msgid "{list}, {item}"
-msgstr "{list}, {item}"
-
 #: crates/glint-kit/src/kit.rs
 msgid "{free} free of {total}"
 msgstr "{free} frei von {total}"
@@ -2635,15 +2690,13 @@ msgstr "Dateiordner"
 msgid "File"
 msgstr "Datei"
 
-#: crates/glint-model/src/format.rs crates/glint-model/src/groups.rs
-#: crates/glint-views/src/dialogs/history/words.rs
-msgid "Today"
-msgstr "Heute"
+#: crates/glint-model/src/format.rs
+msgid "Today {time}"
+msgstr "Heute {time}"
 
-#: crates/glint-model/src/format.rs crates/glint-model/src/groups.rs
-#: crates/glint-views/src/dialogs/history/words.rs
-msgid "Yesterday"
-msgstr "Gestern"
+#: crates/glint-model/src/format.rs
+msgid "Yesterday {time}"
+msgstr "Gestern {time}"
 
 #: crates/glint-model/src/grid.rs
 #: crates/glint-views/src/components/settings/general.rs
@@ -2681,6 +2734,16 @@ msgstr "Art"
 #: crates/glint-model/src/groups.rs
 msgid "Later"
 msgstr "Später"
+
+#: crates/glint-model/src/groups.rs
+#: crates/glint-views/src/dialogs/history/words.rs
+msgid "Today"
+msgstr "Heute"
+
+#: crates/glint-model/src/groups.rs
+#: crates/glint-views/src/dialogs/history/words.rs
+msgid "Yesterday"
+msgstr "Gestern"
 
 #: crates/glint-model/src/groups.rs
 msgid "Earlier this week"
@@ -2758,6 +2821,18 @@ msgstr "{line} {part}"
 msgid "{line} / {part}"
 msgstr "{line} / {part}"
 
+#: crates/glint-model/src/i18n.rs
+msgid "{list} and {last}"
+msgstr "{list} und {last}"
+
+#: crates/glint-model/src/i18n.rs
+msgid "{names} and {n} more"
+msgstr "{names} und {n} weitere"
+
+#: crates/glint-model/src/i18n.rs
+msgid "{list}, {item}"
+msgstr "{list}, {item}"
+
 #: crates/glint-model/src/marks/mod.rs
 msgid "A drive itself can't be marked"
 msgstr "Ein Laufwerk selbst kann nicht markiert werden"
@@ -2789,6 +2864,14 @@ msgstr ""
 msgid "Couldn't change this folder's marks file: {message}"
 msgstr ""
 "Die Markierungsdatei dieses Ordners konnte nicht geändert werden: {message}"
+
+#: crates/glint-model/src/marks/mod.rs
+msgid ""
+"The import stopped, as it couldn't keep the marks before to take back: "
+"{message}"
+msgstr ""
+"Der Import wurde angehalten, da die vorherigen Markierungen nicht zum "
+"Zurücknehmen gesichert werden konnten: {message}"
 
 #: crates/glint-model/src/paths.rs
 #: crates/glint-views/src/components/settings/general.rs
@@ -3100,13 +3183,11 @@ msgstr "{n} stammen aus XYplorer"
 
 #. a count of one: {n} is 1
 #: crates/glint-ui/src/marks_follow.rs
-#: crates/glint-views/src/components/pane_head/draw.rs
 msgid "{n} mark"
 msgstr "{n} Markierung"
 
 #. a count other than one: {n} is the number
 #: crates/glint-ui/src/marks_follow.rs
-#: crates/glint-views/src/components/pane_head/draw.rs
 msgid "{n} marks"
 msgstr "{n} Markierungen"
 
@@ -3145,22 +3226,6 @@ msgstr "7-Zip installieren"
 #: crates/glint-ui/src/startup/toasts.rs
 msgid "“{name}” is no longer available"
 msgstr "„{name}“ ist nicht mehr verfügbar"
-
-#: crates/glint-ui/src/startup/toasts.rs
-msgid ""
-"Glint shows what's in it from instant search, but your account may not open "
-"or change anything there."
-msgstr ""
-"Glint zeigt aus der Sofortsuche, was darin ist, aber Ihr Konto darf dort "
-"möglicherweise nichts öffnen oder ändern."
-
-#: crates/glint-ui/src/startup/toasts.rs
-msgid "Your account may not open or change anything there."
-msgstr "Ihr Konto darf dort möglicherweise nichts öffnen oder ändern."
-
-#: crates/glint-ui/src/startup/toasts.rs
-msgid "Get access to open it."
-msgstr "Verschaffen Sie sich Zugriff, um es zu öffnen."
 
 #: crates/glint-ui/src/startup/toasts.rs
 msgid "Windows keeps “{name}” closed"
@@ -3205,6 +3270,22 @@ msgstr "„{name}“ konnte nicht geöffnet werden"
 #: crates/glint-ui/src/startup/toasts.rs
 msgid "Couldn't get access to “{name}”"
 msgstr "Auf „{name}“ konnte nicht zugegriffen werden"
+
+#: crates/glint-ui/src/startup/toasts.rs
+msgid ""
+"Glint shows what's in it from instant search, but your account may not open "
+"or change anything there."
+msgstr ""
+"Glint zeigt aus der Sofortsuche, was darin ist, aber Ihr Konto darf dort "
+"möglicherweise nichts öffnen oder ändern."
+
+#: crates/glint-ui/src/startup/toasts.rs
+msgid "Your account may not open or change anything there."
+msgstr "Ihr Konto darf dort möglicherweise nichts öffnen oder ändern."
+
+#: crates/glint-ui/src/startup/toasts.rs
+msgid "Get access to open it."
+msgstr "Verschaffen Sie sich Zugriff, um es zu öffnen."
 
 #: crates/glint-ui/src/startup/toasts.rs
 msgid "Installing {name}"
@@ -3252,6 +3333,10 @@ msgstr "{name} wird gelesen… {percent} %"
 #: crates/glint-views/src/notices.rs
 msgid "Stop"
 msgstr "Beenden"
+
+#: crates/glint-ui/src/startup/tray_settings.rs
+msgid "Couldn't show Glint in the tray"
+msgstr "Glint konnte nicht im Infobereich angezeigt werden"
 
 #: crates/glint-ui/src/startup/tray_settings.rs
 msgid "Couldn't set the quick search shortcut"
@@ -3690,12 +3775,11 @@ msgstr "{n} Pfade"
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 #: crates/glint-views/src/dialogs/timeline/cards.rs
 #: crates/glint-views/src/dialogs/timeline/chrome.rs
-#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
+#: crates/glint-views/src/notices.rs
 msgid "{n} file"
 msgstr "{n} Datei"
 
@@ -3713,12 +3797,11 @@ msgstr "{n} Datei"
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 #: crates/glint-views/src/dialogs/timeline/cards.rs
 #: crates/glint-views/src/dialogs/timeline/chrome.rs
-#: crates/glint-views/src/notices/undo.rs crates/glint-views/src/notices.rs
+#: crates/glint-views/src/notices.rs
 msgid "{n} files"
 msgstr "{n} Dateien"
 
@@ -4216,23 +4299,10 @@ msgid "Glint's engine isn't running"
 msgstr "Die Engine von Glint läuft nicht"
 
 #: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/menus/item/submenus.rs
-#: crates/glint-views/src/components/preview/frame.rs
-#: crates/glint-views/src/components/time_machine/draw.rs
-#: crates/glint-views/src/dialogs/versions.rs
-msgid "Restore"
-msgstr "Wiederherstellen"
-
-#: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Restore: the selection back into the folder each was deleted from"
 msgstr ""
 "Wiederherstellen: die Auswahl zurück in den Ordner, aus dem sie gelöscht "
 "wurde"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/command_bar/groups.rs
-msgid "Delete for good ({0})"
-msgstr "Endgültig löschen ({0})"
 
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid ""
@@ -4241,6 +4311,19 @@ msgid ""
 msgstr ""
 "Papierkorb leeren: alles darin, auf jedem Laufwerk, wird endgültig gelöscht "
 "(Windows fragt vorher)"
+
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/components/time_machine/draw.rs
+#: crates/glint-views/src/dialogs/versions.rs
+msgid "Restore"
+msgstr "Wiederherstellen"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/command_bar/groups.rs
+msgid "Delete for good ({0})"
+msgstr "Endgültig löschen ({0})"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -4401,13 +4484,6 @@ msgstr "Ansicht"
 
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/disk_usage/view.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
-msgid "Disk usage"
-msgstr "Speicherbelegung"
-
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Back to the file list"
 msgstr "Zurück zur Dateiliste"
@@ -4422,13 +4498,20 @@ msgstr ""
 
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Folder sizes"
-msgstr "Ordnergrößen"
+#: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Disk usage"
+msgstr "Speicherbelegung"
 
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Stop calculating"
 msgstr "Berechnung beenden"
+
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Folder sizes"
+msgstr "Ordnergrößen"
 
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid ""
@@ -4647,7 +4730,6 @@ msgid "Couldn't open a terminal"
 msgstr "Ein Terminal konnte nicht geöffnet werden"
 
 #: crates/glint-views/src/components/command_bar/mod.rs
-#: crates/glint-views/src/components/disk_usage/colors.rs
 #: crates/glint-views/src/components/menus/folder.rs
 msgid "New"
 msgstr "Neu"
@@ -4911,11 +4993,6 @@ msgid "{h} h {m} min left"
 msgstr "noch {h} h {m} min"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
-#: crates/glint-views/src/components/disk_usage/view.rs
-msgid "{n} s"
-msgstr "{n} s"
-
-#: crates/glint-views/src/components/copy_queue/job.rs
 msgid "{n} min"
 msgstr "{n} min"
 
@@ -5118,6 +5195,10 @@ msgstr "Beide behalten"
 #: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "For the rest too"
 msgstr "Auch für den Rest"
+
+#: crates/glint-views/src/components/disk_usage/colors.rs
+msgid "New since the mark"
+msgstr "Neu seit der Markierung"
 
 #: crates/glint-views/src/components/disk_usage/colors.rs
 msgid "Doubled or more"
@@ -5394,6 +5475,22 @@ msgstr ""
 "Version von vor den Karten. Aktualisiert (Windows fragt nach der "
 "Administratorgenehmigung), bildet er Ordner auf indizierten Laufwerken in "
 "Millisekunden ab."
+
+#: crates/glint-views/src/components/disk_usage/words.rs
+msgid "0%"
+msgstr "0 %"
+
+#: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
+#: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/components/this_pc/tiles.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
+msgid "{n}%"
+msgstr "{n} %"
+
+#: crates/glint-views/src/components/disk_usage/words.rs
+msgid "<0.1%"
+msgstr "<0,1 %"
 
 #: crates/glint-views/src/components/disk_usage/words.rs
 msgid "on {when}"
@@ -5752,6 +5849,7 @@ msgid "Tags: {tags}"
 msgstr "Tags: {tags}"
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
+#: crates/glint-views/src/components/menus/view/draw.rs
 msgid "+{n}"
 msgstr "+{n}"
 
@@ -5782,7 +5880,6 @@ msgstr "{lines} in {files}"
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/preview/picture.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
-#: crates/glint-views/src/dialogs/check_sums.rs
 msgid "{n} line"
 msgstr "{n} Zeile"
 
@@ -5791,7 +5888,6 @@ msgstr "{n} Zeile"
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/preview/picture.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
-#: crates/glint-views/src/dialogs/check_sums.rs
 msgid "{n} lines"
 msgstr "{n} Zeilen"
 
@@ -5822,7 +5918,6 @@ msgid "Does not exist in the other pane"
 msgstr "Gibt es im anderen Bereich nicht"
 
 #: crates/glint-views/src/components/file_list/diff.rs
-#: crates/glint-views/src/components/time_machine/draw.rs
 msgid "Newer"
 msgstr "Neuer"
 
@@ -7361,13 +7456,15 @@ msgstr "Label {name}: {n}"
 msgid "{name}: {count}"
 msgstr "{name}: {count}"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/components/pane_head/draw.rs
-msgid "1 mark here is beside its file"
-msgstr "1 Markierung hier liegt neben ihrer Datei"
+msgid "{n} mark here is beside its file"
+msgstr "{n} Markierung hier liegt neben ihrer Datei"
 
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/components/pane_head/draw.rs
-msgid "{n} here are beside the files"
-msgstr "{n} hier liegen neben den Dateien"
+msgid "{n} marks here are beside the files"
+msgstr "{n} Markierungen hier liegen neben den Dateien"
 
 #: crates/glint-views/src/components/pane_head/draw.rs
 msgid "Move it into the file"
@@ -8223,11 +8320,6 @@ msgstr "Position"
 msgid "Volume"
 msgstr "Lautstärke"
 
-#: crates/glint-views/src/components/preview/player/draw.rs
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-msgid "{n}%"
-msgstr "{n} %"
-
 #: crates/glint-views/src/components/preview/player/mod.rs
 msgid "This video can't be played here"
 msgstr "Dieses Video kann hier nicht abgespielt werden"
@@ -8249,13 +8341,25 @@ msgstr "Schnellansicht: {name}"
 msgid "at least {rows}"
 msgstr "mindestens {rows}"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/sheet.rs
-msgid "{shown} of {rows}"
-msgstr "{shown} von {rows}"
+msgid "{shown} of {n} row"
+msgstr "{shown} von {n} Zeile"
 
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/components/preview/sheet.rs
-msgid "{shown} of at least {rows}"
-msgstr "{shown} von mindestens {rows}"
+msgid "{shown} of {n} rows"
+msgstr "{shown} von {n} Zeilen"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/sheet.rs
+msgid "{shown} of at least {n} row"
+msgstr "{shown} von mindestens {n} Zeile"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/sheet.rs
+msgid "{shown} of at least {n} rows"
+msgstr "{shown} von mindestens {n} Zeilen"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/sheet.rs
@@ -8972,15 +9076,12 @@ msgid "Its service now runs version {version}."
 msgstr "Ihr Dienst läuft jetzt in Version {version}."
 
 #: crates/glint-views/src/components/settings/instant.rs
-#: crates/glint-views/src/components/status_bar/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-#: crates/glint-views/src/notices.rs
+#: crates/glint-views/src/components/status_bar/index.rs
 msgid "Instant search is on"
 msgstr "Die Sofortsuche ist eingeschaltet"
 
 #: crates/glint-views/src/components/settings/instant.rs
-#: crates/glint-views/src/components/status_bar/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/components/status_bar/index.rs
 msgid "Each drive is searched with the index as soon as it has been read."
 msgstr "Jedes Laufwerk wird mit dem Index durchsucht, sobald es gelesen wurde."
 
@@ -8990,9 +9091,7 @@ msgid "Couldn't update instant search"
 msgstr "Die Sofortsuche konnte nicht aktualisiert werden"
 
 #: crates/glint-views/src/components/settings/instant.rs
-#: crates/glint-views/src/components/status_bar/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-#: crates/glint-views/src/notices.rs
+#: crates/glint-views/src/components/status_bar/index.rs
 msgid "Couldn't turn on instant search"
 msgstr "Die Sofortsuche konnte nicht eingeschaltet werden"
 
@@ -10021,6 +10120,16 @@ msgid "Quick access"
 msgstr "Schnellzugriff"
 
 #: crates/glint-views/src/components/sidebar/rows.rs
+msgid "The files you opened lately, here or in any app, newest first"
+msgstr ""
+"Die zuletzt geöffneten Dateien, hier oder in einer beliebigen App, die "
+"neuesten zuerst"
+
+#: crates/glint-views/src/components/sidebar/rows.rs
+msgid "Your photos and videos, newest first by when each was taken"
+msgstr "Ihre Fotos und Videos, die neuesten zuerst nach Aufnahmedatum"
+
+#: crates/glint-views/src/components/sidebar/rows.rs
 msgid "Pinned"
 msgstr "Angeheftet"
 
@@ -10963,6 +11072,7 @@ msgid "Letter case"
 msgstr "Groß-/Kleinschreibung"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "Reading the files' details…"
 msgstr "Details der Dateien werden gelesen…"
 
@@ -11051,6 +11161,10 @@ msgstr "{n} Konflikt"
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "{n} conflicts"
 msgstr "{n} Konflikte"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "The find pattern isn't valid — fix it before renaming"
+msgstr "Das Suchmuster ist ungültig – korrigieren Sie es vor dem Umbenennen"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "Modify Find/Replace, Pattern, or Case above to preview changes"
@@ -11271,33 +11385,39 @@ msgstr "Die Datei stimmt mit {name} überein."
 msgid "All {files} match {name}."
 msgstr "Alle {files} stimmen mit {name} überein."
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/check_sums.rs
-msgid "1 line wasn't checked"
-msgstr "1 Zeile wurde nicht geprüft"
+msgid "{n} line wasn't checked"
+msgstr "{n} Zeile wurde nicht geprüft"
 
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/dialogs/check_sums.rs
-msgid "{lines} weren't checked"
-msgstr "{lines} wurden nicht geprüft"
+msgid "{n} lines weren't checked"
+msgstr "{n} Zeilen wurden nicht geprüft"
 
 #: crates/glint-views/src/dialogs/check_sums.rs
 msgid "Checksums match"
 msgstr "Prüfsummen stimmen überein"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/check_sums.rs
-msgid "1 file doesn't match: {names}"
-msgstr "1 Datei stimmt nicht überein: {names}"
+msgid "{n} file doesn't match: {names}"
+msgstr "{n} Datei stimmt nicht überein: {names}"
 
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/dialogs/check_sums.rs
-msgid "{files} don't match: {names}"
-msgstr "{files} stimmen nicht überein: {names}"
+msgid "{n} files don't match: {names}"
+msgstr "{n} Dateien stimmen nicht überein: {names}"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/check_sums.rs
-msgid "1 file is missing: {names}"
-msgstr "1 Datei fehlt: {names}"
+msgid "{n} file is missing: {names}"
+msgstr "{n} Datei fehlt: {names}"
 
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/dialogs/check_sums.rs
-msgid "{files} are missing: {names}"
-msgstr "{files} fehlen: {names}"
+msgid "{n} files are missing: {names}"
+msgstr "{n} Dateien fehlen: {names}"
 
 #: crates/glint-views/src/dialogs/check_sums.rs
 msgid "{files} couldn't be read: {names}"
@@ -11307,13 +11427,15 @@ msgstr "{files} konnten nicht gelesen werden: {names}"
 msgid "No file matches"
 msgstr "Keine Datei stimmt überein"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/check_sums.rs
-msgid "1 file matches"
-msgstr "1 Datei stimmt überein"
+msgid "{n} file matches"
+msgstr "{n} Datei stimmt überein"
 
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/dialogs/check_sums.rs
-msgid "{files} match"
-msgstr "{files} stimmen überein"
+msgid "{n} files match"
+msgstr "{n} Dateien stimmen überein"
 
 #: crates/glint-views/src/dialogs/check_sums.rs
 msgid "Checksums don't all match"
@@ -11368,22 +11490,22 @@ msgid "Couldn't look below “{folder}”"
 msgstr "„{folder}“ konnte nicht durchsucht werden"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "Looked through in {time}; {files} a program has open {was} left out."
-msgstr ""
-"In {time} durchsucht; {files}, die ein Programm geöffnet hat, {was} "
-"ausgelassen."
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "was"
-msgstr "wurde"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "were"
-msgstr "wurden"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Looked through in {time}."
 msgstr "In {time} durchsucht."
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Looked through in {time}; {n} file a program has open was left out."
+msgstr ""
+"In {time} durchsucht; {n} Datei, die ein Programm geöffnet hat, wurde "
+"ausgelassen."
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Looked through in {time}; {n} files a program has open were left out."
+msgstr ""
+"In {time} durchsucht; {n} Dateien, die ein Programm geöffnet hat, wurden "
+"ausgelassen."
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't recycle the folders"
@@ -11392,6 +11514,10 @@ msgstr "Die Ordner konnten nicht in den Papierkorb verschoben werden"
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't recycle the files"
 msgstr "Die Dateien konnten nicht in den Papierkorb verschoben werden"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Couldn't check what was recycled"
+msgstr "Es konnte nicht geprüft werden, was in den Papierkorb verschoben wurde"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Clean up {folder}"
@@ -11577,6 +11703,11 @@ msgstr "Nach diesem keine weiteren Unterschiede"
 #: crates/glint-views/src/dialogs/compare_files/bytes.rs
 msgid "No earlier differences before this one"
 msgstr "Vor diesem keine früheren Unterschiede"
+
+#: crates/glint-views/src/dialogs/compare_files/bytes.rs
+#: crates/glint-views/src/dialogs/compare_files/text/draw.rs
+msgid "{left} | {right}"
+msgstr "{left} | {right}"
 
 #: crates/glint-views/src/dialogs/compare_files/bytes.rs
 msgid "Looking for where they differ…"
@@ -11853,17 +11984,6 @@ msgid "Ignore case differences"
 msgstr "Unterschiede in der Groß-/Kleinschreibung ignorieren"
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "Using line-by-line diff (click for Difftastic structural diff)"
-msgstr ""
-"Zeilenweiser Vergleich (klicken für den strukturellen Vergleich mit "
-"Difftastic)"
-
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "Using Difftastic structural diff (click for line-by-line diff)"
-msgstr ""
-"Struktureller Vergleich mit Difftastic (klicken für zeilenweisen Vergleich)"
-
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "Find in files (Ctrl+F)"
 msgstr "In Dateien suchen (Ctrl+F)"
 
@@ -11874,6 +11994,17 @@ msgstr "Vorherige Änderung (Alt+Up)"
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "Next change (Alt+Down)"
 msgstr "Nächste Änderung (Alt+Down)"
+
+#: crates/glint-views/src/dialogs/compare_files/text.rs
+msgid "Using Difftastic structural diff (click for line-by-line diff)"
+msgstr ""
+"Struktureller Vergleich mit Difftastic (klicken für zeilenweisen Vergleich)"
+
+#: crates/glint-views/src/dialogs/compare_files/text.rs
+msgid "Using line-by-line diff (click for Difftastic structural diff)"
+msgstr ""
+"Zeilenweiser Vergleich (klicken für den strukturellen Vergleich mit "
+"Difftastic)"
 
 #: crates/glint-views/src/dialogs/compare_files/text.rs
 msgid "Comparing the files…"
@@ -12044,10 +12175,6 @@ msgid "Deleted in {folder}"
 msgstr "Gelöscht in {folder}"
 
 #: crates/glint-views/src/dialogs/history.rs
-msgid "Couldn't turn on instant search: {reason}"
-msgstr "Die Sofortsuche konnte nicht eingeschaltet werden: {reason}"
-
-#: crates/glint-views/src/dialogs/history.rs
 msgid "Loading"
 msgstr "Wird geladen"
 
@@ -12137,17 +12264,24 @@ msgid "Couldn't copy the list"
 msgstr "Die Liste konnte nicht kopiert werden"
 
 #: crates/glint-views/src/dialogs/marks_import/run.rs
+msgid "Another import is running. Import these marks once it ends."
+msgstr ""
+"Ein anderer Import läuft. Importieren Sie diese Markierungen, sobald er "
+"beendet ist."
+
+#: crates/glint-views/src/dialogs/marks_import/run.rs
+#: crates/glint-views/src/dialogs/marks_import/words.rs
+#: crates/glint-views/src/dialogs/marks_import.rs
+msgid "Couldn't import the marks"
+msgstr "Die Markierungen konnten nicht importiert werden"
+
+#: crates/glint-views/src/dialogs/marks_import/run.rs
 msgid "Importing marks… {percent}%"
 msgstr "Markierungen werden importiert… {percent} %"
 
 #: crates/glint-views/src/dialogs/marks_import/run.rs
 msgid "Importing marks…"
 msgstr "Markierungen werden importiert…"
-
-#: crates/glint-views/src/dialogs/marks_import/run.rs
-#: crates/glint-views/src/dialogs/marks_import.rs
-msgid "Couldn't import the marks"
-msgstr "Die Markierungen konnten nicht importiert werden"
 
 #: crates/glint-views/src/dialogs/marks_import/sections.rs
 msgid "As a tag"
@@ -12284,6 +12418,22 @@ msgstr ""
 "in den Vordergrund kommt"
 
 #: crates/glint-views/src/dialogs/marks_import/words.rs
+msgid ""
+"Glint couldn't read what it remembered of earlier imports, so this one "
+"brings in everything the source has"
+msgstr ""
+"Glint konnte nicht lesen, was es sich von früheren Importen gemerkt hat, "
+"daher übernimmt dieser Import alles aus der Quelle"
+
+#: crates/glint-views/src/dialogs/marks_import/words.rs
+msgid ""
+"What Glint remembered of earlier imports was damaged, so this one brings in "
+"everything the source has"
+msgstr ""
+"Was Glint sich von früheren Importen gemerkt hat, war beschädigt, daher "
+"übernimmt dieser Import alles aus der Quelle"
+
+#: crates/glint-views/src/dialogs/marks_import/words.rs
 msgid "Marked {marked}"
 msgstr "{marked} markiert"
 
@@ -12294,6 +12444,10 @@ msgstr "{waiting} ausstehend"
 #: crates/glint-views/src/dialogs/marks_import/words.rs
 msgid "{missing} not found"
 msgstr "{missing} nicht gefunden"
+
+#: crates/glint-views/src/dialogs/marks_import/words.rs
+msgid "{failed} couldn't be marked"
+msgstr "{failed} nicht markierbar"
 
 #: crates/glint-views/src/dialogs/marks_import/words.rs
 msgid "Nothing to bring in: everything is marked already"
@@ -12580,25 +12734,55 @@ msgstr "Die Tags konnten nicht gelesen werden: {reason}"
 msgid "Tags of “{name}”"
 msgstr "Tags von „{name}“"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/tags/dialog.rs
-msgid "Tags of {items}"
-msgstr "Tags für {items}"
+msgid "Tags of {n} item"
+msgstr "Tags für {n} Element"
 
-#: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the label of {what}"
-msgstr "Label von {what} geändert"
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/tags/dialog.rs
+msgid "Tags of {n} items"
+msgstr "Tags für {n} Elemente"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the tags of {what}"
-msgstr "Tags von {what} geändert"
+msgid "Changed the label of {n} item"
+msgstr "Label von {n} Element geändert"
 
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the comment of {what}"
-msgstr "Kommentar von {what} geändert"
+msgid "Changed the label of {n} items"
+msgstr "Label von {n} Elementen geändert"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/tags.rs
-msgid "Changed the marks of {what}"
-msgstr "Markierungen von {what} geändert"
+msgid "Changed the tags of {n} item"
+msgstr "Tags von {n} Element geändert"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/tags.rs
+msgid "Changed the tags of {n} items"
+msgstr "Tags von {n} Elementen geändert"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/tags.rs
+msgid "Changed the comment of {n} item"
+msgstr "Kommentar von {n} Element geändert"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/tags.rs
+msgid "Changed the comment of {n} items"
+msgstr "Kommentar von {n} Elementen geändert"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/dialogs/tags.rs
+msgid "Changed the marks of {n} item"
+msgstr "Markierungen von {n} Element geändert"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/tags.rs
+msgid "Changed the marks of {n} items"
+msgstr "Markierungen von {n} Elementen geändert"
 
 #: crates/glint-views/src/dialogs/tags.rs
 msgid "Couldn't change the tags"
@@ -12629,6 +12813,14 @@ msgid "The newest {n} of {files} touched"
 msgstr "{files} geändert, die neuesten {n} angezeigt"
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
+msgid ""
+"Changes to files in folders open in Glint show here. Make some, then click "
+"Refresh."
+msgstr ""
+"Änderungen an Dateien in Ordnern, die in Glint geöffnet sind, erscheinen "
+"hier. Nehmen Sie einige vor und klicken Sie dann auf „Aktualisieren“."
+
+#: crates/glint-views/src/dialogs/timeline/bodies.rs
 msgid "No files modified in this time window"
 msgstr "Keine Dateien in diesem Zeitfenster geändert"
 
@@ -12650,14 +12842,6 @@ msgstr ""
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 msgid "No changes seen in this folder yet"
 msgstr "In diesem Ordner wurden noch keine Änderungen gesehen"
-
-#: crates/glint-views/src/dialogs/timeline/bodies.rs
-msgid ""
-"Changes to files in folders open in Glint show here. Make some, then click "
-"Rescan."
-msgstr ""
-"Änderungen an Dateien in Ordnern, die in Glint geöffnet sind, erscheinen "
-"hier. Nehmen Sie einige vor und klicken Sie dann auf „Erneut durchsuchen“."
 
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 #: crates/glint-views/src/dialogs/timeline/chrome.rs
@@ -12774,10 +12958,6 @@ msgid "When isn't known"
 msgstr "Der Zeitpunkt ist nicht bekannt"
 
 #: crates/glint-views/src/dialogs/versions.rs
-msgid "Couldn't restore it"
-msgstr "Wiederherstellung fehlgeschlagen"
-
-#: crates/glint-views/src/dialogs/versions.rs
 msgid "Copying out “{name}”…"
 msgstr "„{name}“ wird herauskopiert…"
 
@@ -12792,6 +12972,10 @@ msgstr "{drive} am {when}"
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "{drive} (shadow copy)"
 msgstr "{drive} (Schattenkopie)"
+
+#: crates/glint-views/src/dialogs/versions.rs
+msgid "Couldn't restore it"
+msgstr "Wiederherstellung fehlgeschlagen"
 
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Restored “{name}”"
@@ -13058,402 +13242,646 @@ msgstr ""
 msgid "Glint has no app data folder to keep it in."
 msgstr "Glint hat keinen App-Datenordner, in dem es dies speichern kann."
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undid the copy of {what}"
-msgstr "Kopieren rückgängig gemacht: {what}"
+msgid "Undid the copy of {n} item"
+msgstr "Kopieren rückgängig gemacht: {n} Element"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undid the move of {what}"
-msgstr "Verschieben rückgängig gemacht: {what}"
+msgid "Undid the copy of {n} items"
+msgstr "Kopieren rückgängig gemacht: {n} Elemente"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undid the sync of {what}"
-msgstr "Synchronisieren rückgängig gemacht: {what}"
+msgid "Undid the move of {n} item"
+msgstr "Verschieben rückgängig gemacht: {n} Element"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undid the restore of {what}"
-msgstr "Wiederherstellen rückgängig gemacht: {what}"
+msgid "Undid the move of {n} items"
+msgstr "Verschieben rückgängig gemacht: {n} Elemente"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undid the deletion of {what}"
-msgstr "Löschen rückgängig gemacht: {what}"
+msgid "Undid the sync of {n} item"
+msgstr "Synchronisieren rückgängig gemacht: {n} Element"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid the sync of {n} items"
+msgstr "Synchronisieren rückgängig gemacht: {n} Elemente"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid the restore of {n} item"
+msgstr "Wiederherstellen rückgängig gemacht: {n} Element"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid the restore of {n} items"
+msgstr "Wiederherstellen rückgängig gemacht: {n} Elemente"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid the deletion of {n} item"
+msgstr "Löschen rückgängig gemacht: {n} Element"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid the deletion of {n} items"
+msgstr "Löschen rückgängig gemacht: {n} Elemente"
+
+#. said once Undo (Ctrl+Z) has taken back what was done. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undid the rename to “{name}”"
 msgstr "Umbenennen in „{name}“ rückgängig gemacht"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. said once Undo (Ctrl+Z) has taken back what was done. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undid the paste of “{name}”"
 msgstr "Einfügen von „{name}“ rückgängig gemacht"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. said once Undo (Ctrl+Z) has taken back what was done. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undid the new folder “{name}”"
 msgstr "Neuer Ordner „{name}“ rückgängig gemacht"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. said once Undo (Ctrl+Z) has taken back what was done. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undid the new file “{name}”"
 msgstr "Neue Datei „{name}“ rückgängig gemacht"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. said once Undo (Ctrl+Z) has taken back what was done. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undid the link “{name}”"
 msgstr "Verknüpfung „{name}“ rückgängig gemacht"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. said once Undo (Ctrl+Z) has taken back what was done. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undid the extraction of “{name}”"
 msgstr "Entpacken von „{name}“ rückgängig gemacht"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. said once Undo (Ctrl+Z) has taken back what was done. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undid the compression into “{name}”"
 msgstr "Komprimieren in „{name}“ rückgängig gemacht"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undid the conversion of {files} to UTF-8"
-msgstr "Umwandlung von {files} in UTF-8 rückgängig gemacht"
+msgid "Undid the conversion of {n} file to UTF-8"
+msgstr "Umwandlung von {n} Datei in UTF-8 rückgängig gemacht"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undid the rename of {what}"
-msgstr "Umbenennen rückgängig gemacht: {what}"
+msgid "Undid the conversion of {n} files to UTF-8"
+msgstr "Umwandlung von {n} Dateien in UTF-8 rückgängig gemacht"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undid the label of {what}"
-msgstr "Label-Änderung rückgängig gemacht: {what}"
+msgid "Undid the rename of {n} item"
+msgstr "Umbenennen rückgängig gemacht: {n} Element"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undid the tags of {what}"
-msgstr "Tag-Änderung rückgängig gemacht: {what}"
+msgid "Undid the rename of {n} items"
+msgstr "Umbenennen rückgängig gemacht: {n} Elemente"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undid the comment of {what}"
-msgstr "Kommentaränderung rückgängig gemacht: {what}"
+msgid "Undid the label of {n} item"
+msgstr "Label-Änderung rückgängig gemacht: {n} Element"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undid the marks of {what}"
-msgstr "Markierungsänderung rückgängig gemacht: {what}"
+msgid "Undid the label of {n} items"
+msgstr "Label-Änderung rückgängig gemacht: {n} Elemente"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undid the import of {what}"
-msgstr "Import rückgängig gemacht: {what}"
+msgid "Undid the tags of {n} item"
+msgstr "Tag-Änderung rückgängig gemacht: {n} Element"
 
-#. said once Undo (Ctrl+Z) has taken back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid the tags of {n} items"
+msgstr "Tag-Änderung rückgängig gemacht: {n} Elemente"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid the comment of {n} item"
+msgstr "Kommentaränderung rückgängig gemacht: {n} Element"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid the comment of {n} items"
+msgstr "Kommentaränderung rückgängig gemacht: {n} Elemente"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid the marks of {n} item"
+msgstr "Markierungsänderung rückgängig gemacht: {n} Element"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid the marks of {n} items"
+msgstr "Markierungsänderung rückgängig gemacht: {n} Elemente"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid the import of {n} item"
+msgstr "Import rückgängig gemacht: {n} Element"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undid the import of {n} items"
+msgstr "Import rückgängig gemacht: {n} Elemente"
+
+#. said once Undo (Ctrl+Z) has taken back what was done. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undid the import of labels"
 msgstr "Import der Labels rückgängig gemacht"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Couldn't undo the copy of {what}"
-msgstr "Kopieren konnte nicht rückgängig gemacht werden: {what}"
+msgid "Couldn't undo the copy of {n} item"
+msgstr "Kopieren konnte nicht rückgängig gemacht werden: {n} Element"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Couldn't undo the move of {what}"
-msgstr "Verschieben konnte nicht rückgängig gemacht werden: {what}"
+msgid "Couldn't undo the copy of {n} items"
+msgstr "Kopieren konnte nicht rückgängig gemacht werden: {n} Elemente"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Couldn't undo the sync of {what}"
-msgstr "Synchronisieren konnte nicht rückgängig gemacht werden: {what}"
+msgid "Couldn't undo the move of {n} item"
+msgstr "Verschieben konnte nicht rückgängig gemacht werden: {n} Element"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Couldn't undo the restore of {what}"
-msgstr "Wiederherstellen konnte nicht rückgängig gemacht werden: {what}"
+msgid "Couldn't undo the move of {n} items"
+msgstr "Verschieben konnte nicht rückgängig gemacht werden: {n} Elemente"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Couldn't undo the deletion of {what}"
-msgstr "Löschen konnte nicht rückgängig gemacht werden: {what}"
+msgid "Couldn't undo the sync of {n} item"
+msgstr "Synchronisieren konnte nicht rückgängig gemacht werden: {n} Element"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo the sync of {n} items"
+msgstr "Synchronisieren konnte nicht rückgängig gemacht werden: {n} Elemente"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo the restore of {n} item"
+msgstr "Wiederherstellen konnte nicht rückgängig gemacht werden: {n} Element"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo the restore of {n} items"
+msgstr "Wiederherstellen konnte nicht rückgängig gemacht werden: {n} Elemente"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo the deletion of {n} item"
+msgstr "Löschen konnte nicht rückgängig gemacht werden: {n} Element"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo the deletion of {n} items"
+msgstr "Löschen konnte nicht rückgängig gemacht werden: {n} Elemente"
+
+#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the rename to “{name}”"
 msgstr "Umbenennen in „{name}“ konnte nicht rückgängig gemacht werden"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the paste of “{name}”"
 msgstr "Einfügen von „{name}“ konnte nicht rückgängig gemacht werden"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the new folder “{name}”"
 msgstr "Neuer Ordner „{name}“ konnte nicht rückgängig gemacht werden"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the new file “{name}”"
 msgstr "Neue Datei „{name}“ konnte nicht rückgängig gemacht werden"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the link “{name}”"
 msgstr "Verknüpfung „{name}“ konnte nicht rückgängig gemacht werden"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the extraction of “{name}”"
 msgstr "Entpacken von „{name}“ konnte nicht rückgängig gemacht werden"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the compression into “{name}”"
 msgstr "Komprimieren in „{name}“ konnte nicht rückgängig gemacht werden"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Couldn't undo the conversion of {files} to UTF-8"
-msgstr "Umwandlung von {files} in UTF-8 konnte nicht rückgängig gemacht werden"
+msgid "Couldn't undo the conversion of {n} file to UTF-8"
+msgstr ""
+"Umwandlung von {n} Datei in UTF-8 konnte nicht rückgängig gemacht werden"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Couldn't undo the rename of {what}"
-msgstr "Umbenennen konnte nicht rückgängig gemacht werden: {what}"
+msgid "Couldn't undo the conversion of {n} files to UTF-8"
+msgstr ""
+"Umwandlung von {n} Dateien in UTF-8 konnte nicht rückgängig gemacht werden"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Couldn't undo the label of {what}"
-msgstr "Label-Änderung konnte nicht rückgängig gemacht werden: {what}"
+msgid "Couldn't undo the rename of {n} item"
+msgstr "Umbenennen konnte nicht rückgängig gemacht werden: {n} Element"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Couldn't undo the tags of {what}"
-msgstr "Tag-Änderung konnte nicht rückgängig gemacht werden: {what}"
+msgid "Couldn't undo the rename of {n} items"
+msgstr "Umbenennen konnte nicht rückgängig gemacht werden: {n} Elemente"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Couldn't undo the comment of {what}"
-msgstr "Kommentaränderung konnte nicht rückgängig gemacht werden: {what}"
+msgid "Couldn't undo the label of {n} item"
+msgstr "Label-Änderung konnte nicht rückgängig gemacht werden: {n} Element"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Couldn't undo the marks of {what}"
-msgstr "Markierungsänderung konnte nicht rückgängig gemacht werden: {what}"
+msgid "Couldn't undo the label of {n} items"
+msgstr "Label-Änderung konnte nicht rückgängig gemacht werden: {n} Elemente"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Couldn't undo the import of {what}"
-msgstr "Import konnte nicht rückgängig gemacht werden: {what}"
+msgid "Couldn't undo the tags of {n} item"
+msgstr "Tag-Änderung konnte nicht rückgängig gemacht werden: {n} Element"
 
-#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo the tags of {n} items"
+msgstr "Tag-Änderung konnte nicht rückgängig gemacht werden: {n} Elemente"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo the comment of {n} item"
+msgstr "Kommentaränderung konnte nicht rückgängig gemacht werden: {n} Element"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo the comment of {n} items"
+msgstr "Kommentaränderung konnte nicht rückgängig gemacht werden: {n} Elemente"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo the marks of {n} item"
+msgstr ""
+"Markierungsänderung konnte nicht rückgängig gemacht werden: {n} Element"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo the marks of {n} items"
+msgstr ""
+"Markierungsänderung konnte nicht rückgängig gemacht werden: {n} Elemente"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo the import of {n} item"
+msgstr "Import konnte nicht rückgängig gemacht werden: {n} Element"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Couldn't undo the import of {n} items"
+msgstr "Import konnte nicht rückgängig gemacht werden: {n} Elemente"
+
+#. the title of an error, when Undo (Ctrl+Z) couldn't take back what was done. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Couldn't undo the import of labels"
 msgstr "Import der Labels konnte nicht rückgängig gemacht werden"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undoing the copy of {what}…"
-msgstr "Kopieren wird rückgängig gemacht: {what}…"
+msgid "Undoing the copy of {n} item…"
+msgstr "Kopieren wird rückgängig gemacht: {n} Element…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undoing the move of {what}…"
-msgstr "Verschieben wird rückgängig gemacht: {what}…"
+msgid "Undoing the copy of {n} items…"
+msgstr "Kopieren wird rückgängig gemacht: {n} Elemente…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undoing the sync of {what}…"
-msgstr "Synchronisieren wird rückgängig gemacht: {what}…"
+msgid "Undoing the move of {n} item…"
+msgstr "Verschieben wird rückgängig gemacht: {n} Element…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undoing the restore of {what}…"
-msgstr "Wiederherstellen wird rückgängig gemacht: {what}…"
+msgid "Undoing the move of {n} items…"
+msgstr "Verschieben wird rückgängig gemacht: {n} Elemente…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undoing the deletion of {what}…"
-msgstr "Löschen wird rückgängig gemacht: {what}…"
+msgid "Undoing the sync of {n} item…"
+msgstr "Synchronisieren wird rückgängig gemacht: {n} Element…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing the sync of {n} items…"
+msgstr "Synchronisieren wird rückgängig gemacht: {n} Elemente…"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing the restore of {n} item…"
+msgstr "Wiederherstellen wird rückgängig gemacht: {n} Element…"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing the restore of {n} items…"
+msgstr "Wiederherstellen wird rückgängig gemacht: {n} Elemente…"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing the deletion of {n} item…"
+msgstr "Löschen wird rückgängig gemacht: {n} Element…"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing the deletion of {n} items…"
+msgstr "Löschen wird rückgängig gemacht: {n} Elemente…"
+
+#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undoing the rename to “{name}”…"
 msgstr "Umbenennen in „{name}“ wird rückgängig gemacht…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undoing the paste of “{name}”…"
 msgstr "Einfügen von „{name}“ wird rückgängig gemacht…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undoing the new folder “{name}”…"
 msgstr "Neuer Ordner „{name}“ wird rückgängig gemacht…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undoing the new file “{name}”…"
 msgstr "Neue Datei „{name}“ wird rückgängig gemacht…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undoing the link “{name}”…"
 msgstr "Verknüpfung „{name}“ wird rückgängig gemacht…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undoing the extraction of “{name}”…"
 msgstr "Entpacken von „{name}“ wird rückgängig gemacht…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undoing the compression into “{name}”…"
 msgstr "Komprimieren in „{name}“ wird rückgängig gemacht…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undoing the conversion of {files} to UTF-8…"
-msgstr "Umwandlung von {files} in UTF-8 wird rückgängig gemacht…"
+msgid "Undoing the conversion of {n} file to UTF-8…"
+msgstr "Umwandlung von {n} Datei in UTF-8 wird rückgängig gemacht…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undoing the rename of {what}…"
-msgstr "Umbenennen wird rückgängig gemacht: {what}…"
+msgid "Undoing the conversion of {n} files to UTF-8…"
+msgstr "Umwandlung von {n} Dateien in UTF-8 wird rückgängig gemacht…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undoing the label of {what}…"
-msgstr "Label-Änderung wird rückgängig gemacht: {what}…"
+msgid "Undoing the rename of {n} item…"
+msgstr "Umbenennen wird rückgängig gemacht: {n} Element…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undoing the tags of {what}…"
-msgstr "Tag-Änderung wird rückgängig gemacht: {what}…"
+msgid "Undoing the rename of {n} items…"
+msgstr "Umbenennen wird rückgängig gemacht: {n} Elemente…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undoing the comment of {what}…"
-msgstr "Kommentaränderung wird rückgängig gemacht: {what}…"
+msgid "Undoing the label of {n} item…"
+msgstr "Label-Änderung wird rückgängig gemacht: {n} Element…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undoing the marks of {what}…"
-msgstr "Markierungsänderung wird rückgängig gemacht: {what}…"
+msgid "Undoing the label of {n} items…"
+msgstr "Label-Änderung wird rückgängig gemacht: {n} Elemente…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undoing the import of {what}…"
-msgstr "Import wird rückgängig gemacht: {what}…"
+msgid "Undoing the tags of {n} item…"
+msgstr "Tag-Änderung wird rückgängig gemacht: {n} Element…"
 
-#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing the tags of {n} items…"
+msgstr "Tag-Änderung wird rückgängig gemacht: {n} Elemente…"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing the comment of {n} item…"
+msgstr "Kommentaränderung wird rückgängig gemacht: {n} Element…"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing the comment of {n} items…"
+msgstr "Kommentaränderung wird rückgängig gemacht: {n} Elemente…"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing the marks of {n} item…"
+msgstr "Markierungsänderung wird rückgängig gemacht: {n} Element…"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing the marks of {n} items…"
+msgstr "Markierungsänderung wird rückgängig gemacht: {n} Elemente…"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing the import of {n} item…"
+msgstr "Import wird rückgängig gemacht: {n} Element…"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undoing the import of {n} items…"
+msgstr "Import wird rückgängig gemacht: {n} Elemente…"
+
+#. shown while Undo (Ctrl+Z) takes back what was done, when that takes a while. {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undoing the import of labels…"
 msgstr "Import der Labels wird rückgängig gemacht…"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undo the copy of {what}"
-msgstr "Kopieren rückgängig machen: {what}"
+msgid "Undo the copy of {n} item"
+msgstr "Kopieren rückgängig machen: {n} Element"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undo the move of {what}"
-msgstr "Verschieben rückgängig machen: {what}"
+msgid "Undo the copy of {n} items"
+msgstr "Kopieren rückgängig machen: {n} Elemente"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undo the sync of {what}"
-msgstr "Synchronisieren rückgängig machen: {what}"
+msgid "Undo the move of {n} item"
+msgstr "Verschieben rückgängig machen: {n} Element"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undo the restore of {what}"
-msgstr "Wiederherstellen rückgängig machen: {what}"
+msgid "Undo the move of {n} items"
+msgstr "Verschieben rückgängig machen: {n} Elemente"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undo the deletion of {what}"
-msgstr "Löschen rückgängig machen: {what}"
+msgid "Undo the sync of {n} item"
+msgstr "Synchronisieren rückgängig machen: {n} Element"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo the sync of {n} items"
+msgstr "Synchronisieren rückgängig machen: {n} Elemente"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo the restore of {n} item"
+msgstr "Wiederherstellen rückgängig machen: {n} Element"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo the restore of {n} items"
+msgstr "Wiederherstellen rückgängig machen: {n} Elemente"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo the deletion of {n} item"
+msgstr "Löschen rückgängig machen: {n} Element"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo the deletion of {n} items"
+msgstr "Löschen rückgängig machen: {n} Elemente"
+
+#. a command that takes back what was done (Ctrl+Z). {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undo the rename to “{name}”"
 msgstr "Umbenennen in „{name}“ rückgängig machen"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a command that takes back what was done (Ctrl+Z). {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undo the paste of “{name}”"
 msgstr "Einfügen von „{name}“ rückgängig machen"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a command that takes back what was done (Ctrl+Z). {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undo the new folder “{name}”"
 msgstr "Neuen Ordner „{name}“ rückgängig machen"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a command that takes back what was done (Ctrl+Z). {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undo the new file “{name}”"
 msgstr "Neue Datei „{name}“ rückgängig machen"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a command that takes back what was done (Ctrl+Z). {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undo the link “{name}”"
 msgstr "Verknüpfung „{name}“ rückgängig machen"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a command that takes back what was done (Ctrl+Z). {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undo the extraction of “{name}”"
 msgstr "Entpacken von „{name}“ rückgängig machen"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a command that takes back what was done (Ctrl+Z). {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undo the compression into “{name}”"
 msgstr "Komprimieren in „{name}“ rückgängig machen"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undo the conversion of {files} to UTF-8"
-msgstr "Umwandlung von {files} in UTF-8 rückgängig machen"
+msgid "Undo the conversion of {n} file to UTF-8"
+msgstr "Umwandlung von {n} Datei in UTF-8 rückgängig machen"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undo the rename of {what}"
-msgstr "Umbenennen rückgängig machen: {what}"
+msgid "Undo the conversion of {n} files to UTF-8"
+msgstr "Umwandlung von {n} Dateien in UTF-8 rückgängig machen"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undo the label of {what}"
-msgstr "Label-Änderung rückgängig machen: {what}"
+msgid "Undo the rename of {n} item"
+msgstr "Umbenennen rückgängig machen: {n} Element"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undo the tags of {what}"
-msgstr "Tag-Änderung rückgängig machen: {what}"
+msgid "Undo the rename of {n} items"
+msgstr "Umbenennen rückgängig machen: {n} Elemente"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undo the comment of {what}"
-msgstr "Kommentaränderung rückgängig machen: {what}"
+msgid "Undo the label of {n} item"
+msgstr "Label-Änderung rückgängig machen: {n} Element"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undo the marks of {what}"
-msgstr "Markierungsänderung rückgängig machen: {what}"
+msgid "Undo the label of {n} items"
+msgstr "Label-Änderung rückgängig machen: {n} Elemente"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
-msgid "Undo the import of {what}"
-msgstr "Import rückgängig machen: {what}"
+msgid "Undo the tags of {n} item"
+msgstr "Tag-Änderung rückgängig machen: {n} Element"
 
-#. a command that takes back what was done (Ctrl+Z). {what} is a count such as "3 items", {name} a file's or folder's name.
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo the tags of {n} items"
+msgstr "Tag-Änderung rückgängig machen: {n} Elemente"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo the comment of {n} item"
+msgstr "Kommentaränderung rückgängig machen: {n} Element"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo the comment of {n} items"
+msgstr "Kommentaränderung rückgängig machen: {n} Elemente"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo the marks of {n} item"
+msgstr "Markierungsänderung rückgängig machen: {n} Element"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo the marks of {n} items"
+msgstr "Markierungsänderung rückgängig machen: {n} Elemente"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo the import of {n} item"
+msgstr "Import rückgängig machen: {n} Element"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices/undo.rs
+msgid "Undo the import of {n} items"
+msgstr "Import rückgängig machen: {n} Elemente"
+
+#. a command that takes back what was done (Ctrl+Z). {n} is a count of items or files, {name} a file's or folder's name.
 #: crates/glint-views/src/notices/undo.rs
 msgid "Undo the import of labels"
 msgstr "Import der Labels rückgängig machen"
@@ -13542,17 +13970,35 @@ msgstr "Es erscheint hier, sobald es erstellt ist."
 msgid "Your {kind} app is making it"
 msgstr "Ihre {kind}-App erstellt es"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices.rs
-msgid "The marks of {what} didn't come along"
-msgstr "Für {what} wurden die Markierungen nicht mitgenommen"
+msgid "The marks of {n} item didn't come along"
+msgstr "Für {n} Element wurden die Markierungen nicht mitgenommen"
 
+#. a count other than one: {n} is the number
 #: crates/glint-views/src/notices.rs
-msgid "{what} didn't move"
-msgstr "{what} nicht verschoben"
+msgid "The marks of {n} items didn't come along"
+msgstr "Für {n} Elemente wurden die Markierungen nicht mitgenommen"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/notices.rs
-msgid "{what} didn't copy"
-msgstr "{what} nicht kopiert"
+msgid "{n} item didn't move"
+msgstr "{n} Element nicht verschoben"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices.rs
+msgid "{n} items didn't move"
+msgstr "{n} Elemente nicht verschoben"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/notices.rs
+msgid "{n} item didn't copy"
+msgstr "{n} Element nicht kopiert"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/notices.rs
+msgid "{n} items didn't copy"
+msgstr "{n} Elemente nicht kopiert"
 
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't copy {what}"
@@ -13888,6 +14334,263 @@ msgstr "„{name}“ aus „Zuletzt verwendet“ entfernt"
 msgid "Took {what} out of Recent"
 msgstr "{what} aus „Zuletzt verwendet“ entfernt"
 
+#~ msgid "{names}, and {more} more"
+#~ msgstr "{names} und {more} weitere"
+
+#~ msgid "Can't find “{path}”."
+#~ msgstr "„{path}“ wurde nicht gefunden."
+
+#~ msgid ""
+#~ "Windows has no OCR language installed: Settings → Time & language → "
+#~ "Language adds one with a language"
+#~ msgstr ""
+#~ "In Windows ist keine OCR-Sprache installiert: Eine Sprache, die Sie unter "
+#~ "Einstellungen → Zeit und Sprache → Sprache hinzufügen, bringt eine mit"
+
+#~ msgid "Can't find “{path}”"
+#~ msgstr "„{path}“ wurde nicht gefunden"
+
+#~ msgid ""
+#~ "Comparing code by its structure (Compare two files): what changed in it, "
+#~ "not its layout"
+#~ msgstr ""
+#~ "Code nach seiner Struktur vergleichen (Dateien vergleichen): was sich "
+#~ "darin geändert hat, nicht seine Formatierung"
+
+#~ msgid "The marks of {what} didn't come along: {why}"
+#~ msgstr "Für {what} wurden die Markierungen nicht mitgenommen: {why}"
+
+#~ msgid "The marks of {what} didn't come along. The first is “{name}”: {why}"
+#~ msgstr ""
+#~ "Für {what} wurden die Markierungen nicht mitgenommen, zuerst für "
+#~ "„{name}“: {why}"
+
+#~ msgid "1 mark here is beside its file"
+#~ msgstr "1 Markierung hier liegt neben ihrer Datei"
+
+#~ msgid "{n} here are beside the files"
+#~ msgstr "{n} hier liegen neben den Dateien"
+
+#~ msgid "{shown} of {rows}"
+#~ msgstr "{shown} von {rows}"
+
+#~ msgid "{shown} of at least {rows}"
+#~ msgstr "{shown} von mindestens {rows}"
+
+#~ msgid "1 line wasn't checked"
+#~ msgstr "1 Zeile wurde nicht geprüft"
+
+#~ msgid "{lines} weren't checked"
+#~ msgstr "{lines} wurden nicht geprüft"
+
+#~ msgid "1 file doesn't match: {names}"
+#~ msgstr "1 Datei stimmt nicht überein: {names}"
+
+#~ msgid "{files} don't match: {names}"
+#~ msgstr "{files} stimmen nicht überein: {names}"
+
+#~ msgid "1 file is missing: {names}"
+#~ msgstr "1 Datei fehlt: {names}"
+
+#~ msgid "{files} are missing: {names}"
+#~ msgstr "{files} fehlen: {names}"
+
+#~ msgid "1 file matches"
+#~ msgstr "1 Datei stimmt überein"
+
+#~ msgid "{files} match"
+#~ msgstr "{files} stimmen überein"
+
+#~ msgid "Looked through in {time}; {files} a program has open {was} left out."
+#~ msgstr ""
+#~ "In {time} durchsucht; {files}, die ein Programm geöffnet hat, {was} "
+#~ "ausgelassen."
+
+#~ msgid "was"
+#~ msgstr "wurde"
+
+#~ msgid "were"
+#~ msgstr "wurden"
+
+#~ msgid "Couldn't turn on instant search: {reason}"
+#~ msgstr "Die Sofortsuche konnte nicht eingeschaltet werden: {reason}"
+
+#~ msgid "Tags of {items}"
+#~ msgstr "Tags für {items}"
+
+#~ msgid "Changed the label of {what}"
+#~ msgstr "Label von {what} geändert"
+
+#~ msgid "Changed the tags of {what}"
+#~ msgstr "Tags von {what} geändert"
+
+#~ msgid "Changed the comment of {what}"
+#~ msgstr "Kommentar von {what} geändert"
+
+#~ msgid "Changed the marks of {what}"
+#~ msgstr "Markierungen von {what} geändert"
+
+#~ msgid ""
+#~ "Changes to files in folders open in Glint show here. Make some, then "
+#~ "click Rescan."
+#~ msgstr ""
+#~ "Änderungen an Dateien in Ordnern, die in Glint geöffnet sind, erscheinen "
+#~ "hier. Nehmen Sie einige vor und klicken Sie dann auf „Erneut durchsuchen“."
+
+#~ msgid "Undid the copy of {what}"
+#~ msgstr "Kopieren rückgängig gemacht: {what}"
+
+#~ msgid "Undid the move of {what}"
+#~ msgstr "Verschieben rückgängig gemacht: {what}"
+
+#~ msgid "Undid the sync of {what}"
+#~ msgstr "Synchronisieren rückgängig gemacht: {what}"
+
+#~ msgid "Undid the restore of {what}"
+#~ msgstr "Wiederherstellen rückgängig gemacht: {what}"
+
+#~ msgid "Undid the deletion of {what}"
+#~ msgstr "Löschen rückgängig gemacht: {what}"
+
+#~ msgid "Undid the conversion of {files} to UTF-8"
+#~ msgstr "Umwandlung von {files} in UTF-8 rückgängig gemacht"
+
+#~ msgid "Undid the rename of {what}"
+#~ msgstr "Umbenennen rückgängig gemacht: {what}"
+
+#~ msgid "Undid the label of {what}"
+#~ msgstr "Label-Änderung rückgängig gemacht: {what}"
+
+#~ msgid "Undid the tags of {what}"
+#~ msgstr "Tag-Änderung rückgängig gemacht: {what}"
+
+#~ msgid "Undid the comment of {what}"
+#~ msgstr "Kommentaränderung rückgängig gemacht: {what}"
+
+#~ msgid "Undid the marks of {what}"
+#~ msgstr "Markierungsänderung rückgängig gemacht: {what}"
+
+#~ msgid "Undid the import of {what}"
+#~ msgstr "Import rückgängig gemacht: {what}"
+
+#~ msgid "Couldn't undo the copy of {what}"
+#~ msgstr "Kopieren konnte nicht rückgängig gemacht werden: {what}"
+
+#~ msgid "Couldn't undo the move of {what}"
+#~ msgstr "Verschieben konnte nicht rückgängig gemacht werden: {what}"
+
+#~ msgid "Couldn't undo the sync of {what}"
+#~ msgstr "Synchronisieren konnte nicht rückgängig gemacht werden: {what}"
+
+#~ msgid "Couldn't undo the restore of {what}"
+#~ msgstr "Wiederherstellen konnte nicht rückgängig gemacht werden: {what}"
+
+#~ msgid "Couldn't undo the deletion of {what}"
+#~ msgstr "Löschen konnte nicht rückgängig gemacht werden: {what}"
+
+#~ msgid "Couldn't undo the conversion of {files} to UTF-8"
+#~ msgstr ""
+#~ "Umwandlung von {files} in UTF-8 konnte nicht rückgängig gemacht werden"
+
+#~ msgid "Couldn't undo the rename of {what}"
+#~ msgstr "Umbenennen konnte nicht rückgängig gemacht werden: {what}"
+
+#~ msgid "Couldn't undo the label of {what}"
+#~ msgstr "Label-Änderung konnte nicht rückgängig gemacht werden: {what}"
+
+#~ msgid "Couldn't undo the tags of {what}"
+#~ msgstr "Tag-Änderung konnte nicht rückgängig gemacht werden: {what}"
+
+#~ msgid "Couldn't undo the comment of {what}"
+#~ msgstr "Kommentaränderung konnte nicht rückgängig gemacht werden: {what}"
+
+#~ msgid "Couldn't undo the marks of {what}"
+#~ msgstr "Markierungsänderung konnte nicht rückgängig gemacht werden: {what}"
+
+#~ msgid "Couldn't undo the import of {what}"
+#~ msgstr "Import konnte nicht rückgängig gemacht werden: {what}"
+
+#~ msgid "Undoing the copy of {what}…"
+#~ msgstr "Kopieren wird rückgängig gemacht: {what}…"
+
+#~ msgid "Undoing the move of {what}…"
+#~ msgstr "Verschieben wird rückgängig gemacht: {what}…"
+
+#~ msgid "Undoing the sync of {what}…"
+#~ msgstr "Synchronisieren wird rückgängig gemacht: {what}…"
+
+#~ msgid "Undoing the restore of {what}…"
+#~ msgstr "Wiederherstellen wird rückgängig gemacht: {what}…"
+
+#~ msgid "Undoing the deletion of {what}…"
+#~ msgstr "Löschen wird rückgängig gemacht: {what}…"
+
+#~ msgid "Undoing the conversion of {files} to UTF-8…"
+#~ msgstr "Umwandlung von {files} in UTF-8 wird rückgängig gemacht…"
+
+#~ msgid "Undoing the rename of {what}…"
+#~ msgstr "Umbenennen wird rückgängig gemacht: {what}…"
+
+#~ msgid "Undoing the label of {what}…"
+#~ msgstr "Label-Änderung wird rückgängig gemacht: {what}…"
+
+#~ msgid "Undoing the tags of {what}…"
+#~ msgstr "Tag-Änderung wird rückgängig gemacht: {what}…"
+
+#~ msgid "Undoing the comment of {what}…"
+#~ msgstr "Kommentaränderung wird rückgängig gemacht: {what}…"
+
+#~ msgid "Undoing the marks of {what}…"
+#~ msgstr "Markierungsänderung wird rückgängig gemacht: {what}…"
+
+#~ msgid "Undoing the import of {what}…"
+#~ msgstr "Import wird rückgängig gemacht: {what}…"
+
+#~ msgid "Undo the copy of {what}"
+#~ msgstr "Kopieren rückgängig machen: {what}"
+
+#~ msgid "Undo the move of {what}"
+#~ msgstr "Verschieben rückgängig machen: {what}"
+
+#~ msgid "Undo the sync of {what}"
+#~ msgstr "Synchronisieren rückgängig machen: {what}"
+
+#~ msgid "Undo the restore of {what}"
+#~ msgstr "Wiederherstellen rückgängig machen: {what}"
+
+#~ msgid "Undo the deletion of {what}"
+#~ msgstr "Löschen rückgängig machen: {what}"
+
+#~ msgid "Undo the conversion of {files} to UTF-8"
+#~ msgstr "Umwandlung von {files} in UTF-8 rückgängig machen"
+
+#~ msgid "Undo the rename of {what}"
+#~ msgstr "Umbenennen rückgängig machen: {what}"
+
+#~ msgid "Undo the label of {what}"
+#~ msgstr "Label-Änderung rückgängig machen: {what}"
+
+#~ msgid "Undo the tags of {what}"
+#~ msgstr "Tag-Änderung rückgängig machen: {what}"
+
+#~ msgid "Undo the comment of {what}"
+#~ msgstr "Kommentaränderung rückgängig machen: {what}"
+
+#~ msgid "Undo the marks of {what}"
+#~ msgstr "Markierungsänderung rückgängig machen: {what}"
+
+#~ msgid "Undo the import of {what}"
+#~ msgstr "Import rückgängig machen: {what}"
+
+#~ msgid "The marks of {what} didn't come along"
+#~ msgstr "Für {what} wurden die Markierungen nicht mitgenommen"
+
+#~ msgid "{what} didn't move"
+#~ msgstr "{what} nicht verschoben"
+
+#~ msgid "{what} didn't copy"
+#~ msgstr "{what} nicht kopiert"
+
 #~ msgid "Copied {n} paths"
 #~ msgstr "{n} Pfade kopiert"
 
@@ -14173,23 +14876,11 @@ msgstr "{what} aus „Zuletzt verwendet“ entfernt"
 #~ msgid "All {n} files match {name}"
 #~ msgstr "Alle {n} Dateien stimmen mit {name} überein"
 
-#~ msgid "{n} lines weren't checked"
-#~ msgstr "{n} Zeilen wurden nicht geprüft"
-
-#~ msgid "{n} files don't match: {names}"
-#~ msgstr "{n} Dateien stimmen nicht überein: {names}"
-
-#~ msgid "{n} files are missing: {names}"
-#~ msgstr "{n} Dateien fehlen: {names}"
-
 #~ msgid "1 file couldn't be read: {names}"
 #~ msgstr "1 Datei konnte nicht gelesen werden: {names}"
 
 #~ msgid "{n} files couldn't be read: {names}"
 #~ msgstr "{n} Dateien konnten nicht gelesen werden: {names}"
-
-#~ msgid "{n} files match"
-#~ msgstr "{n} Dateien stimmen überein"
 
 #~ msgid " ({n} bytes apart)"
 #~ msgstr " ({n} Bytes Abstand)"
@@ -14226,9 +14917,6 @@ msgstr "{what} aus „Zuletzt verwendet“ entfernt"
 
 #~ msgid "Connected: {n} items at its top"
 #~ msgstr "Verbunden: {n} Elemente oben"
-
-#~ msgid "Tags of {n} items"
-#~ msgstr "Tags von {n} Elementen"
 
 #~ msgid "label of {what}"
 #~ msgstr "Label von {what}"
