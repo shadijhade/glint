@@ -110,8 +110,12 @@ impl NameKeys {
     }
 
     /// How the `a`th and the `b`th name compare in natural order.
+    ///
+    /// The indices must come from the list the keys were made from. One past the end is a caller bug:
+    /// a debug build asserts, and a release build compares it equal.
     #[must_use]
     pub fn compare(&self, a: usize, b: usize) -> Ordering {
+        debug_assert!(a < self.items.len() && b < self.items.len(), "name index out of range");
         let (Some(a), Some(b)) = (self.items.get(a), self.items.get(b)) else {
             return Ordering::Equal;
         };
@@ -247,8 +251,9 @@ mod tests {
     }
 
     #[test]
-    fn a_name_that_is_not_there_compares_equal() {
+    #[should_panic(expected = "name index out of range")]
+    fn an_index_that_is_not_there_is_a_bug() {
         let keys = NameKeys::new(["a"].into_iter()).expect("keys");
-        assert_eq!(keys.compare(0, 5), Ordering::Equal);
+        let _ = keys.compare(0, 5);
     }
 }
