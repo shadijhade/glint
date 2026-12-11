@@ -59,11 +59,25 @@ impl CommandBar {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let f = &self.facts;
+        // Long tooltips are made before the chain, as rustfmt leaves a chain unformatted when a string in it is too
+        // long for the line.
+        let restore_tip = t!("Restore: the selection back into the folder each was deleted from");
+        let empty_tip =
+            t!("Empty the Recycle Bin: everything in it, on every drive, deleted for good (Windows asks first)");
         group
             .child(
                 word(
-cx, t, Word { id: "restore", icon: IconName::RotateCcw, label: t!("Restore"), shown: labels, tip: t!("Restore: the selection back into the folder each was deleted from"), pressed: None }
-)
+                    cx,
+                    t,
+                    Word {
+                        id: "restore",
+                        icon: IconName::RotateCcw,
+                        label: t!("Restore"),
+                        shown: labels,
+                        tip: restore_tip,
+                        pressed: None,
+                    },
+                )
                 .disabled(f.selected == 0)
                 .on_click(cx.listener(|this, _, _, cx| this.restore(cx))),
             )
@@ -82,10 +96,17 @@ cx, t, Word { id: "restore", icon: IconName::RotateCcw, label: t!("Restore"), sh
             .child(divider(t))
             .child(
                 word(
-cx, t, Word { id: "empty-bin", icon: IconName::Trash, label: t!("Empty the Recycle Bin"), shown: labels, tip: t!(
-                        "Empty the Recycle Bin: everything in it, on every drive, deleted for good (Windows asks first)"
-                    ), pressed: None }
-)
+                    cx,
+                    t,
+                    Word {
+                        id: "empty-bin",
+                        icon: IconName::Trash,
+                        label: t!("Empty the Recycle Bin"),
+                        shown: labels,
+                        tip: empty_tip,
+                        pressed: None,
+                    },
+                )
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(CommandBarEvent::Menu(MenuEvent::EmptyRecycleBin)))),
             )
             .child(width_probe(&self.measured, Width::Left, fold, 0, cx.entity_id()))
@@ -563,38 +584,56 @@ cx, t, Word { id: "empty-bin", icon: IconName::Trash, label: t!("Empty the Recyc
         let labels = fold < 1;
         let mut group = Vec::new();
         if fold < 4 && f.can_map() {
-            group.push(fade(
-                    "map-in",
-                    0,
-                    div().flex_none().child(
-                    word(
-cx, t, Word { id: "disk-usage", icon: IconName::LayoutDashboard, label: t!("Disk usage"), shown: labels, tip: if f.shows.mapped {
-                            t!("Back to the file list")
-                        } else {
-                            t!("Disk usage: a map of what fills this folder, from the instant search index when it has it, otherwise measured with pdu")
-                        }, pressed: Some(f.shows.mapped) }
-)
-                    .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::DiskUsage), window, cx))),
-                    ),
-                    cx,
-                ).into_any_element());
+            // Made before the button, as rustfmt leaves an expression unformatted when a string in it is too long for
+            // the line.
+            let tip = if f.shows.mapped {
+                t!("Back to the file list")
+            } else {
+                t!(
+                    "Disk usage: a map of what fills this folder, from the instant search index when it has it, otherwise measured with pdu"
+                )
+            };
+            let map = word(
+                cx,
+                t,
+                Word {
+                    id: "disk-usage",
+                    icon: IconName::LayoutDashboard,
+                    label: t!("Disk usage"),
+                    shown: labels,
+                    tip,
+                    pressed: Some(f.shows.mapped),
+                },
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::DiskUsage), window, cx)));
+            group.push(fade("map-in", 0, div().flex_none().child(map), cx).into_any_element());
         }
         if fold < 4 && f.can_size(self.sizing) {
-            group.push(fade(
-                    "sizes-in",
-                    0,
-                    div().flex_none().child(
-                    word(
-cx, t, Word { id: "folder-sizes", icon: if self.sizing { IconName::LoaderCircle } else { IconName::HardDrive }, label: if self.sizing { t!("Stop") } else { t!("Folder sizes") }, shown: fold < 2, tip: if self.sizing {
-                            t!("Stop calculating")
-                        } else {
-                            t!("Size every folder here: from the instant search index when it has them, otherwise measured with pdu")
-                        }, pressed: None }
-)
-                    .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::FolderSizes, window, cx))),
+            let (icon, label, tip) = if self.sizing {
+                (IconName::LoaderCircle, t!("Stop"), t!("Stop calculating"))
+            } else {
+                (
+                    IconName::HardDrive,
+                    t!("Folder sizes"),
+                    t!(
+                        "Size every folder here: from the instant search index when it has them, otherwise measured with pdu"
                     ),
-                    cx,
-                ).into_any_element());
+                )
+            };
+            let sizes = word(
+                cx,
+                t,
+                Word {
+                    id: "folder-sizes",
+                    icon,
+                    label,
+                    shown: fold < 2,
+                    tip,
+                    pressed: None,
+                },
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::FolderSizes, window, cx)));
+            group.push(fade("sizes-in", 0, div().flex_none().child(sizes), cx).into_any_element());
         }
         group
     }
