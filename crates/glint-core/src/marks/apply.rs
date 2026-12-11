@@ -3,8 +3,9 @@
 //! remembered item by item (`xyplorer.json`), which is what running an import twice and following XYplorer
 //! compare with.
 //!
-//! `xyplorer.json`: `{"sources":{"<source path, lower case>":{"path","modified"(ms),"size","at"(ms applied),"xy",
-//! "options":{meet,extras,labels,base,have},"items":{"<item path, lower case>":{"hash","at"}}}}}`.
+//! `xyplorer.json`: `{"version":1,"sources":{"<source path, lower case>":{"path","modified"(ms),"size",
+//! "at"(ms applied),"xy","options":{meet,extras,labels,base,have},"items":{"<item path, lower case>":{"hash","at"}}}}}`.
+//! A file written before the version was kept has none, and reads as version 1.
 //! A journal: `{"glint-import":1,"source":…,"at":…}`, then one ledger-format line for each item it set out to change,
 //! written and synced before the change, holding its marks before (a line with `"none":true` where it had none). An
 //! item whose change then failed and left it as it was gets a line with only its path after its batch's writes: a
@@ -24,17 +25,18 @@ use glint_model::marks::{
 };
 use glint_model::paths::{into_text, path_key};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::Metadata;
-use std::io::{Read, Write};
+use std::io::{Seek, Write};
 use std::path::{Path, PathBuf};
 
 /// Items a batch holds: one write a folder, one ledger save and one progress message each.
 const BATCH: usize = 200;
 /// A journal is kept this long.
 const KEEP_DAYS: u64 = 30;
-/// More of `xyplorer.json` is never read.
-const MAX_READ: u64 = 64 << 20;
+/// The version of `xyplorer.json` this Glint writes. A file of a later version is a later Glint's, which may mean
+/// other things by the same fields, so this one reads none of it and never writes over it.
+const MEMORY_VERSION: u32 = 1;
 
 /// Why an import couldn't be taken back.
 #[derive(Debug, thiserror::Error)]
@@ -90,10 +92,28 @@ pub struct Followed {
 }
 
 /// What `xyplorer.json` remembers: each source that was brought in, and what each item was given.
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(default)]
 struct Memory {
+    /// The version the file was written as ([`MEMORY_VERSION`]).
+    version: u32,
     sources: BTreeMap<String, Source>,
+}
+
+impl Default for Memory {
+    fn default() -> Memory {
+        Memory {
+            version: MEMORY_VERSION,
+            sources: BTreeMap::new(),
+        }
+    }
+}
+
+/// The version of a file whose fields may not be this version's.
+#[derive(Deserialize)]
+struct Version {
+    #[serde(default)]
+    version: u32,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -154,23 +174,53 @@ fn stamp(meta: &Metadata) -> i64 {
         .unwrap_or(0)
 }
 
-fn read_capped(path: &Path) -> Option<String> {
-    let mut bytes = Vec::new();
-    std::fs::File::open(path)
-        .ok()?
-        .take(MAX_READ)
-        .read_to_end(&mut bytes)
-        .ok()?;
-    Some(String::from_utf8_lossy(&bytes).into_owned())
+/// `xyplorer.json`, read whole as it is Glint's own. None when the file isn't this Glint's to write: a later Glint's,
+/// or one that couldn't be read. A file that is read but doesn't parse is moved aside to `xyplorer.json.bad`, which
+/// keeps what it held, and the memory starts empty.
+fn load(data: &Path) -> Option<Memory> {
+    let path = data.join("xyplorer.json");
+    let bytes = match std::fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(Memory::default()),
+        Err(error) => {
+            crate::crash::note(format_args!("couldn't read {}: {error}", path.display()));
+            return None;
+        }
+    };
+    let error = match serde_json::from_slice::<Memory>(&bytes) {
+        Ok(memory) => {
+            return (memory.version <= MEMORY_VERSION).then_some(Memory {
+                version: MEMORY_VERSION,
+                ..memory
+            });
+        }
+        Err(error) => error,
+    };
+    // A later version may have changed what a field holds, so a file that doesn't parse may still be a later Glint's.
+    if serde_json::from_slice::<Version>(&bytes).is_ok_and(|v| v.version > MEMORY_VERSION) {
+        return None;
+    }
+    let aside = data.join("xyplorer.json.bad");
+    match std::fs::rename(&path, &aside) {
+        Ok(()) => {
+            crate::crash::note(format_args!(
+                "{} doesn't parse ({error}), so it was moved to {}",
+                path.display(),
+                aside.display()
+            ));
+            Some(Memory::default())
+        }
+        Err(moved) => {
+            crate::crash::note(format_args!(
+                "{} doesn't parse ({error}) and couldn't be moved aside: {moved}",
+                path.display()
+            ));
+            None
+        }
+    }
 }
 
-/// `xyplorer.json`; a damaged one reads as empty.
-fn load(data: &Path) -> Memory {
-    read_capped(&data.join("xyplorer.json"))
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default()
-}
-
+/// Writes `memory` to `xyplorer.json`, as this version's.
 fn save(data: &Path, memory: &Memory) {
     let file = data.join("xyplorer.json");
     let saved = std::fs::create_dir_all(data).and_then(|()| {
@@ -182,13 +232,17 @@ fn save(data: &Path, memory: &Memory) {
     }
 }
 
-/// What the plan ran as, written into the memory: the source as the plan read it, its options, and the items applied.
-/// What changed in the source since, while the dialog was open, is then what following brings in.
-fn remember(memory: &mut Memory, plan: &ImportPlan, applied: BTreeMap<String, Item>, forget: &[String]) {
+/// What the plan ran as, written into the memory: the source as the plan read it, its options, the items applied,
+/// and the items whose line is gone that the run dealt with, forgotten. What changed in the source since, while the
+/// dialog was open, is then what following brings in. A run that stopped keeps no date or size of the source, so
+/// following plans it again and brings in what the run didn't.
+fn remember(memory: &mut Memory, plan: &ImportPlan, done: &mut Done) {
     let s = memory.sources.entry(path_key(&plan.source)).or_default();
     s.path.clone_from(&plan.source);
-    s.modified = plan.changed;
-    s.size = plan.size;
+    (s.modified, s.size) = match done.stopped {
+        None => (plan.changed, plan.size),
+        Some(_) => (0, 0),
+    };
     s.at = now_ms();
     s.xy = plan.version > 0;
     let o = &plan.options;
@@ -199,21 +253,24 @@ fn remember(memory: &mut Memory, plan: &ImportPlan, applied: BTreeMap<String, It
         base: o.base.clone(),
         have: o.have.clone(),
     };
-    for k in forget {
+    for k in &done.forget {
         s.items.remove(k);
     }
-    s.items.extend(applied);
+    s.items.extend(std::mem::take(&mut done.applied));
 }
 
 /// The journal of one import, created before its first write. Each batch's befores are written and synced before the
-/// batch's writes, so an item a crash leaves changed can still be taken back.
+/// batch's writes, so an item a crash leaves changed can still be taken back. Once a write fails, the import stops.
 struct Journal {
+    /// Where the journal goes. None without a data folder, and then nothing is journaled and nothing can be taken back.
     dir: Option<PathBuf>,
     source: String,
     started: i64,
     file: Option<(std::fs::File, PathBuf)>,
     /// The labels before the import and as it left them, for the header.
     labels: (Vec<Label>, Vec<Label>),
+    /// Why a write failed. Nothing is written after it.
+    failed: Option<NotMarked>,
 }
 
 impl Journal {
@@ -229,51 +286,67 @@ impl Journal {
             started: now_ms(),
             file: None,
             labels: (before, made),
+            failed: None,
         }
     }
 
-    fn append(&mut self, lines: &[Line]) {
+    /// Writes the befores of the items a batch is about to change, and syncs them.
+    ///
+    /// # Errors
+    ///
+    /// Why the journal couldn't be written, now or at an earlier write. Nothing of the batch is then to change, as the
+    /// change couldn't be taken back.
+    fn append(&mut self, lines: &[Line]) -> Result<(), NotMarked> {
+        self.stopped()?;
         if lines.is_empty() {
-            return;
+            return Ok(());
         }
         if self.file.is_none() {
-            let Some(dir) = self.dir.clone() else { return };
-            if let Err(error) = std::fs::create_dir_all(&dir) {
-                self.give_up(&dir, &error);
-                return;
-            }
-            let mut ms = self.started;
-            let created = loop {
-                let path = dir.join(format!("{ms}.jsonl"));
-                match std::fs::File::create_new(&path) {
-                    Ok(f) => break Ok((f, path)),
-                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => ms += 1,
-                    Err(e) => break Err((path, e)),
-                }
+            let Some(dir) = self.dir.clone() else {
+                return Ok(());
             };
-            let (mut f, path) = match created {
-                Ok(made) => made,
-                Err((path, error)) => {
-                    self.give_up(&path, &error);
-                    return;
-                }
-            };
-            let header = serde_json::json!({
-                "glint-import": 1, "source": self.source, "at": self.started,
-                "labels": self.labels.0, "made": self.labels.1,
-            });
-            if let Err(error) = writeln!(f, "{header}") {
-                self.give_up(&path, &error);
-                return;
+            match self.create(&dir) {
+                Ok(made) => self.file = Some(made),
+                Err((at, error)) => self.fail(&at, &error),
             }
-            self.file = Some((f, path));
         }
         self.write(&journal_text(lines));
+        self.stopped()
+    }
+
+    /// The journal's file, made in `dir` with its header written: `<ms>.jsonl`, the import's start, or the first
+    /// millisecond after it that no journal has.
+    ///
+    /// # Errors
+    ///
+    /// Where the journal couldn't be made, and why.
+    fn create(&self, dir: &Path) -> Result<(std::fs::File, PathBuf), (PathBuf, std::io::Error)> {
+        std::fs::create_dir_all(dir).map_err(|error| (dir.to_path_buf(), error))?;
+        let mut ms = self.started;
+        let (mut f, path) = loop {
+            let path = dir.join(format!("{ms}.jsonl"));
+            match std::fs::File::create_new(&path) {
+                Ok(f) => break (f, path),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => ms += 1,
+                Err(e) => return Err((path, e)),
+            }
+        };
+        let header = serde_json::json!({
+            "glint-import": 1, "source": self.source, "at": self.started,
+            "labels": self.labels.0, "made": self.labels.1,
+        });
+        if let Err(error) = writeln!(f, "{header}") {
+            drop(f);
+            crate::fsx::tidy(std::fs::remove_file(&path));
+            return Err((path, error));
+        }
+        Ok((f, path))
     }
 
     /// Takes the items at `paths` out of the journal: their changes failed and left them as they were, so there is
     /// nothing of theirs to take back, and taking back mustn't put back what they had over what they get since. A line
-    /// with only an item's path holds nothing, and the later of two lines for an item stands.
+    /// with only an item's path holds nothing, and the later of two lines for an item stands. A write that fails stops
+    /// the import, as [`Journal::stopped`] then says.
     fn unchanged<'a>(&mut self, paths: impl IntoIterator<Item = &'a str>) {
         let mut body = String::new();
         for path in paths {
@@ -285,17 +358,46 @@ impl Journal {
         }
     }
 
-    /// Writes `body` at the end of the journal, once it is there, and syncs it. A write that fails stops journaling.
+    /// Writes `body` at the end of the journal and syncs it, once the journal is there and while no write has failed. A
+    /// write that fails is cut off again, so the journal ends with the last write that went in whole, and nothing more
+    /// is written.
     fn write(&mut self, body: &str) {
-        if self.dir.is_none() {
+        let Some((f, path)) = self.file.as_mut().filter(|_| self.failed.is_none()) else {
             return;
+        };
+        let end = f.stream_position();
+        let Err(error) = f.write_all(body.as_bytes()).and_then(|()| f.sync_data()) else {
+            return;
+        };
+        let path = path.clone();
+        if let Err(cut) = end.and_then(|end| f.set_len(end)) {
+            crate::crash::note(format_args!(
+                "couldn't cut the failed write off the import journal {}: {cut}",
+                path.display()
+            ));
         }
-        if let Some((f, path)) = &mut self.file
-            && let Err(error) = f.write_all(body.as_bytes()).and_then(|()| f.sync_data())
-        {
-            let path = path.clone();
-            self.give_up(&path, &error);
-        }
+        self.fail(&path, &error);
+    }
+
+    /// Whether a write failed, which stops the import.
+    ///
+    /// # Errors
+    ///
+    /// Why it failed, as each item the import then leaves as it is says it.
+    fn stopped(&self) -> Result<(), NotMarked> {
+        self.failed.clone().map_or(Ok(()), Err)
+    }
+
+    /// Stops the journal after a failed write at `at`, so the import changes nothing more.
+    fn fail(&mut self, at: &Path, error: &std::io::Error) {
+        crate::crash::note(format_args!(
+            "couldn't write the import journal at {}: {error}",
+            at.display()
+        ));
+        self.failed = Some(NotMarked::Journal {
+            kind: error.kind(),
+            message: error.to_string(),
+        });
     }
 
     /// Removes the journal of a run whose writes changed nothing, so it isn't offered to take back.
@@ -310,16 +412,6 @@ impl Journal {
                 path.display()
             ));
         }
-    }
-
-    /// Stops journaling after a failed write: what the import changes from here on can't be taken back from the
-    /// journal.
-    fn give_up(&mut self, at: &Path, error: &std::io::Error) {
-        crate::crash::note(format_args!(
-            "couldn't write the import journal at {}: {error}",
-            at.display()
-        ));
-        self.dir = None;
     }
 
     fn path(&self) -> Option<String> {
@@ -419,6 +511,7 @@ fn put_all(items: Vec<(String, Change)>, w: &World<'_>) -> Vec<Outcome> {
 }
 
 /// What one run did.
+#[derive(Default)]
 struct Done {
     report: ImportReport,
     /// What each item was given, to remember.
@@ -430,6 +523,11 @@ struct Done {
     partly: Vec<String>,
     /// Items whose line is gone and whose marks couldn't be read or taken off (following), with why.
     not_taken_off: Vec<(String, NotMarked)>,
+    /// The keys of the items whose line is gone that the run dealt with (following), to forget. Those it didn't reach
+    /// stay remembered, for the next run.
+    forget: Vec<String>,
+    /// Why the run stopped before its end: its journal couldn't be written.
+    stopped: Option<NotMarked>,
 }
 
 impl Done {
@@ -447,7 +545,8 @@ impl Done {
 }
 
 /// Applies the plan in batches of 200: the items, then `gone` (remembered items whose line is gone: their marks
-/// come off only where they are still what the source gave).
+/// come off only where they are still what the source gave). The run stops at a batch whose befores can't be
+/// journaled, and each item it then leaves as it is says why.
 fn apply_in(
     plan: &ImportPlan,
     progress: Option<&Channel<Progress>>,
@@ -462,13 +561,7 @@ fn apply_in(
         clean_journals(d);
     }
     let mut journal = Journal::new(data, plan);
-    let mut done = Done {
-        report: ImportReport::default(),
-        applied: BTreeMap::new(),
-        gone: 0,
-        partly: Vec::new(),
-        not_taken_off: Vec::new(),
-    };
+    let mut done = Done::default();
     let total = (plan.items.len() + gone.len()) as u64;
     let mut count = 0u64;
     let say = |count: u64| {
@@ -477,40 +570,36 @@ fn apply_in(
         }
     };
 
-    for items in plan.items.chunks(BATCH) {
-        batch(plan, items, known, w, &mut journal, &mut done);
-        count += items.len() as u64;
-        say(count);
-    }
-    for chunk in gone.chunks(BATCH) {
-        let paths: Vec<String> = chunk.iter().map(|(_, it)| it.at.clone()).collect();
-        let has = read_known(&paths, w);
-        let (mut befores, mut puts): (Vec<Line>, Vec<(String, Change)>) = (Vec::new(), Vec::new());
-        for ((_, it), has) in chunk.iter().zip(has) {
-            match has {
-                Ok(has) if hash_of(&has) == it.hash => {
-                    befores.push(journal_line(&it.at, &has, w.now));
-                    puts.push((it.at.clone(), Change::Put(Marks::default())));
-                }
-                // Marks the person changed since keep what they hold.
-                Ok(_) => {}
-                // Marks that can't be read aren't known to be what the source gave, so they stay.
-                Err(why) => done.not_taken_off.push((it.at.clone(), why)),
-            }
+    let (mut batches, mut chunks) = (plan.items.chunks(BATCH), gone.chunks(BATCH));
+    let ran = batches
+        .by_ref()
+        .try_for_each(|items| {
+            let ran = batch(plan, items, known, w, &mut journal, &mut done);
+            count += items.len() as u64;
+            say(count);
+            ran
+        })
+        .and_then(|()| {
+            chunks.by_ref().try_for_each(|chunk| {
+                let ran = take_off(chunk, w, &mut journal, &mut done);
+                count += chunk.len() as u64;
+                say(count);
+                ran
+            })
+        });
+    if let Err(why) = ran {
+        // What the run didn't reach is left as it is, each item saying why.
+        for it in batches.flatten() {
+            let at = match &it.at {
+                At::Moved { now } => now.clone(),
+                At::Here | At::Away | At::Missing => it.path.clone(),
+            };
+            let became = Became::NotMarked { at, why: why.clone() };
+            done.report.items.push((it.path.clone(), became));
         }
-        journal.append(&befores);
-        let mut unchanged = Vec::new();
-        for o in put_all(puts, w) {
-            if done.changed(&o, &mut unchanged) {
-                done.gone += 1;
-                done.report.befores.push((o.path, o.before));
-            } else if let Err(why) = o.after {
-                done.not_taken_off.push((o.path, why));
-            }
-        }
-        journal.unchanged(unchanged.iter().map(String::as_str));
-        count += chunk.len() as u64;
-        say(count);
+        let left = chunks.flatten().map(|(_, it)| (it.at.clone(), why.clone()));
+        done.not_taken_off.extend(left);
+        done.stopped = Some(why);
     }
     // The befores went in before their writes; when none of those changed anything, there is nothing to take back.
     if done.report.befores.is_empty() && done.partly.is_empty() {
@@ -520,9 +609,55 @@ fn apply_in(
     done
 }
 
+/// Takes the marks off the remembered items of `chunk`, whose line is gone from the source, where they still hold
+/// what the source gave. Their befores are journaled first, and none come off when that fails.
+///
+/// # Errors
+///
+/// Why the journal couldn't be written, which stops the run.
+fn take_off(chunk: &[(String, Item)], w: &World<'_>, journal: &mut Journal, done: &mut Done) -> Result<(), NotMarked> {
+    let paths: Vec<String> = chunk.iter().map(|(_, it)| it.at.clone()).collect();
+    let has = read_known(&paths, w);
+    let (mut befores, mut puts): (Vec<Line>, Vec<(String, Change)>) = (Vec::new(), Vec::new());
+    let mut taking = HashSet::new();
+    for ((key, it), has) in chunk.iter().zip(has) {
+        match has {
+            Ok(has) if hash_of(&has) == it.hash => {
+                befores.push(journal_line(&it.at, &has, w.now));
+                puts.push((it.at.clone(), Change::Put(Marks::default())));
+                taking.insert(key.as_str());
+            }
+            // Marks the person changed since keep what they hold.
+            Ok(_) => {}
+            // Marks that can't be read aren't known to be what the source gave, so they stay.
+            Err(why) => done.not_taken_off.push((it.at.clone(), why)),
+        }
+    }
+    if let Err(why) = journal.append(&befores) {
+        // Their marks stay on, and they stay remembered, to come off at the next run.
+        let dealt = chunk.iter().filter(|(key, _)| !taking.contains(key.as_str()));
+        done.forget.extend(dealt.map(|(key, _)| key.clone()));
+        done.not_taken_off
+            .extend(puts.into_iter().map(|(path, _)| (path, why.clone())));
+        return Err(why);
+    }
+    done.forget.extend(chunk.iter().map(|(key, _)| key.clone()));
+    let mut unchanged = Vec::new();
+    for o in put_all(puts, w) {
+        if done.changed(&o, &mut unchanged) {
+            done.gone += 1;
+            done.report.befores.push((o.path, o.before));
+        } else if let Err(why) = o.after {
+            done.not_taken_off.push((o.path, why));
+        }
+    }
+    journal.unchanged(unchanged.iter().map(String::as_str));
+    journal.stopped()
+}
+
 /// The items whose files can't be reached (away, or missing) get their marks kept in the ledger, to apply when they
-/// come back. What became of each goes in `became`, and the befores of what changes are journaled before the ledger is
-/// saved. A save that fails drops the ledger's changes, so those items are told so and have nothing to take back.
+/// come back. What became of each goes in `became`, and the befores of what changes are journaled before the ledger
+/// changes. A save that fails drops the ledger's changes, so those items are told so and have nothing to take back.
 fn wait_in_ledger(
     plan: &ImportPlan,
     items: &[Planned],
@@ -539,13 +674,19 @@ fn wait_in_ledger(
         return;
     }
     let mut ledger = w.ledger();
-    // Each item the ledger is to change, with its marks there before.
-    let mut changed: Vec<(usize, Marks)> = Vec::new();
+    // What the ledger is to hold for each path the batch changes, so a later item for the same path starts from it.
+    let mut to_hold: HashMap<String, Marks> = HashMap::new();
+    // Each item the ledger is to change, with its marks there before and after.
+    let mut changed: Vec<(usize, Marks, Marks)> = Vec::new();
     // The items that keep a comment of their own, counted once the ledger holds what they get.
     let mut kept = HashSet::new();
     for &i in &waits {
         let it = &items[i];
-        let has = ledger.get(&it.path).map(|l| tidy(&l.marks)).unwrap_or_default();
+        let key = path_key(&it.path);
+        let has = match to_hold.get(&key) {
+            Some(held) => held.clone(),
+            None => ledger.get(&it.path).map(|l| tidy(&l.marks)).unwrap_or_default(),
+        };
         let hash = hash_of(&it.gets);
         let same = known.get(&path_key(&it.path)).is_some_and(|k| k.hash == hash);
         done.applied.insert(
@@ -565,26 +706,39 @@ fn wait_in_ledger(
             Became::NotFound
         };
         if after != has {
-            ledger.put(&it.path, &after, Why::Away, w.now);
-            changed.push((i, has));
+            to_hold.insert(key, after.clone());
+            changed.push((i, has, after));
         }
     }
     let befores: Vec<Line> = changed
         .iter()
-        .map(|(i, has)| journal_line(&items[*i].path, has, w.now))
+        .map(|(i, has, _)| journal_line(&items[*i].path, has, w.now))
         .collect();
-    journal.append(&befores);
-    match ledger.save() {
-        Ok(()) => done
+    let refused = if let Err(why) = journal.append(&befores) {
+        Some(why)
+    } else {
+        for (i, _, after) in &changed {
+            ledger.put(&items[*i].path, after, Why::Away, w.now);
+        }
+        match ledger.save() {
+            Ok(()) => None,
+            Err(error) => {
+                // The befores went in, and the items are left as they were.
+                journal.unchanged(changed.iter().map(|(i, _, _)| items[*i].path.as_str()));
+                Some(NotMarked::Ledger {
+                    kind: error.kind(),
+                    message: error.to_string(),
+                })
+            }
+        }
+    };
+    match refused {
+        None => done
             .report
             .befores
-            .extend(changed.into_iter().map(|(i, has)| (items[i].path.clone(), has))),
-        Err(error) => {
-            let why = NotMarked::Ledger {
-                kind: error.kind(),
-                message: error.to_string(),
-            };
-            for (i, _) in &changed {
+            .extend(changed.into_iter().map(|(i, has, _)| (items[i].path.clone(), has))),
+        Some(why) => {
+            for (i, _, _) in &changed {
                 let path = &items[*i].path;
                 done.applied.remove(&path_key(path));
                 became[*i] = Became::NotMarked {
@@ -592,7 +746,6 @@ fn wait_in_ledger(
                     why: why.clone(),
                 };
             }
-            journal.unchanged(changed.iter().map(|(i, _)| items[*i].path.as_str()));
         }
     }
     for &i in &waits {
@@ -609,6 +762,11 @@ fn wait_in_ledger(
 
 /// One batch: what each item gets, written once a folder (the homes') and once in the ledger. The befores of what
 /// changes are journaled before either write.
+///
+/// # Errors
+///
+/// Why the journal couldn't be written, which stops the run. Each item of the batch still says what became of it, and
+/// those it didn't change for it say why.
 fn batch(
     plan: &ImportPlan,
     items: &[Planned],
@@ -616,7 +774,7 @@ fn batch(
     w: &World<'_>,
     journal: &mut Journal,
     done: &mut Done,
-) {
+) -> Result<(), NotMarked> {
     // What became of each item: nothing changed, until the batch says otherwise.
     let mut became: Vec<Became> = vec![Became::Already; items.len()];
     let mut kept = HashSet::new();
@@ -673,24 +831,33 @@ fn batch(
         puts.push((path.to_string(), Change::Put(after)));
         put_of.push(i);
     }
-    journal.append(&befores);
-    let mut unchanged = Vec::new();
-    for (o, i) in put_all(puts, w).into_iter().zip(put_of) {
-        let it = &items[i];
-        if done.changed(&o, &mut unchanged) {
-            done.report.marked += 1;
-            became[i] = match &it.at {
-                _ if kept.contains(&i) => Became::KeptComment,
-                At::Moved { now } => Became::MarkedWhereItIs { now: now.clone() },
-                _ => Became::Marked,
+    if let Err(why) = journal.append(&befores) {
+        for (i, (path, _)) in put_of.into_iter().zip(puts) {
+            done.applied.remove(&path_key(&items[i].path));
+            became[i] = Became::NotMarked {
+                at: path,
+                why: why.clone(),
             };
-            done.report.befores.push((o.path, o.before));
-        } else if let Err(why) = o.after {
-            done.applied.remove(&path_key(&it.path));
-            became[i] = Became::NotMarked { at: o.path, why };
         }
+    } else {
+        let mut unchanged = Vec::new();
+        for (o, i) in put_all(puts, w).into_iter().zip(put_of) {
+            let it = &items[i];
+            if done.changed(&o, &mut unchanged) {
+                done.report.marked += 1;
+                became[i] = match &it.at {
+                    _ if kept.contains(&i) => Became::KeptComment,
+                    At::Moved { now } => Became::MarkedWhereItIs { now: now.clone() },
+                    _ => Became::Marked,
+                };
+                done.report.befores.push((o.path, o.before));
+            } else if let Err(why) = o.after {
+                done.applied.remove(&path_key(&it.path));
+                became[i] = Became::NotMarked { at: o.path, why };
+            }
+        }
+        journal.unchanged(unchanged.iter().map(String::as_str));
     }
-    journal.unchanged(unchanged.iter().map(String::as_str));
     // A comment counts as kept where the item has what it was to get: nothing to write, or written. A write that
     // failed kept nothing.
     for b in &became {
@@ -703,6 +870,7 @@ fn batch(
     done.report
         .items
         .extend(items.iter().map(|it| it.path.clone()).zip(became));
+    journal.stopped()
 }
 
 /// Applies `plan`, saying how far it is (the blocking part of `import_apply`).
@@ -718,16 +886,17 @@ fn import_in(
     data: Option<&Path>,
     w: &World<'_>,
 ) -> ImportReport {
-    let mut memory = data.map(load).unwrap_or_default();
+    // Without a memory this Glint may write, the import runs as one that has never run, and nothing is remembered.
+    let mut memory = data.and_then(|d| Some((d, load(d)?)));
     let known = memory
-        .sources
-        .get(&path_key(&plan.source))
+        .as_ref()
+        .and_then(|(_, memory)| memory.sources.get(&path_key(&plan.source)))
         .map(|s| s.items.clone())
         .unwrap_or_default();
-    let done = apply_in(plan, progress, data, w, &known, &[]);
-    if let Some(d) = data {
-        remember(&mut memory, plan, done.applied, &[]);
-        save(d, &memory);
+    let mut done = apply_in(plan, progress, data, w, &known, &[]);
+    if let Some((d, memory)) = &mut memory {
+        remember(memory, plan, &mut done);
+        save(d, memory);
     }
     done.report
 }
@@ -842,17 +1011,18 @@ fn take_back_capped(
             left.push(line);
         }
     }
-    let mut memory = load(data);
-    for s in memory.sources.values_mut() {
-        let before = s.items.len();
-        s.items
-            .retain(|k, it| !back.contains(k) && !back.contains(&path_key(&it.at)));
-        if s.items.len() < before && s.items.is_empty() {
-            s.path.clear();
+    if let Some(mut memory) = load(data) {
+        for s in memory.sources.values_mut() {
+            let before = s.items.len();
+            s.items
+                .retain(|k, it| !back.contains(k) && !back.contains(&path_key(&it.at)));
+            if s.items.len() < before && s.items.is_empty() {
+                s.path.clear();
+            }
         }
+        memory.sources.retain(|_, s| !s.path.is_empty());
+        save(data, &memory);
     }
-    memory.sources.retain(|_, s| !s.path.is_empty());
-    save(data, &memory);
     if left.is_empty() && part.rest.is_none() {
         // A journal left behind would be offered for taking back again, over whatever changed since.
         if let Err(e) = std::fs::remove_file(path) {
@@ -873,7 +1043,7 @@ fn take_back_capped(
 /// The XYplorer file to follow if it changed since it was read (one `stat`), and the options to plan it again
 /// with: the newest source that was brought in, when its date or size isn't what is remembered.
 fn changed_source(data: &Path) -> Option<(String, ImportOptions)> {
-    let memory = load(data);
+    let memory = load(data)?;
     let s = memory.sources.values().filter(|s| s.xy).max_by_key(|s| s.at)?;
     let meta = std::fs::metadata(&s.path).ok()?;
     if stamp(&meta) == s.modified && meta.len() == s.size {
@@ -916,7 +1086,7 @@ pub async fn follow_with(have: Vec<Label>) -> Result<Option<Followed>, PlanError
 /// What following does with a plan that was just made of the source: the items new or changed since are applied,
 /// and what is remembered whose line is gone loses its marks where they are still what the source gave.
 fn follow_plan(plan: &ImportPlan, data: &Path, w: &World<'_>) -> Option<Followed> {
-    let mut memory = load(data);
+    let mut memory = load(data)?;
     let known = memory
         .sources
         .get(&path_key(&plan.source))
@@ -941,9 +1111,8 @@ fn follow_plan(plan: &ImportPlan, data: &Path, w: &World<'_>) -> Option<Followed
         .filter(|(k, _)| !present.contains(*k))
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
-    let done = apply_in(&fresh, None, Some(data), w, &known, &gone);
-    let forget: Vec<String> = gone.into_iter().map(|(k, _)| k).collect();
-    remember(&mut memory, plan, done.applied, &forget);
+    let mut done = apply_in(&fresh, None, Some(data), w, &known, &gone);
+    remember(&mut memory, plan, &mut done);
     save(data, &memory);
     let (came, gone) = (done.report.marked, done.gone);
     let failed: Vec<(String, NotMarked)> = done
@@ -990,6 +1159,11 @@ mod tests {
 
     fn none(_: &Path) -> bool {
         false
+    }
+
+    /// The `xyplorer.json` in `data`, which this Glint may write.
+    fn memory(data: &Path) -> Memory {
+        load(data).expect("a memory this Glint may write")
     }
 
     /// A folder of the test's own: files, Glint's data folder, and a ledger of its own.
@@ -1350,7 +1524,7 @@ mod tests {
         let last = last_import_in(&r.data).expect("a last import");
         assert_eq!((last.source.as_str(), last.items), ("C:\\xy\\tag.dat", 3));
         assert_eq!(Some(last.journal.clone()), report.journal);
-        assert!(load(&r.data).sources.contains_key(&path_key("C:\\xy\\tag.dat")));
+        assert!(memory(&r.data).sources.contains_key(&path_key("C:\\xy\\tag.dat")));
 
         // A journal from anywhere else is refused.
         let other = r.root.join("other.jsonl");
@@ -1365,7 +1539,7 @@ mod tests {
         assert!(r.ledger.lock().unwrap().get(&away).is_none());
         assert!(!Path::new(&last.journal).exists());
         assert_eq!(last_import_in(&r.data), None);
-        assert!(!load(&r.data).sources.contains_key(&path_key("C:\\xy\\tag.dat")));
+        assert!(!memory(&r.data).sources.contains_key(&path_key("C:\\xy\\tag.dat")));
     }
 
     /// Each item's before is in the journal on disk when its write happens, for the items an import marks and for
@@ -1462,14 +1636,14 @@ mod tests {
             (last.journal.as_str(), last.source.as_str(), last.items),
             (journal.as_str(), "C:\\xy\\tag.dat", 1)
         );
-        let items = &load(&r.data).sources[&path_key("C:\\xy\\tag.dat")].items;
+        let items = &memory(&r.data).sources[&path_key("C:\\xy\\tag.dat")].items;
         assert!(items.contains_key(&path_key(&b)) && !items.contains_key(&path_key(&a)));
 
         let again = take_back_in(&journal, Some(&r.data), &r.w()).unwrap();
         assert_eq!(again.len(), 1);
         assert_eq!(r.read(&[&a, &b]), vec![Marks::default(), marked("Had")]);
         assert_eq!(last_import_in(&r.data), None);
-        assert!(load(&r.data).sources.is_empty());
+        assert!(memory(&r.data).sources.is_empty());
     }
 
     /// Taking back an item whose marks file can't be read is refused and its line kept to try again, as its marks
@@ -1958,7 +2132,7 @@ mod tests {
         assert!(changed_source(&r.data).is_none());
         assert_eq!(follow_plan(&second, &r.data, &r.w()), None);
         assert!(
-            !load(&r.data)
+            !memory(&r.data)
                 .sources
                 .values()
                 .any(|s| s.items.contains_key(&path_key(&c_txt)) || s.items.contains_key(&path_key(&d_txt)))
@@ -2137,14 +2311,162 @@ mod tests {
         assert_eq!(last_import_in(&r.data).and_then(|l| l.labels), Some(have));
     }
 
+    /// A memory that doesn't parse is moved aside, and the memory starts empty. It read as empty and the next save
+    /// wrote over it, so what it held was lost without a word.
     #[test]
-    fn a_damaged_memory_reads_as_empty_and_an_unknown_source_was_not_brought_in() {
+    fn a_damaged_memory_is_moved_aside_and_the_memory_starts_empty() {
         let r = Rig::new("damaged");
         std::fs::write(r.data.join("xyplorer.json"), b"{{ not json").unwrap();
-        assert!(load(&r.data).sources.is_empty());
         r.import(&plan("C:\\xy\\tag.dat", vec![]));
-        assert!(load(&r.data).sources.contains_key(&path_key("c:\\XY\\tag.dat")));
-        assert!(!load(&r.data).sources.contains_key(&path_key("C:\\xy\\other.dat")));
+        assert_eq!(std::fs::read(r.data.join("xyplorer.json.bad")).unwrap(), b"{{ not json");
+        let sources = memory(&r.data).sources;
+        assert!(sources.contains_key(&path_key("c:\\XY\\tag.dat")));
+        assert!(!sources.contains_key(&path_key("C:\\xy\\other.dat")));
+    }
+
+    /// A later Glint's memory is never written over, whether or not this version can parse it. It was read as this
+    /// version's, or as empty, and written over at the next save.
+    #[test]
+    fn a_later_glints_memory_is_never_written_over() {
+        let r = Rig::new("later-memory");
+        let a = r.file("a.txt");
+        let later = [
+            "{\"version\":2,\"sources\":{}}",
+            "{\"version\":2,\"sources\":{\"c:\\\\xy\\\\tag.dat\":{\"items\":7}}}",
+        ];
+        for text in later {
+            std::fs::write(r.data.join("xyplorer.json"), text).unwrap();
+            let report = r.import(&plan("C:\\xy\\tag.dat", vec![here(&a, marked("Red"))]));
+            assert_eq!(report.items, [(a.clone(), Became::Marked)], "the import still runs");
+            assert_eq!(std::fs::read_to_string(r.data.join("xyplorer.json")).unwrap(), text);
+            assert!(load(&r.data).is_none());
+            assert!(changed_source(&r.data).is_none());
+            work(vec![(a.clone(), Change::Put(Marks::default()))], &r.w());
+        }
+        assert!(!r.data.join("xyplorer.json.bad").exists());
+    }
+
+    /// A memory that can't be read is never written over. It read as empty, and the next save wrote over it.
+    #[test]
+    fn a_memory_that_cannot_be_read_is_never_written_over() {
+        let r = Rig::new("unread-memory");
+        let file = r.data.join("xyplorer.json");
+        let text = "{\"sources\":{\"c:\\\\xy\\\\tag.dat\":{\"path\":\"C:\\\\xy\\\\tag.dat\"}}}";
+        std::fs::write(&file, text).unwrap();
+        crate::testing::icacls(&file, &["/deny", "*S-1-1-0:(RD)"]);
+        r.import(&plan("C:\\xy\\other.dat", vec![]));
+        crate::testing::icacls(&file, &["/remove:d", "*S-1-1-0"]);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+    }
+
+    /// An import whose journal can't be written stops before it changes an item, and each item says why. It went on
+    /// without a journal, so what it changed couldn't be taken back.
+    #[test]
+    fn an_import_whose_journal_cannot_be_written_changes_nothing_and_says_why() {
+        let r = Rig::new("no-journal");
+        // A file where the journals' folder goes.
+        std::fs::write(r.data.join("imports"), b"").unwrap();
+        let files: Vec<String> = (0..BATCH + 50).map(|i| r.file(&format!("f{i:03}.txt"))).collect();
+        let p = plan(
+            "C:\\xy\\tag.dat",
+            files.iter().map(|f| here(f, marked("Red"))).collect(),
+        );
+        let report = r.import(&p);
+        assert_eq!((report.marked, report.befores.len(), &report.journal), (0, 0, &None));
+        assert_eq!(report.items.len(), files.len(), "every item says what became of it");
+        for ((path, became), file) in report.items.iter().zip(&files) {
+            assert_eq!(path, file);
+            assert!(
+                matches!(became, Became::NotMarked { at, why: NotMarked::Journal { .. } } if at == file),
+                "{became:?}"
+            );
+        }
+        let all: Vec<&String> = files.iter().collect();
+        assert!(r.read(&all).iter().all(Marks::is_empty));
+        // Nothing is remembered as given, and the next run plans the source again.
+        let source = &memory(&r.data).sources[&path_key("C:\\xy\\tag.dat")];
+        assert!(source.items.is_empty());
+        assert_eq!((source.modified, source.size), (0, 0));
+    }
+
+    /// A batch whose befores can't be journaled changes none of its items, and the journal keeps the batches before
+    /// it as they were.
+    #[test]
+    fn a_batch_whose_befores_cannot_be_journaled_changes_nothing_and_stops_the_run() {
+        let r = Rig::new("journal-fails");
+        let (a, b, c) = (r.file("a.txt"), r.file("b.txt"), r.file("c.txt"));
+        let planned = plan(
+            "C:\\xy\\tag.dat",
+            vec![
+                here(&a, marked("Red")),
+                here(&b, marked("Red")),
+                at(&r.ghost("gone.txt"), At::Missing, marked("Red")),
+                here(&c, marked("Red")),
+            ],
+        );
+        let (mut journal, mut done) = (Journal::new(Some(&r.data), &planned), Done::default());
+        let known = BTreeMap::new();
+        batch(&planned, &planned.items[..1], &known, &r.w(), &mut journal, &mut done).unwrap();
+        let path = journal.file.as_ref().expect("a journal").1.clone();
+        let written = std::fs::read(&path).unwrap();
+        // The journal refuses writes from here on, as a full disk would.
+        journal.file = Some((std::fs::File::open(&path).unwrap(), path.clone()));
+        let refused = batch(&planned, &planned.items[1..3], &known, &r.w(), &mut journal, &mut done);
+        assert!(matches!(refused, Err(NotMarked::Journal { .. })), "{refused:?}");
+        let became: Vec<&Became> = done.report.items.iter().map(|(_, became)| became).collect();
+        assert!(matches!(
+            became[..],
+            [Became::Marked, Became::NotMarked { .. }, Became::NotMarked { .. }]
+        ));
+        assert_eq!(r.read(&[&a, &b]), vec![marked("Red"), Marks::default()]);
+        assert!(r.ledger.lock().unwrap().get(&r.ghost("gone.txt")).is_none());
+        assert_eq!(std::fs::read(&path).unwrap(), written);
+        assert_eq!(done.applied.len(), 1);
+        // Later batches are refused without a write.
+        let refused = batch(&planned, &planned.items[3..], &known, &r.w(), &mut journal, &mut done);
+        assert!(matches!(refused, Err(NotMarked::Journal { .. })), "{refused:?}");
+        assert_eq!(r.read(&[&c]), vec![Marks::default()]);
+    }
+
+    /// Following that can't journal changes nothing, keeps remembering what it didn't take off, and plans the source
+    /// again at its next look, which brings in what it didn't.
+    #[test]
+    fn following_that_cannot_journal_changes_nothing_and_brings_it_in_at_its_next_look() {
+        let r = Rig::new("follow-no-journal");
+        let source = r.root.join("tag.dat");
+        std::fs::write(&source, b"version one").unwrap();
+        let src = source.to_string_lossy().into_owned();
+        let [a, b] = ["a.txt", "b.txt"].map(|n| r.file(n));
+        let mut first = read_now(plan(&src, vec![here(&a, marked("One"))]), &source);
+        first.options.meet = Meet::Replace;
+        r.import(&first);
+        let imports = r.data.join("imports");
+        std::fs::remove_dir_all(&imports).unwrap();
+        std::fs::write(&imports, b"").unwrap();
+        // a's line is gone from the source, and b's is new.
+        let mut second = read_now(plan(&src, vec![here(&b, marked("Two"))]), &source);
+        second.options.meet = Meet::Replace;
+        let followed = follow_plan(&second, &r.data, &r.w()).expect("what it couldn't do");
+        assert_eq!((followed.came, followed.gone), (0, 0));
+        let failed: Vec<&str> = followed.failed.iter().map(|(at, _)| at.as_str()).collect();
+        assert_eq!(failed, [b.as_str(), a.as_str()]);
+        assert!(
+            followed
+                .failed
+                .iter()
+                .all(|(_, why)| matches!(why, NotMarked::Journal { .. }))
+        );
+        assert_eq!(r.read(&[&a, &b]), vec![marked("One"), Marks::default()]);
+        assert!(
+            memory(&r.data).sources[&path_key(&src)]
+                .items
+                .contains_key(&path_key(&a))
+        );
+        std::fs::remove_file(&imports).unwrap();
+        assert!(changed_source(&r.data).is_some(), "the source is planned again");
+        let followed = follow_plan(&second, &r.data, &r.w()).expect("what came");
+        assert_eq!((followed.came, followed.gone), (1, 1));
+        assert_eq!(r.read(&[&a, &b]), vec![Marks::default(), marked("Two")]);
     }
 
     #[test]

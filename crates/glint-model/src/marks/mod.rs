@@ -236,6 +236,14 @@ pub enum NotMarked {
         /// The error's text.
         message: String,
     },
+    /// The import's journal couldn't be written, so the import stopped before it changed the item, as the change
+    /// couldn't have been taken back.
+    Journal {
+        /// The kind of the error the journal's write failed with.
+        kind: std::io::ErrorKind,
+        /// The error's text.
+        message: String,
+    },
 }
 
 impl std::fmt::Display for NotMarked {
@@ -264,6 +272,10 @@ impl std::fmt::Display for NotMarked {
             NotMarked::BesideTooBig => said(english!("This folder's marks file is too big to change"), &[]),
             NotMarked::Beside { message, .. } => said(
                 english!("Couldn't change this folder's marks file: {message}"),
+                &[("message", message)],
+            ),
+            NotMarked::Journal { message, .. } => said(
+                english!("The import stopped, as it couldn't keep the marks before to take back: {message}"),
                 &[("message", message)],
             ),
         };
@@ -346,6 +358,14 @@ mod tests {
             NotMarked::LongLabel.to_string(),
             "A label's name can be 256 bytes at most"
         );
+        let journal = NotMarked::Journal {
+            kind: std::io::ErrorKind::StorageFull,
+            message: "There is not enough space on the disk.".into(),
+        };
+        assert_eq!(
+            journal.to_string(),
+            "The import stopped, as it couldn't keep the marks before to take back: There is not enough space on the disk."
+        );
     }
 
     /// Why an item wasn't marked is said in the interface's language: each of Glint's texts comes from the catalog,
@@ -370,6 +390,10 @@ mod tests {
             },
             NotMarked::BesideTooBig,
             NotMarked::Beside {
+                kind,
+                message: message.clone(),
+            },
+            NotMarked::Journal {
                 kind,
                 message: message.clone(),
             },
