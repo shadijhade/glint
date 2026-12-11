@@ -17,6 +17,28 @@ fn local_ms(year: i32, month: u32, day: u32, hour: u32, minute: u32) -> i64 {
         .expect("the test time exists in the local zone")
 }
 
+/// The first local day in the years scanned whose length in ms satisfies `want`, as its first moment and the
+/// first moment of the next day. None when this PC's zone has no such day (a zone without daylight saving has
+/// only 24-hour days).
+fn a_day_where(want: impl Fn(i64) -> bool) -> Option<(i64, i64)> {
+    for year in 2000..=2030 {
+        for month in 1..=12 {
+            for day in 1..=28 {
+                let Some(date) = NaiveDate::from_ymd_opt(year, month, day) else {
+                    continue;
+                };
+                let (Some(start), Some(next)) = (midnight_of(date), date.succ_opt().and_then(midnight_of)) else {
+                    continue;
+                };
+                if want(next - start) {
+                    return Some((start, next));
+                }
+            }
+        }
+    }
+    None
+}
+
 #[test]
 fn sizes_read_in_units_of_1024() {
     assert_eq!(format_size_in(0, Some("en-US")), "0 B");
@@ -76,6 +98,44 @@ fn dates_say_today_and_yesterday_against_the_given_now() {
     let noon = noon_oct_14_2026();
     assert!(format_date_in(noon - 3_600_000, Some(noon), Some("en-US"), Language::En).starts_with("Today "));
     assert!(format_date_in(noon - 86_400_000, Some(noon), Some("en-US"), Language::En).starts_with("Yesterday "));
+}
+
+#[test]
+fn today_ends_at_the_next_midnight_however_long_the_day_is() {
+    let Some((start, next)) = a_day_where(|length| length != DAY) else {
+        return;
+    };
+    let now = start + 3_600_000;
+    let hours = (next - start) / 3_600_000;
+    // Half an hour before the next midnight is still today, though on a 25-hour day it is over 24 hours
+    // after this one began.
+    let late = next - 1_800_000;
+    assert!(
+        matches!(dated(late, now), Some(Dated::Today(_))),
+        "late on a {hours}-hour day: {:?}",
+        dated(late, now)
+    );
+    // Half an hour after it is not today, though on a 23-hour day it is under 24 hours after this one began.
+    let early = next + 1_800_000;
+    assert!(
+        !matches!(dated(early, now), Some(Dated::Today(_))),
+        "early after a {hours}-hour day: {:?}",
+        dated(early, now)
+    );
+}
+
+#[test]
+fn the_cached_today_turns_over_at_the_next_midnight() {
+    let Some((start, next)) = a_day_where(|length| length != DAY) else {
+        return;
+    };
+    // Fill the cache while the day is still the one that started at `start`.
+    let inside = start + 3_600_000;
+    let _ = format_date_shared(inside, inside, Language::En);
+    // Half an hour after midnight, a moment of the day that just ended reads as yesterday, not today.
+    let after = next + 1_800_000;
+    let said = format_date_shared(start + 1_800_000, after, Language::En);
+    assert!(said.starts_with("Yesterday "), "got {said:?}");
 }
 
 #[test]

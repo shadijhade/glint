@@ -223,9 +223,9 @@ pub fn dated(ms: i64, now: i64) -> Option<Dated> {
 fn dated_in(ms: i64, today: i64, locale: Option<&str>) -> Option<Dated> {
     let date = local_datetime(ms)?;
     let time = format_time(&date, locale, Seconds::Hidden);
-    Some(if ms >= today && ms < today + DAY {
+    Some(if ms >= today && ms < midnight_after(today) {
         Dated::Today(time)
-    } else if ms >= today - DAY && ms < today {
+    } else if ms >= midnight_before(today) && ms < today {
         Dated::Yesterday(time)
     } else {
         Dated::Other(format!("{} {time}", format_short_date(&date, locale)))
@@ -315,6 +315,7 @@ fn format_full_date_in(ms: i64, locale: Option<&str>) -> String {
 struct DateCache {
     today_start: i64,
     today_end: i64,
+    yesterday_start: i64,
     /// Short labels by minute (Unix milliseconds / 60,000) and language.
     short_cur: HashMap<(i64, Language), Arc<str>>,
     short_prev: HashMap<(i64, Language), Arc<str>>,
@@ -344,7 +345,8 @@ fn today_start_cached(cache: &mut DateCache, now: i64) -> i64 {
     }
     let start = local_midnight(now);
     cache.today_start = start;
-    cache.today_end = start + DAY;
+    cache.today_end = midnight_after(start);
+    cache.yesterday_start = midnight_before(start);
     cache.short_cur.clear();
     cache.short_prev.clear();
     start
@@ -369,9 +371,10 @@ fn format_date_with_today_cached(
         .entry(minute_of_day)
         .or_insert_with(|| format_time(&date, None, Seconds::Hidden))
         .clone();
-    if ms >= today && ms < today + DAY {
+    // The day's edges were found once for the cache; a label does not find them again.
+    if ms >= today && ms < cache.today_end {
         crate::i18n::t(language, crate::english!("Today {time}"), &[("time", &time)]).into_owned()
-    } else if ms >= today - DAY && ms < today {
+    } else if ms >= cache.yesterday_start && ms < today {
         crate::i18n::t(language, crate::english!("Yesterday {time}"), &[("time", &time)]).into_owned()
     } else {
         let day_key = (date.year(), date.month(), date.day());
@@ -422,12 +425,12 @@ fn local_midnight(ms: i64) -> i64 {
     let Some(date) = local_datetime(ms).map(|d| d.date_naive()) else {
         return ms - ms.rem_euclid(DAY);
     };
-    for hour in [0, 1] {
-        if let Some(start) = local_start_of(date, hour) {
-            return start;
-        }
-    }
-    ms - ms.rem_euclid(DAY)
+    midnight_of(date).unwrap_or_else(|| ms - ms.rem_euclid(DAY))
+}
+
+/// The first moment of the local day `date` begins: midnight, or 1 AM where a change skips midnight.
+fn midnight_of(date: NaiveDate) -> Option<i64> {
+    [0, 1].into_iter().find_map(|hour| local_start_of(date, hour))
 }
 
 fn local_start_of(date: NaiveDate, hour: u32) -> Option<i64> {
@@ -436,6 +439,27 @@ fn local_start_of(date: NaiveDate, hour: u32) -> Option<i64> {
         .from_local_datetime(&naive)
         .earliest()
         .map(|t| t.timestamp_millis())
+}
+
+/// The first moment of the day after the one `midnight` starts. A day is not always 24 hours: a daylight-saving
+/// change makes it 23 or 25.
+fn midnight_after(midnight: i64) -> i64 {
+    let Some(date) = local_datetime(midnight).map(|d| d.date_naive()) else {
+        return midnight.saturating_add(DAY);
+    };
+    date.succ_opt()
+        .and_then(midnight_of)
+        .unwrap_or_else(|| midnight.saturating_add(DAY))
+}
+
+/// The first moment of the day before the one `midnight` starts.
+fn midnight_before(midnight: i64) -> i64 {
+    let Some(date) = local_datetime(midnight).map(|d| d.date_naive()) else {
+        return midnight.saturating_sub(DAY);
+    };
+    date.pred_opt()
+        .and_then(midnight_of)
+        .unwrap_or_else(|| midnight.saturating_sub(DAY))
 }
 
 /// The time now, in Unix milliseconds.

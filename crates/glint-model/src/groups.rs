@@ -7,7 +7,7 @@ use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
-use chrono::{Datelike, Local, TimeZone};
+use chrono::{Datelike, Days, Local, NaiveDate, TimeZone};
 
 use crate::entries::{FileEntry, MarkReads};
 use crate::file_types::{TYPE_GROUPS, kind_of, type_label};
@@ -96,8 +96,6 @@ impl Group {
     }
 }
 
-const DAY: i64 = 86_400_000;
-
 /// The Kind groups in the order the disk-usage map lists them.
 fn kind_order() -> [&'static str; 12] {
     let g = &TYPE_GROUPS;
@@ -128,10 +126,19 @@ fn local_midnight(year: i32, month: u32, day: u32) -> Option<i64> {
     Some(time.timestamp_millis())
 }
 
-/// The edges of the date groups for a "now": made once per grouping, not once per row.
+/// Local midnight of `date`, as `local_midnight` gives it.
+fn midnight_of(date: NaiveDate) -> Option<i64> {
+    local_midnight(date.year(), date.month(), date.day())
+}
+
+/// The edges of the date groups for a "now": made once per grouping, not once per row. Each edge is a local
+/// midnight found in the calendar, so a daylight-saving day, 23 or 25 hours long, does not shift them.
 struct DateBounds {
     start: i64,
+    tomorrow: i64,
+    yesterday: i64,
     week_start: i64,
+    last_week_start: i64,
     month_start: i64,
     last_month: i64,
     year_start: i64,
@@ -141,14 +148,18 @@ struct DateBounds {
 impl DateBounds {
     fn new(now: i64) -> Option<DateBounds> {
         let today = Local.timestamp_millis_opt(now).earliest()?;
+        let date = today.date_naive();
         let (year, month, day) = (today.year(), today.month(), today.day());
         let start = local_midnight(year, month, day)?;
         // Monday starts the week; `num_days_from_sunday` is JavaScript's getDay().
-        let week_start = start - ((i64::from(today.weekday().num_days_from_sunday()) + 6) % 7) * DAY;
+        let monday = date.checked_sub_days(Days::new(u64::from((today.weekday().num_days_from_sunday() + 6) % 7)))?;
         let (last_year, last) = if month == 1 { (year - 1, 12) } else { (year, month - 1) };
         Some(DateBounds {
             start,
-            week_start,
+            tomorrow: midnight_of(date.succ_opt()?)?,
+            yesterday: midnight_of(date.pred_opt()?)?,
+            week_start: midnight_of(monday)?,
+            last_week_start: midnight_of(monday.checked_sub_days(Days::new(7))?)?,
             month_start: local_midnight(year, month, 1)?,
             last_month: local_midnight(last_year, last, 1)?,
             year_start: local_midnight(year, 1, 1)?,
@@ -157,19 +168,19 @@ impl DateBounds {
     }
 
     fn group(&self, t: i64) -> Group {
-        if t >= self.start + DAY {
+        if t >= self.tomorrow {
             return group(0, crate::english!("Later"));
         }
         if t >= self.start {
             return group(1, crate::english!("Today"));
         }
-        if t >= self.start - DAY {
+        if t >= self.yesterday {
             return group(2, crate::english!("Yesterday"));
         }
         if t >= self.week_start {
             return group(3, crate::english!("Earlier this week"));
         }
-        if t >= self.week_start - 7 * DAY {
+        if t >= self.last_week_start {
             return group(4, crate::english!("Last week"));
         }
         if t >= self.month_start {
@@ -608,6 +619,7 @@ mod tests {
     use crate::entries::{RawEntry, with_details};
 
     const HOUR: i64 = 3_600_000;
+    const DAY: i64 = 86_400_000;
 
     /// A file (or a folder, with a trailing `/`) with a modified time.
     fn entry(name: &str, modified: i64) -> FileEntry {
@@ -644,6 +656,80 @@ mod tests {
 
     fn label(e: &FileEntry, by: GroupBy) -> String {
         group_of(e, by, now(), None).label.into_owned()
+    }
+
+    /// The first local day in the years scanned whose length in ms satisfies `want`, as its first moment and
+    /// the first moment of the next day. None when this PC's zone has no such day (a zone without daylight
+    /// saving has only 24-hour days).
+    fn a_day_where(want: impl Fn(NaiveDate, i64) -> bool) -> Option<(i64, i64)> {
+        for year in 2000..=2030 {
+            for month in 1..=12 {
+                for day in 1..=28 {
+                    let Some(date) = NaiveDate::from_ymd_opt(year, month, day) else {
+                        continue;
+                    };
+                    let (Some(start), Some(next)) = (midnight_of(date), date.succ_opt().and_then(midnight_of)) else {
+                        continue;
+                    };
+                    if want(date, next - start) {
+                        return Some((start, next));
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn date_groups_end_today_at_the_next_midnight() {
+        let Some((start, next)) = a_day_where(|_, length| length != DAY) else {
+            return;
+        };
+        let bounds = DateBounds::new(start + HOUR).expect("a local date");
+        let hours = (next - start) / HOUR;
+        // Half an hour before the next midnight is still today, though on a 25-hour day it is over 24 hours
+        // after this one began.
+        let late = next - 1_800_000;
+        assert_eq!(bounds.group(late).label.as_ref(), "Today", "late on a {hours}-hour day");
+        // Half an hour after it is not today, though on a 23-hour day it is under 24 hours after this one began.
+        let early = next + 1_800_000;
+        assert_ne!(
+            bounds.group(early).label.as_ref(),
+            "Today",
+            "early after a {hours}-hour day"
+        );
+    }
+
+    #[test]
+    fn the_week_starts_at_mondays_midnight_across_a_spring_forward() {
+        // A spring-forward day with two days of its week on either side: counting the days back from
+        // tomorrow as 24 hours each lands an hour before Monday's midnight, and Monday is too far back to
+        // be yesterday.
+        let midweek = |date: NaiveDate, length: i64| {
+            length < DAY
+                && matches!(
+                    date.weekday(),
+                    chrono::Weekday::Tue
+                        | chrono::Weekday::Wed
+                        | chrono::Weekday::Thu
+                        | chrono::Weekday::Fri
+                        | chrono::Weekday::Sat
+                )
+        };
+        let Some((_, next)) = a_day_where(midweek) else {
+            return;
+        };
+        let now = next + 12 * HOUR;
+        let bounds = DateBounds::new(now).expect("a local date");
+        let today = Local.timestamp_millis_opt(now).earliest().expect("a local date");
+        let monday = today
+            .date_naive()
+            .checked_sub_days(Days::new(u64::from((today.weekday().num_days_from_sunday() + 6) % 7)))
+            .expect("a date");
+        let midnight = midnight_of(monday).expect("Monday has a midnight");
+        // Half an hour before Monday is in the week before, though on a spring-forward week it is under
+        // seven 24-hour days before today.
+        assert_eq!(bounds.group(midnight - 1_800_000).label.as_ref(), "Last week");
     }
 
     #[test]
