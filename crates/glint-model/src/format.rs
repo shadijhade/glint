@@ -253,6 +253,10 @@ fn empty_text() -> Arc<str> {
 fn cached_date(ms: i64, now: i64, locale: Option<&str>, language: Language) -> Arc<str> {
     with_cache(|cache| {
         let today = today_start_cached(cache, now);
+        // A named locale's text is not the user locale's, so it is not kept in this cache (nor served from it).
+        if locale.is_some() {
+            return format_date_with_today_cached(cache, ms, today, locale, language).into();
+        }
         // The label has no seconds, so every moment of a minute reads the same. A folder of files written
         // milliseconds apart, such as a camera burst or build output, makes one label per minute, not one per file.
         // Midnight, where "Today" turns into "Yesterday", is always on a minute.

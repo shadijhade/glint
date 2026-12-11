@@ -235,6 +235,14 @@ fn the_full_date_of_a_named_locale_is_not_taken_from_the_cache() {
 }
 
 #[test]
+fn the_short_date_of_a_named_locale_is_not_taken_from_the_cache() {
+    let ms = local_ms(2026, 1, 2, 9, 5);
+    let us = format_date_in(ms, None, Some("en-US"), Language::En);
+    let de = format_date_in(ms, None, Some("de-DE"), Language::En);
+    assert_ne!(us, de, "a named locale is not served another locale's text");
+}
+
+#[test]
 fn a_now_outside_the_calendar_does_not_overflow_its_day() {
     let ms = local_ms(2026, 10, 14, 12, 0);
     for now in [i64::MIN, i64::MAX] {
