@@ -6,6 +6,7 @@
 
 use super::cab::{self, Cabinet};
 use super::codec::Fused;
+use super::extract;
 use super::read::ItemIndex;
 use super::stream;
 use super::tree::{Item, UNREADABLE};
@@ -182,6 +183,22 @@ fn join(folder: &str, name: &str) -> String {
     }
 }
 
+/// `folder` joined with a path from a package's tables. Every part of it must be a plain name, because a
+/// crafted Directory, File or Media table could say `..`, a root, or a name Windows trims back to `..`,
+/// and read any file the user can read.
+///
+/// # Errors
+///
+/// When a part of `path` isn't a plain name, so the path would leave `folder`.
+fn beside(folder: &Path, path: &str) -> Result<PathBuf, Failure> {
+    let parts: Vec<&str> = path.split(['\\', '/']).collect();
+    let plain = parts.iter().all(|part| !part.is_empty() && !part.ends_with(['.', ' ']));
+    if !plain {
+        return Err(Failure::Unreadable(Unreadable::LeadsOutside));
+    }
+    extract::inside(folder, &parts).map_err(|_| Failure::Unreadable(Unreadable::LeadsOutside))
+}
+
 /// Refuses a patch or a transform: they hold changes to a package, not its files.
 ///
 /// # Errors
@@ -283,11 +300,10 @@ fn read_cabinets(
                 })
                 .and_then(|mut s| Ok((Origin::Stream(stream.to_string()), cab::read(&mut s, max_entries)?)))
         } else {
-            let at = folder.join(&name);
-            match File::open(&at) {
+            beside(folder, &name).and_then(|at| match File::open(&at) {
                 Ok(f) => cab::read(&mut BufReader::new(f), max_entries).map(|c| (Origin::File(at), c)),
                 Err(_) => Err(Failure::Unreadable(Unreadable::CabinetNotBeside(name.clone()))),
-            }
+            })
         };
         let entry = read.map(|(origin, cabinet)| {
             let names = cabinet
@@ -350,7 +366,10 @@ impl Layout<'_> {
                 let source_dir = path_of(entry.dir, self.dirs, false, |d| d.source.as_ref());
                 let source_name = pick(entry.file_name, self.short_source).unwrap_or_else(|| entry.long.to_string());
                 let shown = join(&source_dir, &source_name);
-                let at = self.folder.join(&shown);
+                let at = match beside(self.folder, &shown) {
+                    Ok(at) => at,
+                    Err(e) => return Place::Missing(e),
+                };
                 match at.metadata() {
                     Ok(meta) if meta.is_file() && meta.len() == entry.size => Place::Loose(at),
                     Ok(meta) if meta.is_file() => {

@@ -1466,6 +1466,61 @@ fn reads_a_packages_uncompressed_files_from_next_to_it() {
     );
 }
 
+#[test]
+fn a_packages_loose_source_file_stays_inside_its_folder() {
+    // A crafted Directory table says the source is the parent folder, so the file beside the
+    // package must not be read, however harmless the cleaned name in the listing looks.
+    let dir = scratch("msi-escape-loose");
+    let pkg = dir.join("pkg");
+    fs::create_dir_all(&pkg).unwrap();
+    let outside = b"outside the package folder";
+    fs::write(dir.join("secret.txt"), outside).unwrap();
+    let dirs = [("TARGETDIR", None, "SourceDir"), ("OUT", Some("TARGETDIR"), "..")];
+    let files = [("secret", "OUT", "secret.txt", &outside[..])];
+    write_msi(
+        &pkg.join("setup.msi"),
+        &TestMsi {
+            dirs: &dirs,
+            files: &files,
+            cabinet: None,
+            kind: ::msi::PackageType::Installer,
+            word_count: 0,
+        },
+    );
+    let m = text(&pkg.join("setup.msi"));
+    assert_eq!(names(&listing(&m)), ["secret.txt"]);
+    let error = copy(&format!("{m}\\secret.txt"), Purpose::Preview).unwrap_err();
+    assert!(
+        matches!(&error, Failure::Unreadable(Unreadable::LeadsOutside)),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_packages_cabinet_stays_inside_its_folder() {
+    // A Media table naming the cabinet one folder up must not open it.
+    let dir = scratch("msi-escape-cabinet");
+    let pkg = dir.join("pkg");
+    fs::create_dir_all(&pkg).unwrap();
+    write_msi(
+        &pkg.join("setup.msi"),
+        &TestMsi {
+            cabinet: Some("..\\app.cab"),
+            ..msi_spec(None)
+        },
+    );
+    assert!(dir.join("app.cab").is_file(), "the cabinet is one folder up");
+    let m = text(&pkg.join("setup.msi"));
+    let listed = listing(&format!("{m}\\Windows\\System32"));
+    assert_eq!(names(&listed), ["helper.dll"]);
+    assert!(listed.items.iter().all(|i| i.3 & UNREADABLE != 0), "{listed:?}");
+    let error = copy(&format!("{m}\\Windows\\System32\\helper.dll"), Purpose::Preview).unwrap_err();
+    assert!(
+        matches!(&error, Failure::Unreadable(Unreadable::LeadsOutside)),
+        "{error}"
+    );
+}
+
 /// What Glint doesn't read is said as the sentences said it before their reasons were typed.
 #[test]
 fn what_glint_doesnt_read_is_said_in_a_sentence() {
