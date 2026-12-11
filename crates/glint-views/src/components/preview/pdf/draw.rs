@@ -1,7 +1,7 @@
 //! Drawing the PDF preview: the pages in view, the toolbar, and what shows instead of a document.
 
 use super::layout::Layout;
-use super::{PAGE_INK, PAGE_WHITE, PdfView, State, Texts, Then};
+use super::{PAGE_INK, PAGE_WHITE, PdfView, State, Texts};
 use crate::components::preview::states::{big_icon, centered, sentence};
 use crate::kit::prelude::*;
 use crate::{actions, t, theme};
@@ -310,7 +310,7 @@ impl PdfView {
         .on_click(cx.listener(|this, _, window, cx| this.toggle_find(window, cx)));
         let copy = tool_button(
             "pdf-copy-text",
-            if matches!(self.texts, Texts::Reading) && self.then == Some(Then::Copy) {
+            if matches!(self.texts, Texts::Reading) && self.then.copy.is_some() {
                 IconName::LoaderCircle
             } else {
                 IconName::Copy

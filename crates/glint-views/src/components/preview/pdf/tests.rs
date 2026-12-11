@@ -771,6 +771,72 @@ fn copy_text_and_find_use_the_pages_text_and_say_when_there_is_none(cx: &mut Tes
     );
 }
 
+/// The text on the clipboard.
+fn clipboard_text(visual: &mut VisualTestContext) -> Option<String> {
+    visual.read_from_clipboard().and_then(|item| item.text())
+}
+
+#[gpui_kit::test]
+fn copy_text_copies_the_page_in_view_when_it_was_pressed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let pages = ["Quarterly report alpha", "", "beta ALPHA gamma"];
+    let (view, mut visual) = open_named(cx, "report.pdf", 1000, Fake::letter(3), texts(&pages));
+    ready(&view, &mut visual);
+    // Copy is pressed on page 1, and the person goes on to page 3 while the text is read.
+    visual.update(|window, cx| {
+        view.update(cx, |v, cx| {
+            v.copy_text(window, cx);
+            v.go_to_page(3, cx);
+        });
+    });
+    until(&mut visual, "the text is read", |cx| {
+        view.read_with(cx, |v, _| matches!(v.texts, Texts::Ready(_)))
+    });
+    assert_eq!(view.read_with(&visual, |v, _| v.current_page()), Some(3));
+    assert_eq!(clipboard_text(&mut visual).as_deref(), Some("Quarterly report alpha"));
+}
+
+#[gpui_kit::test]
+fn copy_and_find_asked_for_while_the_text_is_read_are_both_done(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let pages = ["Quarterly report alpha", "", "beta ALPHA gamma"];
+    for copy_first in [true, false] {
+        let (view, mut visual) = open_named(cx, "report.pdf", 1000, Fake::letter(3), texts(&pages));
+        ready(&view, &mut visual);
+        visual.write_to_clipboard(ClipboardItem::new_string("before".into()));
+        // The find box is opened and typed in, and Copy pressed, before the text is read.
+        visual.update(|window, cx| {
+            view.update(cx, |v, cx| {
+                if copy_first {
+                    v.copy_text(window, cx);
+                }
+                v.toggle_find(window, cx);
+                let find = v.find.clone();
+                find.update(cx, |input, cx| input.set_value("alpha", window, cx));
+                if !copy_first {
+                    v.copy_text(window, cx);
+                }
+            });
+        });
+        until(&mut visual, "the text is read", |cx| {
+            view.read_with(cx, |v, _| matches!(v.texts, Texts::Ready(_)))
+        });
+        frames(&mut visual);
+        assert_eq!(
+            clipboard_text(&mut visual).as_deref(),
+            Some("Quarterly report alpha"),
+            "copy first: {copy_first}"
+        );
+        assert_eq!(
+            view.read_with(&visual, |v, _| v.found_on()),
+            [1, 3],
+            "copy first: {copy_first}"
+        );
+    }
+}
+
 #[gpui_kit::test]
 fn text_that_cannot_be_read_is_said(cx: &mut TestAppContext) {
     let _guard = testing::lock();

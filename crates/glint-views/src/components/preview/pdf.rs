@@ -162,11 +162,13 @@ enum Texts {
     Failed(glint_core::doctext::WorkerError),
 }
 
-/// What to do once the text is read.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Then {
-    Copy,
-    Find,
+/// What was asked of the pages' text while it is read, all of it done once it is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Then {
+    /// Copy the text of this page (1 is the first), the one in view when Copy was pressed.
+    copy: Option<usize>,
+    /// Look for the find box's words.
+    find: bool,
 }
 
 /// How the person asked for the zoom.
@@ -205,7 +207,7 @@ pub struct PdfView {
     password_busy: bool,
     drag: Option<(Point<Pixels>, (f32, f32))>,
     texts: Texts,
-    then: Option<Then>,
+    then: Then,
     finding: bool,
     find: Entity<InputState>,
     matches: Vec<usize>,
@@ -282,7 +284,7 @@ impl PdfView {
             password_busy: false,
             drag: None,
             texts: Texts::Unread,
-            then: None,
+            then: Then::default(),
             finding: false,
             find,
             matches: Vec::new(),
@@ -780,9 +782,8 @@ impl PdfView {
         self.open(Some(typed), window, cx);
     }
 
-    /// Reads the pages' text in the background, then does `then`.
-    fn read_text(&mut self, then: Then, window: &mut Window, cx: &mut Context<Self>) {
-        self.then = Some(then);
+    /// Reads the pages' text in the background, unless it is read or being read, and then does what `then` asks.
+    fn read_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match &self.texts {
             Texts::Ready(_) => return self.text_ready(window, cx),
             Texts::Reading => return,
@@ -808,46 +809,57 @@ impl PdfView {
     }
 
     fn text_ready(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let then = self.then.take();
-        match (&self.texts, then) {
-            (Texts::Failed(error), Some(_)) => {
-                let note = Notification::error(error.to_string()).title(t!("Couldn't read the text"));
-                window.push_notification(note, cx);
-            }
-            (Texts::Ready(pages), Some(Then::Copy)) => {
-                let page = self.current_page().unwrap_or(1);
-                let text = pages.get(page - 1).map(|s| s.trim().to_string()).unwrap_or_default();
-                if text.is_empty() {
-                    window.push_notification(
-                        Notification::info(t!("No text on this page: it may be a scan, which is only a picture")),
-                        cx,
-                    );
-                } else {
-                    let notice = match clipboard::copy_text(cx, text) {
-                        Ok(()) => Notification::success(t!("Copied the text of page {n}", n = page)),
-                        Err(clipboard::NotCopied) => {
-                            clipboard::not_copied(t!("Couldn't copy the text of page {n}", n = page))
-                        }
-                    };
-                    window.push_notification(notice, cx);
+        let then = std::mem::take(&mut self.then);
+        let pages = match &self.texts {
+            Texts::Ready(pages) => pages.clone(),
+            Texts::Failed(error) => {
+                if then != Then::default() {
+                    let note = Notification::error(error.to_string()).title(t!("Couldn't read the text"));
+                    window.push_notification(note, cx);
                 }
+                return;
             }
-            (Texts::Ready(_), Some(Then::Find)) => self.search(cx),
-            _ => {}
+            Texts::Unread | Texts::Reading => return,
+        };
+        if let Some(page) = then.copy {
+            Self::copy_page(&pages, page, window, cx);
+        }
+        if then.find {
+            self.search(cx);
         }
     }
 
-    /// Copy text: the text of the page in the middle of the box.
+    /// Puts the text of `page` (1 is the first) on the clipboard, and says how that went.
+    fn copy_page(pages: &[String], page: usize, window: &mut Window, cx: &mut App) {
+        let text = page
+            .checked_sub(1)
+            .and_then(|index| pages.get(index))
+            .map(|text| text.trim().to_string())
+            .unwrap_or_default();
+        let notice = if text.is_empty() {
+            Notification::info(t!("No text on this page: it may be a scan, which is only a picture"))
+        } else {
+            match clipboard::copy_text(cx, text) {
+                Ok(()) => Notification::success(t!("Copied the text of page {n}", n = page)),
+                Err(clipboard::NotCopied) => clipboard::not_copied(t!("Couldn't copy the text of page {n}", n = page)),
+            }
+        };
+        window.push_notification(notice, cx);
+    }
+
+    /// Copy text: the text of the page in the middle of the box when it is pressed.
     pub fn copy_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.layout.is_some() {
-            self.read_text(Then::Copy, window, cx);
+        if let Some(page) = self.current_page() {
+            self.then.copy = Some(page);
+            self.read_text(window, cx);
         }
     }
 
     fn toggle_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.finding = !self.finding;
         if self.finding {
-            self.read_text(Then::Find, window, cx);
+            self.then.find = true;
+            self.read_text(window, cx);
             self.find.update(cx, |input, cx| input.focus(window, cx));
         } else {
             window.focus(&self.focus, cx);
@@ -873,7 +885,8 @@ impl PdfView {
     /// Goes to the next (or previous) page that has the words, after the page in view, round to the first.
     fn find_step(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
         if matches!(self.texts, Texts::Unread | Texts::Failed(_)) {
-            return self.read_text(Then::Find, window, cx);
+            self.then.find = true;
+            return self.read_text(window, cx);
         }
         self.search(cx);
         let here = self.current_page().unwrap_or(1) - 1;
