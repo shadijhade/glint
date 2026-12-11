@@ -563,6 +563,12 @@ fn workbook_preview(path: &Path, ext: &str, sheet: Option<usize>) -> Result<Shee
     })
 }
 
+/// The sheet's number of its first row kept (1-based), and of its first row of data when a header is above it.
+/// The start comes from the file's dimension, so it saturates rather than wraps.
+fn first_row(start: u32, header: bool) -> u32 {
+    start.saturating_add(1).saturating_add(u32::from(header))
+}
+
 /// Every sheet one can see, whole (up to `limit` rows each), for SQL.
 ///
 /// # Errors
@@ -573,13 +579,13 @@ pub(crate) fn load_workbook(path: &Path, limit: usize) -> Result<Vec<Loaded>, Er
     let mut tables = Vec::new();
     for name in book.sheets() {
         let (grid, _, _) = book.grid(&name, limit)?;
-        let top = grid.start.0 + 1;
+        let start = grid.start.0;
         let (columns, rows, header) = grid.split();
         tables.push(Loaded {
             name,
             columns,
             rows,
-            first: top + u32::from(header),
+            first: first_row(start, header),
             header,
         });
     }
@@ -703,6 +709,15 @@ mod tests {
         );
         assert_eq!(table.rows, [["1", ""], ["", "TRUE"]]);
         assert!(table.truncated);
+    }
+
+    /// A crafted dimension that starts at the last row must not overflow the row label.
+    #[test]
+    fn a_dimension_at_the_last_row_does_not_overflow() {
+        assert_eq!(first_row(u32::MAX, false), u32::MAX);
+        assert_eq!(first_row(u32::MAX, true), u32::MAX);
+        assert_eq!(first_row(0, false), 1);
+        assert_eq!(first_row(4, true), 6);
     }
 
     #[test]
