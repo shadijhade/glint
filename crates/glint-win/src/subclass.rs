@@ -77,9 +77,9 @@ impl Message {
         let mut text = Vec::new();
         let mut at = self.lparam.cast_unsigned();
         while text.len() < LONGEST_AREA {
-            let take = readable_units(at)?.min(LONGEST_AREA - text.len());
+            let take = readable_step(at, LONGEST_AREA - text.len())?;
             for index in 0..take {
-                // SAFETY: `readable_units` found the `take` units from `at` in this process's committed, readable,
+                // SAFETY: `readable_step` found the `take` units from `at` in this process's committed, readable,
                 // non-guard memory. Another thread of this process could free them in between, which no check can
                 // rule out, but the read stays inside the range that was found, and a unit is read with no
                 // alignment requirement.
@@ -93,6 +93,15 @@ impl Message {
             at += take * size_of::<u16>();
         }
         None
+    }
+}
+
+/// How many UTF-16 units to read at `at`, at most `room`. `None` when there is nothing to read: a region's last byte
+/// leaves no whole unit, and a step of zero would ask again at the same address forever.
+fn readable_step(at: usize, room: usize) -> Option<usize> {
+    match readable_units(at)? {
+        0 => None,
+        units => Some(units.min(room)),
     }
 }
 
@@ -339,6 +348,47 @@ mod tests {
             id: WM_SETTINGCHANGE,
             wparam: 0,
             lparam: 1,
+        };
+        assert_eq!(change.setting_area(), None);
+    }
+
+    /// The end of the readable region holding `at`, from the system's memory map.
+    fn region_end(at: usize) -> usize {
+        let mut info = MEMORY_BASIC_INFORMATION::default();
+        // SAFETY: `info` is a local of the size passed, which the call fills.
+        let written = unsafe {
+            VirtualQuery(
+                Some(std::ptr::with_exposed_provenance(at)),
+                &raw mut info,
+                size_of::<MEMORY_BASIC_INFORMATION>(),
+            )
+        };
+        assert_ne!(written, 0, "a local is in memory");
+        (info.BaseAddress as usize)
+            .checked_add(info.RegionSize)
+            .expect("a region inside the address space")
+    }
+
+    /// A region's last byte leaves no whole unit: that is no answer, not a step of zero that asks again at the same
+    /// address forever.
+    #[test]
+    fn a_region_with_no_whole_unit_left_is_not_read() {
+        let area = [0u16; 8];
+        let last = region_end(area.as_ptr().expose_provenance()) - 1;
+        assert_eq!(readable_step(last, LONGEST_AREA), None);
+        assert_eq!(readable_step(last - 1, LONGEST_AREA), Some(1), "the unit before it");
+        assert_eq!(readable_step(last - 3, 1), Some(1), "the room caps the step");
+    }
+
+    /// A crafted `WM_SETTINGCHANGE` whose LPARAM is a readable region's last byte gives nothing rather than spin.
+    #[test]
+    fn a_setting_area_at_a_regions_last_byte_is_not_read() {
+        let area = [0u16; 8];
+        let last = region_end(area.as_ptr().expose_provenance()) - 1;
+        let change = Message {
+            id: WM_SETTINGCHANGE,
+            wparam: 0,
+            lparam: last.cast_signed(),
         };
         assert_eq!(change.setting_area(), None);
     }
