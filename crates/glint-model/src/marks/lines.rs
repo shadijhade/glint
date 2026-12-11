@@ -37,6 +37,19 @@ pub struct Line {
     pub rest: serde_json::Map<String, Value>,
 }
 
+impl Line {
+    /// The key of the item the line names, which the readers give it. Of two lines with one key, the later stands.
+    #[must_use]
+    pub fn key(&self) -> String {
+        key_of(&self.name)
+    }
+}
+
+/// The key of the item named `name`: the name in lower case.
+fn key_of(name: &str) -> String {
+    name.to_lowercase()
+}
+
 /// Why the ledger keeps an item's marks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Why {
@@ -135,7 +148,7 @@ fn parse_line(s: &str, kind: Kind) -> Result<(String, Option<Line>), ()> {
     let marks = Marks { label, tags, comment };
     let kept = !marks.is_empty() || !o.is_empty();
     Ok((
-        name.to_lowercase(),
+        key_of(&name),
         kept.then_some(Line {
             name,
             marks,
@@ -146,13 +159,19 @@ fn parse_line(s: &str, kind: Kind) -> Result<(String, Option<Line>), ()> {
     ))
 }
 
-/// The text up to the byte cap, cut at a line end, and how many lines that cost (one, when something was cut).
-fn capped(text: &str, max: usize) -> (&str, usize) {
-    if text.len() <= max {
-        return (text, 0);
+/// Where a text longer than the cap `max` is cut: after the last line end within its first `max` bytes, so the line
+/// that runs past the cap is left out whole. None when the text is within the cap.
+fn cut_end(bytes: &[u8], max: usize) -> Option<usize> {
+    let within = bytes.get(..max).filter(|_| bytes.len() > max)?;
+    Some(within.iter().rposition(|b| *b == b'\n').map_or(0, |at| at + 1))
+}
+
+/// The text up to the byte cap ([`cut_end`]), and whether it was cut.
+fn capped(text: &str, max: usize) -> (&str, bool) {
+    match cut_end(text.as_bytes(), max) {
+        Some(end) => (text.cut(..end), true),
+        None => (text, false),
     }
-    let cut = text.as_bytes()[..=max].iter().rposition(|b| *b == b'\n').unwrap_or(0);
-    (text.cut(..cut), 1)
 }
 
 /// The lines of a text that aren't empty, without their line ends.
@@ -206,9 +225,9 @@ pub fn read_beside(text: &str) -> Beside {
     Beside {
         version: version.unwrap_or(0),
         lines,
-        refused: cut + unread.len() + past_lines,
+        refused: usize::from(cut) + unread.len() + past_lines,
         unread: unread.into_iter().map(str::to_owned).collect(),
-        past_caps: cut > 0 || past_lines > 0,
+        past_caps: cut || past_lines > 0,
     }
 }
 
@@ -279,15 +298,42 @@ pub fn write_beside(b: &Beside) -> String {
     text
 }
 
-/// The ledger's text, read as far as it can be.
-#[must_use]
-pub fn read_ledger(text: &str) -> Vec<Line> {
-    let (text, _) = capped(text, LEDGER_MAX_BYTES);
-    let mut it = nonempty(text).peekable();
+/// A ledger's text as read: its lines, and whether the text goes past what is read of it.
+#[must_use = "a text cut short holds lines that weren't read, so its file is to be neither written over nor removed"]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LedgerRead {
+    /// The whole text was read.
+    Whole(Vec<Line>),
+    /// The text is longer than the cap, and only its lines that end within the cap were read.
+    Cut {
+        /// The lines read.
+        lines: Vec<Line>,
+        /// How many bytes of the text were read, up to and with the line end of the last line read.
+        read: usize,
+    },
+}
+
+/// A ledger's text, read as far as its first `max` bytes go, or `LEDGER_MAX_BYTES` when that is less. Bytes that
+/// aren't UTF-8 read as U+FFFD.
+pub fn read_ledger(bytes: &[u8], max: usize) -> LedgerRead {
+    let end = cut_end(bytes, max.min(LEDGER_MAX_BYTES));
+    let head = String::from_utf8_lossy(end.and_then(|end| bytes.get(..end)).unwrap_or(bytes));
+    let mut it = nonempty(&head).peekable();
     if it.peek().is_some_and(|l| version_in(l, "glint-ledger").is_some()) {
         it.next();
     }
-    read_items(it, Kind::Ledger, &mut Vec::new())
+    let lines = read_items(it, Kind::Ledger, &mut Vec::new());
+    match end {
+        Some(read) => LedgerRead::Cut { lines, read },
+        None => LedgerRead::Whole(lines),
+    }
+}
+
+/// The key of the item a line of a ledger's text names ([`Line::key`]), whether or not the line holds marks. None
+/// when the line names no item.
+#[must_use]
+pub fn ledger_key(line: &str) -> Option<String> {
+    parse_line(line, Kind::Ledger).ok().map(|(key, _)| key)
 }
 
 /// The ledger's text: one line per item, by path.
@@ -396,6 +442,14 @@ mod tests {
 
     fn names(lines: &[Line]) -> Vec<&str> {
         lines.iter().map(|l| l.name.as_str()).collect()
+    }
+
+    /// A ledger's text read whole.
+    fn whole(text: &str) -> Vec<Line> {
+        match read_ledger(text.as_bytes(), LEDGER_MAX_BYTES) {
+            LedgerRead::Whole(lines) => lines,
+            LedgerRead::Cut { read, .. } => panic!("cut after {read} bytes"),
+        }
     }
 
     #[test]
@@ -524,7 +578,7 @@ mod tests {
             let b = read_beside(t);
             assert!(b.lines.is_empty(), "{t:?}");
             assert_eq!(b.refused, usize::from(!t.is_empty()), "{t:?}");
-            assert_eq!(read_ledger(t), []);
+            assert_eq!(whole(t), []);
         }
     }
 
@@ -553,7 +607,7 @@ mod tests {
     #[test]
     fn the_ledger_keeps_why_and_its_own_key() {
         let text = "{\"glint-ledger\":1}\n{\"path\":\"C:\\\\a\",\"label\":\"x\",\"why\":\"away\"}\n{\"path\":\"C:\\\\b\",\"label\":\"x\",\"why\":\"shut\"}\n{\"path\":\"C:\\\\c\",\"label\":\"x\",\"why\":\"other\"}\n{\"name\":\"d\",\"label\":\"x\"}\n{\"path\":\"C:\\\\E\",\"label\":\"old\"}\n{\"path\":\"c:\\\\e\",\"label\":\"new\"}\n";
-        let ls = read_ledger(text);
+        let ls = whole(text);
         assert_eq!(names(&ls), ["C:\\a", "C:\\b", "C:\\c", "c:\\e"]);
         assert_eq!(
             (ls[0].why, ls[1].why, ls[2].why),
@@ -562,8 +616,64 @@ mod tests {
         assert_eq!(ls[3].marks.label.as_deref(), Some("new"));
         let out = write_ledger(&ls);
         assert!(out.starts_with("{\"glint-ledger\":1}\n"));
-        assert_eq!(read_ledger(&out), ls);
+        assert_eq!(whole(&out), ls);
         assert_eq!(write_ledger(&[]), "");
+    }
+
+    /// A ledger's text past the cap says so, with the lines that end within the cap and how many bytes they take. The
+    /// cut was dropped, so a caller couldn't tell a part of the text from the whole of it.
+    #[test]
+    fn a_ledger_past_the_cap_says_how_much_of_it_was_read() {
+        let lines = [line("C:\\a", "x"), line("C:\\b", "y"), line("C:\\c", "z")];
+        let text = write_ledger(&lines);
+        let bytes = text.as_bytes();
+        // Where each line ends, the header's first.
+        let ends: Vec<usize> = text.match_indices('\n').map(|(at, _)| at + 1).collect();
+        let cut = |n: usize, read: usize| LedgerRead::Cut {
+            lines: lines[..n].to_vec(),
+            read,
+        };
+        // The cap ends in the middle of the third item's line.
+        assert_eq!(read_ledger(bytes, ends[3] - 2), cut(2, ends[2]));
+        // The second item's line end is the last byte within the cap, and one byte less leaves the line out.
+        assert_eq!(read_ledger(bytes, ends[2]), cut(2, ends[2]));
+        assert_eq!(read_ledger(bytes, ends[2] - 1), cut(1, ends[1]));
+        assert_eq!(read_ledger(bytes, text.len() - 1), cut(2, ends[2]));
+        assert_eq!(read_ledger(bytes, text.len()), LedgerRead::Whole(lines.to_vec()));
+        assert_eq!(read_ledger(bytes, usize::MAX), LedgerRead::Whole(lines.to_vec()));
+        // No line ends within the cap, so nothing is read.
+        assert_eq!(read_ledger(bytes, 5), cut(0, 0));
+        // What was read is counted in the text's bytes, which a byte that isn't UTF-8 doesn't change.
+        let first = b"{\"path\":\"C:\\\\a\",\"label\":\"\xFF\"}\n";
+        let damaged = [first.as_slice(), b"{\"path\":\"C:\\\\b\",\"label\":\"y\"}\n"].concat();
+        assert_eq!(
+            read_ledger(&damaged, damaged.len() - 1),
+            LedgerRead::Cut {
+                lines: vec![line("C:\\a", "\u{FFFD}")],
+                read: first.len(),
+            }
+        );
+    }
+
+    #[test]
+    fn a_ledger_lines_key_is_its_items_whether_or_not_it_holds_marks() {
+        assert_eq!(
+            ledger_key("{\"path\":\"C:\\\\Docs\\\\A.txt\",\"label\":\"x\"}").as_deref(),
+            Some("c:\\docs\\a.txt")
+        );
+        assert_eq!(
+            ledger_key("{\"path\":\"C:\\\\Docs\\\\A.txt\"}"),
+            Some(line("c:\\DOCS\\a.TXT", "x").key())
+        );
+        for not_an_item in [
+            "",
+            "{\"glint-import\":1}",
+            "{\"name\":\"a.txt\"}",
+            "{\"path\":\"\"}",
+            "{\"path\":",
+        ] {
+            assert_eq!(ledger_key(not_an_item), None, "{not_an_item:?}");
+        }
     }
 
     #[test]

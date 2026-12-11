@@ -6,7 +6,7 @@ use crate::said;
 use glint_model::cut::Cut;
 use glint_model::english;
 use glint_model::marks::lines::LEDGER_MAX_BYTES;
-use glint_model::marks::{Line, Marks, Why, read_ledger, write_ledger};
+use glint_model::marks::{LedgerRead, Line, Marks, Why, read_ledger, write_ledger};
 use glint_model::paths::path_key;
 use std::collections::HashMap;
 use std::io::Read;
@@ -101,17 +101,11 @@ fn read_file(path: &Path, was_there: bool, max: usize) -> std::io::Result<FileRe
     let stamp = f.metadata().ok().as_ref().and_then(stamp);
     let mut bytes = Vec::new();
     f.take((max as u64).saturating_add(1)).read_to_end(&mut bytes)?;
-    let cut = bytes.len() > max;
-    if cut {
-        // Up to the last line end within `max`: the line it cuts is left out.
-        let end = bytes.iter().rposition(|b| *b == b'\n').unwrap_or(0);
-        bytes.truncate(end);
-    }
-    Ok(FileRead {
-        stamp,
-        lines: read_ledger(&String::from_utf8_lossy(&bytes)),
-        cut,
-    })
+    let (lines, cut) = match read_ledger(&bytes, max) {
+        LedgerRead::Whole(lines) => (lines, false),
+        LedgerRead::Cut { lines, .. } => (lines, true),
+    };
+    Ok(FileRead { stamp, lines, cut })
 }
 
 /// True while the shared ledger holds no line: readers then don't lock it at all.

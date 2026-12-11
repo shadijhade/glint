@@ -10,6 +10,8 @@
 //! item whose change then failed and left it as it was gets a line with only its path after its batch's writes: a
 //! journal is read as the ledger is, where an item's later line stands, so taking back leaves that item alone.
 
+mod journal;
+
 use super::import::{At, Became, ImportOptions, ImportPlan, ImportReport, LabelPlan, PlanError, Planned, Progress};
 use super::{World, read_known, real, work};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
@@ -18,8 +20,7 @@ use crate::said;
 use glint_model::english;
 use glint_model::format::now_ms;
 use glint_model::marks::{
-    Change, Label, Line, MAX_LABELS, Marks, Meet, NotMarked, Outcome, Why, label_of, meet, read_ledger, tidy,
-    write_ledger,
+    Change, Label, Line, MAX_LABELS, Marks, Meet, NotMarked, Outcome, Why, label_of, meet, tidy, write_ledger,
 };
 use glint_model::paths::{into_text, path_key};
 use serde::{Deserialize, Serialize};
@@ -32,7 +33,7 @@ use std::path::{Path, PathBuf};
 const BATCH: usize = 200;
 /// A journal is kept this long.
 const KEEP_DAYS: u64 = 30;
-/// More of a journal or of `xyplorer.json` is never read.
+/// More of `xyplorer.json` is never read.
 const MAX_READ: u64 = 64 << 20;
 
 /// Why an import couldn't be taken back.
@@ -46,7 +47,7 @@ pub enum TakeBackError {
     NotAJournal,
     /// The journal couldn't be read.
     #[error("{}", said(english!("The journal can't be read"), &[]))]
-    Unreadable,
+    Unreadable(#[source] std::io::Error),
     /// The blocking task panicked or ended without an answer.
     #[error(transparent)]
     Task(#[from] JoinError),
@@ -62,7 +63,8 @@ pub struct LastImport {
     /// When it ran, Unix ms.
     pub at: i64,
     /// How many items it changed that taking it back would put back: its journal's items, which leave out any whose
-    /// change failed and left it as it was, and keep any a failed write changed in part.
+    /// change failed and left it as it was, and keep any a failed write changed in part. Of a journal past what one
+    /// take back reads, the items of the part it reads.
     pub items: u64,
     /// Glint's labels as they were before it (None for a journal written before the labels were kept).
     pub labels: Option<Vec<Label>>,
@@ -732,6 +734,11 @@ fn import_in(
 
 /// The newest journal in `data`'s imports folder, as `last_import` answers.
 fn last_import_in(data: &Path) -> Option<LastImport> {
+    last_import_capped(data, journal::MAX)
+}
+
+/// [`last_import_in`], counting the items of the first `max` bytes of the journal.
+fn last_import_capped(data: &Path, max: usize) -> Option<LastImport> {
     let newest = std::fs::read_dir(data.join("imports"))
         .ok()?
         .flatten()
@@ -739,11 +746,11 @@ fn last_import_in(data: &Path) -> Option<LastImport> {
         .filter(|p| p.extension().is_some_and(|x| x == "jsonl"))
         .filter_map(|p| Some((p.file_stem()?.to_str()?.parse::<i64>().ok()?, p)))
         .max_by_key(|(ms, _)| *ms)?;
-    let text = read_capped(&newest.1).unwrap_or_default();
-    let head = text
-        .lines()
-        .find(|l| !l.trim().is_empty())
-        .and_then(|l| serde_json::from_str::<serde_json::Value>(l).ok());
+    // A journal that can't be read is still offered, and taking it back says why it can't be.
+    let part = journal::read(&newest.1, max).ok();
+    let head = part
+        .as_ref()
+        .and_then(|part| serde_json::from_str::<serde_json::Value>(part.head.as_deref()?).ok());
     let source = head
         .as_ref()
         .and_then(|h| h["source"].as_str())
@@ -760,7 +767,7 @@ fn last_import_in(data: &Path) -> Option<LastImport> {
         source,
         at,
         // What taking back reads: the first line is the journal's own, and an item's later line stands.
-        items: read_ledger(&text).len() as u64,
+        items: part.map_or(0, |part| part.lines.len() as u64),
         labels,
         made,
     })
@@ -773,7 +780,8 @@ pub fn last_import() -> Option<LastImport> {
 }
 
 /// Puts back what the import with this journal changed: each item's marks as they were before it. The journal is
-/// removed once every item is back, and otherwise keeps the lines of those that aren't, to try again.
+/// removed once every item is back, and otherwise keeps the lines of those that aren't, to try again. A journal past
+/// what one take back reads keeps the lines past that too, for the next take back.
 ///
 /// # Errors
 ///
@@ -791,6 +799,20 @@ pub async fn import_take_back(journal: String) -> Result<Vec<Outcome>, TakeBackE
 /// `TakeBackError::NoDataFolder` without a data folder, `NotAJournal` for any other file, and `Unreadable` when the
 /// journal can't be read.
 fn take_back_in(journal: &str, data: Option<&Path>, w: &World<'_>) -> Result<Vec<Outcome>, TakeBackError> {
+    take_back_capped(journal, data, journal::MAX, w)
+}
+
+/// [`take_back_in`] of the first `max` bytes of the journal.
+///
+/// # Errors
+///
+/// As [`take_back_in`].
+fn take_back_capped(
+    journal: &str,
+    data: Option<&Path>,
+    max: usize,
+    w: &World<'_>,
+) -> Result<Vec<Outcome>, TakeBackError> {
     let data = data.ok_or(TakeBackError::NoDataFolder)?;
     // A journal is only read from where Glint keeps them.
     let path = Path::new(journal);
@@ -801,11 +823,9 @@ fn take_back_in(journal: &str, data: Option<&Path>, w: &World<'_>) -> Result<Vec
     if !inside {
         return Err(TakeBackError::NotAJournal);
     }
-    let text = read_capped(path).ok_or(TakeBackError::Unreadable)?;
-    // The first line is the journal's own header, which a line reader leaves out; a line cut short is left out too.
-    let lines = read_ledger(&text);
+    let part = journal::read(path, max).map_err(TakeBackError::Unreadable)?;
     let outcomes = put_all(
-        lines
+        part.lines
             .iter()
             .map(|l| (l.name.clone(), Change::Put(l.marks.clone())))
             .collect(),
@@ -815,7 +835,7 @@ fn take_back_in(journal: &str, data: Option<&Path>, w: &World<'_>) -> Result<Vec
     // What wasn't put back keeps its line, and what the import gave it stays remembered.
     let mut back = HashSet::new();
     let mut left = Vec::new();
-    for (line, outcome) in lines.into_iter().zip(&outcomes) {
+    for (line, outcome) in part.lines.into_iter().zip(&outcomes) {
         if outcome.after.is_ok() {
             back.insert(path_key(&line.name));
         } else {
@@ -833,7 +853,7 @@ fn take_back_in(journal: &str, data: Option<&Path>, w: &World<'_>) -> Result<Vec
     }
     memory.sources.retain(|_, s| !s.path.is_empty());
     save(data, &memory);
-    if left.is_empty() {
+    if left.is_empty() && part.rest.is_none() {
         // A journal left behind would be offered for taking back again, over whatever changed since.
         if let Err(e) = std::fs::remove_file(path) {
             crate::crash::note(format_args!(
@@ -841,22 +861,13 @@ fn take_back_in(journal: &str, data: Option<&Path>, w: &World<'_>) -> Result<Vec
                 path.display()
             ));
         }
-    } else {
-        keep_only(path, &text, &left);
-    }
-    Ok(outcomes)
-}
-
-/// Writes the journal at `path`, whose text was `text`, again with only `left`'s lines after its header.
-fn keep_only(path: &Path, text: &str, left: &[Line]) {
-    let head = text.lines().next().unwrap_or_default();
-    let body = journal_text(left);
-    if let Err(e) = crate::write_whole(path, format!("{head}\n{body}").as_bytes()) {
+    } else if let Err(e) = journal::rewrite(path, part.head.as_deref(), &left, part.rest) {
         crate::crash::note(format_args!(
             "can't keep the lines not taken back in the import journal {}: {e}",
             path.display()
         ));
     }
+    Ok(outcomes)
 }
 
 /// The XYplorer file to follow if it changed since it was read (one `stat`), and the options to plan it again
@@ -1080,6 +1091,13 @@ mod tests {
         p.changed = super::super::xy_find::modified_ms(source);
         p.size = std::fs::metadata(source).unwrap().len();
         p
+    }
+
+    /// The items a take back of the journal at `path` reads.
+    fn journal_items(path: &Path) -> Vec<Line> {
+        journal::read(path, journal::MAX)
+            .map(|part| part.lines)
+            .unwrap_or_default()
     }
 
     fn lines_of(path: &Path) -> Vec<String> {
@@ -1363,9 +1381,11 @@ mod tests {
         // The homes ask `streams` about an item just before they write its marks.
         let probe = |path: &Path| {
             let name = path.to_string_lossy();
-            let journaled = std::fs::read_dir(&imports).into_iter().flatten().flatten().any(|e| {
-                std::fs::read_to_string(e.path()).is_ok_and(|t| read_ledger(&t).iter().any(|l| l.name == name))
-            });
+            let journaled = std::fs::read_dir(&imports)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .any(|e| journal_items(&e.path()).iter().any(|l| l.name == name));
             seen.lock().unwrap().push((name.into_owned(), journaled));
             false
         };
@@ -1502,7 +1522,7 @@ mod tests {
             report.items
         );
         let journal = report.journal.expect("a journal");
-        let lines = read_ledger(&std::fs::read_to_string(&journal).unwrap());
+        let lines = journal_items(Path::new(&journal));
         assert_eq!(lines.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), [a.as_str()]);
         take_back_in(&journal, Some(&r.data), &r.w()).unwrap();
         assert_eq!(r.read(&[&a, &b]), vec![Marks::default(), marked("Had")]);
@@ -1714,7 +1734,7 @@ mod tests {
         let errors: [&dyn std::fmt::Display; 5] = [
             &TakeBackError::NoDataFolder,
             &TakeBackError::NotAJournal,
-            &TakeBackError::Unreadable,
+            &TakeBackError::Unreadable(std::io::ErrorKind::NotFound.into()),
             &PlanError::TooBig,
             &PlanError::Unreadable(std::io::ErrorKind::NotFound.into()),
         ];
@@ -1722,6 +1742,92 @@ mod tests {
             let said = speaking(Language::Pseudo, || error.to_string());
             assert!(said.starts_with('['), "{said}");
         }
+    }
+
+    /// A journal past what one take back reads is never removed with lines it didn't read. Take back read its first
+    /// 64 MiB, put those items back and removed the journal, so the befores of the items after were lost.
+    #[test]
+    fn a_journal_past_what_is_read_keeps_its_unread_lines_for_the_next_take_back() {
+        let r = Rig::new("past-cap");
+        let (a, c) = (r.file("a.txt"), r.file("c.txt"));
+        put_all(
+            vec![
+                (a.clone(), Change::Put(marked("Blue"))),
+                (c.clone(), Change::Put(marked("Blue"))),
+            ],
+            &r.w(),
+        );
+        let line = |path: &str, label: &str| journal_text(&[journal_line(path, &marked(label), 1)]);
+        let mut text = String::from("{\"glint-import\":1,\"source\":\"C:\\\\xy\\\\tag.dat\",\"at\":5}\n");
+        let (red, green) = (line(&a, "Red"), line(&c, "Green"));
+        // a's lines fill what one take back reads, and c's line runs past it.
+        while text.len() + red.len() <= journal::MAX {
+            text.push_str(&red);
+        }
+        text.push_str(&green);
+        assert!(text.len() > journal::MAX);
+        std::fs::create_dir_all(r.data.join("imports")).unwrap();
+        let journal = r.data.join("imports").join("5.jsonl");
+        std::fs::write(&journal, &text).unwrap();
+        let journal = journal.to_string_lossy().into_owned();
+        take_back_in(&journal, Some(&r.data), &r.w()).unwrap();
+        assert_eq!(r.read(&[&a, &c]), vec![marked("Red"), marked("Blue")]);
+        assert!(
+            Path::new(&journal).exists(),
+            "the journal keeps the lines it didn't read"
+        );
+        take_back_in(&journal, Some(&r.data), &r.w()).unwrap();
+        assert_eq!(r.read(&[&a, &c]), vec![marked("Red"), marked("Green")]);
+        assert!(!Path::new(&journal).exists());
+    }
+
+    /// The later of two lines for an item stands even past what one take back reads. An item whose change failed after
+    /// its before was journaled is left alone, and its later line is kept for the next take back.
+    #[test]
+    fn a_later_line_past_what_is_read_still_stands_for_its_item() {
+        let r = Rig::new("later-past-cap");
+        let (a, b, c) = (r.file("a.txt"), r.file("b.txt"), r.file("c.txt"));
+        let blue = |path: &String| (path.clone(), Change::Put(marked("Blue")));
+        put_all(vec![blue(&a), blue(&b), blue(&c)], &r.w());
+        let head = "{\"glint-import\":1,\"source\":\"C:\\\\xy\\\\tag.dat\",\"at\":5}\n";
+        let read = journal_text(&[journal_line(&a, &marked("Red"), 1), journal_line(&b, &marked("Red"), 1)]);
+        // b's change failed and left it as it was, so its later line holds only its path.
+        let rest = format!(
+            "{{\"path\":{}}}\n{}",
+            serde_json::Value::from(b.as_str()),
+            journal_text(&[journal_line(&c, &marked("Green"), 1)])
+        );
+        std::fs::create_dir_all(r.data.join("imports")).unwrap();
+        let journal = r.data.join("imports").join("5.jsonl");
+        std::fs::write(&journal, format!("{head}{read}{rest}")).unwrap();
+        let (path, max) = (journal.to_string_lossy().into_owned(), head.len() + read.len());
+        assert_eq!(last_import_capped(&r.data, max).map(|last| last.items), Some(1));
+        let outcomes = take_back_capped(&path, Some(&r.data), max, &r.w()).unwrap();
+        assert_eq!(outcomes.len(), 1);
+        assert_eq!(
+            r.read(&[&a, &b, &c]),
+            vec![marked("Red"), marked("Blue"), marked("Blue")]
+        );
+        assert_eq!(std::fs::read_to_string(&journal).unwrap(), format!("{head}{rest}"));
+        take_back_capped(&path, Some(&r.data), max, &r.w()).unwrap();
+        assert_eq!(
+            r.read(&[&a, &b, &c]),
+            vec![marked("Red"), marked("Blue"), marked("Green")]
+        );
+        assert!(!journal.exists());
+    }
+
+    /// A journal with no line end within what one take back reads can't be read, and stays as it is.
+    #[test]
+    fn a_journal_whose_first_line_runs_past_what_is_read_is_unreadable_and_kept() {
+        let r = Rig::new("long-line");
+        let text = format!("{{\"glint-import\":1,\"source\":\"{}\"}}\n", "x".repeat(100));
+        std::fs::create_dir_all(r.data.join("imports")).unwrap();
+        let journal = r.data.join("imports").join("5.jsonl");
+        std::fs::write(&journal, &text).unwrap();
+        let refused = take_back_capped(&journal.to_string_lossy(), Some(&r.data), 50, &r.w());
+        assert!(matches!(refused, Err(TakeBackError::Unreadable(_))), "{refused:?}");
+        assert_eq!(std::fs::read_to_string(&journal).unwrap(), text);
     }
 
     #[test]
