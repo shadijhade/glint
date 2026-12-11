@@ -336,7 +336,9 @@ fn dimmed(text: StyledText, t: &theme::Tokens) -> Div {
 /// What a screen reader says after a line's name: the English name that found it, a folder's path, or both.
 fn described(english: Option<&SharedString>, detail: Option<&SharedString>) -> Option<SharedString> {
     match (english, detail) {
-        (Some(english), Some(detail)) => Some(format!("{english} · {detail}").into()),
+        (Some(english), Some(detail)) => {
+            Some(crate::i18n::join(&[english, detail], crate::i18n::Separator::Dot).into())
+        }
         (english, detail) => english.or(detail).cloned(),
     }
 }

@@ -797,6 +797,20 @@ fn in_chinese_a_commands_english_name_finds_it_shows_beside_it_and_runs_it(cx: &
     });
 }
 
+/// A line found by its English name that also has a path says both, set apart by the separator the language words.
+#[test]
+fn the_english_name_and_the_path_are_set_apart_by_the_languages_separator() {
+    use glint_model::i18n::{Language, speaking};
+    let english = SharedString::from("Open");
+    let path = SharedString::from(DOWNLOADS);
+    let said = |language| speaking(language, || described(Some(&english), Some(&path)));
+    assert_eq!(said(Language::En).as_deref(), Some("Open · C:\\Users\\me\\Downloads"));
+    assert_eq!(
+        said(Language::Pseudo).as_deref(),
+        Some("[Open · C:\\Users\\me\\Downloads ·]")
+    );
+}
+
 mod files_and_tools;
 mod marks;
 mod rest;
