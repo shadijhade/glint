@@ -54,10 +54,17 @@ pub fn streams(path: &Path) -> io::Result<Vec<Stream>> {
         streams.push(stream(&data));
         data = WIN32_FIND_STREAM_DATA::default();
         // SAFETY: the search is open, and `data` is a local of the type the call fills.
-        if unsafe { FindNextStreamW(search.0, (&raw mut data).cast()) }.is_err() {
-            return Ok(streams);
+        match unsafe { FindNextStreamW(search.0, (&raw mut data).cast()) } {
+            Ok(()) => {}
+            Err(error) if ends_streams(&error) => return Ok(streams),
+            Err(error) => return Err(error.into()),
         }
     }
+}
+
+/// Whether `error` from `FindNextStreamW` is the end of the streams, which is the only error that is not a failure.
+fn ends_streams(error: &windows::core::Error) -> bool {
+    error.code() == ERROR_HANDLE_EOF.to_hresult()
 }
 
 /// The stream that `data` describes.
@@ -235,6 +242,17 @@ mod tests {
         assert_eq!(names(&[]), Vec::<String>::new());
         let looping = entry(":a:$DATA", u32::MAX);
         assert_eq!(names(&looping), [":a:$DATA"], "an offset past the end");
+    }
+
+    /// The end of the streams is the only error from the next entry that ends the list: a real failure is returned.
+    #[test]
+    fn only_the_end_of_the_streams_ends_the_list() {
+        assert!(ends_streams(&windows::core::Error::from_hresult(
+            ERROR_HANDLE_EOF.to_hresult()
+        )));
+        assert!(!ends_streams(&windows::core::Error::from_hresult(
+            windows::Win32::Foundation::E_FAIL
+        )));
     }
 
     #[test]
