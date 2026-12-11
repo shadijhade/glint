@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 
 /// What the file looked like when it was read or written last: its modified time and size.
@@ -39,6 +39,12 @@ pub enum Error {
     /// would lose lines, so the changes since it was read are dropped.
     #[error("{}", said(english!("The file they're kept in would be bigger than Glint reads."), &[]))]
     TooBig,
+    /// Its file is there but couldn't be read when last looked at, so writing it would lose the lines it holds.
+    #[error("{}", said(english!("The file they're kept in couldn't be read: {error}"), &[("error", &.error.to_string())]))]
+    Unread {
+        /// Why the read failed.
+        error: Arc<std::io::Error>,
+    },
     /// Its file couldn't be written, or removed once it held no line.
     #[error(transparent)]
     Write(#[from] std::io::Error),
@@ -50,6 +56,7 @@ impl Error {
     pub fn kind(&self) -> std::io::ErrorKind {
         match self {
             Error::TooBig => std::io::ErrorKind::FileTooLarge,
+            Error::Unread { error } => error.kind(),
             Error::Write(e) => e.kind(),
         }
     }
@@ -66,15 +73,19 @@ struct FileRead {
 
 /// The file's lines, from at most `max` bytes of it (`read_ledger`: a line cut short is left out), the stamp of the
 /// file they come from, and whether it holds more. A file that isn't there holds none, after up to [`SWAP_GAP`] of
-/// looking again when it `was_there` at the last read; one that can't be read is None.
-fn read_file(path: &Path, was_there: bool, max: usize) -> Option<FileRead> {
+/// looking again when it `was_there` at the last read.
+///
+/// # Errors
+///
+/// Why a file that is there couldn't be opened or read.
+fn read_file(path: &Path, was_there: bool, max: usize) -> std::io::Result<FileRead> {
     let give_up = Instant::now() + if was_there { SWAP_GAP } else { Duration::ZERO };
     let f = loop {
         match std::fs::File::open(path) {
             Ok(f) => break f,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 if Instant::now() >= give_up {
-                    return Some(FileRead {
+                    return Ok(FileRead {
                         stamp: None,
                         lines: Vec::new(),
                         cut: false,
@@ -82,21 +93,21 @@ fn read_file(path: &Path, was_there: bool, max: usize) -> Option<FileRead> {
                 }
                 std::thread::sleep(Duration::from_millis(1));
             }
-            Err(_) => return None,
+            Err(e) => return Err(e),
         }
     };
     // The open file's, not the path's: a write that lands after the open gives the path another stamp, so the next
     // check reads again.
     let stamp = f.metadata().ok().as_ref().and_then(stamp);
     let mut bytes = Vec::new();
-    f.take((max as u64).saturating_add(1)).read_to_end(&mut bytes).ok()?;
+    f.take((max as u64).saturating_add(1)).read_to_end(&mut bytes)?;
     let cut = bytes.len() > max;
     if cut {
         // Up to the last line end within `max`: the line it cuts is left out.
         let end = bytes.iter().rposition(|b| *b == b'\n').unwrap_or(0);
         bytes.truncate(end);
     }
-    Some(FileRead {
+    Ok(FileRead {
         stamp,
         lines: read_ledger(&String::from_utf8_lossy(&bytes)),
         cut,
@@ -139,6 +150,9 @@ pub struct Ledger {
     max: usize,
     /// The file holds more than is read of it: writing it would lose what wasn't read.
     cut: bool,
+    /// Why the file couldn't be read when last looked at. It may hold any line then, so no save writes it until a
+    /// read succeeds.
+    unread: Option<Arc<std::io::Error>>,
     /// Lines set aside while their marks go to their items ([`set_aside`](Ledger::set_aside)), by key: no read sees
     /// them, but each save still writes them, so one made meanwhile can't lose a line whose item then isn't marked.
     aside: HashMap<String, Line>,
@@ -166,7 +180,8 @@ fn parent_key(path: &str) -> String {
 }
 
 impl Ledger {
-    /// Reads the file (at most `LEDGER_MAX_BYTES`, `read_ledger`). No file, or one that doesn't read: empty.
+    /// Reads the file (at most `LEDGER_MAX_BYTES`, `read_ledger`). No file: empty. A file that can't be read gives an
+    /// empty ledger whose saves are refused until a read succeeds.
     #[must_use]
     pub fn open(path: Option<PathBuf>) -> Ledger {
         Ledger::open_capped(path, LEDGER_MAX_BYTES)
@@ -187,6 +202,7 @@ impl Ledger {
             reads: 0,
             max,
             cut: false,
+            unread: None,
             aside: HashMap::new(),
         };
         ledger.reload();
@@ -194,13 +210,18 @@ impl Ledger {
     }
 
     /// Reads the file and lays what this process changed since its last read over it. A file that can't be read
-    /// leaves the lines as they are.
+    /// leaves the lines as they are, and refuses saves until it reads.
     fn reload(&mut self) {
         let Some(path) = self.path.clone() else { return };
         self.reads += 1;
-        let Some(read) = read_file(&path, self.stamp.is_some(), self.max) else {
-            return;
+        let read = match read_file(&path, self.stamp.is_some(), self.max) {
+            Ok(read) => read,
+            Err(error) => {
+                self.unread = Some(Arc::new(error));
+                return;
+            }
         };
+        self.unread = None;
         self.stamp = read.stamp;
         self.cut = read.cut;
         self.lines = read.lines.into_iter().map(|l| (path_key(&l.name), l)).collect();
@@ -238,11 +259,14 @@ impl Ledger {
         self.sync();
     }
 
-    /// Reads the file again if another process changed it since (a `metadata` call, nothing more when it didn't).
-    /// The shared ledger's own timer calls it once a second (`shared`); `save` calls it before it writes. Never on
-    /// the thread that lists a folder.
+    /// Reads the file again if another process changed it since, or if the last read failed (a `metadata` call,
+    /// nothing more when neither). The shared ledger's own timer calls it once a second (`shared`); `save` calls it
+    /// before it writes. Never on the thread that lists a folder.
     pub fn refresh(&mut self) -> bool {
-        let changed = self.path.as_deref().is_some_and(|p| stamp_of(p) != self.stamp);
+        let changed = self
+            .path
+            .as_deref()
+            .is_some_and(|p| self.unread.is_some() || stamp_of(p) != self.stamp);
         if changed {
             self.reload();
         }
@@ -472,10 +496,10 @@ impl Ledger {
     ///
     /// # Errors
     ///
-    /// [`Error::TooBig`] when the file would hold more than is read of it, or already does. [`Error::Write`] when the
-    /// file can't be written, or removed once it has no line. Either way the changes since the last save are
-    /// dropped, so what is held is what the file held when last read: a change said to have failed is never shown
-    /// as made, nor written by a later save.
+    /// [`Error::TooBig`] when the file would hold more than is read of it, or already does. [`Error::Unread`] when the
+    /// file is there but can't be read. [`Error::Write`] when the file can't be written, or removed once it has no
+    /// line. Any way the changes since the last save are dropped, so what is held is what the file held when last
+    /// read: a change said to have failed is never shown as made, nor written by a later save.
     pub fn save(&mut self) -> Result<(), Error> {
         if !self.changed {
             return Ok(());
@@ -501,6 +525,11 @@ impl Ledger {
     ///
     /// [`save`](Ledger::save)'s, before anything is forgotten.
     fn write(&self, path: &Path) -> Result<(), Error> {
+        if let Some(error) = &self.unread {
+            return Err(Error::Unread {
+                error: Arc::clone(error),
+            });
+        }
         let aside = self.aside.iter().filter(|(k, _)| !self.lines.contains_key(*k));
         let lines: Vec<Line> = self.lines.values().chain(aside.map(|(_, l)| l)).cloned().collect();
         let text = write_ledger(&lines);
@@ -812,7 +841,7 @@ mod tests {
         // A folder where the file is: it can be neither written nor read.
         std::fs::remove_file(&file).unwrap();
         std::fs::create_dir(&file).unwrap();
-        assert!(matches!(l.save(), Err(Error::Write(_))));
+        assert!(matches!(l.save(), Err(Error::Unread { .. })));
         assert_eq!(names(&l), ["C:\\one"], "what is held is what the file held");
         assert!(l.get("C:\\docs\\two").is_none());
         assert_eq!(l.away(), 0);
@@ -822,6 +851,32 @@ mod tests {
         std::fs::write(&file, &before).unwrap();
         put_and_save(&file, &mut l, "C:\\three");
         assert_eq!(names(&Ledger::open(Some(file))), ["C:\\one", "C:\\three"]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A ledger file that is there but can't be read may hold any line, so a save is refused until a read succeeds.
+    /// The save wrote this process's lines alone over the file, and every line it held was lost.
+    #[test]
+    fn a_file_that_cannot_be_read_is_never_written_over_and_a_save_after_it_reads_keeps_its_lines() {
+        let d = dir("unread");
+        let file = d.join("marks.jsonl");
+        let mut first = Ledger::open(Some(file.clone()));
+        put_and_save(&file, &mut first, "C:\\kept");
+        let before = std::fs::read(&file).unwrap();
+        // Everyone (S-1-1-0) may replace the file but not read it.
+        crate::testing::icacls(&file, &["/deny", "*S-1-1-0:(RD)"]);
+        let mut l = Ledger::open(Some(file.clone()));
+        l.put("C:\\new", &red(), Why::Shut, 2);
+        let refused = l.save();
+        crate::testing::icacls(&file, &["/remove:d", "*S-1-1-0"]);
+        assert!(
+            matches!(&refused, Err(Error::Unread { error }) if error.kind() == std::io::ErrorKind::PermissionDenied),
+            "{refused:?}"
+        );
+        assert_eq!(std::fs::read(&file).unwrap(), before, "the file is as it was");
+        assert!(l.get("C:\\new").is_none(), "a refused change is not shown as made");
+        put_and_save(&file, &mut l, "C:\\new");
+        assert_eq!(names(&Ledger::open(Some(file))), ["C:\\kept", "C:\\new"]);
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -887,7 +942,12 @@ mod tests {
     #[test]
     fn why_the_ledger_was_not_saved_is_said_in_the_interfaces_language() {
         use glint_model::i18n::{Language, speaking};
-        let said = speaking(Language::Pseudo, || Error::TooBig.to_string());
-        assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+        let unread = Error::Unread {
+            error: Arc::new(std::io::ErrorKind::PermissionDenied.into()),
+        };
+        for error in [Error::TooBig, unread] {
+            let said = speaking(Language::Pseudo, || error.to_string());
+            assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+        }
     }
 }
