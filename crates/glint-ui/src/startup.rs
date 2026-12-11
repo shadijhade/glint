@@ -154,15 +154,17 @@ fn open_window(cx: &mut App, secondary_window: Option<&secondary::SecondaryWindo
     glint_core::startup::mark("window opened");
     cx.set_global(MainWindow(window));
     cx.set_global(MainWorkspace(main_workspace));
-    window
-        .update(cx, |_, window, cx| {
-            launch::set_main_window(window);
-            if let Some(hwnd) = core_bridge::hwnd_of(window) {
-                MAIN_HWND.get_or_init(|| hwnd);
-            }
-            close_to_tray(window, cx);
-        })
-        .ok();
+    let set_up = window.update(cx, |_, window, cx| {
+        launch::set_main_window(window);
+        if let Some(hwnd) = core_bridge::hwnd_of(window) {
+            MAIN_HWND.get_or_init(|| hwnd);
+        }
+        close_to_tray(window, cx);
+    });
+    if let Err(error) = set_up {
+        // The window is gone only as Glint quits: there is nothing left to set up, but say what was missed.
+        glint_core::crash::note(format_args!("couldn't set up the main window: {error}"));
+    }
     match secondary_window {
         // Opened hidden: put where its command line says, then shown.
         Some(secondary_window) => place_secondary_window(secondary_window),
