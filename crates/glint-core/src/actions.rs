@@ -493,7 +493,9 @@ fn replace_results<E: Display>(
                 to
             };
             if was_recycled && let Some(marks) = &marks {
-                crate::marks::carry::given(&into_text(&to), marks);
+                for left in crate::marks::carry::given(&into_text(&to), marks) {
+                    report.failed.push((left.source, left.why.to_string()));
+                }
             }
             report.after += fs::metadata(&to).map_or(0, |m| m.len());
             report.made.push(into_text(&to));

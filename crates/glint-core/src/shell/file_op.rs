@@ -221,6 +221,7 @@ pub(crate) fn recycle(owner: isize, paths: Vec<PathBuf>) -> Result<Performed, Er
 /// The folders inside a folder that Windows copied or moved to another drive: its engine takes a
 /// file's streams along and never a folder's, so the marks of the folders inside are read and given here.
 pub(super) mod inner {
+    use crate::marks::carry::Uncarried;
     use glint_model::marks::Marks;
     use glint_model::paths::into_text;
     use std::path::{Path, PathBuf};
@@ -314,14 +315,16 @@ pub(super) mod inner {
     }
 
     /// Gives each folder under a pair's destination, at the place it had under the source, the marks it had, where
-    /// that folder is there and `read` finds it none (a folder merged into, or one that kept its streams).
+    /// that folder is there and `read` finds it none (a folder merged into, or one that kept its streams). Gives back
+    /// what each give couldn't keep, for the caller to tell.
     pub(crate) fn give_inside(
         pairs: &[(String, String)],
         inside: &Inside,
         read: &dyn Fn(&str) -> Marks,
-        give: &dyn Fn(&str, &Marks),
-    ) {
+        give: &dyn Fn(&str, &Marks) -> Vec<Uncarried>,
+    ) -> Vec<Uncarried> {
         let same = |a: &str, b: &str| a.trim_end_matches('\\').eq_ignore_ascii_case(b.trim_end_matches('\\'));
+        let mut uncarried = Vec::new();
         for (from, to) in pairs {
             let Some((_, folders)) = inside.iter().find(|(root, _)| same(root, from)) else {
                 continue;
@@ -331,11 +334,12 @@ pub(super) mod inner {
                 if target.is_dir() {
                     let target = into_text(target);
                     if read(&target).is_empty() {
-                        give(&target, marks);
+                        uncarried.extend(give(&target, marks));
                     }
                 }
             }
         }
+        uncarried
     }
 
     /// Whether two paths are on one volume, by the volume serial number of a handle on each (or on its folder when
@@ -401,8 +405,9 @@ pub(super) mod inner {
             fn read(&self, path: &str) -> Marks {
                 self.0.borrow().get(&path.to_lowercase()).cloned().unwrap_or_default()
             }
-            fn give(&self, path: &str, marks: &Marks) {
+            fn give(&self, path: &str, marks: &Marks) -> Vec<Uncarried> {
                 self.0.borrow_mut().insert(path.to_lowercase(), marks.clone());
+                Vec::new()
             }
         }
 
@@ -441,6 +446,29 @@ pub(super) mod inner {
                 marked("Red"),
                 "a copy leaves the original"
             );
+            let _ = std::fs::remove_dir_all(&src);
+            let _ = std::fs::remove_dir_all(&dst);
+        }
+
+        /// A give that keeps nothing comes back named, so the copy can tell the person instead of losing it.
+        #[test]
+        fn a_give_that_keeps_nothing_comes_back_from_inside() {
+            let fake = Fake::default();
+            let (src, dst) = (tree(&fake), folder());
+            let (from, to) = (src.join("a"), dst.join("a"));
+            std::fs::create_dir_all(to.join("b").join("c")).unwrap();
+            let inside = read_inside(&[from.as_path()], &|p| fake.read(p));
+            let refused = |path: &str, _: &Marks| {
+                vec![Uncarried {
+                    source: path.to_string(),
+                    destination: path.to_string(),
+                    why: crate::marks::carry::NotCarried::Refused(glint_model::marks::NotMarked::Drive),
+                }]
+            };
+            let left = give_inside(&[pair(&from, &to)], &inside, &|p| fake.read(p), &refused);
+            let root = to.to_string_lossy().into_owned();
+            assert_eq!(left.len(), 2, "{left:?}");
+            assert!(left.iter().all(|l| l.source.starts_with(&root)), "{left:?}");
             let _ = std::fs::remove_dir_all(&src);
             let _ = std::fs::remove_dir_all(&dst);
         }

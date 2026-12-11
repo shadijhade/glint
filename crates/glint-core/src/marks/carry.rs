@@ -128,15 +128,24 @@ pub fn taken(original: &str) -> Marks {
     real(|w| find(original, w, &Sidecars::default()).marks)
 }
 
-/// Gives the file made in an original's place the marks `taken` from it, in the first home that takes them.
-pub fn given(made: &str, marks: &Marks) {
-    real(|w| given_in(made, marks, w));
+/// Gives the file made in an original's place the marks `taken` from it, in the first home that takes them. Gives
+/// back each home's refusal, for the caller to tell.
+#[must_use = "the person is to be told of marks that didn't come along"]
+pub fn given(made: &str, marks: &Marks) -> Vec<Uncarried> {
+    real(|w| given_in(made, marks, w))
 }
 
-fn given_in(made: &str, marks: &Marks, w: &World<'_>) {
-    if !marks.is_empty() {
-        work(vec![(made.to_string(), Change::Put(marks.clone()))], w);
+fn given_in(made: &str, marks: &Marks, w: &World<'_>) -> Vec<Uncarried> {
+    if marks.is_empty() {
+        return Vec::new();
     }
+    work(vec![(made.to_string(), Change::Put(marks.clone()))], w)
+        .into_iter()
+        .filter_map(|outcome| match outcome.after {
+            Ok(_) => None,
+            Err(why) => Some(left(made, made, NotCarried::Refused(why))),
+        })
+        .collect()
 }
 
 /// An item whose marks stay where they were, and why.
@@ -896,6 +905,30 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// When every home refuses, `given` keeps nothing, and it no longer keeps quiet: the refusal comes back, named
+    /// by the item that was to have the marks.
+    #[test]
+    fn a_give_no_home_takes_is_reported_with_why() {
+        let dir = folder();
+        let made = file(&dir, "a.png");
+        // The folder can't keep a sidecar, and the ledger is a folder, so it can be neither read nor written.
+        std::fs::create_dir(dir.join(".glint-marks")).unwrap();
+        let nowhere = dir.join("nowhere");
+        std::fs::create_dir(&nowhere).unwrap();
+        let l = Mutex::new(Ledger::open(Some(nowhere)));
+        let w = world(&l, &no);
+        let left = given_in(&made, &marked("Red"), &w);
+        assert_eq!(left.len(), 1, "{left:?}");
+        assert_eq!(left[0].source, made, "the item that was to have them is named");
+        assert!(matches!(left[0].why, NotCarried::Refused(_)), "{:?}", left[0].why);
+        assert_eq!(
+            find(&made, &w, &Sidecars::default()).marks,
+            Marks::default(),
+            "no home could keep them"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_file_made_in_anothers_place_gets_its_marks() {
         let dir = folder();
@@ -912,7 +945,7 @@ mod tests {
         assert_eq!(marks, all);
         std::fs::remove_file(&original).unwrap();
         let made = file(&dir, "a.jpg");
-        given_in(&made, &marks, &w);
+        assert!(given_in(&made, &marks, &w).is_empty(), "the marks were kept");
         let read = find(&made, &w, &Sidecars::default());
         assert_eq!((read.marks, read.home), (all, Some(Home::Beside)));
         let _ = std::fs::remove_dir_all(&dir);

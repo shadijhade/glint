@@ -183,7 +183,7 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
                 .map(|(_, to)| to);
             // Only where it has none now: a folder that kept its streams, or one it was merged into, keeps its own.
             if let Some(to) = to.filter(|to| crate::marks::carry::taken(to).is_empty()) {
-                crate::marks::carry::given(to, marks);
+                performed.uncarried.extend(crate::marks::carry::given(to, marks));
             }
         }
         // A copy: the folders inside the originals, still there, give theirs to the copies' folders.
@@ -199,12 +199,12 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
                 inner::read_inside(&roots, &crate::marks::carry::taken)
             }
         };
-        inner::give_inside(
+        performed.uncarried.extend(inner::give_inside(
             &pairs,
             &inside,
             &crate::marks::carry::taken,
             &crate::marks::carry::given,
-        );
+        ));
     }
     Ok(performed)
 }
