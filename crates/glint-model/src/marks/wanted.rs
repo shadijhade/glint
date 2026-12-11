@@ -14,8 +14,17 @@ pub const KEYS: [&str; 7] = glint_query::MARK_KEYS;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Wanted {
     filter: MarksFilter,
-    /// A marks term didn't read right, so nothing is wanted.
-    unreadable: bool,
+    readable: Readable,
+}
+
+/// Whether every marks term read right.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Readable {
+    /// Every term read: the filter is used.
+    #[default]
+    Read,
+    /// A term didn't read right, so nothing is wanted.
+    Unreadable,
 }
 
 impl Wanted {
@@ -32,7 +41,7 @@ impl Wanted {
             match wanted.filter.add_term(term) {
                 Ok(true) => {}
                 Ok(false) => rest.push(term.clone()),
-                Err(_) => wanted.unreadable = true,
+                Err(_) => wanted.readable = Readable::Unreadable,
             }
         }
         (wanted, rest)
@@ -41,13 +50,13 @@ impl Wanted {
     /// Nothing asked about marks.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.filter.is_empty() && !self.unreadable
+        self.filter.is_empty() && self.readable == Readable::Read
     }
 
     /// Whether an item with `marks` is wanted.
     #[must_use]
     pub fn accepts(&self, marks: &Marks) -> bool {
-        !self.unreadable && passes(&self.filter, marks)
+        self.readable == Readable::Read && passes(&self.filter, marks)
     }
 }
 
