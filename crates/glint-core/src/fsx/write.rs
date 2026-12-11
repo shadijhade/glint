@@ -441,14 +441,17 @@ mod tests {
         write_whole(file, &one).unwrap();
         let done = AtomicBool::new(false);
         thread::scope(|s| {
-            // As another copy of Glint reads the ledger: a file it doesn't find is one it takes for empty. Windows
-            // can refuse a read that lands while the file is being replaced ("Access is denied"); the ledger keeps
-            // what it has then and reads again later, and so does this.
+            // As another copy of Glint reads the ledger. While a rename swaps the new file in, the name can point at
+            // no file for a moment, and Windows can refuse a read that lands then ("Access is denied"); the ledger
+            // looks again in both cases (`SWAP_GAP` in marks/ledger.rs), and so does this. What a read does get is
+            // always the old file or the new one, whole.
             let watcher = s.spawn(|| {
                 let mut looks = 0;
                 while !done.load(Ordering::Relaxed) {
                     let got = match fs::read(file) {
-                        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => continue,
+                        Err(e) if matches!(e.kind(), io::ErrorKind::PermissionDenied | io::ErrorKind::NotFound) => {
+                            continue;
+                        }
                         read => read.unwrap(),
                     };
                     assert!(
