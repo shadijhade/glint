@@ -250,9 +250,9 @@ pub fn apply_reloaded(cx: &mut App, theirs: AppState) {
 }
 
 /// Hands the saved state's visits and folder views to the explorer, and its recent tags to the tags' hub when they
-/// are no longer `tags_before`. Each keeps a copy, and the explorer saves its copy over the saved state's whenever it
-/// changes it, so what the main window changed would come undone in this window.
-fn hand_to_keepers(cx: &mut App, tags_before: &[String]) {
+/// are no longer `tags_before`. Each keeps a copy and saves it over the saved state's whenever it changes it, so a
+/// change made to the saved state's alone, by the main window or by Settings, would come undone.
+pub fn hand_to_keepers(cx: &mut App, tags_before: &[String]) {
     let Some(app) = app(cx) else { return };
     let (visits, folder_views, recent_tags) = (app.visits.clone(), app.folder_views.clone(), app.recent_tags.clone());
     if let Some(explorer) = crate::explorer::try_explorer(cx) {
@@ -270,7 +270,7 @@ fn hand_to_keepers(cx: &mut App, tags_before: &[String]) {
     if recent_tags != tags_before
         && let Some(tags) = crate::explorer::tags::try_hub(cx)
     {
-        // The main window's tags go first, in its order.
+        // The saved state's tags go first, in its order.
         tags.update(cx, |tags, _| tags.remember(&recent_tags));
     }
 }

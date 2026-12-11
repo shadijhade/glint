@@ -38,7 +38,7 @@ pub use backend::{Backend, CoreBackend, Fetch, Fut, IndexInfo};
 pub use pages::Page;
 
 use crate::kit::prelude::*;
-use crate::{core_bridge, dialogs, explorer, persistence, state, t, theme};
+use crate::{core_bridge, dialogs, persistence, state, t, theme};
 use glint_core::openers::Opener;
 use glint_model::store::{AppState, Settings};
 use std::path::{Path, PathBuf};
@@ -79,35 +79,13 @@ pub fn tell_quick_taken(shortcut: Option<String>, cx: &mut App) {
     }
 }
 
-/// Changes the saved state, and hands what changed to the models that keep a copy of their part of it: the explorer
-/// (the folders Ctrl+K ranks and each folder's own view) and the tags (the ones used lately). Each saves its copy
-/// over the saved state's whenever it changes it, so a change made to the saved state's alone would come undone the
-/// next time a folder is opened or a tag added. Settings changes those parts through this alone.
+/// Changes the saved state, and hands what changed to the models that keep a copy of their part of it
+/// ([`persistence::hand_to_keepers`]): the explorer (the folders Ctrl+K ranks and each folder's own view) and the
+/// tags (the ones used lately). Settings changes those parts through this alone.
 pub(crate) fn update_kept(cx: &mut App, change: impl FnOnce(&mut AppState)) {
     let tags_before = persistence::recent_tags(cx);
     persistence::update_app(cx, change);
-    let Some(saved) = persistence::app(cx) else { return };
-    let (visits, folder_views, recent_tags) = (
-        saved.visits.clone(),
-        saved.folder_views.clone(),
-        saved.recent_tags.clone(),
-    );
-    if let Some(explorer) = explorer::try_explorer(cx) {
-        let kept = explorer.read(cx).memory().app();
-        if kept.visits != visits || kept.folder_views != folder_views {
-            // The explorer's own parts (the last folder and the session) stay as it has them.
-            let mut memory = kept.clone();
-            memory.visits = visits;
-            memory.folder_views = folder_views;
-            explorer.update(cx, |explorer, cx| {
-                explorer.set_memory(explorer::Memory::from_app_state(memory), cx);
-            });
-        }
-    }
-    if recent_tags != tags_before {
-        // The tags taken go first, in the saved state's order: the tags' list is the saved state's again.
-        explorer::tags::hub(cx).update(cx, |tags, _| tags.remember(&recent_tags));
-    }
+    persistence::hand_to_keepers(cx, &tags_before);
 }
 
 /// Settings: the side list, and the page shown.

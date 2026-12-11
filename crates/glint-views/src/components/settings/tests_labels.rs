@@ -4,6 +4,7 @@
 use super::labels::{self, PALETTE, Source, TakeBackFailed};
 use super::tests::*;
 use super::*;
+use crate::explorer;
 use crate::explorer::fake::FakeDisk;
 use crate::explorer::tags::{self, TagsChanged};
 use crate::explorer::{Explorer, FakeUndoRunner, UndoAction, UndoWhat};
