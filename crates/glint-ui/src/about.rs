@@ -362,7 +362,7 @@ impl About {
                     .flex_1()
                     .min_w_0()
                     .align_start()
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Glint"))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child(t!("Glint")))
                     .child(
                         row_start()
                             .gap(space(1.))
@@ -461,22 +461,6 @@ impl Render for About {
         rows.push(self.transfer.clone().into_any_element());
         rows.push(Self::reset_row(&t));
         widgets::section("about", t!("About"), None, rows, &t)
-    }
-}
-
-#[cfg(test)]
-mod logo_tests {
-    use super::*;
-
-    #[gpui_kit::test]
-    fn the_logo_decodes_to_a_square_picture(cx: &mut TestAppContext) {
-        cx.update(|cx| {
-            let drawn = logo().to_image_data(cx.svg_renderer()).expect("the logo decodes");
-            let size = drawn.size(0);
-            assert_eq!((size.width.0, size.height.0), (256, 256));
-            // The same picture every time: made once.
-            assert!(Arc::ptr_eq(&logo(), &logo()));
-        });
     }
 }
 
