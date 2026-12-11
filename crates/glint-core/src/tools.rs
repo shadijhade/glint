@@ -183,7 +183,7 @@ pub struct Tool {
     pub winget: &'static str,
     /// Its own release, installed where winget isn't on the PC or can't install it.
     pub release: Release,
-    /// What it does in Glint, as Settings says it.
+    /// What it does in Glint, in English: the catalog's key, which Settings translates where it says it.
     pub used_for: &'static str,
 }
 
@@ -228,7 +228,8 @@ pub static TOOLS: &[Tool] = &[
             "71b2fef860abe467217a538ff31de02f5258807c0129f771846f87bd029aafc5",
             "ripgrep-15.2.0-x86_64-pc-windows-msvc/rg.exe",
         ),
-        used_for: "Searching inside files",
+        // For translators: what Glint uses a program for, under its name in Settings → Tools.
+        used_for: english!("Searching inside files"),
     },
     Tool {
         id: "fd",
@@ -243,7 +244,8 @@ pub static TOOLS: &[Tool] = &[
             "7edac75ef96b7e9a01ebb251a21ee86ea365a09adcfb865f1ec3346a906153b6",
             "fd-v10.5.2-x86_64-pc-windows-msvc/fd.exe",
         ),
-        used_for: "Finding files by name where instant search doesn't",
+        // For translators: what Glint uses a program for, under its name in Settings → Tools.
+        used_for: english!("Finding files by name where instant search doesn't"),
     },
     Tool {
         id: "difftastic",
@@ -258,7 +260,8 @@ pub static TOOLS: &[Tool] = &[
             "7b6295a9a433ba79978b02ad4b4b27f955423b8eb379927409b9ff4e5156379e",
             "difft.exe",
         ),
-        used_for: "Comparing code by its structure (Compare two files): what changed in it, not its layout",
+        // For translators: what Glint uses a program for, under its name in Settings → Tools.
+        used_for: english!("Comparing code by its structure (Compare two files): what changed in it, not its layout"),
     },
     // Any FFmpeg found is used; a new install is the smaller build, which reads every common video. The ffprobe
     // beside it says what a video holds.
@@ -276,7 +279,8 @@ pub static TOOLS: &[Tool] = &[
             member: "ffmpeg-9.0.2-essentials_build/bin/ffmpeg.exe",
             with: &["ffmpeg-9.0.2-essentials_build/bin/ffprobe.exe"],
         },
-        used_for: "A copy that plays of a video the preview can't play",
+        // For translators: what Glint uses a program for, under its name in Settings → Tools.
+        used_for: english!("A copy that plays of a video the preview can't play"),
     },
     Tool {
         id: "jaq",
@@ -291,7 +295,8 @@ pub static TOOLS: &[Tool] = &[
             "8159fcd68008e0dbaeca5c48afcf89acbbf15ccec36d1de9b1bd8658d07143ed",
             "",
         ),
-        used_for: "jq filters over JSON, YAML and TOML files, in their preview (jq, rewritten in Rust)",
+        // For translators: what Glint uses a program for, under its name in Settings → Tools.
+        used_for: english!("jq filters over JSON, YAML and TOML files, in their preview (jq, rewritten in Rust)"),
     },
     // winget's installs it for every user (UAC); the release's installer is a 7z self-extractor whose
     // payload Glint unpacks itself: 7z.exe and the 7z.dll that reads every format.
@@ -309,7 +314,10 @@ pub static TOOLS: &[Tool] = &[
             member: "7z.exe",
             with: &["7z.dll"],
         },
-        used_for: "Disk images and installers opened like folders: ISO, VHD and VHDX, VMDK, DMG, WIM, ext4 and APFS images, installers, Debian and RPM packages",
+        // For translators: what Glint uses a program for, under its name in Settings → Tools.
+        used_for: english!(
+            "Disk images and installers opened like folders: ISO, VHD and VHDX, VMDK, DMG, WIM, ext4 and APFS images, installers, Debian and RPM packages"
+        ),
     },
 ];
 

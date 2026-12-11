@@ -107,7 +107,7 @@ pub(super) fn tool(id: &str, name: &str, origin: Option<Origin>) -> ToolInfo {
     ToolInfo {
         id: id.into(),
         name: name.into(),
-        used_for: format!("{name} is used for things"),
+        used_for: "Searching inside files",
         source: "release".into(),
         origin,
         path: origin.map(|_| format!("C:\\tools\\{id}.exe")),

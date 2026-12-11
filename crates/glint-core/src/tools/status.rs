@@ -18,7 +18,7 @@ pub struct ToolStatus {
     pub id: &'static str,
     /// The tool's name as the window shows it.
     pub name: &'static str,
-    /// What the tool is used for, as the window says it.
+    /// What the tool is used for, in English: the catalog's key, which the window translates where it says it.
     pub used_for: &'static str,
     /// What Install tries first: always "release", the tool's own pinned download (winget only when that
     /// can't be had; see `install`). Kept for the window's hint.

@@ -638,8 +638,8 @@ pub fn needed(tools: &Entity<Tools>, id: &str, why: SharedString, icon_name: Ico
     )
 }
 
-/// The line under a program's name: what Glint uses it for and where it came from, set apart by the language's
-/// separator.
+/// The line under a program's name: what Glint uses it for and where it came from, in the interface's language and
+/// set apart by its separator.
 fn row_hint(tool: &ToolInfo) -> SharedString {
     let where_from = match tool.origin {
         Some(Origin::Downloaded) => t!("Downloaded by Glint"),
@@ -647,7 +647,7 @@ fn row_hint(tool: &ToolInfo) -> SharedString {
         Some(Origin::Bundled) => t!("Comes with Glint"),
         None => t!("Not installed"),
     };
-    i18n::join(&[tool.used_for.as_str(), &where_from], i18n::Separator::Dot).into()
+    i18n::join(&[i18n::translate(tool.used_for), where_from], i18n::Separator::Dot).into()
 }
 
 #[cfg(test)]
@@ -659,16 +659,17 @@ mod tests {
     use gpui_kit::TestAppContext;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 
-    /// A program's line is set apart by the separator the language words, not by a " · " written in the code.
+    /// A program's line says what Glint uses it for in the interface's language, set apart by the separator the
+    /// language words, not by a " · " written in the code.
     #[test]
-    fn a_programs_line_is_set_apart_by_the_languages_separator() {
+    fn a_programs_line_is_in_the_languages_words() {
         use glint_model::i18n::{Language, speaking};
         let rg = super::super::tests::tool("rg", "ripgrep", Some(Origin::Bundled));
         let said = |language| speaking(language, || row_hint(&rg).to_string());
-        assert_eq!(said(Language::En), "ripgrep is used for things · Comes with Glint");
+        assert_eq!(said(Language::En), "Searching inside files · Comes with Glint");
         let apart = speaking(Language::Pseudo, || {
             i18n::join(
-                &["ripgrep is used for things", &t!("Comes with Glint")],
+                &[i18n::translate("Searching inside files"), t!("Comes with Glint")],
                 i18n::Separator::Dot,
             )
         });

@@ -107,7 +107,8 @@ impl From<glint_core::index::IndexInfo> for IndexInfo {
 pub struct ToolInfo {
     pub id: String,
     pub name: String,
-    pub used_for: String,
+    /// What Glint uses it for, in English: the catalog's key, translated where it is shown.
+    pub used_for: &'static str,
     /// What Install tries first: "release" (winget only when the download can't be had).
     pub source: String,
     /// Where the copy that runs came from; `None` when it's missing.
@@ -127,7 +128,7 @@ impl ToolInfo {
         ToolInfo {
             id: tool.id.to_string(),
             name: tool.name.to_string(),
-            used_for: tool.used_for.to_string(),
+            used_for: tool.used_for,
             source: tool.source.to_string(),
             origin: tool.origin,
             path: tool.path.clone(),
@@ -429,9 +430,6 @@ mod tests {
             removable: false,
         });
         assert_eq!((tool.id.as_str(), tool.origin), ("rg", Some(Origin::Bundled)));
-        assert_eq!(
-            (tool.used_for.as_str(), tool.pinned.as_deref()),
-            ("Text search", Some("14.1.0"))
-        );
+        assert_eq!((tool.used_for, tool.pinned.as_deref()), ("Text search", Some("14.1.0")));
     }
 }
