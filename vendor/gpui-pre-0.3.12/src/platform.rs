@@ -3387,36 +3387,58 @@ pub(crate) fn decode_static_image_from_decoder(
     Ok(SmallVec::from_elem(Frame::new(data), 1))
 }
 
+/// Glint: the most memory an animation's frames may take once decoded (256 MiB). That holds 32 frames of 1920 x 1080,
+/// 163 of 854 x 480 or 479 of 500 x 280. A longer animation is kept as its first frame, and a canvas whose one
+/// frame would pass the cap isn't decoded at all.
+const ANIMATION_BYTES: u64 = 256 << 20;
+
 fn decode_animated_frames<'a>(
-    decoder: impl image::AnimationDecoder<'a>,
+    decoder: impl image::ImageDecoder + image::AnimationDecoder<'a>,
     format_name: &str,
 ) -> Result<SmallVec<[Frame; 1]>> {
+    // Glint: every frame is decoded to the whole canvas, four bytes a pixel.
+    let (width, height) = decoder.dimensions();
+    if u64::from(width) * u64::from(height) * 4 > ANIMATION_BYTES {
+        anyhow::bail!("{format_name} canvas of {width} x {height} is too big to decode");
+    }
+
     let mut frames = SmallVec::new();
+    let mut kept = 0u64;
 
     for frame in decoder.into_frames() {
-        match frame {
-            Ok(mut frame) => {
-                // Convert from RGBA to BGRA.
-                for pixel in frame.buffer_mut().chunks_exact_mut(4) {
-                    pixel.swap(0, 2);
-                }
-                frames.push(frame);
-            }
+        let mut frame = match frame {
+            Ok(frame) => frame,
+            // Glint: decoding ends at an error, since GIF's decoder gives the same one each time it is asked again.
             Err(err) => {
-                log::debug!("Skipping {format_name} frame due to decode error: {err}");
+                log::debug!("Ending {format_name} at a frame that failed to decode: {err}");
+                break;
             }
+        };
+        kept = kept.saturating_add(frame.buffer().len() as u64);
+        if kept > ANIMATION_BYTES {
+            log::debug!("{format_name} has more frames than the cap holds, so only its first is kept");
+            frames.truncate(1);
+            break;
         }
+        // Convert from RGBA to BGRA.
+        for pixel in frame.buffer_mut().chunks_exact_mut(4) {
+            pixel.swap(0, 2);
+        }
+        frames.push(frame);
     }
 
     if frames.is_empty() {
-        anyhow::bail!("{format_name} could not be decoded: all frames failed");
+        anyhow::bail!("{format_name} could not be decoded: its first frame failed");
     }
 
     Ok(frames)
 }
 
 pub(crate) fn decode_gif_image(bytes: &[u8]) -> Result<SmallVec<[Frame; 1]>> {
-    let decoder = GifDecoder::new(Cursor::new(bytes))?;
+    let mut decoder = GifDecoder::new(Cursor::new(bytes))?;
+    // Glint: GIF's decoder starts with no limits, and a frame can say it is far bigger than its canvas. These are the
+    // limits every still picture is read with.
+    image::ImageDecoder::set_limits(&mut decoder, image::Limits::default())?;
     decode_animated_frames(decoder, "GIF")
 }
 
