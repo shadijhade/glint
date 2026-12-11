@@ -1649,9 +1649,9 @@ fn a_photos_details_are_translated_and_its_place_still_opens_the_map(cx: &mut Te
     for language in [Language::ZhHans, Language::De, Language::Ar] {
         speaking(language, || {
             env.visual.update(|window, _| window.refresh());
-            let camera = format!("{}: Canon EOS", translate(language, "Camera"));
+            let camera = crate::kit::label_and_value(translate(language, "Camera"), "Canon EOS");
             assert!(env.has(&camera), "{language:?}: {camera}");
-            let place = format!("{}: London", translate(language, "Place"));
+            let place = crate::kit::label_and_value(translate(language, "Place"), "London");
             let role = env.visual.update(|window, cx| {
                 window.render_frame(cx);
                 window.try_find_by_label(&place).and_then(|element| element.role())
