@@ -14,8 +14,8 @@ use glint_model::format::now_ms;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, SystemTime};
 
 /// Disk space left free on the drive an extraction writes to.
@@ -40,7 +40,7 @@ struct Session {
 }
 
 /// This run's folder, made once so that its lock file stays held until the process ends.
-static SESSION: OnceLock<io::Result<Session>> = OnceLock::new();
+static SESSION: OnceLock<Result<Session, Arc<io::Error>>> = OnceLock::new();
 /// Numbers the folders that [`new_folder`] and [`new_out_folder`] make, so that no two in this run get the same name.
 static SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -52,14 +52,13 @@ static SEQ: AtomicU64 = AtomicU64::new(0);
 fn session() -> Result<&'static Path, Failure> {
     let session = SESSION.get_or_init(|| {
         let path = root().join(format!("s{}-{}", std::process::id(), now_ms()));
-        fs::create_dir_all(&path)?;
-        let lock = lock_file(&path.join("lock"))?;
-        Ok(Session { path, _lock: lock })
+        let made = fs::create_dir_all(&path).and_then(|()| lock_file(&path.join("lock")));
+        made.map(|lock| Session { path, _lock: lock }).map_err(Arc::new)
     });
     session
         .as_ref()
         .map(|s| s.path.as_path())
-        .map_err(|e| Failure::Io(e.to_string()))
+        .map_err(|e| Failure::Io(Arc::clone(e)))
 }
 
 /// Creates the lock file at `path`, which nothing else may open while it is, so that a sweep can tell this
@@ -261,7 +260,7 @@ pub(crate) fn write_entry(
                 Ok(0) => break,
                 Ok(n) => n,
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                Err(e) => return Err(read_failure(&e)),
+                Err(e) => return Err(read_failure(e)),
             };
             written += n as u64;
             if written > declared {
@@ -298,10 +297,11 @@ pub(crate) fn write_entry(
 /// What a read error from a decompressor means, judged by what the error is and never by its words: the failure that
 /// one of Glint's readers failed with ([`Failure::into_io`]) is that failure, a 7z entry whose CRC doesn't match is
 /// damaged, and so is any other data that doesn't decompress. The rest is a failure to read the file.
-pub(super) fn read_failure(e: &io::Error) -> Failure {
-    if let Some(failure) = Failure::carried(e) {
-        return failure.clone();
-    }
+pub(super) fn read_failure(e: io::Error) -> Failure {
+    let e = match e.downcast::<Failure>() {
+        Ok(failure) => return failure,
+        Err(e) => e,
+    };
     let sevenz = e
         .get_ref()
         .and_then(|inner| inner.downcast_ref::<sevenz_rust2::Error>());
@@ -315,7 +315,7 @@ pub(super) fn read_failure(e: &io::Error) -> Failure {
         // A decompressor's complaint ("corrupt deflate stream"), kept in brackets for whoever needs it.
         Failure::Damaged(Damage::EntryUndecompressable(e.to_string()))
     } else {
-        Failure::Io(e.to_string())
+        Failure::Io(Arc::new(e))
     }
 }
 
@@ -390,33 +390,37 @@ mod tests {
     /// password or a checksum, as a name in it can, is none of those.
     #[test]
     fn a_read_error_is_judged_by_its_kind_not_its_words() {
-        let denied = io::Error::new(io::ErrorKind::PermissionDenied, "access to the password list is denied");
+        let denied = read_failure(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "access to the password list is denied",
+        ));
         assert!(
-            matches!(read_failure(&denied), Failure::Io(_)),
-            "{:?}",
-            read_failure(&denied)
+            matches!(&denied, Failure::Io(e) if e.kind() == io::ErrorKind::PermissionDenied),
+            "{denied:?}"
         );
-        let full = io::Error::new(io::ErrorKind::StorageFull, "no room left for crc-tables.bin");
+        let full = read_failure(io::Error::new(
+            io::ErrorKind::StorageFull,
+            "no room left for crc-tables.bin",
+        ));
         assert!(
-            matches!(read_failure(&full), Failure::Io(_)),
-            "{:?}",
-            read_failure(&full)
+            matches!(&full, Failure::Io(e) if e.kind() == io::ErrorKind::StorageFull),
+            "{full:?}"
         );
         // What Glint's own readers fail with comes back as it is, whatever its words.
         let wrong = Failure::WrongPassword(String::new()).into_io();
-        assert!(matches!(read_failure(&wrong), Failure::WrongPassword(at) if at.is_empty()));
-        let bomb = Failure::Bomb(Bomb::ThousandTimes).into_io();
-        assert!(matches!(read_failure(&bomb), Failure::Bomb(Bomb::ThousandTimes)));
+        assert!(matches!(read_failure(wrong), Failure::WrongPassword(at) if at.is_empty()));
+        let bomb = || Failure::Bomb(Bomb::ThousandTimes).into_io();
+        assert!(matches!(read_failure(bomb()), Failure::Bomb(Bomb::ThousandTimes)));
         assert!(
-            matches!(Failure::from_io(&bomb), Failure::Bomb(_)),
+            matches!(Failure::from(bomb()), Failure::Bomb(_)),
             "and so for any I/O error"
         );
         // A 7z entry's CRC, which sevenz-rust2 gives as its own error.
         let crc = io::Error::other(sevenz_rust2::Error::ChecksumVerificationFailed);
-        assert!(matches!(read_failure(&crc), Failure::Damaged(Damage::Checksum)));
+        assert!(matches!(read_failure(crc), Failure::Damaged(Damage::Checksum)));
         // Data a decompressor refuses is damage, with its complaint kept.
         let complaint = "corrupt deflate stream";
-        let failure = read_failure(&io::Error::new(io::ErrorKind::InvalidData, complaint));
+        let failure = read_failure(io::Error::new(io::ErrorKind::InvalidData, complaint));
         assert!(
             matches!(&failure, Failure::Damaged(Damage::EntryUndecompressable(why)) if why.contains(complaint)),
             "{failure:?}"

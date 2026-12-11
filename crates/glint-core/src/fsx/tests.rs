@@ -637,8 +637,9 @@ fn an_archive_that_couldnt_be_read_says_what_its_listing_calls_for() {
     assert_eq!(kind(Failure::NotFound), ListKind::Gone);
     assert_eq!(kind(Failure::NotAFolder), ListKind::Other);
     // The failure's kind decides, not its words.
-    assert_eq!(kind(Failure::Io("password-protected".into())), ListKind::Other);
-    assert!(!Error::InArchive(Failure::Io("password-protected".into())).wants_password());
+    let worded = || Failure::from(io::Error::other("password-protected"));
+    assert_eq!(kind(worded()), ListKind::Other);
+    assert!(!Error::InArchive(worded()).wants_password());
     assert!(!Error::NoFolder.wants_password());
 }
 

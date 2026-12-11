@@ -93,8 +93,8 @@ impl<R: Read> Read for Guarded<'_, R> {
 pub(super) fn scan_failure(e: Failure, scan: &Scan) -> Failure {
     match e {
         _ if scan.stop.load(Ordering::Relaxed) => Failure::Cancelled,
-        Failure::Io(text) if !scan.unreadable.load(Ordering::Relaxed) => {
-            Failure::Damaged(Damage::Undecompressable(text))
+        Failure::Io(error) if !scan.unreadable.load(Ordering::Relaxed) => {
+            Failure::Damaged(Damage::Undecompressable(error.to_string()))
         }
         other => other,
     }
@@ -352,7 +352,8 @@ impl StreamSource {
         let source = match File::open(file) {
             Ok(f) => BufReader::with_capacity(256 << 10, f),
             Err(e) => {
-                failed.extend(wanted.iter().map(|&(_, _, i)| (i, Failure::from_io(&e))));
+                let failure = Failure::from(e);
+                failed.extend(wanted.iter().map(|&(_, _, i)| (i, failure.clone())));
                 return (false, Vec::new());
             }
         };

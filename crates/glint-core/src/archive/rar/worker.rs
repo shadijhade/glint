@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use std::ffi::OsStr;
 use std::io::{self, BufReader, Read, Write};
 use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
 
 const WORKER_ARG: &str = "--rar-worker";
 /// Room for the largest dictionary UnRAR uses without asking (4 GB), and for what it needs beside it.
@@ -159,15 +160,6 @@ pub(super) fn stopped() -> Failure {
     Failure::Damaged(Damage::UnrarStopped)
 }
 
-/// Why no worker could be started, in the interface's language around `error`'s words.
-fn not_started(error: &io::Error) -> Failure {
-    // For translators: {error} is why, in Windows' words.
-    Failure::Io(said(
-        english!("Glint couldn't start the process that reads RAR archives: {error}"),
-        &[("error", &error.to_string())],
-    ))
-}
-
 /// A worker, answering. Dropping it ends it and waits until it's gone, so the archive can then be moved or deleted.
 pub(super) struct Worker {
     /// What it says; closed before it's waited for.
@@ -196,12 +188,12 @@ impl Worker {
     pub(super) fn start(ask: &Ask) -> Result<Worker, Failure> {
         #[cfg(test)]
         if !tests::IN_A_PROCESS.get() {
-            return Worker::thread(ask.clone()).map_err(|e| Failure::Io(e.to_string()));
+            return Worker::thread(ask.clone()).map_err(|e| Failure::NoRarReader(Arc::new(e)));
         }
         let started = command().and_then(|command| Worker::process(command, ask));
         #[cfg(test)]
         let started = started.map(Worker::past_the_runner);
-        started.map_err(|e| not_started(&e))
+        started.map_err(|e| Failure::NoRarReader(Arc::new(e)))
     }
 
     /// Starts `command` as a worker in a job of its own, and asks it `ask`.
@@ -414,14 +406,16 @@ pub(super) mod tests {
     }
 
     /// Why the process that reads RAR archives couldn't start is said in the interface's language, with Windows' words
-    /// in it as Windows gave them. The sentence was Glint's own English, shown as if Windows had said it.
+    /// in it as Windows gave them, and Windows' error is kept as the cause.
     #[test]
     fn why_the_worker_couldnt_start_is_said_in_the_language() {
         use glint_model::i18n::{Language, speaking};
-        let denied = io::Error::from_raw_os_error(5);
-        let said = speaking(Language::Pseudo, || not_started(&denied).to_string());
+        let failure = Failure::NoRarReader(Arc::new(io::Error::from_raw_os_error(5)));
+        let said = speaking(Language::Pseudo, || failure.to_string());
         assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
-        assert!(said.contains(&denied.to_string()), "{said}");
+        assert!(said.contains(&io::Error::from_raw_os_error(5).to_string()), "{said}");
+        let cause = std::error::Error::source(&failure).and_then(|e| e.downcast_ref::<io::Error>());
+        assert_eq!(cause.and_then(io::Error::raw_os_error), Some(5));
     }
 
     #[test]

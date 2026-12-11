@@ -485,7 +485,7 @@ mod tests {
         let e = Zstd::new(Cursor::new(frame.as_slice()))
             .read_to_end(&mut Vec::new())
             .unwrap_err();
-        assert!(matches!(Failure::from_io(&e), Failure::Bomb(_)), "{e}");
+        assert!(matches!(Failure::from(e), Failure::Bomb(_)));
     }
 
     /// A failure that a reader of Glint's stopped with is given again as it is, never as its words.
@@ -500,11 +500,11 @@ mod tests {
         let mut fused = Fused::new(Stops);
         let mut buf = [0u8; 8];
         assert!(matches!(
-            Failure::from_io(&fused.read(&mut buf).unwrap_err()),
+            Failure::from(fused.read(&mut buf).unwrap_err()),
             Failure::Cancelled
         ));
         assert!(matches!(
-            Failure::from_io(&fused.read(&mut buf).unwrap_err()),
+            Failure::from(fused.read(&mut buf).unwrap_err()),
             Failure::Cancelled
         ));
     }

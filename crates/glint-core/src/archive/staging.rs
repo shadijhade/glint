@@ -253,20 +253,11 @@ pub(crate) fn extract_beside(
                 on_progress,
             )
         }) {
-            Ok(staged) if !staged.paths.is_empty() && staged.skipped.is_empty() => {
-                Ok(Staged { folder: file, ..staged })
-            }
+            // Its one file came out, or `stage_into` failed with why it didn't.
+            Ok(staged) if !staged.paths.is_empty() => Ok(Staged { folder: file, ..staged }),
             other => {
                 fsx::tidy(std::fs::remove_file(&file));
-                Err(match other {
-                    Ok(staged) => staged
-                        .skipped
-                        .into_iter()
-                        .next()
-                        .map_or(Failure::NotFound, |s| Failure::Io(s.reason))
-                        .into(),
-                    Err(e) => e.into(),
-                })
+                Err(other.map_or_else(Error::from, |_| Failure::NotFound.into()))
             }
         };
     }
@@ -274,16 +265,10 @@ pub(crate) fn extract_beside(
     let folder = fsx::create_numbered(parent, without_tar(stem), fsx::NewItem::Folder)?;
     match guarded(|| stage_into(Path::new(&folder), &tops, None, cancel, on_progress)) {
         Ok(staged) if !staged.paths.is_empty() => Ok(Staged { folder, ..staged }),
+        // Nothing in it: a file that failed made `stage_into` fail with why.
         other => {
             fsx::tidy(std::fs::remove_dir_all(&folder));
-            Err(match other {
-                Ok(staged) => staged
-                    .skipped
-                    .into_iter()
-                    .next()
-                    .map_or(Error::Empty, |s| Failure::Io(s.reason).into()),
-                Err(e) => e.into(),
-            })
+            Err(other.map_or_else(Error::from, |_| Error::Empty))
         }
     }
 }
@@ -322,11 +307,8 @@ pub(super) fn stage(
         extract::remove_tree(&folder);
     }
     match result {
-        Ok(staged) if staged.paths.is_empty() => Err(staged
-            .skipped
-            .into_iter()
-            .next()
-            .map_or(Failure::NotFound, |s| Failure::Io(s.reason))),
+        // Nothing asked for is there: a file that failed made `stage_into` fail with why.
+        Ok(staged) if staged.paths.is_empty() => Err(Failure::NotFound),
         other => other,
     }
 }
@@ -381,8 +363,8 @@ fn plan_jobs(folder: &Path, paths: &[String], named: Option<&str>) -> Result<(Ve
     Ok((jobs, staged))
 }
 
-/// Takes out the jobs that can't be extracted at all, and reports them in `skipped` without trying.
-fn drop_unextractable(jobs: &mut Vec<Job>, skipped: &mut Vec<Skipped>) {
+/// Takes out the jobs that can't be extracted at all, and reports them in `missed` without trying.
+fn drop_unextractable(jobs: &mut Vec<Job>, missed: &mut Vec<(String, Failure)>) {
     jobs.retain(|job| {
         let n = job.archive.tree.node(job.node);
         let item = n.item as ItemIndex;
@@ -393,10 +375,7 @@ fn drop_unextractable(jobs: &mut Vec<Job>, skipped: &mut Vec<Skipped>) {
             .map_or_else(|| check_ratio(&job.archive.source, item, n.size), Err);
         match problem {
             Err(e) => {
-                skipped.push(Skipped {
-                    path: job.path.clone(),
-                    reason: e.to_string(),
-                });
+                missed.push((job.path.clone(), e));
                 false
             }
             Ok(()) => true,
@@ -424,7 +403,7 @@ fn work_of(jobs: &[Job]) -> u64 {
 }
 
 /// Extracts `jobs` archive by archive (a selection can come from search results in nested
-/// archives), reports what failed in `skipped`, and sends progress against `total` bytes.
+/// archives), reports what failed in `missed`, and sends progress against `total` bytes.
 ///
 /// # Errors
 ///
@@ -434,7 +413,7 @@ fn extract_jobs(
     total: u64,
     cancel: &AtomicBool,
     progress: &Channel<StageProgress>,
-    skipped: &mut Vec<Skipped>,
+    missed: &mut Vec<(String, Failure)>,
 ) -> Result<(), Failure> {
     let done = std::cell::Cell::new(0u64);
     let last = std::cell::Cell::new(Instant::now());
@@ -486,10 +465,7 @@ fn extract_jobs(
         }
         for (item, e) in failures.into_iter().chain(failed) {
             if let Some(job) = by_item.get(&item) {
-                skipped.push(Skipped {
-                    path: job.path.clone(),
-                    reason: e.to_string(),
-                });
+                missed.push((job.path.clone(), e));
             }
         }
     }
@@ -502,7 +478,8 @@ fn extract_jobs(
 ///
 /// # Errors
 ///
-/// When a path isn't in an archive, the files don't fit on the drive, every file failed, or `cancel` is set.
+/// When a path isn't in an archive, the files don't fit on the drive, or `cancel` is set. When every file failed, or
+/// every item asked for, with why the first file failed.
 fn stage_into(
     folder: &Path,
     paths: &[String],
@@ -512,17 +489,24 @@ fn stage_into(
 ) -> Result<Staged, Failure> {
     let (mut jobs, mut staged) = plan_jobs(folder, paths, named)?;
     let files = jobs.len();
-    let mut skipped = Vec::new();
-    drop_unextractable(&mut jobs, &mut skipped);
+    let mut missed = Vec::new();
+    drop_unextractable(&mut jobs, &mut missed);
     let bytes: u64 = jobs.iter().map(|j| j.archive.tree.node(j.node).size).sum();
     extract::check_space(folder, bytes)?;
-    extract_jobs(&jobs, work_of(&jobs), cancel, progress, &mut skipped)?;
-    // Nothing to copy when every file failed (empty folders alone are worth copying).
-    if !skipped.is_empty() && skipped.len() >= files {
-        return Err(Failure::Io(skipped.swap_remove(0).reason));
-    }
+    extract_jobs(&jobs, work_of(&jobs), cancel, progress, &mut missed)?;
     // An item asked for whose files all failed isn't there to copy.
     staged.retain(|p| Path::new(p).exists());
+    // Nothing to copy when every file failed (empty folders alone are worth copying).
+    if !missed.is_empty() && (missed.len() >= files || staged.is_empty()) {
+        return Err(missed.swap_remove(0).1);
+    }
+    let skipped = missed
+        .into_iter()
+        .map(|(path, failure)| Skipped {
+            path,
+            reason: failure.to_string(),
+        })
+        .collect();
     Ok(Staged {
         // The window takes the folder as text.
         folder: into_text(folder),

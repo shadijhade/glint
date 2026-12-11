@@ -554,7 +554,10 @@ impl MsiSource {
                         stopped = !go;
                         wanted = again;
                     }
-                    Err(e) => failed.extend(wanted.drain(..).map(|(_, _, i)| (i, Failure::from_io(&e)))),
+                    Err(e) => {
+                        let failure = Failure::from(e);
+                        failed.extend(wanted.drain(..).map(|(_, _, i)| (i, failure.clone())));
+                    }
                 }
             }
             if stopped {

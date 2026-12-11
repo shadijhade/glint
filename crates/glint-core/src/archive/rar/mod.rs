@@ -471,7 +471,7 @@ mod tests {
             code: codes::ERAR_EOPEN,
             missing: Some("set.part2.rar".into()),
         };
-        let failure = read_failure(&ended(&missing, false));
+        let failure = read_failure(ended(&missing, false));
         assert!(
             matches!(&failure, Failure::Unreadable(Unreadable::NextVolumeMissing(volume)) if volume == "set.part2.rar"),
             "{failure:?}"
@@ -480,8 +480,8 @@ mod tests {
             code: codes::ERAR_BAD_DATA,
             missing: None,
         };
-        assert!(matches!(read_failure(&ended(&bad, true)), Failure::WrongPassword(at) if at.is_empty()));
-        assert!(matches!(read_failure(&ended(&bad, false)), Failure::Damaged(_)));
+        assert!(matches!(read_failure(ended(&bad, true)), Failure::WrongPassword(at) if at.is_empty()));
+        assert!(matches!(read_failure(ended(&bad, false)), Failure::Damaged(_)));
     }
 
     /// UnRAR's open and read errors are said in the interface's language, as a sentence: they were the English

@@ -766,7 +766,10 @@ impl ZipSource {
         let mut failed = Vec::new();
         let reader = match File::open(file) {
             Ok(f) => BufReader::with_capacity(256 << 10, f),
-            Err(e) => return items.iter().map(|&i| (i, Failure::from_io(&e))).collect(),
+            Err(e) => {
+                let failure = Failure::from(e);
+                return items.iter().map(|&i| (i, failure.clone())).collect();
+            }
         };
         #[expect(unsafe_code, reason = "zip's constructor that reuses metadata read before")]
         // SAFETY: the metadata was read from this same file, which hasn't changed since as far as its size and date
@@ -864,7 +867,8 @@ impl CabSource {
                 let source = match opened {
                     Ok(f) => BufReader::with_capacity(256 << 10, f),
                     Err(e) => {
-                        failed.extend(wanted.drain(..).map(|(_, _, i)| (i, Failure::from_io(&e))));
+                        let failure = Failure::from(e);
+                        failed.extend(wanted.drain(..).map(|(_, _, i)| (i, failure.clone())));
                         break;
                     }
                 };
@@ -923,17 +927,11 @@ mod tests {
         let path = std::env::temp_dir().join(format!("glint-zip-seek-{}.bin", std::process::id()));
         std::fs::write(&path, b"0123456789").unwrap();
         let mut tail = ZipTail::open(&path).unwrap();
-        let before = tail.seek(SeekFrom::End(-11)).unwrap_err();
-        assert!(
-            matches!(Failure::from_io(&before), Failure::Damaged(Damage::EndsEarly)),
-            "{before}"
-        );
+        let before = Failure::from(tail.seek(SeekFrom::End(-11)).unwrap_err());
+        assert!(matches!(before, Failure::Damaged(Damage::EndsEarly)), "{before:?}");
         tail.seek(SeekFrom::Start(u64::MAX)).unwrap();
-        let past = tail.seek(SeekFrom::Current(1)).unwrap_err();
-        assert!(
-            matches!(Failure::from_io(&past), Failure::Damaged(Damage::PastAnyDisk)),
-            "{past}"
-        );
+        let past = Failure::from(tail.seek(SeekFrom::Current(1)).unwrap_err());
+        assert!(matches!(past, Failure::Damaged(Damage::PastAnyDisk)), "{past:?}");
         // A seek that fails leaves the reader where it was.
         assert_eq!(tail.stream_position().unwrap(), u64::MAX);
         let _ = std::fs::remove_file(&path);

@@ -779,6 +779,7 @@ fn extracts_here_next_to_the_archive() {
     let bad = dir.join("noise.bin.xz");
     fs::write(&bad, damaged(&noise)).unwrap();
     let error = here(&bad).unwrap_err();
+    assert!(matches!(error, Error::Failure(Failure::Damaged(_))), "{error:?}");
     assert!(error.to_string().contains("damaged"), "{error}");
     assert!(!dir.join("noise.bin").exists());
     // A tar.xz damaged the same way doesn't open: its first read goes on to the checksum at its end.
@@ -1492,6 +1493,16 @@ fn an_image_without_7_zip_says_where_to_install_it_in_one_sentence() {
     );
 }
 
+/// An I/O error stays the cause of the failure it becomes, with its kind and Windows' code, and the failure made an I/O
+/// error again has that kind. Only its words were kept.
+#[test]
+fn a_failure_keeps_the_io_error_it_came_from() {
+    let failure = Failure::from(io::Error::from_raw_os_error(5));
+    let cause = std::error::Error::source(&failure).and_then(|e| e.downcast_ref::<io::Error>());
+    assert_eq!(cause.and_then(io::Error::raw_os_error), Some(5), "{failure:?}");
+    assert_eq!(failure.into_io().kind(), io::ErrorKind::PermissionDenied);
+}
+
 /// Glint's words for what went wrong in an archive are in the interface's language, a sentence at a time. Another
 /// reader's or Windows' words go in as they were given.
 #[test]
@@ -1597,7 +1608,8 @@ fn archive_failures_are_said_in_the_interfaces_language() {
     assert!(said(&MemberError::CutShort("rg.exe".into())).starts_with("[rg.exe "));
     // A stop, which the window doesn't show, and another reader's words stay as they are.
     assert_eq!(said(&Failure::Cancelled), "cancelled");
-    assert_eq!(said(&Failure::Io("Access is denied.".into())), "Access is denied.");
+    let denied = || io::Error::from_raw_os_error(5);
+    assert_eq!(said(&Failure::from(denied())), denied().to_string());
 }
 
 #[test]
@@ -1758,12 +1770,10 @@ fn says_when_entries_are_password_protected() {
         let error = copy(&format!("{archive}\\docs\\readme.txt"), Purpose::Preview).unwrap_err();
         assert!(matches!(error, Failure::Encrypted), "{name}: {error:?}");
         assert!(error.to_string().contains("password-protected"));
-        assert!(
-            stage_all(&[format!("{archive}\\docs")])
-                .unwrap_err()
-                .to_string()
-                .contains("password-protected")
-        );
+        // Staged for a copy, it fails as what it is, which asks for the password. It failed as its words.
+        let staged = stage_all(&[format!("{archive}\\docs")]).unwrap_err();
+        assert!(matches!(staged, Failure::Encrypted), "{name}: {staged:?}");
+        assert!(staged.to_string().contains("password-protected"));
     }
     // A 7z whose list of files is encrypted too can't even be listed.
     let hidden = fixture("encrypted-list.7z", &dir);

@@ -94,7 +94,7 @@ fn read_texts(
             match reader.take(MARKS_READ).read_to_end(&mut text) {
                 Ok(_) => texts.push(text),
                 // Read errors here come from unpacking, so they are judged as extraction judges them.
-                Err(e) => failed = Some(read_failure(&e)),
+                Err(e) => failed = Some(read_failure(e)),
             }
             failed.is_none()
         },
@@ -234,7 +234,7 @@ fn copy_original<W: Write + Seek>(
     // Closed when this returns, before the swap replaces the file.
     let file = File::open(original.path).map_err(|e| WriteError::Source(e.into()))?;
     let mut packed = Counted {
-        inner: Noted::new(BufReader::with_capacity(256 << 10, file), Failure::from_io),
+        inner: Noted::new(BufReader::with_capacity(256 << 10, file), Failure::from),
         tally,
     };
     let mut copied = vec![false; archive.blocks.len()];
@@ -390,39 +390,40 @@ fn write_failure(e: sevenz_rust2::Error, failure: Option<Failure>, tally: &Tally
 struct Noted<R> {
     inner: R,
     /// The failure that a read error means for the original.
-    failure_of: fn(&io::Error) -> Failure,
+    failure_of: fn(io::Error) -> Failure,
     failure: Option<Failure>,
 }
 
 impl<R> Noted<R> {
-    fn new(inner: R, failure_of: fn(&io::Error) -> Failure) -> Noted<R> {
+    fn new(inner: R, failure_of: fn(io::Error) -> Failure) -> Noted<R> {
         Noted {
             inner,
             failure_of,
             failure: None,
         }
     }
+
+    /// Keeps the failure that `e` means, and gives the writer an error of `e`'s kind that carries it.
+    fn note(&mut self, e: io::Error) -> io::Error {
+        let kind = e.kind();
+        let failure = (self.failure_of)(e);
+        self.failure = Some(failure.clone());
+        io::Error::new(kind, failure)
+    }
 }
 
 impl<R: Read> Read for Noted<R> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        let read = self.inner.read(buf);
-        if let Err(e) = &read
-            && e.kind() != io::ErrorKind::Interrupted
-        {
-            self.failure = Some((self.failure_of)(e));
+        match self.inner.read(buf) {
+            Err(e) if e.kind() != io::ErrorKind::Interrupted => Err(self.note(e)),
+            read => read,
         }
-        read
     }
 }
 
 impl<R: Seek> Seek for Noted<R> {
     fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
-        let seek = self.inner.seek(to);
-        if let Err(e) = &seek {
-            self.failure = Some((self.failure_of)(e));
-        }
-        seek
+        self.inner.seek(to).map_err(|e| self.note(e))
     }
 }
 

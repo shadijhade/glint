@@ -455,7 +455,7 @@ fn add_to_zip(
             if tally.stopped() {
                 CompressError::Cancelled.into()
             } else {
-                read_failure(&e).into()
+                read_failure(e).into()
             }
         })?;
         texts.push(text);

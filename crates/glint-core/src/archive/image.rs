@@ -119,7 +119,7 @@ pub(super) fn open(path: &Path, max_entries: usize) -> Result<(ImageSource, Vec<
         .args(["l", "-slt", "-ba", "-sccUTF-8", "-p-", "--"])
         .arg(path)
         .stdin(Stdio::null());
-    let done = command.output().map_err(|e| Failure::Io(e.to_string()))?;
+    let done = command.output().map_err(|e| Failure::Io(e.into()))?;
     let text = String::from_utf8_lossy(&done.stdout).replace("\r\n", "\n");
     if !done.status.success() && text.trim().is_empty() {
         let said = String::from_utf8_lossy(&done.stderr);
@@ -185,9 +185,9 @@ impl ImageSource {
             .join(format!("7z-{}-{}", std::process::id(), unique()));
         let list = out.with_extension("txt");
         let result = (|| -> Result<(), Failure> {
-            std::fs::create_dir_all(&out).map_err(|e| Failure::Io(e.to_string()))?;
+            std::fs::create_dir_all(&out).map_err(|e| Failure::Io(e.into()))?;
             let names: Vec<&str> = wanted.iter().map(|&i| self.names[i].as_str()).collect();
-            std::fs::write(&list, names.join("\n")).map_err(|e| Failure::Io(e.to_string()))?;
+            std::fs::write(&list, names.join("\n")).map_err(|e| Failure::Io(e.into()))?;
             let mut command = seven_zip()?;
             command
                 .args(["x", "-y", "-spd", "-scsUTF-8", "-sccUTF-8", "-p-"])
@@ -196,7 +196,7 @@ impl ImageSource {
                 .arg("--")
                 .arg(&self.path);
             command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-            command.status().map_err(|e| Failure::Io(e.to_string()))?;
+            command.status().map_err(|e| Failure::Io(e.into()))?;
             Ok(())
         })();
         if let Err(e) = result {
@@ -241,7 +241,7 @@ impl ImageSource {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
-        let mut child = command.spawn().map_err(|e| Failure::Io(e.to_string()))?;
+        let mut child = command.spawn().map_err(|e| Failure::Io(e.into()))?;
         let job = glint_win::job_objects::Job::ending().ok();
         if let Some(job) = &job {
             let _ = job.assign(&child);
@@ -255,7 +255,7 @@ impl ImageSource {
         if !went_on {
             let _ = child.kill();
         }
-        let status = child.wait().map_err(|e| Failure::Io(e.to_string()))?;
+        let status = child.wait().map_err(|e| Failure::Io(e.into()))?;
         if went_on && !status.success() {
             return Err(Failure::Unreadable(Unreadable::SevenZipCantExtract));
         }

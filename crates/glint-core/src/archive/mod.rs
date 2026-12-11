@@ -78,7 +78,7 @@ const COPIES_KEPT: usize = 2_000;
 
 /// Why something in an archive couldn't be read or extracted. The text is a sentence about the entry or the archive,
 /// in the interface's language.
-#[derive(Debug, Clone, thiserror::Error)]
+#[derive(Debug, Clone)]
 pub enum Failure {
     /// The entry is password-protected, and its archive has no password yet.
     Encrypted,
@@ -120,8 +120,20 @@ pub enum Failure {
     NotAFolder,
     /// The window or the tab stopped the read.
     Cancelled,
-    /// Any other read error, with its text.
-    Io(String),
+    /// The process that reads RAR archives couldn't be started.
+    NoRarReader(Arc<io::Error>),
+    /// Any other read error, as Windows or the reader gave it.
+    Io(Arc<io::Error>),
+}
+
+/// A failure's source is the I/O error behind it, when there is one.
+impl std::error::Error for Failure {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Failure::NoRarReader(error) | Failure::Io(error) => Some(&**error),
+            _ => None,
+        }
+    }
 }
 
 impl fmt::Display for Failure {
@@ -182,7 +194,12 @@ impl fmt::Display for Failure {
             Failure::NotAFolder => said(english!("It's a file, not a folder."), &[]),
             // A stop, which the window doesn't show.
             Failure::Cancelled => return f.write_str(crate::cancel::CANCELLED),
-            Failure::Io(text) => return f.write_str(text),
+            // For translators: {error} is why, in Windows' words.
+            Failure::NoRarReader(error) => said(
+                english!("Glint couldn't start the process that reads RAR archives: {error}"),
+                &[("error", &error.to_string())],
+            ),
+            Failure::Io(error) => return fmt::Display::fmt(error, f),
         };
         f.write_str(&sentence)
     }
@@ -348,8 +365,19 @@ impl fmt::Display for Unreadable {
 }
 
 impl From<io::Error> for Failure {
+    /// The failure for an I/O error. One that a reader of Glint's failed with ([`Failure::into_io`]) is that failure.
+    /// Otherwise a missing file is [`Failure::NotFound`], a file that ends early is [`Failure::Damaged`], and anything
+    /// else is [`Failure::Io`].
     fn from(e: io::Error) -> Self {
-        Failure::from_io(&e)
+        let e = match e.downcast::<Failure>() {
+            Ok(failure) => return failure,
+            Err(e) => e,
+        };
+        match e.kind() {
+            io::ErrorKind::NotFound => Failure::NotFound,
+            io::ErrorKind::UnexpectedEof => Failure::Damaged(Damage::EndsEarly),
+            _ => Failure::Io(Arc::new(e)),
+        }
     }
 }
 
@@ -363,28 +391,14 @@ impl Failure {
         )
     }
 
-    /// The failure for an I/O error. One that a reader of Glint's failed with (`Failure::into_io`) is that failure.
-    /// Otherwise a missing file is [`Failure::NotFound`], a file that ends early is [`Failure::Damaged`], and anything
-    /// else is [`Failure::Io`].
-    #[must_use]
-    pub fn from_io(e: &io::Error) -> Failure {
-        if let Some(failure) = Failure::carried(e) {
-            return failure.clone();
-        }
-        match e.kind() {
-            io::ErrorKind::NotFound => Failure::NotFound,
-            io::ErrorKind::UnexpectedEof => Failure::Damaged(Damage::EndsEarly),
-            _ => Failure::Io(e.to_string()),
-        }
-    }
-
     /// This failure as an I/O error, for one of Glint's readers to fail with: whoever reads through the reader gets
     /// it back as it is from [`Failure::carried`], never from its words.
     pub(crate) fn into_io(self) -> io::Error {
-        let kind = match self {
+        let kind = match &self {
             Failure::Damaged(_) => io::ErrorKind::InvalidData,
             Failure::NotFound => io::ErrorKind::NotFound,
             // Never `Interrupted`, even for a stop: `io::copy` would read again forever.
+            Failure::Io(error) if error.kind() != io::ErrorKind::Interrupted => error.kind(),
             _ => io::ErrorKind::Other,
         };
         io::Error::new(kind, self)

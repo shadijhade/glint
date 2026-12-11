@@ -440,7 +440,8 @@ impl SevenZSource {
         let mut source = match File::open(file) {
             Ok(f) => BufReader::with_capacity(256 << 10, f),
             Err(e) => {
-                failed.extend(by_block.into_values().flatten().map(|i| (i, Failure::from_io(&e))));
+                let failure = Failure::from(e);
+                failed.extend(by_block.into_values().flatten().map(|i| (i, failure.clone())));
                 return failed;
             }
         };

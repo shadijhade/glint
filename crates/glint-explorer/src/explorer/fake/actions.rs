@@ -103,7 +103,8 @@ pub(super) fn tree_size(state: &State, folder: &str) -> u64 {
 
 /// A measuring failure that says `message`.
 pub(super) fn sizes_failure(message: String) -> SizesError {
-    SizesError::Sizes(glint_core::sizes::Error::Archive(glint_core::archive::Failure::Io(
-        message,
+    let error = std::io::Error::other(message);
+    SizesError::Sizes(glint_core::sizes::Error::Archive(glint_core::archive::Failure::from(
+        error,
     )))
 }
