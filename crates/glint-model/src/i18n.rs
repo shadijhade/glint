@@ -349,6 +349,74 @@ pub(crate) fn fill<'a>(out: &'a str, vars: &[(&str, &str)]) -> Cow<'a, str> {
     Cow::Owned(filled)
 }
 
+/// What sets apart the parts of one line that [`join`] puts together.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Separator {
+    /// The catalog's "{line}, {part}": the facts of one thing as a screen reader hears them ("Document, 12 KB,
+    /// Today 9:31 PM").
+    Comma,
+    /// The catalog's "{line} · {part}": facts drawn side by side on one line ("3 tabs · 2 panes").
+    Dot,
+    /// The catalog's "{line} {part}": whole sentences one after another (Chinese runs them together).
+    Sentence,
+}
+
+impl Separator {
+    /// Its words in English, the line so far and then the next part.
+    fn english(self) -> &'static str {
+        match self {
+            Separator::Comma => crate::english!("{line}, {part}"),
+            Separator::Dot => crate::english!("{line} · {part}"),
+            Separator::Sentence => crate::english!("{line} {part}"),
+        }
+    }
+
+    /// Its words in the interface's language as they fall before the line so far, between the line and the next part,
+    /// and after the part. The English words when the language's put the part before the line, which a join can't
+    /// fold.
+    #[must_use]
+    pub fn words(self) -> (&'static str, &'static str, &'static str) {
+        let english = self.english();
+        line_first(translate(current(), english))
+            .or_else(|| line_first(english))
+            .unwrap_or_default()
+    }
+}
+
+/// The parts of one line, the empty ones left out, each set apart from the line before it by `separator`'s catalog
+/// text, so each language puts its own separator there. It says no "and", as a list of items of one kind does, and
+/// its comma is the one between the facts of one thing (Chinese "，"), not the one between items of one kind ("、").
+///
+/// The catalog's words are looked up once and the parts copied in as they are, into one string, because rows and
+/// tiles say their facts this way on every frame. A `{part}` in a file's name stays as it is.
+#[must_use]
+pub fn join<S: AsRef<str>>(parts: &[S], separator: Separator) -> String {
+    let mut parts = parts.iter().map(AsRef::as_ref).filter(|part| !part.is_empty());
+    let Some(first) = parts.next() else {
+        return String::new();
+    };
+    let (before, between, after) = separator.words();
+    let more: usize = parts
+        .clone()
+        .map(|part| before.len() + between.len() + part.len() + after.len())
+        .sum();
+    let mut line = String::with_capacity(first.len() + more);
+    line.extend(parts.clone().map(|_| before));
+    line.push_str(first);
+    for part in parts {
+        line.extend([between, part, after]);
+    }
+    line
+}
+
+/// What a separator's words put before the line so far, between it and the next part, and after the part, when they
+/// put the line first.
+fn line_first(worded: &str) -> Option<(&str, &str, &str)> {
+    let (before, rest) = worded.split_once("{line}")?;
+    let (between, after) = rest.split_once("{part}")?;
+    Some((before, between, after))
+}
+
 /// The pseudo-language's `text`, built once and cached, because the window requests the same texts every frame.
 fn pseudo(text: &str) -> &'static str {
     // Process-wide so each text is made and leaked once, whichever thread asks for it.
@@ -442,6 +510,34 @@ mod tests {
         );
         assert_eq!(t(Language::En, "{a} and {b}", &[("a", "{b}"), ("b", "x")]), "{b} and x");
         assert_eq!(t(Language::En, "{a} and {b}", &[("b", "{a}"), ("a", "x")]), "x and {a}");
+    }
+
+    #[test]
+    fn the_parts_of_a_line_are_set_apart_by_the_catalogs_separator_without_an_and() {
+        assert_eq!(join::<&str>(&[], Separator::Comma), "");
+        assert_eq!(join(&["", "a"], Separator::Comma), "a");
+        assert_eq!(
+            join(&["Document", "", "12 KB", "Today"], Separator::Comma),
+            "Document, 12 KB, Today"
+        );
+        assert_eq!(join(&["3 tabs", "2 panes"], Separator::Dot), "3 tabs · 2 panes");
+        assert_eq!(join(&[String::from("a"), String::from("b")], Separator::Dot), "a · b");
+        assert_eq!(join(&["One.", "Two."], Separator::Sentence), "One. Two.");
+        // Each separator is a text of the catalog's: the pseudo-language brackets it, the parts stay plain.
+        let pseudo = |separator| speaking(Language::Pseudo, || join(&["a", "b", "c"], separator));
+        assert_eq!(pseudo(Separator::Comma), "[[a, b ·], c ·]");
+        assert_eq!(pseudo(Separator::Dot), "[[a · b ·] · c ·]");
+        assert_eq!(pseudo(Separator::Sentence), "[[a b ·] c ·]");
+        // A part is copied in as it is, whatever it holds.
+        assert_eq!(join(&["{part}.txt", "{line}"], Separator::Comma), "{part}.txt, {line}");
+    }
+
+    #[test]
+    fn a_separators_words_are_split_where_they_put_the_line_and_the_part() {
+        assert_eq!(line_first("{line}, {part}"), Some(("", ", ", "")));
+        assert_eq!(line_first("[{line} · {part} ·]"), Some(("[", " · ", " ·]")));
+        assert_eq!(line_first("{part}، {line}"), None);
+        assert_eq!(line_first("{line}"), None);
     }
 
     #[test]
