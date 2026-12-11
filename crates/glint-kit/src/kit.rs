@@ -463,7 +463,8 @@ fn is_rtl_letter(ch: char) -> bool {
 /// Right-to-left isolate: RLI … PDI around `text` when its first letter is right to left, so DirectWrite
 /// orders it as its own right-to-left paragraph whatever surrounds it (an Arabic file name in an English
 /// row). Text that starts with a left-to-right letter, or has none, comes back unchanged. Visual text only:
-/// never put the wrapped string in a path, an input's value or an accessibility label.
+/// never put the wrapped string in a path, an input's value or an accessibility label ([`spoken`] takes the controls
+/// out of a label made of drawn text).
 pub fn isolate(text: impl Into<SharedString>) -> SharedString {
     enclose_if_rtl(text.into(), '\u{2067}', '\u{2069}')
 }
@@ -499,6 +500,27 @@ pub fn ltr_unit(text: impl Into<SharedString>) -> SharedString {
     } else {
         text
     }
+}
+
+/// `text` without the direction controls [`isolate`], [`rtl_line`] and [`ltr_unit`] put in, for an accessibility
+/// label made of drawn text. A screen reader reads text in its logical order, which needs none of them, and NVDA
+/// passes invisible direction characters on to a braille display, each in a cell of its own (nvaccess/nvda#10634).
+#[must_use]
+pub fn spoken(text: impl Into<SharedString>) -> SharedString {
+    let text = text.into();
+    if text.chars().any(is_direction_control) {
+        text.chars()
+            .filter(|&ch| !is_direction_control(ch))
+            .collect::<String>()
+            .into()
+    } else {
+        text
+    }
+}
+
+/// Whether `ch` is one of the embeddings, overrides and isolates that set the direction of the text it encloses.
+fn is_direction_control(ch: char) -> bool {
+    matches!(ch, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 
 /// Which way Page Up or Page Down moves what scrolls.

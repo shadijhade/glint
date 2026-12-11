@@ -286,6 +286,20 @@ fn rtl_line_sets_a_line_of_counts_from_the_right_when_its_words_are_arabic() {
 }
 
 #[test]
+fn spoken_text_has_no_direction_controls() {
+    // What isolate, rtl_line and ltr_unit add comes out; the words stay in their logical order.
+    assert_eq!(spoken("\u{2067}تقرير.pdf\u{2069}"), "تقرير.pdf");
+    assert_eq!(
+        spoken("\u{202B}10 ملفات · \u{202A}8.7 MB\u{202C}\u{202C}"),
+        "10 ملفات · 8.7 MB"
+    );
+    // Text without them is the same text, and other invisible characters are not direction controls.
+    assert_eq!(spoken("6 folders · 13 MB"), "6 folders · 13 MB");
+    assert_eq!(spoken("a\u{200D}b"), "a\u{200D}b");
+    assert_eq!(spoken(""), "");
+}
+
+#[test]
 fn back_and_forward_arrows_mirror_in_arabic() {
     // Direction is process-wide state; i18n's own test flips it, so only the English side is asserted
     // here without holding the test lock the view tests use.

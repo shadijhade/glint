@@ -537,7 +537,7 @@ fn timing_block(s: &Summary, thumbs: Option<&Thumbs>, t: &theme::Tokens) -> Opti
                                 div()
                                     .font_weight(FontWeight::MEDIUM)
                                     .text_color(t.popover_foreground)
-                                    .child(time),
+                                    .child(crate::kit::ltr_unit(time)),
                             ),
                     )
                     .child(

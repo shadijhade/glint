@@ -785,6 +785,31 @@ fn bounds(win: &mut Win, id: &'static str) -> Option<Bounds<Pixels>> {
     })
 }
 
+/// What a screen reader hears of the bar holds no direction controls. The drawn words keep a size's reading order in
+/// an Arabic line with an embedding, which the label carried too, and which a braille display shows as cells.
+#[gpui_kit::test]
+fn the_bars_labels_carry_no_direction_controls_in_arabic(cx: &mut TestAppContext) {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let mut win = window(cx);
+    go(&mut win, "C:\\a");
+    with_explorer(&mut win, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
+    win.visual.run_until_parked();
+    let (label, size) = speaking(Language::Ar, || {
+        let label = win.visual.update(|window, cx| {
+            window.refresh();
+            window.render_frame(cx);
+            window
+                .try_find("status-counts")
+                .and_then(|e| e.label().map(str::to_string))
+        });
+        (label, format_size(100))
+    });
+    let label = label.expect("the bar's words");
+    assert!(label.contains(&size), "{label:?}");
+    assert!(!label.contains(['\u{202A}', '\u{202C}']), "{label:?}");
+}
+
 #[gpui_kit::test]
 fn beside_the_island_the_words_fold_to_two_lines_then_to_none_and_the_chip_to_its_picture(cx: &mut TestAppContext) {
     let _guard = testing::lock();
