@@ -20,7 +20,7 @@ pub enum Error {
     /// No OCR language is installed for the user's profile.
     #[error(
         "{}",
-        said(english!("Windows has no OCR language installed: Settings → Time & language → Language adds one with a language"), &[])
+        said(english!("Windows has no OCR language installed: Settings → Time & language → Language & region adds one with a language"), &[])
     )]
     NoLanguage,
     /// Windows' OCR engine couldn't read the picture.
@@ -156,5 +156,11 @@ mod tests {
             assert!(text.starts_with('[') && text.ends_with(']'), "{text}");
         }
         assert!(said[1].contains("Unspecified error"), "{}", said[1]);
+        // Windows 11's page is "Language & region", not "Language".
+        let no_language = speaking(Language::En, || Error::NoLanguage.to_string());
+        assert!(
+            no_language.contains("Time & language → Language & region"),
+            "{no_language}"
+        );
     }
 }
