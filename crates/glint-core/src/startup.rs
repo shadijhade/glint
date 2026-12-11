@@ -16,12 +16,15 @@ static STARTED: OnceLock<Instant> = OnceLock::new();
 /// Listings read at start, by folder (lowercase), with the folder's last-write time when they were read.
 /// Process-wide, as the first tabs to open take them, whichever they are.
 static WARM: LazyLock<Mutex<HashMap<String, Warm>>> = LazyLock::new(Default::default);
-/// A listing read ahead, and its folder's stamp then.
-type Warm = (crate::fsx::Listing, std::time::SystemTime);
+/// A listing read ahead, its folder's stamp then, and when it was read.
+type Warm = (crate::fsx::Listing, std::time::SystemTime, Instant);
 /// The most folders read ahead at start.
 const MOST: usize = 4;
 /// How long a listing read ahead waits to be taken: one no tab took by then never will be.
 const KEPT_FOR: std::time::Duration = std::time::Duration::from_secs(60);
+/// How long after reading a listing read ahead is still taken. A folder's own time doesn't change when a file in
+/// it is rewritten or grows, so an older listing can hold sizes and dates that are no longer true.
+const FRESH_FOR: std::time::Duration = std::time::Duration::from_secs(5);
 
 fn hint_file() -> Option<PathBuf> {
     crate::tools::local_data_dir().map(|d| d.join("startup.json"))
@@ -69,15 +72,19 @@ fn read(path: &str) -> Option<Warm> {
             archive: None,
         },
         stamp,
+        Instant::now(),
     ))
 }
 
 /// The listing read at start for `path`, if it's still as the folder is (taken: it's used once).
 pub fn take(path: &str) -> Option<crate::fsx::Listing> {
-    let (listing, stamp) = WARM
+    let (listing, stamp, read_at) = WARM
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .remove(&path.to_lowercase())?;
+    if read_at.elapsed() >= FRESH_FOR {
+        return None;
+    }
     let now = crate::fsx::folder_modified(path).ok()?;
     (now == stamp).then_some(listing)
 }
@@ -160,6 +167,36 @@ fn process_age_ms() -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_warm_listing_is_taken_only_while_it_is_fresh() {
+        let dir = std::env::temp_dir().join(format!("glint-warm-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let path = glint_model::paths::into_text(&dir);
+        let stamp = crate::fsx::folder_modified(&path).unwrap();
+        let keep = |read_at: Instant| {
+            let listing = crate::fsx::Listing::Folder {
+                path: path.clone(),
+                entries: Vec::new(),
+                elapsed: 0.0,
+                from_index: false,
+                archive: None,
+            };
+            WARM.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(path.to_lowercase(), (listing, stamp, read_at));
+        };
+        keep(Instant::now());
+        assert!(take(&path).is_some(), "a fresh one is used");
+        assert!(take(&path).is_none(), "and only once");
+        keep(
+            Instant::now()
+                .checked_sub(FRESH_FOR + std::time::Duration::from_secs(1))
+                .expect("a moment ago"),
+        );
+        assert!(take(&path).is_none(), "an old one may be out of date");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn marks_are_counted_from_when_the_process_was_made_and_keep_their_order() {
