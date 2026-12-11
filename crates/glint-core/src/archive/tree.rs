@@ -279,7 +279,7 @@ impl Tree {
                 self.nodes[i].parent as usize,
             );
             let folder = &mut self.nodes[parent];
-            folder.size += size;
+            folder.size = folder.size.saturating_add(size);
             if folder.item == NO_ITEM {
                 folder.modified = folder.modified.max(modified);
             }
@@ -480,6 +480,13 @@ mod tests {
         assert_eq!(tree.files_under(ROOT).len(), 6);
         assert_eq!(tree.folders_under(ROOT).len(), 6);
         assert!(tree.node(x).attrs & IN_ARCHIVE != 0);
+    }
+
+    #[test]
+    fn folder_totals_stop_at_the_largest_size() {
+        // Two entries as large as a size can be, whose sum overflows a u64.
+        let tree = Tree::build(&[item("a.bin", u64::MAX, 0), item("b.bin", u64::MAX, 0)]);
+        assert_eq!(tree.node(ROOT).size, u64::MAX);
     }
 
     #[test]

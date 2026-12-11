@@ -130,7 +130,9 @@ pub(super) fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Res
         return Ok(path);
     }
     let wanted = read_together(archive, node, purpose, &|other| cached(&key(other)).is_some());
-    let total: u64 = wanted.iter().map(|&w| archive.tree.node(w).size).sum();
+    let total = wanted
+        .iter()
+        .fold(0u64, |total, &w| total.saturating_add(archive.tree.node(w).size));
     let extraction = match purpose {
         Purpose::Nested => Extraction::Nested,
         Purpose::Thumbnail | Purpose::Preview | Purpose::Open => Extraction::Open,

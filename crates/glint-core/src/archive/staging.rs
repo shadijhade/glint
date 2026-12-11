@@ -396,10 +396,10 @@ fn work_of(jobs: &[Job]) -> u64 {
                 let at = reach.entry((job.archive.path.to_lowercase(), b)).or_default();
                 *at = (*at).max(end);
             }
-            None => total += n.size,
+            None => total = total.saturating_add(n.size),
         }
     }
-    total + reach.values().sum::<u64>()
+    total.saturating_add(reach.values().fold(0u64, |sum, &n| sum.saturating_add(n)))
 }
 
 /// Extracts `jobs` archive by archive (a selection can come from search results in nested
@@ -494,7 +494,9 @@ fn stage_into(
     let files = jobs.len();
     let mut missed = Vec::new();
     drop_unextractable(&mut jobs, &mut missed);
-    let bytes: u64 = jobs.iter().map(|j| j.archive.tree.node(j.node).size).sum();
+    let bytes = jobs
+        .iter()
+        .fold(0u64, |total, j| total.saturating_add(j.archive.tree.node(j.node).size));
     extract::check_space(folder, bytes)?;
     extract_jobs(&jobs, work_of(&jobs), cancel, progress, &mut missed)?;
     // An item asked for whose files all failed isn't there to copy.
