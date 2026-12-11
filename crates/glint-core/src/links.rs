@@ -16,6 +16,7 @@ use crate::shell::{self, WindowsError};
 use glint_model::english;
 use glint_model::paths::into_text;
 use glint_win::shell::Shortcut;
+use reflink_copy::ReflinkSupport;
 use std::ffi::OsStr;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -204,7 +205,7 @@ fn make_link(source: &Path, dest: &Path) -> Result<Made, Error> {
             // A drive that keeps no hardlinks clones the file where it can, else takes a shortcut (FAT, exFAT);
             // any other failure is told.
             Err(e) if unsupported(&e) => {
-                if without_hardlinks(clones_supported(dest)) == Kind::Clone {
+                if without_hardlinks(&cloning_support(dest)) == Kind::Clone {
                     reflink_copy::reflink(source, &link).map_err(Error::item(source))?;
                     return Ok(made(&link, Kind::Clone));
                 }
@@ -218,9 +219,12 @@ fn make_link(source: &Path, dest: &Path) -> Result<Made, Error> {
 }
 
 /// What a file on the same drive becomes when that drive keeps no hardlinks: a block clone where the volume clones
-/// blocks (`clones`: ReFS, a Dev Drive), else a shortcut.
-fn without_hardlinks(clones: bool) -> Kind {
-    if clones { Kind::Clone } else { Kind::Shortcut }
+/// blocks (ReFS, a Dev Drive), else a shortcut.
+fn without_hardlinks(cloning: &ReflinkSupport) -> Kind {
+    match cloning {
+        ReflinkSupport::Supported => Kind::Clone,
+        ReflinkSupport::NotSupported | ReflinkSupport::Unknown => Kind::Shortcut,
+    }
 }
 
 /// The file system doesn't do hardlinks (`ERROR_INVALID_FUNCTION` or `ERROR_NOT_SUPPORTED`).
@@ -323,10 +327,9 @@ fn remove_link(path: &Path) -> io::Result<()> {
 }
 
 /// Whether `path`'s volume clones blocks (ReFS, a Dev Drive): a file's clone shares its space until
-/// either changes.
-fn clones_supported(path: &Path) -> bool {
-    reflink_copy::check_reflink_support(path, path)
-        .is_ok_and(|support| support == reflink_copy::ReflinkSupport::Supported)
+/// either changes. A volume that can't be asked is `Unknown`.
+fn cloning_support(path: &Path) -> ReflinkSupport {
+    reflink_copy::check_reflink_support(path, path).unwrap_or(ReflinkSupport::Unknown)
 }
 
 #[cfg(test)]
@@ -497,8 +500,9 @@ mod tests {
 
     #[test]
     fn a_drive_without_hardlinks_clones_where_it_can_and_takes_a_shortcut_where_it_cannot() {
-        assert_eq!(without_hardlinks(true), Kind::Clone);
-        assert_eq!(without_hardlinks(false), Kind::Shortcut);
+        assert_eq!(without_hardlinks(&ReflinkSupport::Supported), Kind::Clone);
+        assert_eq!(without_hardlinks(&ReflinkSupport::NotSupported), Kind::Shortcut);
+        assert_eq!(without_hardlinks(&ReflinkSupport::Unknown), Kind::Shortcut);
         // This PC's temp folder is on NTFS, which keeps hardlinks: a file on the same drive still gets one.
         let dir = scratch("ntfs");
         std::fs::write(dir.join("one.txt"), "1").unwrap();
