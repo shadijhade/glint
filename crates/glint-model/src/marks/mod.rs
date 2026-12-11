@@ -9,6 +9,8 @@
 
 pub mod labels;
 pub mod lines;
+#[cfg(test)]
+mod proptests;
 pub mod wanted;
 pub mod xyplorer;
 
