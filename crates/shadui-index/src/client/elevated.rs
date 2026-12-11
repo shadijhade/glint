@@ -2,7 +2,8 @@
 
 use crate::install::StepError;
 use crate::win;
-use std::ffi::OsStr;
+use crate::{access, store};
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::Path;
 
@@ -54,15 +55,20 @@ pub(crate) fn run_elevated(exe: &Path, args: &OsStr, owner: Option<isize>) -> Re
 /// declined, and `Step` when the installer fails at a step.
 pub fn enable(bundled: &Path, owner: Option<isize>, package: Option<&str>) -> Result<(), ElevatedError> {
     let sid = win::current_user_sid()?;
-    match run_elevated(bundled, OsStr::new(&install_args(&sid, package)), owner)? {
+    match run_elevated(bundled, &install_args(&sid, package), owner)? {
         0 => Ok(()),
         code => Err(StepError::from_exit_code(code).into()),
     }
 }
 
-pub(super) fn install_args(sid: &str, package: Option<&str>) -> String {
-    let package = package.map_or(String::new(), |family| format!(" --package {family}"));
-    format!("install --allow-sid {sid}{package}")
+pub(super) fn install_args(sid: &str, package: Option<&str>) -> OsString {
+    let mut args = OsString::from(format!("install --allow-sid {sid}"));
+    if let Some(family) = package.filter(|family| store::split(family).is_some()) {
+        args.push(" --package ");
+        // Quoted, so nothing in the family reads as another argument.
+        args.push(access::quote(OsStr::new(family)));
+    }
+    args
 }
 
 /// Stops and removes the service and its snapshots.
@@ -74,5 +80,24 @@ pub fn disable(bundled: &Path, owner: Option<isize>) -> Result<(), ElevatedError
     match run_elevated(bundled, OsStr::new("uninstall"), owner)? {
         0 => Ok(()),
         code => Err(StepError::from_exit_code(code).into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::OsString;
+
+    #[test]
+    fn the_store_package_is_one_quoted_argument() {
+        assert_eq!(
+            install_args("S-1-5-18", Some("Glint.Test_4cqh9yg7jc6m4")),
+            OsString::from(r#"install --allow-sid S-1-5-18 --package "Glint.Test_4cqh9yg7jc6m4""#)
+        );
+        // What isn't a package family is left out, so it can't add arguments.
+        assert_eq!(
+            install_args("S-1-5-18", Some("Glint_X --allow-sid S-1-1-0")),
+            OsString::from("install --allow-sid S-1-5-18")
+        );
     }
 }

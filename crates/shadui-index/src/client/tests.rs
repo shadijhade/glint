@@ -10,11 +10,11 @@ use std::time::{Duration, Instant};
 fn names_the_store_package_only_for_the_stores_copy() {
     assert_eq!(
         install_args("S-1-5-21-1-2-3-1001", None),
-        "install --allow-sid S-1-5-21-1-2-3-1001"
+        OsString::from("install --allow-sid S-1-5-21-1-2-3-1001")
     );
     assert_eq!(
         install_args("S-1-5-21-1-2-3-1001", Some("Glint.Test_4cqh9yg7jc6m4")),
-        "install --allow-sid S-1-5-21-1-2-3-1001 --package Glint.Test_4cqh9yg7jc6m4"
+        OsString::from(r#"install --allow-sid S-1-5-21-1-2-3-1001 --package "Glint.Test_4cqh9yg7jc6m4""#)
     );
 }
 
