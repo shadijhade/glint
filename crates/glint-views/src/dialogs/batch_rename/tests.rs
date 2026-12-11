@@ -405,16 +405,33 @@ fn collisions_in_the_batch_and_on_disk_are_flagged() {
     let sim = simulate(&items[..1], &existing, &rules("{name}"), None, None, 0);
     assert_eq!(sim.rows[0].conflict, None);
     assert_eq!(sim.changed_count, 0);
-    // A swap inside the batch is no collision: core's two phases handle it.
-    let swap = [item("C:\\a", "1.txt"), item("C:\\a", "2.txt")];
+    // Two items to one name in the batch, one of them keeping its own, are both flagged.
+    let pair = [item("C:\\a", "1.txt"), item("C:\\a", "2.txt")];
     let r = Rules {
         find: "1".into(),
         replace: "2".into(),
         ..rules("{name}")
     };
-    let sim = run(&swap, &r);
+    let sim = run(&pair, &r);
     assert_eq!(names(&sim), ["2.txt", "2.txt"]);
     assert_eq!(sim.conflict_count, 2);
+    // A swap inside the batch is no collision, as core renames in two steps. A name the batch leaves is free.
+    let swap = Rules {
+        start: 2,
+        step: -1,
+        ..rules("{n}")
+    };
+    let sim = run(&pair, &swap);
+    assert_eq!(names(&sim), ["2.txt", "1.txt"]);
+    assert_eq!(sim.conflict_count, 0);
+    let three = [item("C:\\a", "1.txt"), item("C:\\a", "2.txt"), item("C:\\a", "3.txt")];
+    let shifted = Rules {
+        start: 2,
+        ..rules("{n}")
+    };
+    let sim = run(&three, &shifted);
+    assert_eq!(names(&sim), ["2.txt", "3.txt", "4.txt"]);
+    assert_eq!(sim.conflict_count, 0, "each takes a name another leaves, or a new one");
 }
 
 #[test]
