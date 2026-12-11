@@ -985,10 +985,13 @@ fn rotate_right_and_left_reach_the_disk_as_the_turns_they_name(cx: &mut TestAppC
     let (mut visual, workspace) = open_workspace_on(cx, false, |disk| kept = Some(disk.clone()));
     let disk = kept.expect("the window's disk");
     let picture = PathBuf::from("C:\\Work\\scan.png");
-    for clockwise in [true, false] {
+    for turn in [
+        explorer::QuarterTurn::Clockwise,
+        explorer::QuarterTurn::Counterclockwise,
+    ] {
         let event = MenuEvent::Rotate {
             paths: vec![picture.clone()],
-            clockwise,
+            turn,
         };
         visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx)));
         visual.run_until_parked();

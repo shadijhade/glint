@@ -3,7 +3,7 @@
 
 use super::event::{CloudPin, CompressFormat, MenuEvent};
 use super::spec::{Command, Entry, Node, Run, Task};
-use crate::explorer::JobKind;
+use crate::explorer::{JobKind, QuarterTurn};
 
 impl Run {
     /// A stable key for what choosing this does ("do:extract-here"), for the tests to find a row by whatever its
@@ -137,13 +137,10 @@ fn event_key(event: &MenuEvent) -> Option<String> {
         },
         MenuEvent::CompressWithPassword { .. } => "do:compress-with-password",
         MenuEvent::SetWallpaper { .. } => "do:set-wallpaper",
-        MenuEvent::Rotate { clockwise, .. } => {
-            if *clockwise {
-                "do:rotate:right"
-            } else {
-                "do:rotate:left"
-            }
-        }
+        MenuEvent::Rotate { turn, .. } => match turn {
+            QuarterTurn::Clockwise => "do:rotate:right",
+            QuarterTurn::Counterclockwise => "do:rotate:left",
+        },
         MenuEvent::CloudPin { state, .. } => match state {
             CloudPin::Keep => "do:cloud:keep",
             CloudPin::Free => "do:cloud:free",

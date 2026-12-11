@@ -4,6 +4,7 @@
 use super::tests::{an_archive, ctx, english, find, labels, submenu, text, with_attrs};
 use super::tests_keys::{keys, top_rows};
 use super::*;
+use crate::explorer::QuarterTurn;
 use crate::explorer::fake::{file_at, folder, path_with_unit};
 use glint_model::aware::Probed;
 use glint_model::entries::attr;
@@ -386,8 +387,15 @@ fn the_rows_for_a_picture_carry_its_exact_path() {
     assert_eq!(
         run(&menu, "Rotate right"),
         Some(Run::Ask(MenuEvent::Rotate {
+            paths: vec![picture.clone()],
+            turn: QuarterTurn::Clockwise
+        }))
+    );
+    assert_eq!(
+        run(&menu, "Rotate left"),
+        Some(Run::Ask(MenuEvent::Rotate {
             paths: vec![picture],
-            clockwise: true
+            turn: QuarterTurn::Counterclockwise
         }))
     );
 }

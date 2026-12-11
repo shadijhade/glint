@@ -6,7 +6,7 @@
 //! done by the menus themselves.
 
 use crate::dialogs::batch_rename::Item;
-use crate::explorer::JobKind;
+use crate::explorer::{JobKind, QuarterTurn};
 pub use glint_model::archives::CompressFormat;
 use glint_model::location::Location;
 use std::path::PathBuf;
@@ -134,7 +134,7 @@ pub enum MenuEvent {
     /// "Set as desktop background".
     SetWallpaper { path: PathBuf },
     /// "Rotate right" / "Rotate left".
-    Rotate { paths: Vec<PathBuf>, clockwise: bool },
+    Rotate { paths: Vec<PathBuf>, turn: QuarterTurn },
     /// "Always keep on this device" / "Free up space".
     CloudPin { paths: Vec<PathBuf>, state: CloudPin },
 

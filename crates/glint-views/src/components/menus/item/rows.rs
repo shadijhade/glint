@@ -4,7 +4,7 @@ use super::{Cloud, Facts, TEXT_PICTURES, entry_node, is_program, path_text};
 use crate::components::menus::kinds::{can_rotate, can_wallpaper, is_picture_file, on_disk};
 use crate::components::menus::spec::{Command, Entry, Node, Task, separator, when};
 use crate::components::menus::{CloudPin, CompressFormat, MenuEvent, quick, send_to};
-use crate::explorer::{JobKind, is_disk_image};
+use crate::explorer::{JobKind, QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::entries::{FileEntry, is_archive_file, is_online_only, is_recycled};
@@ -326,7 +326,7 @@ impl Facts<'_> {
                     IconName::RotateCwSquare,
                     MenuEvent::Rotate {
                         paths: rotate_paths.clone(),
-                        clockwise: true,
+                        turn: QuarterTurn::Clockwise,
                     },
                 ))
             }));
@@ -336,7 +336,7 @@ impl Facts<'_> {
                     IconName::RotateCcwSquare,
                     MenuEvent::Rotate {
                         paths: rotate_paths.clone(),
-                        clockwise: false,
+                        turn: QuarterTurn::Counterclockwise,
                     },
                 ))
             }));
