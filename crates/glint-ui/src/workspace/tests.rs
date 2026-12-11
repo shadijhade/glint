@@ -1992,3 +1992,19 @@ fn the_readme_card_follows_its_setting_at_once(cx: &mut TestAppContext) {
     settle(&mut visual);
     assert!(has_card(&mut visual), "and comes back");
 }
+
+#[gpui_kit::test]
+fn properties_at_a_place_with_nothing_selected_asks_for_nothing(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, false);
+    let said = |visual: &mut VisualTestContext| visual.update(|window, cx| window.notifications(cx).len());
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            e.navigate(Location::Place(Place::ThisPc), explorer::NavOptions::default(), cx);
+        });
+    });
+    settle(&mut visual);
+    visual.dispatch_action(actions::Properties);
+    settle(&mut visual);
+    assert_eq!(said(&mut visual), 0, "a place is no path to show the properties of");
+}

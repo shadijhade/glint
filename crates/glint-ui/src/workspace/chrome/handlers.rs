@@ -183,16 +183,17 @@ impl Workspace {
         } else if in_bin {
             Self::explorer(cx, |_, cx| Explorer::recycled_notice(cx));
         } else {
-            let path = Self::selection(cx).into_iter().next().unwrap_or_else(|| {
-                std::path::PathBuf::from(
-                    explorer::explorer(cx)
-                        .read(cx)
-                        .current_location()
-                        .os_text()
-                        .into_owned(),
-                )
+            // With nothing selected, the folder shown: a place's name is no path, so only a folder on a disk
+            // (or in an archive, which the branch above takes) has properties to show.
+            let target = Self::selection(cx).into_iter().next().or_else(|| {
+                let explorer = explorer::explorer(cx);
+                let explorer = explorer.read(cx);
+                let tab = explorer.active_tab()?;
+                (tab.find.is_none() && tab.location.is_folder_path()).then(|| explorer.current_location().to_path_buf())
             });
-            menus::show_properties(&path, window, cx);
+            if let Some(path) = target {
+                menus::show_properties(&path, window, cx);
+            }
         }
     }
 }
