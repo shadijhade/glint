@@ -3,6 +3,7 @@
 
 use super::action_run::{Choice, CoreError, Fut, choices, prompted};
 use crate::kit::prelude::*;
+use crate::kit::spoken;
 use crate::platform::pickers::{self, Options};
 use crate::{core_bridge, state, t, theme};
 use glint_core::marks::Format;
@@ -211,7 +212,7 @@ impl ExportDialog {
         div()
             .id(id)
             .role(role)
-            .aria_label(line.clone())
+            .aria_label(spoken(line.clone()))
             .test_support()
             .py(space(4.))
             .text_color(color)
@@ -230,7 +231,7 @@ impl ExportDialog {
                 div()
                     .id("marks-export-about")
                     .role(Role::Group)
-                    .aria_label(line.clone())
+                    .aria_label(spoken(line.clone()))
                     .test_support()
                     .child(line)
             })
@@ -277,7 +278,7 @@ impl ExportDialog {
                 div()
                     .id("marks-export-refused")
                     .role(Role::Alert)
-                    .aria_label(line.clone())
+                    .aria_label(spoken(line.clone()))
                     .test_support()
                     .text_size(theme::size::XS)
                     .text_color(t.destructive)
@@ -626,10 +627,14 @@ mod tests {
         testing::set_rtl(true);
         let (mut visual, view) = opened(cx, &fake, "C:\\ملفات\\تقارير");
         assert_eq!(to(&mut visual, &view), "C:\\ملفات\\تقارير\\تقارير.glint-marks.jsonl");
-        assert!(has(
-            &mut visual,
-            "Everything marked in “\u{2067}تقارير\u{2069}” and below it, into one file."
-        ));
+        assert_eq!(
+            role_of(
+                &mut visual,
+                "Everything marked in “تقارير” and below it, into one file."
+            ),
+            Some(Role::Group),
+            "the accessible name has no direction controls"
+        );
         assert!(has(&mut visual, "Export marks"));
         press(&mut visual, "escape");
         visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));

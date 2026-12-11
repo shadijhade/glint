@@ -5,6 +5,7 @@
 
 use crate::explorer::Subject;
 use crate::kit::prelude::*;
+use crate::kit::spoken;
 use crate::{core_bridge, explorer, t, theme};
 use glint_core::host::async_runtime::JoinError;
 use glint_model::archives::CompressFormat;
@@ -247,7 +248,7 @@ impl Render for PasswordDialog {
         col()
             .id("password-dialog")
             .role(Role::Group)
-            .aria_label(self.title.clone())
+            .aria_label(spoken(self.title.clone()))
             .test_support()
             .gap(space(3.))
             .text_size(theme::size::SM)
@@ -760,6 +761,11 @@ mod tests {
         testing::set_rtl(true);
         visual.update(|window, cx| ask_archive_password(window, cx, "C:\\ملفات\\أرشيف.7z".into(), |_, _| {}));
         visual.run_until_parked();
+        // Drawn isolated; the accessible name has no direction controls.
+        assert_eq!(
+            role_of(&mut visual, "“أرشيف.7z” is password-protected"),
+            Some(Role::Group)
+        );
         visual.update(|window, cx| {
             assert!(window.has_active_dialog(cx));
             window.render_frame(cx);

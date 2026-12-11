@@ -7,7 +7,7 @@
 use super::tags::set_marks;
 use crate::explorer::tags;
 use crate::kit::prelude::*;
-use crate::kit::{Textarea, TextareaState};
+use crate::kit::{Textarea, TextareaState, spoken};
 use crate::{core_bridge, t, theme};
 use glint_model::format::{format_size, plural};
 use glint_model::marks::{COMMENT_CAP, Change};
@@ -206,7 +206,7 @@ impl Render for CommentDialog {
         col()
             .id("comment-dialog")
             .role(Role::Group)
-            .aria_label(self.title.clone())
+            .aria_label(spoken(self.title.clone()))
             .test_support()
             .gap(space(3.))
             .text_size(theme::size::SM)
@@ -643,6 +643,7 @@ mod tests {
         let (mut visual, view) = opened(cx, &fake, &[path]);
         assert_eq!(text(&mut visual, &view), "سطر أول\nسطر ثان\nسطر ثالث");
         let shown = "Comment of “\u{2067}تقرير.txt\u{2069}”";
+        let spoken = "Comment of “تقرير.txt”";
         assert_eq!(title(&strings(&[path])), shown);
         visual.update(|window, cx| {
             window.render_frame(cx);
@@ -650,7 +651,11 @@ mod tests {
                 window.try_find_by_label("Comment").and_then(|e| e.role()),
                 Some(Role::MultilineTextInput)
             );
-            assert!(window.try_find_by_label(shown).is_some());
+            // The name is drawn isolated; what a screen reader is given has no direction controls.
+            assert_eq!(
+                window.try_find_by_label(spoken).and_then(|e| e.role()),
+                Some(Role::Group)
+            );
             // Both buttons are there (find panics for one that isn't).
             let _ = window.find("comment-save");
             let _ = window.find("comment-cancel");
