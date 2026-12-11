@@ -82,6 +82,9 @@ first drafts: corrections from people who speak them are welcome.
 - The parts of one line are joined with `i18n::join(&parts, Separator::Dot)`, or drawn with `kit::set_apart` when
   they look different, so each language puts its own separator between them. A " · " or ", " written in the code
   stays English. A sentence with a value in it is one `t!` with a placeholder, not two texts put side by side.
+  The join is glint-model's, so glint-core sets its own lines apart with `glint_model::i18n::join`.
+- An accessible name made of a label and its value, "Size: 2 KB", goes through `kit::label_and_value`, so each
+  language puts its own words between the two.
 - `kit::isolate`, `kit::rtl_line` and `kit::ltr_unit` put direction controls around drawn text, so an Arabic line
   shows in its order. An accessible name made of that text goes through `kit::spoken`, which takes them out again.
 - A comment that starts `// For translators:` just above a text goes to the translators with it. Just above a
