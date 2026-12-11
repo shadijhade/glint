@@ -300,7 +300,7 @@ fn run(args: &[String]) -> i32 {
     if let Err(e) = win::on_console_control(move || stopping.set()) {
         eprintln!("Ctrl+C would end the service without saving its snapshots: {e}");
     }
-    match service::run(&stop, &allowed, only, true, false, || {
+    match service::run(&stop, &service::Allowed::users(allowed), only, true, false, || {
         eprintln!("Listening on {}; Ctrl+C stops.", crate::PIPE_NAME);
     }) {
         Ok(()) => 0,

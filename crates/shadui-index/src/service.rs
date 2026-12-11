@@ -23,11 +23,40 @@ pub(crate) fn parameters_key() -> String {
     format!(r"SYSTEM\CurrentControlSet\Services\{}\Parameters", crate::SERVICE_NAME)
 }
 
-/// The users (SIDs) the installer allowed.
-pub(crate) fn allowed_users() -> Vec<String> {
-    win::Key::create(&parameters_key(), false)
-        .and_then(|key| key.strings("AllowedUsers"))
-        .unwrap_or_default()
+/// The users (SIDs) the installer allowed, and why the list couldn't be read when it couldn't.
+pub(crate) struct Allowed {
+    pub users: Vec<String>,
+    pub unreadable: Option<io::Error>,
+}
+
+impl Allowed {
+    /// A list that was read.
+    pub(crate) fn users(users: Vec<String>) -> Allowed {
+        Allowed {
+            users,
+            unreadable: None,
+        }
+    }
+
+    /// What the log says: who may use it, saying when the list couldn't be read (only administrators may then).
+    fn line(&self) -> String {
+        match (&self.unreadable, self.users.is_empty()) {
+            (Some(e), _) => format!("allowed users: administrators only (couldn't read the list: {e})"),
+            (None, true) => "allowed users: administrators only".to_string(),
+            (None, false) => format!("allowed users: {}", self.users.join(", ")),
+        }
+    }
+}
+
+/// Who may use the service.
+pub(crate) fn allowed_users() -> Allowed {
+    match win::Key::create(&parameters_key(), false).and_then(|key| key.strings("AllowedUsers")) {
+        Ok(users) => Allowed::users(users),
+        Err(e) => Allowed {
+            users: Vec::new(),
+            unreadable: Some(e),
+        },
+    }
 }
 
 /// The Microsoft Store package that installed the service, if the Store's Glint did (store.rs).
@@ -96,7 +125,7 @@ fn updater(stop: &Arc<Stop>) -> Option<Arc<Updater>> {
 /// When the data folder can't be found, or the pipe can't be served (`pipe::serve`).
 pub(crate) fn run(
     stop: &Arc<Stop>,
-    allowed: &[String],
+    allowed: &Allowed,
     only: Option<Vec<char>>,
     echo: bool,
     installed: bool,
@@ -108,21 +137,14 @@ pub(crate) fn run(
         .start_handler(|_| win::high_qos())
         .build_global();
     let engine = Engine::start(win::data_dir()?, only, echo);
-    engine.log.line(&format!(
-        "allowed users: {}",
-        if allowed.is_empty() {
-            "administrators only".to_string()
-        } else {
-            allowed.join(", ")
-        }
-    ));
+    engine.log.line(&allowed.line());
     let updater = if installed { updater(stop) } else { None };
     if installed && updater.is_none() {
         engine
             .log
             .line("not running from Program Files: it won't update itself");
     }
-    let server = match pipe::serve(engine.clone(), allowed, updater) {
+    let server = match pipe::serve(engine.clone(), &allowed.users, updater) {
         Ok(server) => server,
         Err(e) => {
             engine.log.line(&format!("can't open the pipe: {e}"));
@@ -251,6 +273,24 @@ unsafe extern "system" fn control(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn says_when_the_allowed_users_couldnt_be_read() {
+        assert_eq!(Allowed::users(Vec::new()).line(), "allowed users: administrators only");
+        assert_eq!(
+            Allowed::users(vec!["S-1-5-18".into()]).line(),
+            "allowed users: S-1-5-18"
+        );
+        let unreadable = Allowed {
+            users: Vec::new(),
+            unreadable: Some(io::Error::from_raw_os_error(5)),
+        };
+        assert!(
+            unreadable.line().contains("couldn't read the list"),
+            "{}",
+            unreadable.line()
+        );
+    }
 
     #[test]
     fn asks_windows_whether_a_package_is_installed() {

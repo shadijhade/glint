@@ -341,7 +341,7 @@ pub(crate) fn install(allow: &[String], package: Option<&str>) -> Result<(), Ste
         only_signed_in(allow, &signed_in).map_err(fail(Step::Register))?;
     }
     let allow = if allow.is_empty() { me.as_slice() } else { allow };
-    let mut users = allowed_users();
+    let mut users = allowed_users().users;
     for sid in allow {
         if win::is_sid(sid) && !users.contains(sid) {
             users.push(sid.clone());
