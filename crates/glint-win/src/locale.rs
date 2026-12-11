@@ -363,7 +363,13 @@ pub fn from_oem(bytes: &[u8]) -> Option<OsString> {
     let mut wide = vec![0u16; len];
     // SAFETY: the output slice is the `len` units the first call asked for.
     let written = unsafe { MultiByteToWideChar(CP_OEMCP, flags, bytes, Some(&mut wide)) };
-    wide.truncate(usize::try_from(written).unwrap_or(0));
+    written_text(wide, written)
+}
+
+/// `wide` as text, cut to the `written` units the call reported: `None` when it wrote none, as it does on failure.
+fn written_text(mut wide: Vec<u16>, written: i32) -> Option<OsString> {
+    let written = usize::try_from(written).ok().filter(|&n| n > 0)?;
+    wide.truncate(written);
     Some(OsString::from_wide(&wide))
 }
 
@@ -418,6 +424,13 @@ fn names(list: &[u16]) -> Vec<String> {
 mod tests {
     use super::*;
     use std::cell::Cell;
+
+    /// A writing call that failed reports nothing, which is not an empty name.
+    #[test]
+    fn a_failed_oem_conversion_gives_no_text() {
+        assert_eq!(written_text(vec![0x41; 3], 0), None, "the call failed");
+        assert_eq!(written_text(vec![0x41, 0x42, 0x43], 2), Some("AB".into()));
+    }
 
     #[test]
     fn this_windows_has_code_pages_for_text_that_isnt_unicode() {
