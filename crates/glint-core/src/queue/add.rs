@@ -36,8 +36,7 @@ fn add(app: AppHandle, kind: JobKind, sources: Vec<String>, dest: String, verify
         return Err(Error::NotAFolder(dest));
     }
     for source in &sources {
-        let inside = Path::new(&dest).starts_with(source);
-        if inside {
+        if under(Path::new(&dest), Path::new(source)) {
             return Err(Error::IntoItself(source.clone()));
         }
     }
@@ -114,4 +113,27 @@ fn refused(path: &Path, access: u32, flags: u32) -> bool {
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | flags)
         .open(path)
         .is_err_and(|e| e.kind() == io::ErrorKind::PermissionDenied)
+}
+
+/// Whether `path` is `root` or inside it, as Windows compares paths: part by part, any case.
+fn under(path: &Path, root: &Path) -> bool {
+    let mut path = path.components();
+    root.components().all(|part| {
+        path.next()
+            .is_some_and(|next| next.as_os_str().eq_ignore_ascii_case(part.as_os_str()))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::under;
+    use std::path::Path;
+
+    #[test]
+    fn a_folder_is_inside_another_whatever_the_case() {
+        assert!(under(Path::new(r"c:\data\sub"), Path::new(r"C:\Data")));
+        assert!(under(Path::new(r"C:\DATA"), Path::new(r"c:\data")));
+        assert!(!under(Path::new(r"C:\data2"), Path::new(r"C:\data")));
+        assert!(!under(Path::new(r"C:\other"), Path::new(r"C:\data")));
+    }
 }
