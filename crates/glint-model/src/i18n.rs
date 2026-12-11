@@ -9,6 +9,7 @@
 //! a thread can temporarily use another ([`speaking`]). Arabic is written right to left ([`is_rtl`]).
 
 use crate::cut::Cut;
+use crate::english;
 use crate::po::ParseError;
 use std::borrow::Cow;
 use std::cell::Cell;
@@ -410,6 +411,51 @@ pub fn join<S: AsRef<str>>(parts: &[S], separator: Separator) -> String {
         line.extend([between, part, after]);
     }
     line
+}
+
+/// `items` as one phrase in the current language: "a", "a and b", "a, b and c". The catalog words both joins,
+/// "{list}, {item}" between the first items and "{list} and {last}" before the last one, so each language uses its
+/// own comma (Chinese "、", Arabic "،") and its own "and".
+#[must_use]
+pub fn list<S: AsRef<str>>(items: &[S]) -> String {
+    let Some((last, rest)) = items.split_last() else {
+        return String::new();
+    };
+    if rest.is_empty() {
+        return last.as_ref().to_owned();
+    }
+    said(
+        english!("{list} and {last}"),
+        &[("list", &commas(rest)), ("last", last.as_ref())],
+    )
+}
+
+/// The first `shown` of a list of `total` as one phrase: [`list`]'s when that is all of them, else joined by the
+/// catalog's comma with how many more after them, "a, b, c and 2 more".
+#[must_use]
+pub fn list_with_more<S: AsRef<str>>(shown: &[S], total: usize) -> String {
+    match total.saturating_sub(shown.len()) {
+        0 => list(shown),
+        more => said(
+            english!("{names} and {n} more"),
+            &[("names", &commas(shown)), ("n", &crate::format::format_count(more))],
+        ),
+    }
+}
+
+/// `items` joined by the catalog's comma, "{list}, {item}".
+fn commas<S: AsRef<str>>(items: &[S]) -> String {
+    let Some((first, rest)) = items.split_first() else {
+        return String::new();
+    };
+    rest.iter().fold(first.as_ref().to_owned(), |list, item| {
+        said(english!("{list}, {item}"), &[("list", &list), ("item", item.as_ref())])
+    })
+}
+
+/// [`t`] in the current language, as owned text.
+fn said(text: &str, vars: &[(&str, &str)]) -> String {
+    t(current(), text, vars).into_owned()
 }
 
 /// What a separator's words put before the line so far, between it and the next part, and after the part, when they

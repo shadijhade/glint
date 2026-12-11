@@ -138,7 +138,7 @@ impl fmt::Display for Left {
                 &[("was", &name(was)), ("now", &name(now))],
             ),
             all => {
-                let mut names = all
+                let renames = all
                     .iter()
                     .take(NAMED)
                     .map(|(now, was)| {
@@ -147,14 +147,8 @@ impl fmt::Display for Left {
                             &[("was", &name(was)), ("now", &name(now))],
                         )
                     })
-                    .collect::<Vec<String>>()
-                    .join(", ");
-                if let Some(more) = all.len().checked_sub(NAMED).filter(|more| *more > 0) {
-                    names = said(
-                        english!("{names}, and {more} more"),
-                        &[("names", &names), ("more", &more.to_string())],
-                    );
-                }
+                    .collect::<Vec<String>>();
+                let names = glint_model::i18n::list_with_more(&renames, all.len());
                 said(
                     english!("{items} couldn't be put back: {names}."),
                     &[("items", &plural(all.len(), "item")), ("names", &names)],
@@ -556,7 +550,7 @@ mod tests {
                 "“a.txt” is open in Notepad: close it there and try again. \
                  “0.txt” couldn't be put back, and is now “~glint-0.tmp”.",
                 "Couldn't rename to “C:\\Work\\b.txt”: Access is denied. 5 items couldn't be put back: \
-                 “0.txt” is now “~glint-0.tmp”, “1.txt” is now “~glint-1.tmp”, “2.txt” is now “~glint-2.tmp”, and 2 more.",
+                 “0.txt” is now “~glint-0.tmp”, “1.txt” is now “~glint-1.tmp”, “2.txt” is now “~glint-2.tmp” and 2 more.",
             ]
         );
     }
@@ -711,7 +705,7 @@ mod tests {
         };
         assert!(
             error.to_string().ends_with(
-                "Access is denied. 2 items couldn't be put back: “d.txt” is now “d-new.txt”, “b.txt” is now “b.tmp”."
+                "Access is denied. 2 items couldn't be put back: “d.txt” is now “d-new.txt” and “b.txt” is now “b.tmp”."
             ),
             "{error}"
         );

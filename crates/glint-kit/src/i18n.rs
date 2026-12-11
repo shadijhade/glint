@@ -9,14 +9,13 @@
 //! overrides it ([`init`]): a language tag, `qps-ploc`, or the path of a catalog file. Views ask [`is_rtl`] where the
 //! start and end helpers are not enough; the tests turn the mirror on (`set_mirror`) to keep layouts direction-neutral.
 
-use glint_model::format::format_count;
 use glint_model::i18n::{self as model, Language};
 use gpui_kit::SharedString;
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-// glint-core sets its own lines apart too, so the join is glint-model's.
-pub use glint_model::i18n::{Separator, join};
+// glint-core sets its own lines apart and lists too, so the joins are glint-model's.
+pub use glint_model::i18n::{Separator, join, list, list_with_more};
 
 /// The layout mirrored as for a right-to-left language whatever the language: only ever set by tests.
 static MIRROR: AtomicBool = AtomicBool::new(false);
@@ -102,40 +101,6 @@ macro_rules! t {
     ($text:expr, $($name:ident = $value:expr),+ $(,)?) => {
         $crate::i18n::translate_with($text, &[$((stringify!($name), ($value).to_string())),+])
     };
-}
-
-/// `items` as one phrase in the interface's language: "a", "a and b", "a, b and c". The catalog words both joins,
-/// "{list}, {item}" between the first items and "{list} and {last}" before the last one, so each language uses its
-/// own comma (Chinese "、", Arabic "،") and its own "and".
-#[must_use]
-pub fn list<S: AsRef<str>>(items: &[S]) -> String {
-    let Some((last, rest)) = items.split_last() else {
-        return String::new();
-    };
-    if rest.is_empty() {
-        return last.as_ref().to_owned();
-    }
-    t!("{list} and {last}", list = commas(rest), last = last.as_ref()).to_string()
-}
-
-/// The first `shown` of a list of `total` as one phrase: [`list`]'s when that is all of them, else joined by the
-/// catalog's comma with how many more after them, "a, b, c and 2 more".
-#[must_use]
-pub fn list_with_more<S: AsRef<str>>(shown: &[S], total: usize) -> String {
-    match total.saturating_sub(shown.len()) {
-        0 => list(shown),
-        more => t!("{names} and {n} more", names = commas(shown), n = format_count(more)).to_string(),
-    }
-}
-
-/// `items` joined by the catalog's comma, "{list}, {item}".
-fn commas<S: AsRef<str>>(items: &[S]) -> String {
-    let Some((first, rest)) = items.split_first() else {
-        return String::new();
-    };
-    rest.iter().fold(first.as_ref().to_owned(), |list, item| {
-        t!("{list}, {item}", list = list, item = item.as_ref()).to_string()
-    })
 }
 
 /// `parts` with `separator`'s words around them as [`join`] puts them, each word made into a `T` by `words` or left
