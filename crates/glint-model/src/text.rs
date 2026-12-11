@@ -87,8 +87,8 @@ const JS_DOT: &str = "[^\\n\\r\\u{2028}\\u{2029}]";
 fn js_dot(pattern: &str) -> String {
     let mut out = String::with_capacity(pattern.len() + 16);
     let mut chars = pattern.chars();
-    // Number of open character classes. A `.` is rewritten only outside every class.
-    let mut depth = 0usize;
+    // Whether a character class is open. A `.` is rewritten only outside one, and a `[` inside one is literal.
+    let mut in_class = false;
     while let Some(c) = chars.next() {
         match c {
             // An escape is copied with the character it escapes, so `\.` and `\\` keep their meaning.
@@ -98,8 +98,8 @@ fn js_dot(pattern: &str) -> String {
                     out.push(next);
                 }
             }
-            '[' => {
-                depth += 1;
+            '[' if !in_class => {
+                in_class = true;
                 out.push(c);
                 // A `^` negates the class, and a `]` right after the `[` or `[^` is a literal, not the end.
                 let mut rest = chars.clone();
@@ -113,11 +113,11 @@ fn js_dot(pattern: &str) -> String {
                 }
                 chars = rest;
             }
-            ']' if depth > 0 => {
-                depth -= 1;
+            ']' if in_class => {
+                in_class = false;
                 out.push(c);
             }
-            '.' if depth == 0 => out.push_str(JS_DOT),
+            '.' if !in_class => out.push_str(JS_DOT),
             _ => out.push(c),
         }
     }
@@ -540,6 +540,8 @@ mod tests {
             "[]a.]x[^\\n\\r\\u{2028}\\u{2029}][^]y.]z[^\\n\\r\\u{2028}\\u{2029}]"
         );
         assert_eq!(js_dot("\\\\."), "\\\\[^\\n\\r\\u{2028}\\u{2029}]");
+        // A `[` inside an open class is a literal, not another class.
+        assert_eq!(js_dot("[a[b]."), "[a[b][^\\n\\r\\u{2028}\\u{2029}]");
     }
 
     #[test]
