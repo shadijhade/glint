@@ -1,7 +1,7 @@
 //! A file's X-Ray: its SHA-256, BLAKE3 and CRC32, and a pasted checksum compared with them.
 //!
 //! - [`XRay`], a model entity; [`open`].
-//! - [`Backend::inspect`], [`Backend::cancel`]: the hashing.
+//! - [`Backend::inspect`]: the hashing.
 //! - [`XRayDialog`]: the view.
 //!
 //! `MenuEvent::XRay { path }` is `dialogs::xray::open(window, cx, path)`.
@@ -13,28 +13,24 @@ use crate::{clipboard, core_bridge, t, theme};
 use glint_core::xray::FileXRayReport;
 use glint_model::paths::base_name;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The calls an X-Ray makes. The app uses [`CoreBackend`]; tests a fake.
 pub trait Backend: Send + Sync {
-    /// `inspect_file_xray`: hashes the first 256 MB, or the whole file when `full`.
-    fn inspect(&self, path: String, full: bool) -> Fut<FileXRayReport, CoreError>;
-    /// `cancel_xray`.
-    fn cancel(&self);
+    /// `inspect_file_xray`: hashes the first 256 MB, or the whole file when `full`, until `stop` is set.
+    fn inspect(&self, path: String, full: bool, stop: Arc<AtomicBool>) -> Fut<FileXRayReport, CoreError>;
 }
 
 /// glint-core.
 pub struct CoreBackend;
 
 impl Backend for CoreBackend {
-    fn inspect(&self, path: String, full: bool) -> Fut<FileXRayReport, CoreError> {
+    fn inspect(&self, path: String, full: bool, stop: Arc<AtomicBool>) -> Fut<FileXRayReport, CoreError> {
         Box::pin(async move {
-            glint_core::xray::inspect_file_xray(path.into(), Some(full))
+            glint_core::xray::inspect_file_xray(path.into(), full, stop)
                 .await
                 .map_err(CoreError::failed)
         })
-    }
-    fn cancel(&self) {
-        glint_core::xray::cancel_xray();
     }
 }
 
@@ -72,6 +68,8 @@ pub struct XRay {
     backend: Arc<dyn Backend>,
     /// The number of the inspection whose answer counts.
     run: u64,
+    /// Stops that inspection. Each has its own, so a stopped one never stops the one after it.
+    stop: Arc<AtomicBool>,
 }
 
 impl XRay {
@@ -84,20 +82,23 @@ impl XRay {
             report: None,
             backend,
             run: 0,
+            stop: Arc::default(),
         };
         this.inspect(false, cx);
         this
     }
 
-    /// Reads the file again; `full` hashes all of it.
+    /// Reads the file again, and stops the reading under way; `full` hashes all of it.
     pub fn inspect(&mut self, full: bool, cx: &mut Context<Self>) {
+        self.stop.store(true, Ordering::Relaxed);
+        self.stop = Arc::default();
         self.run += 1;
         let run = self.run;
         self.full = full;
         self.load = Load::Loading;
         self.report = None;
         cx.notify();
-        let work = self.backend.inspect(self.path.clone(), full);
+        let work = self.backend.inspect(self.path.clone(), full, self.stop.clone());
         cx.spawn(async move |this, cx| {
             let result = core_bridge::call(work).await;
             this.update(cx, |this, cx| {
@@ -122,9 +123,7 @@ impl XRay {
 impl Drop for XRay {
     fn drop(&mut self) {
         // Closing stops the hashing.
-        if self.load == Load::Loading {
-            self.backend.cancel();
-        }
+        self.stop.store(true, Ordering::Relaxed);
     }
 }
 
@@ -567,7 +566,6 @@ mod tests {
     use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
-    use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn report(path: &str) -> FileXRayReport {
         FileXRayReport {
@@ -583,8 +581,9 @@ mod tests {
     struct Fake {
         report: Mutex<Result<FileXRayReport, CoreError>>,
         inspected: Mutex<Vec<bool>>,
-        cancelled: AtomicUsize,
-        /// The inspection waits for this (the cancel test).
+        /// Each inspection's stop flag, in the order they were asked for.
+        stops: Mutex<Vec<Arc<AtomicBool>>>,
+        /// The inspection waits for this (the stop tests).
         gate: Mutex<Option<async_channel::Receiver<()>>>,
     }
 
@@ -593,15 +592,22 @@ mod tests {
             Self {
                 report: Mutex::new(Ok(report)),
                 inspected: Mutex::new(Vec::new()),
-                cancelled: AtomicUsize::new(0),
+                stops: Mutex::new(Vec::new()),
                 gate: Mutex::new(None),
             }
+        }
+
+        /// Which inspections were stopped, in the order they were asked for.
+        fn stopped(&self) -> Vec<bool> {
+            let stops = self.stops.lock().unwrap();
+            stops.iter().map(|stop| stop.load(Ordering::SeqCst)).collect()
         }
     }
 
     impl Backend for Fake {
-        fn inspect(&self, _: String, full: bool) -> Fut<FileXRayReport, CoreError> {
+        fn inspect(&self, _: String, full: bool, stop: Arc<AtomicBool>) -> Fut<FileXRayReport, CoreError> {
             self.inspected.lock().unwrap().push(full);
+            self.stops.lock().unwrap().push(stop);
             let answer = self.report.lock().unwrap().clone();
             let gate = self.gate.lock().unwrap().clone();
             Box::pin(async move {
@@ -610,9 +616,6 @@ mod tests {
                 }
                 answer
             })
-        }
-        fn cancel(&self) {
-            self.cancelled.fetch_add(1, Ordering::SeqCst);
         }
     }
 
@@ -753,9 +756,35 @@ mod tests {
         assert_eq!(role_of(&mut visual, "Reading the file…"), Some(Role::Status));
         drop(view);
         visual.update(WindowExt::close_dialog);
-        settle(&mut visual, "the cancel", |_| {
-            fake.cancelled.load(Ordering::SeqCst) >= 1
+        settle(&mut visual, "the stop", |_| fake.stopped() == [true]);
+    }
+
+    #[gpui_kit::test]
+    fn refresh_while_the_whole_file_hashes_stops_that_hash(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = window(cx);
+        let mut partial = report("C:\\big.iso");
+        partial.hashes_complete = false;
+        let fake = Arc::new(Fake::new(partial));
+        open_fake(&mut visual, &fake, "C:\\big.iso");
+        settle(&mut visual, "the report", |cx| has(cx, "Checksums"));
+        let (_release, gate) = async_channel::bounded::<()>(1);
+        *fake.gate.lock().unwrap() = Some(gate);
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.click("xray-hash-all", cx);
         });
+        settle(&mut visual, "the whole file's hash", |cx| {
+            has(cx, "Hashing the whole file…")
+        });
+        // F5 reads the file again while the whole of it is being hashed: that hash stops, and only the new read runs.
+        visual.update(|window, cx| window.press("f5", cx));
+        settle(&mut visual, "the new read", |_| {
+            fake.inspected.lock().unwrap().len() == 3
+        });
+        assert_eq!(*fake.inspected.lock().unwrap(), [false, true, false]);
+        assert_eq!(fake.stopped()[1..], [true, false]);
+        assert_eq!(role_of(&mut visual, "Reading the file…"), Some(Role::Status));
     }
 
     #[gpui_kit::test]

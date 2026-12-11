@@ -10,6 +10,7 @@ use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
@@ -91,22 +92,14 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
-/// Shared by every X-Ray analysis, since [`cancel_xray`] is given no handle to the one it stops.
-static CANCEL: AtomicBool = AtomicBool::new(false);
-
-/// Closing X-Ray stops a full hash of a big file.
-pub fn cancel_xray() {
-    CANCEL.store(true, Ordering::Relaxed);
-}
-
-/// Reads a file's attributes, streams and signatures, on a thread of the engine's.
+/// Hashes a file on a thread of the engine's, as [`analyze_file`] does. Setting `stop` stops this hashing, and no
+/// other.
 ///
 /// # Errors
 ///
 /// Any error from [`analyze_file`], or from the task that runs it.
-pub async fn inspect_file_xray(path: PathBuf, full: Option<bool>) -> Result<FileXRayReport, Error> {
-    CANCEL.store(false, Ordering::Relaxed);
-    spawn_blocking(move || analyze_file(&path, full.unwrap_or(false), &CANCEL)).await?
+pub async fn inspect_file_xray(path: PathBuf, full: bool, stop: Arc<AtomicBool>) -> Result<FileXRayReport, Error> {
+    spawn_blocking(move || analyze_file(&path, full, &stop)).await?
 }
 
 /// Deletes one named stream of a file, on a thread of the engine's.
@@ -232,7 +225,7 @@ fn parse_zone_identifier(text: &str) -> Option<ZoneIdentifier> {
     })
 }
 
-/// Reads a file's attributes, streams and signatures; `full` reads all of it.
+/// A file's SHA-256, BLAKE3 and CRC32, of its first 256 MB, or of all of it when `full`.
 ///
 /// # Errors
 ///
@@ -307,6 +300,25 @@ mod tests {
             analyze_file(&digits, false, &AtomicBool::new(false)).unwrap().crc32,
             "cbf43926"
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn each_hashing_is_stopped_by_its_own_flag_alone() {
+        let dir = std::env::temp_dir().join(format!("glint_xray_stops_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("data.bin");
+        fs::write(&file, b"data").unwrap();
+        let inspect = |stop: &Arc<AtomicBool>| {
+            crate::host::async_runtime::block_on(inspect_file_xray(file.clone(), false, stop.clone()))
+        };
+        let (stopped, other) = (Arc::new(AtomicBool::new(true)), Arc::new(AtomicBool::new(false)));
+        let first = inspect(&stopped);
+        assert!(matches!(first, Err(Error::Cancelled)), "{first:?}");
+        // One that starts after it isn't stopped by it, and doesn't clear its flag.
+        assert!(inspect(&other).is_ok_and(|report| report.hashes_complete));
+        assert!(stopped.load(Ordering::Relaxed));
         let _ = fs::remove_dir_all(&dir);
     }
 
