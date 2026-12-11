@@ -5,6 +5,7 @@ use crate::error::{CallError, Named};
 use crate::gdi::{Bitmap, Coverage, Pixels, Surface};
 use glint_num::size_u32;
 use std::ffi::{OsStr, c_void};
+use std::rc::Rc;
 use windows::Win32::Graphics::Gdi::CreateBitmap;
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -64,9 +65,9 @@ impl SharedIcon {
     }
 }
 
-/// An icon made here or shown for a file type, destroyed when dropped.
-#[derive(Debug)]
-pub struct Icon(Owned<HICON>);
+/// An icon made here or shown for a file type, destroyed when the last copy is dropped.
+#[derive(Clone, Debug)]
+pub struct Icon(Rc<Owned<HICON>>);
 
 impl Icon {
     /// An icon of one color, `color` (0xRRGGBB), as opaque in each pixel as `coverage` says.
@@ -104,7 +105,7 @@ impl Icon {
         // SAFETY: the record and both bitmaps are alive for the call, which copies the bitmaps.
         let icon = unsafe { CreateIconIndirect(&raw const info) }.named("CreateIconIndirect")?;
         // SAFETY: an icon just made, which nothing else owns or destroys.
-        Ok(Self(unsafe { Owned::new(icon) }))
+        Ok(Self(Rc::new(unsafe { Owned::new(icon) })))
     }
 
     /// The large icon File Explorer shows for files with the extension `extension`, such as `.docx`. `None` when
@@ -127,7 +128,7 @@ impl Icon {
             return None;
         }
         // SAFETY: with `SHGFI_ICON` the icon is the caller's to destroy, and nothing else destroys it.
-        Some(Self(unsafe { Owned::new(info.hIcon) }))
+        Some(Self(Rc::new(unsafe { Owned::new(info.hIcon) })))
     }
 
     /// The icon's pixels: its colors with their alpha, or for an old icon without alpha, with its mask's. `None` when
@@ -154,7 +155,7 @@ impl Icon {
 
     /// The icon as windows-rs takes it.
     pub(crate) fn get(&self) -> HICON {
-        *self.0
+        **self.0
     }
 }
 
