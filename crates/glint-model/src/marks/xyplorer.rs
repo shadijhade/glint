@@ -14,6 +14,10 @@ const XY_EXTRAS: usize = 16;
 /// More is never read of a `tag.dat`.
 pub const XY_MAX_BYTES: usize = 64 << 20;
 
+/// A file that defines more extra fields than this wasn't written by XYplorer, whose version 5 has sixteen, and isn't
+/// read.
+pub const XY_MAX_EXTRAS: usize = 256;
+
 /// One of XYplorer's labels: `Red|000000|FC7268` is its name, its text's color and its color.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct XyLabel {
@@ -70,7 +74,8 @@ pub struct XyItem {
     pub label: u32,
     /// The item's tags, in file order.
     pub tags: Vec<String>,
-    /// The extra fields' values, one per definition.
+    /// The extra fields' values, in the order of their definitions. A line that ends before its last extra field has
+    /// fewer values than the file has definitions.
     pub extras: Vec<String>,
     /// With `¶` as written.
     pub comment: String,
@@ -149,6 +154,8 @@ fn kind_of(s: &str) -> XyKind {
     }
 }
 
+/// The item a data line holds, in a file that defines `extras` extra fields. What it allocates follows the line's
+/// fields, never the definitions.
 fn item_of(line: &str, extras: usize) -> Option<XyItem> {
     let mut parts = line.splitn(extras + 4, '|');
     let path = parts.next().unwrap_or("");
@@ -168,7 +175,7 @@ fn item_of(line: &str, extras: usize) -> Option<XyItem> {
             tags.push(t.to_string());
         }
     }
-    let extras: Vec<String> = (0..extras).map(|_| parts.next().unwrap_or("").to_string()).collect();
+    let extras: Vec<String> = parts.by_ref().take(extras).map(str::to_string).collect();
     let comment = parts.next().unwrap_or("").to_string();
     Some(XyItem {
         path: path.to_string(),
@@ -185,7 +192,8 @@ pub enum XyError {
     /// The file is larger than Glint reads as a tag database.
     #[error("This file is too big to be a tag database")]
     TooBig,
-    /// The file doesn't begin with the header of XYplorer's tag database.
+    /// The file doesn't begin with the header of XYplorer's tag database, or defines more extra fields than
+    /// [`XY_MAX_EXTRAS`].
     #[error("Not an XYplorer tag database")]
     NotTags,
 }
@@ -194,7 +202,8 @@ pub enum XyError {
 ///
 /// # Errors
 ///
-/// When `bytes` are too many to be a tag database, or don't start with the `XYplorer File Tags` header.
+/// When `bytes` are too many to be a tag database, don't start with the `XYplorer File Tags` header, or define more
+/// extra fields than [`XY_MAX_EXTRAS`].
 pub fn read(bytes: &[u8]) -> Result<XyFile, XyError> {
     #[derive(PartialEq)]
     enum In {
@@ -251,6 +260,8 @@ pub fn read(bytes: &[u8]) -> Result<XyFile, XyError> {
         } else if at == In::Extras {
             if line.is_empty() {
                 at = In::Nothing;
+            } else if file.extras.len() == XY_MAX_EXTRAS {
+                return Err(XyError::NotTags);
             } else {
                 let mut f = line.split('|');
                 let caption = f.next().unwrap_or("").to_string();
@@ -664,6 +675,40 @@ mod tests {
         assert_eq!(read(pipes.as_bytes()).unwrap().items, []);
         let f = read(b"XYplorer File Tags v5\nLabels:\nA|000000|FFFFFF\nData:\nx|99999999999|t|\n").unwrap();
         assert_eq!(marks_of(&f, &f.items[0], true).label, None);
+    }
+
+    #[test]
+    fn a_line_keeps_the_extra_fields_it_has_and_no_more() {
+        let f = read(b"XYplorer File Tags v5\nExtra Tags:\nA|0\nB|0\nC|0\n\nData:\na|1|t|one\nb|2\nc|0|t|x|y|z|end\n")
+            .unwrap();
+        let got: Vec<_> = f
+            .items
+            .iter()
+            .map(|i| (i.path.as_str(), i.extras.clone(), i.comment.as_str()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("a", vec!["one".to_string()], ""),
+                ("b", Vec::new(), ""),
+                ("c", vec!["x".to_string(), "y".into(), "z".into()], "end")
+            ]
+        );
+        // A field the line doesn't have brings nothing, as an empty one doesn't.
+        assert_eq!(marks_of(&f, &f.items[0], true).comment.as_deref(), Some("A: one"));
+    }
+
+    #[test]
+    fn a_file_with_more_extra_fields_than_xyplorer_has_is_refused() {
+        let defined = |n: usize| {
+            format!(
+                "XYplorer File Tags v5\nExtra Tags:\n{}\nData:\na|1\n",
+                "x|0\n".repeat(n)
+            )
+        };
+        let most = read(defined(XY_MAX_EXTRAS).as_bytes()).unwrap();
+        assert_eq!((most.extras.len(), most.items.len()), (XY_MAX_EXTRAS, 1));
+        assert_eq!(read(defined(XY_MAX_EXTRAS + 1).as_bytes()), Err(XyError::NotTags));
     }
 
     #[test]

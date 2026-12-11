@@ -394,9 +394,10 @@ proptest! {
     #[test]
     fn a_tag_list_of_any_bytes_is_read_or_refused(bytes in any_tag_dat()) {
         if let Ok(file) = xyplorer::read(&bytes) {
+            prop_assert!(file.extras.len() <= xyplorer::XY_MAX_EXTRAS);
             for item in &file.items {
                 prop_assert!(!item.path.is_empty());
-                prop_assert_eq!(item.extras.len(), file.extras.len());
+                prop_assert!(item.extras.len() <= file.extras.len());
                 for extras in [false, true] {
                     let marks = xyplorer::marks_of(&file, item, extras);
                     if let Some(label) = &marks.label {
