@@ -232,7 +232,7 @@ mod tests {
             Language::ZhHans,
             Language::Pseudo,
         ] {
-            for separator in [Separator::Comma, Separator::Dot, Separator::Sentence] {
+            for separator in [Separator::Comma, Separator::Dot, Separator::Sentence, Separator::Slash] {
                 let (drawn, joined) = model::speaking(language, || {
                     (apart(separator).concat(), join(&["a", "b", "c"], separator))
                 });

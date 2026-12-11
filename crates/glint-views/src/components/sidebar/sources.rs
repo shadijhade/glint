@@ -2,8 +2,8 @@
 
 use super::rows::tag_search;
 use super::tree::{SubfolderSource, core_subfolders};
-use crate::core_bridge;
 use crate::dialogs::action_run::CoreError;
+use crate::{core_bridge, t};
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -64,7 +64,8 @@ impl Sources {
                         .map_err(|e| CoreError::Lost(e.to_string()))?;
                     Ok(found.map(|(n, more)| {
                         let n = glint_model::format::format_count(usize::try_from(n).unwrap_or(usize::MAX));
-                        if more { format!("{n}+") } else { n }
+                        // For translators: a count that stopped at the limit, so there are more than it says: "500+".
+                        if more { t!("{n}+", n = n).to_string() } else { n }
                     }))
                 })
             }),

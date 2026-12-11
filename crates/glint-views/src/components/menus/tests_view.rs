@@ -167,6 +167,16 @@ fn a_menu_with_a_head_draws_it_and_describes_it(cx: &mut TestAppContext) {
     assert_eq!(said, "Program · 84.6 MB, From github.com, Not signed");
     assert!(rig.drawn("From github.com"));
     assert!(rig.drawn("Not signed"));
+    // The line and the badges are set apart by the catalog's comma, which the pseudo-language brackets.
+    let said = glint_model::i18n::speaking(glint_model::i18n::Language::Pseudo, || {
+        rig.visual.update(|window, _| window.refresh());
+        rig.frame();
+        rig.description("setup.exe")
+    });
+    assert_eq!(
+        said.as_deref(),
+        Some("[[Program · 84.6 MB, From github.com ·], Not signed ·]")
+    );
 }
 
 #[gpui_kit::test]

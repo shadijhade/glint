@@ -245,7 +245,7 @@ impl MenuView {
         };
         let mut said = vec![head.line.to_string()];
         said.extend(head.badges.iter().map(|b| b.label.to_string()));
-        let description: SharedString = said.join(", ").into();
+        let description: SharedString = i18n::join(&said, i18n::Separator::Comma).into();
         let badges: Vec<AnyElement> = if self.badge_line {
             shown
                 .iter()

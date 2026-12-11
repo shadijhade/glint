@@ -8,7 +8,7 @@ use crate::actions;
 use crate::components::settings::tools::Tools;
 use crate::kit::page_list;
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::{i18n, t, theme};
 use glint_model::paths::parent_path;
 use gpui_kit::KeyDownEvent;
 use std::sync::Arc;
@@ -178,7 +178,7 @@ impl CompareDialog {
         let (a, b) = self.sides();
         let mut folders = vec![parent_path(&a.path), parent_path(&b.path)];
         folders.dedup();
-        folders.join("  ·  ")
+        i18n::join(&folders, i18n::Separator::Dot)
     }
 
     /// Makes the view for the current choice (a new one every time).

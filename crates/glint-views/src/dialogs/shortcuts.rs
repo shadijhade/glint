@@ -137,8 +137,8 @@ const DOCUMENTED: &[(Group, &str, &str, &str)] = &[
     ),
 ];
 
-/// One row of the sheet: the keys (one label, or several joined with " / ") and what they do, as the English
-/// text the catalog is keyed by.
+/// One row of the sheet: the keys (one label, or several set apart by the catalog's slash) and what they do, as the
+/// English text the catalog is keyed by.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
     pub keys: String,
@@ -187,9 +187,10 @@ fn key_name(key: &str) -> String {
     }
 }
 
-/// The labels of one row's keys, as one string: "Ctrl+1…9" for the nine tab keys, else joined with " / ".
+/// The labels of one row's keys, as one string: "Ctrl+1…9" for the nine tab keys, else set apart by the catalog's
+/// slash, "F5 / Ctrl+R".
 fn join_keys(labels: &[String]) -> String {
-    digit_run(labels).unwrap_or_else(|| labels.join(" / "))
+    digit_run(labels).unwrap_or_else(|| i18n::join(labels, i18n::Separator::Slash))
 }
 
 /// "Ctrl+1", "Ctrl+2", … "Ctrl+9" as "Ctrl+1…9". None for any other list.
@@ -442,6 +443,15 @@ mod tests {
             join_keys(&["Ctrl+1".into(), "Ctrl+3".into(), "Ctrl+4".into()]),
             "Ctrl+1 / Ctrl+3 / Ctrl+4"
         );
+    }
+
+    /// Keys that each do the same are set apart by the catalog's slash, which the pseudo-language brackets: a screen
+    /// reader hears them in the row's name.
+    #[test]
+    fn keys_that_do_the_same_are_set_apart_by_the_catalogs_slash() {
+        use glint_model::i18n::{Language, speaking};
+        let keys = speaking(Language::Pseudo, || join_keys(&["F5".into(), "Ctrl+R".into()]));
+        assert_eq!(keys, "[F5 / Ctrl+R ·]");
     }
 
     #[test]

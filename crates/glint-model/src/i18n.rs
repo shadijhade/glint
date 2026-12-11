@@ -359,6 +359,8 @@ pub enum Separator {
     Dot,
     /// The catalog's "{line} {part}": whole sentences one after another (Chinese runs them together).
     Sentence,
+    /// The catalog's "{line} / {part}": things that each do the same, as the keys of one command ("F5 / Ctrl+R").
+    Slash,
 }
 
 impl Separator {
@@ -368,6 +370,7 @@ impl Separator {
             Separator::Comma => crate::english!("{line}, {part}"),
             Separator::Dot => crate::english!("{line} · {part}"),
             Separator::Sentence => crate::english!("{line} {part}"),
+            Separator::Slash => crate::english!("{line} / {part}"),
         }
     }
 
@@ -523,11 +526,13 @@ mod tests {
         assert_eq!(join(&["3 tabs", "2 panes"], Separator::Dot), "3 tabs · 2 panes");
         assert_eq!(join(&[String::from("a"), String::from("b")], Separator::Dot), "a · b");
         assert_eq!(join(&["One.", "Two."], Separator::Sentence), "One. Two.");
+        assert_eq!(join(&["F5", "Ctrl+R"], Separator::Slash), "F5 / Ctrl+R");
         // Each separator is a text of the catalog's: the pseudo-language brackets it, the parts stay plain.
         let pseudo = |separator| speaking(Language::Pseudo, || join(&["a", "b", "c"], separator));
         assert_eq!(pseudo(Separator::Comma), "[[a, b ·], c ·]");
         assert_eq!(pseudo(Separator::Dot), "[[a · b ·] · c ·]");
         assert_eq!(pseudo(Separator::Sentence), "[[a b ·] c ·]");
+        assert_eq!(pseudo(Separator::Slash), "[[a / b ·] / c ·]");
         // A part is copied in as it is, whatever it holds.
         assert_eq!(join(&["{part}.txt", "{line}"], Separator::Comma), "{part}.txt, {line}");
     }
