@@ -8,6 +8,7 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use chrono::{Local, NaiveDateTime, TimeZone};
 use glint_model::english;
 use glint_model::entries::MediaFacts;
+use glint_model::format::plural;
 use glint_model::num::{nearest_f64, saturating_i64, saturating_u64};
 use glint_query::Prop;
 use lofty::prelude::*;
@@ -472,6 +473,17 @@ fn video_details<R: std::io::Read + std::io::Seek>(
     Some(())
 }
 
+/// How many channels a recording has, as a listener says it: "mono", "stereo", "6 channels".
+fn channels(count: u8) -> String {
+    match count {
+        // For translators: a recording with one sound channel, in the Quality row of a song's preview.
+        1 => crate::said(english!("mono"), &[]),
+        // For translators: a recording with two sound channels, in the Quality row of a song's preview.
+        2 => crate::said(english!("stereo"), &[]),
+        n => plural(usize::from(n), "channel"),
+    }
+}
+
 /// 3:07, or 1:02:03 past an hour.
 fn duration(seconds: f64) -> String {
     let s = saturating_u64(seconds.round());
@@ -535,11 +547,7 @@ fn song(path: &Path, cover: bool) -> Option<MediaDetails> {
             .filter(|r| *r > 0)
             .map(|r| format!("{} kHz", f64::from(r) / 1000.0)),
         props.bit_depth().filter(|b| *b > 0).map(|b| format!("{b}-bit")),
-        props.channels().map(|c| match c {
-            1 => "mono".to_string(),
-            2 => "stereo".to_string(),
-            n => format!("{n} channels"),
-        }),
+        props.channels().map(channels),
     ]
     .into_iter()
     .flatten()
@@ -657,6 +665,17 @@ mod tests {
         assert!(matches(&picture, 14, 0, &[width(16)]));
         assert!(!matches(&picture, 14, 0, &[width(32)]));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A recording's channels are said in the interface's language, and a count of them takes its forms.
+    #[test]
+    fn a_recordings_channels_are_said_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        let english: Vec<String> = speaking(Language::En, || [1, 2, 6].map(channels).to_vec());
+        assert_eq!(english, ["mono", "stereo", "6 channels"]);
+        let (said, six) = speaking(Language::Pseudo, || ([1, 2, 6].map(channels), plural(6, "channel")));
+        assert!(said.iter().all(|words| words.starts_with('[')), "{said:?}");
+        assert_eq!(said[2], six);
     }
 
     #[test]
