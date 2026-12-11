@@ -3,6 +3,7 @@
 use super::shared::edit_text;
 use super::{BatchRenameDialog, ROW};
 use crate::dialogs::batch_rename::engine::{Conflict, Row, Simulation};
+use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::chardiff::{CharDiff, Edit};
@@ -71,16 +72,17 @@ impl BatchRenameDialog {
         } else {
             t.muted_foreground
         };
-        let mut label = format!("{} → {}", row.name, row.new_name);
-        if let Some(conflict) = row.conflict {
-            label = format!("{label}: {}", conflict.message());
-        }
+        let renamed = format!("{} → {}", row.name, row.new_name);
+        let label = match row.conflict {
+            Some(conflict) => label_and_value(&renamed, &conflict.message()),
+            None => renamed.into(),
+        };
         let old_text = Self::old_name_text(row, diff, t);
         let new_text = Self::new_name_text(row, diff, t);
         row_start()
             .id(("batch-rename-row", ix))
             .role(Role::ListItem)
-            .aria_label(SharedString::from(label))
+            .aria_label(label)
             .test_support()
             .h(ROW)
             .w_full()

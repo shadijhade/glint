@@ -5,8 +5,8 @@ use super::backend::{Backend, BytesWindow, Side, run};
 use super::text::{TextPane, side_tone};
 use super::{BYTES_ROW, KEPT_WINDOWS, LINE, PAGE_ROWS, WINDOW};
 use crate::i18n::Separator;
-use crate::kit::page_list;
 use crate::kit::prelude::*;
+use crate::kit::{label_and_value, page_list};
 use crate::{t, theme};
 use glint_model::format::{format_size, plural};
 use glint_model::hex::{hex, parse_offset};
@@ -359,7 +359,7 @@ impl BytesPane {
         };
         let (l, r) = (slice(&window.left), slice(&window.right));
         let (left, right) = (byte_row(&l), byte_row(&r));
-        let aria = format!("{label}: {} | {}", left.cells.trim(), right.cells.trim());
+        let aria = label_and_value(&label, &format!("{} | {}", left.cells.trim(), right.cells.trim()));
         row()
             .id(("compare-bytes-row", ix))
             .role(Role::Row)

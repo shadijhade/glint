@@ -8,6 +8,7 @@
 //! `QuickSearch > Input`, not in `actions::BINDINGS`.
 
 use crate::components::file_grid::thumbnail::kind_icon_filled;
+use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{clipboard, core_bridge, persistence, state, t, theme};
 use glint_model::entries::FileEntry;
@@ -723,7 +724,7 @@ impl QuickSearch {
         row_start()
             .id(("quick-search-hint", n))
             .role(Role::Group)
-            .aria_label(format!("{name}: {what}"))
+            .aria_label(label_and_value(name, &what))
             .test_support()
             .flex_none()
             .gap(space(1.))

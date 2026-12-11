@@ -2,6 +2,7 @@
 
 use super::model::relative_folder;
 use super::{ROW_HEIGHT, TimelineDialog};
+use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_core::timeline::{Change, LiveFsEvent, TimelineEntry};
@@ -23,7 +24,10 @@ impl TimelineDialog {
         row_start()
             .id(("timeline-entry", slot))
             .role(Role::Group)
-            .aria_label(format!("{}, {size}, {folder}, {when}", item.name))
+            .aria_label(i18n::join(
+                &[item.name.as_str(), &size, &folder, &when],
+                i18n::Separator::Comma,
+            ))
             .test_support()
             .h(space(ROW_HEIGHT))
             .items_center()
@@ -134,7 +138,10 @@ impl TimelineDialog {
         row_start()
             .id(("timeline-live", slot))
             .role(Role::Group)
-            .aria_label(format!("{word}: {}, {}", event.name, event.path))
+            .aria_label(label_and_value(
+                &word,
+                &i18n::join(&[&event.name, &event.path], i18n::Separator::Comma),
+            ))
             .test_support()
             .h(space(ROW_HEIGHT))
             .items_center()

@@ -518,6 +518,14 @@ pub fn spoken(text: impl Into<SharedString>) -> SharedString {
     }
 }
 
+/// An accessible name made of a label and its value, "Size: 2 KB", with the words the interface's language puts
+/// between the two (Chinese "：") and without the direction controls of drawn text ([`spoken`]).
+#[must_use]
+pub fn label_and_value(label: &str, value: &str) -> SharedString {
+    // For translators: an accessible name made of a label and its value, as "Size: 2 KB" or "SHA-256: 3a7f…".
+    spoken(crate::t!("{label}: {value}", label = label, value = value))
+}
+
 /// Whether `ch` is one of the embeddings, overrides and isolates that set the direction of the text it encloses.
 fn is_direction_control(ch: char) -> bool {
     matches!(ch, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')

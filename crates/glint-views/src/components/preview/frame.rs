@@ -27,6 +27,7 @@ use crate::dialogs::password::{Unlocks, unlocks};
 use crate::dialogs::{compare_files, xray};
 use crate::explorer::{self, Explorer, ExplorerEvent};
 use crate::keep::Keep;
+use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
@@ -768,7 +769,7 @@ impl EntryView {
                         .link()
                         .compact()
                         .label(isolate(value.clone()))
-                        .accessibility_label(format!("{label}: {value}"))
+                        .accessibility_label(label_and_value(&label, &value))
                         .tooltip(t!("Show it on OpenStreetMap"))
                         .on_click(move |_, _, cx| cx.open_url(&link))
                         .into_any_element()
@@ -786,7 +787,7 @@ impl EntryView {
                 let group = if is_place {
                     group
                 } else {
-                    group.aria_label(format!("{label}: {value}"))
+                    group.aria_label(label_and_value(&label, &value))
                 };
                 group
                     .test_support()

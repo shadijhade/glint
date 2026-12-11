@@ -4,6 +4,7 @@ use super::helpers::{clipped, find_tone, side_tone};
 use super::{Frame, TextPane};
 use crate::dialogs::compare_files::LINE;
 use crate::dialogs::compare_files::analysis::{Item, Mark, Shaped, find_spans_in_line, marks};
+use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::theme;
 use gpui_kit::{HighlightStyle, StyledText};
@@ -44,10 +45,10 @@ impl TextPane {
                 let current = block.is_some() && block == frame.at;
                 let left = Self::half(vix, 0, l, block, frame, cx);
                 let right = Self::half(vix, 1, r, block, frame, cx);
-                let describe = |side: usize, line: Option<u32>| -> String {
+                let describe = |side: usize, line: Option<u32>| -> SharedString {
                     match line.and_then(|n| frame.analysis.lines(side).get(n as usize).map(|text| (n, text))) {
-                        Some((n, text)) => format!("{}: {}", n + 1, clipped(text, 120)),
-                        None => String::new(),
+                        Some((n, text)) => label_and_value(&(n + 1).to_string(), &clipped(text, 120)),
+                        None => SharedString::default(),
                     }
                 };
                 let label = format!("{} | {}", describe(0, l), describe(1, r));

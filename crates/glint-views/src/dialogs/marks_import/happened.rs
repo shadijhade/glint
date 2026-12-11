@@ -2,6 +2,7 @@
 
 use super::words::became_words;
 use super::{ROW_HEIGHT, WIDTH};
+use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{clipboard, t, theme};
 use glint_core::marks::import::Became;
@@ -53,7 +54,7 @@ impl Render for WhatHappened {
                             row_start()
                                 .id(("marks-happened-row", ix))
                                 .role(Role::ListItem)
-                                .aria_label(format!("{path}: {outcome}"))
+                                .aria_label(label_and_value(path, &outcome))
                                 .test_support()
                                 .h(rems(ROW_HEIGHT))
                                 .items_center()

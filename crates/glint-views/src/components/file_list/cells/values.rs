@@ -7,6 +7,7 @@ use super::{
     format_size, i18n, isolate, nearest_f32, plural, relative, rems, row_start, space, t, theme, tooltip_under,
 };
 use crate::i18n::Separator;
+use crate::kit::label_and_value;
 use glint_model::num::usize_from_u64;
 
 /// The date's title: the full date and time ("Deleted …" in the Recycle Bin).
@@ -45,9 +46,9 @@ pub(super) fn hit_parts(
         .into();
     let plain: String = hit.parts.iter().map(|part| part.text.as_str()).collect();
     let said = match (&hit.label, hit.line) {
-        (Some(label), _) => format!("{label}: {plain}"),
-        (None, Some(n)) => t!("Line {n}: {text}", n = n, text = plain).to_string(),
-        (None, None) => plain,
+        (Some(label), _) => label_and_value(label, &plain),
+        (None, Some(n)) => t!("Line {n}: {text}", n = n, text = plain),
+        (None, None) => plain.into(),
     };
     // A document's passage is prose, in the list's own font; a file's line is code.
     let prose = hit.label.is_some();
@@ -60,7 +61,7 @@ pub(super) fn hit_parts(
             .text_color(t.muted_foreground)
             .child(hit_text(hit, t))
             .into_any_element(),
-        said.into(),
+        said,
     )
 }
 

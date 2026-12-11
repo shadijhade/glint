@@ -4,6 +4,7 @@ use super::backend::Side;
 use super::text::{TextPane, pill};
 use crate::components::preview::picture;
 use crate::core_bridge::pixels_of;
+use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::format::format_count;
@@ -322,10 +323,11 @@ impl PicturesPane {
         cx: &mut Context<Self>,
         set: fn(&mut Self, u32, &mut Context<Self>),
     ) -> impl IntoElement {
+        let percent = t!("{n}%", n = value);
         row()
             .id(id)
             .role(Role::Group)
-            .aria_label(format!("{label}: {value}%"))
+            .aria_label(label_and_value(label, &percent))
             .test_support()
             .gap(space(1.))
             .child(
@@ -338,7 +340,7 @@ impl PicturesPane {
                     .accessibility_label(t!("Less: {what}", what = label.clone()))
                     .on_click(cx.listener(move |this, _, _, cx| set(this, value.saturating_sub(10), cx))),
             )
-            .child(div().w(space(9.)).text_center().child(format!("{value}%")))
+            .child(div().w(space(9.)).text_center().child(percent))
             .child(
                 Button::new((id, 1usize))
                     .ghost()

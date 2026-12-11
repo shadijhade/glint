@@ -300,6 +300,22 @@ fn spoken_text_has_no_direction_controls() {
 }
 
 #[test]
+fn a_label_and_its_value_are_one_name_in_the_interfaces_words() {
+    let _guard = crate::testing::lock();
+    assert_eq!(label_and_value("Size", "2 KB"), "Size: 2 KB");
+    // The words between the two are the catalog's: the pseudo-language brackets them, and the parts stay as given.
+    let pseudo = glint_model::i18n::speaking(glint_model::i18n::Language::Pseudo, || {
+        label_and_value("Size", "{value}")
+    });
+    assert_eq!(pseudo, "[Size: {value} ·]");
+    // The direction controls of drawn text stay out of the name.
+    assert_eq!(
+        label_and_value("\u{2067}تقرير.pdf\u{2069}", "\u{202A}2 KB\u{202C}"),
+        "تقرير.pdf: 2 KB"
+    );
+}
+
+#[test]
 fn back_and_forward_arrows_mirror_in_arabic() {
     // Direction is process-wide state; i18n's own test flips it, so only the English side is asserted
     // here without holding the test lock the view tests use.

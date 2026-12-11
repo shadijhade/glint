@@ -3,6 +3,7 @@
 use super::BatchRenameDialog;
 use super::shared::card;
 use crate::dialogs::batch_rename::engine::{CaseMode, Item, PatternError, Rules, TOKENS, token_help};
+use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use std::collections::HashMap;
@@ -186,7 +187,7 @@ impl BatchRenameDialog {
                             .xsmall()
                             .label(token)
                             .tooltip(token_help(token))
-                            .accessibility_label(format!("{token}: {}", token_help(token)))
+                            .accessibility_label(label_and_value(token, &token_help(token)))
                             .on_click(cx.listener(move |this, _, window, cx| this.add_token(token, window, cx)))
                     })),
             )

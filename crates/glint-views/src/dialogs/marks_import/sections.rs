@@ -3,7 +3,7 @@
 use super::ImportDialog;
 use super::words::{becomes_words, count, extra_words};
 use crate::kit::prelude::*;
-use crate::kit::rtl_line;
+use crate::kit::{label_and_value, rtl_line};
 use crate::{t, theme};
 use glint_core::marks::ImportPlan;
 use glint_model::marks::{MAX_LABELS, Meet};
@@ -98,7 +98,7 @@ impl ImportDialog {
                                 .ghost()
                                 .small()
                                 .label(becomes_words(label, true))
-                                .accessibility_label(format!("{}: {}", label.name, words))
+                                .accessibility_label(label_and_value(&label.name, &words))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.pointing = if this.pointing == Some(ix) { None } else { Some(ix) };
                                     cx.notify();
@@ -134,7 +134,7 @@ impl ImportDialog {
                 row_start()
                     .id(("marks-import-extra", ix))
                     .role(Role::ListItem)
-                    .aria_label(format!("{}: {}", extra.caption, words))
+                    .aria_label(label_and_value(&extra.caption, &words))
                     .test_support()
                     .gap(space(2.))
                     .child(

@@ -8,6 +8,7 @@
 //! change, because the Quick search shortcut comes from them.
 
 use crate::actions::{BINDINGS, Binding};
+use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
 
@@ -296,7 +297,7 @@ fn key_cap(keys: &str, t: &theme::Tokens) -> Div {
 /// One binding's row: its keys in a column that hugs the text, then what it does.
 fn sheet_row(group: Group, index: usize, row: &Row, t: &theme::Tokens) -> impl IntoElement {
     let what = i18n::translate(row.what);
-    let label = format!("{}: {}", row.keys, what);
+    let label = label_and_value(&row.keys, &what);
     row_start()
         .id(("shortcut-row", group as usize * 64 + index))
         .role(Role::Group)

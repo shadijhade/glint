@@ -7,6 +7,7 @@
 //! `MenuEvent::XRay { path }` is `dialogs::xray::open(window, cx, path)`.
 
 use super::action_run::{CoreError, Fut};
+use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{clipboard, core_bridge, t, theme};
 use glint_core::xray::FileXRayReport;
@@ -256,7 +257,7 @@ impl XRayDialog {
                 row_start()
                     .id(("xray-hash", ix))
                     .role(Role::Group)
-                    .aria_label(format!("{name}: {value}"))
+                    .aria_label(label_and_value(name, &value))
                     .test_support()
                     .items_center()
                     .gap(space(3.))
@@ -648,6 +649,11 @@ mod tests {
             Some(Role::Group)
         );
         assert_eq!(role_of(&mut visual, "CRC32: deadbeef"), Some(Role::Group));
+        // The words between a checksum's name and its value are the catalog's, which the pseudo-language brackets.
+        glint_model::i18n::speaking(glint_model::i18n::Language::Pseudo, || {
+            visual.update(|window, _| window.refresh());
+            assert_eq!(role_of(&mut visual, &format!("[SHA-256: {sha} ·]")), Some(Role::Group));
+        });
         assert!(!has(&mut visual, "Reading the file…"));
         assert_eq!(*fake.inspected.lock().unwrap(), [false]);
         // A checksum's button copies it, or says that it couldn't, with the clipboard held by another program.
