@@ -219,17 +219,17 @@ impl BatchRenameDialog {
             .on_click(cx.listener(move |this, _, window, cx| this.edit_row(ix, window, cx)))
     }
 
-    /// The list of previewed rows.
+    /// The list of previewed rows. The rows are shared with the list, which draws only those on screen.
     pub(super) fn preview_list(
         &self,
-        sim: &Simulation,
+        sim: &Arc<Simulation>,
         by_example: bool,
         doubt: &Arc<[bool]>,
         t: &theme::Tokens,
         mono: &SharedString,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let sim = sim.clone();
+        let sim = Arc::clone(sim);
         let mono = mono.clone();
         let colors = t.clone();
         let doubt = doubt.clone();

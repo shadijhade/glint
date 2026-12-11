@@ -263,9 +263,9 @@ impl BatchRename {
         self
     }
 
-    /// The items being renamed.
+    /// The items being renamed, shared, so that a frame holds them without a copy.
     #[must_use]
-    pub fn items(&self) -> &[Item] {
+    pub fn items(&self) -> &Arc<[Item]> {
         &self.items
     }
 

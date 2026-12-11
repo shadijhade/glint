@@ -377,7 +377,7 @@ impl Render for BatchRenameDialog {
                 self.pattern_card(&rules, reading, &t, &mono, cx).into_any_element(),
             ],
             RenameMode::ByExample => {
-                let items = self.model.read(cx).items().to_vec();
+                let items = self.model.read(cx).items().clone();
                 vec![
                     self.examples_card(&items, &examples, synthesized.as_ref(), &t, &mono, cx)
                         .into_any_element(),
