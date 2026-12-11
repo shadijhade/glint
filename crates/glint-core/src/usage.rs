@@ -137,9 +137,10 @@ pub async fn disk_usage(
     } else {
         1.0 / (nearest_f32(max_items) * 5.0)
     };
-    let (child, mut stdout) = sizes::start_worker(depth + 1, ratio, &[&path])?;
-    let pid = slot.replace(child);
+    // Started on a blocking thread too: Windows takes its time to start a program, and the runtime has few threads.
     spawn_blocking(move || {
+        let (child, mut stdout) = sizes::start_worker(depth + 1, ratio, &[&path])?;
+        let pid = slot.replace(child);
         let mut json = String::new();
         // What couldn't be read leaves the JSON incomplete, and parsing it reports that.
         crate::fsx::unreported(
