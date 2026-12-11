@@ -180,18 +180,28 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
-/// Shared by every Recent changes scan, since [`cancel_timeline`] is given no handle to the one it stops.
-static CANCEL: AtomicBool = AtomicBool::new(false);
+/// The cancel flag of the scan under way, if any. Process-wide, since [`cancel_timeline`] is given no handle
+/// to the scan it stops. Each scan gets its own flag, so a new scan never resets an older one's.
+static CANCEL: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
 /// Cancels the index search under way at once. That closes its pipe, so the service stops the search too.
 /// Process-wide, as [`cancel_timeline`] is given no handle to the search either.
 static INDEX_CANCEL: Mutex<Option<Arc<Cancel>>> = Mutex::new(None);
 
 /// Closing Recent changes stops its scan.
 pub fn cancel_timeline() {
-    CANCEL.store(true, Ordering::Relaxed);
+    if let Some(cancel) = CANCEL.lock().unwrap_or_else(PoisonError::into_inner).as_ref() {
+        cancel.store(true, Ordering::Relaxed);
+    }
     if let Some(index) = INDEX_CANCEL.lock().unwrap_or_else(PoisonError::into_inner).as_ref() {
         index.cancel();
     }
+}
+
+/// Makes a cancel flag for a scan and puts it where [`cancel_timeline`] finds it.
+fn begin_scan() -> Arc<AtomicBool> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    *CANCEL.lock().unwrap_or_else(PoisonError::into_inner) = Some(cancel.clone());
+    cancel
 }
 
 /// What changed below `root` within `window_ms`, on a thread of the engine's. The instant search index is used
@@ -202,10 +212,10 @@ pub fn cancel_timeline() {
 /// [`Error::NotFound`] when `root` doesn't exist, [`Error::Cancelled`] when the scan is cancelled, and
 /// [`Error::Task`] when the task that runs it fails.
 pub async fn scan_timeline(root: PathBuf, window_ms: i64) -> Result<TimelineReport, Error> {
-    CANCEL.store(false, Ordering::Relaxed);
+    let cancel = begin_scan();
     let index = Arc::new(Cancel::default());
     *INDEX_CANCEL.lock().unwrap_or_else(PoisonError::into_inner) = Some(index.clone());
-    spawn_blocking(move || timeline(&root, window_ms, &CANCEL, &index)).await?
+    spawn_blocking(move || timeline(&root, window_ms, &cancel, &index)).await?
 }
 
 /// What changed below `root` within `window_ms`, from the index when it covers the whole folder, and otherwise
@@ -1235,6 +1245,20 @@ mod tests {
             &mut none_linked,
         );
         assert!(matches!(answer, Err(Error::Cancelled)));
+    }
+
+    /// Bug: every scan reset the one shared cancel flag, so starting a scan revived an older one that had been
+    /// stopped, and a Stop between two scans was lost.
+    #[test]
+    fn a_new_scan_never_resets_an_older_scans_cancel() {
+        let first = begin_scan();
+        let second = begin_scan();
+        cancel_timeline();
+        assert!(second.load(Ordering::Relaxed), "the scan under way is stopped");
+        assert!(!first.load(Ordering::Relaxed), "the older scan keeps its own flag");
+        // With no scan under way, a stop does nothing.
+        *CANCEL.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        cancel_timeline();
     }
 
     #[test]
