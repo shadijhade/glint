@@ -140,6 +140,8 @@ impl ExportDialog {
         if !self.chosen {
             self.to = self.default_to();
         }
+        // The refusal was about the path the last pick gave, which this may have replaced.
+        self.refused = false;
     }
 
     fn choose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -149,6 +151,12 @@ impl ExportDialog {
         let picked = self.backend.pick_save(owner, start, name);
         cx.spawn_in(window, async move |this, cx| {
             let Some(path) = pickers::chosen(picked, cx).await else {
+                // Cancelled or failed: the refusal was about the path the last pick gave.
+                this.update(cx, |this, cx| {
+                    this.refused = false;
+                    cx.notify();
+                })
+                .ok();
                 return;
             };
             this.update(cx, |this, cx| {
@@ -428,7 +436,7 @@ mod tests {
     struct Fake {
         answer: Mutex<Result<u64, CoreError>>,
         hang: bool,
-        picks: Result<Option<String>, CoreError>,
+        picks: Mutex<Result<Option<String>, CoreError>>,
         asked: Mutex<Vec<Asked>>,
     }
 
@@ -437,7 +445,7 @@ mod tests {
             Arc::new(Self {
                 answer: Mutex::new(answer),
                 hang,
-                picks: Ok(picks.map(String::from)),
+                picks: Mutex::new(Ok(picks.map(String::from))),
                 asked: Mutex::new(Vec::new()),
             })
         }
@@ -447,7 +455,7 @@ mod tests {
             Arc::new(Self {
                 answer: Mutex::new(Ok(0)),
                 hang: false,
-                picks: Err(CoreError::failed(reason)),
+                picks: Mutex::new(Err(CoreError::failed(reason))),
                 asked: Mutex::new(Vec::new()),
             })
         }
@@ -459,7 +467,7 @@ mod tests {
 
     impl Backend for Fake {
         fn pick_save(&self, _: Option<Hwnd>, _: String, _: String) -> Fut<Option<String>, CoreError> {
-            let picked = self.picks.clone();
+            let picked = self.picks.lock().map_or(Ok(None), |picks| picks.clone());
             Box::pin(async move { picked })
         }
 
@@ -544,6 +552,28 @@ mod tests {
         settle(&mut visual, |cx| has(cx, said));
         assert_eq!(role_of(&mut visual, said), Some(Role::Alert));
         assert_eq!(to(&mut visual, &view), JSONL, "the path stays the one in the folder");
+    }
+
+    /// Bug: a refusal stayed on screen after the format reset the path, or the picker was cancelled, so it
+    /// described a path that was no longer the one that would be written.
+    #[gpui_kit::test]
+    fn a_refusal_goes_when_the_format_changes_or_the_picker_is_cancelled(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let fake = Fake::new(Ok(1), false, Some("D:\\mine\\x.jsonl"));
+        let (mut visual, _view) = opened(cx, &fake, "C:\\Docs");
+        let said = "Keep the file in “Docs” or a folder above it: the paths in it are written from where it is";
+        click(&mut visual, "marks-export-choose");
+        settle(&mut visual, |cx| has(cx, said));
+        // The format puts the path back inside the folder: the old refusal no longer describes it.
+        click(&mut visual, ("marks-export-format", 1usize));
+        assert!(!has(&mut visual, said));
+        // A refused pick, then a cancelled one: the refusal goes too.
+        click(&mut visual, ("marks-export-format", 0usize));
+        click(&mut visual, "marks-export-choose");
+        settle(&mut visual, |cx| has(cx, said));
+        *fake.picks.lock().unwrap() = Ok(None);
+        click(&mut visual, "marks-export-choose");
+        settle(&mut visual, |cx| !has(cx, said));
     }
 
     #[gpui_kit::test]
