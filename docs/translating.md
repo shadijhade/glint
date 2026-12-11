@@ -77,7 +77,8 @@ first drafts: corrections from people who speak them are welcome.
 - **Arabic menu paths step with "←"** ("الإعدادات ← الأدوات"): between Arabic words, "→" points back to where the
   path starts.
 - **The joins are punctuation.** "{line}, {part}", "{line} · {part}", "{line} {part}" and "{line} / {part}" set
-  the parts of one line side by side. Give them your language's marks, as Arabic's "{line}، {part}".
+  the parts of one line side by side. Give them your language's marks, as Arabic's "{line}، {part}". Chinese
+  writes "{line}，{part}", and whole sentences follow each other with no space: "{line}{part}".
 
 ## In the code
 
