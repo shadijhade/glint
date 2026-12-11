@@ -104,11 +104,10 @@ impl BatchRenameDialog {
             .child(said)
     }
 
-    /// The status line, Cancel and the Rename button.
+    /// The status line, Cancel and the Rename button, which renames `changed` items.
     pub(super) fn footer(
-        mode: RenameMode,
-        sim: &Simulation,
-        count: usize,
+        status: AnyElement,
+        changed: usize,
         running: bool,
         can_apply: bool,
         t: &theme::Tokens,
@@ -122,7 +121,7 @@ impl BatchRenameDialog {
             .border_t_1()
             .border_color(t.border)
             .text_size(theme::size::XS)
-            .child(div().flex_1().min_w_0().child(Self::status_line(mode, sim, count, t)))
+            .child(div().flex_1().min_w_0().child(status))
             .child(
                 align_row(2.)
                     .child(
@@ -138,7 +137,7 @@ impl BatchRenameDialog {
                             .primary()
                             .small()
                             .icon(IconName::Sparkles)
-                            .label(t!("Rename {what}", what = plural(sim.changed_count, "item")))
+                            .label(t!("Rename {what}", what = plural(changed, "item")))
                             .loading(running)
                             .disabled(!can_apply)
                             .on_click(cx.listener(|this, _, window, cx| this.apply(window, cx))),
@@ -146,21 +145,39 @@ impl BatchRenameDialog {
             )
     }
 
-    /// The line at the bottom left: what is wrong, or what will happen.
-    fn status_line(mode: RenameMode, sim: &Simulation, total: usize, t: &theme::Tokens) -> impl IntoElement {
+    /// The line at the bottom left: what is wrong, what Rename waits for, or what will happen. `reading` is whether
+    /// Rename waits for the files' details.
+    pub(super) fn status_line(
+        mode: RenameMode,
+        sim: &Simulation,
+        total: usize,
+        reading: bool,
+        t: &theme::Tokens,
+    ) -> impl IntoElement + use<> {
         let line = align_row(1.5)
             .id("batch-rename-status")
             .role(Role::Status)
             .test_support();
-        if sim.conflict_count > 0 {
-            let text = t!(
+        let wrong = if sim.conflict_count > 0 {
+            Some(t!(
                 "{what} detected — resolve before renaming",
                 what = plural(sim.conflict_count, "conflict")
-            );
+            ))
+        } else if sim.regex_error.is_some() {
+            Some(t!("The find pattern isn't valid — fix it before renaming"))
+        } else {
+            None
+        };
+        if let Some(text) = wrong {
             line.aria_label(text.clone())
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(t.destructive)
                 .child(icon(IconName::TriangleAlert).size_3p5().flex_none())
+                .child(div().min_w_0().child(text))
+        } else if reading {
+            let text = t!("Reading the files' details…");
+            line.aria_label(text.clone())
+                .text_color(t.muted_foreground)
                 .child(div().min_w_0().child(text))
         } else if sim.changed_count > 0 {
             let text = ready_line(sim.changed_count, total);

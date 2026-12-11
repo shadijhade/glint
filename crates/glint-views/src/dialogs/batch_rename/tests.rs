@@ -918,6 +918,41 @@ fn a_name_on_disk_and_a_broken_pattern_each_say_so(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_status_says_ready_only_while_rename_can_run(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::default();
+    let (open_gate, gate) = async_channel::bounded::<()>(1);
+    *fake.gate.lock().unwrap() = Some(gate);
+    let view = open_items(&mut visual, &fake, vec![item("C:\\a", "c.mp3")], &[]);
+    let (find, pattern, model) = view.read_with(&visual, |v, _| (v.find.clone(), v.pattern.clone(), v.model.clone()));
+    // The preview has a new name while the details are read, but Rename waits for them.
+    type_into(&mut visual, &pattern, " {artist}");
+    assert_eq!(new_names(&mut visual, &model), ["c .mp3"]);
+    assert!(disabled(&mut visual, "batch-rename-apply"));
+    let ready = ready_line(1, 1);
+    assert!(!has(&mut visual, &ready));
+    open_gate.try_send(()).unwrap();
+    settle(&mut visual, "the details", |cx| {
+        !model.read_with(cx, |m, _| m.reading())
+    });
+    assert_eq!(role_of(&mut visual, &ready), Some(Role::Status));
+    assert!(!disabled(&mut visual, "batch-rename-apply"));
+    // A broken regex leaves the pattern's change in the preview, but Rename can't run, so the line says why.
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.click("batch-rename-regex", cx);
+    });
+    type_into(&mut visual, &find, "(");
+    assert!(disabled(&mut visual, "batch-rename-apply"));
+    assert!(!has(&mut visual, &ready));
+    assert_eq!(
+        role_of(&mut visual, "The find pattern isn't valid — fix it before renaming"),
+        Some(Role::Status)
+    );
+}
+
+#[gpui_kit::test]
 fn renaming_asks_core_for_the_changed_pairs_closes_and_offers_undo(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = window(cx);

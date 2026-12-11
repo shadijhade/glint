@@ -386,7 +386,8 @@ impl Render for BatchRenameDialog {
         };
         let preview = self.preview_list(&sim, mode == RenameMode::ByExample, &doubt, &t, &mono, cx);
 
-        let footer = Self::footer(mode, &sim, count, running, can_apply, &t, cx);
+        let status = Self::status_line(mode, &sim, count, reading, &t).into_any_element();
+        let footer = Self::footer(status, sim.changed_count, running, can_apply, &t, cx);
 
         col()
             .id("batch-rename")
