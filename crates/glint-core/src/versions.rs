@@ -2,7 +2,7 @@
 //! Restore's restore points and backups' snapshots: shadow.rs in the index crate), to open, compare with
 //! now and restore. The copies come from the instant search service (with VSS's own times), or VSS
 //! itself when Glint runs as an administrator, or else are found by name. A copy is read-only; restoring
-//! copies out of it, and a replaced item goes to the Recycle Bin first.
+//! copies out of it, and an item it replaces goes to the Recycle Bin once the copy beside it is whole.
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::{said, shell};
@@ -49,9 +49,12 @@ pub enum Error {
     /// The path has no file name.
     #[error("{}", said(english!("It has no file name"), &[]))]
     NoName,
-    /// The old file couldn't be put back.
+    /// The old file couldn't be put back. What's there now is as it was.
     #[error("{}", said(english!("Couldn't restore it: {error}"), &[("error", &.0.to_string())]))]
     Restore(io::Error),
+    /// What's there now stayed, as a question in Windows' dialog was declined, so the old file wasn't put in its place.
+    #[error("{}", said(english!("What's there now didn't go to the Recycle Bin"), &[]))]
+    Kept,
     /// The old file couldn't be copied out of the shadow copy.
     #[error("{}", said(english!("Couldn't copy it out: {error}"), &[("error", &.0.to_string())]))]
     CopyOut(io::Error),
@@ -190,38 +193,179 @@ pub async fn previous_versions(path: String) -> Result<Vec<Version>, Error> {
     .await?
 }
 
-/// Copies an item out of a shadow copy to `to`: beside what's there under the next free name, or, with
-/// `replace`, in its place (what's there goes to the Recycle Bin first). Where it went.
+/// Where a version goes when it is restored.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Restore {
+    /// Beside what's there, under the next free name.
+    Beside,
+    /// In the place of what's there, which goes to the Recycle Bin once the version is copied out.
+    Replace,
+}
+
+/// Where a restored version went.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Restored {
+    /// The version's path.
+    pub at: PathBuf,
+    /// It has the name it was asked for: nothing was there, or what was there is gone.
+    pub own_name: bool,
+    /// What was in its place went to the Recycle Bin. False when nothing was there, or when Windows deleted it for
+    /// good, as on a drive with no Recycle Bin.
+    pub recycled: bool,
+}
+
+/// Copies an item out of a shadow copy to `to`, beside what's there or in its place (see [`Restore`]).
 ///
 /// # Errors
 ///
-/// When the item isn't a shadow copy's ([`Error::NotAVersion`]), `to` can't be resolved, the old file can't be
-/// recycled, or the copy fails.
+/// When the item isn't a shadow copy's ([`Error::NotAVersion`]), `to` can't be made absolute, the copy fails, or
+/// what's there doesn't go to the Recycle Bin. A failed Replace leaves what's there as it was.
 pub async fn restore_version(
     window: crate::host::Window,
-    from: String,
-    to: String,
-    replace: bool,
-) -> Result<String, Error> {
+    from: PathBuf,
+    to: PathBuf,
+    how: Restore,
+) -> Result<Restored, Error> {
+    // Only the shadow copy's device and folder are read as text.
+    if !is_shadow(&into_text(&from)) {
+        return Err(Error::NotAVersion);
+    }
     let owner = shell::owner(&window);
-    spawn_blocking(move || {
-        if !is_shadow(&from) {
-            return Err(Error::NotAVersion);
-        }
-        let to = crate::fsx::normalize(&to)?;
-        let mut target = PathBuf::from(&to);
-        if std::fs::symlink_metadata(&target).is_ok() {
-            if replace {
-                shell::recycle(owner, vec![target.clone()])?;
-            } else {
-                target = crate::queue::free_name(&target);
-            }
-        }
-        copy_tree(Path::new(&from), &target).map_err(Error::Restore)?;
-        // The window gets where it went as text.
-        Ok(into_text(target))
+    spawn_blocking(move || restore(&from, &to, how, |target| shell::recycle(owner, vec![target]))).await?
+}
+
+/// [`restore_version`] once `from` is known to be a version, with `recycle` moving an item to the Recycle Bin.
+///
+/// # Errors
+///
+/// As [`restore_version`], but for [`Error::NotAVersion`].
+fn restore(
+    from: &Path,
+    to: &Path,
+    how: Restore,
+    recycle: impl FnOnce(PathBuf) -> Result<shell::Performed, shell::Error>,
+) -> Result<Restored, Error> {
+    let target = std::path::absolute(to)?;
+    let taken = std::fs::symlink_metadata(&target).is_ok();
+    if taken && how == Restore::Replace {
+        return match swap_in(from, &target, recycle) {
+            Ok(restored) => Ok(restored),
+            Err(Swap::Copy(error)) => Err(Error::Restore(error)),
+            Err(Swap::Recycle(error)) => Err(Error::Recycle(error)),
+            Err(Swap::Kept) => Err(Error::Kept),
+        };
+    }
+    let at = if taken {
+        free_beside(&target).map_err(Error::Restore)?
+    } else {
+        target
+    };
+    if let Err(error) = copy_tree(from, &at) {
+        discard(&at);
+        return Err(Error::Restore(error));
+    }
+    Ok(Restored {
+        own_name: !taken,
+        at,
+        recycled: false,
     })
-    .await?
+}
+
+/// Why [`swap_in`] left the item it was to replace as it was.
+#[derive(Debug)]
+enum Swap {
+    /// The copy failed.
+    Copy(io::Error),
+    /// The item couldn't go to the Recycle Bin.
+    Recycle(shell::Error),
+    /// The item stayed where it is, as a question in Windows' dialog was declined.
+    Kept,
+}
+
+/// Copies `from` into the place of the item at `target`: beside it under the next free name first, then the item goes
+/// to the Recycle Bin by `recycle`, and the copy takes its name. The copy stays beside it when another item took the
+/// name meanwhile.
+///
+/// # Errors
+///
+/// When the copy fails or the item stays where it is. The item is then as it was, and the copy removed.
+fn swap_in(
+    from: &Path,
+    target: &Path,
+    recycle: impl FnOnce(PathBuf) -> Result<shell::Performed, shell::Error>,
+) -> Result<Restored, Swap> {
+    let beside = free_beside(target).map_err(Swap::Copy)?;
+    if let Err(error) = copy_tree(from, &beside) {
+        discard(&beside);
+        return Err(Swap::Copy(error));
+    }
+    let performed = match recycle(target.to_path_buf()) {
+        Ok(performed) => performed,
+        Err(error) => {
+            discard(&beside);
+            return Err(Swap::Recycle(error));
+        }
+    };
+    // Windows says where the item went, or nothing when it deleted it for good (a drive with no Recycle Bin) or
+    // skipped it, which only the item still there tells apart.
+    let recycled = performed.items.iter().any(|done| done.to.is_some());
+    if !recycled && std::fs::symlink_metadata(target).is_ok() {
+        discard(&beside);
+        return Err(Swap::Kept);
+    }
+    match glint_win::files::move_no_replace(&beside, target) {
+        Ok(()) => Ok(Restored {
+            at: target.to_path_buf(),
+            own_name: true,
+            recycled,
+        }),
+        Err(error) => {
+            crate::crash::note(format_args!(
+                "a restored version stays at {}, as {} couldn't take it: {error}",
+                beside.display(),
+                target.display()
+            ));
+            Ok(Restored {
+                at: beside,
+                own_name: false,
+                recycled,
+            })
+        }
+    }
+}
+
+/// The next free name beside the item at `target`.
+///
+/// # Errors
+///
+/// `AlreadyExists`, when every numbered name is taken: a copy there would go over the item itself.
+fn free_beside(target: &Path) -> io::Result<PathBuf> {
+    let free = crate::queue::free_name(target);
+    if free == target {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
+    Ok(free)
+}
+
+/// Removes what a failed restore copied, so that no part of a version is left looking whole. What can't be removed
+/// is noted, as the restore's own failure is what the person is told.
+fn discard(path: &Path) {
+    let removed = match std::fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_dir() => std::fs::remove_dir_all(path),
+        Ok(_) => {
+            // A file copied out of a shadow copy keeps its read-only attribute, which DeleteFile refuses.
+            crate::queue::clear_read_only(path);
+            std::fs::remove_file(path)
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    };
+    if let Err(error) = removed {
+        crate::crash::note(format_args!(
+            "couldn't remove the part of a version copied to {}: {error}",
+            path.display()
+        ));
+    }
 }
 
 /// A file from a shadow copy, copied to a temp folder (read-only) for its app to open: apps can't open
@@ -306,26 +450,56 @@ pub fn copy_out(sources: &[PathBuf], dest: &Path) -> Result<shell::Performed, sh
 }
 
 /// Compare panes' Sync out of a shadow copy: each item into its folder as its name, replacing (what's
-/// replaced goes to the Recycle Bin first).
+/// replaced goes to the Recycle Bin once the item is copied out).
 ///
 /// # Errors
 ///
 /// When the old file can't be recycled, the folder can't be made, or the copy fails.
 pub fn copy_into(items: &[shell::Back]) -> Result<shell::Performed, shell::Error> {
+    copy_into_with(items, |target| shell::recycle(0, vec![target]))
+}
+
+/// [`copy_into`], with `recycle` moving an item to the Recycle Bin.
+///
+/// # Errors
+///
+/// As [`copy_into`].
+fn copy_into_with(
+    items: &[shell::Back],
+    mut recycle: impl FnMut(PathBuf) -> Result<shell::Performed, shell::Error>,
+) -> Result<shell::Performed, shell::Error> {
     let mut done = Vec::new();
     for item in items {
         let target = item.folder.join(&item.name);
-        if std::fs::symlink_metadata(&target).is_ok() {
-            shell::recycle(0, vec![target.clone()])?;
-        }
-        std::fs::create_dir_all(&item.folder)?;
-        copy_tree(&item.path, &target).map_err(|error| shell::Error::CopyOut {
+        let copy_out = |error| shell::Error::CopyOut {
             name: item.name.display().to_string(),
             error,
-        })?;
+        };
+        let at = if std::fs::symlink_metadata(&target).is_ok() {
+            match swap_in(&item.path, &target, &mut recycle) {
+                Ok(restored) => restored.at,
+                Err(Swap::Copy(error)) => return Err(copy_out(error)),
+                Err(Swap::Recycle(error)) => return Err(error),
+                // As when Windows' own copy is cancelled: what was done before stays done.
+                Err(Swap::Kept) => {
+                    return Ok(shell::Performed {
+                        completed: false,
+                        items: done,
+                        uncarried: Vec::new(),
+                    });
+                }
+            }
+        } else {
+            std::fs::create_dir_all(&item.folder)?;
+            if let Err(error) = copy_tree(&item.path, &target) {
+                discard(&target);
+                return Err(copy_out(error));
+            }
+            target
+        };
         done.push(shell::Done {
             from: item.path.clone(),
-            to: Some(target),
+            to: Some(at),
         });
     }
     Ok(shell::Performed {
@@ -495,6 +669,294 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A folder of its own for one test, empty.
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("glint-versions-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// A Recycle Bin in `bin` that moves an item there, as Windows' does, and counts the items it was given.
+    fn bin_in(bin: &Path, given: &mut usize) -> impl FnMut(PathBuf) -> Result<shell::Performed, shell::Error> {
+        move |target| {
+            *given += 1;
+            std::fs::create_dir_all(bin).unwrap();
+            let to = bin.join(target.file_name().unwrap());
+            std::fs::rename(&target, &to).unwrap();
+            Ok(shell::Performed {
+                completed: true,
+                items: vec![shell::Done {
+                    from: target,
+                    to: Some(to),
+                }],
+                uncarried: Vec::new(),
+            })
+        }
+    }
+
+    /// A Recycle Bin that mustn't be asked.
+    fn no_bin() -> impl FnOnce(PathBuf) -> Result<shell::Performed, shell::Error> {
+        |target| panic!("{} went to the Recycle Bin", target.display())
+    }
+
+    /// The names in `dir`, sorted.
+    fn names(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|item| item.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    /// Replace copies the version out before what's there goes to the Recycle Bin, so a copy that fails leaves the
+    /// file as it was and nothing beside it.
+    #[test]
+    fn a_replace_whose_copy_fails_leaves_what_is_there() {
+        let dir = scratch("copy-fails");
+        let now = dir.join("now");
+        std::fs::create_dir_all(&now).unwrap();
+        let target = now.join("report.txt");
+        std::fs::write(&target, "now").unwrap();
+        let mut given = 0;
+        let restored = restore(
+            &dir.join("then").join("report.txt"),
+            &target,
+            Restore::Replace,
+            bin_in(&dir.join("bin"), &mut given),
+        );
+        assert!(matches!(restored, Err(Error::Restore(_))), "{restored:?}");
+        assert_eq!(given, 0);
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "now");
+        assert_eq!(names(&now), ["report.txt"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A folder whose copy fails partway leaves no part of it beside what's there.
+    #[test]
+    fn a_replace_that_fails_partway_leaves_no_part_behind() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = scratch("partway");
+        let then = dir.join("then").join("album");
+        std::fs::create_dir_all(&then).unwrap();
+        std::fs::write(then.join("a.txt"), "a").unwrap();
+        std::fs::write(then.join("b.txt"), "b").unwrap();
+        // Held with no sharing, so b.txt can't be read: a.txt is copied first, as a folder lists its names in order.
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(then.join("b.txt"))
+            .unwrap();
+        let now = dir.join("now");
+        std::fs::create_dir_all(now.join("album")).unwrap();
+        std::fs::write(now.join("album").join("mine.txt"), "mine").unwrap();
+        let mut given = 0;
+        let restored = restore(
+            &then,
+            &now.join("album"),
+            Restore::Replace,
+            bin_in(&dir.join("bin"), &mut given),
+        );
+        drop(held);
+        assert!(matches!(restored, Err(Error::Restore(_))), "{restored:?}");
+        assert_eq!(given, 0);
+        assert_eq!(names(&now), ["album"]);
+        assert_eq!(names(&now.join("album")), ["mine.txt"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// What's there that Windows wouldn't recycle, or that stayed as a question was declined, is as it was, and the
+    /// version copied beside it is removed.
+    #[test]
+    fn a_replace_whose_recycle_fails_or_is_declined_leaves_what_is_there() {
+        let dir = scratch("recycle-fails");
+        let from = dir.join("then.txt");
+        std::fs::write(&from, "then").unwrap();
+        let now = dir.join("now");
+        std::fs::create_dir_all(&now).unwrap();
+        let target = now.join("report.txt");
+        std::fs::write(&target, "now").unwrap();
+
+        let refused = restore(&from, &target, Restore::Replace, |_| Err(shell::Error::AccessDenied));
+        assert!(
+            matches!(refused, Err(Error::Recycle(shell::Error::AccessDenied))),
+            "{refused:?}"
+        );
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "now");
+        assert_eq!(names(&now), ["report.txt"]);
+
+        let declined = restore(&from, &target, Restore::Replace, |_| {
+            Ok(shell::Performed {
+                completed: false,
+                items: Vec::new(),
+                uncarried: Vec::new(),
+            })
+        });
+        assert!(matches!(declined, Err(Error::Kept)), "{declined:?}");
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "now");
+        assert_eq!(names(&now), ["report.txt"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Replace puts the version in the place of what's there, which goes to the Recycle Bin, or is deleted for good
+    /// where there is none. When another item takes the name meanwhile, the version stays beside it.
+    #[test]
+    fn a_replace_puts_the_version_in_place_once_what_is_there_is_gone() {
+        let dir = scratch("replace");
+        let from = dir.join("then.txt");
+        std::fs::write(&from, "then").unwrap();
+        let now = dir.join("now");
+        std::fs::create_dir_all(&now).unwrap();
+        let target = now.join("report.txt");
+        std::fs::write(&target, "now").unwrap();
+        let bin = dir.join("bin");
+        let mut given = 0;
+        let restored = restore(&from, &target, Restore::Replace, bin_in(&bin, &mut given)).unwrap();
+        assert_eq!(
+            restored,
+            Restored {
+                at: target.clone(),
+                own_name: true,
+                recycled: true
+            }
+        );
+        assert_eq!(given, 1);
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "then");
+        assert_eq!(std::fs::read_to_string(bin.join("report.txt")).unwrap(), "now");
+        assert_eq!(names(&now), ["report.txt"]);
+
+        // Deleted for good: Windows reports the item with nowhere it went.
+        std::fs::write(&target, "now").unwrap();
+        let deleted = restore(&from, &target, Restore::Replace, |target| {
+            std::fs::remove_file(&target).unwrap();
+            Ok(shell::Performed {
+                completed: true,
+                items: vec![shell::Done { from: target, to: None }],
+                uncarried: Vec::new(),
+            })
+        })
+        .unwrap();
+        assert_eq!(
+            deleted,
+            Restored {
+                at: target.clone(),
+                own_name: true,
+                recycled: false
+            }
+        );
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "then");
+
+        // Another item took the name once what was there went.
+        std::fs::write(&target, "now").unwrap();
+        let raced = restore(&from, &target, Restore::Replace, |target| {
+            let mut given = 0;
+            let performed = bin_in(&dir.join("bin 2"), &mut given)(target.clone());
+            std::fs::write(&target, "another").unwrap();
+            performed
+        })
+        .unwrap();
+        assert_eq!(
+            raced,
+            Restored {
+                at: now.join("report (2).txt"),
+                own_name: false,
+                recycled: true
+            }
+        );
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "another");
+        assert_eq!(std::fs::read_to_string(&raced.at).unwrap(), "then");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Restore a copy goes beside what's there without touching it, and a version of what's gone goes back under its
+    /// own name with nothing recycled.
+    #[test]
+    fn a_copy_goes_beside_and_what_is_gone_goes_back() {
+        let dir = scratch("beside");
+        let from = dir.join("then.txt");
+        std::fs::write(&from, "then").unwrap();
+        let now = dir.join("now");
+        std::fs::create_dir_all(&now).unwrap();
+        let target = now.join("report.txt");
+        std::fs::write(&target, "now").unwrap();
+        let beside = restore(&from, &target, Restore::Beside, no_bin()).unwrap();
+        assert_eq!(
+            beside,
+            Restored {
+                at: now.join("report (2).txt"),
+                own_name: false,
+                recycled: false
+            }
+        );
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "now");
+        assert_eq!(std::fs::read_to_string(&beside.at).unwrap(), "then");
+
+        let gone = now.join("gone.txt");
+        let back = restore(&from, &gone, Restore::Replace, no_bin()).unwrap();
+        assert_eq!(
+            back,
+            Restored {
+                at: gone.clone(),
+                own_name: true,
+                recycled: false
+            }
+        );
+        assert_eq!(std::fs::read_to_string(&gone).unwrap(), "then");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Compare panes' Sync copies each item out before what it replaces goes, and a declined question ends it with
+    /// what was done before kept.
+    #[test]
+    fn sync_copies_out_before_it_recycles() {
+        let dir = scratch("sync");
+        let then = dir.join("then");
+        std::fs::create_dir_all(&then).unwrap();
+        std::fs::write(then.join("a.txt"), "then a").unwrap();
+        let now = dir.join("now");
+        std::fs::create_dir_all(&now).unwrap();
+        std::fs::write(now.join("a.txt"), "now a").unwrap();
+        std::fs::write(now.join("b.txt"), "now b").unwrap();
+        let item = |name: &str| shell::Back {
+            path: then.join(name),
+            folder: now.clone(),
+            name: name.into(),
+        };
+
+        let mut given = 0;
+        let failed = copy_into_with(&[item("b.txt")], bin_in(&dir.join("bin"), &mut given)).unwrap_err();
+        assert!(
+            matches!(&failed, shell::Error::CopyOut { name, .. } if name == "b.txt"),
+            "{failed}"
+        );
+        assert_eq!(given, 0);
+        assert_eq!(std::fs::read_to_string(now.join("b.txt")).unwrap(), "now b");
+
+        let mut asked = 0;
+        let declined = copy_into_with(&[item("a.txt")], |_| {
+            asked += 1;
+            Ok(shell::Performed {
+                completed: false,
+                items: Vec::new(),
+                uncarried: Vec::new(),
+            })
+        })
+        .unwrap();
+        assert!(!declined.completed);
+        assert!(declined.items.is_empty());
+        assert_eq!(asked, 1);
+        assert_eq!(names(&now), ["a.txt", "b.txt"]);
+        assert_eq!(std::fs::read_to_string(now.join("a.txt")).unwrap(), "now a");
+
+        let synced = copy_into_with(&[item("a.txt")], bin_in(&dir.join("bin"), &mut given)).unwrap();
+        assert!(synced.completed);
+        assert_eq!(synced.items.len(), 1);
+        assert_eq!(std::fs::read_to_string(now.join("a.txt")).unwrap(), "then a");
+        assert_eq!(std::fs::read_to_string(dir.join("bin").join("a.txt")).unwrap(), "now a");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// Why a previous version couldn't be listed, restored or copied out is said in the interface's language;
     /// Windows' words go in as Windows gives them.
     #[test]
@@ -507,6 +969,7 @@ mod tests {
                 Error::NoName,
                 Error::Restore(io::Error::other("Access is denied.")),
                 Error::CopyOut(io::Error::other("Access is denied.")),
+                Error::Kept,
             ]
             .map(|error| error.to_string())
         });

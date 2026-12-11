@@ -324,9 +324,10 @@ pub async fn restore_item(window: Window, folder: String, item: TimeEntry) -> Re
     let dest = join_path(&folder, &item.name);
     match item.restore {
         RestoreSource::ShadowPath(from) => {
-            // `restore_version` takes its paths as text.
-            let from = into_text(from);
-            Ok(crate::versions::restore_version(window, from, dest, false).await?)
+            let how = crate::versions::Restore::Beside;
+            let restored = crate::versions::restore_version(window, from, PathBuf::from(dest), how).await?;
+            // The window gets where it went as text, as from the journal's copy below.
+            Ok(into_text(restored.at))
         }
         RestoreSource::UsnMoved { now_path, was_path } => {
             spawn_blocking(move || {

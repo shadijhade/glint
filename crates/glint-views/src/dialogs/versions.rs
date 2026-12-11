@@ -9,7 +9,7 @@
 use super::action_run::{CoreError, Fut};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
-use glint_core::versions::Version;
+use glint_core::versions::{Restore, Restored, Version};
 use glint_model::format::{format_full_date, format_size};
 use glint_model::location::Location;
 use glint_model::paths::{base_name, set_shadow_name};
@@ -23,8 +23,8 @@ use std::sync::Arc;
 pub struct Source {
     /// Shadow copies that have the path (`previous_versions`).
     pub previous: Arc<dyn Fn(String) -> Fut<Vec<Version>, CoreError> + Send + Sync>,
-    /// `restore(from, to, replace)`: copies a version out; where it went.
-    pub restore: Arc<dyn Fn(String, String, bool) -> Fut<String, CoreError> + Send + Sync>,
+    /// `restore(from, to, how)`: copies a version out; where it went.
+    pub restore: Arc<dyn Fn(PathBuf, PathBuf, Restore) -> Fut<Restored, CoreError> + Send + Sync>,
     /// A version file copied to a temp folder, for its app to open.
     pub version_copy: Arc<dyn Fn(String) -> Fut<String, CoreError> + Send + Sync>,
     /// Opens a file as a double-click does.
@@ -54,10 +54,10 @@ pub fn core_source(cx: &App) -> Source {
                     .map_err(CoreError::failed)
             })
         }),
-        restore: Arc::new(move |from, to, replace| {
+        restore: Arc::new(move |from, to, how| {
             let window = h1();
             Box::pin(async move {
-                glint_core::versions::restore_version(window?, from, to, replace)
+                glint_core::versions::restore_version(window?, from, to, how)
                     .await
                     .map_err(why_not_restored)
             })
@@ -104,13 +104,12 @@ pub enum State {
     Ready,
 }
 
-/// Said by the model; the view turns each into a notification or an action.
+/// Said by the model; the view turns each into a notification. How a restore went is said by the dialog's
+/// `restore`, which outlives the dialog.
 #[derive(Clone, Debug)]
 pub enum VersionsEvent {
     /// A busy toast: `Copying out “x”…`.
     Working(String),
-    /// Restored: `Restored “name”` (replace, with the Recycle Bin note) or `Restored a copy: “name”`, and Show.
-    Restored { replace: bool, name: String, at: String },
     /// Something failed: `title` with the reason as description.
     Failed { title: String, reason: CoreError },
 }
@@ -190,30 +189,22 @@ impl Versions {
         .detach();
     }
 
-    /// Copies a shadow copy's item out beside what's there, or over it (`replace`; what's there goes to the
-    /// Recycle Bin). Loads again afterwards, since a restored file is no longer different from now.
-    pub fn restore(&mut self, version: &Version, replace: bool, cx: &mut Context<Self>) {
-        let (from, now) = (version.path.clone(), self.path.clone());
-        let work = (self.source.restore)(from, now.clone(), replace);
+    /// Copies a shadow copy's item out, beside what's there or in its place (see [`Restore`]), then reads the list
+    /// again, as what's there may have changed either way. The task gives how it went, so that it can be said once
+    /// the dialog has closed.
+    pub fn restore(
+        &mut self,
+        version: &Version,
+        how: Restore,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<Restored, CoreError>> {
+        let work = (self.source.restore)(PathBuf::from(&version.path), PathBuf::from(&self.path), how);
         cx.spawn(async move |this, cx| {
             let result = core_bridge::call(work).await;
-            this.update(cx, |this, cx| match result {
-                Ok(at) => {
-                    cx.emit(VersionsEvent::Restored {
-                        replace,
-                        name: base_name(if replace { &now } else { &at }).to_string(),
-                        at,
-                    });
-                    this.load(cx);
-                }
-                Err(reason) => cx.emit(VersionsEvent::Failed {
-                    title: t!("Couldn't restore it").to_string(),
-                    reason,
-                }),
-            })
-            .ok();
+            // Once the dialog has closed there is no list to read again.
+            this.update(cx, Self::load).ok();
+            result
         })
-        .detach();
     }
 
     /// Opens a file version: a read-only copy in a temp folder, opened by its app.
@@ -288,6 +279,44 @@ fn shadow_name(drive: &str, created: i64, exact: bool) -> String {
     }
 }
 
+/// Says how a restore went: where the version went, with Show to go to it, or why it wasn't restored.
+fn say_restored(window: &mut Window, cx: &mut App, result: Result<Restored, CoreError>, request: OnRequest) {
+    let restored = match result {
+        Ok(restored) => restored,
+        Err(reason) => {
+            let said = Notification::error(SharedString::from(reason.to_string())).title(t!("Couldn't restore it"));
+            window.push_notification(said, cx);
+            return;
+        }
+    };
+    let at = Location::from_path(restored.at.clone());
+    let name = at.base_name().into_owned();
+    let title = if restored.own_name {
+        t!("Restored “{name}”", name = name)
+    } else {
+        t!("Restored a copy: “{name}”", name = name)
+    };
+    let said = if restored.recycled {
+        Notification::success(t!("What was there is in the Recycle Bin.")).title(title)
+    } else {
+        Notification::success(title)
+    };
+    let (folder, select) = (at.parent(), restored.at);
+    let show = move |_: &mut Notification, _: &mut Window, _: &mut Context<Notification>| {
+        let (request, folder, select) = (request.clone(), folder.clone(), select.clone());
+        Button::new("versions-show")
+            .label(t!("Show"))
+            .on_click(move |_, window, cx| {
+                let show = Request::Show {
+                    folder: folder.clone(),
+                    select: select.clone(),
+                };
+                request(show, window, cx);
+            })
+    };
+    window.push_notification(said.action(show), cx);
+}
+
 /// Work the dialog hands to the explorer, which owns tabs, comparing and navigating.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {
@@ -319,45 +348,12 @@ impl VersionsDialog {
             this.versions.update(cx, Versions::load);
         });
         let redraw = cx.observe(&versions, |_, _, cx| cx.notify());
-        let request = on_request.clone();
         let events = cx.subscribe_in(
             &versions,
             window,
-            move |_, _, event: &VersionsEvent, window, cx| match event {
+            |_, _, event: &VersionsEvent, window, cx| match event {
                 VersionsEvent::Working(text) => {
                     window.push_notification(Notification::info(SharedString::from(text.clone())), cx);
-                }
-                VersionsEvent::Restored { replace, name, at } => {
-                    let title = if *replace {
-                        t!("Restored “{name}”", name = name)
-                    } else {
-                        t!("Restored a copy: “{name}”", name = name)
-                    };
-                    let notification = if *replace {
-                        Notification::success(t!("What was there is in the Recycle Bin.")).title(title)
-                    } else {
-                        Notification::success(title)
-                    };
-                    let (request, at) = (request.clone(), at.clone());
-                    window.push_notification(
-                        notification.action(move |_, _, _| {
-                            let (request, at) = (request.clone(), at.clone());
-                            Button::new("versions-show")
-                                .label(t!("Show"))
-                                .on_click(move |_, window, cx| {
-                                    // glint-core names the restored item as text.
-                                    request(
-                                        Request::Show {
-                                            folder: Location::parse(&at).parent(),
-                                            select: PathBuf::from(&at),
-                                        },
-                                        window,
-                                        cx,
-                                    );
-                                })
-                        }),
-                        cx,
-                    );
                 }
                 VersionsEvent::Failed { title, reason } => window.push_notification(
                     Notification::error(SharedString::from(reason.to_string()))
@@ -377,6 +373,20 @@ impl VersionsDialog {
     fn name_of(path: &str) -> SharedString {
         let name = base_name(path);
         (if name.is_empty() { path } else { name }).to_string().into()
+    }
+
+    /// Restores `version` (see [`Restore`]) and says in the window how it went, also when the dialog has closed by
+    /// then.
+    fn restore(&mut self, version: &Version, how: Restore, window: &mut Window, cx: &mut Context<Self>) {
+        let restoring = self.versions.update(cx, |model, cx| model.restore(version, how, cx));
+        let request = self.on_request.clone();
+        window
+            .spawn(cx, async move |cx| {
+                let result = restoring.await;
+                // A window that has closed has nowhere to say it.
+                cx.update(|window, cx| say_restored(window, cx, result, request)).ok();
+            })
+            .detach();
     }
 
     /// The "Replace what's there now?" question with its two answers.
@@ -518,7 +528,7 @@ impl VersionsDialog {
             t!("Restore a copy"),
             t!("Copy it out beside what's there now, under a new name"),
         )
-        .on_click(cx.listener(move |this, _, _, cx| this.versions.update(cx, |m, cx| m.restore(&v, false, cx))))
+        .on_click(cx.listener(move |this, _, window, cx| this.restore(&v, Restore::Beside, window, cx)))
     }
 
     /// Puts the version back where it was, after asking when something is there now.
@@ -534,9 +544,9 @@ impl VersionsDialog {
                 t!("Put it back in place of what's there now")
             },
         )
-        .on_click(cx.listener(move |this, _, _, cx| {
+        .on_click(cx.listener(move |this, _, window, cx| {
             if v.gone {
-                this.versions.update(cx, |m, cx| m.restore(&v, true, cx));
+                this.restore(&v, Restore::Replace, window, cx);
             } else {
                 this.replacing = Some(v.path.clone());
                 cx.notify();
@@ -569,7 +579,7 @@ impl VersionsDialog {
             Self::replace_question(
                 ix,
                 t,
-                move |this, _, cx| this.versions.update(cx, |m, cx| m.restore(&v, true, cx)),
+                move |this, window, cx| this.restore(&v, Restore::Replace, window, cx),
                 cx,
             )
             .into_any_element()
@@ -808,7 +818,8 @@ mod restore_words {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{self, has, role_of, settle, window};
+    use crate::testing::{self, has, notices, role_of, settle, window};
+    use async_channel::Receiver;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::cell::RefCell;
@@ -831,9 +842,11 @@ mod tests {
 
     #[derive(Default)]
     struct Calls {
-        restores: Vec<(String, String, bool)>,
+        restores: Vec<(PathBuf, PathBuf, Restore)>,
         opened: Vec<PathBuf>,
         copies: Vec<String>,
+        /// How many times the list was read.
+        lists: usize,
     }
 
     struct Fake {
@@ -842,22 +855,38 @@ mod tests {
     }
 
     fn fake(versions: Result<Vec<Version>, CoreError>, restore_fails: bool) -> Fake {
+        held(versions, restore_fails, None)
+    }
+
+    /// [`fake`], whose restores end only once `release` has an answer, when one is given.
+    fn held(versions: Result<Vec<Version>, CoreError>, restore_fails: bool, release: Option<Receiver<()>>) -> Fake {
         let calls = Arc::new(Mutex::new(Calls::default()));
-        let (c1, c2, c3) = (calls.clone(), calls.clone(), calls.clone());
+        let (c0, c1, c2, c3) = (calls.clone(), calls.clone(), calls.clone(), calls.clone());
         let source = Source {
             previous: Arc::new(move |_| {
+                c0.lock().unwrap().lists += 1;
                 let answer = versions.clone();
                 Box::pin(async move { answer })
             }),
-            restore: Arc::new(move |from, to, replace| {
-                c1.lock().unwrap().restores.push((from, to.clone(), replace));
+            restore: Arc::new(move |from, to, how| {
+                c1.lock().unwrap().restores.push((from, to.clone(), how));
+                let release = release.clone();
                 Box::pin(async move {
-                    if restore_fails {
-                        Err(CoreError::failed("Access is denied"))
-                    } else if replace {
-                        Ok(to)
-                    } else {
-                        Ok("C:\\Docs\\report (2).docx".to_string())
+                    if let Some(release) = release {
+                        release.recv().await.map_err(CoreError::failed)?;
+                    }
+                    match how {
+                        _ if restore_fails => Err(CoreError::failed("Access is denied")),
+                        Restore::Replace => Ok(Restored {
+                            at: to,
+                            own_name: true,
+                            recycled: true,
+                        }),
+                        Restore::Beside => Ok(Restored {
+                            at: PathBuf::from("C:\\Docs\\report (2).docx"),
+                            own_name: false,
+                            recycled: false,
+                        }),
                     }
                 })
             }),
@@ -961,14 +990,14 @@ mod tests {
         });
         assert_eq!(
             calls.lock().unwrap().restores[0],
-            (v.path.clone(), FILE.to_string(), true)
+            (PathBuf::from(&v.path), PathBuf::from(FILE), Restore::Replace)
         );
 
         // A copy goes beside it without asking.
         settle(&mut visual, "the row again", |cx| has(cx, &row_label(&v)));
         click(&mut visual, ("versions-copy", 0));
         settle(&mut visual, "the copy", |_| calls.lock().unwrap().restores.len() == 2);
-        assert!(!calls.lock().unwrap().restores[1].2);
+        assert_eq!(calls.lock().unwrap().restores[1].2, Restore::Beside);
     }
 
     #[gpui_kit::test]
@@ -985,7 +1014,7 @@ mod tests {
         settle(&mut visual, "the restore", |_| {
             calls.lock().unwrap().restores.len() == 1
         });
-        assert!(calls.lock().unwrap().restores[0].2);
+        assert_eq!(calls.lock().unwrap().restores[0].2, Restore::Replace);
         // There is no Compare for what is gone.
         assert!(!has(&mut visual, "What changed in it since"));
     }
@@ -1065,14 +1094,85 @@ mod tests {
         let mut visual = window(cx);
         let reason = "Previous versions are for what's on this PC's drives";
         let fake = fake(Err(CoreError::failed(reason)), false);
+        let calls = fake.calls.clone();
         open_fake(&mut visual, "\\\\server\\share\\a.txt", fake.source);
         settle(&mut visual, "the error", |cx| has(cx, reason));
         assert_eq!(role_of(&mut visual, reason), Some(Role::Alert));
+        assert_eq!(calls.lock().unwrap().lists, 1);
         visual.update(|window, cx| {
             window.render_frame(cx);
             window.click("versions-refresh", cx);
         });
+        settle(&mut visual, "the list read again", |_| calls.lock().unwrap().lists == 2);
+        settle(&mut visual, "the error again", |cx| has(cx, reason));
+    }
+
+    /// A restore that ends once the dialog has closed is still said, with Show going to where the version went.
+    #[gpui_kit::test]
+    fn a_restore_that_ends_after_the_dialog_closed_is_still_said(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = window(cx);
+        let v = version(1, false, true, false);
+        let (release, held_until) = async_channel::bounded(1);
+        let fake = held(Ok(vec![v.clone()]), false, Some(held_until));
+        let calls = fake.calls.clone();
+        let requests = open_fake(&mut visual, FILE, fake.source);
+        settle(&mut visual, "the row", |cx| has(cx, &row_label(&v)));
+        click(&mut visual, ("versions-copy", 0));
+        settle(&mut visual, "the restore", |_| {
+            calls.lock().unwrap().restores.len() == 1
+        });
+        visual.update(WindowExt::close_dialog);
         visual.run_until_parked();
+        visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+
+        release.try_send(()).unwrap();
+        settle(&mut visual, "the notice", |cx| has(cx, "Show"));
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.click("versions-show", cx);
+        });
+        assert_eq!(
+            *requests.borrow(),
+            vec![Request::Show {
+                folder: Location::parse("C:\\Docs"),
+                select: PathBuf::from("C:\\Docs\\report (2).docx"),
+            }]
+        );
+    }
+
+    /// A failed restore is said and the list read again, as what's there may have changed; once the dialog has
+    /// closed, it is still said.
+    #[gpui_kit::test]
+    fn a_failed_restore_is_said_and_the_list_read_again(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = window(cx);
+        let v = version(1, false, true, false);
+        let fake = fake(Ok(vec![v.clone()]), true);
+        let calls = fake.calls.clone();
+        open_fake(&mut visual, FILE, fake.source);
+        settle(&mut visual, "the row", |cx| has(cx, &row_label(&v)));
+        let before = notices(&mut visual);
+        click(&mut visual, ("versions-copy", 0));
+        settle(&mut visual, "the list read again", |_| calls.lock().unwrap().lists == 2);
+        settle(&mut visual, "the notice", |cx| notices(cx) == before + 1);
+        visual.update(WindowExt::close_dialog);
+        visual.run_until_parked();
+
+        let (release, held_until) = async_channel::bounded(1);
+        let fake = held(Ok(vec![v.clone()]), true, Some(held_until));
+        let calls = fake.calls.clone();
+        open_fake(&mut visual, FILE, fake.source);
+        settle(&mut visual, "the row", |cx| has(cx, &row_label(&v)));
+        click(&mut visual, ("versions-copy", 0));
+        settle(&mut visual, "the restore", |_| {
+            calls.lock().unwrap().restores.len() == 1
+        });
+        visual.update(WindowExt::close_dialog);
+        visual.run_until_parked();
+        let before = notices(&mut visual);
+        release.try_send(()).unwrap();
+        settle(&mut visual, "the notice once closed", |cx| notices(cx) == before + 1);
     }
 
     #[gpui_kit::test]
