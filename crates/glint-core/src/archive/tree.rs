@@ -135,6 +135,10 @@ impl Tree {
     /// Builds the tree from the archive's entries, in the archive's order. Folders are made for every
     /// path that implies them. When names clash (ignoring case, as Windows does), a later file
     /// replaces an earlier one, as extracting them in order would, and a folder wins over a file.
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "a node number is one the tree gave out, and its nodes are never removed"
+    )]
     pub(crate) fn build(items: &[Item]) -> Tree {
         let mut tree = Tree {
             nodes: vec![Node {
@@ -224,6 +228,10 @@ impl Tree {
     }
 
     /// The folder `name` in `parent`, made if it isn't there yet (a file of that name becomes it).
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "a node number is one the tree gave out, and its nodes are never removed"
+    )]
     fn folder(&mut self, parent: u32, name: &str) -> u32 {
         if let Some(&node) = self.index.get(&(parent, fold(name))) {
             let n = &mut self.nodes[node as usize];
@@ -259,6 +267,10 @@ impl Tree {
 
     /// Folder totals, and dates for folders the archive has no entry for. A node always comes after
     /// its folder, so one pass from the end adds everything up.
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "a node number is one the tree gave out, and its nodes are never removed"
+    )]
     fn total_up(&mut self) {
         for i in (1..self.nodes.len()).rev() {
             let (size, modified, parent) = (
@@ -275,6 +287,10 @@ impl Tree {
     }
 
     /// Folders first, then names in natural order, as folders on disk are listed (`fsx::sort_entries`).
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "a node number is one the tree gave out, and its nodes are never removed"
+    )]
     fn sort(&mut self) {
         let keys: Vec<Vec<u8>> = self
             .nodes
@@ -304,6 +320,10 @@ impl Tree {
         }
     }
 
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "a node number is one the tree gave out, and its nodes are never removed"
+    )]
     pub(crate) fn node(&self, node: u32) -> &Node {
         &self.nodes[node as usize]
     }

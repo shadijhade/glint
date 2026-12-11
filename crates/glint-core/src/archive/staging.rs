@@ -447,7 +447,10 @@ fn extract_jobs(
             &archive.file,
             &items,
             &mut |item, reader| {
-                let job = by_item[&item];
+                // `read_each` gives only the items asked for, which are the keys of `by_item`.
+                let Some(&job) = by_item.get(&item) else {
+                    return true;
+                };
                 let n = archive.tree.node(job.node);
                 match extract::write_entry(reader, &job.dest, n.size, n.modified, false, &mut |n| tick(n)) {
                     Ok(()) => true,

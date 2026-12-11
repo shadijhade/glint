@@ -141,11 +141,15 @@ pub(super) fn open_7z(path: &Path, password: Option<&str>) -> Result<(Source, Ve
     let mut place = vec![None; archive.files.len()];
     for (b, &first) in archive.stream_map.block_first_file_index.iter().enumerate() {
         let mut before = 0u64;
-        let mut i = first;
-        while i < archive.files.len() && archive.stream_map.file_block_index[i] == Some(b) {
-            place[i] = Some((b, before));
-            before = before.saturating_add(archive.files[i].size);
-            i += 1;
+        let in_block = place
+            .iter_mut()
+            .zip(&archive.files)
+            .zip(&archive.stream_map.file_block_index)
+            .skip(first)
+            .take_while(|(_, block)| **block == Some(b));
+        for ((at, file), _) in in_block {
+            *at = Some((b, before));
+            before = before.saturating_add(file.size);
         }
     }
     // Every entry keeps its index in the archive's list; anti-items (deletions recorded by an update)
@@ -160,12 +164,12 @@ pub(super) fn open_7z(path: &Path, password: Option<&str>) -> Result<(Source, Ve
             } else {
                 0
             };
-            if let Some((b, _)) = place[i] {
-                if blocks[b].encrypted && password.is_none() {
-                    attrs |= ENCRYPTED;
-                } else if blocks[b].problem.is_some() {
-                    attrs |= UNREADABLE;
-                }
+            match place.get(i).copied().flatten().map(|(b, _)| blocks.get(b)) {
+                Some(Some(block)) if block.encrypted && password.is_none() => attrs |= ENCRYPTED,
+                Some(Some(block)) if block.problem.is_none() => {}
+                // A block with a problem, or one the archive doesn't have.
+                Some(_) => attrs |= UNREADABLE,
+                None => {}
             }
             let modified = if f.has_last_modified_date {
                 glint_win::time::unix_ms(u64::from(f.last_modified_date)).unwrap_or(0)
@@ -228,7 +232,12 @@ fn check_7z_header(reader: &mut (impl Read + Seek), password: bool) -> Result<bo
     if &start[..6] != b"7z\xBC\xAF\x27\x1C" {
         return Err(Failure::Damaged(Damage::NotSevenZip));
     }
-    let u64_at = |at: usize| start[at..].first_chunk().map(|bytes| u64::from_le_bytes(*bytes));
+    let u64_at = |at: usize| {
+        start
+            .get(at..)
+            .and_then(<[u8]>::first_chunk)
+            .map(|bytes| u64::from_le_bytes(*bytes))
+    };
     let (Some(offset), Some(size)) = (u64_at(12), u64_at(20)) else {
         return Err(Failure::Damaged(Damage::EndsBeforeHeader));
     };
@@ -249,10 +258,10 @@ fn check_7z_header(reader: &mut (impl Read + Seek), password: bool) -> Result<bo
     // An encoded header's description is short; its first kilobytes are enough.
     let mut header = vec![0u8; size.min(64 << 10) as usize];
     reader.read_exact(&mut header)?;
-    if header.first() != Some(&0x17) {
+    let Some((&0x17, encoded)) = header.split_first() else {
         return Ok(false);
-    }
-    let info = encoded_header_info(&header[1..]).ok_or(Failure::Damaged(Damage::ListUnreadable))?;
+    };
+    let info = encoded_header_info(encoded).ok_or(Failure::Damaged(Damage::ListUnreadable))?;
     if info.encrypted && !password {
         return Err(Failure::EncryptedList(String::new()));
     }
@@ -410,7 +419,9 @@ impl Bytes<'_> {
             n
         } else {
             let bits = self.take(n.div_ceil(8))?;
-            (0..n).filter(|i| bits[i / 8] & (0x80 >> (i % 8)) != 0).count()
+            (0..n)
+                .filter(|i| bits.get(i / 8).is_some_and(|byte| byte & (0x80 >> (i % 8)) != 0))
+                .count()
         };
         self.take(defined.checked_mul(4)?)?;
         Some(())
@@ -418,9 +429,12 @@ impl Bytes<'_> {
 }
 
 impl SevenZSource {
-    /// What keeps `block` from being read: its encryption, with no password, or a method.
+    /// What keeps `block` from being read: its encryption, with no password, or a method, or that the archive doesn't
+    /// have it.
     pub(super) fn block_problem(&self, block: usize) -> Option<Failure> {
-        let b = &self.blocks[block];
+        let Some(b) = self.blocks.get(block) else {
+            return Some(Failure::Damaged(Damage::MissingBlock));
+        };
         if b.encrypted && self.password.is_none() {
             Some(Failure::Encrypted)
         } else {
@@ -498,7 +512,14 @@ impl SevenZSource {
         skipped: &mut dyn FnMut(u64) -> bool,
     ) -> (Vec<(ItemIndex, Failure)>, bool) {
         let mut stopped = false;
-        let first = self.archive.stream_map.block_first_file_index[block];
+        // `by_block` passes only blocks without a problem, which `block_problem` finds in `blocks`.
+        let (Some(&first), Some(info)) = (
+            self.archive.stream_map.block_first_file_index.get(block),
+            self.blocks.get(block),
+        ) else {
+            let missing = Failure::Damaged(Damage::MissingBlock);
+            return (wanted.iter().map(|&i| (i, missing.clone())).collect(), stopped);
+        };
         let last = *wanted.last().unwrap_or(&first);
         let mut next = first;
         let mut done = Vec::new();
@@ -533,14 +554,14 @@ impl SevenZSource {
             }
             Ok(index < last)
         };
-        let decoded = if self.blocks[block].here {
+        let decoded = if info.here {
             block_entries_here(&self.archive, block, source, &mut on_entry)
         } else {
             BlockDecoder::new(1, block, &self.archive, password, source).for_each_entries(&mut on_entry)
         };
         let unread = if let Err(e) = decoded {
             // A wrong password decrypts to noise, which fails however it fails.
-            let failure = if self.blocks[block].encrypted {
+            let failure = if info.encrypted {
                 Failure::WrongPassword(String::new())
             } else {
                 sevenz_failure(e)
@@ -575,7 +596,10 @@ fn block_entries_here<R: Read + Seek>(
     source: &mut R,
     each: &mut dyn FnMut(&ArchiveEntry, &mut dyn Read) -> Result<bool, sevenz_rust2::Error>,
 ) -> Result<bool, sevenz_rust2::Error> {
-    let b = &archive.blocks[block];
+    let b = archive
+        .blocks
+        .get(block)
+        .ok_or_else(|| sevenz_rust2::Error::Other("no such block".into()))?;
     let pack = archive.stream_map.block_first_pack_stream_index().get(block).copied();
     let at = pack.and_then(|p| {
         Some((

@@ -181,8 +181,8 @@ fn read(archive: &mut Opened<'_>, headers: &[usize], solid: bool) -> io::Result<
 /// UTF-16 up to its NUL, as text: an archive's tree names its entries as text, and a missing volume is named in a
 /// message.
 fn text(units: &[u16]) -> String {
-    let end = units.iter().position(|&u| u == 0).unwrap_or(units.len());
-    into_text(OsString::from_wide(&units[..end]))
+    let named = units.split(|&u| u == 0).next().unwrap_or_default();
+    into_text(OsString::from_wide(named))
 }
 
 /// What UnRAR's callback works with.

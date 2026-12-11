@@ -94,12 +94,25 @@ pub(super) struct Cabinet {
     block_reserve: u8,
 }
 
-fn le16(b: &[u8], at: usize) -> u16 {
-    u16::from_le_bytes([b[at], b[at + 1]])
+/// The little-endian `u16` at `AT` in `b`. The place and the buffer's size are constants, so a number that would run
+/// past the buffer fails the build.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "the check made when the code is built keeps both bytes inside `b`"
+)]
+fn le16<const AT: usize, const N: usize>(b: &[u8; N]) -> u16 {
+    const { assert!(AT + 2 <= N, "the number runs past the buffer") };
+    u16::from_le_bytes([b[AT], b[AT + 1]])
 }
 
-fn le32(b: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]])
+/// The little-endian `u32` at `AT` in `b`, checked when built as [`le16`] is.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "the check made when the code is built keeps the four bytes inside `b`"
+)]
+fn le32<const AT: usize, const N: usize>(b: &[u8; N]) -> u32 {
+    const { assert!(AT + 4 <= N, "the number runs past the buffer") };
+    u32::from_le_bytes([b[AT], b[AT + 1], b[AT + 2], b[AT + 3]])
 }
 
 fn damaged(what: Damage) -> Failure {
@@ -154,8 +167,12 @@ fn read_header(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Header,
     if major != 1 {
         return Err(Failure::Unreadable(Unreadable::CabinetVersion { major, minor }));
     }
-    let files_at = u64::from(le32(&head, 16));
-    let (folder_count, file_count, flags) = (le16(&head, 26) as usize, le16(&head, 28) as usize, le16(&head, 30));
+    let files_at = u64::from(le32::<16, _>(&head));
+    let (folder_count, file_count, flags) = (
+        usize::from(le16::<26, _>(&head)),
+        usize::from(le16::<28, _>(&head)),
+        le16::<30, _>(&head),
+    );
     if file_count > max_entries {
         return Err(Failure::TooManyEntries(file_count));
     }
@@ -165,7 +182,7 @@ fn read_header(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Header,
         r.read_exact(&mut sizes).map_err(|_| damaged(Damage::EndsInHeader))?;
         folder_reserve = sizes[2];
         block_reserve = sizes[3];
-        r.seek(SeekFrom::Current(i64::from(le16(&sizes, 0))))?;
+        r.seek(SeekFrom::Current(i64::from(le16::<0, _>(&sizes))))?;
     }
     // The names of the cabinets and disks before and after it in a split set.
     let names = 2 * (usize::from(flags & PREV_CABINET != 0) + usize::from(flags & NEXT_CABINET != 0));
@@ -193,7 +210,11 @@ fn read_spans(r: &mut (impl Read + Seek), header: &Header) -> Result<Vec<(u64, u
         let mut f = [0u8; 8];
         r.read_exact(&mut f).map_err(|_| damaged(Damage::EndsInFolders))?;
         r.seek(SeekFrom::Current(i64::from(header.folder_reserve)))?;
-        spans.push((u64::from(le32(&f, 0)), le16(&f, 4), Method::of(le16(&f, 6))));
+        spans.push((
+            u64::from(le32::<0, _>(&f)),
+            le16::<4, _>(&f),
+            Method::of(le16::<6, _>(&f)),
+        ));
     }
     Ok(spans)
 }
@@ -214,12 +235,12 @@ fn read_files(r: &mut (impl Read + Seek), header: &Header, len: u64) -> Result<V
         let mut f = [0u8; 16];
         r.read_exact(&mut f).map_err(|_| damaged(Damage::EndsInFiles))?;
         let (size, offset, folder, date, time, attribs) = (
-            u64::from(le32(&f, 0)),
-            u64::from(le32(&f, 4)),
-            le16(&f, 8),
-            le16(&f, 10),
-            le16(&f, 12),
-            le16(&f, 14),
+            u64::from(le32::<0, _>(&f)),
+            u64::from(le32::<4, _>(&f)),
+            le16::<8, _>(&f),
+            le16::<10, _>(&f),
+            le16::<12, _>(&f),
+            le16::<14, _>(&f),
         );
         let name = zip_name(&read_name(r)?, attribs & NAME_IS_UTF8 != 0);
         let modified = zip::DateTime::try_from_msdos(date, time).map_or(0, |t| local.unix_ms(t));
@@ -314,9 +335,29 @@ pub(super) fn read(r: &mut (impl Read + Seek), max_entries: usize) -> Result<Cab
 }
 
 impl Cabinet {
-    /// Where folder `folder`'s data starts, to read it from with `FolderReader`.
-    pub(super) fn data_at(&self, folder: usize) -> u64 {
-        self.folders[folder].data_at
+    /// A reader of folder `folder`'s stream out of `source`, the cabinet's bytes, which it seeks to the folder's first
+    /// data block.
+    ///
+    /// # Errors
+    ///
+    /// A carried [`Damage::FolderMissing`] when the cabinet has no such folder, and the error that seeking hits.
+    pub(super) fn folder_reader<R: Read + Seek>(&self, mut source: R, folder: usize) -> io::Result<FolderReader<R>> {
+        let f = self
+            .folders
+            .get(folder)
+            .ok_or_else(|| damaged(Damage::FolderMissing).into_io())?;
+        source.seek(SeekFrom::Start(f.data_at))?;
+        Ok(FolderReader {
+            source,
+            method: f.method,
+            blocks_left: f.blocks,
+            reserve: vec![0; usize::from(self.block_reserve)],
+            data: Vec::new(),
+            block: Vec::new(),
+            at: 0,
+            mszip: None,
+            lzx: None,
+        })
     }
 }
 
@@ -382,14 +423,14 @@ impl MsZip {
             .saturating_sub(MSZIP_HISTORY)
             .min(self.history.len());
         self.history.drain(..keep);
-        self.history
-            .extend_from_slice(&out[out.len().saturating_sub(MSZIP_HISTORY)..]);
+        let recent = out.get(out.len().saturating_sub(MSZIP_HISTORY)..).unwrap_or_default();
+        self.history.extend_from_slice(recent);
         Ok(())
     }
 }
 
-/// A folder's stream, decompressed a block at a time as it's read. The source must start at the
-/// folder's first data block (`Cabinet::data_at`).
+/// A folder's stream, decompressed a block at a time as it's read, from its first data block on
+/// ([`Cabinet::folder_reader`]).
 pub(super) struct FolderReader<R> {
     source: R,
     method: Method,
@@ -403,21 +444,6 @@ pub(super) struct FolderReader<R> {
 }
 
 impl<R: Read> FolderReader<R> {
-    pub(super) fn new(source: R, cabinet: &Cabinet, folder: usize) -> FolderReader<R> {
-        let f = &cabinet.folders[folder];
-        FolderReader {
-            source,
-            method: f.method,
-            blocks_left: f.blocks,
-            reserve: vec![0; cabinet.block_reserve as usize],
-            data: Vec::new(),
-            block: Vec::new(),
-            at: 0,
-            mszip: None,
-            lzx: None,
-        }
-    }
-
     /// Decompresses the next data block; false after the last.
     ///
     /// # Errors
@@ -430,7 +456,7 @@ impl<R: Read> FolderReader<R> {
         self.blocks_left -= 1;
         let mut head = [0u8; 8];
         self.source.read_exact(&mut head)?;
-        let (sum, packed16, unpacked16) = (le32(&head, 0), le16(&head, 4), le16(&head, 6));
+        let (sum, packed16, unpacked16) = (le32::<0, _>(&head), le16::<4, _>(&head), le16::<6, _>(&head));
         let (packed, unpacked) = (usize::from(packed16), usize::from(unpacked16));
         if unpacked == 0 {
             return Err(damaged(Damage::NextCabinet).into_io());
@@ -494,8 +520,8 @@ impl<R: Read> Read for FolderReader<R> {
                 return Ok(0);
             }
         }
-        let n = buf.len().min(self.block.len() - self.at);
-        buf[..n].copy_from_slice(&self.block[self.at..self.at + n]);
+        // The loop above leaves `at` inside the block.
+        let n = self.block.get(self.at..).unwrap_or_default().read(buf)?;
         self.at += n;
         Ok(n)
     }

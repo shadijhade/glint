@@ -3,7 +3,7 @@
 
 mod sevenz;
 
-use super::cab::{self, Cabinet, FolderReader};
+use super::cab::{self, Cabinet};
 use super::codec::{Codec, Crc32Checked, Fused, Zstd};
 use super::msi::{self, MsiSource};
 use super::rar::{self, RarSource};
@@ -103,7 +103,11 @@ impl Format {
     pub fn claimed(name: &str) -> Option<(Format, Claim)> {
         let (stem, ext) = name.rsplit_once('.').filter(|(stem, _)| !stem.is_empty())?;
         let is = |e: &str| ext.eq_ignore_ascii_case(e);
-        let tarred = stem.len() > 4 && stem.as_bytes()[stem.len() - 4..].eq_ignore_ascii_case(b".tar");
+        let tarred = stem.len() > 4
+            && stem
+                .as_bytes()
+                .last_chunk::<4>()
+                .is_some_and(|end| end.eq_ignore_ascii_case(b".tar"));
         let format = if is("zip") {
             Format::Zip
         } else if is("7z") {
@@ -350,10 +354,13 @@ impl Source {
     pub(super) fn ratio(&self, item: ItemIndex, size: u64) -> u64 {
         match self {
             Source::Zip(z) => z.meta.entry(item).map_or(1, |e| size / e.compressed_size().max(1)),
-            Source::SevenZ(s) => match s.place.get(item).copied().flatten() {
-                Some((block, _)) => s.blocks[block].unpacked / s.blocks[block].packed.max(1),
-                None => 1,
-            },
+            Source::SevenZ(s) => s
+                .place
+                .get(item)
+                .copied()
+                .flatten()
+                .and_then(|(block, _)| s.blocks.get(block))
+                .map_or(1, |b| b.unpacked / b.packed.max(1)),
             Source::Stream(s) => s.ratio(),
             Source::Cab(c) => c
                 .cabinet
@@ -376,7 +383,8 @@ impl Source {
                 .get(item)
                 .copied()
                 .flatten()
-                .is_some_and(|(block, _)| s.blocks[block].encrypted),
+                .and_then(|(block, _)| s.blocks.get(block))
+                .is_some_and(|b| b.encrypted),
             Source::Rar(r) => r.encrypted(item),
             _ => false,
         }
@@ -479,13 +487,13 @@ impl ZipTail {
 /// The central directory's size, from the end-of-directory record (or its ZIP64 one) in `tail`.
 fn directory_size(tail: &[u8]) -> Option<u64> {
     let at = tail.windows(4).rposition(|w| w == b"PK\x05\x06")?;
-    let eocd = &tail[at..];
+    let (before, eocd) = tail.split_at_checked(at)?;
     let size = u32::from_le_bytes(eocd.get(12..16)?.try_into().ok()?);
     if size != u32::MAX {
         return Some(u64::from(size));
     }
     // ZIP64: the locator (20 bytes) just before, the record before that.
-    let record = tail[..at].windows(4).rposition(|w| w == b"PK\x06\x06")?;
+    let record = before.windows(4).rposition(|w| w == b"PK\x06\x06")?;
     Some(u64::from_le_bytes(tail.get(record + 40..record + 48)?.try_into().ok()?))
 }
 
@@ -493,18 +501,17 @@ impl Read for ZipTail {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         if self.pos >= self.start {
             // A seek may go past the end of the file, where a read finds nothing.
-            let Some(rest) = self.tail.get(usize_from_u64(self.pos - self.start)..) else {
+            let Some(mut rest) = self.tail.get(usize_from_u64(self.pos - self.start)..) else {
                 return Ok(0);
             };
-            let n = buf.len().min(rest.len());
-            buf[..n].copy_from_slice(&rest[..n]);
+            let n = rest.read(buf)?;
             self.pos += n as u64;
             return Ok(n);
         }
         self.file.seek(SeekFrom::Start(self.pos))?;
         // Never past the start of what's in memory, so the next read comes from there.
         let room = usize_from_u64((self.start - self.pos).min(buf.len() as u64));
-        let n = self.file.read(&mut buf[..room])?;
+        let n = self.file.read(buf.get_mut(..room).unwrap_or_default())?;
         self.pos += n as u64;
         Ok(n)
     }
@@ -590,9 +597,10 @@ fn open_zip(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), 
         let data = entry.get_metadata();
         let name = zip_name(entry.name_raw(), data.flags.as_u16() & 0x800 != 0);
         let extra = tail.bytes_at(data.central_header_start, 46).and_then(|header| {
-            let name_len = u16::from_le_bytes([header[28], header[29]]) as usize;
-            let extra_len = u16::from_le_bytes([header[30], header[31]]) as usize;
-            tail.bytes_at(data.central_header_start + 46 + name_len as u64, extra_len)
+            let [name_0, name_1, extra_0, extra_1] = *header.get(28..)?.first_chunk()?;
+            let name_len = u16::from_le_bytes([name_0, name_1]);
+            let extra_len = usize::from(u16::from_le_bytes([extra_0, extra_1]));
+            tail.bytes_at(data.central_header_start + 46 + u64::from(name_len), extra_len)
         });
         let modified = extra
             .and_then(precise_time)
@@ -627,7 +635,7 @@ fn open_zip(path: &Path, password: Option<&str>) -> Result<(Source, Vec<Item>), 
         });
     }
     spans.sort_unstable();
-    let overlapping = spans.windows(2).any(|w| w[1].0 < w[0].1);
+    let overlapping = spans.iter().zip(spans.iter().skip(1)).any(|(a, b)| b.0 < a.1);
     Ok((
         Source::Zip(ZipSource {
             meta,
@@ -680,31 +688,34 @@ fn oem_name(raw: &[u8]) -> String {
 /// seconds). Without them a zip only has a local date and time to 2 seconds.
 fn precise_time(mut extra: &[u8]) -> Option<i64> {
     let mut unix = None;
-    while extra.len() >= 4 {
-        let id = u16::from_le_bytes([extra[0], extra[1]]);
-        let size = u16::from_le_bytes([extra[2], extra[3]]) as usize;
-        let Some(field) = extra.get(4..4 + size) else { break };
-        match id {
+    // Each field: its id and its size (two bytes each), then that many bytes.
+    while let Some((&[id_0, id_1, size_0, size_1], rest)) = extra.split_first_chunk() {
+        let size = usize::from(u16::from_le_bytes([size_0, size_1]));
+        let Some((field, after)) = rest.split_at_checked(size) else {
+            break;
+        };
+        match u16::from_le_bytes([id_0, id_1]) {
             0x000a => {
                 // 4 reserved bytes, then tagged attributes; tag 1 holds mtime, atime, ctime.
-                let mut rest = field.get(4..)?;
-                while rest.len() >= 4 {
-                    let tag = u16::from_le_bytes([rest[0], rest[1]]);
-                    let len = u16::from_le_bytes([rest[2], rest[3]]) as usize;
-                    let body = rest.get(4..4 + len)?;
-                    if tag == 1 && len >= 8 {
-                        let ticks = u64::from_le_bytes(body[..8].try_into().ok()?);
-                        return glint_win::time::unix_ms(ticks);
+                let mut tags = field.get(4..)?;
+                while let Some((&[tag_0, tag_1, len_0, len_1], rest)) = tags.split_first_chunk() {
+                    let (body, after) = rest.split_at_checked(usize::from(u16::from_le_bytes([len_0, len_1])))?;
+                    if u16::from_le_bytes([tag_0, tag_1]) == 1
+                        && let Some(ticks) = body.first_chunk()
+                    {
+                        return glint_win::time::unix_ms(u64::from_le_bytes(*ticks));
                     }
-                    rest = &rest[4 + len..];
+                    tags = after;
                 }
             }
-            0x5455 if field.first().is_some_and(|flags| flags & 1 != 0) && field.len() >= 5 => {
-                unix = Some(i64::from(i32::from_le_bytes(field[1..5].try_into().ok()?)) * 1000);
+            0x5455 if field.first().is_some_and(|flags| flags & 1 != 0) => {
+                if let Some(seconds) = field.get(1..).and_then(<[u8]>::first_chunk) {
+                    unix = Some(i64::from(i32::from_le_bytes(*seconds)) * 1000);
+                }
             }
             _ => {}
         }
-        extra = &extra[4 + size..];
+        extra = after;
     }
     unix
 }
@@ -862,18 +873,19 @@ impl CabSource {
         for (folder, mut wanted) in by_folder {
             wanted.sort_unstable();
             while !wanted.is_empty() && !stopped {
-                let opened =
-                    File::open(file).and_then(|mut f| f.seek(SeekFrom::Start(self.cabinet.data_at(folder))).map(|_| f));
-                let source = match opened {
-                    Ok(f) => BufReader::with_capacity(256 << 10, f),
+                let opened = File::open(file).and_then(|f| {
+                    self.cabinet
+                        .folder_reader(BufReader::with_capacity(256 << 10, f), folder)
+                });
+                // Fused: a block that fails to decompress isn't followed by reads of the next.
+                let mut reader = match opened {
+                    Ok(reader) => Fused::new(reader),
                     Err(e) => {
                         let failure = Failure::from(e);
                         failed.extend(wanted.drain(..).map(|(_, _, i)| (i, failure.clone())));
                         break;
                     }
                 };
-                // Fused: a block that fails to decompress isn't followed by reads of the next.
-                let mut reader = Fused::new(FolderReader::new(source, &self.cabinet, folder));
                 let (go, again) = stream::serve_in_order(&mut reader, &wanted, false, each, skipped, &mut failed);
                 stopped = !go;
                 wanted = again;

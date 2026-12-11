@@ -162,17 +162,16 @@ impl ImageSource {
     ) -> Vec<(ItemIndex, Failure)> {
         let _ = skipped;
         let mut failed = Vec::new();
-        let wanted: Vec<ItemIndex> = items.iter().copied().filter(|&i| i < self.names.len()).collect();
-        failed.extend(
-            items
-                .iter()
-                .copied()
-                .filter(|&i| i >= self.names.len())
-                .map(|i| (i, Failure::NotFound)),
-        );
+        let mut wanted: Vec<(ItemIndex, &str)> = Vec::with_capacity(items.len());
+        for &item in items {
+            match self.names.get(item) {
+                Some(name) => wanted.push((item, name)),
+                None => failed.push((item, Failure::NotFound)),
+            }
+        }
         if wanted.len() <= 4 {
-            for item in wanted {
-                match self.stream(item, each) {
+            for (item, name) in wanted {
+                match self.stream(item, name, each) {
                     Ok(true) => {}
                     Ok(false) => failed.push((item, Failure::Cancelled)),
                     Err(e) => failed.push((item, e)),
@@ -186,7 +185,7 @@ impl ImageSource {
         let list = out.with_extension("txt");
         let result = (|| -> Result<(), Failure> {
             std::fs::create_dir_all(&out).map_err(|e| Failure::Io(e.into()))?;
-            let names: Vec<&str> = wanted.iter().map(|&i| self.names[i].as_str()).collect();
+            let names: Vec<&str> = wanted.iter().map(|&(_, name)| name).collect();
             std::fs::write(&list, names.join("\n")).map_err(|e| Failure::Io(e.into()))?;
             let mut command = seven_zip()?;
             command
@@ -200,10 +199,10 @@ impl ImageSource {
             Ok(())
         })();
         if let Err(e) = result {
-            failed.extend(wanted.iter().map(|&i| (i, e.clone())));
+            failed.extend(wanted.iter().map(|&(i, _)| (i, e.clone())));
         } else {
-            for (n, &item) in wanted.iter().enumerate() {
-                let relative = self.names[item].replace('/', "\\");
+            for (n, &(item, name)) in wanted.iter().enumerate() {
+                let relative = name.replace('/', "\\");
                 let file = out.join(&relative);
                 // Kept inside the folder it was extracted to, whatever the name says.
                 if relative.split('\\').any(|part| part == "..") || !file.starts_with(&out) {
@@ -213,7 +212,7 @@ impl ImageSource {
                 match std::fs::File::open(&file) {
                     Ok(mut f) => {
                         if !each(item, &mut f) {
-                            failed.extend(wanted[n..].iter().map(|&i| (i, Failure::Cancelled)));
+                            failed.extend(wanted.iter().skip(n).map(|&(i, _)| (i, Failure::Cancelled)));
                             break;
                         }
                     }
@@ -226,17 +225,22 @@ impl ImageSource {
         failed
     }
 
-    /// `item` straight out of 7-Zip's standard output.
+    /// `item`, which 7-Zip's listing names `name`, straight out of 7-Zip's standard output.
     ///
     /// # Errors
     ///
     /// When 7-Zip isn't installed or can't be run, or fails on the item.
-    fn stream(&self, item: ItemIndex, each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool) -> Result<bool, Failure> {
+    fn stream(
+        &self,
+        item: ItemIndex,
+        name: &str,
+        each: &mut dyn FnMut(ItemIndex, &mut dyn Read) -> bool,
+    ) -> Result<bool, Failure> {
         let mut command = seven_zip()?;
         command
             .args(["e", "-so", "-spd", "-sccUTF-8", "-p-", "--"])
             .arg(&self.path)
-            .arg(&self.names[item]);
+            .arg(name);
         command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())

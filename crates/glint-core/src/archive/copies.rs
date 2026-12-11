@@ -150,10 +150,13 @@ pub(super) fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Res
         &archive.file,
         &items,
         &mut |item, reader| {
-            let (w, dest) = &dests[&item];
+            // `read_each` gives only the items asked for, which are the keys of `dests`.
+            let Some((w, dest)) = dests.get(&item) else {
+                return true;
+            };
             let n = archive.tree.node(*w);
             match extract::write_entry(reader, dest, n.size, n.modified, true, &mut |_| true) {
-                Ok(()) => done.push(*w),
+                Ok(()) => done.push((*w, dest.clone())),
                 Err(e) if *w == node => failure = Some(e),
                 Err(_) => {}
             }
@@ -162,12 +165,10 @@ pub(super) fn copy_of(archive: &Arc<Opened>, node: u32, purpose: Purpose) -> Res
         &mut |_| true,
     );
     let mut state = state();
-    for w in done {
+    for (w, dest) in done {
         let k = key(w);
         state.copy_order.push(k.clone());
-        state
-            .copies
-            .insert(k, dests[&(archive.tree.node(w).item as ItemIndex)].1.clone());
+        state.copies.insert(k, dest);
     }
     // Old copies are forgotten (not deleted: one may be open in another app); they go when the app closes.
     let extra = state.copy_order.len().saturating_sub(COPIES_KEPT);

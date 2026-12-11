@@ -439,8 +439,11 @@ fn add_to_zip(
         return Err(Failure::Damaged(Damage::Overlapping).into());
     }
     let items = named(tops, top_names(names.iter().map(String::as_str)))?;
-    let marks_at: Vec<usize> = (0..names.len())
-        .filter(|&i| is_top_marks(&names[i]) && original.by_index_data(i).is_ok_and(|e| !e.is_dir()))
+    let marks_at: Vec<usize> = names
+        .iter()
+        .enumerate()
+        .filter(|&(i, name)| is_top_marks(name) && original.by_index_data(i).is_ok_and(|e| !e.is_dir()))
+        .map(|(i, _)| i)
         .collect();
     let mut texts = Vec::with_capacity(marks_at.len());
     for &i in &marks_at {

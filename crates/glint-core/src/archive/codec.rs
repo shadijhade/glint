@@ -43,12 +43,12 @@ impl Codec {
 
     /// By a stream's first bytes; None when it's none of these (it may still be plain data).
     pub fn detect(head: &[u8]) -> Option<Codec> {
-        let skippable = head.len() >= 4 && head[0] & 0xF0 == 0x50 && head[1..4] == [0x2A, 0x4D, 0x18];
+        let skippable = matches!(head, [first, 0x2A, 0x4D, 0x18, ..] if first & 0xF0 == 0x50);
         if head.starts_with(&[0x1F, 0x8B, 0x08]) {
             Some(Codec::Gz)
         } else if head.starts_with(b"\xFD7zXZ\x00") {
             Some(Codec::Xz)
-        } else if head.len() >= 4 && head.starts_with(b"BZh") && (b'1'..=b'9').contains(&head[3]) {
+        } else if matches!(head, [b'B', b'Z', b'h', b'1'..=b'9', ..]) {
             Some(Codec::Bz2)
         } else if head.starts_with(&[0x28, 0xB5, 0x2F, 0xFD])
             || (skippable && head.windows(4).any(|w| w == [0x28, 0xB5, 0x2F, 0xFD]))
@@ -216,7 +216,12 @@ fn zstd_frame(r: &mut BufReader<&mut File>) -> Option<(u64, u64)> {
     let d = descriptor[0];
     let single_segment = d & 0x20 != 0;
     let checksum = d & 0x04 != 0;
-    let dict_bytes = [0u64, 1, 2, 4][(d & 0x03) as usize];
+    let dict_bytes: u64 = match d & 0x03 {
+        0 => 0,
+        1 => 1,
+        2 => 2,
+        _ => 4,
+    };
     let size_bytes = match d >> 6 {
         0 if single_segment => 1,
         0 => return None,
@@ -231,7 +236,7 @@ fn zstd_frame(r: &mut BufReader<&mut File>) -> Option<(u64, u64)> {
     }
     skip(r, dict_bytes)?;
     let mut field = [0u8; 8];
-    r.read_exact(&mut field[..size_bytes]).ok()?;
+    r.read_exact(field.get_mut(..size_bytes)?).ok()?;
     let size = u64::from_le_bytes(field) + if size_bytes == 2 { 256 } else { 0 };
     took += dict_bytes + size_bytes as u64;
     // Blocks: a 3-byte header each (last flag, type, size); an RLE block stores one byte.
@@ -438,6 +443,7 @@ impl<R: Read> Read for Crc32Checked<R> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let n = self.inner.read(buf)?;
         if n > 0 {
+            #[expect(clippy::indexing_slicing, reason = "a read gives at most `buf.len()` bytes")]
             self.hasher.update(&buf[..n]);
         } else if !buf.is_empty() && self.hasher.clone().finalize() != self.expected {
             return Err(Failure::Damaged(Damage::Crc32).into_io());

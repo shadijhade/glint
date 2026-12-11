@@ -4,7 +4,7 @@
 //! that it's a loose file next to the package. Bytes come out of those cabinets through Glint's own
 //! cabinet reader, a folder at a time.
 
-use super::cab::{self, Cabinet, FolderReader};
+use super::cab::{self, Cabinet};
 use super::codec::Fused;
 use super::read::ItemIndex;
 use super::stream;
@@ -13,7 +13,7 @@ use super::{Damage, Failure, Unreadable};
 use msi::{Package, PackageType, Row, Select};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
-use std::io::{self, BufReader, Read, Seek, SeekFrom};
+use std::io::{self, BufReader, Read};
 use std::path::{Path, PathBuf};
 
 /// A merge module's files are all in this stream, as a cabinet.
@@ -423,7 +423,9 @@ pub(super) fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<It
         let mut attrs = (attributes & 0x7).cast_unsigned();
         let problem = match &place {
             Place::Missing(why) => Some(why.clone()),
-            Place::Cab { cabinet, file } => cabinets[*cabinet].cabinet.files[*file].problem.clone(),
+            Place::Cab { cabinet, file } => {
+                cab_file(&cabinets, *cabinet, *file).map_or(Some(Failure::NotFound), |(_, f)| f.problem.clone())
+            }
             Place::Loose(_) => None,
         };
         if problem.is_some() {
@@ -441,13 +443,17 @@ pub(super) fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<It
     Ok((MsiSource { places, cabinets }, items))
 }
 
+/// The cabinet and the file in it that a [`Place::Cab`] names. `place_of` takes both from the cabinets read, so None
+/// stands for a place that names neither.
+fn cab_file(cabinets: &[Cab], cabinet: usize, file: usize) -> Option<(&Cab, &cab::CabFile)> {
+    let cab = cabinets.get(cabinet)?;
+    Some((cab, cab.cabinet.files.get(file)?))
+}
+
 impl MsiSource {
     fn in_cabinet(&self, item: ItemIndex) -> Option<(&Cab, &cab::CabFile)> {
         match self.places.get(item)? {
-            Place::Cab { cabinet, file } => {
-                let cab = &self.cabinets[*cabinet];
-                Some((cab, &cab.cabinet.files[*file]))
-            }
+            Place::Cab { cabinet, file } => cab_file(&self.cabinets, *cabinet, *file),
             _ => None,
         }
     }
@@ -460,7 +466,9 @@ impl MsiSource {
     /// A cabinet's folder is a solid block; a loose file is in none.
     pub(super) fn block_of(&self, item: ItemIndex) -> Option<usize> {
         match self.places.get(item)? {
-            Place::Cab { cabinet, file } => Some((cabinet << 16) | self.cabinets[*cabinet].cabinet.files[*file].folder),
+            Place::Cab { cabinet, file } => {
+                cab_file(&self.cabinets, *cabinet, *file).map(|(_, f)| (cabinet << 16) | f.folder)
+            }
             _ => None,
         }
     }
@@ -501,44 +509,43 @@ impl MsiSource {
                     Ok(f) => stopped = !each(item, &mut BufReader::new(f)),
                     Err(e) => failed.push((item, Failure::from(e))),
                 },
-                (Some(&Place::Cab { cabinet, file }), None) => {
-                    let f = &self.cabinets[cabinet].cabinet.files[file];
-                    if f.item.size == 0 {
-                        stopped = !each(item, &mut io::empty());
-                    } else {
+                (Some(&Place::Cab { cabinet, file }), None) => match cab_file(&self.cabinets, cabinet, file) {
+                    Some((_, f)) if f.item.size == 0 => stopped = !each(item, &mut io::empty()),
+                    Some((_, f)) => {
                         by_folder
                             .entry((cabinet, f.folder))
                             .or_default()
                             .push((f.offset, f.item.size, item));
                     }
-                }
+                    None => failed.push((item, Failure::NotFound)),
+                },
                 _ => failed.push((item, Failure::NotFound)),
             }
         }
         for ((cabinet, folder), mut wanted) in by_folder {
             wanted.sort_unstable();
+            // `by_folder` has only cabinets that `cab_file` found.
+            let Some(cab) = self.cabinets.get(cabinet) else {
+                failed.extend(wanted.into_iter().map(|(_, _, i)| (i, Failure::NotFound)));
+                continue;
+            };
             while !wanted.is_empty() && !stopped {
-                let cab = &self.cabinets[cabinet];
-                let at = cab.cabinet.data_at(folder);
                 let served = match &cab.origin {
                     Origin::File(path) => File::open(path)
-                        .and_then(|mut f| f.seek(SeekFrom::Start(at)).map(|_| f))
-                        .map(|f| {
-                            let mut reader = Fused::new(FolderReader::new(
-                                BufReader::with_capacity(256 << 10, f),
-                                &cab.cabinet,
-                                folder,
-                            ));
+                        .and_then(|f| {
+                            cab.cabinet
+                                .folder_reader(BufReader::with_capacity(256 << 10, f), folder)
+                        })
+                        .map(|reader| {
+                            let mut reader = Fused::new(reader);
                             stream::serve_in_order(&mut reader, &wanted, false, each, skipped, &mut failed)
                         }),
                     Origin::Stream(name) => msi::open(package).and_then(|mut p| {
-                        let mut s = p.read_stream(name)?;
-                        s.seek(SeekFrom::Start(at))?;
-                        let mut reader = Fused::new(FolderReader::new(
-                            BufReader::with_capacity(256 << 10, s),
-                            &cab.cabinet,
-                            folder,
-                        ));
+                        let s = p.read_stream(name)?;
+                        let mut reader = Fused::new(
+                            cab.cabinet
+                                .folder_reader(BufReader::with_capacity(256 << 10, s), folder)?,
+                        );
                         Ok(stream::serve_in_order(
                             &mut reader,
                             &wanted,

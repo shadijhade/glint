@@ -266,6 +266,7 @@ pub(crate) fn write_entry(
             if written > declared {
                 return Err(Failure::Bomb(Bomb::MoreThanSaid));
             }
+            #[expect(clippy::indexing_slicing, reason = "a read gives at most `buf.len()` bytes")]
             file.write_all(&buf[..n])?;
             if !progress(n as u64) {
                 return Err(Failure::Cancelled);

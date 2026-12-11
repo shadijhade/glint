@@ -151,8 +151,8 @@ impl<'a> Original<'a> {
             .map(|(entries, block)| {
                 let kept: Vec<usize> = entries.iter().copied().filter(|i| !dropped.contains(i)).collect();
                 // A block of one entry may keep that entry's CRC as its own.
-                let checked =
-                    entries.iter().all(|&i| archive.files[i].has_crc) || (entries.len() == 1 && block.has_crc);
+                let checked = entries.iter().all(|&i| archive.files.get(i).is_some_and(|f| f.has_crc))
+                    || (entries.len() == 1 && block.has_crc);
                 if kept.is_empty() {
                     BlockCopy::Dropped
                 } else if kept.len() < entries.len() || !checked {
@@ -188,7 +188,11 @@ impl<'a> Original<'a> {
             .enumerate()
             .map(|(block, copy)| match copy {
                 BlockCopy::Packed => packed(block),
-                BlockCopy::Repacked(kept) => kept.iter().map(|&i| self.archive.files[i].size).sum(),
+                BlockCopy::Repacked(kept) => kept
+                    .iter()
+                    .filter_map(|&i| self.archive.files.get(i))
+                    .map(|f| f.size)
+                    .sum(),
                 BlockCopy::Dropped => 0,
             })
             .sum()
@@ -275,7 +279,11 @@ fn copy_block<'a, W: Write + Seek, R: Read + Seek>(
     packed: &mut Counted<Noted<R>>,
     tally: &Tally,
 ) -> Result<&'a [usize], WriteError> {
-    match &original.copies[block] {
+    // `copy_original` found the block among the archive's, which `copies` and `in_block` have one of each for.
+    let (Some(copy), Some(in_block)) = (original.copies.get(block), original.in_block.get(block)) else {
+        return Err(damaged(Damage::MissingBlock));
+    };
+    match copy {
         BlockCopy::Packed => {
             writer
                 .push_raw_block(original.archive, block, packed, |entry| entry.name.clone())
@@ -284,7 +292,7 @@ fn copy_block<'a, W: Write + Seek, R: Read + Seek>(
                     sevenz_rust2::Error::Other(_) if !tally.stopped() => damaged(Damage::BlockCutShort),
                     e => write_failure(e, packed.inner.failure.take(), tally),
                 })?;
-            Ok(&original.in_block[block])
+            Ok(in_block)
         }
         BlockCopy::Repacked(entries) => {
             repack(writer, original, entries, tally)?;
@@ -315,8 +323,12 @@ fn repack<W: Write + Seek>(
                 inner: Noted::new(reader, read_failure),
                 tally,
             };
-            // `i` is one of `entries`, so it indexes `files`.
-            if let Err(e) = writer.push_archive_entry(original.archive.files[i].clone(), Some(&mut reader)) {
+            #[expect(
+                clippy::indexing_slicing,
+                reason = "`i` is one of `entries`, which are places in `files`"
+            )]
+            let entry = original.archive.files[i].clone();
+            if let Err(e) = writer.push_archive_entry(entry, Some(&mut reader)) {
                 failed = Some(write_failure(e, reader.inner.failure.take(), tally));
             }
             failed.is_none()
@@ -347,7 +359,7 @@ fn reads_back(file: &mut File, original: &SevenZ, kept: &[usize], count: usize) 
         && kept
             .iter()
             .zip(&copy.files)
-            .all(|(&i, entry)| is_copy_of(entry, &original.files[i]));
+            .all(|(&i, entry)| original.files.get(i).is_some_and(|was| is_copy_of(entry, was)));
     if same {
         Ok(())
     } else {

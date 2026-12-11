@@ -7,7 +7,10 @@
 //! file (see `extract`), or a selection at a time into a staging folder that Windows' file engine copies from.
 //!
 //! Safety: names are kept inside the folder they're extracted to (no "zip slip"), each entry is cut off at its declared
-//! size, bombs and extractions that wouldn't fit are refused, and a damaged archive is an error, never a crash.
+//! size, bombs and extractions that wouldn't fit are refused, and a damaged archive is an error, never a crash: an
+//! archive's bytes are reached with `get`, never by indexing, and `clippy::indexing_slicing` holds the code to it.
+
+#![deny(clippy::indexing_slicing)]
 
 mod add;
 pub use add::Error as AddError;

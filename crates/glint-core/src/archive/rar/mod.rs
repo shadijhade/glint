@@ -99,7 +99,8 @@ fn first_volume(path: &Path) -> PathBuf {
     ending
         .map(|(cut, first)| {
             let units: Vec<u16> = name.encode_wide().collect();
-            let mut name = OsString::from_wide(&units[..units.len().saturating_sub(cut)]);
+            let stem = units.get(..units.len().saturating_sub(cut)).unwrap_or_default();
+            let mut name = OsString::from_wide(stem);
             name.push(first);
             path.with_file_name(name)
         })
@@ -188,6 +189,10 @@ impl Listing {
     }
 
     /// Points each hard link and copy at its target: the last file before it with that name.
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "a link and its target are places in `items`, and `data` and `problems` hold one per item"
+    )]
     fn resolve_links(&mut self) {
         let by_name: HashMap<String, usize> = self
             .items
@@ -373,8 +378,10 @@ impl RarSource {
         let why = match Worker::start(&ask) {
             Ok(mut worker) => loop {
                 match worker.next() {
-                    Ok(Frame::Say(Say::Begin(place))) if place == served && place < pass.len() => {
-                        let (header, item) = pass[place];
+                    Ok(Frame::Say(Say::Begin(place))) if place == served => {
+                        let Some(&(header, item)) = pass.get(place) else {
+                            break stopped();
+                        };
                         served += 1;
                         let mut entry = Entry {
                             worker: &mut worker,
@@ -407,7 +414,7 @@ impl RarSource {
             },
             Err(why) => why,
         };
-        failed.extend(pass[served..].iter().map(|&(_, item)| (item, why.clone())));
+        failed.extend(pass.iter().skip(served).map(|&(_, item)| (item, why.clone())));
         !matches!(why, Failure::Cancelled)
     }
 }
@@ -450,8 +457,8 @@ impl Read for Entry<'_> {
                 }
             }
         }
-        let n = buf.len().min(self.chunk.len() - self.at);
-        buf[..n].copy_from_slice(&self.chunk[self.at..self.at + n]);
+        // The loop above leaves `at` inside the chunk.
+        let n = self.chunk.get(self.at..).unwrap_or_default().read(buf)?;
         self.at += n;
         Ok(n)
     }

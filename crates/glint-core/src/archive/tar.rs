@@ -39,11 +39,13 @@ pub(super) struct Entry {
 /// Whether a 512-byte block looks like a tar header: "ustar" at 257, or (old tars) a checksum that
 /// adds up.
 pub(super) fn is_header(block: &[u8]) -> bool {
-    block.len() >= 512 && (block[257..262] == *b"ustar" || checksum_ok(block)) && block.iter().any(|&b| b != 0)
+    block.len() >= 512
+        && (block.get(257..).is_some_and(|at| at.starts_with(b"ustar")) || checksum_ok(block))
+        && block.iter().any(|&b| b != 0)
 }
 
 fn checksum_ok(block: &[u8]) -> bool {
-    let Some(stored) = number(&block[148..156]) else {
+    let Some(stored) = block.get(148..156).and_then(number) else {
         return false;
     };
     let unsigned: u64 = block
@@ -74,9 +76,11 @@ fn checksum_ok(block: &[u8]) -> bool {
 /// A header's number: octal digits (spaces and NULs around them), or base-256 when the high bit of
 /// the first byte is set (GNU's way for sizes past 8 GB).
 fn number(field: &[u8]) -> Option<u64> {
-    if field.first().is_some_and(|b| b & 0x80 != 0) {
-        let mut value = u64::from(field[0] & 0x7F);
-        for &b in &field[1..] {
+    if let Some((&first, rest)) = field.split_first()
+        && first & 0x80 != 0
+    {
+        let mut value = u64::from(first & 0x7F);
+        for &b in rest {
             value = value.checked_mul(256)?.checked_add(u64::from(b))?;
         }
         return Some(value);
@@ -104,7 +108,7 @@ fn header_time(field: &[u8]) -> i64 {
 
 /// A NUL-ended text field.
 fn text(field: &[u8]) -> &[u8] {
-    &field[..field.iter().position(|&b| b == 0).unwrap_or(field.len())]
+    field.split(|&b| b == 0).next().unwrap_or_default()
 }
 
 fn name(bytes: &[u8]) -> String {
@@ -193,20 +197,22 @@ struct Pax {
 
 fn parse_pax(bytes: &[u8], into: &mut Pax) {
     let mut rest = bytes;
+    // Each record's length counts the whole record: the length itself, the space and the newline.
     while let Some(space) = rest.iter().position(|&b| b == b' ') {
-        let Some(len) = std::str::from_utf8(&rest[..space])
-            .ok()
-            .and_then(|l| l.parse::<usize>().ok())
+        let len = rest
+            .get(..space)
+            .and_then(|l| std::str::from_utf8(l).ok())
+            .and_then(|l| l.parse::<usize>().ok());
+        let Some((record, after)) = len
+            .filter(|&len| len > space)
+            .and_then(|len| rest.split_at_checked(len))
         else {
             return;
         };
-        if len <= space || len > rest.len() {
-            return;
-        }
-        let record = &rest[space + 1..len];
+        let record = record.get(space + 1..).unwrap_or_default();
         let record = record.strip_suffix(b"\n").unwrap_or(record);
-        if let Some(eq) = record.iter().position(|&b| b == b'=') {
-            let (key, value) = (&record[..eq], &record[eq + 1..]);
+        let mut halves = record.splitn(2, |&b| b == b'=');
+        if let (Some(key), Some(value)) = (halves.next(), halves.next()) {
             match key {
                 b"path" => into.path = Some(name(value)),
                 b"linkpath" => into.link = Some(name(value)),
@@ -223,7 +229,7 @@ fn parse_pax(bytes: &[u8], into: &mut Pax) {
                 _ => {}
             }
         }
-        rest = &rest[len..];
+        rest = after;
     }
 }
 
@@ -426,7 +432,7 @@ pub(super) fn walk<R: Read>(reader: &mut R, max_entries: usize, skip_by: Skip<'_
 fn read_block(reader: &mut impl Read, block: &mut [u8; 512]) -> Result<bool, Failure> {
     let mut got = 0;
     while got < 512 {
-        match reader.read(&mut block[got..]) {
+        match reader.read(block.get_mut(got..).unwrap_or_default()) {
             Ok(0) => break,
             Ok(n) => got += n,
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
@@ -444,30 +450,35 @@ fn read_block(reader: &mut impl Read, block: &mut [u8; 512]) -> Result<bool, Fai
 /// isn't there can't be extracted.
 fn resolve_links(entries: &mut [Entry]) {
     let clean = |p: &str| p.trim_start_matches("./").trim_matches('/').to_string();
+    // Each path's last entry so far: a place in `entries` before the one being resolved.
     let mut by_path: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     for i in 0..entries.len() {
-        if let Data::LinkTo(target) = entries[i].data.clone() {
+        let Some((before, [entry, ..])) = entries.split_at_mut_checked(i) else {
+            break;
+        };
+        if let Data::LinkTo(target) = entry.data.clone() {
             match by_path
                 .get(&clean(&target))
-                .map(|&t| (entries[t].data.clone(), entries[t].item.size))
+                .and_then(|&t| before.get(t))
+                .map(|t| (t.data.clone(), t.item.size))
             {
                 Some((Data::At { offset, size }, _)) => {
-                    entries[i].data = Data::At { offset, size };
-                    entries[i].item.size = size;
+                    entry.data = Data::At { offset, size };
+                    entry.item.size = size;
                 }
                 Some((Data::Inline(bytes), size)) => {
-                    entries[i].data = Data::Inline(bytes);
-                    entries[i].item.size = size;
+                    entry.data = Data::Inline(bytes);
+                    entry.item.size = size;
                 }
                 _ => {
-                    entries[i].data = Data::None;
-                    entries[i].item.attrs |= UNREADABLE;
-                    entries[i].problem = Some(Failure::Damaged(Damage::LinkToNothing(target.clone())));
+                    entry.data = Data::None;
+                    entry.item.attrs |= UNREADABLE;
+                    entry.problem = Some(Failure::Damaged(Damage::LinkToNothing(target.clone())));
                 }
             }
         }
-        if !entries[i].item.dir {
-            by_path.insert(clean(&entries[i].item.path), i);
+        if !entry.item.dir {
+            by_path.insert(clean(&entry.item.path), i);
         }
     }
 }

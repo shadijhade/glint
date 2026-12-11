@@ -365,7 +365,7 @@ impl StreamSource {
                     continue;
                 }
                 if !each(item, &mut (&mut source).take(size)) {
-                    return (false, wanted[k + 1..].to_vec());
+                    return (false, wanted.iter().skip(k + 1).copied().collect());
                 }
             }
             return (true, Vec::new());
@@ -411,20 +411,21 @@ pub(super) fn serve_in_order(
         match io::copy(&mut Read::take(&mut *stream, offset - pos), &mut sink) {
             Ok(n) if n == offset - pos => {}
             _ if sink.stop => {
-                again.extend_from_slice(&wanted[k..]);
+                again.extend(wanted.iter().skip(k));
                 return (false, again);
             }
             Ok(_) => {
                 failed.extend(
-                    wanted[k..]
+                    wanted
                         .iter()
+                        .skip(k)
                         .map(|&(_, _, i)| (i, Failure::Damaged(Damage::EndsEarly))),
                 );
                 return (true, again);
             }
             Err(e) => {
                 let failure = io_failure(e);
-                failed.extend(wanted[k..].iter().map(|&(_, _, i)| (i, failure.clone())));
+                failed.extend(wanted.iter().skip(k).map(|&(_, _, i)| (i, failure.clone())));
                 return (true, again);
             }
         }
@@ -433,7 +434,7 @@ pub(super) fn serve_in_order(
             read: 0,
         };
         if !each(item, &mut entry) {
-            again.extend_from_slice(&wanted[k + 1..]);
+            again.extend(wanted.iter().skip(k + 1));
             return (false, again);
         }
         // Whatever the reader left of the entry is passed over too.
@@ -443,14 +444,15 @@ pub(super) fn serve_in_order(
             stop: false,
         };
         if rest > 0 && io::copy(&mut Read::take(&mut *stream, rest), &mut sink).is_err() && sink.stop {
-            again.extend_from_slice(&wanted[k + 1..]);
+            again.extend(wanted.iter().skip(k + 1));
             return (false, again);
         }
         // An entry reaching past what a `u64` counts leaves the ones after it nowhere to be read from.
         let Some(end) = offset.checked_add(size) else {
             failed.extend(
-                wanted[k + 1..]
+                wanted
                     .iter()
+                    .skip(k + 1)
                     .map(|&(_, _, i)| (i, Failure::Damaged(Damage::PastAnyDisk))),
             );
             return (true, again);

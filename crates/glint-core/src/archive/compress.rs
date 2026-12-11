@@ -185,6 +185,7 @@ pub(super) fn zip_items<W: Write + Seek>(
                     return Err(Error::Read { path, error });
                 }
             };
+            #[expect(clippy::indexing_slicing, reason = "a read gives at most `buf.len()` bytes")]
             zip.write_all(&buf[..n])?;
             tally.add(n as u64);
         }
@@ -449,8 +450,8 @@ impl Read for Drain<'_> {
                 Err(_) => return Ok(0),
             }
         }
-        let n = buf.len().min(self.chunk.len() - self.at);
-        buf[..n].copy_from_slice(&self.chunk[self.at..self.at + n]);
+        // The loop above leaves `at` inside the chunk.
+        let n = self.chunk.get(self.at..).unwrap_or_default().read(buf)?;
         self.at += n;
         Ok(n)
     }
