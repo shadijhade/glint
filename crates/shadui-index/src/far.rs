@@ -48,11 +48,24 @@ fn root_handle(letter: char) -> Option<Handle> {
 
 /// The outcome of opening an item by its reference.
 enum Opened {
-    /// Gone, now another file's, hidden from the service, or not a valid reference.
+    /// Gone, now another file's, or not a valid reference.
     Gone,
+    /// It can't be opened right now, such as a sharing violation or access denied. It is retried next round.
+    Later,
     /// Another program holds it with an oplock. It is not waited for and is retried next round.
     Busy,
     File(SyncHandle),
+}
+
+/// The NTSTATUS codes, as HRESULTs carry them, that mean the reference no longer names a file the service may
+/// read: `STATUS_FILE_NOT_FOUND` (which this windows version has no constant for),
+/// `STATUS_OBJECT_NAME_NOT_FOUND`, `STATUS_OBJECT_PATH_NOT_FOUND`, `STATUS_OBJECT_NAME_INVALID` and
+/// `STATUS_INVALID_PARAMETER`.
+const GONE_CODES: [u32; 5] = [0xC000_000F, 0xC000_0034, 0xC000_003A, 0xC000_0033, 0xC000_000D];
+
+/// Whether an open error means the item is gone, rather than that it can't be read now.
+fn gone(error: &windows::core::Error) -> bool {
+    GONE_CODES.contains(&error.code().0.cast_unsigned())
 }
 
 // The access of every open [`open_ref`] made, per thread (for the tests: how many opens a read made, and for what).
@@ -75,7 +88,8 @@ fn open_ref(root: &Handle, reference: u64, access: u32) -> Opened {
         Ok(win::ByReference::File(handle)) => Opened::File(handle),
         // Opened while a program's oplock is being broken, so the file isn't ours to look at yet.
         Ok(win::ByReference::OplockBreaking) => Opened::Busy,
-        Err(_) => Opened::Gone,
+        Err(e) if gone(&e) => Opened::Gone,
+        Err(_) => Opened::Later,
     }
 }
 
@@ -250,26 +264,35 @@ impl Backup for win::BackupReader {
     }
 }
 
-/// An item that another program holds with an oplock: skipped this round.
-struct Busy;
+/// Why an item was not read this round: it stays in `far` and is tried again next round.
+#[derive(Debug, PartialEq, Eq)]
+enum Unread {
+    /// Another program holds it with an oplock, which is not waited for.
+    Busy,
+    /// It can't be opened or listed now, such as a sharing violation or access denied.
+    Later,
+}
 
 /// The marks of the item with file reference `reference` on the drive `root` is of (`tree::make_ref`): its
-/// three streams as `record`'s readers read them, each field empty when it has none. `Ok(None)` when it can't be
-/// opened (gone, another file's now, or kept from the service): its record is then left as it is. `Err(Busy)`
-/// when a program holds it with an oplock: it is not waited for, and tried again next round.
+/// three streams as `record`'s readers read them, each field empty when it has none. `Ok(None)` when the
+/// reference names nothing the service can read any more (gone, another file's now): its record is then left as
+/// it is. `Err` when it may be read next round.
 ///
 /// # Errors
 ///
-/// `Busy` when a program holds the file open with an oplock.
-fn read_outcome(root: &Handle, reference: u64) -> Result<Option<Marked>, Busy> {
+/// `Unread::Busy` when a program holds the file open with an oplock, and `Unread::Later` when it can't be
+/// opened or listed right now.
+fn read_outcome(root: &Handle, reference: u64) -> Result<Option<Marked>, Unread> {
     let probe = match open_ref(root, reference, FILE_READ_ATTRIBUTES) {
         Opened::File(h) => h,
-        Opened::Busy => return Err(Busy),
+        Opened::Busy => return Err(Unread::Busy),
+        Opened::Later => return Err(Unread::Later),
         Opened::Gone => return Ok(None),
     };
     // Nearly every far record ends here, and nothing was held that another program could trip over.
     let Some(streams) = listing(&probe) else {
-        return Ok(None);
+        // A listing that failed or didn't fit is read again next round, with a bigger buffer if it was too big.
+        return Err(Unread::Later);
     };
     if streams == [false; 3] {
         return Ok(Some(Marked::default()));
@@ -277,12 +300,13 @@ fn read_outcome(root: &Handle, reference: u64) -> Result<Option<Marked>, Busy> {
     drop(probe);
     match open_ref(root, reference, GENERIC_READ) {
         Opened::File(file) => Ok(Some(collect(&mut win::BackupReader::new(file)))),
-        Opened::Busy => Err(Busy),
+        Opened::Busy => Err(Unread::Busy),
+        Opened::Later => Err(Unread::Later),
         Opened::Gone => Ok(None),
     }
 }
 
-/// [`read_outcome`] with a busy item as `None`, as an item that can't be opened.
+/// [`read_outcome`] with an item that can't be read now as `None`.
 #[must_use]
 #[cfg(test)]
 pub(crate) fn read_ref(root: &Handle, reference: u64) -> Option<Marked> {
@@ -291,9 +315,10 @@ pub(crate) fn read_ref(root: &Handle, reference: u64) -> Option<Marked> {
 
 /// One pass over drive `letter`'s far records: takes up to [`BATCH`] of them out of `Tree::far`, reads each
 /// by its reference while no lock is held (a search never waits for the disk), and gives the tree what was read
-/// (`Tree::set_marks`). An item another program holds with an oplock stays far for the next pass. Returns how
-/// many records it took and did not skip: 0 when none is far, when the drive's root can't be opened, or when every
-/// one it took was held (so the caller rests before asking again). `stop` ends it early.
+/// (`Tree::set_marks`). An item another program holds with an oplock, or that can't be read right now, stays far
+/// for the next pass. Returns how many records it took and did not skip: 0 when none is far, when the drive's
+/// root can't be opened, or when every one it took was held (so the caller rests before asking again). `stop`
+/// ends it early.
 pub fn drain(tree: &RwLock<Tree>, letter: char, stop: &(dyn Fn() -> bool + Sync)) -> usize {
     // Fast path. Skip `CreateFileW` on the volume root and the exclusive write lock when no far records are
     // queued, which is 99.9% of the 1 s polls.
@@ -312,7 +337,7 @@ fn drain_with(tree: &RwLock<Tree>, stop: &(dyn Fn() -> bool + Sync), read: &dyn 
 fn drain_busy(
     tree: &RwLock<Tree>,
     stop: &(dyn Fn() -> bool + Sync),
-    read: &dyn Fn(u64) -> Result<Option<Marked>, Busy>,
+    read: &dyn Fn(u64) -> Result<Option<Marked>, Unread>,
 ) -> usize {
     let write = || tree.write().unwrap_or_else(PoisonError::into_inner);
     let (taken, jobs) = {
@@ -339,8 +364,8 @@ fn drain_busy(
         match read(*reference) {
             Ok(Some(marks)) => done.push((*n, *reference, marks)),
             Ok(None) => {}
-            // Held by another program. It stays far and is read next round.
-            Err(Busy) => {
+            // Held by another program, or unreadable now. It stays far and is read next round.
+            Err(_) => {
                 unread.push(*n);
                 skipped += 1;
             }
@@ -508,7 +533,7 @@ mod tests {
         let tree = RwLock::new(far_tree(2));
         let reader = |reference: u64| {
             if reference == make_ref(30, 1) {
-                Err(Busy)
+                Err(Unread::Busy)
             } else {
                 Ok(Some(marks_of("L", "", "")))
             }
@@ -587,6 +612,49 @@ mod tests {
         assert_eq!(read_ref(&root, reference), None);
         drop(held);
         assert_eq!(read_ref(&root, reference), Some(marks_of("Red", "a\nb", "hello")));
+    }
+
+    #[test]
+    fn a_marked_file_held_with_no_sharing_stays_far_and_is_read_once_it_is_let_go() {
+        let dir = Dir::new();
+        if !dir.streams() {
+            return;
+        }
+        let p = dir.path("f.txt");
+        std::fs::write(&p, b"data").unwrap();
+        three(&p);
+        let (number, seq) = crate::tree::split_ref(reference(&p));
+        let number = u32::try_from(number).unwrap();
+        let mut tree = Tree::default();
+        tree.set_record(
+            number,
+            &RecordState {
+                seq,
+                far: true,
+                ..Default::default()
+            },
+        );
+        let tree = RwLock::new(tree);
+        let root = root();
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&p).unwrap();
+        // The open for reading is refused while it is held, which is not the same as gone: it stays far.
+        assert_eq!(
+            drain_busy(&tree, &never, &|reference| read_outcome(&root, reference)),
+            0
+        );
+        {
+            let tree = tree.read().unwrap();
+            assert!(tree.far.contains(&number));
+            assert_eq!(tree.marked(number), None);
+        }
+        drop(held);
+        assert_eq!(
+            drain_busy(&tree, &never, &|reference| read_outcome(&root, reference)),
+            1
+        );
+        let tree = tree.read().unwrap();
+        assert!(tree.far.is_empty());
+        assert_eq!(tree.marked(number).map(|m| &*m.label), Some("Red"));
     }
 
     #[test]
