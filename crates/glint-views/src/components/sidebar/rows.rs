@@ -424,17 +424,17 @@ fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
     };
     rows.push(view(
         Glyph::Recent,
-        "Recent",
+        glint_model::english!("Recent"),
         location::Place::Recent,
         i.location.is_recent(),
-        "The files you opened lately, here or in any app, newest first",
+        glint_model::english!("The files you opened lately, here or in any app, newest first"),
     ));
     rows.push(view(
         Glyph::Gallery,
-        "Gallery",
+        glint_model::english!("Gallery"),
         location::Place::Gallery,
         i.location.is_gallery(),
-        "Your photos and videos, newest first by when each was taken",
+        glint_model::english!("Your photos and videos, newest first by when each was taken"),
     ));
     for k in i.known {
         let place = Location::from_path(&k.path);
