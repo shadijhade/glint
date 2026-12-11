@@ -200,9 +200,10 @@ const scoop = {
     pre_install: "Remove-Item \"$dir\\`$PLUGINSDIR\", \"$dir\\`$TEMP\", \"$dir\\uninstall.exe\" -Recurse -Force -ErrorAction SilentlyContinue",
     uninstaller: {
         script: [
-            "# Instant search's service runs from Program Files; uninstalling (not updating) removes it, as the setup's uninstaller does.",
-            "if ($cmd -eq 'uninstall' -and (Get-Service ShadUIRipgrepIndex -ErrorAction SilentlyContinue)) {",
-            "    Start-Process \"$dir\\shadui-index.exe\" -ArgumentList uninstall -Verb RunAs -Wait",
+            "# Instant search's service runs from Program Files; uninstalling (not updating) removes it, as the setup's uninstaller does,",
+            "# under its current names or the former ones.",
+            "if ($cmd -eq 'uninstall' -and (Get-Service GlintIndex, ShadUIRipgrepIndex -ErrorAction SilentlyContinue)) {",
+            "    Start-Process \"$dir\\glint-index.exe\" -ArgumentList uninstall -Verb RunAs -Wait",
             "}",
             "# The live portals of 0.15 to 0.18 and the remotes shown in File Explorer: no program would be left to fill their placeholders in.",
             "if ($cmd -eq 'uninstall') { Start-Process \"$dir\\Glint.exe\" -ArgumentList 'portals', 'remove' -Wait }",

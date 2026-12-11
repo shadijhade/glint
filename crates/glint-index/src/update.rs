@@ -5,10 +5,12 @@
 //! signed with (`tauri signer sign --app-version`, scripts/sign-service.mjs). The signature names the
 //! file and the version in its trusted comment, which it covers too. The app hands the running service
 //! the executable it ships with, and that signature, over the pipe. The service takes it only when the
-//! signature holds with the key built into it (update-pubkey.txt), is for `shadui-index.exe`, and names
+//! signature holds with the key built into it (update-pubkey.txt), is for the name it runs under, and names
 //! a version later than its own. Anything less, and anyone allowed on the pipe could have a LocalSystem
 //! service run a program of their choosing, or an older one with a flaw fixed since. (The release's
-//! installer is signed with the same key, under its own file name.)
+//! installer is signed with the same key, under its own file name.) Each release signs the executable under
+//! both generations' names ([`Names`]): a service under the former ones takes it as `shadui-index.exe`, and
+//! its `finish-update` moves the service to the current names (former.rs).
 //!
 //! The bytes checked are the bytes installed: written next to the running executable in Program Files,
 //! where only administrators can write, and swapped in for it while it runs (a running executable can be
@@ -16,13 +18,10 @@
 //! That waits for it to stop (it saves its snapshots), starts the service again from the new executable,
 //! and puts the old one back if it doesn't come up.
 
+use crate::Names;
 use base64::Engine as _;
 use minisign_verify::{PublicKey, Signature};
 use std::io;
-
-/// The service executable's signature, next to it in the app's folder: a .sig file as `tauri signer
-/// sign` writes it (base64 of minisign's signature).
-pub const SIGNATURE_FILE: &str = "shadui-index.exe.sig";
 
 /// The largest executable the service reads from the pipe (a real one is under 2 MB).
 pub const MAX_SIZE: u64 = 16 << 20;
@@ -57,7 +56,7 @@ pub enum UpdateError {
     DoesNotHold(minisign_verify::Error),
     /// The signature holds, but the file its trusted comment names, empty when it names none, isn't the service's
     /// executable.
-    #[error("its signature is for \"{0}\", not {service}", service = crate::SERVICE_EXE)]
+    #[error("its signature is for \"{0}\", not {service}", service = Names::CURRENT.exe)]
     OtherFile(String),
     /// The signature holds and is for the service's executable, but its trusted comment names no version.
     #[error("its signature doesn't say which version it is")]
@@ -158,7 +157,7 @@ pub fn newer(version: &str, than: &str) -> bool {
 /// when its version isn't later than `running`.
 pub fn verify(exe: &[u8], signature: &str, key: &str, running: &str) -> Result<String, UpdateError> {
     let signed = check(exe, signature, key)?;
-    if signed.file != crate::SERVICE_EXE {
+    if signed.file != Names::CURRENT.exe {
         return Err(UpdateError::OtherFile(signed.file));
     }
     let version = signed.version.ok_or(UpdateError::NoVersion)?;
@@ -175,6 +174,7 @@ pub use installing::{Updater, finish};
 #[cfg(windows)]
 mod installing {
     use super::UpdateError;
+    use crate::Names;
     use crate::engine::{Log, Stop};
     use crate::win::{os_error, wide};
     use std::fs;
@@ -247,8 +247,9 @@ mod installing {
         }
     }
 
-    fn sibling(dir: &Path, suffix: &str) -> PathBuf {
-        dir.join(format!("{}{suffix}", crate::SERVICE_EXE))
+    /// The file beside the executable `exe` in `dir` that an update uses: `suffix` .new, .old or .failed.
+    fn sibling(dir: &Path, exe: &str, suffix: &str) -> PathBuf {
+        dir.join(format!("{exe}{suffix}"))
     }
 
     /// Renames `from` to `to`, replacing what is there, and writes it through.
@@ -320,9 +321,9 @@ mod installing {
     }
 
     /// Puts the executable from before back after a power loss between the two renames left only .old and .new:
-    /// `installed` missing and .old there. A failure is returned, after asking for the move at the next restart.
-    fn recover(dir: &Path, later: &dyn Fn(&Path, &Path) -> io::Result<()>) -> Option<String> {
-        let (installed, old) = (dir.join(crate::SERVICE_EXE), sibling(dir, ".old"));
+    /// `exe` missing and .old there. A failure is returned, after asking for the move at the next restart.
+    fn recover(dir: &Path, exe: &str, later: &dyn Fn(&Path, &Path) -> io::Result<()>) -> Option<String> {
+        let (installed, old) = (dir.join(exe), sibling(dir, exe, ".old"));
         if installed.exists() || !old.exists() {
             return None;
         }
@@ -353,10 +354,11 @@ mod installing {
         finisher: impl FnOnce(&Path) -> io::Result<()>,
         later: &dyn Fn(&Path, &Path) -> io::Result<()>,
     ) -> io::Result<()> {
-        if let Some(failure) = recover(dir, later) {
+        let name = Names::CURRENT.exe;
+        if let Some(failure) = recover(dir, name, later) {
             return Err(io::Error::other(failure));
         }
-        let (installed, new, old) = (dir.join(crate::SERVICE_EXE), sibling(dir, ".new"), sibling(dir, ".old"));
+        let (installed, new, old) = (dir.join(name), sibling(dir, name, ".new"), sibling(dir, name, ".old"));
         let written = fs::File::create(&new).and_then(|mut file| {
             file.write_all(exe)?;
             file.sync_all()
@@ -424,9 +426,9 @@ mod installing {
         }
     }
 
-    /// Once the old service has stopped: `first` starts the service from the new executable. If that
-    /// fails, the old executable goes back in place (the new one kept as .failed, to look at) and `again`
-    /// starts it. Err when the new one didn't take.
+    /// Once the old service has stopped: `first` starts the service from the new executable, installed in `dir` under
+    /// `names`. If that fails, the old executable goes back in place (the new one kept as .failed, to look at) and
+    /// `again` starts it. Err when the new one didn't take.
     ///
     /// # Errors
     ///
@@ -434,11 +436,12 @@ mod installing {
     /// nothing to put back and `again` fails, that error.
     pub(crate) fn finish_in(
         dir: &Path,
+        names: &Names,
         first: impl FnOnce() -> io::Result<()>,
         again: impl FnOnce() -> io::Result<()>,
         note: &dyn Fn(&str),
     ) -> io::Result<()> {
-        finish_with(dir, first, again, note, &rename_at_reboot)
+        finish_with(dir, names.exe, first, again, note, &rename_at_reboot)
     }
 
     /// `finish_in`, asking `later` to do the moves Windows refuses now.
@@ -448,13 +451,14 @@ mod installing {
     /// As `finish_in`.
     fn finish_with(
         dir: &Path,
+        exe: &str,
         first: impl FnOnce() -> io::Result<()>,
         again: impl FnOnce() -> io::Result<()>,
         note: &dyn Fn(&str),
         later: &dyn Fn(&Path, &Path) -> io::Result<()>,
     ) -> io::Result<()> {
-        let (installed, old) = (dir.join(crate::SERVICE_EXE), sibling(dir, ".old"));
-        if let Some(failure) = recover(dir, later) {
+        let (installed, old) = (dir.join(exe), sibling(dir, exe, ".old"));
+        if let Some(failure) = recover(dir, exe, later) {
             note(&failure);
         }
         let Err(e) = first() else {
@@ -466,7 +470,7 @@ mod installing {
         ));
         let mut restore = Restore::default();
         if old.exists() {
-            if let Err(e) = rename(&installed, &sibling(dir, ".failed")) {
+            if let Err(e) = rename(&installed, &sibling(dir, exe, ".failed")) {
                 restore.failures.push(format!("couldn't move the new one aside: {e}"));
             }
             restore.put_back(&old, &installed, later);
@@ -479,36 +483,47 @@ mod installing {
 
     /// `finish-update PID`, run from the new executable by the service it replaces (process `pid`):
     /// starts the service again once that has stopped, or the one before if the new one doesn't come up.
-    /// 0 when the new one runs.
+    /// Run from the former names' executable, it moves the service to the current names in the same way
+    /// (former.rs). 0 when the new one runs.
+    #[must_use]
     pub fn finish(pid: u32) -> i32 {
-        let log = crate::win::data_dir()
-            .ok()
-            .map(|dir| Log::open(&dir.join("service.log"), false));
-        let note = |text: &str| {
-            if let Some(log) = &log {
-                log.line(text);
-            }
-        };
-        let Some(dir) = std::env::current_exe()
-            .ok()
-            .and_then(|exe| exe.parent().map(Path::to_path_buf))
-        else {
+        let Ok(exe) = std::env::current_exe() else {
             return 1;
         };
-        match finish_in(
-            &dir,
-            || crate::install::start_after(pid),
-            crate::install::start_again,
-            &note,
-        ) {
+        let Some(dir) = exe.parent() else {
+            return 1;
+        };
+        let result = if exe.file_name() == Some(std::ffi::OsStr::new(Names::FORMER.exe)) {
+            let again = || crate::install::start_again(Names::FORMER.service);
+            finish_in(
+                dir,
+                &Names::FORMER,
+                || crate::former::take_over(pid, &note),
+                again,
+                &note,
+            )
+        } else {
+            let again = || crate::install::start_again(Names::CURRENT.service);
+            finish_in(dir, &Names::CURRENT, || crate::install::start_after(pid), again, &note)
+        };
+        match result {
             Ok(()) => {
-                note(&format!("updated: {} {} runs", crate::SERVICE_NAME, crate::VERSION));
+                note(&format!("updated: {} {} runs", Names::CURRENT.service, crate::VERSION));
                 0
             }
             Err(e) => {
                 note(&format!("the update to {} didn't take: {e}", crate::VERSION));
                 1
             }
+        }
+    }
+
+    /// Adds `text` to the service's log, in the data folder there is, the current names' first. A move to them takes
+    /// the former names' folder along (former.rs), so the log is opened for each line, never held.
+    fn note(text: &str) {
+        let dirs = Names::ALL.map(crate::win::data_dir);
+        if let Some(dir) = dirs.into_iter().flatten().find(|dir| dir.is_dir()) {
+            Log::open(&dir.join("service.log"), false).line(text);
         }
     }
 
@@ -519,7 +534,7 @@ mod installing {
         use std::process::{Command, Stdio};
 
         fn scratch(tag: &str) -> PathBuf {
-            let dir = std::env::temp_dir().join(format!("shadui-index-update-{tag}-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("glint-index-update-{tag}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(&dir).unwrap();
             dir
@@ -529,10 +544,10 @@ mod installing {
         fn swaps_the_executable_and_puts_the_old_one_back_when_needed() {
             let dir = scratch("swap");
             let (installed, new, old, failed) = (
-                dir.join(crate::SERVICE_EXE),
-                sibling(&dir, ".new"),
-                sibling(&dir, ".old"),
-                sibling(&dir, ".failed"),
+                dir.join(Names::CURRENT.exe),
+                sibling(&dir, Names::CURRENT.exe, ".new"),
+                sibling(&dir, Names::CURRENT.exe, ".old"),
+                sibling(&dir, Names::CURRENT.exe, ".failed"),
             );
             fs::write(&installed, b"0.9").unwrap();
 
@@ -556,7 +571,7 @@ mod installing {
             assert!(!new.exists());
 
             // The new one runs: the old one goes.
-            finish_in(&dir, || Ok(()), || unreachable!(), &|_| {}).unwrap();
+            finish_in(&dir, &Names::CURRENT, || Ok(()), || unreachable!(), &|_| {}).unwrap();
             assert!(!old.exists());
 
             // A later one that doesn't come up: the one before is back, and started.
@@ -566,9 +581,15 @@ mod installing {
                 again.set(again.get() + 1);
                 Ok(())
             };
-            let result = finish_in(&dir, || Err(io::Error::other("crashed")), start_again, &|_| {
-                notes.set(notes.get() + 1);
-            });
+            let result = finish_in(
+                &dir,
+                &Names::CURRENT,
+                || Err(io::Error::other("crashed")),
+                start_again,
+                &|_| {
+                    notes.set(notes.get() + 1);
+                },
+            );
             assert!(result.is_err());
             assert_eq!(
                 (fs::read(&installed).unwrap(), fs::read(&failed).unwrap()),
@@ -580,11 +601,45 @@ mod installing {
         }
 
         #[test]
+        fn a_move_that_fails_puts_the_former_executable_back() {
+            // finish-update from the former names' executable: the service didn't come up under the current names,
+            // so the former executable is back under its own name, and its service started again.
+            let dir = scratch("former");
+            let name = Names::FORMER.exe;
+            let (installed, old, failed) = (
+                dir.join(name),
+                sibling(&dir, name, ".old"),
+                sibling(&dir, name, ".failed"),
+            );
+            fs::write(&installed, b"0.22").unwrap();
+            fs::write(&old, b"0.21").unwrap();
+            let again = Cell::new(0);
+            let start_again = || {
+                again.set(again.get() + 1);
+                Ok(())
+            };
+            let result = finish_in(
+                &dir,
+                &Names::FORMER,
+                || Err(io::Error::other("didn't move")),
+                start_again,
+                &|_| {},
+            );
+            assert!(result.is_err());
+            assert_eq!(
+                (fs::read(&installed).unwrap(), fs::read(&failed).unwrap()),
+                (b"0.21".to_vec(), b"0.22".to_vec())
+            );
+            assert_eq!(again.get(), 1);
+            let _ = fs::remove_dir_all(&dir);
+        }
+
+        #[test]
         fn the_running_executable_is_swapped_out_from_under_it() {
             // What the service does to itself: a program that's running is renamed aside, and the new
             // one takes its name.
             let dir = scratch("running");
-            let installed = dir.join(crate::SERVICE_EXE);
+            let installed = dir.join(Names::CURRENT.exe);
             let system = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
             fs::copy(Path::new(&system).join(r"System32\PING.EXE"), &installed).unwrap();
             let mut running = Command::new(&installed)
@@ -598,7 +653,7 @@ mod installing {
             let _ = running.wait();
             result.unwrap();
             assert_eq!(fs::read(&installed).unwrap(), b"new");
-            assert!(sibling(&dir, ".old").exists());
+            assert!(sibling(&dir, Names::CURRENT.exe, ".old").exists());
             let _ = fs::remove_dir_all(&dir);
         }
 
@@ -616,7 +671,7 @@ mod installing {
         #[test]
         fn a_failed_restore_still_starts_the_service_again() {
             let dir = scratch("restore-fails");
-            let (installed, old) = (dir.join(crate::SERVICE_EXE), sibling(&dir, ".old"));
+            let (installed, old) = (dir.join(Names::CURRENT.exe), sibling(&dir, Names::CURRENT.exe, ".old"));
             fs::write(&installed, b"1.0").unwrap();
             fs::write(&old, b"0.9").unwrap();
             // Both renames are refused while this is held.
@@ -624,6 +679,7 @@ mod installing {
             let (again, scheduled) = (Cell::new(0), Cell::new(0));
             let result = finish_with(
                 &dir,
+                Names::CURRENT.exe,
                 || Err(io::Error::other("didn't start")),
                 || {
                     again.set(again.get() + 1);
@@ -652,9 +708,9 @@ mod installing {
         fn a_failed_restore_keeps_the_new_executable() {
             let dir = scratch("install-restore");
             let (installed, old, new) = (
-                dir.join(crate::SERVICE_EXE),
-                sibling(&dir, ".old"),
-                sibling(&dir, ".new"),
+                dir.join(Names::CURRENT.exe),
+                sibling(&dir, Names::CURRENT.exe, ".old"),
+                sibling(&dir, Names::CURRENT.exe, ".new"),
             );
             fs::write(&installed, b"0.9").unwrap();
             let held = std::cell::RefCell::new(None);
@@ -685,9 +741,17 @@ mod installing {
         #[test]
         fn puts_the_one_before_back_after_a_power_loss_between_the_renames() {
             let dir = scratch("recover");
-            let (installed, old) = (dir.join(crate::SERVICE_EXE), sibling(&dir, ".old"));
+            let (installed, old) = (dir.join(Names::CURRENT.exe), sibling(&dir, Names::CURRENT.exe, ".old"));
             fs::write(&old, b"0.9").unwrap();
-            finish_with(&dir, || Ok(()), || unreachable!(), &|_| {}, &|_, _| Ok(())).unwrap();
+            finish_with(
+                &dir,
+                Names::CURRENT.exe,
+                || Ok(()),
+                || unreachable!(),
+                &|_| {},
+                &|_, _| Ok(()),
+            )
+            .unwrap();
             assert_eq!(fs::read(&installed).unwrap(), b"0.9");
             assert!(!old.exists());
             let _ = fs::remove_dir_all(&dir);
@@ -699,27 +763,39 @@ mod installing {
 pub(crate) mod tests {
     use super::*;
 
-    /// A key made for these tests with `tauri signer generate` (used for nothing else), and what it signed.
-    pub(crate) const KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRENTRERjJGRjdBMzM3NEQKUldSTk42UDNMOTlVVGFaVkV0YkNpaWQ5WEhreStKNTBhRTBTWlZ1b21qUVlSS0E1dWtTbEttRFQK";
+    /// A key made for these tests (used for nothing else; its private half wasn't kept), and what it signed as `tauri
+    /// signer sign` signs (scripts/lib/minisign.mjs).
+    pub(crate) const KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE5MEMzNUIyNUUzNkI4RjgKUldUNHVEWmVzalVNR2YxKzVhdTlQQWhxcFlCb0dURWNLQ08wL1RyZmFoMWc0aDVvbnNZZ2xpdWYK";
     pub(crate) const EXE: &[u8] = b"MZ a test build of the instant search service";
-    /// `tauri signer sign --app-version 999.0.0 shadui-index.exe`
-    pub(crate) const SIGNED: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSTk42UDNMOTlVVGN6c1k4UFRqbHFyZ3FsWGUzTWxJeDZhQ3IzWW5jMlFyZGMxZGxacU1RNEcrOGRwU1VVc0FZTVl3RThrV1ZRUDNyNlpWM1ZqRkRHN0kxbkJLT1gvZGdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0MDgxNzgyCWZpbGU6c2hhZHVpLWluZGV4LmV4ZQl2ZXJzaW9uOjk5OS4wLjAKaEx6eXQyRW9sMjg1eFJNUmNZcWY0cTFieUZkbnRpeGpSSFpqcmxGMVRzZHVHL1lzRHVoSHRhZTlnelc1bE90WDR2QTdaS2R4YmFFbDZhUGFGbERNREE9PQo=";
+    /// `tauri signer sign --app-version 999.0.0 glint-index.exe`
+    pub(crate) const SIGNED: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUNHVEWmVzalVNR2ZUNm9mekNZbTI1MXJhcVR4aU1Dbyt5a3NkS0JmcUlFaFhZeFoxTzZIWmxFT0JhZ3JJMjU5MTJsaEdoM2h1RjdaUzQ0YWNvbmdYbjJ4OUlPaUt5a0FJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0MDgxNzgyCWZpbGU6Z2xpbnQtaW5kZXguZXhlCXZlcnNpb246OTk5LjAuMAo3YXU4cHdRc2F1blNQOER6MW41c0hSd0hCUmVhRW9NWDR2YXlXL1QwNGptdmJ0TjV3enJnWFBNcG5QS1pkT2FzU3ZQbUtyYXlseTdzQ2wxc2taV2RDdz09Cg==";
+    /// The same bytes signed under the former names, as a service under them takes them: `--app-version 999.0.0
+    /// shadui-index.exe`.
+    pub(crate) const FORMER_SIGNED: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUNHVEWmVzalVNR2ZUNm9mekNZbTI1MXJhcVR4aU1Dbyt5a3NkS0JmcUlFaFhZeFoxTzZIWmxFT0JhZ3JJMjU5MTJsaEdoM2h1RjdaUzQ0YWNvbmdYbjJ4OUlPaUt5a0FJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0MDgxNzgyCWZpbGU6c2hhZHVpLWluZGV4LmV4ZQl2ZXJzaW9uOjk5OS4wLjAKdG5wS3N4ZFBzaGg5cmw4aEgrYUsrSkdwbW8yUmpiczdEV3p1QjRURHRsb0VrL2p6S0oyK1JUR3VJcDZMakxuQjM5eHltWElpRnBSZlAyZmVyaE1OQWc9PQo=";
     /// The same bytes signed as a release installer is: `--app-version 999.0.0 Glint_0.99.0_x64-setup.exe`.
-    const INSTALLER: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSTk42UDNMOTlVVFkyL3IyQTVmNWE5SFp1UGlmQjFOUENUVmFoUEF2WGtlblZyTFVUMmxlN0l2cWRhSVZoTGkxVGlrWmI5Nno5TDQrTmljelB1dHMycDRBYVRlcmVwc0FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0MDgxNzgyCWZpbGU6R2xpbnRfMC45OS4wX3g2NC1zZXR1cC5leGUJdmVyc2lvbjo5OTkuMC4wCkx1Z2RSUVRRVU5mL2lGNXVQVDhSMW90Wmsxc3lQc0VKUStQOVNWdFJPTzU4N0hlSGRwajVKLzc3OSt0RTd1NWhhMTludmZRb2NSdmJwUlhoMkNyQURRPT0K";
+    const INSTALLER: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUNHVEWmVzalVNR2ZUNm9mekNZbTI1MXJhcVR4aU1Dbyt5a3NkS0JmcUlFaFhZeFoxTzZIWmxFT0JhZ3JJMjU5MTJsaEdoM2h1RjdaUzQ0YWNvbmdYbjJ4OUlPaUt5a0FJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0MDgxNzgyCWZpbGU6R2xpbnRfMC45OS4wX3g2NC1zZXR1cC5leGUJdmVyc2lvbjo5OTkuMC4wCldOK0paT0xweFQ3WVpwUFo1eG9PTFJicyt0SU9pZnBNYTVBMG9ZOFIyVVBNYUJYTUQ4NmUzMExqMVYrMmw5TytlN2dYWnNhUUFOUmhIMjVVa1hzbkRBPT0K";
     /// Signed without a version.
-    const UNVERSIONED: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSTk42UDNMOTlVVGZLcVZEZVhqd1J2S2Q3VmVDZ2NjUnFZZ0hZNUVSNTlWOHUrTGorcjd6bmRVa2dtOU1mQVpIMjVWTlFIdTVTRVBHc2VRWVFvSm9GWHlkY20yVnZZY1FrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0MDgxNzgzCWZpbGU6c2hhZHVpLWluZGV4LmV4ZQpna1llMEtZRFVvdEltVi9WL0tGcnVxblB2T250Z3lUd1pkL0hDVlRtL3dhYjlhNGpQT1oybVVTWlBnVXRNbTU5VWE3dmY1UVhOa2ZDQTNVTnlxQUdCdz09Cg==";
+    const UNVERSIONED: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUNHVEWmVzalVNR2ZUNm9mekNZbTI1MXJhcVR4aU1Dbyt5a3NkS0JmcUlFaFhZeFoxTzZIWmxFT0JhZ3JJMjU5MTJsaEdoM2h1RjdaUzQ0YWNvbmdYbjJ4OUlPaUt5a0FJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk0MDgxNzgyCWZpbGU6Z2xpbnQtaW5kZXguZXhlCmh3VjcvSlZleG1SS2lnczI2OWIrMXRvaExrcnNSUm5Fc1BUQS9haDBWUERNdkFnZkhNNE03L05pZUpZWm1EbTVOZXd0RnZCS1V2eHFmU1ZIaXVCRURRPT0K";
 
     #[test]
     fn takes_a_later_service_signed_with_the_key() {
         assert_eq!(
             check(EXE, SIGNED, KEY).unwrap(),
             Signed {
-                file: "shadui-index.exe".into(),
+                file: "glint-index.exe".into(),
                 version: Some("999.0.0".into())
             }
         );
         assert_eq!(verify(EXE, SIGNED, KEY, "0.9.0").unwrap(), "999.0.0");
         assert_eq!(verify(EXE, SIGNED, KEY, "998.99.99").unwrap(), "999.0.0");
+        // The same bytes signed for a service under the former names hold too, for the name that service takes.
+        assert_eq!(
+            check(EXE, FORMER_SIGNED, KEY).unwrap(),
+            Signed {
+                file: Names::FORMER.exe.into(),
+                version: Some("999.0.0".into())
+            }
+        );
     }
 
     #[test]
@@ -735,6 +811,8 @@ pub(crate) mod tests {
         assert!(matches!(refused(&changed, SIGNED, KEY), DoesNotHold(_)));
         assert!(matches!(refused(&EXE[1..], SIGNED, KEY), DoesNotHold(_)));
         assert!(matches!(refused(EXE, INSTALLER, KEY), OtherFile(file) if file == "Glint_0.99.0_x64-setup.exe"));
+        // What a service under the former names takes isn't this one's.
+        assert!(matches!(refused(EXE, FORMER_SIGNED, KEY), OtherFile(file) if file == "shadui-index.exe"));
         assert!(matches!(refused(EXE, UNVERSIONED, KEY), NoVersion));
         // Glint's own key didn't make these.
         assert!(matches!(refused(EXE, SIGNED, &update_key().unwrap()), DoesNotHold(_)));

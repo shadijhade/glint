@@ -234,7 +234,7 @@ pub enum BundledError {
     #[error(transparent)]
     OwnPath(io::Error),
     /// The service's executable isn't next to the app.
-    #[error("{}", crate::proc::missing(glint_index::SERVICE_EXE))]
+    #[error("{}", crate::proc::missing(glint_index::Names::CURRENT.exe))]
     Missing,
 }
 
@@ -247,14 +247,14 @@ pub enum BundledError {
 /// When this program's own path can't be read, or the service's executable isn't next to it.
 pub(crate) fn bundled() -> Result<PathBuf, BundledError> {
     let exe = std::env::current_exe().map_err(BundledError::OwnPath)?;
-    let service = exe.with_file_name(glint_index::SERVICE_EXE);
+    let service = exe.with_file_name(glint_index::Names::CURRENT.exe);
     if service.exists() {
         return Ok(service);
     }
     if cfg!(debug_assertions)
         && let Some(other) = ["..\\release", "..\\debug"]
             .iter()
-            .map(|rel| exe.with_file_name(rel).join(glint_index::SERVICE_EXE))
+            .map(|rel| exe.with_file_name(rel).join(glint_index::Names::CURRENT.exe))
             .find(|p| p.exists())
     {
         return Ok(other);
@@ -298,23 +298,25 @@ pub enum QuietUpdateError {
 }
 
 /// Updates a running service older than the app to the one that ships with it, without administrator
-/// approval: the service takes it only with its signature from the release (update.rs in the index
-/// crate). Err with why not when it can't that way (a service from before it could, a build without the
-/// signature, or the service refused it), leaving the UAC route.
+/// approval: the service takes it only with its signature from the release for the name it runs under
+/// (update.rs in the index crate), so one under the former names gets the signature for those, and moves
+/// to the current names as it updates. Err with why not when it can't that way (a service from before it
+/// could, a build without the signature, or the service refused it), leaving the UAC route.
 ///
 /// # Errors
 ///
 /// When the service can't be reached, isn't older than this app, has no signature or executable to send here, refuses
 /// the update, or doesn't come back as the new version within two minutes. The variant says which.
 fn update_quietly() -> Result<(), QuietUpdateError> {
-    use glint_index::{client, update};
+    use glint_index::client;
     let running = client::status().map_err(QuietUpdateError::Status)?.version;
     if !newer(glint_index::VERSION, &running) {
         return Err(QuietUpdateError::NotOlder { running });
     }
     let exe = bundled()?;
+    let names = client::answering().map_err(QuietUpdateError::Status)?;
     let signature =
-        std::fs::read_to_string(exe.with_file_name(update::SIGNATURE_FILE)).map_err(QuietUpdateError::NoSignature)?;
+        std::fs::read_to_string(exe.with_file_name(names.signature)).map_err(QuietUpdateError::NoSignature)?;
     let bytes = std::fs::read(&exe).map_err(QuietUpdateError::ReadExe)?;
     match client::update(&bytes, &signature).map_err(QuietUpdateError::Update)? {
         Some(version) => client::wait_for_version(&version, std::time::Duration::from_secs(120))
@@ -456,7 +458,7 @@ mod tests {
     #[test]
     fn the_update_errors_say_what_they_said_as_text() {
         let os = || io::Error::other("Access is denied.");
-        let missing = "shadui-index.exe is missing next to the app; reinstall the app";
+        let missing = "glint-index.exe is missing next to the app; reinstall the app";
         assert_eq!(BundledError::Missing.to_string(), missing);
         assert_eq!(BundledError::OwnPath(os()).to_string(), "Access is denied.");
         assert_eq!(DisableError::NoProgram(BundledError::Missing).to_string(), missing);
@@ -519,6 +521,6 @@ mod tests {
         use glint_model::i18n::{Language, speaking};
         let said = speaking(Language::Pseudo, || BundledError::Missing.to_string());
         assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
-        assert!(said.contains(glint_index::SERVICE_EXE), "{said}");
+        assert!(said.contains(glint_index::Names::CURRENT.exe), "{said}");
     }
 }

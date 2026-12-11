@@ -1,6 +1,7 @@
 //! The registry, and the values the service reads there.
 
 use super::{os_error, wide};
+use crate::Names;
 use std::ffi::OsString;
 use std::io;
 use std::os::windows::ffi::OsStringExt;
@@ -41,6 +42,15 @@ impl Key {
             options.write();
         }
         options.open(path).map(Key).map_err(os_error)
+    }
+
+    /// Opens `HKLM\{path}` to read, without creating it.
+    ///
+    /// # Errors
+    ///
+    /// `NotFound` when there is no such key, and any other error from Windows for opening it.
+    pub(crate) fn open(path: &str) -> io::Result<Key> {
+        LOCAL_MACHINE.open(path).map(Key).map_err(os_error)
     }
 
     /// Reads a value of one of the types in `types`.
@@ -161,22 +171,19 @@ impl Key {
     }
 }
 
-/// Where the service keeps its snapshots and log, in LocalSystem's local app data. Only SYSTEM and administrators
-/// can open it, because the snapshots list every file name on the drives.
+/// Where the service under `names` keeps its snapshots and log, in LocalSystem's local app data. Only SYSTEM and
+/// administrators can open it, because the snapshots list every file name on the drives.
 ///
 /// # Errors
 ///
 /// When LocalSystem's profile list can't be read.
-pub(crate) fn data_dir() -> io::Result<PathBuf> {
-    let profiles = Key::create(
-        r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\S-1-5-18",
-        false,
-    )?;
+pub(crate) fn data_dir(names: &Names) -> io::Result<PathBuf> {
+    let profiles = Key::open(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\S-1-5-18")?;
     Ok(profiles
         .path("ProfileImagePath")?
         .join("AppData")
         .join("Local")
-        .join("ShadUI Ripgrep")
+        .join(names.folder)
         .join("Index"))
 }
 
@@ -231,7 +238,7 @@ mod tests {
 
     #[test]
     fn writes_and_reads_registry_values() {
-        let dir = std::env::temp_dir().join(format!("shadui-index-registry-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("glint-index-registry-{}", std::process::id()));
         let key = app_hive(&dir);
         assert_eq!(key.string("Package").unwrap_err().kind(), io::ErrorKind::NotFound);
         assert!(!key.delete("Package").unwrap());
@@ -262,7 +269,7 @@ mod tests {
 
     #[test]
     fn a_path_keeps_every_unit_of_a_folder_named_with_an_unpaired_surrogate() {
-        let dir = std::env::temp_dir().join(format!("shadui-index-registry-path-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("glint-index-registry-path-{}", std::process::id()));
         let folder = dir.join(OsString::from_wide(&[0x0061, 0xD800, 0x0062]));
         std::fs::create_dir_all(&folder).unwrap();
         let key = app_hive(&dir);
@@ -275,13 +282,15 @@ mod tests {
 
     #[test]
     fn finds_the_system_profile() {
-        let dir = data_dir().unwrap();
-        assert!(
-            dir.to_string_lossy()
-                .to_lowercase()
-                .contains(r"system32\config\systemprofile"),
-            "{}",
-            dir.display()
-        );
+        for names in Names::ALL {
+            let dir = data_dir(names).unwrap();
+            let text = dir.to_string_lossy().to_lowercase();
+            assert!(text.contains(r"system32\config\systemprofile"), "{}", dir.display());
+            assert!(
+                dir.ends_with(Path::new(names.folder).join("Index")),
+                "{}",
+                dir.display()
+            );
+        }
     }
 }

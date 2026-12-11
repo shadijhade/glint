@@ -8,6 +8,7 @@ mod pool;
 mod search;
 mod watched;
 
+use crate::Names;
 use crate::proto::{
     self, DecodeError, FRAME_GROWTH, FRAME_HITS, FRAME_JSON, FRAME_USAGE, HistoryAnswer, HistoryRequest, Hit, HitOf,
     MAX_FRAME, Message, Request, Sizes, Status, UsageMap, UsageMapOf, UsageNodeOf, UsageRequest,
@@ -68,15 +69,40 @@ pub(crate) fn trusted(owner: &str) -> bool {
 ///
 /// # Errors
 ///
-/// `NotRunning` when neither the service's pipe nor its legacy one exists, `NoAccess` when this user may not open it,
-/// `Untrusted` when the system doesn't own it, and `Io` when it can't be opened or its owner read, or when it stays
-/// busy.
+/// As [`connect_naming`].
 pub(crate) fn connect() -> Result<Handle, Error> {
-    match connect_to(crate::PIPE_NAME, &trusted) {
-        // A service from before 0.6, which can then be offered its update.
-        Err(Error::NotRunning) => connect_to(crate::LEGACY_PIPE_NAME, &trusted),
-        other => other,
+    connect_naming().map(|(pipe, _)| pipe)
+}
+
+/// Opens the pipe of the service that runs, and says which names it goes by: the current names are tried first, then
+/// the former ones (a service from before it moved to them, which can then be offered the update that moves it).
+///
+/// # Errors
+///
+/// `NotRunning` when none of the pipes exists, and for the first that does: `NoAccess` when this user may not open
+/// it, `Untrusted` when the system doesn't own it, and `Io` when it can't be opened or its owner read, or when it stays
+/// busy.
+fn connect_naming() -> Result<(Handle, &'static Names), Error> {
+    for names in Names::ALL {
+        for pipe in names.pipes {
+            match connect_to(pipe, &trusted) {
+                Err(Error::NotRunning) => {}
+                other => return other.map(|handle| (handle, names)),
+            }
+        }
     }
+    Err(Error::NotRunning)
+}
+
+/// The names the running service goes by, which decide the signature it takes an update with ([`Names::signature`]).
+///
+/// # Errors
+///
+/// `NotRunning` when no service answers under either names, and for the first of their pipes that exists: `NoAccess`
+/// when this user may not open it, `Untrusted` when the system doesn't own it, and `Io` when it can't be opened or its
+/// owner read, or when it stays busy.
+pub fn answering() -> Result<&'static Names, Error> {
+    connect_naming().map(|(_, names)| names)
 }
 
 /// Opens the pipe `name`, if `trust` accepts the account that owns it.

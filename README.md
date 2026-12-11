@@ -468,7 +468,7 @@ Glint is Rust from end to end. [GPUI](https://www.gpui.rs/), the UI framework of
 -   **Live folders**: [notify](https://github.com/notify-rs/notify) watches the folders on screen (one per pane).
 -   **Tabs and panes**: every tab keeps its own state, and its name searches and pdu runs go in a lane of their own in Rust, so tabs and panes never stop each other's work.
 -   **Opening folders from Windows**: per-user shell verbs under `HKEY_CURRENT_USER\Software\Classes` (no administrator rights) run `Glint.exe "%V"`, and a later launch hands its folders to the window that's open (a named mutex decides which copy is first; the later one sends its folders to the first's hidden message window as `WM_COPYDATA` and ends). What Glint can't open goes back to File Explorer before any window shows. See [docs/explorer-integration.md](docs/explorer-integration.md).
--   **Instant search**: a Windows service in Rust ([`crates/glint-index`](crates/glint-index), built as `shadui-index.exe`) that reads each NTFS volume's Master File Table in one sequential pass and follows its USN journal. See [docs/instant-search.md](docs/instant-search.md).
+-   **Instant search**: a Windows service in Rust ([`crates/glint-index`](crates/glint-index), built as `glint-index.exe`) that reads each NTFS volume's Master File Table in one sequential pass and follows its USN journal. See [docs/instant-search.md](docs/instant-search.md).
 -   **Time Machine**: the folder's shadow copies (as Previous versions finds them) and the drive's change journal, merged into one timeline and compared with the folder as it is now. A file a restore would replace goes to the Recycle Bin first.
 
 </details>

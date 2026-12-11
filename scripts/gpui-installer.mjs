@@ -9,7 +9,7 @@
 // crates/glint/installer/README.md).
 //
 // Usage: node scripts/gpui-installer.mjs [--dry-run] [--exe <Glint.exe>] [--no-build] [--out <file>]
-//                                        [--service <shadui-index.exe> | --no-service] [--service-sig <file>]
+//                                        [--service <glint-index.exe> | --no-service] [--service-sig <file>]
 //                                        [--service-signed]
 //
 //   --dry-run     checks that everything the installer packs is there (and where makensis is), prints what it
@@ -18,12 +18,13 @@
 //                 release build). The installer gets the workspace version either way.
 //   --no-build    packs target/<profile>/Glint.exe as it is, without running cargo.
 //   --out <path>  where to write the setup (default <target>/release/bundle/Glint-setup.exe).
-//   --service     the instant search service to carry (default: shadui-index.exe in <target>/release, which
+//   --service     the instant search service to carry (default: glint-index.exe in <target>/release, which
 //                 `cargo build --release -p glint-index` writes); --no-service leaves it out. --service-sig is its update
 //                 signature (default: the .sig next to it, then <target>/service-signature/); without one an
-//                 installed service updates only with administrator approval. --service-signed says the service
-//                 was code-signed already, before its update signature was made (scripts/release.mjs does that),
-//                 so it is packed as it is and its signature kept.
+//                 installed service updates only with administrator approval. The signature under the service's
+//                 former names, shadui-index.exe.sig, is taken from beside it (scripts/sign-service.mjs makes both).
+//                 --service-signed says the service was code-signed already, before its update signatures were made
+//                 (scripts/release.mjs does that), so it is packed as it is and its signatures kept.
 //
 // Environment: CARGO_TARGET_DIR (default <repo>/target/ui), MAKENSIS (a makensis.exe to use).
 //
@@ -38,7 +39,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
-import { delimiter, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { checkSignatures } from "./lib/codesign.mjs";
 import { root, workspaceVersion } from "./lib/project.mjs";
 import { windows10Report } from "./lib/windows-imports.mjs";
@@ -132,20 +133,24 @@ for (const file of files) {
 // page's Instant search row and Settings can't turn the index on.
 let service;
 let serviceSig;
+let formerSig;
 if (!flag("--no-service")) {
     const given = option("--service");
-    service = [given && resolve(given), join(releaseDir, "shadui-index.exe")]
+    service = [given && resolve(given), join(releaseDir, "glint-index.exe")]
         .find((p) => p && existsSync(p));
     if (given && !service) problem(`--service ${given} doesn't exist.`);
     if (service) {
         const givenSig = option("--service-sig");
-        serviceSig = [givenSig && resolve(givenSig), `${service}.sig`, join(targetDir, "service-signature", "shadui-index.exe.sig")]
+        serviceSig = [givenSig && resolve(givenSig), `${service}.sig`, join(targetDir, "service-signature", "glint-index.exe.sig")]
             .find((p) => p && existsSync(p));
         if (givenSig && !serviceSig) problem(`--service-sig ${givenSig} doesn't exist.`);
         if (serviceSig && statSync(serviceSig).size < 64) serviceSig = undefined; // release.mjs's placeholder text, not a signature
-        if (!serviceSig) note("No update signature for shadui-index.exe: an installed service will update only with administrator approval.");
+        if (!serviceSig) note("No update signature for glint-index.exe: an installed service will update only with administrator approval.");
+        // A service installed under the former names takes its update with this one, and moves to the current names.
+        formerSig = serviceSig && [join(dirname(serviceSig), "shadui-index.exe.sig")].find((p) => existsSync(p) && statSync(p).size >= 64);
+        if (serviceSig && !formerSig) note("No update signature for shadui-index.exe beside glint-index.exe's: a service installed under the former names will update only with administrator approval.");
     } else {
-        note("No shadui-index.exe found (build it, or pass --service): this installer leaves out the instant search service, so turning instant search on from it fails with \"missing next to the app\".");
+        note("No glint-index.exe found (build it, or pass --service): this installer leaves out the instant search service, so turning instant search on from it fails with \"missing next to the app\".");
     }
 }
 
@@ -159,6 +164,7 @@ const nsisArgs = (setup) => [
     `/DVERSIONWITHBUILD=${version}.0`,
     ...(service ? ["/DHAVE_SERVICE"] : []),
     ...(service && serviceSig && (!signCommand || flag("--service-signed")) ? ["/DHAVE_SERVICE_SIG"] : []),
+    ...(service && formerSig && (!signCommand || flag("--service-signed")) ? ["/DHAVE_SERVICE_FORMER_SIG"] : []),
     ...(signCommand ? [`/DUNINSTALLERSIGNCOMMAND=${signCommand}`] : []),
     script,
 ];
@@ -169,7 +175,7 @@ console.log(`  makensis : ${makensis ?? "NOT FOUND"}`);
 console.log(`  target   : ${targetDir}`);
 console.log(`  packs    :`);
 for (const file of files) console.log(`    ${file.name.padEnd(26)} ${existsSync(file.from) ? file.from : file.built ? "(built by cargo)" : "MISSING"}`);
-console.log(`    ${"shadui-index.exe".padEnd(26)} ${service ?? "(left out)"}${service && serviceSig ? ` + signature ${serviceSig}` : ""}`);
+console.log(`    ${"glint-index.exe".padEnd(26)} ${service ?? "(left out)"}${service && serviceSig ? ` + signature ${serviceSig}` : ""}${formerSig ? ` + ${formerSig}` : ""}`);
 console.log(`  art      : ${art.length} bitmaps in crates/glint/installer/art`);
 console.log(`  signing  : ${signCommand ? `GLINT_SIGN_COMMAND (${signCommand})` : "none (set GLINT_SIGN_COMMAND; the release pipeline signs with the maintainer's keys)"}`);
 console.log(`  output   : ${out}`);
@@ -212,12 +218,13 @@ for (const file of files) {
     if (file.name.endsWith(".exe")) sign(join(stage, file.name));
 }
 if (service) {
-    copyFileSync(service, join(stage, "shadui-index.exe"));
+    copyFileSync(service, join(stage, "glint-index.exe"));
     if (signCommand && !flag("--service-signed")) {
-        sign(join(stage, "shadui-index.exe"));
-        if (serviceSig) note("The service was code-signed after its update signature was made, so the signature is left out (docs/releasing.md).");
+        sign(join(stage, "glint-index.exe"));
+        if (serviceSig) note("The service was code-signed after its update signatures were made, so the signatures are left out (docs/releasing.md).");
     } else if (serviceSig) {
-        copyFileSync(serviceSig, join(stage, "shadui-index.exe.sig"));
+        copyFileSync(serviceSig, join(stage, "glint-index.exe.sig"));
+        if (formerSig) copyFileSync(formerSig, join(stage, "shadui-index.exe.sig"));
     }
 }
 

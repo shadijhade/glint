@@ -19,7 +19,9 @@
 ;   STAGE      the folder holding Glint.exe, rg.exe, fd.exe and the notices, as they install
 ;   OUTFILE    the setup program to write
 ;   VERSION    "0.10.0";  VERSIONWITHBUILD  "0.10.0.0"
-;   HAVE_SERVICE / HAVE_SERVICE_SIG   set when STAGE has shadui-index.exe (and its update signature)
+;   HAVE_SERVICE / HAVE_SERVICE_SIG   set when STAGE has glint-index.exe (and its update signature)
+;   HAVE_SERVICE_FORMER_SIG   set when STAGE has shadui-index.exe.sig, the update signature for a service still under
+;              its former names (crates/glint-index/src/names.rs)
 ;   UNINSTALLERSIGNCOMMAND   optional: a command with %1 for the uninstaller's path (code signing)
 Unicode true
 ManifestDPIAware true
@@ -466,12 +468,19 @@ Section Install
   File /a "${STAGE}\THIRD_PARTY_LICENSES.md"
   File /a "${STAGE}\THIRD_PARTY_CRATES.md"
 
-  ; The instant search service (turned on from the Extra tools page or Settings), and the signature that
-  ; lets an installed one update itself without administrator approval (crates/glint-index/src/update.rs)
+  ; The instant search service (turned on from the Extra tools page or Settings), and the signatures that
+  ; let an installed one update itself without administrator approval (crates/glint-index/src/update.rs): one
+  ; for a service under the current names, one for a service under the former names, which moves to the current
+  ; ones as it updates. The service's copy from before, under its former name, goes.
+  Delete "$INSTDIR\shadui-index.exe"
+  Delete "$INSTDIR\shadui-index.exe.sig"
   !ifdef HAVE_SERVICE
-    File /a "${STAGE}\shadui-index.exe"
+    File /a "${STAGE}\glint-index.exe"
   !endif
   !ifdef HAVE_SERVICE_SIG
+    File /a "${STAGE}\glint-index.exe.sig"
+  !endif
+  !ifdef HAVE_SERVICE_FORMER_SIG
     File /a "${STAGE}\shadui-index.exe.sig"
   !endif
 
@@ -585,8 +594,10 @@ Section Uninstall
   ; pdu.exe: a Glint from before pdu's engine was built in (0.12 and earlier) left it here
   Delete "$INSTDIR\pdu.exe"
 
-  ; Delete the instant search service's copy and its signature (the service Windows runs is
-  ; uninstalled in NSIS_HOOK_PREUNINSTALL; this is the copy beside the app)
+  ; Delete the instant search service's copy and its signatures (the service Windows runs is
+  ; uninstalled in NSIS_HOOK_PREUNINSTALL; this is the copy beside the app), and the copy under its former name
+  Delete "$INSTDIR\glint-index.exe"
+  Delete "$INSTDIR\glint-index.exe.sig"
   Delete "$INSTDIR\shadui-index.exe"
   Delete "$INSTDIR\shadui-index.exe.sig"
 

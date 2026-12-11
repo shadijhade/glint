@@ -16,7 +16,7 @@ The setup is written to `<target>/release/bundle/Glint-setup.exe` (`target/ui/re
 `CARGO_TARGET_DIR=target/ui`, which is the default here). The script needs `makensis.exe` (NSIS 3): it looks
 at `MAKENSIS`, the `PATH`, `%LOCALAPPDATA%\tauri\NSIS` (where Tauri's bundler keeps one) and
 `Program Files\NSIS`. Options are listed at the top of the script: `--exe <Glint.exe>` packs a Glint.exe you
-already have (a debug build, say) instead of building one; `--service <shadui-index.exe>` and
+already have (a debug build, say) instead of building one; `--service <glint-index.exe>` and
 `--service-sig <file>` say which instant search service to carry; `--out <file>` moves the output.
 
 Running the script never installs, runs or signs anything. The setup is not run by it either.
@@ -30,7 +30,7 @@ Per user, with no administrator rights, into `%LOCALAPPDATA%\Glint` (or the fold
 | `Glint.exe` | `cargo build --release -p glint` |
 | `rg.exe`, `fd.exe` | next to the built `Glint.exe` (`crates/glint/build.rs` puts them there from `crates/glint/binaries`), else `crates/glint/binaries` |
 | `LICENSE.txt`, `THIRD_PARTY_LICENSES.md`, `THIRD_PARTY_CRATES.md` | the repository root |
-| `shadui-index.exe`, `shadui-index.exe.sig` | the instant search service (`cargo build --release -p glint-index`) and its update signature, **when found** |
+| `glint-index.exe`, `glint-index.exe.sig`, `shadui-index.exe.sig` | the instant search service (`cargo build --release -p glint-index`) and its update signatures, for a service under its current names and for one still under its former names, **when found** |
 | `uninstall.exe` | made by the installer |
 
 Pages, as before: Welcome, the reinstall question (only when Glint is installed), the folder, the Extra tools
@@ -96,9 +96,9 @@ The script never signs. Set `GLINT_SIGN_COMMAND` to a command line with `%1` for
 `signtool sign /fd SHA256 /a "%1"`, or the release pipeline's Artifact Signing command): the script then runs
 it on `Glint.exe`, `rg.exe`, `fd.exe` and the service before packing, on the uninstaller
 (`!uninstfinalize`) and on the finished setup. The updater's signature (`Glint-setup.exe.sig`, `latest.json`)
-and the service's (`shadui-index.exe.sig`) are made by the release pipeline with the maintainer's key
-(`scripts/release.mjs`, `scripts/sign-service.mjs`); signing the service after its signature was made
-invalidates that signature, so the script then leaves it out.
+and the service's (`glint-index.exe.sig`, `shadui-index.exe.sig`) are made by the release pipeline with the
+maintainer's key (`scripts/release.mjs`, `scripts/sign-service.mjs`); signing the service after its signatures
+were made invalidates them, so the script then leaves them out.
 
 ## What the release pipeline does around it
 

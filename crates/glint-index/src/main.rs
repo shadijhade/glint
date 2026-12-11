@@ -9,7 +9,7 @@ fn main() {
     std::process::exit(glint_index::cli::main());
     #[cfg(not(windows))]
     {
-        eprintln!("shadui-index reads NTFS drives, so it runs on Windows only.");
+        eprintln!("glint-index reads NTFS drives, so it runs on Windows only.");
         std::process::exit(1);
     }
 }

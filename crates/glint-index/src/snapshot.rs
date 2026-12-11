@@ -617,7 +617,7 @@ mod tests {
 
     /// An empty folder for one test's snapshot.
     fn scratch_dir(test: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("shadui-index-snapshot-{}-{test}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("glint-index-snapshot-{}-{test}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         dir
     }

@@ -2,7 +2,7 @@
 ; (look.nsh) and the Extra tools page (tools.nsh). Ported from src-tauri/installer/hooks.nsh; the WebView2
 ; retry macro is gone, as the GPUI Glint.exe has no WebView.
 ;
-; Instant search is a Windows service (shadui-index.exe, copied to Program Files when turned on).
+; Instant search is a Windows service (glint-index.exe, copied to Program Files when turned on).
 ; It is off unless the user turns it on: on the Extra tools page, in the app's settings, or with
 ; /INSTANTSEARCH (for silent installs). Either way Windows asks for administrator approval.
 !include "${__FILEDIR__}\look.nsh"
@@ -198,11 +198,17 @@ Var OldDesktopShortcut
     ; The live portals of 0.15 to 0.18 and the remotes shown in File Explorer (retired.rs): no program would be left to fill
     ; their placeholders in.
     ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" portals remove'
-    nsExec::ExecToStack 'sc.exe query ShadUIRipgrepIndex'
+    ; The service, under its current names or its former ones: its uninstall removes either.
+    nsExec::ExecToStack 'sc.exe query GlintIndex'
     Pop $0
     Pop $1
+    ${If} $0 != 0
+      nsExec::ExecToStack 'sc.exe query ShadUIRipgrepIndex'
+      Pop $0
+      Pop $1
+    ${EndIf}
     ${If} $0 == 0
-      ExecShellWait "runas" "$INSTDIR\shadui-index.exe" "uninstall" SW_HIDE
+      ExecShellWait "runas" "$INSTDIR\glint-index.exe" "uninstall" SW_HIDE
     ${EndIf}
     ; The name Windows shows on Glint's own notifications (the app writes it when it first shows one).
     DeleteRegKey HKCU "Software\Classes\AppUserModelId\${BUNDLEID}"

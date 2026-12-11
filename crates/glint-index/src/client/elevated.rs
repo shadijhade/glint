@@ -1,16 +1,15 @@
 //! Detects whether the service is installed and turns it on or off by running its executable elevated.
 
 use crate::install::StepError;
-use crate::win;
-use crate::{access, store};
+use crate::{Names, access, store, win};
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::Path;
 
-/// Whether the service is registered with Windows (running or not).
+/// Whether the service is registered with Windows (running or not), under the current names or the former ones.
 #[must_use]
 pub fn installed() -> bool {
-    win::service_exists(crate::SERVICE_NAME)
+    Names::ALL.into_iter().any(|names| win::service_exists(names.service))
 }
 
 /// Why the service's executable couldn't be run elevated, or what failed once it ran.

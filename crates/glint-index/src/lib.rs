@@ -21,6 +21,7 @@ pub mod fuzzing;
 pub mod growth;
 pub mod history;
 mod le;
+mod names;
 mod num;
 pub mod proto;
 pub mod query;
@@ -33,6 +34,8 @@ pub mod update;
 pub mod usn;
 pub mod wtf8;
 
+pub use names::Names;
+
 #[cfg(windows)]
 pub mod access;
 #[cfg(windows)]
@@ -43,6 +46,8 @@ pub mod client;
 mod engine;
 #[cfg(windows)]
 pub mod far;
+#[cfg(windows)]
+mod former;
 #[cfg(windows)]
 mod install;
 #[cfg(windows)]
@@ -67,7 +72,7 @@ pub fn windows_version() -> String {
 #[must_use]
 #[cfg(windows)]
 pub fn log_path() -> Option<std::path::PathBuf> {
-    win::data_dir().ok().map(|dir| dir.join("service.log"))
+    win::data_dir(&Names::CURRENT).ok().map(|dir| dir.join("service.log"))
 }
 
 /// Removes a file or folder that a test made, with everything in it, if it is there. A test calls this before it
@@ -82,20 +87,10 @@ pub(crate) fn remove_test_files(path: &std::path::Path) {
     };
 }
 
-/// The Windows service's name (as `sc query` shows it). It keeps the name it was first installed under, the one
-/// older apps and uninstallers find the service by.
-pub const SERVICE_NAME: &str = "ShadUIRipgrepIndex";
-/// What Services and Task Manager call it.
+/// What Services and Task Manager call the service, under either generation's names. Windows keeps display names
+/// unique, so an older app can't install its service beside this one, and a move to the current names frees it first
+/// (former.rs).
 pub const SERVICE_DISPLAY_NAME: &str = "Glint instant search";
-/// The executable, bundled next to the app and copied to Program Files when installed. It keeps the name it shipped
-/// with: an installed service takes an update only to a file of this name ([`update`]).
-pub const SERVICE_EXE: &str = "shadui-index.exe";
-/// The pipe the service answers on. It is under the prefix where only administrators and SYSTEM can create a
-/// pipe, so nothing else can take the name first. The version changes with incompatible protocol changes.
-pub const PIPE_NAME: &str = r"\\.\pipe\ProtectedPrefix\Administrators\shadui-ripgrep-index-v1";
-/// Where services before 0.6 answer (and this one, on a Windows without the protected prefix): the
-/// app still reaches a service there, to offer its update.
-pub const LEGACY_PIPE_NAME: &str = r"\\.\pipe\shadui-ripgrep-index-v1";
 /// Reported in the status, so the app can offer to update an older service.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// What every Glint error that means the work was stopped, or Windows' approval prompt declined, says. It is defined

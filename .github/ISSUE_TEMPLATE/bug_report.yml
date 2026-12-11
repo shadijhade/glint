@@ -50,4 +50,4 @@ body:
     id: details
     attributes:
       label: Screenshots, logs or anything else
-      description: For instant search problems, the output of `shadui-index status` helps a lot.
+      description: For instant search problems, the output of `glint-index status` helps a lot.

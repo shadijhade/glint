@@ -38,7 +38,7 @@ fn served(tag: &str) -> (String, crate::pipe::Server) {
             ..Default::default()
         },
     );
-    let name = format!(r"\\.\pipe\shadui-index-test-client-{tag}-{}", std::process::id());
+    let name = format!(r"\\.\pipe\glint-index-test-client-{tag}-{}", std::process::id());
     let me = win::current_user_sid().unwrap();
     let dacl = format!("{}(A;;GA;;;{me})", crate::pipe::sddl(&[]));
     let engine = crate::engine::Engine::with_tree('T', tree);
@@ -65,13 +65,13 @@ fn marks_in_over_a_real_pipe_answers_or_says_why_never_unexpected() {
 
 #[test]
 fn marks_against_a_pipe_nobody_serves_is_the_error_connecting_gives() {
-    let name = format!(r"\\.\pipe\shadui-index-test-client-nobody-{}", std::process::id());
+    let name = format!(r"\\.\pipe\glint-index-test-client-nobody-{}", std::process::id());
     assert!(matches!(connect_to(&name, &|_: &str| true), Err(Error::NotRunning)));
 }
 
 /// A connection to a pipe the test serves by hand: the app's end, and the service's.
 fn by_hand(tag: &str) -> (Handle, Handle) {
-    let name = format!(r"\\.\pipe\shadui-index-test-client-{tag}-{}", std::process::id());
+    let name = format!(r"\\.\pipe\glint-index-test-client-{tag}-{}", std::process::id());
     let service = win::TestPipe::create(&name).unwrap();
     let app = connect_to(&name, &|_: &str| true).unwrap();
     (app, service.accept().unwrap())

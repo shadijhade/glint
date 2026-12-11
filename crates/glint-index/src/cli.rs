@@ -1,4 +1,4 @@
-//! `shadui-index`: the service itself, its installer, and tools to query and measure it.
+//! `glint-index`: the service itself, its installer, and tools to query and measure it.
 
 use crate::client::{self, Event};
 use crate::engine::{self, Stop};
@@ -6,7 +6,7 @@ use crate::proto::{SearchAnswer, SearchMatching, SearchRequest, UsageRequest};
 use crate::query::{Excludes, NameMatcher};
 use crate::tree::{ROOT, Rec, Search, Tree};
 use crate::volume::Volume;
-use crate::{access, install, proto, service, snapshot, update, win};
+use crate::{Names, access, install, proto, service, snapshot, update, win};
 use glint_query::Filters;
 use std::ffi::{OsStr, OsString};
 use std::fmt::Write as _;
@@ -15,13 +15,14 @@ use std::sync::Arc;
 use std::time::Instant;
 
 const USAGE: &str = "\
-shadui-index: instant file name search and folder sizes for Glint
+glint-index: instant file name search and folder sizes for Glint
 
   service                     run as the Windows service (started by Windows)
   install [--allow-sid SID] [--package FAMILY]
-                              install and start the service (administrator); FAMILY: the
-                              Microsoft Store package it goes with
-  uninstall                   stop and remove it, with its snapshots (administrator)
+                              install and start the service (administrator), moving one under its
+                              former names over; FAMILY: the Microsoft Store package it goes with
+  uninstall                   stop and remove it, with its snapshots, under either names
+                              (administrator)
   grant SID PATH              give a user read access to a folder and what's in it, as File
                               Explorer's Continue button does (Glint's Get access)
   run [--volume C:]...        run in this console instead of as a service (administrator)
@@ -35,12 +36,16 @@ shadui-index: instant file name search and folder sizes for Glint
   history [QUERY] [--days N] [--max N]
                               what was renamed, moved and deleted, newest first (30 days, 100)
   bench [C:]...               read drives directly and time indexing and queries (administrator)
-  verify-update FILE [SIG]    whether FILE is this version of the service, signed with the update
-                              key (SIG: FILE.sig), as the installed service checks an update
+  verify-update FILE [SIG] [--as NAME]
+                              whether FILE is this version of the service, signed with the update
+                              key (SIG: FILE.sig) for NAME (glint-index.exe, or shadui-index.exe
+                              for a service under the former names), as such a service checks an
+                              update
   update FILE [SIG]           hand the running service a later build of itself, as the app does
                               after it updates (SIG: FILE.sig); waits for it to come back
   finish-update PID           run by the service from its new executable as it updates itself:
-                              starts the service again once process PID has stopped
+                              starts the service again once process PID has stopped (from
+                              shadui-index.exe: moves it to the current names)
 ";
 
 fn values(args: &[String], flag: &str) -> Vec<String> {
@@ -93,7 +98,7 @@ pub fn main() -> i32 {
             values(rest, "--package").first().map(String::as_str),
         ) {
             Ok(()) => {
-                println!("Installed and started {}.", crate::SERVICE_NAME);
+                println!("Installed and started {}.", Names::CURRENT.service);
                 0
             }
             Err(failure) => {
@@ -103,7 +108,7 @@ pub fn main() -> i32 {
         },
         Some("uninstall") => match install::uninstall() {
             Ok(()) => {
-                println!("Removed {}.", crate::SERVICE_NAME);
+                println!("Removed {}.", Names::CURRENT.service);
                 0
             }
             Err(failure) => {
@@ -218,10 +223,35 @@ fn read_signed(args: &[OsString]) -> Result<(Vec<u8>, String), Unreadable> {
     Ok((exe, signature))
 }
 
+/// The arguments without `--as NAME`, and NAME (by default the service's current executable name).
+fn signed_as(args: &[OsString]) -> (Vec<OsString>, Option<OsString>) {
+    let (mut rest, mut name) = (Vec::new(), Some(OsString::from(Names::CURRENT.exe)));
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        if arg == "--as" {
+            name = args.next().cloned();
+        } else {
+            rest.push(arg.clone());
+        }
+    }
+    (rest, name)
+}
+
 /// For a release (scripts/sign-service.mjs): FILE must be this very version of the service, signed with
-/// the update key this build trusts, as an installed service would check it before taking it.
+/// the update key this build trusts for NAME (`--as`, by default its current name), as a service under that name
+/// checks it before taking it.
 fn verify_update(args: &[OsString]) -> i32 {
-    let (exe, signature) = match read_signed(args) {
+    let (args, name) = signed_as(args);
+    let Some(names) = Names::ALL
+        .into_iter()
+        .find(|names| name.as_deref() == Some(OsStr::new(names.exe)))
+    else {
+        return fail(&format!("--as takes {} or {}", Names::CURRENT.exe, Names::FORMER.exe));
+    };
+    if args.is_empty() {
+        return fail("verify-update takes the file to check");
+    }
+    let (exe, signature) = match read_signed(&args) {
         Ok(read) => read,
         Err(unreadable) => return fail(&unreadable.to_string()),
     };
@@ -229,9 +259,14 @@ fn verify_update(args: &[OsString]) -> i32 {
         return fail("This build has no update key (update-pubkey.txt)");
     };
     match update::check(&exe, &signature, &key) {
-        Ok(signed) if signed.file == crate::SERVICE_EXE && signed.version.as_deref() == Some(crate::VERSION) => {
+        Ok(signed) if signed.file == names.exe && signed.version.as_deref() == Some(crate::VERSION) => {
+            let taker = if *names == Names::CURRENT {
+                "an older installed service takes it as its update"
+            } else {
+                "a service under the former names takes it as its update, and moves to the current ones"
+            };
             println!(
-                "{} {} is signed with the update key: an older installed service takes it as its update.",
+                "{} {} is signed with the update key: {taker}.",
                 signed.file,
                 crate::VERSION
             );
@@ -241,7 +276,7 @@ fn verify_update(args: &[OsString]) -> i32 {
             "It's signed for \"{}\", version {}, not {} {}",
             signed.file,
             signed.version.as_deref().unwrap_or("(none)"),
-            crate::SERVICE_EXE,
+            names.exe,
             crate::VERSION
         )),
         Err(e) => fail(&format!("Not signed with the update key: {e}")),
@@ -301,7 +336,7 @@ fn run(args: &[String]) -> i32 {
         eprintln!("Ctrl+C would end the service without saving its snapshots: {e}");
     }
     match service::run(&stop, &service::Allowed::users(allowed), only, true, false, || {
-        eprintln!("Listening on {}; Ctrl+C stops.", crate::PIPE_NAME);
+        eprintln!("Listening on {}; Ctrl+C stops.", Names::CURRENT.pipes[0]);
     }) {
         Ok(()) => 0,
         Err(e) => {
@@ -615,7 +650,7 @@ fn bench_drive(letter: char, excludes: &Excludes) {
 
 /// Times saving the snapshot of a scanned drive and loading it back.
 fn bench_snapshot(letter: char, volume: &Volume, tree: &Tree) {
-    let path = std::env::temp_dir().join(format!("shadui-index-bench-{letter}.idx"));
+    let path = std::env::temp_dir().join(format!("glint-index-bench-{letter}.idx"));
     let started = Instant::now();
     let meta = snapshot::Meta {
         volume_serial: volume.serial,
@@ -717,6 +752,22 @@ mod tests {
     use std::os::windows::ffi::OsStringExt;
 
     #[test]
+    fn verify_update_checks_the_current_name_unless_told_another() {
+        let args = |list: &[&str]| list.iter().map(OsString::from).collect::<Vec<_>>();
+        assert_eq!(
+            signed_as(&args(&["a.exe", "a.sig"])),
+            (args(&["a.exe", "a.sig"]), Some(OsString::from(Names::CURRENT.exe)))
+        );
+        assert_eq!(
+            signed_as(&args(&["a.exe", "--as", "shadui-index.exe", "a.sig"])),
+            (args(&["a.exe", "a.sig"]), Some(OsString::from("shadui-index.exe")))
+        );
+        // `--as` with nothing after it names nothing, which verify-update refuses.
+        assert_eq!(signed_as(&args(&["a.exe", "--as"])), (args(&["a.exe"]), None));
+        assert_eq!(verify_update(&args(&["a.exe", "--as", "other.exe"])), 1);
+    }
+
+    #[test]
     fn days_before_now_does_not_overflow() {
         let now = 1_700_000_000_000;
         assert_eq!(days_before(now, 30), Some(now - 30 * 86_400_000));
@@ -759,7 +810,7 @@ mod tests {
 
     #[test]
     fn the_update_commands_read_files_whose_names_are_not_valid_unicode() {
-        let dir = std::env::temp_dir().join(format!("shadui-index-cli-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("glint-index-cli-{}", std::process::id()));
         crate::remove_test_files(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         // "a\u{D800}.exe", with an unpaired surrogate.

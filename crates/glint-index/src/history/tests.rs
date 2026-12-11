@@ -438,7 +438,7 @@ fn finds_keeps_and_saves() {
         (vec!["setup.exe".to_string()], false)
     );
 
-    let dir = std::env::temp_dir().join(format!("shadui-index-history-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("glint-index-history-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let file = dir.join("C.hist");
     write_encoded(&file, &encode(&history, SAVED_WITH)).unwrap();

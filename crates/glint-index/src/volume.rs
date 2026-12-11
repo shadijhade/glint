@@ -772,7 +772,7 @@ mod tests {
     /// Writes `disk` to a file, opens it with the flags a drive is opened with, and passes it to `work` as a volume
     /// with 1 KB clusters and records.
     fn with_volume<T>(tag: &str, disk: &[u8], mft_lcn: u64, work: impl FnOnce(&Volume) -> T) -> T {
-        let path = std::env::temp_dir().join(format!("shadui-index-volume-{tag}-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("glint-index-volume-{tag}-{}", std::process::id()));
         std::fs::write(&path, disk).unwrap();
         let volume = Volume {
             handle: SyncHandle::open(&path, GENERIC_READ.0, FILE_FLAG_NO_BUFFERING.0).unwrap(),
@@ -798,7 +798,7 @@ mod tests {
     /// are refused, and the engine then reads the drive again.
     #[test]
     fn a_refs_volume_reads_back_only_the_ids_saved_with_its_snapshot() {
-        let path = std::env::temp_dir().join(format!("shadui-index-volume-refs-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("glint-index-volume-refs-{}", std::process::id()));
         std::fs::write(&path, [0u8; 4096]).unwrap();
         let volume = Volume {
             handle: SyncHandle::open(&path, GENERIC_READ.0, FILE_FLAG_NO_BUFFERING.0).unwrap(),

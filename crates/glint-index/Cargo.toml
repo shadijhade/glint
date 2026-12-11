@@ -13,12 +13,6 @@ workspace = true
 [lib]
 name = "glint_index"
 
-# The program keeps the name it shipped with: an installed service takes an update only to a file of this name
-# (src/update.rs), and installers and older apps run it by this name.
-[[bin]]
-name = "shadui-index"
-path = "src/main.rs"
-
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true

@@ -69,7 +69,7 @@ The update code starts one more thread, without a name.
 
 ## The index service
 
-`shadui-index` is a process of its own. A listener and a pool of `pipe-worker` threads serve its pipe. Each volume it indexes has two threads, `index C:` and `journal-watch-C`. One unnamed thread notices when the Microsoft Store package that installed the service is gone, and scans fan out on scoped threads.
+`glint-index` is a process of its own. A listener and a pool of `pipe-worker` threads serve its pipe. Each volume it indexes has two threads, `index C:` and `journal-watch-C`. One unnamed thread notices when the Microsoft Store package that installed the service is gone, and scans fan out on scoped threads.
 
 ## Finding them
 

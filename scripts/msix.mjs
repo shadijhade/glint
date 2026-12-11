@@ -89,7 +89,7 @@ const layout = join(out, tryIt ? "msix-try" : identity === TEST ? "msix-test" : 
 rmSync(layout, { recursive: true, force: true });
 mkdirSync(join(layout, "Assets"), { recursive: true });
 const built = from ?? join(targetDir(), "release");
-for (const exe of ["Glint.exe", "shadui-index.exe", "rg.exe", "fd.exe"]) {
+for (const exe of ["Glint.exe", "glint-index.exe", "rg.exe", "fd.exe"]) {
     // rg and fd are beside the build (crates/glint/build.rs copies them), else the official ones.
     const tool = exe.replace(/\.exe$/, "");
     const source = [join(built, exe), join(root, "crates", "glint", "binaries", `${tool}-x86_64-pc-windows-msvc.exe`)].find(existsSync);
@@ -98,21 +98,22 @@ for (const exe of ["Glint.exe", "shadui-index.exe", "rg.exe", "fd.exe"]) {
 }
 // Windows 10 has to be able to start what's packed: Windows refuses a program whose DLLs or functions it lacks
 // before any of its code runs (scripts/lib/windows-imports.mjs, issue #6).
-const imports = windows10Report(["Glint.exe", "shadui-index.exe", "rg.exe", "fd.exe"].map((exe) => join(layout, exe)));
+const imports = windows10Report(["Glint.exe", "glint-index.exe", "rg.exe", "fd.exe"].map((exe) => join(layout, exe)));
 for (const warning of imports.warnings) console.log(`! ${warning}`);
 if (imports.problems.length) fail(`Windows 10 might not start what the package carries:\n${imports.problems.map((p) => `  - ${p}`).join("\n")}`);
 for (const [file, to] of [["LICENSE", "LICENSE.txt"], ["THIRD_PARTY_LICENSES.md", "THIRD_PARTY_LICENSES.md"], ["THIRD_PARTY_CRATES.md", "THIRD_PARTY_CRATES.md"]]) {
     copyFileSync(join(root, file), join(layout, to));
 }
 
-// The service's update signature, so the Store's copy updates its service without administrator approval
-// (crates/glint-index/src/update.rs): the build's own when it's for these very bytes, else made now with the
-// update key (TAURI_SIGNING_PRIVATE_KEY).
-const service = join(layout, "shadui-index.exe");
-const builtSignature = join(built, "shadui-index.exe.sig");
-if (existsSync(builtSignature) && spawnSync(service, ["verify-update", service, builtSignature]).status === 0) {
-    copyFileSync(builtSignature, join(layout, "shadui-index.exe.sig"));
-} else if (hasUpdateKey()) {
+// The service's update signatures, so the Store's copy updates its service without administrator approval
+// (crates/glint-index/src/update.rs), under the current names and under the former ones (a service installed before
+// the move): the build's own when they're for these very bytes, else made now with the update key
+// (TAURI_SIGNING_PRIVATE_KEY).
+const service = join(layout, "glint-index.exe");
+const builtSignatures = ["glint-index.exe", "shadui-index.exe"].map((name) => ({ name, path: join(built, `${name}.sig`) }));
+const takes = ({ name, path }) => existsSync(path) && spawnSync(service, ["verify-update", service, path, "--as", name]).status === 0;
+const held = builtSignatures.filter(takes);
+if (held.length < builtSignatures.length && hasUpdateKey()) {
     try {
         unlockUpdateKey();
         console.log(`✓ ${await signService(service)}`);
@@ -120,7 +121,12 @@ if (existsSync(builtSignature) && spawnSync(service, ["verify-update", service, 
         fail(`Couldn't sign the instant search service: ${e.message}`);
     }
 } else {
-    console.warn("! TAURI_SIGNING_PRIVATE_KEY isn't set and the build has no signature for its service, so this package's Glint updates its service only with administrator approval.");
+    for (const { name, path } of held) copyFileSync(path, join(layout, `${name}.sig`));
+    const names = { "glint-index.exe": "the current names", "shadui-index.exe": "the former names" };
+    const missing = builtSignatures.filter((s) => !held.includes(s));
+    if (missing.length) {
+        console.warn(`! TAURI_SIGNING_PRIVATE_KEY isn't set and the build has no ${missing.map((s) => `${s.name}.sig`).join(" or ")}, so this package's Glint updates a service under ${missing.map((s) => names[s.name]).join(" or ")} only with administrator approval.`);
+    }
 }
 
 console.log("Drawing the logos…");

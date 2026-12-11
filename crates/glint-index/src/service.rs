@@ -1,10 +1,10 @@
 //! Running as a Windows service: the control dispatcher, reporting state to the service manager,
-//! and the run loop shared with `shadui-index run` in a console.
+//! and the run loop shared with `glint-index run` in a console.
 
 use crate::engine::{Engine, Stop};
 use crate::update::Updater;
 use crate::win::{self, os_error, wide};
-use crate::{pipe, store};
+use crate::{Names, pipe, store};
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -18,10 +18,9 @@ use windows::Win32::System::Services::{
 use windows::Win32::UI::Shell::FOLDERID_ProgramFiles;
 use windows::core::{PCWSTR, PWSTR};
 
-/// The registry key under which the installer records the users allowed to use the index.
-pub(crate) fn parameters_key() -> String {
-    format!(r"SYSTEM\CurrentControlSet\Services\{}\Parameters", crate::SERVICE_NAME)
-}
+/// The registry value, under the service's parameters key ([`Names::parameters_key`]), that lists the users (SIDs) who
+/// may use it.
+pub(crate) const ALLOWED_USERS: &str = "AllowedUsers";
 
 /// The users (SIDs) the installer allowed, and why the list couldn't be read when it couldn't.
 pub(crate) struct Allowed {
@@ -50,7 +49,7 @@ impl Allowed {
 
 /// Who may use the service.
 pub(crate) fn allowed_users() -> Allowed {
-    match win::Key::create(&parameters_key(), false).and_then(|key| key.strings("AllowedUsers")) {
+    match win::Key::open(&Names::CURRENT.parameters_key()).and_then(|key| key.strings(ALLOWED_USERS)) {
         Ok(users) => Allowed::users(users),
         Err(e) => Allowed {
             users: Vec::new(),
@@ -61,7 +60,7 @@ pub(crate) fn allowed_users() -> Allowed {
 
 /// The Microsoft Store package that installed the service, if the Store's Glint did (store.rs).
 pub(crate) fn store_package() -> Option<String> {
-    win::Key::create(&parameters_key(), false)
+    win::Key::open(&Names::CURRENT.parameters_key())
         .and_then(|key| key.string(store::VALUE))
         .ok()
         .filter(|family| !family.is_empty())
@@ -74,7 +73,7 @@ pub(crate) fn store_package() -> Option<String> {
 ///
 /// When the service's registry key can't be opened for writing, or its value can't be deleted.
 pub(crate) fn claim() -> io::Result<bool> {
-    win::Key::create(&parameters_key(), true)?.delete(store::VALUE)
+    win::Key::create(&Names::CURRENT.parameters_key(), true)?.delete(store::VALUE)
 }
 
 /// Whether Windows has the package family installed for any account (which only an administrator, or
@@ -110,7 +109,7 @@ fn watch_package(stop: Arc<Stop>, remove: Arc<AtomicBool>) {
 /// where only administrators can write. A copy run from anywhere else can't.
 fn updater(stop: &Arc<Stop>) -> Option<Arc<Updater>> {
     let exe = std::env::current_exe().ok()?;
-    let installed = crate::install::install_dir().ok()?.join(crate::SERVICE_EXE);
+    let installed = crate::install::installed_exe(&Names::CURRENT).ok()?;
     let same = matches!((std::fs::canonicalize(&exe), std::fs::canonicalize(&installed)), (Ok(a), Ok(b)) if a == b);
     let dir = exe.parent().filter(|_| same)?.to_path_buf();
     Some(Arc::new(Updater::new(dir, stop.clone())))
@@ -136,7 +135,7 @@ pub(crate) fn run(
     let _ = rayon::ThreadPoolBuilder::new()
         .start_handler(|_| win::high_qos())
         .build_global();
-    let engine = Engine::start(win::data_dir()?, only, echo);
+    let engine = Engine::start(win::data_dir(&Names::CURRENT)?, only, echo);
     engine.log.line(&allowed.line());
     let updater = if installed { updater(stop) } else { None };
     if installed && updater.is_none() {
@@ -199,7 +198,7 @@ fn report(status: SERVICE_STATUS_HANDLE, state: SERVICE_STATUS_CURRENT_STATE, ex
 ///
 /// When the service manager refuses the dispatch, as when this isn't started as a service.
 pub(crate) fn dispatch() -> io::Result<()> {
-    let mut name = wide(crate::SERVICE_NAME);
+    let mut name = wide(Names::CURRENT.service);
     let table = [
         SERVICE_TABLE_ENTRYW {
             lpServiceName: PWSTR(name.as_mut_ptr()),
@@ -217,7 +216,7 @@ pub(crate) fn dispatch() -> io::Result<()> {
 /// # Safety
 /// For the service control dispatcher to call.
 unsafe extern "system" fn service_main(_argc: u32, _argv: *mut PWSTR) {
-    let name = wide(crate::SERVICE_NAME);
+    let name = wide(Names::CURRENT.service);
     // SAFETY: `name` ends in a NUL and outlives the call; `control` takes no context, so none is given.
     let Ok(status) = (unsafe { RegisterServiceCtrlHandlerExW(PCWSTR(name.as_ptr()), Some(control), None) }) else {
         return;

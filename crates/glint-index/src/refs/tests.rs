@@ -76,7 +76,7 @@ fn names_that_arent_valid_unicode_are_kept() {
 #[test]
 fn a_name_that_isnt_valid_unicode_is_read_from_the_disk_as_it_is() {
     // NTFS supports the same calls as ReFS, so this reads a temporary folder.
-    let dir = std::env::temp_dir().join(format!("shadui-index-refs-wtf8-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("glint-index-refs-wtf8-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let units = [u16::from(b'a'), 0xD800, u16::from(b'b')];
     fs::write(dir.join(OsString::from_wide(&units)), b"1").unwrap();
@@ -136,7 +136,7 @@ fn a_number_given_back_is_taken_next_and_never_dropped_quietly() {
 /// its folder; one the journal named isn't asked about.
 #[test]
 fn a_file_whose_folder_cant_be_read_fails_rather_than_lose_its_name() {
-    let dir = std::env::temp_dir().join(format!("shadui-index-refs-unplaced-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("glint-index-refs-unplaced-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join("f.txt"), b"x").unwrap();
     let path = fs::canonicalize(&dir).unwrap().to_string_lossy().into_owned();
@@ -161,7 +161,7 @@ fn a_file_whose_folder_cant_be_read_fails_rather_than_lose_its_name() {
 /// without asking the file system, and a name taken away gives way to one the file still has, however many it has.
 #[test]
 fn a_hard_link_change_keeps_a_name_the_file_has() {
-    let dir = std::env::temp_dir().join(format!("shadui-index-refs-links-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("glint-index-refs-links-{}", std::process::id()));
     let [one, two, three] = [("a", "one.txt"), ("b", "twö.txt"), ("c", "three.txt")].map(|(folder, name)| {
         fs::create_dir_all(dir.join(folder)).unwrap();
         dir.join(folder).join(name)
@@ -232,7 +232,7 @@ fn a_hard_link_change_keeps_a_name_the_file_has() {
 #[test]
 fn lists_a_folder_and_reads_its_items_by_id() {
     // NTFS supports the same calls as ReFS, so this reads a temporary folder.
-    let dir = std::env::temp_dir().join(format!("shadui-index-refs-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("glint-index-refs-{}", std::process::id()));
     fs::create_dir_all(dir.join("sub")).unwrap();
     fs::write(dir.join("ünï.txt"), b"12345").unwrap();
     let path = fs::canonicalize(&dir).unwrap().to_string_lossy().into_owned();
@@ -279,7 +279,7 @@ fn lists_a_folder_and_reads_its_items_by_id() {
 #[test]
 fn a_junction_is_read_as_itself_never_as_the_folder_it_points_to() {
     // Any user can make a junction (a symbolic link needs a privilege or developer mode), on NTFS as on ReFS.
-    let dir = std::env::temp_dir().join(format!("shadui-index-refs-junction-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("glint-index-refs-junction-{}", std::process::id()));
     fs::create_dir_all(dir.join("target")).unwrap();
     fs::write(dir.join("target").join("inside.txt"), b"x").unwrap();
     let made = std::process::Command::new("cmd")
@@ -317,7 +317,7 @@ fn a_junction_is_read_as_itself_never_as_the_folder_it_points_to() {
 
 #[test]
 fn a_folder_swapped_for_a_junction_after_the_walk_listed_it_is_not_followed() {
-    let dir = std::env::temp_dir().join(format!("shadui-index-refs-swap-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("glint-index-refs-swap-{}", std::process::id()));
     let (p, t) = (dir.join("P"), dir.join("T"));
     fs::create_dir_all(p.join("F").join("G")).unwrap();
     fs::create_dir_all(t.join("G")).unwrap();
@@ -354,7 +354,7 @@ fn a_folder_swapped_for_a_junction_after_the_walk_listed_it_is_not_followed() {
 /// The whole walk, from a folder as from a drive's root: every item in the index once, in its folder.
 #[test]
 fn walks_a_folder_and_indexes_each_item_once() {
-    let dir = std::env::temp_dir().join(format!("shadui-index-refs-walk-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("glint-index-refs-walk-{}", std::process::id()));
     fs::create_dir_all(dir.join("a").join("b")).unwrap();
     fs::create_dir_all(dir.join("a").join("c")).unwrap();
     fs::write(dir.join("a").join("b").join("x.txt"), b"12").unwrap();

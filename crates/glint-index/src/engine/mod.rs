@@ -219,9 +219,11 @@ impl Engine {
             active_requests: std::sync::atomic::AtomicUsize::new(0),
             log,
         });
-        engine
-            .log
-            .line(&format!("starting {} {}", crate::SERVICE_NAME, crate::VERSION));
+        engine.log.line(&format!(
+            "starting {} {}",
+            crate::Names::CURRENT.service,
+            crate::VERSION
+        ));
         engine.discover();
         // Drives can appear later (an external disk, a volume unlocked by BitLocker).
         let watcher = engine.clone();

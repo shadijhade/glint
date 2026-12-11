@@ -2,6 +2,7 @@
 //! search on may open it, and none of them may create an instance, so no other process can impersonate the
 //! service.
 
+use crate::Names;
 use crate::engine::Engine;
 use crate::proto::{self, Message, Request};
 use crate::update::{self, UpdateError, Updater};
@@ -293,16 +294,16 @@ impl Write for OverlappedPipe<'_> {
 ///
 /// # Errors
 ///
-/// When the pipe can't be served under the legacy name either. That error is returned, and the failure under
-/// the protected name is logged.
+/// When the pipe can't be served without the protected prefix either. That error is returned, and the failure under
+/// the prefix is logged.
 pub(crate) fn serve(engine: Arc<Engine>, allowed: &[String], updater: Option<Arc<Updater>>) -> io::Result<Server> {
     let sddl = sddl(allowed);
-    serve_on(crate::PIPE_NAME, engine.clone(), &sddl, updater.clone()).or_else(|e| {
+    let [protected, unprotected] = Names::CURRENT.pipes;
+    serve_on(protected, engine.clone(), &sddl, updater.clone()).or_else(|e| {
         engine.log.line(&format!(
-            "can't serve under the protected prefix ({e}); serving on {}",
-            crate::LEGACY_PIPE_NAME
+            "can't serve under the protected prefix ({e}); serving on {unprotected}"
         ));
-        serve_on(crate::LEGACY_PIPE_NAME, engine, &sddl, updater)
+        serve_on(unprotected, engine, &sddl, updater)
     })
 }
 
@@ -957,7 +958,7 @@ mod tests {
     }
 
     fn test_pipe(tag: &str) -> String {
-        format!(r"\\.\pipe\shadui-index-test-{tag}-{}", std::process::id())
+        format!(r"\\.\pipe\glint-index-test-{tag}-{}", std::process::id())
     }
 
     /// An app from before names a folder by its text alone, and a newer one by its UTF-16 units as well, which
@@ -1290,7 +1291,7 @@ mod tests {
         let mut tree = sample();
         tree.set_record(24, &parsed(true, 21, &folder));
         tree.set_record(25, &parsed(false, 24, &file));
-        let saved = std::env::temp_dir().join(format!("shadui-index-pipe-wtf8-{}.idx", std::process::id()));
+        let saved = std::env::temp_dir().join(format!("glint-index-pipe-wtf8-{}.idx", std::process::id()));
         crate::remove_test_files(&saved);
         let meta = Meta {
             volume_serial: 1,
@@ -1551,10 +1552,10 @@ mod tests {
         let me = win::current_user_sid().unwrap();
         let dacl = format!("{}(A;;GA;;;{me})", sddl(&[]));
         let trust = |_: &str| true;
-        let dir = std::env::temp_dir().join(format!("shadui-index-pipe-update-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("glint-index-pipe-update-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let installed = dir.join(crate::SERVICE_EXE);
+        let installed = dir.join(Names::CURRENT.exe);
         std::fs::write(&installed, b"the running one").unwrap();
 
         // A console run (no updater) says it can't; a service from before would close the pipe instead.

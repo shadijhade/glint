@@ -137,7 +137,7 @@ mod tests {
 
     #[test]
     fn finds_any_version_of_the_package() {
-        let apps = std::env::temp_dir().join(format!("shadui-index-store-{}", std::process::id()));
+        let apps = std::env::temp_dir().join(format!("glint-index-store-{}", std::process::id()));
         crate::remove_test_files(&apps);
         fs::create_dir_all(apps.join("Microsoft.WindowsTerminal_1.21.0.0_x64__8wekyb3d8bbwe")).unwrap();
         fs::create_dir_all(apps.join("Glint.Testing_0.8.0.0_x64__4cqh9yg7jc6m4")).unwrap();
@@ -160,7 +160,7 @@ mod tests {
     fn a_folder_name_that_is_not_valid_unicode_is_compared_by_its_ends() {
         use std::ffi::OsString;
         use std::os::windows::ffi::OsStringExt;
-        let apps = std::env::temp_dir().join(format!("shadui-index-store-wide-{}", std::process::id()));
+        let apps = std::env::temp_dir().join(format!("glint-index-store-wide-{}", std::process::id()));
         crate::remove_test_files(&apps);
         let with_surrogate = |head: &str, tail: &str| {
             let units: Vec<u16> = head.encode_utf16().chain([0xD800]).chain(tail.encode_utf16()).collect();

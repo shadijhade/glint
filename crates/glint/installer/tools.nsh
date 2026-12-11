@@ -150,8 +150,8 @@ Var GlintFailed
     IntOp $GlintStep $GlintStep + 1
     !if "${KIND}" == "service"
       DetailPrint "Turning on instant search ($GlintStep of $GlintTotal): Windows asks for approval…"
-      ExecShellWait "runas" "$INSTDIR\shadui-index.exe" "install" SW_HIDE
-      ReadRegStr $0 HKLM "SYSTEM\CurrentControlSet\Services\ShadUIRipgrepIndex" "ImagePath"
+      ExecShellWait "runas" "$INSTDIR\glint-index.exe" "install" SW_HIDE
+      ReadRegStr $0 HKLM "SYSTEM\CurrentControlSet\Services\GlintIndex" "ImagePath"
       ${If} $0 == ""
         DetailPrint "Instant search isn't on: Settings → Instant search in Glint turns it on."
         StrCpy $GlintFailed "$GlintFailed, ${NAME}"
@@ -176,6 +176,9 @@ Var GlintFailed
   Function GlintOnThisPC
     StrCpy $9 0
     ${If} $5 == service
+      ; Under its current names or its former ones.
+      ReadRegStr $0 HKLM "SYSTEM\CurrentControlSet\Services\GlintIndex" "ImagePath"
+      ${IfThen} $0 != "" ${|} StrCpy $9 1 ${|}
       ReadRegStr $0 HKLM "SYSTEM\CurrentControlSet\Services\ShadUIRipgrepIndex" "ImagePath"
       ${IfThen} $0 != "" ${|} StrCpy $9 1 ${|}
     ${Else}

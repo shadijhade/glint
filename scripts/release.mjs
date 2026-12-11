@@ -16,7 +16,7 @@
 //                    no installed Glint trusts; verify-update.mjs checks it with this key. (GLINT_UPDATE_PUBKEY)
 //   --installer      sign and lay out this setup program in place of building one: the release workflow, after
 //                    SignPath has signed the installer. The checks and the build are then the workflow's.
-//   --no-build       use the Glint.exe and shadui-index.exe already in <target>/release (a build you made
+//   --no-build       use the Glint.exe and glint-index.exe already in <target>/release (a build you made
 //                    yourself, such as one with other cargo options) instead of running cargo
 //
 // Update signing: TAURI_SIGNING_PRIVATE_KEY (the key, or the path to it) and, if the key has one,
@@ -128,7 +128,7 @@ if (prebuilt) {
 } else {
     const target = targetDir();
     if (args.includes("--no-build")) {
-        for (const exe of ["Glint.exe", "shadui-index.exe"]) if (!existsSync(join(target, "release", exe))) fail(`${join(target, "release", exe)} isn't built (--no-build)`);
+        for (const exe of ["Glint.exe", "glint-index.exe"]) if (!existsSync(join(target, "release", exe))) fail(`${join(target, "release", exe)} isn't built (--no-build)`);
         console.log(`\nUsing the build in ${join(target, "release")} (--no-build).`);
     } else {
         console.log("\nBuilding Glint and the instant search service (cargo build --release -p glint -p glint-index)…");
@@ -140,8 +140,8 @@ if (prebuilt) {
     // first when signing is set up, then signed with the update key and checked by the service itself.
     const serviceDir = join(work, "service");
     mkdirSync(serviceDir, { recursive: true });
-    const service = join(serviceDir, "shadui-index.exe");
-    copyFileSync(join(target, "release", "shadui-index.exe"), service);
+    const service = join(serviceDir, "glint-index.exe");
+    copyFileSync(join(target, "release", "glint-index.exe"), service);
     try {
         if (signCommand) signFileWith(signCommand, service);
         console.log(`✓ ${await signService(service)}`);
