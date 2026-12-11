@@ -2,18 +2,24 @@
 
 use super::{Answer, Job, JobState, tell};
 use glint_model::paths::into_text;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 
-/// "name (2).ext" and on: the first that isn't taken.
-pub(crate) fn free_name(path: &Path) -> PathBuf {
+/// "name (2).ext" and on: the first that neither the disk nor `planned` (the names this job has handed out, as
+/// `key` makes them) holds. None when every numbered name is taken.
+pub(crate) fn free_name(path: &Path, planned: &HashSet<String>) -> Option<PathBuf> {
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
-        return path.to_path_buf();
+        return None;
     };
     (2..10_000)
         .map(|n| parent.join(crate::fsx::numbered(name, crate::fsx::NewItem::File, n)))
-        .find(|p| !p.exists())
-        .unwrap_or_else(|| path.to_path_buf())
+        .find(|p| !p.exists() && !planned.contains(&key(p)))
+}
+
+/// A path as the job compares names: lowercased, since Windows compares them without case.
+pub(crate) fn key(path: &Path) -> String {
+    into_text(path).to_lowercase()
 }
 
 /// Clears the read-only attribute of `path`, leaving the others.

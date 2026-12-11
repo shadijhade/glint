@@ -2,7 +2,7 @@
 //! asked, and a move then takes its originals away.
 
 use super::copy::{copy_file, copy_plain};
-use super::names::{ask, clear_read_only, free_name};
+use super::names::{ask, clear_read_only, free_name, key};
 use super::plan::{enough_room, item_root, move_within_drive, plan};
 use super::verify::same;
 use super::{Answer, Failure, FailureKind, FileError, Job, JobKind, JobState, Made, Step, finish, tell_left};
@@ -13,6 +13,7 @@ use glint_model::english;
 use glint_model::format::now_ms;
 use glint_model::num::nearest_f64;
 use glint_model::paths::into_text;
+use std::collections::HashSet;
 use std::num::NonZero;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
@@ -58,7 +59,7 @@ pub(super) fn run(job: &Job) {
     // Skip per-file `to.exists()` checks for items going into a newly created destination root when all roots are
     // distinct. The roots are made of the job's sources and destination, which are text (`JobView`).
     let distinct_roots = {
-        let mut seen = std::collections::HashSet::with_capacity(sources.len());
+        let mut seen = HashSet::with_capacity(sources.len());
         sources
             .iter()
             .all(|s| seen.insert(into_text(item_root(&dest, s)).to_lowercase()))
@@ -150,12 +151,15 @@ impl Work<'_> {
         // Names that are taken are asked about first, in order (Replace, Skip, Keep both; for the rest too),
         // so the copying after can go several files at a time.
         let mut todo: Vec<(usize, PathBuf)> = Vec::with_capacity(steps.len());
+        // The names this job has handed out so far: nothing is copied yet, so the disk doesn't hold them.
+        let mut planned: HashSet<String> = HashSet::with_capacity(steps.len());
         for (index, step) in steps.iter().enumerate() {
             if !job.hold() {
                 return None;
             }
             let mut to = step.to.clone();
-            if !(self.distinct_roots && self.fresh[step.item]) && to.exists() {
+            let taken = planned.contains(&key(&to));
+            if !(self.distinct_roots && self.fresh[step.item]) && (to.exists() || taken) {
                 match ask(job, &to) {
                     None => return None,
                     Some(Answer::Skip) => {
@@ -166,10 +170,23 @@ impl Work<'_> {
                         });
                         continue;
                     }
-                    Some(Answer::Both) => to = free_name(&to),
+                    Some(Answer::Both) => {
+                        if let Some(free) = free_name(&to, &planned) {
+                            to = free;
+                        } else {
+                            job.set(|v| {
+                                v.errors.push(Failure::not_done(
+                                    into_text(&to),
+                                    said(english!("Every numbered name is taken too, so it wasn't copied"), &[]),
+                                ));
+                            });
+                            continue;
+                        }
+                    }
                     Some(Answer::Replace) => clear_read_only(&to),
                 }
             }
+            planned.insert(key(&to));
             todo.push((index, to));
         }
         Some(todo)

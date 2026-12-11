@@ -1,12 +1,14 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::add::protected;
 use super::copy::copy_file;
+use super::names::key;
 use super::plan::{clones_blocks, plan};
 use super::run::{FORCE_WORKERS, SMALL_FILE};
 use super::verify::same;
 use super::*;
 use crate::testing::icacls;
 use glint_model::num::{nearest_f64, usize_from_u64};
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::atomic::AtomicU64;
 
@@ -280,10 +282,14 @@ fn plans_copies_and_checks_them() {
     }
     std::fs::write(dir.join("to").join("one.txt"), "changed").unwrap();
     assert!(!same(&dir.join("one.txt"), &dir.join("to").join("one.txt"), &job).unwrap());
+    let taken = dir.join("to").join("one.txt");
     assert_eq!(
-        free_name(&dir.join("to").join("one.txt")),
-        dir.join("to").join("one (2).txt")
+        free_name(&taken, &HashSet::new()),
+        Some(dir.join("to").join("one (2).txt"))
     );
+    // A name the job already handed out isn't handed out again.
+    let planned = HashSet::from([key(&dir.join("to").join("one (2).txt"))]);
+    assert_eq!(free_name(&taken, &planned), Some(dir.join("to").join("one (3).txt")));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -294,7 +300,7 @@ fn keep_both_numbers_a_name_with_every_unit_kept() {
     std::fs::create_dir_all(&dir).unwrap();
     let (file, _) = crate::testing::surrogate_names(&dir);
     let numbered = crate::testing::name_with("a", 0xD800, "b (2).txt");
-    assert_eq!(free_name(&dir.join(&file)), dir.join(numbered));
+    assert_eq!(free_name(&dir.join(&file), &HashSet::new()), Some(dir.join(numbered)));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -630,4 +636,92 @@ fn a_job_of_a_drive_root_fails_instead_of_saying_done() {
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(view.state, JobState::Failed);
     assert_eq!(view.failures(FailureKind::NotDone), 1, "{:?}", view.errors);
+}
+
+/// "Keep both" remembers the names it numbers for this job: a later file planned for one of them is
+/// numbered again instead of overwriting it.
+#[test]
+fn keeping_both_never_numbers_two_copies_onto_one_name() {
+    let dir = std::env::temp_dir().join(format!("glint-queue-both-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (from, to) = (dir.join("from"), dir.join("to"));
+    std::fs::create_dir_all(&from).unwrap();
+    std::fs::create_dir_all(to.join("from")).unwrap();
+    std::fs::write(from.join("a.txt"), "one").unwrap();
+    std::fs::write(from.join("a (2).txt"), "two").unwrap();
+    std::fs::write(to.join("from").join("a.txt"), "old").unwrap();
+    let text = |path: &Path| path.to_string_lossy().into_owned();
+    let job = quiet();
+    job.set(|v| {
+        v.kind = JobKind::Copy;
+        v.sources = vec![text(&from)];
+        v.dest = text(&to);
+    });
+    *job.always.lock().unwrap() = Some(Answer::Both);
+    run(&job);
+    let view = job.view().clone();
+    let made: Vec<String> = view.made.iter().map(|made| made.to.clone()).collect();
+    let mut unique = made.clone();
+    unique.sort();
+    unique.dedup();
+    let mut kept =
+        ["a (2).txt", "a (3).txt"].map(|name| std::fs::read_to_string(to.join("from").join(name)).unwrap_or_default());
+    kept.sort();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(view.state, JobState::Done, "{:?}", view.errors);
+    assert!(view.errors.is_empty(), "{:?}", view.errors);
+    assert_eq!(made.len(), 2, "{made:?}");
+    assert_eq!(unique.len(), made.len(), "two copies went to one name: {made:?}");
+    assert_eq!(kept, ["one", "two"], "one copy overwrote the other");
+}
+
+/// Two sources of one name, both kept, go to two names: neither copy overwrites the other, and the
+/// file that was there stays.
+#[test]
+fn two_sources_of_one_name_kept_both_go_to_two_names() {
+    let dir = std::env::temp_dir().join(format!("glint-queue-same-name-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (first, second, to) = (dir.join("first"), dir.join("second"), dir.join("to"));
+    std::fs::create_dir_all(&first).unwrap();
+    std::fs::create_dir_all(&second).unwrap();
+    std::fs::create_dir_all(&to).unwrap();
+    std::fs::write(first.join("a.txt"), "one").unwrap();
+    std::fs::write(second.join("a.txt"), "two").unwrap();
+    std::fs::write(to.join("a.txt"), "old").unwrap();
+    let text = |path: &Path| path.to_string_lossy().into_owned();
+    let job = quiet();
+    job.set(|v| {
+        v.kind = JobKind::Copy;
+        v.sources = vec![text(&first.join("a.txt")), text(&second.join("a.txt"))];
+        v.dest = text(&to);
+    });
+    *job.always.lock().unwrap() = Some(Answer::Both);
+    run(&job);
+    let view = job.view().clone();
+    let made: Vec<String> = view.made.iter().map(|made| made.to.clone()).collect();
+    let mut unique = made.clone();
+    unique.sort();
+    unique.dedup();
+    let mut kept = ["a (2).txt", "a (3).txt"].map(|name| std::fs::read_to_string(to.join(name)).unwrap_or_default());
+    kept.sort();
+    let old = std::fs::read_to_string(to.join("a.txt")).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(view.state, JobState::Done, "{:?}", view.errors);
+    assert_eq!(unique.len(), made.len(), "two copies went to one name: {made:?}");
+    assert_eq!(kept, ["one", "two"], "one copy overwrote the other");
+    assert_eq!(old, "old");
+}
+
+/// Once every numbered name is taken, `free_name` hands out nothing rather than a taken name.
+#[test]
+fn free_name_hands_out_no_taken_name_once_every_number_is_taken() {
+    let dir = std::env::temp_dir().join(format!("glint-queue-free-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("a.txt");
+    std::fs::write(&path, "").unwrap();
+    let planned: HashSet<String> = (2..10_000).map(|n| key(&dir.join(format!("a ({n}).txt")))).collect();
+    let free = free_name(&path, &planned);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(free, None);
 }

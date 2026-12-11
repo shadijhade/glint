@@ -344,7 +344,11 @@ pub async fn restore_item(window: Window, folder: String, item: TimeEntry) -> Re
                 }
                 let mut target = PathBuf::from(&dest);
                 if target.exists() {
-                    target = crate::queue::free_name(&target);
+                    // Every numbered name taken as well: fail rather than overwrite one.
+                    let Some(free) = crate::queue::free_name(&target, &std::collections::HashSet::new()) else {
+                        return Err(Error::Copy(io::Error::from(io::ErrorKind::AlreadyExists)));
+                    };
+                    target = free;
                 }
                 std::fs::copy(&cur, &target).map_err(Error::Copy)?;
                 // The copy's path goes back as text, as `restore_version`'s does.
