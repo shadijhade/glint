@@ -706,7 +706,10 @@ pub(super) fn not_put_back(taken: &TakenBack) -> Option<(SharedString, String)> 
     let (first, why) = *refused.first()?;
     let title = match refused.as_slice() {
         [_] => t!("Couldn't put back the marks of “{name}”", name = base_name(first)),
-        _ => t!("Couldn't put back the marks of {n}", n = plural(refused.len(), "item")),
+        _ => t!(
+            "Couldn't put back the marks of {what}",
+            what = plural(refused.len(), "item")
+        ),
     };
     Some((title, why.to_string()))
 }
