@@ -630,11 +630,11 @@ mod tests {
         assert_eq!(role_of(&mut visual, "Export marks"), Some(Role::Group));
         assert_eq!(role_of(&mut visual, "Format"), Some(Role::RadioGroup));
         assert_eq!(
-            role_of(&mut visual, "Glint. Text that Import marks… reads on any PC"),
+            role_of(&mut visual, "Glint: Text that Import marks… reads on any PC"),
             Some(Role::RadioButton)
         );
         assert_eq!(
-            role_of(&mut visual, "XYplorer. A file XYplorer's tagload brings in"),
+            role_of(&mut visual, "XYplorer: A file XYplorer's tagload brings in"),
             Some(Role::RadioButton)
         );
         assert_eq!(role_of(&mut visual, JSONL), Some(Role::Group));

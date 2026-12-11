@@ -7,6 +7,7 @@
 
 use crate::components::settings::tools::{self, Tools};
 use crate::components::settings::{Backend as SettingsBackend, CoreBackend as SettingsCoreBackend};
+use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::platform::pickers::{self, PickerError};
 use crate::{core_bridge, explorer, t, theme};
@@ -191,8 +192,8 @@ impl<T: Copy + PartialEq + 'static> RenderOnce for Choices<T> {
                     .toggled(chosen)
                     .when_some(hint.clone(), Button::tooltip)
                     .accessibility_label(match &hint {
-                        Some(hint) => format!("{label}. {hint}"),
-                        None => label.to_string(),
+                        Some(hint) => label_and_value(&label, hint),
+                        None => label.clone(),
                     })
                     .on_click(move |_, window, cx| on_pick(&picked, window, cx))
                     .child(
