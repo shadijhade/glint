@@ -110,6 +110,16 @@ fn glob(pattern: &[Token<char>], text: &[u8]) -> bool {
     pattern[p..].iter().all(|t| matches!(t, Token::Star))
 }
 
+/// Whether `text` holds `folded` (already lowercase), ignoring case: ASCII is compared where it is, and anything
+/// else is folded first.
+pub(crate) fn contains_folded(text: &str, folded: &str) -> bool {
+    if text.is_ascii() && folded.is_ascii() {
+        contains_ascii(text.as_bytes(), folded.as_bytes())
+    } else {
+        fold(text).contains(folded)
+    }
+}
+
 /// Whether `hay` contains `needle` (lowercase ASCII), ignoring ASCII case.
 fn contains_ascii(hay: &[u8], needle: &[u8]) -> bool {
     let Some((&first, rest)) = needle.split_first() else {
@@ -543,10 +553,12 @@ impl NameMatcher {
         })
     }
 
-    /// `name` is the name as stored; `folded` its lowercase form, given when the name isn't ASCII.
+    /// Whether `name` matches the query's name terms. `name` is the name as stored; `folded` its lowercase form,
+    /// given when the name isn't ASCII. Path terms are not checked, because a name alone has no path: use
+    /// [`NameMatcher::matches_in`] when the path is known.
     #[must_use]
     pub fn matches(&self, name: &[u8], folded: Option<&[u8]>) -> bool {
-        self.distance(name, folded).is_some() && (self.paths.is_empty() || self.matches_path(folded.unwrap_or(name)))
+        self.distance(name, folded).is_some()
     }
 
     /// Matches both name terms against `(name, folded)` and path terms against `path`.

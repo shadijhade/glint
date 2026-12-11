@@ -16,6 +16,7 @@
 
 use crate::le;
 use crate::proto::unix_ms;
+use crate::query::contains_folded;
 use crate::snapshot::{Checksum, LoadError, Pair};
 use crate::tree::{NONE, ROOT, Rec, Tree, make_ref, split_ref};
 use crate::usn::{
@@ -695,7 +696,7 @@ impl History {
                     || [Some(&e.path), e.to.as_ref(), e.was.as_ref()]
                         .into_iter()
                         .flatten()
-                        .any(|p| p.to_lowercase().contains(&query)))
+                        .any(|p| contains_folded(p, &query)))
         };
         let mut found: Vec<&Event> = self.events.iter().rev().filter(matches).take(max + 1).collect();
         let limited = found.len() > max;

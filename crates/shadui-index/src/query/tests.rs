@@ -22,6 +22,24 @@ fn path_terms_match_where_items_are() {
 }
 
 #[test]
+fn folded_contains_ignores_case_for_ascii_and_folds_the_rest() {
+    assert!(contains_folded("Reports 2026", "reports"));
+    assert!(!contains_folded("Reports", "ports 2"));
+    assert!(contains_folded("ÉTÉ photos", "été"));
+    assert!(!contains_folded("ÉTÉ", "ete"));
+    assert!(contains_folded("anything", ""));
+}
+
+#[test]
+fn matches_checks_names_only_and_leaves_path_terms_to_matches_in() {
+    let m = NameMatcher::new("src/lib main").unwrap();
+    // A name alone has no path, so the path terms are not tested against it.
+    assert!(m.matches(b"main.rs", None));
+    assert!(!m.matches(b"other.rs", None));
+    assert!(m.matches_in(b"main.rs", None, br"Repo\src\lib\main.rs"));
+}
+
+#[test]
 fn a_query_without_terms_has_no_matcher() {
     assert!(NameMatcher::new(" \t ").is_none());
 }

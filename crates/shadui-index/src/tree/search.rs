@@ -4,8 +4,8 @@ use super::{FIRST_USER_RECORD, LINK_USED, Link, MAX_DEPTH, NONE, REACHED_KEPT, R
 use crate::growth::RecordHasher;
 use crate::num;
 use crate::proto::{HIT_BY_COMMENT, HIT_BY_TAG};
-use crate::query::is_hidden;
-use glint_query::{Item, Kind, TimeUnit, age_secs, fold};
+use crate::query::{contains_folded, is_hidden};
+use glint_query::{Item, Kind, TimeUnit, age_secs};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::hash::BuildHasherDefault;
@@ -331,14 +331,11 @@ impl Tree {
             if !self.in_use(n) {
                 continue;
             }
-            let comment = fold(&marked.comment);
-            let tags: Vec<String> = marked.label.lines().chain(marked.tags.lines()).map(fold).collect();
+            let comment = &*marked.comment;
+            let tags = || marked.label.lines().chain(marked.tags.lines());
             let mut by = 0;
             let all = words.iter().all(|word| {
-                let (in_comment, in_tag) = (
-                    comment.contains(word.as_str()),
-                    tags.iter().any(|t| t.contains(word.as_str())),
-                );
+                let (in_comment, in_tag) = (contains_folded(comment, word), tags().any(|t| contains_folded(t, word)));
                 by |= if in_comment { HIT_BY_COMMENT } else { 0 } | if in_tag { HIT_BY_TAG } else { 0 };
                 in_comment || in_tag
             });
