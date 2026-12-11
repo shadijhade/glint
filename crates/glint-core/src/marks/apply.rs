@@ -3,7 +3,8 @@
 //! (`xyplorer.json`), which is what running an import twice and following XYplorer compare with.
 //!
 //! `xyplorer.json`: `{"version":1,"sources":{"<source path, lower case>":{"path","modified"(ms),"size",
-//! "at"(ms applied),"xy","options":{meet,extras,labels,base,have},"items":{"<item path, lower case>":{"hash","at"}}}}}`.
+//! "at"(ms applied),"xy","options":{meet,extras,labels,base,have},"items":{"<item path, lower case>":
+//! {"hash","at"}}}}}`.
 //! A file written before the version was kept has none, and reads as version 1.
 
 mod journal;
