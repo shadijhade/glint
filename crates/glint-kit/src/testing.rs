@@ -174,6 +174,9 @@ pub fn bounds_of(cx: &mut VisualTestContext, id: &'static str) -> Bounds<Pixels>
 /// the threads the condition waits on is not known.
 const GIVE_UP_AFTER: Duration = Duration::from_secs(60);
 
+/// How much of a wait each round of [`settle`] is on the executor's clock.
+const A_MOMENT: Duration = Duration::from_millis(5);
+
 /// Runs `round` on `state` until `done` holds of it, sleeping a moment between rounds for work on other threads
 /// (core's, the disk's), which no executor runs to its end.
 ///
@@ -197,13 +200,23 @@ pub fn until<T: ?Sized>(
     }
 }
 
-/// Lets the app run what is ready until `done`, as [`until`] does.
+/// Lets the app run what is ready until `done`, as [`until`] does, waiting on the executor's clock rather than the
+/// wall clock: the app's timers run when they are due, and the budget is the clock's too.
 ///
 /// # Panics
 ///
 /// As [`until`].
-pub fn settle(cx: &mut VisualTestContext, what: &str, done: impl FnMut(&mut VisualTestContext) -> bool) {
-    until(cx, what, |cx| cx.run_until_parked(), done);
+pub fn settle(cx: &mut VisualTestContext, what: &str, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
+    let mut waited = Duration::ZERO;
+    loop {
+        cx.run_until_parked();
+        if done(cx) {
+            return;
+        }
+        assert!(waited < GIVE_UP_AFTER, "never happened: {what}");
+        cx.executor().advance_clock(A_MOMENT);
+        waited += A_MOMENT;
+    }
 }
 
 /// Lets what is under way on the app's own executors finish, and the notifications that were taken down leave: their
