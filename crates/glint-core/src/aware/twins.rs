@@ -158,10 +158,15 @@ fn same_size(path: &Path, size: u64) -> Option<Vec<PathBuf>> {
     Some(found)
 }
 
-/// The files among the index's hits other than the one at `path`, which a search by its size finds too.
+/// The attributes of a file whose bytes aren't on this disk: a read would download it (offline, recall on
+/// open, recall on data access).
+const NOT_ON_DISK: u32 = 0x0000_1000 | 0x0004_0000 | 0x0040_0000;
+
+/// The files among the index's hits other than the one at `path`, which a search by its size finds too, and
+/// which are on the disk already: reading a cloud placeholder would download it.
 fn others(hits: Vec<HitOf<PathBuf>>, path: &Path) -> impl Iterator<Item = PathBuf> {
     hits.into_iter()
-        .filter(move |hit| !hit.dir && !hit.path.as_os_str().eq_ignore_ascii_case(path))
+        .filter(move |hit| !hit.dir && hit.attrs & NOT_ON_DISK == 0 && !hit.path.as_os_str().eq_ignore_ascii_case(path))
         .map(|hit| hit.path)
 }
 
@@ -274,6 +279,27 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::create_dir_all(&dir);
         dir
+    }
+
+    #[test]
+    fn a_cloud_placeholder_of_the_same_size_is_never_read() {
+        use shadui_index::proto::HitOf;
+        let hit = |name: &str, attrs: u32| HitOf {
+            path: PathBuf::from(name),
+            dir: false,
+            size: 5000,
+            modified: 0,
+            attrs,
+            by: 0,
+        };
+        let hits = vec![
+            hit(r"C:\cloud\online.mp4", 0x0040_0000),
+            hit(r"C:\cloud\offline.mp4", 0x0000_1000),
+            hit(r"C:\cloud\recall-on-open.mp4", 0x0004_0000),
+            hit(r"C:\disk\here.mp4", 0x20),
+        ];
+        let found: Vec<PathBuf> = others(hits, Path::new(r"C:\mine\video.mp4")).collect();
+        assert_eq!(found, [PathBuf::from(r"C:\disk\here.mp4")]);
     }
 
     #[test]
