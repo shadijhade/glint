@@ -6,6 +6,7 @@
 //! Strings are walked as `char`s, never by UTF-16 indices; the one range returned for the view ([`mark_range`]) is in
 //! UTF-8 bytes on character boundaries, what GPUI's text runs take.
 
+use crate::i18n::{self, Separator};
 use crate::t;
 use glint_model::entries::{FileEntry, is_hidden};
 use glint_model::format::{format_count, format_duration};
@@ -184,28 +185,35 @@ pub fn mark_range(name: &str, words: &[String]) -> Option<Range<usize>> {
     (start < end).then_some(start..end)
 }
 
-/// The line under the results after a search: who answered, how many it found and how fast.
+/// The line under the results after a search: who answered, how many it found and how fast, each part set apart as
+/// the language sets apart facts on one line.
 #[must_use]
 pub fn status_line(engine: &str, fuzzy: bool, count: usize, limited: bool, elapsed: f64) -> SharedString {
-    let close = match (fuzzy, count) {
-        (false, _) => SharedString::default(),
-        (true, 0) => t!("nothing as typed, nor close · "),
-        (true, _) => t!("nothing as typed · close matches: "),
-    };
-    let more = if count > LIMIT {
-        t!(" · the best {n} shown", n = LIMIT)
+    let found = if limited {
+        // For translators: a count that stopped at the limit, so there are more than it says: "500+".
+        t!("{n}+", n = format_count(count))
     } else {
-        SharedString::default()
+        format_count(count).into()
     };
-    t!(
-        "{engine} · {close}{count}{plus} found in {time}{more}",
-        engine = engine,
-        close = close,
-        count = format_count(count),
-        plus = if limited { "+" } else { "" },
-        time = format_duration(elapsed),
-        more = more
-    )
+    let time = format_duration(elapsed);
+    let (close, tally) = match (fuzzy, count) {
+        (false, _) => (None, t!("{found} found in {time}", found = found, time = time)),
+        (true, 0) => (
+            Some(t!("nothing as typed, nor close")),
+            t!("{found} found in {time}", found = found, time = time),
+        ),
+        (true, _) => (
+            Some(t!("nothing as typed")),
+            t!("close matches: {found} found in {time}", found = found, time = time),
+        ),
+    };
+    let parts = [
+        Some(SharedString::from(engine.to_owned())),
+        close,
+        Some(tally),
+        (count > LIMIT).then(|| t!("the best {n} shown", n = format_count(LIMIT))),
+    ];
+    i18n::join(&parts.into_iter().flatten().collect::<Vec<_>>(), Separator::Dot).into()
 }
 
 /// The folders used most, best first. A folder visited under several spellings (in upper and lower case) is listed once,
@@ -414,6 +422,32 @@ mod tests {
             status_line("fd", true, 0, false, 40.0),
             "fd · nothing as typed, nor close · 0 found in 40 ms"
         );
+    }
+
+    /// The status line's parts are set apart by the separator the language words, not by one written into its
+    /// fragments: the pseudo-language marks each joint, which the old fragments' " · " left out.
+    #[test]
+    fn the_status_lines_parts_are_set_apart_by_the_languages_separator() {
+        use glint_model::i18n::{Language, speaking};
+        let _guard = crate::testing::lock();
+        let (said, parts) = speaking(Language::Pseudo, || {
+            let parts = [
+                "fd".to_string(),
+                t!("nothing as typed").to_string(),
+                t!(
+                    "close matches: {found} found in {time}",
+                    found = format_count(3),
+                    time = format_duration(40.0)
+                )
+                .to_string(),
+            ];
+            (status_line("fd", true, 3, false, 40.0), parts)
+        });
+        let dotted = parts
+            .into_iter()
+            .reduce(|line, part| format!("[{line} · {part} ·]"))
+            .unwrap_or_default();
+        assert_eq!(said, dotted);
     }
 
     #[test]
