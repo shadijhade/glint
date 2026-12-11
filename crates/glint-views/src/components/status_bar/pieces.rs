@@ -16,13 +16,13 @@ use crate::{explorer, i18n, t, theme};
 
 impl StatusBar {
     /// What is known about the selected entries, from what Aware has found out (nothing without it). Looks up at
-    /// most `sentence::MOST` entries, in memory.
+    /// most `sentence::MOST` entries, in memory, and borrows what it finds, as it runs on each frame.
     pub(super) fn deep(&self, cx: &App) -> sentence::Deep {
         let Some(aware) = crate::aware::try_shared(cx) else {
             return sentence::Deep::default();
         };
         let aware = aware.read(cx);
-        sentence::deep_with(&self.selected, &|entry| aware.probed(entry).cloned(), aware.copied())
+        sentence::deep_with(&self.selected, &|entry| aware.probed(entry), aware.copied())
     }
 
     /// What the dock's end has to say about the folder shown, if anything.

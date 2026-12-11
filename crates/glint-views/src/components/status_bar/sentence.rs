@@ -13,6 +13,7 @@ use glint_model::aware::{CopiedHash, Media, Probed, Verdict, verdict};
 use glint_model::entries::FileEntry;
 use glint_model::format::plural;
 use glint_model::num::usize_from_u64;
+use std::borrow::Borrow;
 
 /// What is known about the selection beyond its count and its files' bytes.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -38,16 +39,18 @@ pub fn deep(selected: &[FileEntry], probed: &dyn Fn(&FileEntry) -> Option<Probed
 
 /// What is known about `selected`, given what was found out about each, and for one selected file whether it agrees
 /// with the checksum `copied` from the clipboard, once that has been checked: "Matches copied SHA-256" after what
-/// else is known (a mismatch is not said here).
-pub fn deep_with(
+/// else is known (a mismatch is not said here). The answers may be borrowed, as the bar's are from Aware on each
+/// frame.
+pub fn deep_with<P: Borrow<Probed>>(
     selected: &[FileEntry],
-    probed: &dyn Fn(&FileEntry) -> Option<Probed>,
+    probed: &dyn Fn(&FileEntry) -> Option<P>,
     copied: Option<&CopiedHash>,
 ) -> Deep {
     if selected.is_empty() || selected.len() > MOST {
         return Deep::default();
     }
-    let answers: Vec<Option<Probed>> = selected.iter().map(probed).collect();
+    let held: Vec<Option<P>> = selected.iter().map(probed).collect();
+    let answers: Vec<Option<&Probed>> = held.iter().map(|answer| answer.as_ref().map(Borrow::borrow)).collect();
     if selected.iter().any(|entry| entry.dir) {
         return folders_deep(selected, &answers);
     }
@@ -78,11 +81,11 @@ fn checksum_words(probed: &Probed, copied: &CopiedHash) -> Option<SharedString> 
 
 /// What a selection with folders in it weighs: every folder's inside, and the files' own sizes. Unknown (all of
 /// it) while any folder has no answer.
-fn folders_deep(selected: &[FileEntry], answers: &[Option<Probed>]) -> Deep {
+fn folders_deep(selected: &[FileEntry], answers: &[Option<&Probed>]) -> Deep {
     let (mut bytes, mut files, mut done) = (0u64, 0u64, true);
     for (entry, answer) in selected.iter().zip(answers) {
         if entry.dir {
-            let Some(inside) = answer.as_ref().and_then(|probed| probed.inside) else {
+            let Some(inside) = answer.and_then(|probed| probed.inside) else {
                 return Deep::default();
             };
             bytes = bytes.saturating_add(inside.bytes);
@@ -101,8 +104,8 @@ fn folders_deep(selected: &[FileEntry], answers: &[Option<Probed>]) -> Deep {
 }
 
 /// What fits the selected files, from the first of the four rules that holds for every one of them.
-fn detail_of(answers: &[Option<Probed>]) -> Option<SharedString> {
-    let all: Vec<&Probed> = answers.iter().map(Option::as_ref).collect::<Option<_>>()?;
+fn detail_of(answers: &[Option<&Probed>]) -> Option<SharedString> {
+    let all: Vec<&Probed> = answers.iter().copied().collect::<Option<_>>()?;
     if let [only] = all.as_slice()
         && let Some(media) = only.media.filter(|media| media.width > 0 && media.height > 0)
     {

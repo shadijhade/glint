@@ -119,8 +119,9 @@ fn one_file_is_said_to_match_a_copied_checksum_after_what_else_is_known_of_it_an
         ..more
     };
     let one = [a_file("setup.exe")];
+    // Borrowed answers, as the bar takes them from Aware.
     let said = |answer: Option<Probed>, copied: Option<&glint_model::aware::CopiedHash>| {
-        deep_with(&one, &|_| answer.clone(), copied)
+        deep_with(&one, &|_| answer.as_ref(), copied)
             .detail
             .map(|d| d.to_string())
     };
