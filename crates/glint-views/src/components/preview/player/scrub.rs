@@ -50,8 +50,13 @@ impl Frames {
         self.images.get(index)
     }
 
+    /// The bytes these frames take, at most `usize::MAX`: a cached set is only weighed against `BUDGET`, so a
+    /// size that can't be one just evicts everything.
     fn cost(&self) -> usize {
-        self.count * self.width as usize * self.height as usize * 4
+        self.count
+            .saturating_mul(self.width as usize)
+            .saturating_mul(self.height as usize)
+            .saturating_mul(4)
     }
 }
 
@@ -446,6 +451,19 @@ mod tests {
         assert_eq!(cached(&key("C:\\clip.mp4", 2000, 6, 64)).map(|f| f.seconds), Some(3.));
         assert!(cached(&key("C:\\clip.mp4", 1000, 5, 64)).is_none());
         assert!(cached(&key("C:\\clip.mp4", 1000, 5, 128)).is_none());
+    }
+
+    #[test]
+    fn an_absurd_frame_size_costs_all_it_can() {
+        let frames = Frames {
+            count: usize::MAX,
+            width: u32::MAX,
+            height: u32::MAX,
+            seconds: 0.,
+            images: Vec::new(),
+        };
+        assert_eq!(frames.cost(), usize::MAX);
+        assert_eq!(small(1).cost(), 2 * 2 * 2 * 4);
     }
 
     #[test]
