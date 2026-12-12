@@ -4,6 +4,7 @@
 //! the text reads as a whole number that fits.
 
 use crate::text::is_space;
+use std::fmt::Write as _;
 
 /// hexyl's classes of bytes, which the hex view colors: zero, ASCII text, whitespace, other ASCII, and the rest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,6 +60,15 @@ pub fn byte_char(byte: u8) -> char {
 #[must_use]
 pub fn hex(n: u64, width: usize) -> String {
     format!("{n:0width$X}")
+}
+
+/// Bytes as lower-case hexadecimal text, two digits each.
+#[must_use]
+pub fn to_hex(bytes: &[u8]) -> String {
+    bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut out, b| {
+        let _ = write!(out, "{b:02x}");
+        out
+    })
 }
 
 /// An offset typed to go to: 0x1F00, 1F00h, or 1F00 (hexadecimal, having a letter), or 8192 (decimal).

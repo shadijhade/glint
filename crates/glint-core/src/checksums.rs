@@ -9,10 +9,10 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::said;
 use glint_model::aware::{Algo, Sums, SumsWant};
 use glint_model::english;
+pub(crate) use glint_model::hex::to_hex as hex;
 use glint_win::security::cryptography;
 use rayon::prelude::*;
 use sha2::{Digest, Sha256, Sha512};
-use std::fmt::Write as _;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -87,14 +87,6 @@ pub fn digest(path: &Path, want: SumsWant, most: Option<u64>, stop: &AtomicBool)
         sha256: want.has(Algo::Sha256).then(|| hex(&sha256.finalize())),
         sha512: want.has(Algo::Sha512).then(|| hex(&sha512.finalize())),
         blake3: want.has(Algo::Blake3).then(|| blake3.finalize().to_hex().to_string()),
-    })
-}
-
-/// Bytes as lower-case hexadecimal text.
-pub(crate) fn hex(bytes: &[u8]) -> String {
-    bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut out, b| {
-        let _ = write!(out, "{b:02x}");
-        out
     })
 }
 
