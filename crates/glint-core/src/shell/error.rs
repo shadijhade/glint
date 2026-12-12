@@ -89,7 +89,7 @@ pub enum Error {
     #[error("{}", said(english!("Windows didn't eject it: something on it may still be open"), &[]))]
     NotEjected,
     /// Whether a cloud file stays on this PC couldn't be read or changed.
-    #[error("“{}”: {error}", .path.display())]
+    #[error("“{}”: {error}", glint_model::paths::into_text(.path))]
     CloudPin {
         /// The file's path.
         path: PathBuf,

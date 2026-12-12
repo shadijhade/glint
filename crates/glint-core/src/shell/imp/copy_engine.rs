@@ -59,6 +59,16 @@ fn raise_new_dialogs(done: Arc<(Mutex<bool>, Condvar)>) -> std::thread::JoinHand
     })
 }
 
+/// Stops the dialog raiser when dropped, so it ends even when the operation panics.
+struct Raising(Arc<(Mutex<bool>, Condvar)>);
+
+impl Drop for Raising {
+    fn drop(&mut self) {
+        *self.0.0.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        self.0.1.notify_one();
+    }
+}
+
 /// The shell item for `path`.
 ///
 /// # Errors
@@ -66,7 +76,7 @@ fn raise_new_dialogs(done: Arc<(Mutex<bool>, Condvar)>) -> std::thread::JoinHand
 /// `Error::Item` when Windows can't make an item of `path` (it isn't there, say).
 fn item(path: &Path) -> Result<ShellItem, Error> {
     ShellItem::from_path(path).map_err(|e| Error::Item {
-        path: path.display().to_string(),
+        path: into_text(path),
         error: e.into(),
     })
 }
@@ -291,7 +301,7 @@ fn queue(engine: &CopyEngine, op: FileOp, asked: &mut Asked) -> Result<bool, Err
                 // As File Explorer restores: into the folder it was deleted from, made again if it's gone.
                 if restoring && !back.folder.exists() {
                     std::fs::create_dir_all(&back.folder).map_err(|error| Error::Folder {
-                        path: back.folder.display().to_string(),
+                        path: into_text(&back.folder),
                         error,
                     })?;
                 }
@@ -371,9 +381,11 @@ fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
     }
     let done = Arc::new((Mutex::new(false), Condvar::new()));
     let raiser = raise_new_dialogs(done.clone());
+    // The raiser is stopped on every way out, a panic of the engine's included.
+    let raising = Raising(done);
     let performed = engine.perform();
-    *done.0.lock().unwrap_or_else(PoisonError::into_inner) = true;
-    done.1.notify_one();
+    drop(raising);
+    // It only brings the dialogs to the front: if it panicked, the operation's own result still stands.
     let _ = raiser.join();
     let outcome = performed?;
     let items = asked.reported(outcome.done);
@@ -542,5 +554,20 @@ mod tests {
         let reported = asked.reported(vec![copied(r"C:\Program Files")]);
         assert_eq!(reported.len(), 1, "{reported:?}");
         assert_eq!(reported[0].from, short);
+    }
+
+    /// A panic in the operation still tells the dialog raiser to stop, so its thread ends.
+    #[test]
+    fn a_panicking_operation_still_stops_the_dialog_raiser() {
+        let done = Arc::new((Mutex::new(false), Condvar::new()));
+        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _raising = Raising(Arc::clone(&done));
+            panic!("on purpose");
+        }));
+        assert!(panicked.is_err());
+        assert!(
+            *done.0.lock().unwrap_or_else(PoisonError::into_inner),
+            "the raiser is told to stop when the operation unwinds"
+        );
     }
 }

@@ -29,42 +29,45 @@ pub(crate) fn rotate_image(path: &Path, turn: QuarterTurn) -> Result<(), Error> 
     use windows::Storage::Streams::{DataReader, InMemoryRandomAccessStream};
     use windows::Storage::{FileAccessMode, StorageFile};
 
-    let bytes = std::thread::scope(|scope| {
-        scope
-            .spawn(|| -> Result<Vec<u8>, Error> {
-                glint_win::com::mta();
-                let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path.as_os_str()))?.join()?;
-                let in_stream = file.OpenAsync(FileAccessMode::Read)?.join()?;
-                let decoder = BitmapDecoder::CreateAsync(&in_stream)?.join()?;
-                let out_stream = InMemoryRandomAccessStream::new()?;
-                let encoder = BitmapEncoder::CreateForTranscodingAsync(&out_stream, &decoder)?.join()?;
-                if decoder.DecoderInformation()?.CodecId()? == BitmapDecoder::JpegDecoderId()? {
-                    let next = turned_orientation(orientation(path), turn).ok_or(Error::NoOrientation)?;
-                    let turned = BitmapPropertySet::new()?;
-                    turned.Insert(
-                        &HSTRING::from("System.Photo.Orientation"),
-                        &BitmapTypedValue::Create(&PropertyValue::CreateUInt16(next)?, PropertyType::UInt16)?,
-                    )?;
-                    encoder.BitmapProperties()?.SetPropertiesAsync(&turned)?.join()?;
-                } else {
-                    encoder.BitmapTransform()?.SetRotation(match turn {
-                        QuarterTurn::Clockwise => BitmapRotation::Clockwise90Degrees,
-                        QuarterTurn::Counterclockwise => BitmapRotation::Clockwise270Degrees,
-                    })?;
-                }
-                encoder.FlushAsync()?.join()?;
-                drop(in_stream);
-                drop(file);
-                let size = u32::try_from(out_stream.Size()?).map_err(|_| Error::OutOfMemory)?;
-                let reader = DataReader::CreateDataReader(&out_stream.GetInputStreamAt(0)?)?;
-                reader.LoadAsync(size)?.join()?;
-                let mut buf = vec![0u8; size as usize];
-                reader.ReadBytes(&mut buf)?;
-                Ok(buf)
-            })
+    let bytes = std::thread::scope(|scope| -> Result<Vec<u8>, Error> {
+        let rotate = || -> Result<Vec<u8>, Error> {
+            glint_win::com::mta();
+            let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path.as_os_str()))?.join()?;
+            let in_stream = file.OpenAsync(FileAccessMode::Read)?.join()?;
+            let decoder = BitmapDecoder::CreateAsync(&in_stream)?.join()?;
+            let out_stream = InMemoryRandomAccessStream::new()?;
+            let encoder = BitmapEncoder::CreateForTranscodingAsync(&out_stream, &decoder)?.join()?;
+            if decoder.DecoderInformation()?.CodecId()? == BitmapDecoder::JpegDecoderId()? {
+                let next = turned_orientation(orientation(path), turn).ok_or(Error::NoOrientation)?;
+                let turned = BitmapPropertySet::new()?;
+                turned.Insert(
+                    &HSTRING::from("System.Photo.Orientation"),
+                    &BitmapTypedValue::Create(&PropertyValue::CreateUInt16(next)?, PropertyType::UInt16)?,
+                )?;
+                encoder.BitmapProperties()?.SetPropertiesAsync(&turned)?.join()?;
+            } else {
+                encoder.BitmapTransform()?.SetRotation(match turn {
+                    QuarterTurn::Clockwise => BitmapRotation::Clockwise90Degrees,
+                    QuarterTurn::Counterclockwise => BitmapRotation::Clockwise270Degrees,
+                })?;
+            }
+            encoder.FlushAsync()?.join()?;
+            drop(in_stream);
+            drop(file);
+            let size = u32::try_from(out_stream.Size()?).map_err(|_| Error::OutOfMemory)?;
+            let reader = DataReader::CreateDataReader(&out_stream.GetInputStreamAt(0)?)?;
+            reader.LoadAsync(size)?.join()?;
+            let mut buf = vec![0u8; size as usize];
+            reader.ReadBytes(&mut buf)?;
+            Ok(buf)
+        };
+        std::thread::Builder::new()
+            .name("rotate-image".into())
+            .spawn_scoped(scope, rotate)
+            .map_err(|_| Error::RotationPanicked)?
             .join()
-            .map_err(|_| Error::RotationPanicked)
-    })??;
+            .map_err(|_| Error::RotationPanicked)?
+    })?;
     Ok(crate::replace_contents(path, &bytes)?)
 }
 
