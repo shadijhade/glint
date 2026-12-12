@@ -289,15 +289,16 @@ fn setup(cx: &mut TestAppContext, rtl: bool, fake: Fake) -> Env {
 
 impl Env {
     /// Lets the fake disk, the model's background work and the canvas measurement run until things are still.
+    /// The test executor is deterministic: running it parked is enough, with no real waiting.
     fn settle(&mut self) {
         for _ in 0..12 {
             self.visual.run_until_parked();
             self.visual.update(TestWindowExt::render_frame);
-            std::thread::sleep(Duration::from_millis(2));
         }
     }
 
-    /// Settles until `done` holds.
+    /// Settles until `done` holds, moving the executor's clock a moment per round so the app's timers run when
+    /// they are due, with no real waiting.
     fn settle_until(&mut self, what: &str, mut done: impl FnMut(&mut Env) -> bool) {
         for _ in 0..300 {
             self.visual.run_until_parked();
@@ -306,7 +307,7 @@ impl Env {
                 self.settle();
                 return;
             }
-            std::thread::sleep(Duration::from_millis(3));
+            self.visual.executor().advance_clock(Duration::from_millis(1));
         }
         panic!("never happened: {what}");
     }

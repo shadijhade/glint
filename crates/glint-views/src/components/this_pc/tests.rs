@@ -363,6 +363,7 @@ fn an_arabic_drive_name_is_drawn_and_the_arrows_mirror(cx: &mut TestAppContext) 
 
 #[gpui_kit::test]
 fn a_known_folder_is_named_in_the_interface_language(cx: &mut TestAppContext) {
+    use glint_model::i18n::{Language, speaking};
     let _guard = testing::lock();
     cx.update(testing::init);
     testing::set_rtl(true);
@@ -375,11 +376,13 @@ fn a_known_folder_is_named_in_the_interface_language(cx: &mut TestAppContext) {
     disk.set_drives(standard_drives());
     cx.update(|cx| crate::explorer::init_with(cx, disk.source()));
     let explorer = cx.update(|cx| crate::explorer::explorer(cx));
-    let (mut visual, _view) = testing::open_window(cx, |window, cx| cx.new(|cx| ThisPc::new(0, window, cx)));
-    visual.update(|_, cx| explorer.update(cx, |e, cx| e.init_explorer(Vec::new(), cx).detach()));
-    settle(&mut visual);
-    // The catalog has Documents in Arabic: the tile says so, and its name is still exposed to screen readers.
-    assert_eq!(role_of(&mut visual, "Documents"), Some(Role::Button));
+    speaking(Language::Ar, || {
+        let (mut visual, _view) = testing::open_window(cx, |window, cx| cx.new(|cx| ThisPc::new(0, window, cx)));
+        visual.update(|_, cx| explorer.update(cx, |e, cx| e.init_explorer(Vec::new(), cx).detach()));
+        settle(&mut visual);
+        // The catalog has Documents in Arabic, so the tile says so.
+        assert_eq!(role_of(&mut visual, "المستندات"), Some(Role::Button));
+    });
     testing::set_rtl(false);
 }
 

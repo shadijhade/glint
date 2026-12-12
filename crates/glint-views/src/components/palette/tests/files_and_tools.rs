@@ -222,14 +222,7 @@ fn a_closed_folder_a_search_and_an_archive_take_the_tools_away() {
     let mut archive = tools_inputs();
     archive.listing.in_archive = true;
     let commands = actions(&archive);
-    for id in [
-        "terminal",
-        "open-in-vscode",
-        "explorer",
-        "who-locks",
-        "defender",
-        "secrets",
-    ] {
+    for id in ["terminal", "open-in-vscode", "explorer", "timeline", "cleanup"] {
         assert!(find(&commands, id).is_none(), "{id} in an archive");
     }
 }

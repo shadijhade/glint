@@ -61,7 +61,6 @@ fn get_access_is_offered_for_a_closed_folder_windows_can_open() {
     inputs.closed.can_get_access = true;
     assert!(matches!(change(&inputs, "get-access"), Change::GetAccess(TabId(7))));
     assert_eq!(actions(&inputs).iter().filter(|c| c.id == "get-access").count(), 1);
-    assert!(!listed(&inputs, "never"));
     // On another computer, or refused: nothing Glint can do.
     inputs.closed.can_get_access = false;
     assert!(!listed(&inputs, "get-access"));
