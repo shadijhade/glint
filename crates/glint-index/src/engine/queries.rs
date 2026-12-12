@@ -21,7 +21,7 @@ use std::collections::HashMap;
 use std::hash::BuildHasherDefault;
 use std::io::{self, Write};
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, PoisonError};
+use std::sync::{Arc, PoisonError, RwLockReadGuard};
 use std::time::Instant;
 
 impl Engine {
@@ -80,7 +80,8 @@ impl Engine {
         let _req = self.begin_request();
         let (letter, rest) = split_drive(path.as_bytes()).ok_or(FolderError::NotLocal)?;
         let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
-        let guard = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
+        let guard = tree_if_ready(&slot, slot.tree.read().unwrap_or_else(PoisonError::into_inner))
+            .ok_or(FolderError::DriveNotIndexed)?;
         let tree: &Tree = &guard;
         let dir = tree.resolve_wtf8(rest).ok_or(FolderError::NotThere)?;
         tree.rec(dir).filter(|r| r.dir()).ok_or(FolderError::NotAFolder)?;
@@ -234,11 +235,10 @@ impl Engine {
         for root in &request.roots {
             let target = split_drive(root.as_bytes()).and_then(|(letter, rest)| {
                 let slot = self.ready_slot(letter)?;
-                let scope = slot
-                    .tree
-                    .read()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .resolve_wtf8(rest)?;
+                let scope = {
+                    let tree = tree_if_ready(&slot, slot.tree.read().unwrap_or_else(PoisonError::into_inner))?;
+                    tree.resolve_wtf8(rest)?
+                };
                 Some((slot, scope))
             });
             match target {
@@ -270,7 +270,8 @@ impl Engine {
         let started = Instant::now();
         let (letter, rest) = split_drive(path).ok_or(FolderError::NotLocal)?;
         let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
-        let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
+        let tree = tree_if_ready(&slot, slot.tree.read().unwrap_or_else(PoisonError::into_inner))
+            .ok_or(FolderError::DriveNotIndexed)?;
         let dir = tree.resolve_wtf8(rest).ok_or(FolderError::NotThere)?;
         let total = tree.rec(dir).filter(|r| r.dir()).ok_or(FolderError::NotAFolder)?.size();
         let (files, folders) = if count { tree.count_below(dir) } else { (0, 0) };
@@ -298,7 +299,8 @@ impl Engine {
             let (letter, rest) = split_drive(path).ok_or(FolderError::NotLocal)?;
             let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
             // Encoded under the lock: names are only valid until the next change.
-            let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
+            let tree = tree_if_ready(&slot, slot.tree.read().unwrap_or_else(PoisonError::into_inner))
+                .ok_or(FolderError::DriveNotIndexed)?;
             let dir = tree.resolve_wtf8(rest).ok_or(FolderError::NotThere)?;
             let ids = tree.list(dir);
             Ok((
@@ -371,7 +373,8 @@ impl Engine {
         let (letter, rest) = split_drive(request.path.as_bytes()).ok_or(FolderError::NotLocal)?;
         let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
         // Encoded under the lock: names are only valid until the next change.
-        let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
+        let tree = tree_if_ready(&slot, slot.tree.read().unwrap_or_else(PoisonError::into_inner))
+            .ok_or(FolderError::DriveNotIndexed)?;
         let dir = tree.resolve_wtf8(rest).ok_or(FolderError::NotThere)?;
         let depth = request.depth.clamp(1, MAX_USAGE_DEPTH);
         let (items, mut limited) = tree.usage(dir, depth, (request.max_items as usize).min(MAX_USAGE_ITEMS));
@@ -491,6 +494,14 @@ impl Engine {
             elapsed: ms(started),
         }
     }
+}
+
+/// The tree when its drive is still ready under the read lock.
+///
+/// A reset clears readiness and then the tree under its write lock, so a readiness check made before taking the
+/// lock can be stale by the time the tree is read.
+fn tree_if_ready<'a>(slot: &Slot, tree: RwLockReadGuard<'a, Tree>) -> Option<RwLockReadGuard<'a, Tree>> {
+    slot.ready.load(Ordering::SeqCst).then_some(tree)
 }
 
 /// Where the file `file` (a file reference) is now, if its record still holds it. A history answer holds text, so

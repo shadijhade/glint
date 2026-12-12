@@ -16,7 +16,7 @@ use crate::wtf8::{self, Wtf8Buf};
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::Path;
-use std::sync::{Condvar, PoisonError};
+use std::sync::{Barrier, Condvar, PoisonError};
 
 mod watch;
 
@@ -1083,6 +1083,39 @@ fn a_failed_index_keeps_the_growth_record_for_the_retry() {
         slot.tree.read().unwrap().growth.tracking(),
         "the daily marks survived the failed index"
     );
+}
+
+/// A reset clears readiness and then the tree, under the tree's write lock. A query that already
+/// found the drive ready must not read the cleared tree and say the folder is gone.
+#[test]
+fn a_query_that_waits_for_a_reset_sees_the_drive_as_not_ready() {
+    for _ in 0..100 {
+        let engine = marked_engine();
+        let slot = engine.slots.read().unwrap_or_else(PoisonError::into_inner)[0].clone();
+        // The reset is in progress: it holds the tree and has not cleared it yet.
+        let mut reset = slot.tree.write().unwrap_or_else(PoisonError::into_inner);
+        let barrier = Arc::new(Barrier::new(2));
+        let query = {
+            let engine = engine.clone();
+            let barrier = barrier.clone();
+            thread::spawn(move || {
+                barrier.wait();
+                engine.marks_in(r"T:\docs")
+            })
+        };
+        barrier.wait();
+        // A query that checks readiness before the lock may run its check here; one that checks
+        // under the lock is still waiting for the reset to finish.
+        thread::yield_now();
+        slot.ready.store(false, Ordering::SeqCst);
+        *reset = Tree::default();
+        drop(reset);
+        assert_eq!(
+            query.join().unwrap().err(),
+            Some(FolderError::DriveNotIndexed),
+            "a query read a tree cleared after a reset"
+        );
+    }
 }
 
 #[test]
