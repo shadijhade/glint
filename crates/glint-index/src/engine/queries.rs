@@ -357,7 +357,7 @@ impl Engine {
     /// `NotLocal` when the path isn't on a drive letter, `DriveNotIndexed` when its drive isn't ready, and `NotThere`
     /// when it doesn't exist.
     pub(super) fn map(&self, request: &UsageRequest, wtf8: bool) -> Result<MapAnswer, FolderError> {
-        self.map_capped(request, wtf8, proto::MAX_FRAME_PAYLOAD)
+        self.map_capped(request, wtf8, FRAME_CAP)
     }
 
     /// `map`, with a frame payload of at most `cap` bytes: a test asks for a small one, as a real map would need
@@ -748,7 +748,7 @@ impl SearchRun<'_> {
             };
         }
         let sent = best.1.len();
-        send_encoded(&best, proto::MAX_FRAME_PAYLOAD, out)?;
+        send_encoded(&best, FRAME_CAP, out)?;
         Ok((sent, total > sent))
     }
 }
@@ -787,6 +787,9 @@ fn merge_ranked(kept: &Encoded, new: &Encoded, max: usize) -> Encoded {
 
 /// About how many bytes one encoded hit takes, to size buffers.
 const HIT_BYTES: usize = 96;
+
+/// The most a frame's payload may hold: what a reader accepts, its kind counted.
+const FRAME_CAP: usize = proto::MAX_FRAME_PAYLOAD;
 
 /// The hits of one `FRAME_HITS` frame. The frame's head is reserved when it is made, so the hits are encoded in
 /// place and sent without a copy.
@@ -875,7 +878,7 @@ impl<'t> HitEncoder<'t> {
             wtf8,
             dirs: HashMap::default(),
             path: Vec::with_capacity(256),
-            cap: proto::MAX_FRAME_PAYLOAD,
+            cap: FRAME_CAP,
         }
     }
 
@@ -1248,6 +1251,34 @@ mod tests {
         }
         assert_eq!(frames, 2);
         assert_eq!(all, hits.0);
+    }
+
+    /// The default cap is the largest payload a reader accepts, not the frame length's limit, which would
+    /// leave a full frame unwritable. No test reaches either size, so this pins the value.
+    #[test]
+    fn the_default_cap_is_what_a_reader_accepts() {
+        assert_eq!(FRAME_CAP, proto::MAX_FRAME - 1);
+        let tree = sample_tree();
+        assert_eq!(HitEncoder::new(&tree, 'T', false).cap, FRAME_CAP);
+    }
+
+    /// A map cut for size sends one growth value per item it kept, no more.
+    #[test]
+    fn a_cut_map_keeps_its_growth_items_in_step() {
+        let mut tree = sample_tree();
+        tree.growth.mark(1_000, 1025);
+        let engine = Engine::with_tree('T', tree);
+        let request = UsageRequest {
+            path: r"T:\Users\me".into(),
+            depth: 1,
+            max_items: 100,
+            since: Some(1_000),
+        };
+        let (payload, growth, summary) = engine.map_capped(&request, false, 70).unwrap();
+        let nodes = proto::decode_usage(&payload).unwrap();
+        let growth = proto::decode_growth(&growth.unwrap()).unwrap();
+        assert_eq!(usize::try_from(summary.items).unwrap(), nodes.len());
+        assert_eq!(growth.len(), nodes.len());
     }
 
     #[test]
