@@ -865,19 +865,39 @@ impl Engine {
         volume.settle_ids(&states, &slot.tree.read().unwrap_or_else(PoisonError::into_inner));
         if next > *cursor {
             *cursor = next;
-        } else {
-            // A page that doesn't move on would be read forever: the journal is damaged. Skip to its
-            // end, past the records whose place can't be trusted. If even that can't be read, the next
-            // read of the journal reports why.
-            self.log.line(&format!(
-                "{}: the change journal doesn't move on, so its rest was skipped",
-                slot.letter
-            ));
-            if let Ok(Some(now)) = volume.journal() {
-                *cursor = now.next_usn.max(*cursor);
-            }
+            return Ok(records.len());
         }
-        Ok(records.len())
+        // The page doesn't move past the cursor, so reading it again can't help.
+        match after_stuck(*cursor, since.is_some(), journal, &volume.journal()) {
+            Ok(at) => {
+                self.log.line(&format!(
+                    "{}: the change journal doesn't move on, so its rest was skipped",
+                    slot.letter
+                ));
+                *cursor = at;
+                Ok(records.len())
+            }
+            Err(e) => Err(e),
+        }
+    }
+}
+
+/// Where the journal read goes after a page that doesn't move past `cursor`, or why it can't go on.
+/// Right after a scan the index was just read from the disk, so the damaged page is skipped once, up
+/// to the journal's end, rather than cause another scan. Otherwise the drive is read again.
+///
+/// # Errors
+///
+/// `Rescan` when the drive wasn't just scanned, and `Retry` when the journal's end can't be read or
+/// doesn't move past `cursor`.
+fn after_stuck(cursor: i64, scanned: bool, id: u64, now: &io::Result<Option<Journal>>) -> Result<i64, Restart> {
+    let why = "the change journal page doesn't move on";
+    if !scanned {
+        return Err(Restart::Rescan(why.into()));
+    }
+    match now {
+        Ok(Some(now)) if now.id == id && now.next_usn > cursor => Ok(now.next_usn),
+        _ => Err(Restart::Retry(why.into())),
     }
 }
 
@@ -1009,7 +1029,7 @@ mod tests {
         assert_eq!(history.len(), 2, "one event each, not a repeat of the first");
     }
 
-    /// A page that doesn't move on would be read forever: each pass reads it once and the gap is skipped.
+    /// A page that doesn't move on is read once per pass, and the gap is skipped.
     #[test]
     fn a_page_whose_next_usn_does_not_advance_ends_the_history_read() {
         let engine = Engine::with_tree('T', Tree::default());
@@ -1085,5 +1105,33 @@ mod tests {
             0,
             "the next start goes on from there"
         );
+    }
+
+    #[test]
+    fn a_page_that_doesnt_move_on_is_scanned_again_or_skipped_once_after_a_scan() {
+        let end = |next_usn: i64, id: u64| {
+            Ok(Some(Journal {
+                id,
+                first_usn: 0,
+                next_usn,
+            }))
+        };
+        // Not right after a scan: the drive is read again.
+        assert!(matches!(
+            after_stuck(100, false, 7, &end(3000, 7)),
+            Err(Restart::Rescan(_))
+        ));
+        // Right after a scan: the damaged page is skipped, up to the journal's end.
+        assert!(matches!(after_stuck(100, true, 7, &end(3000, 7)), Ok(3000)));
+        // The journal can't say where its end is, names another journal, or is not past the cursor.
+        for now in [
+            Err(io::Error::other("the drive went away")),
+            Ok(None),
+            end(3000, 8),
+            end(100, 7),
+            end(50, 7),
+        ] {
+            assert!(matches!(after_stuck(100, true, 7, &now), Err(Restart::Retry(_))));
+        }
     }
 }
