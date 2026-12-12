@@ -359,6 +359,30 @@ fn a_request_a_reader_would_refuse_is_never_written() {
 }
 
 #[test]
+fn a_frame_head_that_arrives_in_pieces_is_read() {
+    /// A reader that gives at most `most` bytes per read, as a pipe may.
+    struct Chunked<'a> {
+        bytes: &'a [u8],
+        most: usize,
+    }
+    impl Read for Chunked<'_> {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            let n = buf.len().min(self.most).min(self.bytes.len());
+            let (taken, rest) = self.bytes.split_at(n);
+            buf[..n].copy_from_slice(taken);
+            self.bytes = rest;
+            Ok(n)
+        }
+    }
+    let mut wire = 101u32.to_le_bytes().to_vec();
+    wire.push(FRAME_HITS);
+    wire.extend_from_slice(&[7; 100]);
+    let mut reader = Chunked { bytes: &wire, most: 2 };
+    let (kind, payload) = read_frame(&mut reader, MAX_FRAME).unwrap().unwrap();
+    assert_eq!((kind, payload.len()), (FRAME_HITS, 100));
+}
+
+#[test]
 fn usage_requests_round_trip() {
     let request = Request::Usage {
         usage: UsageRequest {
