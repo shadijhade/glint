@@ -499,7 +499,11 @@ pub(crate) fn serve_on(
     Ok(Server {
         stopping,
         stop_event,
-        thread: Some(thread::spawn(move || listener.run())),
+        thread: Some(
+            thread::Builder::new()
+                .name("pipe-listener".into())
+                .spawn(move || listener.run())?,
+        ),
     })
 }
 
@@ -1121,6 +1125,19 @@ mod tests {
         ]);
         let server = serve_on(&name, engine, &dacl, None).unwrap();
         (name, server)
+    }
+
+    /// The thread that serves the pipe shows its name in a dump or a debugger.
+    #[test]
+    fn the_listener_thread_is_named() {
+        let (_, server) = serve_sample("named");
+        let name = server
+            .thread
+            .as_ref()
+            .and_then(|thread| thread.thread().name())
+            .map(str::to_string);
+        server.stop();
+        assert_eq!(name.as_deref(), Some("pipe-listener"));
     }
 
     #[test]
