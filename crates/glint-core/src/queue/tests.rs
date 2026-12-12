@@ -3,7 +3,7 @@ use super::add::protected;
 use super::copy::copy_file;
 use super::names::key;
 use super::plan::{clones_blocks, plan};
-use super::run::{FORCE_WORKERS, SMALL_FILE};
+use super::run::{FORCE_WORKERS, PANIC_ONCE, SMALL_FILE};
 use super::verify::same;
 use super::*;
 use crate::testing::icacls;
@@ -549,6 +549,76 @@ fn what_the_queue_couldnt_do_is_said_in_the_interfaces_language() {
     }
     let windows = FileError::Check(io::Error::other("The disk is full."));
     assert_eq!(speaking(Language::Pseudo, || windows.to_string()), "The disk is full.");
+}
+
+/// A move of a junction removes the junction, never what it points at: the target's empty folders stay.
+#[test]
+fn a_moved_junction_is_removed_without_emptying_its_target() {
+    let dir = std::env::temp_dir().join(format!("glint-queue-junction-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (outside, to) = (dir.join("outside"), dir.join("to"));
+    std::fs::create_dir_all(outside.join("deep")).unwrap();
+    // A taken name at the destination: the move copies and then takes the original away, the path that removes
+    // the folders left empty.
+    std::fs::create_dir_all(to.join("link")).unwrap();
+    let link = dir.join("link");
+    // A junction needs no rights of its own, where a symbolic link does.
+    let made = std::process::Command::new("cmd")
+        .args(["/c", "mklink", "/J"])
+        .arg(&link)
+        .arg(&outside)
+        .output()
+        .is_ok_and(|out| out.status.success());
+    assert!(made, "the junction couldn't be made");
+    let text = |path: &Path| path.to_string_lossy().into_owned();
+    let job = quiet();
+    job.set(|v| {
+        v.kind = JobKind::Move;
+        v.sources = vec![text(&link)];
+        v.dest = text(&to);
+    });
+    run(&job);
+    let deep_kept = outside.join("deep").exists();
+    let link_gone = !link.exists();
+    if link.exists() {
+        let _ = std::fs::remove_dir(&link);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(deep_kept, "the move emptied the junction's target");
+    assert!(link_gone, "the moved junction stayed");
+}
+
+/// A small-copy worker that panics is reported as a failure of the job, not dropped.
+#[test]
+fn a_panicking_small_copy_worker_is_reported() {
+    let dir = std::env::temp_dir().join(format!("glint-queue-panic-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (from, to) = (dir.join("from"), dir.join("to"));
+    std::fs::create_dir_all(&from).unwrap();
+    std::fs::create_dir_all(&to).unwrap();
+    for i in 0..32 {
+        std::fs::write(from.join(format!("f{i}.bin")), vec![3u8; 1024]).unwrap();
+    }
+    let text = |path: &Path| path.to_string_lossy().into_owned();
+    let job = quiet();
+    job.set(|v| {
+        v.kind = JobKind::Copy;
+        v.sources = vec![text(&from)];
+        v.dest = text(&to);
+    });
+    FORCE_WORKERS.store(2, Ordering::Relaxed);
+    PANIC_ONCE.store(true, Ordering::Relaxed);
+    run(&job);
+    FORCE_WORKERS.store(0, Ordering::Relaxed);
+    let view = job.view().clone();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        view.errors
+            .iter()
+            .any(|f| f.kind == FailureKind::NotDone && f.error.contains("failed unexpectedly")),
+        "{:?}",
+        view.errors
+    );
 }
 
 /// A link to another folder inside an item is left out, and the words that say so are in the interface's language.

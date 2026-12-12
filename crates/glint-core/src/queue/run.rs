@@ -202,10 +202,27 @@ impl Work<'_> {
         // original of (copied, and checked when asked).
         let made: Vec<Vec<(usize, bool)>> = std::thread::scope(|scope| {
             let mut handles = Vec::new();
-            for _ in 0..workers {
-                handles.push(scope.spawn(|| self.copy_small_files(small, &next, &stopped, &progress)));
+            for index in 0..workers {
+                let worker = || self.copy_small_files(small, &next, &stopped, &progress);
+                match std::thread::Builder::new()
+                    .name(format!("queue-copy-{index}"))
+                    .spawn_scoped(scope, worker)
+                {
+                    Ok(handle) => handles.push(handle),
+                    Err(_) => self.thread_failed(),
+                }
             }
-            handles.into_iter().filter_map(|h| h.join().ok()).collect()
+            handles
+                .into_iter()
+                .filter_map(|h| {
+                    if let Ok(made) = h.join() {
+                        Some(made)
+                    } else {
+                        self.thread_failed();
+                        None
+                    }
+                })
+                .collect()
         });
         progress.tell(None);
         if stopped.load(Ordering::SeqCst) {
@@ -224,6 +241,17 @@ impl Work<'_> {
         true
     }
 
+    /// Reports a small-copy worker that couldn't start or panicked. What it copied before is dropped, so a move
+    /// takes none of its originals away: nothing is lost, and the job says it went wrong.
+    fn thread_failed(&self) {
+        self.job.set(|v| {
+            v.errors.push(Failure::not_done(
+                into_text(&self.dest),
+                said(english!("A copying thread failed unexpectedly"), &[]),
+            ));
+        });
+    }
+
     /// One of the small files' workers: copies the next file of `small` until none is left or the job stops. Returns
     /// the files it copied (their place in `small`), each with whether it is good to take the original of.
     fn copy_small_files(
@@ -239,6 +267,8 @@ impl Work<'_> {
         loop {
             let at = next.fetch_add(1, Ordering::Relaxed);
             let Some((index, to)) = small.get(at) else { break };
+            #[cfg(test)]
+            assert!(!PANIC_ONCE.swap(false, Ordering::Relaxed), "on purpose");
             if stopped.load(Ordering::SeqCst) || !job.hold() {
                 stopped.store(true, Ordering::SeqCst);
                 break;
@@ -542,8 +572,13 @@ fn unchecked(to: &Path, error: &FileError) -> Failure {
     )
 }
 
-/// Removes a folder's empty folders, from the bottom up, and the folder itself if it ends up empty.
+/// Removes a folder's empty folders, from the bottom up, and the folder itself if it ends up empty. A link, a
+/// junction too, is removed itself and never walked through: what it points at was not moved.
 fn remove_empty(dir: &Path) {
+    if is_link(dir) {
+        crate::fsx::tidy(std::fs::remove_dir(dir));
+        return;
+    }
     if let Ok(entries) = std::fs::read_dir(dir) {
         for entry in entries.flatten() {
             if entry.file_type().is_ok_and(|t| t.is_dir()) {
@@ -552,6 +587,11 @@ fn remove_empty(dir: &Path) {
         }
     }
     crate::fsx::tidy(std::fs::remove_dir(dir));
+}
+
+/// Whether `path` is a link itself, a junction included, rather than what it points at.
+fn is_link(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
 }
 
 /// Files under this size are copied several at a time.
@@ -563,6 +603,9 @@ const SMALL_WORKERS: usize = 8;
 /// Tests: how many workers the small files get (0: as usual). A static, as a test can't hand it to the run.
 #[cfg(test)]
 pub(super) static FORCE_WORKERS: AtomicUsize = AtomicUsize::new(0);
+/// Tests: makes the next small-copy worker panic, to check that its result is reported. A static, for the same reason.
+#[cfg(test)]
+pub(super) static PANIC_ONCE: AtomicBool = AtomicBool::new(false);
 
 /// How many threads copy `count` small files: one for a few files, else up to `SMALL_WORKERS`.
 fn small_workers(count: usize) -> usize {
