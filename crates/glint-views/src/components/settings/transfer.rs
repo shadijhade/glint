@@ -280,11 +280,20 @@ impl Transfer {
 
     /// Takes the ticked parts: added to what is here, or replacing it (`take`).
     pub fn take(&mut self, replace: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(incoming) = self.incoming.take() else { return };
-        let parts: Vec<Part> = ALL_PARTS.into_iter().filter(|p| incoming.parts.contains(p)).collect();
         let Some(mut working) = persistence::app(cx).cloned() else {
+            // Nothing is taken and the offer stays, so it can be taken once there is somewhere to keep it.
+            if self.incoming.is_some() {
+                bad(
+                    window,
+                    cx,
+                    t!("Couldn't import it"),
+                    t!("Glint has no app data folder to keep it in."),
+                );
+            }
             return;
         };
+        let Some(incoming) = self.incoming.take() else { return };
+        let parts: Vec<Part> = ALL_PARTS.into_iter().filter(|p| incoming.parts.contains(p)).collect();
         let took = persistence::import_settings(&mut working, &incoming.file, &parts, replace);
         let did: Vec<String> = took.iter().map(took_words).collect();
         // The live settings are the master copy (`state::update` keeps the saved state's in step), so the
@@ -605,5 +614,21 @@ mod tests {
         visual.run_until_parked();
         assert_eq!(testing::notices(&mut visual), 2);
         assert!(!transfer.read_with(&visual, |transfer, _| transfer.offering()));
+    }
+
+    /// Bug: with no saved state, the file offered was dropped without a word, and the ticks with it.
+    #[gpui_kit::test]
+    fn an_import_with_no_saved_state_is_said_and_stays_on_offer(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = testing::window(cx);
+        let backend: Arc<dyn Backend> = Arc::new(Fake::new());
+        let transfer = visual.update(|_, cx| cx.new(|_| Transfer::new(backend)));
+        visual.update(|_, cx| {
+            transfer.update(cx, |transfer, _| transfer.offer("a.json".into(), every_part()));
+        });
+        visual.update(|window, cx| transfer.update(cx, |transfer, cx| transfer.take(false, window, cx)));
+        assert_eq!(testing::notices(&mut visual), 1);
+        assert!(transfer.read_with(&visual, |transfer, _| transfer.offering()));
+        assert!(!transfer.read_with(&visual, |transfer, _| transfer.ticked().is_empty()));
     }
 }
