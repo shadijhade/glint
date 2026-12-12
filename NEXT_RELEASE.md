@@ -9,7 +9,200 @@ The notes for 0.12 that were here are in git history (`git show df1245a:NEXT_REL
 before them (`git show 47c33fa:NEXT_RELEASE.md`). What 0.13 itself brought, the menu and the dock that know the
 selection, is described in [docs/architecture/ui.md](docs/architecture/ui.md#what-glint-knows-and-what-it-puts-forward-crateaware).*
 
-## In 0.21.0: Unblock in the preview and for many files, Open in an app, developer junk in a folder's menu, Recent changes from the index, a sturdier instant search (built 2026-12-07)
+## In 0.22.0: adding to a zip or 7z, names that aren't valid Unicode, more in each language, the service renamed to GlintIndex (built 2026-12-12)
+
+The [release notes](https://github.com/shadijhade/glint/releases/tag/v0.22.0) say what changed for the people who use
+Glint. Behind each:
+
+### New
+
+- **Adding to a zip or 7z** (`a2320881`, `289ba3fb`, `175e3769`, `1939986f`). File Lego's drop on a zip or 7z packed
+  the archive and the files together into a new archive beside it, a bug since 0.15. It now runs `archive_add` in the
+  tab's lane, with progress, Stop and the items it left out. A zip's entries are copied as they are stored and a 7z's
+  blocks go in as they are packed (`push_raw_block`); a block that holds a top `.glint-marks` the merged marks replace,
+  or that lacks an entry's CRC, is unpacked and packed again. The new archive takes the original's place through
+  `ReplaceFileW` only once it reads back as written, and only while the original's size and last-write time are what
+  they were when it was read. An encrypted, damaged, read-only or nested archive is refused with a typed error. An add
+  rewrites the archive in place, so it leaves no Undo step. The drag picture still says *Pack archive*.
+- **Names that aren't valid Unicode** (stages 1 to 4 of the paths plan). Core lists names as `OsString` and paths as
+  `PathBuf` (`ce40655d`, `bdd9fdd2`, `c4c2ef3d`, `cf2ad378`); the window holds a `Location` and takes paths as they
+  are (`5e1c2778`, `561bff7d`, `00dab43f`, `6a733c48`, `cf2ca0fc`, `3fa99c42`, `8b8b6336`, `ce76bb11`, `30bcb89d`,
+  `885f2843`); marks keep whole paths in their streams and exports (`e348d26f`). The index keeps names in WTF-8
+  (`13fee387`), reads them so from NTFS and ReFS (`18ad15b3`), saves them in snapshot format 6 (`1a8d199e`; formats 4
+  and 5 still load, and one holding U+FFFD sets the drive to be read again), sends them to an app that sets the new
+  `wtf8` flag (`fde377c6`, `b7e371a9`), and core asks for them (`c7b1c392`). Not yet: glint-core lists a folder by its
+  path as text, so a folder named that way doesn't open, and ripgrep prints U+FFFD in search inside files.
+- **The languages.** Failures are worded where they're shown, in the interface's language: search (`ed2fcd72`),
+  archives, copies, shares, tool installs, renames, previews, checksums, history and Get access (34 commits in core,
+  among them `40565ce3`, `b59e4f7f`, `31d64cd2`, `ff1dfd17`, `aee82216`), and the window's texts that were always
+  English (`0d3171ad`, `b0ca7b92`, `a7169e81`, `1433a3a6`, `8309f801`, `d03bf47b`, `6e30811e`, `a55fa48e`,
+  `4c23fb36`, `4598ae8c`, `b456244c`, `843aaef6`, `2fcb58a4`, `1ecccd29`, `7593f487`, `7e38e25a`). Counts are whole
+  sentences with each language's plural forms (`a1cea5c4`, `645f6e7d`, `18208e98`, `e6b3a94f`, `a164f213`,
+  `85ccb2b1`, `108044e7`, `46a39b50`, `d36edfa1`, `1aa9457b`, `f0ff523a`, `7017f403`, `464ed09a`, `41c208ca`,
+  `3a272fcd`, `4f658a1f`, `79854f44`). Lists, separators, quotes, colons and arrows follow the language (`ede0c6f6`,
+  `f1a94dda`, `63ee4dd6`, `70c8e142`, `bfe7fc6b`, `79e391b9`, `5e6fc6a9`, `ee3a7ba2`, `2bc87746`, `b34ca050`,
+  `019d553d`, `e8485d42`, `2a3c8ae2`, `cd7152dd`, `49f7a141`, `cf4d5139`, `5e99bd3b`, `acf5cd2c`, `a3de2036`,
+  `7b0c6dcd`, `1afb49cd`, `4d9084aa`, `198fec92`, `c4ea8dbb`, `c9021b96`, `a6719a46`, `bca4cf27`, `5b77de63`).
+  Right-to-left names are isolated, and screen readers get no direction marks (`7f5b318a`, `ea3cfff4`, `caec0e46`,
+  `67a8f3ba`, `f93a4f97`, `c7158ee2`, `b27ed6df`). A date names its day in the sentence's own words (`ae8bb1a5`,
+  `5eff0186`). The catalogs hold 3,030 texts, all translated in German, Chinese and Arabic.
+
+### Changed
+
+- **The service's names** (`e2e22e26`, `f11efc32`): `GlintIndex`, `glint-index.exe` in `C:\Program Files\Glint
+  instant search\`, data in LocalSystem's `Local\Glint instant search\Index`, pipes `glint-index-v1`
+  (`crates/glint-index/src/names.rs`). Releases sign the service as `glint-index.exe.sig` and `shadui-index.exe.sig`,
+  so a 0.21 service takes the build under its own name, and the new build moves it (`former::take_over`): the former
+  display name is freed first, the data moves, the former service goes; any failure puts the former back and starts
+  it. Moved for real in Windows Sandbox on 2026-12-12: the quiet update, the rollback after a failed copy and after a
+  failed start, `install` over a running former service, and `uninstall` of both.
+- **The window's filter reads queries with glint-query's parser** (`ad6e34e0`): its own copy of the syntax is gone.
+- **Query terms** (`82493ca8`, `8e28496e`, `ba13a96a`, `3e6663eb`, `03f0a792`, `359fe96a`, `414cc20f`, `833d094f`,
+  `042e3b01`, `14050091`, `a69f3b56`): repeated `size:`, `dm:`, `file:` and `folder:` terms all hold (a later one
+  replaced the earlier); `dm:>=`, `dm:<=` are read as written; `dm:=7d`, `dm:0d`, `taken:0d`, `width:+5`, `size:=>5`,
+  `size:<0`, `duration:0:120` and numbers past `u64` are refused; `folder: size:>1kb` on fd's drives finds nothing;
+  plain words read short units (`last 2d`, `3w`).
+- **An Alt or Ctrl+Shift drop makes links** (`c158dffd`), through Paste as link's code, each link its own Undo step.
+- **A failed re-read keeps the tab** (`936248b8`, `3617256c`): `ListKind::Gone` says a folder isn't there, and only
+  it sends the tab up a level.
+- **Properties** has one path (`8ac9c951`, `557c2f7c`), and the palette shows shortcuts as the menus do (`46b70364`).
+- **jq**: a file that can't be opened is an error, and Quick Look's and the preview pane's queries no longer stop each
+  other (`ea79fb6c`, `8f6f255f`).
+
+### Faster
+
+- **Search inside files** (`83b0883d`): a batch of hits no longer copies all the hits before it. Median per extra
+  batch of 10: 6.81 → 3.68 ms at 10,000 hits, 106.61 → 63.41 ms at 100,000.
+- **PDF previews** read in parallel (`5b1f9c67`): one reader behind a mutex made each preview wait up to 30 seconds.
+- **Sorting** reads size and date taken once a row (`e9496ce3`); the filter folds each path once and works out
+  `taken:` bounds once (`0b8c0805`, `e4e42839`, `714b7b50`).
+- **Frames:** the JSON tree no longer pretty-prints the selected value on every render (`7e1f5470`); batch rename,
+  the status bar and the Timeline stop copying their data on each draw (`73b43343`, `69be90ee`, `d9e728ca`);
+  Markdown pictures are decoded once (`af166c1b`). Closing dual view drops the second pane's views (`2f743990`), a
+  marks export no longer blocks marks reads (`54ad3e58`), and archive checks don't allocate (`7c126638`).
+
+### Fixed: bugs 0.21.0 had
+
+Each was checked against the code at v0.21.0. Fixes of what changed after it aren't listed.
+
+- **Copies and moves.** Keep both could hand out one name twice in a job (`0e3684a0`). Moving a junction removed
+  empty folders in its target (`411cf55e`). A copy into its own folder slipped through with another case, `..`, an
+  8.3 name or a junction (`68c4ab53`, `4bd543da`). Cancel and Pause were ignored during a same-drive move
+  (`e910a1e4`). A folder that couldn't be made was skipped without a word, and a drive root as the source finished as
+  done with nothing copied (`ecf472ed`, `5543cbae`). Items named by 8.3 names had no Undo (`5ee33976`). Emptying
+  items from the Recycle Bin dropped the restore record of items Windows skipped (`c4cede02`).
+- **Replacing.** Previous versions' Replace and Sync recycled the item before the copy was whole; same-named files
+  from one restore point shared one temp copy; a copy-out that failed lost Undo for what it had copied; a folder
+  copied out followed links into loops (`2eae77c1`, `c51ded19`, `795a653f`, `868f806a`, `05c54d6f`). Time Machine
+  offered to restore all of a folder it couldn't list (`42ee1577`). Converting with Replace recycled the originals
+  before the results were placed (`3154c048`, `f27416c4`).
+- **Saving.** Safe saves failed for long names, and one cut short could leave a half-written file (`1080c53e`,
+  `d4836a8c`). Turning a photo whose orientation couldn't be read is refused (`425a1eae`). Paths over 260 characters
+  failed in several reads and checks (`6222bba7`, `4773ce59`, `432055fe`, `6c15e4a1`, `8b77f88b`). A `.tar.zst` made
+  while a file changed size was unreadable after it, a full disk was "the compressor failed", and an unreadable file
+  wasn't named (`d68f1014`, `98f95f6e`, `a7e6f4ca`); extracting judged errors by their wording (`bbe2e9c5`).
+- **Marks.** A `.glint-marks` that couldn't be read whole was taken for empty or cut, and the next change wrote over
+  it (`a13eefbc`, `10834f89`, `1cb77451`, `e3b8abce`, `ad69ecfe`). The PC's marks list: unreadable, it was written
+  over; read during a save, it looked empty; it could outgrow what is read back; waiting marks could be lost
+  (`97d03d9e`, `589c7978`, `c5adf06f`, `13ce6ecd`). A write that failed part way left a file's marks half-changed, and
+  a tags stream over 4 KB from another program showed none (`fc7175e5`, `f635e97f`, `c4aa50a0`). A read-only file
+  moved between drives with streams lost its marks (`6b48426d`). Marks a move, a conversion or an export left behind
+  are named (`98ebaf06`, `3d86620c`, `d97df84f`). A comment typed in the Marks block was lost when the block went
+  before the box lost focus (`8005f189`), and the comment dialog could overwrite one typed while it read (`178bc216`).
+  0.16's color tags retry a refused file (`dc3216b6`), and a tag's spelling holds across service starts (`451fa5bd`).
+- **XYplorer import.** The undo journal was written after the changes and never synced; Take back overwrote newer
+  marks, could run twice and forgot what it couldn't restore; a damaged import memory imported everything again; tags
+  written while the dialog was open were missed (`4875a2f7`, `eb4ad8c6`, `27779518`, `8edaca8b`, `98f363ab`,
+  `4ec7d419`, `6a5d6d1e`). In the window, closing mid-import lost its labels and Undo, refused writes ended in a
+  success notice, and failures to follow said nothing (`23e73448`, `1ce5c09f`, `3e112323`, `ffc816d9`, `7b7566b0`,
+  `a1b9224e`, `de28c6f8`).
+- **Settings and state.** A `state.json` with a repeated key loaded as defaults, then was saved over (`28b760ae`); a
+  half-copied file in the Store version's data stayed (`35bb892d`). A second window's pins, saved searches,
+  workspaces and connections were dropped at the main window's next save, and it undid newer folder views
+  (`0cdea0be`, `75af54f7`, `37a13c6e`). Quitting on a slow disk cut the last save short (`034afe89`). Clear folders
+  came back, imported folder views never took effect, imported recent tags were dropped (`06a78027`). Settings import
+  said it took options it reset, dropped entries without a word, and added doubles (`633a41db`, `aa51573c`,
+  `49817f6a`). A refused Start with Windows left the switch on (`8e19cae2`). Without a tray icon, closing hid Glint
+  for good (`6a9367cb`).
+- **Instant search.** A rollback refused by Windows could leave the service down until a restart (`7520e362`). Its
+  start waited a minute after failing (`d1da4267`). A damaged journal page was read forever (`7f53c819`). Marks in the
+  index: a newer change could be overwritten, a locked file kept stale marks, a crash between saves misplaced them
+  (`ed37b70a`, `14931d8a`, `34148da9`). ReFS ids were never given back, so memory and the ids file grew (`580599c5`,
+  `d0dec99e`, `bdc5b614`; the ids file is `GLINTID2`, and each ReFS drive is read again once). A failed journal read
+  in the history catch-up skipped the gap (`c7b2a224`), and a stopped VSS looked like no restore points (`df70dc73`).
+  Turning it on or off in one place wasn't seen by the others, and declining the prompt showed an error (`64a9bca7`,
+  `15dcb059`, `97449855`).
+- **Searches.** A broken index pipe ended a search as finished, and Cleanup counted files twice (`41da14c7`,
+  `3824fa21`). A failed search sent results after its error (`3cef75f9`). A typed sibling path searched the tab's
+  folder (`96b94775`). Quick Search's failure said "N found", and a search inside files that couldn't run said no line
+  matched (`bc08103a`, `4a49c4a4`). The inside-files header counted lines from files the filters left out
+  (`d8fdf03c`). A tag's Rename everywhere said nothing had the tag when the search failed (`118cac74`).
+- **The file list.** A drag out of the tiles or a crumb missed a same-drive move and said nothing on failure
+  (`e28e85cf`, `b8765a81`). Move here and a queued cut emptied the basket or clipboard when the queue refused
+  (`f1dc92c6`, `ea78d661`). After a workspace switch, closed tabs' frozen order kept gone items on screen
+  (`4c96088e`). Per-folder views didn't redraw the tiles or the other pane (`48d9e6ab`, `93964a23`). A late New,
+  paste or rename put the rename box in another folder or pulled the tab back (`83bf495e`, `4828efac`). An older size
+  run overwrote newer sizes (`cf4287ec`). Compare over 20,000 items used the last folders' answer, so Sync could copy
+  the wrong items (`0a6ad80a`). Marks and media read once failed stayed blank (`06650fbe`). Columns: an unlistable
+  folder looked empty, and a sibling left the column above behind (`72a126b3`, `30c3e54e`). An edited README kept its
+  old title (`46d3533f`). Stop on the archive notice left a tab saying "cancelled" in English (`0f8f217e`). Scrubbing
+  showed an older file's frames (`ad776c73`). The Basket menu could reopen (`17aa0989`). A failed queue job was titled
+  "Copied" (`f409a598`).
+- **Previews and tools.** Copying a picture's text was lost if the window closed while Windows read it (`9422ce1f`,
+  `f833b889`). PDF Copy text copied the page in view at arrival, and Copy and Find together could drop one
+  (`786e5830`). Number columns with text sorted jumbled and could crash (`784afb17`). Hex drew blank rows after a
+  shrink (`5d0c0b25`). A sideways scroll zoomed pictures out (`3f69b076`). A sound that failed part way drew as whole
+  (`5552e0c0`). X-ray showed checksums of files it couldn't read whole, and a failed seek showed the wrong frame
+  (`d933eb48`, `54b87d54`). Batch rename turned the extension into a word, renamed with empty `{label}` and `{tags}`
+  after a failed read, and said "Ready" while off (`72374b8f`, `23e7ed4d`, `0293f5c1`). Compare files' Find counted
+  hidden matches, and AST claimed Difftastic on the line engine (`e8d49fb2`, `f79d7410`). A picker that failed to open
+  did nothing, in eight places (`eda361fb`). Timeline, X-ray and Time Machine left old work running (`1d80692c`,
+  `c421fdc6`, `b2d955bc`). Two checksum checks removed each other's notice (`0571fd5b`). Tool installs clashed and
+  Cancel couldn't end a stalled download (`343a4712`, `ab1aeb93`, `ceb8b4cc`). Make a copy that plays: Stop stopped
+  every copy, FFmpeg runs were left going, and two copies of one video clashed (`2454de1a`, `4fa71cb4`).
+- **Updates.** A late download was kept as a newer version's setup (`b196cb59`); GitHub's fallback answer pushed out
+  an installable update or stuck until restart (`6f24137f`, `74187145`); declining the prompt downloaded again
+  (`2692f765`); a proxy's wrong part broke downloads for 72 hours (`4afc507b`); Restart now could install another
+  version or nothing (`ff03a589`); "Close Glint?" was asked twice (`af39ec2c`); a re-signed setup of the same version
+  was never taken (`4638481c`). "It installs when you quit" was shown when it wouldn't, and after a tray start the
+  notice never came (`65aa832e`, `915d1d6c`, `12ef7ba8`).
+- **Elsewhere.** Copy said "Copied" when the clipboard was held (`80b992cc`). Win+E's takeover overwrote another
+  file manager's command and deleted it when turned off (`aa1e83ad`). Convert to UTF-8 was offered in the Recycle Bin
+  (`cad0c7fd`). The duplicate check downloaded online-only files, and a OneDrive folder's card counted almost nothing
+  (`b5d4d3d1`, `2fbac1b7`). Shares signed in with an empty password when Credential Manager failed, restored tabs
+  each tried the sign-in, and Wake-on-LAN addresses could be wiped (`49605cdc`, `fd6d5fb2`, `d79cf59f`). A crash in a
+  look-ahead check closed Glint, and one broken file stopped the Gallery's dates (`7465bb44`, `de1f28e5`). In January,
+  December was grouped under the year; Today and Yesterday were an hour off around clock changes; extensionless files
+  shared one Type; a 0-byte file squashed the map (`fd15302c`, `5f23e3a3`, `5b23cc73`, `c5f45a77`). Wrong texts: a
+  `{count}` in a file name, "9+-2i", the OCR hint's Settings page, "too many workspaces" for every failure, "Rescan"
+  for Refresh (`2a69c9c7`, `d0ef3ba3`, `0e0c18cc`, `86ae104a`, `c5a84dc3`, `796b1c28`). Sizes up to a minute old after
+  start (`3fc6d0c7`); compares that read on after closing (`20ae7ea1`, `df938973`); a stopped timeline scan restarted
+  (`81d195ed`); a program in Glint's start folder taken for an editor on PATH (`78ee4947`); System Protection off C:
+  (`a5bd3181`); braces in Compare's tooltip (`6242ce28`).
+
+### Safer
+
+- **Get access** (`bab5541c`, `9edea88a`): the elevated helper grants only the user signed in to the session, for
+  grant and for `--allow-sid`, and a NULL access list is left as it is.
+- **Animated pictures** (`a6ac7d23`): the vendored decoder holds frames to 256 MiB, GIF gets the still pictures' limits,
+  and decoding ends at the first bad frame.
+- **Crafted files:** installer sources stay inside the package's folder (`3c7ee05b`), XYplorer's `tag.dat` holds only
+  the fields a line has and can't point at another drive (`095a753f`, `1a811d36`, `3d5147fc`), workbooks are capped
+  by their declared sizes (`c5cbc782`), and junctions are made without `cmd` (`30d975e1`).
+
+### Besides
+
+- **The code:** the window crate split into glint-kit, glint-explorer, glint-views and glint-ui; the query parser in
+  glint-query, number conversions in glint-num, Win32 helpers in glint-win; shadui-index renamed glint-index; typed
+  errors; paths as `PathBuf` and `Location`. No third-party crate changed.
+
+Checked before the release: 4,752 tests, clippy and rustfmt clean, the three translations complete (3,030 texts), the
+release build and the Windows 10 import check on it, and the 22 end-to-end checks on a build numbered 0.22.0. Not
+exercised by these checks: an add to an archive by a real drop, a real service moved on a PC rather than in Windows
+Sandbox, names that aren't valid Unicode on a real disk through the window, ReFS id reuse on a Dev Drive, and the
+updater's fixes against a real proxy.
+
+## In 0.21.0: Unblock in the preview and for many files, Open in an app, developer junk in a folder's menu, Recent changes from the index, a sturdier instant search (released 2026-12-07)
 
 The [release notes](https://github.com/shadijhade/glint/releases/tag/v0.21.0) say what changed for the people who use
 Glint. Behind each:
