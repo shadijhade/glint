@@ -268,7 +268,7 @@ fn a_folder_listed_again_reads_its_tags_again(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_failed_read_says_nothing_and_is_not_asked_for_again(cx: &mut TestAppContext) {
+fn a_failed_read_says_nothing_and_is_asked_again_a_few_times(cx: &mut TestAppContext) {
     let tags = fake::Tags::with(&[]);
     if let Ok(mut fails) = tags.fails.lock() {
         *fails = true;
@@ -277,10 +277,81 @@ fn a_failed_read_says_nothing_and_is_not_asked_for_again(cx: &mut TestAppContext
     let facts = app(cx, &tags, &media);
     let list = entries(2);
     facts.update(cx, |f, cx| f.ask(DIR, list.iter(), tags_only(), cx));
-    fake::settle(cx, |cx| tags_are(&facts, cx, "C:\\x\\f0001.jpg", &[]));
+    fake::settle(cx, |_| tags.paths_read() == 2);
+    // Nothing is kept as "no marks": the rows stay unread.
+    facts.read_with(cx, |f, _| {
+        assert_eq!(f.marks_of(DIR, "C:\\x\\f0000.jpg"), None);
+        assert_eq!(f.tags_of(DIR, "C:\\x\\f0000.jpg"), None);
+    });
+    // Asking again tries again, up to the limit...
+    for _ in 0..READ_RETRIES {
+        facts.update(cx, |f, cx| f.ask(DIR, list.iter(), tags_only(), cx));
+        cx.run_until_parked();
+    }
+    assert_eq!(tags.calls().len(), 1 + usize::from(READ_RETRIES));
+    // ... after which only a new listing asks again.
     facts.update(cx, |f, cx| f.ask(DIR, list.iter(), tags_only(), cx));
     cx.run_until_parked();
-    assert_eq!(tags.calls().len(), 1);
+    assert_eq!(tags.calls().len(), 1 + usize::from(READ_RETRIES));
+    // The backend answers again: the next listing reads the rows.
+    if let Ok(mut fails) = tags.fails.lock() {
+        *fails = false;
+    }
+    facts.update(cx, |f, cx| {
+        f.listed_again(DIR, cx);
+        f.ask(DIR, list.iter(), tags_only(), cx);
+    });
+    fake::settle(cx, |_| tags.paths_read() == 2 * (2 + usize::from(READ_RETRIES)));
+    fake::settle(cx, |cx| tags_are(&facts, cx, "C:\\x\\f0000.jpg", &[]));
+}
+
+#[gpui_kit::test]
+fn a_short_marks_answer_leaves_the_paths_it_lacks_unread(cx: &mut TestAppContext) {
+    let tags = fake::Tags::with(&[("C:\\x\\f0000.jpg", &["Red"])]);
+    if let Ok(mut short) = tags.short.lock() {
+        *short = true;
+    }
+    let media = fake::Media::with(vec![]);
+    let facts = app(cx, &tags, &media);
+    let list = entries(2);
+    facts.update(cx, |f, cx| f.ask(DIR, list.iter(), tags_only(), cx));
+    fake::settle(cx, |_| tags.paths_read() == 2);
+    facts.read_with(cx, |f, _| {
+        assert_eq!(f.tags_of(DIR, "C:\\x\\f0000.jpg"), Some(&["Red".to_string()][..]));
+        assert_eq!(f.marks_of(DIR, "C:\\x\\f0001.jpg"), None, "not kept as no marks");
+    });
+}
+
+#[gpui_kit::test]
+fn a_failed_media_read_is_not_kept_as_saying_nothing_and_is_asked_again(cx: &mut TestAppContext) {
+    let said = facts(10, 20, 0.);
+    let media = fake::Media::with(vec![("C:\\x\\f0000.jpg", said.clone())]);
+    if let Ok(mut fails) = media.fails.lock() {
+        *fails = true;
+    }
+    let tags = fake::Tags::with(&[]);
+    let facts = app(cx, &tags, &media);
+    let list = entries(1);
+    let want = Want {
+        tags: false,
+        media: Media::All,
+    };
+    facts.update(cx, |f, cx| f.ask(DIR, list.iter(), want, cx));
+    fake::settle(cx, |_| media.paths_read() == 1);
+    facts.read_with(cx, |f, _| {
+        assert!(!f.media_of(DIR, &list[0]).is_read(), "unread, not silent");
+    });
+    if let Ok(mut fails) = media.fails.lock() {
+        *fails = false;
+    }
+    facts.update(cx, |f, cx| f.ask(DIR, list.iter(), want, cx));
+    fake::settle(cx, |_| media.paths_read() == 2);
+    fake::settle(cx, |cx| {
+        facts.read_with(
+            cx,
+            |f, _| matches!(f.media_of(DIR, &list[0]), MediaState::Said(found) if *found == said),
+        )
+    });
 }
 
 #[gpui_kit::test]
@@ -483,9 +554,10 @@ fn a_failed_or_short_answer_says_nothing_for_the_paths_it_lacks(cx: &mut TestApp
     let list = entries(2);
     facts.update(cx, |f, cx| f.ask(DIR, list.iter(), tags_only(), cx));
     fake::settle(cx, |_| tags.paths_read() == 2);
-    fake::settle(cx, |cx| tags_are(&facts, cx, "C:\\x\\f0000.jpg", &[]));
+    // Nothing is kept for them: they stay unread, to be asked again.
     facts.read_with(cx, |f, _| {
-        assert_eq!(f.marks_of(DIR, "C:\\x\\f0001.jpg"), Some(&Marks::default()));
+        assert_eq!(f.marks_of(DIR, "C:\\x\\f0000.jpg"), None);
+        assert_eq!(f.marks_of(DIR, "C:\\x\\f0001.jpg"), None);
     });
 }
 

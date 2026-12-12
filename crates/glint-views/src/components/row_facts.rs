@@ -5,7 +5,8 @@
 //! costs a lookup. Only the rows shown and a few ahead are read, so a folder of 10,000 files scrolls like one of ten;
 //! a sort, group or filter by what rows hold needs every row's, which [`super::marked`] reads whole.
 //! A few folders are kept, each up to [`MOST_PER_FOLDER`] reads. A listing or a tag change reads the rows on screen
-//! again while the old dots keep showing, and a failed read says nothing until the folder is listed again.
+//! again while the old dots keep showing, and a failed read says nothing: the rows stay unread and are asked again a
+//! few times, then once the folder is listed again.
 //! Reads run on core's runtime, never on the UI thread. Tests give `init_with` fakes, whose reads run in place.
 
 use crate::explorer::tags::{self, Backend, Fut, TagsChanged};
@@ -30,6 +31,8 @@ const MEDIA_BATCH: usize = 300;
 const KEEP_FOLDERS: usize = 8;
 /// The most reads a folder keeps; past it the folder starts over (the rows on screen are read again).
 pub const MOST_PER_FOLDER: usize = 20_000;
+/// How many times a read that failed is asked again before the folder is listed again.
+const READ_RETRIES: u8 = 2;
 
 /// Which files to read what they say about themselves for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -163,12 +166,18 @@ struct Store {
     tags: HashMap<String, TagsRead>,
     /// Paths being read, with the ticket of the read that counts (a tag change cancels it by dropping it).
     tags_inflight: HashMap<String, u64>,
+    /// Paths whose read failed, and how many times: asked again up to [`READ_RETRIES`], then only after the folder
+    /// is listed again or a mark in it changes.
+    tags_failed: HashMap<String, u8>,
     /// The paths in `tags` and `tags_inflight` by their lowercase, for a tag change, which names paths in whatever
     /// case.
     spellings: Spellings,
     media: HashMap<String, MediaRead>,
     /// Paths being read, and the modified time they were asked for.
     media_inflight: HashMap<String, i64>,
+    /// Paths whose media read failed, with the version asked and how many times: asked again up to
+    /// [`READ_RETRIES`], then only after the folder is listed again.
+    media_failed: HashMap<String, (i64, u8)>,
     /// A whole read of the folder's marks has landed (`ask_all`): a sort needs every row, so `trim` leaves it be.
     whole: bool,
     /// The ticket of the whole read on its way.
@@ -192,9 +201,11 @@ impl Store {
         Store {
             tags: HashMap::new(),
             tags_inflight: HashMap::new(),
+            tags_failed: HashMap::new(),
             spellings: Spellings::default(),
             media: HashMap::new(),
             media_inflight: HashMap::new(),
+            media_failed: HashMap::new(),
             whole: false,
             whole_inflight: None,
             whole_count: 0,
@@ -214,8 +225,10 @@ impl Store {
             self.tags.clear();
             self.media.clear();
             self.tags_inflight.clear();
+            self.tags_failed.clear();
             self.spellings = Spellings::default();
             self.media_inflight.clear();
+            self.media_failed.clear();
         }
     }
 
@@ -230,6 +243,35 @@ impl Store {
         self.tags.insert(path.to_owned(), read);
         self.spellings.add(path);
     }
+
+    /// `path`'s tags read brought nothing: it stays unread, and is asked again up to [`READ_RETRIES`] times.
+    fn tags_lost(&mut self, path: &str) {
+        self.tags_inflight.remove(path);
+        let tries = self.tags_failed.entry(path.to_owned()).or_insert(0);
+        *tries = tries.saturating_add(1);
+    }
+
+    /// `path`'s media read brought nothing: as [`Store::tags_lost`], for one version of the file.
+    fn media_lost(&mut self, path: &str, modified: i64) {
+        self.media_inflight.remove(path);
+        let tries = self.media_failed.entry(path.to_owned()).or_insert((modified, 0));
+        if tries.0 != modified {
+            *tries = (modified, 0);
+        }
+        tries.1 = tries.1.saturating_add(1);
+    }
+}
+
+/// Whether a read of `path` failed too often to be asked again before the folder is listed again.
+fn gave_up(failed: &HashMap<String, u8>, path: &str) -> bool {
+    failed.get(path).is_some_and(|&tries| tries > READ_RETRIES)
+}
+
+/// As [`gave_up`], for the media facts of one version of a file.
+fn gave_up_media(failed: &HashMap<String, (i64, u8)>, path: &str, modified: i64) -> bool {
+    failed
+        .get(path)
+        .is_some_and(|&(version, tries)| version == modified && tries > READ_RETRIES)
 }
 
 /// Paths by their lowercase: each with the spellings it was met in (one, unless a folder holds names that differ
@@ -531,18 +573,29 @@ impl RowFacts {
 
     /// Keeps what a read answered for the paths asked; whether anything shown is different now.
     fn keep_marks(&mut self, asked: &[TagsAsk], read: Result<Vec<Marks>, ReadError>) -> bool {
-        let read = read.unwrap_or_else(|error| {
-            glint_core::crash::note(format_args!(
-                "couldn't read the marks of {} items: {error}",
-                asked.len()
-            ));
-            Vec::new()
-        });
+        let read = match read {
+            Ok(read) => read,
+            Err(error) => {
+                glint_core::crash::note(format_args!(
+                    "couldn't read the marks of {} items: {error}",
+                    asked.len()
+                ));
+                // The paths stay unread (no dots, not "no marks") and are asked again: a failure is no answer.
+                for ask in asked {
+                    let Some(store) = self.stores.get_mut(&ask.folder) else {
+                        continue;
+                    };
+                    if store.tags_inflight.get(&ask.path) == Some(&ask.ticket) {
+                        store.tags_lost(&ask.path);
+                    }
+                }
+                return false;
+            }
+        };
         let mut lists = read.into_iter();
         let mut changed = false;
         for ask in asked {
-            // A failed or short answer says nothing for the paths it lacks.
-            let marks = lists.next().unwrap_or_default();
+            let marks = lists.next();
             let Some(store) = self.stores.get_mut(&ask.folder) else {
                 continue;
             };
@@ -550,7 +603,13 @@ impl RowFacts {
             if store.tags_inflight.get(&ask.path) != Some(&ask.ticket) {
                 continue;
             }
+            let Some(marks) = marks else {
+                // A short answer says nothing for the paths it lacks: they stay unread and are asked again.
+                store.tags_lost(&ask.path);
+                continue;
+            };
             store.tags_inflight.remove(&ask.path);
+            store.tags_failed.remove(&ask.path);
             store.trim();
             let shown = store.tags.get(&ask.path).map(|read| &read.marks);
             changed |= shown.map_or_else(|| marks != Marks::default(), |shown| *shown != marks);
@@ -566,13 +625,31 @@ impl RowFacts {
         read: Result<Vec<Option<MediaFacts>>, ReadError>,
         cx: &mut Context<Self>,
     ) {
-        let found = read.unwrap_or_else(|error| {
-            glint_core::crash::note(format_args!(
-                "couldn't read the media facts of {} files: {error}",
-                asked.len()
-            ));
-            Vec::new()
-        });
+        let found = match read {
+            Ok(found) => found,
+            Err(error) => {
+                glint_core::crash::note(format_args!(
+                    "couldn't read the media facts of {} files: {error}",
+                    asked.len()
+                ));
+                // The files stay unread and are asked again, as the marks are after a failure.
+                for ask in asked {
+                    let Some(store) = self.stores.get_mut(&ask.folder) else {
+                        continue;
+                    };
+                    if store.media_inflight.get(&ask.path) != Some(&ask.modified) {
+                        continue;
+                    }
+                    store.media_lost(&ask.path, ask.modified);
+                    if store.media_whole_inflight && store.media_inflight.is_empty() {
+                        // A whole read that failed is not whole: asked again for what is left.
+                        store.media_whole_inflight = false;
+                        store.media_whole = false;
+                    }
+                }
+                return;
+            }
+        };
         let mut found = found.into_iter();
         let mut changed = false;
         for ask in asked {
@@ -584,6 +661,7 @@ impl RowFacts {
                 continue;
             }
             store.media_inflight.remove(&ask.path);
+            store.media_failed.remove(&ask.path);
             store.trim();
             store.media.insert(
                 ask.path.clone(),
@@ -611,8 +689,10 @@ impl RowFacts {
             return;
         };
         store.epoch += 1;
-        // Reads under way may predate the listing: they are asked again.
+        // Reads under way may predate the listing: they are asked again, and so are the ones that failed.
         store.tags_inflight.clear();
+        store.tags_failed.clear();
+        store.media_failed.clear();
         store.whole = false;
         store.whole_inflight = None;
         // (A media read is of one version of a file, so one under way still counts for a file that kept it.)
@@ -633,6 +713,7 @@ impl RowFacts {
                         touched = true;
                     }
                     store.tags_inflight.remove(path);
+                    store.tags_failed.remove(path);
                 }
             }
             if touched {
@@ -694,6 +775,9 @@ impl RowFacts {
                 continue;
             };
             if !on_this_disk(entry) || on_network(path) || store.tags_inflight.contains_key(path) {
+                continue;
+            }
+            if gave_up(&store.tags_failed, path) {
                 continue;
             }
             let file = match store.tags.get(path) {
@@ -884,10 +968,10 @@ async fn read_whole(backend: &Arc<dyn Backend>, runner: Runner, whole: &WholeAsk
     marks
 }
 
-/// Queues `path` for a read of its tags if they are neither fresh nor on their way.
+/// Queues `path` for a read of its tags if they are neither fresh nor on their way, nor failed too often.
 fn ask_tags(store: &mut Store, folder: &str, path: &str, ticket: &mut u64, queue: &mut Vec<TagsAsk>) {
     let fresh = store.tags.get(path).is_some_and(|read| read.epoch == store.epoch);
-    if fresh || store.tags_inflight.contains_key(path) {
+    if fresh || store.tags_inflight.contains_key(path) || gave_up(&store.tags_failed, path) {
         return;
     }
     *ticket += 1;
@@ -900,7 +984,8 @@ fn ask_tags(store: &mut Store, folder: &str, path: &str, ticket: &mut u64, queue
     });
 }
 
-/// Queues `entry` for a read of its details if this version of it is neither read nor on its way.
+/// Queues `entry` for a read of its details if this version of it is neither read nor on its way, nor failed too
+/// often.
 fn ask_media(store: &mut Store, folder: &str, entry: &FileEntry, queue: &mut Vec<MediaAsk>) {
     let Some(path) = entry.path.to_str() else {
         return;
@@ -909,7 +994,10 @@ fn ask_media(store: &mut Store, folder: &str, entry: &FileEntry, queue: &mut Vec
         .media
         .get(path)
         .is_some_and(|read| read.modified == entry.modified);
-    if read || store.media_inflight.get(path) == Some(&entry.modified) {
+    if read
+        || store.media_inflight.get(path) == Some(&entry.modified)
+        || gave_up_media(&store.media_failed, path, entry.modified)
+    {
         return;
     }
     store.media_inflight.insert(path.to_string(), entry.modified);
@@ -1079,6 +1167,8 @@ pub(crate) mod fake {
         pub reads: Mutex<Vec<Vec<String>>>,
         /// Every read fails.
         pub fails: Mutex<bool>,
+        /// Every read answers only its first path.
+        pub short: Mutex<bool>,
     }
 
     impl Tags {
@@ -1114,6 +1204,7 @@ pub(crate) mod fake {
                 .lock()
                 .is_ok_and(|f| *f)
                 .then(|| core_bridge::panicked("access denied"));
+            let short = self.short.lock().is_ok_and(|s| *s);
             let known = self.by_path.lock().map(|m| m.clone()).unwrap_or_default();
             if let Ok(mut reads) = self.reads.lock() {
                 reads.push(paths.clone());
@@ -1122,10 +1213,14 @@ pub(crate) mod fake {
                 if let Some(error) = failure {
                     return Err(error);
                 }
-                Ok(paths
+                let mut answered: Vec<Vec<String>> = paths
                     .iter()
                     .map(|p| known.get(&p.to_lowercase()).cloned().unwrap_or_default())
-                    .collect())
+                    .collect();
+                if short {
+                    answered.truncate(1);
+                }
+                Ok(answered)
             })
         }
 
@@ -1233,6 +1328,8 @@ pub(crate) mod fake {
     pub(crate) struct Media {
         pub facts: Mutex<HashMap<String, MediaFacts>>,
         pub reads: Mutex<Vec<Vec<String>>>,
+        /// Every read fails.
+        pub fails: Mutex<bool>,
     }
 
     impl Media {
@@ -1259,11 +1356,21 @@ pub(crate) mod fake {
 
     impl MediaSource for Media {
         fn read(&self, paths: Vec<String>) -> Fut<Vec<Option<MediaFacts>>> {
+            let failure = self
+                .fails
+                .lock()
+                .is_ok_and(|f| *f)
+                .then(|| core_bridge::panicked("no media reader"));
             let known = self.facts.lock().map(|m| m.clone()).unwrap_or_default();
             if let Ok(mut reads) = self.reads.lock() {
                 reads.push(paths.clone());
             }
-            Box::pin(async move { Ok(paths.iter().map(|p| known.get(p).cloned()).collect()) })
+            Box::pin(async move {
+                if let Some(error) = failure {
+                    return Err(error);
+                }
+                Ok(paths.iter().map(|p| known.get(p).cloned()).collect())
+            })
         }
     }
 
