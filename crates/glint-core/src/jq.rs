@@ -8,8 +8,9 @@
 //! both run in a job object that holds them to 1 GB of memory and no child processes and dies with Glint,
 //! they're stopped after 10 seconds, and a newer query (or Stop) stops the one before.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, BufRead, BufReader, Read, Write};
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
@@ -24,6 +25,7 @@ use glint_model::english;
 use glint_model::format::plural;
 use glint_model::i18n;
 use glint_model::num::usize_from_u64;
+use glint_model::paths::into_text;
 use glint_win::job_objects::Job;
 
 const WORKER_ARG: &str = "--data-worker";
@@ -111,7 +113,13 @@ pub enum Error {
 /// What the worker is asked: a file, its format, and the language to say why it can't be read in.
 #[derive(Serialize, Deserialize)]
 struct Ask {
-    path: PathBuf,
+    /// The file's path as text: what a worker that doesn't read `path_wide` uses, with U+FFFD for an unpaired
+    /// surrogate.
+    path: String,
+    /// The path's UTF-16 units, which a name with an unpaired surrogate needs: a `String` can't hold it.
+    /// Read in place of `path` when it's there, so an older worker still reads the text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    path_wide: Option<Vec<u16>>,
     /// "json", "yaml" or "toml".
     format: String,
     /// The interface's language, by its code ("de"). The worker is a process of its own, which speaks English
@@ -122,10 +130,20 @@ struct Ask {
 impl Ask {
     /// The worker's question about `path` read as `format`, in the interface's language now.
     fn new(path: PathBuf, format: String) -> Self {
+        let path_wide: Vec<u16> = path.as_os_str().encode_wide().collect();
         Ask {
-            path,
+            path: into_text(path),
+            path_wide: Some(path_wide),
             format,
             language: i18n::current().code().to_string(),
+        }
+    }
+
+    /// The file's path: its UTF-16 units when the ask has them, else its text.
+    fn path(&self) -> PathBuf {
+        match &self.path_wide {
+            Some(units) => PathBuf::from(OsString::from_wide(units)),
+            None => PathBuf::from(&self.path),
         }
     }
 }
@@ -237,7 +255,7 @@ fn read_text(path: &Path) -> Result<String, Error> {
 /// When the file can't be read as its format ([`Error::Unreadable`]) or `out` can't be written to.
 fn read_values(ask: &Ask, out: &mut impl Write) -> Result<(), Error> {
     use jaq_json::Val;
-    let text = read_text(&ask.path)?;
+    let text = read_text(&ask.path())?;
     let pp = jaq_json::write::Pp::default();
     let unreadable = |e: &dyn std::fmt::Display| Error::Unreadable {
         format: ask.format.to_uppercase(),
@@ -636,6 +654,23 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert!(why.starts_with('[') && why.ends_with(']'), "{why}");
         assert_eq!(out, b"[1]\n", "the documents before it stay");
+    }
+
+    /// A file whose name has an unpaired surrogate is asked for as it is: the ask's text can't hold it, its
+    /// UTF-16 units can.
+    #[test]
+    fn a_file_named_with_an_unpaired_surrogate_is_asked_for_as_it_is() {
+        let dir = std::env::temp_dir().join(format!("glint-jq-surrogate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(crate::testing::name_with("a", 0xD800, ".json"));
+        std::fs::write(&path, b"{\"a\": 1}").unwrap();
+        let ask = Ask::new(path, "json".into());
+        let question = format!("{}\n", serde_json::to_string(&ask).unwrap());
+        let mut out = Vec::new();
+        answer(&mut question.as_bytes(), &mut out).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(out, b"{\"a\":1}\n");
     }
 
     #[test]

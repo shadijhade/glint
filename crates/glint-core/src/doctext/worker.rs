@@ -10,9 +10,10 @@ use glint_model::i18n::{self, Language, speaking};
 use glint_model::paths::into_text;
 use glint_win::job_objects::Job;
 use serde::{Deserialize, Serialize};
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, BufRead, BufReader, Write};
-use std::path::Path;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Mutex, PoisonError};
@@ -25,8 +26,13 @@ const MEMORY: usize = 1 << 30;
 /// What a worker is asked: a document, and the language to say why it can't be read in.
 #[derive(Serialize, Deserialize)]
 struct Ask {
-    /// The document's path.
+    /// The document's path as text: what a worker that doesn't read `path_wide` uses, with U+FFFD for an
+    /// unpaired surrogate.
     path: String,
+    /// The path's UTF-16 units, which a name with an unpaired surrogate needs: a `String` can't hold it.
+    /// Read in place of `path` when it's there, so an older worker still reads the text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    path_wide: Option<Vec<u16>>,
     /// The interface's language, by its code ("de"). The worker is a process of its own, which speaks English
     /// unless it's told otherwise.
     language: String,
@@ -37,7 +43,16 @@ impl Ask {
     fn new(path: &Path) -> Self {
         Ask {
             path: into_text(path),
+            path_wide: Some(path.as_os_str().encode_wide().collect()),
             language: i18n::current().code().to_string(),
+        }
+    }
+
+    /// The document's path: its UTF-16 units when the ask has them, else its text.
+    fn path(&self) -> PathBuf {
+        match &self.path_wide {
+            Some(units) => PathBuf::from(OsString::from_wide(units)),
+            None => PathBuf::from(&self.path),
         }
     }
 }
@@ -75,7 +90,7 @@ fn answer(line: &str) -> Answer {
         .map_err(|e| e.to_string())
         .and_then(|ask| {
             let language = Language::from_code(&ask.language).unwrap_or(Language::En);
-            read(Path::new(&ask.path)).map_err(|e| speaking(language, || e.to_string()))
+            read(&ask.path()).map_err(|e| speaking(language, || e.to_string()))
         });
     match read {
         Ok(lines) => Answer { lines, error: None },
@@ -295,5 +310,21 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let why = answer.error.expect("too big to read");
         assert!(why.starts_with('[') && why.ends_with(']'), "{why}");
+    }
+
+    /// A document whose name has an unpaired surrogate is asked for as it is: the ask's text can't hold it,
+    /// its UTF-16 units can.
+    #[test]
+    fn a_document_named_with_an_unpaired_surrogate_is_asked_for_as_it_is() {
+        let dir = std::env::temp_dir().join(format!("glint-doc-surrogate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(crate::testing::name_with("a", 0xD800, ".txt"));
+        std::fs::write(&path, "kept").unwrap();
+        let question = serde_json::to_string(&Ask::new(&path)).unwrap();
+        let answer = answer(&question);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(answer.error, None);
+        assert_eq!(answer.lines, vec![("line 1".to_string(), "kept".to_string())]);
     }
 }
