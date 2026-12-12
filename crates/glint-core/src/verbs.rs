@@ -402,8 +402,9 @@ mod imp {
         ///
         /// When a registry entry can't be read or written.
         fn take_win_e(&self) -> io::Result<()> {
-            // Turning it on again, or after a takeover of ours, keeps the first thing replaced.
-            if self.is_win_e() {
+            // Turning it on again, or after a takeover of ours, keeps the first thing replaced: any Glint
+            // command is ours, also one a copy that has moved since wrote.
+            if self.win_e_exe().is_some() {
                 return Ok(());
             }
             let cmd = self.win_e_command_key();
@@ -879,6 +880,26 @@ mod imp {
             assert_eq!(verbs.exes(), [r"D:\Old\Glint.exe"]);
             verbs.set_win_e(false).unwrap();
             assert_eq!(registry::get_string(&verbs.win_e_command_key(), ""), None);
+        }
+
+        /// A second takeover by a copy whose exe has moved since the first must not save Glint's own command as
+        /// the thing to give back.
+        #[test]
+        fn a_moved_copys_second_takeover_keeps_the_first_saved_command() {
+            let scratch = Scratch::new("win_e_twice");
+            let verbs = scratch.verbs();
+            let files = r#""C:\Program Files\Files\Files.exe" "%1""#;
+            registry::set_string(&verbs.win_e_command_key(), "", files).unwrap();
+            verbs.set_win_e(true).unwrap();
+            // The exe moved: the command names Glint, at a path it isn't at any more.
+            registry::set_string(&verbs.win_e_command_key(), "", r#""D:\Old\Glint.exe" "this-pc:""#).unwrap();
+            verbs.set_win_e(true).unwrap();
+            verbs.set_win_e(false).unwrap();
+            assert_eq!(
+                registry::get_string(&verbs.win_e_command_key(), "").as_deref(),
+                Some(files),
+                "the first command taken over comes back"
+            );
         }
 
         #[test]
