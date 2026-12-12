@@ -11,6 +11,7 @@
 use crate::core_bridge::{self, CallError};
 use crate::explorer::{ExplorerEvent, NavOptions, TabId, explorer};
 use crate::{state, t};
+use glint_core::host::async_runtime::JoinError;
 use glint_model::entries::FileEntry;
 use glint_model::format::now_ms;
 use glint_model::location::Location;
@@ -160,8 +161,27 @@ impl Source for CoreUsage {
                 .filter(|path| std::fs::symlink_metadata(path).is_err())
                 .collect::<Vec<_>>()
         });
-        Box::pin(async move { running.await.unwrap_or_default() })
+        Box::pin(async move {
+            match gone_of(running.await) {
+                Ok(gone) => gone,
+                Err(why) => {
+                    glint_core::crash::note(format_args!("{why}"));
+                    // Nothing is known to be gone, so the map keeps its items.
+                    Vec::new()
+                }
+            }
+        })
     }
+}
+
+/// What a stat task's answer means: the paths gone, or why nothing was checked, which is not the same as nothing
+/// being gone.
+///
+/// # Errors
+///
+/// When the task gave no answer: it panicked or was stopped.
+pub(super) fn gone_of(statted: Result<Vec<String>, JoinError>) -> Result<Vec<String>, String> {
+    statted.map_err(|error| format!("couldn't check which map items are gone: {error}"))
 }
 
 /// For an app whose core isn't up: every map fails with that reason.

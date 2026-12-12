@@ -631,6 +631,15 @@ fn a_tooltips_facts_are_set_apart_by_the_languages_separator() {
     });
 }
 
+#[test]
+fn a_stat_task_that_panicked_is_a_failure_not_an_empty_answer() {
+    use glint_core::host::async_runtime::JoinError;
+    let why = model::gone_of(Err(JoinError::Panicked("boom".into())));
+    assert!(why.is_err(), "a task with no answer checked nothing");
+    let gone = vec!["C:\\data\\movie.mp4".to_string()];
+    assert_eq!(model::gone_of(Ok(gone.clone())), Ok(gone));
+}
+
 #[gpui_kit::test]
 fn clicking_a_file_in_a_folder_goes_to_that_folder_and_up_comes_back_without_measuring_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
