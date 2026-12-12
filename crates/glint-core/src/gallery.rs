@@ -60,6 +60,16 @@ static STATE: LazyLock<Mutex<State>> = LazyLock::new(Default::default);
 /// One pass at a time for the app, as there is one Gallery.
 static DATING: AtomicBool = AtomicBool::new(false);
 
+/// A dating pass in flight: dating is taken while it lives and freed when it is dropped, even if
+/// the pass panicked.
+struct Dating;
+
+impl Drop for Dating {
+    fn drop(&mut self) {
+        DATING.store(false, Ordering::SeqCst);
+    }
+}
+
 fn state() -> MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -191,7 +201,11 @@ pub fn listing(started: Instant) -> fsx::Listing {
     });
     entries.sort_by_key(|e| std::cmp::Reverse(e.modified));
     if !unread.is_empty() && !DATING.swap(true, Ordering::SeqCst) {
-        crate::named_thread("gallery-dates", move || date(&unread));
+        let dating = Dating;
+        crate::named_thread("gallery-dates", move || {
+            let _dating = dating;
+            date(&unread);
+        });
     }
     fsx::Listing::Items {
         location: PLACE.into(),
@@ -217,7 +231,6 @@ fn keep(jobs: &[Job], rows: &[(usize, Meta)]) {
 fn date(unread: &[Job]) {
     meta::scan(unread, &|rows| keep(unread, &rows));
     let app = state().app.clone();
-    DATING.store(false, Ordering::SeqCst);
     if let Some(app) = app {
         app.emit(Event::GalleryDated);
     }
@@ -260,5 +273,17 @@ mod tests {
         let hits = crate::index::answered(&[(folder, true), (file.clone(), false)]);
         let found: Vec<_> = files_of(hits).map(|e| (e.name, e.path)).collect();
         assert_eq!(found, [(file.file_name().unwrap().to_os_string(), Some(file))]);
+    }
+
+    /// A panic in a dating pass (a file's parser, the flush) frees dating again: the next listing dates.
+    #[test]
+    fn a_panicked_dating_pass_dates_again() {
+        assert!(!DATING.swap(true, Ordering::SeqCst), "no other pass is running");
+        let panicked = std::panic::catch_unwind(|| {
+            let _dating = Dating;
+            panic!("a file's parser panicked");
+        });
+        assert!(panicked.is_err());
+        assert!(!DATING.load(Ordering::SeqCst), "a later pass can start");
     }
 }
