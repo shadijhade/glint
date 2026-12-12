@@ -99,7 +99,9 @@ fn drive_root(path: &Path) -> Option<String> {
 }
 
 /// Gives the account `sid` read access to the folder `path` and everything in it. The rest of its permissions
-/// stay as they are, including whether it inherits its parent's and every other entry.
+/// stay as they are, including whether it inherits its parent's and every other entry. A folder with no access
+/// list at all (everyone has full control) keeps it, since it already lets `sid` in: what is inside gets no new
+/// entry, so a child with a list of its own may still keep `sid` out.
 ///
 /// # Errors
 ///

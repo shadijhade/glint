@@ -209,7 +209,8 @@ pub(crate) fn is_sid(text: &str) -> bool {
 
 /// Adds an entry to the access list of the folder at `path` that grants `user` the rights in `access`, which its
 /// subfolders and files inherit. The rest of the list stays as it is, including whether the folder inherits its
-/// parent's entries.
+/// parent's entries. A folder with no list at all (a NULL DACL, which lets everyone in) keeps it: it already grants
+/// `user` that access, and a list set in its place would name only the new entry and take access from everyone else.
 ///
 /// # Errors
 ///
@@ -237,6 +238,9 @@ pub(crate) fn grant_inherited_access(path: &Path, user: &Sid, access: u32) -> io
     // Windows allocated the descriptor with `LocalAlloc`. `dacl` points into it, so it is freed after the last use
     // of `dacl`, when this function returns.
     let _sd = LocalMemory(sd.0);
+    if dacl.is_null() {
+        return Ok(());
+    }
     let (mut control, mut revision) = (0u16, 0u32);
     // SAFETY: `sd` is the descriptor Windows just returned, alive in `_sd`, and `control` and `revision` are locals.
     unsafe { GetSecurityDescriptorControl(sd, &raw mut control, &raw mut revision) }.map_err(os_error)?;
@@ -259,8 +263,8 @@ pub(crate) fn grant_inherited_access(path: &Path, user: &Sid, access: u32) -> io
         },
     };
     let mut granted: *mut ACL = std::ptr::null_mut();
-    // SAFETY: the trustee's name is the SID, as `TRUSTEE_IS_SID` says, and `user` outlives the call. `dacl` is null
-    // or points into the descriptor that `_sd` keeps alive, and `granted` is a local the call writes.
+    // SAFETY: the trustee's name is the SID, as `TRUSTEE_IS_SID` says, and `user` outlives the call. `dacl` points into
+    // the descriptor that `_sd` keeps alive, and `granted` is a local the call writes.
     unsafe { SetEntriesInAclW(Some(&[entry]), Some(dacl), &raw mut granted) }
         .ok()
         .map_err(os_error)?;
@@ -386,5 +390,66 @@ mod tests {
     fn builds_security_descriptors() {
         assert!(SecurityDescriptor::from_sddl("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x12019b;;;S-1-5-11)").is_ok());
         assert!(SecurityDescriptor::from_sddl("D:P(A;;GA;;;not-a-sid)").is_err());
+    }
+
+    /// Whether `path`'s DACL is NULL, which Windows reads as everybody having full control.
+    fn null_dacl(path: &Path) -> bool {
+        let name = wide(path);
+        let mut dacl: *mut ACL = std::ptr::null_mut();
+        let mut sd = PSECURITY_DESCRIPTOR::default();
+        // SAFETY: `name` ends in a NUL and outlives the call, and `dacl` and `sd` are locals the call writes.
+        let err = unsafe {
+            GetNamedSecurityInfoW(
+                PCWSTR(name.as_ptr()),
+                SE_FILE_OBJECT,
+                DACL_SECURITY_INFORMATION,
+                None,
+                None,
+                Some(&raw mut dacl),
+                None,
+                &raw mut sd,
+            )
+        };
+        assert_eq!(err, ERROR_SUCCESS, "reading the DACL of {}", path.display());
+        let null = dacl.is_null();
+        let _sd = LocalMemory(sd.0);
+        null
+    }
+
+    /// A folder that removes itself when it goes out of scope, whatever an assertion does.
+    struct TempFolder(std::path::PathBuf);
+
+    impl Drop for TempFolder {
+        fn drop(&mut self) {
+            crate::remove_test_files(&self.0);
+        }
+    }
+
+    /// A folder left open on purpose has a NULL DACL, which lets everybody in. Adding an entry must not narrow it.
+    #[test]
+    fn grant_keeps_a_null_dacl() {
+        let dir = TempFolder(std::env::temp_dir().join(format!("glint-null-dacl-{}", std::process::id())));
+        crate::remove_test_files(&dir.0);
+        std::fs::create_dir_all(&dir.0).unwrap();
+        let name = wide(&dir.0);
+        // SAFETY: `name` ends in a NUL and outlives the call; a NULL DACL is what is being set.
+        let set = unsafe {
+            SetNamedSecurityInfoW(
+                PCWSTR(name.as_ptr()),
+                SE_FILE_OBJECT,
+                DACL_SECURITY_INFORMATION,
+                None,
+                None,
+                None,
+                None,
+            )
+        };
+        assert_eq!(set, ERROR_SUCCESS);
+        assert!(null_dacl(&dir.0), "the folder starts with a NULL DACL");
+        let me = Sid::parse(&current_user_sid().unwrap()).unwrap();
+        let granted = grant_inherited_access(&dir.0, &me, 0x0012_0089);
+        let kept = null_dacl(&dir.0);
+        granted.unwrap();
+        assert!(kept, "a NULL DACL still lets everybody in, including the new entry");
     }
 }
