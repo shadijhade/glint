@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-/// A name of this install's own beside the tool, ending in `.kind` (so the sweep finds it): two installs of one
+/// A name of this install's own beside the tool, ending in `.kind` so the sweep finds it. Two installs of one
 /// tool must not fill or remove one folder between them.
 fn staging(into: &Path, kind: &str) -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -106,7 +106,7 @@ pub(super) fn aside_of(fresh: &Path) -> PathBuf {
 
 /// Deletes what installs left in the tools folder: old copies `replace` couldn't delete while they ran
 /// (`<id>-<pid>-<n>.old`), fresh folders an install stopped filling (`<id>-<pid>-<n>.new`), and downloads cut off
-/// (`.<id>-<pid>.download`). Once per start, on a background thread (with [`crate::retired::sweep`]). A fresh
+/// (`.<id>-<pid>-<n>.download`). Once per start, on a background thread (with [`crate::retired::sweep`]). A fresh
 /// folder or a download is only taken once it's an hour old: another Glint (the setup's `tools install`) may be
 /// filling it now.
 pub fn sweep() {

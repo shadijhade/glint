@@ -168,8 +168,8 @@ fn ask_version(path: &Path, args: &[&str]) -> Option<String> {
     }))
 }
 
-/// Waits for `child` to end until `deadline`, then kills and reaps it: whether it ended on its own. `wait` is
-/// [`Child::try_wait`], or a test's wait that fails.
+/// Waits for `child` to end until `deadline`, then kills and reaps it, and says whether it ended on its own.
+/// `wait` is [`Child::try_wait`], or a test's wait that fails.
 pub(super) fn waited(
     child: &mut Child,
     deadline: Instant,
