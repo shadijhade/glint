@@ -513,7 +513,6 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
     out
 }
 
-/// What a tab can be shown as.
 /// [`all_with`] without labels.
 #[cfg(test)]
 #[must_use]

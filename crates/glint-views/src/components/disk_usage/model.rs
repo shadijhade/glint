@@ -590,7 +590,7 @@ impl Usage {
         cx.notify();
     }
 
-    /// Keeps a pdu map to show again (`remember`): the eight most recent, one per folder.
+    /// Keeps a pdu map to show again (`remember`): the four most recent, one per folder.
     pub(super) fn remember(&mut self, shown: Arc<Shown>) {
         self.measured.retain(|s| !s.folder.same(&shown.folder));
         self.measured.push(shown);
