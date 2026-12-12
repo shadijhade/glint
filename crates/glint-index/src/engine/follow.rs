@@ -657,8 +657,8 @@ impl Engine {
     /// Brings the history of renames, moves and deletions up to `to`, the index's position, when it is behind.
     /// It can be behind because none was kept, an older service kept none, or it was saved less often.
     /// The journal records from its cursor (the last 256 MB at most) are read twice. The first pass learns
-    /// how the folders stood, and the second records what happened. A read that fails leaves the history at
-    /// the last position it read and returns `Retry`, so the next attempt reads the gap again.
+    /// how the folders stood, and the second records what happened. The position moves with each page the
+    /// history takes, so a failed read goes on from there instead of feeding the same records again.
     ///
     /// # Errors
     ///
@@ -758,7 +758,7 @@ impl Engine {
                         break;
                     }
                     if next <= cursor {
-                        // A page that doesn't move on would be read forever: the journal is damaged.
+                        // The page doesn't move on, so reading it again can't help and the rest is skipped.
                         self.log.line(&format!(
                             "{}: the change journal doesn't move on, so the history skips the rest",
                             slot.letter
@@ -1105,6 +1105,48 @@ mod tests {
             0,
             "the next start goes on from there"
         );
+    }
+
+    /// A history from another journal starts over, as the old journal's positions say nothing here.
+    #[test]
+    fn a_history_from_another_journal_starts_from_the_new_one() {
+        let engine = Engine::with_tree('T', Tree::default());
+        let slot = engine.slots.read().unwrap()[0].clone();
+        {
+            let mut history = slot.history.lock().unwrap();
+            history.journal = 3;
+            history.next_usn = 5000;
+        }
+        let journal = Journal {
+            id: 7,
+            first_usn: 0,
+            next_usn: 2000,
+        };
+        let mut buf = vec![0u8; 1 << 20];
+        let calls = std::cell::Cell::new(0);
+        let result = engine.catch_up_history_reading(
+            |cursor, buf| {
+                calls.set(calls.get() + 1);
+                if calls.get() == 4 {
+                    return Err(JournalError::Io(io::Error::other("the disk went away")));
+                }
+                let page = if cursor == 0 {
+                    page_of(1000, 100)
+                } else {
+                    page_of(2000, 101)
+                };
+                buf[..page.len()].copy_from_slice(&page);
+                Ok(page.len())
+            },
+            &slot,
+            &journal,
+            2000,
+            &mut buf,
+        );
+        assert!(result.is_err());
+        let history = slot.history.lock().unwrap();
+        assert_eq!(history.journal, 7, "the new journal's");
+        assert_eq!(history.next_usn, 1000, "the old journal's position is not kept");
     }
 
     #[test]
