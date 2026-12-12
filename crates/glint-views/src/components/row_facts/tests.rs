@@ -669,6 +669,9 @@ fn marks_among_gives_the_marks_read_by_path_in_lower_case_and_leaves_out_the_unr
     assert_eq!(got.get("c:\\x\\f0001.jpg"), Some(&red));
     assert_eq!(got.get("c:\\x\\f0000.jpg"), Some(&Marks::default()));
     assert_eq!(got.get("c:\\x\\nope.jpg"), None);
+    // The caller's spelling need not match the listing's.
+    let got = facts.read_with(cx, |f, _| f.marks_among(["c:\\X\\F0001.JPG"]));
+    assert_eq!(got.get("c:\\x\\f0001.jpg"), Some(&red));
 }
 
 /// `count` photos of a folder, and what has no details or is not read where it is listed: a text file, a folder named

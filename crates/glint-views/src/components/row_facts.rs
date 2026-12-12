@@ -888,7 +888,14 @@ impl RowFacts {
     pub fn marks_among<'a>(&self, paths: impl IntoIterator<Item = &'a str>) -> HashMap<String, Marks> {
         let mut found = HashMap::new();
         for path in paths {
-            let read = self.stores.values().find_map(|store| store.tags.get(path));
+            // In any case: the store keeps the spelling the listing gave.
+            let read = self.stores.values().find_map(|store| {
+                store
+                    .spellings
+                    .of(path)
+                    .iter()
+                    .find_map(|spelling| store.tags.get(spelling))
+            });
             if let Some(read) = read {
                 found.insert(path.to_lowercase(), read.marks.clone());
             }
