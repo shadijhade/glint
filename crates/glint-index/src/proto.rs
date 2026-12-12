@@ -849,18 +849,19 @@ const PAYLOAD_STEP: usize = 1 << 20;
 ///
 /// # Errors
 ///
-/// Any error from reading `r`, other than that it ends before a frame starts, and `InvalidData` when a frame's length
-/// is 0 or more than `max`.
+/// Any error from reading `r`, `UnexpectedEof` among them when the connection ends inside a frame's head, and
+/// `InvalidData` when a frame's length is 0 or more than `max`.
 pub fn read_frame<R: Read + ?Sized>(r: &mut R, max: usize) -> io::Result<Option<(u8, Vec<u8>)>> {
     // The length (which counts the kind) and the kind in one read; then the payload straight into its buffer,
     // not shifted down a byte after (a search's batch of hits is hundreds of KB).
-    // A writer never sends a frame of length 0 (it has a kind), so there are always five bytes to read.
+    // Nothing at all is the other side's clean end, but a head cut short is a broken connection: read_exact
+    // says so with UnexpectedEof instead of it reading as an end.
     let mut head = [0u8; FRAME_HEAD];
-    match r.read_exact(&mut head) {
-        Ok(()) => {}
-        Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(None),
-        Err(e) => return Err(e),
+    let got = r.read(&mut head)?;
+    if got == 0 {
+        return Ok(None);
     }
+    r.read_exact(&mut head[got..])?;
     let len = u32::from_le_bytes([head[0], head[1], head[2], head[3]]) as usize;
     if len == 0 || len > max {
         return Err(io::Error::new(

@@ -266,9 +266,12 @@ fn frames_are_read_as_they_arrive_and_refused_as_before() {
             .kind(),
         io::ErrorKind::InvalidData
     );
-    // Ending before a frame, or inside its head, is the end.
+    // Ending before a frame is the end; ending inside its head is a connection cut short.
     assert!(read_frame(&mut [0u8; 0].as_slice(), MAX_FRAME).unwrap().is_none());
-    assert!(read_frame(&mut [9u8, 0].as_slice(), MAX_FRAME).unwrap().is_none());
+    assert_eq!(
+        read_frame(&mut [9u8, 0].as_slice(), MAX_FRAME).unwrap_err().kind(),
+        io::ErrorKind::UnexpectedEof
+    );
     // Longer than a step: all of it, in a buffer its own size (doubling alone would end in one of 4 MiB).
     let big: Vec<u8> = (0..PAYLOAD_STEP * 5 / 2).map(|n| n.to_le_bytes()[0]).collect();
     let wire = frame(big.len() + 1, &big);
