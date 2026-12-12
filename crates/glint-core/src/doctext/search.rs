@@ -84,12 +84,26 @@ struct Document {
     lines: Arc<Lines>,
 }
 
+/// Documents read ahead of the matcher: each holds up to `MAX_TEXT` (32 MiB), so only a few may wait at once.
+const READ_AHEAD: usize = 2;
+
+/// The documents read to the matcher, and the matcher's end: a full channel makes the readers wait instead of
+/// reading more documents into memory.
+fn documents_channel() -> (mpsc::SyncSender<Document>, mpsc::Receiver<Document>) {
+    mpsc::sync_channel(READ_AHEAD)
+}
+
+/// How many workers read documents at once.
+fn readers() -> usize {
+    std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 4))
+}
+
 /// Reads the documents coming from `queue` (from memory, or with up to four workers), sending each to
 /// `found` as it's read, until there are no more or `run` stops; how many couldn't be read.
-fn read_all(queue: mpsc::Receiver<PathBuf>, run: u64, found: &mpsc::Sender<Document>) -> usize {
+fn read_all(queue: mpsc::Receiver<PathBuf>, run: u64, found: &mpsc::SyncSender<Document>) -> usize {
     let queue = Mutex::new(queue);
     let failed = AtomicUsize::new(0);
-    let workers = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 4));
+    let workers = readers();
     let next = || loop {
         let received = queue
             .lock()
@@ -180,7 +194,7 @@ pub fn search(
     use crate::TextSaid;
     let started = Instant::now();
     let (paths, queue) = mpsc::sync_channel(256);
-    let (found, documents) = mpsc::channel();
+    let (found, documents) = documents_channel();
     let mut batch = Vec::new();
     let mut matches = 0usize;
     std::thread::scope(|scope| {
@@ -218,4 +232,54 @@ pub fn search(
     send(TextSaid::Summary {
         elapsed_ms: Some(started.elapsed().as_secs_f64() * 1000.),
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A document whose text is in the cache, so reading it starts no worker.
+    fn cached_document(dir: &Path, number: usize) -> PathBuf {
+        let path = dir.join(format!("doc{number}.txt"));
+        std::fs::write(&path, format!("text {number}")).unwrap();
+        remember(
+            key_of(&path).unwrap(),
+            Arc::new(vec![("line 1".to_string(), format!("text {number}"))]),
+        );
+        path
+    }
+
+    /// A matcher slower than the readers has only `READ_AHEAD` documents waiting: the readers wait on the
+    /// channel instead of reading every document into memory (each holds up to 32 MiB).
+    #[test]
+    fn a_slow_matcher_does_not_let_every_document_wait_in_memory() {
+        let dir = std::env::temp_dir().join(format!("glint-doctext-ahead-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (paths, queue) = mpsc::sync_channel(64);
+        for number in 0..readers() * 4 + 4 {
+            paths.send(cached_document(&dir, number)).unwrap();
+        }
+        drop(paths);
+        let (found, documents) = documents_channel();
+        let (done, finished) = mpsc::channel();
+        let ten = Duration::from_secs(10);
+        std::thread::scope(|scope| {
+            scope.spawn(move || {
+                read_all(queue, begin(), &found);
+                let _ = done.send(());
+            });
+            // A document at a time, as the matcher takes them: the readers keep the channel full.
+            for _ in 0..readers() {
+                documents.recv_timeout(ten).expect("a document");
+            }
+            assert!(
+                finished.recv_timeout(Duration::from_millis(300)).is_err(),
+                "the readers finished with documents still queued: the channel is unbounded"
+            );
+            drop(documents);
+            finished.recv_timeout(ten).expect("the readers end once nothing reads");
+        });
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
