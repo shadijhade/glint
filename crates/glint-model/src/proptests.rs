@@ -8,7 +8,7 @@ use crate::json_tree::{parse_json, preview, tree_rows};
 use crate::keyboard::ascii_syntax;
 use crate::paths::*;
 use crate::plain::plain_query;
-use crate::po::placeholders;
+use crate::po::{parse, placeholders, usable};
 use crate::rank::{fuzzy_indices, fuzzy_score, typo_distance};
 use crate::store::{MatchOptions, SearchOptions};
 use crate::text::replace_text;
@@ -90,6 +90,55 @@ fn any_name() -> impl Strategy<Value = String> {
     any_text()
         .prop_map(|text| text.replace(['\\', '/'], ""))
         .prop_filter("a name isn't empty", |name| !name.is_empty())
+}
+
+/// Text a catalog is made of: its directives, quoted strings and escapes, flags, notes, obsolete entries and
+/// line ends, with what a translation holds.
+fn any_catalog_text() -> impl Strategy<Value = String> {
+    const PIECES: &[&str] = &[
+        "msgid ",
+        "msgstr ",
+        "msgid_plural ",
+        "msgstr[0] ",
+        "msgstr[1] ",
+        "msgctxt ",
+        "msgstr[",
+        "]",
+        "\"",
+        "\\",
+        "\\n",
+        "\\t",
+        "\\r",
+        "\\\"",
+        "\\\\",
+        "\\q",
+        "\n",
+        "\r\n",
+        "#",
+        "#,",
+        "#, fuzzy",
+        "#.",
+        "a count of one: {n} is 1",
+        "#~",
+        "#|",
+        " ",
+        "zero",
+        "few",
+        "two",
+        "many",
+        "{n}",
+        "{name}",
+        "%1",
+        "%",
+        "¶",
+        "é",
+        "😀",
+        "\u{0}",
+        "a",
+        "0",
+        "fuzzy",
+    ];
+    prop::collection::vec(prop::sample::select(PIECES), 0..40).prop_map(|pieces| pieces.concat())
 }
 
 proptest! {
@@ -210,6 +259,16 @@ proptest! {
     fn placeholders_are_parts_of_the_text(text in any_text()) {
         for placeholder in placeholders(&text) {
             prop_assert!(text.contains(&placeholder), "{}", placeholder);
+        }
+    }
+
+    #[test]
+    fn any_catalog_text_reads_or_is_refused(text in any_catalog_text()) {
+        if let Ok(catalog) = parse(&text) {
+            let lines = text.lines().count();
+            prop_assert!(catalog.entries.iter().all(|e| (1..=lines).contains(&e.line)), "{lines} lines");
+            // What parse kept is read by usable without panicking.
+            let _ = usable(catalog);
         }
     }
 }
