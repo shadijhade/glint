@@ -1,8 +1,9 @@
 //! Once after the update: the files instant search says carry a 0.16 color tag are settled, so the tag
-//! becomes the label it is shown as, on the quiet lane, a batch at a time. Never twice: a marker in Glint's data
-//! folder says how far each drive got, so a stop (Glint closing) is taken up where it was. Where the service is
-//! not there or is older than marks, nothing happens and the next start tries again. A drive the index doesn't
-//! cover is settled file by file the next time a file's marks are written (`work`).
+//! becomes the label it is shown as, on the quiet lane, a batch at a time. A marker in Glint's data folder says
+//! how far each drive got, so a stop (Glint closing) is taken up where it was. A file whose write is refused is
+//! asked for again at the next start, and the rest of its drive is still settled in this one. Where the service
+//! is not there or is older than marks, nothing happens and the next start tries again. A drive the index
+//! doesn't cover is settled file by file the next time a file's marks are written (`work`).
 
 use super::{Change, Label, Outcome};
 use glint_model::marks::default_labels;
@@ -132,7 +133,9 @@ fn run_with(seam: &Seam<'_>, labels: &[Label], file: &Path, stop: &dyn Fn() -> b
         paths.sort_by_cached_key(|p| p.to_lowercase());
         let last = marker.drives.get(&drive).map(|d| d.last.clone()).unwrap_or_default();
         paths.retain(|p| p.to_lowercase() > last);
-        let mut all_settled = true;
+        let mut settled_until = marker.drives.get(&drive).map(|d| d.last.clone()).unwrap_or_default();
+        // A refused write keeps the marker before its file, so the next run asks for it again.
+        let mut refused = false;
         for batch in paths.chunks(BATCH) {
             if stop() {
                 return;
@@ -145,28 +148,29 @@ fn run_with(seam: &Seam<'_>, labels: &[Label], file: &Path, stop: &dyn Fn() -> b
                 remove: Vec::new(),
             };
             let outcomes = (seam.set)(batch.iter().map(|p| (p.clone(), nothing())).collect());
-            // The marker goes past only what was settled: a refused write is asked again next run.
-            let refused = outcomes.iter().position(|o| o.after.is_err());
-            let done = marker.drives.entry(drive.clone()).or_default();
-            let before = done.last.clone();
-            done.last = match refused {
-                Some(i) => batch
-                    .get(..i)
-                    .and_then(|settled| settled.last())
-                    .map_or(before, |p| p.to_lowercase()),
-                None => batch.last().map(|p| p.to_lowercase()).unwrap_or_default(),
-            };
-            save(file, &marker);
-            if refused.is_some() {
-                all_settled = false;
-                break;
+            if !refused {
+                match outcomes.iter().position(|o| o.after.is_err()) {
+                    Some(i) => {
+                        refused = true;
+                        if let Some(before) = i.checked_sub(1).and_then(|j| batch.get(j)) {
+                            settled_until = before.to_lowercase();
+                        }
+                    }
+                    None => {
+                        if let Some(end) = batch.last() {
+                            settled_until = end.to_lowercase();
+                        }
+                    }
+                }
             }
+            let done = marker.drives.entry(drive.clone()).or_default();
+            done.last.clone_from(&settled_until);
+            save(file, &marker);
         }
-        if !all_settled {
-            continue;
+        if !refused {
+            marker.drives.entry(drive).or_default().done = true;
+            save(file, &marker);
         }
-        marker.drives.entry(drive).or_default().done = true;
-        save(file, &marker);
     }
 }
 
@@ -318,8 +322,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// A file whose marks couldn't be settled stops the marker before it and keeps the drive from being done: the
-    /// next run asks for it again. The marker used to go past the whole batch, so the file was never tried again.
+    /// A file whose marks couldn't be settled keeps the marker before it and the drive from being done, so the next
+    /// run asks for it again.
     #[test]
     fn a_file_whose_marks_were_refused_is_asked_again_next_run_and_the_drive_is_not_done() {
         use glint_model::marks::{Home, NotMarked};
@@ -371,6 +375,59 @@ mod tests {
             asked[1]
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A file that is refused every time does not stop the run. The later batches are still settled, and the
+    /// marker stays before the refused file so the next run asks for it again.
+    #[test]
+    fn a_permanent_refusal_does_not_stop_the_batches_after_it_and_is_asked_again() {
+        use glint_model::marks::{Home, NotMarked};
+        let dir = folder("permanent");
+        let marker = dir.join("marks-settled.json");
+        let paths: Vec<String> = (0..450)
+            .map(|i| dir.join(format!("f{i:03}.txt")).to_string_lossy().into_owned())
+            .collect();
+        let refused = paths[5].to_lowercase();
+        let drives = || Some(vec!["C:".to_string()]);
+        let list = |_: &str, _: &[String]| Some(paths.clone());
+        let asked: RefCell<Vec<Vec<String>>> = RefCell::default();
+        let set = |items: Vec<(String, Change)>| {
+            asked.borrow_mut().push(items.iter().map(|(p, _)| p.clone()).collect());
+            items
+                .into_iter()
+                .map(|(path, _)| Outcome {
+                    before: Marks::default(),
+                    after: if path.to_lowercase() == refused {
+                        Err(NotMarked::Ledger {
+                            kind: std::io::ErrorKind::PermissionDenied,
+                            message: "no".into(),
+                        })
+                    } else {
+                        Ok((Marks::default(), Home::Beside))
+                    },
+                    path,
+                })
+                .collect()
+        };
+        let seam = Seam {
+            drives: &drives,
+            list: &list,
+            set: &set,
+        };
+        run_with(&seam, &default_labels(), &marker, &|| false);
+        assert_eq!(asked.borrow().len(), 3, "every batch is written");
+        let now = load(&marker);
+        let drive = &now.drives["C:"];
+        assert!(!drive.done, "a refused file keeps the drive from being done");
+        assert_eq!(drive.last, paths[4].to_lowercase(), "the marker stops before it");
+        asked.borrow_mut().clear();
+        run_with(&seam, &default_labels(), &marker, &|| false);
+        let asked = asked.borrow();
+        assert_eq!(
+            asked[0].first().map(|p| p.to_lowercase()),
+            Some(refused),
+            "the refused file is asked for first"
+        );
     }
 
     #[test]
