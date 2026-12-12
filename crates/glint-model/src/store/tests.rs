@@ -565,6 +565,24 @@ fn ids_are_not_reused_after_a_delete_and_there_is_a_most() {
 }
 
 #[test]
+fn an_id_at_the_end_of_u64_does_not_wrap_into_one_in_use() {
+    let mut s = AppState::default();
+    for (id, name) in [("ws-0", "Zero"), ("ws-1", "One"), ("ws-18446744073709551615", "Odd")] {
+        s.workspaces.push(Workspace {
+            id: id.into(),
+            name: name.into(),
+            ..Workspace::default()
+        });
+    }
+    let id = s.save_workspace("New", layout(&["C:\\n"], None)).unwrap();
+    assert_eq!(
+        s.workspaces.iter().filter(|w| w.id == id).count(),
+        1,
+        "{id} names one workspace"
+    );
+}
+
+#[test]
 fn a_workspace_is_renamed_unless_the_name_is_empty_or_taken() {
     let mut s = AppState::default();
     let work = s.save_workspace("Work", layout(&["C:\\a"], None)).unwrap();

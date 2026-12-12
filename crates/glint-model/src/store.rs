@@ -294,12 +294,17 @@ impl AppState {
         if self.workspaces.len() >= MOST_WORKSPACES {
             return Err(WorkspaceNotSaved::TooMany);
         }
-        let next = self
+        // The next id counts on from the highest in use. A damaged id at u64's end can't go on,
+        // so the first free id is used instead: two workspaces never share one.
+        let highest = self
             .workspaces
             .iter()
             .filter_map(|w| w.id.strip_prefix("ws-").and_then(|n| n.parse::<u64>().ok()))
-            .max()
-            .map_or(1, |n| n + 1);
+            .max();
+        let mut next = highest.and_then(|n| n.checked_add(1)).unwrap_or(1);
+        while self.workspaces.iter().any(|w| w.id == format!("ws-{next}")) {
+            next = next.checked_add(1).unwrap_or(1);
+        }
         layout.id = format!("ws-{next}");
         let id = layout.id.clone();
         self.workspaces.push(layout);
