@@ -276,13 +276,15 @@ impl ColumnsView {
         let body: AnyElement = match self.focused.clone() {
             Some(entry) if entry.dir => {
                 let count = self.next.raw.as_ref().map(|_| self.next.shown.len());
+                let failure = self.next.failure.clone();
                 let mut title = entry.name.clone();
                 if let Some(count) = count {
                     title = format!("{title} ({})", format_count(count));
                 }
                 // The tip shows the folder's path as text.
                 let header = Self::header("columns-next-header", title, into_text(entry.path), cx).test_support();
-                let empty = count == Some(0);
+                let failed = failure.is_some();
+                let empty = count == Some(0) && !failed;
                 let list = self.list(Which::Next, t!("Items in the focused folder"), cx);
                 col()
                     .size_full()
@@ -300,7 +302,22 @@ impl ColumnsView {
                             ),
                         )
                     })
-                    .when(!empty, |column| column.child(list))
+                    .when_some(failure, |column, why| {
+                        // A folder that cannot be read is not an empty one, as the list says.
+                        column.child(
+                            div().flex_1().min_h_0().child(
+                                calm::centered(&t, "columns-failed")
+                                    .role(Role::Alert)
+                                    .aria_label(t!("Can't open this folder"))
+                                    .aria_description(why.clone())
+                                    .test_support()
+                                    .child(icon(IconName::TriangleAlert).size(rems(1.5)).text_color(t.destructive))
+                                    .child(calm::title(&t, t!("Can't open this folder")))
+                                    .child(div().max_w(rems(24.)).child(isolate(why))),
+                            ),
+                        )
+                    })
+                    .when(!empty && !failed, |column| column.child(list))
                     .into_any_element()
             }
             Some(entry) => self.inspector(&entry, window, cx),

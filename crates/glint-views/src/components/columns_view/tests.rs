@@ -282,7 +282,12 @@ fn an_empty_folder_says_so_and_so_does_one_that_cannot_be_read(cx: &mut TestAppC
         rig.names(Which::Next).is_empty(),
         "a failed listing leaves the column empty"
     );
-    assert_eq!(rig.role("It's empty"), Some(Role::Status));
+    assert_eq!(
+        rig.role("It's empty"),
+        None,
+        "a folder that cannot be read is not empty"
+    );
+    assert_eq!(rig.role("Can't open this folder"), Some(Role::Alert));
 }
 
 #[gpui_kit::test]
@@ -757,6 +762,45 @@ fn files_dropped_go_into_the_folder_row_under_the_pointer_else_the_columns_folde
     assert_eq!(over_empty, Some((DropOver::Column(Which::Parent), PathBuf::from(ME))));
     // A file already in the column's folder, dropped on its empty part: nowhere to go.
     assert!(same_place.is_none(), "{same_place:?}");
+}
+
+#[gpui_kit::test]
+fn a_drop_above_a_rows_first_pixel_goes_to_the_row_above(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    rig.frame();
+    let (view, which) = (rig.view.clone(), Which::Parent);
+    let dragged = [PathBuf::from(r"D:\Elsewhere\a.txt")];
+    let (row, at_top, just_above) = rig.visual.update(|window, cx| {
+        window.render_frame(cx);
+        let wrapper = window.find("columns-parent-drop").bounds();
+        // The list fills the drop area, whose padding sits on the box around it: its first row starts at its top.
+        let inner_top = window.find(row_id(which, 0)).bounds().origin.y;
+        let height = f32::from(space(7.).to_pixels(window.rem_size()));
+        let view = view.read(cx);
+        let side = view.side(which);
+        let row = side
+            .shown
+            .iter()
+            .position(|&i| side.raw.as_ref().is_some_and(|raw| raw[i].name == "الصور"))
+            .expect("the pictures folder");
+        let probe = |dy: f32| {
+            let at = point(
+                wrapper.origin.x + px(20.),
+                inner_top + px(height * glint_model::num::nearest_f32(row) + dy),
+            );
+            view.drop_target(which, at, wrapper, &dragged, window)
+        };
+        (row, probe(0.), probe(-1.))
+    });
+    assert!(
+        matches!(at_top, Some((DropOver::Row(_, targeted), _)) if targeted == row),
+        "the first pixel of a row is that row: {at_top:?}"
+    );
+    assert!(
+        matches!(just_above, Some((DropOver::Row(_, targeted), _)) if targeted + 1 == row),
+        "the pixel above it is the row above: {just_above:?}"
+    );
 }
 
 #[gpui_kit::test]

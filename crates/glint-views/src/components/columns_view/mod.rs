@@ -96,6 +96,8 @@ struct Side {
     location: Option<Location>,
     /// As listed, until the next listing replaces it. `None` while it is read.
     raw: Option<Arc<[FileEntry]>>,
+    /// Why the last listing failed, when it did: the column says so instead of looking empty.
+    failure: Option<SharedString>,
     /// The indices into `raw` that show: hidden items only when the setting says so.
     shown: Vec<usize>,
     /// Each listing is numbered; a result that comes back with an older number is dropped.
@@ -113,6 +115,7 @@ impl Side {
         Side {
             location: None,
             raw: None,
+            failure: None,
             shown: Vec::new(),
             seq: 0,
             scroll: UniformListScrollHandle::new(),
@@ -287,6 +290,7 @@ impl ColumnsView {
         for which in [Which::Parent, Which::Next] {
             let side = self.side_mut(which);
             side.location = None;
+            side.failure = None;
             side.seq += 1;
             side.shown.clear();
             side.cursor = 0;
@@ -405,11 +409,12 @@ impl ColumnsView {
         self.thumb_of = Some(key);
     }
 
-    /// Lists `folder` into a side column in the background: the column is empty until it arrives, a failure leaves it
-    /// empty, and a place that is not a real folder lists nothing.
+    /// Lists `folder` into a side column in the background: the column is empty until it arrives, a failure says
+    /// why, and a place that is not a real folder lists nothing.
     fn load(&mut self, which: Which, folder: Option<Location>, cx: &mut Context<Self>) {
         let side = self.side_mut(which);
         side.location.clone_from(&folder);
+        side.failure = None;
         side.seq += 1;
         let raw = side.raw.take();
         side.shown.clear();
@@ -421,11 +426,12 @@ impl ColumnsView {
         let seq = side.seq;
         let listing = (self.lister)(&folder);
         cx.spawn(async move |this, cx| {
-            let entries: Arc<[FileEntry]> = match listing.await {
-                Ok(listed) => listed.entries,
-                Err(_) => Arc::from(Vec::new()),
-            };
-            this.update(cx, |this, cx| this.loaded(which, seq, entries, cx)).ok();
+            let listed = listing.await;
+            this.update(cx, |this, cx| match listed {
+                Ok(listed) => this.loaded(which, seq, listed.entries, cx),
+                Err(error) => this.failed(which, seq, error.message, cx),
+            })
+            .ok();
         })
         .detach();
     }
@@ -439,6 +445,7 @@ impl ColumnsView {
             return;
         }
         side.raw = Some(entries);
+        side.failure = None;
         side.filter(show_hidden);
         // The folder above starts on the open folder, and shows it.
         if which == Which::Parent
@@ -450,6 +457,19 @@ impl ColumnsView {
                 side.scroll.scroll_to_item(at, ScrollStrategy::Center);
             }
         }
+        cx.notify();
+    }
+
+    /// A listing failed (unless a newer one was asked for meanwhile): the column keeps the reason and says it.
+    fn failed(&mut self, which: Which, seq: u64, why: String, cx: &mut Context<Self>) {
+        let side = self.side_mut(which);
+        if side.seq != seq {
+            return;
+        }
+        side.raw = None;
+        side.failure = Some(why.into());
+        side.shown.clear();
+        side.cursor = 0;
         cx.notify();
     }
 
