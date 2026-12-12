@@ -159,6 +159,9 @@ pub struct Report {
     pub recycled: Vec<Recycled>,
     /// Each job that failed (by its first file), and why.
     pub failed: Vec<(String, String)>,
+    /// The files made whose marks couldn't be kept, by path, and why. The file itself was made, so this is no
+    /// failure of the job.
+    pub marks_left: Vec<(String, String)>,
     /// The size in bytes of the files that the jobs that worked were given.
     pub before: u64,
     /// The size in bytes of what those jobs made.
@@ -494,7 +497,7 @@ fn replace_results<E: Display>(
             };
             if was_recycled && let Some(marks) = &marks {
                 for left in crate::marks::carry::given(&into_text(&to), marks) {
-                    report.failed.push((left.source, left.why.to_string()));
+                    report.marks_left.push((left.source, left.why.to_string()));
                 }
             }
             report.after += fs::metadata(&to).map_or(0, |m| m.len());

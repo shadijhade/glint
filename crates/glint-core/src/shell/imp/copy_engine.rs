@@ -182,7 +182,14 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
                 .find(|(source, _)| source.eq_ignore_ascii_case(from))
                 .map(|(_, to)| to);
             // Only where it has none now: a folder that kept its streams, or one it was merged into, keeps its own.
-            if let Some(to) = to.filter(|to| crate::marks::carry::taken(to).is_empty()) {
+            // A pair carry already named is not named again for the same marks.
+            if let Some(to) = to.filter(|to| {
+                crate::marks::carry::taken(to).is_empty()
+                    && !performed
+                        .uncarried
+                        .iter()
+                        .any(|left| left.destination.eq_ignore_ascii_case(to))
+            }) {
                 performed.uncarried.extend(crate::marks::carry::given(to, marks));
             }
         }

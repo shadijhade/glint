@@ -377,6 +377,7 @@ mod undo_tests {
                 Vec::new()
             },
             failed: Vec::new(),
+            marks_left: Vec::new(),
             before: 0,
             after: 0,
             stopped: false,

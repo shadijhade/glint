@@ -21,7 +21,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-/// An item whose marks didn't come along to where it was copied or moved. They stay where they were.
+/// An item whose marks didn't come along. A copied or moved item keeps them where it was; for a made file they could
+/// not be kept at all.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Uncarried {
     /// The item as it was asked for, as text.
@@ -129,7 +130,7 @@ pub fn taken(original: &str) -> Marks {
 }
 
 /// Gives the file made in an original's place the marks `taken` from it, in the first home that takes them. Gives
-/// back each home's refusal, for the caller to tell.
+/// back the item's refusal when no home took them, for the caller to tell.
 #[must_use = "the person is to be told of marks that didn't come along"]
 pub fn given(made: &str, marks: &Marks) -> Vec<Uncarried> {
     real(|w| given_in(made, marks, w))
@@ -905,13 +906,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// When every home refuses, `given` keeps nothing, and it no longer keeps quiet: the refusal comes back, named
-    /// by the item that was to have the marks.
+    /// When every home refuses, `given` keeps nothing, but the refusal comes back named by the item that was to
+    /// have the marks.
     #[test]
     fn a_give_no_home_takes_is_reported_with_why() {
         let dir = folder();
         let made = file(&dir, "a.png");
-        // The folder can't keep a sidecar, and the ledger is a folder, so it can be neither read nor written.
+        // The folder's `.glint-marks` is a directory, so it can't be read, and the ledger's path is one too, so
+        // there is no home to fall back to.
         std::fs::create_dir(dir.join(".glint-marks")).unwrap();
         let nowhere = dir.join("nowhere");
         std::fs::create_dir(&nowhere).unwrap();

@@ -397,6 +397,13 @@ fn converted(outcome: Result<Report, ConvertError>, window: &mut Window, cx: &mu
         let title = failure_title(made, report.failed.len());
         window.push_notification(Notification::error(reason.clone()).title(title), cx);
     }
+    if let Some((_, reason)) = report.marks_left.first() {
+        let files = plural(report.marks_left.len(), "file");
+        window.push_notification(
+            Notification::error(reason.clone()).title(t!("The marks of {files} didn't come along", files = files)),
+            cx,
+        );
+    }
     made > 0
 }
 
