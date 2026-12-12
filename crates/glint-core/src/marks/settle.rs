@@ -188,7 +188,8 @@ fn run_with(seam: &Seam<'_>, labels: &[Label], file: &Path, stop: &dyn Fn() -> b
             }
             Some(path) => {
                 let tries = match &done.retry {
-                    Some(retry) if retry.path == path => retry.tries + 1,
+                    // A damaged marker can hold any number: it saturates, and is passed over below.
+                    Some(retry) if retry.path == path => retry.tries.saturating_add(1),
                     _ => 1,
                 };
                 if tries >= TRIES {
@@ -406,6 +407,58 @@ mod tests {
             "the settled one is not: {:?}",
             asked[1]
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A damaged marker can hold a retry count no run could have written: the next run adds to it without
+    /// overflowing, and the file is passed over as one tried too often.
+    #[test]
+    fn a_damaged_markers_retry_count_saturates_instead_of_overflowing() {
+        use glint_model::marks::NotMarked;
+        let dir = folder("damaged");
+        let marker = dir.join("marks-settled.json");
+        let path = dir.join("a.txt").to_string_lossy().into_owned();
+        save(
+            &marker,
+            &Marker {
+                version: VERSION,
+                drives: BTreeMap::from([(
+                    "C:".to_string(),
+                    Drive {
+                        last: String::new(),
+                        retry: Some(Retry {
+                            path: path.to_lowercase(),
+                            tries: u32::MAX,
+                        }),
+                        done: false,
+                    },
+                )]),
+            },
+        );
+        let paths = vec![path];
+        let drives = || Some(vec!["C:".to_string()]);
+        let list = |_: &str, _: &[String]| Some(paths.clone());
+        let set = |items: Vec<(String, Change)>| {
+            items
+                .into_iter()
+                .map(|(path, _)| Outcome {
+                    before: Marks::default(),
+                    after: Err(NotMarked::Ledger {
+                        kind: std::io::ErrorKind::PermissionDenied,
+                        message: "no".into(),
+                    }),
+                    path,
+                })
+                .collect()
+        };
+        let seam = Seam {
+            drives: &drives,
+            list: &list,
+            set: &set,
+        };
+        run_with(&seam, &default_labels(), &marker, &|| false);
+        let drive = load(&marker).drives.remove("C:").unwrap();
+        assert!(drive.done, "a file tried the most possible times is passed over");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
