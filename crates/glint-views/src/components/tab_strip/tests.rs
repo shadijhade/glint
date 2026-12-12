@@ -3,6 +3,7 @@
 use super::draw::drop_marker;
 use super::*;
 use crate::components::menus::MenuViewEvent;
+use crate::explorer::Drive;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::platform::dragdrop::Answer;
 use crate::testing::{self, bounds_of as bounds, card};

@@ -11,7 +11,8 @@
 
 use crate::components::menus::{Entry, Node};
 use crate::components::peek_card::PeekHost;
-use crate::explorer::{self, Drive, DriveKind, Explorer, Pane, Tab, TabId};
+use crate::components::this_pc::drive_title;
+use crate::explorer::{self, DriveKind, Explorer, Pane, Tab, TabId};
 use crate::kit::prelude::*;
 use crate::platform::secondary;
 use crate::{i18n, state, t, theme};
@@ -166,30 +167,6 @@ struct PaneData {
     active: TabId,
     /// The pane the keyboard acts on.
     current: bool,
-}
-
-/// A drive's name in the interface language ("Local Disk (C:)", "Ubuntu (WSL)"): `explorer::drive_name` is
-/// English, so the default labels are translated here.
-fn drive_title(drive: &Drive) -> String {
-    let label: String = if drive.label.is_empty() {
-        match drive.kind {
-            DriveKind::Fixed => t!("Local Disk"),
-            DriveKind::Removable => t!("USB Drive"),
-            DriveKind::Network => t!("Network Drive"),
-            DriveKind::Cdrom => t!("DVD Drive"),
-            DriveKind::Ram => t!("RAM Disk"),
-            DriveKind::Wsl => t!("Linux"),
-            DriveKind::Unknown => t!("Drive"),
-        }
-        .to_string()
-    } else {
-        drive.label.clone()
-    };
-    if drive.kind == DriveKind::Wsl {
-        format!("{label} (WSL)")
-    } else {
-        format!("{label} ({})", drive.path.strip_suffix('\\').unwrap_or(&drive.path))
-    }
 }
 
 /// What a tab is called: a search's query, the fixed names translated, a drive's name, a folder's name.
