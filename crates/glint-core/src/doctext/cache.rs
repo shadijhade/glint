@@ -30,8 +30,12 @@ pub(super) fn key_of(path: &Path) -> Option<Key> {
     ))
 }
 
+/// What an entry costs besides its text: the key, the `Arc` and the map's slot.
+const ENTRY: usize = 128;
+
 fn weight(lines: &Lines) -> usize {
-    lines.iter().map(|(l, t)| l.len() + t.len() + 48).sum()
+    // An entry of no lines still holds the document's place in the map, so it weighs something.
+    ENTRY + lines.iter().map(|(l, t)| l.len() + t.len() + 48).sum::<usize>()
 }
 
 pub(super) fn cached(key: &Key) -> Option<Arc<Lines>> {
@@ -69,5 +73,16 @@ pub(super) fn remember(key: Key, lines: Arc<Lines>) {
         if let Some((lines, _)) = cache.texts.remove(&oldest) {
             cache.bytes = cache.bytes.saturating_sub(weight(&lines));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Eviction is by weight, so a document with no lines must weigh something too.
+    #[test]
+    fn an_entry_with_no_text_still_weighs() {
+        assert!(weight(&Lines::new()) >= ENTRY);
     }
 }
