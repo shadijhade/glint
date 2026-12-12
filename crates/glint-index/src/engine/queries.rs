@@ -360,7 +360,7 @@ impl Engine {
         self.map_capped(request, wtf8, FRAME_CAP)
     }
 
-    /// `map`, with a frame payload of at most `cap` bytes: a test asks for a small one, as a real map would need
+    /// `map`, with a frame payload of at most `cap` bytes. A test asks for a small one, as a real map would need
     /// millions of items to pass the real cap.
     ///
     /// # Errors
@@ -865,7 +865,7 @@ struct HitEncoder<'t> {
     wtf8: bool,
     dirs: HashMap<u32, Vec<u8>, BuildHasherDefault<RecordHasher>>,
     path: Vec<u8>,
-    /// The most a frame's payload may hold: `proto::MAX_FRAME_PAYLOAD`, or less for a test.
+    /// The most a frame's payload may hold, `FRAME_CAP` or less for a test.
     cap: usize,
 }
 
@@ -1155,7 +1155,7 @@ mod tests {
             .collect()
     }
 
-    /// A cap far below the real one, so a few hits is over it: every frame fits it, and none of the hits is lost.
+    /// A cap far below the real one, so a few hits is over it. Every frame fits it, and none of the hits is lost.
     #[test]
     fn a_hits_answer_is_split_before_a_reader_would_refuse_it() {
         let tree = sample_tree();
@@ -1198,7 +1198,7 @@ mod tests {
         );
     }
 
-    /// The map is one frame, so it is cut at the cap: what is left decodes as a tree and the summary says so.
+    /// The map is one frame, so it is cut at the cap. What is left decodes as a tree and the summary says so.
     #[test]
     fn a_usage_map_keeps_what_fits_in_a_frame_and_says_it_was_cut() {
         let engine = Engine::with_tree('T', sample_tree());

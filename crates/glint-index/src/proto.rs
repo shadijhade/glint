@@ -801,13 +801,12 @@ pub fn decode_growth(bytes: &[u8]) -> Result<Vec<u64>, DecodeError> {
     Ok(words.iter().map(|w| u64::from_le_bytes(*w)).collect())
 }
 
-/// A frame's length as the four bytes that start it.
-///
-/// A u32 length field for `len` bytes, refused when a reader would.
+/// The u32 length field that starts a request or a frame of `len` bytes, refused when a reader would not
+/// take it.
 ///
 /// # Errors
 ///
-/// `InvalidInput` when `len` is longer than a reader accepts, or doesn't fit four bytes.
+/// `InvalidInput` when `len` is longer than a reader accepts or doesn't fit in a u32.
 fn frame_len(len: usize) -> io::Result<u32> {
     if len > MAX_FRAME {
         // A reader refuses it, so it is never written.
@@ -862,7 +861,7 @@ pub fn write_frame_with_head<W: Write + ?Sized>(w: &mut W, kind: u8, buf: &mut [
 pub fn write_message<W: Write + ?Sized>(w: &mut W, message: &Message) -> io::Result<()> {
     let json = serde_json::to_vec(message).map_err(io::Error::other)?;
     if json.len() > MAX_FRAME_PAYLOAD {
-        // The app reads a closed pipe as the service not running: it is told the answer was too big instead.
+        // The app reads a closed pipe as the service not running, so it is told the answer was too big instead.
         let too_big = Message::Error {
             message: format!("The answer is too big to send ({} bytes)", json.len()),
         };
@@ -884,8 +883,8 @@ const PAYLOAD_STEP: usize = 1 << 20;
 pub fn read_frame<R: Read + ?Sized>(r: &mut R, max: usize) -> io::Result<Option<(u8, Vec<u8>)>> {
     // The length (which counts the kind) and the kind from the head first; then the payload straight into its
     // buffer, not shifted down a byte after (a search's batch of hits is hundreds of KB).
-    // Nothing at all is the other side's clean end, but a head cut short is a broken connection: read_exact
-    // says so with UnexpectedEof instead of it reading as an end.
+    // Nothing at all is the other side's clean end, but a head cut short is a broken connection, which
+    // read_exact reports as UnexpectedEof instead of it reading as an end.
     let mut head = [0u8; FRAME_HEAD];
     let got = r.read(&mut head)?;
     if got == 0 {

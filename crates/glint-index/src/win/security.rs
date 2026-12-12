@@ -209,8 +209,9 @@ pub(crate) fn is_sid(text: &str) -> bool {
 
 /// Adds an entry to the access list of the folder at `path` that grants `user` the rights in `access`, which its
 /// subfolders and files inherit. The rest of the list stays as it is, including whether the folder inherits its
-/// parent's entries. A folder with no list at all (a NULL DACL, which lets everyone in) keeps it: it already grants
-/// `user` that access, and a list set in its place would name only the new entry and take access from everyone else.
+/// parent's entries. A folder with no list at all (a NULL DACL, which lets everyone in) keeps it. It already
+/// grants `user` that access, and a list set in its place would name only the new entry and take access from
+/// everyone else.
 ///
 /// # Errors
 ///
