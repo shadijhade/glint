@@ -6,8 +6,9 @@ use crate::proc::{self, Origin};
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -156,13 +157,8 @@ fn ask_version(path: &Path, args: &[&str]) -> Option<String> {
     proc::no_window(&mut command);
     let mut child = command.spawn().ok()?;
     let deadline = Instant::now() + Duration::from_secs(8);
-    while child.try_wait().ok()?.is_none() {
-        if Instant::now() > deadline {
-            let _ = child.kill();
-            let _ = child.wait();
-            return None;
-        }
-        std::thread::sleep(Duration::from_millis(15));
+    if !waited(&mut child, deadline, Child::try_wait) {
+        return None;
     }
     let output = child.wait_with_output().ok()?;
     version_in(&String::from_utf8_lossy(if output.stdout.is_empty() {
@@ -170,6 +166,26 @@ fn ask_version(path: &Path, args: &[&str]) -> Option<String> {
     } else {
         &output.stdout
     }))
+}
+
+/// Waits for `child` to end until `deadline`, then kills and reaps it: whether it ended on its own. `wait` is
+/// [`Child::try_wait`], or a test's wait that fails.
+pub(super) fn waited(
+    child: &mut Child,
+    deadline: Instant,
+    mut wait: impl FnMut(&mut Child) -> io::Result<Option<ExitStatus>>,
+) -> bool {
+    loop {
+        match wait(child) {
+            Ok(Some(_)) => return true,
+            Ok(None) if Instant::now() <= deadline => std::thread::sleep(Duration::from_millis(15)),
+            Ok(None) | Err(_) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return false;
+            }
+        }
+    }
 }
 
 /// The first version number in a program's `--version` text: "ripgrep 15.2.0 (rev 1a2b)" → "15.2.0",

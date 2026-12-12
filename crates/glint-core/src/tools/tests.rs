@@ -1,7 +1,7 @@
 use super::command_line::reason;
 use super::download::{download, download_file};
 use super::replace::{aside_of, replace, sweep_in};
-use super::status::{VERSION_FILE, older, recorded_version, version_args, version_in};
+use super::status::{VERSION_FILE, older, recorded_version, version_args, version_in, waited};
 use super::unpack::{place, unpack, unpack_tarball};
 use super::winget::{self, bytes_of};
 use super::*;
@@ -100,9 +100,28 @@ fn a_running_tool_is_updated_and_its_old_copy_swept_later() {
     let _ = running.wait();
     // What couldn't be deleted while it ran goes at the next start.
     sweep_in(&dir, Duration::ZERO);
-    assert!(!aside_of(&into).exists());
+    assert!(!aside_of(&fresh).exists());
     assert!(into.join("pinger.exe").exists(), "the new copy stays");
     let _ = fs::remove_dir_all(&dir);
+}
+
+/// A wait that fails ends the program too: it is killed and reaped, not left running.
+#[test]
+fn a_failed_wait_ends_the_program() {
+    let mut child = Command::new("cmd")
+        .args(["/c", "ping", "-n", "30", "127.0.0.1"])
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    let ended = waited(&mut child, deadline, |_| Err(io::Error::other("wait failed")));
+    assert!(!ended);
+    let left = child.try_wait().unwrap().is_none();
+    if left {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    assert!(!left, "a wait error left the program running");
 }
 
 #[test]
