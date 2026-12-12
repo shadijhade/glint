@@ -912,10 +912,13 @@ pub fn read_frame<R: Read + ?Sized>(r: &mut R, max: usize) -> io::Result<Option<
 ///
 /// # Errors
 ///
-/// `InvalidInput` when it is longer than a reader accepts, and any other error from encoding it or writing to
-/// `w`.
+/// `InvalidInput` when it is longer than `MAX_REQUEST`, which a reader refuses, and any other error from
+/// encoding it or writing to `w`.
 pub fn write_request<W: Write + ?Sized>(w: &mut W, request: &Request) -> io::Result<()> {
     let json = serde_json::to_vec(request).map_err(io::Error::other)?;
+    if json.len() > MAX_REQUEST {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "request too large"));
+    }
     let mut frame = frame_len(json.len())?.to_le_bytes().to_vec();
     frame.extend_from_slice(&json);
     w.write_all(&frame)

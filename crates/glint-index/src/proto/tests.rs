@@ -336,6 +336,29 @@ fn a_json_answer_too_big_for_a_frame_is_said_as_an_error() {
 }
 
 #[test]
+fn a_request_a_reader_would_refuse_is_never_written() {
+    let mut wire = Vec::new();
+    let too_long = Request::List {
+        path: "x".repeat(MAX_REQUEST),
+        wide: None,
+        wtf8: false,
+    };
+    assert_eq!(
+        write_request(&mut wire, &too_long).unwrap_err().kind(),
+        io::ErrorKind::InvalidInput
+    );
+    assert!(wire.is_empty(), "nothing of it was written");
+    // The longest accepted one goes out and reads back.
+    let fits = Request::List {
+        path: "x".repeat(MAX_REQUEST - 100),
+        wide: None,
+        wtf8: false,
+    };
+    write_request(&mut wire, &fits).unwrap();
+    assert_eq!(read_request(&mut wire.as_slice()).unwrap(), fits);
+}
+
+#[test]
 fn usage_requests_round_trip() {
     let request = Request::Usage {
         usage: UsageRequest {
