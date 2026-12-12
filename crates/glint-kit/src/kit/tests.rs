@@ -268,6 +268,8 @@ fn isolate_wraps_only_text_that_starts_right_to_left() {
     // Arabic and Hebrew names get RLI … PDI.
     assert_eq!(isolate("تقرير الربع 1.pdf"), "\u{2067}تقرير الربع 1.pdf\u{2069}");
     assert_eq!(isolate("קובץ.txt"), "\u{2067}קובץ.txt\u{2069}");
+    // Cypriot Syllabary is right to left, as Unicode gives it for its whole range.
+    assert_eq!(isolate("𐠀"), "\u{2067}𐠀\u{2069}");
     // A digit or symbol first doesn't decide: the first letter does.
     assert_eq!(isolate("1 - صلاة الفجر.mp3"), "\u{2067}1 - صلاة الفجر.mp3\u{2069}");
     // English, empty, and letterless text are left alone, even with Arabic later.
