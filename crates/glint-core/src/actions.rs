@@ -8,9 +8,11 @@
 //! Tools run through `run_tool`: no console window, inside a Windows job (so they end with Glint, however
 //! it ends), stopped at once when the action is, their output read a line at a time for progress.
 
+use crate::marks::carry::Uncarried;
 use crate::{fsx, said};
 use glint_model::english;
 use glint_model::i18n::{Separator, join};
+use glint_model::marks::Marks;
 use glint_model::paths::into_text;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -340,7 +342,14 @@ where
                 })
                 .unwrap_or_default()
         };
-        replace_results(jobs, results, tag, &mut recycle, &mut report)
+        replace_results(
+            jobs,
+            results,
+            tag,
+            &mut recycle,
+            &mut report,
+            &crate::marks::carry::given,
+        )
     } else {
         place_results(jobs, results, output, &mut report);
         BTreeSet::new()
@@ -436,13 +445,14 @@ where
 type RecycledTo = Vec<(PathBuf, PathBuf)>;
 
 /// Places what each job made beside its files and recycles the job's originals. Returns the work folders
-/// that still hold an unplaced made file.
+/// that still hold an unplaced made file. `give` hands a made file the marks of the original it replaces.
 fn replace_results<E: Display>(
     jobs: &[Job],
     results: Vec<Made<E>>,
     tag: &str,
     recycle: &mut dyn FnMut(&[PathBuf]) -> RecycledTo,
     report: &mut Report,
+    give: &dyn Fn(&str, &Marks) -> Vec<Uncarried>,
 ) -> BTreeSet<PathBuf> {
     let mut kept_work = BTreeSet::new();
     for (i, made) in results {
@@ -496,7 +506,7 @@ fn replace_results<E: Display>(
                 to
             };
             if was_recycled && let Some(marks) = &marks {
-                for left in crate::marks::carry::given(&into_text(&to), marks) {
+                for left in give(&into_text(&to), marks) {
                     report.marks_left.push((left.source, left.why.to_string()));
                 }
             }
@@ -736,6 +746,7 @@ mod tests {
                 Vec::new()
             },
             &mut report,
+            &|_, _| Vec::new(),
         );
         assert!(
             recycled.is_empty(),
@@ -775,12 +786,58 @@ mod tests {
                 moved
             },
             &mut report,
+            &|_, _| Vec::new(),
         );
         assert!(kept.is_empty());
         // Placed under a free name while the original was there, then given its name back.
         assert_eq!(fs::read_to_string(&original).unwrap(), "new");
         assert_eq!(report.recycled.len(), 1);
         assert_eq!(report.made, [into_text(&original)]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A made file takes the marks of the original it replaces, and a refusal goes to `marks_left`, not to
+    /// `failed`: the job itself worked.
+    #[test]
+    fn marks_a_made_file_couldnt_keep_are_reported_apart_from_a_failed_job() {
+        let dir = std::env::temp_dir().join(format!("glint-actions-marks-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let original = dir.join("a.txt");
+        fs::write(&original, "old").unwrap();
+        let marks = Marks {
+            label: Some("Red".into()),
+            ..Marks::default()
+        };
+        let written = crate::marks::set_many(vec![(into_text(&original), crate::marks::Change::Put(marks))]);
+        assert!(written[0].after.is_ok(), "{written:?}");
+        let work = dir.join(format!(".glint-test-3-{}", std::process::id()));
+        fs::create_dir_all(&work).unwrap();
+        let made = work.join("a.txt");
+        fs::write(&made, "new").unwrap();
+        let bin = dir.join("$Recycle.Bin").join("$Ra.txt");
+        fs::create_dir_all(bin.parent().unwrap()).unwrap();
+        let jobs = [Job::one(original)];
+        let results: Vec<Made<io::Error>> = vec![(0, Ok(vec![made]))];
+        let mut report = Report::default();
+        let refused = |path: &str, _: &Marks| {
+            vec![Uncarried {
+                source: path.to_string(),
+                destination: path.to_string(),
+                why: crate::marks::carry::NotCarried::Refused(glint_model::marks::NotMarked::Drive),
+            }]
+        };
+        let kept = replace_results(
+            &jobs,
+            results,
+            "test-3",
+            &mut |originals| originals.iter().map(|p| (p.clone(), bin.clone())).collect(),
+            &mut report,
+            &refused,
+        );
+        assert!(kept.is_empty());
+        assert_eq!(report.marks_left.len(), 1, "{:?}", report.marks_left);
+        assert!(report.failed.is_empty(), "{:?}", report.failed);
         let _ = fs::remove_dir_all(&dir);
     }
 

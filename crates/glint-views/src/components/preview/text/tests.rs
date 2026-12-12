@@ -653,6 +653,31 @@ fn several_files_are_one_undo_step_and_a_failure_is_not_one(cx: &mut TestAppCont
     );
 }
 
+/// A conversion whose marks couldn't be kept is still a conversion: the marks get a notice of their own, not
+/// "not converted".
+#[gpui_kit::test]
+fn a_conversion_that_couldnt_keep_the_marks_says_so_apart_from_a_failure(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    cx.update(testing::init);
+    let (mut visual, _view) = testing::open_window(cx, |_, cx| cx.new(|_| Host));
+    with_explorer(&mut visual);
+    let mut report = made("C:\\old\\a.txt");
+    report
+        .failed
+        .push(("C:\\old\\b.txt".to_string(), "It's UTF-8 already".to_string()));
+    report.marks_left.push((
+        "C:\\old\\a.txt".to_string(),
+        "Couldn't keep the marks on this PC".to_string(),
+    ));
+    fake_convert(&mut visual, report);
+    let task = visual.update(|window, cx| convert_to_utf8(vec!["C:\\old\\a.txt".into()], None, window, cx));
+    assert!(visual.foreground_executor().block_test(task));
+    visual.run_until_parked();
+    // The conversion with its Undo, the failure, and the marks: three notices.
+    assert_eq!(visual.update(|window, cx| window.notifications(cx).len()), 3);
+}
+
 /// When some files were converted and others weren't, the title counts the others in the forms the interface's
 /// language has for a count, such as Arabic's for two.
 #[test]
