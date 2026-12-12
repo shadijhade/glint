@@ -374,6 +374,12 @@ pub fn squarify(
         let mut end = first;
         while end < values.len() {
             let area = values[end] * scale;
+            // A zero-sized item (an empty file) takes no room and would make the ratio NaN, which nothing
+            // is ever worse than: every value after it would land in one row.
+            if area <= 0.0 {
+                end += 1;
+                continue;
+            }
             let grown = sum + area;
             let lo = area.min(min);
             let hi = area.max(max);

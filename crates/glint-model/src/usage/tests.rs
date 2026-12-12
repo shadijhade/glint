@@ -202,6 +202,26 @@ fn squarifies_a_box() {
 }
 
 #[test]
+fn a_zero_value_does_not_flatten_what_follows_it() {
+    // A 0-byte file is one zero among the sizes: the values after it must still be laid out in rows of
+    // their own, not all in one strip.
+    let values = [100.0, 0.0, 50.0, 40.0, 30.0, 20.0, 10.0];
+    let mut boxes = vec![[0.0; 4]; values.len()];
+    squarify(&values, 0.0, 0.0, 1000.0, 100.0, |k, x, y, w, h| {
+        boxes[k] = [x, y, w, h];
+    });
+    let after = &boxes[2..];
+    assert!(
+        after.iter().any(|b| (b[0] - after[0][0]).abs() > 1e-6),
+        "the values after the zero are in more than one column: {boxes:?}"
+    );
+    assert!(
+        boxes.iter().all(|b| b.iter().all(|v| v.is_finite() && *v >= 0.0)),
+        "every box is finite and inside the box: {boxes:?}"
+    );
+}
+
+#[test]
 fn lays_out_the_map() {
     let usage = usage();
     let layout = layout_usage(&usage, 800.0, 500.0);
