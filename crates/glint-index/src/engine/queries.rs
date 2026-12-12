@@ -685,8 +685,15 @@ impl SearchRun<'_> {
     ) -> io::Result<()> {
         let (count, limited) = sent;
         let taken = found.min(self.max - *count);
-        *limited |= taken < found;
-        *count += taken;
+        // A hit whose path is too long for a frame is not sent, so it is not counted either. A count-only
+        // answer sends no frames but still counts what it found.
+        let sent = if self.request.answer.count_only {
+            taken
+        } else {
+            frames_hits(frames).min(taken)
+        };
+        *limited |= sent < found;
+        *count += sent;
         for frame in frames {
             frame.send(out)?;
         }
@@ -1279,6 +1286,36 @@ mod tests {
         let growth = proto::decode_growth(&growth.unwrap()).unwrap();
         assert_eq!(usize::try_from(summary.items).unwrap(), nodes.len());
         assert_eq!(growth.len(), nodes.len());
+    }
+
+    /// A search whose only hit has a path too long for a frame sends none, and says it sent none.
+    #[test]
+    fn a_search_counts_only_the_hits_it_sends() {
+        use crate::proto::{SearchAnswer, SearchMatching};
+
+        let engine = Engine::with_tree('T', too_deep_tree());
+        let request = SearchRequest {
+            query: "f.txt".into(),
+            roots: vec![r"T:\".into()],
+            hidden: false,
+            exclude: vec![],
+            max_results: None,
+            matching: SearchMatching::default(),
+            answer: SearchAnswer::default(),
+        };
+        let mut out = Vec::new();
+        engine.search_until(&request, false, &mut out, &|| false).unwrap();
+        let mut reader = out.as_slice();
+        let mut done = None;
+        while let Some((kind, payload)) = proto::read_frame(&mut reader, proto::MAX_FRAME).unwrap() {
+            if kind != proto::FRAME_JSON {
+                continue;
+            }
+            if let Message::Done { count, .. } = serde_json::from_slice(&payload).unwrap() {
+                done = Some(count);
+            }
+        }
+        assert_eq!(done, Some(0));
     }
 
     #[test]
