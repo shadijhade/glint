@@ -295,16 +295,38 @@ impl Write for OverlappedPipe<'_> {
 /// # Errors
 ///
 /// When the pipe can't be served without the protected prefix either. That error is returned, and the failure under
-/// the prefix is logged.
+/// the prefix is logged. A protected pipe that opened but whose listening thread can't start is returned as it is,
+/// not retried on the unprotected name.
 pub(crate) fn serve(engine: Arc<Engine>, allowed: &[String], updater: Option<Arc<Updater>>) -> io::Result<Server> {
     let sddl = sddl(allowed);
     let [protected, unprotected] = Names::CURRENT.pipes;
-    serve_on(protected, engine.clone(), &sddl, updater.clone()).or_else(|e| {
-        engine.log.line(&format!(
-            "can't serve under the protected prefix ({e}); serving on {unprotected}"
-        ));
-        serve_on(unprotected, engine, &sddl, updater)
-    })
+    serve_names(engine, protected, unprotected, &sddl, updater)
+}
+
+/// `serve`, with the two pipe names to try: `protected` first, and `unprotected` only when the pipe under the
+/// protected prefix can't be served. A listening thread that can't start is reported as it is.
+///
+/// # Errors
+///
+/// As `serve`, with the unprotected name's error when both fail.
+fn serve_names(
+    engine: Arc<Engine>,
+    protected: &str,
+    unprotected: &str,
+    sddl: &str,
+    updater: Option<Arc<Updater>>,
+) -> io::Result<Server> {
+    match serve_on(protected, engine.clone(), sddl, updater.clone()) {
+        Ok(server) => Ok(server),
+        Err(ServeError::Pipe(e)) => {
+            engine.log.line(&format!(
+                "can't serve under the protected prefix ({e}); serving on {unprotected}"
+            ));
+            serve_on(unprotected, engine, sddl, updater).map_err(Into::into)
+        }
+        // The protected pipe opened; only the thread that would listen on it didn't start.
+        Err(ServeError::Listener(e)) => Err(e),
+    }
 }
 
 /// Connections answered at once. Further connections, for example from a stuck or hostile local program,
@@ -466,19 +488,38 @@ impl WorkerPool {
     }
 }
 
+/// Why a pipe couldn't be served: the pipe itself, or the thread that would listen on it.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum ServeError {
+    /// The pipe: its DACL, its first instance, or an event.
+    #[error(transparent)]
+    Pipe(#[from] io::Error),
+    /// The listening thread.
+    #[error(transparent)]
+    Listener(io::Error),
+}
+
+impl From<ServeError> for io::Error {
+    fn from(e: ServeError) -> io::Error {
+        match e {
+            ServeError::Pipe(e) | ServeError::Listener(e) => e,
+        }
+    }
+}
+
 /// Serves `name` with the given DACL. Each connection gets an overlapped pipe instance, which takes
 /// `FILE_CREATE_PIPE_INSTANCE`: SYSTEM and administrators have it, users never do.
 ///
 /// # Errors
 ///
-/// When the DACL isn't valid, the first pipe instance can't be created (as when something else serves `name`), or an
-/// event can't be created.
+/// `ServeError::Pipe` when the DACL isn't valid, the first pipe instance can't be created (as when something else
+/// serves `name`), or an event can't be created; `ServeError::Listener` when the listening thread can't start.
 pub(crate) fn serve_on(
     name: &str,
     engine: Arc<Engine>,
     sddl: &str,
     updater: Option<Arc<Updater>>,
-) -> io::Result<Server> {
+) -> Result<Server, ServeError> {
     let sd = SecurityDescriptor::from_sddl(sddl)?;
     let next = instance_ex(name, &sd, true, true)?;
     let stop_event = Arc::new(manual_event()?);
@@ -496,14 +537,14 @@ pub(crate) fn serve_on(
         active,
         pool,
     };
+    let thread = thread::Builder::new()
+        .name("pipe-listener".into())
+        .spawn(move || listener.run())
+        .map_err(ServeError::Listener)?;
     Ok(Server {
         stopping,
         stop_event,
-        thread: Some(
-            thread::Builder::new()
-                .name("pipe-listener".into())
-                .spawn(move || listener.run())?,
-        ),
+        thread: Some(thread),
     })
 }
 
@@ -1125,6 +1166,27 @@ mod tests {
         ]);
         let server = serve_on(&name, engine, &dacl, None).unwrap();
         (name, server)
+    }
+
+    /// The unprotected name is tried only when the protected one can't be served.
+    #[test]
+    fn serves_on_the_unprotected_name_only_when_the_protected_one_cant_be() {
+        let (protected, unprotected) = (test_pipe("protected"), test_pipe("unprotected"));
+        let engine = Engine::with_tree('T', sample());
+        let me = win::current_user_sid().unwrap();
+        let dacl = format!("{}(A;;GA;;;{me})", sddl(&[]));
+        let trust = |_: &str| true;
+        // Something else holds the protected name, so the unprotected one is served.
+        let held = win::TestPipe::create(&protected).unwrap();
+        let server = serve_names(engine.clone(), &protected, &unprotected, &dacl, None).unwrap();
+        drop(held);
+        assert!(client::connect_to(&unprotected, &trust).is_ok());
+        assert!(client::connect_to(&protected, &trust).is_err());
+        server.stop();
+        // With the protected name free, it is served there.
+        let server = serve_names(engine.clone(), &protected, &unprotected, &dacl, None).unwrap();
+        assert!(client::connect_to(&protected, &trust).is_ok());
+        server.stop();
     }
 
     /// The thread that serves the pipe shows its name in a dump or a debugger.
