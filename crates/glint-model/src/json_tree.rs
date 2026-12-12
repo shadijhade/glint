@@ -614,6 +614,25 @@ pub fn initially_open(values: &[JsonValue]) -> Vec<(String, usize)> {
     open
 }
 
+/// `text` cut to `room` UTF-16 units with an ellipsis, or as it is when it fits.
+fn cut_to(text: &str, room: usize) -> String {
+    if utf16_len(text) <= room {
+        return text.to_string();
+    }
+    // The cut is by UTF-16 unit; half a surrogate pair left at the end is dropped.
+    let mut used = 0;
+    let mut cut = String::new();
+    for c in text.chars() {
+        used += c.len_utf16();
+        if used > room {
+            break;
+        }
+        cut.push(c);
+    }
+    cut.push('…');
+    cut
+}
+
 /// A value in one line, for a row: strings quoted, objects and arrays as their first few items.
 /// `room` counts UTF-16 units; pass 80 for the usual width.
 #[must_use]
@@ -622,25 +641,8 @@ pub fn preview(value: &JsonValue, room: usize) -> String {
         JsonValue::Null => "null".to_string(),
         JsonValue::Bool(b) => b.to_string(),
         JsonValue::Number(n) => number_text(*n),
-        JsonValue::Big(n) => n.text.clone(),
-        JsonValue::String(s) => {
-            if utf16_len(s) > room {
-                // The cut is by UTF-16 unit; half a surrogate pair left at the end is dropped.
-                let mut used = 0;
-                let mut cut = String::new();
-                for c in s.chars() {
-                    used += c.len_utf16();
-                    if used > room {
-                        break;
-                    }
-                    cut.push(c);
-                }
-                cut.push('…');
-                json_quote(&cut)
-            } else {
-                json_quote(s)
-            }
-        }
+        JsonValue::Big(n) => cut_to(&n.text, room),
+        JsonValue::String(s) => json_quote(&cut_to(s, room)),
         JsonValue::Array(_) | JsonValue::Object(_) => {
             let array = matches!(value, JsonValue::Array(_));
             let items: Vec<(Option<&str>, &JsonValue)> = match value {
@@ -776,6 +778,16 @@ mod tests {
         assert_eq!(preview(&arr, 80), "[\"a\", 1, null, {…}]");
         let long = JsonValue::Object(vec![("a b".into(), JsonValue::String("x".repeat(100)))]);
         assert_eq!(preview(&long, 30), "{…}");
+    }
+
+    #[test]
+    fn a_big_number_previews_within_room() {
+        let digits = "9".repeat(5000);
+        let value = parse_json(&format!("1{digits}")).expect("a number as written");
+        let shown = preview(&value, 80);
+        assert_eq!(utf16_len(&shown), 81, "80 units and an ellipsis");
+        assert!(shown.ends_with('…'));
+        assert_eq!(preview(&parse_json("1e400").unwrap(), 80), "1e400");
     }
 
     #[test]
