@@ -713,7 +713,7 @@ msgid "{items} couldn't be put back: {names}."
 msgstr "Für {items} war das Zurückbenennen nicht möglich: {names}."
 
 #. a count of one: {n} is 1
-#: crates/glint-core/src/batch_rename.rs crates/glint-core/src/marks/export.rs
+#: crates/glint-core/src/batch_rename.rs
 #: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-ui/src/marks_follow.rs
 #: crates/glint-views/src/components/basket_drawer.rs
@@ -747,7 +747,7 @@ msgid "{n} item"
 msgstr "{n} Element"
 
 #. a count other than one: {n} is the number
-#: crates/glint-core/src/batch_rename.rs crates/glint-core/src/marks/export.rs
+#: crates/glint-core/src/batch_rename.rs
 #: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-ui/src/marks_follow.rs
 #: crates/glint-views/src/components/basket_drawer.rs
@@ -1056,13 +1056,23 @@ msgstr ""
 "Speichern Sie die Datei in „{name}“ oder einem übergeordneten Ordner: Die "
 "Pfade darin sind von ihrem Speicherort aus geschrieben"
 
+#. a count of one: {n} is 1
 #: crates/glint-core/src/marks/export.rs
 msgid ""
-"Couldn't read the marks of {what}, among them “{path}”, so nothing was "
+"Couldn't read the marks of {n} item, among them “{path}”, so nothing was "
 "exported: {message}"
 msgstr ""
-"Die Markierungen konnten für {what} nicht gelesen werden, darunter „{path}“, "
-"daher wurde nichts exportiert: {message}"
+"Für ein Element konnten die Markierungen nicht gelesen werden, darunter "
+"„{path}“, daher wurde nichts exportiert: {message}"
+
+#. a count other than one: {n} is the number
+#: crates/glint-core/src/marks/export.rs
+msgid ""
+"Couldn't read the marks of {n} items, among them “{path}”, so nothing was "
+"exported: {message}"
+msgstr ""
+"Für {n} Elemente konnten die Markierungen nicht gelesen werden, darunter "
+"„{path}“, daher wurde nichts exportiert: {message}"
 
 #: crates/glint-core/src/marks/export.rs
 msgid "Couldn't read the marks of “{path}”, so nothing was exported: {message}"
@@ -1290,6 +1300,12 @@ msgid "{exe} is missing next to the app; reinstall the app"
 msgstr "{exe} fehlt neben der App; installieren Sie die App neu"
 
 #: crates/glint-core/src/queue/plan.rs
+msgid "A drive itself can't be copied or moved: choose a folder in it"
+msgstr ""
+"Ein Laufwerk selbst kann nicht kopiert oder verschoben werden: Wählen Sie "
+"einen Ordner darauf"
+
+#: crates/glint-core/src/queue/plan.rs
 msgid "A link to another folder: left out"
 msgstr "Ein Link auf einen anderen Ordner: ausgelassen"
 
@@ -1300,6 +1316,10 @@ msgstr "Es ist nicht mehr da"
 #: crates/glint-core/src/queue/plan.rs
 msgid "Not enough space there: it needs {need}, and has {free}"
 msgstr "Dort ist nicht genug Platz: Benötigt werden {need}, frei sind {free}"
+
+#: crates/glint-core/src/queue/run.rs
+msgid "Every numbered name is taken too, so it wasn't copied"
+msgstr "Auch jeder nummerierte Name ist vergeben, daher wurde es nicht kopiert"
 
 #: crates/glint-core/src/queue/run.rs
 msgid "Copied, but the original couldn't go: {error}"
@@ -5481,6 +5501,7 @@ msgid "0%"
 msgstr "0 %"
 
 #: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/components/this_pc/tiles.rs
@@ -6515,14 +6536,12 @@ msgstr "{w} × {h}"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/head.rs
-#: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} page"
 msgstr "{n} Seite"
 
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/components/menus/head.rs
-#: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} pages"
 msgstr "{n} Seiten"
@@ -7963,9 +7982,15 @@ msgstr "{oldest} – {newest}"
 msgid "Pages of {name}"
 msgstr "Seiten von {name}"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "On {pages}"
-msgstr "Auf {pages}"
+msgid "On {n} page"
+msgstr "Auf {n} Seite"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+msgid "On {n} pages"
+msgstr "Auf {n} Seiten"
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 msgid "Page {n}"
@@ -8415,6 +8440,10 @@ msgstr "Konnte nicht in UTF-8 konvertiert werden"
 #: crates/glint-views/src/components/preview/text.rs
 msgid "Converted {files} to UTF-8"
 msgstr "{files} in UTF-8 umgewandelt"
+
+#: crates/glint-views/src/components/preview/text.rs
+msgid "The marks of {files} didn't come along"
+msgstr "Für {files} wurden die Markierungen nicht mitgenommen"
 
 #: crates/glint-views/src/components/preview/text.rs
 msgid "{files} not converted"
@@ -9427,8 +9456,8 @@ msgid "Couldn't put back the marks of “{name}”"
 msgstr "Die Markierungen von „{name}“ konnten nicht wiederhergestellt werden"
 
 #: crates/glint-views/src/components/settings/labels.rs
-msgid "Couldn't put back the marks of {n}"
-msgstr "Die Markierungen konnten für {n} nicht wiederhergestellt werden"
+msgid "Couldn't put back the marks of {what}"
+msgstr "Die Markierungen konnten für {what} nicht wiederhergestellt werden"
 
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Take back"
@@ -10730,43 +10759,6 @@ msgid "Right pane"
 msgstr "Rechter Bereich"
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Local Disk"
-msgstr "Lokaler Datenträger"
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "USB Drive"
-msgstr "USB-Laufwerk"
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Network Drive"
-msgstr "Netzlaufwerk"
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "DVD Drive"
-msgstr "DVD-Laufwerk"
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "RAM Disk"
-msgstr "RAM-Disk"
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-#: crates/glint-views/src/components/this_pc/tiles.rs
-msgid "Linux"
-msgstr "Linux"
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-#: crates/glint-views/src/dialogs/versions.rs
-msgid "Drive"
-msgstr "Laufwerk"
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Gallery: your photos and videos"
 msgstr "Katalog: Ihre Fotos und Videos"
 
@@ -10829,6 +10821,36 @@ msgstr "Gesamt: {used} von {capacity} belegt"
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "{free} free"
 msgstr "{free} frei"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Local Disk"
+msgstr "Lokaler Datenträger"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "USB Drive"
+msgstr "USB-Laufwerk"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Network Drive"
+msgstr "Netzlaufwerk"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "DVD Drive"
+msgstr "DVD-Laufwerk"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "RAM Disk"
+msgstr "RAM-Disk"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/components/this_pc/tiles.rs
+msgid "Linux"
+msgstr "Linux"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/dialogs/versions.rs
+msgid "Drive"
+msgstr "Laufwerk"
 
 #: crates/glint-views/src/components/this_pc/tiles.rs
 msgid "Windows Subsystem for Linux distribution"
@@ -11178,11 +11200,20 @@ msgstr ""
 "Bearbeiten Sie oben einen Beispielnamen, um das Umbenennungsmuster "
 "automatisch abzuleiten"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid ""
-"Ready to rename {changed} of {items}: all of them, or none if one can't be"
+"Ready to rename {changed} of {n} item: all of them, or none if one can't be"
 msgstr ""
-"Bereit, {changed} umzubenennen ({items} insgesamt): alle oder keines, falls "
+"Bereit, {changed} von {n} Element umzubenennen: alle oder keines, falls "
+"eines nicht umbenannt werden kann"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid ""
+"Ready to rename {changed} of {n} items: all of them, or none if one can't be"
+msgstr ""
+"Bereit, {changed} von {n} Elementen umzubenennen: alle oder keines, falls "
 "eines nicht umbenannt werden kann"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/rows.rs
@@ -14333,3 +14364,22 @@ msgstr "„{name}“ aus „Zuletzt verwendet“ entfernt"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "{what} aus „Zuletzt verwendet“ entfernt"
+
+#~ msgid ""
+#~ "Couldn't read the marks of {what}, among them “{path}”, so nothing was "
+#~ "exported: {message}"
+#~ msgstr ""
+#~ "Die Markierungen konnten für {what} nicht gelesen werden, darunter "
+#~ "„{path}“, daher wurde nichts exportiert: {message}"
+
+#~ msgid "On {pages}"
+#~ msgstr "Auf {pages}"
+
+#~ msgid "Couldn't put back the marks of {n}"
+#~ msgstr "Die Markierungen konnten für {n} nicht wiederhergestellt werden"
+
+#~ msgid ""
+#~ "Ready to rename {changed} of {items}: all of them, or none if one can't be"
+#~ msgstr ""
+#~ "Bereit, {changed} umzubenennen ({items} insgesamt): alle oder keines, "
+#~ "falls eines nicht umbenannt werden kann"

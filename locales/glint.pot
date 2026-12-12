@@ -654,7 +654,7 @@ msgid "{items} couldn't be put back: {names}."
 msgstr ""
 
 #. a count of one: {n} is 1
-#: crates/glint-core/src/batch_rename.rs crates/glint-core/src/marks/export.rs
+#: crates/glint-core/src/batch_rename.rs
 #: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-ui/src/marks_follow.rs
 #: crates/glint-views/src/components/basket_drawer.rs
@@ -688,7 +688,7 @@ msgid "{n} item"
 msgstr ""
 
 #. a count other than one: {n} is the number
-#: crates/glint-core/src/batch_rename.rs crates/glint-core/src/marks/export.rs
+#: crates/glint-core/src/batch_rename.rs
 #: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-ui/src/marks_follow.rs
 #: crates/glint-views/src/components/basket_drawer.rs
@@ -970,9 +970,17 @@ msgid ""
 "from where it is"
 msgstr ""
 
+#. a count of one: {n} is 1
 #: crates/glint-core/src/marks/export.rs
 msgid ""
-"Couldn't read the marks of {what}, among them “{path}”, so nothing was "
+"Couldn't read the marks of {n} item, among them “{path}”, so nothing was "
+"exported: {message}"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-core/src/marks/export.rs
+msgid ""
+"Couldn't read the marks of {n} items, among them “{path}”, so nothing was "
 "exported: {message}"
 msgstr ""
 
@@ -1190,6 +1198,10 @@ msgid "{exe} is missing next to the app; reinstall the app"
 msgstr ""
 
 #: crates/glint-core/src/queue/plan.rs
+msgid "A drive itself can't be copied or moved: choose a folder in it"
+msgstr ""
+
+#: crates/glint-core/src/queue/plan.rs
 msgid "A link to another folder: left out"
 msgstr ""
 
@@ -1199,6 +1211,10 @@ msgstr ""
 
 #: crates/glint-core/src/queue/plan.rs
 msgid "Not enough space there: it needs {need}, and has {free}"
+msgstr ""
+
+#: crates/glint-core/src/queue/run.rs
+msgid "Every numbered name is taken too, so it wasn't copied"
 msgstr ""
 
 #: crates/glint-core/src/queue/run.rs
@@ -5159,6 +5175,7 @@ msgid "0%"
 msgstr ""
 
 #: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/components/this_pc/tiles.rs
@@ -6135,14 +6152,12 @@ msgstr ""
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/head.rs
-#: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} page"
 msgstr ""
 
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/components/menus/head.rs
-#: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} pages"
 msgstr ""
@@ -7543,8 +7558,14 @@ msgstr ""
 msgid "Pages of {name}"
 msgstr ""
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "On {pages}"
+msgid "On {n} page"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+msgid "On {n} pages"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
@@ -7980,6 +8001,10 @@ msgstr ""
 
 #: crates/glint-views/src/components/preview/text.rs
 msgid "Converted {files} to UTF-8"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text.rs
+msgid "The marks of {files} didn't come along"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/text.rs
@@ -8908,7 +8933,7 @@ msgid "Couldn't put back the marks of “{name}”"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/labels.rs
-msgid "Couldn't put back the marks of {n}"
+msgid "Couldn't put back the marks of {what}"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/labels.rs
@@ -10158,43 +10183,6 @@ msgid "Right pane"
 msgstr ""
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Local Disk"
-msgstr ""
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "USB Drive"
-msgstr ""
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Network Drive"
-msgstr ""
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "DVD Drive"
-msgstr ""
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "RAM Disk"
-msgstr ""
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-#: crates/glint-views/src/components/this_pc/tiles.rs
-msgid "Linux"
-msgstr ""
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-#: crates/glint-views/src/dialogs/versions.rs
-msgid "Drive"
-msgstr ""
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Gallery: your photos and videos"
 msgstr ""
 
@@ -10254,6 +10242,36 @@ msgstr ""
 
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "{free} free"
+msgstr ""
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Local Disk"
+msgstr ""
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "USB Drive"
+msgstr ""
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Network Drive"
+msgstr ""
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "DVD Drive"
+msgstr ""
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "RAM Disk"
+msgstr ""
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/components/this_pc/tiles.rs
+msgid "Linux"
+msgstr ""
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/dialogs/versions.rs
+msgid "Drive"
 msgstr ""
 
 #: crates/glint-views/src/components/this_pc/tiles.rs
@@ -10591,9 +10609,16 @@ msgstr ""
 msgid "Edit an example name above to infer the rename pattern automatically"
 msgstr ""
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid ""
-"Ready to rename {changed} of {items}: all of them, or none if one can't be"
+"Ready to rename {changed} of {n} item: all of them, or none if one can't be"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid ""
+"Ready to rename {changed} of {n} items: all of them, or none if one can't be"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/rows.rs
