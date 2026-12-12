@@ -299,6 +299,27 @@ fn closing_a_tab_stops_what_it_was_measuring(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn an_older_size_run_does_not_overwrite_the_sizes_a_newer_listing_made(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let outer = "C:\\a\\أرشيف.zip";
+    h.disk
+        .archive_folder(outer, outer, vec![folder(outer, "sub"), file(outer, "in.txt", 7, 1)]);
+    assert!(h.go(cx, outer));
+    let gate = h.disk.hold_sizes();
+    h.run(cx, Explorer::calc_sizes);
+    // The folder is read again while the measuring is held: its archive listing has every size.
+    assert!(h.go(cx, outer));
+    gate.close();
+    cx.executor().advance_clock(Duration::from_millis(10));
+    cx.run_until_parked();
+    h.read(cx, |e| {
+        let run = e.size_run(&Location::parse(outer)).expect("a run is on file");
+        assert_eq!(run.engine, "zip", "the archive's sizes stand");
+    });
+}
+
+#[gpui_kit::test]
 fn a_run_that_was_replaced_by_a_newer_one_does_not_undo_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);

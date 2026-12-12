@@ -226,6 +226,11 @@ impl Explorer {
         } = began;
         match result {
             Ok(measured) => {
+                // Only the newest run's answer is shown: an older one must not put its engine or sizes over a
+                // run started since (a manual run replaced by an archive's listing, say).
+                if self.size_run(&location).is_some_and(|current| current.run > run) {
+                    return;
+                }
                 self.actions.run_seq += 1;
                 let version = self.actions.run_seq;
                 self.save_sizes(
