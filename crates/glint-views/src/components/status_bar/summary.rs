@@ -89,7 +89,7 @@ pub(crate) fn spectrum_sized_filtered(
         };
         if let Some(category) = out.iter_mut().find(|c| c.group.name == group.name) {
             category.count += 1;
-            category.bytes += bytes;
+            category.bytes = category.bytes.saturating_add(bytes);
         } else {
             let query = if entry.dir {
                 "folder:".to_string()
@@ -828,6 +828,14 @@ mod tests {
             .map(|i| file("C:\\a", &format!("f{i}.png"), 1, 1))
             .collect();
         assert_eq!(spectrum(&entries)[0].count, SAMPLE);
+    }
+
+    #[test]
+    fn a_kinds_bytes_saturate_at_u64_max() {
+        let entries = vec![file("C:\\a", "a.png", u64::MAX, 1), file("C:\\a", "b.png", u64::MAX, 1)];
+        let parts = spectrum(&entries);
+        assert_eq!(parts[0].count, 2);
+        assert_eq!(parts[0].bytes, u64::MAX);
     }
 
     #[test]
