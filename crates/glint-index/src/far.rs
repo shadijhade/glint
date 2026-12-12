@@ -373,7 +373,7 @@ fn drain_busy(
     if !jobs.is_empty() {
         let mut tree = write();
         for (n, reference, marks) in done {
-            let stored = tree.reads.remove(&n).unwrap_or(0);
+            let watched = tree.reads.remove(&n);
             // Gone, or its number is another file's by now: what was read is not this record's.
             if tree
                 .rec(n)
@@ -381,9 +381,10 @@ fn drain_busy(
             {
                 continue;
             }
-            // The marks changed while the read ran (the journal stores them under this lock). What it
-            // stored is newer than what was read, and the record is read again if it still needs it.
-            if stored > 0 {
+            // The counter moved when the marks changed while the read ran (the journal stores them
+            // under this lock), and it is gone when the slot's tree was replaced: either way what was
+            // read is not the newest, and the record stays far if the tree says so, to be read again.
+            if watched != Some(0) {
                 continue;
             }
             if let Some(marks) = marks {
@@ -915,6 +916,7 @@ mod tests {
         assert_eq!(tree.marked(31), Some(&marks_of("L", "", "")));
     }
 
+    /// The journal stores newer marks while the read runs, so they stay and the record is read again.
     #[test]
     fn no_lock_is_held_while_reading_and_a_record_made_far_again_meanwhile_keeps_the_journals_marks() {
         let tree = RwLock::new(far_tree(1));
@@ -1001,6 +1003,38 @@ mod tests {
             Some("New".to_string()),
             "the marks the journal applied after the read began are newer"
         );
+    }
+
+    #[test]
+    fn a_read_that_lands_on_a_replaced_tree_changes_nothing() {
+        let tree = RwLock::new(far_tree(1));
+        let reader = |_: u64| {
+            // The slot's tree is replaced while the read runs, as a rescan or a snapshot load does.
+            *tree.write().unwrap() = far_tree(1);
+            Some(marks_of("Old", "", ""))
+        };
+        assert_eq!(drain_with(&tree, &never, &reader), 1);
+        let tree = tree.read().unwrap();
+        assert_eq!(tree.marked(30), None, "the read is not the new tree's");
+        assert!(tree.far.contains(&30), "the new tree's far record is still read later");
+    }
+
+    #[test]
+    fn a_drain_leaves_no_read_watched() {
+        let tree = RwLock::new(far_tree(3));
+        let reader = |reference: u64| {
+            if reference == make_ref(31, 1) {
+                Ok(None)
+            } else if reference == make_ref(32, 1) {
+                Err(Unread::Busy)
+            } else {
+                Ok(Some(marks_of("L", "", "")))
+            }
+        };
+        assert_eq!(drain_busy(&tree, &never, &reader), 2);
+        let tree = tree.read().unwrap();
+        assert!(tree.reads.is_empty(), "every read's counter is done with");
+        assert_eq!(tree.far.iter().copied().collect::<Vec<_>>(), [32]);
     }
 
     #[test]

@@ -238,8 +238,8 @@ pub struct Tree {
     /// elsewhere. They are read through the file system (far.rs).
     pub far: HashSet<u32>,
     /// For each record being read through the file system, how many times its marks were stored since
-    /// the read began (far.rs). A read that sees this move is dropped: what it read is older.
-    pub(crate) reads: HashMap<u32, u32, BuildHasherDefault<RecordHasher>>,
+    /// the read began (far.rs). A read that sees this move is dropped, as what it read is older.
+    pub(crate) reads: IdMap,
     /// Items a drive read couldn't put in the index, such as a folder that couldn't be listed or a
     /// record that couldn't be read. Not saved with the snapshot.
     pub left_out: u64,
