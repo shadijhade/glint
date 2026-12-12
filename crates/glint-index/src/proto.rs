@@ -584,17 +584,21 @@ pub fn encode_hit(out: &mut Vec<u8>, hit: &Hit) {
 }
 
 /// Appends one hit from borrowed fields without allocating a `Hit { path: String }`. The `path` is UTF-8, or
-/// WTF-8 for a request with `wtf8` (`wire_name`).
-pub fn encode_hit_raw(out: &mut Vec<u8>, path: &[u8], dir: bool, attrs: u32, size: u64, modified: i64, by: u8) {
+/// WTF-8 for a request with `wtf8` (`wire_name`). Returns false, with nothing appended, when the path is too long
+/// for its 16-bit length.
+pub fn encode_hit_raw(out: &mut Vec<u8>, path: &[u8], dir: bool, attrs: u32, size: u64, modified: i64, by: u8) -> bool {
     // A path too long for its 16-bit length, such as a deep \\?\ folder, is left out. Cut mid-character it
     // would make the app drop the whole batch.
-    let Ok(len) = u16::try_from(path.len()) else { return };
+    let Ok(len) = u16::try_from(path.len()) else {
+        return false;
+    };
     out.push(u8::from(dir) | by & (HIT_BY_COMMENT | HIT_BY_TAG));
     out.extend_from_slice(&attrs.to_le_bytes());
     out.extend_from_slice(&size.to_le_bytes());
     out.extend_from_slice(&modified.to_le_bytes());
     out.extend_from_slice(&len.to_le_bytes());
     out.extend_from_slice(path);
+    true
 }
 
 /// A name or path from the index, in WTF-8, as a request asks for it. With `wtf8` it is sent as it is. Without,

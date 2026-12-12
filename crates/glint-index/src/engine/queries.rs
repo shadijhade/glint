@@ -889,7 +889,7 @@ impl<'t> HitEncoder<'t> {
     }
 
     /// Appends the hit `id`, found as `by` says, to `out`. False, with nothing appended, when its path or its record
-    /// can't be reached.
+    /// can't be reached, or its path is too long for a hit.
     fn encode(&mut self, id: u32, by: u8, out: &mut Vec<u8>) -> bool {
         let tree = self.tree;
         if !tree.write_path_into(id, &self.drive, &mut self.dirs, &mut self.path) {
@@ -906,8 +906,7 @@ impl<'t> HitEncoder<'t> {
             rec.size(),
             unix_ms(rec.modified),
             by,
-        );
-        true
+        )
     }
 
     /// Appends the hit `id` to `frame`, or, when it wouldn't fit in it any more, to a new frame, with the one that
@@ -1086,6 +1085,59 @@ mod tests {
             .flat_map(|frame| proto::decode_hits(&frame.bytes[FRAME_HEAD..]).unwrap())
             .map(|hit| hit.path)
             .collect()
+    }
+
+    /// T:\d\d…\f.txt, whose path is longer than a hit's 65,535-byte length.
+    fn too_deep_tree() -> Tree {
+        let mut tree = Tree::default();
+        tree.set_record(
+            ROOT,
+            &RecordState {
+                seq: 1,
+                dir: true,
+                ..Default::default()
+            },
+        );
+        let mut parent = ROOT;
+        for n in 1..=265u32 {
+            let rec = 100 + n;
+            tree.set_record(
+                rec,
+                &RecordState {
+                    seq: 1,
+                    dir: true,
+                    names: vec![(make_ref(parent, 1), "d".repeat(250).into())],
+                    ..Default::default()
+                },
+            );
+            parent = rec;
+        }
+        tree.set_record(
+            999,
+            &RecordState {
+                seq: 1,
+                names: vec![(make_ref(parent, 1), "f.txt".into())],
+                ..Default::default()
+            },
+        );
+        tree
+    }
+
+    /// A path too long for a hit is left out of the count too, so no empty frame claims it.
+    #[test]
+    fn a_path_too_long_for_a_hit_is_not_counted() {
+        let tree = too_deep_tree();
+        let file = tree.rec(999).unwrap().first_link;
+        let frames = HitEncoder::new(&tree, 'T', false).frames([(file, 0)].into_iter());
+        assert!(frames.is_empty(), "{} frames", frames.len());
+        let ranked = [Rank {
+            score: 0,
+            len: 1,
+            id: file,
+        }];
+        let (frames, sent) = HitEncoder::new(&tree, 'T', false).ranked_frames(&ranked, &|| false);
+        assert_eq!(sent, 0);
+        assert!(frames.is_empty(), "{} frames", frames.len());
     }
 
     fn ranked(tree: &Tree) -> Vec<Rank> {
