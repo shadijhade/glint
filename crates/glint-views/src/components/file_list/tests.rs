@@ -497,7 +497,7 @@ fn enter_in_the_rename_box_renames_and_does_not_open_the_item(cx: &mut TestAppCo
     ui.wait_for_row("gamma.txt");
     assert!(
         ui.explorer.read_with(&ui.visual, |e, _| e.quick_look),
-        "the list's Open ran on the old name"
+        "Quick Look stays open: the list's Enter did not open the old name"
     );
     // The same for Ctrl+Enter and F2, which the list binds too, each in a box of its own.
     for key in ["ctrl-enter", "f2"] {
