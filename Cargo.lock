@@ -2604,7 +2604,7 @@ dependencies = [
 
 [[package]]
 name = "glint"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "embed-resource",
  "glint-core",
@@ -2614,7 +2614,7 @@ dependencies = [
 
 [[package]]
 name = "glint-core"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "blake3",
  "bzip2",
@@ -2669,7 +2669,7 @@ dependencies = [
 
 [[package]]
 name = "glint-explorer"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-channel",
  "glint-core",
@@ -2690,7 +2690,7 @@ dependencies = [
 
 [[package]]
 name = "glint-index"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "base64 0.22.1",
  "glint-num",
@@ -2708,7 +2708,7 @@ dependencies = [
 
 [[package]]
 name = "glint-kit"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-channel",
  "glint-core",
@@ -2721,7 +2721,7 @@ dependencies = [
 
 [[package]]
 name = "glint-model"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "chrono",
  "glint-num",
@@ -2736,14 +2736,14 @@ dependencies = [
 
 [[package]]
 name = "glint-num"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "num-traits",
 ]
 
 [[package]]
 name = "glint-query"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "glint-num",
  "thiserror 2.0.21",
@@ -2751,7 +2751,7 @@ dependencies = [
 
 [[package]]
 name = "glint-ui"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-channel",
  "glint-core",
@@ -2771,7 +2771,7 @@ dependencies = [
 
 [[package]]
 name = "glint-views"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "async-channel",
  "glint-core",
@@ -2787,7 +2787,7 @@ dependencies = [
 
 [[package]]
 name = "glint-win"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "glint-num",
  "thiserror 2.0.21",
