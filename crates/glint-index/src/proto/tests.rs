@@ -297,6 +297,45 @@ fn a_frame_with_no_room_for_its_header_is_refused_and_nothing_is_written() {
 }
 
 #[test]
+fn a_frame_a_reader_would_refuse_is_never_written() {
+    let mut wire = Vec::new();
+    // A payload of MAX_FRAME bytes gives a length of MAX_FRAME + 1, one past what read_frame accepts.
+    let too_long = vec![0u8; MAX_FRAME];
+    assert_eq!(
+        write_frame(&mut wire, FRAME_HITS, &too_long).unwrap_err().kind(),
+        io::ErrorKind::InvalidInput
+    );
+    assert!(wire.is_empty(), "nothing of it was written");
+    // The longest accepted one goes out and reads back.
+    write_frame(&mut wire, FRAME_HITS, &vec![7u8; MAX_FRAME_PAYLOAD]).unwrap();
+    let (kind, payload) = read_frame(&mut wire.as_slice(), MAX_FRAME).unwrap().unwrap();
+    assert_eq!((kind, payload.len()), (FRAME_HITS, MAX_FRAME_PAYLOAD));
+    // The in-place writer has the same bound, its head included.
+    let mut over = vec![0u8; MAX_FRAME + FRAME_HEAD];
+    assert_eq!(
+        write_frame_with_head(&mut wire, FRAME_HITS, &mut over)
+            .unwrap_err()
+            .kind(),
+        io::ErrorKind::InvalidInput
+    );
+}
+
+#[test]
+fn a_json_answer_too_big_for_a_frame_is_said_as_an_error() {
+    let mut wire = Vec::new();
+    let huge = Message::Error {
+        message: "x".repeat(MAX_FRAME),
+    };
+    write_message(&mut wire, &huge).unwrap();
+    let (kind, payload) = read_frame(&mut wire.as_slice(), MAX_FRAME).unwrap().unwrap();
+    assert_eq!(kind, FRAME_JSON);
+    match serde_json::from_slice::<Message>(&payload).unwrap() {
+        Message::Error { message } => assert!(message.contains("too big"), "{message}"),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
 fn usage_requests_round_trip() {
     let request = Request::Usage {
         usage: UsageRequest {

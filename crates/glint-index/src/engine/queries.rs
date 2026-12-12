@@ -303,7 +303,10 @@ impl Engine {
             let ids = tree.list(dir);
             Ok((
                 ids.par_chunks(BATCH)
-                    .map(|ids| HitEncoder::new(&tree, letter, wtf8).frame(ids.iter().map(|&id| (id, 0))))
+                    .map(|ids| HitEncoder::new(&tree, letter, wtf8).frames(ids.iter().map(|&id| (id, 0))))
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .flatten()
                     .collect(),
                 ids.len(),
             ))
@@ -354,6 +357,16 @@ impl Engine {
     /// `NotLocal` when the path isn't on a drive letter, `DriveNotIndexed` when its drive isn't ready, and `NotThere`
     /// when it doesn't exist.
     pub(super) fn map(&self, request: &UsageRequest, wtf8: bool) -> Result<MapAnswer, FolderError> {
+        self.map_capped(request, wtf8, proto::MAX_FRAME_PAYLOAD)
+    }
+
+    /// `map`, with a frame payload of at most `cap` bytes: a test asks for a small one, as a real map would need
+    /// millions of items to pass the real cap.
+    ///
+    /// # Errors
+    ///
+    /// As `map`.
+    fn map_capped(&self, request: &UsageRequest, wtf8: bool, cap: usize) -> Result<MapAnswer, FolderError> {
         let started = Instant::now();
         let (letter, rest) = split_drive(request.path.as_bytes()).ok_or(FolderError::NotLocal)?;
         let slot = self.ready_slot(letter).ok_or(FolderError::DriveNotIndexed)?;
@@ -361,10 +374,11 @@ impl Engine {
         let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
         let dir = tree.resolve_wtf8(rest).ok_or(FolderError::NotThere)?;
         let depth = request.depth.clamp(1, MAX_USAGE_DEPTH);
-        let (items, limited) = tree.usage(dir, depth, (request.max_items as usize).min(MAX_USAGE_ITEMS));
+        let (items, mut limited) = tree.usage(dir, depth, (request.max_items as usize).min(MAX_USAGE_ITEMS));
         let mark = request.since.and_then(|since| tree.growth.closest(since));
         let mut payload = Vec::with_capacity(items.len() * 48);
         let mut previous = Vec::with_capacity(if mark.is_some() { items.len() } else { 0 });
+        let mut sent: u64 = 0;
         for item in &items {
             let (rec, name, parent) = if item.link == NONE {
                 let name = tree.rec(dir).map_or(NONE, |r| r.first_link);
@@ -390,7 +404,15 @@ impl Engine {
                 modified: unix_ms(r.modified),
                 attrs: r.attrs(),
             };
+            let before = payload.len();
             proto::encode_usage_node(&mut payload, &node);
+            if payload.len() > cap {
+                // A frame a reader refuses would lose the whole map, so it keeps what fits and says it was cut.
+                payload.truncate(before);
+                limited = true;
+                break;
+            }
+            sent += 1;
             if let Some(mark) = mark {
                 // For files only whether they were written since is known, because old sizes aren't kept.
                 previous.push(if item.dir {
@@ -412,7 +434,7 @@ impl Engine {
         let summary = UsageSummary {
             path: request.path.clone(),
             total,
-            items: items.len() as u64,
+            items: sent,
             limited,
             elapsed: ms(started),
             growth,
@@ -637,7 +659,10 @@ impl SearchRun<'_> {
                 let taken = &found[..found.len().min(self.max - *count)];
                 let taken = if self.request.answer.count_only { &[][..] } else { taken };
                 let mut hits = HitEncoder::new(&tree, slot.letter, self.wtf8);
-                let frames: Vec<HitFrame> = taken.chunks(BATCH).map(|c| hits.frame(c.iter().copied())).collect();
+                let frames: Vec<HitFrame> = taken
+                    .chunks(BATCH)
+                    .flat_map(|c| hits.frames(c.iter().copied()))
+                    .collect();
                 (frames, found.len())
             };
             self.check()?;
@@ -723,13 +748,7 @@ impl SearchRun<'_> {
             };
         }
         let sent = best.1.len();
-        for chunk in best.1.chunks(BATCH) {
-            let mut frame = HitFrame::with_room_for(chunk.len());
-            for (_, at) in chunk {
-                frame.0.extend_from_slice(&best.0[at.clone()]);
-            }
-            frame.send(out)?;
-        }
+        send_encoded(&best, proto::MAX_FRAME_PAYLOAD, out)?;
         Ok((sent, total > sent))
     }
 }
@@ -771,14 +790,28 @@ const HIT_BYTES: usize = 96;
 
 /// The hits of one `FRAME_HITS` frame. The frame's head is reserved when it is made, so the hits are encoded in
 /// place and sent without a copy.
-pub(crate) struct HitFrame(Vec<u8>);
+pub(crate) struct HitFrame {
+    bytes: Vec<u8>,
+    /// How many hits `bytes` holds.
+    hits: usize,
+}
 
 impl HitFrame {
     /// An empty frame with room for about `hits` hits.
     fn with_room_for(hits: usize) -> HitFrame {
         let mut bytes = Vec::with_capacity(FRAME_HEAD + hits * HIT_BYTES);
         bytes.resize(FRAME_HEAD, 0);
-        HitFrame(bytes)
+        HitFrame { bytes, hits: 0 }
+    }
+
+    /// Whether a hit of `bytes` bytes more fits under `cap`, since a reader refuses a frame past `MAX_FRAME`.
+    fn fits(&self, bytes: usize, cap: usize) -> bool {
+        self.bytes.len() - FRAME_HEAD + bytes <= cap
+    }
+
+    /// Whether it holds more than `cap` allows.
+    fn over(&self, cap: usize) -> bool {
+        !self.fits(0, cap)
     }
 
     /// Writes the frame to `out`.
@@ -787,8 +820,36 @@ impl HitFrame {
     ///
     /// Any error from writing to `out`.
     fn send(&mut self, out: &mut dyn Write) -> io::Result<()> {
-        proto::write_frame_with_head(out, FRAME_HITS, &mut self.0)
+        proto::write_frame_with_head(out, FRAME_HITS, &mut self.bytes)
     }
+}
+
+/// How many hits the frames hold.
+fn frames_hits(frames: &[HitFrame]) -> usize {
+    frames.iter().map(|frame| frame.hits).sum()
+}
+
+/// Sends the encoded hits in rank order, each frame holding at most `BATCH` hits and a payload of at most `cap`
+/// bytes, since a reader refuses a frame past `MAX_FRAME`.
+///
+/// # Errors
+///
+/// Any error from writing to `out`.
+fn send_encoded(hits: &Encoded, cap: usize, out: &mut dyn Write) -> io::Result<()> {
+    let mut frame = HitFrame::with_room_for(hits.1.len().min(BATCH));
+    for (_, at) in &hits.1 {
+        let hit = &hits.0[at.clone()];
+        if frame.hits == BATCH || (frame.hits > 0 && !frame.fits(hit.len(), cap)) {
+            frame.send(out)?;
+            frame = HitFrame::with_room_for(BATCH.min(hits.1.len()));
+        }
+        frame.bytes.extend_from_slice(hit);
+        frame.hits += 1;
+    }
+    if frame.hits > 0 {
+        frame.send(out)?;
+    }
+    Ok(())
 }
 
 /// Encodes the hits of one drive. The folder paths it builds are kept for the hits after, and every hit's path is
@@ -801,6 +862,8 @@ struct HitEncoder<'t> {
     wtf8: bool,
     dirs: HashMap<u32, Vec<u8>, BuildHasherDefault<RecordHasher>>,
     path: Vec<u8>,
+    /// The most a frame's payload may hold: `proto::MAX_FRAME_PAYLOAD`, or less for a test.
+    cap: usize,
 }
 
 impl<'t> HitEncoder<'t> {
@@ -812,6 +875,16 @@ impl<'t> HitEncoder<'t> {
             wtf8,
             dirs: HashMap::default(),
             path: Vec::with_capacity(256),
+            cap: proto::MAX_FRAME_PAYLOAD,
+        }
+    }
+
+    /// `new` with frames capped at `cap` bytes, for a test that can't build a real 64 MiB answer.
+    #[cfg(test)]
+    fn capped(tree: &'t Tree, letter: char, wtf8: bool, cap: usize) -> HitEncoder<'t> {
+        HitEncoder {
+            cap,
+            ..HitEncoder::new(tree, letter, wtf8)
         }
     }
 
@@ -837,36 +910,59 @@ impl<'t> HitEncoder<'t> {
         true
     }
 
-    /// One frame of the hits `ids`, each with how it was found.
-    fn frame(&mut self, ids: impl ExactSizeIterator<Item = (u32, u8)>) -> HitFrame {
-        let mut frame = HitFrame::with_room_for(ids.len());
-        for (id, by) in ids {
-            self.encode(id, by, &mut frame.0);
+    /// Appends the hit `id` to `frame`, or, when it wouldn't fit in it any more, to a new frame, with the one that
+    /// is full left in `frames`. Returns whether the hit was appended.
+    fn push(&mut self, id: u32, by: u8, frame: &mut HitFrame, frames: &mut Vec<HitFrame>) -> bool {
+        let start = frame.bytes.len();
+        if !self.encode(id, by, &mut frame.bytes) {
+            return false;
         }
-        frame
+        if frame.over(self.cap) && start > FRAME_HEAD {
+            // The hit that crossed the cap starts the next frame, so the one before stays readable.
+            let tail = frame.bytes.split_off(start);
+            let mut next = HitFrame::with_room_for(1);
+            next.bytes.extend_from_slice(&tail);
+            next.hits = 1;
+            frames.push(std::mem::replace(frame, next));
+        } else {
+            frame.hits += 1;
+        }
+        true
     }
 
-    /// The `ranked` hits in frames of at most `BATCH`, none of them empty, and how many hits the frames hold. Once
-    /// `gone`, which is asked every 1024 hits, only the frames already filled are kept.
+    /// The frames of the hits `ids`, each with how it was found, none empty and none longer than a reader
+    /// accepts.
+    fn frames(&mut self, ids: impl ExactSizeIterator<Item = (u32, u8)>) -> Vec<HitFrame> {
+        let mut frames = Vec::with_capacity(ids.len().div_ceil(BATCH));
+        let mut frame = HitFrame::with_room_for(ids.len().min(BATCH));
+        for (id, by) in ids {
+            self.push(id, by, &mut frame, &mut frames);
+        }
+        if frame.hits > 0 {
+            frames.push(frame);
+        }
+        frames
+    }
+
+    /// The `ranked` hits in frames, none of them empty and none longer than a reader accepts, and how many hits
+    /// they hold. Once `gone`, which is asked every 1024 hits, only the frames filled so far are kept.
     fn ranked_frames(&mut self, ranked: &[Rank], gone: &(dyn Fn() -> bool + Sync)) -> (Vec<HitFrame>, usize) {
         let mut frames = Vec::with_capacity(ranked.len().div_ceil(BATCH));
-        let mut sent = 0;
         for chunk in ranked.chunks(BATCH) {
             let mut frame = HitFrame::with_room_for(chunk.len());
-            let mut in_frame = 0;
             for (i, rank) in chunk.iter().enumerate() {
                 if i.trailing_zeros() >= 10 && gone() {
+                    // The frame being filled goes too, so its hits aren't counted.
+                    let sent = frames_hits(&frames);
                     return (frames, sent);
                 }
-                if self.encode(rank.id, 0, &mut frame.0) {
-                    in_frame += 1;
-                }
+                self.push(rank.id, 0, &mut frame, &mut frames);
             }
-            if in_frame > 0 {
-                sent += in_frame;
+            if frame.hits > 0 {
                 frames.push(frame);
             }
         }
+        let sent = frames_hits(&frames);
         (frames, sent)
     }
 
@@ -910,7 +1006,10 @@ fn collect_hits_until(
     }
     let frames = found[..found.len().min(max)]
         .par_chunks(BATCH)
-        .map(|ids| HitEncoder::new(tree, letter, wtf8).frame(ids.iter().map(|&id| (id, 0))))
+        .map(|ids| HitEncoder::new(tree, letter, wtf8).frames(ids.iter().map(|&id| (id, 0))))
+        .collect::<Vec<_>>()
+        .into_iter()
+        .flatten()
         .collect();
     (frames, found.len())
 }
@@ -930,6 +1029,139 @@ pub(super) fn split_drive(path: &[u8]) -> Option<(char, &[u8])> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tree::{RecordState, make_ref};
+
+    /// T:\Users\me\{report.pdf 1000 B, notes.txt 24 B, x.txt 1 B}.
+    fn sample_tree() -> Tree {
+        let mut tree = Tree::default();
+        tree.set_record(
+            ROOT,
+            &RecordState {
+                seq: 5,
+                dir: true,
+                ..Default::default()
+            },
+        );
+        tree.set_record(
+            20,
+            &RecordState {
+                seq: 1,
+                dir: true,
+                names: vec![(make_ref(ROOT, 5), "Users".into())],
+                ..Default::default()
+            },
+        );
+        tree.set_record(
+            21,
+            &RecordState {
+                seq: 1,
+                dir: true,
+                names: vec![(make_ref(20, 1), "me".into())],
+                ..Default::default()
+            },
+        );
+        for (id, name, size) in [(22, "report.pdf", 1000), (23, "notes.txt", 24), (24, "x.txt", 1)] {
+            tree.set_record(
+                id,
+                &RecordState {
+                    seq: 1,
+                    size,
+                    names: vec![(make_ref(21, 1), name.into())],
+                    ..Default::default()
+                },
+            );
+        }
+        tree
+    }
+
+    /// The link ids of records `records`, as a search or a listing returns them.
+    fn links(tree: &Tree, records: &[u32]) -> Vec<(u32, u8)> {
+        records.iter().map(|&n| (tree.rec(n).unwrap().first_link, 0)).collect()
+    }
+
+    /// The paths of the hits in `frames`, each frame's payload decoded on its own.
+    fn hit_paths(frames: &[HitFrame]) -> Vec<String> {
+        frames
+            .iter()
+            .flat_map(|frame| proto::decode_hits(&frame.bytes[FRAME_HEAD..]).unwrap())
+            .map(|hit| hit.path)
+            .collect()
+    }
+
+    fn ranked(tree: &Tree) -> Vec<Rank> {
+        links(tree, &[22, 23, 24])
+            .into_iter()
+            .enumerate()
+            .map(|(i, (id, _))| Rank {
+                score: u32::try_from(i).unwrap(),
+                len: 20,
+                id,
+            })
+            .collect()
+    }
+
+    /// A cap far below the real one, so a few hits is over it: every frame fits it, and none of the hits is lost.
+    #[test]
+    fn a_hits_answer_is_split_before_a_reader_would_refuse_it() {
+        let tree = sample_tree();
+        let mut encoder = HitEncoder::capped(&tree, 'T', false, 100);
+        let frames = encoder.frames(links(&tree, &[22, 23, 24]).into_iter());
+        assert!(frames.len() > 1, "{} frames", frames.len());
+        assert!(
+            frames.iter().all(|frame| frame.fits(0, 100)),
+            "every frame fits its cap"
+        );
+        assert_eq!(
+            hit_paths(&frames),
+            [
+                r"T:\Users\me\report.pdf",
+                r"T:\Users\me\notes.txt",
+                r"T:\Users\me\x.txt"
+            ]
+        );
+    }
+
+    /// The same for a ranked answer, whose frames are made as it goes.
+    #[test]
+    fn a_ranked_answer_is_split_before_a_reader_would_refuse_it() {
+        let tree = sample_tree();
+        let mut encoder = HitEncoder::capped(&tree, 'T', false, 100);
+        let (frames, sent) = encoder.ranked_frames(&ranked(&tree), &|| false);
+        assert_eq!(sent, 3);
+        assert!(frames.len() > 1, "{} frames", frames.len());
+        assert!(
+            frames.iter().all(|frame| frame.fits(0, 100)),
+            "every frame fits its cap"
+        );
+        assert_eq!(
+            hit_paths(&frames),
+            [
+                r"T:\Users\me\report.pdf",
+                r"T:\Users\me\notes.txt",
+                r"T:\Users\me\x.txt"
+            ]
+        );
+    }
+
+    /// The map is one frame, so it is cut at the cap: what is left decodes as a tree and the summary says so.
+    #[test]
+    fn a_usage_map_keeps_what_fits_in_a_frame_and_says_it_was_cut() {
+        let engine = Engine::with_tree('T', sample_tree());
+        let request = UsageRequest {
+            path: r"T:\Users\me".into(),
+            depth: 1,
+            max_items: 100,
+            since: None,
+        };
+        let (payload, growth, summary) = engine.map_capped(&request, false, 70).unwrap();
+        assert!(payload.len() <= 70, "{} bytes", payload.len());
+        assert!(growth.is_none());
+        let nodes = proto::decode_usage(&payload).unwrap();
+        assert!(summary.limited, "the summary says it was cut");
+        assert_eq!(summary.items, nodes.len() as u64);
+        assert!(nodes.len() < 4, "the map was cut: {}", nodes.len());
+        assert_eq!(summary.total, 1025);
+    }
 
     fn encoded(hits: &[(u32, u32, &str)]) -> Encoded {
         let (mut bytes, mut list) = (Vec::new(), Vec::new());
@@ -945,6 +1177,25 @@ mod tests {
         e.1.iter()
             .map(|(_, at)| std::str::from_utf8(&e.0[at.clone()]).unwrap())
             .collect()
+    }
+
+    /// The merged ranked answer is encoded already, and its frames are split the same way.
+    #[test]
+    fn a_merged_ranked_answer_is_split_before_a_reader_would_refuse_it() {
+        let hits = encoded(&[(1, 5, "aaaaaaaaaa"), (2, 5, "bbbbbbbbbb"), (3, 5, "cccccccccc")]);
+        let mut wire = Vec::new();
+        send_encoded(&hits, 25, &mut wire).unwrap();
+        let mut reader = wire.as_slice();
+        let mut all = Vec::new();
+        let mut frames = 0;
+        while let Some((kind, payload)) = proto::read_frame(&mut reader, proto::MAX_FRAME).unwrap() {
+            assert_eq!(kind, FRAME_HITS);
+            assert!(payload.len() <= 25, "{} bytes", payload.len());
+            frames += 1;
+            all.extend_from_slice(&payload);
+        }
+        assert_eq!(frames, 2);
+        assert_eq!(all, hits.0);
     }
 
     #[test]

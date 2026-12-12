@@ -31,8 +31,10 @@ pub const NEW: u64 = u64::MAX;
 pub const WRITTEN: u64 = u64::MAX - 1;
 /// Larger requests are refused before they are read.
 pub const MAX_REQUEST: usize = 1 << 20;
-/// The longest frame a reader accepts, in bytes.
+/// The longest frame a reader accepts, in bytes, the kind included in its u32 length.
 pub const MAX_FRAME: usize = 64 << 20;
+/// The most a frame's payload may hold, so that the length a reader checks stays within `MAX_FRAME`.
+pub const MAX_FRAME_PAYLOAD: usize = MAX_FRAME - 1;
 /// How many bytes come before a frame's payload, its u32 length and its kind.
 pub const FRAME_HEAD: usize = 5;
 
@@ -794,10 +796,19 @@ pub fn decode_growth(bytes: &[u8]) -> Result<Vec<u64>, DecodeError> {
 
 /// A frame's length as the four bytes that start it.
 ///
+/// A u32 length field for `len` bytes, refused when a reader would.
+///
 /// # Errors
 ///
-/// `InvalidInput` when `len` doesn't fit four bytes.
+/// `InvalidInput` when `len` is longer than a reader accepts, or doesn't fit four bytes.
 fn frame_len(len: usize) -> io::Result<u32> {
+    if len > MAX_FRAME {
+        // A reader refuses it, so it is never written.
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "a frame longer than a reader accepts",
+        ));
+    }
     u32::try_from(len).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "a frame is longer than 4 GB"))
 }
 
@@ -805,10 +816,12 @@ fn frame_len(len: usize) -> io::Result<u32> {
 ///
 /// # Errors
 ///
-/// `InvalidInput` when the frame is longer than 4 GB, and any error from writing to `w`.
+/// `InvalidInput` when the frame is longer than `MAX_FRAME`, which a reader refuses, and any error from writing
+/// to `w`.
 pub fn write_frame<W: Write + ?Sized>(w: &mut W, kind: u8, payload: &[u8]) -> io::Result<()> {
+    let len = frame_len(payload.len() + 1)?;
     let mut frame = Vec::with_capacity(FRAME_HEAD + payload.len());
-    frame.extend_from_slice(&frame_len(payload.len() + 1)?.to_le_bytes());
+    frame.extend_from_slice(&len.to_le_bytes());
     frame.push(kind);
     frame.extend_from_slice(payload);
     w.write_all(&frame)
@@ -833,13 +846,23 @@ pub fn write_frame_with_head<W: Write + ?Sized>(w: &mut W, kind: u8, buf: &mut [
     w.write_all(buf)
 }
 
-/// Writes `message` as a JSON frame.
+/// Writes `message` as a JSON frame. When the message is longer than a reader accepts, it writes an error
+/// message saying so instead, which is small.
 ///
 /// # Errors
 ///
 /// Any error from encoding it, or as `write_frame`.
 pub fn write_message<W: Write + ?Sized>(w: &mut W, message: &Message) -> io::Result<()> {
-    write_frame(w, FRAME_JSON, &serde_json::to_vec(message).map_err(io::Error::other)?)
+    let json = serde_json::to_vec(message).map_err(io::Error::other)?;
+    if json.len() > MAX_FRAME_PAYLOAD {
+        // The app reads a closed pipe as the service not running: it is told the answer was too big instead.
+        let too_big = Message::Error {
+            message: format!("The answer is too big to send ({} bytes)", json.len()),
+        };
+        let json = serde_json::to_vec(&too_big).map_err(io::Error::other)?;
+        return write_frame(w, FRAME_JSON, &json);
+    }
+    write_frame(w, FRAME_JSON, &json)
 }
 
 /// The first buffer a frame's payload gets; each after it doubles, as far as the frame's length.
@@ -852,8 +875,8 @@ const PAYLOAD_STEP: usize = 1 << 20;
 /// Any error from reading `r`, `UnexpectedEof` among them when the connection ends inside a frame's head, and
 /// `InvalidData` when a frame's length is 0 or more than `max`.
 pub fn read_frame<R: Read + ?Sized>(r: &mut R, max: usize) -> io::Result<Option<(u8, Vec<u8>)>> {
-    // The length (which counts the kind) and the kind in one read; then the payload straight into its buffer,
-    // not shifted down a byte after (a search's batch of hits is hundreds of KB).
+    // The length (which counts the kind) and the kind from the head first; then the payload straight into its
+    // buffer, not shifted down a byte after (a search's batch of hits is hundreds of KB).
     // Nothing at all is the other side's clean end, but a head cut short is a broken connection: read_exact
     // says so with UnexpectedEof instead of it reading as an end.
     let mut head = [0u8; FRAME_HEAD];
@@ -887,7 +910,8 @@ pub fn read_frame<R: Read + ?Sized>(r: &mut R, max: usize) -> io::Result<Option<
 ///
 /// # Errors
 ///
-/// `InvalidInput` when it is longer than 4 GB, and any other error from encoding it or writing to `w`.
+/// `InvalidInput` when it is longer than a reader accepts, and any other error from encoding it or writing to
+/// `w`.
 pub fn write_request<W: Write + ?Sized>(w: &mut W, request: &Request) -> io::Result<()> {
     let json = serde_json::to_vec(request).map_err(io::Error::other)?;
     let mut frame = frame_len(json.len())?.to_le_bytes().to_vec();
