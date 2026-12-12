@@ -1,6 +1,6 @@
 use super::command_line::reason;
 use super::download::{download, download_file};
-use super::replace::{aside_of, replace, sweep_in};
+use super::replace::{aside_of, fresh_folder, replace, sweep_in};
 use super::status::{VERSION_FILE, older, recorded_version, version_args, version_in, waited};
 use super::unpack::{place, unpack, unpack_tarball};
 use super::winget::{self, bytes_of};
@@ -9,7 +9,7 @@ use crate::host::ipc::Channel;
 use std::fs::{self, File};
 use std::io::Write;
 use std::process::{ExitStatus, Stdio};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 /// Two installs of one tool in one process download to different files: one removing its file must not
@@ -20,6 +20,64 @@ fn two_downloads_of_one_tool_do_not_share_a_file() {
     let (one, two) = (download_file(&dir, "jaq"), download_file(&dir, "jaq"));
     assert_ne!(one, two);
     assert_eq!(one.parent(), Some(dir.as_path()));
+}
+
+/// Two installs of one tool fill folders of their own: one removing its folder must not delete the other's
+/// half-written files.
+#[test]
+fn two_installs_of_one_tool_stage_in_folders_of_their_own() {
+    let dir = std::env::temp_dir().join(format!("glint-tools-staging-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let into = dir.join("tool");
+    let (written, half) = std::sync::mpsc::channel();
+    let both = std::sync::Barrier::new(2);
+    let kept = AtomicBool::new(false);
+    let into = &into;
+    let both = &both;
+    let kept = &kept;
+    std::thread::scope(|scope| {
+        scope.spawn(move || {
+            let filled = fresh_folder(into, |fresh| {
+                fs::write(fresh.join("half.txt"), "half").unwrap();
+                written.send(()).unwrap();
+                both.wait();
+                kept.store(fresh.join("half.txt").exists(), Ordering::Relaxed);
+                Err(Error::Cancelled)
+            });
+            assert!(filled.is_err());
+        });
+        scope.spawn(move || {
+            half.recv().unwrap();
+            let filled = fresh_folder(into, |_fresh| {
+                both.wait();
+                Err(Error::Cancelled)
+            });
+            assert!(filled.is_err());
+        });
+    });
+    let _ = fs::remove_dir_all(&dir);
+    assert!(
+        kept.load(Ordering::Relaxed),
+        "a second install removed the first's half-written files"
+    );
+}
+
+/// What an install leaves beside a tool is swept at the next start, under its own name and the older one.
+#[test]
+fn the_sweep_takes_an_installs_leftovers() {
+    let dir = std::env::temp_dir().join(format!("glint-tools-sweep-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let leftovers = ["pinger.new", "pinger.old", "pinger-1-0.new", "pinger-1-0.old"];
+    for name in leftovers {
+        fs::create_dir_all(dir.join(name)).unwrap();
+    }
+    sweep_in(&dir, Duration::ZERO);
+    for name in leftovers {
+        assert!(!dir.join(name).exists(), "{name} was not swept");
+    }
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]

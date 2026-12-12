@@ -2,10 +2,22 @@
 
 use super::{DIR, Error, has_extension};
 use crate::fsx::tidy;
+use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
+
+/// A name of this install's own beside the tool, ending in `.kind` (so the sweep finds it): two installs of one
+/// tool must not fill or remove one folder between them.
+fn staging(into: &Path, kind: &str) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let number = NEXT.fetch_add(1, Ordering::Relaxed);
+    let mut name = into.file_name().map_or_else(OsString::new, OsString::from);
+    name.push(format!("-{}-{number}.{kind}", std::process::id()));
+    into.with_file_name(name)
+}
 
 /// Fills a fresh folder beside `into`, which then replaces it; one that couldn't be filled is removed.
 ///
@@ -13,7 +25,7 @@ use std::time::Duration;
 ///
 /// When the fresh folder can't be made, `fill` fails, or it can't replace `into`.
 pub(super) fn fresh_folder(into: &Path, fill: impl FnOnce(&Path) -> Result<(), Error>) -> Result<(), Error> {
-    let fresh = into.with_extension("new");
+    let fresh = staging(into, "new");
     tidy(fs::remove_dir_all(&fresh));
     fs::create_dir_all(&fresh)?;
     if let Err(e) = fill(&fresh) {
@@ -36,7 +48,7 @@ pub(super) fn replace(into: &Path, fresh: &Path) -> Result<(), Error> {
     if fs::symlink_metadata(into).is_err() {
         return Ok(fs::rename(fresh, into)?);
     }
-    let aside = aside_of(into);
+    let aside = aside_of(fresh);
     tidy(fs::remove_dir_all(&aside));
     if fs::rename(into, &aside).is_ok() {
         if let Err(e) = fs::rename(fresh, into) {
@@ -47,7 +59,7 @@ pub(super) fn replace(into: &Path, fresh: &Path) -> Result<(), Error> {
         return Ok(());
     }
     fs::create_dir_all(&aside)?;
-    let mut moved: Vec<std::ffi::OsString> = Vec::new();
+    let mut moved: Vec<OsString> = Vec::new();
     let mut step = || -> io::Result<()> {
         for entry in fs::read_dir(into)? {
             let name = entry?.file_name();
@@ -86,15 +98,17 @@ fn put_back(from: &Path, to: &Path) {
     }
 }
 
-/// Where [`replace`] puts a tool's old copy while the new one goes in: `tools\<id>.old`.
-pub(super) fn aside_of(into: &Path) -> PathBuf {
-    into.with_extension("old")
+/// Where [`replace`] puts a tool's old copy while the new one goes in: beside `fresh`, under the same name with
+/// `.old` for `.new`.
+pub(super) fn aside_of(fresh: &Path) -> PathBuf {
+    fresh.with_extension("old")
 }
 
 /// Deletes what installs left in the tools folder: old copies `replace` couldn't delete while they ran
-/// (`<id>.old`), fresh folders an install stopped filling (`<id>.new`), and downloads cut off (`.<id>-<pid>.download`).
-/// Once per start, on a background thread (with [`crate::retired::sweep`]). A fresh folder or a download is only
-/// taken once it's an hour old: another Glint (the setup's `tools install`) may be filling it now.
+/// (`<id>-<pid>-<n>.old`), fresh folders an install stopped filling (`<id>-<pid>-<n>.new`), and downloads cut off
+/// (`.<id>-<pid>.download`). Once per start, on a background thread (with [`crate::retired::sweep`]). A fresh
+/// folder or a download is only taken once it's an hour old: another Glint (the setup's `tools install`) may be
+/// filling it now.
 pub fn sweep() {
     if let Some(dir) = DIR.get() {
         sweep_in(dir, Duration::from_secs(3600));
