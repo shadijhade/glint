@@ -934,8 +934,8 @@ pub fn kind_tone(kind: &glint_model::file_types::Kind, cx: &App) -> KindTone {
     use std::collections::HashMap;
     type CacheKey = (usize, usize, bool, [u32; 4]);
     thread_local! {
-        // Process-wide for the thread's life: only the UI thread draws rows, so no lock is needed, and the
-        // same kinds are drawn frame after frame, so each Tailwind parse is paid once.
+        // One cache per thread, kept until the thread ends and never cleared. Only the UI thread draws rows,
+        // so no lock is needed, and the same kinds come back every frame, so each Tailwind parse is paid once.
         static CACHE: RefCell<HashMap<CacheKey, KindTone>> = RefCell::new(HashMap::with_capacity(64));
     }
     let t = tokens(cx);
