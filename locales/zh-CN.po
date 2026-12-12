@@ -655,7 +655,7 @@ msgid "{items} couldn't be put back: {names}."
 msgstr "{items} 无法恢复原名：{names}。"
 
 #. a count of one: {n} is 1
-#: crates/glint-core/src/batch_rename.rs crates/glint-core/src/marks/export.rs
+#: crates/glint-core/src/batch_rename.rs
 #: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-ui/src/marks_follow.rs
 #: crates/glint-views/src/components/basket_drawer.rs
@@ -689,7 +689,7 @@ msgid "{n} item"
 msgstr "{n} 个项目"
 
 #. a count other than one: {n} is the number
-#: crates/glint-core/src/batch_rename.rs crates/glint-core/src/marks/export.rs
+#: crates/glint-core/src/batch_rename.rs
 #: crates/glint-explorer/src/explorer/errors.rs
 #: crates/glint-ui/src/marks_follow.rs
 #: crates/glint-views/src/components/basket_drawer.rs
@@ -973,11 +973,19 @@ msgid ""
 "from where it is"
 msgstr "将文件保留在“{name}”或其上级文件夹：其中的路径从它所在位置写入"
 
+#. a count of one: {n} is 1
 #: crates/glint-core/src/marks/export.rs
 msgid ""
-"Couldn't read the marks of {what}, among them “{path}”, so nothing was "
+"Couldn't read the marks of {n} item, among them “{path}”, so nothing was "
 "exported: {message}"
-msgstr "无法读取 {what} 的标记（其中包括“{path}”），因此未导出任何内容：{message}"
+msgstr "无法读取 {n} 个项目的标记（其中包括“{path}”），因此未导出任何内容：{message}"
+
+#. a count other than one: {n} is the number
+#: crates/glint-core/src/marks/export.rs
+msgid ""
+"Couldn't read the marks of {n} items, among them “{path}”, so nothing was "
+"exported: {message}"
+msgstr "无法读取 {n} 个项目的标记（其中包括“{path}”），因此未导出任何内容：{message}"
 
 #: crates/glint-core/src/marks/export.rs
 msgid "Couldn't read the marks of “{path}”, so nothing was exported: {message}"
@@ -1193,6 +1201,10 @@ msgid "{exe} is missing next to the app; reinstall the app"
 msgstr "应用旁缺少 {exe}；请重新安装该应用"
 
 #: crates/glint-core/src/queue/plan.rs
+msgid "A drive itself can't be copied or moved: choose a folder in it"
+msgstr "驱动器本身无法复制或移动：请在其中选择一个文件夹"
+
+#: crates/glint-core/src/queue/plan.rs
 msgid "A link to another folder: left out"
 msgstr "指向其他文件夹的链接：已排除"
 
@@ -1203,6 +1215,10 @@ msgstr "它已不存在"
 #: crates/glint-core/src/queue/plan.rs
 msgid "Not enough space there: it needs {need}, and has {free}"
 msgstr "那里空间不足：需要 {need}，可用 {free}"
+
+#: crates/glint-core/src/queue/run.rs
+msgid "Every numbered name is taken too, so it wasn't copied"
+msgstr "带编号的名称也都已被占用，因此未复制"
 
 #: crates/glint-core/src/queue/run.rs
 msgid "Copied, but the original couldn't go: {error}"
@@ -5165,6 +5181,7 @@ msgid "0%"
 msgstr "0%"
 
 #: crates/glint-views/src/components/disk_usage/words.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/components/this_pc/tiles.rs
@@ -6147,14 +6164,12 @@ msgstr "{w} × {h}"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/head.rs
-#: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} page"
 msgstr "{n} 页"
 
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/components/menus/head.rs
-#: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} pages"
 msgstr "{n} 页"
@@ -7555,9 +7570,15 @@ msgstr "{oldest} – {newest}"
 msgid "Pages of {name}"
 msgstr "{name} 的页面"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "On {pages}"
-msgstr "出现于 {pages}"
+msgid "On {n} page"
+msgstr "出现于 {n} 页"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+msgid "On {n} pages"
+msgstr "出现于 {n} 页"
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 msgid "Page {n}"
@@ -7993,6 +8014,10 @@ msgstr "无法将其转换为 UTF-8"
 #: crates/glint-views/src/components/preview/text.rs
 msgid "Converted {files} to UTF-8"
 msgstr "已将 {files} 转换为 UTF-8"
+
+#: crates/glint-views/src/components/preview/text.rs
+msgid "The marks of {files} didn't come along"
+msgstr "{files} 的标记未随之带过去"
 
 #: crates/glint-views/src/components/preview/text.rs
 msgid "{files} not converted"
@@ -8929,8 +8954,8 @@ msgid "Couldn't put back the marks of “{name}”"
 msgstr "无法恢复“{name}”的标记"
 
 #: crates/glint-views/src/components/settings/labels.rs
-msgid "Couldn't put back the marks of {n}"
-msgstr "无法恢复 {n} 的标记"
+msgid "Couldn't put back the marks of {what}"
+msgstr "无法恢复 {what} 的标记"
 
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Take back"
@@ -10187,43 +10212,6 @@ msgid "Right pane"
 msgstr "右窗格"
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Local Disk"
-msgstr "本地磁盘"
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "USB Drive"
-msgstr "USB 驱动器"
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "Network Drive"
-msgstr "网络驱动器"
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "DVD Drive"
-msgstr "DVD 驱动器"
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-msgid "RAM Disk"
-msgstr "RAM 磁盘"
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-#: crates/glint-views/src/components/this_pc/tiles.rs
-msgid "Linux"
-msgstr "Linux"
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
-#: crates/glint-views/src/components/this_pc/mod.rs
-#: crates/glint-views/src/dialogs/versions.rs
-msgid "Drive"
-msgstr "驱动器"
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Gallery: your photos and videos"
 msgstr "图库：你的照片和视频"
 
@@ -10284,6 +10272,36 @@ msgstr "总计：已用 {used}，共 {capacity}"
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "{free} free"
 msgstr "剩余 {free}"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Local Disk"
+msgstr "本地磁盘"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "USB Drive"
+msgstr "USB 驱动器"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "Network Drive"
+msgstr "网络驱动器"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "DVD Drive"
+msgstr "DVD 驱动器"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+msgid "RAM Disk"
+msgstr "RAM 磁盘"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/components/this_pc/tiles.rs
+msgid "Linux"
+msgstr "Linux"
+
+#: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/dialogs/versions.rs
+msgid "Drive"
+msgstr "驱动器"
 
 #: crates/glint-views/src/components/this_pc/tiles.rs
 msgid "Windows Subsystem for Linux distribution"
@@ -10620,10 +10638,17 @@ msgstr "修改上方的查找/替换、模式或大小写以预览更改"
 msgid "Edit an example name above to infer the rename pattern automatically"
 msgstr "编辑上方的示例名称以自动推断重命名模式"
 
+#. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid ""
-"Ready to rename {changed} of {items}: all of them, or none if one can't be"
-msgstr "准备重命名 {items} 中的 {changed} 个：全部重命名；若有一个无法重命名，则全部不重命名"
+"Ready to rename {changed} of {n} item: all of them, or none if one can't be"
+msgstr "准备重命名 {n} 个项目中的 {changed} 个：全部重命名；若有一个无法重命名，则全部不重命名"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid ""
+"Ready to rename {changed} of {n} items: all of them, or none if one can't be"
+msgstr "准备重命名 {n} 个项目中的 {changed} 个：全部重命名；若有一个无法重命名，则全部不重命名"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/rows.rs
 msgid "Current name"
@@ -13665,3 +13690,18 @@ msgstr "已将“{name}”从“最近”移除"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "已将 {what} 从“最近”移除"
+
+#~ msgid ""
+#~ "Couldn't read the marks of {what}, among them “{path}”, so nothing was "
+#~ "exported: {message}"
+#~ msgstr "无法读取 {what} 的标记（其中包括“{path}”），因此未导出任何内容：{message}"
+
+#~ msgid "On {pages}"
+#~ msgstr "出现于 {pages}"
+
+#~ msgid "Couldn't put back the marks of {n}"
+#~ msgstr "无法恢复 {n} 的标记"
+
+#~ msgid ""
+#~ "Ready to rename {changed} of {items}: all of them, or none if one can't be"
+#~ msgstr "准备重命名 {items} 中的 {changed} 个：全部重命名；若有一个无法重命名，则全部不重命名"
