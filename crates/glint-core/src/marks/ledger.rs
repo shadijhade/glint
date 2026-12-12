@@ -152,7 +152,16 @@ pub struct Ledger {
     unread: Option<Arc<std::io::Error>>,
     /// Lines set aside while their marks go to their items ([`set_aside`](Ledger::set_aside)), by key: no read sees
     /// them, but each save still writes them, so one made meanwhile can't lose a line whose item then isn't marked.
-    aside: HashMap<String, Line>,
+    aside: HashMap<String, Aside>,
+}
+
+/// A line set aside by a wake, and whether the wake is done with it.
+#[derive(Debug)]
+struct Aside {
+    /// The line, as it was in the file.
+    line: Line,
+    /// Its marks went to the item, so the next read takes it out of the file while the file still holds it.
+    drop: bool,
 }
 
 /// A line this process changed since its last save.
@@ -233,20 +242,24 @@ impl Ledger {
                 }
             }
         }
-        // The file holds the lines set aside, as each save writes them; they stay out of sight. Where another write
-        // gave the item a line meanwhile, that line is the file's now: the aside one is let go, so that dropping or
-        // restoring it can't put the old one over the newer.
-        let mut stale = Vec::new();
-        for (k, line) in &self.aside {
+        // The file holds the lines set aside, as each save writes them, and they stay out of sight. A line another
+        // write gave the item meanwhile is the file's now, and the aside line is let go, so it can't go back over
+        // the newer one. A drop takes its line out for good, and only while the file still holds it.
+        let mut gone = Vec::new();
+        for (k, aside) in &self.aside {
             match self.lines.get(k) {
-                Some(now) if now == line => {
+                Some(now) if now == &aside.line => {
                     self.lines.remove(k);
+                    if aside.drop {
+                        gone.push(k.clone());
+                    }
                 }
-                Some(_) => stale.push(k.clone()),
+                Some(_) => gone.push(k.clone()),
+                None if aside.drop => gone.push(k.clone()),
                 None => {}
             }
         }
-        for k in stale {
+        for k in gone {
             self.aside.remove(&k);
         }
         self.recount();
@@ -451,23 +464,23 @@ impl Ledger {
         if is_away(&line) {
             self.tally(path, false);
         }
-        self.aside.insert(k, line.clone());
+        self.aside.insert(
+            k,
+            Aside {
+                line: line.clone(),
+                drop: false,
+            },
+        );
         self.sync();
         Some(line)
     }
 
-    /// Drops the line set aside for `path` for good: the next save writes the file without it, unless `path` was
-    /// given a line of its own since, which takes its place.
+    /// Drops the line set aside for `path` for good. The next save writes the file without it, unless the file holds
+    /// another line for it by then, which stays.
     pub(super) fn drop_aside(&mut self, path: &str) {
         let k = path_key(path);
-        let Some(line) = self.aside.remove(&k) else {
-            return;
-        };
-        if !self.lines.contains_key(&k) {
-            self.touched.entry(k).or_insert_with(|| Touched {
-                was: Some(line),
-                now: None,
-            });
+        if let Some(aside) = self.aside.get_mut(&k) {
+            aside.drop = true;
             self.changed = true;
         }
     }
@@ -476,9 +489,10 @@ impl Ledger {
     /// a line of its own since.
     pub(super) fn restore_aside(&mut self, path: &str) {
         let k = path_key(path);
-        let Some(line) = self.aside.remove(&k) else {
+        let Some(aside) = self.aside.remove(&k) else {
             return;
         };
+        let line = aside.line;
         if !self.lines.contains_key(&k) {
             if is_away(&line) {
                 self.tally(path, true);
@@ -539,8 +553,16 @@ impl Ledger {
                 error: Arc::clone(error),
             });
         }
-        let aside = self.aside.iter().filter(|(k, _)| !self.lines.contains_key(*k));
-        let lines: Vec<Line> = self.lines.values().chain(aside.map(|(_, l)| l)).cloned().collect();
+        let aside = self
+            .aside
+            .iter()
+            .filter(|(k, aside)| !aside.drop && !self.lines.contains_key(k.as_str()));
+        let lines: Vec<Line> = self
+            .lines
+            .values()
+            .chain(aside.map(|(_, aside)| &aside.line))
+            .cloned()
+            .collect();
         let text = write_ledger(&lines);
         // A file that can't be read back whole would lose its last lines at the next read and save.
         if self.cut || text.len() > self.max {
@@ -947,7 +969,7 @@ mod tests {
     }
 
     /// A line set aside by a wake stays in the file while it is out of sight, but another process may give the item
-    /// a newer line meanwhile: a reload must keep that one, or dropping the aside line deletes it at the next save.
+    /// a newer line meanwhile. A reload must keep that one, or dropping the aside line deletes it at the next save.
     #[test]
     fn a_line_written_while_another_is_set_aside_is_kept_when_it_is_dropped() {
         let d = dir("aside-drop");
@@ -981,7 +1003,38 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// The same, but the wake puts the aside line back: it must not go over the newer one at the next save.
+    /// The drop takes out only the line it set aside, with no read in between. Another process's newer line stays.
+    #[test]
+    fn a_line_written_while_another_is_set_aside_is_kept_when_it_is_dropped_without_a_reload() {
+        let d = dir("aside-drop-noread");
+        let file = d.join("marks.jsonl");
+        let mut seed = Ledger::open(Some(file.clone()));
+        put_and_save(&file, &mut seed, "C:\\x");
+        let mut l = Ledger::open(Some(file.clone()));
+        l.set_aside("C:\\x").unwrap();
+        let mut other = Ledger::open(Some(file.clone()));
+        other.put(
+            "C:\\x",
+            &Marks {
+                label: Some("Blue".into()),
+                ..Marks::default()
+            },
+            Why::Shut,
+            2,
+        );
+        other.save().unwrap();
+        l.drop_aside("C:\\x");
+        l.save().unwrap();
+        let end = Ledger::open(Some(file));
+        assert_eq!(
+            end.get("C:\\x").and_then(|x| x.marks.label.clone()),
+            Some("Blue".to_string()),
+            "the newer line was dropped"
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The same, but the wake puts the aside line back. It must not go over the newer one at the next save.
     #[test]
     fn a_line_written_while_another_is_set_aside_is_kept_when_the_old_one_is_restored() {
         let d = dir("aside-restore");
