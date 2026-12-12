@@ -10,6 +10,7 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
+use std::future::Future;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -18,6 +19,13 @@ use std::time::{Duration, Instant};
 
 /// The most a tool's download may be: anything bigger isn't what was pinned.
 pub(super) const MAX_DOWNLOAD: u64 = 512 << 20;
+
+/// How long the server may take to answer or send the next part before the download breaks off and
+/// is tried again.
+const STALL: Duration = Duration::from_secs(30);
+
+/// How often a waiting download looks at whether it was cancelled.
+const CHECK: Duration = Duration::from_millis(100);
 
 /// Downloads a tool's release into its own folder in Glint's tools folder: the program, under the tool's
 /// name, and anything it needs beside it.
@@ -123,10 +131,13 @@ async fn fetch_into(
     stop: &AtomicBool,
     progress: &Channel<Progress>,
 ) -> Result<sha2::digest::Output<Sha256>, Error> {
+    if stop.load(Ordering::SeqCst) {
+        return Err(Error::Cancelled);
+    }
     let request = client(ipv4).map_err(Error::Client)?.get(url);
-    let response = request
-        .send()
+    let response = until_stopped(stop, request.send())
         .await
+        .ok_or(Error::Cancelled)?
         .map_err(|error| Error::Unreachable { name, error })?;
     let mut response = response
         .error_for_status()
@@ -144,14 +155,11 @@ async fn fetch_into(
     let mut hasher = Sha256::new();
     let (mut done, mut told) = (0u64, Instant::now());
     loop {
-        let chunk = match response.chunk().await {
+        let chunk = match until_stopped(stop, response.chunk()).await.ok_or(Error::Cancelled)? {
             Ok(Some(chunk)) => chunk,
             Ok(None) => break,
             Err(error) => return Err(Error::BrokeOff { name, error }),
         };
-        if stop.load(Ordering::SeqCst) {
-            return Err(Error::Cancelled);
-        }
         done += chunk.len() as u64;
         if done > MAX_DOWNLOAD {
             return Err(Error::GrewTooBig(name));
@@ -171,6 +179,21 @@ async fn fetch_into(
     Ok(hasher.finalize())
 }
 
+/// Waits for `future`, giving up as soon as `stop` is set: a connection that stalls must not hold a
+/// cancelled download. A server that stalls without a cancel ends it through the client's read
+/// timeout.
+async fn until_stopped<T>(stop: &AtomicBool, future: impl Future<Output = T>) -> Option<T> {
+    tokio::pin!(future);
+    loop {
+        if stop.load(Ordering::SeqCst) {
+            return None;
+        }
+        if let Ok(done) = tokio::time::timeout(CHECK, &mut future).await {
+            return Some(done);
+        }
+    }
+}
+
 /// The TLS provider Glint's HTTP clients use (ring), installed for the process; installing it twice is harmless.
 /// The app's updater calls it before its own client.
 pub fn install_tls_provider() {
@@ -188,7 +211,9 @@ pub(crate) fn client(ipv4: bool) -> reqwest::Result<reqwest::Client> {
     install_tls_provider();
     let builder = reqwest::Client::builder()
         .user_agent(concat!("Glint/", env!("CARGO_PKG_VERSION")))
-        .connect_timeout(Duration::from_secs(15));
+        .connect_timeout(Duration::from_secs(15))
+        // An answer or a part that never comes ends the download; it doesn't wait forever.
+        .read_timeout(STALL);
     let builder = if ipv4 {
         builder.dns_resolver(Arc::new(Ipv4Only))
     } else {
@@ -226,5 +251,60 @@ impl reqwest::dns::Resolve for Ipv4Only {
                 .map_err(|e| Box::new(e) as Box<dyn std::error::Error + Send + Sync>)?;
             Ok(Box::new(addrs.into_iter()) as reqwest::dns::Addrs)
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::host::ipc::Channel;
+    use std::io::Read;
+    use std::net::TcpListener;
+
+    /// A server that sends the headers and then stops must not hold a cancelled download: it ends
+    /// at once, not when the body times out.
+    #[test]
+    fn a_stalled_download_stops_when_cancelled() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/stall", listener.local_addr().unwrap());
+        // Answers the headers, then says nothing more, as a server that stopped responding.
+        std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut request = Vec::new();
+                let mut buf = [0u8; 1024];
+                while !request.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match stream.read(&mut buf) {
+                        Ok(0) | Err(_) => return,
+                        Ok(n) => request.extend_from_slice(&buf[..n]),
+                    }
+                }
+                let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n");
+                while stream.read(&mut buf).is_ok_and(|n| n > 0) {}
+            }
+        });
+        let dir = std::env::temp_dir().join(format!("glint-download-stall-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let temp = dir.join("stall.download");
+        let stop = Arc::new(AtomicBool::new(false));
+        // Cancels as soon as the headers are in, while the body never comes.
+        let cancelling = Arc::clone(&stop);
+        let progress = Channel::new(move |_: Progress| {
+            cancelling.store(true, Ordering::SeqCst);
+            Ok(())
+        });
+        let started = Instant::now();
+        let result = crate::host::async_runtime::block_on(async {
+            tokio::time::timeout(
+                Duration::from_secs(5),
+                fetch_into(&temp, &url, "Test", false, &stop, &progress),
+            )
+            .await
+        });
+        assert!(
+            matches!(result, Ok(Err(Error::Cancelled))),
+            "a cancelled download ended: {result:?}"
+        );
+        assert!(started.elapsed() < Duration::from_secs(1), "{:?}", started.elapsed());
+        let _ = fs::remove_dir_all(&dir);
     }
 }
