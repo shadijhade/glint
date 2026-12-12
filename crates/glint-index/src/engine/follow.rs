@@ -78,6 +78,9 @@ struct Start {
 struct Upkeep {
     /// The journal position the index is current to.
     cursor: i64,
+    /// The position before a skipped page: a save must not pass it, so a restart reads again what the
+    /// skip left out.
+    skipped: Option<i64>,
     /// Changes since the last snapshot.
     dirty: bool,
     /// Changes since the folder totals were last counted.
@@ -88,6 +91,11 @@ struct Upkeep {
 }
 
 impl Upkeep {
+    /// Where the snapshot may be saved.
+    fn save_at(&self) -> i64 {
+        save_at(self.cursor, self.skipped)
+    }
+
     /// Time until the snapshot or the recount is due, whichever is first.
     fn next_due(&self) -> Duration {
         let mut due = IDLE_CHECK;
@@ -103,6 +111,59 @@ impl Upkeep {
             due = due.min(SAVE_EVERY.saturating_sub(self.saved_at.elapsed()));
         }
         due
+    }
+}
+
+/// What reading one journal page did.
+#[derive(Default)]
+struct Applied {
+    /// How many journal records the page held.
+    records: usize,
+    /// The cursor before a page the read couldn't move past, which was skipped to the journal's end.
+    skipped: Option<i64>,
+}
+
+/// Where a save may go: the cursor, or before a skipped page, so a restart reads again what the skip left
+/// out.
+fn save_at(cursor: i64, skipped: Option<i64>) -> i64 {
+    skipped.unwrap_or(cursor)
+}
+
+/// A journal's pages as `Engine::apply` reads them, so a test can give them.
+trait Pages {
+    /// The journal's id.
+    fn id(&self) -> u64;
+    /// Reads records from `start` into `buf`, returning how many bytes they fill.
+    ///
+    /// # Errors
+    ///
+    /// `Lost` when the records at `start` are gone, and `Io` for any other error from reading them.
+    fn read(&self, start: i64, buf: &mut [u8]) -> Result<usize, JournalError>;
+    /// The journal's position now.
+    ///
+    /// # Errors
+    ///
+    /// Any error from asking the volume for its journal.
+    fn now(&self) -> io::Result<Option<Journal>>;
+}
+
+/// The volume's journal, `id`.
+struct VolumePages<'a> {
+    volume: &'a Volume,
+    id: u64,
+}
+
+impl Pages for VolumePages<'_> {
+    fn id(&self) -> u64 {
+        self.id
+    }
+
+    fn read(&self, start: i64, buf: &mut [u8]) -> Result<usize, JournalError> {
+        self.volume.read_journal(start, self.id, buf)
+    }
+
+    fn now(&self) -> io::Result<Option<Journal>> {
+        self.volume.journal()
     }
 }
 
@@ -215,13 +276,21 @@ impl Engine {
 
         let marked = Self::mark_day(slot);
         if source == VolumeSource::Scan {
-            self.save(slot, &volume, &path, Self::meta(&volume, &journal, cursor));
+            // A skipped page leaves the index ahead of what was read, so the snapshot keeps the
+            // cursor before it and a restart reads the skipped changes again.
+            self.save(
+                slot,
+                &volume,
+                &path,
+                Self::meta(&volume, &journal, save_at(cursor, replayed.skipped)),
+            );
         }
         // A snapshot that needed journal catch-up is saved again soon.
         let upkeep = Upkeep {
             cursor,
-            dirty: source == VolumeSource::Snapshot && (replayed > 0 || marked),
-            recount_needed: source == VolumeSource::Snapshot && replayed > 0,
+            skipped: replayed.skipped,
+            dirty: source == VolumeSource::Snapshot && (replayed.records > 0 || marked),
+            recount_needed: source == VolumeSource::Snapshot && replayed.records > 0,
             saved_at: Instant::now(),
             counted_at: Instant::now(),
             today: local_day(now_ms()),
@@ -370,7 +439,7 @@ impl Engine {
         *slot.tree.write().unwrap_or_else(PoisonError::into_inner) = tree;
     }
 
-    /// Applies the journal up to its end. Returns how many records it read, or `None` if stopped.
+    /// Applies the journal up to its end. Returns what it read, or `None` if stopped.
     ///
     /// # Errors
     ///
@@ -383,8 +452,8 @@ impl Engine {
         cursor: &mut i64,
         since: Option<i64>,
         page: &mut [u8],
-    ) -> Result<Option<usize>, Restart> {
-        let mut replayed = 0;
+    ) -> Result<Option<Applied>, Restart> {
+        let mut replayed = Applied::default();
         loop {
             let read = match self.apply(volume, slot, cursor, journal.id, since, page) {
                 // A busy drive's journal can drop its oldest records during the read. What is left suffices
@@ -401,10 +470,11 @@ impl Engine {
                 },
                 read => read?,
             };
-            if read == 0 {
+            if read.records == 0 {
                 return Ok(Some(replayed));
             }
-            replayed += read;
+            replayed.records += read.records;
+            replayed.skipped = replayed.skipped.or(read.skipped);
             if self.stop.is_set() {
                 return Ok(None);
             }
@@ -466,15 +536,15 @@ impl Engine {
         loop {
             if self.stop.is_set() {
                 if up.dirty {
-                    self.save(slot, volume, path, Self::meta(volume, journal, up.cursor));
+                    self.save(slot, volume, path, Self::meta(volume, journal, up.save_at()));
                 }
                 return Ok(());
             }
             let read = self.apply(volume, slot, &mut up.cursor, journal.id, None, page)?;
-            if read > 0 {
+            if read.records > 0 {
                 up.dirty = true;
                 up.recount_needed = true;
-                if read < SMALL_BATCH {
+                if read.records < SMALL_BATCH {
                     self.stop.sleep(SETTLE);
                 }
                 continue;
@@ -484,7 +554,7 @@ impl Engine {
                 up.today = local_day(now_ms());
             }
             if up.dirty && up.saved_at.elapsed() > SAVE_EVERY {
-                self.save(slot, volume, path, Self::meta(volume, journal, up.cursor));
+                self.save(slot, volume, path, Self::meta(volume, journal, up.save_at()));
                 (up.dirty, up.saved_at) = (false, Instant::now());
             }
             if up.recount_needed && up.counted_at.elapsed() > RECOUNT_EVERY {
@@ -781,12 +851,13 @@ impl Engine {
         Ok(())
     }
 
-    /// Reads the next journal page and updates every record it touched. Returns how many journal records
-    /// it read, 0 once caught up.
+    /// Reads the next journal page and updates every record it touched. Returns what it read, whose
+    /// record count is 0 once caught up.
     ///
     /// # Errors
     ///
-    /// `Rescan` when the journal no longer reaches back to `cursor`, and `Retry` when it can't be read.
+    /// `Rescan` when the journal no longer reaches back to `cursor` or a page can't be read past outside
+    /// the replay after a scan, and `Retry` when it can't be read.
     fn apply(
         &self,
         volume: &Volume,
@@ -795,13 +866,31 @@ impl Engine {
         journal: u64,
         since: Option<i64>,
         page: &mut [u8],
-    ) -> Result<usize, Restart> {
-        let len = volume.read_journal(*cursor, journal, page).map_err(|e| match e {
+    ) -> Result<Applied, Restart> {
+        let pages = VolumePages { volume, id: journal };
+        self.apply_reading(&pages, volume, slot, cursor, since, page)
+    }
+
+    /// [`apply`](Self::apply) with the journal's pages given, so a test can give them.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`apply`](Self::apply).
+    fn apply_reading(
+        &self,
+        pages: &impl Pages,
+        volume: &Volume,
+        slot: &Slot,
+        cursor: &mut i64,
+        since: Option<i64>,
+        page: &mut [u8],
+    ) -> Result<Applied, Restart> {
+        let len = pages.read(*cursor, page).map_err(|e| match e {
             JournalError::Lost => Restart::Rescan("the change journal no longer goes back far enough".into()),
             JournalError::Io(e) => Restart::Retry(format!("can't read the change journal: {e}")),
         })?;
         let Some((next, records, lost)) = usn::parse_page_counted(&page[..len]) else {
-            return Ok(0);
+            return Ok(Applied::default());
         };
         // The page's cursor moves past a record that can't be read, so the loss is said here or nowhere.
         if lost > 0 && slot.unreadable_due(UNREADABLE_EVERY) {
@@ -812,12 +901,12 @@ impl Engine {
         }
         if records.is_empty() {
             *cursor = next.max(*cursor);
-            return Ok(0);
+            return Ok(Applied::default());
         }
         // History is fed before the index applies the changes, while folders still have their old names.
         {
             let mut history = slot.history.lock().unwrap_or_else(PoisonError::into_inner);
-            if history.journal == journal {
+            if history.journal == pages.id() {
                 let fresh = records.partition_point(|r| r.usn < history.next_usn);
                 if fresh < records.len() {
                     let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
@@ -866,17 +955,24 @@ impl Engine {
         volume.settle_ids(&states, &slot.tree.read().unwrap_or_else(PoisonError::into_inner));
         if next > *cursor {
             *cursor = next;
-            return Ok(records.len());
+            return Ok(Applied {
+                records: records.len(),
+                skipped: None,
+            });
         }
         // The page doesn't move past the cursor, so reading it again can't help.
-        match after_stuck(*cursor, since.is_some(), journal, &volume.journal()) {
+        match after_stuck(*cursor, since.is_some(), pages.id(), &pages.now()) {
             Ok(at) => {
                 self.log.line(&format!(
                     "{}: the change journal doesn't move on, so its rest was skipped",
                     slot.letter
                 ));
+                let skipped = *cursor;
                 *cursor = at;
-                Ok(records.len())
+                Ok(Applied {
+                    records: records.len(),
+                    skipped: Some(skipped),
+                })
             }
             Err(e) => Err(e),
         }
@@ -885,7 +981,8 @@ impl Engine {
 
 /// Where the journal read goes after a page that doesn't move past `cursor`, or why it can't go on.
 /// Right after a scan the index was just read from the disk, so the damaged page is skipped once, up
-/// to the journal's end, rather than cause another scan. Otherwise the drive is read again.
+/// to the journal's end, rather than cause another scan; the caller must not save a cursor past the
+/// page it skipped. Otherwise the drive is read again.
 ///
 /// # Errors
 ///
@@ -1176,5 +1273,83 @@ mod tests {
         ] {
             assert!(matches!(after_stuck(100, true, 7, &now), Err(Restart::Retry(_))));
         }
+    }
+
+    /// A journal of one page: it holds `page` and says it goes on at `next_usn`.
+    struct OnePage<'a> {
+        page: &'a [u8],
+        next_usn: i64,
+    }
+
+    impl Pages for OnePage<'_> {
+        fn id(&self) -> u64 {
+            7
+        }
+
+        fn read(&self, start: i64, buf: &mut [u8]) -> Result<usize, JournalError> {
+            assert_eq!(start, 100, "the replay reads the page once");
+            buf[..self.page.len()].copy_from_slice(self.page);
+            Ok(self.page.len())
+        }
+
+        fn now(&self) -> io::Result<Option<Journal>> {
+            Ok(Some(Journal {
+                id: 7,
+                first_usn: 0,
+                next_usn: self.next_usn,
+            }))
+        }
+    }
+
+    /// A page that doesn't move on is skipped to the journal's end, but the snapshot saved after it keeps
+    /// the page's own position, so the next start reads again what the skip left out.
+    #[test]
+    fn a_skipped_page_is_not_saved_past() {
+        let dir = std::env::temp_dir().join(format!("glint-index-follow-skip-{}", std::process::id()));
+        crate::remove_test_files(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let disk = dir.join("disk");
+        fs::write(&disk, [0u8; 4096]).unwrap();
+        let engine = Engine::with_tree('T', Tree::default());
+        let slot = engine.slots.read().unwrap()[0].clone();
+        let volume = Volume::for_test(&disk);
+        let journal = Journal {
+            id: 7,
+            first_usn: 0,
+            next_usn: 3000,
+        };
+        let mut cursor = 100;
+        // A page that says to go on from before where it started, holding a record older than `since`,
+        // so the index doesn't reread it (its file number can't be one).
+        let mut page = 50i64.to_le_bytes().to_vec();
+        page.extend(usn::tests::record(100, u64::from(u32::MAX), 0, 0, "x.txt"));
+        let pages = OnePage {
+            page: &page,
+            next_usn: journal.next_usn,
+        };
+        let mut buf = vec![0u8; 1 << 20];
+        let applied = engine
+            .apply_reading(&pages, &volume, &slot, &mut cursor, Some(1), &mut buf)
+            .unwrap();
+        assert_eq!(applied.records, 1);
+        assert_eq!(cursor, 3000, "the read goes on from the journal's end");
+
+        // The save `follow` makes after the replay, with the position it chooses.
+        let path = dir.join("T.idx");
+        engine.save(
+            &slot,
+            &volume,
+            &path,
+            Engine::meta(&volume, &journal, save_at(cursor, applied.skipped)),
+        );
+        let serial = volume.serial;
+        drop(volume);
+        let (_, meta) = snapshot::load(&path).unwrap();
+        assert_eq!(meta.next_usn, 100, "a restart reads again what the skip left out");
+        assert!(
+            set_aside(&meta, serial, &journal).is_none(),
+            "the snapshot is still the journal's"
+        );
+        crate::remove_test_files(&dir);
     }
 }

@@ -789,6 +789,28 @@ fn reread_torn_with(
 }
 
 #[cfg(test)]
+impl Volume {
+    /// A volume over `disk`, a file that stands in for a drive, for tests that need one but read nothing
+    /// from it.
+    pub(crate) fn for_test(disk: &Path) -> Volume {
+        Volume {
+            handle: SyncHandle::open(disk, GENERIC_READ.0, FILE_FLAG_NO_BUFFERING.0).unwrap(),
+            letter: 'T',
+            geometry: Geometry {
+                bytes_per_sector: 512,
+                bytes_per_cluster: 1024,
+                record_size: 1024,
+                mft_lcn: 0,
+                total_sectors: 0,
+            },
+            serial: 0,
+            mft_valid: 0,
+            refs: None,
+        }
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::record::tests::RecordBuilder;
