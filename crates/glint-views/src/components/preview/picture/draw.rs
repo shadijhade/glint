@@ -103,8 +103,15 @@ fn backdrop_layer(backdrop: Backdrop, checks: Hsla) -> impl IntoElement {
                             size: size(tile_px, tile_px),
                         };
                         let clipped = tile_bounds.intersect(&bounds);
-                        let _ =
-                            window.paint_image(clipped, tile_bounds, Corners::default(), tile_img.clone(), 0, false);
+                        if let Err(error) =
+                            window.paint_image(clipped, tile_bounds, Corners::default(), tile_img.clone(), 0, false)
+                        {
+                            // One note: a full atlas fails every tile after this one too.
+                            glint_core::crash::note(format_args!(
+                                "couldn't paint the checks behind a picture: {error}"
+                            ));
+                            return;
+                        }
                     }
                 }
             }
