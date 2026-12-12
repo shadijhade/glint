@@ -18,6 +18,10 @@ pub const XY_MAX_BYTES: usize = 64 << 20;
 /// read.
 pub const XY_MAX_EXTRAS: usize = 256;
 
+/// More data lines than this is never read of a `tag.dat`: a data line can be two bytes, so the byte cap alone would
+/// let a 64 MB file hold tens of millions of items.
+pub const XY_MAX_ITEMS: usize = 1_000_000;
+
 /// One of XYplorer's labels: `Red|000000|FC7268` is its name, its text's color and its color.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct XyLabel {
@@ -192,8 +196,8 @@ pub enum XyError {
     /// The file is larger than Glint reads as a tag database.
     #[error("This file is too big to be a tag database")]
     TooBig,
-    /// The file doesn't begin with the header of XYplorer's tag database, or defines more extra fields than
-    /// [`XY_MAX_EXTRAS`].
+    /// The file doesn't begin with the header of XYplorer's tag database, defines more extra fields than
+    /// [`XY_MAX_EXTRAS`], or holds more items than [`XY_MAX_ITEMS`].
     #[error("Not an XYplorer tag database")]
     NotTags,
 }
@@ -202,8 +206,8 @@ pub enum XyError {
 ///
 /// # Errors
 ///
-/// When `bytes` are too many to be a tag database, don't start with the `XYplorer File Tags` header, or define more
-/// extra fields than [`XY_MAX_EXTRAS`].
+/// When `bytes` are too many to be a tag database, don't start with the `XYplorer File Tags` header, define more
+/// extra fields than [`XY_MAX_EXTRAS`], or hold more items than [`XY_MAX_ITEMS`].
 pub fn read(bytes: &[u8]) -> Result<XyFile, XyError> {
     #[derive(PartialEq)]
     enum In {
@@ -234,6 +238,9 @@ pub fn read(bytes: &[u8]) -> Result<XyFile, XyError> {
     for line in lines {
         if at == In::Data {
             if !line.is_empty() {
+                if file.items.len() >= XY_MAX_ITEMS {
+                    return Err(XyError::NotTags);
+                }
                 file.items.extend(item_of(line, file.extras.len()));
             }
             continue;
@@ -727,6 +734,15 @@ mod tests {
         with_bom.extend(text.as_bytes());
         assert_eq!(read(&with_bom).unwrap(), first());
         assert_eq!(read(text.as_bytes()).unwrap(), first());
+    }
+
+    #[test]
+    fn a_tag_list_at_the_item_cap_reads_and_one_over_is_refused() {
+        let header = "XYplorer File Tags v5\nData:\n";
+        let at_cap = format!("{header}{}", "a\n".repeat(XY_MAX_ITEMS));
+        assert_eq!(read(at_cap.as_bytes()).unwrap().items.len(), XY_MAX_ITEMS);
+        let over = format!("{header}{}", "a\n".repeat(XY_MAX_ITEMS + 1));
+        assert!(matches!(read(over.as_bytes()), Err(XyError::NotTags)));
     }
 
     #[test]
