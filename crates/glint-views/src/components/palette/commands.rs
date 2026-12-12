@@ -7,7 +7,7 @@ mod files;
 mod groups;
 
 use crate::actions::{self, Binding};
-use crate::components::menus::MenuEvent;
+use crate::components::menus::{MenuEvent, key_text};
 use crate::explorer::{Drive, KnownId, TabId, UndoWhat};
 use crate::kit::prelude::*;
 use crate::theme::Tailwind;
@@ -187,34 +187,13 @@ impl Command {
     }
 }
 
-/// A GPUI keystroke as the palette words it: `ctrl-shift-tab` is "Ctrl+Shift+Tab", `ctrl--` is "Ctrl+-".
-#[must_use]
-pub fn describe_keys(keys: &str) -> String {
-    let mut rest = keys;
-    let mut parts: Vec<String> = Vec::new();
-    for (prefix, name) in [("ctrl-", "Ctrl"), ("alt-", "Alt"), ("shift-", "Shift"), ("cmd-", "Win")] {
-        if let Some(after) = rest.strip_prefix(prefix) {
-            parts.push(name.to_string());
-            rest = after;
-        }
-    }
-    let mut key = rest.chars();
-    let key = match (key.next(), key.next()) {
-        (Some(only), None) => only.to_uppercase().collect::<String>(),
-        (Some(first), Some(_)) => first.to_uppercase().chain(rest.chars().skip(1)).collect(),
-        _ => String::new(),
-    };
-    parts.push(key);
-    parts.join("+")
-}
-
 /// The first key bound to the action `maker` makes, worded for the list (`None` for an action without a key).
 pub fn shortcut_of(maker: ActionMaker) -> Option<SharedString> {
     let name = maker().name();
     actions::BINDINGS
         .iter()
         .find(|binding: &&Binding| (binding.action)().name() == name)
-        .map(|binding| SharedString::from(describe_keys(binding.keys)))
+        .map(|binding| SharedString::from(key_text(binding.keys)))
 }
 
 /// What the tab lists: search results, an archive's files or the flat view.

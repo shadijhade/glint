@@ -1,10 +1,10 @@
 //! The commands that do things to files, and the tools: what the palette offers for the selection and the folder shown.
 
 use super::groups::{Place, menu};
-use super::{ActionMaker, Command, Inputs, Kind, Run, describe_keys, shortcut_of};
+use super::{ActionMaker, Command, Inputs, Kind, Run, shortcut_of};
 use crate::actions;
 use crate::components::menus::kinds::{is_marks_file, on_disk};
-use crate::components::menus::{CompressFormat, MenuEvent};
+use crate::components::menus::{CompressFormat, MenuEvent, key_text};
 use crate::explorer::JobKind;
 use crate::kit::prelude::*;
 use crate::t;
@@ -108,7 +108,7 @@ pub(super) fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Co
                     .downcast_ref::<actions::LabelSelection>()
                     .is_some_and(|l| l.index == index)
             })
-            .map(|b| SharedString::from(describe_keys(b.keys)));
+            .map(|b| SharedString::from(key_text(b.keys)));
         out.push(with_key(
             menu(
                 &format!("label-{index}"),

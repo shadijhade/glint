@@ -276,12 +276,6 @@ fn what_is_offered_follows_the_tab() {
 
 #[test]
 fn how_keys_are_worded() {
-    assert_eq!(commands::describe_keys("ctrl-shift-n"), "Ctrl+Shift+N");
-    assert_eq!(commands::describe_keys("alt-left"), "Alt+Left");
-    assert_eq!(commands::describe_keys("ctrl--"), "Ctrl+-");
-    assert_eq!(commands::describe_keys("ctrl-="), "Ctrl+=");
-    assert_eq!(commands::describe_keys("f5"), "F5");
-    assert_eq!(commands::describe_keys("ctrl-shift-tab"), "Ctrl+Shift+Tab");
     assert_eq!(
         commands::shortcut_of(|| Box::new(actions::Back)).as_deref(),
         Some("Alt+Left")
@@ -297,6 +291,11 @@ fn how_keys_are_worded() {
     assert_eq!(
         commands::shortcut_of(|| Box::new(actions::OpenSettings)).as_deref(),
         Some("Ctrl+,")
+    );
+    // The menus' short form is the palette's too: "Del", not "Delete".
+    assert_eq!(
+        commands::shortcut_of(|| Box::new(actions::Delete)).as_deref(),
+        Some("Del")
     );
 }
 
