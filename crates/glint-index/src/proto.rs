@@ -444,7 +444,8 @@ pub struct UsageSummary {
     pub total: u64,
     /// Items in the map, the folder itself included.
     pub items: u64,
-    /// Whether smaller items were left out (they still count in their folders' sizes).
+    /// Whether the map was cut short, by smaller items left out or by a frame's size; they still count in their
+    /// folders' sizes.
     pub limited: bool,
     /// The service's time, in ms.
     pub elapsed: f64,

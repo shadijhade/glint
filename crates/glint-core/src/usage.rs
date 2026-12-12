@@ -28,7 +28,8 @@ pub struct Measured {
     pub elapsed: f64,
     /// Which source gave the map.
     pub engine: UsageEngine,
-    /// Smaller items were left out; they still count in their folders' sizes.
+    /// Whether the map was cut short, by smaller items left out or by a frame's size; they still count in their
+    /// folders' sizes.
     pub limited: bool,
     /// pdu measured it because the index service runs, but is a version from before maps.
     pub service_too_old: bool,
@@ -41,7 +42,7 @@ pub struct Measured {
 
 /// What the index said to a map request.
 enum Indexed {
-    /// The map, whether it left smaller items out, and what its items held at a mark (when asked
+    /// The map, whether it was cut short, and what its items held at a mark (when asked
     /// and known).
     Map(Vec<UsageNode>, bool, Option<(Vec<u64>, GrowthSummary)>),
     /// The service runs, but is a version from before maps: it drops a request it doesn't know.
