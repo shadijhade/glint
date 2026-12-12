@@ -711,6 +711,10 @@ impl Engine {
             for learning in [true, false] {
                 let mut cursor = from;
                 while cursor < to {
+                    if self.stop.is_set() {
+                        // Leave the history at what it took, so the next start goes on from there.
+                        return Ok(());
+                    }
                     let len = match read(cursor, page) {
                         Ok(len) => len,
                         Err(e) => {
@@ -751,6 +755,14 @@ impl Engine {
                         history.next_usn = history.next_usn.max(next.min(to));
                     }
                     if end < records.len() || records.is_empty() {
+                        break;
+                    }
+                    if next <= cursor {
+                        // A page that doesn't move on would be read forever: the journal is damaged.
+                        self.log.line(&format!(
+                            "{}: the change journal doesn't move on, so the history skips the rest",
+                            slot.letter
+                        ));
                         break;
                     }
                     cursor = next;
@@ -851,7 +863,20 @@ impl Engine {
         }
         // On ReFS, the numbers of the files that went, or that the index never took in, go to the next new ones.
         volume.settle_ids(&states, &slot.tree.read().unwrap_or_else(PoisonError::into_inner));
-        *cursor = next;
+        if next > *cursor {
+            *cursor = next;
+        } else {
+            // A page that doesn't move on would be read forever: the journal is damaged. Skip to its
+            // end, past the records whose place can't be trusted. If even that can't be read, the next
+            // read of the journal reports why.
+            self.log.line(&format!(
+                "{}: the change journal doesn't move on, so its rest was skipped",
+                slot.letter
+            ));
+            if let Ok(Some(now)) = volume.journal() {
+                *cursor = now.next_usn.max(*cursor);
+            }
+        }
         Ok(records.len())
     }
 }
@@ -982,5 +1007,83 @@ mod tests {
         assert!(retried.is_ok());
         let history = slot.history.lock().unwrap();
         assert_eq!(history.len(), 2, "one event each, not a repeat of the first");
+    }
+
+    /// A page that doesn't move on would be read forever: each pass reads it once and the gap is skipped.
+    #[test]
+    fn a_page_whose_next_usn_does_not_advance_ends_the_history_read() {
+        let engine = Engine::with_tree('T', Tree::default());
+        let slot = engine.slots.read().unwrap()[0].clone();
+        let journal = Journal {
+            id: 7,
+            first_usn: 0,
+            next_usn: 2000,
+        };
+        let mut buf = vec![0u8; 1 << 20];
+        let reads = std::cell::Cell::new(0u32);
+        let result = engine.catch_up_history_reading(
+            |_cursor, buf| {
+                reads.set(reads.get() + 1);
+                if reads.get() > 8 {
+                    return Err(JournalError::Io(io::Error::other("gave up")));
+                }
+                // A page with a record, saying to continue from where it started.
+                let page = page_of(0, 100);
+                buf[..page.len()].copy_from_slice(&page);
+                Ok(page.len())
+            },
+            &slot,
+            &journal,
+            2000,
+            &mut buf,
+        );
+        assert!(result.is_ok());
+        assert_eq!(
+            reads.get(),
+            2,
+            "each pass reads once: a page that doesn't move on ends it"
+        );
+        assert_eq!(
+            slot.history.lock().unwrap().next_usn,
+            2000,
+            "the rest of the gap is skipped"
+        );
+    }
+
+    /// A service that is stopping ends the history read at once and keeps its position.
+    #[test]
+    fn a_stopping_service_ends_the_history_read() {
+        let engine = Engine::with_tree('T', Tree::default());
+        let slot = engine.slots.read().unwrap()[0].clone();
+        let journal = Journal {
+            id: 7,
+            first_usn: 0,
+            next_usn: 2000,
+        };
+        let mut buf = vec![0u8; 1 << 20];
+        engine.stop.set();
+        let reads = std::cell::Cell::new(0u32);
+        let result = engine.catch_up_history_reading(
+            |_cursor, buf| {
+                reads.set(reads.get() + 1);
+                if reads.get() > 8 {
+                    return Err(JournalError::Io(io::Error::other("gave up")));
+                }
+                let page = page_of(1000, 100);
+                buf[..page.len()].copy_from_slice(&page);
+                Ok(page.len())
+            },
+            &slot,
+            &journal,
+            2000,
+            &mut buf,
+        );
+        assert!(result.is_ok());
+        assert_eq!(reads.get(), 0, "nothing is read once the service is stopping");
+        assert_eq!(
+            slot.history.lock().unwrap().next_usn,
+            0,
+            "the next start goes on from there"
+        );
     }
 }
