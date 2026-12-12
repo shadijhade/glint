@@ -8,7 +8,8 @@ use windows::Wdk::Foundation::OBJECT_ATTRIBUTES;
 use windows::Wdk::Storage::FileSystem::{NtOpenDirectoryObject, NtQueryDirectoryObject};
 use windows::Win32::Foundation::{HANDLE, OBJ_CASE_INSENSITIVE, STATUS_MORE_ENTRIES, UNICODE_STRING};
 use windows::Win32::Storage::Vss::{
-    IVssSnapshotMgmt, VSS_OBJECT_PROP, VSS_OBJECT_SNAPSHOT, VSS_SNAPSHOT_PROP, VssSnapshotMgmt,
+    IVssSnapshotMgmt, VSS_OBJECT_PROP, VSS_OBJECT_PROVIDER, VSS_OBJECT_SNAPSHOT, VSS_PROVIDER_PROP, VSS_SNAPSHOT_PROP,
+    VssSnapshotMgmt,
 };
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree};
 use windows::core::{GUID, PCWSTR, PWSTR};
@@ -60,23 +61,36 @@ impl Vss {
             if unsafe { found.Next(&mut props, &raw mut fetched) }.is_err() || fetched == 0 {
                 break;
             }
-            if props[0].Type != VSS_OBJECT_SNAPSHOT {
-                continue;
+            // Whatever it is, what VSS allocated for it is freed before the next one is read.
+            match props[0].Type {
+                VSS_OBJECT_SNAPSHOT => {
+                    // SAFETY: the type says the union holds a copy's properties.
+                    let snap = unsafe { props[0].Obj.Snap };
+                    let device = if snap.m_pwszSnapshotDeviceObject.is_null() {
+                        String::new()
+                    } else {
+                        // SAFETY: the device's name is a string VSS allocated, read up to its NUL before `free`
+                        // frees it.
+                        unsafe { PCWSTR(snap.m_pwszSnapshotDeviceObject).to_string() }.unwrap_or_default()
+                    };
+                    out.push(ShadowCopy {
+                        device,
+                        created: snap.m_tsCreationTimestamp,
+                    });
+                    // SAFETY: `snap` holds the properties VSS just returned, and none of its strings is used after
+                    // this.
+                    unsafe { free(&snap) };
+                }
+                VSS_OBJECT_PROVIDER => {
+                    // SAFETY: the type says the union holds a provider's properties.
+                    let provider = unsafe { props[0].Obj.Prov };
+                    // SAFETY: `provider` holds the properties VSS just returned, and none of its strings is used
+                    // after this.
+                    unsafe { free_provider(&provider) };
+                }
+                // The other types hold nothing VSS allocated in the union.
+                _ => {}
             }
-            // SAFETY: the type says the union holds a copy's properties.
-            let snap = unsafe { props[0].Obj.Snap };
-            let device = if snap.m_pwszSnapshotDeviceObject.is_null() {
-                String::new()
-            } else {
-                // SAFETY: the device's name is a string VSS allocated, read up to its NUL before `free` frees it.
-                unsafe { PCWSTR(snap.m_pwszSnapshotDeviceObject).to_string() }.unwrap_or_default()
-            };
-            out.push(ShadowCopy {
-                device,
-                created: snap.m_tsCreationTimestamp,
-            });
-            // SAFETY: `snap` holds the properties VSS just returned, and none of its strings is used after this.
-            unsafe { free(&snap) };
         }
         Ok(out)
     }
@@ -96,6 +110,22 @@ unsafe fn free(snap: &VSS_SNAPSHOT_PROP) {
         snap.m_pwszExposedName,
         snap.m_pwszExposedPath,
     ] {
+        if !text.is_null() {
+            // SAFETY: by this function's contract the string is one VSS allocated and nothing uses it after this;
+            // it isn't null (checked).
+            unsafe { CoTaskMemFree(Some(text as *const _)) };
+        }
+    }
+}
+
+/// What VSS allocated for a provider's properties. The API has no free function for them, but they are
+/// `CoTaskMemAlloc`'d strings like a copy's.
+///
+/// # Safety
+/// `provider` must be a provider's properties as VSS returned them, its strings not freed yet; none of them may be
+/// used after this.
+unsafe fn free_provider(provider: &VSS_PROVIDER_PROP) {
+    for text in [provider.m_pwszProviderName, provider.m_pwszProviderVersion] {
         if !text.is_null() {
             // SAFETY: by this function's contract the string is one VSS allocated and nothing uses it after this;
             // it isn't null (checked).
