@@ -256,6 +256,24 @@ fn a_marks_file_in_the_form_before_still_loads() {
 }
 
 #[test]
+fn a_marks_text_over_the_cap_is_cut_on_a_character() {
+    let tags = format!("a{}", "é".repeat(40_000));
+    let marks = HashMap::from([(
+        40u32,
+        Marked {
+            tags: tags.as_str().into(),
+            ..Default::default()
+        },
+    )]);
+    let bytes = encode_marks(&marks, &HashSet::new(), (&SAVED_WITH).into());
+    let read = read_marks(&bytes).unwrap();
+    assert!(
+        !read.marks[&40].tags.contains(char::REPLACEMENT_CHARACTER),
+        "a character cut at the 64 KB cap came back as U+FFFD"
+    );
+}
+
+#[test]
 fn a_tags_file_as_0_16_wrote_it_is_read_when_there_is_no_marks_file_and_goes_once_marks_are_saved() {
     let dir = marks_dir("old");
     let mut old = Vec::new();

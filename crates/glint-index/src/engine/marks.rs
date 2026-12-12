@@ -45,8 +45,8 @@ pub(crate) fn encode_marks(marks: &HashMap<u32, Marked>, far: &HashSet<u32>, wit
     for (n, marked) in marks {
         out.extend_from_slice(&n.to_le_bytes());
         for text in [&marked.label, &marked.tags, &marked.comment] {
-            // Each text is far below 64 KB: a label is 256 bytes, tags 64 lines, a comment 4 KB.
-            let text = &text.as_bytes()[..text.len().min(MARKS_FIELD_MAX)];
+            // The reader refuses a text over 64 KB, so a longer one is cut on a character boundary.
+            let text = &text.as_bytes()[..text.floor_char_boundary(MARKS_FIELD_MAX)];
             out.extend_from_slice(&num::index_u32(text.len()).to_le_bytes());
             out.extend_from_slice(text);
         }
