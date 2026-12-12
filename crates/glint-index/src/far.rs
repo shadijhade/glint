@@ -347,6 +347,7 @@ fn drain_busy(
         for &n in &numbers {
             tree.far.remove(&n);
             if let Some(seq) = tree.rec(n).filter(|r| r.used()).map(Rec::seq) {
+                tree.reads.insert(n, 0);
                 jobs.push((n, make_ref(n, seq)));
             }
         }
@@ -361,19 +362,18 @@ fn drain_busy(
             unread.push(*n);
             continue;
         }
-        match read(*reference) {
-            Ok(Some(marks)) => done.push((*n, *reference, marks)),
-            Ok(None) => {}
+        if let Ok(marks) = read(*reference) {
+            done.push((*n, *reference, marks));
+        } else {
             // Held by another program, or unreadable now. It stays far and is read next round.
-            Err(_) => {
-                unread.push(*n);
-                skipped += 1;
-            }
+            unread.push(*n);
+            skipped += 1;
         }
     }
-    if !done.is_empty() || !unread.is_empty() {
+    if !jobs.is_empty() {
         let mut tree = write();
         for (n, reference, marks) in done {
+            let stored = tree.reads.remove(&n).unwrap_or(0);
             // Gone, or its number is another file's by now: what was read is not this record's.
             if tree
                 .rec(n)
@@ -381,13 +381,19 @@ fn drain_busy(
             {
                 continue;
             }
-            let again = tree.far.contains(&n);
-            tree.set_marks(n, marks);
-            if again {
-                tree.far.insert(n);
+            // The marks changed while the read ran (the journal stores them under this lock). What it
+            // stored is newer than what was read, and the record is read again if it still needs it.
+            if stored > 0 {
+                continue;
+            }
+            if let Some(marks) = marks {
+                tree.set_marks(n, marks);
             }
         }
-        tree.far.extend(unread);
+        for n in unread {
+            tree.reads.remove(&n);
+            tree.far.insert(n);
+        }
     }
     taken - skipped
 }
@@ -910,7 +916,7 @@ mod tests {
     }
 
     #[test]
-    fn no_lock_is_held_while_reading_and_a_record_made_far_again_meanwhile_stays_far() {
+    fn no_lock_is_held_while_reading_and_a_record_made_far_again_meanwhile_keeps_the_journals_marks() {
         let tree = RwLock::new(far_tree(1));
         let reader = |_: u64| {
             let mut tree = tree.write().unwrap();
@@ -926,9 +932,16 @@ mod tests {
             Some(marks_of("Read", "", ""))
         };
         assert_eq!(drain_with(&tree, &never, &reader), 1);
+        {
+            let tree = tree.read().unwrap();
+            assert_eq!(tree.marked(30), None, "the journal stored newer marks than the read");
+            assert!(tree.far.contains(&30), "still far, so it is read again");
+        }
+        let again = |_: u64| Some(marks_of("Read", "", ""));
+        assert_eq!(drain_with(&tree, &never, &again), 1);
         let tree = tree.read().unwrap();
         assert_eq!(tree.marked(30).map(|m| &*m.label), Some("Read"));
-        assert!(tree.far.contains(&30));
+        assert!(tree.far.is_empty());
     }
 
     #[test]
@@ -964,6 +977,30 @@ mod tests {
         };
         assert_eq!(drain_with(&tree, &never, &reader), 1);
         assert_eq!(tree.read().unwrap().marked(30), None);
+    }
+
+    #[test]
+    fn a_record_whose_marks_changed_while_it_was_read_is_not_overwritten() {
+        let tree = RwLock::new(far_tree(1));
+        let reader = |_: u64| {
+            tree.write().unwrap().set_record(
+                30,
+                &RecordState {
+                    seq: 1,
+                    far: false,
+                    label: Some("New".into()),
+                    names: vec![(make_ref(20, 1), "name30".into())],
+                    ..Default::default()
+                },
+            );
+            Some(marks_of("Old", "", ""))
+        };
+        assert_eq!(drain_with(&tree, &never, &reader), 1);
+        assert_eq!(
+            tree.read().unwrap().marked(30).map(|m| m.label.to_string()),
+            Some("New".to_string()),
+            "the marks the journal applied after the read began are newer"
+        );
     }
 
     #[test]

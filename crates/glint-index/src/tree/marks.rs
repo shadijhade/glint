@@ -6,6 +6,10 @@ use std::collections::HashMap;
 impl Tree {
     /// Keeps `marked` as record `n`'s, or nothing when it has no marks.
     pub(super) fn store_marks(&mut self, n: u32, marked: Marked) {
+        // A read through the file system is in flight for this record: what it read is now older.
+        if let Some(stored) = self.reads.get_mut(&n) {
+            *stored = stored.saturating_add(1);
+        }
         if marked == Marked::default() {
             self.marks.remove(&n);
         } else {
