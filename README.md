@@ -64,7 +64,7 @@ Glint needs Windows 10 or 11, 64-bit, and nothing else: it draws its own window,
 
 ## What's new
 
-**0.22.0** (coming soon) adds files to the zip or 7z you drop them on, opens files whose names aren't valid Unicode, says more in German, Chinese and Arabic, and gives instant search's service Glint's name.
+**0.22.0** (December 12, 2026) adds files to the zip or 7z you drop them on, opens files whose names aren't valid Unicode, says more in German, Chinese and Arabic, and gives instant search's service Glint's name.
 
 -   **Add to a zip or 7z.** Drop files on one, and Glint adds them to it, with progress and **Stop**. The archive changes only once the new one reads back whole.
 -   **Odd names work.** Files whose names aren't valid Unicode, which Windows allows, open, copy and move like any other.
