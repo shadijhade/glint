@@ -106,6 +106,7 @@ impl Upkeep {
     }
 }
 
+#[derive(Debug)]
 pub(super) enum Restart {
     /// The journal can't bring the index up to date. Read the MFT again now.
     Rescan(String),
@@ -1164,7 +1165,7 @@ mod tests {
             Err(Restart::Rescan(_))
         ));
         // Right after a scan: the damaged page is skipped, up to the journal's end.
-        assert!(matches!(after_stuck(100, true, 7, &end(3000, 7)), Ok(3000)));
+        assert_eq!(after_stuck(100, true, 7, &end(3000, 7)).unwrap(), 3000);
         // The journal can't say where its end is, names another journal, or is not past the cursor.
         for now in [
             Err(io::Error::other("the drive went away")),
