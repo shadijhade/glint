@@ -388,12 +388,15 @@ fn read_labels(value: Option<&Value>) -> Entries<Label> {
     Entries { read: out, left_out }
 }
 
-/// `existing` (or nothing when replacing) followed by the `incoming` items that `is_new` says aren't there.
+/// `existing` (or nothing when replacing) followed by the `incoming` items that `is_new` says aren't there yet:
+/// in what was there, or in what an earlier one of `incoming` added.
 fn merged<T: Clone>(existing: &[T], replace: bool, incoming: &[T], is_new: impl Fn(&[T], &T) -> bool) -> Vec<T> {
-    let kept: Vec<T> = if replace { Vec::new() } else { existing.to_vec() };
-    let fresh: Vec<T> = incoming.iter().filter(|n| is_new(&kept, n)).cloned().collect();
-    let mut all = kept;
-    all.extend(fresh);
+    let mut all: Vec<T> = if replace { Vec::new() } else { existing.to_vec() };
+    for new in incoming {
+        if is_new(&all, new) {
+            all.push(new.clone());
+        }
+    }
     all
 }
 

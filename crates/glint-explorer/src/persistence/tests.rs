@@ -872,6 +872,21 @@ fn import_merges_chosen_parts_and_keeps_what_is_here() {
     assert_eq!(did, [took(Part::Settings, 2, 0), took(Part::Pinned, 2, 1)]);
 }
 
+#[test]
+fn an_import_file_that_lists_an_item_twice_adds_it_once() {
+    let file = SettingsFile::parse(
+        r#"{"glint":"settings","version":1,
+                "savedSearches":[{"query":"x","folder":"C:\\a"},{"query":"x","folder":"C:\\a"}],
+                "remotes":[{"id":"nas","name":"NAS","kind":"smb","endpoint":"\\\\nas\\photos"},
+                    {"id":"nas","name":"NAS again","kind":"smb","endpoint":"\\\\nas\\photos"}]}"#,
+    )
+    .expect("parses");
+    let mut state = AppState::default();
+    import_settings(&mut state, &file, &[Part::SavedSearches, Part::Remotes], false);
+    assert_eq!(state.saved_searches.len(), 1, "one saved search, once");
+    assert_eq!(state.remotes.len(), 1, "one connection, once");
+}
+
 /// What taking `part` took: `count` of its entries, and `left_out` others.
 fn took(part: Part, count: usize, left_out: usize) -> Took {
     Took { part, count, left_out }
