@@ -4,7 +4,7 @@ use super::{Error, Job, JobKind, JobState, JobView, queue, tell, work};
 use crate::host::AppHandle;
 use crate::host::async_runtime::spawn_blocking;
 use std::io;
-use std::path::Path;
+use std::path::{Component, Path};
 use std::sync::Arc;
 
 /// Adds a copy or a move of `sources` into `dest`: its id. It starts when the ones before it are done.
@@ -115,19 +115,46 @@ fn refused(path: &Path, access: u32, flags: u32) -> bool {
         .is_err_and(|e| e.kind() == io::ErrorKind::PermissionDenied)
 }
 
-/// Whether `path` is `root` or inside it, as Windows compares paths: part by part, any case.
+/// Whether `path` is `root` or inside it, as the file system resolves them: `..`, a verbatim or 8.3 spelling and
+/// a junction to the same folder are recognized. A path that isn't there can't be resolved, so both are then
+/// compared as written, part by part, with `.` and `..` taken out and the case of ASCII letters ignored.
 fn under(path: &Path, root: &Path) -> bool {
-    let mut path = path.components();
-    root.components().all(|part| {
-        path.next()
-            .is_some_and(|next| next.as_os_str().eq_ignore_ascii_case(part.as_os_str()))
-    })
+    match (std::fs::canonicalize(path), std::fs::canonicalize(root)) {
+        (Ok(path), Ok(root)) => within(&folded(&path), &folded(&root)),
+        _ => within(&folded(path), &folded(root)),
+    }
+}
+
+/// `path`'s parts, with `.` dropped and `..` taking back the part before it (at a root, it stays there).
+fn folded(path: &Path) -> Vec<Component<'_>> {
+    let mut parts: Vec<Component<'_>> = Vec::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir if matches!(parts.last(), Some(Component::Normal(_))) => {
+                parts.pop();
+            }
+            Component::ParentDir if matches!(parts.last(), Some(Component::Prefix(_) | Component::RootDir)) => {}
+            _ => parts.push(part),
+        }
+    }
+    parts
+}
+
+/// Whether `path` starts with `root`, part by part, with the case of ASCII letters ignored.
+fn within(path: &[Component<'_>], root: &[Component<'_>]) -> bool {
+    root.len() <= path.len()
+        && root
+            .iter()
+            .zip(path)
+            .all(|(part, own)| own.as_os_str().eq_ignore_ascii_case(part.as_os_str()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::under;
-    use std::path::Path;
+    use glint_model::paths::into_text;
+    use std::path::{Path, PathBuf};
 
     #[test]
     fn a_folder_is_inside_another_whatever_the_case() {
@@ -135,5 +162,31 @@ mod tests {
         assert!(under(Path::new(r"C:\DATA"), Path::new(r"c:\data")));
         assert!(!under(Path::new(r"C:\data2"), Path::new(r"C:\data")));
         assert!(!under(Path::new(r"C:\other"), Path::new(r"C:\data")));
+    }
+
+    /// The same folder, reached through `..`, a verbatim path or a junction, is inside itself.
+    #[test]
+    fn a_folder_is_inside_another_however_the_file_system_spells_it() {
+        let dir = std::env::temp_dir().join(format!("glint-under-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (data, other) = (dir.join("data"), dir.join("other"));
+        std::fs::create_dir_all(data.join("sub")).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        assert!(under(&other.join("..").join("data").join("sub"), &data));
+        assert!(under(&data.join(".").join("sub"), &data));
+        let verbatim = PathBuf::from(format!(r"\\?\{}", into_text(data.join("sub"))));
+        assert!(under(&verbatim, &data));
+        let link = dir.join("link");
+        // A junction needs no rights of its own, where a symbolic link does.
+        let made = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .arg(&link)
+            .arg(&data)
+            .output()
+            .is_ok_and(|out| out.status.success());
+        assert!(made, "the junction couldn't be made");
+        assert!(under(&link.join("sub"), &data));
+        std::fs::remove_dir(&link).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
