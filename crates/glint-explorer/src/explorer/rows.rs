@@ -234,8 +234,8 @@ pub struct Rows {
     /// Display order as indices into `entries`; `None` means `entries` as they are.
     order: Option<Arc<[u32]>>,
     groups: Option<Arc<GroupLayout>>,
-    /// Every file's lines that matched the search, when the rows show them.
-    inside: Option<Arc<Hits>>,
+    /// Each row's lines that matched the search, by row, when the rows show them.
+    inside: Option<Arc<[Arc<[Hit]>]>>,
     /// How many items the Show hidden items setting left out.
     pub hidden: usize,
     /// The row [`Rows::position_of`] found last.
@@ -319,17 +319,11 @@ impl Rows {
         }
     }
 
-    /// The lines of the file at `path` that matched the search, when the rows show them. The search names files by
-    /// their paths as text, so a path that isn't valid Unicode has none.
-    pub fn hits_of(&self, path: &Path) -> Option<&Arc<[Hit]>> {
-        self.inside.as_ref()?.get(path.to_str()?)
-    }
-
     /// The file a line under a row belongs to, and the line of it that matched (the first one not shown, for a
     /// "more" line).
     pub fn hit(&self, line: HitLine) -> Option<(&FileEntry, &Hit)> {
         let entry = self.get(line.row as usize)?;
-        let hit = self.hits_of(&entry.path)?.get(line.hit as usize)?;
+        let hit = self.inside.as_ref()?.get(line.row as usize)?.get(line.hit as usize)?;
         Some((entry, hit))
     }
 
@@ -752,6 +746,21 @@ fn with_hits(rows: Rows, inside: &RowInside) -> Rows {
     if hit_lines.is_empty() && sections.is_none() {
         return rows;
     }
+    // The lines under each row, by the row's place on screen: a copy of the map per view would keep it from
+    // being changed in place while the search runs.
+    let row_hits: Arc<[Arc<[Hit]>]> = (0..count)
+        .map(|i| {
+            let entry = match &placed.order {
+                Some(order) => order.get(i).and_then(|at| placed.entries.get(*at as usize)),
+                None => placed.entries.get(i),
+            };
+            entry
+                .and_then(|entry| entry.path.to_str())
+                .and_then(|path| inside.hits.get(path))
+                .cloned()
+                .unwrap_or_else(|| Arc::from(Vec::new()))
+        })
+        .collect();
     Rows {
         groups: Some(Arc::new(GroupLayout {
             headers,
@@ -760,7 +769,7 @@ fn with_hits(rows: Rows, inside: &RowInside) -> Rows {
             hit_lines,
             sections,
         })),
-        inside: Some(inside.hits.clone()),
+        inside: Some(row_hits),
         ..placed
     }
 }

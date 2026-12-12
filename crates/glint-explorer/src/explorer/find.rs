@@ -647,6 +647,8 @@ impl Explorer {
         let mut slow_without_index = false;
         // The files this batch says were found by a comment or a tag, whose marks are to be read.
         let mut to_read: Vec<(String, u8)> = Vec::new();
+        // The files to put under *In comments*, marked once the run is the tab's.
+        let mut flagged: Vec<String> = Vec::new();
         for event in batch {
             match event {
                 Found::Started { engine } => {
@@ -681,7 +683,7 @@ impl Explorer {
                     ended = true;
                     changed = true;
                     let took = cx.background_executor().now().saturating_duration_since(started);
-                    add_pending(&mut run, progress);
+                    flagged.extend(add_pending(&mut run, progress));
                     // Nothing came at all: the older results (if they were kept) are not this search's.
                     if std::mem::replace(&mut progress.kept, false) {
                         drop_kept(&mut run);
@@ -698,7 +700,7 @@ impl Explorer {
             let shown = run.entries.len();
             let worth_waiting = shown >= WORTH_WAITING_FROM && progress.pending.len() * 4 < shown;
             if !worth_waiting {
-                add_pending(&mut run, progress);
+                flagged.extend(add_pending(&mut run, progress));
                 changed = true;
             }
         }
@@ -716,6 +718,15 @@ impl Explorer {
             super::inside::inside_words(&run.query)
         };
         self.update_tab(tab, |t| t.find = Some(run));
+        if !flagged.is_empty() {
+            // After the run is the tab's: its sets are then the only ones and are marked in place.
+            self.update_tab(tab, |t| {
+                t.rows_spec = None;
+                if let Some(find) = t.find.as_mut() {
+                    super::in_comments::mark_rows(find, flagged);
+                }
+            });
+        }
         Self::read_flagged(tab, id, words, to_read, cx);
         if failed {
             self.inside_left(tab);
@@ -839,10 +850,11 @@ impl Explorer {
     }
 }
 
-/// Adds what has come to the run's results.
-fn add_pending(run: &mut FindRun, progress: &mut Progress) {
+/// Adds what has come to the run's results, and gives back the files the index flagged as found by a comment or a
+/// tag, for `in_comments.rs` to mark once the run is the tab's.
+fn add_pending(run: &mut FindRun, progress: &mut Progress) -> Vec<String> {
     if progress.pending.is_empty() {
-        return;
+        return Vec::new();
     }
     // The files the index found by a comment or a tag go under their own header, with no line until read. The
     // index and the search inside files name files by their paths as text.
@@ -867,7 +879,7 @@ fn add_pending(run: &mut FindRun, progress: &mut Progress) {
     all.extend(run.entries.iter().cloned());
     all.append(&mut progress.pending);
     run.entries = all.into();
-    super::in_comments::mark_rows(run, flagged);
+    flagged
 }
 
 /// The older search's results, kept on screen until this one's first came, go: all but the files this search has

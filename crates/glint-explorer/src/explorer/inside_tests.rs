@@ -169,6 +169,32 @@ fn a_search_looks_inside_the_files_too_and_lists_them_with_their_lines(cx: &mut 
     assert!(!run.inside.running && run.inside.error.is_none() && !run.inside.limited);
 }
 
+/// Each batch changes the search's hit map in place: the map is not copied whole for every batch, which made a big
+/// search's cost grow with the square of what it found.
+#[gpui_kit::test]
+fn a_batch_changes_the_hits_in_place_rather_than_copying_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, "C:\\proj");
+    r.find(cx, "needle", &Wider::default());
+    r.say(
+        cx,
+        glint_core::TextSaid::Matches(vec![inside_match("C:\\proj\\src\\main.rs", "one needle\n", 1, 0, 6)]),
+    );
+    let first = std::sync::Arc::as_ptr(&r.run_of(cx).inside.hits);
+    r.say(
+        cx,
+        glint_core::TextSaid::Matches(vec![inside_match("C:\\proj\\src\\lib.rs", "two needle\n", 1, 0, 6)]),
+    );
+    let second = r.run_of(cx).inside.hits;
+    assert_eq!(
+        first,
+        std::sync::Arc::as_ptr(&second),
+        "the same map was changed, not a copy of it"
+    );
+    assert_eq!(second.len(), 2, "both batches are in it");
+}
+
 /// How long a content search took is read on the executor's clock, as the name search's is: a test's time, which
 /// moves only when the test moves it. A search that ends before it moves still ran, and took no time. It was read on
 /// the wall clock, and zero meant it never ran.
@@ -483,4 +509,36 @@ fn the_rows_keep_a_grouping_and_put_the_lines_under_their_files(cx: &mut TestApp
         .position(|line| line == "lib.rs")
         .expect("the file found inside is a row");
     assert_eq!(lines[at + 1], "  7: pub fn needle() {}");
+}
+
+/// Times a batch's merge on a search that has already found `hits` lines: the hit map is changed in place,
+/// not copied whole for every batch. Run in release:
+/// `cargo test --release -p glint-explorer --locked -- --ignored --nocapture bench_batch_merge`
+#[gpui_kit::test]
+#[ignore = "a timing benchmark: run in release with --ignored --nocapture"]
+fn bench_batch_merge_at_two_sizes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, "C:\\proj");
+    for size in [10_000usize, 100_000] {
+        r.find(cx, "needle", &Wider::default());
+        let fill: Vec<_> = (0..size)
+            .map(|i| inside_match(&format!("C:\\proj\\fill{i}.rs"), "needle\n", 1, 0, 6))
+            .collect();
+        r.say(cx, glint_core::TextSaid::Matches(fill));
+        let mut times: Vec<Duration> = Vec::new();
+        for batch in 0..5 {
+            let more: Vec<_> = (0..10)
+                .map(|i| inside_match(&format!("C:\\proj\\more{batch}-{i}.rs"), "needle\n", 1, 0, 6))
+                .collect();
+            let started = std::time::Instant::now();
+            r.say(cx, glint_core::TextSaid::Matches(more));
+            times.push(started.elapsed());
+        }
+        times.sort();
+        println!(
+            "bench hits={size} runs=5 min={:?} median={:?} max={:?} all={times:?}",
+            times[0], times[2], times[4]
+        );
+    }
 }

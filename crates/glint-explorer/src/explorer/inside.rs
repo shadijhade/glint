@@ -416,6 +416,18 @@ impl Explorer {
         unread
     }
 
+    /// Takes the tab's hit map and inside-only set into `run`: the rows keep their own lines and the row spec is
+    /// only a cache, so the batch that follows changes the sets in place instead of copying everything found.
+    fn take_inside_maps(&mut self, tab: TabId, find: u64, run: &mut FindRun) {
+        if let Some(t) = self.tabs.get_mut(&tab) {
+            t.rows_spec = None;
+            if let Some(f) = t.find.as_mut().filter(|f| f.id == find) {
+                run.inside.hits = std::mem::take(&mut f.inside.hits);
+                run.inside.only = std::mem::take(&mut f.inside.only);
+            }
+        }
+    }
+
     /// Adds what a batch found to its run, if the run is still the tab's.
     fn inside_apply(&mut self, heard: Heard, entries: Vec<FileEntry>, cx: &mut Context<Self>) {
         let Some((tab, find_id, started)) = self
@@ -437,6 +449,7 @@ impl Explorer {
             self.inside_left(tab);
             return;
         };
+        self.take_inside_maps(tab, find_id, &mut run);
         // The filters of the search narrow these files as they narrow the names (`ext:pdf budget`). A file is read
         // once, in the batch that first names it, so the job keeps those refused for the batches after.
         let filters = inside_filters(&run.query);
@@ -458,12 +471,12 @@ impl Explorer {
         }
         let mut ended: Option<Option<InsideFailure>> = None;
         let mut core_took = None;
-        let mut hits = (*run.inside.hits).clone();
+        let hits = Arc::make_mut(&mut run.inside.hits);
         let mut matches = run.inside.matches;
         for said in heard.said {
             match said {
                 Said::Matches(found) => {
-                    matches += add_hits(&mut hits, &found, &refused);
+                    matches += add_hits(hits, &found, &refused);
                 }
                 Said::Summary { elapsed_ms } => {
                     core_took = elapsed_ms.and_then(|ms| Duration::try_from_secs_f64(ms / 1000.).ok());
@@ -489,16 +502,14 @@ impl Explorer {
                 })
                 .collect();
             if !added.is_empty() {
-                let mut only = (*run.inside.only).clone();
+                let only = Arc::make_mut(&mut run.inside.only);
                 only.extend(added.iter().filter_map(|e| e.path.to_str()).map(str::to_string));
-                run.inside.only = Arc::new(only);
                 let mut all = Vec::with_capacity(run.entries.len() + added.len());
                 all.extend(run.entries.iter().cloned());
                 all.extend(added);
                 run.entries = all.into();
             }
         }
-        run.inside.hits = Arc::new(hits);
         run.inside.matches = matches;
         if core_took.is_some() {
             run.inside.took = core_took;

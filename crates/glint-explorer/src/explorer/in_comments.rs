@@ -147,15 +147,14 @@ pub(super) fn mark_rows(run: &mut FindRun, added: Vec<String>) {
     if added.is_empty() {
         return;
     }
-    let mut only = (*run.inside.only).clone();
-    let mut hits = (*run.inside.hits).clone();
+    // The run is the tab's own: with no other copy, both sets are changed in place, not copied.
+    let only = Arc::make_mut(&mut run.inside.only);
+    let hits = Arc::make_mut(&mut run.inside.hits);
     for path in added {
         only.insert(key(&path));
         only.insert(path.clone());
         hits.entry(path).or_insert_with(|| Arc::from(Vec::new()));
     }
-    run.inside.only = Arc::new(only);
-    run.inside.hits = Arc::new(hits);
 }
 
 impl Explorer {
@@ -190,34 +189,34 @@ impl Explorer {
         let Ok(read) = read else {
             return;
         };
-        let Some(mut run) = self
-            .tabs
-            .get(&tab)
-            .and_then(|t| t.find.as_ref())
-            .filter(|f| f.id == id)
-            .cloned()
-        else {
-            return;
-        };
-        let mut hits = (*run.inside.hits).clone();
-        let mut lines = 0;
-        for ((path, by), marks) in asked.iter().zip(read.iter()) {
-            let Some(hit) = line_of(marks, *by, phrase) else {
-                continue;
+        let lines = {
+            let Some(t) = self.tabs.get_mut(&tab) else {
+                return;
             };
-            // Before the lines a search of the contents may have put under the same file.
-            let mut all = vec![hit];
-            if let Some(before) = hits.get(path) {
-                all.extend(before.iter().cloned());
+            t.rows_spec = None;
+            let Some(find) = t.find.as_mut().filter(|f| f.id == id) else {
+                return;
+            };
+            // The rows keep their own lines: with no other copy the map is changed, not copied.
+            let hits = Arc::make_mut(&mut find.inside.hits);
+            let mut lines = 0;
+            for ((path, by), marks) in asked.iter().zip(read.iter()) {
+                let Some(hit) = line_of(marks, *by, phrase) else {
+                    continue;
+                };
+                // Before the lines a search of the contents may have put under the same file.
+                let mut all = vec![hit];
+                if let Some(before) = hits.get(path) {
+                    all.extend(before.iter().cloned());
+                }
+                hits.insert(path.clone(), all.into());
+                lines += 1;
             }
-            hits.insert(path.clone(), all.into());
-            lines += 1;
-        }
+            lines
+        };
         if lines == 0 {
             return;
         }
-        run.inside.hits = Arc::new(hits);
-        self.update_tab(tab, |t| t.find = Some(run));
         self.rebuild_rows(tab, cx);
         cx.emit(ExplorerEvent::TabChanged(tab));
         cx.notify();
