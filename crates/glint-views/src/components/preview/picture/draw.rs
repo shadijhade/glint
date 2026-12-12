@@ -12,6 +12,11 @@ use gpui_kit::{
 };
 use std::cell::RefCell;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Whether a check tile's paint failure has been noted: the crash log is one file for the process, and the
+/// backdrop is painted again every frame while the atlas refuses.
+static CHECKS_FAILURE_NOTED: AtomicBool = AtomicBool::new(false);
 
 impl PictureView {
     /// The picture at its zoom and pan, over its backdrop, in a frame that takes the mouse.
@@ -106,10 +111,11 @@ fn backdrop_layer(backdrop: Backdrop, checks: Hsla) -> impl IntoElement {
                         if let Err(error) =
                             window.paint_image(clipped, tile_bounds, Corners::default(), tile_img.clone(), 0, false)
                         {
-                            // One note: a full atlas fails every tile after this one too.
-                            glint_core::crash::note(format_args!(
-                                "couldn't paint the checks behind a picture: {error}"
-                            ));
+                            if !CHECKS_FAILURE_NOTED.swap(true, Ordering::Relaxed) {
+                                glint_core::crash::note(format_args!(
+                                    "couldn't paint the checks behind a picture: {error}"
+                                ));
+                            }
                             return;
                         }
                     }
