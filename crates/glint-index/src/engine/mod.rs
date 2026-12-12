@@ -62,10 +62,14 @@ const MAX_USAGE_ITEMS: usize = 500_000;
 /// Events a history request gets at most.
 const MAX_HISTORY: usize = 10_000;
 
+/// The time now, in Unix milliseconds. A time before 1970 or past the `i64` range reads as 0, the
+/// same rule `glint_model::format::now_ms` follows.
 pub(crate) fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+        .ok()
+        .and_then(|d| i64::try_from(d.as_millis()).ok())
+        .unwrap_or(0)
 }
 
 /// The day `ms` (Unix ms) falls on in the local time zone, counted from 1601.
