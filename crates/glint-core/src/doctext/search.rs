@@ -253,6 +253,8 @@ mod tests {
     /// channel instead of reading every document into memory (each holds up to 32 MiB).
     #[test]
     fn a_slow_matcher_does_not_let_every_document_wait_in_memory() {
+        // `begin` counts for the whole process, so no other test may start a search meanwhile.
+        let _search = super::super::SEARCH_TEST.lock().unwrap_or_else(PoisonError::into_inner);
         let dir = std::env::temp_dir().join(format!("glint-doctext-ahead-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();

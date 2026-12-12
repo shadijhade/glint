@@ -245,6 +245,8 @@ fn long_lines_are_cut_and_exclusions_match_names() {
 
 #[test]
 fn walks_to_documents_only() {
+    // `begin` counts for the whole process, so no other test may start a search meanwhile.
+    let _search = SEARCH_TEST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let dir = std::env::temp_dir().join(format!("glint-docwalk-{}", std::process::id()));
     for folder in ["sub", "node_modules", ".hidden"] {
         std::fs::create_dir_all(dir.join(folder)).unwrap();

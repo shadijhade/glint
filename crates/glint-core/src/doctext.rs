@@ -8,6 +8,10 @@
 //! the session (256 MB of it), by path, size and date, so searching the same documents again reads
 //! none, and nothing of it is written to disk.
 
+/// Tests that start a Documents search hold this, since `begin` counts for the whole process.
+#[cfg(test)]
+pub(crate) static SEARCH_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 mod cache;
 mod formats;
 mod search;
