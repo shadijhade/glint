@@ -229,7 +229,7 @@ fn compare_dirs(
                 pending.push((left.join(&a.name), right.join(&b.name), below));
                 continue;
             } else {
-                compare_files(&left.join(&a.name), a, &right.join(&b.name), b, options.contents)
+                compare_files(&left.join(&a.name), a, &right.join(&b.name), b, options)?
             };
             if status == "newer" {
                 diff.to_right.push(copy(&a.name, &left, &right));
@@ -246,6 +246,9 @@ fn compare_dirs(
         }
         for (key, b) in &theirs {
             if !ours.contains_key(key) {
+                if (options.stop)() {
+                    return Err(Error::Cancelled);
+                }
                 diff.files += 1;
                 if diff.files > MAX_FILES {
                     return Err(Error::TooManyFiles);
@@ -273,46 +276,63 @@ fn compare_dirs(
 
 /// How the left file compares with the right one, and the right with the left: by date first (the
 /// newer one is synced), unless the contents are the same.
+///
+/// # Errors
+///
+/// When the comparison is cancelled while reading the two.
 fn compare_files(
     left: &Path,
     a: &fsx::Entry,
     right: &Path,
     b: &fsx::Entry,
-    contents: bool,
-) -> (&'static str, &'static str) {
-    let same_bytes = || a.size == b.size && same_contents(left, right).unwrap_or(false);
-    if a.modified > 0 && b.modified > 0 && (a.modified - b.modified).abs() > SAME_TIME_MS {
-        if contents && same_bytes() {
-            return ("same", "same");
+    options: &Options<'_>,
+) -> Result<(&'static str, &'static str), Error> {
+    let same_bytes = || -> Result<bool, Error> {
+        if a.size != b.size {
+            return Ok(false);
         }
-        return if a.modified > b.modified {
+        match same_contents(left, right, options.stop) {
+            Ok(Some(same)) => Ok(same),
+            Ok(None) => Err(Error::Cancelled),
+            // One couldn't be read: as before, not the same.
+            Err(_) => Ok(false),
+        }
+    };
+    if a.modified > 0 && b.modified > 0 && (a.modified - b.modified).abs() > SAME_TIME_MS {
+        if options.contents && same_bytes()? {
+            return Ok(("same", "same"));
+        }
+        return Ok(if a.modified > b.modified {
             ("newer", "older")
         } else {
             ("older", "newer")
-        };
+        });
     }
-    if a.size != b.size || (contents && !same_bytes()) {
-        return ("differ", "differ");
+    if a.size != b.size || (options.contents && !same_bytes()?) {
+        return Ok(("differ", "differ"));
     }
-    ("same", "same")
+    Ok(("same", "same"))
 }
 
-/// Reads both until they differ.
+/// Reads both until they differ, or `stop`: None when stopped, so they may be gigabytes.
 ///
 /// # Errors
 ///
 /// When either file can't be opened or read.
-fn same_contents(left: &Path, right: &Path) -> io::Result<bool> {
+fn same_contents(left: &Path, right: &Path, stop: &(dyn Fn() -> bool + Sync)) -> io::Result<Option<bool>> {
     let (mut left_file, mut right_file) = (File::open(left)?, File::open(right)?);
     let (mut left_buf, mut right_buf) = (vec![0u8; 1 << 20], vec![0u8; 1 << 20]);
     loop {
+        if stop() {
+            return Ok(None);
+        }
         let left_len = read_full(&mut left_file, &mut left_buf)?;
         let right_len = read_full(&mut right_file, &mut right_buf)?;
         if left_len != right_len || left_buf[..left_len] != right_buf[..right_len] {
-            return Ok(false);
+            return Ok(Some(false));
         }
         if left_len == 0 {
-            return Ok(true);
+            return Ok(Some(true));
         }
     }
 }
@@ -363,6 +383,33 @@ mod tests {
         assert_eq!(copied, [into_text(l.join(&second))]);
         assert_eq!(diff.to_left, []);
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A comparison of two big files stops while reading them when it is cancelled, not after both are read to
+    /// the end.
+    #[test]
+    fn a_contents_comparison_stops_when_cancelled() {
+        let root = std::env::temp_dir().join(format!("glint-compare-stop-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (l, r) = (root.join("left"), root.join("right"));
+        std::fs::create_dir_all(&l).unwrap();
+        std::fs::create_dir_all(&r).unwrap();
+        let bytes = vec![7u8; 3 << 20];
+        std::fs::write(l.join("big.bin"), &bytes).unwrap();
+        std::fs::write(r.join("big.bin"), &bytes).unwrap();
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        // The entry's own check passes; the first check while reading the files stops it.
+        let stop = || calls.fetch_add(1, Ordering::Relaxed) > 0;
+        let options = Options {
+            subfolders: true,
+            contents: true,
+            hidden: true,
+            exclude: Vec::new(),
+            stop: &stop,
+        };
+        let result = compare(&l, &r, &options);
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(matches!(result, Err(Error::Cancelled)), "{result:?}");
     }
 
     /// A folder is "same" only when everything below it is, however many levels down, and a file at the
