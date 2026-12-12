@@ -65,11 +65,29 @@ const MAX_HISTORY: usize = 10_000;
 /// The time now, in Unix milliseconds. A time before 1970 or past the `i64` range reads as 0, the
 /// same rule `glint_model::format::now_ms` follows.
 pub(crate) fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|d| i64::try_from(d.as_millis()).ok())
+    ms_of(SystemTime::now().duration_since(UNIX_EPOCH).ok())
+}
+
+/// `elapsed` since 1970 as Unix milliseconds, 0 when there is none (a clock before 1970) or it is past
+/// what an `i64` holds.
+fn ms_of(elapsed: Option<Duration>) -> i64 {
+    elapsed
+        .and_then(|elapsed| i64::try_from(elapsed.as_millis()).ok())
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod now_tests {
+    use super::ms_of;
+    use std::time::Duration;
+
+    #[test]
+    fn a_time_outside_the_range_reads_as_the_epoch() {
+        assert_eq!(ms_of(None), 0);
+        assert_eq!(ms_of(Some(Duration::from_millis(1_500))), 1_500);
+        assert_eq!(ms_of(Some(Duration::from_millis(i64::MAX.unsigned_abs()))), i64::MAX);
+        assert_eq!(ms_of(Some(Duration::from_millis(u64::MAX))), 0);
+    }
 }
 
 /// The day `ms` (Unix ms) falls on in the local time zone, counted from 1601.
