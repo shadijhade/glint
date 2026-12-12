@@ -35,8 +35,11 @@ fn add(app: AppHandle, kind: JobKind, sources: Vec<String>, dest: String, verify
     if !Path::new(&dest).is_dir() {
         return Err(Error::NotAFolder(dest));
     }
+    // The destination is resolved once for every source, not once per source.
+    let dest_path = Path::new(&dest);
+    let resolved_dest = std::fs::canonicalize(dest_path).ok();
     for source in &sources {
-        if under(Path::new(&dest), Path::new(source)) {
+        if under(dest_path, Path::new(source), resolved_dest.as_deref()) {
             return Err(Error::IntoItself(source.clone()));
         }
     }
@@ -116,11 +119,13 @@ fn refused(path: &Path, access: u32, flags: u32) -> bool {
 }
 
 /// Whether `path` is `root` or inside it, as the file system resolves them: `..`, a verbatim or 8.3 spelling and
-/// a junction to the same folder are recognized. A path that isn't there can't be resolved, so both are then
-/// compared as written, part by part, with `.` and `..` taken out and the case of ASCII letters ignored.
-fn under(path: &Path, root: &Path) -> bool {
-    match (std::fs::canonicalize(path), std::fs::canonicalize(root)) {
-        (Ok(path), Ok(root)) => within(&folded(&path), &folded(&root)),
+/// a junction to the same folder are recognized. `resolved` is `path` canonicalized when that was possible, given
+/// by a caller that checks one path against many roots so it is resolved once. A path that isn't there can't be
+/// resolved, so both are then compared as written, part by part, with `.` and `..` taken out and the case of ASCII
+/// letters ignored.
+fn under(path: &Path, root: &Path, resolved: Option<&Path>) -> bool {
+    match (resolved, std::fs::canonicalize(root)) {
+        (Some(path), Ok(root)) => within(&folded(path), &folded(&root)),
         _ => within(&folded(path), &folded(root)),
     }
 }
@@ -152,9 +157,13 @@ fn within(path: &[Component<'_>], root: &[Component<'_>]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::under;
     use glint_model::paths::into_text;
     use std::path::{Path, PathBuf};
+
+    /// `under` as the queue calls it: the path resolved once, the root per call.
+    fn under(path: &Path, root: &Path) -> bool {
+        super::under(path, root, std::fs::canonicalize(path).ok().as_deref())
+    }
 
     #[test]
     fn a_folder_is_inside_another_whatever_the_case() {
