@@ -708,7 +708,9 @@ pub fn encode_usage_node<N: AsRef<[u8]>>(out: &mut Vec<u8>, node: &UsageNodeOf<N
     out.extend_from_slice(&node.modified.to_le_bytes());
     // Cut between characters, because a name cut inside one would make the app drop the whole map.
     let name = wtf8::truncated(node.name.as_ref(), usize::from(u16::MAX));
-    out.extend_from_slice(&u16::try_from(name.len()).unwrap_or(u16::MAX).to_le_bytes());
+    #[expect(clippy::cast_possible_truncation, reason = "truncated to u16::MAX just above")]
+    let len = name.len() as u16;
+    out.extend_from_slice(&len.to_le_bytes());
     out.extend_from_slice(name);
 }
 

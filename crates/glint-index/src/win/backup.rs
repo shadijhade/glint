@@ -42,6 +42,11 @@ impl BackupReader {
     /// stream's end and 0 when it can't move at all.
     pub(crate) fn seek(&mut self, n: u64) -> u64 {
         let (mut low, mut high) = (0u32, 0u32);
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "the low and high halves of a u64 are u32s"
+        )]
+        let (asked_low, asked_high) = (n as u32, (n >> 32) as u32);
         // It answers false when it moved less than asked, having set what it did move.
         // SAFETY: the file is open as long as `self` is, and synchronous, so Windows writes nothing to the two outputs
         // after the call returns. They are locals, and `context` is null or what an earlier call on this file left in
@@ -49,8 +54,8 @@ impl BackupReader {
         let _ = unsafe {
             BackupSeek(
                 self.file.raw(),
-                u32::try_from(n & 0xFFFF_FFFF).unwrap_or(0),
-                u32::try_from(n >> 32).unwrap_or(0),
+                asked_low,
+                asked_high,
                 &raw mut low,
                 &raw mut high,
                 &raw mut self.context,
