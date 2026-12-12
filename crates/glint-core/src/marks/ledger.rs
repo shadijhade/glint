@@ -160,7 +160,7 @@ pub struct Ledger {
 struct Aside {
     /// The line, as it was in the file.
     line: Line,
-    /// Its marks went to the item, so the next read takes it out of the file while the file still holds it.
+    /// Its marks went to the item, so the next save takes it out of the file while the file still holds it.
     drop: bool,
 }
 
@@ -595,6 +595,10 @@ impl Ledger {
                 }
             }
         }
+        // A drop is a change too, so a save that failed leaves the line held, as the file holds it.
+        for aside in self.aside.values_mut() {
+            aside.drop = false;
+        }
         self.changed = false;
         self.recount();
     }
@@ -1003,9 +1007,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// The drop takes out only the line it set aside, with no read in between. Another process's newer line stays.
+    /// The drop takes out only the line it set aside, with no refresh in between. Another process's newer line
+    /// stays.
     #[test]
-    fn a_line_written_while_another_is_set_aside_is_kept_when_it_is_dropped_without_a_reload() {
+    fn a_line_written_while_another_is_set_aside_is_kept_when_it_is_dropped_without_a_refresh() {
         let d = dir("aside-drop-noread");
         let file = d.join("marks.jsonl");
         let mut seed = Ledger::open(Some(file.clone()));
@@ -1031,6 +1036,28 @@ mod tests {
             Some("Blue".to_string()),
             "the newer line was dropped"
         );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A save that fails forgets the drop with its other changes. The line is held again and written by the next
+    /// save, as `save()`'s contract says a failed change is never written later.
+    #[test]
+    fn a_dropped_aside_line_that_couldnt_be_saved_is_kept_for_the_next_save() {
+        let d = dir("aside-fail");
+        let file = d.join("marks.jsonl");
+        let mut l = Ledger::open(Some(file.clone()));
+        put_and_save(&file, &mut l, "C:\\x");
+        l.set_aside("C:\\x").unwrap();
+        l.drop_aside("C:\\x");
+        // A folder where the file is: it can be neither written nor read.
+        std::fs::remove_file(&file).unwrap();
+        std::fs::create_dir(&file).unwrap();
+        assert!(l.save().is_err());
+        std::fs::remove_dir(&file).unwrap();
+        put_and_save(&file, &mut l, "C:\\y");
+        let end = Ledger::open(Some(file));
+        assert!(end.get("C:\\x").is_some(), "the dropped line is kept");
+        assert!(end.get("C:\\y").is_some());
         let _ = std::fs::remove_dir_all(&d);
     }
 
