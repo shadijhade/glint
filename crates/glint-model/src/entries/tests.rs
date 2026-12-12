@@ -701,6 +701,35 @@ fn a_sort_by_size_or_date_taken_reads_a_rows_value_once_a_row_not_once_a_compari
     );
 }
 
+#[test]
+fn rows_that_share_an_empty_path_do_not_share_a_cached_value() {
+    // Two rows with no path have no buffer to tell them apart, so the memo must not take them for one row.
+    let mut big = entry_with("big.jpg", 20, 1);
+    let mut small = entry_with("small.jpg", 10, 1);
+    big.path = PathBuf::new();
+    small.path = PathBuf::new();
+    let size_of = |e: &FileEntry| e.size;
+    let reads = Reads {
+        size_of: Some(&size_of),
+        taken_of: None,
+        facts_of: None,
+        marks: None,
+    };
+    let mut list = vec![big, small];
+    list.sort_by(entry_order_by(
+        Sort {
+            key: SortKey::Size,
+            desc: false,
+        },
+        false,
+        false,
+        reads,
+        entry_itself,
+        by_name,
+    ));
+    assert_eq!(names(&list), "small.jpg,big.jpg");
+}
+
 /// Prints the milliseconds of 10,000 songs sorted by artist.
 #[test]
 #[ignore = "a measurement"]

@@ -195,7 +195,7 @@ type MarkKey = (Option<usize>, Option<Vec<u8>>);
 /// the sort. Text is put in order by Windows once, as a sort key, and every comparison after that is of bytes. (Each
 /// comparison asked Windows about two texts, and made the tags' line or copied the comment's again to ask.) A row is
 /// known by where its entry's path is in memory: a sort moves its entries, but never the buffers of their paths, and
-/// looking a whole path up twice a comparison was most of what was left.
+/// the memo lives only for the sort that borrows them, so no buffer is freed while its address is a key.
 struct PerRow<K: ?Sized>(RefCell<HashMap<(usize, usize), Rc<K>>>);
 
 impl<K: ?Sized> PerRow<K> {
@@ -205,7 +205,11 @@ impl<K: ?Sized> PerRow<K> {
 
     /// What is kept for `e`, made by `make` the first time it is asked for.
     fn get(&self, e: &FileEntry, make: impl FnOnce() -> Rc<K>) -> Rc<K> {
-        // (Empty paths share an address: there are none, and they would only share a key.)
+        // An entry with no path has no buffer of its own: every empty path has the same dangling address, and
+        // two rows would share one answer.
+        if e.path.as_os_str().is_empty() {
+            return make();
+        }
         let bytes = e.path.as_os_str().as_encoded_bytes();
         let at = (bytes.as_ptr() as usize, bytes.len());
         if let Some(found) = self.0.borrow().get(&at) {
