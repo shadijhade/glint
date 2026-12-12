@@ -740,8 +740,15 @@ impl Engine {
                     if learning {
                         paths.learn(&records[start..end]);
                     } else {
+                        if history.journal != journal.id {
+                            // Another journal's positions say nothing about this one.
+                            history.journal = journal.id;
+                            history.next_usn = 0;
+                        }
                         history.feed(&records[start..end], &mut paths);
                         read_count += end - start;
+                        // What the history took is kept, so a failed read after this doesn't feed it again.
+                        history.next_usn = history.next_usn.max(next.min(to));
                     }
                     if end < records.len() || records.is_empty() {
                         break;
@@ -897,5 +904,83 @@ mod tests {
             0,
             "the history stays at the last position it read"
         );
+    }
+
+    /// A read that fails after the history took the earlier pages must not let a retry feed them again.
+    #[test]
+    fn a_failed_read_does_not_feed_the_same_records_twice() {
+        let engine = Engine::with_tree('T', Tree::default());
+        let slot = engine.slots.read().unwrap()[0].clone();
+        slot.tree.write().unwrap().set_record(
+            20,
+            &tree::RecordState {
+                seq: 1,
+                dir: true,
+                names: vec![(tree::make_ref(ROOT, 5), "Users".into())],
+                ..Default::default()
+            },
+        );
+        {
+            let mut history = slot.history.lock().unwrap();
+            history.journal = 7;
+            history.next_usn = 0;
+        }
+        let journal = Journal {
+            id: 7,
+            first_usn: 0,
+            next_usn: 2000,
+        };
+        let page = |next: i64, usn: i64, file: u64| {
+            let mut page = next.to_le_bytes().to_vec();
+            page.extend(usn::tests::record(
+                usn,
+                file,
+                tree::make_ref(20, 1),
+                usn::REASON_FILE_DELETE | usn::REASON_CLOSE,
+                "gone.txt",
+            ));
+            page
+        };
+        let mut buf = vec![0u8; 1 << 20];
+        let calls = std::cell::Cell::new(0);
+        let result = engine.catch_up_history_reading(
+            |cursor, buf| {
+                calls.set(calls.get() + 1);
+                if calls.get() == 4 {
+                    return Err(JournalError::Io(io::Error::other("the disk went away")));
+                }
+                let page = if cursor == 0 {
+                    page(1000, 100, tree::make_ref(50, 1))
+                } else {
+                    page(2000, 101, tree::make_ref(51, 1))
+                };
+                buf[..page.len()].copy_from_slice(&page);
+                Ok(page.len())
+            },
+            &slot,
+            &journal,
+            2000,
+            &mut buf,
+        );
+        assert!(result.is_err());
+        // The retry starts where the fed pages ended.
+        let retried = engine.catch_up_history_reading(
+            |cursor, buf| {
+                let page = if cursor == 0 {
+                    page(1000, 100, tree::make_ref(50, 1))
+                } else {
+                    page(2000, 101, tree::make_ref(51, 1))
+                };
+                buf[..page.len()].copy_from_slice(&page);
+                Ok(page.len())
+            },
+            &slot,
+            &journal,
+            2000,
+            &mut buf,
+        );
+        assert!(retried.is_ok());
+        let history = slot.history.lock().unwrap();
+        assert_eq!(history.len(), 2, "one event each, not a repeat of the first");
     }
 }
