@@ -4,6 +4,8 @@
 use super::super::{Confirmation, Deleting, Done, Error, FileOp, Performed, inner};
 use super::in_sta;
 use crate::marks::Transfer;
+use crate::marks::carry::Uncarried;
+use glint_model::marks::Marks;
 use glint_model::paths::into_text;
 use glint_win::shell::ShellItem;
 use glint_win::shell::copy_engine::{self, CopyEngine, Flags};
@@ -147,7 +149,7 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
         FileOp::MoveBack { items } => items.iter().map(|back| back.path.as_path()).collect(),
         _ => Vec::new(),
     };
-    let own: Vec<(String, glint_model::marks::Marks)> = leaving
+    let own: Vec<(String, Marks)> = leaving
         .into_iter()
         .filter(|path| path.is_dir())
         .map(|path| {
@@ -176,23 +178,13 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
             .filter_map(|done| Some((into_text(&done.from), into_text(done.to.as_deref()?))))
             .collect();
         performed.uncarried = crate::marks::carry::carry(&pairs, transfer);
-        for (from, marks) in &own {
-            let to = pairs
-                .iter()
-                .find(|(source, _)| source.eq_ignore_ascii_case(from))
-                .map(|(_, to)| to);
-            // Only where it has none now: a folder that kept its streams, or one it was merged into, keeps its own.
-            // A pair carry already named is not named again for the same marks.
-            if let Some(to) = to.filter(|to| {
-                crate::marks::carry::taken(to).is_empty()
-                    && !performed
-                        .uncarried
-                        .iter()
-                        .any(|left| left.destination.eq_ignore_ascii_case(to))
-            }) {
-                performed.uncarried.extend(crate::marks::carry::given(to, marks));
-            }
-        }
+        give_own(
+            &own,
+            &pairs,
+            &mut performed.uncarried,
+            &crate::marks::carry::taken,
+            &crate::marks::carry::given,
+        );
         // A copy: the folders inside the originals, still there, give theirs to the copies' folders.
         let inside = match transfer {
             Transfer::Move => inside,
@@ -214,6 +206,34 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
         ));
     }
     Ok(performed)
+}
+
+/// Gives each moved folder's own marks, read before it went, to where it went, once its destination has none. What
+/// `given` couldn't keep goes to `uncarried`, except a refusal for a destination `carry` already named.
+fn give_own(
+    own: &[(String, Marks)],
+    pairs: &[(String, String)],
+    uncarried: &mut Vec<Uncarried>,
+    taken: &dyn Fn(&str) -> Marks,
+    given: &dyn Fn(&str, &Marks) -> Vec<Uncarried>,
+) {
+    for (from, marks) in own {
+        let to = pairs
+            .iter()
+            .find(|(source, _)| source.eq_ignore_ascii_case(from))
+            .map(|(_, to)| to);
+        // Only where it has none now: a folder that kept its streams, or one it was merged into, keeps its own.
+        if let Some(to) = to.filter(|to| taken(to).is_empty()) {
+            for left in given(to, marks) {
+                if !uncarried
+                    .iter()
+                    .any(|named| named.destination.eq_ignore_ascii_case(&left.destination))
+                {
+                    uncarried.push(left);
+                }
+            }
+        }
+    }
 }
 
 /// A recycled item is `$R…` in the Recycle Bin's folder, with its original path and deletion time
@@ -380,6 +400,80 @@ mod tests {
             from: PathBuf::from(from),
             to: Some(PathBuf::from(r"D:\copies\item")),
         }
+    }
+
+    /// A folder moved to another drive keeps its own marks even when `carry` named the pair for another reason. The
+    /// source folder is gone, so what `own` holds is the only copy.
+    #[test]
+    fn a_moved_folders_own_marks_are_given_even_when_carry_named_the_pair() {
+        let (from, to) = (r"C:\a", r"D:\a");
+        let marks = Marks {
+            label: Some("Red".into()),
+            ..Marks::default()
+        };
+        let mut uncarried = vec![Uncarried {
+            source: from.to_string(),
+            destination: to.to_string(),
+            why: crate::marks::carry::NotCarried::Unread {
+                kind: std::io::ErrorKind::PermissionDenied,
+                message: "no".into(),
+            },
+        }];
+        let asked = std::cell::RefCell::new(Vec::new());
+        let taken = |_: &str| Marks::default();
+        let given = |path: &str, _: &Marks| {
+            asked.borrow_mut().push(path.to_string());
+            Vec::new()
+        };
+        give_own(
+            &[(from.to_string(), marks)],
+            &[(from.to_string(), to.to_string())],
+            &mut uncarried,
+            &taken,
+            &given,
+        );
+        assert_eq!(
+            *asked.borrow(),
+            [to.to_string()],
+            "the folder's only copy of its marks is written"
+        );
+        assert_eq!(uncarried.len(), 1, "the pair is named once");
+    }
+
+    /// A refusal `given` gives back for a destination `carry` already named is left out of `uncarried`. One for
+    /// another destination is added.
+    #[test]
+    fn a_give_refusal_is_named_once() {
+        let refusal = |path: &str| Uncarried {
+            source: path.to_string(),
+            destination: path.to_string(),
+            why: crate::marks::carry::NotCarried::Refused(glint_model::marks::NotMarked::Drive),
+        };
+        let marks = Marks {
+            label: Some("Red".into()),
+            ..Marks::default()
+        };
+        let taken = |_: &str| Marks::default();
+        let given = |path: &str, _: &Marks| vec![refusal(path)];
+        let mut uncarried = vec![refusal(r"D:\a")];
+        give_own(
+            &[(r"C:\a".to_string(), marks.clone())],
+            &[(r"C:\a".to_string(), r"D:\a".to_string())],
+            &mut uncarried,
+            &taken,
+            &given,
+        );
+        assert_eq!(uncarried.len(), 1, "the destination is named once");
+        let mut uncarried = Vec::new();
+        give_own(
+            &[(r"C:\b".to_string(), marks)],
+            &[(r"C:\b".to_string(), r"D:\b".to_string())],
+            &mut uncarried,
+            &taken,
+            &given,
+        );
+        assert_eq!(uncarried.len(), 1, "a new refusal is named");
+        assert_eq!(uncarried[0].destination, r"D:\b");
     }
 
     #[test]
