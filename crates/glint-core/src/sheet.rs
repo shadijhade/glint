@@ -306,12 +306,13 @@ impl Grid {
         }
     }
 
-    /// Takes a cell; false once it's past the rows kept (cells come row by row).
+    /// Takes a cell; false once it's past the rows kept (cells come row by row). A cell before the
+    /// sheet's start (a crafted dimension) is left out rather than taken for the first one.
     fn put(&mut self, (row, col): (u32, u32), value: Value<'_>) -> bool {
-        let (r, c) = (
-            (row.saturating_sub(self.start.0)) as usize,
-            (col.saturating_sub(self.start.1)) as usize,
-        );
+        if row < self.start.0 || col < self.start.1 {
+            return true;
+        }
+        let (r, c) = ((row - self.start.0) as usize, (col - self.start.1) as usize);
         if r > self.limit {
             return false;
         }
@@ -396,9 +397,8 @@ fn column_kind(kind: Kind) -> ColumnKind {
 }
 
 fn rows_in(d: &Dimensions) -> (u64, u64) {
-    if d.start > d.end {
-        return (0, 0);
-    }
+    // An .xlsb's BrtWsDim is read raw, so its start can come after its end.
+    let d = Dimensions::new(d.start, d.end);
     (u64::from(d.end.0 - d.start.0) + 1, u64::from(d.end.1 - d.start.1) + 1)
 }
 
@@ -481,6 +481,7 @@ impl Book {
             ($book:expr, $error:path) => {{
                 let mut cells = $book.worksheet_cells_reader(name).map_err($error)?;
                 let dims = cells.dimensions();
+                let dims = Dimensions::new(dims.start, dims.end);
                 let (rows, cols) = rows_in(&dims);
                 let mut grid = Grid::new(dims.start, limit);
                 while let Some(c) = cells.next_cell().map_err($error)? {
@@ -709,6 +710,39 @@ mod tests {
         );
         assert_eq!(table.rows, [["1", ""], ["", "TRUE"]]);
         assert!(table.truncated);
+    }
+
+    /// An .xlsb's dimension record is read raw: one whose columns end before they start must not underflow.
+    #[test]
+    fn a_reversed_dimension_is_read_as_a_range() {
+        let raw = Dimensions {
+            start: (0, 5),
+            end: (1, 2),
+        };
+        assert_eq!(rows_in(&raw), (2, 4));
+    }
+
+    /// A cell before the sheet's declared start is not the sheet's first cell: it is left out, not
+    /// folded into row 0 or column 0.
+    #[test]
+    fn a_cell_before_the_dimensions_start_is_left_out() {
+        let mut grid = Grid::new((0, 5), MAX_ROWS);
+        assert!(grid.put((0, 4), Value::Text("before")));
+        assert!(grid.put((0, 5), Value::Int(1)));
+        assert!(grid.put((0, 6), Value::Int(2)));
+        let (table, _) = grid.table("Excel", 1);
+        assert_eq!(
+            table.columns.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(),
+            ["F", "G"]
+        );
+        assert_eq!(table.rows, [["1", "2"]]);
+
+        let mut grid = Grid::new((4, 2), MAX_ROWS);
+        assert!(grid.put((3, 3), Value::Text("before")));
+        assert!(grid.put((4, 2), Value::Int(1)));
+        assert!(grid.put((5, 3), Value::Int(2)));
+        let (table, _) = grid.table("Excel", 2);
+        assert_eq!(table.rows, [["1", ""], ["", "2"]]);
     }
 
     /// A crafted dimension that starts at the last row must not overflow the row label.
