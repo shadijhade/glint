@@ -3,7 +3,7 @@ use super::add::protected;
 use super::copy::copy_file;
 use super::names::key;
 use super::plan::{clones_blocks, plan};
-use super::run::{FORCE_WORKERS, PANIC_ONCE, SMALL_FILE};
+use super::run::{FORCE_WORKERS, SMALL_FILE};
 use super::verify::same;
 use super::*;
 use crate::testing::icacls;
@@ -596,7 +596,9 @@ fn a_panicking_small_copy_worker_is_reported() {
     let (from, to) = (dir.join("from"), dir.join("to"));
     std::fs::create_dir_all(&from).unwrap();
     std::fs::create_dir_all(&to).unwrap();
-    for i in 0..32 {
+    // A name no other test copies: its worker panics (run.rs).
+    std::fs::write(from.join("glint-test-panic-on-purpose.bin"), vec![3u8; 1024]).unwrap();
+    for i in 0..31 {
         std::fs::write(from.join(format!("f{i}.bin")), vec![3u8; 1024]).unwrap();
     }
     let text = |path: &Path| path.to_string_lossy().into_owned();
@@ -607,7 +609,6 @@ fn a_panicking_small_copy_worker_is_reported() {
         v.dest = text(&to);
     });
     FORCE_WORKERS.store(2, Ordering::Relaxed);
-    PANIC_ONCE.store(true, Ordering::Relaxed);
     run(&job);
     FORCE_WORKERS.store(0, Ordering::Relaxed);
     let view = job.view().clone();

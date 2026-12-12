@@ -267,8 +267,13 @@ impl Work<'_> {
         loop {
             let at = next.fetch_add(1, Ordering::Relaxed);
             let Some((index, to)) = small.get(at) else { break };
+            // Tests: a file only the panic test makes, so no other test's worker can take the panic.
             #[cfg(test)]
-            assert!(!PANIC_ONCE.swap(false, Ordering::Relaxed), "on purpose");
+            assert_ne!(
+                to.file_name(),
+                Some(std::ffi::OsStr::new("glint-test-panic-on-purpose.bin")),
+                "on purpose"
+            );
             if stopped.load(Ordering::SeqCst) || !job.hold() {
                 stopped.store(true, Ordering::SeqCst);
                 break;
@@ -603,9 +608,6 @@ const SMALL_WORKERS: usize = 8;
 /// Tests: how many workers the small files get (0: as usual). A static, as a test can't hand it to the run.
 #[cfg(test)]
 pub(super) static FORCE_WORKERS: AtomicUsize = AtomicUsize::new(0);
-/// Tests: makes the next small-copy worker panic, to check that its result is reported. A static, for the same reason.
-#[cfg(test)]
-pub(super) static PANIC_ONCE: AtomicBool = AtomicBool::new(false);
 
 /// How many threads copy `count` small files: one for a few files, else up to `SMALL_WORKERS`.
 fn small_workers(count: usize) -> usize {
