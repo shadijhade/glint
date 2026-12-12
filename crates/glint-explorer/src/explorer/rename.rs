@@ -4,7 +4,7 @@
 //! ([`Explorer::begin_rename`]); the box asks to commit what was typed (`Explorer::commit_rename`) or to
 //! cancel (`Explorer::cancel_rename`), and both clear it. New items start renaming the same way.
 
-use super::model::Explorer;
+use super::model::{Explorer, Seen};
 use super::nav::same_item;
 use super::ops::{notify_failed, run_op};
 use super::ops_types::{Failing, FileOp, OpNotice, RenameStep};
@@ -270,7 +270,8 @@ impl Explorer {
                 };
             }
         };
-        Self::rename_entry(tab, entry, trimmed, then, cx)
+        let seen = self.seen(tab);
+        Self::rename_entry(tab, entry, trimmed, then, seen, cx)
     }
 
     /// The item at `path` in the tab's listing, or in its search's results when it shows them.
@@ -290,6 +291,7 @@ impl Explorer {
         entry: FileEntry,
         trimmed: String,
         then: AfterRename,
+        seen: Option<Seen>,
         cx: &mut Context<Self>,
     ) -> Task<bool> {
         cx.spawn(async move |this, cx| {
@@ -319,11 +321,13 @@ impl Explorer {
                 }
                 Ok(true) => {
                     let renamed = entry.path.with_file_name(&trimmed);
-                    let shown = this
-                        .update(cx, |this, cx| this.show_renamed(tab, &entry, &trimmed, &renamed, cx))
+                    let updated = this
+                        .update(cx, |this, cx| {
+                            this.show_renamed(tab, &entry, &trimmed, &renamed, seen, cx)
+                        })
                         .ok()
                         .flatten();
-                    if let Some(navigation) = shown {
+                    if let Some(navigation) = updated {
                         navigation.await;
                     }
                     if let AfterRename::Step(next) = then {
@@ -335,15 +339,20 @@ impl Explorer {
         })
     }
 
-    /// The folder (or the search's results) shows the new name, selected.
+    /// The folder (or the search's results) shows the new name, selected, if the tab still shows what it showed
+    /// when the rename started: a person who moved on keeps their place.
     fn show_renamed(
         &mut self,
         tab: TabId,
         entry: &FileEntry,
         name: &str,
         renamed: &Path,
+        seen: Option<Seen>,
         cx: &mut Context<Self>,
     ) -> Option<Task<bool>> {
+        if !self.still_shows(tab, seen) {
+            return None;
+        }
         let t = self.tabs.get(&tab)?;
         let Some(find) = &t.find else {
             let location = t.location.clone();

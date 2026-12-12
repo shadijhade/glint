@@ -159,6 +159,8 @@ mod ops_tests;
 #[cfg(test)]
 mod sizes_tests;
 #[cfg(test)]
+mod stale_tests;
+#[cfg(test)]
 mod tests;
 
 pub use actions_types::*;

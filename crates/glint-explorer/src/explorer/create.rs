@@ -136,6 +136,7 @@ impl Explorer {
         let Some((tab, folder)) = self.new_item_folder(cx) else {
             return Task::ready(());
         };
+        let seen = self.seen(tab);
         let creating = self.source.create_entry(Path::new(&folder.os_text()), name, item);
         cx.spawn(async move |this, cx| {
             let created = match creating.await {
@@ -150,6 +151,10 @@ impl Explorer {
                         NewItem::File => UndoWhat::NewFile(name),
                     };
                     this.remember_undo(what, UndoAction::Recycle(vec![created.clone()]), cx);
+                    // A person who moved on keeps their place and the search they started since.
+                    if !this.still_shows(tab, seen) {
+                        return Task::ready(false);
+                    }
                     this.end_search(tab, cx);
                     this.show_in(tab, folder, Some(vec![created.clone()]), cx)
                 })
@@ -171,6 +176,7 @@ impl Explorer {
         let Some((tab, folder)) = self.new_item_folder(cx) else {
             return Task::ready(());
         };
+        let seen = self.seen(tab);
         let making = self.source.new_file(Path::new(&folder.os_text()), &kind.ext);
         cx.spawn(async move |this, cx| {
             let created = match making.await {
@@ -199,6 +205,10 @@ impl Explorer {
                         None => cx.emit(ExplorerEvent::Operation(OpNotice::AppIsMakingIt {
                             kind: kind.name.clone(),
                         })),
+                    }
+                    // A person who moved on keeps their place and the search they started since.
+                    if !this.still_shows(tab, seen) {
+                        return Task::ready(false);
                     }
                     this.end_search(tab, cx);
                     this.show_in(tab, folder, created.clone().map(|c| vec![c]), cx)

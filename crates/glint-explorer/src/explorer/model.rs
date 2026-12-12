@@ -480,6 +480,28 @@ impl Explorer {
         }
     }
 
+    /// What a tab showed when an operation started, to tell whether a late completion still belongs to it: the
+    /// place and the search shown, if one was.
+    pub(super) fn seen(&self, tab: TabId) -> Option<Seen> {
+        let t = self.tabs.get(&tab)?;
+        Some(Seen {
+            location: t.location.clone(),
+            find: t.find.as_ref().map(|f| f.id),
+        })
+    }
+
+    /// Whether the tab still shows what it showed when [`Explorer::seen`] was taken. A re-read of the same folder
+    /// (the watcher, F5, a download being written) leaves it showing the same thing: only another place, another
+    /// search, or a navigation the person started (which shows as loading) counts as moving on.
+    pub(super) fn still_shows(&self, tab: TabId, seen: Option<Seen>) -> bool {
+        let Some(seen) = seen else {
+            return false;
+        };
+        self.tabs.get(&tab).is_some_and(|t| {
+            !t.loading && t.location.same(&seen.location) && t.find.as_ref().map(|f| f.id) == seen.find
+        })
+    }
+
     /// Makes a new tab id.
     pub(super) fn new_tab_id(&mut self) -> TabId {
         self.tab_seq += 1;
@@ -993,4 +1015,11 @@ pub(crate) fn let_go_any<T: Send + 'static>(value: T, cx: &App) {
         drop(value);
     })
     .detach();
+}
+
+/// What a tab showed when an operation started ([`Explorer::seen`]).
+#[derive(Clone)]
+pub(super) struct Seen {
+    location: Location,
+    find: Option<u64>,
 }
