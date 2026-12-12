@@ -137,13 +137,17 @@ impl Engines {
     }
 }
 
-/// A report of `items`, biggest first (or by path: empty folders are all 0 bytes), cut to [`MAX_LISTED`].
+/// A report of `items`, biggest first (or by path: empty folders are all 0 bytes), each path once,
+/// cut to [`MAX_LISTED`].
 fn report(mut items: Vec<Found>, by_path: bool, engines: &Engines, held: usize, started: Instant) -> Report {
     if by_path {
         items.sort_by_cached_key(|f| f.path.to_lowercase());
     } else {
         items.sort_by_key(|f| Reverse(f.size));
     }
+    // The index can hand a hit over and then fail, and fd finds the same file again.
+    let mut seen = std::collections::HashSet::new();
+    items.retain(|f| seen.insert(f.path.to_lowercase()));
     let more = items.len().saturating_sub(MAX_LISTED);
     items.truncate(MAX_LISTED);
     let total = items.iter().map(|f| f.size).sum();

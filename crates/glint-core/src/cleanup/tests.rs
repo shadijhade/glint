@@ -267,6 +267,19 @@ fn a_stopped_scan_is_cancelled() {
     }
 }
 
+/// The index can hand a hit over and then fail, and fd then finds the same file again: the report
+/// lists and totals it once.
+#[test]
+fn a_file_found_twice_is_listed_and_totalled_once() {
+    let items = vec![
+        Found::new(r"C:\dir\big.bin".into(), 10, 1, ""),
+        Found::new(r"c:\DIR\BIG.BIN".into(), 10, 1, ""),
+    ];
+    let report = report(items, false, &Engines::default(), 0, Instant::now());
+    assert_eq!(report.items.len(), 1);
+    assert_eq!(report.total, 10);
+}
+
 #[test]
 fn finds_empty_folders_and_files_left_behind_with_fd() {
     if !have_fd() {
