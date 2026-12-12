@@ -166,8 +166,9 @@ fn a_running_tool_is_updated_and_its_old_copy_swept_later() {
 /// A wait that fails ends the program too: it is killed and reaped, not left running.
 #[test]
 fn a_failed_wait_ends_the_program() {
-    let mut child = Command::new("cmd")
-        .args(["/c", "ping", "-n", "30", "127.0.0.1"])
+    let system = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+    let mut child = Command::new(Path::new(&system).join(r"System32\PING.EXE"))
+        .args(["-n", "30", "127.0.0.1"])
         .stdout(Stdio::null())
         .spawn()
         .unwrap();
@@ -468,7 +469,9 @@ fn unpacks_only_the_program_and_replaces_the_old_copy() {
     let missing = unpack(&zip_path, &[("missing.exe", "x.exe")], &dir.join("x"));
     assert!(matches!(missing, Err(Error::NotInDownload(name)) if name == "missing.exe"));
     assert!(
-        !dir.join("x.new").exists(),
+        !fs::read_dir(&dir)
+            .unwrap()
+            .any(|entry| has_extension(entry.unwrap().file_name(), "new")),
         "a folder that couldn't be filled is removed"
     );
     // A program and what it needs beside it (FFmpeg's ffprobe), and nothing else.
