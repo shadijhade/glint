@@ -314,7 +314,8 @@ fn compare_files(
     Ok(("same", "same"))
 }
 
-/// Reads both until they differ, or `stop`: None when stopped, so they may be gigabytes.
+/// Reads both until they differ or `stop` returns true, giving None when stopped so a comparison of gigabytes
+/// can end early.
 ///
 /// # Errors
 ///
@@ -394,12 +395,12 @@ mod tests {
         let (l, r) = (root.join("left"), root.join("right"));
         std::fs::create_dir_all(&l).unwrap();
         std::fs::create_dir_all(&r).unwrap();
-        let bytes = vec![7u8; 3 << 20];
+        let bytes = vec![7u8; 8 << 20];
         std::fs::write(l.join("big.bin"), &bytes).unwrap();
         std::fs::write(r.join("big.bin"), &bytes).unwrap();
         let calls = std::sync::atomic::AtomicUsize::new(0);
-        // The entry's own check passes; the first check while reading the files stops it.
-        let stop = || calls.fetch_add(1, Ordering::Relaxed) > 0;
+        // The entry's own check passes; the third check, inside the read loop, stops it.
+        let stop = || calls.fetch_add(1, Ordering::Relaxed) >= 2;
         let options = Options {
             subfolders: true,
             contents: true,
