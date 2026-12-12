@@ -319,7 +319,8 @@ impl ColumnsView {
             )
         };
         let show_hidden = state::settings(cx).show_hidden;
-        let mut changed = self.tab_location.as_ref() != Some(&location);
+        let moved = self.tab_location.as_ref() != Some(&location);
+        let mut changed = moved;
 
         if changed {
             self.tab_location = Some(location.clone());
@@ -339,6 +340,9 @@ impl ColumnsView {
         if self.parent.location != parent {
             self.load(Which::Parent, parent, cx);
             changed = true;
+        } else if moved {
+            // Another folder of the same parent opened: the cursor goes with it.
+            self.follow_open();
         }
         let next = focused
             .as_ref()
@@ -439,7 +443,6 @@ impl ColumnsView {
     /// A listing arrived (unless a newer one was asked for meanwhile).
     fn loaded(&mut self, which: Which, seq: u64, entries: Arc<[FileEntry]>, cx: &mut Context<Self>) {
         let show_hidden = self.show_hidden;
-        let open = self.tab_location.as_ref().map(Location::to_path_buf);
         let side = self.side_mut(which);
         if side.seq != seq {
             return;
@@ -448,14 +451,8 @@ impl ColumnsView {
         side.failure = None;
         side.filter(show_hidden);
         // The folder above starts on the open folder, and shows it.
-        if which == Which::Parent
-            && let Some(open) = open
-        {
-            let at = (0..side.shown.len()).find(|&i| side.entry(i).is_some_and(|e| same_item(&e.path, &open)));
-            if let Some(at) = at {
-                side.cursor = at;
-                side.scroll.scroll_to_item(at, ScrollStrategy::Center);
-            }
+        if which == Which::Parent {
+            self.follow_open();
         }
         cx.notify();
     }
@@ -471,6 +468,19 @@ impl ColumnsView {
         side.shown.clear();
         side.cursor = 0;
         cx.notify();
+    }
+
+    /// Puts the folder above's cursor on the open folder, and shows it, when it lists it.
+    fn follow_open(&mut self) {
+        let Some(open) = self.tab_location.as_ref().map(Location::to_path_buf) else {
+            return;
+        };
+        let side = &mut self.parent;
+        let at = (0..side.shown.len()).find(|&i| side.entry(i).is_some_and(|e| same_item(&e.path, &open)));
+        if let Some(at) = at {
+            side.cursor = at;
+            side.scroll.scroll_to_item(at, ScrollStrategy::Center);
+        }
     }
 
     /// Opens a row, as a click on it does: a folder opens; a file opens its folder with the file selected.

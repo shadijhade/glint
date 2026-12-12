@@ -420,6 +420,18 @@ fn left_goes_to_the_folder_above_and_right_goes_into_a_folder(cx: &mut TestAppCo
     );
 }
 
+#[gpui_kit::test]
+fn the_folder_aboves_cursor_follows_the_open_folder_within_one_parent(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    rig.disk.folder("C:\\Users\\me\\Downloads", vec![]);
+    // The folder above stays "me" while the tab goes from Projects to Downloads.
+    rig.navigate("C:\\Users\\me\\Downloads");
+    assert_eq!(rig.path(), "C:\\Users\\me\\Downloads");
+    let downloads = rig.index_of(Which::Parent, "Downloads");
+    assert_eq!(rig.cursor(Which::Parent), downloads, "the cursor went with it");
+}
+
 fn check_layout(cx: &mut TestAppContext, rtl: bool) {
     let mut rig = setup(cx, rtl);
     rig.frame();
