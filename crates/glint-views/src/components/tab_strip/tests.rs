@@ -245,6 +245,41 @@ fn the_keyboard_moves_between_tabs(cx: &mut TestAppContext) {
     testing::set_rtl(false);
 }
 
+/// A strip with ten tabs, two more than its list shows: This PC, three on a, six on b. The last one is the tab shown,
+/// so the list is at its end and the first two are out of sight over its top edge.
+fn open_scrolled(cx: &mut TestAppContext) -> VisualTestContext {
+    let (mut cx, _) = open(cx, false);
+    for folder in ["C:\\a"; 3].into_iter().chain(["C:\\b"; 6]) {
+        act(&mut cx, |e, cx| e.new_tab(Some(Location::parse(folder)), cx));
+    }
+    cx
+}
+
+/// Turns the wheel by `lines` with the pointer on the tab `id`: three are a notch, and up is positive.
+fn wheel(cx: &mut VisualTestContext, id: &'static str, lines: f32) {
+    cx.update(|window, cx| window.scroll(id, ScrollDelta::Lines(point(0., lines)), cx));
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn the_wheel_over_a_tab_scrolls_a_list_with_more_tabs_than_it_shows(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut cx = open_scrolled(cx);
+    let list = bounds(&mut cx, "tablist-0");
+    assert!(
+        bounds(&mut cx, "tab-1").bottom() < list.top(),
+        "the first tab is out of sight"
+    );
+    wheel(&mut cx, "tab-5", 3.);
+    assert_eq!(bounds(&mut cx, "tab-1").top(), list.top(), "a notch up brings it back");
+    wheel(&mut cx, "tab-5", -3.);
+    assert_eq!(
+        bounds(&mut cx, "tab-10").bottom(),
+        list.bottom(),
+        "and a notch down the last one"
+    );
+}
+
 #[gpui_kit::test]
 fn arabic_lists_the_tabs_downward_too_and_names_an_arabic_folder(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -683,6 +718,22 @@ fn a_press_or_escape_closes_the_tabs_card(cx: &mut TestAppContext) {
     assert!(card(&mut cx).is_none(), "the press closed it");
     rest(&mut cx, 1_000);
     assert!(card(&mut cx).is_none(), "and the tab, now shown, has none");
+}
+
+#[gpui_kit::test]
+fn a_tabs_card_goes_when_the_wheel_moves_another_tab_under_the_pointer(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut cx = open_scrolled(cx);
+    hover(&mut cx, "tab-5");
+    rest(&mut cx, 450);
+    let (_, label) = card(&mut cx).expect("the tab's card");
+    assert!(label.starts_with("b, "), "{label}");
+    // A notch up moves the list two tabs: a tab on a comes under the pointer.
+    wheel(&mut cx, "tab-5", 3.);
+    assert!(card(&mut cx).is_none(), "its tab has moved away");
+    rest(&mut cx, 450);
+    let (_, label) = card(&mut cx).expect("the card of the tab now under the pointer");
+    assert!(label.starts_with("a, "), "{label}");
 }
 
 #[gpui_kit::test]

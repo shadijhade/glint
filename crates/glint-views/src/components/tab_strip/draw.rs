@@ -206,7 +206,9 @@ impl TabStrip {
             .aria_position_in_set(index + 1)
             .group(group)
             .relative()
-            .occlude()
+            // A tab takes the mouse from the strip behind it, but not the wheel: the list that scrolls is behind it
+            // too, and with `occlude` the wheel never reached it (#17).
+            .block_mouse_except_scroll()
             // A row of the rail: as wide as it, a pixel of air above and below its fill.
             .w_full()
             .flex_none()
@@ -300,7 +302,7 @@ impl TabStrip {
         .on_drop(cx.listener(move |this, drop: &ExternalPaths, _, cx| {
             this.drop_files_on(drop_dest.as_deref(), drop.paths().to_vec(), cx);
         }))
-        // Tabs occlude the strip, so a tab dropped on a tab is dropped here.
+        // A tab takes the mouse from the strip, so a tab dropped on a tab is dropped here.
         .on_drop(cx.listener(move |this, dragged: &DraggedTab, _, cx| {
             this.drop_tab(pane, count, dragged.id, cx);
         }))
