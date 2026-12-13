@@ -413,9 +413,11 @@ impl TabStrip {
             let over = event.bounds.contains(&event.event.position);
             let new = if over {
                 let bounds: Vec<Bounds<Pixels>> = (0..count).filter_map(|i| drop_scroll.bounds_for_item(i)).collect();
+                // These are the tabs' bounds with the list at its top: the pointer's place is found there too.
+                let y = event.event.position.y - drop_scroll.offset().y;
                 Some(Slot {
                     pane: index,
-                    index: slot_at(event.event.position.y, &bounds),
+                    index: slot_at(y, &bounds),
                 })
             } else if this.slot.is_some_and(|s| s.pane == index) {
                 None

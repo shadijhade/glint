@@ -281,6 +281,18 @@ fn the_wheel_over_a_tab_scrolls_a_list_with_more_tabs_than_it_shows(cx: &mut Tes
 }
 
 #[gpui_kit::test]
+fn a_tab_dragged_in_a_scrolled_list_lands_where_the_pointer_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut cx = open_scrolled(cx);
+    let from = bounds(&mut cx, "tab-10").center();
+    let sixth = bounds(&mut cx, "tab-6");
+    let to = point(sixth.center().x, sixth.top() + px(4.));
+    cx.update(|window, cx| window.drag(from, to, cx));
+    cx.run_until_parked();
+    assert_eq!(order(&mut cx, 0), [1, 2, 3, 4, 5, 10, 6, 7, 8, 9]);
+}
+
+#[gpui_kit::test]
 fn arabic_lists_the_tabs_downward_too_and_names_an_arabic_folder(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, true);
