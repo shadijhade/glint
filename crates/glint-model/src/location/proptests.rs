@@ -379,6 +379,14 @@ proptest! {
     }
 
     #[test]
+    fn the_folders_above_any_place_end_at_this_pc(path in any_wide_path()) {
+        // Every folder above is a shorter path, so there are no more of them than the path has units.
+        let most = path.encode_wide().count() + 1;
+        let top = (0..most).fold(Location::from_path(&path), |at, _| at.parent());
+        prop_assert!(top.is_this_pc(), "{:?} is above {:?}", top, path);
+    }
+
+    #[test]
     fn paths_that_differ_in_a_surrogate_have_different_keys(
         before in any_text(),
         surrogate in prop::sample::select(SURROGATES),

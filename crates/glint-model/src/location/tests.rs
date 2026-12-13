@@ -264,6 +264,49 @@ fn a_trail_runs_from_the_root_down_to_the_folder() {
     );
 }
 
+/// Up, pressed again and again: no place keeps it from This PC.
+#[test]
+fn the_folders_above_a_folder_end_at_this_pc() {
+    let above = |text: &str| -> Vec<String> {
+        std::iter::successors(Some(Location::parse(text)), |at| {
+            (!at.is_this_pc()).then(|| at.parent())
+        })
+        .skip(1)
+        .map(|at| at.text().into_owned())
+        .collect()
+    };
+    assert_eq!(
+        above(r"C:\Users\me\out"),
+        [r"C:\Users\me", r"C:\Users", r"C:\", paths::THIS_PC]
+    );
+    // A share is in its server, which lists its shares.
+    assert_eq!(above(r"\\nas\media\tv"), [r"\\nas\media", r"\\nas", paths::THIS_PC]);
+    assert_eq!(
+        above(r"\\wsl.localhost\Ubuntu\home"),
+        [r"\\wsl.localhost\Ubuntu", r"\\wsl.localhost", paths::THIS_PC]
+    );
+    // Out of an archive in an archive, then out of the folder on disk.
+    assert_eq!(
+        above(r"C:\D\photos.zip\old.7z\summer"),
+        [
+            r"C:\D\photos.zip\old.7z",
+            r"C:\D\photos.zip",
+            r"C:\D",
+            r"C:\",
+            paths::THIS_PC
+        ]
+    );
+    let shadow_folder = format!("{SHADOW_TOP}Users");
+    assert_eq!(
+        above(&format!(r"{shadow_folder}\me")),
+        [shadow_folder.as_str(), SHADOW_TOP, paths::THIS_PC]
+    );
+    for place in [Place::RecycleBin, Place::Recent, Place::Gallery] {
+        assert_eq!(above(place.text()), [paths::THIS_PC]);
+    }
+    assert!(above(paths::THIS_PC).is_empty(), "nothing is above This PC");
+}
+
 #[test]
 fn a_place_is_its_own_trail_and_this_pc_has_none() {
     assert_eq!(Location::Place(Place::ThisPc).crumbs(), Vec::<Crumb>::new());
