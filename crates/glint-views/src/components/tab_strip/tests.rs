@@ -528,6 +528,22 @@ fn the_first_tab_of_this_pc_refuses_files(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn files_held_where_a_tab_is_scrolled_out_of_sight_leave_it_shut(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut cx = open_scrolled(cx);
+    let answers = DropAnswers::default();
+    // Over the list's top edge, on the header: the second tab is there, unseen.
+    let (x, y) = middle(&mut cx, "tab-2");
+    let effect = DropEffect::Copy;
+    let paths = vec!["C:\\a\\one.txt".into()];
+    drag_event(&mut cx, &answers, DropEvent::Enter { paths, x, y, effect });
+    drag_event(&mut cx, &answers, DropEvent::Over { x, y, effect });
+    assert_eq!(answers.get(), Answer::Refuse);
+    rest(&mut cx, 500);
+    assert_eq!(active(&mut cx), TabId(10), "the tab shown stays");
+}
+
+#[gpui_kit::test]
 fn the_new_tab_button_is_in_the_lists_header_over_the_tabs(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);

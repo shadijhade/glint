@@ -287,9 +287,11 @@ impl TabStrip {
             })
         })
         // Files dragged over it: the tab under the pointer lights and, if it isn't showing, opens after a
-        // moment; a drop there goes into its folder (the drag's words say so). Every tab hears every move.
+        // moment; a drop there goes into its folder (the drag's words say so). Every tab hears every move, also
+        // one scrolled out of sight, whose bounds then lie over the header or the places.
         .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
-            let inside = event.bounds.contains(&event.event.position);
+            let at = event.event.position;
+            let inside = event.bounds.contains(&at) && this.scrolls[pane].bounds().contains(&at);
             if inside {
                 this.spring_to(Some(id), cx);
                 if drop_into.is_some() {
