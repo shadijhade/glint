@@ -23,7 +23,7 @@ use crate::{actions, state, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::location::{Location, Place};
 use glint_model::paths::into_text;
-use glint_model::store::{SavedSearch, ViewMode};
+use glint_model::store::{AppState, FolderViewPatch, SavedSearch, ViewMode};
 
 use crate::explorer::fake::{FakeDisk, file, file_at, folder, path_with_unit};
 use crate::testing::{self, bounds_of, role_of};
@@ -108,7 +108,7 @@ fn the_window_holds_the_views_and_the_marks_menu_opens_the_shortcuts(cx: &mut Te
     for icon_only in [
         "Back (Alt+Left)",
         "Forward (Alt+Right)",
-        "Up (Alt+Up)",
+        "Up (Alt+Up, Ctrl+Backspace)",
         "New tab",
         "Glint: settings and more",
     ] {
@@ -1329,6 +1329,151 @@ fn backspace_and_the_side_buttons_bring_back_the_search_a_folder_was_opened_from
     });
     settle(&mut visual);
     assert_eq!(shown(&mut visual).0, "C:\\Work");
+}
+
+/// The folder the active tab shows, what its pane draws, and the item the keyboard is on.
+fn place_shown(visual: &mut VisualTestContext) -> (String, Option<Shown>, Option<PathBuf>) {
+    visual.update(|_, cx| {
+        let explorer = explorer::explorer(cx).read(cx);
+        let focus = explorer.active_tab().and_then(|tab| tab.selection.focus());
+        let path = explorer.current_location().text().into_owned();
+        (path, shown_in(0, cx), focus.map(Path::to_path_buf))
+    })
+}
+
+#[gpui_kit::test]
+fn ctrl_backspace_in_the_files_goes_up_a_folder_a_press_until_this_pc(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| {
+        disk.folder("C:\\", vec![folder("C:\\", "Work")]);
+    });
+    // C:\Work opens as a grid and the folders around it as lists.
+    let mut saved = AppState::default();
+    for (path, view) in [
+        ("C:\\", ViewMode::List),
+        ("C:\\Work", ViewMode::Grid),
+        ("C:\\Work\\src", ViewMode::List),
+    ] {
+        let own = FolderViewPatch {
+            view: Some(view),
+            ..FolderViewPatch::default()
+        };
+        saved.set_folder_view(&Location::parse(path), Some(own), 1);
+    }
+    visual.update(|_, cx| {
+        Workspace::explorer(cx, |e, cx| {
+            e.set_memory(explorer::Memory::from_app_state(saved), cx);
+            e.navigate(
+                Location::from_path("C:\\Work\\src"),
+                explorer::NavOptions::default(),
+                cx,
+            );
+        });
+    });
+    settle(&mut visual);
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx));
+    });
+    // The keyboard is put in the files once: it goes along from one view to the next.
+    for (above, drawn, left) in [
+        ("C:\\Work", Shown::Grid, Some("C:\\Work\\src")),
+        ("C:\\", Shown::List, Some("C:\\Work")),
+        ("", Shown::ThisPc, None),
+        ("", Shown::ThisPc, None),
+    ] {
+        testing::press(&mut visual, "ctrl-backspace");
+        assert_eq!(
+            place_shown(&mut visual),
+            (above.into(), Some(drawn), left.map(PathBuf::from))
+        );
+    }
+}
+
+#[gpui_kit::test]
+fn ctrl_backspace_on_the_map_goes_up_to_the_map_of_the_folder_above(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    visual.update(|_, cx| {
+        Workspace::explorer(cx, |e, cx| {
+            e.navigate(
+                Location::from_path("C:\\Work\\src"),
+                explorer::NavOptions::default(),
+                cx,
+            );
+        });
+    });
+    settle(&mut visual);
+    visual.dispatch_action(actions::DiskUsage);
+    settle(&mut visual);
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx));
+    });
+    testing::press(&mut visual, "ctrl-backspace");
+    let (path, drawn, _) = place_shown(&mut visual);
+    assert_eq!((path.as_str(), drawn), ("C:\\Work", Some(Shown::DiskUsage)));
+}
+
+/// Ctrl+Backspace deletes a word wherever text is typed, and goes nowhere from there: not even with nothing left to
+/// delete.
+#[gpui_kit::test]
+fn ctrl_backspace_in_a_text_box_deletes_a_word_and_never_goes_up(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    let typed = |visual: &mut VisualTestContext, name: &str| -> Option<String> {
+        testing::element(visual, name).and_then(|field| field.value().map(str::to_string))
+    };
+    // The rename box, in the list and in the grid.
+    for view in [ViewMode::List, ViewMode::Grid] {
+        visual.update(|window, cx| {
+            Workspace::choose_view(view, cx);
+            window.render_frame(cx);
+            workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx));
+            Workspace::explorer(cx, |e, cx| e.begin_rename(Some(Path::new("C:\\Work\\notes.txt")), cx));
+        });
+        for _ in 0..2 {
+            settle(&mut visual);
+            visual.update(TestWindowExt::render_frame);
+        }
+        // "notes" is selected: typing replaces it.
+        visual.update(|window, cx| window.input("two words", cx));
+        for left in ["two .txt", ".txt", ".txt"] {
+            testing::press(&mut visual, "ctrl-backspace");
+            assert_eq!(typed(&mut visual, "New name").as_deref(), Some(left), "{view:?}");
+        }
+        assert_eq!(place_shown(&mut visual).0, "C:\\Work", "{view:?}");
+        testing::press(&mut visual, "escape");
+    }
+    // The address, and the search box.
+    visual.dispatch_action(actions::FocusAddress);
+    settle(&mut visual);
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.input("two words", cx);
+    });
+    for left in ["two ", "", ""] {
+        testing::press(&mut visual, "ctrl-backspace");
+        assert_eq!(typed(&mut visual, "Address").as_deref(), Some(left));
+    }
+    testing::press(&mut visual, "escape");
+    visual.dispatch_action(actions::SearchHere);
+    settle(&mut visual);
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.input("two words", cx);
+    });
+    for left in ["two ", "", ""] {
+        testing::press(&mut visual, "ctrl-backspace");
+        let filter = visual.update(|_, cx| {
+            explorer::explorer(cx)
+                .read(cx)
+                .active_tab()
+                .map(|tab| tab.filter.clone())
+        });
+        assert_eq!(filter.as_deref(), Some(left));
+    }
+    assert_eq!(place_shown(&mut visual).0, "C:\\Work");
 }
 
 #[gpui_kit::test]

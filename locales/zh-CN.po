@@ -3907,8 +3907,8 @@ msgid "No matching folders"
 msgstr "没有匹配的文件夹"
 
 #: crates/glint-views/src/components/address_bar/mod.rs
-msgid "Up (Alt+Up)"
-msgstr "向上（Alt+↑）"
+msgid "Up (Alt+Up, Ctrl+Backspace)"
+msgstr "向上（Alt+↑、Ctrl+Backspace）"
 
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs

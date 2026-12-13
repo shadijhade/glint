@@ -78,7 +78,7 @@ Glint's window is drawn in-process by Rust on [GPUI](https://www.gpui.rs/). Ther
 **Keys:**
 - Add a row to `actions::BINDINGS` (keys, context, action, English description) and the action to the `actions!` list.
 - Contexts: Workspace, FileList, AddressFind (the search box), QuickLook, Compare.
-- Never bind Ctrl+A/C/X/V/Z, Backspace or Delete outside FileList (a test enforces it).
+- Never bind Ctrl+A/C/X/V/Z, Backspace, Ctrl+Backspace or Delete outside FileList (a test enforces it).
 - Use `KeyBinding::load` for strings built at runtime; `KeyBinding::new` panics on bad text.
 
 **Tests:**

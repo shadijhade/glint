@@ -4262,8 +4262,8 @@ msgid "No matching folders"
 msgstr "لا مجلدات مطابقة"
 
 #: crates/glint-views/src/components/address_bar/mod.rs
-msgid "Up (Alt+Up)"
-msgstr "لأعلى (Alt+Up)"
+msgid "Up (Alt+Up, Ctrl+Backspace)"
+msgstr "لأعلى (Alt+Up، Ctrl+Backspace)"
 
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs

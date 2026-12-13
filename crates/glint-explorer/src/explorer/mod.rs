@@ -62,7 +62,7 @@
 //! | `rows.rs` | [`Rows`], `RowSpec` and `build_rows`: sorting, hidden items, filter, groups |
 //! | `memory.rs` | [`Memory`]: last folder, session, visits, folders' own views |
 //! | `model.rs` | the [`Explorer`] struct, getters, settings and rows plumbing |
-//! | `nav.rs` | navigate, reload, prefetch, drives |
+//! | `nav.rs` | navigate, up, reload, prefetch, drives |
 //! | `history.rs` | Back and Forward: [`Visit`]s (folders and searches, as they were left), walking them, Backspace |
 //! | `tabs.rs` | tabs and panes |
 //! | `select.rs` | selection |
@@ -162,6 +162,8 @@ mod sizes_tests;
 mod stale_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod up_tests;
 
 pub use actions_types::*;
 pub use archive_types::*;

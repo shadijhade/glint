@@ -35,7 +35,7 @@ Add-Check 'launch' 'the app starts on the folder it was given, with a named wind
 
 # ------------------------------------------------------------------------------------------------ keyboard in the list
 
-Add-Check 'keyboard-list' 'arrows, Home, End, type-ahead, Enter on a folder, Backspace and Alt+Up work in the list' {
+Add-Check 'keyboard-list' 'arrows, Home, End, type-ahead, Enter on a folder, Backspace, Alt+Up and Ctrl+Backspace work in the list' {
     Select-Row 'alpha.txt'
     Send-Key 'down'
     Assert-Eventually { Test-SelectedIs 'beta.txt' } 'Down moves the selection to beta.txt'
@@ -65,11 +65,18 @@ Add-Check 'keyboard-list' 'arrows, Home, End, type-ahead, Enter on a folder, Bac
     Assert-Eventually { (Get-TabTitle) -eq 'inbox' } 'inbox opens again'
     Send-Key 'alt+up'
     Assert-Eventually { (Get-TabTitle) -eq $script:ArenaLeaf } 'Alt+Up goes to the parent folder'
+    Assert-Eventually { Test-SelectedIs 'inbox' } 'with the folder left selected'
+
+    Send-Key 'enter'
+    Assert-Eventually { (Get-TabTitle) -eq 'inbox' } 'Enter opens the selected folder'
+    Send-Key 'ctrl+backspace'
+    Assert-Eventually { (Get-TabTitle) -eq $script:ArenaLeaf } 'Ctrl+Backspace goes to the parent folder'
+    Assert-Eventually { Test-SelectedIs 'inbox' } 'with the folder left selected'
 }
 
 # ------------------------------------------------------------------------------------------------ address bar
 
-Add-Check 'address-bar' 'a path typed into the address bar (Ctrl+L) opens that folder; Escape cancels; a crumb goes up' {
+Add-Check 'address-bar' 'a path typed into the address bar (Ctrl+L) opens that folder; Ctrl+Backspace deletes a word there; Escape cancels; a crumb goes up' {
     $inbox = Get-ArenaPath 'inbox'
     Open-Path $inbox
     Assert-Eventually { (Get-TabTitle) -eq 'inbox' } 'typing the path of inbox and pressing Enter opens it'
@@ -78,7 +85,10 @@ Add-Check 'address-bar' 'a path typed into the address bar (Ctrl+L) opens that f
 
     Send-Key 'ctrl+l'
     Assert-Eventually { Find-El -Type Edit -Name 'Address' } 'Ctrl+L opens the address box again'
-    Send-Text 'C:\this-folder-does-not-exist-e2e'
+    Send-Text 'C:\this folder does not exist'
+    Send-Key 'ctrl+backspace'
+    Assert-Eventually { (Get-ElText (Find-El -Type Edit -Name 'Address')) -eq 'C:\this folder does not ' } 'Ctrl+Backspace deletes the last word typed'
+    Assert-Equal (Get-TabTitle) 'inbox' 'and goes nowhere'
     Send-Key 'escape'
     Assert-Eventually { -not (Find-El -Type Edit -Name 'Address') } 'Escape closes the address box'
     Assert-Equal (Get-TabTitle) 'inbox' 'Escape left the folder as it was'
@@ -94,7 +104,7 @@ Add-Check 'address-bar' 'a path typed into the address bar (Ctrl+L) opens that f
     Select-Row 'inbox'
     Send-Key 'enter'
     Assert-Eventually { (Get-TabTitle) -eq 'inbox' } 'into inbox'
-    $up = Find-El -Type Button -Name 'Up (Alt+Up)'
+    $up = Find-El -Type Button -Name 'Up (Alt+Up, Ctrl+Backspace)'
     Invoke-Click $up
     Assert-Eventually { (Get-TabTitle) -eq $script:ArenaLeaf } 'the Up button goes to the parent'
 }

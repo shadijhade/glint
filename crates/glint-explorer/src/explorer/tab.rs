@@ -175,6 +175,15 @@ pub(super) enum Rereading {
     Changed(String),
 }
 
+/// A step Back, Forward or Up takes, until the folder it goes to opens. The same key pressed again before then (a
+/// held Backspace or Ctrl+Backspace) takes the next step from that folder, not from the one still shown.
+pub(super) enum Step {
+    /// Back (or Forward, if not `backwards`) to a place in the history, by its visit's number.
+    History { backwards: bool, visit: u64 },
+    /// Up, out of this folder into the one that holds it.
+    Up { from: Location },
+}
+
 /// What a tab keeps of its newest navigation.
 #[derive(Default)]
 pub(super) struct NavState {
@@ -185,16 +194,15 @@ pub(super) struct NavState {
     /// The folder was to be read again while a navigation was under way: it is, once that has landed, if
     /// the tab still shows it (see `Explorer::reload`).
     pub reload_waiting: bool,
-    /// The place in the history a walk is opening (Back if `true`, and the visit's number), until it lands: Back
-    /// pressed again meanwhile (a held Backspace) goes on from there.
-    pub walking: Option<(bool, u64)>,
+    /// The step the newest navigation takes, if it takes one, until it lands or fails.
+    pub step: Option<Step>,
 }
 
 impl NavState {
-    /// The tab goes somewhere else: what was still opening is overtaken, and the place a walk was opening with it.
-    /// Returns the number of the navigation that begins.
+    /// The tab goes somewhere else: what was still opening is overtaken, and the step it took with it. Returns the
+    /// number of the navigation that begins.
     pub(super) fn overtake(&mut self) -> u64 {
-        self.walking = None;
+        self.step = None;
         self.seq += 1;
         self.seq
     }

@@ -7,6 +7,7 @@
 //! dropped: it changes nothing, and its `Task` resolves `false`.
 
 use super::model::Explorer;
+use super::tab::Step;
 use super::types::{
     Engine, ExplorerEvent, FindRun, ListError, ListKind, Listed, LoadState, Loaded, NavOptions, NoAccess, Notice, TabId,
 };
@@ -208,7 +209,7 @@ fn closed_off(denied: Option<&ListError>, listing: Option<&Listed>) -> Option<No
 }
 
 /// What to select once the folder at `location` is open: what was asked for; on a refresh the selection kept; a new
-/// tab selects what it was opened with; going up selects where we came from.
+/// tab selects what it was opened with; going up selects the folder we came out of, the last one after several steps.
 fn wanted_selection(
     state: &super::tab::Tab,
     select: Option<&Vec<PathBuf>>,
@@ -219,11 +220,17 @@ fn wanted_selection(
         select.clone()
     } else if same || (!state.ready && !state.selection.is_empty()) {
         state.selection.to_vec()
-    } else if !state.location.is_this_pc() && state.location.parent().same(location) {
-        // The folder left is an item of its parent's listing, named by its path.
-        vec![state.location.to_path_buf()]
     } else {
-        Vec::new()
+        let left = match &state.nav.step {
+            Some(Step::Up { from }) => from,
+            _ => &state.location,
+        };
+        if !left.is_this_pc() && left.parent().same(location) {
+            // The folder left is an item of its parent's listing, named by its path.
+            vec![left.to_path_buf()]
+        } else {
+            Vec::new()
+        }
     }
 }
 
@@ -378,7 +385,7 @@ impl Explorer {
         }
         self.update_tab(id, |t| {
             t.loading = false;
-            t.nav.walking = None;
+            t.nav.step = None;
             if !t.ready {
                 // A stopped read is no failure, so a tab with no folder yet goes back to having none.
                 t.load = match failure.kind {
@@ -414,7 +421,11 @@ impl Explorer {
             options,
             ..
         } = *nav;
-        let state = self.tabs.get(&id).filter(|t| t.nav.seq == seq)?;
+        let Some(state) = self.tabs.get(&id).filter(|t| t.nav.seq == seq) else {
+            // Nobody will show it: a big one's entries are freed away from this thread.
+            super::model::let_go(listing.map(|l| l.entries), cx);
+            return None;
+        };
         // A place brought back from Back or Forward, as it was left.
         let restore = options.restore.as_deref();
 
@@ -519,7 +530,7 @@ impl Explorer {
             tab.listing = listing;
             tab.load = load;
             tab.loading = false;
-            tab.nav.walking = None;
+            tab.nav.step = None;
             tab.selection = selection;
             if !same {
                 tab.filter.clear();
@@ -643,20 +654,31 @@ impl Explorer {
         }
     }
 
-    /// Up (Alt+Up; Backspace with nothing to go back to): the parent folder. `false` on This PC. From a search's
-    /// results, up is the folder they were found in: the search is left for it, as Escape leaves it.
+    /// Up (Alt+Up, Ctrl+Backspace; Backspace with nothing to go back to): the parent folder. `false` on This PC. From
+    /// a search's results, up is the folder they were found in: the search is left for it, as Escape leaves it.
+    ///
+    /// Up again before the parent has opened (a held key, a slow share) goes on from the parent, so every press is one
+    /// folder up however long the folders on the way take to list.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub fn go_up(&mut self, cx: &mut Context<Self>) -> Task<bool> {
-        if self.active_tab().is_some_and(|tab| tab.find.is_some()) {
+        let id = self.active_tab_id();
+        let Some(tab) = self.tabs.get(&id) else {
+            return Task::ready(false);
+        };
+        if tab.find.is_some() {
             self.clear_find(cx);
             return Task::ready(true);
         }
-        let location = self.current_location();
-        if location.is_this_pc() {
+        let from = match &tab.nav.step {
+            Some(Step::Up { from }) => from.parent(),
+            _ => tab.location.clone(),
+        };
+        if from.is_this_pc() {
             return Task::ready(false);
         }
-        let parent = location.parent();
-        self.navigate_task(parent, NavOptions::default(), cx)
+        let opened = self.navigate_task(from.parent(), NavOptions::in_tab(id), cx);
+        self.update_tab(id, |t| t.nav.step = Some(Step::Up { from }));
+        opened
     }
 }
 

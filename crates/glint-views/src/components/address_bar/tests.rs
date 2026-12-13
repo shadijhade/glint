@@ -261,7 +261,7 @@ fn the_path_is_crumbs_each_a_named_button_and_the_buttons_are_named(cx: &mut Tes
     for control in [
         "Back (Alt+Left)",
         "Forward (Alt+Right)",
-        "Up (Alt+Up)",
+        "Up (Alt+Up, Ctrl+Backspace)",
         "Refresh (F5)",
         "Type a path (Ctrl+L)",
         "Copy folder path",

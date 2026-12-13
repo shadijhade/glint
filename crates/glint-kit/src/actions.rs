@@ -220,6 +220,8 @@ pub static BINDINGS: &[Binding] = &[
         BackOrUp,
         "Back (with nothing to go back to: up)"
     ),
+    // In a text box it deletes a word, so only the list and the grid take it.
+    bind!("ctrl-backspace", "FileList", Up, "Up"),
     bind!("f2", "FileList", Rename, "Rename (several selected: all at once)"),
     bind!(
         "ctrl-shift-r",
@@ -560,7 +562,9 @@ mod tests {
             ("menu", "Preview", "glint::ShowItemMenu"),
             ("ctrl-f", "Preview", "glint::FindInPreview"),
             ("ctrl-g", "Preview", "glint::GoToLine"),
+            ("ctrl-backspace", "FileList", "glint::Up"),
             // What was bound before stays.
+            ("backspace", "FileList", "glint::BackOrUp"),
             ("ctrl-p", "Workspace", "glint::CommandPalette"),
             ("ctrl-b", "Workspace", "glint::FlatView"),
             ("ctrl-shift-b", "Workspace", "glint::AddToBasket"),
@@ -587,6 +591,7 @@ mod tests {
             ("glint::GridSmaller", "ctrl--"),
             ("glint::ShowItemMenu", "shift-f10"),
             ("glint::CommandPalette", "ctrl-k"),
+            ("glint::Up", "alt-up"),
         ] {
             let found = BINDINGS.iter().find(|b| (b.action)().name() == action).map(|b| b.keys);
             assert_eq!(found, Some(first), "{action}");
@@ -595,11 +600,19 @@ mod tests {
 
     #[test]
     fn keys_with_text_editing_meaning_are_never_bound_outside_the_file_list() {
-        // Typing in an address bar or a rename box must keep its Ctrl+A/C/X/V/Z, Backspace and Delete.
-        for binding in BINDINGS {
-            if ["ctrl-a", "ctrl-c", "ctrl-x", "ctrl-v", "ctrl-z", "backspace", "delete"].contains(&binding.keys) {
-                assert_eq!(binding.context, "FileList", "{:?}", binding.keys);
-            }
+        // Typing in an address bar or a rename box must keep its Ctrl+A/C/X/V/Z, Backspace, Ctrl+Backspace and Delete.
+        let editing = [
+            "ctrl-a",
+            "ctrl-c",
+            "ctrl-x",
+            "ctrl-v",
+            "ctrl-z",
+            "backspace",
+            "ctrl-backspace",
+            "delete",
+        ];
+        for binding in BINDINGS.iter().filter(|b| editing.contains(&b.keys)) {
+            assert_eq!(binding.context, "FileList", "{:?}", binding.keys);
         }
     }
 }

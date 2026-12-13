@@ -24,7 +24,7 @@
 
 use super::model::Explorer;
 use super::nav::{Landed, failure_notice, match_selection, same_item};
-use super::tab::{ScrollMemo, Selection, Tab};
+use super::tab::{ScrollMemo, Selection, Step, Tab};
 use super::types::{ExplorerEvent, FindRun, NavOptions, Notice, TabId};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
@@ -406,11 +406,12 @@ impl Explorer {
                 Aim::At(at) => Some(at).filter(|at| *at < list.len())?,
                 Aim::Steps(steps) => {
                     // Pressed again while the last press's place still opens (a held Backspace): on from that place.
-                    let opening = tab
-                        .nav
-                        .walking
-                        .filter(|(way, _)| tab.loading && *way == backwards)
-                        .and_then(|(_, number)| list.iter().position(|v| v.id == number));
+                    let opening = match &tab.nav.step {
+                        Some(Step::History { backwards: way, visit }) if *way == backwards => {
+                            list.iter().position(|v| v.id == *visit)
+                        }
+                        _ => None,
+                    };
                     match (opening, backwards) {
                         (Some(from), true) => from.checked_sub(steps)?,
                         (Some(from), false) => Some(from + steps).filter(|at| *at < list.len())?,
@@ -448,7 +449,12 @@ impl Explorer {
                 ..Default::default()
             };
             let landing = self.navigate_landing(location.clone(), options, cx);
-            self.update_tab(id, |t| t.nav.walking = Some((backwards, number)));
+            self.update_tab(id, |t| {
+                t.nav.step = Some(Step::History {
+                    backwards,
+                    visit: number,
+                });
+            });
             landing
         };
         Some((number, location, landing))

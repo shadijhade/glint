@@ -555,7 +555,7 @@ impl Render for AddressBar {
             );
             self.history_button(forward, false, cx)
         });
-        let up = button("address-up", IconName::ArrowUp, t!("Up (Alt+Up)"))
+        let up = button("address-up", IconName::ArrowUp, t!("Up (Alt+Up, Ctrl+Backspace)"))
             .disabled(seen.location.is_this_pc())
             .on_click(cx.listener(|this, _, _, cx| this.go_up(cx)));
         // The spinner stands in for the arrow while the folder loads (a loading button would stop answering).

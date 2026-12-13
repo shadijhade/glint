@@ -546,6 +546,16 @@ mod tests {
     }
 
     #[test]
+    fn both_keys_of_up_share_a_row() {
+        let ups: Vec<_> = all_rows(None)
+            .into_iter()
+            .filter(|(_, row)| row.what == "Up")
+            .map(|(_, row)| row.keys)
+            .collect();
+        assert_eq!(ups, ["Alt+↑ / Ctrl+Backspace"]);
+    }
+
+    #[test]
     fn the_sheet_shows_f1_and_ctrl_slash_as_one_row() {
         let row = all_rows(None)
             .into_iter()

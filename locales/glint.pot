@@ -3902,7 +3902,7 @@ msgid "No matching folders"
 msgstr ""
 
 #: crates/glint-views/src/components/address_bar/mod.rs
-msgid "Up (Alt+Up)"
+msgid "Up (Alt+Up, Ctrl+Backspace)"
 msgstr ""
 
 #: crates/glint-views/src/components/address_bar/mod.rs

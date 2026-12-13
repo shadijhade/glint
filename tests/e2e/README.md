@@ -72,8 +72,8 @@ lines say which.
 | Check | What it proves |
 | :--- | :--- |
 | `launch` | The app starts on the folder passed on the command line: a window called Glint, the tab named after the folder, the address bar, command bar and sidebar named, and the list showing exactly what is on disk, folders first (an Arabic file name included) |
-| `keyboard-list` | Down/Up move the selection, Home/End jump, a typed letter jumps to a name (type-ahead), Enter opens a folder, Backspace goes back, Alt+Up goes to the parent |
-| `address-bar` | Ctrl+L opens the address box, a typed path plus Enter opens that folder, Escape cancels and leaves the folder as it was, a breadcrumb and the Up button go up |
+| `keyboard-list` | Down/Up move the selection, Home/End jump, a typed letter jumps to a name (type-ahead), Enter opens a folder, Backspace goes back, Alt+Up and Ctrl+Backspace go to the parent |
+| `address-bar` | Ctrl+L opens the address box, a typed path plus Enter opens that folder, Ctrl+Backspace deletes a word there and goes nowhere, Escape cancels and leaves the folder as it was, a breadcrumb and the Up button go up |
 | `context-menu` | A right-click on the empty list opens the *Folder menu* with its items; Escape closes it; **New folder** from it creates a folder, in the rename box, named as typed, on disk |
 | `rename-undo` | Right-click a row, **Rename** from the *Item menu* opens the real rename box, the new name reaches the disk; an Arabic name typed into the box (F2) arrives intact; two presses of Ctrl+Z put both names back |
 | `rename-cancel-focus` | After Escape closes the rename box, Ctrl+L still opens the address box |
