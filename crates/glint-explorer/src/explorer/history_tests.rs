@@ -505,3 +505,49 @@ fn back_pressed_again_while_the_last_place_still_opens_goes_on_from_it(cx: &mut 
     assert_eq!(r.path(cx), "C:\\a", "two presses, two places back");
     assert_eq!(r.history(cx), (vec![], strings(&["C:\\b", "C:\\c"])));
 }
+
+/// Bug: a folder clicked while Back was still opening a place left that place marked as the one Back goes on from, so
+/// Back pressed before either had opened skipped it.
+#[gpui_kit::test]
+fn back_after_a_click_that_overtook_it_starts_from_the_folder_shown(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, "C:\\a");
+    r.go(cx, "C:\\b");
+    r.go(cx, "C:\\c");
+    let gates = [r.disk.hold("C:\\b"), r.disk.hold("C:\\")];
+    let back = r.explorer.update(cx, Explorer::go_back);
+    let click = r.explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::parse("C:\\"), NavOptions::default(), cx)
+    });
+    let again = r.explorer.update(cx, Explorer::go_back);
+    drop(gates);
+    assert!(cx.foreground_executor().block_test(again));
+    for overtaken in [back, click] {
+        assert!(!cx.foreground_executor().block_test(overtaken));
+    }
+    cx.run_until_parked();
+    assert_eq!(r.path(cx), "C:\\b", "the place before the one shown");
+    assert_eq!(r.history(cx), (strings(&["C:\\a"]), strings(&["C:\\c"])));
+}
+
+/// Bug: a place in the folder shown is brought back at once, and a folder that was still opening then opened all the
+/// same and took the tab away from it.
+#[gpui_kit::test]
+fn results_brought_back_while_a_folder_opens_stay(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, "C:\\a");
+    r.find(cx, "notes");
+    // Up out of the results, and up again: the drive takes its time, and Forward is pressed meanwhile.
+    assert!(r.task(cx, Explorer::go_up));
+    let gate = r.disk.hold("C:\\");
+    let up = r.explorer.update(cx, Explorer::go_up);
+    assert!(r.forward(cx));
+    assert_eq!(r.search(cx).as_deref(), Some("notes"));
+    drop(gate);
+    assert!(!cx.foreground_executor().block_test(up), "overtaken by Forward");
+    cx.run_until_parked();
+    assert_eq!((r.path(cx), r.search(cx)), ("C:\\a".to_string(), Some("notes".into())));
+    r.read(cx, |e| assert!(!e.active_tab().expect("a tab").loading));
+}

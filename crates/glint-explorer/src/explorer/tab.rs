@@ -190,6 +190,16 @@ pub(super) struct NavState {
     pub walking: Option<(bool, u64)>,
 }
 
+impl NavState {
+    /// The tab goes somewhere else: what was still opening is overtaken, and the place a walk was opening with it.
+    /// Returns the number of the navigation that begins.
+    pub(super) fn overtake(&mut self) -> u64 {
+        self.walking = None;
+        self.seq += 1;
+        self.seq
+    }
+}
+
 /// One tab: a folder (or This PC, or search results) with its own history, selection and search.
 pub struct Tab {
     /// The tab's identity, never reused in one explorer.

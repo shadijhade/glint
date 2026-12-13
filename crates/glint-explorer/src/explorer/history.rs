@@ -474,11 +474,13 @@ impl Explorer {
             self.stop_find_job(id, running);
         }
         self.update_tab(id, |t| {
+            // This place shows at once: a folder that is still opening must not take the tab from it.
+            t.nav.overtake();
+            t.loading = false;
             t.find = run;
             t.filter = visit.filter.clone();
             t.selection = selection;
             t.renaming = None;
-            t.nav.walking = None;
             if visit.scroll.is_some() {
                 t.scroll = visit.scroll.clone();
             }

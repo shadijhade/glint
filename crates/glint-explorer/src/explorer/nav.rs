@@ -255,8 +255,7 @@ impl Explorer {
         let Some(tab) = self.tabs.get_mut(&id) else {
             return Task::ready(Landed::Superseded);
         };
-        tab.nav.seq += 1;
-        let seq = tab.nav.seq;
+        let seq = tab.nav.overtake();
         let started = Instant::now();
         if !options.quiet {
             tab.loading = true;
