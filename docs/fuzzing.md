@@ -1,6 +1,6 @@
 # Fuzzing the index's parsers
 
-The instant search service (`crates/glint-index`) runs as LocalSystem and reads bytes it did not write: file records straight from a volume, the change journal, a file's streams, and its own files as a crash or a full disk left them. Every function that parses such bytes has a fuzz target, which feeds it bytes a machine makes up and waits for a panic, a hang or memory without bound.
+The instant search service (`crates/glint-index`) runs as LocalSystem and reads bytes it did not write: file records straight from a volume, the change journal, a file's streams, and its own files as a crash or a full disk left them. Every function that parses such bytes has a fuzz target, which feeds it bytes a machine makes up and waits for a panic, a hang or memory without bound. The requests its clients send have a target too, and so has the text of a search.
 
 The targets are in `crates/glint-index/fuzz`, a crate of its own outside the workspace, because libFuzzer needs a nightly compiler. The workspace's build, tests, lock file and CI know nothing of it.
 
@@ -20,6 +20,7 @@ Each target is one line that hands its input to an entry in [`crates/glint-index
 | `snapshot` | a saved index | `snapshot::decode` (and `Growth::from_parts`, `Tree::from_parts`), then searches and changes on what loads |
 | `history_file` | a saved history | `history::decode` |
 | `query` | a search as a client sends it: the query, then exclude patterns | `glint_query::parse`, `NameMatcher::from_terms` and `near`, `Excludes::new`, and `Tree::search` over a small index |
+| `pipe_request` | a request as the pipe carries it: its length, then its JSON | `proto::read_request`, which only reads it: an update request is decoded, never applied |
 | `marks_file` | the marks kept beside a snapshot | `engine::read_marks`, `engine::read_tags` |
 | `far_streams` | a file's stream listing, or its streams as `BackupRead` gives them | `far::walk_listing`, `far::collect` |
 
@@ -36,7 +37,7 @@ rustup toolchain install nightly
 cargo install cargo-fuzz
 ```
 
-Write the seeds, which are records and files the crate's tests build (they go to `fuzz/corpus/<target>`, where a run looks first):
+Write the seeds, which are records, files, searches and requests the crate's tests build (they go to `fuzz/corpus/<target>`, where a run looks first):
 
 ```
 cargo test -p glint-index --lib fuzzing::tests::write_the_seeds -- --ignored
@@ -71,6 +72,6 @@ libFuzzer prints the panic and writes the input to `fuzz/artifacts/<target>/cras
 
 ## What has no target
 
-- The pipe's requests and answers (`proto.rs`): they come from the app, not from a volume or a file.
+- The pipe's answers (`proto.rs`): the service writes them, and the app reads them only from a pipe owned by SYSTEM or Administrators.
 - A service update's signature (`update.rs`): `minisign-verify` and `base64` parse it. Glint's own code only splits the trusted comment of a signature that already holds.
 - Code that reads the volume itself (`volume.rs`): what it reads goes through the parsers above, and the arithmetic on the extents they give is in `byte_extents`, which `mft_record` runs.
