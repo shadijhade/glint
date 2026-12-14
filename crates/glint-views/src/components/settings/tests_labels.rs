@@ -149,32 +149,6 @@ fn press(cx: &mut VisualTestContext, key: &str) {
     cx.run_until_parked();
 }
 
-fn found(cx: &mut VisualTestContext, id: &str) -> bool {
-    let id = SharedString::from(id.to_string());
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find(id).is_some()
-    })
-}
-
-fn disabled(cx: &mut VisualTestContext, id: &str) -> Option<bool> {
-    let id = SharedString::from(id.to_string());
-    cx.update(|window, cx| {
-        window.render_frame(cx);
-        window.try_find(id).map(|e| e.disabled() == Some(true))
-    })
-}
-
-/// Moves the keyboard focus to the page, which leaves whatever had it.
-fn leave(cx: &mut VisualTestContext, view: &Entity<SettingsView>) {
-    let focus = cx.update(|_, cx| view.read(cx).focus.clone());
-    cx.update(|window, cx| {
-        window.focus(&focus, cx);
-        window.render_frame(cx);
-    });
-    cx.run_until_parked();
-}
-
 #[gpui_kit::test]
 fn the_section_draws_a_row_a_label_in_order_each_with_its_name(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -251,7 +225,7 @@ fn a_refusal_shows_its_words_under_the_box_and_changes_nothing_and_escape_puts_t
 fn a_color_pressed_in_the_popup_recolors_that_label_alone(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _, _) = open_files(cx, None);
-    assert!(!found(&mut visual, "settings-label-colors-0"));
+    assert!(!testing::has_id(&mut visual, "settings-label-colors-0"));
     click(&mut visual, "settings-label-dot-0");
     for (k, color) in PALETTE.iter().enumerate() {
         let id = format!("settings-label-color-0-{k}");
@@ -270,7 +244,10 @@ fn a_color_pressed_in_the_popup_recolors_that_label_alone(cx: &mut TestAppContex
     let now = labels_now(&mut visual);
     assert_eq!(now[0].color, PALETTE[9]);
     assert_eq!(now[1..], default_labels()[1..], "no other label changed");
-    assert!(!found(&mut visual, "settings-label-colors-0"), "the popup closes");
+    assert!(
+        !testing::has_id(&mut visual, "settings-label-colors-0"),
+        "the popup closes"
+    );
 }
 
 #[gpui_kit::test]
@@ -316,10 +293,10 @@ fn add_a_label_adds_one_is_off_at_32_and_back_to_the_seven_colors_resets(cx: &mu
     });
     frame(&mut visual);
     assert_eq!(disabled(&mut visual, "settings-button-label-add"), Some(true));
-    assert!(found(&mut visual, "settings-label-full"));
+    assert!(testing::has_id(&mut visual, "settings-label-full"));
     click(&mut visual, "settings-button-label-defaults");
     assert_eq!(labels_now(&mut visual), default_labels());
-    assert!(!found(&mut visual, "settings-label-full"));
+    assert!(!testing::has_id(&mut visual, "settings-label-full"));
 }
 
 #[gpui_kit::test]

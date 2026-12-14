@@ -249,6 +249,32 @@ pub fn quiet_button(slot: &str, label: SharedString) -> Button {
     Button::new(id(&["settings-button", slot])).label(label).ghost().small()
 }
 
+/// A small icon without a border, named in its tooltip and for a screen reader.
+#[must_use]
+pub fn icon_button(slot: &str, sign: IconName, name: SharedString) -> Button {
+    Button::new(id(&["settings-button", slot]))
+        .ghost()
+        .small()
+        .icon(sign)
+        .tooltip(name.clone())
+        .accessibility_label(name)
+}
+
+/// Why what is typed in a box can't be kept, under it.
+#[must_use]
+pub fn refusal(slot: &[&str], words: SharedString, t: &theme::Tokens) -> AnyElement {
+    div()
+        .id(id(slot))
+        .role(Role::Alert)
+        .aria_label(words.clone())
+        .test_support()
+        .text_size(theme::size::XS)
+        .text_start()
+        .text_color(t.destructive)
+        .child(words)
+        .into_any_element()
+}
+
 /// A row of options of which one is chosen, drawn as one pill (`Segmented`). `name` is what the choice is
 /// called for a screen reader; each option is a radio button that says whether it is the chosen one.
 pub fn segmented<T: PartialEq + Clone + 'static>(

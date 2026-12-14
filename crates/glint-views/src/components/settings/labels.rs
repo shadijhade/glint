@@ -423,25 +423,15 @@ impl LabelRows {
                 .min_w(space(24.))
                 .gap(space(1.))
                 .child(Input::new(input).aria_label(t!("Name of the label")))
-                .children(self.error.clone().filter(|(at, _)| *at == i).map(|(_, words)| {
-                    div()
-                        .id(widgets::id(&["settings-label-error", &i.to_string()]))
-                        .role(Role::Alert)
-                        .aria_label(words.clone())
-                        .test_support()
-                        .text_size(theme::size::XS)
-                        .text_start()
-                        .text_color(t.destructive)
-                        .child(words)
-                }))
+                .children(
+                    self.error
+                        .clone()
+                        .filter(|(at, _)| *at == i)
+                        .map(|(_, words)| widgets::refusal(&["settings-label-error", &i.to_string()], words, t)),
+                )
         });
         let quiet = |what: &str, sign: IconName, name: SharedString| {
-            Button::new(widgets::id(&["settings-button", &format!("label-{what}-{i}")]))
-                .ghost()
-                .small()
-                .icon(sign)
-                .tooltip(name.clone())
-                .accessibility_label(name)
+            widgets::icon_button(&format!("label-{what}-{i}"), sign, name)
         };
         let mut line = row_start()
             .id(widgets::id(&["settings-labelrow", &i.to_string()]))

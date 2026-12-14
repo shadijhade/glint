@@ -416,6 +416,27 @@ pub fn settings(cx: &mut VisualTestContext) -> glint_model::store::Settings {
     cx.update(|_, cx| state::settings(cx).clone())
 }
 
+/// Whether the element `id` is off, if it is drawn.
+#[cfg(test)]
+pub(super) fn disabled(cx: &mut VisualTestContext, id: &str) -> Option<bool> {
+    let id = SharedString::from(id.to_string());
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find(id).map(|e| e.disabled() == Some(true))
+    })
+}
+
+/// Moves the keyboard focus to the page, which leaves whatever had it.
+#[cfg(test)]
+pub(super) fn leave(cx: &mut VisualTestContext, view: &Entity<SettingsView>) {
+    let focus = cx.update(|_, cx| view.read(cx).focus.clone());
+    cx.update(|window, cx| {
+        window.focus(&focus, cx);
+        window.render_frame(cx);
+    });
+    cx.run_until_parked();
+}
+
 /// The accessible label of the element `id`, if it is drawn.
 pub fn label_of(cx: &mut VisualTestContext, id: &str) -> Option<String> {
     let id = SharedString::from(id.to_string());

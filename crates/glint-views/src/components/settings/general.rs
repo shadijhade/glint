@@ -741,17 +741,11 @@ impl SettingsView {
                                 .on_click(cx.listener(|this, _, window, cx| this.set_custom_shortcut(window, cx))),
                         ),
                 )
-                .children(self.shortcut_error.clone().map(|error| {
-                    div()
-                        .id("settings-shortcut-error")
-                        .role(Role::Alert)
-                        .aria_label(error.clone())
-                        .test_support()
-                        .text_size(theme::size::XS)
-                        .text_start()
-                        .text_color(t.destructive)
-                        .child(error)
-                }))
+                .children(
+                    self.shortcut_error
+                        .clone()
+                        .map(|error| widgets::refusal(&["settings-shortcut-error"], error, t)),
+                )
                 .into_any_element(),
             Self::flag(
                 "keep-in-tray",
