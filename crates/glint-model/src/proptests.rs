@@ -5,6 +5,7 @@ use crate::chardiff;
 use crate::entries::{natural_compare, terms};
 use crate::find::{Bytes, Scan, Words};
 use crate::flashfill::{Example, synthesize_with_doubt};
+use crate::front_matter::{Property, Value, front_matter};
 use crate::json_tree::{parse_json, preview, tree_rows};
 use crate::keyboard::ascii_syntax;
 use crate::paths::*;
@@ -91,6 +92,15 @@ fn any_name() -> impl Strategy<Value = String> {
     any_text()
         .prop_map(|text| text.replace(['\\', '/'], ""))
         .prop_filter("a name isn't empty", |name| !name.is_empty())
+}
+
+/// What can stand before a document's text: YAML's signs, names and values, with their line ends.
+fn any_yaml() -> impl Strategy<Value = String> {
+    const PIECES: &[&str] = &[
+        "---", "\n", "\r\n", "a: ", "b:", ":", "- ", "-", "  ", "\t", "[", "]", "{", "}", ", ", "\"", "'", "''", "\\",
+        "\\u00e9", "\\x4", " # ", "#", "|", "|2-", ">", "é", "公司", "x", "1",
+    ];
+    prop::collection::vec(prop::sample::select(PIECES), 0..24).prop_map(|pieces| pieces.concat())
 }
 
 /// Text a catalog is made of: its directives, quoted strings and escapes, flags, notes, obsolete entries and
@@ -302,5 +312,40 @@ proptest! {
             // What parse kept is read by usable without panicking.
             let _ = usable(catalog);
         }
+    }
+
+    #[test]
+    fn any_start_of_a_document_is_told_from_its_text(yaml in any_yaml(), text in any_text()) {
+        let source = format!("---\n{yaml}\n---\n{text}");
+        if let Some(front) = front_matter(&source) {
+            prop_assert!(source.ends_with(front.text) && front.text.ends_with(&text), "{front:?}");
+        }
+    }
+
+    #[test]
+    fn written_properties_are_read_back(
+        texts in prop::collection::vec(any_text(), 0..4),
+        items in prop::collection::vec(any_text(), 0..4),
+    ) {
+        // In single quotes a text is written as it is, with a quote in it as two.
+        let one_line = |text: &String| text.replace(['\r', '\n'], "");
+        let write = |text: &String| format!("'{}'", text.replace('\'', "''"));
+        let (texts, items) = (Vec::from_iter(texts.iter().map(one_line)), Vec::from_iter(items.iter().map(one_line)));
+        let mut source = String::from("---\n");
+        let mut expected = Vec::new();
+        for (i, text) in texts.iter().enumerate() {
+            writeln!(source, "text {i}: {} # a comment", write(text))?;
+            expected.push(Property { name: format!("text {i}"), value: Value::Text(text.clone()) });
+        }
+        writeln!(source, "flat: [{}]", Vec::from_iter(items.iter().map(write)).join(", "))?;
+        expected.push(Property { name: "flat".to_owned(), value: Value::List(items.clone()) });
+        source.push_str("below:\n");
+        for item in &items {
+            writeln!(source, "- {}", write(item))?;
+        }
+        let below = if items.is_empty() { Value::Text(String::new()) } else { Value::List(items) };
+        expected.push(Property { name: "below".to_owned(), value: below });
+        source.push_str("---\n");
+        prop_assert_eq!(front_matter(&source).map(|front| front.properties), Some(expected), "{}", source);
     }
 }

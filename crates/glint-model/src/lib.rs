@@ -25,6 +25,7 @@ pub mod file_types;
 pub mod find;
 pub mod flashfill;
 pub mod format;
+pub mod front_matter;
 pub mod grid;
 pub mod groups;
 pub mod hex;

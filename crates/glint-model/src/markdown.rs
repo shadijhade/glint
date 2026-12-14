@@ -2,6 +2,7 @@
 //! may follow. The patterns are written by hand and use JavaScript's meaning of `\s`, `.` and `trim` where Rust's
 //! differ. No function returns an index. Everything takes and returns whole strings.
 
+use crate::front_matter::front_matter;
 use crate::text::trim;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -128,17 +129,19 @@ fn strip_block_marker(line: &str) -> String {
     BLOCK_MARKER.replace(line, "").into_owned()
 }
 
-/// A Markdown document's title: its first top heading (`# Title`, `Title` over `===`, or `<h1>`), else the first line
-/// of text that has a letter in it. Only the first 300 lines are read.
-pub fn markdown_title(text: &str) -> String {
+/// A Markdown document's title: its first top heading (`# Title`, `Title` over `===`, or `<h1>`), else the title among
+/// its properties ([`front_matter`]), else the first line of text that has a letter in it. Only the first 300 lines of
+/// the text are read.
+pub fn markdown_title(source: &str) -> String {
     // Patterns are compiled once, because every line shares them.
     static LETTER: LazyLock<Regex> = LazyLock::new(|| compile(r"\p{L}"));
     static ONLY_SEPARATORS: LazyLock<Regex> = LazyLock::new(|| compile(&format!("^[-=|:{JS_SPACE}]+$")));
 
     // At most 300 lines are read. A carriage return is only dropped when a line feed follows it, so a lone trailing
     // "\r" stays.
+    let front = front_matter(source);
     let mut lines: Vec<&str> = Vec::new();
-    let mut rest = text;
+    let mut rest = front.as_ref().map_or(source, |front| front.text);
     while lines.len() < 300 {
         if let Some((line, after)) = rest.split_once('\n') {
             lines.push(line.strip_suffix('\r').unwrap_or(line));
@@ -159,6 +162,10 @@ pub fn markdown_title(text: &str) -> String {
         if !title.is_empty() {
             return title;
         }
+    }
+
+    if let Some(title) = front.as_ref().and_then(|front| front.title()) {
+        return title.to_owned();
     }
 
     for line in &lines {
@@ -246,6 +253,19 @@ mod tests {
     #[test]
     fn markdown_title_drops_closing_hashes_and_link_targets() {
         assert_eq!(markdown_title("# [Docs](https://example.com) #\n"), "Docs");
+    }
+
+    #[test]
+    fn markdown_title_tells_the_properties_from_the_text() {
+        // A comment among them isn't a heading, and neither is the last of them, over its line of `---`.
+        let with = |text| {
+            markdown_title(&format!(
+                "---\n# shown in the list\ntitle: A *page*\ntags: [a]\n---\n{text}"
+            ))
+        };
+        assert_eq!(with("Text.\n\n# Heading\n"), "Heading");
+        assert_eq!(with("Text.\n"), "A *page*");
+        assert_eq!(markdown_title("---\ntags: [a]\n---\nText.\n"), "Text.");
     }
 
     #[test]
