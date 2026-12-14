@@ -13,7 +13,7 @@ mod find;
 mod menu;
 
 use super::choose::{Body, View, choose, effective_view, views};
-use super::details::{DetailsCard, Reading, has_details, rows};
+use super::details::{DetailsCard, DetailsLine, Reading, brief, has_details, rows};
 use super::look;
 use super::marks::MarksBlock;
 use super::more;
@@ -39,6 +39,10 @@ use gpui_kit::accesskit::Live;
 use gpui_kit::{Subscription, Task, canvas};
 use std::cell::Cell;
 use std::rc::Rc;
+
+/// The least width the marks keep beside the details, in spacing units: what their three buttons take at rest. It is
+/// less than the pane at its narrowest.
+const MARKS_LEAST: f32 = 56.;
 
 /// The height of the header's first line, as [`space`] counts.
 pub(super) const HEADER: f32 = 10.;
@@ -686,23 +690,72 @@ impl Render for EntryView {
                     )
                     .child(self.built.previewer.view()),
             )
-            // The marks and the details take at most half the frame, and scroll past it: the preview keeps the rest.
-            .child(
-                col()
-                    .id(format!("{prefix}-below"))
-                    .flex_none()
-                    .max_h(relative(0.5))
-                    .overflow_y_scroll()
-                    .children(self.marks.clone())
-                    .child(self.details(cx)),
-            )
+            .child(self.strip(prefix, &t, cx))
             .children(self.menu_layer())
     }
 }
 
 impl EntryView {
-    /// The card under the preview: type, size, date and place, and what a photo says of itself.
-    fn details(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    /// The strip under the preview: the marks at its start and the line of its details at its end, on one line where
+    /// both fit and else one under the other. The rows of the details open over them, so what was pressed to open
+    /// them stays where it is. The strip takes at most half the frame: the rows scroll in what the marks leave of
+    /// that, and the preview keeps the rest.
+    fn strip(&self, prefix: &'static str, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let open = state::settings(cx).strip.details_open;
+        let line = DetailsLine::new(
+            prefix,
+            brief(&self.entry),
+            open,
+            cx.listener(|this, _, _, cx| this.open_location(cx)),
+            // Open or folded, they stay so for every item, in the pane and in Quick Look.
+            cx.listener(move |_, _, _, cx| {
+                state::update(cx, |settings| settings.strip.details_open = !open);
+                cx.notify();
+            }),
+        );
+        // The marks take what the line leaves of the width, and never less than their buttons need.
+        let marks = self.marks.clone();
+        let marks = marks.map(|marks| div().flex_1().min_w(space(MARKS_LEAST)).child(marks));
+        let rows = open.then(|| {
+            div()
+                .id(format!("{prefix}-details-rows"))
+                .test_support()
+                .min_h_0()
+                .overflow_y_scroll()
+                .border_b_1()
+                .border_color(t.stroke)
+                .px(space(2.5))
+                .py(space(1.5))
+                .child(self.details(prefix, cx))
+        });
+        col()
+            .id(format!("{prefix}-below"))
+            .test_support()
+            .flex_none()
+            .max_h(relative(0.5))
+            // Marks taller than half the frame, as a comment being written in a low pane is, are scrolled to.
+            .overflow_y_scroll()
+            .border_t_1()
+            .border_color(t.stroke)
+            .bg(t.glass)
+            .children(rows)
+            .child(
+                row_start()
+                    .flex_none()
+                    .flex_wrap()
+                    // The line is in the strip's last row whatever is over it, and ends where that does.
+                    .items_end()
+                    .gap_x(space(3.))
+                    .gap_y(space(0.5))
+                    .px(space(2.5))
+                    .py(space(1.5))
+                    .children(marks)
+                    .child(line),
+            )
+    }
+
+    /// The rows of the details: what a photo says of itself, then type, size, date and place.
+    fn details(&self, prefix: &'static str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let reading = if !has_details(&self.entry) {
             Reading::Nothing
         } else if self.media_done {
@@ -711,7 +764,7 @@ impl EntryView {
             Reading::Pending
         };
         DetailsCard::new(
-            self.place.prefix(),
+            prefix,
             rows(&self.entry, self.media.as_ref()),
             reading,
             cx.listener(|this, _, _, cx| this.open_location(cx)),

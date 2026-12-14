@@ -1,8 +1,9 @@
-//! The details under a preview: type, size, date and place, and what a photo, video or song says of itself.
+//! The details under a preview: type, size, date and place, and what a photo, video or song says of itself. They
+//! fold to one line of what matters most.
 
 mod card;
 
-pub use card::{DetailsCard, Reading};
+pub use card::{DetailsCard, DetailsLine, Reading};
 
 use super::choose::readable;
 use super::sources::Media;
@@ -11,9 +12,9 @@ use glint_core::media::medium_of;
 use glint_model::english;
 use glint_model::entries::{FileEntry, is_archived, is_recycled};
 use glint_model::file_types::type_label;
-use glint_model::format::{format_full_date, format_size, plural};
+use glint_model::format::{format_date, format_full_date, format_size, plural};
 use glint_model::num::usize_from_u64;
-use glint_model::paths::{into_text, parent_path};
+use glint_model::paths::{base_name, into_text, parent_path};
 use gpui_kit::SharedString;
 
 /// Photos, videos and songs whose details can be read: on disk as files of their own, and here already, since reading an
@@ -99,6 +100,59 @@ pub fn rows(entry: &FileEntry, media: Option<&Media>) -> Vec<Row> {
     rows
 }
 
+/// The folder an item is in, or was in before it was deleted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    /// What the folder is to the item, in the interface's language: its row's label ("Location", "Deleted from").
+    pub label: SharedString,
+    /// The folder's own name: the last part of its path.
+    pub name: String,
+    pub path: String,
+    /// Whether it can be gone to. The folder a deleted item was in may be gone too.
+    pub link: bool,
+}
+
+/// What an item's details fold to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Brief {
+    /// What it is, how big and when it was changed (or deleted), set apart as the interface's language does: "PNG
+    /// image · 279 KB · Dec 13, 2026 3:32 PM".
+    pub line: String,
+    /// The folder it is in, when it is in one.
+    pub place: Option<Place>,
+}
+
+/// The line the details of `entry` fold to: its type, its size (not a folder's, except in the Recycle Bin) and its
+/// date as the list words it, then the folder it is in. What isn't known is left out. What a photo, video or song
+/// says of itself is not on it: the preview has a picture's size and a video's length on a bar of its own.
+pub fn brief(entry: &FileEntry) -> Brief {
+    let recycled = is_recycled(entry);
+    let mut facts = vec![type_label(entry)];
+    if !entry.dir || recycled {
+        facts.push(format_size(entry.size));
+    }
+    let date = format_date(entry.modified, None, i18n::language());
+    if !date.is_empty() {
+        facts.push(date);
+    }
+    let (key, path) = if recycled {
+        let origin = entry.origin.as_deref().map(into_text).unwrap_or_default();
+        (english!("Deleted from"), origin)
+    } else {
+        (english!("Location"), parent_path(&into_text(entry.path.clone())))
+    };
+    let place = (!path.is_empty()).then(|| Place {
+        label: i18n::translate(key),
+        name: base_name(&path).to_string(),
+        path,
+        link: !recycled,
+    });
+    Brief {
+        line: i18n::join(&facts, i18n::Separator::Dot),
+        place,
+    }
+}
+
 /// A place on OpenStreetMap.
 fn map_link([lat, lon]: [f64; 2]) -> String {
     format!("https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=16/{lat}/{lon}")
@@ -173,6 +227,87 @@ mod tests {
         assert_eq!(labels(&binned), ["Type", "Size", "Deleted", "Deleted from"]);
         assert_eq!(rows(&binned, None)[3].value, "C:\\Users\\a");
         assert_eq!(rows(&binned, None)[3].link, None, "that folder may be gone");
+    }
+
+    #[test]
+    fn the_line_says_type_size_and_date_briefly_and_names_the_folder() {
+        let _guard = crate::testing::lock();
+        let entry = file("C:\\Users\\a", "notes.txt", 1536, 1_700_000_000_000);
+        let said = brief(&entry);
+        let date = format_date(1_700_000_000_000, None, i18n::language());
+        assert!(date.contains("2023"), "{date}");
+        let facts = [type_label(&entry), "1.5 KB".to_string(), date];
+        assert_eq!(said.line, i18n::join(&facts, i18n::Separator::Dot));
+        assert!(!said.line.contains("bytes"), "the exact size is a row's: {}", said.line);
+        let place = said.place.expect("it is in a folder");
+        assert_eq!(
+            (
+                place.label.as_ref(),
+                place.name.as_str(),
+                place.path.as_str(),
+                place.link
+            ),
+            ("Location", "a", "C:\\Users\\a", true)
+        );
+    }
+
+    #[test]
+    fn the_line_leaves_out_what_is_not_known_and_what_a_folder_has_not() {
+        let _guard = crate::testing::lock();
+        // A folder has no size, and one whose date isn't known none of that.
+        let sub = folder("C:\\x", "sub");
+        assert_eq!(brief(&sub).line, type_label(&sub));
+        let undated = file("C:\\x", "a.txt", 1, 0);
+        assert_eq!(
+            brief(&undated).line,
+            i18n::join(&[type_label(&undated), "1 B".to_string()], i18n::Separator::Dot)
+        );
+        // A drive is in no folder.
+        let drive = FileEntry {
+            path: "C:\\".into(),
+            ..folder("", "C:")
+        };
+        assert_eq!(brief(&drive).place, None);
+        // A file at a drive's top is in the drive.
+        let top = brief(&file("C:\\", "a.txt", 1, 0)).place.expect("the drive");
+        assert_eq!((top.name.as_str(), top.path.as_str()), ("C:", "C:\\"));
+    }
+
+    #[test]
+    fn the_line_of_an_item_in_the_recycle_bin_says_where_it_was_and_does_not_lead_there() {
+        let _guard = crate::testing::lock();
+        let mut binned = folder("C:\\$Recycle.Bin\\S-1", "$RAB12");
+        binned.attrs |= attr::RECYCLED;
+        binned.size = 2048;
+        binned.origin = Some("C:\\Users\\a\\Documents".into());
+        let said = brief(&binned);
+        assert!(
+            said.line.contains("2.0 KB") || said.line.contains("2 KB"),
+            "a folder there has a size: {}",
+            said.line
+        );
+        let place = said.place.expect("where it was");
+        assert_eq!(
+            (place.label.as_ref(), place.name.as_str(), place.link),
+            ("Deleted from", "Documents", false),
+            "that folder may be gone"
+        );
+        // Its own record couldn't be read: nothing is known of where it was.
+        binned.origin = None;
+        assert_eq!(brief(&binned).place, None);
+    }
+
+    #[test]
+    fn the_line_is_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking, translate};
+        let _guard = crate::testing::lock();
+        let entry = file("C:\\Users\\a", "notes.txt", 1536, 0);
+        for language in [Language::ZhHans, Language::De, Language::Ar] {
+            let said = speaking(language, || brief(&entry));
+            let place = said.place.expect("it is in a folder");
+            assert_eq!(place.label, translate(language, "Location"), "{language:?}");
+            assert_eq!(place.name, "a", "a folder's name is its own in every language");
+        }
     }
 
     #[test]

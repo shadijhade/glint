@@ -2600,7 +2600,6 @@ msgstr "Label"
 
 #: crates/glint-model/src/columns.rs
 #: crates/glint-views/src/components/file_grid/header.rs
-#: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Tags"
@@ -7039,6 +7038,7 @@ msgstr "Öffnen in"
 
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "No label"
 msgstr "Kein Label"
 
@@ -7187,6 +7187,7 @@ msgstr ""
 "und andere Kodierungen)"
 
 #: crates/glint-views/src/components/palette/commands/files.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Label: {name}"
 msgstr "Label: {name}"
 
@@ -7982,6 +7983,18 @@ msgid "Switch to raw text view"
 msgstr "Zur Rohtextansicht wechseln"
 
 #: crates/glint-views/src/components/preview/details/card.rs
+msgid "Fold the details"
+msgstr "Details einklappen"
+
+#: crates/glint-views/src/components/preview/details/card.rs
+msgid "Show the details"
+msgstr "Details anzeigen"
+
+#: crates/glint-views/src/components/preview/details/card.rs
+msgid "Details"
+msgstr "Details"
+
+#: crates/glint-views/src/components/preview/details/card.rs
 msgid "Show it on OpenStreetMap"
 msgstr "Auf OpenStreetMap anzeigen"
 
@@ -7994,10 +8007,6 @@ msgstr "{name} kopieren"
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "Couldn't copy {name}"
 msgstr "{name} konnte nicht kopiert werden"
-
-#: crates/glint-views/src/components/preview/details/card.rs
-msgid "Details"
-msgstr "Details"
 
 #: crates/glint-views/src/components/preview/details.rs
 msgid "{size} ({bytes})"
@@ -8345,6 +8354,7 @@ msgid "Outline"
 msgstr "Gliederung"
 
 #: crates/glint-views/src/components/preview/marks/adding.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Add a tag"
 msgstr "Tag hinzufügen"
 
@@ -8354,13 +8364,28 @@ msgid "Suggested tags"
 msgstr "Vorgeschlagene Tags"
 
 #: crates/glint-views/src/components/preview/marks/comment.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Add a comment"
 msgstr "Kommentar hinzufügen"
 
 #: crates/glint-views/src/components/preview/marks/comment.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/dialogs/comment.rs
 msgid "Several comments"
 msgstr "Mehrere Kommentare"
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+msgid "Fold the labels"
+msgstr "Labels einklappen"
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+msgid "Show the labels"
+msgstr "Labels anzeigen"
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Tag"
+msgstr "Tag"
 
 #: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Remove tag {tag}"
@@ -10861,10 +10886,6 @@ msgstr "Überall umbenennen…"
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Take off every file…"
 msgstr "Von allen Dateien entfernen…"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Tag"
-msgstr "Tag"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Nothing has the tag “{tag}” where Glint can search"

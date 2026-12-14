@@ -297,7 +297,9 @@ fn a_right_click_in_a_text_box_of_the_preview_is_the_boxs_own(cx: &mut TestAppCo
     let _guard = testing::lock();
     let mut env = setup(cx);
     env.select("notes.txt");
-    let comment = env.element("Comment");
-    env.right_click_on(&comment);
+    env.click("preview-marks-add-tag");
+    let tag_box = env.element("Add a tag");
+    assert_eq!(tag_box.role(), Some(Role::EditableComboBox));
+    env.right_click_on(&tag_box);
     assert!(env.rows().is_empty(), "the item's menu stays closed");
 }

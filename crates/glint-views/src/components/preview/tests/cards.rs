@@ -145,7 +145,7 @@ fn a_card_scrolls_where_the_pane_is_too_low_for_it(cx: &mut TestAppContext) {
         (card.top() <= button.top() && button.bottom() <= card.bottom(), button)
     };
     assert!(open(&mut env).0, "all of it fits");
-    env.visual.simulate_resize(size(px(900.), px(330.)));
+    env.visual.simulate_resize(size(px(900.), px(230.)));
     let (inside, at_first) = open(&mut env);
     assert!(!inside, "{at_first:?}");
     env.visual.update(|window, cx| {

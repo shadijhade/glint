@@ -1,15 +1,20 @@
-//! The Marks block at the head of the preview pane's details and Quick Look's: the labels' dots, the tags as chips with a
-//! box to add one, the comment in a box that grows, and a line under them that says how they stand.
+//! The Marks block of the strip under a preview, in the pane and in Quick Look: one row with the items' label, their
+//! tags as chips and a button for each thing that can be added, and under it their comment on one line. A part opens
+//! where it is pressed: the label's dots (which stay out until they are folded away, for every item), the box that adds
+//! a tag, and the comment's box, which grows. The two boxes are out while they have the keyboard or hold something
+//! that isn't the items' yet. What there is to say about the marks is said in words at the end of the row, and about
+//! the comment where the comment is.
 //!
 //! Every change goes through [`set_marks`], so it is one Undo step with its notice. Where the marks are kept
 //! comes from a source the block takes (`init_home`; core's [`home_of`](glint_core::marks::home_of) on a blocking
 //! thread in the app), so the UI thread never asks a volume.
 //!
-//! While the marks are read, the block is as tall as it is for an item with none, so what is around it moves at most
+//! While the marks are read, the block is drawn as it is for an item with none, so what is around it moves at most
 //! once. A label and a tag can be put on the items from the start. A comment has to wait, as it takes the place of one
 //! that isn't known yet.
 //!
-//! Escape in one of its boxes puts back what was there, and leaves the box.
+//! Escape in one of its boxes puts back what was there and folds the box away, with the keyboard on the button that
+//! brings it out again.
 
 mod adding;
 mod comment;
@@ -124,6 +129,11 @@ impl Facts {
             .as_deref()
             .is_some_and(|label| label.eq_ignore_ascii_case(name))
     }
+
+    /// Whether there is nothing to draw of them: no label, no tag and no comment that the items share or differ in.
+    fn is_bare(&self) -> bool {
+        self.label.is_none() && self.tags.is_empty() && self.comment.is_none() && !self.mixed
+    }
 }
 
 /// What is known of the items' marks.
@@ -162,8 +172,12 @@ pub struct MarksBlock {
     home_of: HomeSource,
     add_tag: Entity<AddTag>,
     comment: Comment,
-    /// Where Escape leaves the keyboard: in the block, so it stays in the pane.
+    /// The block's own place for the keyboard, for when a button it was on goes.
     focus: FocusHandle,
+    /// The button that brings the tag box out, where Escape in the box leaves the keyboard.
+    tag_button: FocusHandle,
+    /// The button or the line that brings the comment's box out, where Escape in the box leaves the keyboard.
+    comment_button: FocusHandle,
     reading: Keep<Task<()>>,
     homing: Keep<Task<()>>,
     /// Takes "Saved" away again.
@@ -200,12 +214,16 @@ impl MarksBlock {
                     InputEvent::PressEnter { .. } => {}
                 },
             ),
-            // A label was renamed, or another color is a tag's.
+            // The tag box is out while it is in use, which it knows.
+            cx.observe(&add_tag, |_, _, cx| cx.notify()),
+            // A label was renamed, another color is a tag's, or the dots were brought out or folded away elsewhere.
             cx.observe_global_in::<state::UiState>(window, |this, window, cx| {
                 if matches!(this.known, Known::Shared(_))
                     && let Some(facts) = this.shared(cx)
                 {
                     this.know(Known::Shared(facts), window, cx);
+                } else {
+                    cx.notify();
                 }
             }),
         ];
@@ -222,6 +240,8 @@ impl MarksBlock {
             add_tag,
             comment,
             focus: cx.focus_handle(),
+            tag_button: cx.focus_handle().tab_stop(true),
+            comment_button: cx.focus_handle().tab_stop(true),
             reading: Keep::default(),
             homing: Keep::default(),
             fading: Keep::default(),
@@ -511,15 +531,22 @@ impl MarksBlock {
         }
     }
 
-    /// Escape: the comment goes back to what was there (or the tag box is emptied), and the keyboard stays in the
-    /// block.
+    /// Brings the comment's box out: it is drawn while it has the keyboard.
+    fn write_comment(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.comment.input().update(cx, |input, cx| input.focus(window, cx));
+        cx.notify();
+    }
+
+    /// Escape: the comment goes back to what was there (or the tag box is emptied), and the keyboard goes to what
+    /// brings the box out again, which folds the box away.
     fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.comment.has_keyboard(window, cx) {
             self.comment.put_back(window, cx);
+            window.focus(&self.comment_button, cx);
         } else {
             self.add_tag.update(cx, |add_tag, cx| add_tag.clear(window, cx));
+            window.focus(&self.tag_button, cx);
         }
-        window.focus(&self.focus, cx);
         cx.notify();
     }
 }

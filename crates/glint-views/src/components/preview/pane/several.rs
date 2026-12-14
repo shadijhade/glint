@@ -169,7 +169,20 @@ impl PreviewPane {
                     .child(self.deck(many, t, window, cx))
                     .child(totals(many, t))
                     .child(self.buttons(many, cx))
-                    .children(self.marks.as_ref().map(|marks| div().w_full().child(marks.clone()))),
+                    // The marks of all of them, on a card of their own under the buttons.
+                    .children(self.marks.as_ref().map(|marks| {
+                        div()
+                            .id("preview-many-marks")
+                            .w_full()
+                            .rounded(theme::size::RADIUS_LG)
+                            .border_1()
+                            .border_color(t.stroke)
+                            .bg(t.glass)
+                            .px(space(2.5))
+                            .py(space(1.5))
+                            .text_start()
+                            .child(marks.clone())
+                    })),
             )
             .children(self.menu.as_ref().map(OpenMenu::layer))
             .into_any_element()

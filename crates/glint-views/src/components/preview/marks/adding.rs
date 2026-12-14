@@ -1,4 +1,5 @@
-//! The box that adds a tag. While one is typed, a list beside it suggests those in use.
+//! The box that adds a tag. It is out while it is in use: it has the keyboard, or holds a tag that wasn't added. While
+//! one is typed, a list beside it suggests those in use.
 
 use super::marks_id;
 use crate::components::preview::cover::Cover;
@@ -135,6 +136,17 @@ impl AddTag {
     /// Whether there is something in the box for Enter to add.
     pub(super) fn has_text(&self, cx: &App) -> bool {
         !self.input.read(cx).value().trim().is_empty()
+    }
+
+    /// Whether the box is drawn: it is in use.
+    pub(super) fn is_out(&self, window: &Window, cx: &App) -> bool {
+        self.has_keyboard(window, cx) || self.has_text(cx)
+    }
+
+    /// Brings the box out: it is drawn while it has the keyboard.
+    pub(super) fn take_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.input.update(cx, |input, cx| input.focus(window, cx));
+        cx.notify();
     }
 
     /// Empties the box and closes its list.

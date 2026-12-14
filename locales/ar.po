@@ -2685,7 +2685,6 @@ msgstr "التصنيف"
 
 #: crates/glint-model/src/columns.rs
 #: crates/glint-views/src/components/file_grid/header.rs
-#: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Tags"
@@ -7333,6 +7332,7 @@ msgstr "فتح في"
 
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "No label"
 msgstr "بلا تصنيف"
 
@@ -7481,6 +7481,7 @@ msgstr ""
 "والسيريلية وغيرها)"
 
 #: crates/glint-views/src/components/palette/commands/files.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Label: {name}"
 msgstr "التصنيف: {name}"
 
@@ -8297,6 +8298,18 @@ msgid "Switch to raw text view"
 msgstr "التبديل إلى عرض النص الخام"
 
 #: crates/glint-views/src/components/preview/details/card.rs
+msgid "Fold the details"
+msgstr "طي التفاصيل"
+
+#: crates/glint-views/src/components/preview/details/card.rs
+msgid "Show the details"
+msgstr "إظهار التفاصيل"
+
+#: crates/glint-views/src/components/preview/details/card.rs
+msgid "Details"
+msgstr "التفاصيل"
+
+#: crates/glint-views/src/components/preview/details/card.rs
 msgid "Show it on OpenStreetMap"
 msgstr "إظهاره على OpenStreetMap"
 
@@ -8309,10 +8322,6 @@ msgstr "نسخ {name}"
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "Couldn't copy {name}"
 msgstr "تعذر نسخ {name}"
-
-#: crates/glint-views/src/components/preview/details/card.rs
-msgid "Details"
-msgstr "التفاصيل"
 
 #: crates/glint-views/src/components/preview/details.rs
 msgid "{size} ({bytes})"
@@ -8660,6 +8669,7 @@ msgid "Outline"
 msgstr "المخطط التفصيلي"
 
 #: crates/glint-views/src/components/preview/marks/adding.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Add a tag"
 msgstr "إضافة وسم"
 
@@ -8669,13 +8679,28 @@ msgid "Suggested tags"
 msgstr "وسوم مقترحة"
 
 #: crates/glint-views/src/components/preview/marks/comment.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Add a comment"
 msgstr "إضافة تعليق"
 
 #: crates/glint-views/src/components/preview/marks/comment.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/dialogs/comment.rs
 msgid "Several comments"
 msgstr "عدة تعليقات"
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+msgid "Fold the labels"
+msgstr "طي التصنيفات"
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+msgid "Show the labels"
+msgstr "إظهار التصنيفات"
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Tag"
+msgstr "وسم"
 
 #: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Remove tag {tag}"
@@ -11511,10 +11536,6 @@ msgstr "إعادة تسمية في كل مكان…"
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Take off every file…"
 msgstr "إزالة من كل الملفات…"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Tag"
-msgstr "وسم"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Nothing has the tag “{tag}” where Glint can search"

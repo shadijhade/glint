@@ -2404,7 +2404,6 @@ msgstr ""
 
 #: crates/glint-model/src/columns.rs
 #: crates/glint-views/src/components/file_grid/header.rs
-#: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Tags"
@@ -6642,6 +6641,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "No label"
 msgstr ""
 
@@ -6788,6 +6788,7 @@ msgid ""
 msgstr ""
 
 #: crates/glint-views/src/components/palette/commands/files.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Label: {name}"
 msgstr ""
 
@@ -7547,6 +7548,18 @@ msgid "Switch to raw text view"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/details/card.rs
+msgid "Fold the details"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/details/card.rs
+msgid "Show the details"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/details/card.rs
+msgid "Details"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/details/card.rs
 msgid "Show it on OpenStreetMap"
 msgstr ""
 
@@ -7558,10 +7571,6 @@ msgstr ""
 #: crates/glint-views/src/components/preview/details/card.rs
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "Couldn't copy {name}"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/details/card.rs
-msgid "Details"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/details.rs
@@ -7910,6 +7919,7 @@ msgid "Outline"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/marks/adding.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Add a tag"
 msgstr ""
 
@@ -7919,12 +7929,27 @@ msgid "Suggested tags"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/marks/comment.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Add a comment"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/marks/comment.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/dialogs/comment.rs
 msgid "Several comments"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+msgid "Fold the labels"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+msgid "Show the labels"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Tag"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/marks/draw.rs
@@ -10294,10 +10319,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Take off every file…"
-msgstr ""
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Tag"
 msgstr ""
 
 #: crates/glint-views/src/components/sidebar/interact.rs

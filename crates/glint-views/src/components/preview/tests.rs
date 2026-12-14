@@ -401,6 +401,20 @@ impl Env {
         testing::has(&mut self.visual, label)
     }
 
+    /// Opens the rows of the details under every preview, as a press on their line does.
+    pub(super) fn open_details(&mut self) {
+        self.visual.update(|_, cx| {
+            crate::state::update(cx, |settings| settings.strip.details_open = true);
+        });
+        self.visual.run_until_parked();
+    }
+
+    /// Whether the rows of the details are open, as the settings keep it.
+    pub(super) fn details_open(&mut self) -> bool {
+        self.visual
+            .update(|_, cx| crate::state::settings(cx).strip.details_open)
+    }
+
     pub(super) fn has_id(&mut self, id: &'static str) -> bool {
         testing::has_id(&mut self.visual, id)
     }
@@ -678,6 +692,7 @@ fn every_icon_the_preview_draws_is_embedded() {
         IconName::ChevronLeft,
         IconName::ChevronRight,
         IconName::ChevronUp,
+        IconName::Circle,
         IconName::ClipboardCopy,
         IconName::ClipboardType,
         IconName::Clock,
@@ -694,6 +709,7 @@ fn every_icon_the_preview_draws_is_embedded() {
         IconName::FileDown,
         IconName::FileLock,
         IconName::FingerprintPattern,
+        IconName::Folder,
         IconName::FolderLock,
         IconName::FolderOpen,
         IconName::FolderSearch,
@@ -714,6 +730,7 @@ fn every_icon_the_preview_draws_is_embedded() {
         IconName::LoaderCircle,
         IconName::LockOpen,
         IconName::Maximize2,
+        IconName::MessageSquare,
         IconName::MessageSquareWarning,
         IconName::Minimize2,
         IconName::MoveHorizontal,
@@ -722,6 +739,7 @@ fn every_icon_the_preview_draws_is_embedded() {
         IconName::PenLine,
         IconName::Pipette,
         IconName::Play,
+        IconName::Plus,
         IconName::RotateCcw,
         IconName::RotateCw,
         IconName::RotateCwSquare,

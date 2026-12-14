@@ -31,9 +31,14 @@ fn one_file_is_shown_once_the_selection_has_rested(cx: &mut TestAppContext) {
     assert!(matches!(env.shown(), Shown::One(ref entry) if entry.name == "notes.txt"));
     assert_eq!(env.body(), Some(Body::Text));
     assert_eq!(env.header().as_deref(), Some("notes.txt"));
-    // The details under it: type, size, date, place.
+    // The details under it, on a line: type, size, date, place.
     assert!(env.has(&format!("Location: {}", env.folder)));
-    assert!(env.has("Size: 200 B (200 bytes)"));
+    let line = testing::by_id(&mut env.visual, "preview-details-brief");
+    assert!(
+        line.label().is_some_and(|said| said.contains("200 B")),
+        "{:?}",
+        line.label()
+    );
     // The start of the file is text, so the text previewer is up behind the probe.
     let probe = env.body_as::<TextProbe>().expect("text goes through the probe");
     probe.read_with(&env.visual, |probe, _| {
@@ -518,6 +523,7 @@ impl Env {
 fn the_old_preview_stays_until_the_next_one_has_its_details(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
+    env.open_details();
     env.select("notes.txt");
     assert_eq!(env.shown_name().as_deref(), Some("notes.txt"));
     *env.fake.media.borrow_mut() = Some(Media {

@@ -183,6 +183,7 @@ fn nothing_is_read_of_an_item_that_is_not_here_to_be_read(cx: &mut TestAppContex
 fn a_photos_details_and_place_show_under_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
+    env.open_details();
     *env.fake.media.borrow_mut() = Some(Media {
         rows: vec![("Camera", "Canon EOS".into()), ("Place", "London".into())],
         place: Some([51.5, -0.12]),
@@ -197,6 +198,7 @@ fn a_photos_details_are_translated_and_its_place_still_opens_the_map(cx: &mut Te
     use glint_model::i18n::{Language, speaking, translate};
     let _guard = testing::lock();
     let mut env = setup(cx);
+    env.open_details();
     *env.fake.media.borrow_mut() = Some(Media {
         rows: vec![
             ("Camera", "Canon EOS".into()),
@@ -240,6 +242,7 @@ pub(super) fn at(env: &Env) -> (String, Vec<String>) {
 fn the_location_goes_to_the_items_folder_with_it_selected(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
+    env.open_details();
     let (home, notes) = (env.folder.clone(), env.path("notes.txt"));
     // A listing of items from elsewhere, as a search's is.
     for look in [false, true] {
@@ -262,11 +265,203 @@ fn the_location_goes_to_the_items_folder_with_it_selected(cx: &mut TestAppContex
     }
 }
 
+/// Folded to their line, the details still name the folder, and the name still leads there.
+#[gpui_kit::test]
+fn the_folder_on_the_details_line_goes_to_the_items_folder_with_it_selected(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let (home, notes) = (env.folder.clone(), env.path("notes.txt"));
+    for look in [false, true] {
+        env.folder.clone_from(&home);
+        env.open_folder("found", |_| vec![file(&home, "notes.txt", 200, 1_700_000_000_000)]);
+        env.explorer
+            .update(&mut env.visual, |e, cx| e.select_only(Some(Path::new(&notes)), cx));
+        env.settle();
+        assert!(!env.details_open() && !env.has("Copy Location"), "only the line");
+        let location = format!("Location: {home}");
+        assert_eq!(testing::role_of(&mut env.visual, &location), Some(Role::Link));
+        if look {
+            env.look();
+            env.click("quick-look-details-folder");
+        } else {
+            env.click("preview-details-folder");
+        }
+        env.visual.run_until_parked();
+        assert_eq!(at(&env), (home.clone(), vec![notes.clone()]));
+        assert!(!env.dialog_open(), "Quick Look would be over the folder");
+    }
+}
+
+#[gpui_kit::test]
+fn the_details_are_a_line_that_opens_their_rows_and_they_stay_as_they_were_left(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select("notes.txt");
+    // At rest: what the file is, how big and from when, and no row.
+    let line = testing::by_id(&mut env.visual, "preview-details-brief");
+    let said = line.label().map(str::to_string).expect("the line says it");
+    assert!(said.contains("200 B") && !said.contains("bytes"), "{said}");
+    assert!(!env.has_id("preview-details") && !env.has("Copy Type"));
+    let toggle = |env: &mut Env| testing::by_id(&mut env.visual, "preview-details-toggle");
+    assert_eq!(
+        (
+            toggle(&mut env).role(),
+            toggle(&mut env).label(),
+            toggle(&mut env).expanded()
+        ),
+        (Some(Role::Button), Some("Details"), Some(false))
+    );
+    let at = toggle(&mut env).bounds();
+    env.click("preview-details-toggle");
+    assert!(env.details_open(), "kept with the settings");
+    assert_eq!(toggle(&mut env).expanded(), Some(true));
+    assert!(env.has("Size: 200 B (200 bytes)") && env.has("Copy Type"));
+    // The rows open over the strip, so the button is still under the pointer that pressed it.
+    assert_eq!(toggle(&mut env).bounds(), at);
+    let rows = testing::bounds_of(&mut env.visual, "preview-details");
+    assert!(rows.bottom() <= at.top(), "the rows are over it: {rows:?} {at:?}");
+    // They say all of it, and the line says none of it twice.
+    assert!(!env.has_id("preview-details-brief") && !env.has_id("preview-details-folder"));
+    // The next file has them open, and so has Quick Look.
+    env.select("readme.md");
+    assert!(env.has("Copy Type"));
+    env.look();
+    assert!(env.has_id("quick-look-details"));
+    // Folded there, they are folded in the pane too.
+    let at = testing::bounds_of(&mut env.visual, "quick-look-details-toggle");
+    env.click("quick-look-details-toggle");
+    assert!(!env.details_open());
+    assert!(!env.has_id("quick-look-details") && !env.has_id("preview-details"));
+    assert_eq!(testing::bounds_of(&mut env.visual, "quick-look-details-toggle"), at);
+    // The words of the line open them as the button does.
+    env.click("quick-look-details-brief");
+    assert!(env.details_open() && env.has_id("quick-look-details"));
+}
+
+/// The strip was a column of dots, two boxes and a table, some 280 px of every preview.
+#[gpui_kit::test]
+fn at_rest_the_strip_under_a_preview_is_a_row_or_two(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select("notes.txt");
+    let row = testing::bounds_of(&mut env.visual, "preview-details-toggle")
+        .size
+        .height;
+    // In the pane the marks and the line may not fit beside each other.
+    let pane = testing::bounds_of(&mut env.visual, "preview-below").size.height;
+    assert!(pane <= row * 2. + px(16.), "{pane:?}");
+    env.look();
+    let look = testing::bounds_of(&mut env.visual, "quick-look-below");
+    assert!(look.size.height <= row + px(14.), "one row: {look:?}");
+    // The line ends where the strip does, with the marks at the strip's start.
+    let (marks, line) = (
+        testing::bounds_of(&mut env.visual, "quick-look-marks-block"),
+        testing::bounds_of(&mut env.visual, "quick-look-details-line"),
+    );
+    assert!(
+        marks.right() <= line.left() && line.right() > look.right() - px(16.),
+        "{marks:?} {line:?}"
+    );
+}
+
+/// A photo says a good deal of itself. Its rows are scrolled where they are taller than the room, and the marks and
+/// the button that folds the rows stay in sight under them.
+#[gpui_kit::test]
+fn in_a_low_pane_the_open_rows_scroll_over_the_marks_which_stay_in_sight(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_details();
+    let said = [
+        "Taken",
+        "Camera",
+        "Lens",
+        "Exposure",
+        "Dimensions",
+        "Title",
+        "Artist",
+        "Album",
+    ];
+    *env.fake.media.borrow_mut() = Some(Media {
+        rows: said.iter().map(|label| (*label, "Canon EOS".into())).collect(),
+        place: None,
+    });
+    env.select("photo.bmp");
+    env.until("the details arrive", |env| env.has("Camera: Canon EOS"));
+    env.visual.simulate_resize(size(px(900.), px(420.)));
+    let frame = testing::bounds_of(&mut env.visual, "preview-entry");
+    let strip = testing::bounds_of(&mut env.visual, "preview-below");
+    assert!(
+        strip.size.height <= frame.size.height / 2. + px(1.),
+        "{strip:?} in {frame:?}"
+    );
+    let (rows, table) = (
+        testing::bounds_of(&mut env.visual, "preview-details-rows"),
+        testing::bounds_of(&mut env.visual, "preview-details"),
+    );
+    assert!(
+        table.size.height > rows.size.height + px(20.),
+        "the rows don't fit: {table:?} in {rows:?}"
+    );
+    let in_sight = |env: &mut Env, id: &'static str| {
+        let part = testing::bounds_of(&mut env.visual, id);
+        strip.top() <= part.top() && part.bottom() <= strip.bottom() && rows.bottom() <= part.top()
+    };
+    assert!(in_sight(&mut env, "preview-details-toggle") && in_sight(&mut env, "preview-marks-block"));
+    // The last row is scrolled to.
+    let last = |env: &mut Env| env.element(&format!("Location: {}", env.folder.clone())).bounds();
+    assert!(last(&mut env).bottom() > rows.bottom(), "{:?}", last(&mut env));
+    env.visual.update(|window, cx| {
+        window.scroll(
+            "preview-details-rows",
+            ScrollDelta::Pixels(point(px(0.), px(-600.))),
+            cx,
+        );
+    });
+    assert!(
+        last(&mut env).bottom() <= rows.bottom() + px(0.5),
+        "{:?} in {rows:?}",
+        last(&mut env)
+    );
+    assert!(
+        in_sight(&mut env, "preview-details-toggle"),
+        "which moves nothing under the rows"
+    );
+}
+
+#[gpui_kit::test]
+fn the_details_line_is_reached_and_pressed_with_the_keyboard(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select("notes.txt");
+    let on = |env: &mut Env, id: &'static str| testing::by_id(&mut env.visual, id).focused() == Some(true);
+    let reached = |env: &mut Env, id: &'static str| {
+        (0..200).any(|_| {
+            env.press("tab");
+            on(env, id)
+        })
+    };
+    // In a window just opened nothing has the keyboard, and a key goes nowhere.
+    env.visual.update(|window, cx| {
+        if window.focused(cx).is_none() {
+            window.focus_next(cx);
+        }
+    });
+    assert!(reached(&mut env, "preview-details-folder"), "Tab gets to the folder");
+    assert!(reached(&mut env, "preview-details-toggle"), "and then to the button");
+    env.press("enter");
+    assert!(env.details_open());
+    assert!(on(&mut env, "preview-details-toggle"), "the keyboard stays on it");
+    env.press("space");
+    assert!(!env.details_open());
+}
+
 #[gpui_kit::test]
 fn each_detail_is_copied_by_a_button_of_its_own(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
     env.select("notes.txt");
+    assert!(!env.has("Copy Type"), "the rows are folded to their line");
+    env.open_details();
     assert!(env.has("Copy Type") && env.has("Copy Location"));
     env.click(("preview-detail-copy", 1usize));
     assert_eq!(

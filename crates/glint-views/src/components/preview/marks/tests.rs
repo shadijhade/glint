@@ -264,6 +264,34 @@ impl Env {
         self.element("Marks").bounds().size.height
     }
 
+    /// Where the part of the block with this id is drawn.
+    fn part(&mut self, id: &'static str) -> Bounds<Pixels> {
+        testing::by_id(&mut self.visual, id).bounds()
+    }
+
+    fn dots_out(&mut self) -> bool {
+        self.visual.update(|_, cx| state::settings(cx).strip.labels_open)
+    }
+
+    /// Brings the label dots out, as a press on the label does, unless they are.
+    fn show_dots(&mut self) {
+        if !self.dots_out() {
+            self.click("t-marks-label-chip");
+        }
+    }
+
+    fn comment_has_keyboard(&mut self) -> bool {
+        let block = self.block.clone();
+        self.visual
+            .update(|window, cx| block.read(cx).comment.has_keyboard(window, cx))
+    }
+
+    fn tag_box_has_keyboard(&mut self) -> bool {
+        let block = self.block.clone();
+        self.visual
+            .update(|window, cx| block.read(cx).add_tag.read(cx).has_keyboard(window, cx))
+    }
+
     fn known(&mut self) -> bool {
         self.block
             .read_with(&self.visual, |b, _| matches!(b.known, Known::Shared(_)))
@@ -333,25 +361,44 @@ fn a_marked_item_shows_its_label_its_chips_and_its_comment(cx: &mut TestAppConte
     assert_eq!(label.as_deref(), Some("Red"), "the Red dot is on");
     assert_eq!(tags, ["bond", "netplan"]);
     assert!(!mixed);
-    assert!(env.has("Red") && env.has("Green"), "one dot a label, named by it");
+    assert!(env.has("Label: Red"), "the label is a chip, named by it");
+    assert!(!env.has("Red") && !env.has("Green"), "its dots are folded away");
     assert!(env.has("Remove tag bond") && env.has("Remove tag netplan"), "two chips");
     assert_eq!(env.comment(), "LACP, mode 4");
-    assert!(env.has("Add a tag") && env.has("Comment"));
+    assert_eq!(env.element("Comment: LACP, mode 4").role(), Some(Role::Button));
+    assert!(
+        !env.has("Comment") && !env.has("Add a comment"),
+        "the comment is on a line, its box folded away"
+    );
+    // What can be added is a glyph beside what is there.
+    let add = env.element("Add a tag");
+    assert_eq!(add.role(), Some(Role::Button));
+    assert!(
+        add.bounds().size.width <= add.bounds().size.height + px(1.),
+        "{:?}",
+        add.bounds()
+    );
 }
 
 #[gpui_kit::test]
-fn an_item_with_no_marks_shows_the_dots_and_two_empty_boxes(cx: &mut TestAppContext) {
+fn an_item_with_no_marks_shows_one_row_of_three_buttons_that_say_what_they_are_for(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = block(cx, &[A], &[]);
     let (label, tags, _) = env.facts();
     assert_eq!((label, tags.len()), (None, 0));
-    for name in ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray"] {
-        assert!(env.has(name), "the {name} dot");
+    for name in ["No label", "Add a tag", "Add a comment"] {
+        let button = env.element(name);
+        assert_eq!(button.role(), Some(Role::Button), "{name}");
+        // A glyph and a word, while there is nothing else to see.
+        let drawn = button.bounds().size;
+        assert!(drawn.width > drawn.height + px(10.), "{name}: {drawn:?}");
     }
+    assert!(!env.has("Red") && !env.has("Comment"), "neither the dots nor a box");
     assert!(!env.has("Remove tag bond"));
     assert_eq!(env.comment(), "");
     assert_eq!(env.tag_text(), "");
     assert!(!env.has("Kept beside the file") && !env.has("Kept on this PC"));
+    assert_eq!(env.height(), env.part("t-marks-label-chip").size.height, "one row");
 }
 
 #[gpui_kit::test]
@@ -361,21 +408,25 @@ fn the_block_is_as_tall_before_its_marks_are_known_as_for_an_item_with_a_label_a
     let (mut env, held) = waiting_block(cx, &[A], &items);
     assert!(env.rec.reads() > 0, "it asked");
     assert!(!env.known());
-    assert_eq!(
-        env.element("Red").checked(),
-        Some(false),
-        "no label is shown as its own yet"
-    );
-    assert!(!env.has("bond") && !env.has("Reading the marks…"));
+    assert!(env.has("No label"), "no label is shown as its own yet");
+    assert!(!env.has("Tag: bond") && !env.has("Reading the marks…"));
     let before = env.height();
     drop(held);
     env.until("the marks", Env::known);
-    assert!(env.has("bond"));
+    assert!(env.has("Tag: bond") && env.has("Label: Red"));
     assert_eq!(env.height(), before);
-    // A hint comes and goes in the line that is there for it.
+    // The hint has its place from when the tag box takes the keyboard: the first letter typed moves nothing.
+    env.enter_tag_box();
+    assert!(!env.has("Enter adds the tag"));
+    assert_eq!(env.height(), before);
+    let (field, comment) = (env.element("Add a tag").bounds(), env.part("t-marks-add-comment"));
     env.type_tag("x");
     assert!(env.has("Enter adds the tag"));
     assert_eq!(env.height(), before);
+    assert_eq!(
+        (env.element("Add a tag").bounds(), env.part("t-marks-add-comment")),
+        (field, comment)
+    );
 }
 
 #[gpui_kit::test]
@@ -393,7 +444,7 @@ fn marks_that_take_long_to_read_are_said_to(cx: &mut TestAppContext) {
     );
     drop(held);
     env.until("the marks", Env::known);
-    assert!(env.has("bond") && !env.has("Reading the marks…"));
+    assert!(env.has("Tag: bond") && !env.has("Reading the marks…"));
 }
 
 #[gpui_kit::test]
@@ -407,7 +458,7 @@ fn marks_that_could_not_be_read_are_said_to_and_are_read_again_when_asked(cx: &m
     });
     let said = env.element("Couldn't read the marks");
     assert_eq!((said.role(), said.live()), (Some(Role::Alert), Some(Live::Polite)));
-    assert!(!env.has("bond"), "what it knew may not be so any longer");
+    assert!(!env.has("Tag: bond"), "what it knew may not be so any longer");
     // Pressed with the keyboard: that stays in the block when the button goes.
     env.rec.unreadable.store(false, Ordering::Relaxed);
     let focus = env.block.read_with(&env.visual, |b, _| b.focus.clone());
@@ -419,7 +470,7 @@ fn marks_that_could_not_be_read_are_said_to_and_are_read_again_when_asked(cx: &m
     assert!(on_button, "Tab gets to the button");
     env.press("enter");
     env.until("the marks read again", Env::known);
-    assert!(env.has("bond") && !env.has("Try again"));
+    assert!(env.has("Tag: bond") && !env.has("Try again"));
     assert!(env.visual.update(|window, _| focus.is_focused(window)));
 }
 
@@ -435,6 +486,7 @@ fn a_label_and_a_tag_can_be_added_before_the_marks_are_known_and_a_comment_canno
     );
     env.leave();
     assert_eq!(env.rec.sets(), []);
+    env.show_dots();
     env.click(("t-marks-label", 3usize));
     env.type_tag("work");
     env.press("enter");
@@ -451,6 +503,12 @@ fn a_label_and_a_tag_can_be_added_before_the_marks_are_known_and_a_comment_canno
 fn pressing_green_asks_for_green_and_pressing_the_label_that_is_on_takes_it_off(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = block(cx, &[A], &[(A, marked(Some("Red"), &[], None))]);
+    env.show_dots();
+    assert_eq!(
+        (env.element("Red").checked(), env.element("Green").checked()),
+        (Some(true), Some(false)),
+        "the dot of its label is on"
+    );
     env.click(("t-marks-label", 3usize));
     env.sets_reach(1);
     assert_eq!(
@@ -458,6 +516,7 @@ fn pressing_green_asks_for_green_and_pressing_the_label_that_is_on_takes_it_off(
         [(vec![A.to_string()], Change::Label(Some("Green".into())))]
     );
     let mut env = block(cx, &[A], &[(A, marked(Some("Red"), &[], None))]);
+    env.show_dots();
     env.click(("t-marks-label", 0usize));
     env.sets_reach(1);
     assert_eq!(env.rec.sets(), [(vec![A.to_string()], Change::Label(None))]);
@@ -647,6 +706,8 @@ fn what_the_block_says_is_translated(cx: &mut TestAppContext) {
 fn the_tag_box_says_that_its_list_is_open_and_a_click_on_a_tag_in_it_adds_that(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = with_tags_in_use(cx);
+    assert_eq!(env.element("Add a tag").role(), Some(Role::Button), "folded away");
+    env.enter_tag_box();
     let field = env.element("Add a tag");
     assert_eq!(
         (field.role(), field.expanded()),
@@ -823,23 +884,31 @@ fn the_comment_of_the_items_before_is_not_shown_for_items_whose_own_cannot_be_re
     env.give(&[B]);
     env.rest("the failure", |env| env.has("Couldn't read the marks"));
     assert_eq!(env.comment(), "");
-    assert!(!env.has("bond"));
+    assert!(!env.has("Tag: bond"));
 }
 
 #[gpui_kit::test]
-fn escape_puts_back_the_old_comment_asks_nothing_and_keeps_the_focus_in_the_block(cx: &mut TestAppContext) {
+fn escape_puts_back_the_old_comment_asks_nothing_and_leaves_the_keyboard_on_its_line(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = block(cx, &[A], &[(A, marked(None, &[], Some("LACP")))]);
     env.type_comment(" oops");
-    env.press("escape");
+    // The window would take an Escape that nothing used for its own, and go to the taskbar.
+    assert!(
+        !glint_kit::testing::passes_on(&mut env.visual, "escape"),
+        "the key is the box's"
+    );
     assert_eq!(env.comment(), "LACP");
+    assert!(!env.has("Comment"), "the box is folded away");
+    assert_eq!(
+        env.element("Comment: LACP").focused(),
+        Some(true),
+        "the keyboard is on the line"
+    );
+    // Which brings the box out again.
+    env.press("enter");
+    assert!(env.has("Comment") && env.comment_has_keyboard());
     env.leave();
     assert_eq!(env.rec.sets(), Vec::new());
-    let focused = env.visual.update(|window, cx| {
-        let block = env.block.read(cx);
-        block.focus.is_focused(window) || block.focus.contains_focused(window, cx)
-    });
-    assert!(focused, "the focus stays in the block");
 }
 
 #[gpui_kit::test]
@@ -888,6 +957,8 @@ fn three_items_show_what_they_share_and_a_typed_comment_is_set_on_all_three(cx: 
     assert_eq!(tags, ["bond"], "only the tags all three have are chips");
     assert!(mixed, "different comments");
     assert_eq!(env.comment(), "");
+    assert!(env.has("Comment: Several comments"), "the line says so");
+    env.click("t-marks-comment-line");
     assert_eq!(env.element("Comment").placeholder(), Some("Several comments"));
     // Untouched, left: nothing is saved.
     env.type_comment("");
@@ -962,6 +1033,7 @@ fn a_selection_that_grows_reads_only_the_marks_it_lacks_once_it_rests(cx: &mut T
     assert_eq!(calls(&env).len(), 2);
     // A change goes to the items it has now.
     env.give(&[A, B]);
+    env.show_dots();
     env.click(("t-marks-label", 3usize));
     env.sets_reach(1);
     let both = vec![A.to_string(), B.to_string()];
@@ -1019,7 +1091,9 @@ fn a_label_renamed_in_settings_stays_on(cx: &mut TestAppContext) {
     });
     env.visual.run_until_parked();
     assert_eq!(env.facts().0.as_deref(), Some("Urgent"));
-    assert!(env.has("Urgent") && !env.has("Red"));
+    assert!(env.has("Label: Urgent") && !env.has("Label: Red"));
+    env.show_dots();
+    assert!(env.has("Urgent") && !env.has("Red"), "and its dot");
 }
 
 #[gpui_kit::test]
@@ -1076,9 +1150,10 @@ fn an_arabic_name_tag_and_comment_mirror_with_everything_named_and_nothing_overl
     );
     // After the window: opening one starts from the English interface.
     testing::set_rtl(true);
+    env.show_dots();
     assert!(env.has("Remove tag شبكة"));
     assert_eq!(env.comment(), "ملاحظة عن الربط");
-    let (unnamed, pressable, rows) = env.visual.update(|window, cx| {
+    let (unnamed, pressable) = env.visual.update(|window, cx| {
         window.render_frame(cx);
         let elements = window.elements();
         let named = |e: &test::ElementSnapshot| e.label().is_some_and(|l| !l.trim().is_empty());
@@ -1089,41 +1164,229 @@ fn an_arabic_name_tag_and_comment_mirror_with_everything_named_and_nothing_overl
                     .is_some_and(|r| [Role::Button, Role::EditableComboBox, Role::MultilineTextInput].contains(&r))
             })
             .collect();
-        let unnamed = pressable.iter().filter(|e| !named(e)).count();
-        let find = |label: &str| window.try_find_by_label(label).map(|e| e.bounds());
-        (
-            unnamed,
-            pressable.len(),
-            (
-                find("Label"),
-                find("Tags"),
-                find("Comment"),
-                find("شبكة"),
-                find("Add a tag"),
-            ),
-        )
+        (pressable.iter().filter(|e| !named(e)).count(), pressable.len())
     });
     assert_eq!(unnamed, 0, "every pressable thing has a name");
+    // The label, its seven dots, the two remove buttons, the tag button and the comment's line.
+    assert!(pressable >= 12, "all of them were seen: {pressable}");
+    // Right to left: the row starts at the right edge, and each thing is to the left of the one before it.
+    let row = [
+        env.part("t-marks-label-chip"),
+        env.part("t-marks-labels"),
+        testing::by_id(&mut env.visual, ("t-marks-chip", 0usize)).bounds(),
+        testing::by_id(&mut env.visual, ("t-marks-chip", 1usize)).bounds(),
+        env.part("t-marks-add-tag"),
+    ];
+    let block = env.element("Marks").bounds();
+    assert!(row[0].right() >= block.right() - px(2.), "{row:?} in {block:?}");
+    for pair in row.windows(2) {
+        assert!(pair[1].right() <= pair[0].left() + px(0.5), "{row:?}");
+    }
+    // The comment is on a line of its own under them, its glyph at the right.
+    let line = env.part("t-marks-comment-line");
+    assert!(line.top() >= row[0].bottom() - px(0.5), "{line:?} {row:?}");
+    let words = env.part("t-marks-comment-said");
     assert!(
-        pressable >= 7 + 2 + 2,
-        "dots, remove buttons and the boxes were seen: {pressable}"
-    );
-    let (dots, tags, comment, chip, add) = rows;
-    let (dots, tags, comment) = (dots.expect("dots"), tags.expect("tags"), comment.expect("comment"));
-    assert!(
-        dots.bottom() <= tags.top() + px(0.5) && tags.bottom() <= comment.top() + px(0.5),
-        "stacked"
-    );
-    let (chip, add) = (chip.expect("chip"), add.expect("box"));
-    assert!(
-        chip.right() >= tags.right() - px(2.),
-        "right to left: the chips start at the end edge, on the right: chip {chip:?} row {tags:?}"
-    );
-    assert!(
-        add.top() >= chip.bottom() - px(0.5) || add.right() <= chip.left() + px(0.5),
-        "the box does not overlap the chip"
+        words.right() < line.right() - px(12.),
+        "the glyph is before the words: {words:?} in {line:?}"
     );
     testing::set_rtl(false);
+}
+
+#[gpui_kit::test]
+fn the_label_brings_out_its_dots_which_stay_out_for_the_next_items_until_it_is_pressed_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = block(cx, &[A, B], &[(A, marked(Some("Red"), &[], None))]);
+    env.give(&[A]);
+    env.rest("its label", |env| env.has("Label: Red"));
+    let chip = env.element("Label: Red");
+    assert_eq!((chip.role(), chip.expanded()), (Some(Role::Button), Some(false)));
+    assert!(!env.has("Label") && !env.dots_out());
+    env.click("t-marks-label-chip");
+    assert_eq!(env.element("Label: Red").expanded(), Some(true));
+    assert_eq!(env.element("Label").role(), Some(Role::Group), "the dots, as a group");
+    assert!(env.dots_out(), "kept with the settings");
+    // The next item has them out from the start.
+    env.give(&[B]);
+    env.rest("the next item, which has no label", |env| env.has("No label"));
+    assert_eq!(env.element("No label").expanded(), Some(true));
+    assert_eq!(env.element("Red").checked(), Some(false));
+    env.click("t-marks-label-chip");
+    assert!(!env.has("Label") && !env.dots_out(), "folded away again");
+    assert_eq!(env.element("No label").expanded(), Some(false));
+    assert_eq!(env.rec.sets(), [], "which changes no mark");
+}
+
+/// A label's chip is as wide as its name, and the dots come after it. While they are out it keeps one width, or the
+/// dot under the pointer would be another one after every press.
+#[gpui_kit::test]
+fn a_press_on_a_dot_moves_no_dot_from_under_the_pointer(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = block(cx, &[A], &[(A, marked(None, &["bond"], None))]);
+    let folded = env.part("t-marks-label-chip");
+    env.show_dots();
+    let dots = |env: &mut Env| -> Vec<Bounds<Pixels>> {
+        let dot = |i: usize| testing::by_id(&mut env.visual, ("t-marks-label", i)).bounds();
+        (0..7).map(dot).collect()
+    };
+    let (out, before) = (env.part("t-marks-label-chip"), dots(&mut env));
+    assert_eq!(
+        out.origin, folded.origin,
+        "the button itself stays under the pointer that pressed it"
+    );
+    assert!(out.right() <= before[0].left(), "{out:?} {before:?}");
+    for (press, name, sets) in [(3usize, "Label: Green", 1), (5, "Label: Purple", 2), (5, "No label", 3)] {
+        env.click(("t-marks-label", press));
+        env.sets_reach(sets);
+        env.until("the label is as pressed", |env| env.has(name));
+        assert_eq!(dots(&mut env), before, "{name}");
+        assert_eq!(env.part("t-marks-label-chip"), out, "{name}");
+    }
+    // Folded, a label's chip is as wide as its name.
+    env.click(("t-marks-label", 0usize));
+    env.sets_reach(4);
+    env.until("the label is as pressed", |env| env.has("Label: Red"));
+    env.click("t-marks-label-chip");
+    let red = env.part("t-marks-label-chip");
+    assert!(red.size.width < out.size.width, "{red:?} {out:?}");
+}
+
+#[gpui_kit::test]
+fn the_tag_button_brings_out_the_box_which_folds_away_when_it_is_left_empty(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = block(cx, &[A], &[]);
+    env.click("t-marks-add-tag");
+    assert_eq!(env.element("Add a tag").role(), Some(Role::EditableComboBox));
+    assert!(env.tag_box_has_keyboard());
+    // Enter adds the tag, and the box stays for the next one.
+    env.type_tag("work");
+    env.press("enter");
+    env.sets_reach(1);
+    env.until("the tag as a chip", |env| env.has("Remove tag work"));
+    assert!(env.tag_box_has_keyboard());
+    assert_eq!(env.element("Add a tag").role(), Some(Role::EditableComboBox));
+    // Left with half a tag in it, it stays out with that.
+    env.type_tag("ha");
+    env.leave();
+    assert_eq!(env.element("Add a tag").role(), Some(Role::EditableComboBox));
+    assert_eq!(env.tag_text(), "ha");
+    // Escape empties it and folds it away, with the keyboard on the button that brings it out again.
+    env.enter_tag_box();
+    assert!(
+        !glint_kit::testing::passes_on(&mut env.visual, "escape"),
+        "the key is the box's"
+    );
+    let button = env.element("Add a tag");
+    assert_eq!((button.role(), button.focused()), (Some(Role::Button), Some(true)));
+    assert_eq!(env.tag_text(), "");
+    env.press("enter");
+    assert!(env.tag_box_has_keyboard(), "Enter on the button");
+    // Left empty, it folds away.
+    env.leave();
+    assert_eq!(env.element("Add a tag").role(), Some(Role::Button));
+    assert_eq!(env.rec.sets().len(), 1, "only the tag that Enter added");
+}
+
+#[gpui_kit::test]
+fn the_comment_button_brings_out_its_box_which_folds_to_a_line_when_it_is_left(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = block(cx, &[A], &[]);
+    assert!(!env.has("Comment"));
+    let one_row = env.height();
+    env.click("t-marks-add-comment");
+    assert_eq!(env.element("Comment").role(), Some(Role::MultilineTextInput));
+    assert!(env.comment_has_keyboard());
+    assert!(!env.has("Add a comment"), "the box is there in the button's stead");
+    env.type_comment("LACP,\nmode 4");
+    env.leave();
+    env.sets_reach(1);
+    assert_eq!(
+        env.rec.sets(),
+        [(vec![A.to_string()], Change::Comment(Some("LACP,\nmode 4".into())))]
+    );
+    assert!(
+        !env.has("Comment") && !env.has("Add a comment"),
+        "left, the box folds to a line"
+    );
+    let line = env.part("t-marks-comment-line");
+    assert_eq!(line.size.height, one_row, "{line:?}");
+    assert_eq!(env.height(), one_row * 2. + px(2.), "a row and a line");
+    // That it was saved is said at the line's end, for a moment.
+    env.until("the comment is said to be saved", |env| env.has("Saved"));
+    let saved = env.element("Saved").bounds();
+    assert!(line.contains(&saved.center()), "{saved:?} in {line:?}");
+    env.visual.executor().advance_clock(SAVED_FOR);
+    env.visual.run_until_parked();
+    assert!(!env.has("Saved"));
+    // A press on the line brings the box out again, with all of the comment.
+    env.click("t-marks-comment-line");
+    assert!(env.comment_has_keyboard());
+    assert_eq!(env.comment(), "LACP,\nmode 4");
+}
+
+#[gpui_kit::test]
+fn the_comments_box_stays_out_while_what_is_in_it_could_not_be_saved(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = block(cx, &[A], &[(A, marked(None, &[], Some("old")))]);
+    env.rec.read_only.store(true, Ordering::Relaxed);
+    env.set_comment("new");
+    env.leave();
+    let refused = t!("Not saved. Ctrl+Enter tries again.");
+    env.until("the refusal", |env| env.has(&refused));
+    assert!(
+        env.has("Comment") && !env.comment_has_keyboard(),
+        "left, and still there"
+    );
+    // The refusal is under the box, not beside the buttons.
+    let (said, row) = (env.element(&refused).bounds(), env.part("t-marks-row"));
+    assert!(said.top() >= row.bottom(), "{said:?} {row:?}");
+}
+
+/// A block in a column `wide`, as in a pane dragged narrow.
+fn narrow_block(cx: &mut TestAppContext, wide: Pixels, items: &[(&str, Marks)], rtl: bool) -> Env {
+    cx.update(testing::init);
+    let rec = Recorder::with(items);
+    let backend: Arc<dyn Backend> = rec.clone();
+    cx.update(|cx| tags::init_with(cx, backend));
+    let (visual, view) = testing::open_window(cx, |window, cx| {
+        let block = cx.new(|cx| MarksBlock::new(vec![A.to_string()], "t", window, cx));
+        cx.new(|_| Corner { block, wide })
+    });
+    let block = view.read_with(&visual, |view, _| view.block.clone());
+    let mut env = Env { visual, block, rec };
+    env.visual.update(|window, _| window.activate_window());
+    testing::set_rtl(rtl);
+    env.until("the block knows the marks", Env::known);
+    env
+}
+
+#[gpui_kit::test]
+fn in_a_narrow_pane_long_marks_are_cut_and_nothing_is_drawn_outside_the_block(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let long = "a tag with a name far longer than any pane is wide, as an import can bring";
+    let comment = "a comment that says a good deal more than one line of a narrow pane can hold";
+    for rtl in [false, true] {
+        let items = [(A, marked(Some("Red"), &[long, "bond"], Some(comment)))];
+        let mut env = narrow_block(cx, px(200.), &items, rtl);
+        env.show_dots();
+        env.enter_tag_box();
+        let outside = env.visual.update(|window, cx| {
+            window.render_frame(cx);
+            let block = window.find_by_label("Marks").bounds();
+            let out = |b: &Bounds<Pixels>| b.left() < block.left() - px(0.5) || b.right() > block.right() + px(0.5);
+            let drawn = window.elements().into_iter().filter(|e| e.role().is_some());
+            let drawn = drawn.filter(|e| e.path().iter().any(|id| *id == ElementId::from("t-marks-block")));
+            drawn
+                .filter(|e| out(&e.bounds()))
+                .map(|e| format!("{:?} {:?} {:?}", e.role(), e.label(), e.bounds()))
+                .collect::<Vec<_>>()
+        });
+        testing::set_rtl(false);
+        assert_eq!(outside, Vec::<String>::new(), "rtl {rtl}");
+        assert_eq!(env.element("Marks").bounds().size.width, px(200.));
+        // Its chips are still told apart, and still come off.
+        assert!(env.has(&format!("Tag: {long}")) && env.has(&format!("Remove tag {long}")));
+    }
 }
 
 /// Selects a file of the pane's folder and lets the pane settle on it.
@@ -1222,9 +1485,10 @@ fn in_quick_look_what_is_typed_in_the_comment_is_no_key_of_the_box_or_the_pictur
         block.read_with(visual, |b, _| b.is_ready())
     });
     let picture = env.looked_as::<PictureView>();
-    let placed = picture.read_with(&env.visual, |p, _| p.placed());
     let comment = block.read_with(&env.visual, |b, _| b.comment.input().clone());
     env.focus(&comment);
+    // The box is out, and the picture has the room that leaves it.
+    let placed = picture.read_with(&env.visual, |p, _| p.placed());
     env.type_in("1 + 1");
     assert!(env.dialog_open(), "Space did not close Quick Look");
     assert_eq!(comment.read_with(&env.visual, |c, _| c.value().to_string()), "1 + 1");
@@ -1262,7 +1526,7 @@ fn the_pane_waits_a_moment_for_the_marks_of_the_next_file_and_no_longer(cx: &mut
         |env| env.visual.run_until_parked(),
         |env| env.shown_name().as_deref() == Some("readme.md"),
     );
-    assert!(env.has("bond"), "its tag is there from the start");
+    assert!(env.has("Tag: bond"), "its tag is there from the start");
     // Never known: after the hold the file is shown without.
     let _held = rec.hold_reads();
     env.select_without_settling("photo.bmp");

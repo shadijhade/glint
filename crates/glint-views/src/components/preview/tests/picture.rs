@@ -626,7 +626,8 @@ fn the_text_in_a_picture_reaches_the_clipboard_after_its_window_closes(cx: &mut 
 #[gpui_kit::test]
 fn the_colors_lens_names_every_pixel_of_a_photo_drawn_smaller(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let stripes = png(1600, 1200, |x, _| {
+    // More than twice the pixels of the room the pane gives a picture, each way.
+    let stripes = png(2400, 1800, |x, _| {
         if x % 2 == 0 {
             [0x33, 0x66, 0x99, 255]
         } else {
@@ -634,12 +635,12 @@ fn the_colors_lens_names_every_pixel_of_a_photo_drawn_smaller(cx: &mut TestAppCo
         }
     });
     let mut picture = Picture::open(cx, "stripes.png", &stripes);
-    assert!(picture.held_and_drawn().0.width < 1600.);
+    assert!(picture.held_and_drawn().0.width < 2400.);
     picture.click("preview-colors");
-    assert_eq!(picture.held_and_drawn().0.width, 1600.);
+    assert_eq!(picture.held_and_drawn().0.width, 2400.);
     let placed = picture.placed();
-    for (column, color) in [(600., "#336699"), (601., "#CCAA11"), (1200., "#336699")] {
-        let at = placed.origin + point(placed.size.width * ((column + 0.5) / 1600.), placed.size.height / 2.);
+    for (column, color) in [(900., "#336699"), (901., "#CCAA11"), (1800., "#336699")] {
+        let at = placed.origin + point(placed.size.width * ((column + 0.5) / 2400.), placed.size.height / 2.);
         picture.env.visual.simulate_mouse_move(at, None, Modifiers::default());
         assert!(picture.env.has(color), "column {column}");
     }
@@ -660,7 +661,7 @@ fn the_colors_lens_names_every_pixel_of_a_photo_drawn_smaller(cx: &mut TestAppCo
     assert!(!picture.env.has_id("preview-loupe"));
     // Without the lens those pixels aren't needed any more.
     picture.click("preview-colors");
-    assert!(picture.held_and_drawn().0.width < 1600.);
+    assert!(picture.held_and_drawn().0.width < 2400.);
 }
 
 #[gpui_kit::test]

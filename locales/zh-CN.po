@@ -2409,7 +2409,6 @@ msgstr "颜色标签"
 
 #: crates/glint-model/src/columns.rs
 #: crates/glint-views/src/components/file_grid/header.rs
-#: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Tags"
@@ -6654,6 +6653,7 @@ msgstr "在…中打开"
 
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "No label"
 msgstr "无颜色标签"
 
@@ -6800,6 +6800,7 @@ msgid ""
 msgstr "将选中的文本文件转换为 UTF-8（旧阿拉伯语、西里尔语等编码）"
 
 #: crates/glint-views/src/components/palette/commands/files.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Label: {name}"
 msgstr "颜色标签：{name}"
 
@@ -7559,6 +7560,18 @@ msgid "Switch to raw text view"
 msgstr "切换到原始文本视图"
 
 #: crates/glint-views/src/components/preview/details/card.rs
+msgid "Fold the details"
+msgstr "折叠详情"
+
+#: crates/glint-views/src/components/preview/details/card.rs
+msgid "Show the details"
+msgstr "显示详情"
+
+#: crates/glint-views/src/components/preview/details/card.rs
+msgid "Details"
+msgstr "详情"
+
+#: crates/glint-views/src/components/preview/details/card.rs
 msgid "Show it on OpenStreetMap"
 msgstr "在 OpenStreetMap 上显示它"
 
@@ -7571,10 +7584,6 @@ msgstr "复制 {name}"
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "Couldn't copy {name}"
 msgstr "无法复制 {name}"
-
-#: crates/glint-views/src/components/preview/details/card.rs
-msgid "Details"
-msgstr "详情"
 
 #: crates/glint-views/src/components/preview/details.rs
 msgid "{size} ({bytes})"
@@ -7922,6 +7931,7 @@ msgid "Outline"
 msgstr "大纲"
 
 #: crates/glint-views/src/components/preview/marks/adding.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Add a tag"
 msgstr "添加标签"
 
@@ -7931,13 +7941,28 @@ msgid "Suggested tags"
 msgstr "建议的标签"
 
 #: crates/glint-views/src/components/preview/marks/comment.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Add a comment"
 msgstr "添加注释"
 
 #: crates/glint-views/src/components/preview/marks/comment.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/dialogs/comment.rs
 msgid "Several comments"
 msgstr "多条注释"
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+msgid "Fold the labels"
+msgstr "折叠颜色标签"
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+msgid "Show the labels"
+msgstr "显示颜色标签"
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Tag"
+msgstr "标签"
 
 #: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Remove tag {tag}"
@@ -10321,10 +10346,6 @@ msgstr "到处重命名…"
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Take off every file…"
 msgstr "移除每个文件…"
-
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Tag"
-msgstr "标签"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Nothing has the tag “{tag}” where Glint can search"
