@@ -3,6 +3,7 @@ use super::error::{SaveError, SettingsFileError, WriteError};
 use super::file::{STATE_FILE, save_to, scratch_name};
 use super::saver::DEBOUNCE;
 use super::*;
+use glint_model::custom::CustomCommand;
 use glint_model::grid::TileSize;
 use glint_model::location::Location;
 use glint_model::marks::{Label, MAX_LABELS};
@@ -627,6 +628,48 @@ fn an_option_whose_value_doesnt_read_keeps_the_pcs_and_is_left_out() {
     import_settings(&mut pc, &file, &[Part::Settings], true);
     assert_eq!(pc.settings.theme, Settings::default().theme);
     assert!(pc.settings.show_hidden);
+}
+
+/// The right-click menu's commands come with the settings. They are a list, so adding the file's to the PC's keeps
+/// both.
+#[test]
+fn the_right_click_commands_of_a_file_join_the_pcs_or_replace_them() {
+    let command = |id: &str, label: &str, program: &str| CustomCommand {
+        id: id.into(),
+        label: label.into(),
+        program: program.into(),
+        ..CustomCommand::default()
+    };
+    let with = |commands: &[CustomCommand]| {
+        let mut state = sample();
+        state.settings.custom_commands = commands.to_vec();
+        state
+    };
+    let mine = [command("cmd-1", "Open here", "wt.exe")];
+    let other_pcs = with(&[
+        command("cmd-1", "Upload", "up.exe"),
+        command("cmd-2", "open here", "cmd.exe"),
+    ]);
+    let file = file_of(&export_settings(&other_pcs, &[Part::Settings], 0).expect("exports"));
+
+    let mut pc = with(&mine);
+    import_settings(&mut pc, &file, &[Part::Settings], false);
+    let joined = [mine[0].clone(), command("cmd-2", "Upload", "up.exe")];
+    assert_eq!(pc.settings.custom_commands, joined);
+    import_settings(&mut pc, &file, &[Part::Settings], false);
+    assert_eq!(pc.settings.custom_commands, joined, "taken twice, added once");
+
+    let mut pc = with(&mine);
+    import_settings(&mut pc, &file, &[Part::Settings], true);
+    assert_eq!(pc.settings.custom_commands, other_pcs.settings.custom_commands);
+
+    // A file without any, as from an older Glint, or with a list that doesn't read, adds none.
+    for text in [r#"{"theme":"light"}"#, r#"{"customCommands":"x"}"#] {
+        let file = file_of(&format!(r#"{{"glint":"settings","version":1,"settings":{text}}}"#));
+        let mut pc = with(&mine);
+        import_settings(&mut pc, &file, &[Part::Settings], false);
+        assert_eq!(pc.settings.custom_commands, mine, "{text}");
+    }
 }
 
 #[test]

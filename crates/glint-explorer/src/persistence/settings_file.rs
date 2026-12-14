@@ -2,6 +2,7 @@
 
 use super::error::{ExportError, ExportFileError, ReadSettingsError, SettingsFileError, SettingsPartError};
 use super::file::write_atomic;
+use glint_model::custom;
 use glint_model::location::Location;
 use glint_model::marks::{Label, MAX_LABELS, label_of};
 use glint_model::num::{saturating_i64, saturating_u64};
@@ -453,8 +454,9 @@ pub fn import_settings(state: &mut AppState, file: &SettingsFile, parts: &[Part]
 }
 
 /// The Settings part: the file's options laid over the current ones (or the defaults when replacing), each on its
-/// own. An option whose value doesn't read keeps what it had, as one the file doesn't have does, and is left out.
-/// Returns the labels an old file carried inside it.
+/// own. An option whose value doesn't read keeps what it had, as one the file doesn't have does, and is left out. The
+/// right-click menu's commands are a list, so the file's are added to those here. Returns the labels an old file
+/// carried inside it.
 fn import_settings_part(
     state: &mut AppState,
     file: &SettingsFile,
@@ -470,8 +472,10 @@ fn import_settings_part(
     } else {
         state.settings.clone()
     };
+    let commands_here = settings.custom_commands.clone();
     let offered = known.len();
     let left_out = settings.read_fields(known).len();
+    settings.custom_commands = custom::merged(&commands_here, &settings.custom_commands);
     // The Settings part leaves the labels to the Labels part (or to an old file's own).
     settings.labels = labels_here.to_vec();
     state.settings = settings;
