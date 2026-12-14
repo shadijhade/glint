@@ -659,7 +659,11 @@ impl Thumbnails {
         answer: Result<(Header, Option<Arc<RenderImage>>), CallError>,
         cx: &mut Context<Self>,
     ) {
-        let current = self.wanted.get(&key).map(|request| request.seq);
+        // An answer for a request no longer wanted (its view scrolled away, or asked again for the same file) is
+        // dropped: it must neither end a newer request nor become the picture.
+        if self.wanted.get(&key).map(|request| request.seq) != Some(seq) {
+            return;
+        }
         match answer {
             Ok((header, image)) => {
                 if let Some(request) = self.wanted.remove(&key) {
@@ -672,9 +676,6 @@ impl Thumbnails {
                 }
             }
             Err(error) => {
-                if current != Some(seq) {
-                    return;
-                }
                 let request = self.wanted.remove(&key);
                 if let Some(request) = &request {
                     self.count(request, None);

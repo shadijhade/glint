@@ -4,8 +4,9 @@
 
 use super::thumbnail::Origin;
 use super::thumbnail::tests::{Fake, answer};
-use super::thumbnail::{self, ThumbSource, Thumbnails};
+use super::thumbnail::{self, Ask, Fut, ThumbSource, Thumbnail, Thumbnails};
 use super::*;
+use crate::core_bridge::CallError;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{FileOp, NavOptions, ViewMode};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
@@ -619,6 +620,77 @@ fn thumbnails_are_asked_for_files_only_at_the_tile_size_and_drawn_when_they_arri
         "{:?}",
         fake.cancelled.borrow()
     );
+}
+
+/// A thumbnail source whose answers wait for the test: each ask gets a gate, and sending an answer on it
+/// releases that ask.
+#[derive(Default)]
+struct Waiting {
+    asks: RefCell<Vec<Ask>>,
+    gates: RefCell<Vec<async_channel::Sender<Thumbnail>>>,
+}
+
+impl ThumbSource for Rc<Waiting> {
+    fn thumbnail(&self, ask: Ask) -> Fut<Result<Thumbnail, CallError>> {
+        let (send, wait) = async_channel::bounded(1);
+        self.asks.borrow_mut().push(ask);
+        self.gates.borrow_mut().push(send);
+        Box::pin(async move { wait.recv().await.map_err(|_| CallError::Cancelled) })
+    }
+
+    fn cancel(&self, _lane: &str, _paths: Option<Vec<String>>, _up_to: u32) {}
+}
+
+/// A late answer for a request that was dropped and asked again for the same file must not stand in for the
+/// new one: it neither ends it nor becomes its picture.
+#[gpui_kit::test]
+fn a_late_answer_for_an_old_request_leaves_the_new_one_waiting(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let waiting = Rc::new(Waiting::default());
+    cx.update(testing::init);
+    let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| testing::Host));
+    let source: Rc<dyn ThumbSource> = Rc::new(waiting.clone());
+    let service = cx.update(|cx| thumbnail::init_with(cx, source));
+    let viewer = service.entity_id();
+    let want = || thumbnail::Want {
+        path: "C:\\x\\a.jpg".into(),
+        modified: 1,
+        bytes: 2,
+        cached_only: false,
+        step: 96,
+        square: 96.0,
+        vector: false,
+    };
+    // Asked, dropped (the tile scrolled away), and asked again.
+    service.update(&mut visual, |t, cx| t.show(viewer, "tab1", vec![want()], cx));
+    service.update(&mut visual, |t, cx| t.show(viewer, "tab1", vec![], cx));
+    service.update(&mut visual, |t, cx| t.show(viewer, "tab1", vec![want()], cx));
+    assert_eq!(waiting.asks.borrow().len(), 2);
+    // The first ask answers late: the second is still out, and no picture is held.
+    waiting.gates.borrow()[0]
+        .send_blocking(answer(8, 8, [1, 2, 3, 255], true, Origin::Cache))
+        .expect("the first ask waits");
+    visual.run_until_parked();
+    assert_eq!(
+        service.read_with(&visual, |t, _| t.pending_count()),
+        1,
+        "the new request is still out"
+    );
+    assert_eq!(
+        service.read_with(&visual, |t, _| t.held_count()),
+        0,
+        "the late picture is dropped"
+    );
+    // The second answers: its picture is the one held and drawn.
+    waiting.gates.borrow()[1]
+        .send_blocking(answer(16, 16, [4, 5, 6, 255], true, Origin::Cache))
+        .expect("the second ask waits");
+    visual.run_until_parked();
+    let entry = file("C:\\x", "a.jpg", 2, 1);
+    match service.read_with(&visual, |t, _| t.look(&entry, 96.0, 1.0)) {
+        thumbnail::Look::Picture(drawn) => assert_eq!((drawn.width, drawn.height), (16.0, 16.0)),
+        _ => panic!("the second request's picture should be drawn"),
+    }
 }
 
 #[gpui_kit::test]
