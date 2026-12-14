@@ -1,6 +1,7 @@
 use super::dialog::*;
+use super::suggest::Suggesting;
 use super::*;
-use crate::explorer::tags::init_with;
+use crate::explorer::tags::{Fut, init_with};
 use crate::testing::{self, Host, has, press, role_of};
 use glint_model::location::Location;
 use glint_model::marks::Home;
@@ -26,8 +27,13 @@ struct Fake {
     /// What the failed read said, as text.
     read_failure: Mutex<Option<String>>,
     failed: Vec<(String, NotMarked)>,
+    /// The tags in use and how many items have each, or why they can't be told.
+    in_use: Mutex<Result<InUse, &'static str>>,
     set_calls: Mutex<Vec<SetCall>>,
 }
+
+/// Every tag in use and how many items have it.
+type InUse = Vec<(String, u64)>;
 
 impl Fake {
     fn new(tags: &[(&str, &[&str])]) -> Arc<Self> {
@@ -39,6 +45,7 @@ impl Fake {
             read_fails: false,
             read_failure: Mutex::new(None),
             failed: Vec::new(),
+            in_use: Mutex::new(Ok(Vec::new())),
             set_calls: Mutex::new(Vec::new()),
         })
     }
@@ -74,6 +81,11 @@ impl Backend for Fake {
         }
         let failed = self.failed.clone();
         Box::pin(async move { Ok(failed) })
+    }
+
+    fn tags_in_use(&self) -> Fut<InUse> {
+        let answer = self.in_use.lock().expect("no test panics holding it").clone();
+        Box::pin(async move { answer.map_err(core_bridge::panicked) })
     }
 }
 
@@ -123,7 +135,7 @@ fn open_dialog_for_test(cx: &mut VisualTestContext, paths: Vec<String>) {
         let tags = hub(cx);
         let backend = tags.read(cx).backend();
         let shown = title(&paths);
-        let model = cx.new(|cx| TagsEdit::new(paths, &*backend, cx));
+        let model = cx.new(|cx| TagsEdit::new(paths, &*backend, Suggesting::default(), cx));
         let view = cx.new(|cx| TagsDialog::new(model, tags, window, cx));
         DIALOG.with(|d| *d.borrow_mut() = Some(view.clone()));
         crate::dialogs::show(window, cx, shown, px(448.), view);
@@ -413,22 +425,24 @@ fn arabic_names_and_the_mirrored_layout_render_and_title_the_dialog(cx: &mut Tes
     testing::set_rtl(false);
 }
 
-fn known(list: &[(&str, u64)]) -> Known {
+fn known(list: &[(&str, u64)]) -> InUse {
     list.iter().map(|(tag, n)| ((*tag).to_string(), *n)).collect()
 }
 
-/// [`open`] with a fake source for the tags in use (or its failure), and `here` the tags this folder uses.
-fn open_suggesting(cx: &mut VisualTestContext, paths: Vec<String>, answer: Result<Known, &'static str>, here: &[&str]) {
+/// [`open`] with `answer` for the tags in use, and `here` the tags this folder uses.
+fn open_suggesting(
+    cx: &mut VisualTestContext,
+    fake: &Fake,
+    paths: Vec<String>,
+    answer: Result<InUse, &'static str>,
+    here: &[&str],
+) {
+    *fake.in_use.lock().expect("no test panics holding it") = answer;
     cx.update(|window, cx| {
         let tags = hub(cx);
         let backend = tags.read(cx).backend();
         let shown = title(&paths);
-        let source: Source = Box::new(move || {
-            let answer = answer.clone().map_err(core_bridge::panicked);
-            Box::pin(async move { answer })
-        });
-        let here = here.iter().map(|tag| tag.to_lowercase()).collect();
-        let model = cx.new(|cx| TagsEdit::with_source(paths, &*backend, source, here, cx));
+        let model = cx.new(|cx| TagsEdit::new(paths, &*backend, Suggesting::of(here), cx));
         let view = cx.new(|cx| TagsDialog::new(model, tags, window, cx));
         DIALOG.with(|d| *d.borrow_mut() = Some(view.clone()));
         crate::dialogs::show(window, cx, shown, px(448.), view);
@@ -447,7 +461,7 @@ fn suggested(cx: &mut VisualTestContext) -> Vec<String> {
     })
 }
 
-/// Waits for the dialog to have read its items and the source to have answered.
+/// Waits for the dialog to have read its items and the tags in use.
 fn wait_for(cx: &mut VisualTestContext, text: &str, wanted: &[&str]) {
     type_into(cx, text);
     settle(cx, |cx| suggested(cx) == wanted);
@@ -462,7 +476,7 @@ fn typing_ne_suggests_the_tags_that_start_with_it_then_those_that_contain_it_the
     let _guard = testing::lock();
     let fake = Fake::new(&[("C:\\a\\one.txt", &[])]);
     let mut visual = window(cx, &fake);
-    open_suggesting(&mut visual, strings(&["C:\\a\\one.txt"]), Ok(known(NET)), &[]);
+    open_suggesting(&mut visual, &fake, strings(&["C:\\a\\one.txt"]), Ok(known(NET)), &[]);
     wait_for(&mut visual, "ne", &["netplan", "network", "internet"]);
     assert!(has(&mut visual, "Suggested tags"));
     assert!(has(&mut visual, "netplan"));
@@ -473,7 +487,13 @@ fn a_tag_used_in_this_folder_comes_ahead_of_the_more_used_ones(cx: &mut TestAppC
     let _guard = testing::lock();
     let fake = Fake::new(&[("C:\\a\\one.txt", &[])]);
     let mut visual = window(cx, &fake);
-    open_suggesting(&mut visual, strings(&["C:\\a\\one.txt"]), Ok(known(NET)), &["Network"]);
+    open_suggesting(
+        &mut visual,
+        &fake,
+        strings(&["C:\\a\\one.txt"]),
+        Ok(known(NET)),
+        &["Network"],
+    );
     wait_for(&mut visual, "ne", &["network", "netplan", "internet"]);
 }
 
@@ -484,7 +504,7 @@ fn tags_the_items_have_and_tags_in_the_box_are_not_suggested_and_at_most_eight_s
     let mut visual = window(cx, &fake);
     let mut all = known(&[("netmask", 100), ("netbox", 100)]);
     all.extend((1..=10).map(|n| (format!("net{n}"), n)));
-    open_suggesting(&mut visual, strings(&["C:\\a\\one.txt"]), Ok(all), &[]);
+    open_suggesting(&mut visual, &fake, strings(&["C:\\a\\one.txt"]), Ok(all), &[]);
     settle(&mut visual, |cx| {
         cx.update(|window, cx| {
             window.render_frame(cx);
@@ -505,7 +525,7 @@ fn choosing_a_suggestion_puts_it_in_the_box_with_a_comma_keeps_the_other_tags_an
     let _guard = testing::lock();
     let fake = Fake::new(&[("C:\\a\\one.txt", &[])]);
     let mut visual = window(cx, &fake);
-    open_suggesting(&mut visual, strings(&["C:\\a\\one.txt"]), Ok(known(NET)), &[]);
+    open_suggesting(&mut visual, &fake, strings(&["C:\\a\\one.txt"]), Ok(known(NET)), &[]);
     wait_for(&mut visual, "Work, ne", &["netplan", "network", "internet"]);
     visual.update(|window, cx| window.click(("tags-suggestion", 0usize), cx));
     visual.run_until_parked();
@@ -521,7 +541,7 @@ fn the_arrows_and_enter_choose_a_suggestion_without_saving_and_tab_takes_the_fir
     let _guard = testing::lock();
     let fake = Fake::new(&[("C:\\a\\one.txt", &[])]);
     let mut visual = window(cx, &fake);
-    open_suggesting(&mut visual, strings(&["C:\\a\\one.txt"]), Ok(known(NET)), &[]);
+    open_suggesting(&mut visual, &fake, strings(&["C:\\a\\one.txt"]), Ok(known(NET)), &[]);
     wait_for(&mut visual, "ne", &["netplan", "network", "internet"]);
     press(&mut visual, "down");
     press(&mut visual, "down");
@@ -549,6 +569,7 @@ fn a_source_that_fails_leaves_the_recent_tags_to_suggest_and_nothing_typed_offer
     tags.update(&mut visual, |tags, _| tags.remember(&strings(&["netflix", "work"])));
     open_suggesting(
         &mut visual,
+        &fake,
         strings(&["C:\\a\\one.txt"]),
         Err("instant search is off"),
         &[],
@@ -571,6 +592,7 @@ fn suggestions_have_a_role_and_names_and_an_arabic_tag_is_suggested_and_mirrors(
     testing::set_rtl(true);
     open_suggesting(
         &mut visual,
+        &fake,
         strings(&["C:\\ملفات\\تقرير.txt"]),
         Ok(known(&[("شبكة", 5), ("شبكة عمل", 2)])),
         &[],

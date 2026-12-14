@@ -111,15 +111,20 @@ impl Picture {
         self.view.read_with(&self.env.visual, PictureView::menu_labels)
     }
 
-    /// Makes the window so large that the picture's space is as wide as `room`, and as high if nothing else in the pane
-    /// takes more lines at that width.
+    /// Makes the window so large that the picture's space is `room`.
     fn give_room(&mut self, room: Size<Pixels>) {
-        let window = self.env.visual.update(|window, _| window.viewport_size());
-        self.env.visual.simulate_resize(window - self.space().size + room);
-        // The space is measured by one frame and used by the next.
-        testing::frames(&mut self.env.visual);
-        self.rest();
-        assert_eq!(self.space().size.width, room.width);
+        // What else is in the pane may take more or fewer lines at the new size, and then it is made up for that.
+        for _ in 0..10 {
+            if self.space().size == room {
+                return;
+            }
+            let window = self.env.visual.update(|window, _| window.viewport_size());
+            self.env.visual.simulate_resize(window - self.space().size + room);
+            // The space is measured by one frame and used by the next.
+            testing::frames(&mut self.env.visual);
+            self.rest();
+        }
+        panic!("the picture's space is {:?}, not {room:?}", self.space().size);
     }
 
     fn give_width(&mut self, width: f32) {

@@ -11,7 +11,7 @@ use glint_model::entries::{FileEntry, is_closed, is_locked, is_online_only};
 use std::time::Duration;
 
 /// The longest a preview stays up for the next one to be ready; after it the next one shows as it is.
-const HOLD: Duration = Duration::from_millis(150);
+pub(super) const HOLD: Duration = Duration::from_millis(150);
 
 /// The preview on screen, and the next one while it gets ready.
 pub(super) struct Handover {

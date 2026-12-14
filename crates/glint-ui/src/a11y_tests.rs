@@ -31,6 +31,7 @@ const INTERACTIVE: &[Role] = &[
     Role::ListBoxOption,
     Role::Link,
     Role::ComboBox,
+    Role::EditableComboBox,
     Role::Slider,
     Role::Switch,
 ];

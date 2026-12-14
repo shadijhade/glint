@@ -24,7 +24,8 @@ use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, Glo
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, DestroyMenu, HMENU, MENUITEMINFOW, MF_CHECKED, MF_GRAYED,
     MF_POPUP, MF_SEPARATOR, MF_STRING, MIIM_BITMAP, SetForegroundWindow, SetMenuItemInfoW,
-    TPM_LEFTALIGN, TPM_NONOTIFY, TPM_RETURNCMD, TPM_TOPALIGN, TrackPopupMenuEx,
+    TPM_LAYOUTRTL, TPM_LEFTALIGN, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTALIGN, TPM_TOPALIGN,
+    TrackPopupMenuEx,
 };
 use windows::core::{BOOL, PCSTR, PCWSTR};
 
@@ -44,6 +45,7 @@ pub(super) fn show(
     asset_source: Arc<dyn AssetSource>,
     position: Point<Pixels>,
     dark_mode: bool,
+    right_to_left: bool,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -70,6 +72,7 @@ pub(super) fn show(
             client_y,
             image_px,
             dark_mode,
+            right_to_left,
         ) else {
             return;
         };
@@ -92,6 +95,7 @@ fn run_menu(
     client_y: i32,
     image_px: u32,
     dark_mode: bool,
+    right_to_left: bool,
 ) -> Option<Box<dyn Action>> {
     let hwnd = HWND(hwnd as *mut c_void);
 
@@ -116,7 +120,12 @@ fn run_menu(
         let _ = SetForegroundWindow(hwnd);
         apply_menu_theme(hwnd, dark_mode);
 
-        let flags = TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RETURNCMD | TPM_NONOTIFY;
+        let side = if right_to_left {
+            TPM_RIGHTALIGN | TPM_LAYOUTRTL
+        } else {
+            TPM_LEFTALIGN
+        };
+        let flags = side | TPM_TOPALIGN | TPM_RETURNCMD | TPM_NONOTIFY;
         let selected = TrackPopupMenuEx(menu, flags.0, point.x, point.y, hwnd, None);
         // Destroying the top menu also destroys its attached submenus.
         let _ = DestroyMenu(menu);

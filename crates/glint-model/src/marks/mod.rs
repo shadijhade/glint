@@ -136,9 +136,20 @@ pub fn comment_brief(comment: &str) -> std::borrow::Cow<'_, str> {
     format!("{brief}…").into()
 }
 
+/// A comment as it is kept: `\n` line ends, no NULs, and nothing blank at its end.
+#[must_use]
+pub fn tidy_comment(comment: &str) -> String {
+    comment
+        .replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .replace('\0', "")
+        .trim_end()
+        .to_string()
+}
+
 /// What any marks become before they are kept: one-line label (cut to `LABEL_CAP`), trimmed tags without
-/// doubles (any case), a comment with `\n` line ends and no NULs. A comment is never cut here: core refuses
-/// one over `COMMENT_CAP` with words.
+/// doubles (any case), a [tidy comment](tidy_comment). A comment is never cut here: core refuses one over `COMMENT_CAP`
+/// with words.
 pub fn tidy(marks: &Marks) -> Marks {
     fn line(s: &str) -> String {
         s.replace(['\r', '\n'], " ").trim().to_string()
@@ -160,13 +171,7 @@ pub fn tidy(marks: &Marks) -> Marks {
             tags.push(t);
         }
     }
-    let comment = marks.comment.as_deref().map(|c| {
-        c.replace("\r\n", "\n")
-            .replace('\r', "\n")
-            .replace('\0', "")
-            .trim_end()
-            .to_string()
-    });
+    let comment = marks.comment.as_deref().map(tidy_comment);
     Marks {
         label: label.filter(|l| !l.is_empty()),
         tags,

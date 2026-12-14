@@ -4,12 +4,13 @@
 //! - [`tag_dots`]: a row's tags as dots, for the list and the grid.
 //! - [`Tags::recent`]: the tags used lately (see the note on [`Tags`]).
 //! - [`set_tags`], [`set_marks`]: change the tags or marks of items, word a failure, tell [`TagsChanged`].
+//! - [`suggest`]: the tags suggested while one is typed.
 //! - [`open`] and `dialog::TagsDialog`: "Edit tags…".
 //!
 //! Core is called through [`Backend`] (`tags_read`, `tags_set`, and for marks `marks_read`, `marks_set`), so tests
 //! give a fake.
 
-use crate::explorer::tags::{Backend, Fut, Tags, TagsChanged, has_tag, hub};
+use crate::explorer::tags::{Backend, Tags, TagsChanged, has_tag, hub};
 use crate::explorer::{self, UndoAction, UndoId, UndoWhat};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
@@ -262,6 +263,17 @@ fn failure_words(tags: bool, result: &Result<Vec<Outcome>, JoinError>) -> Option
 /// remembered as recent; and [`TagsChanged`] is emitted every time (it means any mark, and whatever got written
 /// still shows).
 pub fn set_marks(window: &mut Window, cx: &mut App, paths: Vec<String>, change: Change) {
+    set_marks_then(window, cx, paths, change, |_, _, _| {});
+}
+
+/// [`set_marks`], which tells `done` whether every item took the change, before anyone reads the marks again for it.
+pub fn set_marks_then(
+    window: &mut Window,
+    cx: &mut App,
+    paths: Vec<String>,
+    change: Change,
+    done: impl FnOnce(bool, &mut Window, &mut App) + 'static,
+) {
     let tags = hub(cx);
     let backend = tags.read(cx).backend();
     let call = backend.set_marks(paths.clone(), change.clone());
@@ -269,7 +281,8 @@ pub fn set_marks(window: &mut Window, cx: &mut App, paths: Vec<String>, change: 
         .spawn(cx, async move |cx| {
             let result = core_bridge::call(call).await;
             cx.update(|window, cx| {
-                let tags_change = matches!(change, Change::Tags { .. });
+                let failure = failure_words(matches!(change, Change::Tags { .. }), &result);
+                done(failure.is_none(), window, cx);
                 let outcomes = match &result {
                     Ok(outcomes) => outcomes.as_slice(),
                     Err(_) => &[],
@@ -305,7 +318,7 @@ pub fn set_marks(window: &mut Window, cx: &mut App, paths: Vec<String>, change: 
                     crate::persistence::set_recent_tags(cx, recent);
                 }
                 // A failure is words.
-                if let Some((title, why)) = failure_words(tags_change, &result) {
+                if let Some((title, why)) = failure {
                     window.push_notification(Notification::error(why).title(title), cx);
                 }
             })
@@ -315,6 +328,7 @@ pub fn set_marks(window: &mut Window, cx: &mut App, paths: Vec<String>, change: 
 }
 
 mod dialog;
+pub mod suggest;
 pub use dialog::open;
 
 #[cfg(test)]

@@ -492,7 +492,7 @@ impl Env {
     }
 
     /// Selects one item and lets only the pane's rest pass: the new preview is made and may still be waiting.
-    fn select_without_settling(&mut self, name: &str) {
+    pub(in crate::components::preview) fn select_without_settling(&mut self, name: &str) {
         let path = self.path(name);
         self.explorer
             .update(&mut self.visual, |e, cx| e.select_only(Some(Path::new(&path)), cx));
@@ -501,7 +501,7 @@ impl Env {
         self.visual.update(TestWindowExt::render_frame);
     }
 
-    pub(super) fn shown_name(&mut self) -> Option<String> {
+    pub(in crate::components::preview) fn shown_name(&mut self) -> Option<String> {
         let view = self.entry_view()?;
         Some(view.read_with(&self.visual, |v, _| v.entry().name.clone()))
     }

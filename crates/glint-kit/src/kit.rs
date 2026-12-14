@@ -14,6 +14,14 @@ use gpui_kit::component::{h_flex, v_flex};
 use std::cell::RefCell;
 use std::sync::Arc;
 
+mod edit_menu;
+
+/// Gives the kit's controls what they take from Glint: the menu of a text box, in the interface's language. It comes
+/// after `gpui_kit::init`.
+pub fn init(cx: &mut App) {
+    gpui_kit::component::input::set_context_menu(edit_menu::of, cx);
+}
+
 /// Everything a view imports.
 pub mod prelude {
     pub use super::{
@@ -259,7 +267,7 @@ pub use gpui_kit::component::dialog::DialogFooter;
 /// and code previews. And a multi-line text box.
 pub use gpui_kit::component::input::{Editor, EditorState, Textarea, TextareaState};
 pub use gpui_kit::component::input::{Input, InputEvent, InputState};
-/// What marks ranges of an [`Editor`]'s text, such as the matches of a search.
+/// What marks ranges of an [`Editor`]'s text, such as the matches of a search, and what tells where a text's lines begin.
 pub use gpui_kit::component::input::{RangeDecoration, RangeDecorationCollection, RangeDecorationStyle, RopeExt};
 pub use gpui_kit::component::kbd::Kbd;
 #[cfg(any(test, feature = "test-support"))]

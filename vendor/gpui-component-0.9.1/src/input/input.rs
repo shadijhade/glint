@@ -17,6 +17,7 @@ use crate::{IconName, Size};
 use crate::{RoleOverride, Selectable, StyledExt, h_flex};
 use crate::{Sizable, StyleSized};
 use gpui_base::InputBase as BaseInput;
+use gpui_base::input::InputContextMenuCapabilities;
 use rust_i18n::t;
 
 use super::state::{TextInputState, sync_focused_input_registry};
@@ -39,6 +40,16 @@ impl Global for NativeTouchSelection {}
 pub fn set_native_touch_selection(enabled: bool, cx: &mut App) {
     cx.set_global(NativeTouchSelection(enabled));
     cx.refresh_windows();
+}
+
+/// The app's own menu for every [`Input`] without a menu of its own.
+struct EditMenu(fn(InputContextMenuCapabilities) -> NativeMenu);
+impl Global for EditMenu {}
+
+/// Show the menu `build` makes, in place of the built-in one, when an [`Input`]
+/// is right-clicked. An input's own [`Input::context_menu`] still comes first.
+pub fn set_context_menu(build: fn(InputContextMenuCapabilities) -> NativeMenu, cx: &mut App) {
+    cx.set_global(EditMenu(build));
 }
 
 fn is_native_touch_selection(cx: &App) -> bool {
@@ -153,6 +164,7 @@ pub struct Input {
     role: RoleOverride,
     accessibility_id: Option<SharedString>,
     aria_label: Option<SharedString>,
+    aria_expanded: Option<bool>,
 
     /// An optional context menu builder to allow a custom context menu on the input.
     ///
@@ -265,6 +277,7 @@ impl Input {
             role: RoleOverride::default(),
             accessibility_id: None,
             aria_label: None,
+            aria_expanded: None,
             context_menu_builder: None,
             paste_handler: None,
             token_renderer: None,
@@ -291,6 +304,13 @@ impl Input {
 
     pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
         self.aria_label = Some(label.into());
+        self
+    }
+
+    /// Say whether the list of suggestions of this input is open. Give such an
+    /// input [`Role::EditableComboBox`] too.
+    pub fn aria_expanded(mut self, expanded: bool) -> Self {
+        self.aria_expanded = Some(expanded);
         self
     }
 
@@ -619,6 +639,8 @@ impl RenderOnce for Input {
             Rc::new(move |_, capabilities, position, window, cx| {
                 let menu = if let Some(custom) = custom.as_ref() {
                     custom(NativeMenu::new(), window, cx)
+                } else if let Some(EditMenu(build)) = cx.try_global::<EditMenu>() {
+                    build(capabilities)
                 } else {
                     let enabled = !capabilities.is_disabled();
                     // A read-only input can still navigate the code, it only
@@ -748,6 +770,7 @@ impl RenderOnce for Input {
                 .with_label(aria_label)
                 .with_placeholder(placeholder)
                 .with_accessibility_id(self.accessibility_id)
+                .with_expanded(self.aria_expanded)
                 .with_value_exposed(exposes_accessibility_value(content_type)),
             cx,
         );

@@ -624,6 +624,7 @@ pub struct InputAccessibility {
     placeholder: Option<SharedString>,
     accessibility_id: Option<SharedString>,
     value_exposed: bool,
+    expanded: Option<bool>,
 }
 
 impl InputAccessibility {
@@ -634,6 +635,7 @@ impl InputAccessibility {
             placeholder: None,
             accessibility_id: None,
             value_exposed: true,
+            expanded: None,
         }
     }
 
@@ -655,6 +657,12 @@ impl InputAccessibility {
     /// Suppress values for secret content even when the mask is revealed.
     pub fn with_value_exposed(mut self, exposed: bool) -> Self {
         self.value_exposed = exposed;
+        self
+    }
+
+    /// Say whether the list the input offers is open, for an input that has one.
+    pub fn with_expanded(mut self, expanded: Option<bool>) -> Self {
+        self.expanded = expanded;
         self
     }
 
@@ -887,6 +895,8 @@ impl<M: InputModeKind> InputBaseState<M> {
             .masked(self.masked)
             .go_to_definition(go_to_definition)
             .code_actions(code_actions)
+            .undo(self.undo_manager.can_undo())
+            .redo(self.undo_manager.can_redo())
     }
 
     pub fn set_text_align(&mut self, text_align: TextAlign, cx: &mut Context<Self>) {
@@ -5232,6 +5242,9 @@ impl<M: InputModeKind> Render for InputBaseState<M> {
                     })
                     .when_some(accessibility.accessibility_id.clone(), |this, id| {
                         this.accessibility_id(id)
+                    })
+                    .when_some(accessibility.expanded, |this, expanded| {
+                        this.aria_expanded(expanded)
                     })
                     .when(
                         accessibility.value_exposed

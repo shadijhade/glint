@@ -62,6 +62,7 @@ pub fn run() -> i32 {
     app.run(move |cx| {
         glint_core::startup::mark("gpui running");
         gpui_kit::init(cx);
+        kit::init(cx);
         // The setup program's copy takes the app identity its Start menu and desktop shortcuts carry (installer.nsi's
         // SetLnkAppUserModelId), before any window: the taskbar groups every window with the pinned shortcut however
         // Glint was started (with Windows, from File Explorer, by an update), and Windows' own notifications work.

@@ -71,6 +71,11 @@ pub trait Backend: Send + Sync {
         let _ = folder;
         Box::pin(async { Ok(None) })
     }
+    /// Every tag in use on this PC, each with how many items have it (`marks_all`): none for a backend that keeps no
+    /// count.
+    fn tags_in_use(&self) -> Fut<Vec<(String, u64)>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
 }
 
 /// glint-core's tags.
@@ -95,6 +100,10 @@ impl Backend for CoreBackend {
 
     fn marks_in(&self, folder: String) -> Fut<Option<Vec<glint_core::marks::MarkedIn>>> {
         Box::pin(glint_core::marks::marks_in(folder))
+    }
+
+    fn tags_in_use(&self) -> Fut<Vec<(String, u64)>> {
+        Box::pin(async { Ok(glint_core::marks::marks_all().await?.tags) })
     }
 }
 

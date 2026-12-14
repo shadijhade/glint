@@ -1,10 +1,8 @@
 //! The "Edit tags…" dialog: the tags the items share as text, with suggestions under the box.
 
-use super::{
-    Backend, Fut, Tags, has_tag, hub, is_comma, offered, parse_typed, set_tags, shared_tags, tag_color, toggled,
-};
+use super::suggest::{self, Suggesting};
+use super::{Backend, Tags, has_tag, hub, is_comma, offered, parse_typed, set_tags, shared_tags, tag_color, toggled};
 use crate::dialogs::{main_action, show_out_of};
-use crate::explorer::{self, Tab};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use glint_model::paths::base_name;
@@ -19,12 +17,6 @@ pub(super) enum State {
     /// Couldn't read them, with why. Saving still adds tags; it just can't take any off.
     Failed(SharedString),
 }
-
-/// Every tag in use, each with how many items have it (core's `marks_all`).
-pub(super) type Known = Vec<(String, u64)>;
-
-/// Where the known tags come from: a boxed async fn, so tests inject one.
-pub(super) type Source = Box<dyn Fn() -> Fut<Known> + Send + Sync>;
 
 actions!(tags_dialog, [TakeSuggestion]);
 
@@ -42,86 +34,12 @@ fn bind_suggest_keys(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("tab", TakeSuggestion, Some("TagsDialog > Input"))]);
 }
 
-/// The most tags suggested under the box.
-const MOST_SUGGESTED: usize = 8;
-/// The most rows of the tab whose marks say which tags are used in this folder.
-const MOST_ROWS_LOOKED_AT: usize = 2000;
-
-/// The app's source: every tag in use on this PC, from the index and the ledger.
-pub(super) fn core_source() -> Source {
-    Box::new(|| {
-        Box::pin(async {
-            let counts = glint_core::marks::marks_all().await?;
-            Ok(counts.tags)
-        })
-    })
-}
-
-/// The tags used by the rows of the tab the keyboard is in (lower case), from what `RowFacts` holds: nothing is read.
-fn tags_here(cx: &App) -> std::collections::HashSet<String> {
-    let rows = explorer::try_explorer(cx).zip(crate::components::row_facts::try_shared(cx));
-    let Some((explorer, facts)) = rows else {
-        return std::collections::HashSet::default();
-    };
-    let explorer = explorer.read(cx);
-    let paths = explorer
-        .active_tab()
-        .map(Tab::entries)
-        .unwrap_or_default()
-        .iter()
-        .take(MOST_ROWS_LOOKED_AT)
-        // Tags are read by the path as text, so an item whose path isn't Unicode has none.
-        .filter_map(|entry| entry.path.to_str());
-    facts
-        .read(cx)
-        .marks_among(paths)
-        .values()
-        .flat_map(|marks| marks.tags.iter().map(|tag| tag.to_lowercase()))
-        .collect()
-}
-
 /// The text before the tag being typed (its tags), and the tag being typed: what follows the last comma.
 pub(super) fn split_typing(text: &str) -> (Vec<String>, &str) {
     match text.rsplit_once(is_comma) {
         Some((done, typing)) => (parse_typed(done), typing.trim()),
         None => (Vec::new(), text.trim()),
     }
-}
-
-/// The tags to suggest for the tag being typed in `text`: those that start with it, then those that contain it
-/// (any case); within each, those `here` (lower case) first, then the most used first. Tags in `have` (what the items
-/// have) and tags already typed are left out; at most [`MOST_SUGGESTED`]. Nothing typed, nothing suggested.
-pub(super) fn suggestions(
-    text: &str,
-    known: &[(String, u64)],
-    here: &std::collections::HashSet<String>,
-    have: &[String],
-) -> Vec<String> {
-    let (done, typing) = split_typing(text);
-    let needle = typing.to_lowercase();
-    if needle.is_empty() {
-        return Vec::new();
-    }
-    let mut hits: Vec<(u8, bool, std::cmp::Reverse<u64>, &String)> = known
-        .iter()
-        .filter_map(|(tag, count)| {
-            let lower = tag.to_lowercase();
-            let tier = if lower.starts_with(&needle) {
-                0
-            } else if lower.contains(&needle) {
-                1
-            } else {
-                return None;
-            };
-            if has_tag(have, tag) || has_tag(&done, tag) {
-                return None;
-            }
-            Some((tier, !here.contains(&lower), std::cmp::Reverse(*count), tag))
-        })
-        .collect();
-    // Stable: tags that tie (the recent ones, all with no count) keep their order.
-    hits.sort_by_key(|a| (a.0, a.1, a.2));
-    hits.into_iter().take(MOST_SUGGESTED).map(|hit| hit.3.clone()).collect()
 }
 
 /// `text` with the tag being typed replaced by `tag` and a comma.
@@ -138,36 +56,16 @@ pub(super) struct TagsEdit {
     /// Every tag any of the items has.
     have: Vec<String>,
     state: State,
-    /// The tags in use and their counts, once the source answered something; until then (or when it fails or
-    /// has nothing) the recent tags stand in.
-    known: Option<Known>,
-    /// The tags the rows of this folder use (lower case).
-    here: std::collections::HashSet<String>,
+    suggesting: Suggesting,
 }
 
 impl TagsEdit {
-    /// Reads the tags of `paths` through `backend`, on core's runtime. It suggests the recent tags.
-    #[cfg(test)]
-    pub(super) fn new(paths: Vec<String>, backend: &dyn Backend, cx: &mut Context<Self>) -> Self {
-        Self::start(paths, backend, None, std::collections::HashSet::default(), cx)
-    }
-
-    /// `new`, asking `source` once for the tags in use; `here` are the ones this folder uses (lower case).
-    pub(super) fn with_source(
+    /// Reads the tags of `paths` through `backend`, on core's runtime, and asks it for the tags in use to suggest them
+    /// besides what `suggesting` has.
+    pub(super) fn new(
         paths: Vec<String>,
         backend: &dyn Backend,
-        source: Source,
-        here: std::collections::HashSet<String>,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        Self::start(paths, backend, Some(source), here, cx)
-    }
-
-    fn start(
-        paths: Vec<String>,
-        backend: &dyn Backend,
-        source: Option<Source>,
-        here: std::collections::HashSet<String>,
+        suggesting: Suggesting,
         cx: &mut Context<Self>,
     ) -> Self {
         let read = backend.read(paths.clone());
@@ -191,25 +89,25 @@ impl TagsEdit {
             .ok();
         })
         .detach();
-        if let Some(source) = source {
-            let ask = source();
-            cx.spawn(async move |this, cx| {
-                let known = core_bridge::call(ask).await;
-                this.update(cx, |this, cx| {
-                    this.known = known.ok().filter(|known| !known.is_empty());
-                    cx.notify();
-                })
-                .ok();
+        let in_use = backend.tags_in_use();
+        cx.spawn(async move |this, cx| {
+            // Where they can't be read, the tags used lately are still there to suggest.
+            let Ok(in_use) = core_bridge::call(in_use).await else {
+                return;
+            };
+            this.update(cx, |this, cx| {
+                this.suggesting.learn(in_use);
+                cx.notify();
             })
-            .detach();
-        }
+            .ok();
+        })
+        .detach();
         Self {
             paths,
             shared: Vec::new(),
             have: Vec::new(),
             state: State::Loading,
-            known: None,
-            here,
+            suggesting,
         }
     }
 
@@ -228,15 +126,11 @@ impl TagsEdit {
         &self.state
     }
 
-    /// The tags to suggest for what is typed in the box: from what is in memory, nothing is asked. `recent` stand
-    /// in while the tags in use are not known.
+    /// The tags to suggest for the one being typed in `text`: none an item has or that is typed already.
     pub(super) fn suggest(&self, text: &str, recent: &[String]) -> Vec<String> {
-        if let Some(known) = &self.known {
-            suggestions(text, known, &self.here, &self.have)
-        } else {
-            let known: Known = recent.iter().map(|tag| (tag.clone(), 0)).collect();
-            suggestions(text, &known, &self.here, &self.have)
-        }
+        let (done, typing) = split_typing(text);
+        let there = |tag: &str| has_tag(&self.have, tag) || has_tag(&done, tag);
+        self.suggesting.matching(typing, recent, there)
     }
 }
 
@@ -367,22 +261,16 @@ impl TagsDialog {
         if event.keystroke.modifiers.modified() {
             return;
         }
-        let suggested = self.suggestions(cx);
-        let last = suggested.len().saturating_sub(1);
-        let key = event.keystroke.key.as_str();
-        match key {
-            "down" | "up" if !suggested.is_empty() => {
-                self.picked = Some(match (key, self.picked) {
-                    ("down", Some(ix)) => (ix + 1).min(last),
-                    ("down", None) => 0,
-                    (_, Some(ix)) => ix.saturating_sub(1),
-                    (_, None) => last,
-                });
-            }
+        let down = match event.keystroke.key.as_str() {
+            "down" => true,
+            "up" => false,
             _ => return,
+        };
+        if let Some(picked) = suggest::step(self.picked, self.suggestions(cx).len(), down) {
+            self.picked = Some(picked);
+            cx.stop_propagation();
+            cx.notify();
         }
-        cx.stop_propagation();
-        cx.notify();
     }
 
     fn toggle(&mut self, tag: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -569,8 +457,9 @@ pub fn open(window: &mut Window, cx: &mut App, paths: Vec<String>) {
     let backend = tags.read(cx).backend();
     let shown = title(&paths);
     let first = paths.first().cloned().unwrap_or_default();
-    let here = tags_here(cx);
-    let model = cx.new(|cx| TagsEdit::with_source(paths, &*backend, core_source(), here, cx));
+    let mut suggesting = Suggesting::default();
+    suggesting.look_here(cx);
+    let model = cx.new(|cx| TagsEdit::new(paths, &*backend, suggesting, cx));
     let view = cx.new(|cx| TagsDialog::new(model, tags, window, cx));
     let input = view.read(cx).input().clone();
     show_out_of(window, cx, shown, px(448.), view, first);

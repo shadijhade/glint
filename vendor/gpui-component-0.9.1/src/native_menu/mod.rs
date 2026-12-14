@@ -71,12 +71,22 @@ enum NativeMenuItem {
 #[derive(Default)]
 pub struct NativeMenu {
     items: Vec<NativeMenuItem>,
+    right_to_left: bool,
 }
 
 impl NativeMenu {
     /// Create an empty native menu.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Lay the menu out for a right-to-left language, with its right edge at the
+    /// position it is shown at.
+    ///
+    /// Only Windows needs to be told: macOS takes the direction from the app.
+    pub fn right_to_left(mut self, right_to_left: bool) -> Self {
+        self.right_to_left = right_to_left;
+        self
     }
 
     /// Append a clickable item that dispatches `action` when selected.
@@ -214,6 +224,7 @@ impl NativeMenu {
                 cx.asset_source().clone(),
                 position,
                 cx.theme().is_dark(),
+                self.right_to_left,
                 window,
                 cx,
             );

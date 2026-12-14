@@ -37,6 +37,7 @@ pub fn set_rtl(rtl: bool) {
 /// whatever Windows speaks, no accent watcher. After this a test can open windows.
 pub fn init(cx: &mut App) {
     gpui_kit::init(cx);
+    crate::kit::init(cx);
     theme::set_looks(
         cx,
         Looks {

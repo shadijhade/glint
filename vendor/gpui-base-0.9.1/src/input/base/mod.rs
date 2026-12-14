@@ -30,6 +30,8 @@ pub struct InputContextMenuCapabilities {
     masked: bool,
     go_to_definition: bool,
     code_actions: bool,
+    undo: bool,
+    redo: bool,
 }
 
 impl InputContextMenuCapabilities {
@@ -71,6 +73,18 @@ impl InputContextMenuCapabilities {
 
     pub fn code_actions(mut self, code_actions: bool) -> Self {
         self.code_actions = code_actions;
+        self
+    }
+
+    /// Set whether there is a change to undo.
+    pub fn undo(mut self, undo: bool) -> Self {
+        self.undo = undo;
+        self
+    }
+
+    /// Set whether there is an undone change to redo.
+    pub fn redo(mut self, redo: bool) -> Self {
+        self.redo = redo;
         self
     }
 
@@ -116,6 +130,16 @@ impl InputContextMenuCapabilities {
 
     pub fn has_code_actions(&self) -> bool {
         self.code_actions
+    }
+
+    /// Returns true if Undo would change the text.
+    pub fn can_undo(&self) -> bool {
+        self.undo && self.is_editable()
+    }
+
+    /// Returns true if Redo would change the text.
+    pub fn can_redo(&self) -> bool {
+        self.redo && self.is_editable()
     }
 }
 

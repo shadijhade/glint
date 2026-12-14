@@ -200,7 +200,10 @@ impl EntryView {
         let unlocks = unlocks(cx);
         let sources = sources(cx);
         let explorer = explorer::explorer(cx);
-        let subscriptions = vec![
+        // Marks are kept by the path as text.
+        let marks = readable(&entry)
+            .then(|| cx.new(|cx| MarksBlock::new(vec![into_text(entry.path.clone())], place.prefix(), window, cx)));
+        let mut subscriptions = vec![
             cx.observe_in(&chosen, window, |this, _, window, cx| this.rebuild(window, cx)),
             cx.observe_in(&unlocks, window, |this, _, window, cx| this.rebuild(window, cx)),
             // The pair Compare opens follows the selection (and the other pane's).
@@ -216,6 +219,8 @@ impl EntryView {
                 }
             }),
         ];
+        // Once the marks are known, the whole may be there.
+        subscriptions.extend(marks.as_ref().map(|marks| cx.observe(marks, |_, _, cx| cx.notify())));
         let pair = Self::pair_of(cx);
         // A photo's, video's or song's details are read in the background.
         let media = has_details(&entry).then(|| {
@@ -230,9 +235,6 @@ impl EntryView {
                 .ok();
             })
         });
-        // Marks are kept by the path as text.
-        let marks = readable(&entry)
-            .then(|| cx.new(|cx| MarksBlock::new(vec![into_text(entry.path.clone())], place.prefix(), window, cx)));
         let key = Key::of(&entry, &chosen, &unlocks, cx);
         EntryView {
             built: Built::new(key, &entry, place, window, cx),
@@ -292,11 +294,12 @@ impl EntryView {
         self.pair.as_ref()
     }
 
-    /// Whether the preview is all there: what the previewer reads is in (a picture decoded, a text read) and so
-    /// are the details. The pane keeps the old preview up until the next one is.
+    /// Whether the preview is all there: what the previewer reads is in (a picture decoded, a text read), and so
+    /// are the marks and the details. The pane keeps the old preview up until the next one is.
     #[must_use]
     pub fn ready(&self, cx: &App) -> bool {
-        self.media_done && self.built.previewer.is_ready(cx)
+        let marks_ready = self.marks.as_ref().is_none_or(|marks| marks.read(cx).is_ready());
+        self.media_done && marks_ready && self.built.previewer.is_ready(cx)
     }
 
     /// Whether it can take the place of the preview before it: it is all there, or Windows draws it in a window of
