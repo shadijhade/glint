@@ -2,20 +2,27 @@
 //!
 //! The previews of delimited files ([`super::delimited`]) and of workbooks ([`super::sheet`]) share it. Each puts what it
 //! has of its own in the bar over the rows and in the line under them ([`draw`] has what is the same there too).
+//!
+//! Cells, rows and columns are selected as in a spreadsheet, and copied as text that one takes apart into cells again.
 
+mod copy;
 mod draw;
 mod grid;
 mod rows;
+#[cfg(test)]
+mod tests;
 
 pub(super) use draw::{bar, bar_end};
 
 use super::find::Searched;
-use super::previewer::Previewer;
-use crate::kit::page_view;
+use super::previewer::{Copyable, Previewer, copy_text};
 use crate::kit::prelude::*;
+use crate::kit::{TableEvent, TableSelection, page_view};
 use crate::{t, theme};
 use glint_core::data_lens::TablePreview;
 use grid::Grid;
+#[cfg(test)]
+use std::ops::RangeInclusive;
 
 /// A table, its rows filtered and sorted.
 pub(super) struct Table {
@@ -51,18 +58,23 @@ impl Table {
         if let Some(grid) = &self.grid {
             grid.update(cx, |grid, cx| {
                 let columns = grid.delegate().table().columns.len();
-                let widths = (1..=columns).map(|ix| grid.col_width(ix)).collect();
+                let widths = (0..columns).map(|ix| grid.col_width(ix)).collect();
                 grid.delegate_mut().renew(table, widths, rem);
                 grid.refresh(cx);
                 grid.clear_selection(cx);
                 cx.notify();
             });
         } else {
-            self.grid = Some(cx.new(|cx| {
+            let grid = cx.new(|cx| {
                 TableState::new(Grid::new(table, rem), window, cx)
                     .col_movable(false)
                     .row_selectable(true)
-            }));
+                    .cell_selectable(true)
+                    .loop_selection(false)
+            });
+            cx.subscribe(&grid, |_, grid, event, cx| select_for_the_menu(&grid, event, cx))
+                .detach();
+            self.grid = Some(grid);
         }
         cx.notify();
     }
@@ -80,12 +92,24 @@ impl Table {
         if let Some(grid) = &self.grid {
             grid.update(cx, |grid, cx| {
                 grid.delegate_mut().filter(&query);
-                // The row that was selected is elsewhere now, or gone.
+                // What was selected is elsewhere now, or gone.
                 grid.clear_selection(cx);
                 cx.notify();
             });
         }
         cx.notify();
+    }
+
+    /// Copies what is selected, or selects it all.
+    fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Keystroke { modifiers, key, .. } = &event.keystroke;
+        let ctrl = modifiers.control || modifiers.platform;
+        match key.as_str() {
+            "a" if ctrl => self.select_all(window, cx),
+            "c" if ctrl => self.copy_unread(window, cx),
+            _ => return,
+        }
+        cx.stop_propagation();
     }
 
     /// The table that is shown.
@@ -115,6 +139,35 @@ impl Table {
     pub(super) fn filter(&self) -> &Entity<InputState> {
         &self.filter
     }
+
+    /// The rows and the columns that are selected.
+    #[cfg(test)]
+    pub(super) fn selected(&self, cx: &App) -> Option<(RangeInclusive<usize>, RangeInclusive<usize>)> {
+        self.grid.as_ref()?.read(cx).selected_range(cx)
+    }
+}
+
+/// Selects what was right-clicked, for the menu that opens there, unless it is in what is selected already.
+fn select_for_the_menu(grid: &Entity<TableState<Grid>>, event: &TableEvent, cx: &mut App) {
+    let clicked = match *event {
+        TableEvent::RightClickedCell(row, column) => TableSelection::Cell(row, column),
+        TableEvent::RightClickedRow(Some(row)) => TableSelection::Row(row),
+        TableEvent::RightClickedColumn(column) => TableSelection::Column(column),
+        _ => return,
+    };
+    grid.update(cx, |grid, cx| {
+        let is_selected = grid
+            .selected_range(cx)
+            .is_some_and(|(rows, columns)| match (grid.selection(), &clicked) {
+                (_, TableSelection::Cell(row, column)) => rows.contains(row) && columns.contains(column),
+                (TableSelection::Row(_), TableSelection::Row(row)) => rows.contains(row),
+                (TableSelection::Column(_), TableSelection::Column(column)) => columns.contains(column),
+                _ => false,
+            });
+        if !is_selected {
+            grid.set_selection(clicked, cx);
+        }
+    });
 }
 
 impl Previewer for Table {
@@ -123,18 +176,48 @@ impl Previewer for Table {
         rows.cloned().is_some_and(|rows| page_view(&rows, page, cx))
     }
 
+    fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable> {
+        let grid = self.grid.as_ref()?.read(cx);
+        if grid.selected_range(cx).is_some() {
+            Some(Copyable::Unread)
+        } else {
+            let has_keyboard = grid.focus_handle(cx).is_focused(window);
+            has_keyboard.then(|| Copyable::Text(SharedString::default()))
+        }
+    }
+
+    fn copy_unread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let text = self
+            .grid
+            .as_ref()
+            .and_then(|grid| copy::selected_text(grid.read(cx), cx));
+        if let Some(text) = text {
+            copy_text(&text.into(), window, cx);
+        }
+    }
+
+    fn select_all(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(grid) = &self.grid {
+            grid.update(cx, TableState::select_all);
+        }
+    }
+
     fn searched(&self, _: &App) -> Option<Searched> {
         self.grid.is_some().then(|| Searched::ByBox(self.filter.clone()))
     }
 }
 
 impl Render for Table {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rows = self.grid.as_ref().map(|grid| {
             DataTable::new(grid)
                 .bordered(false)
                 .accessibility_label(t!("Rows of {name}", name = self.file.clone()))
         });
-        div().size_full().min_h_0().children(rows)
+        div()
+            .size_full()
+            .min_h_0()
+            .on_key_down(cx.listener(Self::on_key_down))
+            .children(rows)
     }
 }

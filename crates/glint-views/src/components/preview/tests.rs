@@ -691,6 +691,7 @@ fn every_icon_the_preview_draws_is_embedded() {
         IconName::FileArchive,
         IconName::FileCheck,
         IconName::FileCode,
+        IconName::FileDown,
         IconName::FileLock,
         IconName::FingerprintPattern,
         IconName::FolderLock,

@@ -47,6 +47,8 @@ pub struct TablePreview {
     pub format: &'static str,
     /// The columns shown, the first ones there are.
     pub columns: Vec<TableColumn>,
+    /// Whether the file names them. Otherwise they go by their letters, as a spreadsheet's do.
+    pub named: bool,
     /// The rows shown, the first ones there are, each with a cell per column.
     pub rows: Vec<Vec<String>>,
     /// How many rows there are, as far as they were counted.
@@ -261,6 +263,7 @@ fn table_of(
     for row in &mut rows {
         row.resize(width, String::new());
     }
+    let has_header = !names.is_empty();
     let names = names.into_iter().map(Some).chain(std::iter::repeat(None));
     let columns = names
         .zip(0..)
@@ -273,6 +276,7 @@ fn table_of(
     TablePreview {
         format,
         columns: columns.collect(),
+        named: has_header,
         rows,
         total_rows,
         total_columns: total_columns as u64,
@@ -352,6 +356,10 @@ mod tests {
     }
 
     /// Reads `bytes` from a file called `name`, the way it is `chosen`.
+    ///
+    /// # Errors
+    ///
+    /// As [`read_table`].
     fn read_as(name: &str, bytes: &[u8], chosen: &Choices) -> Result<TablePreview, Error> {
         in_a_folder(|dir| {
             fs::write(dir.join(name), bytes).unwrap();

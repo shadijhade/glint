@@ -10,7 +10,7 @@ use glint_core::data_lens::{ColumnKind, TablePreview};
 use glint_model::num::nearest_f32;
 use gpui_kit::component::table::ColumnSort;
 
-/// The table, with a column of the rows' numbers before its own.
+/// A table, its rows filtered and sorted.
 pub(super) struct Grid {
     table: TablePreview,
     /// The column it is sorted by, and whether the largest comes first.
@@ -82,30 +82,70 @@ impl Grid {
             .map_or_else(String::new, |row| (row + 1).to_string())
     }
 
-    fn cell(&self, row: usize, column: usize) -> &str {
+    /// A cell of a row shown, as the table has it.
+    pub(super) fn cell(&self, row: usize, column: usize) -> &str {
         let cells = self.shown.get(row).and_then(|&row| self.table.rows.get(row));
         cells.and_then(|cells| cells.get(column)).map_or("", String::as_str)
     }
 }
 
-/// How wide each column is: as wide as its widest cell, and its name with an icon, between 3 and 16 rems.
+/// How wide each column begins: as wide as its widest cell, and as its name with the icons before and after it,
+/// between 3 and 16 rems. Nothing is measured for it, since a table is laid out before it has a window.
 fn widths_of(table: &TablePreview, rem: Pixels) -> Vec<Pixels> {
     /// The most characters there is room for.
     const MOST: usize = 40;
-    let length = |text: &str| text.chars().take(MOST).count();
     let columns = table.columns.iter().enumerate().map(|(at, column)| {
         let cells = table.rows.iter().filter_map(|row| row.get(at));
-        let widest = cells
-            .map(|cell| length(cell))
-            .fold(length(&column.name) + 4, usize::max);
-        rem * (nearest_f32(widest) * 0.42 + 1.75).clamp(3., 16.)
+        let widest = cells.map(|cell| letters(cell, MOST)).max().unwrap_or(0);
+        // A letter of the cells' font is 0.42 rem wide.
+        let cell = nearest_f32(widest) * 0.42 + 1.75;
+        let name = name_rems(&column.name, MOST) + 3.5;
+        rem * cell.max(name).clamp(3., 16.)
     });
     columns.collect()
 }
 
+/// Whether `c` is as wide as two letters in a font that has all letters as wide: a Chinese, Japanese or Korean
+/// character.
+fn is_wide(c: char) -> bool {
+    matches!(c,
+        '\u{1100}'..='\u{115F}' | '\u{2E80}'..='\u{A4CF}' | '\u{AC00}'..='\u{D7A3}' | '\u{F900}'..='\u{FAFF}'
+        | '\u{FE30}'..='\u{FE6F}' | '\u{FF00}'..='\u{FF60}' | '\u{FFE0}'..='\u{FFE6}'
+        | '\u{20000}'..='\u{3FFFD}')
+}
+
+/// How many letters wide the first `most` characters of `text` are, in a font that has them all as wide.
+fn letters(text: &str, most: usize) -> usize {
+    text.chars().take(most).map(|c| if is_wide(c) { 2 } else { 1 }).sum()
+}
+
+/// About how many rems wide the first `most` characters of a column's name are. Names are in the window's font,
+/// larger and heavier than the cells: a Chinese, Japanese or Korean character is as wide as that is high, a letter a
+/// good half of it.
+fn name_rems(name: &str, most: usize) -> f32 {
+    name.chars()
+        .take(most)
+        .map(|c| if is_wide(c) { 0.9 } else { 0.55 })
+        .sum()
+}
+
+/// How wide `text` is on one line.
+fn width_of(text: &str, font: Font, size: Pixels, window: &Window) -> Pixels {
+    let text = SharedString::from(text.replace(['\r', '\n'], " "));
+    let run = TextRun {
+        len: text.len(),
+        font,
+        color: Hsla::default(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    window.text_system().shape_line(text, size, &[run], None).width
+}
+
 impl TableDelegate for Grid {
     fn columns_count(&self, _: &App) -> usize {
-        self.table.columns.len() + 1
+        self.table.columns.len()
     }
 
     fn rows_count(&self, _: &App) -> usize {
@@ -113,16 +153,9 @@ impl TableDelegate for Grid {
     }
 
     fn column(&self, ix: usize, _: &App) -> Column {
-        let Some(at) = ix.checked_sub(1) else {
-            return Column::new("row", "#")
-                .width(px(56.))
-                .text_right()
-                .resizable(false)
-                .movable(false);
-        };
-        let column = &self.table.columns[at];
+        let column = &self.table.columns[ix];
         let sort = match self.sort {
-            Some((sorted, descending)) if sorted == at => {
+            Some((sorted, descending)) if sorted == ix => {
                 if descending {
                     ColumnSort::Descending
                 } else {
@@ -132,31 +165,47 @@ impl TableDelegate for Grid {
             _ => ColumnSort::Default,
         };
         Column::new(format!("column-{ix}"), column.name.clone())
-            .width(self.widths[at])
+            .width(self.widths[ix])
             .movable(false)
             .sort(sort)
             .when(column.kind == ColumnKind::Number, Column::text_right)
     }
 
+    /// As wide as the widest of the cells shown, and as the name with its icons.
+    fn fit_column(&mut self, ix: usize, window: &mut Window, cx: &mut Context<TableState<Self>>) -> Option<Pixels> {
+        let rem = theme::rem_size(cx);
+        let cells = self.shown.iter().filter_map(|&row| self.table.rows[row].get(ix));
+        let widest = cells.max_by_key(|cell| letters(cell, usize::MAX));
+        let cell = widest.map_or(Pixels::ZERO, |cell| {
+            width_of(cell, font(theme::mono_font(cx)), theme::size::XS.to_pixels(rem), window)
+        });
+        let heavy = Font {
+            weight: FontWeight::SEMIBOLD,
+            ..font(theme::ui_font(cx))
+        };
+        let name = width_of(
+            &self.table.columns[ix].name,
+            heavy,
+            theme::size::SM.to_pixels(rem),
+            window,
+        );
+        // The icons before and after the name, and the gaps between them, take the rest.
+        Some(cell.max(name + rem * 2.5))
+    }
+
     fn perform_sort(&mut self, ix: usize, sort: ColumnSort, window: &mut Window, cx: &mut Context<TableState<Self>>) {
         self.sort = match sort {
             ColumnSort::Default => None,
-            ColumnSort::Ascending => Some((ix - 1, false)),
-            ColumnSort::Descending => Some((ix - 1, true)),
+            ColumnSort::Ascending => Some((ix, false)),
+            ColumnSort::Descending => Some((ix, true)),
         };
         self.order();
         // The row that was selected is elsewhere now. The table, which is asking, can be told once it has its answer.
         cx.defer_in(window, |state, _, cx| state.clear_selection(cx));
     }
 
-    fn render_th(&mut self, ix: usize, _: &mut Window, cx: &mut Context<TableState<Self>>) -> impl IntoElement {
-        let Some(column) = ix.checked_sub(1).map(|at| &self.table.columns[at]) else {
-            return div()
-                .w_full()
-                .text_color(theme::tokens(cx).muted_foreground)
-                .child("#")
-                .into_any_element();
-        };
+    fn render_th(&mut self, ix: usize, _: &mut Window, _: &mut Context<TableState<Self>>) -> impl IntoElement {
+        let column = &self.table.columns[ix];
         let (glyph, tone) = match column.kind {
             ColumnKind::Number => (IconName::Hash, Tailwind::Amber500),
             ColumnKind::Boolean => (IconName::ToggleLeft, Tailwind::Emerald500),
@@ -170,7 +219,39 @@ impl TableDelegate for Grid {
             .font_weight(FontWeight::SEMIBOLD)
             .child(icon(glyph).size_3().flex_none().text_color(tone.hsla()))
             .child(one_line("name", isolate(name)))
+    }
+
+    /// Room for the number of the last row that is read.
+    fn row_header_width(&self, cx: &App) -> Pixels {
+        theme::rem_size(cx) * 2.75
+    }
+
+    fn render_row_header(
+        &mut self,
+        row: Option<usize>,
+        _: &mut Window,
+        cx: &mut Context<TableState<Self>>,
+    ) -> impl IntoElement {
+        let head = div()
+            .w_full()
+            .text_right()
+            .text_size(theme::size::XXS)
+            .text_color(theme::tokens(cx).muted_foreground);
+        let Some(row) = row else {
+            return head.child("#").into_any_element();
+        };
+        let number = self.number(row);
+        head.id("number")
+            .role(Role::RowHeader)
+            .aria_label(number.clone())
+            .test_support()
+            .child(number)
             .into_any_element()
+    }
+
+    /// The item's menu opens there.
+    fn has_context_menu(&self, _: &App) -> bool {
+        false
     }
 
     fn render_td(
@@ -180,16 +261,8 @@ impl TableDelegate for Grid {
         _: &mut Window,
         cx: &mut Context<TableState<Self>>,
     ) -> impl IntoElement {
-        let t = theme::tokens(cx);
-        let Some(at) = ix.checked_sub(1) else {
-            return div()
-                .w_full()
-                .text_size(theme::size::XXS)
-                .text_color(t.muted_foreground)
-                .child(self.number(row))
-                .into_any_element();
-        };
-        let tone = match self.table.columns[at].kind {
+        let is_dark = theme::tokens(cx).dark;
+        let tone = match self.table.columns[ix].kind {
             ColumnKind::Number => Some(Tone::Amber),
             ColumnKind::Boolean => Some(Tone::Emerald),
             ColumnKind::Text => None,
@@ -198,16 +271,12 @@ impl TableDelegate for Grid {
             .w_full()
             .font_family(theme::mono_font(cx))
             .text_size(theme::size::XS)
-            .when_some(tone, |cell, tone| cell.text_color(tone.bar_text(t.dark)))
-            .child(one_line("text", self.cell(row, at).to_owned().into()))
-            .into_any_element()
+            .when_some(tone, |cell, tone| cell.text_color(tone.bar_text(is_dark)))
+            .child(one_line("text", self.cell(row, ix).to_owned().into()))
     }
 
     fn cell_label(&self, row: usize, ix: usize, _: &App) -> Option<SharedString> {
-        Some(match ix.checked_sub(1) {
-            Some(at) => self.cell(row, at).to_owned().into(),
-            None => self.number(row).into(),
-        })
+        Some(self.cell(row, ix).to_owned().into())
     }
 
     fn render_empty(&mut self, _: &mut Window, cx: &mut Context<TableState<Self>>) -> impl IntoElement {

@@ -1049,6 +1049,11 @@ pub fn folder_tone(cx: &App) -> Hsla {
     kind_tone(glint_model::file_types::folder_kind(), cx).color
 }
 
+/// The family that everything but code is written in, as the kit's theme holds it.
+pub fn ui_font(cx: &App) -> SharedString {
+    Theme::global(cx).font_family.clone()
+}
+
 /// The monospace family for paths, code and hex (Cascadia Mono), as the kit's theme holds it.
 pub fn mono_font(cx: &App) -> SharedString {
     Theme::global(cx).mono_font_family.clone()

@@ -160,7 +160,7 @@ impl Opened {
         frames(&mut self.visual);
     }
 
-    /// How wide the column at `ix` is, the rows' numbers being the first.
+    /// How wide the column at `ix` is.
     fn width(&mut self, ix: usize) -> Pixels {
         self.visual
             .update(|window, _| window.find(("col-header", ix)).bounds().size.width)
@@ -312,30 +312,30 @@ fn the_rows_stay_sorted_and_the_columns_as_wide_as_they_were_made(cx: &mut TestA
     let _guard = testing::lock();
     testing::set_rtl(false);
     let mut file = open_files(cx);
-    let narrow = file.width(1);
-    file.widen(1);
-    let wide = file.width(1);
+    let narrow = file.width(0);
+    file.widen(0);
+    let wide = file.width(0);
     assert!(wide > narrow + px(30.), "{narrow} and then {wide}");
     let (largest_first, smallest_first) = (["غاما", "alpha", "beta"], ["beta", "alpha", "غاما"]);
-    file.sort(2);
+    file.sort(1);
     assert_eq!(file.names(), largest_first);
 
     file.filter("e");
-    assert_eq!((file.names(), file.width(1)), (owned(&largest_first), wide));
-    file.sort(2);
+    assert_eq!((file.names(), file.width(0)), (owned(&largest_first), wide));
+    file.sort(1);
     assert_eq!(file.names(), smallest_first);
 
     file.choose("table-delimiter", "Semi");
-    assert_eq!((file.names(), file.width(1)), (owned(&smallest_first), wide));
-    file.sort(2);
+    assert_eq!((file.names(), file.width(0)), (owned(&smallest_first), wide));
+    file.sort(1);
     assert_eq!(file.names(), ["alpha", "beta", "غاما"], "as in the file");
-    file.sort(2);
+    file.sort(1);
 
     file.written();
     file.settle();
     assert_eq!(file.asked.last().delimiter, Some(Delimiter::Semicolon));
-    assert_eq!((file.names(), file.width(1)), (owned(&largest_first), wide));
-    file.sort(2);
+    assert_eq!((file.names(), file.width(0)), (owned(&largest_first), wide));
+    file.sort(1);
     assert_eq!(file.names(), smallest_first);
 }
 
@@ -349,18 +349,19 @@ fn other_columns_start_the_sort_and_the_widths_over(cx: &mut TestAppContext) {
         Ok(match chosen.header {
             Some(false) => TablePreview {
                 read_as: read.read_as,
+                named: false,
                 ..table_of("CSV", &[("A", ColumnKind::Text)], &[&["b"], &["a"], &["c"]])
             },
             _ => read,
         })
     });
-    file.widen(1);
-    let wide = file.width(1);
-    file.sort(1);
+    file.widen(0);
+    let wide = file.width(0);
+    file.sort(0);
     file.choose("table-delimiter", "First row");
     assert_eq!(file.names(), ["b", "a", "c"], "as in the file");
-    assert!(file.width(1) < wide, "as wide as its cells");
-    file.sort(1);
+    assert!(file.width(0) < wide, "as wide as its cells");
+    file.sort(0);
     assert_eq!(file.names(), ["c", "b", "a"]);
 }
 
@@ -510,7 +511,7 @@ fn in_quick_look_a_tables_filter_is_typed_in_and_the_page_keys_still_page_the_ro
     let file = env.looked_as::<DelimitedPreview>();
     let table = file.read_with(&env.visual, |file, _| file.table.clone());
     let filter = table.read_with(&env.visual, |table, _| table.filter().clone());
-    let first_row = |env: &Env| table.read_with(&env.visual, |table, cx| table.first_in_view(cx));
+    let first_row = |env: &Env| table.read_with(&env.visual, Table::first_in_view);
     assert_eq!(first_row(&env), Some(0));
     env.focus(&filter);
     env.press("pagedown");
@@ -518,7 +519,7 @@ fn in_quick_look_a_tables_filter_is_typed_in_and_the_page_keys_still_page_the_ro
     assert!(first_row(&env) > Some(0), "Page Down in the filter box pages the rows");
     env.type_in("row 199");
     env.settle();
-    let cells = |env: &Env| table.read_with(&env.visual, |table, cx| table.cells(cx));
+    let cells = |env: &Env| table.read_with(&env.visual, Table::cells);
     assert_eq!(cells(&env), [["row 199", "city 199"]]);
     env.press("escape");
     env.settle();
@@ -530,6 +531,55 @@ fn in_quick_look_a_tables_filter_is_typed_in_and_the_page_keys_still_page_the_ro
     assert_eq!(env.looked_at().as_deref(), Some("a.csv"));
     env.press("escape");
     assert_eq!(env.looked_at(), None);
+}
+
+/// The keys are the table's while it has the keyboard, and Escape lets go of what is selected before anything else.
+#[gpui_kit::test]
+fn in_quick_look_cells_are_selected_and_copied_by_key(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = preview_setup(cx);
+    env.open_files(
+        "data",
+        &[("a.csv", "name,city\nalpha,الرياض\nbeta,Jeddah\n".as_bytes())],
+    );
+    env.select("a.csv");
+    env.look();
+    let file = env.looked_as::<DelimitedPreview>();
+    let table = file.read_with(&env.visual, |file, _| file.table.clone());
+    let selected = |env: &Env| table.read_with(&env.visual, Table::selected);
+    env.click_in_look("table-cell-0:1");
+    assert_eq!(selected(&env), Some((0..=0, 1..=1)));
+    for key in ["shift-down", "shift-left", "ctrl-c"] {
+        env.press(key);
+    }
+    assert_eq!(
+        env.looked_at().as_deref(),
+        Some("a.csv"),
+        "the arrows went nowhere else"
+    );
+    assert_eq!(
+        testing::clipboard_text(&mut env.visual).as_deref(),
+        Some("alpha\tالرياض\r\nbeta\tJeddah")
+    );
+    env.press("ctrl-a");
+    assert_eq!(selected(&env), Some((0..=1, 0..=1)));
+    env.press("ctrl-c");
+    assert_eq!(
+        testing::clipboard_text(&mut env.visual).as_deref(),
+        Some("name\tcity\r\nalpha\tالرياض\r\nbeta\tJeddah"),
+        "all of it has the names the file gives its columns"
+    );
+
+    env.press("escape");
+    assert_eq!(selected(&env), None);
+    assert_eq!(env.looked_at().as_deref(), Some("a.csv"), "the box stays");
+    // Then the keyboard goes back to the box, which closes at the next one.
+    let closes = (0..2).any(|_| {
+        env.press("escape");
+        env.looked_at().is_none()
+    });
+    assert!(closes);
 }
 
 #[gpui_kit::test]

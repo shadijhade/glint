@@ -1,5 +1,5 @@
 //! What the frame asks of any previewer: whether it is ready, whether Windows draws it, to scroll a page and to zoom,
-//! what there is to copy in it, and to look for words.
+//! what there is to copy in it and to save of it, and to look for words.
 //!
 //! [`choose`](super::choose::choose) names the previewer an item gets, and [`AnyPreviewer::new`] builds it.
 
@@ -28,7 +28,7 @@ use std::rc::Rc;
 pub enum Copyable {
     /// The text selected in it: none, when it is text with nothing selected yet.
     Text(SharedString),
-    /// Text selected in it that has to be read first, as it is on several pages or is the words in a picture.
+    /// Text selected in it that is made first: it is on several pages, in many cells, or the words in a picture.
     Unread,
     /// The color under the pointer, as it is written in code.
     Color(SharedString),
@@ -78,11 +78,19 @@ pub trait Previewer: Render {
         None
     }
 
-    /// Reads the text selected in it and copies it, for one where that can be [`Copyable::Unread`].
+    /// Makes the text selected in it and copies it, for one where that can be [`Copyable::Unread`].
     fn copy_unread(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {}
 
     /// Selects all its text, for one whose [`Previewer::copyable`] is text.
     fn select_all(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {}
+
+    /// Whether what it shows can be saved as a CSV file.
+    fn saves_csv(&self, _cx: &App) -> bool {
+        false
+    }
+
+    /// Asks where to save that, and does.
+    fn save_csv(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {}
 
     /// How words are looked for in it, if they can be.
     fn searched(&self, _cx: &App) -> Option<Searched> {
@@ -122,6 +130,8 @@ trait Erased {
     fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable>;
     fn copy_unread(&self, window: &mut Window, cx: &mut App);
     fn select_all(&self, window: &mut Window, cx: &mut App);
+    fn saves_csv(&self, cx: &App) -> bool;
+    fn save_csv(&self, window: &mut Window, cx: &mut App);
     fn searched(&self, cx: &App) -> Option<Searched>;
     fn find_with(&self, command: FindCommand, window: &mut Window, cx: &mut App);
     fn find_status(&self, cx: &App) -> Option<FindStatus>;
@@ -162,6 +172,14 @@ impl<V: Previewer> Erased for Entity<V> {
 
     fn select_all(&self, window: &mut Window, cx: &mut App) {
         self.update(cx, |view, cx| view.select_all(window, cx));
+    }
+
+    fn saves_csv(&self, cx: &App) -> bool {
+        self.read(cx).saves_csv(cx)
+    }
+
+    fn save_csv(&self, window: &mut Window, cx: &mut App) {
+        self.update(cx, |view, cx| view.save_csv(window, cx));
     }
 
     fn searched(&self, cx: &App) -> Option<Searched> {
@@ -273,6 +291,17 @@ impl AnyPreviewer {
     /// [`Previewer::select_all`].
     pub fn select_all(&self, window: &mut Window, cx: &mut App) {
         self.0.select_all(window, cx);
+    }
+
+    /// [`Previewer::saves_csv`].
+    #[must_use]
+    pub fn saves_csv(&self, cx: &App) -> bool {
+        self.0.saves_csv(cx)
+    }
+
+    /// [`Previewer::save_csv`].
+    pub fn save_csv(&self, window: &mut Window, cx: &mut App) {
+        self.0.save_csv(window, cx);
     }
 
     /// [`Previewer::searched`].

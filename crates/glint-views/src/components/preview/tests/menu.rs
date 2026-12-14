@@ -233,6 +233,30 @@ fn the_text_of_a_table_is_copied_as_any_other(cx: &mut TestAppContext) {
     assert_eq!(testing::clipboard_text(&mut env.visual).as_deref(), Some("text"));
 }
 
+/// The right button selects the cell it is on, unless that is selected already, for the menu that opens there.
+#[gpui_kit::test]
+fn the_cells_of_a_table_are_copied_from_the_menu_over_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_files("rows", &[("table.csv", b"a,b\n1,2\n3,4\n")]);
+    env.select("table.csv");
+    env.right_click("table-cell-0:1");
+    assert_eq!(env.rows()[..3], ["Copy", "Select all", "Open"]);
+    env.choose("Copy");
+    assert_eq!(testing::clipboard_text(&mut env.visual).as_deref(), Some("2"));
+    env.right_click("table-cell-1:0");
+    env.choose("Select all");
+    env.right_click("table-cell-0:0");
+    env.choose("Copy");
+    let all = "a\tb\r\n1\t2\r\n3\t4";
+    assert_eq!(testing::clipboard_text(&mut env.visual).as_deref(), Some(all));
+    assert_eq!(
+        testing::notices(&mut env.visual),
+        0,
+        "what is selected shows what was copied"
+    );
+}
+
 #[gpui_kit::test]
 fn the_colors_lens_offers_the_color_it_is_over(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -1,7 +1,11 @@
 //! Spreadsheets as the preview's tables, without Office: Excel's workbooks (.xlsx, .xlsm, .xlsb, .xls) and
 //! OpenDocument's (.ods) through calamine, a sheet at a time. The preview reads the first 1,000 rows and 200
-//! columns; an .xlsx or .xlsb sheet is streamed, so a big one isn't read whole. Searching inside documents loads
-//! a workbook whole (doctext.rs), as typed cells.
+//! columns; an .xlsx or .xlsb sheet is streamed, so a big one isn't read whole. A sheet is saved as a CSV file from a
+//! reading of its own (`csv.rs`). Searching inside documents loads a workbook whole (doctext.rs), as typed cells.
+
+mod csv;
+
+pub use csv::{csv_name, save_as_csv};
 
 use crate::data_lens::{ColumnKind, MAX_COLS, MAX_ROWS, TableColumn, TablePreview, cut, letters};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
@@ -46,6 +50,15 @@ pub enum Error {
     /// Every sheet is hidden or there are none.
     #[error("{}", said(english!("This workbook has no sheet to show."), &[]))]
     NoSheet,
+    /// A row of the sheet comes after a later one, which no program writes.
+    #[error("{}", said(english!("The rows of this sheet are out of order, so it can't be saved as a CSV file."), &[]))]
+    OutOfOrder,
+    /// A cell of the sheet is farther out than any program puts one.
+    #[error(
+        "{}",
+        said(english!("This sheet has a cell farther out than spreadsheets go, so it can't be saved as a CSV file."), &[])
+    )]
+    OutOfRange,
     /// The `.xlsx` reader failed.
     #[error("{}", unreadable(.0))]
     Xlsx(XlsxError),
@@ -143,6 +156,16 @@ enum Value<'a> {
     Error(String),
 }
 
+impl Value<'_> {
+    /// Whether there is nothing to see in the cell. It can be there for its look, or for a formula that gives no text.
+    fn is_empty(&self) -> bool {
+        matches!(self, Value::Empty | Value::Text(""))
+    }
+}
+
+/// A cell's row and column in its sheet, from zero.
+type Place = (u32, u32);
+
 impl<'a> From<&'a DataRef<'a>> for Value<'a> {
     fn from(d: &'a DataRef<'a>) -> Self {
         match d {
@@ -193,10 +216,19 @@ pub(crate) enum Kind {
 }
 
 impl Cell {
+    /// The cell, its text no longer than one of the preview has room for.
     fn of(value: Value<'_>) -> Cell {
         match value {
+            Value::Text(s) if !s.is_empty() => Cell::Text(cut(s)),
+            value => Cell::whole(value),
+        }
+    }
+
+    /// The cell, however long its text is.
+    fn whole(value: Value<'_>) -> Cell {
+        match value {
             Value::Empty | Value::Text("") => Cell::Empty,
-            Value::Text(s) => Cell::Text(cut(s)),
+            Value::Text(s) => Cell::Text(s.to_owned()),
             // 2026-01-02T00:00:00 as 2026-01-02, a time after the date with a space.
             Value::Iso(s) => Cell::Text(
                 s.strip_suffix("T00:00:00")
@@ -285,7 +317,7 @@ pub(crate) struct Loaded {
 /// Cells gathered into rows (relative to the sheet's used range), at most `limit` rows (and a header)
 /// and the first 200 columns.
 struct Grid {
-    start: (u32, u32),
+    start: Place,
     limit: usize,
     rows: Vec<Vec<Cell>>,
     /// How many columns those rows have, with the ones that aren't kept.
@@ -295,7 +327,7 @@ struct Grid {
 }
 
 impl Grid {
-    fn new(start: (u32, u32), limit: usize) -> Self {
+    fn new(start: Place, limit: usize) -> Self {
         Grid {
             start,
             limit,
@@ -307,7 +339,7 @@ impl Grid {
 
     /// Takes a cell; false once it's past the rows kept (cells come row by row). A cell before the
     /// sheet's start (a crafted dimension) is left out rather than taken for the first one.
-    fn put(&mut self, (row, col): (u32, u32), value: Value<'_>) -> bool {
+    fn put(&mut self, (row, col): Place, value: Value<'_>) -> bool {
         if row < self.start.0 || col < self.start.1 {
             return true;
         }
@@ -380,6 +412,7 @@ impl Grid {
         TablePreview {
             format,
             columns,
+            named: header,
             rows: rows.iter().map(|r| r.iter().map(Cell::display).collect()).collect(),
             total_rows: said_rows.max(read_rows),
             total_columns: said_columns.max(read_columns),
@@ -479,35 +512,52 @@ impl Book {
     ///
     /// When the sheet can't be read.
     fn grid(&mut self, name: &str, limit: usize) -> Result<(Grid, u64, u64), Error> {
+        let mut said = (0, 0);
+        let begin = |area: Dimensions| {
+            said = rows_in(&area);
+            Grid::new(Dimensions::new(area.start, area.end).start, limit)
+        };
+        let grid = self.read(name, begin, |grid, at, value| Ok(grid.put(at, value)))?;
+        Ok((grid, said.0, said.1))
+    }
+
+    /// Reads a sheet into what `begin` makes of the area that it says its cells are in. `put` takes one cell after the
+    /// other, row by row, and says whether it takes more.
+    ///
+    /// # Errors
+    ///
+    /// When the sheet can't be read, or `put` fails.
+    fn read<T>(
+        &mut self,
+        name: &str,
+        begin: impl FnOnce(Dimensions) -> T,
+        put: impl Fn(&mut T, Place, Value<'_>) -> Result<bool, Error>,
+    ) -> Result<T, Error> {
         macro_rules! streamed {
             ($book:expr, $error:path) => {{
                 let mut cells = $book.worksheet_cells_reader(name).map_err($error)?;
-                let dims = cells.dimensions();
-                let dims = Dimensions::new(dims.start, dims.end);
-                let (rows, cols) = rows_in(&dims);
-                let mut grid = Grid::new(dims.start, limit);
-                while let Some(c) = cells.next_cell().map_err($error)? {
-                    if !grid.put(c.get_position(), Value::from(c.get_value())) {
+                let mut taken = begin(cells.dimensions());
+                while let Some(cell) = cells.next_cell().map_err($error)? {
+                    if !put(&mut taken, cell.get_position(), Value::from(cell.get_value()))? {
                         break;
                     }
                 }
-                (grid, rows, cols)
+                taken
             }};
         }
         macro_rules! whole {
             ($book:expr, $error:path) => {{
                 let range = $book.worksheet_range(name).map_err($error)?;
-                let (rows, cols) = range.get_size();
-                let mut grid = Grid::new(range.start().unwrap_or((0, 0)), limit);
-                let (first_row, first_column) = grid.start;
-                'cells: for (row, r) in range.rows().zip(first_row..) {
-                    for (value, c) in row.iter().zip(first_column..) {
-                        if !grid.put((r, c), Value::from(value)) {
+                let [start, end] = [range.start(), range.end()].map(Option::unwrap_or_default);
+                let mut taken = begin(Dimensions { start, end });
+                'cells: for (cells, row) in range.rows().zip(start.0..) {
+                    for (value, column) in cells.iter().zip(start.1..) {
+                        if !put(&mut taken, (row, column), Value::from(value))? {
                             break 'cells;
                         }
                     }
                 }
-                (grid, rows as u64, cols as u64)
+                taken
             }};
         }
         Ok(match self {

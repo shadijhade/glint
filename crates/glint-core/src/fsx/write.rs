@@ -21,12 +21,23 @@ use std::time::Duration;
 /// When the temp file can't be made or swapped in, or `path` isn't a file; a folder that refuses a new file gets a
 /// plain write, whose error is returned.
 pub fn replace_contents(path: &Path, content: &[u8]) -> io::Result<()> {
+    replace_with(path, content)
+}
+
+/// [`replace_contents`] for what a function writes, too: a file too large to be held in memory.
+///
+/// # Errors
+///
+/// As [`replace_contents`], or when `content` can't be written.
+pub(crate) fn replace_with<C: Contents>(path: &Path, content: C) -> Result<(), C::Error> {
     through_temp(path, content, |temp| {
         // A new file: there's nothing to replace (ReplaceFileW would fail), so the copy takes its name.
-        if !path.exists() {
-            return fs::rename(temp, path);
-        }
-        glint_win::files::replace(path, temp)
+        let swapped = if path.exists() {
+            glint_win::files::replace(path, temp)
+        } else {
+            fs::rename(temp, path)
+        };
+        Ok(swapped?)
     })
 }
 

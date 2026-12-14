@@ -342,7 +342,7 @@ pub use gpui_kit::base::text::{CODE_BLOCK_GROUP, CodeBlock, TABLE_GROUP};
 pub use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 pub use gpui_kit::component::spinner::Spinner;
 pub use gpui_kit::component::switch::Switch;
-pub use gpui_kit::component::table::{Column, DataTable, TableDelegate, TableState};
+pub use gpui_kit::component::table::{Column, DataTable, TableDelegate, TableEvent, TableSelection, TableState};
 pub use gpui_kit::component::text::{
     MarkdownExtensions, MarkdownNode, MissingImage, RangeHighlight, RenderedText, TableData, TextView, TextViewState,
     markdown_ast,

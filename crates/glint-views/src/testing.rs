@@ -66,6 +66,7 @@ pub fn table_of(format: &'static str, columns: &[(&str, ColumnKind)], rows: &[&[
     TablePreview {
         format,
         columns: columns.iter().map(column).collect(),
+        named: true,
         rows: rows
             .iter()
             .map(|row| row.iter().map(|&cell| cell.to_owned()).collect())

@@ -22,6 +22,8 @@ enum Action {
     Copy(Copyable),
     /// Selects all the text in it.
     SelectAll,
+    /// Saves the sheet it shows as a CSV file.
+    SaveCsv,
     /// Looks for words in it.
     Find,
     Open,
@@ -46,6 +48,8 @@ enum Action {
 #[derive(Default)]
 struct Inside {
     copyable: Option<Copyable>,
+    /// It can be saved as a CSV file.
+    saves_csv: bool,
     /// Words can be looked for in it.
     searched: bool,
 }
@@ -53,7 +57,10 @@ struct Inside {
 /// The menu's rows for `entry`, in sections.
 fn rows(entry: &FileEntry, place: Place, maximized: bool, inside: Inside) -> Vec<Node> {
     let sections = [
-        copy_rows(inside.copyable),
+        copy_rows(inside.copyable)
+            .into_iter()
+            .chain(save_row(inside.saves_csv))
+            .collect(),
         open_rows(entry),
         path_rows(entry, place),
         about_rows(entry, place),
@@ -84,6 +91,11 @@ fn copy_rows(copyable: Option<Copyable>) -> Vec<Entry> {
             .disabled(nothing),
         Entry::pick(t!("Select all"), IconName::ListChecks, Action::SelectAll).hint_of(Command::SelectAll),
     ]
+}
+
+/// Saving what it shows as a file of its own.
+fn save_row(saves_csv: bool) -> Option<Entry> {
+    saves_csv.then(|| Entry::pick(t!("Save as CSV…"), IconName::FileDown, Action::SaveCsv))
 }
 
 /// Opening it, or getting it back out of the Recycle Bin.
@@ -199,6 +211,7 @@ impl EntryView {
     pub(super) fn open_menu(&mut self, at: Point<Pixels>, opens: Opens, window: &mut Window, cx: &mut Context<Self>) {
         let inside = Inside {
             copyable: self.built.previewer.copyable(window, cx),
+            saves_csv: self.built.previewer.saves_csv(cx),
             searched: self.built.previewer.searched(cx).is_some(),
         };
         let rows = rows(&self.entry, self.place, self.maximized, inside);
@@ -231,6 +244,7 @@ impl EntryView {
             Action::Copy(Copyable::Unread) => self.built.previewer.copy_unread(window, cx),
             Action::Copy(Copyable::Color(hex)) => copy_color(&hex, window, cx),
             Action::SelectAll => self.built.previewer.select_all(window, cx),
+            Action::SaveCsv => self.built.previewer.save_csv(window, cx),
             Action::Find => {
                 self.find(window, cx);
             }
@@ -322,7 +336,12 @@ mod tests {
 
     /// What the menu offers for `entry`, a dash between its sections.
     fn offered(entry: &FileEntry, place: Place) -> Vec<String> {
-        let rows = visible_items(rows(entry, place, false, Inside::default()));
+        offered_with(entry, place, Inside::default())
+    }
+
+    /// [`offered`], with what the previewer has of its own.
+    fn offered_with(entry: &FileEntry, place: Place, inside: Inside) -> Vec<String> {
+        let rows = visible_items(rows(entry, place, false, inside));
         rows.iter()
             .map(|row| match row {
                 Node::Item(entry) => entry.label.to_string(),
@@ -383,6 +402,26 @@ mod tests {
             let looked = offered(&entry, Place::QuickLook).join(", ");
             assert_eq!(looked, format!("{wanted}, —, Maximize preview, Close"), "{entry:?}");
         }
+    }
+
+    #[test]
+    fn what_the_previewer_has_of_its_own_comes_first() {
+        let book = file(r"C:\x", "a.xlsx", 1, 1);
+        let first = |copyable, saves_csv| {
+            let inside = Inside {
+                copyable,
+                saves_csv,
+                searched: false,
+            };
+            let mut rows = offered_with(&book, Place::Pane, inside);
+            rows.truncate(rows.iter().position(|row| row == "Open").expect("it can be opened"));
+            rows.join(", ")
+        };
+        assert_eq!(first(None, false), "");
+        // A sheet with the keyboard elsewhere, and with cells selected.
+        assert_eq!(first(None, true), "Save as CSV…, —");
+        assert_eq!(first(Some(Copyable::Unread), true), "Copy, Select all, Save as CSV…, —");
+        assert_eq!(first(Some(Copyable::Unread), false), "Copy, Select all, —");
     }
 
     #[test]

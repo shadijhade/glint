@@ -1,5 +1,9 @@
 use gpui_base::TestSupportExt as _;
-use std::{ops::Range, rc::Rc, time::Duration};
+use std::{
+    ops::{Range, RangeInclusive},
+    rc::Rc,
+    time::Duration,
+};
 
 use crate::{
     ActiveTheme, ElementExt, Icon, IconName, StyleSized as _, StyledExt, VirtualListScrollHandle,
@@ -15,9 +19,9 @@ use crate::{
 use gpui::{
     AppContext, Axis, Bounds, ClickEvent, Context, Div, DragMoveEvent, ElementId, EventEmitter,
     FocusHandle, Focusable, InteractiveElement, IntoElement, ListSizingBehavior, MouseButton,
-    MouseDownEvent, ParentElement, Pixels, Point, Render, ScrollStrategy, SharedString, Stateful,
-    StatefulInteractiveElement as _, Styled, Task, TextAlign, UniformListScrollHandle, Window, div,
-    prelude::FluentBuilder, px, uniform_list,
+    MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Point, Render, ScrollStrategy,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled, Task, TextAlign,
+    UniformListScrollHandle, Window, div, prelude::FluentBuilder, px, uniform_list,
 };
 use rust_i18n::t;
 
@@ -73,6 +77,42 @@ pub enum TableSelection {
     Cell(usize, usize),
 }
 
+impl TableSelection {
+    /// The row, column or cell at `(row_ix, col_ix)`.
+    fn at(mode: SelectionMode, (row_ix, col_ix): (usize, usize)) -> Self {
+        match mode {
+            SelectionMode::Row => TableSelection::Row(row_ix),
+            SelectionMode::Column => TableSelection::Column(col_ix),
+            SelectionMode::Cell => TableSelection::Cell(row_ix, col_ix),
+        }
+    }
+
+    /// What is selected, and where that is, as `(row_ix, col_ix)`: a row is at
+    /// its first column, and a column at its first row.
+    fn place(&self) -> Option<(SelectionMode, (usize, usize))> {
+        Some(match *self {
+            TableSelection::None => return None,
+            TableSelection::Row(row_ix) => (SelectionMode::Row, (row_ix, 0)),
+            TableSelection::Column(col_ix) => (SelectionMode::Column, (0, col_ix)),
+            TableSelection::Cell(row_ix, col_ix) => (SelectionMode::Cell, (row_ix, col_ix)),
+        })
+    }
+}
+
+/// How often a drag selects on while the pointer is past an edge of the rows.
+const DRAG_TICK: Duration = Duration::from_millis(50);
+
+/// A drag with the left button that selects: from where it began to the cell,
+/// or the header of a row, that it is on.
+struct DragSelect {
+    /// Whether it selects cells or rows.
+    mode: SelectionMode,
+    /// Where it selects from, as `(row_ix, col_ix)`.
+    start: (usize, usize),
+    /// Selects on while the pointer is past an edge of the rows.
+    _past_edge: Task<()>,
+}
+
 /// The Table event.
 #[derive(Clone)]
 pub enum TableEvent {
@@ -118,6 +158,8 @@ pub enum TableEvent {
     /// Use this event to show context menus specific to the cell content.
     /// The right-clicked cell is highlighted with a subtle border until another cell is clicked.
     RightClickedCell(usize, usize),
+    /// The header of a column has been right-clicked.
+    RightClickedColumn(usize),
     /// The selection has been cleared.
     ///
     /// This event is emitted when the selection is cleared.
@@ -281,6 +323,11 @@ pub struct TableState<D: TableDelegate> {
     right_clicked_cell: Option<(usize, usize)>,
     selected_col: Option<usize>,
     selected_cell: Option<(usize, usize)>,
+    /// Where the selection was begun, as `(row_ix, col_ix)`, when it goes on
+    /// from there to the selected row, column or cell.
+    range_start: Option<(usize, usize)>,
+    /// The drag that selects, while the left button is down.
+    drag_select: Option<DragSelect>,
 
     /// The column index that is being resized.
     resizing_col: Option<usize>,
@@ -325,6 +372,8 @@ where
             right_clicked_cell: None,
             selected_col: None,
             selected_cell: None,
+            range_start: None,
+            drag_select: None,
             resizing_col: None,
             resize_origin: None,
             fitted_col: None,
@@ -421,8 +470,14 @@ where
     ///         .row_selectable(true)   // Also allow row selection via row header
     /// });
     /// ```
+    ///
+    /// A drag, and a click or a key with Shift held, select a range, see
+    /// [`Self::selected_range`].
     pub fn cell_selectable(mut self, cell_selectable: bool) -> Self {
         self.cell_selectable = cell_selectable;
+        if !self.has_selection() {
+            self.selection_mode = self.resting_mode();
+        }
         self
     }
 
@@ -532,6 +587,115 @@ where
         }
     }
 
+    /// Returns the rows and the columns that are selected: those of the range
+    /// that ends at the selected row, column or cell ([`Self::selection`]), or
+    /// of that alone. A row is selected in all columns, and a column in all
+    /// rows.
+    pub fn selected_range(
+        &self,
+        cx: &App,
+    ) -> Option<(RangeInclusive<usize>, RangeInclusive<usize>)> {
+        let within = |range: RangeInclusive<usize>, count: usize| {
+            let last = count.checked_sub(1)?;
+            (*range.start() <= last).then(|| *range.start()..=last.min(*range.end()))
+        };
+        let (rows, cols) = self.selected_span()?;
+        Some((
+            within(rows, self.delegate.rows_count(cx))?,
+            within(cols, self.delegate.columns_count(cx))?,
+        ))
+    }
+
+    /// Selects all from where the selection was begun to `selection`, as a
+    /// click with Shift held does. If that is of another kind, it is selected
+    /// alone.
+    pub fn extend_selection(&mut self, selection: TableSelection, cx: &mut Context<Self>) {
+        self.extend_with(cx, |table, cx| table.set_selection(selection, cx));
+    }
+
+    /// Selects all the columns, and so everything. Nothing scrolls.
+    pub fn select_all(&mut self, cx: &mut Context<Self>) {
+        let Some(last) = self.delegate.columns_count(cx).checked_sub(1) else {
+            return;
+        };
+        self.begin_selection(SelectionMode::Column);
+        self.selected_col = Some(last);
+        self.range_start = Some((0, 0));
+        cx.emit(TableEvent::SelectColumn(last));
+        cx.notify();
+    }
+
+    /// Runs `step`, which moves the selection, and selects all from where it
+    /// was begun to where it is then.
+    pub(super) fn extend_with(
+        &mut self,
+        cx: &mut Context<Self>,
+        step: impl FnOnce(&mut Self, &mut Context<Self>),
+    ) {
+        let (mode, start) = (self.selection_mode, self.selection_start());
+        step(self, cx);
+        if self.selection_mode == mode {
+            self.range_start = start;
+        }
+    }
+
+    /// Where the selection was begun, as `(row_ix, col_ix)`.
+    fn selection_start(&self) -> Option<(usize, usize)> {
+        let (_, end) = self.selection().place()?;
+        Some(self.range_start.unwrap_or(end))
+    }
+
+    /// The rows and the columns that are selected, without an end where all
+    /// of them are.
+    fn selected_span(&self) -> Option<(RangeInclusive<usize>, RangeInclusive<usize>)> {
+        let (mode, end) = self.selection().place()?;
+        let start = self.range_start.unwrap_or(end);
+        let between = |a: usize, b: usize| a.min(b)..=a.max(b);
+        let (rows, cols) = (between(start.0, end.0), between(start.1, end.1));
+        let all = 0..=usize::MAX;
+        Some(match mode {
+            SelectionMode::Row => (rows, all),
+            SelectionMode::Column => (all, cols),
+            SelectionMode::Cell => (rows, cols),
+        })
+    }
+
+    /// Whether the cell at `(row_ix, col_ix)` is selected: alone, in a range,
+    /// or with its row or column.
+    fn is_selected(&self, row_ix: usize, col_ix: usize) -> bool {
+        self.selected_span()
+            .is_some_and(|(rows, cols)| rows.contains(&row_ix) && cols.contains(&col_ix))
+    }
+
+    /// Whether the whole row is selected, not only cells of it.
+    fn is_row_selected(&self, row_ix: usize) -> bool {
+        self.selection_mode.is_row() && self.is_selected(row_ix, 0)
+    }
+
+    /// Whether the whole column is selected, not only cells of it.
+    fn is_col_selected(&self, col_ix: usize) -> bool {
+        self.selection_mode.is_column() && self.is_selected(0, col_ix)
+    }
+
+    /// Forgets the range, and what was right-clicked, for something else that
+    /// is selected.
+    fn begin_selection(&mut self, mode: SelectionMode) {
+        self.selection_mode = mode;
+        self.range_start = None;
+        self.right_clicked_row = None;
+        self.right_clicked_cell = None;
+    }
+
+    /// The mode while nothing is selected, which the arrow keys begin a
+    /// selection in.
+    fn resting_mode(&self) -> SelectionMode {
+        if self.cell_selectable {
+            SelectionMode::Cell
+        } else {
+            SelectionMode::Row
+        }
+    }
+
     /// Returns the selected row index.
     ///
     /// `Some` only when a row itself is selected; a selected cell does not
@@ -547,8 +711,7 @@ where
             None => true,
         };
 
-        self.selection_mode = SelectionMode::Row;
-        self.right_clicked_row = None;
+        self.begin_selection(SelectionMode::Row);
         self.selected_row = Some(row_ix);
         if let Some(row_ix) = self.selected_row {
             self.vertical_scroll_handle.scroll_to_item(
@@ -595,7 +758,7 @@ where
 
     /// Sets the selected col to the given index.
     pub fn set_selected_col(&mut self, col_ix: usize, cx: &mut Context<Self>) {
-        self.selection_mode = SelectionMode::Column;
+        self.begin_selection(SelectionMode::Column);
         self.selected_col = Some(col_ix);
         if let Some(col_ix) = self.selected_col {
             self.scroll_to_col(col_ix, cx);
@@ -623,7 +786,7 @@ where
     ///
     /// This method:
     /// - Switches the table to cell selection mode
-    /// - Scrolls to make the cell visible (centered vertically)
+    /// - Scrolls as far as it takes to make the cell visible
     /// - Emits a [`TableEvent::SelectCell`] event
     ///
     /// # Example
@@ -635,13 +798,13 @@ where
     /// });
     /// ```
     pub fn set_selected_cell(&mut self, row_ix: usize, col_ix: usize, cx: &mut Context<Self>) {
-        self.selection_mode = SelectionMode::Cell;
+        self.begin_selection(SelectionMode::Cell);
         self.selected_cell = Some((row_ix, col_ix));
-        self.right_clicked_cell = None;
 
-        // Scroll to the cell
+        // Scroll to the cell, and no farther: the pointer may be over the
+        // rows, selecting.
         self.vertical_scroll_handle
-            .scroll_to_item(row_ix, ScrollStrategy::Center);
+            .scroll_to_item(row_ix, ScrollStrategy::Nearest);
         self.scroll_to_col(col_ix, cx);
 
         cx.emit(TableEvent::SelectCell(row_ix, col_ix));
@@ -663,7 +826,7 @@ where
 
     /// Clear the selection of the table.
     pub fn clear_selection(&mut self, cx: &mut Context<Self>) {
-        self.selection_mode = SelectionMode::Row;
+        self.begin_selection(self.resting_mode());
         self.selected_row = None;
         self.selected_col = None;
         self.selected_cell = None;
@@ -880,7 +1043,6 @@ where
             return;
         }
 
-        cx.stop_propagation();
         self.right_clicked_cell = Some((row_ix, col_ix));
         self.right_clicked_row = None;
         cx.emit(TableEvent::RightClickedCell(row_ix, col_ix));
@@ -893,7 +1055,9 @@ where
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.row_selectable {
+        // Where cells can be selected, a click on the row is a drag from one
+        // of them to another. Its header selects the row.
+        if !self.row_selectable || self.cell_selectable {
             return;
         }
 
@@ -913,7 +1077,13 @@ where
         self.select_on_modifier_click || !(modifiers.secondary(cx) || modifiers.shift)
     }
 
-    fn on_col_head_click(&mut self, col_ix: usize, _: &mut Window, cx: &mut Context<Self>) {
+    fn on_col_head_click(
+        &mut self,
+        e: &ClickEvent,
+        col_ix: usize,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if !self.col_selectable {
             return;
         }
@@ -926,7 +1096,140 @@ where
             return;
         }
 
-        self.set_selected_col(col_ix, cx)
+        self.select_on_click(e, TableSelection::Column(col_ix), cx);
+    }
+
+    /// Selects what was clicked. With Shift held, in a table whose cells can
+    /// be selected, all from where the selection was begun to there.
+    fn select_on_click(&mut self, e: &ClickEvent, clicked: TableSelection, cx: &mut Context<Self>) {
+        if self.cell_selectable && e.modifiers().shift {
+            self.extend_selection(clicked, cx);
+        } else {
+            self.set_selection(clicked, cx);
+        }
+    }
+
+    /// Lets a drag with the left button select from `part`, which is a cell or
+    /// the header of a row, to the others it goes over.
+    fn drag_selects<E>(&self, part: TableSelection, element: E, cx: &mut Context<Self>) -> E
+    where
+        E: InteractiveElement + FluentBuilder,
+    {
+        element
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |table, e, window, cx| table.begin_drag(part, e, window, cx)),
+            )
+            // The others are drawn anew for it once the button is down.
+            .when(self.drag_select.is_some(), |this| {
+                this.on_mouse_move(cx.listener(move |table, e: &MouseMoveEvent, _, cx| {
+                    if e.dragging() {
+                        table.drag_selection_to(part, cx);
+                    } else {
+                        // The button came up where the window didn't hear it.
+                        table.end_drag(cx);
+                    }
+                }))
+            })
+    }
+
+    fn begin_drag(
+        &mut self,
+        part: TableSelection,
+        e: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((mode, there)) = part.place() else {
+            return;
+        };
+        let begun = self
+            .selection_start()
+            .filter(|_| e.modifiers.shift && self.selection_mode == mode);
+        self.drag_select = Some(DragSelect {
+            mode,
+            start: begun.unwrap_or(there),
+            _past_edge: cx.spawn_in(window, async move |table, cx| {
+                loop {
+                    cx.background_executor().timer(DRAG_TICK).await;
+                    if table.update_in(cx, Self::drag_past_edge).is_err() {
+                        return;
+                    }
+                }
+            }),
+        });
+        cx.notify();
+    }
+
+    /// What the drag has selected to. That is where it began while the pointer
+    /// hasn't left what the button went down on, which a click selects.
+    fn dragged_to(&self) -> Option<TableSelection> {
+        let drag = self.drag_select.as_ref()?;
+        let is_begun = self.selection_mode == drag.mode && self.range_start == Some(drag.start);
+        Some(if is_begun {
+            self.selection()
+        } else {
+            TableSelection::at(drag.mode, drag.start)
+        })
+    }
+
+    fn drag_selection_to(&mut self, over: TableSelection, cx: &mut Context<Self>) {
+        let Some(DragSelect { mode, start, .. }) = self.drag_select else {
+            return;
+        };
+        let there = match (mode, over) {
+            // Rows are selected over their cells too.
+            (SelectionMode::Row, TableSelection::Cell(row_ix, _)) => TableSelection::Row(row_ix),
+            // The header of a row is none of its cells.
+            (SelectionMode::Cell, TableSelection::Row(_)) => return,
+            _ => over,
+        };
+        if self.dragged_to() != Some(there) {
+            self.set_selection(there, cx);
+            self.range_start = Some(start);
+        }
+    }
+
+    /// Selects on while the pointer is past an edge of the rows: a column at a
+    /// time, and the more rows the farther away it is.
+    fn drag_past_edge(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !window.is_window_active() {
+            // The button comes up where the window doesn't hear it.
+            self.end_drag(cx);
+            return;
+        }
+        let Some((mode, (row_ix, col_ix))) = self.dragged_to().and_then(|to| to.place()) else {
+            return;
+        };
+
+        let rows = self.vertical_scroll_handle.0.borrow().base_handle.bounds();
+        let left = rows.left() + self.row_header_width(cx);
+        let at = window.mouse_position();
+        let past = |at: Pixels, from: Pixels, to: Pixels| {
+            (at - to).max(Pixels::ZERO) + (at - from).min(Pixels::ZERO)
+        };
+        let down = past(at.y, rows.top(), rows.bottom()) / self.options.size.table_row_height();
+        let across = past(at.x, left, rows.right()) / px(1.);
+        // However little it is past an edge, it goes on.
+        let steps = |by: f32| (by.signum() * by.abs().ceil()) as isize;
+        let (down, across) = (steps(down), steps(across).signum());
+        if (down, across) == (0, 0) {
+            return;
+        }
+
+        let on = |ix: usize, by: isize, count: usize| {
+            ix.saturating_add_signed(by).min(count.saturating_sub(1))
+        };
+        let there = (
+            on(row_ix, down, self.delegate.rows_count(cx)),
+            on(col_ix, across, self.delegate.columns_count(cx)),
+        );
+        self.drag_selection_to(TableSelection::at(mode, there), cx);
+    }
+
+    fn end_drag(&mut self, cx: &mut Context<Self>) {
+        self.drag_select = None;
+        cx.notify();
     }
 
     fn on_cell_click(
@@ -943,6 +1246,7 @@ where
 
         cx.stop_propagation();
 
+        let clicked = TableSelection::Cell(row_ix, col_ix);
         let is_double_click = e.click_count() == 2;
 
         // When the row header column is hidden, a single click on the
@@ -950,7 +1254,7 @@ where
         // giving users a way to pick rows without the dedicated header column.
         // Double-clicks are passed through to `DoubleClickedCell` and never
         // trigger the escalation.
-        let is_reselect = self.selected_cell() == Some((row_ix, col_ix));
+        let is_reselect = self.selection() == clicked && self.range_start.is_none();
         let should_escalate_to_row = !self.row_header
             && self.row_selectable
             && is_reselect
@@ -961,7 +1265,7 @@ where
             return;
         }
 
-        self.set_selected_cell(row_ix, col_ix, cx);
+        self.select_on_click(e, clicked, cx);
 
         if is_double_click {
             cx.emit(TableEvent::DoubleClickedCell(row_ix, col_ix));
@@ -1009,6 +1313,10 @@ where
             return;
         }
 
+        if self.enter_col(cx) {
+            return;
+        }
+
         // Row selection mode
         if !self.row_selectable {
             return;
@@ -1051,6 +1359,10 @@ where
                 // No cell selected, select first cell
                 self.set_selected_cell(0, 0, cx);
             }
+            return;
+        }
+
+        if self.enter_col(cx) {
             return;
         }
 
@@ -1154,6 +1466,10 @@ where
             return;
         }
 
+        if self.enter_col(cx) {
+            return;
+        }
+
         // Row selection mode
         if !self.row_selectable {
             return;
@@ -1186,6 +1502,10 @@ where
                 // No cell selected, select first cell
                 self.set_selected_cell(0, 0, cx);
             }
+            return;
+        }
+
+        if self.enter_col(cx) {
             return;
         }
 
@@ -1222,6 +1542,10 @@ where
                 // No cell selected, select first cell
                 self.set_selected_cell(0, 0, cx);
             }
+            return;
+        }
+
+        if self.enter_row(cx) {
             return;
         }
 
@@ -1263,6 +1587,10 @@ where
             return;
         }
 
+        if self.enter_row(cx) {
+            return;
+        }
+
         // Column selection mode
         let mut selected_col = self.selected_col.unwrap_or(0);
         if selected_col < columns_count.saturating_sub(1) {
@@ -1274,6 +1602,53 @@ where
         }
 
         self.set_selected_col(selected_col, cx);
+    }
+
+    /// With cells that can't be selected, there are no ranges.
+    pub(super) fn action_extend_selection(
+        &mut self,
+        step: &ExtendSelection,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.cell_selectable {
+            cx.propagate();
+            return;
+        }
+        self.extend_with(cx, |table, cx| match step {
+            ExtendSelection::Up => table.action_select_prev(&SelectUp, window, cx),
+            ExtendSelection::Down => table.action_select_next(&SelectDown, window, cx),
+            ExtendSelection::PrevColumn => {
+                table.action_select_prev_col(&SelectPrevColumn, window, cx)
+            }
+            ExtendSelection::NextColumn => {
+                table.action_select_next_col(&SelectNextColumn, window, cx)
+            }
+            ExtendSelection::First => table.action_select_first_column(&SelectFirst, window, cx),
+            ExtendSelection::Last => table.action_select_last_column(&SelectLast, window, cx),
+            ExtendSelection::PageUp => table.action_select_page_up(&SelectPageUp, window, cx),
+            ExtendSelection::PageDown => table.action_select_page_down(&SelectPageDown, window, cx),
+        });
+    }
+
+    /// For a key that goes up or down: from a whole column that is selected,
+    /// it goes to the first of its cells in view. Returns whether it did.
+    fn enter_col(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(col_ix) = self.selected_col().filter(|_| self.cell_selectable) else {
+            return false;
+        };
+        self.set_selected_cell(self.visible_range.rows().start, col_ix, cx);
+        true
+    }
+
+    /// For a key that goes to the left or to the right: from a whole row that
+    /// is selected, it goes to its first cell. Returns whether it did.
+    fn enter_row(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(row_ix) = self.selected_row().filter(|_| self.cell_selectable) else {
+            return false;
+        };
+        self.set_selected_cell(row_ix, 0, cx);
+        true
     }
 
     /// Scroll table when mouse position is near the edge of the table bounds.
@@ -1598,15 +1973,14 @@ where
         E: gpui::StatefulInteractiveElement + FluentBuilder,
     {
         let cell = if self.cell_selectable {
-            let is_selected = self.selected_cell() == Some((row_ix, col_ix));
+            let is_current = self.selected_cell() == Some((row_ix, col_ix));
             cell.role(gpui::Role::GridCell)
-                .aria_selected(is_selected)
+                .aria_selected(self.is_selected(row_ix, col_ix))
                 // While the table has focus, the selected cell is the
                 // focused node for assistive technology.
-                .when(
-                    is_selected && self.focus_handle.is_focused(window),
-                    |this| this.aria_active_descendant(),
-                )
+                .when(is_current && self.focus_handle.is_focused(window), |this| {
+                    this.aria_active_descendant()
+                })
         } else {
             cell.role(gpui::Role::Cell)
         };
@@ -1639,12 +2013,28 @@ where
                 .map(|col_group| col_group.column.selectable)
                 .unwrap_or(false);
 
-        // `selected_col()` is `None` outside column mode, so a selected cell
-        // never leaves its column highlighted.
-        if selectable && self.selected_col() == Some(col_ix) {
+        if selectable && self.is_col_selected(col_ix) {
             el.bg(cx.theme().tokens.table_active)
         } else {
             el
+        }
+    }
+
+    /// What is over a cell that is selected, with a border where the selection
+    /// ends, or over the one that was right-clicked.
+    fn render_cell_state(&self, row_ix: usize, col_ix: usize, cx: &App) -> Option<Div> {
+        let over = div().absolute().inset_0();
+        let border = cx.theme().table_active_border;
+        if self.selection_mode.is_cell() && self.is_selected(row_ix, col_ix) {
+            let is_current = self.selected_cell() == Some((row_ix, col_ix));
+            Some(
+                over.bg(cx.theme().tokens.table_active)
+                    .when(is_current, |this| this.border_1().border_color(border)),
+            )
+        } else if self.right_clicked_cell == Some((row_ix, col_ix)) {
+            Some(over.border_1().border_color(border.opacity(0.5)))
+        } else {
+            None
         }
     }
 
@@ -1848,32 +2238,58 @@ where
         })
     }
 
-    /// Render the row header cell (when cell_selectable is enabled)
+    /// The width of the rows' headers, or zero when there are none.
+    fn row_header_width(&self, cx: &App) -> Pixels {
+        if self.cell_selectable && self.row_header {
+            self.delegate.row_header_width(cx)
+        } else {
+            Pixels::ZERO
+        }
+    }
+
+    /// Render the header of a row, or with `None` what is over the rows'
+    /// headers in the header row (when cell_selectable is enabled)
     fn render_row_header_cell(
-        &self,
-        row_ix: usize,
-        is_head: bool,
+        &mut self,
+        row_ix: Option<usize>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        div()
-            .id(("row-header", row_ix))
-            .w_3()
+        let id = row_ix.map_or("row-headers".into(), |ix| {
+            ElementId::from(("row-header", ix))
+        });
+        let cell = div()
+            .id(id)
+            .test_support()
+            .w(self.row_header_width(cx))
             .h_full()
             .border_r_1()
             .border_color(cx.theme().table_row_border)
             .bg(cx.theme().tokens.table_head)
             .flex_shrink_0()
+            .overflow_hidden()
             .table_cell_size(self.options.size)
-            .when(!is_head, |this| {
-                this.when(self.row_selectable, |this| {
-                    this.on_click(cx.listener(move |table, e: &ClickEvent, _window, cx| {
-                        cx.stop_propagation();
-                        if table.selects_row_on_click(e, cx) {
-                            table.set_selected_row(row_ix, cx);
-                        }
-                    }))
-                })
-            })
+            .child(self.delegate.render_row_header(row_ix, window, cx));
+        let Some(row_ix) = row_ix else {
+            return cell;
+        };
+        let row = TableSelection::Row(row_ix);
+        cell.when(self.row_selectable, |this| {
+            self.drag_selects(row, this, cx).on_click(cx.listener(
+                move |table, e: &ClickEvent, _window, cx| {
+                    cx.stop_propagation();
+                    if table.selects_row_on_click(e, cx) {
+                        table.select_on_click(e, row, cx);
+                    }
+                },
+            ))
+        })
+        .on_mouse_down(
+            MouseButton::Right,
+            cx.listener(move |table, e, window, cx| {
+                table.on_row_right_click(e, Some(row_ix), window, cx);
+            }),
+        )
     }
 
     fn render_sort_icon(
@@ -1950,10 +2366,23 @@ where
                     .role(gpui::Role::ColumnHeader)
                     .aria_label(name.clone())
                     .aria_column_index(col_ix)
+                    .when(self.is_col_selected(col_ix), |this| {
+                        this.bg(cx.theme().tokens.table_active).aria_selected(true)
+                    })
+                    .when(
+                        self.selected_col() == Some(col_ix) && self.focus_handle.is_focused(window),
+                        |this| this.aria_active_descendant(),
+                    )
                     .test_support()
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.on_col_head_click(col_ix, window, cx);
+                    .on_click(cx.listener(move |this, e, window, cx| {
+                        this.on_col_head_click(e, col_ix, window, cx);
                     }))
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |_, _, _, cx| {
+                            cx.emit(TableEvent::RightClickedColumn(col_ix));
+                        }),
+                    )
                     .child(
                         h_flex()
                             .size_full()
@@ -2160,7 +2589,7 @@ where
                 table.move_column(drag.col_ix, to_ix, window, cx);
             }))
             .when(self.cell_selectable && self.row_header, |this| {
-                this.child(self.render_row_header_cell(0, true, cx))
+                this.child(self.render_row_header_cell(None, window, cx))
             })
             .when(left_columns_count > 0, |this| {
                 this.child(self.render_fixed_head_cols(
@@ -2337,9 +2766,8 @@ where
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let is_stripe_row = self.options.stripe && row_ix % 2 != 0;
-        // `selected_row()` is `None` outside row mode, so a selected cell or
-        // column never highlights its row.
-        let is_selected = self.selected_row() == Some(row_ix);
+        let is_selected = self.is_row_selected(row_ix);
+        let is_current = self.selected_row() == Some(row_ix);
         let view = cx.entity().clone();
         let row_height = self.options.size.table_row_height();
 
@@ -2364,10 +2792,9 @@ where
                 .aria_selected(is_selected)
                 // While the table has focus, the selected row is the focused
                 // node for assistive technology.
-                .when(
-                    is_selected && self.focus_handle.is_focused(window),
-                    |this| this.aria_active_descendant(),
-                )
+                .when(is_current && self.focus_handle.is_focused(window), |this| {
+                    this.aria_active_descendant()
+                })
                 .h_flex()
                 .w_full()
                 .h(row_height)
@@ -2384,7 +2811,7 @@ where
                     }
                 })
                 .when(self.cell_selectable && self.row_header, |this| {
-                    this.child(self.render_row_header_cell(row_ix, false, cx))
+                    this.child(self.render_row_header_cell(Some(row_ix), window, cx))
                 })
                 .when(scrollable_cols.start > 0, |this| {
                     this.child(self.render_fixed_cells(
@@ -2424,10 +2851,7 @@ where
 
                                         visible_range.for_each(|col_ix| {
                                             let col_ix = col_ix + scrollable_cols.start;
-                                            let is_cell_selected =
-                                                table.selected_cell() == Some((row_ix, col_ix));
-                                            let is_cell_right_clicked =
-                                                table.right_clicked_cell == Some((row_ix, col_ix));
+                                            let cell = TableSelection::Cell(row_ix, col_ix);
 
                                             let el = table
                                                 .render_col_wrap(Some(row_ix), col_ix, window, cx)
@@ -2455,41 +2879,15 @@ where
                                                         .child(table.measure_render_td(
                                                             row_ix, col_ix, window, cx,
                                                         ))
-                                                        .when(is_cell_selected, |this| {
-                                                            this.child(
-                                                                div()
-                                                                    .absolute()
-                                                                    .inset_0()
-                                                                    .bg(cx
-                                                                        .theme()
-                                                                        .tokens
-                                                                        .table_active)
-                                                                    .border_1()
-                                                                    .border_color(
-                                                                        cx.theme()
-                                                                            .table_active_border,
-                                                                    ),
-                                                            )
-                                                        })
-                                                        .when(
-                                                            is_cell_right_clicked
-                                                                && !is_cell_selected,
-                                                            |this| {
-                                                                this.child(
-                                                                    div()
-                                                                        .absolute()
-                                                                        .inset_0()
-                                                                        .border_1()
-                                                                        .border_color(
-                                                                            cx.theme()
-                                                                                .table_active_border
-                                                                                .opacity(0.5),
-                                                                        ),
-                                                                )
-                                                            },
+                                                        .children(
+                                                            table.render_cell_state(
+                                                                row_ix, col_ix, cx,
+                                                            ),
                                                         )
                                                         .when(table.cell_selectable, |this| {
-                                                            this.on_click(cx.listener(
+                                                            table
+                                                                .drag_selects(cell, this, cx)
+                                                                .on_click(cx.listener(
                                                                 move |table, e, window, cx| {
                                                                     cx.stop_propagation();
                                                                     table.on_cell_click(
@@ -2542,24 +2940,30 @@ where
                     this.bg(bg)
                 })
                 // Row right click row style
-                .when(self.right_clicked_row == Some(row_ix), |this| {
-                    this.border_color(gpui::transparent_white()).child(
-                        div()
-                            .top(if row_ix == 0 { px(0.) } else { px(-1.) })
-                            .left(px(0.))
-                            .right(px(0.))
-                            .bottom(px(-1.))
-                            .absolute()
-                            .border_1()
-                            .border_color(cx.theme().selection),
+                .when(
+                    self.right_clicked_row == Some(row_ix) && !is_selected,
+                    |this| {
+                        this.border_color(gpui::transparent_white()).child(
+                            div()
+                                .top(if row_ix == 0 { px(0.) } else { px(-1.) })
+                                .left(px(0.))
+                                .right(px(0.))
+                                .bottom(px(-1.))
+                                .absolute()
+                                .border_1()
+                                .border_color(cx.theme().selection),
+                        )
+                    },
+                )
+                // Cells and the headers of rows hear it themselves.
+                .when(!self.cell_selectable, |this| {
+                    this.on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |this, e, window, cx| {
+                            this.on_row_right_click(e, Some(row_ix), window, cx);
+                        }),
                     )
                 })
-                .on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(move |this, e, window, cx| {
-                        this.on_row_right_click(e, Some(row_ix), window, cx);
-                    }),
-                )
                 .on_click(cx.listener(move |this, e, window, cx| {
                     this.on_row_left_click(e, row_ix, window, cx);
                 }))
@@ -2585,7 +2989,7 @@ where
                     // Render empty row header cell for fake rows
                     this.child(
                         div()
-                            .w(px(40.))
+                            .w(self.row_header_width(cx))
                             .h_full()
                             .flex_shrink_0()
                             .table_cell_size(self.options.size),
@@ -2611,8 +3015,7 @@ where
     ) -> impl IntoElement {
         let items: Vec<_> = cols
             .map(|col_ix| {
-                let is_cell_selected = self.selected_cell() == Some((row_ix, col_ix));
-                let is_cell_right_clicked = self.right_clicked_cell == Some((row_ix, col_ix));
+                let cell = TableSelection::Cell(row_ix, col_ix);
 
                 self.render_col_wrap(Some(row_ix), col_ix, window, cx)
                     .child(
@@ -2627,35 +3030,18 @@ where
                         )
                         .relative()
                         .child(self.measure_render_td(row_ix, col_ix, window, cx))
-                        .when(is_cell_selected, |this| {
-                            this.child(
-                                div()
-                                    .absolute()
-                                    .inset_0()
-                                    .bg(cx.theme().tokens.table_active)
-                                    .border_1()
-                                    .border_color(cx.theme().table_active_border),
-                            )
-                        })
-                        .when(is_cell_right_clicked && !is_cell_selected, |this| {
-                            this.child(
-                                div()
-                                    .absolute()
-                                    .inset_0()
-                                    .border_1()
-                                    .border_color(cx.theme().table_active_border.opacity(0.5)),
-                            )
-                        })
+                        .children(self.render_cell_state(row_ix, col_ix, cx))
                         .when(self.cell_selectable, |this| {
-                            this.on_click(cx.listener(move |table, e, window, cx| {
-                                table.on_cell_click(e, row_ix, col_ix, window, cx);
-                            }))
-                            .on_mouse_down(
-                                MouseButton::Right,
-                                cx.listener(move |table, e, window, cx| {
-                                    table.on_cell_right_click(e, row_ix, col_ix, window, cx);
-                                }),
-                            )
+                            self.drag_selects(cell, this, cx)
+                                .on_click(cx.listener(move |table, e, window, cx| {
+                                    table.on_cell_click(e, row_ix, col_ix, window, cx);
+                                }))
+                                .on_mouse_down(
+                                    MouseButton::Right,
+                                    cx.listener(move |table, e, window, cx| {
+                                        table.on_cell_right_click(e, row_ix, col_ix, window, cx);
+                                    }),
+                                )
                         }),
                     )
             })
@@ -2835,18 +3221,6 @@ where
             .size_full()
             .overflow_hidden()
             .child(self.render_table_header(scrollable_cols.clone(), window, cx))
-            .context_menu({
-                let view = cx.entity().clone();
-                move |this, window: &mut Window, cx: &mut Context<PopupMenu>| {
-                    if let Some(row_ix) = view.read(cx).right_clicked_row {
-                        view.update(cx, |menu, cx| {
-                            menu.delegate_mut().context_menu(row_ix, this, window, cx)
-                        })
-                    } else {
-                        this
-                    }
-                }
-            })
             .map(|this| {
                 if rows_count == 0 {
                     this.children(empty_view)
@@ -2940,9 +3314,35 @@ where
                     )
                 }
             });
+        let inner_table = if self.delegate.has_context_menu(cx) {
+            let view = cx.entity().clone();
+            inner_table
+                .context_menu(
+                    move |this, window: &mut Window, cx: &mut Context<PopupMenu>| {
+                        if let Some(row_ix) = view.read(cx).right_clicked_row {
+                            view.update(cx, |menu, cx| {
+                                menu.delegate_mut().context_menu(row_ix, this, window, cx)
+                            })
+                        } else {
+                            this
+                        }
+                    },
+                )
+                .into_any_element()
+        } else {
+            inner_table.into_any_element()
+        };
 
         div()
             .size_full()
+            .when(self.drag_select.is_some(), |this| {
+                // Both are told before a click on a cell is.
+                this.capture_any_mouse_up(cx.listener(|table, _, _, cx| table.end_drag(cx)))
+                    .on_mouse_up_out(
+                        MouseButton::Left,
+                        cx.listener(|table, _, _, cx| table.end_drag(cx)),
+                    )
+            })
             .children(loading_view)
             .when(!loading, |this| {
                 this.child(inner_table)

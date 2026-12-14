@@ -7,13 +7,29 @@ use crate::{
     table::{TableDelegate, TableState},
 };
 use gpui::{
-    App, Edges, Entity, Focusable, InteractiveElement, IntoElement, KeyBinding, ParentElement,
-    Pixels, RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window, div,
-    prelude::FluentBuilder,
+    Action, App, Edges, Entity, Focusable, InteractiveElement, IntoElement, KeyBinding,
+    ParentElement, Pixels, RenderOnce, SharedString, StatefulInteractiveElement, Styled, Window,
+    div, prelude::FluentBuilder,
 };
 use gpui_base::TestSupportExt as _;
 
 const CONTEXT: &'static str = "DataTable";
+
+/// Moves the selection as a key without Shift does, and selects all from where
+/// it was begun to there.
+#[derive(Action, Clone, Copy, PartialEq, Eq)]
+#[action(namespace = data_table, no_json)]
+pub(super) enum ExtendSelection {
+    Up,
+    Down,
+    PrevColumn,
+    NextColumn,
+    First,
+    Last,
+    PageUp,
+    PageDown,
+}
+
 pub(super) fn init(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("escape", Cancel, Some(CONTEXT)),
@@ -25,6 +41,14 @@ pub(super) fn init(cx: &mut App) {
         KeyBinding::new("end", SelectLast, Some(CONTEXT)),
         KeyBinding::new("pageup", SelectPageUp, Some(CONTEXT)),
         KeyBinding::new("pagedown", SelectPageDown, Some(CONTEXT)),
+        KeyBinding::new("shift-up", ExtendSelection::Up, Some(CONTEXT)),
+        KeyBinding::new("shift-down", ExtendSelection::Down, Some(CONTEXT)),
+        KeyBinding::new("shift-left", ExtendSelection::PrevColumn, Some(CONTEXT)),
+        KeyBinding::new("shift-right", ExtendSelection::NextColumn, Some(CONTEXT)),
+        KeyBinding::new("shift-home", ExtendSelection::First, Some(CONTEXT)),
+        KeyBinding::new("shift-end", ExtendSelection::Last, Some(CONTEXT)),
+        KeyBinding::new("shift-pageup", ExtendSelection::PageUp, Some(CONTEXT)),
+        KeyBinding::new("shift-pagedown", ExtendSelection::PageDown, Some(CONTEXT)),
     ]);
 }
 
@@ -245,6 +269,7 @@ where
             .on_action(window.listener_for(&self.state, TableState::action_select_last_column))
             .on_action(window.listener_for(&self.state, TableState::action_select_page_up))
             .on_action(window.listener_for(&self.state, TableState::action_select_page_down))
+            .on_action(window.listener_for(&self.state, TableState::action_extend_selection))
             .bg(cx.theme().tokens.table)
             .when(bordered, |this| {
                 this.rounded(cx.theme().radius)

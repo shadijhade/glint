@@ -17,6 +17,7 @@ doc-valid-idents = [
     "FFmpeg",
     "FlashFill",
     "JetBrains",
+    "LibreOffice",
     "LocalSystem",
     "NanaZip",
     "NetBIOS",

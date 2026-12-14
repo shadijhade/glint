@@ -75,6 +75,12 @@ impl Trouble {
         self
     }
 
+    /// Why, as a sentence.
+    #[must_use]
+    pub fn why(&self) -> SharedString {
+        self.why.clone()
+    }
+
     /// Both its lines as one.
     #[must_use]
     pub fn line(&self) -> SharedString {

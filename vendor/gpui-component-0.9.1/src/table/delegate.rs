@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use gpui::{
     App, Context, Div, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
-    SharedString, Stateful, Styled as _, Window, div,
+    SharedString, Stateful, Styled as _, Window, div, px,
 };
 
 use crate::{
@@ -118,6 +118,32 @@ pub trait TableDelegate: Sized + 'static {
         cx: &mut Context<TableState<Self>>,
     ) -> Stateful<Div> {
         div().id(("row", row_ix))
+    }
+
+    /// Return the width of the rows' headers, which are there in cell
+    /// selection mode ([`TableState::row_header`]).
+    fn row_header_width(&self, cx: &App) -> Pixels {
+        px(12.)
+    }
+
+    /// Render the header of the row at the given index, such as its number,
+    /// or with `None` what is over the rows' headers in the header row.
+    ///
+    /// Default is an empty strip.
+    fn render_row_header(
+        &mut self,
+        row_ix: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<TableState<Self>>,
+    ) -> impl IntoElement {
+        div()
+    }
+
+    /// Return whether the rows have a context menu, which
+    /// [`context_menu`](Self::context_menu) renders. Without one, a right
+    /// click is heard by what the table is in.
+    fn has_context_menu(&self, cx: &App) -> bool {
+        true
     }
 
     /// Render the context menu for the row at the given row index.

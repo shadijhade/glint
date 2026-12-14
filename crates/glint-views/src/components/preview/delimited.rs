@@ -1,7 +1,7 @@
 //! A delimited file (CSV, TSV) or one of JSON Lines as a table, with the file's text on offer.
 //!
 //! What stands between the fields, whether the first row names the columns, and the encoding of the text are all told
-//! from the file. The line under the rows ([`status`]) says what they were taken for, and each can be changed there.
+//! from the file. The line under the rows (`status.rs`) says what they were taken for, and each can be changed there.
 //! The file is read again for that, and once it was written since. Until then the table stays, and what is typed in
 //! the filter stays after it.
 
@@ -246,12 +246,23 @@ impl Previewer for DelimitedPreview {
     }
 
     fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable> {
-        self.text()?.read(cx).copyable(window, cx)
+        match self.text() {
+            Some(text) => text.read(cx).copyable(window, cx),
+            None => self.table()?.read(cx).copyable(window, cx),
+        }
+    }
+
+    fn copy_unread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(table) = self.table() {
+            table.update(cx, |table, cx| table.copy_unread(window, cx));
+        }
     }
 
     fn select_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(text) = self.text() {
             text.update(cx, |text, cx| text.select_all(window, cx));
+        } else if let Some(table) = self.table() {
+            table.update(cx, |table, cx| table.select_all(window, cx));
         }
     }
 
