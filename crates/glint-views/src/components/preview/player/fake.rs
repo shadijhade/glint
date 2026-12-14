@@ -132,6 +132,9 @@ pub(super) fn stopped(error: MediaError) -> Event {
 pub(super) struct Answers {
     /// The waveform's bars.
     pub peaks: RefCell<Option<Vec<f32>>>,
+    /// The files whose waveform and whose cover were asked for.
+    pub drawn: RefCell<Vec<PathBuf>>,
+    pub covered: RefCell<Vec<PathBuf>>,
     /// A song's cover.
     pub cover: RefCell<Option<Arc<RenderImage>>>,
     /// The temp copy an archived file is extracted to, or why it wasn't.
@@ -159,11 +162,13 @@ pub(super) fn sources(opening: &Rc<Opening>, answers: &Rc<Answers>) -> PlayerSou
                 events,
             }
         }),
-        peaks: Rc::new(move |_| {
+        peaks: Rc::new(move |path| {
+            peaks.drawn.borrow_mut().push(path.to_path_buf());
             let bars = peaks.peaks.borrow().clone();
             Box::pin(async move { bars })
         }),
-        cover: Rc::new(move |_| {
+        cover: Rc::new(move |path| {
+            cover.covered.borrow_mut().push(path.to_path_buf());
             let cover = cover.cover.borrow().clone();
             Box::pin(async move { cover })
         }),

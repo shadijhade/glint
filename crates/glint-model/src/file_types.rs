@@ -132,7 +132,7 @@ pub enum PreviewKind {
 /// JSON, YAML or TOML.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DataFormat {
-    /// `.json`, `.geojson`, `.webmanifest` and `.har` files.
+    /// `.json`, `.geojson`, `.webmanifest`, `.har` and `.ipynb` files.
     Json,
     /// `.yaml` and `.yml` files.
     Yaml,
@@ -176,11 +176,11 @@ const G: &TypeGroups = &TYPE_GROUPS;
 
 const CODE_EXTS: &str = "js mjs cjs ts mts cts tsx jsx rs go py rb java kt kts c h cpp hpp cc cs php swift scala sh bash zsh ps1 psm1 psd1 bat cmd lua sql vue svelte html htm css scss sass less xml xaml csproj sln props targets yml yaml toml ini cfg conf gradle dart r pl ex exs erl hs fs fsx clj zig nim dockerfile makefile cmake";
 
-/// Space-separated extensions and their kind; later rows win for an extension listed twice (as the Map did).
+/// Space-separated extensions, each listed once, and their kind.
 // For translators: the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
 static KINDS: &[(&str, Kind)] = &[
     (
-        "png jpg jpeg gif webp bmp ico svg avif",
+        "png jpg jpeg jpe jfif gif webp bmp dib ico svg svgz tif tiff pnm ppm pgm pbm",
         kind(
             Icon::FileImage,
             crate::english!("% image"),
@@ -189,9 +189,20 @@ static KINDS: &[(&str, Kind)] = &[
             "text-sky-500",
         ),
     ),
-    // Pictures that Windows' codecs and previewer show (JPEG XL's with its extension).
+    // Pictures that Windows' codecs read: some come with Windows, the others from its Store.
     (
-        "tif tiff heic heif jxl psd raw cr2 nef arw dng",
+        "avif heic heif hif jxl jxr wdp raw dng cr2 cr3 nef nrw arw srf sr2 raf orf rw2 pef iiq srw",
+        kind(
+            Icon::FileImage,
+            crate::english!("% image"),
+            Some(PreviewKind::Image),
+            &G.images,
+            "text-sky-500",
+        ),
+    ),
+    // Photoshop's, which only a previewer of its own shows.
+    (
+        "psd",
         kind(
             Icon::FileImage,
             crate::english!("% image"),
@@ -200,8 +211,10 @@ static KINDS: &[(&str, Kind)] = &[
             "text-sky-500",
         ),
     ),
+    // What Windows can't play among these two kinds, the player has a copy made of. A .ts or .mts file is TypeScript
+    // here, though a camcorder's videos have those names too.
     (
-        "mp4 webm m4v mov ogv",
+        "mp4 webm m4v mov ogv mkv avi wmv flv mpg mpeg 3gp 3g2 m2ts",
         kind(
             Icon::FileVideo,
             crate::english!("% video"),
@@ -211,17 +224,7 @@ static KINDS: &[(&str, Kind)] = &[
         ),
     ),
     (
-        "mkv avi wmv flv mpg mpeg 3gp m2ts",
-        kind(
-            Icon::FileVideo,
-            crate::english!("% video"),
-            None,
-            &G.video,
-            "text-violet-500",
-        ),
-    ),
-    (
-        "mp3 wav ogg oga opus m4a aac flac",
+        "mp3 wav ogg oga opus m4a m4b mka aac flac wma aiff aif aifc ape wv mpc spx",
         kind(
             Icon::FileAudio,
             crate::english!("% audio"),
@@ -230,8 +233,9 @@ static KINDS: &[(&str, Kind)] = &[
             "text-pink-500",
         ),
     ),
+    // Notes to be played by an instrument, which neither Windows' player nor FFmpeg is.
     (
-        "wma aiff aif mid midi",
+        "mid midi",
         kind(
             Icon::FileAudio,
             crate::english!("% audio"),
@@ -291,12 +295,22 @@ static KINDS: &[(&str, Kind)] = &[
         ),
     ),
     (
-        "ppt pptx odp key",
+        "ppt pptx odp",
         kind(
             Icon::Presentation,
             crate::english!("Presentation"),
             None,
             &G.documents,
+            "text-orange-500",
+        ),
+    ),
+    (
+        "ipynb",
+        kind(
+            Icon::FileCode,
+            crate::english!("Jupyter notebook"),
+            Some(PreviewKind::Text),
+            &G.code,
             "text-orange-500",
         ),
     ),
@@ -420,6 +434,7 @@ static KINDS: &[(&str, Kind)] = &[
             "text-amber-700 dark:text-amber-400",
         ),
     ),
+    // Keynote's presentations are .key files too. On Windows, which has no Keynote, a .key file is nearly always a key.
     (
         "pem key crt cer pfx p12 gpg asc",
         kind(
@@ -550,7 +565,7 @@ pub fn data_format(entry: &FileEntry) -> Option<DataFormat> {
         return None;
     }
     match entry.ext() {
-        "json" | "geojson" | "webmanifest" | "har" => Some(DataFormat::Json),
+        "json" | "geojson" | "webmanifest" | "har" | "ipynb" => Some(DataFormat::Json),
         "yaml" | "yml" => Some(DataFormat::Yaml),
         "toml" => Some(DataFormat::Toml),
         _ => None,
@@ -637,10 +652,19 @@ mod tests {
     }
 
     #[test]
-    fn key_extension_belongs_to_the_certificate_row() {
-        // "key" is in both the presentation and the certificate rows; the later row wins.
+    fn a_key_file_is_a_key_and_no_presentation() {
         assert_eq!(type_label(&entry("a.key")), "Certificate or key");
         assert_eq!(type_group(&entry("a.key")).name, "Other files");
+        assert!(!group_filter(&TYPE_GROUPS.documents).contains("key"));
+    }
+
+    #[test]
+    fn no_extension_is_named_twice() {
+        let mut named: Vec<&str> = KINDS.iter().flat_map(|(list, _)| list.split(' ')).collect();
+        let count = named.len();
+        named.sort_unstable();
+        named.dedup();
+        assert_eq!(named.len(), count);
     }
 
     #[test]
@@ -672,6 +696,8 @@ mod tests {
         assert_eq!(type_label(&entry("a.dll")), "DLL system file");
         assert_eq!(type_label(&entry("a.pdf")), "PDF document");
         assert_eq!(type_label(&entry("a.docx")), "Word document");
+        assert_eq!(type_label(&entry("a.numbers")), "Spreadsheet");
+        assert_eq!(type_label(&entry("a.ipynb")), "Jupyter notebook");
         assert_eq!(type_label(&entry("folder/")), "File folder");
         assert_eq!(type_label(&entry("a.xyz")), "XYZ file");
         assert_eq!(type_label(&entry("noext")), "File");
@@ -701,12 +727,21 @@ mod tests {
 
     #[test]
     fn preview_kind_by_type() {
-        assert_eq!(preview_kind(&entry("a.png")), Some(PreviewKind::Image));
-        assert_eq!(preview_kind(&entry("a.tif")), None);
-        assert_eq!(preview_kind(&entry("a.mp4")), Some(PreviewKind::Video));
-        assert_eq!(preview_kind(&entry("a.mkv")), None);
-        assert_eq!(preview_kind(&entry("a.mp3")), Some(PreviewKind::Audio));
-        assert_eq!(preview_kind(&entry("a.wma")), None);
+        for picture in [
+            "a.png", "a.tif", "a.jfif", "a.dib", "a.ppm", "a.svgz", "a.heic", "a.nef",
+        ] {
+            assert_eq!(preview_kind(&entry(picture)), Some(PreviewKind::Image), "{picture}");
+        }
+        assert_eq!(preview_kind(&entry("a.psd")), None);
+        for video in ["a.mp4", "a.mkv", "a.avi", "a.wmv", "a.3g2"] {
+            assert_eq!(preview_kind(&entry(video)), Some(PreviewKind::Video), "{video}");
+        }
+        // TypeScript, not a camcorder's video.
+        assert_eq!(preview_kind(&entry("a.ts")), Some(PreviewKind::Text));
+        for sound in ["a.mp3", "a.wma", "a.aiff", "a.m4b", "a.ape"] {
+            assert_eq!(preview_kind(&entry(sound)), Some(PreviewKind::Audio), "{sound}");
+        }
+        assert_eq!(preview_kind(&entry("a.mid")), None);
         assert_eq!(preview_kind(&entry("a.pdf")), Some(PreviewKind::Pdf));
         assert_eq!(preview_kind(&entry("a.csv")), Some(PreviewKind::Text));
         assert_eq!(preview_kind(&entry("a.json")), Some(PreviewKind::Text));
@@ -730,6 +765,7 @@ mod tests {
         assert_eq!(data_format(&entry("a.geojson")), Some(DataFormat::Json));
         assert_eq!(data_format(&entry("a.webmanifest")), Some(DataFormat::Json));
         assert_eq!(data_format(&entry("a.har")), Some(DataFormat::Json));
+        assert_eq!(data_format(&entry("a.ipynb")), Some(DataFormat::Json));
         assert_eq!(data_format(&entry("a.yaml")), Some(DataFormat::Yaml));
         assert_eq!(data_format(&entry("a.YML")), Some(DataFormat::Yaml));
         assert_eq!(data_format(&entry("a.toml")), Some(DataFormat::Toml));

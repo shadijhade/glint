@@ -18,6 +18,7 @@ struct Env {
     view: Entity<PlayerView>,
     visual: VisualTestContext,
     opening: Rc<Opening>,
+    answers: Rc<Answers>,
 }
 
 fn entry(name: &str, size: u64) -> FileEntry {
@@ -36,7 +37,12 @@ fn open_entry(cx: &mut TestAppContext, entry: FileEntry, kind: Kind, setup: impl
     let (visual, view) = testing::open_window(cx, move |window, cx| {
         cx.new(|cx| PlayerView::new(entry, kind, window, cx))
     });
-    let mut env = Env { view, visual, opening };
+    let mut env = Env {
+        view,
+        visual,
+        opening,
+        answers,
+    };
     env.settle();
     env
 }
@@ -411,7 +417,7 @@ fn a_song_with_no_cover_shows_its_icon_and_a_huge_recording_has_no_waveform(cx: 
 }
 
 #[gpui_kit::test]
-fn a_file_in_an_archive_has_no_waveform(cx: &mut TestAppContext) {
+fn a_recording_in_an_archive_is_played_and_shown_from_its_copy(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
     let mut archived = entry("inside.mp3", 1000);
@@ -420,10 +426,30 @@ fn a_file_in_an_archive_has_no_waveform(cx: &mut TestAppContext) {
         *answers.extracted.borrow_mut() = Some(Ok("C:\\tmp\\inside.mp3".into()));
         *answers.peaks.borrow_mut() = Some(vec![0.5; 10]);
     });
-    // It is the copy that plays.
-    assert_eq!(env.opening.opened.borrow()[0].0, Path::new("C:\\tmp\\inside.mp3"));
+    let copy = Path::new("C:\\tmp\\inside.mp3");
+    assert_eq!(env.opening.opened.borrow()[0].0, copy);
     env.say([Event::Loaded(fake::song(5.))]);
-    assert!(env.read(|v| v.waveform().is_none()));
+    assert_eq!(*env.answers.drawn.borrow(), [copy]);
+    assert_eq!(*env.answers.covered.borrow(), [copy]);
+    assert!(env.has("Waveform: click to play from there"));
+}
+
+/// The card is given the copy that was made of the file in the archive, which FFmpeg can read.
+#[gpui_kit::test]
+fn a_video_in_an_archive_windows_cannot_play_offers_a_copy_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut archived = entry("inside.flv", 600 << 20);
+    archived.attrs |= attr::IN_ARCHIVE;
+    let mut env = open_entry(cx, archived, Kind::Video, |answers| {
+        *answers.extracted.borrow_mut() = Some(Ok("C:\\tmp\\inside.flv".into()));
+    });
+    env.say([fake::stopped(MediaError::NotSupported)]);
+    let card = env.read(|v| v.cant_play().cloned()).expect("the can't-play card");
+    assert_eq!(
+        card.read_with(&env.visual, |card, _| card.path().to_string()),
+        "C:\\tmp\\inside.flv"
+    );
 }
 
 #[gpui_kit::test]
@@ -486,14 +512,39 @@ fn a_video_windows_cannot_play_offers_a_copy_that_plays(cx: &mut TestAppContext)
     assert!(env.has("This video can't be played here · It's damaged, or Windows has no codec for it."));
 }
 
+/// Windows has no reader for an AIFF, so its waveform comes from the copy.
 #[gpui_kit::test]
-fn a_recording_that_cannot_be_played_says_so(cx: &mut TestAppContext) {
+fn a_recording_windows_cannot_play_offers_a_copy_and_has_its_waveform(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let mut env = open(cx, "odd.mp3", Kind::Audio);
+    let mut env = open_entry(cx, entry("old.aiff", 600 << 10), Kind::Audio, |_| {});
+    env.say([fake::stopped(MediaError::NotSupported)]);
+    let card = env.read(|v| v.cant_play().cloned()).expect("the can't-play card");
+    assert!(env.has("This recording doesn't play here as it is"));
+    *env.answers.peaks.borrow_mut() = Some(vec![0.5; 10]);
+    card.update(&mut env.visual, |_, cx| {
+        cx.emit(CantPlayEvent::Ready("C:\\copies\\old.m4a".into()));
+    });
+    env.settle();
+    env.say([Event::Loaded(fake::song(5.))]);
+    let waveforms = [Path::new("C:\\media\\old.aiff"), Path::new("C:\\copies\\old.m4a")];
+    assert_eq!(*env.answers.drawn.borrow(), waveforms);
+    assert!(env.has("Waveform: click to play from there"));
+    // The copy failing too is the end of it.
     env.say([fake::stopped(MediaError::Decode)]);
-    assert!(env.read(|v| v.cant_play().is_none()));
     assert!(env.has("This recording can't be played here · It's damaged, or Windows has no codec for it."));
+}
+
+/// A copy is no help where the file isn't what is wrong.
+#[gpui_kit::test]
+fn a_video_that_was_broken_off_is_opened_again_and_not_copied(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = open(cx, "clip.mp4", Kind::Video);
+    env.say([Event::Failed(PlayError::Engine(EngineError::ResourceLost))]);
+    assert!(env.read(|v| v.cant_play().is_none()));
+    env.click("preview-try-again");
+    assert_eq!(env.opening.opened.borrow().len(), 2);
 }
 
 struct Holder(Option<Entity<PlayerView>>);

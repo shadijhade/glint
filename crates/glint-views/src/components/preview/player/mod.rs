@@ -2,9 +2,9 @@
 //!
 //! Letting go of the view lets go of the engine, which pauses and shuts down.
 //!
-//! A codec Windows lacks (HEVC, AV1, VP9 without their Store extension…) makes the
-//! engine say [`Event::Failed`]; a local video then shows `media_tools::cant_play`'s card, which has FFmpeg make a copy
-//! that plays, and the player plays the copy. The engine's own error decides, not ffprobe's guess (`media_probe`'s
+//! A codec Windows lacks (HEVC, AV1, VP9 without their Store extension…), or a kind of file it doesn't read (FLV, AIFF,
+//! APE…), makes the engine say [`Event::Failed`]. `media_tools::cant_play`'s card is shown then, which has FFmpeg make a
+//! copy that plays, and the player plays the copy. The engine's own error decides, not ffprobe's guess (`media_probe`'s
 //! `playable` goes by a list of codecs of its own, not by what Windows has).
 
 mod draw;
@@ -36,7 +36,7 @@ use glint_model::paths::into_text;
 use glint_win::media::engine::{EngineError, MediaError};
 use gpui_kit::{KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, RenderImage, Task, actions};
 use std::cell::Cell;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -140,8 +140,8 @@ struct Volume {
 pub struct PlayerView {
     entry: FileEntry,
     kind: Kind,
-    /// On this PC's disk: the waveform works only on such files.
-    local: bool,
+    /// Its file on disk, or the copy made of one in an archive. None until that is there.
+    file: Option<PathBuf>,
     sources: PlayerSources,
     phase: Phase,
     engine: Option<Box<dyn Engine>>,
@@ -186,14 +186,12 @@ impl PlayerView {
     pub fn new(entry: FileEntry, kind: Kind, window: &mut Window, cx: &mut Context<Self>) -> Self {
         bind_keys(cx);
         let sources = player_sources(cx);
-        let archived = is_archived(&entry);
-        let local = !archived;
-        let extracting = archived.then(|| t!("Extracting from the archive…"));
+        let extracting = is_archived(&entry).then(|| t!("Extracting from the archive…"));
         let waiting_card = cx.new(|cx| Waiting::new(&entry, extracting, cx));
         let subscriptions = Vec::new();
         let mut view = PlayerView {
             kind,
-            local,
+            file: None,
             sources,
             phase: Phase::Playing,
             engine: None,
@@ -302,7 +300,7 @@ impl PlayerView {
         }
     }
 
-    /// The card that offers a copy that plays, when Windows couldn't play the video as it is.
+    /// The card that offers a copy that plays, when Windows couldn't play the file as it is.
     #[cfg(test)]
     #[must_use]
     pub fn cant_play(&self) -> Option<&Entity<CantPlay>> {
@@ -312,49 +310,64 @@ impl PlayerView {
         }
     }
 
-    /// Opens the file to be played, and reads what is shown beside it.
+    /// Opens the file to be played, which for one in an archive is a copy made first.
     fn begin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.tasks.clear();
-        if is_archived(&self.entry) {
-            self.phase = Phase::Extracting;
-            let running = (self.sources.extract)(&self.entry.path);
-            self.tasks.push(cx.spawn_in(window, async move |this, cx| {
-                let copy = running.await;
-                this.update_in(cx, |this, window, cx| match copy {
-                    Ok(path) => {
-                        this.phase = Phase::Playing;
-                        this.start(&path, window, cx);
-                    }
-                    Err(error) => this.give_up(Trouble::from(&error), cx),
-                })
-                .ok();
-            }));
-        } else {
-            let path = self.entry.path.clone();
-            self.start(&path, window, cx);
+        if !is_archived(&self.entry) {
+            self.open(self.entry.path.clone(), window, cx);
+            return;
         }
-        if self.kind == Kind::Audio && !is_archived(&self.entry) {
-            let running = (self.sources.cover)(&self.entry.path);
-            self.tasks.push(cx.spawn(async move |this, cx| {
-                let cover = running.await;
-                this.update(cx, |this, cx| {
-                    this.cover = cover;
-                    cx.notify();
-                })
-                .ok();
-            }));
+        self.phase = Phase::Extracting;
+        let running = (self.sources.extract)(&self.entry.path);
+        self.tasks.push(cx.spawn_in(window, async move |this, cx| {
+            let copy = running.await;
+            this.update_in(cx, |this, window, cx| match copy {
+                Ok(path) => this.open(path, window, cx),
+                Err(error) => this.give_up(Trouble::from(&error), cx),
+            })
+            .ok();
+        }));
+    }
+
+    /// Plays the file at `path`, and reads what is shown beside a recording.
+    fn open(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.start(&path, window, cx);
+        if self.kind == Kind::Audio {
+            self.read_cover(&path, cx);
+            self.read_waveform(&path, cx);
         }
-        if self.kind == Kind::Audio && self.local && self.entry.size <= wave::MAX_BYTES {
-            let running = (self.sources.peaks)(&self.entry.path);
-            self.tasks.push(cx.spawn(async move |this, cx| {
-                let peaks = running.await;
-                this.update(cx, |this, cx| {
-                    this.peaks = peaks.filter(|p| !p.is_empty()).map(Arc::new);
-                    cx.notify();
-                })
-                .ok();
-            }));
+        self.file = Some(path);
+    }
+
+    fn read_cover(&mut self, path: &Path, cx: &Context<Self>) {
+        let running = (self.sources.cover)(path);
+        self.tasks.push(cx.spawn(async move |this, cx| {
+            let cover = running.await;
+            this.update(cx, |this, cx| {
+                this.cover = cover;
+                cx.notify();
+            })
+            .ok();
+        }));
+    }
+
+    /// Reads the waveform of the recording at `path`, unless it is a big one.
+    fn read_waveform(&mut self, path: &Path, cx: &Context<Self>) {
+        if self.entry.size > wave::MAX_BYTES {
+            return;
         }
+        let running = (self.sources.peaks)(path);
+        self.tasks.push(cx.spawn(async move |this, cx| {
+            // What Windows can't play has none, until there is a copy of it.
+            let Some(peaks) = running.await.filter(|peaks| !peaks.is_empty()) else {
+                return;
+            };
+            this.update(cx, |this, cx| {
+                this.peaks = Some(Arc::new(peaks));
+                cx.notify();
+            })
+            .ok();
+        }));
     }
 
     /// Opens `path` in the engine and listens to it.
@@ -440,29 +453,61 @@ impl PlayerView {
         }
     }
 
-    /// Windows can't play it: a local video gets the card that makes a copy that it can (once); anything else
-    /// says so.
+    /// Windows can't play it. When the file itself is why, the card makes a copy that plays (once); anything else is
+    /// said.
     fn failed(&mut self, error: &PlayError, window: &mut Window, cx: &mut Context<Self>) {
         glint_core::crash::note(format_args!("Windows couldn't play a file: {}", WithSources(error)));
         self.engine = None;
         self.pause_state();
         self.retire_frame();
-        if self.kind == Kind::Video && self.local && self.copy.is_none() {
-            // The copy is made by a tool that takes the path as text.
-            let card = media_tools::cant_play(cx, into_text(self.entry.path.clone()), self.entry.size);
-            self.card_watch.hold(
-                cx.subscribe_in(&card, window, |this, _, event: &CantPlayEvent, window, cx| {
-                    let CantPlayEvent::Ready(path) = event;
-                    this.copy = Some(path.clone());
-                    this.card_watch.hold(None);
-                    this.start(Path::new(path), window, cx);
-                    cx.notify();
-                }),
-            );
-            self.phase = Phase::Cant(card);
-        } else {
-            self.give_up(unplayable(self.kind, error), cx);
-        }
+        let trouble = match error {
+            PlayError::Thread(_)
+            | PlayError::Engine(
+                EngineError::ResourceLost
+                | EngineError::Stopped {
+                    error: MediaError::Aborted | MediaError::Network,
+                    ..
+                },
+            ) => Trouble::broken_off(),
+            PlayError::Engine(EngineError::Stopped {
+                error: MediaError::Encrypted,
+                ..
+            }) => Trouble::new(t!("It's copy-protected.")),
+            PlayError::Engine(_) => {
+                if self.copy.is_none()
+                    && let Some(file) = self.file.clone()
+                {
+                    self.offer_a_copy(file, window, cx);
+                    return;
+                }
+                Trouble::new(t!("It's damaged, or Windows has no codec for it."))
+            }
+        };
+        let headline = match self.kind {
+            Kind::Video => t!("This video can't be played here"),
+            Kind::Audio => t!("This recording can't be played here"),
+        };
+        self.give_up(trouble.headed(headline).with_raw(&WithSources(error)), cx);
+    }
+
+    /// Shows the card that makes a copy of `file` that plays, and plays the copy once it is made.
+    fn offer_a_copy(&mut self, file: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        // The copy is made by a tool that takes the path as text.
+        let card = media_tools::cant_play(cx, into_text(file), self.kind, self.entry.size);
+        self.card_watch.hold(
+            cx.subscribe_in(&card, window, |this, _, event: &CantPlayEvent, window, cx| {
+                let CantPlayEvent::Ready(path) = event;
+                this.copy = Some(path.clone());
+                this.card_watch.hold(None);
+                let path = Path::new(path);
+                this.start(path, window, cx);
+                if this.kind == Kind::Audio && this.peaks.is_none() {
+                    this.read_waveform(path, cx);
+                }
+                cx.notify();
+            }),
+        );
+        self.phase = Phase::Cant(card);
         cx.notify();
     }
 
@@ -640,30 +685,6 @@ impl PlayerView {
             self.seek(to, cx);
         }
     }
-}
-
-/// A file that Windows can't play, as `error` says.
-fn unplayable(kind: Kind, error: &PlayError) -> Trouble {
-    let trouble = match error {
-        PlayError::Thread(_)
-        | PlayError::Engine(
-            EngineError::ResourceLost
-            | EngineError::Stopped {
-                error: MediaError::Aborted | MediaError::Network,
-                ..
-            },
-        ) => Trouble::broken_off(),
-        PlayError::Engine(EngineError::Stopped {
-            error: MediaError::Encrypted,
-            ..
-        }) => Trouble::new(t!("It's copy-protected.")),
-        PlayError::Engine(_) => Trouble::new(t!("It's damaged, or Windows has no codec for it.")),
-    };
-    let headline = match kind {
-        Kind::Video => t!("This video can't be played here"),
-        Kind::Audio => t!("This recording can't be played here"),
-    };
-    trouble.headed(headline).with_raw(&WithSources(error))
 }
 
 impl Drop for PlayerView {

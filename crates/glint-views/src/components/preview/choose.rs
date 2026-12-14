@@ -244,8 +244,8 @@ mod tests {
         assert_eq!(body("letter.doc"), Body::Shell);
         assert_eq!(body("letter.docx"), Body::Shell);
         assert_eq!(body("tool.exe"), Body::Shell);
-        // Notebooks, contacts and calendars are text.
-        assert_eq!(body("lab.ipynb"), Body::Text);
+        // A notebook is JSON inside. Contacts and calendars are text.
+        assert_eq!(body("lab.ipynb"), Body::Tree(DataFormat::Json));
         assert_eq!(body("card.vcf"), Body::Text);
         assert_eq!(body("invite.ics"), Body::Text);
         assert_eq!(body("font.ttf"), Body::Shell);
@@ -373,9 +373,22 @@ mod tests {
     /// The types Glint names, and some it doesn't, by what each of their views draws. A type given another previewer
     /// moves here too, so a change to the rules moves none by accident.
     const ROUTES: &[(&str, &str)] = &[
-        ("File: Picture, Hex: Hex", "png jpg jpeg gif webp bmp ico svg avif"),
-        ("File: Player(Video), Hex: Hex", "mp4 webm m4v mov ogv"),
-        ("File: Player(Audio), Hex: Hex", "mp3 wav ogg oga opus m4a aac flac"),
+        (
+            "File: Picture, Hex: Hex",
+            "png jpg jpeg jpe jfif gif webp bmp dib ico svg svgz tif tiff pnm ppm pgm pbm",
+        ),
+        (
+            "File: Picture, Hex: Hex",
+            "avif heic heif hif jxl jxr wdp raw dng cr2 cr3 nef nrw arw srf sr2 raf orf rw2 pef iiq srw",
+        ),
+        (
+            "File: Player(Video), Hex: Hex",
+            "mp4 webm m4v mov ogv mkv avi wmv flv mpg mpeg 3gp 3g2 m2ts",
+        ),
+        (
+            "File: Player(Audio), Hex: Hex",
+            "mp3 wav ogg oga opus m4a m4b mka aac flac wma aiff aif aifc ape wv mpc spx",
+        ),
         ("File: Pdf, Hex: Hex", "pdf"),
         (
             "File: Archive, Hex: Hex",
@@ -386,7 +399,10 @@ mod tests {
             "xls xlsx xlsm xlsb xltx xltm xlam xla xlt ods",
         ),
         ("Table: Table, Text: Text, Hex: Hex", "csv tsv jsonl ndjson"),
-        ("Tree: Tree(Json), Text: Text, Hex: Hex", "json geojson webmanifest har"),
+        (
+            "Tree: Tree(Json), Text: Text, Hex: Hex",
+            "json geojson webmanifest har ipynb",
+        ),
         ("Tree: Tree(Yaml), Text: Text, Hex: Hex", "yaml yml"),
         ("Tree: Tree(Toml), Text: Text, Hex: Hex", "toml"),
         (
@@ -396,25 +412,17 @@ mod tests {
         // Text, and the types nobody named, which are tried as text.
         (
             "File: Text, Hex: Hex",
-            "rs py html xml ini txt log env properties cast jsonc json5 ipynb eml msg vcf ics dot stl glb zzqq",
-        ),
-        (
-            "File: Text, Hex: Hex",
-            "jfif jpe dib pnm ppm pgm pbm qoi svgz mka m4b ape wv mpc spx 3g2",
+            "rs ts mts py html xml ini txt log env properties cast jsonc json5 eml msg vcf ics dot stl glb qoi zzqq",
         ),
         // Windows' own previewer, or the type's icon.
         (
             "File: Shell, Hex: Hex",
-            "doc docx odt rtf pages ppt pptx odp key numbers epub mobi azw3 cbz cbr",
-        ),
-        (
-            "File: Shell, Hex: Hex",
-            "tif tiff heic heif jxl psd raw cr2 nef arw dng mkv avi wmv flv mpg mpeg 3gp m2ts wma aiff aif mid midi",
+            "doc docx odt rtf pages numbers ppt pptx odp epub mobi azw3 cbz cbr psd mid midi",
         ),
         (
             "File: Shell, Hex: Hex",
             "exe msi com scr appx dll sys so cpl ttf otf woff woff2 eot fon iso img vhd vhdx lnk url db sqlite mdb \
-             parquet pem crt pfx gpg",
+             parquet pem key crt pfx gpg",
         ),
     ];
 

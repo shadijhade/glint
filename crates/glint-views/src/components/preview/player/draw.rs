@@ -58,7 +58,7 @@ impl Render for PlayerView {
             self.video_view(window, cx)
         };
         let controls = self.controls(&t, narrow, window, cx);
-        let wave = (narrow && self.local).then(|| self.wave_view(&t, window, cx)).flatten();
+        let wave = narrow.then(|| self.wave_view(&t, window, cx)).flatten();
         col()
             .id("player")
             .role(Role::Group)

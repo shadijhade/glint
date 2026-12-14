@@ -1,25 +1,26 @@
-//! The copy that plays, for a video the player can't play as it is.
+//! The copy that plays, for a video or a recording the player can't play as it is.
 //!
-//! A small view the preview pane places in place of a video's player, not a dialog. It talks to the player with
+//! A small view the preview pane places in place of the player, not a dialog. It talks to the player with
 //! [`CantPlayEvent::Ready`], so it works with whatever plays. [`Backend`] makes the playable copy, which the card
 //! stops with a flag of its own when Stop is pressed or the card goes.
 //!
-//! When a local video fails to play, call `media_tools::cant_play(cx, path, size)`, subscribe to
+//! When a file on disk fails to play, call `media_tools::cant_play(cx, path, kind, size)`, subscribe to
 //! [`CantPlayEvent::Ready`] and play the copy at that path.
 
 use super::action_run::{CoreError, Fut, Tooling};
+use crate::components::preview::player::Kind;
 use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// A video this big waits for a click before a playable copy is made (`512 * 1024 * 1024`).
+/// A file this big waits for a click before a playable copy is made (`512 * 1024 * 1024`).
 const AUTOMATIC_BELOW: u64 = 512 * 1024 * 1024;
 
 /// The calls into glint-core for the playable copy. The app uses [`CoreBackend`]; tests a fake.
 pub trait Backend: Send + Sync {
-    /// A copy of the video that plays, made once and kept: its path. `progress` gets how far along it is, 0 to 1.
+    /// A copy of the file that plays, made once and kept: its path. `progress` gets how far along it is, 0 to 1.
     /// Setting `stop` stops this copy, which then ends as [`CallError::Cancelled`].
     fn playable(
         &self,
@@ -96,13 +97,14 @@ pub enum CantPlayEvent {
 
 impl EventEmitter<CantPlayEvent> for CantPlay {}
 
-/// For a video the player can't play (an AVI, a WMV, an MKV of codecs it lacks): FFmpeg makes a copy it can,
+/// For a file the player can't play (an FLV, an AIFF, an MKV of codecs it lacks): FFmpeg makes a copy it can,
 /// remuxed as stored when only the container is the problem (seconds), converted otherwise; the copy is kept for
-/// next time. A video under 512 MB starts at once; a big one waits for a click, so selecting it doesn't set the PC
+/// next time. A file under 512 MB starts at once; a big one waits for a click, so selecting it doesn't set the PC
 /// converting. The copy under way stops when the card goes, so arrowing past videos leaves none converting.
 pub struct CantPlay {
     path: String,
-    /// Whether the copy starts without a click: a video under 512 MB, until Stop is pressed.
+    kind: Kind,
+    /// Whether the copy starts without a click: a file under 512 MB, until Stop is pressed.
     automatic: bool,
     started: bool,
     /// How far the copy is, 0 to 1, while it is made.
@@ -116,8 +118,9 @@ pub struct CantPlay {
 }
 
 impl CantPlay {
-    /// The card for the video at `path`, `size` bytes, calling `backend`. It starts when FFmpeg is there.
-    pub fn new(path: String, size: u64, backend: Arc<dyn Backend>, cx: &mut Context<Self>) -> Self {
+    /// The card for the file at `path`, `size` bytes of a video or a recording, calling `backend`. It starts when FFmpeg
+    /// is there.
+    pub fn new(path: String, kind: Kind, size: u64, backend: Arc<dyn Backend>, cx: &mut Context<Self>) -> Self {
         let gate = Tooling::from_backend(backend.tools(), cx);
         let subscriptions = gate
             .observe(cx, |this, cx| {
@@ -128,6 +131,7 @@ impl CantPlay {
             .collect();
         let mut this = Self {
             path,
+            kind,
             automatic: size < AUTOMATIC_BELOW,
             started: false,
             part: None,
@@ -139,6 +143,13 @@ impl CantPlay {
         };
         this.begin(cx);
         this
+    }
+
+    /// The file a copy is made of.
+    #[cfg(test)]
+    #[must_use]
+    pub fn path(&self) -> &str {
+        &self.path
     }
 
     /// How far the copy is, 0 to 1, while it is made.
@@ -155,7 +166,7 @@ impl CantPlay {
         self.error.as_ref()
     }
 
-    /// Starts at once when FFmpeg is there and the video isn't big.
+    /// Starts at once when FFmpeg is there and the file isn't big.
     fn begin(&mut self, cx: &mut Context<Self>) {
         if !self.started && self.automatic && self.gate.ready("ffmpeg", cx) {
             self.started = true;
@@ -200,7 +211,7 @@ impl CantPlay {
                 match result {
                     Ok(copy) => cx.emit(CantPlayEvent::Ready(copy)),
                     Err(CallError::Failed(reason)) => this.error = Some(reason.into()),
-                    // Stopped, it waits for a click from then on, as a big video's card does.
+                    // Stopped, it waits for a click from then on, as a big file's card does.
                     Err(CallError::Cancelled) => this.automatic = false,
                 }
                 cx.notify();
@@ -227,15 +238,18 @@ impl Drop for CantPlay {
 impl Render for CantPlay {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
+        let (title, glyph) = match self.kind {
+            Kind::Video => (t!("This video doesn't play here as it is"), IconName::Film),
+            Kind::Audio => (t!("This recording doesn't play here as it is"), IconName::Music),
+        };
         let ready = self.gate.ready("ffmpeg", cx);
         let card = self.gate.card(
             "ffmpeg",
             t!("FFmpeg makes a copy that plays here, usually in seconds."),
-            IconName::Film,
+            glyph,
             cx,
         );
         let part = self.part;
-        let title = t!("This video doesn't play here as it is");
         col()
             .id("cant-play")
             .role(Role::Group)
@@ -246,7 +260,7 @@ impl Render for CantPlay {
             .gap(space(3.))
             .text_center()
             .text_size(theme::size::SM)
-            .child(icon(IconName::Film).size_8().text_color(t.muted_foreground))
+            .child(icon(glyph).size_8().text_color(t.muted_foreground))
             .child(div().font_weight(FontWeight::MEDIUM).child(title))
             .children(card)
             .when_some(part, |this, part| {
@@ -297,7 +311,7 @@ impl Render for CantPlay {
                     this.child(
                         Button::new("cant-play-make")
                             .primary()
-                            .icon(IconName::Film)
+                            .icon(glyph)
                             .label(t!("Make a copy that plays"))
                             .on_click(cx.listener(|this, _, _, cx| this.make(cx))),
                     )
@@ -326,10 +340,10 @@ impl Render for CantPlay {
     }
 }
 
-/// The card for a video the player can't play, calling core; `size` is the file's size in bytes.
-pub fn cant_play(cx: &mut App, path: String, size: u64) -> Entity<CantPlay> {
+/// The card for a file the player can't play, calling core; `size` is the file's size in bytes.
+pub fn cant_play(cx: &mut App, path: String, kind: Kind, size: u64) -> Entity<CantPlay> {
     let backend = backend_of(cx);
-    cx.new(|cx| CantPlay::new(path, size, backend, cx))
+    cx.new(|cx| CantPlay::new(path, kind, size, backend, cx))
 }
 
 #[cfg(test)]
@@ -422,15 +436,16 @@ mod tests {
     fn the_icons_this_file_draws_are_embedded() {
         use gpui_kit::AssetSource as _;
         use gpui_kit::assets::AllAssets;
-        let path = IconName::Film.path();
-        assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
+        for path in [IconName::Film.path(), IconName::Music.path()] {
+            assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
+        }
     }
 
     fn card(cx: &mut TestAppContext, fake: &Arc<Fake>, size: u64) -> (VisualTestContext, Entity<CantPlay>) {
         cx.update(testing::init);
         let backend: Arc<dyn Backend> = fake.clone();
         testing::open_window(cx, move |_, cx| {
-            cx.new(|cx| CantPlay::new("C:\\v\\old.avi".into(), size, backend, cx))
+            cx.new(|cx| CantPlay::new("C:\\v\\old.avi".into(), Kind::Video, size, backend, cx))
         })
     }
 
@@ -553,7 +568,9 @@ mod tests {
         let fake = Arc::new(fake);
         cx.update(testing::init);
         let backend: Arc<dyn Backend> = fake.clone();
-        let card = cx.update(|cx| cx.new(|cx| CantPlay::new("C:\\v\\old.avi".into(), 10 * 1024 * 1024, backend, cx)));
+        let card = cx.update(|cx| {
+            cx.new(|cx| CantPlay::new("C:\\v\\old.avi".into(), Kind::Video, 10 * 1024 * 1024, backend, cx))
+        });
         assert_eq!(fake.made(), 1);
         assert!(!fake.stopped(0));
         drop(card);
