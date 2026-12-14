@@ -421,12 +421,14 @@ impl Thumbnails {
         }
     }
 
-    /// `viewer` shows exactly `wants` now, for tab `lane`. New thumbnails are asked for, ones it no longer shows are
-    /// cancelled unless another view shows them, and the ones it still shows are kept fresh.
+    /// `viewer` shows exactly `wants` now, for tab `lane`. New thumbnails are asked for in the order `wants` has them,
+    /// ones it no longer shows are cancelled unless another view shows them, and the ones it still shows are kept
+    /// fresh.
     pub fn show(&mut self, viewer: EntityId, lane: &str, wants: Vec<Want>, cx: &mut Context<Self>) {
-        let mut new: HashMap<Key, Want> = HashMap::with_capacity(wants.len());
-        for want in wants {
-            new.insert(want.key(), want);
+        // Each with its place in `wants`.
+        let mut new: HashMap<Key, (usize, Want)> = HashMap::with_capacity(wants.len());
+        for (place, want) in wants.into_iter().enumerate() {
+            new.insert(want.key(), (place, want));
         }
         let old = self.viewers.remove(&viewer);
         let (old_lane, old_keys) = match old {
@@ -463,7 +465,7 @@ impl Thumbnails {
         // New: held ones are touched, the rest asked for.
         let fresh_for_lane = !same_lane;
         let mut to_ask = Vec::new();
-        for (key, want) in &new {
+        for (key, (place, want)) in &new {
             if self.held.contains(key) {
                 self.held.touch(key);
                 continue;
@@ -471,16 +473,16 @@ impl Thumbnails {
             // Prefetched, and now shown: asked for for real (the service promotes the one it has).
             if self.wanted.get(key).is_some_and(|request| request.ahead) {
                 self.wanted.remove(key);
-                to_ask.push((key.clone(), want.clone()));
+                to_ask.push((*place, key.clone(), want.clone()));
                 continue;
             }
             let is_new = fresh_for_lane || !old_keys.contains(key);
             if is_new && !self.wanted.contains_key(key) && !self.drawing.contains(key) {
-                to_ask.push((key.clone(), want.clone()));
+                to_ask.push((*place, key.clone(), want.clone()));
             }
         }
-        // Closest to the top first would be better, but the view hands over the set in the order it drew it.
-        to_ask.sort_by(|a, b| a.1.path.cmp(&b.1.path));
+        // The core makes them in the order they are asked for.
+        to_ask.sort_unstable_by_key(|(place, ..)| *place);
         self.viewers.insert(
             viewer,
             Shown {
@@ -488,7 +490,7 @@ impl Thumbnails {
                 keys: new.into_keys().collect(),
             },
         );
-        for (key, want) in to_ask {
+        for (_, key, want) in to_ask {
             self.ask(key, &want, lane, 0, cx);
         }
         self.evict();

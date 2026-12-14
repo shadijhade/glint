@@ -249,6 +249,30 @@ fn asked_once_answered_decoded_and_drawn_instead_of_the_icon(cx: &mut TestAppCon
     assert_eq!(fake.asked.borrow()[0].size, 96);
 }
 
+/// The core makes them in the order they are asked for, so the top of the view has its pictures first, whatever the
+/// files are called.
+#[gpui_kit::test]
+fn thumbnails_are_asked_for_in_the_order_the_view_shows_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    let (mut visual, service) = service(cx, &fake);
+    let viewer = EntityId::from(2u64);
+    let newest_first: Vec<String> = (1..=12).rev().map(|n| format!("C:\\x\\IMG_{n}.jpg")).collect();
+    service.update(&mut visual, |t, cx| {
+        // One that was asked for ahead takes its place among the others.
+        t.prefetch("tab1", vec![want(&newest_first[5])], cx);
+        t.show(viewer, "tab1", newest_first.iter().map(|path| want(path)).collect(), cx);
+    });
+    let asked: Vec<String> = fake
+        .asked
+        .borrow()
+        .iter()
+        .filter(|ask| !ask.ahead)
+        .map(|ask| ask.path.clone())
+        .collect();
+    assert_eq!(asked, newest_first);
+}
+
 #[gpui_kit::test]
 fn what_scrolled_away_is_cancelled_and_what_another_view_shows_is_not(cx: &mut TestAppContext) {
     let _guard = testing::lock();
