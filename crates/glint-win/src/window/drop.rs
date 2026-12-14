@@ -180,7 +180,7 @@ fn target(window: Hwnd, handler: Box<dyn DropHandler>, helper: Option<IDropTarge
 }
 
 /// The drop target OLE calls while something is dragged over the window.
-#[implement(IDropTarget)]
+#[implement(IDropTarget, Agile = false)]
 struct Target {
     /// What the target keeps, used only on the thread that registered it, which OLE calls it on.
     state: OnThread<State>,
@@ -440,13 +440,13 @@ mod tests {
     use windows::Win32::Foundation::{DRAGDROP_E_NOTREGISTERED, E_NOTIMPL, E_OUTOFMEMORY};
     use windows::Win32::System::Com::StructuredStorage::CreateStreamOnHGlobal;
     use windows::Win32::System::Com::{
-        IAdviseSink, IBindCtx, IDataObject_Impl, IEnumFORMATETC, IEnumSTATDATA, TYMED_GDI,
+        IAdviseSink, IAgileObject, IBindCtx, IDataObject_Impl, IEnumFORMATETC, IEnumSTATDATA, TYMED_GDI,
     };
     use windows::Win32::System::Ole::{DROPEFFECT_COPY, OleInitialize};
     use windows::Win32::UI::Shell::{
         BHID_DataObject, CFSTR_DROPDESCRIPTION, CFSTR_LOGICALPERFORMEDDROPEFFECT, CFSTR_PERFORMEDDROPEFFECT,
     };
-    use windows::core::{BOOL, HRESULT};
+    use windows::core::{BOOL, HRESULT, Interface};
 
     /// A call the handler got.
     #[derive(Debug, PartialEq)]
@@ -585,6 +585,21 @@ mod tests {
             message: "Copy to %1".into(),
             insert: "Docs".into(),
         }
+    }
+
+    #[test]
+    fn the_drop_target_is_not_agile() {
+        // It answers only on the thread that registered it (`OnThread`), so OLE must marshal calls to
+        // it rather than call it from another apartment.
+        let target = target(
+            Hwnd::from_raw(0x7FFF_0000),
+            Box::new(Recorder::new(DropEffect::COPY, copy_to_docs())),
+            None,
+        );
+        assert!(
+            target.cast::<IAgileObject>().is_err(),
+            "the target answers no IAgileObject"
+        );
     }
 
     #[test]
