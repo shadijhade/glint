@@ -477,13 +477,9 @@ fn draws_a_pdfs_first_page() {
     let missing = win::pdf_page(&dir.join("nope.pdf"), 96);
     let _ = std::fs::remove_dir_all(&dir);
     let page = page.unwrap();
-    // The long side at the size asked, the shape kept, whatever the display's scale (it drew 134 by 67 at 140%
-    // before the scale was learned). Off 100% a side can be a pixel off: the renderer takes whole units.
+    // The long side at the size asked, the shape kept, whatever the display's scale.
     let (width, height) = (page.width as usize, page.height as usize);
-    assert!(
-        width.abs_diff(96) <= 1 && height.abs_diff(48) <= 1,
-        "{width} by {height}"
-    );
+    assert_eq!((width, height), (96, 48));
     assert_eq!(page.bgra.len(), width * height * 4);
     let pixel = |x: usize, y: usize| &page.bgra[(y * width + x) * 4..][..4];
     // The page is white, the rectangle on it blue (BGRA, opaque).

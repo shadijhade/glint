@@ -422,6 +422,19 @@ impl Env {
         testing::click(&mut self.visual, id);
     }
 
+    /// Clicks `id` in Quick Look. The pane under it may show the same preview.
+    pub(super) fn click_in_look(&mut self, id: &'static str) {
+        let at = self.visual.update(|window, cx| {
+            window.render_frame(cx);
+            let found = window.find_all(id).into_iter();
+            let mut looked = found.filter(|element| element.path().contains(&"quick-look-entry".into()));
+            looked.next().map(|element| element.bounds().center())
+        });
+        self.visual
+            .simulate_click(at.expect("it is in Quick Look"), Modifiers::none());
+        self.visual.run_until_parked();
+    }
+
     /// The rows of the menu of the item shown, which is opened from its button and closed again.
     pub(super) fn more_rows(&mut self) -> Vec<String> {
         let view = self.entry_view().expect("an item is shown");

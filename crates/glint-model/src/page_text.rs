@@ -3,7 +3,7 @@
 //!
 //! A page is a list of signs with places, in the order they were drawn. [`PageText::written`] makes lines of them,
 //! sets words apart where the signs leave room, and puts a line of Arabic or Hebrew in the order it is read in
-//! ([`order`]).
+//! (the `order` module).
 
 mod order;
 
@@ -106,6 +106,14 @@ impl From<Area> for [u16; 4] {
 }
 
 impl Area {
+    /// All of a page.
+    pub const PAGE: Self = Self {
+        left: 0,
+        top: 0,
+        right: u16::MAX,
+        bottom: u16::MAX,
+    };
+
     /// The smallest area around `corners`, on a page of this size.
     fn around(corners: [Vector; 4], page: Vector) -> Self {
         let share = |at: f64, of: f64| saturating_u16((at / of * f64::from(u16::MAX)).round());
@@ -379,6 +387,12 @@ impl PageText {
         self.text.is_empty()
     }
 
+    /// How many bytes it takes in memory.
+    #[must_use]
+    pub fn bytes(&self) -> usize {
+        self.text.len() + size_of_val(self.areas.as_slice())
+    }
+
     /// Whether something is written at the point `x` and `y` of the page drawn this `wide` and `high`.
     #[must_use]
     pub fn is_at(&self, (x, y): (f32, f32), (wide, high): (f32, f32)) -> bool {
@@ -451,6 +465,16 @@ impl PageText {
     pub fn line(&self, at: usize) -> Range<usize> {
         let (before, after) = self.text.split_at_checked(at).unwrap_or_default();
         before.rfind('\n').map_or(0, |end| end + 1)..at + after.find('\n').unwrap_or(after.len())
+    }
+
+    /// Its lines, without their ends, as ranges of its bytes.
+    pub fn lines(&self) -> impl Iterator<Item = Range<usize>> {
+        let mut from = 0;
+        self.text.split('\n').map(move |line| {
+            let place = from..from + line.len();
+            from = place.end + 1;
+            place
+        })
     }
 
     /// The areas that cover each of `places`, ranges of the text's bytes that follow one another: one for each stretch

@@ -14,6 +14,7 @@ pub(crate) static SEARCH_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 mod cache;
 mod formats;
+mod pdf;
 mod search;
 mod walk;
 mod worker;
@@ -25,7 +26,7 @@ use glint_model::english;
 pub use search::{DocSearch, begin, cancel, pattern, search};
 use std::io::{self, Read};
 use std::path::Path;
-pub use worker::{WorkerError, read_isolated, worker};
+pub use worker::{PdfPages, WorkerError, worker};
 use zip::result::ZipError;
 
 /// What the Documents search reads.

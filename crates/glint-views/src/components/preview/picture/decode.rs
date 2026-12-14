@@ -6,6 +6,7 @@
 use super::reduce::Reduced;
 use crate::components::preview::sources::Sources;
 use crate::core_bridge;
+use crate::kit::Picture;
 use async_channel::{Receiver, Sender};
 use glint_model::entries::FileEntry;
 use glint_model::num::{nearest_f32, saturating_i32, saturating_u32, usize_from_u64};
@@ -23,8 +24,8 @@ use std::sync::Arc;
 pub(super) const MAX_BYTES: u64 = 64 << 20;
 /// The most memory a picture takes as it is decoded: a file of a few bytes can say it is one of 16 GB.
 const MAX_DECODED: u64 = 512 << 20;
-/// The most a picture on screen is held with, a side (the GPU's own limit) and in memory. A larger one is held smaller.
-const MAX_SIDE: u32 = 16_384;
+/// The most memory a picture on screen is held in. A larger one, or one with a longer side than can be drawn, is held
+/// smaller.
 const MAX_HELD: u64 = 256 << 20;
 /// The longest side GPUI draws shapes at.
 const MAX_SHAPES_SIDE: f32 = 8192.;
@@ -276,7 +277,7 @@ fn reduced(picture: DynamicImage, turn: Orientation, drawn: Size<f32>) -> Option
 
 /// Whether a picture of `width` x `height` is within what is held of one.
 fn can_be_held(width: u32, height: u32) -> bool {
-    width.max(height) <= MAX_SIDE && u64::from(width) * u64::from(height) * 4 <= MAX_HELD
+    width.max(height) <= Picture::MAX_SIDE && u64::from(width) * u64::from(height) * 4 <= MAX_HELD
 }
 
 /// `size` after `turn`, or before it: a quarter turn makes the width the height.

@@ -310,6 +310,37 @@ fn a_word_and_a_line_are_found_around_a_place() {
 }
 
 #[test]
+fn its_lines_are_the_places_between_their_ends() {
+    let text = written([
+        string("one", 0., 100.),
+        string("two three", 0., 120.),
+        string("four", 0., 140.),
+    ]);
+    let lines = text.lines().map(|line| text.as_str().cut(line));
+    assert_eq!(lines.collect::<Vec<_>>(), ["one", "two three", "four"]);
+    for (line, areas) in text.lines().zip(text.areas_of(text.lines())) {
+        assert_eq!(areas.len(), 1, "{:?} is in one stretch", text.as_str().cut(line));
+    }
+    // A page without text has no line to show, only the place where its text would be.
+    let empty = PageText::default();
+    assert!(empty.lines().eq(iter::once(0..0)));
+    assert!(empty.areas_of(empty.lines()).all(|areas| areas.is_empty()));
+}
+
+#[test]
+fn a_page_takes_the_room_of_its_text_and_of_its_places() {
+    assert_eq!(PageText::default().bytes(), 0);
+    let short = written([string("ab", 0., 100.)]).bytes();
+    let long = written([string("abab", 0., 100.)]).bytes();
+    assert_eq!((short, long), (2 * (1 + size_of::<Area>()), 2 * short));
+}
+
+#[test]
+fn all_of_a_page_is_as_large_as_the_page() {
+    assert_eq!(Area::PAGE.on_page(816., 1056.), [0., 0., 816., 1056.]);
+}
+
+#[test]
 fn what_is_off_the_page_is_at_its_edge() {
     let text = written([
         string("ab", 998., 100.),

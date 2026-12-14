@@ -405,6 +405,7 @@
             "MoveFileExW",
             "MoveFileW",
             "MultiByteToWideChar",
+            "NormalizeString",
             "OpenFileById",
             "OpenProcess",
             "OpenThread",

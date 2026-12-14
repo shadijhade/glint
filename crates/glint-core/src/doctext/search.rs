@@ -136,7 +136,7 @@ fn read_all(queue: mpsc::Receiver<PathBuf>, run: u64, found: &mpsc::SyncSender<D
                         failed.fetch_add(1, Ordering::Relaxed);
                         break;
                     };
-                    match r.read(&path, Some(run)) {
+                    match r.read(&path, run) {
                         Ok(lines) => {
                             let lines = Arc::new(lines);
                             if let Some(key) = key {

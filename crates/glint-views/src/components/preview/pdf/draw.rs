@@ -1,16 +1,37 @@
-//! Drawing the PDF preview: the pages in view, the toolbar, and what shows instead of a document.
+//! Drawing the PDF preview: the pages in view with what is marked on them, the toolbar, and what shows instead of a
+//! document.
 
 use super::layout::Layout;
-use super::{PAGE_INK, PAGE_WHITE, PdfView, State, Texts, Zoom};
+use super::select::Drag;
+use super::{PdfView, State, Zoom};
 use crate::actions::FindInPreview;
 use crate::components::preview::cards::password_card;
 use crate::components::preview::find::{FindCommand, FindStatus, Searched};
-use crate::components::preview::previewer::Previewer;
+use crate::components::preview::previewer::{Copyable, Previewer};
 use crate::components::preview::toolbar::{ZoomCommand, tool_button, zoom_level};
 use crate::components::preview::trouble::{Told, cant_show};
 use crate::kit::prelude::*;
+use crate::theme::Tailwind;
 use crate::{t, theme};
-use gpui_kit::{MouseButton, ObjectFit, ScrollEvent, canvas, img};
+use glint_model::cut::Cut;
+use glint_model::page_text::{Area, PageText};
+use gpui_kit::{
+    Bounds, CursorStyle, DispatchPhase, Hsla, MouseButton, MouseUpEvent, ObjectFit, ScrollEvent, canvas, fill, img,
+};
+
+/// A page is always white: the PDF is drawn for paper, so these are not the theme's.
+const PAGE_WHITE: u32 = 0xff_ff_ff;
+const PAGE_INK: u32 = 0x71_71_7a;
+
+/// What the matches are marked with, and the one gone to. The marks lie over the page's picture, so its words show
+/// through them.
+pub(super) fn match_tone() -> Hsla {
+    Tailwind::Amber400.hsla().opacity(0.4)
+}
+
+pub(super) fn found_tone() -> Hsla {
+    Tailwind::Orange500.hsla().opacity(0.5)
+}
 
 impl Previewer for PdfView {
     fn is_ready(&self, _: &App) -> bool {
@@ -44,15 +65,25 @@ impl Previewer for PdfView {
         moved
     }
 
+    fn copyable(&self, _: &Window, _: &App) -> Option<Copyable> {
+        self.selected_text()
+    }
+
+    fn copy_unread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.copy_selection(window, cx);
+    }
+
+    fn select_all(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.select_everything(cx);
+    }
+
     fn searched(&self, _: &App) -> Option<Searched> {
         matches!(self.state, State::Opening | State::Ready).then_some(Searched::ByBar)
     }
 
-    fn find_with(&mut self, command: FindCommand, window: &mut Window, cx: &mut Context<Self>) {
+    fn find_with(&mut self, command: FindCommand, _: &mut Window, cx: &mut Context<Self>) {
         match command {
-            FindCommand::Look(typed) => self.look_for(&typed, window, cx),
-            // After a text that couldn't be read, another try.
-            _ if matches!(self.texts, Texts::Failed(_)) => self.begin_search(window, cx),
+            FindCommand::Look(typed) => self.look_for(typed, cx),
             FindCommand::Next => self.step_match(true, cx),
             FindCommand::Previous => self.step_match(false, cx),
         }
@@ -82,17 +113,26 @@ impl Render for PdfView {
             State::Password { wrong } => return root.child(self.password_card(wrong, &t, cx)),
             State::Ready => {}
         }
-        self.sync(window);
+        self.sync(window, cx);
         let Some(layout) = self.layout.as_ref() else {
             return root;
         };
 
-        let scroll = self.scroll.get();
         let (vw, _) = self.scroll.viewport();
-        let pages = self.page_views(layout, &t, cx);
+        let overflows = self.scroll.get().content.0 > vw + 0.5;
+        let held = match self.drag {
+            Some(Drag::Text) => Some(CursorStyle::IBeam),
+            Some(Drag::Pages { .. }) => overflows.then_some(CursorStyle::ClosedHand),
+            None => None,
+        };
+        let cursor = match (held, self.over_text) {
+            (None, true) => Some(CursorStyle::IBeam),
+            (None, false) => overflows.then_some(CursorStyle::OpenHand),
+            (held, _) => held,
+        };
+        let pages = self.page_views(layout, &t, window, cx);
         let measuring = self.measuring(cx);
-
-        let overflows = scroll.content.0 > vw + 0.5;
+        let following = following(held, cx);
         let area = div()
             .id("pdf-pages")
             .role(Role::List)
@@ -105,7 +145,7 @@ impl Render for PdfView {
             .w_full()
             .overflow_hidden()
             .bg(t.muted)
-            .when(overflows, Styled::cursor_grab)
+            .when_some(cursor, Styled::cursor)
             .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
                 this.wheel(event, cx);
                 cx.stop_propagation();
@@ -114,10 +154,9 @@ impl Render for PdfView {
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, window, cx| this.pointer_down(event, window, cx)),
             )
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| this.pointer_moved(event, cx)))
-            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.drag = None))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, _| this.drag = None))
+            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| this.pointer_over(event, cx)))
             .child(measuring)
+            .child(following)
             .children(pages)
             .children(focus_ring(&self.focus, window, cx))
             .scrollbar(&self.scroll, base::ScrollbarAxis::Both);
@@ -127,40 +166,86 @@ impl Render for PdfView {
 }
 
 impl PdfView {
-    /// The pages in view, each at its place in the column and with its picture or, until that is drawn, its number.
-    fn page_views(&self, layout: &Layout, t: &theme::Tokens, cx: &App) -> Vec<AnyElement> {
+    /// The pages in view, each at its place in the column, with its picture and what is marked on it.
+    fn page_views(
+        &self,
+        layout: &Layout,
+        t: &theme::Tokens,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         let scroll = self.scroll.get();
-        let (viewport_width, viewport_height) = self.scroll.viewport();
-        let content_width = layout.width(viewport_width);
-        layout
-            .visible(scroll.y, scroll.y + viewport_height)
+        let content_width = layout.width(self.scroll.viewport().0);
+        // As many of the screen's pixels as the picture has, which is drawn one for one then.
+        let scale = window.scale_factor();
+        let whole = |length: f32| px((length * scale).round() / scale);
+        let is_heard = window.is_a11y_active() || cfg!(any(test, feature = "test-support"));
+        self.pages_in_view()
             .map(|index| {
                 let (width, height) = layout.extent(index);
                 let x = (content_width - width) / 2. - scroll.x;
                 let y = layout.top(index) - scroll.y;
-                let picture = self.drawn.get(&index).map(|d| d.image.clone());
+                let text = self.known_text(index);
+                let shown = match self.drawn.get(&index) {
+                    Some(drawn) => img(drawn.image.clone())
+                        .object_fit(ObjectFit::Fill)
+                        .id("pdf-picture")
+                        .test_support()
+                        .size_full()
+                        .into_any_element(),
+                    None if self.failed.contains_key(&index) => cant_draw(index, cx).into_any_element(),
+                    None => in_the_middle().child((index + 1).to_string()).into_any_element(),
+                };
                 div()
                     .id(("pdf-page", index))
-                    .role(Role::Image)
+                    .role(Role::ListItem)
                     .aria_label(t!("Page {n}", n = index + 1))
+                    .aria_position_in_set(index + 1)
+                    .aria_size_of_set(layout.len())
                     .test_support()
                     .absolute()
                     .left(px(x))
                     .top(px(y))
-                    .w(px(width))
-                    .h(px(height))
+                    .w(whole(width))
+                    .h(whole(height))
                     .bg(rgb(PAGE_WHITE))
-                    .border_1()
-                    .border_color(t.border)
                     .shadow(theme::elevation::raised(cx))
                     .overflow_hidden()
-                    .map(|page| match picture {
-                        Some(image) => page.child(img(image).object_fit(ObjectFit::Fill).size_full()),
-                        None => page.child(centered_number(index + 1)),
-                    })
+                    .child(shown)
+                    .children(marked(self.marks_on(index, text.as_deref(), t)))
+                    .children(text.filter(|_| is_heard).map(|text| lines_of(&text, width, height)))
+                    // Over the picture, which would be squeezed into what a border around it leaves.
+                    .child(div().absolute().inset_0().border_1().border_color(t.border))
                     .into_any_element()
             })
             .collect()
+    }
+
+    /// What is marked on page `page`, with its color: the words found, and over them what is selected.
+    fn marks_on(&self, page: usize, text: Option<&PageText>, t: &theme::Tokens) -> Vec<(Area, Hsla)> {
+        let mut marks = Vec::new();
+        if let (Some(search), Some(text)) = (&self.search, text) {
+            let (places, current) = (search.on_page(page), search.current());
+            let on_page = places.iter().map(|place| place.start.at..place.end.at);
+            for (place, areas) in places.iter().zip(text.areas_of(on_page)) {
+                let gone_to = current.as_ref() == Some(place);
+                let tone = if gone_to { found_tone() } else { match_tone() };
+                marks.extend(areas.into_iter().map(|area| (area, tone)));
+            }
+        }
+        if let Some(selection) = self.selected() {
+            let tone = t.primary.opacity(0.3);
+            match text {
+                Some(text) => {
+                    let place = selection.on_page(page, text.as_str().len());
+                    marks.extend(text.areas_of([place]).flatten().map(|area| (area, tone)));
+                }
+                // A page whose text isn't known is selected as a whole.
+                None if selection.on_page(page, usize::MAX) == (0..usize::MAX) => marks.push((Area::PAGE, tone)),
+                None => {}
+            }
+        }
+        marks
     }
 
     /// The canvas over the pages that measures their box, and asks for a frame when its size changes.
@@ -272,24 +357,24 @@ impl PdfView {
         .selected(self.is_fit())
         .toggled(self.is_fit())
         .on_click(cx.listener(|this, _, _, cx| this.fit_width(cx)));
-        let find = tool_button(
-            "pdf-find",
-            IconName::Search,
-            t!("Find"),
-            t!("Find words: which pages have them (a page is a picture, so they aren't marked on it)"),
-        )
-        .on_click(cx.listener(|this, _, window, cx| this.focus.dispatch_action(&FindInPreview, window, cx)));
-        let copy = tool_button(
-            "pdf-copy-text",
-            if matches!(self.texts, Texts::Reading) && self.copying.is_some() {
-                IconName::LoaderCircle
-            } else {
-                IconName::Copy
-            },
-            t!("Copy text"),
-            t!("Copy the text of this page (a page is a picture, so it can't be selected on it)"),
-        )
-        .on_click(cx.listener(|this, _, window, cx| this.copy_text(window, cx)));
+        let focus = self.focus.clone();
+        let find = tool_button("pdf-find", IconName::Search, t!("Find"), t!("Find in what's previewed"))
+            // Not a listener of this view, which the action's handler reads: it runs before this returns.
+            .on_click(move |_, window, cx| focus.dispatch_action(&FindInPreview, window, cx));
+        let copy = match self.copying() {
+            Some(reading) => tool_button("pdf-copy-text", IconName::LoaderCircle, t!("Stop"), reading).on_click(
+                cx.listener(|this, _, _, cx| {
+                    this.give_up(cx);
+                }),
+            ),
+            None => tool_button(
+                "pdf-copy-text",
+                IconName::Copy,
+                t!("Copy text"),
+                t!("Copy the selected text, or all text of this page"),
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.copy_text(window, cx))),
+        };
 
         row_start()
             .id("pdf-tools")
@@ -325,16 +410,110 @@ impl PdfView {
     }
 }
 
-/// The page's number, in the middle of a page not drawn yet.
-fn centered_number(n: usize) -> impl IntoElement {
-    div()
+/// Follows the pointer wherever it goes in the window while its button is `held`, which shows as that cursor.
+fn following(held: Option<CursorStyle>, cx: &mut Context<PdfView>) -> impl IntoElement + use<> {
+    let view = cx.weak_entity();
+    canvas(
+        |_, _, _| {},
+        move |_, (), window, _| {
+            if let Some(cursor) = held {
+                window.set_window_cursor_style(cursor);
+            }
+            window.on_mouse_event({
+                let view = view.clone();
+                move |event: &MouseMoveEvent, phase, _, cx| {
+                    if phase == DispatchPhase::Capture {
+                        view.update(cx, |view, cx| view.pointer_moved(event, cx)).ok();
+                    }
+                }
+            });
+            window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+                if phase == DispatchPhase::Capture && event.button == MouseButton::Left {
+                    view.update(cx, PdfView::let_go).ok();
+                }
+            });
+        },
+    )
+    .absolute()
+    .inset_0()
+}
+
+/// What a page says in its middle, instead of its picture.
+fn in_the_middle() -> Div {
+    col()
         .size_full()
-        .flex()
         .items_center()
         .justify_center()
+        .gap(space(2.))
         .text_color(rgb(PAGE_INK))
         .text_size(theme::size::SM)
-        .child(n.to_string())
+}
+
+/// What is on page `page` when Windows couldn't draw it.
+fn cant_draw(page: usize, cx: &mut Context<PdfView>) -> impl IntoElement + use<> {
+    let sentence = t!("Couldn't draw this page");
+    in_the_middle()
+        .child(
+            div()
+                .id("pdf-page-failed")
+                .role(Role::Label)
+                .aria_label(sentence.clone())
+                .test_support()
+                .child(sentence),
+        )
+        .child(
+            Button::new("pdf-draw-again")
+                .small()
+                .label(t!("Try again"))
+                .on_click(cx.listener(move |this, _, _, cx| this.draw_again(page, cx))),
+        )
+}
+
+/// `marks` on a page, each in its color.
+fn marked(marks: Vec<(Area, Hsla)>) -> Option<impl IntoElement> {
+    (!marks.is_empty()).then(|| {
+        canvas(
+            |_, _, _| {},
+            move |page, (), window, _| {
+                for (area, tone) in marks {
+                    let [left, top, right, bottom] = area.on_page(page.size.width.into(), page.size.height.into());
+                    let corner = |x: f32, y: f32| page.origin + point(px(x), px(y));
+                    window.paint_quad(fill(
+                        Bounds::from_corners(corner(left, top), corner(right, bottom)),
+                        tone,
+                    ));
+                }
+            },
+        )
+        .absolute()
+        .inset_0()
+    })
+}
+
+/// The lines of `text` where they stand on a page this wide and high, for a screen reader: the page is a picture.
+fn lines_of(text: &PageText, width: f32, height: f32) -> impl IntoElement + use<> {
+    let lines = text.lines().zip(text.areas_of(text.lines())).enumerate();
+    div()
+        .absolute()
+        .inset_0()
+        .children(lines.filter_map(|(n, (line, areas))| {
+            let [left, top, right, bottom] = areas
+                .into_iter()
+                .map(|area| area.on_page(width, height))
+                .reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
+            Some(
+                div()
+                    .id(("pdf-line", n))
+                    .role(Role::Label)
+                    .aria_label(text.as_str().cut(line).to_owned())
+                    .test_support()
+                    .absolute()
+                    .left(px(left))
+                    .top(px(top))
+                    .w(px(right - left))
+                    .h(px(bottom - top)),
+            )
+        }))
 }
 
 /// Which page is in view, as the toolbar says it.

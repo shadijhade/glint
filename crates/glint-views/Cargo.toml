@@ -34,14 +34,10 @@ image = { version = "0.25", default-features = false, features = [
 thiserror = { workspace = true }
 # glint-ui built these before, so the build's features don't change.
 windows = { workspace = true, features = [
-    # The native previews: PDF pages (Windows.Data.Pdf, drawn on a white background into a WinRT stream and read
-    # back as a bitmap) and a sound's waveform (Media Foundation's source reader). glint-core already builds most
-    # of these; the player's engine is glint-win's.
-    "UI",
+    # The native previews: PDFs (Windows.Data.Pdf, whose pages glint-win draws) and a sound's waveform (Media
+    # Foundation's source reader). glint-core already builds most of these; the player's engine is glint-win's.
     "Data_Pdf",
     "Storage",
-    "Storage_Streams",
-    "Graphics_Imaging",
     "Win32_Media_MediaFoundation",
 ] }
 

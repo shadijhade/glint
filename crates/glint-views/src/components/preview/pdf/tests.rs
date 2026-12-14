@@ -1,15 +1,32 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
-use super::worker::{Bitmap, PageError, pages_of};
+
+mod copying;
+mod finding;
+mod selecting;
+
+use super::texts::PageReader;
+use super::worker::{Bitmap, PageError, readable_size};
 use super::*;
-use crate::components::preview::find::FindCommand;
 use crate::components::preview::tests::setup as preview_setup;
 use crate::explorer::fake::file;
 use crate::testing::{self, has};
+use glint_core::doctext::WorkerError;
+use glint_core::ocr;
+use glint_model::num::nearest_f64;
+use glint_model::page_text::{Glyph, PageText, Vector};
+use glint_model::text::is_rtl_letter;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{ScrollDelta, TestAppContext, VisualTestContext};
 use std::fmt::Write as _;
 use std::path::Path;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+/// Holds the fakes' threads back while a test has it locked.
+type Gate = Arc<Mutex<()>>;
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// A fake renderer: pages of the sizes given, a password if one is set, and a log of what was drawn.
 #[derive(Clone)]
@@ -19,9 +36,13 @@ struct Fake {
     says: Option<usize>,
     password: Option<&'static str>,
     refuse: Option<fn() -> OpenError>,
-    broken: Vec<usize>,
+    broken: Arc<Mutex<Vec<usize>>>,
     /// How long opening takes, to see that the view doesn't wait for it.
     slow: Duration,
+    /// Closed, no page is drawn for the screen.
+    screen: Gate,
+    /// Closed, no page is drawn for the words in its picture.
+    scans: Gate,
     drawn: Arc<Mutex<Vec<(usize, u32, u32)>>>,
     opened: Arc<Mutex<Vec<Option<String>>>>,
 }
@@ -37,28 +58,37 @@ impl Fake {
             says: None,
             password: None,
             refuse: None,
-            broken: Vec::new(),
+            broken: Arc::default(),
             slow: Duration::ZERO,
+            screen: Arc::default(),
+            scans: Arc::default(),
             drawn: Arc::default(),
             opened: Arc::default(),
         }
     }
 
     fn drawn(&self) -> Vec<(usize, u32, u32)> {
-        self.drawn.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        lock(&self.drawn).clone()
+    }
+
+    /// The pages drawn large for the words in their pictures, in the order they were.
+    fn scanned(&self) -> Vec<usize> {
+        let (width, height) = readable_size(LETTER);
+        let drawn = self.drawn().into_iter();
+        drawn
+            .filter(|&(_, w, h)| (w, h) == (width, height))
+            .map(|(page, ..)| page)
+            .collect()
     }
 
     fn tried(&self) -> Vec<Option<String>> {
-        self.opened.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        lock(&self.opened).clone()
     }
 }
 
 impl PdfEngine for Fake {
     fn open(&self, _: &Path, password: Option<&str>) -> Result<Box<dyn Document>, OpenError> {
-        self.opened
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(password.map(str::to_string));
+        lock(&self.opened).push(password.map(str::to_string));
         std::thread::sleep(self.slow);
         if let Some(refuse) = self.refuse {
             return Err(refuse());
@@ -82,32 +112,99 @@ impl Document for FakeDocument {
     }
 
     fn render(&mut self, page: usize, width: u32, height: u32) -> Result<Bitmap, PageError> {
-        self.fake
-            .drawn
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push((page, width, height));
-        if self.fake.broken.contains(&page) {
+        let to_read = self
+            .fake
+            .pages
+            .get(page)
+            .is_some_and(|&size| readable_size(size) == (width, height));
+        drop(lock(if to_read { &self.fake.scans } else { &self.fake.screen }));
+        lock(&self.fake.drawn).push((page, width, height));
+        if lock(&self.fake.broken).contains(&page) {
             return Err(PageError::Size);
         }
-        Ok(Bitmap {
-            width,
-            height,
-            bgra: vec![255; (width * height * 4) as usize],
-        })
+        let mut bgra = vec![255; (width * height * 4) as usize];
+        // The page's number, for the fake that recognizes the words on it.
+        bgra[0] = u8::try_from(page).unwrap_or(u8::MAX);
+        Ok(Bitmap { width, height, bgra })
     }
 }
 
-struct FakeText(Result<Vec<String>, String>);
+/// What the fake reader finds on the pages.
+#[derive(Clone, Default)]
+struct FakeText {
+    /// The text that the file has for each page: none for one that is a picture.
+    pages: Vec<&'static str>,
+    /// The words in the pictures of pages.
+    pictures: Vec<(usize, &'static str)>,
+    /// Why the file's text can't be read.
+    unread: Option<&'static str>,
+    /// Windows has no language installed to recognize words in.
+    no_language: bool,
+    /// Closed, no page is read.
+    held: Gate,
+    /// The pages read, in the order they were.
+    read: Arc<Mutex<Vec<usize>>>,
+    /// The passwords the file was to be opened with.
+    passwords: Arc<Mutex<Vec<Option<String>>>>,
+}
 
 impl PdfText for FakeText {
-    fn pages(&self, _: &Path) -> Result<Vec<String>, glint_core::doctext::WorkerError> {
-        self.0.clone().map_err(glint_core::doctext::WorkerError::Unread)
+    fn pages(&self, _: PathBuf, password: Option<String>) -> Box<dyn PageReader> {
+        lock(&self.passwords).push(password);
+        Box::new(self.clone())
+    }
+
+    fn recognize(&self, page: &Bitmap) -> Result<PageText, ocr::Error> {
+        if self.no_language {
+            return Err(ocr::Error::NoLanguage);
+        }
+        let number = usize::from(page.bgra[0]);
+        let words = self.pictures.iter().find(|(page, _)| *page == number);
+        Ok(saying(words.map_or("", |(_, words)| words)))
     }
 }
 
-fn texts(pages: &[&str]) -> FakeText {
-    FakeText(Ok(pages.iter().map(ToString::to_string).collect()))
+impl PageReader for FakeText {
+    fn read(&mut self, page: usize, goes_on: &dyn Fn() -> bool) -> Result<PageText, WorkerError> {
+        drop(lock(&self.held));
+        if !goes_on() {
+            return Err(WorkerError::Ended);
+        }
+        lock(&self.read).push(page);
+        match self.unread {
+            Some(why) => Err(WorkerError::Unread(why.into())),
+            None => Ok(saying(self.pages.get(page).unwrap_or(&""))),
+        }
+    }
+}
+
+/// A file that has the text of `pages`.
+fn texts(pages: &[&'static str]) -> FakeText {
+    FakeText {
+        pages: pages.to_vec(),
+        ..FakeText::default()
+    }
+}
+
+/// `text` on a letter page: each line 20 high and 40 under the one before, its characters 10 wide, from 100 on.
+fn saying(text: &str) -> PageText {
+    let lines = text.lines().enumerate().map(|(n, line)| {
+        let mut words: Vec<&str> = line.split(' ').collect();
+        if line.contains(is_rtl_letter) {
+            words.reverse();
+        }
+        let mut x = 100.;
+        let word = |word: &str| {
+            let (at, width) = (
+                Vector::new(x, 100. + 40. * nearest_f64(n)),
+                10. * nearest_f64(word.chars().count()),
+            );
+            x += width + 10.;
+            Glyph::word(word.to_owned(), at, Vector::new(1., 0.), width, 20.)
+        };
+        words.into_iter().map(word).collect()
+    });
+    PageText::read(lines.collect::<Vec<Vec<_>>>(), Vector::new(816., 1056.))
 }
 
 fn open_named(
@@ -277,6 +374,17 @@ fn a_page_is_drawn_at_its_size_on_screen_times_the_scale_and_kept_under_the_cap(
     assert!(u64::from(w) * u64::from(h) <= MAX_PAGE_PIXELS, "{w} x {h}");
     // The shape is kept.
     assert!((glint_model::num::nearest_f32(w) / glint_model::num::nearest_f32(h) - 4080. / 5280.).abs() < 0.001);
+    // A long receipt has few pixels, but a side that no texture has.
+    assert_eq!(device_size(100., 20_480., 1.), (80, 16_384));
+}
+
+#[test]
+fn a_page_to_recognize_words_on_is_as_sharp_as_a_scan_and_no_larger_than_windows_reads() {
+    // 300 to the inch. Letter is longer than Windows reads at that, so it comes down to the limit.
+    assert_eq!(readable_size(sheet(384., 480.)), (1200, 1500));
+    assert_eq!(readable_size(sheet(816., 1056.)), (2009, 2600));
+    let (w, h) = readable_size(sheet(MAX_SIDE, 10.));
+    assert_eq!((w, h), (2600, 1));
 }
 
 #[test]
@@ -289,19 +397,6 @@ fn a_zoom_keeps_the_place_at_the_top_of_the_box() {
     assert!((anchor.fraction - 0.25).abs() < 1e-6);
     layout.rebuild(2.);
     assert!((layout.place(anchor) - (layout.top(7) + 400.)).abs() < 1e-3);
-}
-
-#[test]
-fn text_comes_back_a_string_a_page() {
-    let lines = vec![
-        ("p. 1".to_string(), "first".to_string()),
-        ("p. 1".to_string(), "second".to_string()),
-        ("p. 3".to_string(), "تقرير".to_string()),
-        ("line 4".to_string(), "not a page".to_string()),
-        (format!("p. {}", usize::MAX), "no PDF has this many".to_string()),
-    ];
-    assert_eq!(pages_of(&lines), ["first\nsecond", "", "تقرير"]);
-    assert_eq!(pages_of(&[]), Vec::<String>::new());
 }
 
 #[test]
@@ -355,7 +450,7 @@ fn pages_are_drawn_near_the_box_only_and_the_ui_does_not_wait(cx: &mut TestAppCo
         !asked.is_empty() && asked.iter().all(|&p| p < 4),
         "only the first pages were drawn: {asked:?}"
     );
-    let on_screen = visual.update(|window, _| window.find_all_by_role(Role::Image).len());
+    let on_screen = visual.update(|window, _| window.find_all_by_role(Role::ListItem).len());
     assert!(on_screen <= 4, "{on_screen} pages in the tree");
 }
 
@@ -773,11 +868,11 @@ fn pages_with_impossible_sizes_are_laid_out_like_the_first(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
-fn a_page_that_will_not_draw_is_left_blank_and_not_asked_for_again(cx: &mut TestAppContext) {
+fn a_page_that_will_not_draw_says_so_and_is_drawn_again_when_asked(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let mut fake = Fake::letter(5);
-    fake.broken = vec![0];
+    let fake = Fake::letter(5);
+    lock(&fake.broken).push(0);
     let (view, mut visual) = open(cx, fake.clone());
     until(&mut visual, "page 2 is drawn", |cx| {
         view.read_with(cx, |v, _| v.drawn_pages().contains(&2))
@@ -785,10 +880,108 @@ fn a_page_that_will_not_draw_is_left_blank_and_not_asked_for_again(cx: &mut Test
     frames(&mut visual);
     std::thread::sleep(Duration::from_millis(50));
     frames(&mut visual);
-    let tries = fake.drawn().iter().filter(|d| d.0 == 0).count();
-    assert_eq!(tries, 1, "the broken page was tried once");
+    let tries = |fake: &Fake| fake.drawn().iter().filter(|d| d.0 == 0).count();
+    assert_eq!(tries(&fake), 1, "the broken page was tried once");
     assert!(has(&mut visual, "Page 1"), "its place is still there");
+    assert!(has(&mut visual, "Couldn't draw this page"));
     assert!(!view.read_with(&visual, |v, _| v.drawn_pages().contains(&1)));
+    // Asked for again, it fails once more, and then goes well.
+    click(&mut visual, "pdf-draw-again");
+    until(&mut visual, "page 1 fails again", |cx| {
+        tries(&fake) == 2 && has(cx, "Try again")
+    });
+    lock(&fake.broken).clear();
+    click(&mut visual, "pdf-draw-again");
+    until(&mut visual, "page 1 is drawn", |cx| {
+        view.read_with(cx, |v, _| v.drawn_pages().contains(&1))
+    });
+    frames(&mut visual);
+    assert!(!has(&mut visual, "Couldn't draw this page"));
+}
+
+/// The picture has the pixels of the page's box, so that it is drawn one for one: a border around it would squeeze it.
+#[gpui_kit::test]
+fn a_pages_picture_is_as_large_as_its_place(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let (view, mut visual) = open(cx, Fake::letter(1));
+    ready(&view, &mut visual);
+    for width in [1000., 731., 640.] {
+        visual.simulate_resize(size(px(width), px(700.)));
+        frames(&mut visual);
+        let scale = visual.update(|window, _| window.scale_factor());
+        let (page, picture) = visual.update(|window, _| {
+            (
+                window.find_by_label("Page 1").bounds(),
+                window.find("pdf-picture").bounds(),
+            )
+        });
+        assert_eq!(picture, page, "in a window {width} wide");
+        let wanted = view.read_with(&visual, |v, _| v.drawn.get(&0).map(|drawn| drawn.want));
+        let pixels = |length: Pixels| glint_model::num::saturating_u32(f32::from(length * scale).round());
+        until(&mut visual, "the page is drawn at this size", |cx| {
+            let wanted = view.read_with(cx, |v, _| v.drawn.get(&0).map(|drawn| drawn.want));
+            wanted == Some((pixels(page.size.width), pixels(page.size.height)))
+        });
+        assert!(wanted.is_some(), "the one before is shown until then");
+    }
+}
+
+/// Going on while a page is drawn leaves the pages in between undrawn: only the last list of wanted pages counts.
+#[gpui_kit::test]
+fn pages_scrolled_past_while_one_is_drawn_are_not_drawn(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let fake = Fake::letter(400);
+    let (view, mut visual) = open(cx, fake.clone());
+    ready(&view, &mut visual);
+    until(&mut visual, "the pages next to it are drawn", |cx| {
+        view.read_with(cx, |v, _| v.drawn_pages().len() >= 2)
+    });
+    let drawing = lock(&fake.screen);
+    for page in (20..=380).step_by(20) {
+        view.update(&mut visual, |v, cx| assert!(v.go_to_page(page, cx)));
+        frames(&mut visual);
+    }
+    let before = fake.drawn().len();
+    drop(drawing);
+    until(&mut visual, "the last page gone to is drawn", |cx| {
+        view.read_with(cx, |v, _| v.drawn_pages().contains(&380))
+    });
+    frames(&mut visual);
+    // One was on its way when the gate closed; the rest are around the place gone to last.
+    let drawn: Vec<usize> = fake.drawn()[before..].iter().map(|&(page, ..)| page + 1).collect();
+    let far: Vec<&usize> = drawn.iter().filter(|page| !(375..=385).contains(*page)).collect();
+    assert!(far.len() <= 1, "drawn after the gate opened: {drawn:?}");
+}
+
+#[gpui_kit::test]
+fn a_pdf_is_opened_again_where_it_was_left(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let place = |view: &Entity<PdfView>, visual: &VisualTestContext| {
+        view.read_with(visual, |v, _| {
+            (v.current_page(), v.zoom(), v.place.map(|place| (place.x, place.top)))
+        })
+    };
+    let (view, mut visual) = open(cx, Fake::letter(40));
+    ready(&view, &mut visual);
+    click(&mut visual, "pdf-zoom-in");
+    click(&mut visual, "pdf-zoom-in");
+    view.update(&mut visual, |v, cx| assert!(v.go_to_page(17, cx)));
+    visual.update(|window, cx| window.scroll("pdf-pages", ScrollDelta::Pixels(point(px(-120.), px(-333.))), cx));
+    frames(&mut visual);
+    let left = place(&view, &visual);
+    assert_eq!((left.0, left.1), (Some(17), 1.5));
+    let (again, mut visual) = open(cx, Fake::letter(40));
+    until(&mut visual, "page 17 is drawn", |cx| {
+        again.read_with(cx, |v, _| v.drawn_pages().contains(&17))
+    });
+    assert_eq!(place(&again, &visual), left);
+    // Another PDF begins at its top, as wide as the box.
+    let (other, mut visual) = open_named(cx, "other.pdf", 1000, Fake::letter(40), texts(&[]));
+    ready(&other, &mut visual);
+    assert!(other.read_with(&visual, |v, _| v.is_fit() && v.scrolled() == 0.));
 }
 
 #[gpui_kit::test]
@@ -822,188 +1015,6 @@ fn different_sized_pages_are_laid_out_as_their_sizes_arrive(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
-fn copy_text_uses_the_pages_text_and_says_when_there_is_none(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    testing::set_rtl(false);
-    let pages = ["Quarterly report alpha", ""];
-    let (view, mut visual) = open_named(cx, "report.pdf", 1000, Fake::letter(2), texts(&pages));
-    ready(&view, &mut visual);
-    // Copy text copies the page in the middle of the box.
-    click(&mut visual, "pdf-copy-text");
-    until(&mut visual, "the text is copied", |cx| {
-        cx.read_from_clipboard().and_then(|item| item.text()).as_deref() == Some("Quarterly report alpha")
-    });
-    // The "Copied" notice sits at the bottom end, over the toolbar, until it fades: a person waits it out.
-    visual.update(WindowExt::clear_notifications);
-    visual.run_until_parked();
-    // With the clipboard held by another program, nothing is copied and a notice says so.
-    {
-        let _held = testing::held_clipboard(&mut visual, "before");
-        click(&mut visual, "pdf-copy-text");
-        until(&mut visual, "a notice", |cx| testing::notices(cx) > 0);
-        assert!(testing::take_down_not_copied(&mut visual));
-        assert_eq!(testing::clipboard_text(&mut visual).as_deref(), Some("before"));
-    }
-    // A page without text can't be copied.
-    view.update(&mut visual, |v, cx| {
-        v.go_to_page(2, cx);
-    });
-    frames(&mut visual);
-    visual.write_to_clipboard(ClipboardItem::new_string("before".into()));
-    click(&mut visual, "pdf-copy-text");
-    visual.run_until_parked();
-    assert_eq!(
-        visual.read_from_clipboard().and_then(|item| item.text()).as_deref(),
-        Some("before"),
-        "a scanned page copies nothing"
-    );
-}
-
-/// Has the view do what the find bar asks, and waits until it is done.
-fn find(view: &Entity<PdfView>, visual: &mut VisualTestContext, command: FindCommand) -> String {
-    view.update_in(visual, |v, window, cx| v.find_with(command, window, cx));
-    until(visual, "the search is over", |cx| {
-        view.read_with(cx, |v, cx| !v.find_status(cx).is_some_and(|status| status.searching))
-    });
-    frames(visual);
-    view.read_with(visual, |v, cx| {
-        v.find_status(cx)
-            .map(|status| status.text.to_string())
-            .unwrap_or_default()
-    })
-}
-
-/// Looking for `words`.
-fn look(words: &'static str) -> FindCommand {
-    FindCommand::Look(words.into())
-}
-
-#[gpui_kit::test]
-fn the_pages_that_have_the_words_are_counted_and_gone_to_round_the_ends(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    testing::set_rtl(false);
-    let pages = ["Quarterly\nreport alpha", "", "beta ALPHA gamma", "تقرير ربع سنوي"];
-    let (view, mut visual) = open_named(cx, "report.pdf", 1000, Fake::letter(4), texts(&pages));
-    ready(&view, &mut visual);
-    let page = |visual: &VisualTestContext| view.read_with(visual, |v, _| v.current_page());
-    assert_eq!(find(&view, &mut visual, look("alpha")), "On 2 pages");
-    assert_eq!(page(&visual), Some(1), "typing leaves the page where it is");
-    find(&view, &mut visual, FindCommand::Next);
-    assert_eq!(page(&visual), Some(3));
-    find(&view, &mut visual, FindCommand::Next);
-    assert_eq!(page(&visual), Some(1), "round to the first");
-    find(&view, &mut visual, FindCommand::Previous);
-    assert_eq!(page(&visual), Some(3), "and back round to the last");
-    // Words that a line's end is between are found too, and Arabic ones as Arabic.
-    assert_eq!(find(&view, &mut visual, look("quarterly report")), "On 1 page");
-    assert_eq!(find(&view, &mut visual, look("ربع")), "On 1 page");
-    assert_eq!(find(&view, &mut visual, look("zzz")), "No matches");
-    assert_eq!(
-        find(&view, &mut visual, look(" ")),
-        "",
-        "blanks alone aren't looked for"
-    );
-    assert_eq!(page(&visual), Some(3));
-}
-
-/// The text on the clipboard.
-fn clipboard_text(visual: &mut VisualTestContext) -> Option<String> {
-    visual.read_from_clipboard().and_then(|item| item.text())
-}
-
-#[gpui_kit::test]
-fn copy_text_copies_the_page_in_view_when_it_was_pressed(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    testing::set_rtl(false);
-    let pages = ["Quarterly report alpha", "", "beta ALPHA gamma"];
-    let (view, mut visual) = open_named(cx, "report.pdf", 1000, Fake::letter(3), texts(&pages));
-    ready(&view, &mut visual);
-    // Copy is pressed on page 1, and the person goes on to page 3 while the text is read.
-    visual.update(|window, cx| {
-        view.update(cx, |v, cx| {
-            v.copy_text(window, cx);
-            v.go_to_page(3, cx);
-        });
-    });
-    until(&mut visual, "the text is read", |cx| {
-        view.read_with(cx, |v, _| matches!(v.texts, Texts::Ready(_)))
-    });
-    assert_eq!(view.read_with(&visual, |v, _| v.current_page()), Some(3));
-    assert_eq!(clipboard_text(&mut visual).as_deref(), Some("Quarterly report alpha"));
-}
-
-#[gpui_kit::test]
-fn copy_and_find_asked_for_while_the_text_is_read_are_both_done(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    testing::set_rtl(false);
-    let pages = ["Quarterly report alpha", "", "beta ALPHA gamma"];
-    for copy_first in [true, false] {
-        let (view, mut visual) = open_named(cx, "report.pdf", 1000, Fake::letter(3), texts(&pages));
-        ready(&view, &mut visual);
-        visual.write_to_clipboard(ClipboardItem::new_string("before".into()));
-        // Words are typed in the find bar and Enter pressed, and Copy, before the text is read.
-        view.update_in(&mut visual, |v, window, cx| {
-            if copy_first {
-                v.copy_text(window, cx);
-            }
-            v.find_with(look("alpha"), window, cx);
-            v.find_with(FindCommand::Next, window, cx);
-            let status = v.find_status(cx).expect("words are looked for");
-            assert_eq!(status.text, "Reading the text…");
-            assert!(status.searching && !status.any);
-            if !copy_first {
-                v.copy_text(window, cx);
-            }
-        });
-        until(&mut visual, "the search is over", |cx| {
-            view.read_with(cx, |v, cx| v.find_status(cx).is_some_and(|status| status.any))
-        });
-        frames(&mut visual);
-        assert_eq!(
-            clipboard_text(&mut visual).as_deref(),
-            Some("Quarterly report alpha"),
-            "copy first: {copy_first}"
-        );
-        assert_eq!(
-            view.read_with(&visual, |v, _| v.current_page()),
-            Some(3),
-            "Enter was for when the pages are known; copy first: {copy_first}"
-        );
-    }
-}
-
-#[gpui_kit::test]
-fn text_that_cannot_be_read_is_said(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    testing::set_rtl(false);
-    let (view, mut visual) = open_named(
-        cx,
-        "report.pdf",
-        1000,
-        Fake::letter(2),
-        FakeText(Err("the reader died".into())),
-    );
-    ready(&view, &mut visual);
-    assert_eq!(find(&view, &mut visual, look("a")), "the reader died");
-    assert_eq!(testing::notices(&mut visual), 0, "the find bar says it");
-    // Each letter typed after it doesn't read the text again; Enter does.
-    let unread = |visual: &mut VisualTestContext, command| {
-        view.update_in(visual, |v, window, cx| {
-            v.find_with(command, window, cx);
-            matches!(v.texts, Texts::Reading)
-        })
-    };
-    assert!(!unread(&mut visual, look("ab")));
-    assert!(unread(&mut visual, FindCommand::Next));
-    until(&mut visual, "the reading fails", |cx| {
-        view.read_with(cx, |v, _| matches!(v.texts, Texts::Failed(_)))
-    });
-    // A copy that can't be made is said in a notice.
-    click(&mut visual, "pdf-copy-text");
-    until(&mut visual, "a notice", |cx| testing::notices(cx) > 0);
-}
-
-#[gpui_kit::test]
 fn the_tools_are_named_and_mirror_in_arabic_with_an_arabic_file_name(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (view, mut visual) = open_named(cx, "تقرير الربع.pdf", 1000, Fake::letter(3), texts(&[]));
@@ -1029,7 +1040,7 @@ fn the_tools_are_named_and_mirror_in_arabic_with_an_arabic_file_name(cx: &mut Te
         assert!(has(&mut visual, &name), "{name}");
     }
     assert_eq!(role_of(&mut visual, "Zoom in"), Some(Role::Button));
-    assert_eq!(role_of(&mut visual, "Page 1"), Some(Role::Image));
+    assert_eq!(role_of(&mut visual, "Page 1"), Some(Role::ListItem));
     assert_eq!(role_of(&mut visual, "Pages of تقرير الربع.pdf"), Some(Role::List));
     assert_eq!(role_of(&mut visual, &t!("PDF tools")), Some(Role::Toolbar));
     // Right to left: the previous page button is at the start, which is the right.
@@ -1053,7 +1064,7 @@ fn no_accessible_name_appears_twice(cx: &mut TestAppContext) {
     let (view, mut visual) = open(cx, Fake::letter(2));
     ready(&view, &mut visual);
     let names = visual.update(|window, _| {
-        let mut names: Vec<String> = [Role::Button, Role::Image, Role::Status, Role::Group, Role::List]
+        let mut names: Vec<String> = [Role::Button, Role::ListItem, Role::Status, Role::Group, Role::List]
             .into_iter()
             .flat_map(|role| window.find_all_by_role(role))
             .filter_map(|e| e.label().map(str::to_string))
@@ -1069,7 +1080,6 @@ fn no_accessible_name_appears_twice(cx: &mut TestAppContext) {
 /// The find bar in Quick Look, opened with the PDF's button: what is typed goes to it, spaces and arrows too, and one
 /// Escape is the bar's.
 #[gpui_kit::test]
-#[ignore = "needs Windows' PDF renderer (Windows.Data.Pdf)"]
 fn in_quick_look_the_find_bar_is_typed_in_and_the_file_stays(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
@@ -1078,7 +1088,7 @@ fn in_quick_look_the_find_bar_is_typed_in_and_the_file_stays(cx: &mut TestAppCon
     env.open_files("pages", &[("a.pdf", &pdf), ("b.pdf", &pdf)]);
     env.select("a.pdf");
     env.look();
-    env.click("pdf-find");
+    env.click_in_look("pdf-find");
     env.settle();
     env.type_in("a b");
     env.press("left");
@@ -1163,7 +1173,6 @@ fn scratch_folder() -> PathBuf {
 
 /// Page one drawn: a blue rectangle on white, read back from the pixels.
 #[test]
-#[ignore = "needs Windows' PDF renderer (Windows.Data.Pdf)"]
 fn windows_draws_page_one_of_a_pdf_written_here() {
     let dir = scratch_folder();
     let path = dir.join("two.pdf");
@@ -1206,7 +1215,6 @@ fn windows_draws_page_one_of_a_pdf_written_here() {
 
 /// The whole way: a PDF on disk, Windows' renderer on its worker thread, the page as a picture in the view.
 #[gpui_kit::test]
-#[ignore = "needs Windows' PDF renderer (Windows.Data.Pdf)"]
 fn the_view_shows_a_pdf_written_here_through_windows(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
@@ -1245,7 +1253,6 @@ fn the_view_shows_a_pdf_written_here_through_windows(cx: &mut TestAppContext) {
 }
 
 #[test]
-#[ignore = "needs Windows' PDF renderer (Windows.Data.Pdf)"]
 fn windows_tells_a_locked_pdf_a_wrong_password_a_damaged_file_and_a_file_that_is_no_pdf() {
     let dir = scratch_folder();
     let locked = dir.join("locked.pdf");
@@ -1279,18 +1286,4 @@ fn windows_tells_a_locked_pdf_a_wrong_password_a_damaged_file_and_a_file_that_is
     assert!(matches!(damaged, Some(OpenError::Damaged)), "{damaged:?}");
     assert!(matches!(not_pdf, Some(OpenError::NotPdf)), "{not_pdf:?}");
     assert!(matches!(missing, Some(OpenError::Unreadable(_))), "{missing:?}");
-}
-
-/// Where the text looked for is counts the pages in the user's digit grouping, as one sentence the language words
-/// whole.
-#[test]
-fn where_the_text_is_counts_the_pages_in_the_languages_own_forms() {
-    use glint_model::format::plural;
-    use glint_model::i18n::{Language, speaking};
-    let _guard = testing::lock();
-    assert_eq!(search::on_pages(1), "On 1 page");
-    assert_eq!(search::on_pages(1204), "On 1,204 pages");
-    // The count is part of the sentence: a language words it with the rest, not on its own.
-    let (said, page) = speaking(Language::Pseudo, || (search::on_pages(2), plural(2, "page")));
-    assert!(!said.contains(&page), "{said}");
 }

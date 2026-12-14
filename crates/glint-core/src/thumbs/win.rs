@@ -5,6 +5,7 @@ use super::{Outcome, Pixels, from_smaller_size, straighten_alpha};
 use glint_model::num::{nearest_f32, saturating_u32};
 use glint_model::paths::into_text;
 use glint_win::CallError;
+use glint_win::pdf::PageRenderer;
 use glint_win::shell::{PictureKind, ShellItem, ThumbnailCache, associations};
 use std::cell::OnceCell;
 use std::ffi::OsStr;
@@ -209,68 +210,28 @@ pub(crate) fn own_thumbnail(path: &Path) -> bool {
     })
 }
 
-/// How many pixels Windows' PDF renderer draws for each unit of the size it is asked for (an `f32`'s bits; 1.0
-/// until a page says otherwise). Process-wide, as one page's ratio saves every later thumbnail a second drawing.
-static PDF_PIXELS_PER_UNIT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3F80_0000);
-
-/// A PDF's first page, `size` pixels on its long side: drawn by Windows' own PDF renderer (Windows.Data.Pdf,
-/// Edge's) and read back to pixels by its own decoder, on a thread of the multithreaded apartment, where their
-/// async calls are waited for. A PDF that needs a password to open has none.
+/// A PDF's first page, `size` pixels on its long side, drawn by Windows' own PDF reader (Windows.Data.Pdf, Edge's) on a
+/// thread of the multithreaded apartment, where its async calls are waited for. A PDF that needs a password to open has
+/// none.
 ///
 /// # Errors
 ///
-/// When the file isn't a PDF Windows can open, or its first page can't be drawn or read.
+/// When the file isn't a PDF Windows can open, or its first page can't be drawn.
 pub(crate) fn pdf_page(path: &Path, size: u32) -> windows::core::Result<Pixels> {
-    use std::sync::atomic::Ordering;
-    use windows::Data::Pdf::{PdfDocument, PdfPageRenderOptions};
-    use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapDecoder, BitmapEncoder, BitmapPixelFormat};
+    use windows::Data::Pdf::PdfDocument;
     use windows::Storage::StorageFile;
-    use windows::Storage::Streams::{Buffer, DataReader, InMemoryRandomAccessStream};
     let path = HSTRING::from(path.as_os_str());
     std::thread::scope(|scope| {
         scope
             .spawn(|| -> windows::core::Result<Pixels> {
                 glint_win::com::mta();
                 let file = StorageFile::GetFileFromPathAsync(&path)?.join()?;
-                let document = PdfDocument::LoadFromFileAsync(&file)?.join()?;
-                let page = document.GetPage(0)?;
-                let page_size = page.Size()?;
-                let long = page_size.Width.max(page_size.Height).max(1.0);
-                let options = PdfPageRenderOptions::new()?;
-                options.SetBitmapEncoderId(BitmapEncoder::BmpEncoderId()?)?;
-                // The size is asked for in the display's own units: at 140% Windows draws 134 pixels for 96, twice
-                // the pixels to draw and to keep. Nothing says which display it goes by, so its scale is learned
-                // from the first page that comes out another size, and that page alone is drawn again.
-                let draw = |per_unit: f32| -> windows::core::Result<(windows::Graphics::Imaging::SoftwareBitmap, f32)> {
-                    let scale = nearest_f32(size) / long / per_unit;
-                    let units = |side: f32| saturating_u32((side * scale).round()).max(1);
-                    options.SetDestinationWidth(units(page_size.Width))?;
-                    options.SetDestinationHeight(units(page_size.Height))?;
-                    let stream = InMemoryRandomAccessStream::new()?;
-                    page.RenderWithOptionsToStreamAsync(&stream, &options)?.join()?;
-                    stream.Seek(0)?;
-                    let bitmap = BitmapDecoder::CreateAsync(&stream)?
-                        .join()?
-                        .GetSoftwareBitmapConvertedAsync(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Straight)?
-                        .join()?;
-                    let drawn = nearest_f32(bitmap.PixelWidth()?.max(bitmap.PixelHeight()?));
-                    Ok((bitmap, drawn / nearest_f32(units(long))))
-                };
-                let known = f32::from_bits(PDF_PIXELS_PER_UNIT.load(Ordering::Relaxed));
-                let (mut bitmap, per_unit) = draw(known)?;
-                if (i64::from(bitmap.PixelWidth()?.max(bitmap.PixelHeight()?)) - i64::from(size)).abs() > 1 {
-                    let per_unit = per_unit.clamp(0.25, 8.0);
-                    PDF_PIXELS_PER_UNIT.store(per_unit.to_bits(), Ordering::Relaxed);
-                    bitmap = draw(per_unit)?.0;
-                }
-                let (width, height) = (
-                    bitmap.PixelWidth()?.cast_unsigned(),
-                    bitmap.PixelHeight()?.cast_unsigned(),
-                );
-                let buffer = Buffer::Create(width * height * 4)?;
-                bitmap.CopyToBuffer(&buffer)?;
-                let mut bgra = vec![0u8; buffer.Length()? as usize];
-                DataReader::FromBuffer(&buffer)?.ReadBytes(&mut bgra)?;
+                let page = PdfDocument::LoadFromFileAsync(&file)?.join()?.GetPage(0)?;
+                let drawn = page.Size()?;
+                let scale = nearest_f32(size) / drawn.Width.max(drawn.Height).max(1.0);
+                let pixels = |side: f32| saturating_u32((side * scale).round()).max(1);
+                let (width, height) = (pixels(drawn.Width), pixels(drawn.Height));
+                let bgra = PageRenderer::new()?.draw(&page, width, height)?;
                 Ok(Pixels { width, height, bgra })
             })
             .join()

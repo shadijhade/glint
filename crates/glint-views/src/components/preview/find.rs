@@ -58,8 +58,9 @@ pub struct Matches<T> {
     places: Vec<Range<T>>,
     /// The index of the one gone to.
     at: Option<usize>,
-    /// Where the previewer stood when the search began: the first match gone to is the first one from here on.
-    from: T,
+    /// Where the previewer stood when the search began: the first match gone to is the first one from here on. None once
+    /// it is known that there is none.
+    from: Option<T>,
     most: usize,
     reach: Reach,
 }
@@ -71,29 +72,50 @@ impl<T: Copy + Ord> Matches<T> {
         Self {
             places: Vec::new(),
             at: None,
-            from,
+            from: Some(from),
             most,
             reach: Reach::Searching,
         }
     }
 
-    /// Takes the matches that follow the ones it has. When the search is `over`, there are no more.
+    /// Takes more matches: some that follow each other, with none between them of those it has. When the search is
+    /// `over`, there are no more.
     pub fn add(&mut self, places: impl IntoIterator<Item = Range<T>>, over: bool) {
         let mut places = places.into_iter();
-        self.places.extend(places.by_ref().take(self.most - self.places.len()));
+        let more: Vec<Range<T>> = places.by_ref().take(self.most - self.places.len()).collect();
         if places.next().is_some() {
             self.reach = Reach::Full;
         } else if over {
             self.reach = Reach::End;
         }
-        if self.at.is_none() {
-            let next = self.places.partition_point(|place| place.start < self.from);
-            self.at = if next < self.places.len() {
-                Some(next)
-            } else {
-                (self.is_over() && next > 0).then_some(0)
-            };
+        if let Some(first) = more.first() {
+            let before = self.places.partition_point(|place| place.start < first.start);
+            self.at = self.at.map(|at| if at < before { at } else { at + more.len() });
+            self.places.splice(before..before, more);
         }
+        self.begin();
+    }
+
+    /// Every place from the one the search began at to the end was looked at. The first match gone to is the first of
+    /// all, unless one was gone to.
+    pub fn go_round(&mut self) {
+        self.from = None;
+        self.begin();
+    }
+
+    /// Goes to the first match, as soon as it is known which one that is.
+    fn begin(&mut self) {
+        if self.at.is_some() || self.places.is_empty() {
+            return;
+        }
+        let next = self
+            .from
+            .map_or(0, |from| self.places.partition_point(|place| place.start < from));
+        self.at = if next < self.places.len() {
+            Some(next)
+        } else {
+            self.is_over().then_some(0)
+        };
     }
 
     /// Whether nothing more will be found.
@@ -213,6 +235,44 @@ mod tests {
         matches.add(at(&[]), true);
         assert_eq!((matches.current(), says(&matches).as_str()), (Some(7..8), "3 of 4"));
         assert!(!matches.status(false).searching);
+    }
+
+    #[test]
+    fn matches_found_out_of_order_take_their_place_among_the_others() {
+        let mut matches = Matches::new(5, 10);
+        matches.add(at(&[7, 8]), false);
+        assert_eq!(
+            (matches.current(), says(&matches).as_str()),
+            (Some(7..8), "1 of 2 so far")
+        );
+        // The one gone to stays it, whatever is found before it.
+        matches.add(at(&[1, 2]), false);
+        matches.add(at(&[4]), false);
+        assert_eq!(matches.places(), [1..2, 2..3, 4..5, 7..8, 8..9]);
+        assert_eq!(
+            (matches.current(), says(&matches).as_str()),
+            (Some(7..8), "4 of 5 so far")
+        );
+        matches.add(at(&[9]), true);
+        assert_eq!((matches.current(), says(&matches).as_str()), (Some(7..8), "4 of 6"));
+    }
+
+    #[test]
+    fn a_search_that_went_round_the_end_goes_to_the_first_match_it_finds() {
+        let mut matches = Matches::new(5, 10);
+        matches.go_round();
+        assert_eq!(matches.current(), None);
+        matches.add(at(&[3]), false);
+        assert_eq!(
+            (matches.current(), says(&matches).as_str()),
+            (Some(3..4), "1 of 1 so far")
+        );
+        // One found before it is gone to by now as well.
+        let mut matches = Matches::new(5, 10);
+        matches.add(at(&[1, 2]), false);
+        assert_eq!(matches.current(), None);
+        matches.go_round();
+        assert_eq!(matches.current(), Some(1..2));
     }
 
     #[test]

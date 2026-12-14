@@ -5,10 +5,16 @@
 //!   zoom arrives.
 //! - The scroll is the view's own (the `Scroll` handle, also the scroll bar's), because the pages' places are
 //!   known exactly and a zoom has to keep the page at the top of the box where it was.
+//! - The text of the pages is read apart from their pictures (`texts.rs`), once something needs it: it is selected
+//!   (`select.rs`) and copied (`copy.rs`), and words are found in it (`search.rs`).
 
+mod copy;
 mod draw;
 mod layout;
+mod places;
 mod search;
+mod select;
+mod texts;
 mod worker;
 
 use super::previewer::Previewer as _;
@@ -18,11 +24,15 @@ use super::toolbar::ZoomCommand;
 use super::trouble::Trouble;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::{clipboard, t};
+use crate::t;
+use copy::Copying;
 use glint_model::entries::{FileEntry, is_archived};
+use glint_model::page_text::Area;
 use gpui_kit::{Bounds, FocusHandle, Focusable, KeyDownEvent, RenderImage, ScrollEvent, Task, point, size};
 pub use layout::{Anchor, Layout, device_size, zoom_in, zoom_out};
+use places::{Place, Places};
 use search::Search;
+use select::{Drag, Selection, Spot};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::ops::Range;
@@ -30,7 +40,9 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
-pub use worker::{CoreText, Document, OpenError, PageSize, PdfEngine, PdfText, Want, WindowsPdf};
+use texts::Texts;
+pub use texts::{CoreText, PdfText};
+pub use worker::{Document, OpenError, PageSize, PdfEngine, Want, WindowsPdf};
 use worker::{Reply, Session};
 
 /// A PDF bigger than this isn't previewed.
@@ -68,9 +80,6 @@ const LETTER: PageSize = PageSize {
     width: 816.,
     height: 1056.,
 };
-/// A page is always white: the PDF is drawn for paper, so these are not the theme's.
-const PAGE_WHITE: u32 = 0xff_ff_ff;
-const PAGE_INK: u32 = 0x71_71_7a;
 
 #[derive(Clone, Copy, Default)]
 struct ScrollState {
@@ -165,14 +174,6 @@ struct Drawn {
     bytes: usize,
 }
 
-/// The pages' text, once read.
-enum Texts {
-    Unread,
-    Reading,
-    Ready(Arc<Vec<String>>),
-    Failed(glint_core::doctext::WorkerError),
-}
-
 /// How the person asked for the zoom.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Zoom {
@@ -186,16 +187,23 @@ pub enum Zoom {
 pub struct PdfView {
     entry: FileEntry,
     engine: Arc<dyn PdfEngine>,
-    text: Arc<dyn PdfText>,
+    source: Arc<dyn PdfText>,
     extract: Option<Ask<Result<PathBuf, ArchiveError>>>,
     state: State,
     waiting: Entity<Waiting>,
     session: Option<Session>,
+    /// What is written on the pages, of the PDF that the session opens.
+    texts: Option<Texts>,
     /// The path the worker opens (the archive's copy, when it is in one).
     path: PathBuf,
     layout: Option<Layout>,
     zoom: Zoom,
     scroll: Scroll,
+    places: Places,
+    /// Where it is opened, until its pages are laid out: where it was looked at last.
+    opens_at: Option<Place>,
+    /// Where it is, as it was drawn last.
+    place: Option<Place>,
     drawn: HashMap<usize, Drawn>,
     /// Pages that failed to draw at a size, so they aren't asked for again at it.
     failed: HashMap<usize, (u32, u32)>,
@@ -207,10 +215,18 @@ pub struct PdfView {
     go_to: Entity<InputState>,
     password: Entity<InputState>,
     password_busy: bool,
-    drag: Option<(Point<Pixels>, (f32, f32))>,
-    texts: Texts,
-    /// The page (1 is the first) whose text is copied once it is read: the one in view when Copy was pressed.
-    copying: Option<usize>,
+    drag: Option<Drag>,
+    /// Scrolls on while text is being selected.
+    pulling: Keep<Task<()>>,
+    selection: Option<Selection>,
+    copying: Option<Copying>,
+    /// There is text under the pointer, as it was drawn last.
+    over_text: bool,
+    /// The text of the pages in view is wanted: the pointer was over them, say.
+    reads: bool,
+    /// The pages whose text was asked for last, as they were in view.
+    read: Range<usize>,
+    reading: Keep<Task<()>>,
     search: Option<Search>,
     task: Keep<Task<()>>,
     pump: Keep<Task<()>>,
@@ -224,11 +240,12 @@ impl PdfView {
         Self::with_engine(entry, Arc::new(WindowsPdf), Arc::new(CoreText), extract, window, cx)
     }
 
-    /// [`PdfView::new`] over `engine` and `text` (tests pass fakes); `extract` copies a file out of an archive.
+    /// [`PdfView::new`] over `engine` and the text from `source` (tests pass fakes); `extract` copies a file out of an
+    /// archive.
     pub fn with_engine(
         entry: FileEntry,
         engine: Arc<dyn PdfEngine>,
-        text: Arc<dyn PdfText>,
+        source: Arc<dyn PdfText>,
         extract: Option<Ask<Result<PathBuf, ArchiveError>>>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -262,14 +279,18 @@ impl PdfView {
             path: entry.path.clone(),
             entry,
             engine,
-            text,
+            source,
             extract,
             state: State::Opening,
             waiting,
             session: None,
+            texts: None,
             layout: None,
             zoom: Zoom::Fit,
             scroll: Scroll::default(),
+            places: Places::of(cx),
+            opens_at: None,
+            place: None,
             drawn: HashMap::new(),
             failed: HashMap::new(),
             asked: Vec::new(),
@@ -279,8 +300,13 @@ impl PdfView {
             password,
             password_busy: false,
             drag: None,
-            texts: Texts::Unread,
+            pulling: Keep::default(),
+            selection: None,
             copying: None,
+            over_text: false,
+            reads: false,
+            read: 0..0,
+            reading: Keep::default(),
             search: None,
             task: Keep::default(),
             pump: Keep::default(),
@@ -379,9 +405,12 @@ impl PdfView {
 
     /// Opens the PDF on a worker thread with `password`, and listens for what it says.
     fn open(&mut self, password: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
-        let (session, replies) = Session::start(self.engine.clone(), self.path.clone(), password);
+        let (session, replies) = Session::start(self.engine.clone(), self.path.clone(), password.clone());
+        let pictures = session.pictures();
+        self.texts = Some(Texts::of(self.source.clone(), self.path.clone(), password, pictures));
         self.session = Some(session);
         self.asked.clear();
+        self.read = 0..0;
         self.pump.hold(cx.spawn_in(window, async move |this, cx| {
             while let Ok(reply) = replies.recv().await {
                 if this
@@ -419,14 +448,14 @@ impl PdfView {
                     return;
                 }
                 self.layout = Some(Layout::new(pages, first));
-                self.scroll.edit(|s| {
-                    s.x = 0.;
-                    s.y = 0.;
-                });
+                self.opens_at = self.places.get(&self.entry.path);
+                self.zoom = self.opens_at.map_or(Zoom::Fit, |place| place.zoom);
+                let x = self.opens_at.map_or(0., |place| place.x);
+                self.scroll.edit(|s| (s.x, s.y) = (x, 0.));
                 // Not focused: the file list keeps the keyboard while the selection moves; a click on the pages takes
                 // it.
                 self.state = State::Ready;
-                self.begin_search(window, cx);
+                self.begin_search(cx);
             }
             Reply::Failed(error) => {
                 self.session = None;
@@ -470,10 +499,65 @@ impl PdfView {
         cx.notify();
     }
 
-    /// The place at the top of the box, as a page and a fraction.
+    /// The place at the top of the box, as a page and a fraction. Until the pages are laid out that is where the PDF is
+    /// opened.
     fn anchor(&self) -> Option<Anchor> {
         let layout = self.layout.as_ref()?;
-        Some(layout.anchor(self.scroll.get().y))
+        let top = || layout.anchor(self.scroll.get().y);
+        Some(self.opens_at.map_or_else(top, |place| place.top))
+    }
+
+    /// The pages in view, or a part of them.
+    fn pages_in_view(&self) -> Range<usize> {
+        let (_, height) = self.scroll.viewport();
+        let top = self.scroll.get().y;
+        self.layout
+            .as_ref()
+            .map_or(0..0, |layout| layout.visible(top, top + height))
+    }
+
+    /// Where the first line in view begins. While the text of its page isn't known, where that page does.
+    fn first_in_view(&self) -> Spot {
+        let Some(layout) = &self.layout else {
+            return Spot::default();
+        };
+        let top = self.scroll.get().y;
+        // A page that is gone to has a margin over it, in which the one before may end.
+        let page = layout.page_at(top + PAD);
+        let Some(text) = self.known_text(page) else {
+            return Spot { page, at: 0 };
+        };
+        let (width, height) = layout.extent(page);
+        let above = top - layout.top(page);
+        let is_below = |area: &Area| area.on_page(width, height)[3] > above;
+        let mut lines = text.lines().zip(text.areas_of(text.lines()));
+        lines
+            .find(|(_, areas)| areas.iter().any(is_below))
+            .map_or(Spot { page: page + 1, at: 0 }, |(line, _)| Spot {
+                page,
+                at: line.start,
+            })
+    }
+
+    /// Scrolls until `area` of page `page` is in view, if it isn't: then a third of the box is before it.
+    fn reveal(&self, page: usize, area: Area) {
+        let Some(layout) = &self.layout else { return };
+        let (vw, vh) = self.scroll.viewport();
+        let scroll = self.scroll.get();
+        let (width, height) = layout.extent(page);
+        let (from_left, from_top) = ((layout.width(vw) - width) / 2., layout.top(page));
+        let [left, top, right, bottom] = area.on_page(width, height);
+        let shown = |at: f32, from: f32, to: f32, room: f32| {
+            if from >= at && to <= at + room {
+                at
+            } else {
+                from - room / 3.
+            }
+        };
+        self.scroll.set(
+            shown(scroll.x, from_left + left, from_left + right, vw),
+            shown(scroll.y, from_top + top, from_top + bottom, vh),
+        );
     }
 
     /// Puts the scroll back at `anchor` after the places moved, and sets the column's size.
@@ -491,14 +575,17 @@ impl PdfView {
 
     /// Brings the places up to date with the zoom and the box, and works out which pages to draw, ask for and let
     /// go of. Called as the view is drawn; sends to the worker but never notifies.
-    fn sync(&mut self, window: &mut Window) {
+    fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (vw, vh) = self.scroll.viewport();
         if vw <= 0. || vh <= 0. {
             return;
         }
         let anchor = self.anchor();
         let Some(moved) = self.follow_zoom() else { return };
-        self.fit_column(vw, moved, anchor);
+        self.fit_column(vw, moved || self.opens_at.is_some(), anchor);
+        self.opens_at = None;
+        self.show_match();
+        self.keep_place();
         let Some(layout) = self.layout.as_ref() else { return };
         let top = self.scroll.get().y;
         let near = layout.visible(top - NEAR * vh, top + vh + NEAR * vh);
@@ -508,7 +595,44 @@ impl PdfView {
         self.let_go_of_far(&keep);
         self.keep_to_budget(&on_screen, middle);
         self.ask_for_near(near, middle, window.scale_factor());
+        self.read_text(on_screen, window, cx);
+        self.over_text = self.is_over_text(window.mouse_position());
         release_images(window, self.retired.drain(..));
+    }
+
+    /// Notes where in the PDF one is, when that changed.
+    fn keep_place(&mut self) {
+        let Some(top) = self.anchor() else { return };
+        let place = Place {
+            top,
+            x: self.scroll.get().x,
+            zoom: self.zoom,
+        };
+        if self.place.replace(place).is_some_and(|before| before != place) {
+            self.places.keep(&self.entry.path, place);
+        }
+    }
+
+    /// Has the text of `pages`, the ones in view, read once something needs it: the pointer over them, words that are
+    /// looked for, a selection, or a screen reader.
+    fn read_text(&mut self, pages: Range<usize>, window: &Window, cx: &mut Context<Self>) {
+        self.reads |= self.search.is_some() || self.selection.is_some() || window.is_a11y_active();
+        let Some(texts) = self.texts.clone().filter(|_| self.reads && self.read != pages) else {
+            return;
+        };
+        self.read = pages.clone();
+        texts.look_at(pages.clone());
+        self.reading.hold(cx.spawn(async move |this, cx| {
+            for page in pages {
+                if texts.known(page).is_some() {
+                    continue;
+                }
+                texts.written(page).await;
+                if this.update(cx, |_, cx| cx.notify()).is_err() {
+                    return;
+                }
+            }
+        }));
     }
 
     /// Lays the pages out again if the zoom changed, and says whether it did (None before there is a layout).
@@ -611,16 +735,28 @@ impl PdfView {
         }
     }
 
+    /// Draws page `page` again, which couldn't be drawn.
+    fn draw_again(&mut self, page: usize, cx: &mut Context<Self>) {
+        self.failed.remove(&page);
+        self.asked.clear();
+        cx.notify();
+    }
+
+    /// Scrolls so that page `page` (0 is the first) is at the top.
+    fn put_at_top(&self, page: usize) {
+        if let Some(layout) = &self.layout {
+            self.scroll.set(self.scroll.get().x, layout.top(page) - PAD);
+        }
+    }
+
     /// Scrolls so that page `n` (1 is the first) is at the top; false when there is no such page.
     pub fn go_to_page(&mut self, n: usize, cx: &mut Context<Self>) -> bool {
-        let Some(layout) = self.layout.as_ref().filter(|l| n >= 1 && n <= l.len()) else {
-            return false;
-        };
-        let y = layout.top(n - 1) - PAD;
-        let x = self.scroll.get().x;
-        self.scroll.set(x, y);
-        cx.notify();
-        true
+        let there = self.page_count().is_some_and(|count| (1..=count).contains(&n));
+        if there {
+            self.put_at_top(n - 1);
+            cx.notify();
+        }
+        there
     }
 
     /// The page box: a number, 1 to the last page.
@@ -691,8 +827,19 @@ impl PdfView {
             cx.stop_propagation();
             return;
         }
+        let ctrl = keystroke.modifiers.control || keystroke.modifiers.platform;
         let (_, vh) = self.scroll.viewport();
         let moved = match keystroke.key.as_str() {
+            "a" if ctrl => {
+                self.select_everything(cx);
+                false
+            }
+            "c" if ctrl => {
+                self.copy_selection(window, cx);
+                false
+            }
+            // With nothing to give up the key goes on to what the pages are in.
+            "escape" if self.give_up(cx) => false,
             "pagedown" => self.page(Page::Down, cx),
             "pageup" => self.page(Page::Up, cx),
             "down" => self.scroll.by(0., LINE),
@@ -712,27 +859,6 @@ impl PdfView {
         cx.stop_propagation();
     }
 
-    fn pointer_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.focus, cx);
-        let s = self.scroll.get();
-        self.drag = Some((event.position, (s.x, s.y)));
-    }
-
-    fn pointer_moved(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
-        let Some((from, (x, y))) = self.drag else { return };
-        if !event.dragging() {
-            self.drag = None;
-            return;
-        }
-        let (dx, dy) = (
-            f32::from(event.position.x - from.x),
-            f32::from(event.position.y - from.y),
-        );
-        if self.scroll.set(x - dx, y - dy) {
-            cx.notify();
-        }
-    }
-
     fn submit_password(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let typed = self.password.read(cx).value().to_string();
         if typed.is_empty() || self.password_busy || !matches!(self.state, State::Password { .. }) {
@@ -740,72 +866,6 @@ impl PdfView {
         }
         self.password_busy = true;
         self.open(Some(typed), window, cx);
-    }
-
-    /// Reads the pages' text in the background, unless it is read or being read, and then does what it was asked for.
-    fn read_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        match &self.texts {
-            Texts::Ready(_) => return self.text_ready(window, cx),
-            Texts::Reading => return,
-            Texts::Unread | Texts::Failed(_) => {}
-        }
-        self.texts = Texts::Reading;
-        cx.notify();
-        let text = self.text.clone();
-        let path = self.path.clone();
-        cx.spawn_in(window, async move |this, cx| {
-            let read = cx.background_spawn(async move { text.pages(&path) }).await;
-            this.update_in(cx, |this, window, cx| {
-                this.texts = match read {
-                    Ok(pages) => Texts::Ready(Arc::new(pages)),
-                    Err(error) => Texts::Failed(error),
-                };
-                this.text_ready(window, cx);
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
-    }
-
-    fn text_ready(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(page) = self.copying.take() {
-            match &self.texts {
-                Texts::Ready(pages) => Self::copy_page(pages, page, window, cx),
-                Texts::Failed(error) => {
-                    let note = Notification::error(error.to_string()).title(t!("Couldn't read the text"));
-                    window.push_notification(note, cx);
-                }
-                Texts::Unread | Texts::Reading => {}
-            }
-        }
-        self.search_text(cx);
-    }
-
-    /// Puts the text of `page` (1 is the first) on the clipboard, and says how that went.
-    fn copy_page(pages: &[String], page: usize, window: &mut Window, cx: &mut App) {
-        let text = page
-            .checked_sub(1)
-            .and_then(|index| pages.get(index))
-            .map(|text| text.trim().to_string())
-            .unwrap_or_default();
-        let notice = if text.is_empty() {
-            Notification::info(t!("No text on this page: it may be a scan, which is only a picture"))
-        } else {
-            match clipboard::copy_text(cx, text) {
-                Ok(()) => Notification::success(t!("Copied the text of page {n}", n = page)),
-                Err(clipboard::NotCopied) => clipboard::not_copied(t!("Couldn't copy the text of page {n}", n = page)),
-            }
-        };
-        window.push_notification(notice, cx);
-    }
-
-    /// Copy text: the text of the page in the middle of the box when it is pressed.
-    pub fn copy_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(page) = self.current_page() {
-            self.copying = Some(page);
-            self.read_text(window, cx);
-        }
     }
 }
 

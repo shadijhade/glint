@@ -1,6 +1,8 @@
 //! Where each page sits in the scrolling column at a zoom, and the zoom steps. Arithmetic only, no window.
 
 use super::{GAP, MAX_FIT, MAX_PAGE_PIXELS, MAX_ZOOM, MIN_ZOOM, PAD, PageSize, ZOOM_STEPS};
+use crate::kit::Picture;
+use glint_model::num::{nearest_f64, saturating_u32};
 use std::ops::Range;
 
 /// The pages' places in the scrolling column at one zoom: pure arithmetic, no window.
@@ -211,15 +213,15 @@ pub fn zoom_out(zoom: f32) -> f32 {
 }
 
 /// The pixels to draw a page that is `width` by `height` on screen: times the window's `scale`, and cut down (the
-/// shape kept) to [`MAX_PAGE_PIXELS`].
+/// shape kept) to [`MAX_PAGE_PIXELS`] and to the longest side a picture can have.
 #[must_use]
 pub fn device_size(width: f32, height: f32, scale: f32) -> (u32, u32) {
-    let (w, h) = ((width * scale).round().max(1.), (height * scale).round().max(1.));
-    let pixels = f64::from(w) * f64::from(h);
-    let cap = glint_model::num::nearest_f64(MAX_PAGE_PIXELS);
-    let k = if pixels > cap { (cap / pixels).sqrt() } else { 1. };
+    let pixels = |side: f32| f64::from((side * scale).round().max(1.));
+    let (w, h) = (pixels(width), pixels(height));
+    let all = (nearest_f64(MAX_PAGE_PIXELS) / (w * h)).sqrt();
+    let k = all.min(f64::from(Picture::MAX_SIDE) / w.max(h)).min(1.);
     (
-        glint_model::num::saturating_u32((f64::from(w) * k).floor().max(1.)),
-        glint_model::num::saturating_u32((f64::from(h) * k).floor().max(1.)),
+        saturating_u32((w * k).floor().max(1.)),
+        saturating_u32((h * k).floor().max(1.)),
     )
 }

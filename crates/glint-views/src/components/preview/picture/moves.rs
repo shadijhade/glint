@@ -2,7 +2,7 @@
 
 use super::viewport::{Step, Viewport, Zoom};
 use super::{Load, PictureView};
-use crate::components::preview::previewer::{Copyable, Previewer};
+use crate::components::preview::previewer::{Copyable, Previewer, copy_color};
 use crate::components::preview::toolbar::ZoomCommand;
 use crate::kit::prelude::*;
 use crate::stage::{NOTCH, Notches};
@@ -39,7 +39,7 @@ impl Previewer for PictureView {
     }
 
     fn copyable(&self, _: &Window, _: &App) -> Option<Copyable> {
-        self.pointer.and_then(|at| self.color_at(at))
+        self.pointer.and_then(|at| self.color_at(at)).map(Copyable::Color)
     }
 }
 
@@ -119,8 +119,8 @@ impl PictureView {
         // The keyboard stays where it is: in the files, whose arrow keys go on to the next picture.
         window.prevent_default();
         if self.colors {
-            if let Some(color) = self.color_at(event.position) {
-                color.copy(window, cx);
+            if let Some(hex) = self.color_at(event.position) {
+                copy_color(&hex, window, cx);
             }
         } else if event.click_count == 2 {
             self.zoom_to(Viewport::toggled, Some(event.position), cx);
@@ -160,8 +160,8 @@ impl PictureView {
     }
 
     /// The color at `at` in the window, if that is on the picture.
-    fn color_at(&self, at: Point<Pixels>) -> Option<Copyable> {
-        self.loupe(at).map(|loupe| Copyable::Color(loupe.name()))
+    fn color_at(&self, at: Point<Pixels>) -> Option<SharedString> {
+        self.loupe(at).map(|loupe| loupe.name())
     }
 
     /// The keys, while the picture or a tool under it has the keyboard.

@@ -739,6 +739,9 @@ thread_local! {
 pub struct Picture(Option<Arc<gpui_kit::RenderImage>>);
 
 impl Picture {
+    /// The longest side of a picture that can be drawn, in pixels: a GPU takes no larger textures.
+    pub const MAX_SIDE: u32 = 16_384;
+
     /// Takes `image` to own.
     #[must_use]
     pub fn new(image: Arc<gpui_kit::RenderImage>) -> Self {

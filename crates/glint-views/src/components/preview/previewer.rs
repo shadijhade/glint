@@ -27,23 +27,26 @@ use std::rc::Rc;
 pub enum Copyable {
     /// The text selected in it: none, when it is text with nothing selected yet.
     Text(SharedString),
+    /// Text selected in it that has to be read first, as it is on several pages or is the words in a picture.
+    Unread,
     /// The color under the pointer, as it is written in code.
     Color(SharedString),
 }
 
-impl Copyable {
-    /// Puts it on the clipboard. A notice says that a color got there; of a text the selection shows what did.
-    pub fn copy(self, window: &mut Window, cx: &mut App) {
-        let (Copyable::Text(text) | Copyable::Color(text)) = &self;
-        let copied = clipboard::copy_text(cx, text.to_string());
-        let notice = match (self, copied) {
-            (Copyable::Text(_), Ok(())) => return,
-            (Copyable::Text(_), Err(NotCopied)) => clipboard::not_copied(t!("Couldn't copy the text")),
-            (Copyable::Color(hex), Ok(())) => Notification::success(t!("Copied {hex}", hex = hex)),
-            (Copyable::Color(hex), Err(NotCopied)) => clipboard::not_copied(t!("Couldn't copy {hex}", hex = hex)),
-        };
-        window.push_notification(notice, cx);
+/// Puts `text`, which was selected, on the clipboard. The selection shows what that is, so only a failure is said.
+pub(super) fn copy_text(text: &SharedString, window: &mut Window, cx: &mut App) {
+    if clipboard::copy_text(cx, text.to_string()).is_err() {
+        window.push_notification(clipboard::not_copied(t!("Couldn't copy the text")), cx);
     }
+}
+
+/// Puts the color `hex` on the clipboard, and says in a notice whether it got there.
+pub(super) fn copy_color(hex: &SharedString, window: &mut Window, cx: &mut App) {
+    let notice = match clipboard::copy_text(cx, hex.to_string()) {
+        Ok(()) => Notification::success(t!("Copied {hex}", hex = hex.clone())),
+        Err(NotCopied) => clipboard::not_copied(t!("Couldn't copy {hex}", hex = hex.clone())),
+    };
+    window.push_notification(notice, cx);
 }
 
 /// A view that shows one item. The answers given here are those of a card that is all there at once.
@@ -74,6 +77,9 @@ pub trait Previewer: Render {
         None
     }
 
+    /// Reads the text selected in it and copies it, for one where that can be [`Copyable::Unread`].
+    fn copy_unread(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {}
+
     /// Selects all its text, for one whose [`Previewer::copyable`] is text.
     fn select_all(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {}
 
@@ -102,6 +108,7 @@ trait Erased {
     fn page(&self, page: Page, cx: &mut App) -> bool;
     fn zoom_with(&self, command: ZoomCommand, cx: &mut App) -> bool;
     fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable>;
+    fn copy_unread(&self, window: &mut Window, cx: &mut App);
     fn select_all(&self, window: &mut Window, cx: &mut App);
     fn searched(&self, cx: &App) -> Option<Searched>;
     fn find_with(&self, command: FindCommand, window: &mut Window, cx: &mut App);
@@ -133,6 +140,10 @@ impl<V: Previewer> Erased for Entity<V> {
 
     fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable> {
         self.read(cx).copyable(window, cx)
+    }
+
+    fn copy_unread(&self, window: &mut Window, cx: &mut App) {
+        self.update(cx, |view, cx| view.copy_unread(window, cx));
     }
 
     fn select_all(&self, window: &mut Window, cx: &mut App) {
@@ -230,6 +241,11 @@ impl AnyPreviewer {
     #[must_use]
     pub fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable> {
         self.0.copyable(window, cx)
+    }
+
+    /// [`Previewer::copy_unread`].
+    pub fn copy_unread(&self, window: &mut Window, cx: &mut App) {
+        self.0.copy_unread(window, cx);
     }
 
     /// [`Previewer::select_all`].

@@ -1,8 +1,9 @@
 //! One file being played: the media engine on it, the messages it is sent, and the pictures and times polled from it.
 
-use super::gpu::{Gpu, Target};
+use super::gpu::Gpu;
 use super::notify::Notify;
 use super::{Command, EngineError, Event, Facts, Frame, Kind, Listener, Msg, coalesce};
+use crate::direct3d::Canvas;
 use crate::error::{CallError, Named};
 use crate::media;
 use std::fmt::Write as _;
@@ -10,7 +11,6 @@ use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::RECT;
-use windows::Win32::Graphics::Direct3D11::{D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE};
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Media::MediaFoundation::{
     CLSID_MFMediaEngineClassFactory, IMFMediaEngine, IMFMediaEngineClassFactory, IMFMediaEngineEx,
@@ -300,7 +300,7 @@ impl<'a> Session<'a> {
         }
     }
 
-    /// Makes the textures the size a picture is wanted at, and shows the current frame in them.
+    /// Makes the texture the size a picture is wanted at, and shows the current frame in it.
     fn retarget_and_show(&mut self) {
         if !self.video || self.native.0 == 0 {
             return;
@@ -312,8 +312,7 @@ impl<'a> Session<'a> {
         let Some(gpu) = self.gpu.as_mut() else {
             return;
         };
-        // SAFETY: the device is the one `Gpu::new` made, used on this thread.
-        if unsafe { gpu.retarget(size) } {
+        if gpu.resize(size) {
             self.settle();
             self.show(true);
         }
@@ -322,10 +321,7 @@ impl<'a> Session<'a> {
     /// Reads the engine's current frame and hands it to the listener: when the engine says there is a new one, or
     /// always when `force`.
     fn show(&mut self, force: bool) {
-        let Some(gpu) = self.gpu.as_ref() else {
-            return;
-        };
-        let Some(target) = gpu.target.as_ref() else {
+        let Some(canvas) = self.gpu.as_ref().and_then(|gpu| gpu.canvas.as_ref()) else {
             return;
         };
         // SAFETY: the engine and the device are alive and used on this thread alone; `pts` outlives the call.
@@ -340,8 +336,7 @@ impl<'a> Session<'a> {
         if !fresh && !force {
             return;
         }
-        // SAFETY: as above; the mapped memory is read only between `Map` and `Unmap`.
-        if let Some(frame) = unsafe { self.read_frame(gpu, target) } {
+        if let Some(frame) = self.read_frame(canvas) {
             if fresh {
                 self.settle_until = None;
             }
@@ -349,39 +344,22 @@ impl<'a> Session<'a> {
         }
     }
 
-    /// The engine's frame, scaled into the target, copied out as BGRA.
-    ///
-    /// # Safety
-    /// `gpu` and `target` are this session's, used on this thread.
-    unsafe fn read_frame(&self, gpu: &Gpu, target: &Target) -> Option<Frame> {
-        let (width, height) = target.size;
-        // SAFETY: `gpu` and `target` are this session's and used on this thread (this function's contract); the mapped
-        // surface is read within its own pitch and height and unmapped again.
-        let bgra = unsafe {
-            let area = RECT {
-                left: 0,
-                top: 0,
-                right: width.cast_signed(),
-                bottom: height.cast_signed(),
-            };
+    /// The engine's frame, scaled into `canvas`, which is of this session's device, and copied out as BGRA.
+    fn read_frame(&self, canvas: &Canvas) -> Option<Frame> {
+        let (width, height) = canvas.size();
+        let area = RECT {
+            left: 0,
+            top: 0,
+            right: width.cast_signed(),
+            bottom: height.cast_signed(),
+        };
+        // SAFETY: the engine and the texture are alive, and `area` outlives the call.
+        unsafe {
             self.engine
-                .TransferVideoFrame(&target.texture, None, &raw const area, None)
-                .ok()?;
-            gpu.context.CopyResource(&target.staging, &target.texture);
-            let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
-            gpu.context
-                .Map(&target.staging, 0, D3D11_MAP_READ, 0, Some(&raw mut mapped))
-                .ok()?;
-            let pitch = mapped.RowPitch as usize;
-            let bgra = if mapped.pData.is_null() {
-                None
-            } else {
-                let surface = std::slice::from_raw_parts(mapped.pData as *const u8, pitch * height as usize);
-                packed_opaque(surface, pitch, width, height)
-            };
-            gpu.context.Unmap(&target.staging, 0);
-            bgra
-        }?;
+                .TransferVideoFrame(canvas.texture(), None, &raw const area, None)
+        }
+        .ok()?;
+        let bgra = canvas.read().ok()?;
         Some(Frame { width, height, bgra })
     }
 }
@@ -411,24 +389,6 @@ fn frame_size(native: (u32, u32), area: (u32, u32)) -> (u32, u32) {
     }
     let scale = (area.0 as f32 / w).min(area.1 as f32 / h).min(1.);
     (((w * scale).round() as u32).max(2), ((h * scale).round() as u32).max(2))
-}
-
-/// The pixels of a mapped surface of `height` rows that start `pitch` bytes apart, packed at `width` pixels a row and
-/// made opaque. `None` for an empty size, or a surface smaller than the size says.
-fn packed_opaque(surface: &[u8], pitch: usize, width: u32, height: u32) -> Option<Vec<u8>> {
-    let (row, rows) = (width as usize * 4, height as usize);
-    if row == 0 || rows == 0 || pitch < row || pitch.checked_mul(rows).is_none_or(|size| surface.len() < size) {
-        return None;
-    }
-    let mut bgra = Vec::with_capacity(row * rows);
-    for line in surface.chunks_exact(pitch).take(rows) {
-        bgra.extend_from_slice(&line[..row]);
-    }
-    // The video processor leaves alpha at 0, which premultiplied drawing shows as nothing.
-    for pixel in bgra.as_chunks_mut::<4>().0 {
-        pixel[3] = 255;
-    }
-    Some(bgra)
 }
 
 /// A time the engine gives in seconds, as a duration. `None` unless it is a positive number, and the longest duration
@@ -468,19 +428,6 @@ mod tests {
         assert_eq!(frame_size((0, 0), (500, 500)), (0, 0));
         assert_eq!(frame_size((100, 100), (0, 500)), (0, 0));
         assert_eq!(frame_size((4000, 10), (100, 100)), (100, 2));
-    }
-
-    #[test]
-    fn a_surface_is_packed_row_by_row_without_its_padding_and_made_opaque() {
-        // Two rows of one pixel each, each padded to eight bytes.
-        let surface = [1, 2, 3, 0, 9, 9, 9, 9, 4, 5, 6, 0, 9, 9, 9, 9];
-        assert_eq!(packed_opaque(&surface, 8, 1, 2), Some(vec![1, 2, 3, 255, 4, 5, 6, 255]));
-        let tight = packed_opaque(&surface, 4, 1, 4).expect("four rows of one pixel");
-        assert_eq!(tight, [1, 2, 3, 255, 9, 9, 9, 255, 4, 5, 6, 255, 9, 9, 9, 255]);
-        assert_eq!(packed_opaque(&surface, 2, 1, 2), None, "rows shorter than a pixel");
-        assert_eq!(packed_opaque(&surface, 8, 1, 3), None, "fewer rows than the height");
-        assert_eq!(packed_opaque(&surface, 8, 0, 2), None, "no width");
-        assert_eq!(packed_opaque(&surface, 8, 1, 0), None, "no height");
     }
 
     #[test]

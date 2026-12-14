@@ -3,13 +3,23 @@
 //!
 //! The renderer is a trait ([`PdfEngine`], [`Document`]) so tests use a fake. [`WindowsPdf`] is Windows' own.
 
+use super::layout::device_size;
 use super::{LETTER, MAX_PAGES, MAX_SIDE, SIZE_BATCH};
 use crate::unheard::{Unheard, unheard};
+use async_channel::{Receiver, Sender};
+use glint_core::ocr::LONGEST_SIDE;
+use glint_core::shell::WindowsError;
+use glint_model::num::nearest_f32;
+use glint_win::CallError;
+use glint_win::pdf::PageRenderer;
 use gpui_kit::RenderImage;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
+use windows::Data::Pdf::{PdfDocument, PdfPage};
+use windows::Storage::StorageFile;
+use windows::core::HSTRING;
 
 /// A page's size in device-independent pixels (96 to the inch: Windows.Data.Pdf's unit, a point is 4/3 of one).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -19,7 +29,7 @@ pub struct PageSize {
 }
 
 impl PageSize {
-    /// The size as a page is laid out with: one longer than [`MAX_SIDE`] comes down to it, its proportions kept. None
+    /// The size as a page is laid out with: one longer than `MAX_SIDE` comes down to it, its proportions kept. None
     /// for what no page is, which a file can claim all the same: a side that isn't a number, or with no length to it.
     #[must_use]
     pub fn sane(self) -> Option<PageSize> {
@@ -62,9 +72,13 @@ pub enum OpenError {
 /// Why a page wasn't drawn.
 #[derive(Debug, thiserror::Error)]
 pub enum PageError {
-    /// Windows couldn't draw it, or its pixels couldn't be read back.
+    /// The document doesn't have it.
+    #[error("the page can't be opened")]
+    Open(#[source] WindowsError),
+    /// Windows couldn't draw it.
     #[error(transparent)]
-    Windows(#[from] glint_core::shell::WindowsError),
+    Draw(#[from] CallError),
+    /// What was drawn isn't as large as it says.
     #[error("the page's pixels didn't fit its size")]
     Size,
 }
@@ -75,7 +89,7 @@ pub trait Document {
     fn page_count(&self) -> usize;
     /// Page `page`'s size (0 is the first) as the file has it, if it can be told.
     fn page_size(&mut self, page: usize) -> Option<PageSize>;
-    /// Page `page` drawn `width` by `height` pixels, on white.
+    /// Page `page` drawn on white, exactly `width` by `height` pixels.
     ///
     /// # Errors
     ///
@@ -93,49 +107,6 @@ pub trait PdfEngine: Send + Sync + 'static {
     fn open(&self, path: &Path, password: Option<&str>) -> Result<Box<dyn Document>, OpenError>;
 }
 
-/// Where a PDF's text comes from, for Copy text and Find: the text of each page.
-pub trait PdfText: Send + Sync + 'static {
-    /// One string a page, in order (a page without text is an empty string).
-    ///
-    /// # Errors
-    ///
-    /// When the text can't be read out of the file.
-    fn pages(&self, path: &Path) -> Result<Vec<String>, glint_core::doctext::WorkerError>;
-}
-
-/// glint-core's document reader (pdf-extract in a worker process of its own: a hostile PDF can't take the app down).
-pub struct CoreText;
-
-impl PdfText for CoreText {
-    fn pages(&self, path: &Path) -> Result<Vec<String>, glint_core::doctext::WorkerError> {
-        let lines = glint_core::doctext::read_isolated(path)?;
-        Ok(pages_of(&lines))
-    }
-}
-
-/// The lines of a document ("p. 3", the line) as one string a page. The labels are the reader's.
-pub(super) fn pages_of(lines: &[(String, String)]) -> Vec<String> {
-    let mut pages: Vec<String> = Vec::new();
-    for (label, text) in lines {
-        let Some(page) = label
-            .strip_prefix("p. ")
-            .and_then(|n| n.trim().parse::<usize>().ok())
-            .filter(|n| (1..=MAX_PAGES).contains(n))
-        else {
-            continue;
-        };
-        if pages.len() < page {
-            pages.resize(page, String::new());
-        }
-        let slot = &mut pages[page - 1];
-        if !slot.is_empty() {
-            slot.push('\n');
-        }
-        slot.push_str(text);
-    }
-    pages
-}
-
 /// Windows.Data.Pdf: the renderer Edge uses, built into Windows.
 pub struct WindowsPdf;
 
@@ -144,9 +115,6 @@ const WRONG_PASSWORD: i32 = 0x8007_052Bu32.cast_signed();
 
 impl PdfEngine for WindowsPdf {
     fn open(&self, path: &Path, password: Option<&str>) -> Result<Box<dyn Document>, OpenError> {
-        use windows::Data::Pdf::PdfDocument;
-        use windows::Storage::StorageFile;
-        use windows::core::HSTRING;
         glint_win::com::mta();
         match looks_like_pdf(path) {
             Ok(true) => {}
@@ -161,7 +129,10 @@ impl PdfEngine for WindowsPdf {
             }
         })();
         match opened {
-            Ok(document) => Ok(Box::new(WindowsDocument { document })),
+            Ok(document) => Ok(Box::new(WindowsDocument {
+                document,
+                renderer: None,
+            })),
             Err(e) if e.code().0 == WRONG_PASSWORD => Err(OpenError::Password {
                 wrong: password.is_some(),
             }),
@@ -183,7 +154,21 @@ fn looks_like_pdf(path: &Path) -> std::io::Result<bool> {
 }
 
 struct WindowsDocument {
-    document: windows::Data::Pdf::PdfDocument,
+    document: PdfDocument,
+    /// What draws its pages, made for the first of them.
+    renderer: Option<PageRenderer>,
+}
+
+impl WindowsDocument {
+    /// Page `page` of the document.
+    ///
+    /// # Errors
+    ///
+    /// When the document has no such page, or Windows can't read it.
+    fn page(&self, page: usize) -> windows::core::Result<PdfPage> {
+        // No document has a page of the number that stands for those past `u32`.
+        self.document.GetPage(u32::try_from(page).unwrap_or(u32::MAX))
+    }
 }
 
 impl Document for WindowsDocument {
@@ -192,7 +177,7 @@ impl Document for WindowsDocument {
     }
 
     fn page_size(&mut self, page: usize) -> Option<PageSize> {
-        let size = self.document.GetPage(u32::try_from(page).ok()?).ok()?.Size().ok()?;
+        let size = self.page(page).ok()?.Size().ok()?;
         Some(PageSize {
             width: size.Width,
             height: size.Height,
@@ -200,55 +185,16 @@ impl Document for WindowsDocument {
     }
 
     fn render(&mut self, page: usize, width: u32, height: u32) -> Result<Bitmap, PageError> {
-        Ok(render_page(&self.document, page, width, height).map_err(glint_core::shell::WindowsError::from)?)
+        let page = self.page(page).map_err(|error| PageError::Open(error.into()))?;
+        let mut renderer = match self.renderer.take() {
+            Some(renderer) => renderer,
+            None => PageRenderer::new()?,
+        };
+        let bgra = renderer.draw(&page, width, height)?;
+        // Kept only once it has drawn: one that failed may be of no more use, and a page asked for again gets a new one.
+        self.renderer = Some(renderer);
+        Ok(Bitmap { width, height, bgra })
     }
-}
-
-/// Page `page` as BGRA pixels: drawn to a BMP in memory (no compression to undo), decoded to a bitmap, copied out.
-///
-/// # Errors
-///
-/// When the page doesn't exist, or any step of drawing, decoding or copying it fails (Windows' error).
-fn render_page(
-    document: &windows::Data::Pdf::PdfDocument,
-    page: usize,
-    width: u32,
-    height: u32,
-) -> windows::core::Result<Bitmap> {
-    use windows::Data::Pdf::PdfPageRenderOptions;
-    use windows::Graphics::Imaging::{
-        BitmapAlphaMode, BitmapDecoder, BitmapEncoder, BitmapPixelFormat, SoftwareBitmap,
-    };
-    use windows::Storage::Streams::{Buffer, DataReader, InMemoryRandomAccessStream};
-    let page = document.GetPage(
-        u32::try_from(page).map_err(|_| windows::core::Error::from(windows::Win32::Foundation::E_INVALIDARG))?,
-    )?;
-    let options = PdfPageRenderOptions::new()?;
-    options.SetDestinationWidth(width.max(1))?;
-    options.SetDestinationHeight(height.max(1))?;
-    options.SetBackgroundColor(windows::UI::Color {
-        A: 255,
-        R: 255,
-        G: 255,
-        B: 255,
-    })?;
-    options.SetBitmapEncoderId(BitmapEncoder::BmpEncoderId()?)?;
-    let stream = InMemoryRandomAccessStream::new()?;
-    page.RenderWithOptionsToStreamAsync(&stream, &options)?.join()?;
-    stream.Seek(0)?;
-    let decoder = BitmapDecoder::CreateAsync(&stream)?.join()?;
-    let bitmap = decoder.GetSoftwareBitmapAsync()?.join()?;
-    let bitmap = SoftwareBitmap::ConvertWithAlpha(&bitmap, BitmapPixelFormat::Bgra8, BitmapAlphaMode::Premultiplied)?;
-    let (width, height) = (
-        bitmap.PixelWidth()?.cast_unsigned(),
-        bitmap.PixelHeight()?.cast_unsigned(),
-    );
-    let length = width.saturating_mul(height).saturating_mul(4);
-    let buffer = Buffer::Create(length)?;
-    bitmap.CopyToBuffer(&buffer)?;
-    let mut bgra = vec![0u8; length as usize];
-    DataReader::FromBuffer(&buffer)?.ReadBytes(&mut bgra)?;
-    Ok(Bitmap { width, height, bgra })
 }
 
 /// A page wanted, and the pixel size to draw it at.
@@ -259,9 +205,66 @@ pub struct Want {
     pub height: u32,
 }
 
-enum Request {
-    /// The pages to draw now, most wanted first: replaces the list from before.
-    Want(Vec<Want>),
+/// What the thread is to do, until it gets to it.
+#[derive(Default)]
+struct Queue {
+    /// The pages to draw for the screen, most wanted first. A newer list takes the place of the one before, so a fast
+    /// scroll skips what it passed.
+    pages: VecDeque<Want>,
+    /// The pages to draw for the words in them to be recognized, in the order they were asked for, and where the
+    /// pictures go.
+    pictures: VecDeque<(usize, Sender<Bitmap>)>,
+    /// The view or the thread has let go of the other.
+    closed: bool,
+}
+
+/// What the thread does next.
+enum Order {
+    /// Draws a page for the screen.
+    Page(Want),
+    /// Reads the sizes of the next pages.
+    Sizes,
+    /// Draws a page for its words to be recognized.
+    Picture(usize, Sender<Bitmap>),
+}
+
+/// The queue between the view and the thread.
+#[derive(Default)]
+struct Orders {
+    queue: Mutex<Queue>,
+    changed: Condvar,
+}
+
+impl Orders {
+    fn queue(&self) -> MutexGuard<'_, Queue> {
+        self.queue.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn change(&self, change: impl FnOnce(&mut Queue)) {
+        change(&mut self.queue());
+        self.changed.notify_one();
+    }
+
+    /// The next order, waited for while there is none: what is on screen comes first, and the sizes, if some are left,
+    /// before a picture to recognize words in. None once the view has let go.
+    fn next(&self, sizes_left: bool) -> Option<Order> {
+        let mut queue = self.queue();
+        loop {
+            if queue.closed {
+                return None;
+            }
+            if let Some(want) = queue.pages.pop_front() {
+                return Some(Order::Page(want));
+            }
+            if sizes_left {
+                return Some(Order::Sizes);
+            }
+            if let Some((page, answer)) = queue.pictures.pop_front() {
+                return Some(Order::Picture(page, answer));
+            }
+            queue = self.changed.wait(queue).unwrap_or_else(PoisonError::into_inner);
+        }
+    }
 }
 
 /// What the worker says.
@@ -282,9 +285,20 @@ pub(super) enum Reply {
     },
 }
 
-/// The worker and the way to it. Dropping it ends the worker (its channel closes).
-pub(super) struct Session {
-    requests: async_channel::Sender<Request>,
+/// An end of the talk between the view and the drawing thread, which have one each. When either lets go of its own,
+/// nothing more is drawn.
+pub(super) struct Session(Arc<Orders>);
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        // Whoever waits for a picture hears that none will come.
+        self.0.change(|queue| {
+            *queue = Queue {
+                closed: true,
+                ..Queue::default()
+            };
+        });
+    }
 }
 
 impl Session {
@@ -292,35 +306,50 @@ impl Session {
         engine: Arc<dyn PdfEngine>,
         path: PathBuf,
         password: Option<String>,
-    ) -> (Session, async_channel::Receiver<Reply>) {
-        let (requests, wanted) = async_channel::unbounded();
-        let (reply, replies) = async_channel::unbounded();
+    ) -> (Session, Receiver<Reply>) {
+        let orders = Arc::new(Orders::default());
+        // Each drawn page is some megabytes, so the thread waits for the view to take them.
+        let (reply, replies) = async_channel::bounded(2);
+        let session = Session(orders.clone());
         // If the thread can't start, `replies` closes unanswered: the view says the PDF can't be read.
         let started = std::thread::Builder::new().name("glint-pdf".into()).spawn(move || {
-            work(engine.as_ref(), &path, password.as_deref(), &wanted, &reply);
+            work(engine.as_ref(), &path, password.as_deref(), &session, &reply);
         });
         if let Err(error) = started {
             glint_core::crash::note(format_args!("couldn't start the PDF reader's thread: {error}"));
         }
-        (Session { requests }, replies)
+        (Session(orders), replies)
     }
 
     pub(super) fn want(&self, list: Vec<Want>) {
-        // The worker has ended only when it couldn't start or couldn't open the PDF, which the view hears from its
-        // replies.
-        unheard(self.requests.try_send(Request::Want(list)), Unheard::Left);
+        self.0.change(|queue| queue.pages = list.into());
+    }
+
+    pub(super) fn pictures(&self) -> Pictures {
+        Pictures(self.0.clone())
     }
 }
 
-/// The worker: opens the PDF, tells how many pages and how big, reads the other pages' sizes between requests,
-/// and draws what is wanted. Ends when the view lets go of the session.
-fn work(
-    engine: &dyn PdfEngine,
-    path: &Path,
-    password: Option<&str>,
-    wanted: &async_channel::Receiver<Request>,
-    replies: &async_channel::Sender<Reply>,
-) {
+/// The way to pages drawn large enough to recognize the words in them.
+#[derive(Clone)]
+pub(super) struct Pictures(Arc<Orders>);
+
+impl Pictures {
+    /// Page `page`, drawn after the ones for the screen. None when it can't be.
+    pub(super) async fn of(&self, page: usize) -> Option<Bitmap> {
+        let (sender, picture) = async_channel::bounded(1);
+        self.0.change(|queue| {
+            if !queue.closed {
+                queue.pictures.push_back((page, sender));
+            }
+        });
+        picture.recv().await.ok()
+    }
+}
+
+/// The worker: opens the PDF, tells how many pages and how big, reads the other pages' sizes between orders, and draws
+/// what is wanted. Ends when the view lets go of its session.
+fn work(engine: &dyn PdfEngine, path: &Path, password: Option<&str>, session: &Session, replies: &Sender<Reply>) {
     let mut document = match engine.open(path, password) {
         Ok(document) => document,
         Err(e) => {
@@ -342,45 +371,37 @@ fn work(
         return;
     }
     let mut next_size = 1;
-    let mut todo: VecDeque<Want> = VecDeque::new();
-    loop {
-        // The newest list of wanted pages replaces the one before, so a fast scroll skips what it passed.
-        loop {
-            match wanted.try_recv() {
-                Ok(Request::Want(list)) => todo = list.into(),
-                Err(async_channel::TryRecvError::Empty) => break,
-                Err(async_channel::TryRecvError::Closed) => return,
+    while let Some(order) = session.0.next(next_size < count) {
+        let reply = match order {
+            Order::Page(want) => {
+                let image = document
+                    .render(want.page, want.width, want.height)
+                    .and_then(|bitmap| image_of(bitmap).ok_or(PageError::Size));
+                Reply::Page { want, image }
             }
-        }
-        if let Some(want) = todo.pop_front() {
-            let image = document
-                .render(want.page, want.width, want.height)
-                .and_then(|bitmap| image_of(bitmap).ok_or(PageError::Size));
-            if replies.send_blocking(Reply::Page { want, image }).is_err() {
-                return;
-            }
-            continue;
-        }
-        if next_size < count {
-            let started = Instant::now();
-            let from = next_size;
-            let mut sizes = Vec::new();
-            while next_size < count && sizes.len() < 2048 && started.elapsed() < SIZE_BATCH {
-                sizes.push(size_of(document.as_mut(), next_size).unwrap_or(first));
-                next_size += 1;
-                // A request waiting goes first; the rest of the sizes follow.
-                if !wanted.is_empty() {
-                    break;
+            Order::Sizes => {
+                let (started, from) = (Instant::now(), next_size);
+                let mut sizes = Vec::new();
+                while next_size < count && sizes.len() < 2048 && started.elapsed() < SIZE_BATCH {
+                    sizes.push(size_of(document.as_mut(), next_size).unwrap_or(first));
+                    next_size += 1;
                 }
+                Reply::Sizes { from, sizes }
             }
-            if replies.send_blocking(Reply::Sizes { from, sizes }).is_err() {
-                return;
+            Order::Picture(page, sender) => {
+                // Not for a search that was given up meanwhile. A page that can't be drawn sends nothing: the view says
+                // on the page itself that it can't be.
+                if !sender.is_closed() {
+                    let (width, height) = readable_size(size_of(document.as_mut(), page).unwrap_or(first));
+                    if let Ok(picture) = document.render(page, width, height) {
+                        unheard(sender.send_blocking(picture), Unheard::Left);
+                    }
+                }
+                continue;
             }
-            continue;
-        }
-        match wanted.recv_blocking() {
-            Ok(Request::Want(list)) => todo = list.into(),
-            Err(_) => return,
+        };
+        if replies.send_blocking(reply).is_err() {
+            return;
         }
     }
 }
@@ -388,6 +409,13 @@ fn work(
 /// Page `page`'s size as it is laid out with, if it can be told.
 fn size_of(document: &mut dyn Document, page: usize) -> Option<PageSize> {
     document.page_size(page).and_then(PageSize::sane)
+}
+
+/// The pixels to draw a page of this size at for its words to be recognized: 300 to the inch, as paper is scanned, and
+/// no more a side than Windows takes.
+pub(super) fn readable_size(size: PageSize) -> (u32, u32) {
+    let most = nearest_f32(LONGEST_SIDE) / size.width.max(size.height);
+    device_size(size.width, size.height, most.min(300. / 96.))
 }
 
 /// A drawn page as GPUI's picture type (no copy: the pixels are the picture's).

@@ -1,6 +1,7 @@
 //! Each kind of document read as lines, each labelled with its place: PDF pages, Word and OpenDocument paragraphs,
 //! PowerPoint and OpenDocument slides, workbook rows and EPUB chapters.
 
+use super::pdf::Pdf;
 use super::{Error, Lines};
 use glint_model::num::usize_from_u64;
 use std::borrow::Cow;
@@ -19,18 +20,12 @@ const MAX_SHEET_ROWS: usize = 100_000;
 ///
 /// When the file can't be read or the PDF's text can't be extracted.
 pub(super) fn pdf(path: &Path) -> Result<Lines, Error> {
-    let bytes = std::fs::read(path)?;
-    let pages = pdf_extract::extract_text_from_mem_by_pages(&bytes)?;
-    Ok(pages
-        .iter()
-        .enumerate()
-        .flat_map(|(i, page)| {
-            page.lines()
-                .map(str::trim)
-                .filter(|l| !l.is_empty())
-                .map(move |l| (format!("p. {}", i + 1), l.to_string()))
-        })
-        .collect())
+    let mut lines = Lines::new();
+    for (i, page) in Pdf::open(path, "")?.pages().enumerate() {
+        let label = format!("p. {}", i + 1);
+        lines.extend(page.text.as_str().lines().map(|line| (label.clone(), line.to_owned())));
+    }
+    Ok(lines)
 }
 
 /// A zip-based document, opened once for the parts read from it.

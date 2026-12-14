@@ -5,7 +5,7 @@ use super::{EntryEvent, EntryView, Place};
 use crate::clipboard::{self, NotCopied};
 use crate::components::menus::{Command, Entry, Node, OpenMenu, Opens, on_disk, show_properties};
 use crate::components::preview::more;
-use crate::components::preview::previewer::Copyable;
+use crate::components::preview::previewer::{Copyable, copy_color, copy_text};
 use crate::dialogs::xray;
 use crate::explorer::{self, Explorer, NavOptions, OpenHow};
 use crate::kit::prelude::*;
@@ -17,7 +17,8 @@ use glint_model::paths::{into_text, is_shadow_path};
 /// What a row of the menu does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Action {
-    /// Copies what the previewer has to copy.
+    /// Copies what there was to copy in the previewer when the menu opened: a document may let go of its selection at
+    /// the press on the row.
     Copy(Copyable),
     /// Selects all the text in it.
     SelectAll,
@@ -69,22 +70,20 @@ fn rows(entry: &FileEntry, place: Place, maximized: bool, inside: Inside) -> Vec
 
 /// What can be copied out of the previewer itself.
 fn copy_rows(copyable: Option<Copyable>) -> Vec<Entry> {
-    match copyable {
-        None => Vec::new(),
-        Some(Copyable::Color(hex)) => {
-            let name = t!("Copy {hex}", hex = hex.clone());
-            vec![Entry::pick(name, IconName::Pipette, Action::Copy(Copyable::Color(hex)))]
-        }
-        Some(Copyable::Text(selected)) => {
-            let nothing = selected.is_empty();
-            vec![
-                Entry::pick(t!("Copy"), IconName::Copy, Action::Copy(Copyable::Text(selected)))
-                    .hint_of(Command::Copy)
-                    .disabled(nothing),
-                Entry::pick(t!("Select all"), IconName::ListChecks, Action::SelectAll).hint_of(Command::SelectAll),
-            ]
-        }
+    let Some(copyable) = copyable else {
+        return Vec::new();
+    };
+    if let Copyable::Color(hex) = &copyable {
+        let name = t!("Copy {hex}", hex = hex.clone());
+        return vec![Entry::pick(name, IconName::Pipette, Action::Copy(copyable))];
     }
+    let nothing = copyable == Copyable::Text(SharedString::default());
+    vec![
+        Entry::pick(t!("Copy"), IconName::Copy, Action::Copy(copyable))
+            .hint_of(Command::Copy)
+            .disabled(nothing),
+        Entry::pick(t!("Select all"), IconName::ListChecks, Action::SelectAll).hint_of(Command::SelectAll),
+    ]
 }
 
 /// Opening it, or getting it back out of the Recycle Bin.
@@ -228,7 +227,9 @@ impl EntryView {
 
     fn act(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         match action {
-            Action::Copy(copyable) => copyable.copy(window, cx),
+            Action::Copy(Copyable::Text(text)) => copy_text(&text, window, cx),
+            Action::Copy(Copyable::Unread) => self.built.previewer.copy_unread(window, cx),
+            Action::Copy(Copyable::Color(hex)) => copy_color(&hex, window, cx),
             Action::SelectAll => self.built.previewer.select_all(window, cx),
             Action::Find => {
                 self.find(window, cx);
