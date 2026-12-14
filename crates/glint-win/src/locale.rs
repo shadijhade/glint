@@ -1,5 +1,5 @@
 //! Locales: their settings, the dates and times they write, the order they sort text in, the code pages of text that
-//! isn't Unicode, and the user's display languages.
+//! isn't Unicode, the letters that Unicode's characters stand for, and the user's display languages.
 
 use crate::error::{CallError, Named};
 use std::cmp::Ordering;
@@ -11,7 +11,7 @@ use windows::Win32::Globalization::{
     ENUM_DATE_FORMATS_FLAGS, GetACP, GetDateFormatEx, GetLocaleInfoEx, GetNumberFormatEx, GetOEMCP, GetTimeFormatEx,
     GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, LINGUISTIC_IGNOREDIACRITIC, LOCALE_SGROUPING, LOCALE_SLONGDATE,
     LOCALE_STHOUSAND, MUI_LANGUAGE_NAME, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar, NUMBERFMTW,
-    SORT_DIGITSASNUMBERS, TIME_FORMAT_FLAGS, TIME_NOSECONDS,
+    NormalizationKC, NormalizeString, SORT_DIGITSASNUMBERS, TIME_FORMAT_FLAGS, TIME_NOSECONDS,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -383,6 +383,31 @@ fn text(buffer: &[u16], written: usize) -> Result<String, LocaleError> {
     String::from_utf16(&buffer[..length]).map_err(|_| LocaleError::NotUtf16)
 }
 
+/// `text` with each character that only stands for others written as those, which is Unicode's normalization form KC:
+/// the "ﬁ" that fonts have as one sign as "fi", and the form that an Arabic letter takes at a word's end as the letter.
+///
+/// # Errors
+///
+/// When `text` is too long for Windows, or Windows can't normalize it.
+pub fn compatible(text: &str) -> Result<String, LocaleError> {
+    /// The most units that one unit becomes: U+FDFA is a whole phrase of Arabic.
+    const MOST: usize = 18;
+    let source: Vec<u16> = text.encode_utf16().collect();
+    if source.is_empty() {
+        return Ok(String::new());
+    }
+    let room = source.len().saturating_mul(MOST);
+    i32::try_from(room).map_err(|_| LocaleError::TooLong)?;
+    let mut buffer = vec![0u16; room];
+    // SAFETY: both slices go with their lengths, which fit an `i32`, and the call writes within the second.
+    let written = unsafe { NormalizeString(NormalizationKC, &source, Some(&mut buffer)) };
+    match usize::try_from(written) {
+        // With the length given, the text has no closing zero.
+        Ok(written @ 1..) => String::from_utf16(&buffer[..written.min(room)]).map_err(|_| LocaleError::NotUtf16),
+        _ => Err(CallError::last("NormalizeString").into()),
+    }
+}
+
 /// The display languages of the user this process runs as, the preferred first, as "zh-CN" and "en-US".
 ///
 /// # Errors
@@ -438,6 +463,19 @@ mod tests {
         // Every OEM code page has ASCII as its first half.
         assert_eq!(from_oem(b"plain text"), Some("plain text".into()));
         assert_eq!(from_oem(b""), None);
+    }
+
+    #[test]
+    fn characters_that_stand_for_others_are_written_as_those() {
+        let compatible = |text| compatible(text).expect("Windows normalizes text");
+        assert_eq!(compatible("of\u{FB01}ce"), "office");
+        // Arabic's letters as a font draws them: at a word's start, in its middle and at its end, and two as one sign.
+        assert_eq!(compatible("\u{FEE3}\u{FEE0}\u{FED2}"), "ملف");
+        assert_eq!(compatible("\u{FEFB}"), "لا");
+        assert_eq!(compatible("\u{FDFA}"), "صلى الله عليه وسلم");
+        // Other text stays as it is, beyond the first 65,536 characters too.
+        assert_eq!(compatible("a café 公司 \u{1F600}"), "a café 公司 \u{1F600}");
+        assert_eq!(compatible(""), "");
     }
 
     /// A call that writes `text` and its closing zero into a buffer with room for them, says how long a buffer it

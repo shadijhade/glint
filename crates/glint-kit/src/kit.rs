@@ -10,6 +10,7 @@
 
 use crate::{i18n, theme};
 use glint_model::num::nearest_f64;
+use glint_model::text::is_rtl_letter;
 use gpui_kit::component::{h_flex, v_flex};
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -490,14 +491,6 @@ pub trait Logical: Styled + Sized {
 }
 
 impl<T: Styled + Sized> Logical for T {}
-
-/// Whether `ch` is a letter of a right-to-left script (Hebrew, Arabic, Syriac, Thaana, NKo and their
-/// presentation forms).
-fn is_rtl_letter(ch: char) -> bool {
-    matches!(ch as u32,
-        0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF)
-        && ch.is_alphabetic()
-}
 
 /// Right-to-left isolate: RLI … PDI around `text` when its first letter is right to left, so DirectWrite
 /// orders it as its own right-to-left paragraph whatever surrounds it (an Arabic file name in an English

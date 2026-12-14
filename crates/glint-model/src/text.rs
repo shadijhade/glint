@@ -21,6 +21,15 @@ pub fn trim(text: &str) -> &str {
     text.trim_matches(is_space)
 }
 
+/// Whether `c` is a letter of a script written from right to left: Hebrew, Arabic, Syriac, Thaana, N'Ko and their
+/// presentation forms.
+#[must_use]
+pub fn is_rtl_letter(c: char) -> bool {
+    matches!(c, '\u{590}'..='\u{8FF}' | '\u{FB1D}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}'
+        | '\u{10800}'..='\u{10FFF}' | '\u{1E800}'..='\u{1EFFF}')
+        && c.is_alphabetic()
+}
+
 /// Whether `c` ends a line.
 #[must_use]
 pub fn is_line_break(c: char) -> bool {

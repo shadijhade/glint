@@ -8,6 +8,7 @@ use crate::flashfill::{Example, synthesize_with_doubt};
 use crate::front_matter::{Property, Value, front_matter};
 use crate::json_tree::{parse_json, preview, tree_rows};
 use crate::keyboard::ascii_syntax;
+use crate::page_text::{Glyph, PageText, Vector};
 use crate::paths::*;
 use crate::plain::plain_query;
 use crate::po::{parse, placeholders, usable};
@@ -150,6 +151,37 @@ fn any_catalog_text() -> impl Strategy<Value = String> {
         "fuzzy",
     ];
     prop::collection::vec(prop::sample::select(PIECES), 0..40).prop_map(|pieces| pieces.concat())
+}
+
+/// Signs as a page may have them: anywhere on it or off it, turned any way, as wide as a letter, as nothing, or as no
+/// number says.
+fn any_glyphs() -> impl Strategy<Value = Vec<Glyph>> {
+    let number = || prop_oneof![8 => -50.0..700.0, 1 => Just(f64::NAN), 1 => Just(f64::INFINITY)];
+    let way = prop::sample::select(vec![
+        (1., 0.),
+        (0., 1.),
+        (-1., 0.),
+        (0.8, 0.6),
+        (0., 0.),
+        (f64::NAN, 1.),
+    ]);
+    let glyph = (
+        any_text(),
+        number(),
+        number(),
+        way,
+        prop_oneof![0.0..20.0, number()],
+        any::<bool>(),
+    )
+        .prop_map(|(text, x, y, (along_x, along_y), advance, begins)| Glyph {
+            text,
+            at: Vector::new(x, y),
+            along: Vector::new(along_x, along_y),
+            advance,
+            up: Vector::new(along_y, -along_x) * 10.,
+            begins,
+        });
+    prop::collection::vec(glyph, 0..12)
 }
 
 proptest! {
@@ -311,6 +343,31 @@ proptest! {
             prop_assert!(catalog.entries.iter().all(|e| (1..=lines).contains(&e.line)), "{lines} lines");
             // What parse kept is read by usable without panicking.
             let _ = usable(catalog);
+        }
+    }
+
+    #[test]
+    fn a_page_keeps_every_sign_and_where_it_is(glyphs in any_glyphs(), point in any::<(f32, f32)>()) {
+        // What is written, in no order, as a line of Arabic is put in the one it is read in.
+        let written = |text: &str| {
+            let mut chars = Vec::from_iter(text.chars().filter(|c| !c.is_whitespace() && !"()[]{}<>«»".contains(*c)));
+            chars.sort_unstable();
+            chars
+        };
+        let page = Vector::new(600., 800.);
+        let expected = written(&String::from_iter(glyphs.iter().map(|glyph| glyph.text.as_str())));
+        let text = PageText::written(glyphs.clone(), page);
+        prop_assert_eq!(written(text.as_str()), &*expected);
+        prop_assert_eq!(written(PageText::read([glyphs], page).as_str()), &*expected);
+
+        let sent: serde_json::Value = serde_json::to_value(&text).expect("text and numbers");
+        prop_assert_eq!(sent["areas"].as_array().map(Vec::len), Some(text.as_str().chars().count()));
+        if let Some(at) = text.nearest(point, (600., 800.)) {
+            let (word, line) = (text.word(at), text.line(at));
+            prop_assert!(text.as_str().is_char_boundary(at));
+            prop_assert!(text.as_str().get(word.clone()).is_some(), "{word:?}");
+            prop_assert!(text.as_str().get(line.clone()).is_some_and(|line| !line.contains('\n')), "{line:?}");
+            prop_assert_eq!(text.areas_of([word, at..at]).count(), 2);
         }
     }
 
