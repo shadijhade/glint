@@ -104,16 +104,23 @@ fn int(row: &Row, column: &str) -> Option<i32> {
     row.has_column(column).then(|| row[column].as_int()).flatten()
 }
 
-/// The rows of `table` (none when the package has no such table).
+/// The rows of `table` (none when the package has no such table), at most `max_entries` of them.
 ///
 /// # Errors
 ///
-/// When the table can't be read.
-fn rows(package: &mut Package<File>, table: &str) -> Result<Vec<Row>, Failure> {
+/// When the table can't be read, or has more than `max_entries` rows.
+fn rows(package: &mut Package<File>, table: &str, max_entries: usize) -> Result<Vec<Row>, Failure> {
     if !package.has_table(table) {
         return Ok(Vec::new());
     }
-    Ok(package.select_rows(Select::table(table)).map_err(failure)?.collect())
+    let mut kept = Vec::new();
+    for row in package.select_rows(Select::table(table)).map_err(failure)? {
+        if kept.len() >= max_entries {
+            return Err(Failure::TooManyEntries(max_entries.saturating_add(1)));
+        }
+        kept.push(row);
+    }
+    Ok(kept)
 }
 
 fn failure(e: io::Error) -> Failure {
@@ -216,9 +223,13 @@ fn check_installer(kind: PackageType) -> Result<(), Failure> {
 ///
 /// # Errors
 ///
-/// When the table can't be read.
-fn read_dirs(package: &mut Package<File>, short_source: bool) -> Result<HashMap<String, Dir>, Failure> {
-    Ok(rows(package, "Directory")?
+/// When the table can't be read, or has more than `max_entries` rows.
+fn read_dirs(
+    package: &mut Package<File>,
+    short_source: bool,
+    max_entries: usize,
+) -> Result<HashMap<String, Dir>, Failure> {
+    Ok(rows(package, "Directory", max_entries)?
         .iter()
         .filter_map(|row| {
             let key = text(row, "Directory")?.to_string();
@@ -240,9 +251,9 @@ fn read_dirs(package: &mut Package<File>, short_source: bool) -> Result<HashMap<
 ///
 /// # Errors
 ///
-/// When the table can't be read.
-fn read_components(package: &mut Package<File>) -> Result<HashMap<String, String>, Failure> {
-    Ok(rows(package, "Component")?
+/// When the table can't be read, or has more than `max_entries` rows.
+fn read_components(package: &mut Package<File>, max_entries: usize) -> Result<HashMap<String, String>, Failure> {
+    Ok(rows(package, "Component", max_entries)?
         .iter()
         .filter_map(|row| {
             Some((
@@ -257,9 +268,9 @@ fn read_components(package: &mut Package<File>) -> Result<HashMap<String, String
 ///
 /// # Errors
 ///
-/// When the table can't be read.
-fn read_media(package: &mut Package<File>) -> Result<Vec<(i32, Option<String>)>, Failure> {
-    let mut media: Vec<(i32, Option<String>)> = rows(package, "Media")?
+/// When the table can't be read, or has more than `max_entries` rows.
+fn read_media(package: &mut Package<File>, max_entries: usize) -> Result<Vec<(i32, Option<String>)>, Failure> {
+    let mut media: Vec<(i32, Option<String>)> = rows(package, "Media", max_entries)?
         .iter()
         .map(|row| {
             (
@@ -401,13 +412,10 @@ pub(super) fn open(path: &Path, max_entries: usize) -> Result<(MsiSource, Vec<It
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
     let short_source = word_count & SHORT_SOURCE_NAMES != 0;
-    let dirs = read_dirs(&mut package, short_source)?;
-    let components = read_components(&mut package)?;
-    let files = rows(&mut package, "File")?;
-    if files.len() > max_entries {
-        return Err(Failure::TooManyEntries(files.len()));
-    }
-    let media = read_media(&mut package)?;
+    let dirs = read_dirs(&mut package, short_source, max_entries)?;
+    let components = read_components(&mut package, max_entries)?;
+    let files = rows(&mut package, "File", max_entries)?;
+    let media = read_media(&mut package, max_entries)?;
     let folder = path.parent().unwrap_or_else(|| Path::new(""));
     let (cabinets, by_name) = read_cabinets(&mut package, &media, folder, max_entries);
     let layout = Layout {
@@ -642,5 +650,44 @@ mod tests {
         );
         assert_eq!(target("LOOP1"), "b\\a", "a loop stops where it comes back");
         assert_eq!(target("ORPHAN"), "orphan");
+    }
+
+    #[test]
+    fn a_table_past_the_limit_is_refused_before_it_is_collected() {
+        use msi::{Column, Insert, Value};
+        let dir = std::env::temp_dir().join(format!("glint-msi-limit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("tables.msi");
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(&path)
+            .unwrap();
+        let mut package = Package::create(PackageType::Installer, file).unwrap();
+        package
+            .create_table(
+                "Directory",
+                vec![
+                    Column::build("Directory").primary_key().id_string(72),
+                    Column::build("Directory_Parent").nullable().id_string(72),
+                    Column::build("DefaultDir").text_string(255),
+                ],
+            )
+            .unwrap();
+        let added = (0..3).map(|i| vec![Value::from(format!("D{i}")), Value::Null, Value::from(".")]);
+        package
+            .insert_rows(added.fold(Insert::into("Directory"), Insert::row))
+            .unwrap();
+        package.flush().unwrap();
+
+        assert!(
+            matches!(open(&path, 2), Err(Failure::TooManyEntries(_))),
+            "a table past the limit is refused"
+        );
+        assert!(open(&path, 3).is_ok(), "a table at the limit still opens");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
