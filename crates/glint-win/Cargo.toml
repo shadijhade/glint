@@ -11,8 +11,9 @@ publish.workspace = true
 workspace = true
 
 [features]
-# A previewer that tests play (`preview::stage`), for the tests of the crates above. The app is built without it.
-test-support = []
+# For the tests of the crates above: a previewer that they play (`preview::stage`), and a clipboard that isn't the
+# user's (`clipboard::testing`), which takes a window station. The app is built without them.
+test-support = ["windows/Win32_System_StationsAndDesktops"]
 
 [dependencies]
 # Structure sizes as the u32 Windows reads them (size_u32).
@@ -92,3 +93,7 @@ windows = { workspace = true, features = [
 ] }
 windows-core = "0.101"
 windows-registry.workspace = true
+
+[dev-dependencies]
+# The window station of `clipboard::testing`, for this crate's own tests.
+windows = { workspace = true, features = ["Win32_System_StationsAndDesktops"] }

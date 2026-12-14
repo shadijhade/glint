@@ -188,6 +188,26 @@ fn a_clipboard_call_is_tried_again_while_busy_and_not_after_another_error() {
     assert_eq!(waited, CLIPBOARD_PATIENCE);
 }
 
+/// The sweep of extracted copies asks on a thread without a window, and the rest of Glint on the UI thread.
+#[test]
+fn files_put_on_the_clipboard_are_there_for_every_thread_until_it_is_cleared() {
+    glint_win::clipboard::testing::with_own_clipboard(
+        "shell::tests::files_put_on_the_clipboard_are_there_for_every_thread_until_it_is_cleared",
+        || {
+            let paths = [r"C:\a\one.txt", r"C:\a\two"].map(PathBuf::from).to_vec();
+            for mode in [ClipboardMode::Copy, ClipboardMode::Cut] {
+                imp::set_clipboard_files(&paths, mode).unwrap();
+                let paths = paths.clone();
+                assert_eq!(imp::clipboard_files().unwrap(), Some(ClipboardFiles { paths, mode }));
+            }
+            let elsewhere = std::thread::spawn(clipboard_paths).join().unwrap();
+            assert_eq!(elsewhere, [r"C:\a\one.txt", r"C:\a\two"]);
+            imp::clear_clipboard().unwrap();
+            assert_eq!(imp::clipboard_files().unwrap(), None);
+        },
+    );
+}
+
 /// Excel's cells come with a picture of themselves, and a paste makes a text file of them.
 #[test]
 fn the_clipboards_kind_is_what_a_paste_would_make_a_file_of() {

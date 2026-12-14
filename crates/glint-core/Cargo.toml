@@ -104,6 +104,8 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls-no-p
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 
 [dev-dependencies]
+# A clipboard that isn't the user's, for the tests that put files on it.
+glint-win = { path = "../glint-win", features = ["test-support"] }
 # Text made up by the tests (proptests.rs).
 proptest.workspace = true
 # Tests write their own cabinets (stored and MSZIP).

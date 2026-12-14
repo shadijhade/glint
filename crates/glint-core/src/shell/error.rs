@@ -6,7 +6,7 @@ use crate::{fsx, host, said};
 use glint_model::custom::MOST_RUNS;
 use glint_model::english;
 use glint_win::CallError;
-use glint_win::clipboard::PutError;
+use glint_win::clipboard::{OpenError, PutError};
 use glint_win::shell::ItemsError;
 use std::io;
 use std::path::PathBuf;
@@ -196,6 +196,15 @@ impl From<windows::core::Error> for Error {
 impl From<CallError> for Error {
     fn from(e: CallError) -> Self {
         Self::Windows(e.into())
+    }
+}
+
+impl From<OpenError> for Error {
+    fn from(e: OpenError) -> Self {
+        match e {
+            OpenError::Busy(_) => Self::ClipboardBusy,
+            OpenError::Window(e) => e.into(),
+        }
     }
 }
 

@@ -5,10 +5,10 @@
 //! that got it.
 
 use crate::error::{CallError, Named};
+use crate::message::{AppMessage, Procedure, Window};
 use crate::window::Hwnd;
 use glint_num::size_u32;
 use std::ffi::OsString;
-use std::marker::PhantomData;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::PathBuf;
 use windows::Win32::Foundation::{HANDLE, HGLOBAL, POINT};
@@ -19,6 +19,12 @@ use windows::Win32::System::DataExchange::{
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
 use windows::Win32::UI::Shell::{DROPFILES, DragQueryFileW, HDROP};
 use windows::core::{HSTRING, Owned};
+
+#[cfg(any(test, feature = "test-support"))]
+pub mod testing;
+
+/// The class of the window that a [`Clipboard`] is open for.
+const CLASS: &str = "GlintClipboard";
 
 /// A clipboard format, standard or registered by name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -55,6 +61,17 @@ impl Format {
     }
 }
 
+/// Why the clipboard couldn't be opened.
+#[derive(Debug, thiserror::Error)]
+pub enum OpenError {
+    /// Something has it open: another program, or another part of this one.
+    #[error("the clipboard is open already")]
+    Busy(#[source] CallError),
+    /// Windows wouldn't make the window to open it for.
+    #[error(transparent)]
+    Window(CallError),
+}
+
 /// Why data couldn't be put on the clipboard.
 #[derive(Debug, thiserror::Error)]
 pub enum PutError {
@@ -77,29 +94,60 @@ pub enum ReadError {
     Lock,
 }
 
+/// The window that a [`Clipboard`] is open for. It does nothing, and it stays when a program asks it to close, as the
+/// clipboard would close with it.
+struct Holder;
+
+impl Procedure for Holder {
+    fn handle(_: Hwnd, _: AppMessage, _: usize, _: isize) -> Option<isize> {
+        None
+    }
+
+    fn closes(_: Hwnd) -> bool {
+        false
+    }
+}
+
 /// The clipboard, open for the calling thread until dropped.
+///
+/// Windows gives what a program reads in memory blocks that all its threads share, and frees them when one of the
+/// threads empties or fills the clipboard. Opening it can be enough. Two threads can have the clipboard open at once
+/// when both opened it for no window, so one could free what the other is reading.
+///
+/// This opens it for a window of its own. Until it is closed, Windows refuses to open it for anything else, on this
+/// thread or another, and code has to open the clipboard before it may empty or fill it. Only dropping this closes it,
+/// as nothing else destroys the window.
 #[derive(Debug)]
-pub struct Clipboard(PhantomData<*const ()>);
+pub struct Clipboard {
+    /// Kept only to be destroyed on drop, once the clipboard is closed.
+    _window: Window,
+}
 
 impl Clipboard {
-    /// Opens the clipboard for `owner`, or for no window, without waiting for another program that holds it.
+    /// Opens the clipboard, without waiting for whatever has it open.
     ///
     /// # Errors
     ///
-    /// When another program holds the clipboard.
-    pub fn open(owner: Option<Hwnd>) -> Result<Self, CallError> {
-        // SAFETY: Windows checks the handle, the only argument.
-        unsafe { OpenClipboard(owner.map(Hwnd::get)) }.named("OpenClipboard")?;
-        Ok(Self(PhantomData))
+    /// [`OpenError::Busy`] while another program has the clipboard open, or this one does, the calling thread included.
+    /// [`OpenError::Window`] when Windows won't make the window to open it for.
+    pub fn open() -> Result<Self, OpenError> {
+        let window = Window::message_only::<Holder>(CLASS, "").map_err(OpenError::Window)?;
+        // SAFETY: a window this thread just made, the only argument.
+        unsafe { OpenClipboard(Some(window.handle().get())) }
+            .named("OpenClipboard")
+            .map_err(OpenError::Busy)?;
+        Ok(Self { _window: window })
     }
 
-    /// Empties the clipboard.
+    /// Empties the clipboard. It has no owner once this is dropped, and needs none: Windows asks an owner only for data
+    /// it has promised, and [`put`](Self::put) hands its data over.
     ///
     /// # Errors
     ///
     /// When Windows won't empty it.
     pub fn empty(&mut self) -> Result<(), CallError> {
-        // SAFETY: no arguments, and no handle to the data it frees is kept (see the module's notes).
+        // SAFETY: no arguments. Nothing is reading the data it frees: only this has the clipboard open, and it keeps no
+        // handle to the data (see the module's notes).
         unsafe { EmptyClipboard() }.named("EmptyClipboard")
     }
 
@@ -110,8 +158,8 @@ impl Clipboard {
     /// When the memory for the copy can't be had, or the clipboard won't take it.
     pub fn put(&mut self, format: Format, bytes: &[u8]) -> Result<(), PutError> {
         let block = global_copy(bytes)?;
-        // SAFETY: the block is a movable one, which the clipboard owns once the call succeeds, and no handle to the
-        // data it replaces is kept (see the module's notes).
+        // SAFETY: the block is a movable one, which the clipboard owns once the call succeeds. Nothing is reading the
+        // data it replaces, as in `empty`.
         unsafe { SetClipboardData(format.0, Some(HANDLE(block.0))) }.named("SetClipboardData")?;
         // The clipboard owns the block now.
         let _ = Owned::into_raw(block);
@@ -135,8 +183,8 @@ impl Clipboard {
     pub fn bytes(&self, format: Format) -> Result<Vec<u8>, ReadError> {
         // SAFETY: a number only.
         let handle = unsafe { GetClipboardData(format.0) }.named("GetClipboardData")?;
-        // SAFETY: the clipboard keeps the block it gave until this thread empties or closes it, which nothing does
-        // before this returns.
+        // SAFETY: Windows keeps the block until the program opens, empties or fills the clipboard again. Nothing else
+        // does while this has it open, and this thread doesn't before the block is copied.
         unsafe { copy_of(HGLOBAL(handle.0)) }.ok_or(ReadError::Lock)
     }
 
@@ -158,16 +206,15 @@ impl Clipboard {
     pub fn files(&self) -> Result<Vec<PathBuf>, CallError> {
         // SAFETY: a number only.
         let handle = unsafe { GetClipboardData(Format::FILES.0) }.named("GetClipboardData")?;
-        // SAFETY: the clipboard keeps the block it gave, a `CF_HDROP` one, until this thread empties or closes it,
-        // which nothing does before this returns.
+        // SAFETY: a `CF_HDROP` block, which stays until the paths are read, as in `bytes`.
         Ok(unsafe { dropped(HDROP(handle.0)) })
     }
 }
 
 impl Drop for Clipboard {
     fn drop(&mut self) {
-        // A failure leaves nothing to undo.
-        // SAFETY: no arguments.
+        // A failure leaves nothing to undo: the clipboard closes with its window, which goes next.
+        // SAFETY: no arguments. The clipboard is open for this alone, so nothing else loses it.
         let _ = unsafe { CloseClipboard() };
     }
 }
@@ -279,6 +326,51 @@ pub(crate) unsafe fn dropped(block: HDROP) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::message::{find_message_only, send_close};
+
+    /// Opens the clipboard for no window, as GPUI does to read it or put text there, and closes it again. Whether
+    /// Windows let it.
+    fn opens_for_no_window() -> bool {
+        // SAFETY: no window, the only argument. Nothing in this process is reading the clipboard's data.
+        let opened = unsafe { OpenClipboard(None) }.is_ok();
+        if opened {
+            // SAFETY: no arguments. This thread just opened the clipboard.
+            let _ = unsafe { CloseClipboard() };
+        }
+        opened
+    }
+
+    /// Windows would let another thread in if this one had opened the clipboard for no window, and then free the data
+    /// that this one was reading.
+    #[test]
+    fn nothing_else_in_the_program_opens_the_clipboard_meanwhile() {
+        testing::with_own_clipboard(
+            "clipboard::tests::nothing_else_in_the_program_opens_the_clipboard_meanwhile",
+            || {
+                let clipboard = Clipboard::open().expect("nothing has the clipboard open");
+                let tries = || [opens_for_no_window(), Clipboard::open().is_ok()];
+                let elsewhere = std::thread::spawn(tries).join().expect("the other thread ends");
+                assert_eq!(elsewhere, [false, false], "another thread");
+                assert_eq!(tries(), [false, false], "this thread");
+                drop(clipboard);
+                assert_eq!(tries(), [true, true], "once it is closed");
+            },
+        );
+    }
+
+    #[test]
+    fn the_clipboard_stays_open_when_a_program_closes_its_window() {
+        testing::with_own_clipboard(
+            "clipboard::tests::the_clipboard_stays_open_when_a_program_closes_its_window",
+            || {
+                let clipboard = Clipboard::open().expect("nothing has the clipboard open");
+                send_close(find_message_only(CLASS, "").expect("the window it is open for"));
+                assert!(!opens_for_no_window());
+                drop(clipboard);
+                assert_eq!(find_message_only(CLASS, ""), None, "its window goes with it");
+            },
+        );
+    }
 
     #[test]
     fn files_keep_names_that_are_not_unicode() {

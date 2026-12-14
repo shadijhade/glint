@@ -15,8 +15,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::VK_RETURN;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowExW, GetMessageW, HWND_MESSAGE,
     KillTimer, MSG, PM_REMOVE, PeekMessageW, PostMessageW, PostQuitMessage, RegisterWindowMessageW, SMTO_ABORTIFHUNG,
-    SendMessageTimeoutW, SendMessageW, SetTimer, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_COPYDATA,
-    WM_DESTROY, WM_HOTKEY, WM_KEYDOWN, WM_KEYUP, WM_TIMER, WS_POPUP,
+    SendMessageTimeoutW, SendMessageW, SetTimer, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_CLOSE,
+    WM_COPYDATA, WM_DESTROY, WM_HOTKEY, WM_KEYDOWN, WM_KEYUP, WM_TIMER, WS_POPUP,
 };
 use windows::core::HSTRING;
 
@@ -74,6 +74,13 @@ pub trait Procedure: 'static {
         false
     }
 
+    /// Whether a program that asks `window` to close (`WM_CLOSE`) gets its way. Unless a procedure says otherwise, it
+    /// does, and Windows destroys the window.
+    #[must_use]
+    fn closes(_window: Hwnd) -> bool {
+        true
+    }
+
     /// Runs as `window` is being destroyed, by its [`Window`] being dropped or by a program closing it.
     fn destroyed(_window: Hwnd) {}
 }
@@ -102,6 +109,7 @@ unsafe extern "system" fn procedure<P: Procedure>(window: HWND, id: u32, wparam:
             });
             Some(isize::from(taken))
         }
+        WM_CLOSE if !P::closes(window.into()) => Some(0),
         WM_DESTROY => {
             P::destroyed(window.into());
             None
@@ -464,7 +472,6 @@ pub fn post_enter(window: Hwnd) -> Result<(), CallError> {
 /// Sends `window` what a press of its close button does, and waits until it has handled that.
 #[cfg(any(test, feature = "test-support"))]
 pub fn send_close(window: Hwnd) {
-    use windows::Win32::UI::WindowsAndMessaging::WM_CLOSE;
     // SAFETY: Windows checks the handle, and the message carries no pointers.
     unsafe { SendMessageW(window.get(), WM_CLOSE, Some(WPARAM(0)), Some(LPARAM(0))) };
 }
@@ -665,6 +672,32 @@ mod tests {
             send_copied(gone, KIND, b"take", Duration::from_secs(1)).is_err(),
             "a destroyed window answers nothing"
         );
+    }
+
+    /// Stays when a program asks it to close.
+    struct Staying;
+
+    impl Procedure for Staying {
+        fn handle(_: Hwnd, _: AppMessage, _: usize, _: isize) -> Option<isize> {
+            None
+        }
+
+        fn closes(_: Hwnd) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn a_window_asked_to_close_goes_unless_its_procedure_says_otherwise() {
+        let goes = Window::message_only::<Mailbox>("GlintWinTestMailbox", "goes").expect("a message-only window");
+        send_close(goes.handle());
+        assert!(!goes.handle().is_window());
+        let stays = Window::message_only::<Staying>("GlintWinTestStaying", "stays").expect("a message-only window");
+        send_close(stays.handle());
+        assert!(stays.handle().is_window());
+        let gone = stays.handle();
+        drop(stays);
+        assert!(!gone.is_window(), "it goes with its value all the same");
     }
 
     /// Runs the jobs posted to it as `RUN`.

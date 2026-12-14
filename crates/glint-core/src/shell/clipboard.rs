@@ -1,6 +1,6 @@
 //! The file clipboard shared with Explorer: copy, cut and paste, with a wait while another app holds it.
 
-use super::{Error, Window, imp, on_main, owner};
+use super::{Error, Window, imp, on_main};
 use crate::fsx;
 use crate::host::async_runtime::spawn_blocking;
 use std::path::PathBuf;
@@ -95,7 +95,7 @@ where
 pub fn clipboard_paths() -> Vec<String> {
     let mut tries = 0;
     loop {
-        match imp::clipboard_files(0) {
+        match imp::clipboard_files() {
             Err(Error::ClipboardBusy) if tries < 3 => {
                 tries += 1;
                 std::thread::sleep(std::time::Duration::from_millis(5));
@@ -115,8 +115,7 @@ pub fn clipboard_paths() -> Vec<String> {
 ///
 /// When the clipboard stays busy or can't be written.
 pub async fn clipboard_set_files(window: Window, paths: Vec<PathBuf>, mode: ClipboardMode) -> Result<(), Error> {
-    let owner = owner(&window);
-    on_main_clipboard(&window, move || imp::set_clipboard_files(owner, &paths, mode)).await
+    on_main_clipboard(&window, move || imp::set_clipboard_files(&paths, mode)).await
 }
 
 /// Files copied or cut here or in Explorer, if the clipboard holds any.
@@ -125,8 +124,7 @@ pub async fn clipboard_set_files(window: Window, paths: Vec<PathBuf>, mode: Clip
 ///
 /// When the clipboard stays busy or can't be read.
 pub async fn clipboard_get_files(window: Window) -> Result<Option<ClipboardFiles>, Error> {
-    let owner = owner(&window);
-    on_main_clipboard(&window, move || imp::clipboard_files(owner)).await
+    on_main_clipboard(&window, imp::clipboard_files).await
 }
 
 /// What can be pasted as a file when the clipboard holds no files.
@@ -158,8 +156,7 @@ impl std::fmt::Debug for Clip {
 ///
 /// When the clipboard stays busy or can't be read, the file can't be written, or the task fails.
 pub async fn clipboard_paste_file(window: Window, folder: String) -> Result<Option<String>, Error> {
-    let owner = owner(&window);
-    let Some(clip) = on_main_clipboard(&window, move || imp::clipboard_content(owner)).await? else {
+    let Some(clip) = on_main_clipboard(&window, imp::clipboard_content).await? else {
         return Ok(None);
     };
     spawn_blocking(move || {
@@ -280,8 +277,7 @@ pub(super) fn dib_to_png(dib: &[u8]) -> Option<Vec<u8>> {
 ///
 /// When the clipboard stays busy.
 pub async fn clipboard_kind(window: Window) -> Result<glint_model::aware::Clip, Error> {
-    let owner = owner(&window);
-    on_main_clipboard(&window, move || imp::clipboard_kind(owner)).await
+    on_main_clipboard(&window, imp::clipboard_kind).await
 }
 
 /// Empties the clipboard.
@@ -290,6 +286,5 @@ pub async fn clipboard_kind(window: Window) -> Result<glint_model::aware::Clip, 
 ///
 /// When the clipboard stays busy or can't be emptied.
 pub async fn clipboard_clear(window: Window) -> Result<(), Error> {
-    let owner = owner(&window);
-    on_main_clipboard(&window, move || imp::clear_clipboard(owner)).await
+    on_main_clipboard(&window, imp::clear_clipboard).await
 }

@@ -3,35 +3,24 @@
 use super::super::{Clip, ClipboardFiles, ClipboardMode, Error};
 use glint_model::aware::{self, copied_hash};
 use glint_win::clipboard::{Clipboard, Format, ReadError};
-use glint_win::window::Hwnd;
 use std::path::PathBuf;
 use windows::Win32::System::Ole::{DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE};
 
 /// The format Explorer reads to tell cut (move) from copy.
 const PREFERRED_DROP_EFFECT: &str = "Preferred DropEffect";
 
-/// Opens the clipboard, once: this runs on the UI thread, which never sleeps. While another app holds it the
-/// caller tries again a moment later, off the UI thread (`on_main_clipboard`).
-///
-/// # Errors
-///
-/// `Error::ClipboardBusy` when another app holds the clipboard.
-fn open_clipboard(owner: isize) -> Result<Clipboard, Error> {
-    Clipboard::open(Some(Hwnd::from_raw(owner))).map_err(|_| Error::ClipboardBusy)
-}
-
 /// Puts the files `paths` on the clipboard, copied or cut as `mode` says, the way Explorer does.
 ///
 /// # Errors
 ///
 /// When the clipboard is busy or can't be written, or memory runs out.
-pub(crate) fn set_clipboard_files(owner: isize, paths: &[PathBuf], mode: ClipboardMode) -> Result<(), Error> {
+pub(crate) fn set_clipboard_files(paths: &[PathBuf], mode: ClipboardMode) -> Result<(), Error> {
     let effect = match mode {
         ClipboardMode::Cut => DROPEFFECT_MOVE.0,
         ClipboardMode::Copy => DROPEFFECT_COPY.0 | DROPEFFECT_LINK.0,
     };
     let drop_effect = Format::registered(PREFERRED_DROP_EFFECT);
-    let mut clipboard = open_clipboard(owner)?;
+    let mut clipboard = Clipboard::open()?;
     clipboard.empty()?;
     clipboard.put_files(paths)?;
     clipboard.put(drop_effect?, &effect.to_le_bytes())?;
@@ -43,11 +32,11 @@ pub(crate) fn set_clipboard_files(owner: isize, paths: &[PathBuf], mode: Clipboa
 /// # Errors
 ///
 /// When the clipboard is busy or can't be read.
-pub(crate) fn clipboard_files(owner: isize) -> Result<Option<ClipboardFiles>, Error> {
+pub(crate) fn clipboard_files() -> Result<Option<ClipboardFiles>, Error> {
     if !Format::FILES.is_available() {
         return Ok(None);
     }
-    let clipboard = open_clipboard(owner)?;
+    let clipboard = Clipboard::open()?;
     read_clipboard_files(&clipboard).map(Some)
 }
 
@@ -58,14 +47,14 @@ pub(crate) fn clipboard_files(owner: isize) -> Result<Option<ClipboardFiles>, Er
 /// # Errors
 ///
 /// When the clipboard is busy or can't be read.
-pub(crate) fn clipboard_content(owner: isize) -> Result<Option<Clip>, Error> {
+pub(crate) fn clipboard_content() -> Result<Option<Clip>, Error> {
     // A name Windows can't register is one no data on the clipboard has.
     let png = Format::registered("PNG").ok();
     let kinds = [png, Some(Format::UNICODE_TEXT), Some(Format::DIBV5), Some(Format::DIB)];
     if Format::FILES.is_available() || !kinds.into_iter().flatten().any(Format::is_available) {
         return Ok(None);
     }
-    let clipboard = open_clipboard(owner)?;
+    let clipboard = Clipboard::open()?;
     Ok(read_clip(&clipboard, png))
 }
 
@@ -101,9 +90,9 @@ fn read_clip(clipboard: &Clipboard, png: Option<Format>) -> Option<Clip> {
 /// # Errors
 ///
 /// When the clipboard is busy.
-pub(crate) fn clipboard_kind(owner: isize) -> Result<aware::Clip, Error> {
+pub(crate) fn clipboard_kind() -> Result<aware::Clip, Error> {
     let text = if Format::UNICODE_TEXT.is_available() {
-        open_clipboard(owner)?.text().ok()
+        Clipboard::open()?.text().ok()
     } else {
         None
     };
@@ -153,7 +142,6 @@ fn read_clipboard_files(clipboard: &Clipboard) -> Result<ClipboardFiles, Error> 
 /// # Errors
 ///
 /// When the clipboard is busy or can't be emptied.
-pub(crate) fn clear_clipboard(owner: isize) -> Result<(), Error> {
-    let mut clipboard = open_clipboard(owner)?;
-    Ok(clipboard.empty()?)
+pub(crate) fn clear_clipboard() -> Result<(), Error> {
+    Ok(Clipboard::open()?.empty()?)
 }
