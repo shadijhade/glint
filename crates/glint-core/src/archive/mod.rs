@@ -606,9 +606,10 @@ impl Spot {
     }
 }
 
-/// At start: what earlier runs left in the temp folder goes (on a thread of its own).
-pub fn sweep(on_clipboard: &[String]) {
-    extract::sweep(on_clipboard);
+/// At start, on a thread of its own: what earlier runs left in the temp folder goes, except copies that are or may be
+/// on the clipboard.
+pub fn sweep() {
+    extract::sweep();
 }
 
 /// When the app closes: this run's temp copies go.

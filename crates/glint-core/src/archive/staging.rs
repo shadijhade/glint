@@ -297,8 +297,7 @@ pub(super) fn stage(
         StagePurpose::Copy => extract::new_folder(Extraction::Copy)?,
         StagePurpose::Out => {
             // Older copies handed over (an hour or more ago) that aren't on the clipboard go now.
-            let on_clipboard = crate::shell::clipboard_paths();
-            extract::sweep_out(&on_clipboard, Duration::from_secs(3600));
+            extract::sweep_out(Duration::from_secs(3600));
             extract::new_out_folder()?
         }
     };

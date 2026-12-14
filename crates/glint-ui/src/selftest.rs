@@ -436,7 +436,7 @@ async fn ops_copy_paste(folder: &Path, cx: &mut AsyncApp, log: &mut Vec<String>)
     });
     dispatch(cx, Box::new(actions::Copy));
     let copied = wait_for(cx, Duration::from_secs(5), |_| {
-        glint_core::shell::clipboard_paths().len() >= 2
+        glint_core::shell::clipboard_paths().is_ok_and(|paths| paths.len() >= 2)
     })
     .await;
     check(log, "copy to the clipboard", copied, folder);

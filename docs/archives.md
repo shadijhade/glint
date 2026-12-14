@@ -88,7 +88,7 @@ Names are made safe for Windows once, as the tree is built: characters Windows d
 Everything extracted lands in `%TEMP%\Glint\archives`:
 
 -   `s<process id>-<time>`: this run's copies, for previews, thumbnails, opened files, archives inside archives, and copies to the other pane on their way (deleted as soon as they're copied). A lock file in it, held while Glint runs, keeps another running Glint from deleting it. It's emptied when Glint closes; what another app still has open stays until the next start.
--   `out\<time>-<n>`: copies put on the clipboard or dragged out, which other apps read after Glint has handed them over (a paste can come long after the copy, even after Glint has closed). They're deleted once they're no longer on the clipboard: when Glint next starts, or an hour after they were made, when the next one is.
+-   `out\<time>-<n>`: copies put on the clipboard or dragged out, which other apps read after Glint has handed them over (a paste can come long after the copy, even after Glint has closed). They're deleted once they're no longer on the clipboard: when Glint next starts, or an hour after they were made, when the next one is. If the clipboard can't be read then, they stay until the next time.
 
 ## How fast
 

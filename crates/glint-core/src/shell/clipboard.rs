@@ -88,23 +88,23 @@ where
     .await
 }
 
-/// The files on the clipboard (copied or cut), if any; what extracted copies may not be deleted for. Asked off the
-/// UI thread, so while another app holds the clipboard it is tried again a few times with a moment between: a
-/// clipboard that is busy isn't one with nothing on it.
-#[must_use]
-pub fn clipboard_paths() -> Vec<String> {
+/// The files on the clipboard (copied or cut), none when it holds none: what extracted copies may not be deleted for.
+/// Asked off the UI thread, so while another app holds the clipboard it is tried again a few times with a moment
+/// between.
+///
+/// # Errors
+///
+/// When the clipboard stays busy or can't be read: what it holds isn't known then, which isn't the same as nothing.
+pub fn clipboard_paths() -> Result<Vec<String>, Error> {
     let mut tries = 0;
     loop {
-        match imp::clipboard_files() {
+        match imp::clipboard_paths() {
             Err(Error::ClipboardBusy) if tries < 3 => {
                 tries += 1;
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }
-            read => {
-                let paths = read.ok().flatten().map(|files| files.paths).unwrap_or_default();
-                // As text: they are only compared with the paths of Glint's own extracted copies (`archive::sweep`).
-                return paths.into_iter().map(glint_model::paths::into_text).collect();
-            }
+            // As text: they are only compared with the paths of Glint's own extracted copies (`archive::sweep`).
+            read => return Ok(read?.into_iter().map(glint_model::paths::into_text).collect()),
         }
     }
 }

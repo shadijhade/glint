@@ -40,6 +40,21 @@ pub(crate) fn clipboard_files() -> Result<Option<ClipboardFiles>, Error> {
     read_clipboard_files(&clipboard).map(Some)
 }
 
+/// The files on the clipboard, copied or cut; none when it holds none. Unlike [`clipboard_files`], this opens the
+/// clipboard before it asks for files: a program that fills it empties it first, and until that program is done and
+/// closes it, there seem to be none.
+///
+/// # Errors
+///
+/// When the clipboard is busy or can't be read.
+pub(crate) fn clipboard_paths() -> Result<Vec<PathBuf>, Error> {
+    let clipboard = Clipboard::open()?;
+    if !Format::FILES.is_available() {
+        return Ok(Vec::new());
+    }
+    Ok(clipboard.files()?)
+}
+
 /// What's on the clipboard to paste as a file when it holds no files: a "PNG" first (what browsers
 /// and the Snipping Tool add to a picture), then text (Excel's cells come with a picture of
 /// themselves), then a bitmap (a screenshot).

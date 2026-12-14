@@ -10,7 +10,9 @@ mod open;
 pub(super) mod pictures;
 
 use super::Error;
-pub(super) use clipboard::{clear_clipboard, clipboard_content, clipboard_files, clipboard_kind, set_clipboard_files};
+pub(super) use clipboard::{
+    clear_clipboard, clipboard_content, clipboard_files, clipboard_kind, clipboard_paths, set_clipboard_files,
+};
 pub(super) use cloud::set_cloud_pin;
 pub(super) use command::run_custom_command;
 pub(super) use copy_engine::file_op;

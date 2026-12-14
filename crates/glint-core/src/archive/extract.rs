@@ -7,7 +7,7 @@
 //!   the next time it starts.
 //! - `out\<time>-<n>`: copies put on the clipboard or dragged out, which another app reads after Glint has handed them
 //!   over. They go once they're no longer on the clipboard: the next time Glint starts, or an hour after they were
-//!   made, when the next one is.
+//!   made, when the next one is. If the clipboard can't be read then, they stay until the next time.
 
 use super::{Bomb, Damage, Failure};
 use glint_model::format::now_ms;
@@ -164,7 +164,7 @@ pub(crate) fn remove_tree(path: &Path) {
 
 /// At start, off the UI's way: deletes what earlier runs left (those that aren't running any more),
 /// and copies handed to other apps that aren't on the clipboard.
-pub(crate) fn sweep(on_clipboard: &[String]) {
+pub(crate) fn sweep() {
     let root = root();
     let Ok(entries) = fs::read_dir(&root) else { return };
     let ours = SESSION.get().and_then(|s| s.as_ref().ok()).map(|s| s.path.as_path());
@@ -172,7 +172,7 @@ pub(crate) fn sweep(on_clipboard: &[String]) {
         let path = entry.path();
         let name = entry.file_name();
         if name == "out" {
-            sweep_out(on_clipboard, Duration::ZERO);
+            sweep_out(Duration::ZERO);
         } else if name.as_encoded_bytes().starts_with(b"s") && Some(path.as_path()) != ours {
             // The lock only goes when its run has ended.
             if fs::remove_file(path.join("lock")).is_ok() || !path.join("lock").exists() {
@@ -182,21 +182,28 @@ pub(crate) fn sweep(on_clipboard: &[String]) {
     }
 }
 
-/// Deletes copies handed to other apps that are older than `age` and not on the clipboard.
-pub(crate) fn sweep_out(on_clipboard: &[String], age: Duration) {
+/// Deletes copies handed to other apps that are older than `age` and not on the clipboard. When the clipboard can't be
+/// read, any of them may be on it, so they all stay for a later sweep.
+pub(crate) fn sweep_out(age: Duration) {
     let Ok(entries) = fs::read_dir(root().join("out")) else {
         return;
     };
     let now = SystemTime::now();
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let old = entry
-            .metadata()
-            .and_then(|m| m.modified())
-            .map_or(true, |t| now.duration_since(t).unwrap_or_default() >= age);
-        let wanted = on_clipboard.iter().any(|p| Path::new(p).starts_with(&path));
-        if old && !wanted {
-            remove_tree(&path);
+    let is_old = |entry: &fs::DirEntry| {
+        let modified = entry.metadata().and_then(|m| m.modified());
+        modified.map_or(true, |t| now.duration_since(t).unwrap_or_default() >= age)
+    };
+    let old: Vec<PathBuf> = entries.flatten().filter(is_old).map(|entry| entry.path()).collect();
+    // The clipboard is read only when something may be deleted: no other program can open it meanwhile.
+    if old.is_empty() {
+        return;
+    }
+    let Ok(on_clipboard) = crate::shell::clipboard_paths() else {
+        return;
+    };
+    for copy in old {
+        if !on_clipboard.iter().any(|p| Path::new(p).starts_with(&copy)) {
+            remove_tree(&copy);
         }
     }
 }
@@ -386,6 +393,7 @@ pub(crate) mod testing {
 mod tests {
     use super::testing::Scratch;
     use super::*;
+    use glint_win::clipboard::{Clipboard, testing::with_own_clipboard};
 
     /// A read error is judged by what it is, never by the words in its message: a message that only mentions a
     /// password or a checksum, as a name in it can, is none of those.
@@ -483,6 +491,44 @@ mod tests {
             assert!(first.is_dir() && second.is_dir());
             assert_eq!(first.parent(), Some(session().unwrap().join(name).as_path()));
         }
+    }
+
+    /// What the clipboard holds isn't known while another program has it open: the program may have emptied it to put
+    /// the same files back.
+    #[test]
+    fn a_copy_for_other_apps_stays_while_it_may_be_on_the_clipboard() {
+        with_own_clipboard(
+            "archive::extract::tests::a_copy_for_other_apps_stays_while_it_may_be_on_the_clipboard",
+            || {
+                let _scratch = Scratch::new("sweep");
+                let (copied, dragged) = (new_out_folder().unwrap(), new_out_folder().unwrap());
+                let earlier_run = root().join("s1-1");
+                fs::create_dir_all(earlier_run.join("open")).unwrap();
+                let files = [copied.join("a.txt")];
+
+                let mut clipboard = Clipboard::open().unwrap();
+                clipboard.empty().unwrap();
+                clipboard.put_files(&files).unwrap();
+                sweep();
+                assert!(copied.exists() && dragged.exists(), "another program has it open");
+                assert!(!earlier_run.exists(), "the clipboard has no say in this");
+                clipboard.empty().unwrap();
+                sweep();
+                assert!(
+                    copied.exists() && dragged.exists(),
+                    "it has been emptied, and is still open"
+                );
+                clipboard.put_files(&files).unwrap();
+                drop(clipboard);
+
+                sweep();
+                assert!(copied.exists(), "it is on the clipboard");
+                assert!(!dragged.exists(), "it isn't");
+                Clipboard::open().unwrap().empty().unwrap();
+                sweep();
+                assert!(!copied.exists(), "nothing is");
+            },
+        );
     }
 
     #[test]

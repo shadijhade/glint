@@ -200,10 +200,25 @@ fn files_put_on_the_clipboard_are_there_for_every_thread_until_it_is_cleared() {
                 let paths = paths.clone();
                 assert_eq!(imp::clipboard_files().unwrap(), Some(ClipboardFiles { paths, mode }));
             }
-            let elsewhere = std::thread::spawn(clipboard_paths).join().unwrap();
+            let elsewhere = std::thread::spawn(clipboard_paths).join().unwrap().unwrap();
             assert_eq!(elsewhere, [r"C:\a\one.txt", r"C:\a\two"]);
             imp::clear_clipboard().unwrap();
             assert_eq!(imp::clipboard_files().unwrap(), None);
+        },
+    );
+}
+
+/// The sweep of extracted copies deletes by the answer, so a clipboard it can't read may not pass for an empty one.
+#[test]
+fn a_busy_clipboard_is_not_taken_for_an_empty_one() {
+    glint_win::clipboard::testing::with_own_clipboard(
+        "shell::tests::a_busy_clipboard_is_not_taken_for_an_empty_one",
+        || {
+            let mut clipboard = glint_win::clipboard::Clipboard::open().unwrap();
+            clipboard.empty().unwrap();
+            assert!(matches!(clipboard_paths(), Err(Error::ClipboardBusy)));
+            drop(clipboard);
+            assert_eq!(clipboard_paths().unwrap(), Vec::<String>::new());
         },
     );
 }

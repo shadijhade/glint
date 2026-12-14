@@ -15,7 +15,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
 use std::sync::atomic::Ordering;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use tree::{ENCRYPTED, IN_ARCHIVE, UNREADABLE};
 use zip::write::SimpleFileOptions;
 
@@ -393,6 +393,42 @@ fn copies_a_selection_out_with_its_folders() {
     );
     extract::remove_tree(&folder);
     assert!(!folder.exists());
+}
+
+#[test]
+fn a_copy_for_other_apps_clears_those_of_an_hour_ago_that_are_off_the_clipboard() {
+    use glint_win::clipboard::{Clipboard, testing::with_own_clipboard};
+    use std::os::windows::fs::OpenOptionsExt;
+    with_own_clipboard(
+        "archive::tests::a_copy_for_other_apps_clears_those_of_an_hour_ago_that_are_off_the_clipboard",
+        || {
+            let dir = scratch("out");
+            let zip = dir.join("a.zip");
+            write_zip(&zip, &[("a.txt", b"A")], zip::CompressionMethod::Stored);
+            let copy_out = || {
+                let channel = Channel::new(|_| Ok(()));
+                let paths = [format!("{}\\a.txt", text(&zip))];
+                let staged = stage(&paths, StagePurpose::Out, &AtomicBool::new(false), &channel).unwrap();
+                PathBuf::from(staged.folder)
+            };
+            let old = copy_out();
+            // Its date as a folder (FILE_WRITE_ATTRIBUTES, FILE_FLAG_BACKUP_SEMANTICS).
+            fs::OpenOptions::new()
+                .access_mode(0x100)
+                .custom_flags(0x0200_0000)
+                .open(&old)
+                .unwrap()
+                .set_modified(SystemTime::now() - Duration::from_hours(1))
+                .unwrap();
+            let clipboard = Clipboard::open().unwrap();
+            let recent = copy_out();
+            assert!(old.exists(), "another program has the clipboard open");
+            drop(clipboard);
+            copy_out();
+            assert!(!old.exists(), "it isn't on the clipboard");
+            assert!(recent.exists(), "it was made just now");
+        },
+    );
 }
 
 #[test]

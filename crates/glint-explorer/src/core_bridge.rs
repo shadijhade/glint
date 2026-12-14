@@ -157,7 +157,7 @@ fn start_housekeeping(app: &AppHandle) {
     }
     // What earlier runs extracted from archives goes, except what's still on the clipboard.
     glint_core::named_thread("glint-archive-sweep", || {
-        glint_core::archive::sweep(&glint_core::shell::clipboard_paths());
+        glint_core::archive::sweep();
     });
 }
 
