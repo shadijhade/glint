@@ -5,7 +5,8 @@
 
 use super::cards::{ArchiveCard, FolderCard, LockedCard, Plain, PlainCard};
 use super::choose::Body;
-use super::data::{DataTree, TableViewer};
+use super::data::DataTree;
+use super::delimited::DelimitedPreview;
 use super::find::{FindCommand, FindStatus, Searched};
 use super::frame::Place;
 use super::hex::HexPreview;
@@ -221,7 +222,7 @@ impl AnyPreviewer {
                 .new(|cx| TextProbe::new(entry, As::Markdown, None, window, cx))
                 .into(),
             Body::Tree(format) => cx.new(|cx| DataTree::new(entry, format, window, cx)).into(),
-            Body::Table => cx.new(|cx| TableViewer::new(entry, window, cx)).into(),
+            Body::Table => cx.new(|cx| DelimitedPreview::new(entry, window, cx)).into(),
             Body::Hex => cx.new(|cx| HexPreview::new(entry, window, cx)).into(),
             Body::Sheet => cx.new(|cx| SheetPreview::new(entry, window, cx)).into(),
             Body::Player(kind) => cx.new(|cx| PlayerView::new(entry.clone(), kind, window, cx)).into(),
@@ -348,7 +349,7 @@ mod tests {
             (Body::Text, "notes.txt", is::<TextProbe>()),
             (Body::Markdown, "readme.md", is::<TextProbe>()),
             (Body::Tree(DataFormat::Json), "data.json", is::<DataTree>()),
-            (Body::Table, "table.csv", is::<TableViewer>()),
+            (Body::Table, "table.csv", is::<DelimitedPreview>()),
             (Body::Hex, "blob.zzqq", is::<HexPreview>()),
             (Body::Sheet, "sheet.xlsx", is::<SheetPreview>()),
             (Body::Player(Kind::Video), "movie.mp4", is::<PlayerView>()),

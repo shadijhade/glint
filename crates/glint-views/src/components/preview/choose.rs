@@ -7,7 +7,7 @@ use super::player::Kind as PlayerKind;
 use crate::t;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_locked, is_online_only};
 use glint_model::file_types::{
-    DataFormat, PreviewKind, TABLES, WORKBOOKS, data_format, is_known_type, is_markdown, kind_of,
+    DELIMITED, DataFormat, JSON_LINES, PreviewKind, WORKBOOKS, data_format, is_known_type, is_markdown, kind_of,
 };
 use gpui_kit::SharedString;
 
@@ -17,9 +17,11 @@ const DATA_MAX: u64 = 64 * 1024 * 1024;
 /// A file's other views (`View`): as it is, as written, or its bytes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum View {
-    /// The file as it reads (Rendered, Tree) or as it is.
+    /// The file as it reads (Rendered, Tree, Table) or as it is.
     #[default]
     File,
+    /// The values of JSON Lines as a tree. As they read, they are a table.
+    Tree,
     /// The file as written (Markdown's source, a tree's text, a workbook in Windows' previewer).
     Source,
     /// Its bytes, in hexadecimal.
@@ -56,9 +58,9 @@ pub enum Body {
     Markdown,
     /// JSON, YAML and TOML: the values as a tree (`preview::data`).
     Tree(DataFormat),
-    /// CSV, TSV and JSON lines: the rows as a table (`preview::data`).
+    /// CSV, TSV and JSON Lines: the rows as a table (`preview::delimited`).
     Table,
-    /// A workbook as a table (`preview::sheet`).
+    /// A workbook's sheets as tables (`preview::sheet`; a copy first for one in an archive).
     Sheet,
     /// The bytes (`preview::hex`).
     Hex,
@@ -87,20 +89,20 @@ fn rendered_markdown(entry: &FileEntry) -> bool {
     readable(entry) && is_markdown(entry)
 }
 
-/// A data file's values as a tree (up to the 64 MB the tree reads), or its rows as a table.
-fn data_body(entry: &FileEntry) -> Option<Body> {
-    if !readable(entry) {
-        return None;
-    }
-    match data_format(entry) {
-        Some(format) => (entry.size <= DATA_MAX).then_some(Body::Tree(format)),
-        None => (!is_archived(entry) && one_of(entry, TABLES)).then_some(Body::Table),
-    }
+/// A file of rows.
+fn is_table(entry: &FileEntry) -> bool {
+    readable(entry) && (one_of(entry, DELIMITED) || one_of(entry, JSON_LINES))
 }
 
-/// A workbook, read from disk (`sheet`).
+/// The format of a file's values, when they can be shown as a tree: up to the 64 MB it reads.
+fn tree_of(entry: &FileEntry) -> Option<DataFormat> {
+    let format = data_format(entry).or_else(|| one_of(entry, JSON_LINES).then_some(DataFormat::Json));
+    format.filter(|_| readable(entry) && entry.size <= DATA_MAX)
+}
+
+/// A workbook.
 fn is_sheet(entry: &FileEntry) -> bool {
-    readable(entry) && !is_archived(entry) && one_of(entry, WORKBOOKS)
+    readable(entry) && one_of(entry, WORKBOOKS)
 }
 
 /// The views the header offers (more than one shows the "Show" group): the file as it reads, as written, its bytes
@@ -112,21 +114,26 @@ pub fn views(entry: &FileEntry) -> Vec<ViewChoice> {
     if rendered_markdown(entry) {
         views.push(choice(View::File, t!("Rendered"), t!("The Markdown as it reads")));
         views.push(choice(View::Source, t!("Source"), t!("The Markdown as written")));
-    } else if let Some(data) = data_body(entry) {
-        views.push(if matches!(data, Body::Tree(_)) {
-            choice(View::File, t!("Tree"), t!("Its values as a tree, with a jq filter"))
+    } else if is_table(entry) || tree_of(entry).is_some() {
+        let tree = |view| choice(view, t!("Tree"), t!("Its values as a tree, with a jq filter"));
+        if is_table(entry) {
+            views.push(choice(View::File, t!("Table"), t!("Its rows, read by Glint")));
+            views.extend(tree_of(entry).map(|_| tree(View::Tree)));
         } else {
-            choice(View::File, t!("Table"), t!("Its rows, read by Glint"))
-        });
+            views.push(tree(View::File));
+        }
         views.push(choice(View::Source, t!("Text"), t!("The file as written")));
     } else if is_sheet(entry) {
         views.push(choice(View::File, t!("Table"), t!("Its rows, read by Glint")));
-        // Offered whether or not Windows has a previewer for workbooks: without one, the view says so.
-        views.push(choice(
-            View::Source,
-            t!("Previewer"),
-            t!("As Windows' previewer for it shows it (Excel's, with Office installed)"),
-        ));
+        // Offered whether or not Windows has a previewer for workbooks: without one, the view says so. None of them
+        // looks inside an archive.
+        if !is_archived(entry) {
+            views.push(choice(
+                View::Source,
+                t!("Previewer"),
+                t!("As Windows' previewer for it shows it (Excel's, with Office installed)"),
+            ));
+        }
     } else {
         views.push(choice(View::File, t!("File"), t!("The file as it is")));
     }
@@ -170,7 +177,8 @@ pub fn choose(entry: &FileEntry, view: View) -> Body {
     if is_archive_file(entry) {
         return Body::Archive;
     }
-    // In an archive, pictures, video, sound and PDFs are shown from a temp copy; text is read straight out of it.
+    // In an archive, pictures, video, sound, PDFs and workbooks are shown from a temp copy; text is read straight out
+    // of it.
     match kind_of(entry).preview {
         Some(PreviewKind::Image) => return Body::Picture,
         // The player, with the waveform (VideoPreview, AudioPreview).
@@ -182,13 +190,21 @@ pub fn choose(entry: &FileEntry, view: View) -> Body {
     }
     if is_sheet(entry) {
         // A workbook's Previewer view is Windows' own, over its icon.
-        return if source { Body::Shell } else { Body::Sheet };
+        return if source && !archived { Body::Shell } else { Body::Sheet };
     }
     if rendered_markdown(entry) {
         return if source { Body::Text } else { Body::Markdown };
     }
-    if let Some(data) = data_body(entry) {
-        return if source { Body::Text } else { data };
+    let tree = tree_of(entry).map(Body::Tree);
+    if is_table(entry) {
+        return match view {
+            View::Source => Body::Text,
+            View::Tree => tree.unwrap_or(Body::Table),
+            View::File | View::Hex => Body::Table,
+        };
+    }
+    if let Some(tree) = tree {
+        return if source { Body::Text } else { tree };
     }
     // Unknown extensions get a text preview attempt; the probe spots binary files.
     if kind_of(entry).preview == Some(PreviewKind::Text) || !is_known_type(entry) {
@@ -291,11 +307,13 @@ mod tests {
         assert_eq!(choose(&inside("a.txt"), View::File), Body::Text);
         assert_eq!(choose(&inside("a.md"), View::File), Body::Markdown);
         assert_eq!(choose(&inside("a.docx"), View::File), Body::InArchive);
-        // Video, sound and PDFs are played or drawn from a copy the view extracts itself.
+        // Video, sound, PDFs and workbooks are played, drawn or read from a copy the view extracts itself.
         assert_eq!(choose(&inside("a.mp4"), View::File), Body::Player(PlayerKind::Video));
         assert_eq!(choose(&inside("a.pdf"), View::File), Body::Pdf);
-        // A table in an archive is shown as the text it is.
-        assert_eq!(choose(&inside("a.csv"), View::File), Body::Text);
+        assert_eq!(choose(&inside("a.xlsx"), View::File), Body::Sheet);
+        assert_eq!(choose(&inside("a.csv"), View::File), Body::Table);
+        // Excel's previewer isn't offered there, and not given when it was chosen for the file before.
+        assert_eq!(choose(&inside("a.xlsx"), View::Source), Body::Sheet);
     }
 
     #[test]
@@ -329,12 +347,28 @@ mod tests {
 
     #[test]
     fn a_big_json_file_is_not_a_tree() {
-        let mut big = file("C:\\x", "huge.json", 10, 1);
-        big.size = 65 * 1024 * 1024;
-        assert_eq!(choose(&big, View::File), Body::Text);
-        // No tree: File and Hex.
-        let order: Vec<_> = views(&big).into_iter().map(|v| v.view).collect();
-        assert_eq!(order, [View::File, View::Hex]);
+        let big = |name| file("C:\\x", name, 65 * 1024 * 1024, 1);
+        assert_eq!(route(&big("huge.json")), "File: Text, Hex: Hex");
+        assert_eq!(route(&big("huge.jsonl")), "Table: Table, Text: Text, Hex: Hex");
+    }
+
+    /// Of the spreadsheets, only the workbooks Glint reads have a table. And a .key file is a key here, though Keynote's
+    /// presentations end in that too.
+    #[test]
+    fn numbers_and_keys_have_only_windows_previewer() {
+        use glint_model::file_types::type_label;
+        for (name, label, route_of_it) in [
+            ("a.numbers", "Spreadsheet", "File: Shell, Hex: Hex"),
+            ("a.key", "Certificate or key", "File: Shell, Hex: Hex"),
+            ("a.xlsx", "Spreadsheet", "Table: Sheet, Previewer: Shell, Hex: Hex"),
+        ] {
+            let entry = file("C:\\x", name, 10, 1);
+            assert_eq!(
+                (type_label(&entry).as_str(), route(&entry).as_str()),
+                (label, route_of_it),
+                "{name}"
+            );
+        }
     }
 
     fn labels(entry: &FileEntry) -> Vec<(View, String)> {
@@ -398,7 +432,8 @@ mod tests {
             "Table: Sheet, Previewer: Shell, Hex: Hex",
             "xls xlsx xlsm xlsb xltx xltm xlam xla xlt ods",
         ),
-        ("Table: Table, Text: Text, Hex: Hex", "csv tsv jsonl ndjson"),
+        ("Table: Table, Text: Text, Hex: Hex", "csv tsv"),
+        ("Table: Table, Tree: Tree(Json), Text: Text, Hex: Hex", "jsonl ndjson"),
         (
             "Tree: Tree(Json), Text: Text, Hex: Hex",
             "json geojson webmanifest har ipynb",
@@ -469,8 +504,9 @@ mod tests {
             ("a.txt", "File: Text, Hex: Hex"),
             ("a.md", "Rendered: Markdown, Source: Text, Hex: Hex"),
             ("a.json", "Tree: Tree(Json), Text: Text, Hex: Hex"),
-            ("a.csv", "File: Text, Hex: Hex"),
-            ("a.xlsx", "File: InArchive, Hex: Hex"),
+            ("a.csv", "Table: Table, Text: Text, Hex: Hex"),
+            ("a.jsonl", "Table: Table, Tree: Tree(Json), Text: Text, Hex: Hex"),
+            ("a.xlsx", "Table: Sheet, Hex: Hex"),
             ("a.docx", "File: InArchive, Hex: Hex"),
         ] {
             assert_eq!(route(&marked(name, attr::IN_ARCHIVE)), expected, "{name} in an archive");

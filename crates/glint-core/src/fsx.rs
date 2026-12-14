@@ -33,6 +33,7 @@ use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
+pub(crate) use text_preview::text_start;
 pub use text_preview::{MOST_TEXT, TextPreview, read_text_preview};
 pub use unreported::{Unreported, unreported};
 pub use win::{has_subfolder, probe, read_dir, stat, stat_sized};

@@ -2,7 +2,9 @@
 
 use crate::t;
 use glint_model::format::format_count;
-use glint_model::json_tree::{JsonValue, PAGE, RowKey, is_container, jq_path, preview, size_of, tree_rows};
+use glint_model::json_tree::{
+    JsonValue, Layout, PAGE, RowKey, is_container, jq_path, preview, size_of, to_json, tree_rows,
+};
 use std::collections::HashMap;
 
 /// What kind of leaf a value is, for its color.
@@ -143,43 +145,11 @@ thread_local! {
     pub(super) static PRETTY_PRINTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// A value as indented JSON, two spaces a level (numbers as they were written).
+/// A value as indented JSON, which can be copied.
 pub(super) fn pretty_json(value: &JsonValue) -> String {
-    fn write(value: &JsonValue, indent: usize, out: &mut String) {
-        match value {
-            JsonValue::Array(items) if !items.is_empty() => {
-                out.push_str("[\n");
-                for (i, item) in items.iter().enumerate() {
-                    out.push_str(&"  ".repeat(indent + 1));
-                    write(item, indent + 1, out);
-                    out.push_str(if i + 1 < items.len() { ",\n" } else { "\n" });
-                }
-                out.push_str(&"  ".repeat(indent));
-                out.push(']');
-            }
-            JsonValue::Object(pairs) if !pairs.is_empty() => {
-                out.push_str("{\n");
-                for (i, (key, item)) in pairs.iter().enumerate() {
-                    out.push_str(&"  ".repeat(indent + 1));
-                    out.push_str(&preview(&JsonValue::String(key.clone()), usize::MAX));
-                    out.push_str(": ");
-                    write(item, indent + 1, out);
-                    out.push_str(if i + 1 < pairs.len() { ",\n" } else { "\n" });
-                }
-                out.push_str(&"  ".repeat(indent));
-                out.push('}');
-            }
-            JsonValue::Array(_) => out.push_str("[]"),
-            JsonValue::Object(_) => out.push_str("{}"),
-            JsonValue::String(_) => out.push_str(&preview(value, usize::MAX)),
-            other => out.push_str(&preview(other, usize::MAX)),
-        }
-    }
     #[cfg(test)]
     PRETTY_PRINTED.with(|made| made.set(made.get() + 1));
-    let mut out = String::new();
-    write(value, 0, &mut out);
-    out
+    to_json(value, Layout::Indented)
 }
 
 /// Opens `value` and the containers under it, a page of each, as many as the budget allows.

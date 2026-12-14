@@ -13,6 +13,7 @@ use crate::platform::preview_host::{self, Event, Options, PreviewError, Token};
 use glint_core::archive::ExtractPurpose;
 use glint_core::fsx::TextPreview as TextRead;
 use glint_core::shell::QuarterTurn;
+use glint_model::entries::{FileEntry, is_archived};
 use glint_model::paths::into_text;
 use gpui_kit::{App, Bounds, Global, Pixels, Window};
 use std::future::Future;
@@ -275,6 +276,15 @@ impl Sources {
             }),
             native: Native::host(),
         }
+    }
+
+    /// The file of `entry` on this PC's disk: its own, or the copy made of one in an archive.
+    pub fn file_of(&self, entry: &FileEntry) -> Fut<Result<PathBuf, ArchiveError>> {
+        if is_archived(entry) {
+            return (self.extract)(&entry.path);
+        }
+        let path = entry.path.clone();
+        Box::pin(async move { Ok(path) })
     }
 }
 

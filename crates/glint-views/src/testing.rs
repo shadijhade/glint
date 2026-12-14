@@ -20,6 +20,8 @@ use crate::clipboard::{NotCopied, Refusing, refusing};
 use crate::components::status_bar::index::{Index, IndexState, Volume};
 use crate::kit::prelude::{Role, WindowExt};
 use crate::platform::secondary::{SecondaryGuard, as_secondary, window_on};
+#[cfg(test)]
+use glint_core::data_lens::{ColumnKind, TableColumn, TablePreview};
 use glint_model::store::{AppState, persisted_json};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{App, AppContext as _, ClipboardItem, TestAppContext, VisualTestContext};
@@ -51,6 +53,39 @@ pub fn init(cx: &mut App) {
 pub fn window(cx: &mut TestAppContext) -> VisualTestContext {
     cx.update(init);
     open_window(cx, |_, cx| cx.new(|_| Host)).0
+}
+
+/// A table that was read whole, of a workbook if nothing says otherwise.
+#[cfg(test)]
+#[must_use]
+pub fn table_of(format: &'static str, columns: &[(&str, ColumnKind)], rows: &[&[&str]]) -> TablePreview {
+    let column = |&(name, kind): &(&str, ColumnKind)| TableColumn {
+        name: name.to_owned(),
+        kind,
+    };
+    TablePreview {
+        format,
+        columns: columns.iter().map(column).collect(),
+        rows: rows
+            .iter()
+            .map(|row| row.iter().map(|&cell| cell.to_owned()).collect())
+            .collect(),
+        total_rows: rows.len() as u64,
+        total_columns: columns.len() as u64,
+        goes_on: false,
+        read_as: None,
+        elapsed_ms: 2.5,
+    }
+}
+
+/// Chooses the row `name` of the menu that is open, by typing it.
+#[cfg(test)]
+pub fn choose(visual: &mut VisualTestContext, name: &str) {
+    for letter in name.chars() {
+        visual.update(|window, cx| window.input(&letter.to_string(), cx));
+    }
+    visual.run_until_parked();
+    press(visual, "enter");
 }
 
 /// An index status with no version or error.

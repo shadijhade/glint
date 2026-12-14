@@ -10,7 +10,7 @@
 
 use crate::{i18n, theme};
 use glint_model::num::nearest_f64;
-use glint_model::text::is_rtl_letter;
+use glint_model::text::{is_line_break, is_rtl_letter};
 use gpui_kit::component::{h_flex, v_flex};
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -54,7 +54,8 @@ pub fn tooltip(text: SharedString, window: &mut Window, cx: &mut App) -> gpui_ki
     gpui_kit::component::tooltip::Tooltip::new(text).build(window, cx)
 }
 
-/// `text` on one line. Where it doesn't fit, it ends in "…" and a tooltip has all of it.
+/// `text` on one line, with a blank between lines of its own. Where it doesn't fit, it ends in "…". A tooltip has all of
+/// a text that isn't drawn as it is.
 pub fn one_line(id: impl Into<ElementId>, text: SharedString) -> impl IntoElement {
     one_line_with(id, text, tooltip)
 }
@@ -65,12 +66,21 @@ fn one_line_with(
     text: SharedString,
     whole: impl Fn(SharedString, &mut Window, &mut App) -> gpui_kit::AnyView + 'static,
 ) -> impl IntoElement {
-    let line = StyledText::new(text.clone());
+    let line = StyledText::new(without_breaks(&text));
     let drawn = line.layout().clone();
     div().min_w_0().truncate().child(
         InteractiveText::new(id, line)
             .tooltip(move |_, window, cx| (drawn.text() != text.as_ref()).then(|| whole(text.clone(), window, cx))),
     )
+}
+
+/// `text` with a blank between its lines.
+fn without_breaks(text: &SharedString) -> SharedString {
+    if !text.contains(is_line_break) {
+        return text.clone();
+    }
+    let lines: Vec<&str> = text.split(is_line_break).filter(|line| !line.is_empty()).collect();
+    lines.join(" ").into()
 }
 
 /// Overlay priorities (`deferred(..).with_priority(..)`) rise from this one and stay below tooltips (200). This

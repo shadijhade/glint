@@ -3,14 +3,13 @@
 //! columns; an .xlsx or .xlsb sheet is streamed, so a big one isn't read whole. Searching inside documents loads
 //! a workbook whole (doctext.rs), as typed cells.
 
-use crate::data_lens::{ColumnKind, TableColumn, TablePreview};
+use crate::data_lens::{ColumnKind, MAX_COLS, MAX_ROWS, TableColumn, TablePreview, cut, letters};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::said;
 use calamine::{
     Data, DataRef, Dimensions, ExcelDateTime, Ods, OdsError, Reader, SheetVisible, Xls, XlsError, Xlsb, XlsbError,
     Xlsx, XlsxError,
 };
-use glint_model::cut::Cut;
 use glint_model::english;
 use glint_model::num::saturating_i64;
 use std::fs::File;
@@ -18,10 +17,6 @@ use std::io::{self, BufReader};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-pub(crate) const MAX_ROWS: usize = 1000;
-const MAX_COLS: usize = 200;
-/// A cell's text past this many characters is cut.
-const MAX_CELL: usize = 2000;
 /// .xls and .ods sheets are read whole, so not past this size.
 const MAX_WHOLE: u64 = 64 << 20;
 /// The most a zip-based workbook may expand to: the memory a document gets in its worker process
@@ -111,10 +106,6 @@ pub struct SheetPreview {
     pub sheets: Vec<String>,
     /// The index in `sheets` of the sheet shown.
     pub sheet: usize,
-    /// Rows and columns in all: the sheet's used range.
-    pub total_rows: u64,
-    /// The number of columns in the sheet's used range.
-    pub total_cols: u64,
 }
 
 /// A spreadsheet's sheet (the first one not hidden, unless `sheet` says which), as a table.
@@ -268,27 +259,6 @@ fn date(d: &ExcelDateTime) -> String {
     }
 }
 
-pub(crate) fn cut(text: &str) -> String {
-    match text.char_indices().nth(MAX_CELL) {
-        Some((at, _)) => format!("{}…", text.cut(..at)),
-        None => text.to_string(),
-    }
-}
-
-/// "A", "Z", "AA"…: a column's letters, from its index.
-fn letters(mut col: u32) -> String {
-    let mut name = Vec::new();
-    loop {
-        name.push(b'A' + (col % 26) as u8);
-        if col < 26 {
-            break;
-        }
-        col = col / 26 - 1;
-    }
-    name.reverse();
-    String::from_utf8(name).unwrap_or_default()
-}
-
 /// The kind of a column's cells: numbers, booleans, or (mixed, or text) text.
 pub(crate) fn kind_of<'a>(cells: impl Iterator<Item = &'a Cell>) -> Kind {
     cells
@@ -318,6 +288,10 @@ struct Grid {
     start: (u32, u32),
     limit: usize,
     rows: Vec<Vec<Cell>>,
+    /// How many columns those rows have, with the ones that aren't kept.
+    columns: usize,
+    /// A row came after those.
+    goes_on: bool,
 }
 
 impl Grid {
@@ -326,6 +300,8 @@ impl Grid {
             start,
             limit,
             rows: Vec::new(),
+            columns: 0,
+            goes_on: false,
         }
     }
 
@@ -337,8 +313,10 @@ impl Grid {
         }
         let (r, c) = ((row - self.start.0) as usize, (col - self.start.1) as usize);
         if r > self.limit {
+            self.goes_on = true;
             return false;
         }
+        self.columns = self.columns.max(c + 1);
         if c >= MAX_COLS {
             return true;
         }
@@ -385,8 +363,10 @@ impl Grid {
         (names, rows, header)
     }
 
-    /// The table, and how many rows of data the sheet has (`total_rows` but its header).
-    fn table(self, format: &str, total_rows: u64) -> (TablePreview, u64) {
+    /// The table, of a sheet that says it has so many rows and columns. Some say fewer than they have, or nothing: then
+    /// what was read counts.
+    fn table(self, format: &'static str, (said_rows, said_columns): (u64, u64)) -> TablePreview {
+        let (read_rows, read_columns, goes_on) = (self.rows.len() as u64, self.columns as u64, self.goes_on);
         let (names, rows, header) = self.split();
         let columns = names
             .into_iter()
@@ -396,18 +376,17 @@ impl Grid {
                 kind: column_kind(kind_of(rows.iter().map(|r| &r[c]))),
             })
             .collect();
-        let shown = rows.len();
-        let data_rows = total_rows.saturating_sub(u64::from(header));
-        let table = TablePreview {
-            format: format.into(),
-            delimiter: String::new(),
+        let [said_rows, read_rows] = [said_rows, read_rows].map(|rows| rows.saturating_sub(u64::from(header)));
+        TablePreview {
+            format,
             columns,
             rows: rows.iter().map(|r| r.iter().map(Cell::display).collect()).collect(),
-            total_rows_sampled: shown,
-            truncated: data_rows > shown as u64,
+            total_rows: said_rows.max(read_rows),
+            total_columns: said_columns.max(read_columns),
+            goes_on: goes_on && said_rows <= read_rows,
+            read_as: None,
             elapsed_ms: 0.0,
-        };
-        (table, data_rows)
+        }
     }
 }
 
@@ -576,14 +555,11 @@ fn workbook_preview(path: &Path, ext: &str, sheet: Option<usize>) -> Result<Shee
     let sheets = book.sheets();
     let at = sheet.unwrap_or(0).min(sheets.len().saturating_sub(1));
     let name = sheets.get(at).cloned().ok_or(Error::NoSheet)?;
-    let (grid, rows, cols) = book.grid(&name, MAX_ROWS)?;
-    let (table, total_rows) = grid.table(book.format(), rows);
+    let (grid, rows, columns) = book.grid(&name, MAX_ROWS)?;
     Ok(SheetPreview {
-        table,
+        table: grid.table(book.format(), (rows, columns)),
         sheets,
         sheet: at,
-        total_rows,
-        total_cols: cols,
     })
 }
 
@@ -621,7 +597,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn shows_numbers_dates_and_column_names_as_a_sheet_does() {
+    fn shows_numbers_and_dates_as_a_sheet_does() {
         use calamine::ExcelDateTimeType::{DateTime, TimeDelta};
         assert_eq!(number(3.0), "3");
         assert_eq!(number(0.1 + 0.2), "0.3");
@@ -629,11 +605,6 @@ mod tests {
         assert_eq!(number(-2.5), "-2.5");
         assert_eq!(number(1e20), "1e20");
         assert_eq!(number(1.5e-9), "1.5e-9");
-        assert_eq!(letters(0), "A");
-        assert_eq!(letters(25), "Z");
-        assert_eq!(letters(26), "AA");
-        assert_eq!(letters(701), "ZZ");
-        assert_eq!(letters(702), "AAA");
         assert_eq!(date(&ExcelDateTime::new(45943.0, DateTime, false)), "2025-10-13");
         assert_eq!(
             date(&ExcelDateTime::new(45943.5, DateTime, false)),
@@ -718,8 +689,8 @@ mod tests {
         ] {
             assert!(grid.put(pos, value));
         }
-        let (table, total) = grid.table("Excel", 3);
-        assert_eq!(total, 2, "the rows of data, without the header");
+        let table = grid.table("Excel", (3, 2));
+        assert_eq!(table.total_rows, 2, "the rows of data, without the header");
         assert_eq!(
             table
                 .columns
@@ -729,20 +700,43 @@ mod tests {
             [("Name", ColumnKind::Text), ("Size", ColumnKind::Number)]
         );
         assert_eq!(table.rows, [["a.txt", "12"], ["b.png", "3.5"]]);
-        assert!(!table.truncated);
 
         let mut grid = Grid::new((4, 2), MAX_ROWS);
         grid.put((4, 2), Value::Int(1));
         grid.put((5, 3), Value::Bool(true));
-        let (table, total) = grid.table("Excel", 900);
-        assert_eq!(total, 900);
+        let table = grid.table("Excel", (900, 2));
+        assert_eq!((table.total_rows, table.goes_on), (900, false));
         assert_eq!(
             table.columns.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(),
             ["C", "D"],
             "no header: the columns' letters"
         );
         assert_eq!(table.rows, [["1", ""], ["", "TRUE"]]);
-        assert!(table.truncated);
+    }
+
+    /// Programs that write a sheet row by row leave its size out, or say it is one cell.
+    #[test]
+    fn a_sheet_that_does_not_say_its_size_is_as_large_as_what_was_read() {
+        let mut grid = Grid::new((0, 0), 3);
+        let most = u32::try_from(MAX_COLS).unwrap();
+        let last = most + 4;
+        for row in 0..=3 {
+            for column in [0, most - 1, last] {
+                assert!(grid.put((row, column), Value::Int(1)));
+            }
+        }
+        let table = grid.table("Excel", (1, 1));
+        assert_eq!((table.rows.len(), table.total_rows, table.goes_on), (3, 4, false));
+        assert_eq!(
+            (table.columns.len(), table.total_columns),
+            (MAX_COLS, u64::from(last) + 1)
+        );
+
+        let mut grid = Grid::new((0, 0), 3);
+        let put = (0..9).take_while(|&row| grid.put((row, 0), Value::Int(1))).count();
+        assert_eq!(put, 4, "a header may be one of them");
+        let table = grid.table("Excel", (0, 0));
+        assert_eq!((table.rows.len(), table.total_rows, table.goes_on), (3, 4, true));
     }
 
     /// An .xlsb's dimension record is read raw: one whose columns end before they start must not underflow.
@@ -763,7 +757,7 @@ mod tests {
         assert!(grid.put((0, 4), Value::Text("before")));
         assert!(grid.put((0, 5), Value::Int(1)));
         assert!(grid.put((0, 6), Value::Int(2)));
-        let (table, _) = grid.table("Excel", 1);
+        let table = grid.table("Excel", (1, 2));
         assert_eq!(
             table.columns.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(),
             ["F", "G"]
@@ -774,7 +768,7 @@ mod tests {
         assert!(grid.put((3, 3), Value::Text("before")));
         assert!(grid.put((4, 2), Value::Int(1)));
         assert!(grid.put((5, 3), Value::Int(2)));
-        let (table, _) = grid.table("Excel", 2);
+        let table = grid.table("Excel", (2, 2));
         assert_eq!(table.rows, [["1", ""], ["", "2"]]);
     }
 

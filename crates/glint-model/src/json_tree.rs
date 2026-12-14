@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::hash::BuildHasher;
+use std::iter;
 
 use crate::format::number_text;
 use crate::text::utf16_len;
@@ -456,6 +457,75 @@ fn json_quote(text: &str) -> String {
     out
 }
 
+/// How JSON is laid out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layout {
+    /// On one line, without blanks.
+    OneLine,
+    /// Each value on a line of its own, two spaces further in than what it is in.
+    Indented,
+}
+
+impl Layout {
+    /// Goes to a new line of a value that is `depth` levels in, where each has its own.
+    fn new_line(self, out: &mut String, depth: usize) {
+        if self == Layout::Indented {
+            out.push('\n');
+            out.extend(iter::repeat_n("  ", depth));
+        }
+    }
+
+    /// Adds `value`, which is `depth` levels in, to `out`.
+    fn write(self, out: &mut String, value: &JsonValue, depth: usize) {
+        match value {
+            JsonValue::Null => out.push_str("null"),
+            JsonValue::Bool(true) => out.push_str("true"),
+            JsonValue::Bool(false) => out.push_str("false"),
+            JsonValue::Number(number) => out.push_str(&number_text(*number)),
+            JsonValue::Big(number) => out.push_str(&number.text),
+            JsonValue::String(text) => out.push_str(&json_quote(text)),
+            JsonValue::Array(items) => {
+                out.push('[');
+                for (n, item) in items.iter().enumerate() {
+                    if n > 0 {
+                        out.push(',');
+                    }
+                    self.new_line(out, depth + 1);
+                    self.write(out, item, depth + 1);
+                }
+                if !items.is_empty() {
+                    self.new_line(out, depth);
+                }
+                out.push(']');
+            }
+            JsonValue::Object(pairs) => {
+                out.push('{');
+                for (n, (key, item)) in pairs.iter().enumerate() {
+                    if n > 0 {
+                        out.push(',');
+                    }
+                    self.new_line(out, depth + 1);
+                    out.push_str(&json_quote(key));
+                    out.push_str(if self == Layout::Indented { ": " } else { ":" });
+                    self.write(out, item, depth + 1);
+                }
+                if !pairs.is_empty() {
+                    self.new_line(out, depth);
+                }
+                out.push('}');
+            }
+        }
+    }
+}
+
+/// `value` as JSON, its numbers as they were written.
+#[must_use]
+pub fn to_json(value: &JsonValue, layout: Layout) -> String {
+    let mut out = String::new();
+    layout.write(&mut out, value, 0);
+    out
+}
+
 /// A step in a jq path: `.name`, `.["two words"]` or `[3]`.
 #[must_use]
 pub fn jq_step(key: RowKey<'_>) -> String {
@@ -718,6 +788,23 @@ mod tests {
         assert_eq!(big_text(field(&doc, "big")), Some("123456789012345678901234567890"));
         assert_eq!(big_text(field(&doc, "price")), Some("1.50"));
         assert_eq!(field(&doc, "n"), Some(&JsonValue::Number(3.0)));
+    }
+
+    #[test]
+    fn a_value_is_written_on_one_line_or_indented() {
+        let text = r#"{"a \"b\"":[1,1.50,[],{}],"c":{"d":null,"e":[true,false]},"ملف":"two\nlines"}"#;
+        let value = parse_json(text).unwrap();
+        assert_eq!(to_json(&value, Layout::OneLine), text);
+        let indented = to_json(&value, Layout::Indented);
+        assert_eq!(
+            indented,
+            concat!(
+                "{\n  \"a \\\"b\\\"\": [\n    1,\n    1.50,\n    [],\n    {}\n  ],\n",
+                "  \"c\": {\n    \"d\": null,\n    \"e\": [\n      true,\n      false\n    ]\n  },\n",
+                "  \"ملف\": \"two\\nlines\"\n}"
+            )
+        );
+        assert_eq!(parse_json(&indented), Ok(value));
     }
 
     #[test]

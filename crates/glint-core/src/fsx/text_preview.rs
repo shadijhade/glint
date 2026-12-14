@@ -1,8 +1,11 @@
 //! The start of a file read as text for the preview pane, in its own encoding.
 
 use super::Error;
+use crate::archive;
 use crate::host::async_runtime::spawn_blocking;
+use std::fs::File;
 use std::io::Read;
+use std::path::Path;
 
 /// The most of a file that is read as text for a preview, in bytes.
 pub const MOST_TEXT: usize = 4 << 20;
@@ -41,22 +44,38 @@ impl std::fmt::Debug for TextPreview {
 ///
 /// When `path` can't be opened or read, or from the task that reads it.
 pub async fn read_text_preview(path: String, max_bytes: usize, encoding: Option<String>) -> Result<TextPreview, Error> {
-    spawn_blocking(move || {
-        let limit = max_bytes.clamp(1024, MOST_TEXT);
-        if let Some(read) = crate::archive::read_prefix(&path, limit) {
-            let (bytes, truncated) = read?;
-            return Ok(decode_text_as(&bytes, truncated, encoding.as_deref()));
-        }
-        let file = std::fs::File::open(&path).map_err(Error::File)?;
-        let mut bytes = Vec::new();
-        file.take(limit as u64 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(Error::File)?;
-        let truncated = bytes.len() > limit;
-        bytes.truncate(limit);
-        Ok(decode_text_as(&bytes, truncated, encoding.as_deref()))
-    })
-    .await?
+    spawn_blocking(move || text_start(Path::new(&path), max_bytes, encoding.as_deref())).await?
+}
+
+/// [`read_text_preview`], on the calling thread.
+///
+/// # Errors
+///
+/// When `path` can't be opened or read.
+pub(crate) fn text_start(path: &Path, max_bytes: usize, encoding: Option<&str>) -> Result<TextPreview, Error> {
+    let limit = max_bytes.clamp(1024, MOST_TEXT);
+    let archived = path.to_str().and_then(|path| archive::read_prefix(path, limit));
+    let (bytes, truncated) = match archived {
+        Some(read) => read?,
+        None => file_start(path, limit)?,
+    };
+    Ok(decode_text_as(&bytes, truncated, encoding))
+}
+
+/// The first `limit` bytes of a file on disk, and whether there's more.
+///
+/// # Errors
+///
+/// When it can't be opened or read.
+fn file_start(path: &Path, limit: usize) -> Result<(Vec<u8>, bool), Error> {
+    let file = File::open(path).map_err(Error::File)?;
+    let mut bytes = Vec::new();
+    file.take(limit as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(Error::File)?;
+    let goes_on = bytes.len() > limit;
+    bytes.truncate(limit);
+    Ok((bytes, goes_on))
 }
 
 #[must_use]

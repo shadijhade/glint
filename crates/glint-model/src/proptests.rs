@@ -2,6 +2,7 @@
 //! character.
 
 use crate::chardiff;
+use crate::delimited::{Delimited, Delimiter, push_record};
 use crate::entries::{natural_compare, terms};
 use crate::find::{Bytes, Scan, Words};
 use crate::flashfill::{Example, synthesize_with_doubt};
@@ -17,6 +18,7 @@ use crate::rank::{fuzzy_indices, fuzzy_score, typo_distance};
 use crate::store::{MatchOptions, SearchOptions};
 use crate::text::replace_text;
 use proptest::prelude::*;
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::fmt::Write as _;
 
@@ -399,6 +401,34 @@ proptest! {
         } else {
             prop_assert_eq!(first.text.as_ref(), &written);
         }
+    }
+
+    #[test]
+    fn written_records_are_read_back(
+        records in prop::collection::vec(prop::collection::vec(any_text(), 1..5), 0..5),
+        delimiter in prop::sample::select(Delimiter::ALL.to_vec()),
+        line_end in prop::sample::select(vec!["\n", "\r\n", "\r"]),
+    ) {
+        let mut text = String::new();
+        for record in &records {
+            push_record(&mut text, record.iter().map(String::as_str), delimiter);
+            text.push_str(line_end);
+        }
+        let read = Delimited::of(&text, Some(delimiter), false);
+        let read: Vec<Vec<String>> = read
+            .records()
+            .map(|record| record.fields.into_iter().map(Cow::into_owned).collect())
+            .collect();
+        prop_assert_eq!(read, records, "{}", text);
+    }
+
+    #[test]
+    fn any_text_is_read_as_records_that_lose_none_of_it(text in any_text(), cut in any::<bool>()) {
+        let read = Delimited::of(&text, None, cut);
+        let apart = |c: &char| !matches!(c, '"' | ' ' | '\t' | '\r' | '\n') && *c != read.delimiter().as_char();
+        let fields: String = read.records().flat_map(|record| record.fields).collect();
+        let (kept, whole) = (fields.chars().filter(apart), text.chars().filter(apart));
+        prop_assert_eq!(String::from_iter(kept), String::from_iter(whole));
     }
 
     #[test]

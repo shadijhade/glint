@@ -1,12 +1,11 @@
 //! Text and code, highlighted with the kit's Editor (read-only).
 //!
 //! The view is given the start of the file, read already ([`Start`]), and shows its first lines. The line under them
-//! ([`status`]) says how many they are, shows more, and has what the text is taken for: the language it is highlighted
-//! as ([`languages`]) and the encoding it was read in ([`encodings`]), either of which can be changed. The view reads
-//! the file again itself for that ([`reading`]), and once it was written since.
+//! (`status.rs`) says how many they are, shows more, and has what the text is taken for: the language it is highlighted
+//! as (`languages.rs`) and the encoding it was read in, either of which can be changed. The view reads the file again
+//! itself for that (`reading.rs`), and once it was written since.
 
 mod convert;
-mod encodings;
 mod go_to;
 mod languages;
 mod reading;

@@ -83,6 +83,25 @@ impl OpenMenu {
         &self.view
     }
 
+    /// The names of its rows, and which of them are checked, for tests.
+    #[cfg(test)]
+    #[must_use]
+    pub fn rows(&self, cx: &App) -> Vec<(String, Option<bool>)> {
+        let row = |node: &Node| match node {
+            Node::Item(entry) => Some((entry.label.to_string(), entry.check)),
+            _ => None,
+        };
+        self.view.read(cx).nodes().iter().filter_map(row).collect()
+    }
+
+    /// The names of those that are checked, for tests.
+    #[cfg(test)]
+    #[must_use]
+    pub fn checked(&self, cx: &App) -> Vec<String> {
+        let checked = |(name, check): (String, Option<bool>)| (check == Some(true)).then_some(name);
+        self.rows(cx).into_iter().filter_map(checked).collect()
+    }
+
     /// Where it opened, for tests.
     #[cfg(test)]
     #[must_use]

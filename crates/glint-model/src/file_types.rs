@@ -544,8 +544,11 @@ pub fn preview_kind(entry: &FileEntry) -> Option<PreviewKind> {
     kind_of(entry).preview
 }
 
-/// The extensions of the files whose rows the preview shows as a table: delimited text and JSON Lines.
-pub const TABLES: &[&str] = &["csv", "tsv", "jsonl", "ndjson"];
+/// The extensions of delimited text, whose rows the preview shows as a table.
+pub const DELIMITED: &[&str] = &["csv", "tsv"];
+
+/// The extensions of JSON Lines, a value in each line, which the preview shows as a table or as a tree.
+pub const JSON_LINES: &[&str] = &["jsonl", "ndjson"];
 
 /// The extensions of the workbooks whose sheets the preview shows as tables: Excel's and OpenDocument's.
 pub const WORKBOOKS: &[&str] = &[

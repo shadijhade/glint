@@ -724,48 +724,45 @@ mod lines {
     use std::rc::Rc;
     use std::time::Duration;
 
-    /// The same words in a box too narrow for them and in one that takes their width, each with the texts its
-    /// tooltip was asked for.
+    type Asked = Rc<RefCell<Vec<SharedString>>>;
+
+    /// The same words in a box too narrow for them and in one that takes their width, and words in two lines of their
+    /// own, each with the texts its tooltip was asked for.
+    #[derive(Clone, Default)]
     struct Lines {
-        narrow: Rc<RefCell<Vec<SharedString>>>,
-        wide: Rc<RefCell<Vec<SharedString>>>,
+        narrow: Asked,
+        wide: Asked,
+        broken: Asked,
     }
 
     impl Render for Lines {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            let line = |id: &'static str, asked: &Rc<RefCell<Vec<SharedString>>>| {
+            let line = |id: &'static str, text: &'static str, asked: &Asked| {
                 let asked = asked.clone();
-                one_line_with(id, "Some words in a line".into(), move |text, _, cx| {
+                let drawn = one_line_with("line", text.into(), move |text, _, cx| {
                     asked.borrow_mut().push(text);
                     cx.new(|_| EmptyView).into()
-                })
+                });
+                div().id(id).child(drawn).test_support()
             };
             div()
                 .flex()
                 .flex_col()
                 .items_start()
-                .child(
-                    div()
-                        .id("narrow")
-                        .w(px(60.))
-                        .child(line("a", &self.narrow))
-                        .test_support(),
-                )
-                .child(div().id("wide").child(line("b", &self.wide)).test_support())
+                .child(line("narrow", "Some words in a line", &self.narrow).w(px(60.)))
+                .child(line("wide", "Some words in a line", &self.wide))
+                .child(line("broken", "Some words\r\nin two lines", &self.broken))
         }
     }
 
     #[gpui_kit::test]
-    fn only_a_line_that_is_cut_has_a_tooltip(cx: &mut TestAppContext) {
+    fn only_a_line_that_is_not_drawn_as_it_is_has_a_tooltip(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         cx.update(testing::init);
-        let (narrow, wide) = (Rc::default(), Rc::default());
-        let lines = Lines {
-            narrow: Rc::clone(&narrow),
-            wide: Rc::clone(&wide),
-        };
-        let (mut visual, _) = testing::open_window(cx, move |_, cx| cx.new(|_| lines));
-        for id in ["narrow", "wide"] {
+        let lines = Lines::default();
+        let shown = lines.clone();
+        let (mut visual, _) = testing::open_window(cx, move |_, cx| cx.new(|_| shown));
+        for id in ["narrow", "wide", "broken"] {
             visual.update(|window, cx| {
                 window.render_frame(cx);
                 window.hover(id, cx);
@@ -773,7 +770,11 @@ mod lines {
             visual.executor().advance_clock(Duration::from_secs(1));
             visual.run_until_parked();
         }
-        assert_eq!(*narrow.borrow(), ["Some words in a line"], "all of it");
-        assert!(wide.borrow().is_empty(), "{:?}", wide.borrow());
+        assert_eq!(*lines.narrow.borrow(), ["Some words in a line"], "all of it");
+        assert_eq!(lines.wide.borrow().len(), 0, "{:?}", lines.wide.borrow());
+        assert_eq!(*lines.broken.borrow(), ["Some words\r\nin two lines"], "with its lines");
+        let height = |id| visual.update(|window, _| window.find(id).bounds().size.height);
+        let [wide, broken] = ["wide", "broken"].map(height);
+        assert_eq!(broken, wide, "drawn on one line");
     }
 }

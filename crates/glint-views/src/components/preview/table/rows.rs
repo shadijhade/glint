@@ -5,8 +5,8 @@ use glint_model::collate::sort_key;
 use std::cmp::Ordering;
 
 /// A table's rows, as indices, sorted by a column when one is chosen (and whether it is descending). In a column of
-/// numbers, the numbers come first by value and any text after them: core calls a column one of numbers from its first
-/// hundred rows, so text can follow. Anything else is sorted in the user's language with digits read as numbers.
+/// numbers, the numbers come first by value and any text after them: a cell that only says that there is no value, such
+/// as "NA", is no number. Anything else is sorted in the user's language with digits read as numbers.
 pub(super) fn sorted(table: &TablePreview, sort: Option<(usize, bool)>) -> Vec<usize> {
     let rows = 0..table.rows.len();
     let Some((column, descending)) = sort else {
@@ -96,28 +96,13 @@ fn number(cell: &str) -> Option<f64> {
 mod tests {
     use super::*;
     use crate::testing::allocations::allocations_of;
-    use glint_core::data_lens::TableColumn;
+    use crate::testing::table_of;
 
     fn table<'a>(kinds: &[ColumnKind], rows: impl IntoIterator<Item = Vec<&'a str>>) -> TablePreview {
-        let rows: Vec<Vec<String>> = rows
-            .into_iter()
-            .map(|cells| cells.into_iter().map(str::to_string).collect())
-            .collect();
-        TablePreview {
-            format: "CSV".into(),
-            delimiter: ",".into(),
-            columns: kinds
-                .iter()
-                .map(|&kind| TableColumn {
-                    name: "column".into(),
-                    kind,
-                })
-                .collect(),
-            total_rows_sampled: rows.len(),
-            rows,
-            truncated: false,
-            elapsed_ms: 0.,
-        }
+        let columns: Vec<_> = kinds.iter().map(|&kind| ("column", kind)).collect();
+        let rows: Vec<_> = rows.into_iter().collect();
+        let rows: Vec<&[&str]> = rows.iter().map(Vec::as_slice).collect();
+        table_of("CSV", &columns, &rows)
     }
 
     fn with(table: &TablePreview, query: &str) -> Vec<usize> {
@@ -175,8 +160,7 @@ mod tests {
         }
     }
 
-    /// In a column of numbers, every number comes before any text. Text that starts with a digit ("5x") can be there
-    /// past the first hundred rows, which are all core reads to call a column one of numbers, and the order stays total.
+    /// In a column of numbers, every number comes before any text, and the order stays total whatever that text is.
     #[test]
     fn a_column_of_numbers_with_text_in_it_sorts_its_numbers_first() {
         let small = table(&[ColumnKind::Number], [vec!["5x"], vec!["999"], vec!["1e3"]]);

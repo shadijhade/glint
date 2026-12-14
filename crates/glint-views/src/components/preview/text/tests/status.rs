@@ -1,40 +1,21 @@
 //! The line under the text.
 
 use super::*;
-use crate::components::menus::Node;
-use crate::components::preview::text::encodings::ENCODINGS;
+use crate::components::preview::encodings::ENCODINGS;
 use crate::components::preview::text::languages::LANGUAGES;
+use crate::testing::choose;
 use glint_model::entries::attr;
 use glint_model::i18n::{Language, speaking};
 use std::path::PathBuf;
 
 /// The rows of the menu that is open: their names and which of them are checked.
 fn rows(visual: &VisualTestContext, view: &Entity<TextPreview>) -> Vec<(String, Option<bool>)> {
-    view.read_with(visual, |v, cx| {
-        let (_, menu) = v.menu.as_ref().expect("a menu is open");
-        let row = |node: &Node| match node {
-            Node::Item(entry) => Some((entry.label.to_string(), entry.check)),
-            _ => None,
-        };
-        menu.view().read(cx).nodes().iter().filter_map(row).collect()
-    })
+    view.read_with(visual, |v, cx| v.menu.as_ref().expect("a menu is open").1.rows(cx))
 }
 
 /// The names of the rows that are checked.
 fn checked(visual: &VisualTestContext, view: &Entity<TextPreview>) -> Vec<String> {
-    let rows = rows(visual, view).into_iter();
-    rows.filter(|(_, check)| *check == Some(true))
-        .map(|(name, _)| name)
-        .collect()
-}
-
-/// Chooses the row `name` of the menu that is open, by typing it.
-fn choose(visual: &mut VisualTestContext, name: &str) {
-    for key in name.chars() {
-        visual.update(|window, cx| window.input(&key.to_string(), cx));
-    }
-    visual.run_until_parked();
-    press(visual, "enter");
+    view.read_with(visual, |v, cx| v.menu.as_ref().expect("a menu is open").1.checked(cx))
 }
 
 /// What a screen reader says for the element `id` of the line.

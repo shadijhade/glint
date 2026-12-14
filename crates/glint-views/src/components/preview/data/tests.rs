@@ -1,17 +1,14 @@
 use super::rows::{key_text, row_label};
 use super::source::{AnswerError, JqAnswer, parse_answer};
-use super::table_viewer::TableLoad;
 use super::*;
 use crate::components::preview::tests::{Env, setup as preview_setup};
 use crate::components::settings::{Backend, tests::Fake};
 use crate::testing::around::{Around, turn_wheel};
 use crate::testing::{self, entry_of, frames, has};
-use glint_core::data_lens::{ColumnKind, TableColumn, TablePreview};
 use glint_model::format::format_count;
 use glint_model::json_tree::{preview, size_of};
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
+use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
-use std::fmt::Write as _;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 
@@ -38,12 +35,9 @@ fn sample() -> Vec<JsonValue> {
 /// The paths and filters a fake source was asked for, in order.
 type AskedLog = Arc<Mutex<Vec<(String, String)>>>;
 
-/// A source answering queries with `values` (a failure made afresh for each query, and for each table read),
-/// remembering the filters it was asked for and how often it was stopped.
-fn fake(
-    answer: Result<Vec<JsonValue>, fn() -> QueryError>,
-    table: Result<TablePreview, fn() -> glint_core::data_lens::Error>,
-) -> (DataSource, AskedLog, Arc<AtomicUsize>) {
+/// A source answering queries with `values` (a failure made afresh for each query), remembering the filters it was asked
+/// for and how often it was stopped.
+fn fake(answer: Result<Vec<JsonValue>, fn() -> QueryError>) -> (DataSource, AskedLog, Arc<AtomicUsize>) {
     let asked = Arc::new(Mutex::new(Vec::new()));
     let stopped = Arc::new(AtomicUsize::new(0));
     let (log, stops) = (asked.clone(), stopped.clone());
@@ -65,13 +59,6 @@ fn fake(
         }),
         stop: Arc::new(move || {
             stops.fetch_add(1, Ordering::SeqCst);
-        }),
-        table: Arc::new(move |_| {
-            let table = match &table {
-                Ok(table) => Ok(table.clone()),
-                Err(failure) => Err(failure()),
-            };
-            Box::pin(async move { table })
         }),
         copy: Arc::new(|path| {
             Box::pin(async move { Ok(format!("C:\\temp\\copy-of-{}", glint_model::paths::base_name(&path))) })
@@ -98,36 +85,6 @@ fn held(source: DataSource) -> (DataSource, async_channel::Sender<()>) {
         ..source
     };
     (held, release)
-}
-
-/// A table read that failed.
-///
-/// # Errors
-///
-/// Always: the file isn't a table.
-fn no_table() -> Result<TablePreview, fn() -> glint_core::data_lens::Error> {
-    Err(|| glint_core::data_lens::Error::NoObjects)
-}
-
-fn table_of(columns: &[(&str, ColumnKind)], rows: &[&[&str]]) -> TablePreview {
-    TablePreview {
-        format: "CSV".into(),
-        delimiter: ",".into(),
-        columns: columns
-            .iter()
-            .map(|(name, kind)| TableColumn {
-                name: (*name).into(),
-                kind: *kind,
-            })
-            .collect(),
-        rows: rows
-            .iter()
-            .map(|r| r.iter().map(|c| (*c).to_string()).collect())
-            .collect(),
-        total_rows_sampled: rows.len(),
-        truncated: false,
-        elapsed_ms: 0.5,
-    }
 }
 
 fn settle(cx: &mut VisualTestContext, done: impl FnMut(&mut VisualTestContext) -> bool) {
@@ -305,7 +262,7 @@ fn alt_click_opens_what_is_under_a_container_within_its_budget() {
 fn the_tree_shows_the_values_and_opens_and_closes_by_click_and_key(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let (source, asked, _) = fake(Ok(sample()), no_table());
+    let (source, asked, _) = fake(Ok(sample()));
     let (source, release) = held(source);
     let (view, mut visual) = open_tree(cx, "C:\\data\\project.json", DataFormat::Json, source);
     // Under way: nothing to show yet.
@@ -383,7 +340,7 @@ fn the_tree_shows_the_values_and_opens_and_closes_by_click_and_key(cx: &mut Test
 fn the_selected_value_is_made_json_only_when_it_is_copied(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let (source, _, _) = fake(Ok(sample()), no_table());
+    let (source, _, _) = fake(Ok(sample()));
     let (view, mut visual) = open_tree(cx, "C:\\data\\project.json", DataFormat::Json, source);
     ready_tree(&view, &mut visual);
     let made = || rows::PRETTY_PRINTED.with(std::cell::Cell::get);
@@ -410,7 +367,7 @@ fn several_values_are_numbered_and_big_ones_page(cx: &mut TestAppContext) {
         object(vec![("name", text("glint"))]),
         object(vec![("name", text("second"))]),
     ];
-    let (source, _, _) = fake(Ok(docs), no_table());
+    let (source, _, _) = fake(Ok(docs));
     let (view, mut visual) = open_tree(cx, "C:\\data\\two.yaml", DataFormat::Yaml, source);
     ready_tree(&view, &mut visual);
     assert_eq!(
@@ -423,7 +380,7 @@ fn several_values_are_numbered_and_big_ones_page(cx: &mut TestAppContext) {
     let big = vec![JsonValue::Array(
         (0..1200).map(|i| JsonValue::Number(f64::from(i))).collect(),
     )];
-    let (source, _, _) = fake(Ok(big), no_table());
+    let (source, _, _) = fake(Ok(big));
     let (view, mut visual) = open_tree(cx, "C:\\data\\big.json", DataFormat::Json, source);
     ready_tree(&view, &mut visual);
     assert_eq!(rows_of(&view, &visual).len(), 502);
@@ -444,7 +401,7 @@ fn the_wheel_scrolls_a_long_tree_and_goes_on_to_the_pane_at_its_end(cx: &mut Tes
     let long = vec![JsonValue::Array(
         (0..300).map(|i| JsonValue::Number(f64::from(i))).collect(),
     )];
-    let (source, _, _) = fake(Ok(long), no_table());
+    let (source, _, _) = fake(Ok(long));
     let entry = entry_of("C:\\data\\long.json");
     let (mut visual, tree, pane) = Around::open(cx, |window, cx| {
         cx.new(|cx| DataTree::with_source(&entry, DataFormat::Json, source, window, cx))
@@ -473,7 +430,7 @@ fn arabic_keys_and_strings_show_and_a_bad_file_says_why(cx: &mut TestAppContext)
     let _guard = testing::lock();
     testing::set_rtl(true);
     let values = vec![object(vec![("الاسم", text("مرحبا بالعالم")), ("name", text("x"))])];
-    let (source, _, _) = fake(Ok(values), no_table());
+    let (source, _, _) = fake(Ok(values));
     let (view, mut visual) = open_tree(cx, "C:\\بيانات\\ملف.json", DataFormat::Json, source);
     ready_tree(&view, &mut visual);
     assert_eq!(
@@ -484,15 +441,12 @@ fn arabic_keys_and_strings_show_and_a_bad_file_says_why(cx: &mut TestAppContext)
     testing::set_rtl(false);
 
     // A file that can't be read: the reason, and no tree.
-    let (source, _, _) = fake(
-        Err(|| {
-            QueryError::Jq(glint_core::jq::Error::Unreadable {
-                format: "JSON".into(),
-                error: "expected value at line 1 column 2".into(),
-            })
-        }),
-        no_table(),
-    );
+    let (source, _, _) = fake(Err(|| {
+        QueryError::Jq(glint_core::jq::Error::Unreadable {
+            format: "JSON".into(),
+            error: "expected value at line 1 column 2".into(),
+        })
+    }));
     let (view, mut visual) = open_tree(cx, "C:\\data\\bad.json", DataFormat::Json, source);
     ready_tree(&view, &mut visual);
     assert!(has(
@@ -502,7 +456,7 @@ fn arabic_keys_and_strings_show_and_a_bad_file_says_why(cx: &mut TestAppContext)
     assert_eq!(rows_of(&view, &visual), Vec::<String>::new());
 
     // A file too big for the tree, said the way glint-core says it.
-    let (source, _, _) = fake(Err(|| QueryError::Jq(glint_core::jq::Error::TooBig)), no_table());
+    let (source, _, _) = fake(Err(|| QueryError::Jq(glint_core::jq::Error::TooBig)));
     let (view, mut visual) = open_tree(cx, "C:\\data\\huge.json", DataFormat::Json, source);
     ready_tree(&view, &mut visual);
     assert!(has(&mut visual, "This file is over 64 MB, too big for the tree."));
@@ -513,7 +467,7 @@ fn arabic_keys_and_strings_show_and_a_bad_file_says_why(cx: &mut TestAppContext)
 fn a_tree_that_goes_stops_its_query(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let (source, _, stopped) = fake(Ok(sample()), no_table());
+    let (source, _, stopped) = fake(Ok(sample()));
     let (source, _release) = held(source);
     let (view, mut visual) = open_tree(cx, "C:\\data\\project.json", DataFormat::Json, source);
     assert!(view.read_with(&visual, |v, _| v.running));
@@ -528,7 +482,7 @@ fn a_tree_that_goes_stops_its_query(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_selected_row_is_kept_as_rows_open_and_close_around_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (source, _, _) = fake(Ok(sample()), no_table());
+    let (source, _, _) = fake(Ok(sample()));
     let (view, mut visual) = open_tree(cx, "C:\\data\\project.json", DataFormat::Json, source);
     ready_tree(&view, &mut visual);
     let toggle = |visual: &mut VisualTestContext, id: &str| view.update(visual, |tree, cx| tree.toggle(id, cx));
@@ -549,7 +503,7 @@ fn the_selected_row_is_kept_as_rows_open_and_close_around_it(cx: &mut TestAppCon
 fn a_filter_runs_again_and_stop_and_stopped_are_handled(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let (source, asked, stopped) = fake(Ok(sample()), no_table());
+    let (source, asked, stopped) = fake(Ok(sample()));
     let (view, mut visual) = open_tree(cx, "C:\\data\\project.json", DataFormat::Json, source);
     ready_tree(&view, &mut visual);
     visual.update(|window, cx| view.update(cx, |v, cx| v.run(" .tags[] ", window, cx)));
@@ -571,7 +525,7 @@ fn a_filter_runs_again_and_stop_and_stopped_are_handled(cx: &mut TestAppContext)
     view.update(&mut visual, |v, _| v.stop());
     assert_eq!(stopped.load(Ordering::SeqCst), 1);
     // A stopped query says so.
-    let (source, _, _) = fake(Err(|| QueryError::Jq(glint_core::jq::Error::Stopped)), no_table());
+    let (source, _, _) = fake(Err(|| QueryError::Jq(glint_core::jq::Error::Stopped)));
     let (view, mut visual) = open_tree(cx, "C:\\data\\slow.json", DataFormat::Json, source);
     ready_tree(&view, &mut visual);
     assert!(has(&mut visual, "Stopped."));
@@ -586,7 +540,7 @@ fn a_filter_without_jaq_offers_to_install_it_and_runs_again_once_it_is_there(cx:
             "jaq",
         )))
     };
-    let (mut source, asked, _) = fake(Err(missing), no_table());
+    let (mut source, asked, _) = fake(Err(missing));
     let (backend, made) = (Arc::new(Fake::new()), Arc::new(AtomicUsize::new(0)));
     let (tools, count) = (backend.clone(), made.clone());
     source.tools = Arc::new(move |cx| {
@@ -629,54 +583,6 @@ fn a_filter_without_jaq_offers_to_install_it_and_runs_again_once_it_is_there(cx:
     assert_eq!(backend.calls(), ["tool_install jaq"]);
 }
 
-#[gpui_kit::test]
-fn the_table_shows_its_rows_and_filters_them(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    testing::set_rtl(false);
-    let table = table_of(
-        &[
-            ("name", ColumnKind::Text),
-            ("size", ColumnKind::Number),
-            ("done", ColumnKind::Boolean),
-        ],
-        &[
-            &["alpha", "10", "true"],
-            &["beta", "2", "false"],
-            &["غاما", "300", "true"],
-        ],
-    );
-    let (source, _, _) = fake(Ok(vec![]), Ok(table));
-    cx.update(testing::init);
-    let (mut visual, view) = testing::open_window(cx, move |window, cx| {
-        cx.new(|cx| TableViewer::with_source(&entry_of("C:\\data\\sheet.csv"), &source, window, cx))
-    });
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.load, TableLoad::Ready { .. }))
-    });
-    frames(&mut visual);
-    assert!(has(&mut visual, "CSV"));
-    assert!(has(&mut visual, "3 columns · 3 rows"));
-    assert_eq!(view.read_with(&visual, |v, cx| v.shown_cells(cx).len()), 3);
-    assert!(has(&mut visual, "غاما"), "Arabic cells show");
-    // Filtering by any cell narrows the rows and the counts.
-    visual.update(|window, cx| {
-        let filter = view.read(cx).filter.clone();
-        filter.update(cx, |f, cx| f.focus(window, cx));
-        window.input("bet", cx);
-    });
-    frames(&mut visual);
-    assert_eq!(
-        view.read_with(&visual, TableViewer::shown_cells),
-        vec![vec!["beta".to_string(), "2".to_string(), "false".to_string()]]
-    );
-    assert!(has(&mut visual, "3 columns · 1 of 3 rows"));
-    // Raw text on offer: the button flips and the file's text takes the grid's place.
-    assert!(has(&mut visual, "Raw") || has(&mut visual, "table-raw"));
-    visual.update(|window, cx| window.click("table-raw", cx));
-    frames(&mut visual);
-    assert!(view.read_with(&visual, |v, _| v.showing_raw && v.raw.is_some()));
-}
-
 /// While the tree has the keyboard its keys are its own: Quick Look doesn't go to another file, page or close on them.
 /// Escape gives the keyboard back to Quick Look, whose keys then do what they always did.
 #[gpui_kit::test]
@@ -690,7 +596,7 @@ fn in_quick_look_the_tree_keeps_its_keys_until_escape(cx: &mut TestAppContext) {
     let tree = env.looked_as::<DataTree>();
     // The worker that reads a file is Glint itself, which no test runs in: the values are a fake's.
     tree.update(&mut env.visual, |tree, cx| {
-        tree.source = fake(Ok(sample()), no_table()).0;
+        tree.source = fake(Ok(sample())).0;
         tree.query(cx);
     });
     env.until("the values are there", |env| {
@@ -762,108 +668,6 @@ fn in_quick_look_escape_clears_the_jq_filter_and_the_next_one_closes(cx: &mut Te
     assert_eq!(env.looked_at(), None, "the next one closes Quick Look");
 }
 
-#[gpui_kit::test]
-fn in_quick_look_a_tables_filter_is_typed_in_and_the_page_keys_still_page_the_rows(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    testing::set_rtl(false);
-    let mut env = preview_setup(cx);
-    let mut csv = String::from("name,city\n");
-    for row in 0..200 {
-        writeln!(csv, "row {row},city {row}").expect("a string takes any text");
-    }
-    env.open_files("data", &[("a.csv", csv.as_bytes())]);
-    env.select("a.csv");
-    env.look();
-    let table = env.looked_as::<TableViewer>();
-    let filter = table.read_with(&env.visual, |table, _| table.filter.clone());
-    let first_row = |env: &Env| {
-        table.read_with(&env.visual, |table, cx| match &table.load {
-            TableLoad::Ready { grid, .. } => grid.read(cx).visible_range().rows().start,
-            TableLoad::Waiting(_) | TableLoad::Empty | TableLoad::Failed(_) => panic!("the table is shown"),
-        })
-    };
-    env.focus(&filter);
-    env.press("pagedown");
-    env.settle();
-    assert!(first_row(&env) > 0, "Page Down in the filter box pages the rows");
-    env.type_in("row 199");
-    env.settle();
-    let cells = |env: &Env| table.read_with(&env.visual, TableViewer::shown_cells);
-    assert_eq!(cells(&env), [["row 199", "city 199"]]);
-    env.press("escape");
-    env.settle();
-    assert_eq!(
-        cells(&env).len(),
-        200,
-        "Escape clears the filter, and every row is back"
-    );
-    assert_eq!(env.looked_at().as_deref(), Some("a.csv"));
-    env.press("escape");
-    assert_eq!(env.looked_at(), None);
-}
-
-#[gpui_kit::test]
-fn the_table_header_trades_the_filter_for_the_text_and_back(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    testing::set_rtl(false);
-    let (source, _, _) = fake(Ok(vec![]), Ok(table_of(&[("name", ColumnKind::Text)], &[&["alpha"]])));
-    cx.update(testing::init);
-    let (mut visual, view) = testing::open_window(cx, move |window, cx| {
-        cx.new(|cx| TableViewer::with_source(&entry_of("C:\\data\\sheet.csv"), &source, window, cx))
-    });
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.load, TableLoad::Ready { .. }))
-    });
-    frames(&mut visual);
-    assert!(has(&mut visual, "Filter rows…"));
-    assert!(has(&mut visual, "Raw"));
-    // With the file's text in the grid's place, the filter box goes and the button offers the table again.
-    visual.update(|window, cx| window.click("table-raw", cx));
-    frames(&mut visual);
-    assert!(!has(&mut visual, "Filter rows…"));
-    assert!(!has(&mut visual, "Raw"));
-    assert!(has(&mut visual, "Table"));
-    // And back.
-    visual.update(|window, cx| window.click("table-raw", cx));
-    frames(&mut visual);
-    assert!(has(&mut visual, "Filter rows…"));
-    assert!(has(&mut visual, "Raw"));
-}
-
-#[gpui_kit::test]
-fn a_long_table_only_draws_its_visible_rows_and_says_it_is_a_sample(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    testing::set_rtl(false);
-    let rows: Vec<Vec<String>> = (0..20_000).map(|i| vec![format!("row {i}"), i.to_string()]).collect();
-    let mut table = table_of(&[("name", ColumnKind::Text), ("n", ColumnKind::Number)], &[]);
-    table.total_rows_sampled = rows.len();
-    table.rows = rows;
-    table.truncated = true;
-    let (source, _, _) = fake(Ok(vec![]), Ok(table));
-    cx.update(testing::init);
-    let (mut visual, view) = testing::open_window(cx, move |window, cx| {
-        cx.new(|cx| TableViewer::with_source(&entry_of("C:\\data\\big.csv"), &source, window, cx))
-    });
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.load, TableLoad::Ready { .. }))
-    });
-    frames(&mut visual);
-    assert!(has(
-        &mut visual,
-        &format!("2 columns · at least {} rows", format_count(20_000))
-    ));
-    assert!(has(
-        &mut visual,
-        &format!(
-            "Showing the first {} rows sampled from the file header.",
-            format_count(20_000)
-        )
-    ));
-    // Far fewer rows are in the tree of elements than the file has.
-    let drawn = visual.update(|window, _| window.find_all_by_role(Role::Row).len());
-    assert!(drawn < 200, "{drawn} rows drawn");
-}
-
 #[test]
 fn every_icon_the_data_views_draw_is_embedded() {
     use gpui_kit::AssetSource as _;
@@ -874,12 +678,6 @@ fn every_icon_the_data_views_draw_is_embedded() {
         IconName::ClipboardCopy,
         IconName::Funnel,
         IconName::Square,
-        IconName::Table2,
-        IconName::FileCode,
-        IconName::Search,
-        IconName::Hash,
-        IconName::ToggleLeft,
-        IconName::Type,
         IconName::Braces,
         IconName::Download,
     ] {

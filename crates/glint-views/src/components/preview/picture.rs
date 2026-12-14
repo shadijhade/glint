@@ -345,12 +345,7 @@ impl PictureView {
         let (renderer, background) = (cx.svg_renderer(), cx.background_executor().clone());
         let permits = PERMITS.with(Clone::clone);
         async move {
-            let path = if is_archived(&entry) {
-                let copied = (sources.extract)(&entry.path).await;
-                copied.map_err(|error| Trouble::from(&error))?
-            } else {
-                entry.path.clone()
-            };
+            let path = sources.file_of(&entry).await.map_err(|error| Trouble::from(&error))?;
             let whole = open(&path, &entry, &permits, &sources, renderer, &background).await;
             whole.map_err(|why| Trouble::from(&why))
         }

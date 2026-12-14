@@ -3,13 +3,13 @@
 
 use super::TextPreview;
 use super::convert::{can_convert_to_utf8, convert_to_utf8};
-use super::encodings::{ENCODINGS, encoding};
 use super::languages::{LANGUAGES, Language};
 use crate::components::menus::{Entry, Node, Opens};
+use crate::components::preview::encodings::{encoding_button, encoding_rows};
+use crate::components::preview::foot::{choice, foot, menu_button, quiet, word};
 use crate::components::preview::more;
 use crate::kit::prelude::*;
 use crate::kit::rtl_line;
-use crate::theme::{Tokens, Tone};
 use crate::{t, theme};
 use glint_model::format::{plural, plural_sentence};
 use glint_model::lines::LineEnds;
@@ -32,39 +32,6 @@ enum Row {
     Convert,
 }
 
-/// A row that is on or off.
-fn choice(name: SharedString, row: Row, on: bool) -> Node {
-    // The check stands where the others' icons do.
-    let mut entry = Entry::pick(name, IconName::Check, row).checked(on);
-    entry.icon = None;
-    entry.node()
-}
-
-/// A button of the line.
-fn quiet(id: &'static str, label: SharedString, t: &Tokens) -> Button {
-    Button::new(id)
-        .ghost()
-        .xsmall()
-        .label(label)
-        .text_color(t.muted_foreground)
-}
-
-/// A word of the line that can't be pressed, and what a screen reader says for it.
-fn word(
-    id: &'static str,
-    role: Role,
-    shown: impl Into<SharedString>,
-    said: SharedString,
-) -> impl StatefulInteractiveElement + IntoElement {
-    div()
-        .id(id)
-        .role(role)
-        .aria_label(said)
-        .test_support()
-        .px(space(1.))
-        .child(shown.into())
-}
-
 impl TextPreview {
     /// The languages it can be highlighted as.
     fn language_rows(&self) -> Vec<Node> {
@@ -83,13 +50,8 @@ impl TextPreview {
             let convert = Entry::pick(t!("Convert to UTF-8"), IconName::FileCheck, Row::Convert);
             [convert.node(), Node::Separator]
         });
-        let label = label.unwrap_or("UTF-8");
-        let encodings = ENCODINGS.iter().map(|encoding| {
-            let on = encoding.label.eq_ignore_ascii_case(label);
-            choice(encoding.full_name(), Row::ReadAs(encoding.label), on)
-        });
-        let read_as = [Node::Heading(t!("Read as"))];
-        convert.into_iter().flatten().chain(read_as).chain(encodings).collect()
+        let encodings = encoding_rows(label, Row::ReadAs);
+        convert.into_iter().flatten().chain(encodings).collect()
     }
 
     /// Opens one of the line's menus over the button that was pressed.
@@ -123,25 +85,6 @@ impl TextPreview {
                     .ok();
             }
         }));
-    }
-
-    /// The button that opens `menu`.
-    fn menu_button(
-        &self,
-        menu: Menu,
-        id: &'static str,
-        label: SharedString,
-        hint: SharedString,
-        cx: &mut Context<Self>,
-    ) -> Button {
-        let open = self.menu.as_ref().is_some_and(|(open, _)| *open == menu);
-        quiet(id, label, theme::tokens(cx))
-            .tooltip(hint)
-            .selected(open)
-            .aria_expanded(open)
-            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                this.open_menu(menu, event, window, cx);
-            }))
     }
 
     /// How much of the file is shown, and what shows more of it.
@@ -182,6 +125,10 @@ impl TextPreview {
 
     /// What the text is taken for: its language, its encoding and its line endings.
     fn taken_for(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let opens =
+            |menu| cx.listener(move |this, event: &ClickEvent, window, cx| this.open_menu(menu, event, window, cx));
+        let is_open = |menu| self.menu.as_ref().is_some_and(|(open, _)| *open == menu);
+        let t = theme::tokens(cx);
         let (language, hint) = match self.language {
             Some(language) => (
                 language.name.into(),
@@ -189,25 +136,14 @@ impl TextPreview {
             ),
             None => (t!("Plain text"), t!("Not highlighted: choose a language")),
         };
-        let language = self.menu_button(Menu::Language, "text-language", language, hint, cx);
+        let language =
+            menu_button("text-language", language, hint, is_open(Menu::Language), t).on_click(opens(Menu::Language));
 
         let read_as = self.start.read_as.as_ref();
-        let label = read_as.map_or("UTF-8", |read| &read.label);
-        let (name, full_name) = match encoding(label) {
-            Some(encoding) => (encoding.name.into(), encoding.full_name()),
-            None => (SharedString::from(label.to_owned()), label.to_owned().into()),
-        };
+        let label = read_as.map(|read| read.label.as_str());
         let guessed = read_as.is_some_and(|read| read.guessed);
-        let hint = if guessed {
-            t!("Detected as {name}: choose another", name = full_name)
-        } else {
-            t!("Read as {name}: choose another", name = full_name)
-        };
-        let dark = theme::tokens(cx).dark;
-        let encoding = self
-            .menu_button(Menu::Encoding, "text-encoding", name, hint, cx)
-            // A guess can be wrong, which shows in the text.
-            .when(guessed, |button| button.text_color(Tone::Amber.bar_text(dark)));
+        let encoding = encoding_button("text-encoding", label, guessed, is_open(Menu::Encoding), t)
+            .on_click(opens(Menu::Encoding));
 
         let ends = self.start.ends.map(|ends| {
             let (short, said) = match ends {
@@ -229,20 +165,8 @@ impl TextPreview {
 
     /// The line.
     pub(super) fn status(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let t = theme::tokens(cx);
-        let line = row_start()
-            .id("text-status")
-            .test_support()
-            .flex_none()
-            .flex_wrap()
-            .items_center()
-            .justify_between()
-            .min_h(space(7.))
-            .px(space(1.))
-            .border_t_1()
-            .border_color(t.border)
-            .text_size(theme::size::XS)
-            .text_color(t.muted_foreground);
-        line.child(self.how_much(cx)).child(self.taken_for(cx))
+        foot("text-status", theme::tokens(cx))
+            .child(self.how_much(cx))
+            .child(self.taken_for(cx))
     }
 }

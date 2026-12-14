@@ -1,13 +1,12 @@
-//! JSON, YAML and TOML as a tree; CSV and TSV as a table.
+//! JSON, JSON Lines, YAML and TOML as a tree.
 //!
-//! For the tree, the file is read in a process of its own (so a file or filter that never ends or eats memory is
-//! stopped there, not here), up to 64 MB and 100,000 values; big objects and arrays show 500 items at a time and
-//! Alt+click opens everything under one.
+//! The file is read in a process of its own (so a file or filter that never ends or eats memory is stopped there, not
+//! here), up to 64 MB and 100,000 values; big objects and arrays show 500 items at a time and Alt+click opens
+//! everything under one.
 
 mod draw;
 mod rows;
 mod source;
-mod table_viewer;
 
 use super::find::Searched;
 use super::on_core;
@@ -28,15 +27,12 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 pub use source::{DataSource, QueryError, core_data_source};
-pub use table_viewer::TableViewer;
 
 /// The most containers one Alt+click opens (`OPEN_ALL`): opening everything under a big one would be millions of
 /// rows.
 const OPEN_ALL: isize = 2000;
 /// A row of the tree (`ROW`, 22 px at the usual size).
 const ROW: Rems = rems(1.375);
-/// How much of a delimited file is sampled.
-pub const TABLE_BYTES: usize = 256 * 1024;
 
 /// What the tree's Copy puts on the clipboard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

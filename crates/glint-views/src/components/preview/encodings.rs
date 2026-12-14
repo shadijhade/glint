@@ -1,9 +1,12 @@
-//! The encodings a text file can be read as, and what people call them.
+//! The encodings a text file can be read as, what people call them, and how a preview's foot offers them.
 
-use crate::i18n;
-use crate::t;
+use super::foot::{choice, menu_button};
+use crate::components::menus::{Choice, Node};
+use crate::kit::prelude::*;
+use crate::theme::{Tokens, Tone};
+use crate::{i18n, t};
 use glint_model::english;
-use gpui_kit::SharedString;
+use std::iter;
 
 /// An encoding a text file can be read as.
 #[derive(Debug)]
@@ -11,7 +14,7 @@ pub(super) struct Encoding {
     /// `encoding_rs`'s name for it.
     pub(super) label: &'static str,
     /// What it is called.
-    pub(super) name: &'static str,
+    name: &'static str,
     /// The writing it is for.
     writing: &'static str,
 }
@@ -58,11 +61,43 @@ pub(super) const ENCODINGS: [Encoding; 22] = [
     Encoding::new("EUC-KR", "EUC-KR", english!("Korean")),
 ];
 
+/// What a file is in that nothing is said of.
+const PLAIN: &str = "UTF-8";
+
 /// The encoding with this label. One that isn't to choose from has none: UTF-32, which a file is read as by its mark.
-pub(super) fn encoding(label: &str) -> Option<&'static Encoding> {
+fn encoding(label: &str) -> Option<&'static Encoding> {
     ENCODINGS
         .iter()
         .find(|encoding| encoding.label.eq_ignore_ascii_case(label))
+}
+
+/// The button that says which encoding a file was read in, and opens the menu of [`encoding_rows`]. `label` is None for
+/// plain UTF-8.
+pub(super) fn encoding_button(id: &'static str, label: Option<&str>, guessed: bool, open: bool, t: &Tokens) -> Button {
+    let label = label.unwrap_or(PLAIN);
+    let (name, full_name) = match encoding(label) {
+        Some(encoding) => (encoding.name.into(), encoding.full_name()),
+        None => (SharedString::from(label.to_owned()), label.to_owned().into()),
+    };
+    let hint = if guessed {
+        t!("Detected as {name}: choose another", name = full_name)
+    } else {
+        t!("Read as {name}: choose another", name = full_name)
+    };
+    menu_button(id, name, hint, open, t)
+        // A guess can be wrong, which shows in the text.
+        .when(guessed, |button| button.text_color(Tone::Amber.bar_text(t.dark)))
+}
+
+/// The encodings to choose from, of a file read in the one with this label (None: plain UTF-8). A row carries what
+/// `pick` makes of its encoding's label.
+pub(super) fn encoding_rows<P: Choice>(label: Option<&str>, pick: impl Fn(&'static str) -> P) -> Vec<Node> {
+    let label = label.unwrap_or(PLAIN);
+    let encodings = ENCODINGS.iter().map(|encoding| {
+        let on = encoding.label.eq_ignore_ascii_case(label);
+        choice(encoding.full_name(), pick(encoding.label), on)
+    });
+    iter::once(Node::Heading(t!("Read as"))).chain(encodings).collect()
 }
 
 #[cfg(test)]

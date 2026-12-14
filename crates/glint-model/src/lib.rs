@@ -17,6 +17,7 @@ pub mod collate;
 pub mod color;
 pub mod columns;
 pub mod cut;
+pub mod delimited;
 pub mod editor;
 pub mod entries;
 pub mod errors;
