@@ -34,6 +34,7 @@ enum Action {
     XRay,
     /// Windows' own dialog about it.
     Properties,
+    /// Shows it larger, or back at its size.
     ToggleMaximize,
     Close,
 }
@@ -146,10 +147,11 @@ fn about_rows(entry: &FileEntry, place: Place) -> Vec<Entry> {
     rows
 }
 
-/// Quick Look's own box.
+/// The size it is shown at: the pane's larger one is Quick Look.
 fn box_rows(place: Place, maximized: bool) -> Vec<Entry> {
     if place == Place::Pane {
-        return Vec::new();
+        let larger = Entry::pick(t!("Quick Look"), IconName::Eye, Action::ToggleMaximize);
+        return vec![larger.hint_of(Command::QuickLook)];
     }
     let size = if maximized {
         Entry::pick(t!("Restore size"), IconName::Minimize2, Action::ToggleMaximize)
@@ -220,8 +222,12 @@ impl EntryView {
         }
     }
 
-    /// Opens it as a double-click on its row does. Quick Look closes, as it would be over what opens.
-    pub(super) fn open(&self, cx: &mut Context<Self>) {
+    /// Opens it as a double-click on its row does. Quick Look closes, as it would be over what opens. An item in the
+    /// Recycle Bin is only looked at.
+    pub fn open(&self, cx: &mut Context<Self>) {
+        if is_recycled(&self.entry) {
+            return;
+        }
         explorer::explorer(cx).update(cx, |explorer, cx| explorer.open_entry(&self.entry, cx).detach());
         cx.emit(EntryEvent::Close);
     }
@@ -342,7 +348,8 @@ mod tests {
             ),
         ];
         for (entry, wanted) in cases {
-            assert_eq!(offered(&entry, Place::Pane).join(", "), wanted, "{entry:?}");
+            let beside = offered(&entry, Place::Pane).join(", ");
+            assert_eq!(beside, format!("{wanted}, —, Quick Look"), "{entry:?}");
             let looked = offered(&entry, Place::QuickLook).join(", ");
             assert_eq!(looked, format!("{wanted}, —, Maximize preview, Close"), "{entry:?}");
         }
@@ -364,7 +371,8 @@ mod tests {
             [
                 key("Open", "Enter"),
                 key("Copy path", "Ctrl+Shift+C"),
-                key("Properties", "Alt+Enter")
+                key("Properties", "Alt+Enter"),
+                key("Quick Look", "Space")
             ]
         );
         assert_eq!(keys(Place::QuickLook), [key("Open", "Enter"), key("Close", "Space")]);

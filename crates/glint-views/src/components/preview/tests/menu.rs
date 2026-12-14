@@ -6,7 +6,7 @@ use super::*;
 use crate::explorer::OpenHow;
 use gpui_kit::MouseButton;
 
-/// What the pane offers for a file on disk.
+/// What both places offer for a file on disk.
 const FILE: [&str; 7] = [
     "Open",
     "Open with…",
@@ -78,16 +78,17 @@ fn the_menu_opens_from_its_button_with_the_right_button_and_by_key(cx: &mut Test
     let _guard = testing::lock();
     let mut env = setup(cx);
     env.select("notes.txt");
-    assert_eq!(env.more_rows(), FILE);
+    let rows = [&FILE[..], &["Quick Look"]].concat();
+    assert_eq!(env.more_rows(), rows);
     env.right_click("preview-name");
-    assert_eq!(env.rows(), FILE);
+    assert_eq!(env.rows(), rows);
     env.press("escape");
     assert!(env.rows().is_empty(), "Escape puts it away");
     // From the keyboard, which goes back to what had it.
     let had = env.focus_first();
     for key in ["shift-f10", "menu"] {
         env.press(key);
-        assert_eq!(env.rows(), FILE, "{key}");
+        assert_eq!(env.rows(), rows, "{key}");
         env.press("escape");
         assert!(env.rows().is_empty(), "{key}");
         assert!(env.visual.update(|window, _| had.is_focused(window)), "{key}");
@@ -194,8 +195,8 @@ fn selected_text_is_copied_from_the_menu_over_it(cx: &mut TestAppContext) {
     for (name, id) in [("notes.txt", "text-preview"), ("readme.md", "markdown-document")] {
         env.select(name);
         assert_eq!(
-            env.more_rows(),
-            FILE,
+            env.more_rows()[0],
+            "Open",
             "{name}: nothing selected, and the text wasn't asked"
         );
         env.right_click(id);

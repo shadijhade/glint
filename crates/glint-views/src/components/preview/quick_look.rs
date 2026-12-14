@@ -1,12 +1,13 @@
-//! Quick Look: Space on the focused item shows it large over the window; the arrows flip through the list underneath;
-//! Space or Escape closes it.
+//! Quick Look: Space on the focused item shows it large over the window; the arrows, Home and End and the box's buttons
+//! go through the list underneath; Enter opens the item, and Space or Escape closes it.
 //!
 //! The box it is in, and its keys, are [`Look`]'s, holding the same previewer the pane would show for the item.
 //!
 //! [`Explorer::quick_look`] says whether it is asked for: opening here sets it, the view clears it when it goes, and the
 //! model clears it when another tab comes forward. The workspace calls [`sync`] whenever it changes.
 
-use super::look::{Look, LookEvent};
+use super::frame::Position;
+use super::look::{Look, LookEvent, Step};
 use crate::explorer::{self, Explorer};
 use crate::kit::DialogView;
 use crate::kit::prelude::*;
@@ -39,19 +40,34 @@ pub fn looked(explorer: &Explorer) -> Option<FileEntry> {
         .or_else(|| tab.selection.iter().next().and_then(by_path))
 }
 
-/// The item `step` rows from the focused one, kept inside the list (no wrap-around, as the arrows in the list).
-fn neighbour(explorer: &Explorer, step: isize) -> Option<FileEntry> {
-    let tab = explorer.active_tab()?;
-    let current = looked(explorer)?;
-    let at = tab.rows.position_of(&current.path)?;
-    let next = at.checked_add_signed(step)?;
-    tab.rows.get(next).cloned()
+/// Where [`looked`]'s item is in the list. None when it is the only one: there is nowhere to go.
+fn position(explorer: &Explorer) -> Option<Position> {
+    let rows = &explorer.active_tab()?.rows;
+    let at = rows.position_of(&looked(explorer)?.path)?;
+    (rows.len() > 1).then_some(Position { at, of: rows.len() })
+}
+
+/// The item `step` goes to from the one shown. None past the ends of the list (no wrap-around, as the arrows in it).
+fn toward(explorer: &Explorer, step: Step) -> Option<FileEntry> {
+    let Position { at, of } = position(explorer)?;
+    let to = match step {
+        Step::Previous => at.checked_sub(1)?,
+        Step::Next => at + 1,
+        Step::First => 0,
+        Step::Last => of - 1,
+    };
+    explorer.active_tab()?.rows.get(to).cloned()
 }
 
 impl QuickLook {
     fn new(entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let explorer = explorer::explorer(cx);
-        let look = cx.new(|cx| Look::new("quick-look", entry, window, cx));
+        let position = position(explorer.read(cx));
+        let look = cx.new(|cx| {
+            let mut look = Look::new("quick-look", entry, window, cx);
+            look.set_position(position, window, cx);
+            look
+        });
         let subscriptions = [
             // Quick Look follows the cursor, so arrowing through the list flips through previews.
             cx.observe_in(&explorer, window, |this, explorer, window, cx| {
@@ -117,6 +133,8 @@ impl QuickLook {
         };
         if self.look.read(cx).is_showing(&entry, cx) {
             self.settling = None;
+            // The list around it may have changed: more of a search's hits came in, or a filter was cleared.
+            self.place(window, cx);
             return;
         }
         let now = cx.background_executor().now();
@@ -144,11 +162,18 @@ impl QuickLook {
     fn show(&mut self, entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) {
         self.shown_at = Some(cx.background_executor().now());
         self.look.update(cx, |look, cx| look.show(entry, window, cx));
+        self.place(window, cx);
     }
 
-    /// Next or previous item of the list: the list's own selection moves, and Quick Look follows.
-    fn step(&mut self, step: isize, cx: &mut Context<Self>) {
-        let Some(next) = neighbour(self.explorer.read(cx), step) else {
+    /// Tells the box where its item is in the list.
+    fn place(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let position = position(self.explorer.read(cx));
+        self.look.update(cx, |look, cx| look.set_position(position, window, cx));
+    }
+
+    /// Another item of the list: the list's own selection moves, and Quick Look follows.
+    fn step(&mut self, step: Step, cx: &mut Context<Self>) {
+        let Some(next) = toward(self.explorer.read(cx), step) else {
             return;
         };
         self.explorer

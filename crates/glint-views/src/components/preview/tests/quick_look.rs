@@ -1,7 +1,31 @@
 //! Quick Look: opening it, its keys and its buttons, and the previewer it takes from the pane.
 
+use super::frame::at;
 use super::*;
 use crate::components::preview::quick_look::{self, QuickLook};
+use gpui_kit::accesskit::Live;
+use gpui_kit::{Bounds, size};
+
+impl Env {
+    /// Opens a folder of text files with these names, and Quick Look on the one named `on`.
+    fn look_in(&mut self, names: &[&'static str], on: &str) {
+        self.open_folder("texts", |dir| names.iter().map(|name| file(dir, name, 10, 1)).collect());
+        self.select(on);
+        self.look();
+    }
+
+    /// Waits for what Quick Look shows after a step, and says its name and place as the header does.
+    fn stands_at(&mut self) -> (String, String) {
+        self.settle();
+        let name = self.looked_at().expect("it is open");
+        let position = testing::by_id(&mut self.visual, "quick-look-position");
+        (name, position.label().unwrap_or_default().to_owned())
+    }
+
+    fn bounds(&mut self, id: &'static str) -> Bounds<Pixels> {
+        testing::bounds_of(&mut self.visual, id)
+    }
+}
 
 #[gpui_kit::test]
 fn space_opens_quick_look_on_the_focused_item_and_space_or_escape_closes_it(cx: &mut TestAppContext) {
@@ -359,4 +383,210 @@ fn the_headers_buttons_are_pressed_with_the_keyboard(cx: &mut TestAppContext) {
     env.press("enter");
     assert!(!maximized(&env), "Enter pressed it again");
     assert!(env.dialog_open());
+}
+
+#[gpui_kit::test]
+fn the_buttons_and_the_keys_go_through_the_list_and_the_header_says_where(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.look_in(&["a.txt", "b.txt", "c.txt", "d.txt"], "b.txt");
+    let place = |name: &str, position: &str| (name.to_owned(), position.to_owned());
+    assert_eq!(env.stands_at(), place("b.txt", "2 of 4"));
+    env.click("quick-look-next");
+    assert_eq!(env.stands_at(), place("c.txt", "3 of 4"));
+    env.click("quick-look-previous");
+    assert_eq!(env.stands_at(), place("b.txt", "2 of 4"));
+    for (key, name, position) in [
+        ("end", "d.txt", "4 of 4"),
+        ("right", "d.txt", "4 of 4"),
+        ("left", "c.txt", "3 of 4"),
+        ("home", "a.txt", "1 of 4"),
+        ("up", "a.txt", "1 of 4"),
+        ("down", "b.txt", "2 of 4"),
+    ] {
+        env.press(key);
+        assert_eq!(env.stands_at(), place(name, position), "{key}");
+    }
+    // Nothing is past the ends, and the buttons say so.
+    let off = |env: &mut Env| ["Previous item", "Next item"].map(|name| env.element(name).disabled() == Some(true));
+    assert_eq!(off(&mut env), [false, false]);
+    env.press("home");
+    env.settle();
+    assert_eq!(off(&mut env), [true, false]);
+    env.press("end");
+    env.settle();
+    assert_eq!(off(&mut env), [false, true]);
+}
+
+/// The place is the one in the list as it is now: what a filter leaves out isn't counted.
+#[gpui_kit::test]
+fn the_place_in_the_list_follows_the_list(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.look_in(&["a.txt", "ab.txt", "abc.txt", "z.txt"], "abc.txt");
+    let filter = |env: &mut Env, text: &str| {
+        env.explorer
+            .update(&mut env.visual, |e, cx| e.set_filter(text, None, cx));
+        env.settle();
+    };
+    assert_eq!(env.stands_at().1, "3 of 4");
+    filter(&mut env, "ab");
+    assert_eq!(env.stands_at(), ("abc.txt".to_owned(), "2 of 2".to_owned()));
+    // Alone in the list it has nowhere to go, so there is nothing to say and no button.
+    filter(&mut env, "abc");
+    assert!(!env.has_id("quick-look-position") && !env.has_id("quick-look-next"));
+    filter(&mut env, "");
+    assert_eq!(env.stands_at().1, "3 of 4");
+}
+
+/// The next item is the way the text runs: on the left in Arabic, for the keys as for the buttons.
+#[gpui_kit::test]
+fn left_and_right_are_mirrored_in_arabic(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    testing::set_rtl(true);
+    env.look_in(&["a.txt", "b.txt", "c.txt"], "b.txt");
+    let (previous, next) = (env.bounds("quick-look-previous"), env.bounds("quick-look-next"));
+    let name = env.bounds("quick-look-name");
+    assert!(
+        name.right() <= next.left() && next.right() <= previous.left(),
+        "{name:?}, {next:?}, {previous:?}"
+    );
+    env.press("left");
+    let left = env.stands_at().0;
+    env.press("right");
+    env.settle();
+    env.press("right");
+    let right = env.stands_at().0;
+    testing::set_rtl(false);
+    assert_eq!((left.as_str(), right.as_str()), ("c.txt", "a.txt"));
+}
+
+/// The buttons are the box's: one preview takes the place of another under them, and the keyboard stays on the button
+/// until there is nothing further on.
+#[gpui_kit::test]
+fn the_keyboard_stays_on_a_step_button_from_item_to_item(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.look_in(&["a.txt", "b.txt", "c.txt", "d.txt"], "b.txt");
+    let focused = |env: &mut Env, name: &str| env.element(name).focused() == Some(true);
+    // Tab goes as the header reads: first these two, then the preview's own.
+    env.press("tab");
+    assert!(focused(&mut env, "Previous item"));
+    env.press("tab");
+    assert!(focused(&mut env, "Next item"));
+    env.press("enter");
+    assert_eq!(env.stands_at().0, "c.txt");
+    assert!(focused(&mut env, "Next item"));
+    env.press("space");
+    assert_eq!(env.stands_at().0, "d.txt", "Space presses it, and closes nothing");
+    env.press("left");
+    assert_eq!(
+        env.stands_at().0,
+        "c.txt",
+        "the box has the keyboard again, and its keys work"
+    );
+}
+
+#[gpui_kit::test]
+fn enter_opens_the_item_and_a_deleted_one_stays_looked_at(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let zip = env.path("pack.zip");
+    env.disk.folder(&zip, vec![]);
+    let home = at(&env).0;
+    env.select("gone.txt");
+    env.look();
+    env.press("enter");
+    assert!(env.dialog_open(), "it can't be opened where it is");
+    env.press("escape");
+    env.select("pack.zip");
+    env.look();
+    assert_eq!(at(&env).0, home);
+    env.press("enter");
+    env.visual.run_until_parked();
+    assert_eq!(at(&env).0, zip);
+    assert!(!env.dialog_open(), "it would be over what opened");
+}
+
+/// The keyboard stays on the box, whose name isn't read again: the name of the item it went on to is said instead.
+#[gpui_kit::test]
+fn the_item_stepped_to_is_said(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let live = |env: &mut Env, id: &'static str| testing::by_id(&mut env.visual, id).live();
+    env.select("notes.txt");
+    assert_eq!(live(&mut env, "preview-name"), None, "in the pane the list says it");
+    env.look();
+    assert_eq!(live(&mut env, "quick-look-name"), None, "the box says it as it opens");
+    env.press("down");
+    env.settle();
+    assert_eq!(live(&mut env, "quick-look-name"), Some(Live::Polite));
+    assert_eq!(
+        live(&mut env, "quick-look-position"),
+        None,
+        "its place changes with every hit of a search"
+    );
+}
+
+/// In a window this narrow the views go under the name, and the size is the menu's: no button is pushed out.
+#[gpui_kit::test]
+fn the_header_fits_a_narrow_window(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select("readme.md");
+    env.look();
+    let (name, views) = (env.bounds("quick-look-name"), env.bounds("quick-look-views"));
+    assert!(views.top() < name.bottom(), "one line where there is room");
+    assert!(env.has_id("quick-look-maximize"));
+    env.visual.simulate_resize(size(px(400.), px(500.)));
+    env.visual.run_until_parked();
+    let (name, views) = (env.bounds("quick-look-name"), env.bounds("quick-look-views"));
+    assert!(views.top() >= name.bottom(), "and two where there is none");
+    assert!(!env.has_id("quick-look-maximize"));
+    let the_box = env.bounds("quick-look");
+    for id in ["previous", "next", "position", "open", "more", "close", "name", "views"] {
+        let part = testing::by_id(&mut env.visual, SharedString::from(format!("quick-look-{id}"))).bounds();
+        assert!(
+            part.left() >= the_box.left() && part.right() <= the_box.right() && part.size.width > px(20.),
+            "{id}: {part:?} in {the_box:?}"
+        );
+    }
+}
+
+/// A double-click on the header shows the item larger: the pane's in Quick Look, and Quick Look's over the window.
+#[gpui_kit::test]
+fn a_double_click_on_the_header_shows_it_larger(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let double_click = |env: &mut Env, id: &'static str| {
+        env.visual.update(|window, cx| window.double_click(id, cx));
+        env.visual.run_until_parked();
+    };
+    env.select("notes.txt");
+    double_click(&mut env, "preview-name");
+    assert_eq!(env.looked_at().as_deref(), Some("notes.txt"));
+    env.settle();
+    let ql = env.visual.update(|_, cx| quick_look::current(cx)).expect("open");
+    let maximized = |env: &Env| ql.read_with(&env.visual, QuickLook::is_maximized);
+    // Two quick presses of a button over the header are two steps, not a double-click on the header.
+    double_click(&mut env, "quick-look-next");
+    assert!(!maximized(&env));
+    env.settle();
+    double_click(&mut env, "quick-look-name");
+    assert!(maximized(&env));
+}
+
+#[gpui_kit::test]
+fn the_name_is_described_by_the_whole_path(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    for (name, path) in [
+        ("notes.txt", env.path("notes.txt")),
+        ("gone.txt", r"C:\Users\a\Documents\gone.txt".to_owned()),
+    ] {
+        env.select(name);
+        let heading = testing::by_id(&mut env.visual, "preview-name");
+        assert_eq!(heading.description(), Some(path.as_str()));
+    }
 }

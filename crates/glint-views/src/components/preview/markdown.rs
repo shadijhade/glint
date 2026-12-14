@@ -350,7 +350,7 @@ impl Previewer for MarkdownPreview {
     }
 
     fn select_all(&mut self, _: &mut Window, cx: &mut Context<Self>) {
-        self.state.update(cx, |state, cx| state.select_all(cx));
+        self.state.update(cx, TextViewState::select_all);
     }
 }
 

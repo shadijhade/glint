@@ -174,6 +174,8 @@ fn key_name(key: &str) -> String {
         "backspace" => "Backspace".to_string(),
         "delete" => "Delete".to_string(),
         "tab" => "Tab".to_string(),
+        "home" => "Home".to_string(),
+        "end" => "End".to_string(),
         "pageup" => "PageUp".to_string(),
         "pagedown" => "PageDown".to_string(),
         "menu" => "Menu".to_string(),
@@ -428,6 +430,8 @@ mod tests {
         assert_eq!(key_label("ctrl-,"), "Ctrl+,");
         assert_eq!(key_label("escape"), "Esc");
         assert_eq!(key_label("pagedown"), "PageDown");
+        assert_eq!(key_label("home"), "Home");
+        assert_eq!(key_label("end"), "End");
         assert_eq!(key_label("shift-delete"), "Shift+Delete");
         assert_eq!(key_label("f2"), "F2");
         assert_eq!(key_label("ctrl-shift-2"), "Ctrl+Shift+2");

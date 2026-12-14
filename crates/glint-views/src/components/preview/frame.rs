@@ -3,6 +3,9 @@
 //! The chosen view is shared by the pane and Quick Look and kept from file to file ([`chosen`]). A password that opens
 //! something makes the body be built again.
 //!
+//! The header's room changes with the place: the pane at the side is narrow, and Quick Look is in a narrow window. A
+//! double-click on it shows the item larger: the pane's in Quick Look, Quick Look's over the whole window.
+//!
 //! Compare works on the pair the explorer would compare (Ctrl+M: [`crate::components::command_bar::Facts`]'s
 //! `pair`): two files selected, or one against the other pane's. It is read when the selection moves.
 
@@ -10,6 +13,7 @@ mod menu;
 
 use super::choose::{Body, View, choose, effective_view, views};
 use super::details::{DetailsCard, Reading, has_details, rows};
+use super::look;
 use super::marks::MarksBlock;
 use super::more;
 use super::picture::release_retired;
@@ -27,8 +31,13 @@ use crate::explorer::{self, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::{actions, state, t, theme};
 use glint_model::entries::{FileEntry, is_recycled};
+use glint_model::format::format_count;
 use glint_model::paths::into_text;
+use gpui_kit::accesskit::Live;
 use gpui_kit::{ScrollHandle, Subscription, Task};
+
+/// The height of the header's first line, as [`space`] counts.
+pub(super) const HEADER: f32 = 10.;
 
 /// Where an item's preview is: the pane beside the files, or Quick Look over them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,12 +57,42 @@ impl Place {
     }
 }
 
-/// What the header asks of its owner (Quick Look).
+/// The item's place in the list Quick Look goes through.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Position {
+    /// Its row, counting from 0.
+    pub at: usize,
+    /// How many rows there are.
+    pub of: usize,
+}
+
+impl Position {
+    #[must_use]
+    pub fn is_first(self) -> bool {
+        self.at == 0
+    }
+
+    #[must_use]
+    pub fn is_last(self) -> bool {
+        self.at + 1 == self.of
+    }
+
+    /// "3 of 128".
+    fn text(self) -> SharedString {
+        t!(
+            "{n} of {total}",
+            n = format_count(self.at + 1),
+            total = format_count(self.of)
+        )
+    }
+}
+
+/// What the header asks of its owner.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EntryEvent {
-    /// The close button.
+    /// The close button, or something opened that Quick Look would be over.
     Close,
-    /// The maximize button, or a double-click on the header.
+    /// A double-click on the header, or the maximize button: larger, or back to its size.
     ToggleMaximize,
 }
 
@@ -131,6 +170,11 @@ pub struct EntryView {
     /// What the details read is in (or nothing was asked for): the rows are all there.
     media_done: bool,
     maximized: bool,
+    /// Where the item is in Quick Look's list, if it goes through one.
+    position: Option<Position>,
+    /// It takes the place of another item's preview in Quick Look. The keyboard stays on the box then, so a screen
+    /// reader is told the new name.
+    announced: bool,
     /// The two files Compare would open, when there are two.
     pair: Option<Pair>,
     scroll: ScrollHandle,
@@ -192,6 +236,8 @@ impl EntryView {
             media: None,
             media_done: media.is_none(),
             maximized: false,
+            position: None,
+            announced: false,
             pair,
             scroll: ScrollHandle::new(),
             marks,
@@ -282,6 +328,19 @@ impl EntryView {
     pub fn set_maximized(&mut self, maximized: bool, cx: &mut Context<Self>) {
         self.maximized = maximized;
         cx.notify();
+    }
+
+    /// Where the item is in Quick Look's list, which the header says.
+    pub fn set_position(&mut self, position: Option<Position>, cx: &mut Context<Self>) {
+        if self.position != position {
+            self.position = position;
+            cx.notify();
+        }
+    }
+
+    /// Has a screen reader say the item's name when it shows.
+    pub fn announce(&mut self) {
+        self.announced = true;
     }
 
     /// Quick Look opened over it: what plays in it stops.
@@ -388,8 +447,9 @@ impl EntryView {
         })
     }
 
-    /// The header's buttons: compare, restore, open, the item's menu, maximize and close, as far as each applies.
-    fn header_buttons(&self, prefix: &'static str, t: &theme::Tokens, cx: &mut Context<Self>) -> Div {
+    /// The header's buttons: compare, restore, open, the item's menu, maximize and close, as far as each applies. A
+    /// `narrow` header leaves maximize to the menu.
+    fn header_buttons(&self, prefix: &'static str, narrow: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> Div {
         let entry = &self.entry;
         let recycled = is_recycled(entry);
         // Compare reads the file itself: not a folder, nothing in an archive or a closed folder or the bin.
@@ -435,7 +495,7 @@ impl EntryView {
             header_action(prefix, "open", IconName::ExternalLink, t!("Open"), t!("Open (Enter)"))
                 .on_click(cx.listener(|this, _, _, cx| this.open(cx)))
         });
-        let maximize = (self.place == Place::QuickLook).then(|| {
+        let maximize = (self.place == Place::QuickLook && !narrow).then(|| {
             let label = if self.maximized {
                 t!("Restore size")
             } else {
@@ -469,16 +529,33 @@ impl EntryView {
             .children(close)
     }
 
-    /// The header: the name, the views and the buttons.
-    fn header(&self, prefix: &'static str, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    /// The header: the name, where it is in Quick Look's list, the views and the buttons.
+    fn header(
+        &self,
+        prefix: &'static str,
+        t: &theme::Tokens,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let show = self.views_switch(prefix, t, cx);
         let name = self.entry.name.clone();
-        let path = SharedString::from(into_text(self.entry.path.clone()));
+        let path = self.entry.original_path().unwrap_or_else(|| self.entry.path.clone());
+        let path = SharedString::from(into_text(path));
         // In the pane at the side there is rarely room for the name, the views and the buttons in one line (the
         // name was the one to give way, down to nothing): the views get a line of their own under the name.
-        // Quick Look is wide: one line.
-        let stacked = self.place != Place::QuickLook && show.is_some();
-        let (beside, below) = if stacked { (None, show) } else { (show, None) };
+        let narrow = self.place == Place::Pane || look::is_narrow(window, self.maximized, cx);
+        let (beside, below) = if narrow { (None, show) } else { (show, None) };
+        let position = self.position.map(|position| {
+            div()
+                .id(format!("{prefix}-position"))
+                .role(Role::Status)
+                .aria_label(position.text())
+                .test_support()
+                .flex_none()
+                .text_size(theme::size::XS)
+                .text_color(t.muted_foreground)
+                .child(position.text())
+        });
         col()
             .id(format!("{prefix}-header"))
             .flex_none()
@@ -491,15 +568,18 @@ impl EntryView {
             }))
             .child(
                 row_start()
-                    .h(space(10.))
+                    .h(space(HEADER))
                     .gap(space(2.))
-                    .ps(3.)
+                    // The box's own buttons to the items beside this one are over the start.
+                    .ps(if position.is_some() { look::STEPS + 1. } else { 3. })
                     .pe(1.5)
                     .child(
                         div()
                             .id(format!("{prefix}-name"))
                             .role(Role::Heading)
                             .aria_label(name.clone())
+                            .aria_description(path.clone())
+                            .when(self.announced, |name| name.aria_live(Live::Polite))
                             .test_support()
                             .min_w_0()
                             .truncate()
@@ -508,16 +588,23 @@ impl EntryView {
                             .tooltip(move |window, cx| tooltip(path.clone(), window, cx))
                             .child(isolate(name)),
                     )
+                    .children(position)
                     .child(div().flex_1())
                     .children(beside)
-                    .child(self.header_buttons(prefix, t, cx)),
+                    .child(self.header_buttons(prefix, narrow, t, cx)),
             )
             .children(below.map(|views| row_start().pe(3.).ps(1.).pb(space(2.)).child(views)))
     }
 }
 
 /// One of the header's icon buttons.
-fn header_action(prefix: &str, id: &str, glyph: IconName, label: SharedString, hint: SharedString) -> Button {
+pub(super) fn header_action(
+    prefix: &str,
+    id: &str,
+    glyph: IconName,
+    label: SharedString,
+    hint: SharedString,
+) -> Button {
     Button::new(format!("{prefix}-{id}"))
         .ghost()
         .icon(glyph)
@@ -531,7 +618,7 @@ impl Render for EntryView {
         release_retired(window);
         let t = theme::tokens(cx).clone();
         let prefix = self.place.prefix();
-        let header = self.header(prefix, &t, cx);
+        let header = self.header(prefix, &t, window, cx);
 
         col()
             .id(format!("{prefix}-entry"))

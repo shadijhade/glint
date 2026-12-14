@@ -5,12 +5,15 @@
 //! has when it opens. In a view or a text box inside it a key is what it is there: the arrows move in a tree or in the
 //! text, and a space is typed. Escape hands the keyboard back to the box, clearing the text box it leaves; from the box
 //! itself it closes it.
+//!
+//! Quick Look's goes through a list. Its owner says where in it the item is ([`Look::set_position`]), and hears which
+//! item is asked for next ([`LookEvent::Step`]).
 
-use super::frame::{EntryEvent, EntryView, Place};
+use super::frame::{EntryEvent, EntryView, HEADER, Place, Position, header_action};
 use super::handover::Handover;
 use super::toolbar::ZoomCommand;
 use crate::kit::prelude::*;
-use crate::{actions, t, theme};
+use crate::{actions, i18n, t, theme};
 use glint_model::entries::FileEntry;
 use gpui_kit::Action;
 use std::cell::Cell;
@@ -23,11 +26,25 @@ const MARGIN: f32 = 2.;
 /// The margin when it is maximized, in rem; nothing else limits it then.
 const MAXIMIZED_MARGIN: f32 = 0.625;
 
+/// The width under which the header has no room for everything in one line, in rem.
+const NARROW: f32 = 40.;
+/// The width of the buttons to the items beside this one, over the start of the header, as [`space`] counts.
+pub(super) const STEPS: f32 = 16.;
+
+/// Which item of the list a key or a button of the box's asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    Previous,
+    Next,
+    First,
+    Last,
+}
+
 /// What a [`Look`] tells its owner.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LookEvent {
-    /// An arrow key: the item this many places further in the list, if there is a list.
-    Step(isize),
+    /// Another item of the list is asked for, if there is a list.
+    Step(Step),
     /// It was closed, with a key or its button.
     Closed,
 }
@@ -38,7 +55,12 @@ impl EventEmitter<LookEvent> for Look {}
 pub struct Look {
     id: &'static str,
     preview: Entity<Handover>,
+    /// Where the item is in the list the box goes through, if it goes through one.
+    position: Option<Position>,
     focus: FocusHandle,
+    /// The keyboard's place on the buttons to the items before and after.
+    previous: FocusHandle,
+    next: FocusHandle,
     /// Read by the dialog's builder, which runs again whenever the window draws.
     maximized: Rc<Cell<bool>>,
     _subscriptions: [Subscription; 2],
@@ -67,7 +89,10 @@ impl Look {
         Look {
             id,
             preview,
+            position: None,
             focus: cx.focus_handle(),
+            previous: cx.focus_handle().tab_stop(true),
+            next: cx.focus_handle().tab_stop(true),
             maximized: Rc::default(),
             _subscriptions: [focus_lost, header],
         }
@@ -101,6 +126,25 @@ impl Look {
     /// Shows `entry` in place of the item before it, once its preview is ready.
     pub fn show(&mut self, entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) {
         self.preview.update(cx, |preview, cx| preview.show(entry, window, cx));
+    }
+
+    /// Says where the item it was given last is in the list its owner goes through.
+    pub fn set_position(&mut self, position: Option<Position>, window: &mut Window, cx: &mut Context<Self>) {
+        // The item's preview may be new, and not know its place yet.
+        self.preview
+            .update(cx, |preview, cx| preview.set_position(position, cx));
+        if self.position == position {
+            return;
+        }
+        self.position = position;
+        cx.notify();
+        // A button that has nowhere further to go hands the keyboard back, or the arrows would be dead there.
+        if let Some(position) = position
+            && ((position.is_first() && self.previous.is_focused(window))
+                || (position.is_last() && self.next.is_focused(window)))
+        {
+            window.focus(&self.focus, cx);
+        }
     }
 
     fn toggle_maximize(&mut self, cx: &mut Context<Self>) {
@@ -149,6 +193,12 @@ impl Look {
     }
 }
 
+/// Whether the box has too little room in `window` for a header of one line.
+pub(super) fn is_narrow(window: &Window, maximized: bool, cx: &App) -> bool {
+    let rem = f32::from(theme::rem_size(cx));
+    extent(window.viewport_size(), maximized, rem).0 < NARROW * rem
+}
+
 /// The dialog's width and height in a window of `viewport`, in pixels, with `rem` pixels to the rem.
 fn extent(viewport: Size<Pixels>, maximized: bool, rem: f32) -> (f32, f32) {
     let margin = if maximized { MAXIMIZED_MARGIN } else { MARGIN } * rem;
@@ -187,6 +237,17 @@ impl Look {
         }
     }
 
+    /// A key that asks for another item of the list.
+    fn steps<A: Action>(step: Step, cx: &Context<Self>) -> impl Fn(&A, &mut Window, &mut App) + 'static {
+        Self::own(move |_, _, cx| cx.emit(LookEvent::Step(step)), cx)
+    }
+
+    /// Enter: opens the item, as its button does.
+    fn open_item(&mut self, cx: &mut Context<Self>) {
+        let view = self.view(cx).clone();
+        view.update(cx, |view, cx| view.open(cx));
+    }
+
     fn page(&mut self, page: Page, cx: &mut Context<Self>) {
         let view = self.view(cx).clone();
         view.update(cx, |view, cx| view.page(page, cx));
@@ -216,10 +277,57 @@ impl Look {
     }
 }
 
+impl Look {
+    /// The buttons to the items beside this one, over the start of the header, which leaves them the room. They are the
+    /// box's own, so they stay under the pointer, with the keyboard on them, while one preview takes the place of
+    /// another.
+    fn step_buttons(&self, position: Position, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let button = |id, glyph, name, hint, step, focus: &FocusHandle| {
+            header_action(Place::QuickLook.prefix(), id, glyph, name, hint)
+                .track_focus(focus)
+                .on_click(cx.listener(move |_, _, _, cx| cx.emit(LookEvent::Step(step))))
+        };
+        let previous = button(
+            "previous",
+            back_icon(),
+            t!("Previous item"),
+            // For translators: the arrow key that points as the button does: Right in a right-to-left language.
+            t!("Previous item (Left)"),
+            Step::Previous,
+            &self.previous,
+        );
+        let next = button(
+            "next",
+            forward_icon(),
+            t!("Next item"),
+            // For translators: the arrow key that points as the button does: Left in a right-to-left language.
+            t!("Next item (Right)"),
+            Step::Next,
+            &self.next,
+        );
+        row_start()
+            .absolute()
+            .top_0()
+            .map(|row| if i18n::is_rtl() { row.right_0() } else { row.left_0() })
+            .h(space(HEADER))
+            .w(space(STEPS))
+            .ps(1.)
+            // A press on them is none on the header under them, which takes a double-click.
+            .occlude()
+            .child(previous.disabled(position.is_first()))
+            .child(next.disabled(position.is_last()))
+    }
+}
+
 impl Render for Look {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx);
         let name = self.view(cx).read(cx).entry().name.clone();
+        let (left, right) = if i18n::is_rtl() {
+            (Step::Next, Step::Previous)
+        } else {
+            (Step::Previous, Step::Next)
+        };
         div()
             .id(self.id)
             .role(Role::Dialog)
@@ -228,6 +336,7 @@ impl Render for Look {
             // It is a preview too: the key for a preview's menu works from the box as well as from inside the view.
             .key_context("QuickLook Preview")
             .track_focus(&self.focus)
+            .relative()
             .size_full()
             .overflow_hidden()
             .rounded(theme::size::RADIUS_XL)
@@ -238,14 +347,13 @@ impl Render for Look {
                 |_, window, cx| Self::close(window, cx),
                 cx,
             ))
-            .on_action(Self::own::<actions::QuickLookNext>(
-                |_, _, cx| cx.emit(LookEvent::Step(1)),
-                cx,
-            ))
-            .on_action(Self::own::<actions::QuickLookPrevious>(
-                |_, _, cx| cx.emit(LookEvent::Step(-1)),
-                cx,
-            ))
+            .on_action(Self::own::<actions::OpenItem>(|this, _, cx| this.open_item(cx), cx))
+            .on_action(Self::steps::<actions::QuickLookLeft>(left, cx))
+            .on_action(Self::steps::<actions::QuickLookRight>(right, cx))
+            .on_action(Self::steps::<actions::QuickLookPrevious>(Step::Previous, cx))
+            .on_action(Self::steps::<actions::QuickLookNext>(Step::Next, cx))
+            .on_action(Self::steps::<actions::QuickLookFirst>(Step::First, cx))
+            .on_action(Self::steps::<actions::QuickLookLast>(Step::Last, cx))
             .on_action(cx.listener(|this, _: &actions::ShowItemMenu, window, cx| {
                 let view = this.view(cx).clone();
                 view.update(cx, |view, cx| view.open_menu_by_key(window, cx));
@@ -259,7 +367,10 @@ impl Render for Look {
                 cx,
             ))
             .on_key_down(cx.listener(Self::on_key_down))
-            .child(self.preview.clone())
+            // Tab goes as the header reads: from the box to its own buttons, which are drawn over the preview, and then
+            // into the preview.
+            .child(div().size_full().tab_group().tab_index(1).child(self.preview.clone()))
+            .children(self.position.map(|position| self.step_buttons(position, cx)))
     }
 }
 

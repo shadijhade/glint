@@ -1447,6 +1447,13 @@ pub trait StatefulInteractiveElement: InteractiveElement {
         self
     }
 
+    /// Set whether a screen reader says this element's name when it comes up or
+    /// changes, while the keyboard is somewhere else.
+    fn aria_live(mut self, live: accesskit::Live) -> Self {
+        self.interactivity().aria.live = Some(live);
+        self
+    }
+
     /// Set whether this element is disabled: it is there, and can't be used now.
     fn aria_disabled(mut self, disabled: bool) -> Self {
         self.interactivity().aria.disabled = disabled;
@@ -2169,6 +2176,7 @@ pub(crate) struct AriaProperties {
     pub(crate) description: Option<SharedString>,
     pub(crate) keyshortcuts: Option<SharedString>,
     pub(crate) selected: Option<bool>,
+    pub(crate) live: Option<accesskit::Live>,
     pub(crate) disabled: bool,
     pub(crate) expanded: Option<bool>,
     pub(crate) toggled: Option<accesskit::Toggled>,
@@ -3675,6 +3683,9 @@ impl Interactivity {
         }
         if let Some(selected) = self.aria.selected {
             node.set_selected(selected);
+        }
+        if let Some(live) = self.aria.live {
+            node.set_live(live);
         }
         if self.aria.disabled {
             node.set_disabled();

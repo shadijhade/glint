@@ -4,7 +4,7 @@
 //! most [`HOLD`], so that going through a list never shows the empty frame of a preview still being read.
 
 use super::choose::Body;
-use super::frame::{EntryEvent, EntryView, Place};
+use super::frame::{EntryEvent, EntryView, Place, Position};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use glint_model::entries::FileEntry;
@@ -90,8 +90,18 @@ impl Handover {
     /// Whether `entry` is the item asked for last: it is on screen, or on its way there.
     #[must_use]
     pub(super) fn is_showing(&self, entry: &FileEntry, cx: &App) -> bool {
-        let last = self.incoming.as_ref().map_or(&self.shown, |next| &next.preview);
-        last.is_of(entry, cx)
+        self.last().is_of(entry, cx)
+    }
+
+    /// The preview of the item asked for last.
+    fn last(&self) -> &Preview {
+        self.incoming.as_ref().map_or(&self.shown, |next| &next.preview)
+    }
+
+    /// Where the item asked for last is in the list Quick Look goes through.
+    pub(super) fn set_position(&self, position: Option<Position>, cx: &mut App) {
+        let view = self.last().view.clone();
+        view.update(cx, |view, cx| view.set_position(position, cx));
     }
 
     /// Shows `entry` next, once its preview is ready.
@@ -107,8 +117,11 @@ impl Handover {
             return;
         }
         let preview = Preview::new(entry, self.place, window, cx);
-        if self.maximized {
-            preview.view.update(cx, |view, cx| view.set_maximized(true, cx));
+        if self.place == Place::QuickLook {
+            preview.view.update(cx, |view, cx| {
+                view.set_maximized(self.maximized, cx);
+                view.announce();
+            });
         }
         self.incoming = Some(Incoming {
             _ready: cx.observe(&preview.view, |this, view, cx| {

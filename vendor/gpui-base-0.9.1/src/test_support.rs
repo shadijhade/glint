@@ -35,6 +35,7 @@ pub struct ElementSnapshot {
     label: Option<SharedString>,
     description: Option<SharedString>,
     placeholder: Option<SharedString>,
+    live: Option<gpui::accesskit::Live>,
 }
 impl fmt::Debug for ElementSnapshot {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -65,6 +66,7 @@ impl fmt::Debug for ElementSnapshot {
             .field("label", &self.label)
             .field("description", &self.description)
             .field("placeholder", &self.placeholder)
+            .field("live", &self.live)
             .finish()
     }
 }
@@ -125,6 +127,10 @@ impl ElementSnapshot {
     /// The accessibility description, read after the label; it does not replace it.
     pub fn description(&self) -> Option<&str> {
         self.description.as_deref()
+    }
+    /// How a screen reader is told the element's name when it comes up or changes.
+    pub fn live(&self) -> Option<gpui::accesskit::Live> {
+        self.live
     }
     /// The accessibility placeholder: a prompt shown while the element has no value.
     pub fn placeholder(&self) -> Option<&str> {
@@ -223,6 +229,7 @@ impl Registration {
             label: semantics.label.clone(),
             description: semantics.description.clone(),
             placeholder: semantics.placeholder.clone(),
+            live: semantics.live,
         }
     }
 }
@@ -504,6 +511,7 @@ impl<E: Element<PrepaintState = Option<Hitbox>> + InteractiveElement> Element fo
             label: node.label().map(|label| label.to_owned().into()),
             description: node.description().map(|text| text.to_owned().into()),
             placeholder: node.placeholder().map(|text| text.to_owned().into()),
+            live: node.live(),
         };
         let registration =
             window.with_element_state(global_id, |state: Option<Rc<Registration>>, window| {

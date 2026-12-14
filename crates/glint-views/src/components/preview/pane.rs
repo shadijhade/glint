@@ -20,10 +20,11 @@ pub(super) use several::many_totals;
 use super::cards::items;
 #[cfg(any(test, feature = "test-support"))]
 use super::frame::EntryView;
-use super::frame::Place;
+use super::frame::{EntryEvent, Place};
 use super::handover::Handover;
 use super::marks::MarksBlock;
 use super::picture::release_retired;
+use super::quick_look;
 use super::states::centered;
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
 use crate::components::menus::OpenMenu;
@@ -284,7 +285,14 @@ impl PreviewPane {
         match (&shown, &self.preview) {
             (Shown::One(entry), Some(preview)) => preview.update(cx, |preview, cx| preview.show(entry, window, cx)),
             (Shown::One(entry), None) => {
-                self.preview = Some(cx.new(|cx| Handover::new(entry, Place::Pane, window, cx)));
+                let preview = cx.new(|cx| Handover::new(entry, Place::Pane, window, cx));
+                cx.subscribe_in(&preview, window, |_, _, event, window, cx| match event {
+                    // The pane has one size: larger is Quick Look.
+                    EntryEvent::ToggleMaximize => quick_look::open(window, cx),
+                    EntryEvent::Close => {}
+                })
+                .detach();
+                self.preview = Some(preview);
             }
             _ => self.preview = None,
         }

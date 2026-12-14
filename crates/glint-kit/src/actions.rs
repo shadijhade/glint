@@ -92,8 +92,13 @@ mod commands {
             CloseQuickLook,
             // Escape: out of a box or a view in it first, then closes it.
             QuickLookBack,
+            // Left and Right: the item on that side, which is the next one or the one before as the language runs.
+            QuickLookLeft,
+            QuickLookRight,
             QuickLookNext,
             QuickLookPrevious,
+            QuickLookFirst,
+            QuickLookLast,
             QuickLookScrollUp,
             QuickLookScrollDown,
             // Compare two files
@@ -401,15 +406,13 @@ pub static BINDINGS: &[Binding] = &[
         "Leave a box or a view in it, then close it"
     ),
     bind!("space", "QuickLook", CloseQuickLook, "Close it"),
-    bind!(
-        "left",
-        "QuickLook",
-        QuickLookPrevious,
-        "The previous item in the folder"
-    ),
-    bind!("up", "QuickLook", QuickLookPrevious, "The previous item in the folder"),
-    bind!("right", "QuickLook", QuickLookNext, "The next item in the folder"),
-    bind!("down", "QuickLook", QuickLookNext, "The next item in the folder"),
+    bind!("enter", "QuickLook", OpenItem, "Open it"),
+    bind!("left", "QuickLook", QuickLookLeft, "The item before or after it"),
+    bind!("right", "QuickLook", QuickLookRight, "The item before or after it"),
+    bind!("up", "QuickLook", QuickLookPrevious, "The item before or after it"),
+    bind!("down", "QuickLook", QuickLookNext, "The item before or after it"),
+    bind!("home", "QuickLook", QuickLookFirst, "The first or the last item"),
+    bind!("end", "QuickLook", QuickLookLast, "The first or the last item"),
     bind!("pageup", "QuickLook", QuickLookScrollUp, "Scroll it up"),
     bind!("pagedown", "QuickLook", QuickLookScrollDown, "Scroll it down"),
     // A preview, in the pane or in Quick Look

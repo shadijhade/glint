@@ -594,6 +594,10 @@ fn space_stages_the_row_and_opens_quick_look_over_time_machine_and_escape_comes_
     );
     assert!(visual.update(|window, _| window.try_find_by_label("Quick Look: lost.txt").is_some()));
     assert!(
+        visual.update(|window, _| window.try_find_by_label("Next item").is_none()),
+        "one version of one file: there is no list to go through"
+    );
+    assert!(
         visual.update(|_, cx| shows(cx, tab)),
         "Time Machine is still there under it"
     );
