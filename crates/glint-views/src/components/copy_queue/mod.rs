@@ -778,6 +778,7 @@ fn frame() -> Div {
 
 impl Render for CopyQueue {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let _span = crate::perf::span("copy queue");
         if self.jobs.is_empty() {
             return div().into_any_element();
         }

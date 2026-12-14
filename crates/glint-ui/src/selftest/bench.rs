@@ -1,15 +1,20 @@
 //! `GLINT_SELFTEST=bench:<folder>`: a measured run of the real window over a big folder, for `npm run bench -- --ui`
 //! (scripts/bench.mjs). Each thing done is a step of what `GLINT_FRAME_STATS` keeps (`perf::step`): the folder opened
-//! and left, scrolled, pointed at, walked through and selected with the keys, filtered, shown as a grid, zoomed and
-//! searched inside its files. Then Glint quits, with 1 as its exit code when the run couldn't be finished.
+//! and left, scrolled, pointed at, walked through and selected with the keys, filtered, shown as a grid, zoomed, and
+//! searched by name and inside its files, and a copy shown in its panel. Then Glint quits, with 1 as its exit code when
+//! the run couldn't be finished.
 //!
-//! The pointer, the wheel and the keys are made up and given to Glint's own window: the real ones are left alone. The run
-//! only looks: it clicks nothing and presses no key that could change a file.
+//! The pointer, the wheel and the keys are made up and given to Glint's own window: the real ones are left alone. The
+//! copy is made up too, and copies nothing. The run only looks: it clicks nothing and presses no key that could change
+//! a file.
 
-use crate::explorer::{self, NavOptions, ViewMode, Wider};
+use crate::explorer::{self, ExplorerEvent, NavOptions, ViewMode, Wider};
 use crate::kit::prelude::*;
 use crate::{core_bridge, perf, startup};
+use glint_core::queue::{JobState, JobView};
 use glint_model::location::Location;
+use std::cell::Cell;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 /// How often the pointer moves and the wheel turns: at each tick of Windows' timers, 64 a second.
@@ -75,7 +80,9 @@ async fn run(folder: &Location, cx: &mut AsyncApp) -> Result<(), Stopped> {
 
     as_grid(cx).await;
     perf::note_memory("grid");
+    check(search_names(folder, cx).await, "the search by name didn't end")?;
     check(search(cx).await, "the search didn't end")?;
+    copying(cx).await;
     // A key that went elsewhere may have left it.
     let stayed = tab(cx, |tab| tab.location == *folder);
     check(stayed, "the window is no longer in the folder")?;
@@ -213,6 +220,75 @@ async fn show_as(view: ViewMode, cx: &mut AsyncApp) {
     rest(cx).await;
 }
 
+/// Lists every file below the folder, as the flat view does: whether that ended.
+async fn search_names(folder: &Location, cx: &mut AsyncApp) -> bool {
+    perf::step("search names");
+    let done = find("", &Wider::flat_in(folder.clone()).without_limit(), cx).await;
+    perf::note_memory("search names");
+    cx.update(|cx| explorer::explorer(cx).update(cx, explorer::Explorer::clear_find));
+    rest(cx).await;
+    done
+}
+
+/// Searches, and keeps how long it was until the list had every row in its place: whether the search ended.
+async fn find(query: &str, wider: &Wider, cx: &mut AsyncApp) -> bool {
+    let from = Instant::now();
+    let last = Rc::new(Cell::new(from));
+    let rows = last.clone();
+    let _heard = cx.update(|cx| {
+        cx.subscribe(&explorer::explorer(cx), move |_, event, _| {
+            if matches!(event, ExplorerEvent::RowsChanged(_)) {
+                rows.set(Instant::now());
+            }
+        })
+    });
+    cx.update(|cx| explorer::explorer(cx).update(cx, |e, cx| e.run_find(query, wider, cx).detach()));
+    let done = until(SEARCH, cx, |tab| {
+        tab.find
+            .as_ref()
+            .is_some_and(|find| !find.running && !find.inside.running)
+    })
+    .await;
+    rest(cx).await;
+    perf::note("all in place", last.get().duration_since(from).as_secs_f64() * 1000.0);
+    done
+}
+
+/// Shows a copy in its panel while it goes on, told of it as core tells: 10,000 files out of 2,000 folders, as a search
+/// finds them. The copy is made up.
+async fn copying(cx: &mut AsyncApp) {
+    const FILES: u64 = 10_000;
+    const FOLDERS: u64 = 2_000;
+    const TOLD: u64 = 40;
+    perf::step("copying");
+    let tell = |jobs: Vec<JobView>, cx: &mut AsyncApp| {
+        cx.update(|cx| {
+            let core = cx.global::<core_bridge::Core>();
+            core.app.emit(core_bridge::CoreEvent::CopyQueue(jobs));
+        });
+    };
+    let mut job = JobView {
+        sources: (0..FILES)
+            .map(|i| format!("D:\\Photos\\album {}\\{i}.jpg", i % FOLDERS))
+            .collect(),
+        dest: "E:\\Backup".into(),
+        state: JobState::Copying,
+        files: FILES,
+        bytes: FILES * 4096,
+        ..JobView::default()
+    };
+    cx.update(|cx| explorer::explorer(cx).update(cx, |_, cx| cx.emit(ExplorerEvent::QueueOpened)));
+    for _ in 0..TOLD {
+        job.files_done += FILES / TOLD;
+        job.bytes_done = job.files_done * 4096;
+        tell(vec![job.clone()], cx);
+        // How often core tells.
+        pause(Duration::from_millis(150), cx).await;
+    }
+    tell(Vec::new(), cx);
+    rest(cx).await;
+}
+
 /// Looks inside every file for the word the generated ones hold (`Glint.exe bench --fill`), all that is found kept:
 /// whether the search ended.
 async fn search(cx: &mut AsyncApp) -> bool {
@@ -221,14 +297,7 @@ async fn search(cx: &mut AsyncApp) -> bool {
         unlimited: true,
         ..Wider::default()
     };
-    cx.update(|cx| explorer::explorer(cx).update(cx, |e, cx| e.run_find("needle", &wider, cx).detach()));
-    let done = until(SEARCH, cx, |tab| {
-        tab.find
-            .as_ref()
-            .is_some_and(|find| !find.running && !find.inside.running)
-    })
-    .await;
-    rest(cx).await;
+    let done = find("needle", &wider, cx).await;
     perf::note_memory("search");
     perf::step("search left");
     cx.update(|cx| explorer::explorer(cx).update(cx, explorer::Explorer::clear_find));

@@ -10,8 +10,9 @@
 // `--start` launches it ten times and reports the time from launch to the first folder painted, and every mark
 // on the way (GLINT_BENCH_START).
 // `--ui` opens its window on a folder of 100,000 files and scrolls it, points at it, walks through it, filters
-// it, shows it as pictures and searches it, with a pointer and keys that are made up, for a minute or so
-// (glint-ui's selftest/bench.rs). It reports what every frame and folder cost (GLINT_FRAME_STATS), and memory.
+// it, shows it as pictures, searches it and shows a copy in its panel, with a pointer, keys and a copy that are
+// made up, for a minute or so (glint-ui's selftest/bench.rs). It reports what every frame and folder cost
+// (GLINT_FRAME_STATS), and memory.
 //
 // `--start=<folder>` and `--ui=<folder>` open that folder instead of files made for the run and removed after it.
 // Nothing in it is changed. `Glint.exe bench --fill <folder> --make 100000` makes one to keep.

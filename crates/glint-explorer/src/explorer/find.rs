@@ -610,7 +610,10 @@ impl Explorer {
                 batch.push(more);
             }
             let ended = this
-                .update(cx, |this, cx| this.found(tab, id, started, batch, &mut progress, cx))
+                .update(cx, |this, cx| {
+                    let _span = crate::perf::span("find applied");
+                    this.found(tab, id, started, batch, &mut progress, cx)
+                })
                 .unwrap_or(true);
             if ended {
                 return;

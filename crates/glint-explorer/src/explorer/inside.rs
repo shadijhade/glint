@@ -506,6 +506,7 @@ impl Explorer {
 
     /// Adds what a batch found to its run, if the run is still the tab's.
     fn inside_apply(&mut self, heard: Heard, batch: BatchFiles, cx: &mut Context<Self>) {
+        let _span = crate::perf::span("inside applied");
         let Some(job) = self.searching.inside.as_mut().filter(|job| job.id == heard.id) else {
             return;
         };
