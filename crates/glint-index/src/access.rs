@@ -83,9 +83,22 @@ fn local_folder(path: &Path) -> Result<(), Failure> {
     if win::drive_type(&root) == win::DRIVE_REMOTE {
         return Err(Failure::NotAFolder);
     }
-    let attrs = win::file_attributes(path)?;
-    if attrs & FILE_ATTRIBUTE_DIRECTORY.0 == 0 || attrs & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 {
+    let plain_folder = |part: &Path| -> Result<bool, Failure> {
+        let attrs = win::file_attributes(part)?;
+        Ok(attrs & FILE_ATTRIBUTE_DIRECTORY.0 != 0 && attrs & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0)
+    };
+    if !plain_folder(path)? {
         return Err(Failure::NotAFolder);
+    }
+    // A junction above the folder sends the helper to whatever it points at, which isn't what the
+    // administrator approving the prompt was asked about, so every part on the way down is checked.
+    for part in path.ancestors().skip(1) {
+        if part.as_os_str().len() <= root.len() {
+            break;
+        }
+        if !plain_folder(part)? {
+            return Err(Failure::NotAFolder);
+        }
     }
     Ok(())
 }
@@ -300,6 +313,27 @@ mod tests {
             "{refused:?}"
         );
         mine.unwrap();
+    }
+
+    #[test]
+    fn a_junction_on_the_way_to_the_folder_is_not_opened() {
+        // The folder itself is a plain one, but reaching it through a junction would have the
+        // helper change who may open what the junction points at instead.
+        let dir = std::env::temp_dir().join(format!("glint-access-junction-{}", std::process::id()));
+        crate::remove_test_files(&dir);
+        std::fs::create_dir_all(dir.join("real").join("deep")).unwrap();
+        let link = dir.join("link");
+        let made = Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(&link)
+            .arg(dir.join("real"))
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "the junction couldn't be made: {made:?}");
+        let me = win::current_user_sid().unwrap();
+        let through = grant(&link.join("deep"), &me);
+        crate::remove_test_files(&dir);
+        assert!(matches!(through, Err(Failure::NotAFolder)), "{through:?}");
     }
 
     #[test]
