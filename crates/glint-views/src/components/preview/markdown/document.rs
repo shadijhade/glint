@@ -227,6 +227,17 @@ impl Opened {
         }
     }
 
+    /// Readies it to take the place of `before`, the same document before it was written again: it is scrolled to where
+    /// that is, and has its pictures until they have been read again.
+    pub(super) fn follow(&self, before: &Self, cx: &mut App) {
+        let shown = before.state.read(cx);
+        let (text, top) = (shown.rendered_text(), shown.list_state().logical_scroll_top());
+        self.state
+            .update(cx, |state, cx| state.scroll_to_same_place(&text, top, cx));
+        let pictures = before.pictures.update(cx, |pictures, _| pictures.hand_over());
+        self.pictures.update(cx, |own, _| own.show_before(pictures));
+    }
+
     /// Readies it to be kept out of sight, as it is and where it is. Its pictures, the most of it, are read again when
     /// it is back.
     pub(super) fn rest(&mut self, cx: &mut App) {

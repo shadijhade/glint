@@ -137,6 +137,8 @@ pub(super) struct Pictures {
     /// Its own, so that Quick Look doesn't wait for a document of large pictures.
     permits: Permits,
     found: HashMap<SharedUri, Found>,
+    /// Those of the document before it was written again, each shown until it has been read again too.
+    before: HashMap<SharedUri, Picture>,
 }
 
 /// What became of a picture.
@@ -155,12 +157,30 @@ impl Pictures {
             sources: sources(cx),
             permits: Permits::default(),
             found: HashMap::new(),
+            before: HashMap::new(),
         }
     }
 
     /// Lets go of them. They are read again when they are next asked for.
     pub(super) fn let_go(&mut self) {
         self.found.clear();
+        self.before.clear();
+    }
+
+    /// Gives away those it shows, for [`show_before`](Self::show_before).
+    pub(super) fn hand_over(&mut self) -> HashMap<SharedUri, Picture> {
+        let mut shown = std::mem::take(&mut self.before);
+        let found = std::mem::take(&mut self.found).into_iter();
+        shown.extend(found.filter_map(|(address, found)| match found {
+            Found::Here(picture) => Some((address, picture)),
+            Found::Reading(_) | Found::Missing => None,
+        }));
+        shown
+    }
+
+    /// Shows the pictures of the document as it was before it was written, until its own have been read.
+    pub(super) fn show_before(&mut self, before: HashMap<SharedUri, Picture>) {
+        self.before = before;
     }
 
     /// What the document's view draws for `address`.
@@ -186,7 +206,7 @@ impl Pictures {
             self.found.insert(address.clone(), found);
         }
         match self.found.get(address)? {
-            Found::Reading(_) => None,
+            Found::Reading(_) => self.before.get(address)?.get().cloned().map(Ok),
             Found::Here(picture) => picture.get().cloned().map(Ok),
             Found::Missing => Some(Err(ImageCacheError::Asset("the document doesn't show it".into()))),
         }
@@ -212,6 +232,7 @@ impl Pictures {
                 .await
                 .map_or(Found::Missing, |image| Found::Here(Picture::new(image)));
             this.update(cx, |this, cx| {
+                this.before.remove(&address);
                 this.found.insert(address, found);
                 cx.notify();
             })
@@ -598,6 +619,46 @@ mod tests {
         testing::click(&mut page.visual, "markdown-back");
         page.settle();
         assert_eq!(page.shown("one.bmp"), Some((40, 30)));
+    }
+
+    /// What a person sees: no empty place between the pictures before and after the document was written.
+    #[gpui_kit::test]
+    fn the_pictures_of_a_document_written_since_stay_until_they_were_read_again(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        testing::set_rtl(false);
+        let mut page = Page::open(cx, "![One](one.bmp)\n", |dir| {
+            fs::write(dir.join("one.bmp"), bmp(40, 30, [0, 0, 255])).expect("the picture is written");
+        });
+        fs::write(page.dir.join("one.bmp"), bmp(20, 10, [0, 0, 255])).expect("the picture is written");
+        let path = into_text(page.dir.join("page.md"));
+        let text = Ok(read_of("Anew ![One](one.bmp)\n"));
+        page.fake.texts.borrow_mut().insert(path.clone(), text);
+        let view = page.view.upgrade().expect("the document is on screen");
+        view.update_in(&mut page.visual, |view, window, cx| {
+            view.read_anew(&entry_of(&path), window, cx);
+        });
+        while !view
+            .read_with(&page.visual, MarkdownPreview::rendered_text)
+            .contains("Anew")
+        {
+            assert!(page.visual.executor().tick(), "there is work left until it is there");
+        }
+        let pictures = view.read_with(&page.visual, |view, _| view.shown.pictures().clone());
+        pictures.update(&mut page.visual, |pictures, cx| {
+            let mut shown = || {
+                let image = pictures.picture(&SharedUri::from("one.bmp"), 1000., cx)?.ok()?;
+                Some((image.size(0).width.0, image.size(0).height.0))
+            };
+            assert_eq!(shown(), Some((40, 30)), "the one from before");
+            assert!(matches!(pictures.found.values().next(), Some(Found::Reading(_))));
+            // Written once more before it has been read, the document still has it.
+            let before = pictures.hand_over();
+            assert_eq!(before.len(), 1);
+            pictures.show_before(before);
+        });
+        page.settle();
+        assert_eq!(page.shown("one.bmp"), Some((20, 10)));
+        page.pictures(|pictures| assert_eq!(pictures.before.len(), 0));
     }
 
     /// A document whose links are counted, with a stand-in for each of its pictures, whose links `preview` follows.

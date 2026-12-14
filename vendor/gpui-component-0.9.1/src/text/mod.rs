@@ -11,8 +11,8 @@ pub use frontmatter::FrontmatterPlugin;
 pub use gpui_base::text::{
     InlineElement, InlineRenderContext, MarkdownBlockParserFn, MarkdownBlockRenderFn,
     MarkdownExtensions, MarkdownNode, MarkdownParseContext, MarkdownPlugin, MissingImage,
-    RangeHighlight, RangeHighlightError, RenderedText, SelectionFormat, TableData, TaskToggleEvent, TextViewMotion,
-    TextViewState, markdown_ast,
+    RangeHighlight, RangeHighlightError, RenderedText, SelectionFormat, TableData, TaskToggleEvent,
+    TextViewMotion, TextViewState, markdown_ast,
 };
 pub use style::TextViewStyle;
 

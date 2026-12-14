@@ -1,9 +1,10 @@
 //! Markdown rendered with the kit's `TextView`, which parses CommonMark and GitHub's extensions itself (no HTML is
 //! made, so nothing can run).
 //!
-//! [`document`] has a document and the view that draws it, and [`trail`] the ones that links led on from. What is in
-//! one: the [`properties`] before its text, its [`alerts`], its headings ([`outline`]), where its [`links`] lead, its
-//! [`pictures`], and the buttons that [`copy`] its code and its tables.
+//! `document.rs` has a document and the view that draws it, and `trail.rs` the ones that take each other's place. What
+//! is in one: the properties before its text (`properties.rs`), its alerts (`alerts.rs`), its headings (`outline.rs`),
+//! where its links lead (`links.rs`), its pictures (`pictures.rs`), and the buttons that copy its code and its tables
+//! (`copy.rs`).
 
 mod alerts;
 mod copy;
@@ -19,6 +20,7 @@ pub use document::Document;
 use super::find::{FindCommand, FindStatus, Searched, TextSearch};
 use super::more;
 use super::previewer::{Copyable, Previewer};
+use super::probe::NoText;
 use super::states::only_the_start;
 use super::toolbar::{corner_tools, in_corner};
 use crate::components::menus::{OpenMenu, Opens};
@@ -44,6 +46,8 @@ pub struct MarkdownPreview {
     /// Waits until the first document has been parsed.
     _parsing: Task<()>,
 }
+
+impl EventEmitter<NoText> for MarkdownPreview {}
 
 impl MarkdownPreview {
     /// The document of `entry`'s file, whose start has been read.
@@ -178,6 +182,11 @@ impl Previewer for MarkdownPreview {
     fn find_status(&self, _: &App) -> Option<FindStatus> {
         let search = self.search.as_ref()?;
         Some(search.matches.status(self.shown.more))
+    }
+
+    fn renew(&mut self, entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.read_anew(entry, window, cx);
+        true
     }
 }
 

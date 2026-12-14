@@ -12,7 +12,12 @@
 //! application's theme rather than a syntect theme.
 
 use std::{
-    cell::RefCell, collections::HashMap, ops::Range, rc::Rc, sync::LazyLock, time::Duration,
+    cell::RefCell,
+    collections::HashMap,
+    ops::Range,
+    rc::Rc,
+    sync::{Arc, LazyLock},
+    time::Duration,
 };
 
 use gpui::{HighlightStyle, SharedString, Task};
@@ -32,7 +37,10 @@ static SYNTAXES: LazyLock<SyntaxSet> = LazyLock::new(two_face::syntax::extra_new
 
 /// Documents up to this size are reparsed on the keystroke; larger ones keep
 /// their shifted highlights until a background parse catches up.
-const SYNC_PARSE_MAX_BYTES: usize = 64 * 1024;
+///
+/// Glint: 4 KB, as for a first text below (upstream: 64 KB, about 100 ms of
+/// Rust). Its code views change when the file they show does, not by typing.
+const SYNC_PARSE_MAX_BYTES: usize = 4 * 1024;
 const PARSE_DEBOUNCE: Duration = Duration::from_millis(150);
 
 /// Glint: a highlighter's first text (a file just opened) is parsed at once only
@@ -113,8 +121,19 @@ fn find_syntax(language: &str) -> Option<&'static SyntaxReference> {
         .filter(|syntax| syntax.name != "Plain Text")
 }
 
+/// Glint: the name of the grammar that colors `language`, if one of those carried does.
+pub fn grammar_name(language: &str) -> Option<&'static str> {
+    find_syntax(language).map(|syntax| syntax.name.as_str())
+}
+
 /// Runs syntect over `text` and keeps the spans that map to a highlight name.
 fn parse(syntax: &SyntaxReference, text: &str) -> Highlights {
+    parse_while(syntax, text, || true)
+}
+
+/// Glint: [`parse`], given up at the next line once `wanted` says that nobody waits for it any more. A few megabytes
+/// take seconds.
+fn parse_while(syntax: &SyntaxReference, text: &str, wanted: impl Fn() -> bool) -> Highlights {
     let syntaxes = &*SYNTAXES;
     let mut parser = ParseState::new(syntax);
     let mut scopes = ScopeStack::new();
@@ -145,6 +164,9 @@ fn parse(syntax: &SyntaxReference, text: &str) -> Highlights {
     };
 
     for line in LinesWithEndings::from(text) {
+        if !wanted() {
+            break;
+        }
         // A line syntect cannot parse keeps the scopes it started with; the
         // next line starts over from them rather than losing the document.
         if let Ok(operations) = parser.parse_line(line, syntaxes) {
@@ -384,7 +406,7 @@ impl SyntectInputHighlighter {
 
     /// Parses `text` on a background thread after `debounce`, then shows it.
     /// Replacing the task drops the previous one, which cancels a parse still
-    /// waiting out its debounce.
+    /// waiting out its debounce, and (Glint) ends one under way.
     fn parse_in_background(
         &mut self,
         text: Rope,
@@ -400,6 +422,9 @@ impl SyntectInputHighlighter {
             if !debounce.is_zero() {
                 cx.background_executor().timer(debounce).await;
             }
+            // Goes with this task, which the background thread sees.
+            let waiting = Arc::new(());
+            let awaited = Arc::downgrade(&waiting);
             let (parsed, folded) = cx
                 .background_executor()
                 .spawn(async move {
@@ -409,9 +434,11 @@ impl SyntectInputHighlighter {
                     } else {
                         Vec::new()
                     };
-                    (parse(syntax, &text), folded)
+                    let parsed = parse_while(syntax, &text, || awaited.strong_count() > 0);
+                    (parsed, folded)
                 })
                 .await;
+            drop(waiting);
             *highlights.borrow_mut() = parsed;
             *folds.borrow_mut() = folded.clone();
             let _ = entity.update(cx, |state, cx| {

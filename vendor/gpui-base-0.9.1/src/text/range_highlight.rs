@@ -87,6 +87,11 @@ impl RenderedText {
         }
     }
 
+    /// The document it is the text of.
+    pub(super) fn document(&self) -> &ParsedDocument {
+        &self.document
+    }
+
     /// The rendered text.
     pub fn as_str(&self) -> &str {
         &self.index().text

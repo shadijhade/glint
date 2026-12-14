@@ -79,6 +79,55 @@ fn spins(view: &Entity<TextProbe>, visual: &VisualTestContext) -> bool {
     view.read_with(visual, |v, cx| v.waiting.read(cx).is_late())
 }
 
+/// Tells the probe that its file was written since. Returns whether it can show it in place.
+fn written(view: &Entity<TextProbe>, visual: &mut VisualTestContext) -> bool {
+    let mut entry = view.read_with(visual, |v, _| v.entry.clone());
+    entry.modified += 1000;
+    let renews = view.update_in(visual, |v, window, cx| v.renew(&entry, window, cx));
+    visual.run_until_parked();
+    renews
+}
+
+/// Opens a file that holds text and writes it anew, after which a read of it gives `answer`: it is shown as that,
+/// which `is_shown` tells, once it is known.
+fn becomes(cx: &mut TestAppContext, kind: As, answer: fn() -> Result<TextRead, Unread>, is_shown: fn(&Probed) -> bool) {
+    let (view, mut visual) = opened(cx, "C:\\docs\\a.md", kind, Ok(read_of("one two\n")));
+    view.update_in(&mut visual, |v, window, cx| {
+        v.find_with(FindCommand::Look("two".into()), window, cx);
+    });
+    visual.update(|_, cx| fake::texts(cx, answer));
+    let release = visual.update(|_, cx| fake::hold_texts(cx));
+    assert!(written(&view, &mut visual));
+    assert!(
+        view.read_with(&visual, |v, _| matches!(v.state, Probed::Text(_))),
+        "the text stays until something else is known"
+    );
+    release.close();
+    testing::settle(&mut visual, "the file is read", |cx| {
+        view.read_with(cx, |v, _| is_shown(&v.state))
+    });
+    // The words looked for are kept for what comes next.
+    assert_eq!(view.read_with(&visual, |v, _| v.words.clone()), "two");
+    assert!(!written(&view, &mut visual), "and what isn't text is made anew");
+}
+
+#[gpui_kit::test]
+fn a_text_written_since_that_is_none_any_more_is_shown_as_what_it_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let bytes = || {
+        Ok(TextRead {
+            binary: true,
+            ..read_of("")
+        })
+    };
+    for kind in [As::Text, As::Markdown] {
+        becomes(cx, kind, bytes, |state| matches!(state, Probed::Binary(_)));
+        becomes(cx, kind, || Ok(read_of(" \n")), |state| matches!(state, Probed::Empty));
+        becomes(cx, kind, || Err(denied()), |state| matches!(state, Probed::Failed(_)));
+    }
+}
+
 #[gpui_kit::test]
 fn the_name_and_the_kind_are_up_at_once_and_a_spinner_after_a_moment(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -208,10 +257,7 @@ fn blanks_at_the_start_of_a_long_file_are_not_an_empty_file(cx: &mut TestAppCont
     read.truncated = true;
     let (_view, mut visual) = opened(cx, "C:\\logs\\a.log", As::Text, Ok(read));
     assert!(!has(&mut visual, "This file is empty."));
-    assert!(has(
-        &mut visual,
-        "Preview shows the beginning of the file. Open it to see the rest."
-    ));
+    assert!(has(&mut visual, "Show more"));
 }
 
 #[gpui_kit::test]

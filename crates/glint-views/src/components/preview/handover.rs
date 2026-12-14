@@ -45,12 +45,22 @@ impl Preview {
         }
     }
 
-    /// Whether it is of `entry`, as the file is now: written since, or come within reach (a cloud file downloaded, a
-    /// closed folder opened), it isn't.
-    fn is_of(&self, entry: &FileEntry, cx: &App) -> bool {
+    /// Whether it is of the file that `entry` is: one that came within reach since (a cloud file downloaded, a closed
+    /// folder opened) is another.
+    fn is_of_file(&self, entry: &FileEntry, cx: &App) -> bool {
         let reach = |entry: &FileEntry| (is_online_only(entry), is_closed(entry), is_locked(entry));
         let shown = self.view.read(cx).entry();
-        shown.path == entry.path && shown.modified == entry.modified && reach(shown) == reach(entry)
+        shown.path == entry.path && reach(shown) == reach(entry)
+    }
+
+    /// Whether it is of `entry`, as the file is now: written since, it isn't.
+    fn is_of(&self, entry: &FileEntry, cx: &App) -> bool {
+        self.is_of_file(entry, cx) && self.view.read(cx).entry().modified == entry.modified
+    }
+
+    /// Shows `entry`, which is its file written since, in the place it is scrolled to. Returns whether it can.
+    fn renew(&self, entry: &FileEntry, window: &mut Window, cx: &mut App) -> bool {
+        self.is_of_file(entry, cx) && self.view.update(cx, |view, cx| view.renew(entry, window, cx))
     }
 }
 
@@ -114,7 +124,7 @@ impl Handover {
         // Whatever was on its way isn't wanted any more.
         let holding = self.incoming.take().is_some();
         cx.notify();
-        if self.shown.is_of(entry, cx) {
+        if self.shown.is_of(entry, cx) || self.shown.renew(entry, window, cx) {
             self.hold.hold(None);
             return;
         }

@@ -96,6 +96,17 @@ pub trait Previewer: Render {
         None
     }
 
+    /// Has the number of a line typed in it, to go there. Returns whether it is a text with lines to go to.
+    fn go_to_line(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> bool {
+        false
+    }
+
+    /// The file was written since, and is now as `entry` has it: shows that in place, where it is scrolled to. Returns
+    /// false for one that has to be made anew for it.
+    fn renew(&mut self, _entry: &FileEntry, _window: &mut Window, _cx: &mut Context<Self>) -> bool {
+        false
+    }
+
     /// Quick Look opened over it: stops what plays.
     fn suspend(&mut self, _cx: &mut Context<Self>) {}
 }
@@ -113,6 +124,8 @@ trait Erased {
     fn searched(&self, cx: &App) -> Option<Searched>;
     fn find_with(&self, command: FindCommand, window: &mut Window, cx: &mut App);
     fn find_status(&self, cx: &App) -> Option<FindStatus>;
+    fn go_to_line(&self, window: &mut Window, cx: &mut App) -> bool;
+    fn renew(&self, entry: &FileEntry, window: &mut Window, cx: &mut App) -> bool;
     fn suspend(&self, cx: &mut App);
     fn observe(&self, changed: Box<dyn Fn(&mut App)>, cx: &mut App) -> Subscription;
 }
@@ -160,6 +173,14 @@ impl<V: Previewer> Erased for Entity<V> {
 
     fn find_status(&self, cx: &App) -> Option<FindStatus> {
         self.read(cx).find_status(cx)
+    }
+
+    fn go_to_line(&self, window: &mut Window, cx: &mut App) -> bool {
+        self.update(cx, |view, cx| view.go_to_line(window, cx))
+    }
+
+    fn renew(&self, entry: &FileEntry, window: &mut Window, cx: &mut App) -> bool {
+        self.update(cx, |view, cx| view.renew(entry, window, cx))
     }
 
     fn suspend(&self, cx: &mut App) {
@@ -268,6 +289,16 @@ impl AnyPreviewer {
     #[must_use]
     pub fn find_status(&self, cx: &App) -> Option<FindStatus> {
         self.0.find_status(cx)
+    }
+
+    /// [`Previewer::go_to_line`].
+    pub fn go_to_line(&self, window: &mut Window, cx: &mut App) -> bool {
+        self.0.go_to_line(window, cx)
+    }
+
+    /// [`Previewer::renew`].
+    pub fn renew(&self, entry: &FileEntry, window: &mut Window, cx: &mut App) -> bool {
+        self.0.renew(entry, window, cx)
     }
 
     /// [`Previewer::suspend`].

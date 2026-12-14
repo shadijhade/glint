@@ -103,6 +103,7 @@ mod commands {
             QuickLookScrollDown,
             // A preview, in the pane or in Quick Look
             FindInPreview,
+            GoToLine,
             // Compare two files
             ComparePreviousChange,
             CompareNextChange,
@@ -431,6 +432,7 @@ pub static BINDINGS: &[Binding] = &[
         "The menu of what's previewed (or the menu key)"
     ),
     bind!("ctrl-f", "Preview", FindInPreview, "Find in what's previewed"),
+    bind!("ctrl-g", "Preview", GoToLine, "Go to a line of a text"),
     // Compare two files
     bind!("alt-up", "Compare", ComparePreviousChange, "The previous change"),
     bind!("alt-down", "Compare", CompareNextChange, "The next change"),
@@ -557,6 +559,7 @@ mod tests {
             ("menu", "FileList", "glint::ShowItemMenu"),
             ("menu", "Preview", "glint::ShowItemMenu"),
             ("ctrl-f", "Preview", "glint::FindInPreview"),
+            ("ctrl-g", "Preview", "glint::GoToLine"),
             // What was bound before stays.
             ("ctrl-p", "Workspace", "glint::CommandPalette"),
             ("ctrl-b", "Workspace", "glint::FlatView"),

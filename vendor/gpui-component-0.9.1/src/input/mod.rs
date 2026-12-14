@@ -42,8 +42,9 @@ pub use gpui_base::input::{
     TextDecorationCollection, TextareaState, ToggleCodeActions, Undo, WrappingIndent,
     highlight_characters, highlight_contains, highlight_prefix,
 };
-pub use gpui_base::input::InputContextMenuCapabilities;
-pub use gpui_base::input::{EditorMode, InputMode, InputModeKind, TextareaMode};
+pub use gpui_base::input::{
+    EditorMode, InputContextMenuCapabilities, InputMode, InputModeKind, TextareaMode,
+};
 #[doc(hidden)]
 mod editor;
 mod group;

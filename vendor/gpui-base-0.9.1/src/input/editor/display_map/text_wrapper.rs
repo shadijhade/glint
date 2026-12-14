@@ -1,8 +1,10 @@
 use super::inline_line::InputLine;
 mod measurements;
+mod plain_widths;
 mod wrap_width;
 use gpui::Half;
 use measurements::WidthMeasurements;
+use plain_widths::PlainWidths;
 use std::borrow::Cow;
 use std::ops::Range;
 use std::rc::Rc;
@@ -552,6 +554,10 @@ impl TextWrapper {
         let font_size = self.font_size;
         let wrapping_indent = self.wrapping_indent;
         let tab_stop = tab_stop_width(&text_system, &font, font_size, self.tab_size);
+        // Glint: most lines of code are measured by counting their letters.
+        let plain = self
+            .wrap_width
+            .and_then(|_| PlainWidths::of(&text_system, &font, font_size, self.tab_size));
         self.update_lines(
             changed_text,
             range,
@@ -581,7 +587,20 @@ impl TextWrapper {
                     offset = range.end;
                 }
                 if fragments.is_empty() {
+                    // Glint: a line that fits as it is has nowhere to wrap.
+                    if let Some(width) = plain.and_then(|plain| plain.width(line_str)) {
+                        let mut valid_widths = WidthRange::all();
+                        if valid_widths.fits(width, wrap_width, px(0.)) {
+                            return MeasuredWrap {
+                                boundaries: Vec::new(),
+                                valid_widths,
+                            };
+                        }
+                    }
                     return measured_wrap(line_str, wrap_width, wrapping_indent, |text| {
+                        if let Some(width) = plain.and_then(|plain| plain.width(text)) {
+                            return width;
+                        }
                         measurements.borrow_mut().measure(text, || {
                             let layout = text_system.layout_line(
                                 text,

@@ -264,6 +264,9 @@ pub use gpui_kit::component::IndexPath;
 pub use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants};
 pub use gpui_kit::component::checkbox::Checkbox;
 pub use gpui_kit::component::dialog::DialogFooter;
+/// The full name of the grammar an [`Editor`] highlights a language with, if it has one.
+#[cfg(any(test, feature = "test-support"))]
+pub use gpui_kit::component::highlighter::grammar_name;
 /// A read-only (or editable) code view with syntax highlighting (syntect's grammars), virtualized: the text
 /// and code previews. And a multi-line text box.
 pub use gpui_kit::component::input::{Editor, EditorState, Textarea, TextareaState};

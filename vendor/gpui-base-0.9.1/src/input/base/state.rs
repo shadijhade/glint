@@ -500,6 +500,8 @@ pub struct InputBaseState<M: InputModeKind> {
     /// containers to reveal it in, while focused. `None` while unfocused.
     pub(super) revealed_viewport: Option<Bounds<Pixels>>,
     pub(super) last_selected_range: Option<CursorSelection>,
+    /// Glint: the line that [`Self::reveal_line`] was given since the last layout.
+    pub(super) reveals_line: Option<usize>,
     /// The current edit batch, copied into an event when a change is emitted.
     pub(super) last_input_edits: Vec<(InputEdit, Rope)>,
     pub(super) selecting: bool,
@@ -778,6 +780,11 @@ impl<M: InputModeKind> InputBaseState<M> {
         self.input_bounds
     }
 
+    /// The size of the laid-out text, which scrolls within [`Self::input_bounds`].
+    pub fn scroll_size(&self) -> gpui::Size<Pixels> {
+        self.scroll_size
+    }
+
     pub fn text_bounds(&self) -> Option<Bounds<Pixels>> {
         self.last_bounds
     }
@@ -1039,6 +1046,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             last_bounds: None,
             revealed_viewport: None,
             last_selected_range: None,
+            reveals_line: None,
             last_input_edits: Vec::new(),
             column_select_start: None,
             last_cursor: None,
@@ -1314,6 +1322,53 @@ impl<M: InputModeKind> InputBaseState<M> {
         self.reset_scroll_to_start();
 
         self.undo_manager.clear();
+        cx.notify();
+    }
+
+    /// Glint: makes `text` the value by replacing only what differs from the text there, as in a file that has grown or
+    /// was saved again. What comes before that and after it keeps its selection, its decorations and its colors, and the
+    /// view stays where it is scrolled to. As with [`set_value`](Self::set_value), editing history is cleared and no
+    /// [`InputEvent::Change`] is emitted.
+    pub fn change_value(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let (range, new_text) = difference(&self.text.to_string(), text);
+        if range.is_empty() && new_text.is_empty() {
+            return;
+        }
+        let moved = |offset: usize| {
+            if offset <= range.start {
+                offset
+            } else if offset < range.end {
+                range.start
+            } else {
+                offset - range.len() + new_text.len()
+            }
+        };
+        let selections = self
+            .selections
+            .iter()
+            .map(|selection| {
+                let mut selection = *selection;
+                selection.start = moved(selection.start);
+                selection.end = moved(selection.end);
+                selection
+            })
+            .collect();
+        // A caret that was drawn before isn't scrolled to again for having moved along.
+        let was_drawn = self.last_selected_range == Some(*self.active_selection());
+
+        self.undo_manager.set_ignoring(true);
+        self.emit_events = false;
+        self.with_edits_allowed(|this| {
+            this.replace_text_in_ranges(&[(range.clone(), new_text.to_owned())], window, cx);
+        });
+        self.undo_manager.set_ignoring(false);
+        self.emit_events = true;
+        self.undo_manager.clear();
+
+        self.selections.replace_all(selections);
+        if was_drawn {
+            self.last_selected_range = Some(*self.active_selection());
+        }
         cx.notify();
     }
 
@@ -1727,12 +1782,30 @@ impl<M: InputModeKind> InputBaseState<M> {
     }
 
     /// Glint: shows the (0-based) `line` and selects it, without taking the keyboard as
-    /// [`Self::set_cursor_position`] does: a search result's line in a read-only preview.
+    /// [`Self::set_cursor_position`] does: a search result's line in a read-only preview. A
+    /// line out of view comes to the middle. The caret is at its start, so that a long line
+    /// is shown from there.
     pub fn reveal_line(&mut self, line: usize, cx: &mut Context<Self>) {
-        let start = self.text.line_start_offset(line);
-        let end = self.text.line_end_offset(line);
-        self.move_to(start, None, cx);
-        self.select_to(end, cx);
+        let range = self.text.line_start_offset(line)..self.text.line_end_offset(line);
+        self.set_selected_range_with_direction(range, true, cx);
+        self.reveals_line = Some(line);
+    }
+
+    /// Glint: scrolls the view to the line that [`Self::reveal_line`] asked for. The layout does
+    /// it, before it chooses the rows to draw: only then are the rows above the line known, of a
+    /// text that was just changed, is wrapped, or was never drawn.
+    pub(super) fn scroll_to_revealed_line(&mut self, line_height: Pixels, viewport_height: Pixels) {
+        let Some(line) = self.reveals_line.take() else {
+            return;
+        };
+        let row = self.display_map.buffer_line_to_display_row(line);
+        let mut offset = self.scroll_handle.offset().y;
+        let top = offset + line_height * row;
+        let in_view = top >= px(0.) && top + line_height <= viewport_height;
+        if !in_view {
+            offset += (viewport_height - line_height) / 2. - top;
+        }
+        self.deferred_scroll_offset = Some(point(px(0.), offset));
     }
 
     /// Set (0-based) [`Position`] of the cursor.
@@ -5409,6 +5482,27 @@ impl<M: InputModeKind> Render for InputBaseState<M> {
             .test_support()
             .track_focus(&self.focus_handle)
     }
+}
+
+/// Glint: which bytes of `old` to replace by what part of `new` to make it `new`: those between what both begin with and
+/// what both end with, cut between characters.
+fn difference<'a>(old: &str, new: &'a str) -> (Range<usize>, &'a str) {
+    let same = |(a, b): &(u8, u8)| a == b;
+    let mut start = old.bytes().zip(new.bytes()).take_while(same).count();
+    while !new.is_char_boundary(start) {
+        start -= 1;
+    }
+    let (old_rest, new_rest) = (&old[start..], &new[start..]);
+    let mut end = old_rest
+        .bytes()
+        .rev()
+        .zip(new_rest.bytes().rev())
+        .take_while(same)
+        .count();
+    while !new_rest.is_char_boundary(new_rest.len() - end) {
+        end -= 1;
+    }
+    (start..old.len() - end, &new_rest[..new_rest.len() - end])
 }
 
 #[cfg(test)]

@@ -360,6 +360,10 @@ impl Render for Look {
                 let view = this.view(cx).clone();
                 view.update(cx, |view, cx| view.find(window, cx));
             }))
+            .on_action(cx.listener(|this, _: &actions::GoToLine, window, cx| {
+                let view = this.view(cx).clone();
+                view.update(cx, |view, cx| view.go_to_line(window, cx));
+            }))
             .on_action(Self::own::<actions::QuickLookScrollDown>(
                 |this, _, cx| this.page(Page::Down, cx),
                 cx,

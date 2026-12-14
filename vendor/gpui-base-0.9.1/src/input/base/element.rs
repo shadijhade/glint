@@ -3256,6 +3256,10 @@ impl<M: InputModeKind> Element for TextElement<M> {
             window,
             cx,
         );
+        // Glint: for `reveal_line`.
+        self.state.update(cx, |state, _| {
+            state.scroll_to_revealed_line(line_height, bounds.size.height);
+        });
         let state = self.state.read(cx);
 
         let (visible_range, visible_buffer_lines, visible_top) =

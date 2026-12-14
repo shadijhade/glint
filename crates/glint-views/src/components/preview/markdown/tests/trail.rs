@@ -1,4 +1,5 @@
-//! Links from one document to the next, and the way back, in the pane over a folder of documents.
+//! Links from one document to the next, and the way back, in the pane over a folder of documents. And a document that is
+//! written while it is shown.
 
 use super::super::trail::MOST_LEFT;
 use super::*;
@@ -8,7 +9,7 @@ use crate::components::preview::tests::{Env, setup};
 use crate::explorer::ExplorerEvent;
 use glint_model::location::Location;
 use gpui_kit::accesskit::Live;
-use gpui_kit::point;
+use gpui_kit::{ListOffset, point};
 use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
@@ -66,12 +67,38 @@ impl Docs {
         });
     }
 
+    /// Another program writes `text` to `guide.md`, the document that is previewed.
+    fn save_guide(&mut self, text: &str) {
+        let path = self.env.path("guide.md");
+        let entry = entry_of(&path);
+        self.env.fake.texts.borrow_mut().insert(path, Ok(read_of(text)));
+        let renews = |v: &mut MarkdownPreview, window: &mut Window, cx: &mut Context<MarkdownPreview>| {
+            v.renew(&entry, window, cx)
+        };
+        assert!(self.view.update_in(&mut self.env.visual, renews));
+        self.env.visual.run_until_parked();
+    }
+
     fn top_block(&mut self) -> usize {
         top_block(&self.view, &mut self.env.visual)
     }
 
+    /// Where the document is scrolled to.
+    fn place(&mut self) -> ListOffset {
+        self.top_block();
+        self.view.read_with(&self.env.visual, |v, cx| {
+            v.shown.state().read(cx).list_state().logical_scroll_top()
+        })
+    }
+
     fn find(&mut self, command: FindCommand) -> String {
         find(&mut self.env.visual, &self.view, command)
+    }
+
+    /// The text of the document on screen, as it is drawn.
+    fn drawn(&self) -> String {
+        let text = self.view.read_with(&self.env.visual, MarkdownPreview::rendered_text);
+        text.trim_end().to_owned()
     }
 
     /// Whether the keyboard is in the document on screen.
@@ -353,4 +380,62 @@ fn links_lead_on_in_quick_look_too(cx: &mut TestAppContext) {
     docs.go_on("next.md", "next.md");
     assert!(docs.env.has_id("markdown-back"));
     assert_eq!(docs.env.looked_at().as_deref(), Some("guide.md"));
+}
+
+#[gpui_kit::test]
+fn a_document_written_since_is_shown_as_it_is_now_where_it_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut docs = Docs::open(cx, &[("guide.md", &sections())]);
+    docs.follow("#section-20");
+    let state = docs.view.read_with(&docs.env.visual, |v, _| v.shown.state().clone());
+    state.update(&mut docs.env.visual, |state, cx| {
+        state.list_state().scroll_by(px(5.));
+        cx.notify();
+    });
+    let place = docs.place();
+    assert_eq!((place.item_ix, place.offset_in_item), (39, px(5.)));
+
+    // Something is written under what is in view, and then over it.
+    let text = format!("{}\nThe last word.\n", sections());
+    docs.save_guide(&text);
+    assert!(docs.drawn().ends_with("The last word."));
+    assert_eq!(docs.place(), place);
+    docs.save_guide(&text.replace("# Guide\n", "# Guide\n\nThe first word.\n"));
+    assert!(docs.drawn().contains("The first word."));
+    let moved = docs.place();
+    assert_eq!((moved.item_ix, moved.offset_in_item), (40, px(5.)));
+    // There is nothing left where it was.
+    docs.save_guide("# Guide\n\nAll over again.\n");
+    assert!(docs.env.has("All over again."));
+}
+
+#[gpui_kit::test]
+fn the_search_and_the_keyboard_stay_in_a_document_written_since(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut docs = Docs::open(cx, &[("guide.md", &sections())]);
+    assert_eq!(docs.find(look("section 30")), "1 of 1");
+    docs.follow("#section-20");
+    let view = docs.view.clone();
+    docs.env.visual.update(|window, cx| {
+        let focus = view.read(cx).shown.focus_handle(cx);
+        window.focus(&focus, cx);
+    });
+    docs.save_guide(&format!("{}\nBack to section 30.\n", sections()));
+    let status = docs.view.read_with(&docs.env.visual, Previewer::find_status);
+    assert_eq!(status.map(|status| status.text.to_string()).as_deref(), Some("1 of 2"));
+    assert_eq!(docs.top_block(), 39, "it isn't scrolled back to the match");
+    assert!(docs.is_typed_in());
+}
+
+#[gpui_kit::test]
+fn a_document_gone_on_from_is_gone_back_to_as_it_is_now(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut docs = Docs::open(cx, &[("guide.md", &sections()), ("next.md", "Next\n")]);
+    docs.follow("#section-20");
+    docs.go_on("next.md", "next.md");
+    docs.save_guide(&sections().replace("# Guide\n", "# Guide\n\nThe first word.\n"));
+    assert_eq!(docs.shown(), "next.md");
+    docs.go_back();
+    assert!(docs.drawn().contains("The first word."));
+    assert_eq!(docs.top_block(), 40);
 }

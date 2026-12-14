@@ -196,13 +196,42 @@ impl ParsedDocument {
     /// its column padding — and it needs no rule of its own per block type.
     /// Blocks the parser could not locate fall back to reconstruction.
     fn whole_source(&self, block: &BlockNode) -> String {
-        if let Some(span) = block.span()
-            && let Some(source) = self.source.get(span.start..span.end)
-        {
-            return source.to_string();
+        match self.source_of(block) {
+            Some(source) => source.to_string(),
+            None => block.selected_text(SelectionFormat::Source),
         }
+    }
 
-        block.selected_text(SelectionFormat::Source)
+    /// The source of a block that the parser could locate.
+    fn source_of(&self, block: &BlockNode) -> Option<&str> {
+        let span = block.span()?;
+        self.source.get(span.start..span.end)
+    }
+
+    /// The index here of what the block at `ix` of `before` has become, where
+    /// `before` is an earlier text of the same document.
+    ///
+    /// A block with nothing changed before it keeps its index, and one with
+    /// nothing changed from it on keeps its distance from the end. A block that
+    /// changed itself is taken to have kept its index, or else to be the last.
+    pub(super) fn index_of(&self, before: &Self, ix: usize) -> usize {
+        let same =
+            |(old, new): &(&BlockNode, &BlockNode)| before.source_of(old) == self.source_of(new);
+        let mut from_start = before.blocks.iter().zip(self.blocks.iter()).take(ix + 1);
+        if from_start.len() > ix && from_start.all(|pair| same(&pair)) {
+            return ix;
+        }
+        let on = before.blocks.len().saturating_sub(ix);
+        let mut from_end = before
+            .blocks
+            .iter()
+            .rev()
+            .zip(self.blocks.iter().rev())
+            .take(on);
+        if from_end.len() == on && from_end.all(|pair| same(&pair)) {
+            return self.blocks.len() - on;
+        }
+        ix.min(self.blocks.len().saturating_sub(1))
     }
 
     pub(super) fn selected_source_range(&self) -> Option<Range<usize>> {

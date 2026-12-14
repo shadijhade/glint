@@ -1,5 +1,5 @@
-//! Text in whatever encoding it was saved in. UTF-8 and UTF-16 (by their byte order marks, or UTF-16's
-//! zero bytes) are read as they are; anything else is an older encoding, which Firefox's detector
+//! Text in whatever encoding it was saved in. UTF-8, UTF-16 and UTF-32 (by their byte order marks, or
+//! UTF-16's zero bytes) are read as they are; anything else is an older encoding, which Firefox's detector
 //! (chardetng) guesses, with this PC's own code page as the hint (Arabic Windows-1256 on an Arabic
 //! Windows, Cyrillic on a Russian one), and `encoding_rs` decodes. Convert to UTF-8 rewrites such files.
 
@@ -7,7 +7,7 @@ use crate::actions::{self, Job, Output, Progress, Report};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::host::ipc::Channel;
 use crate::{fsx, said};
-use encoding_rs::Encoding;
+use encoding_rs::{CoderResult, Encoding};
 use glint_model::english;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -16,7 +16,7 @@ use std::sync::atomic::AtomicBool;
 pub struct Decoded {
     /// The decoded text. Empty when `binary` is set.
     pub text: String,
-    /// `encoding_rs`'s name ("UTF-8", "UTF-16LE", "windows-1256"…).
+    /// `encoding_rs`'s name ("UTF-8", "UTF-16LE", "windows-1256"…), or one of `UTF_32`'s.
     pub encoding: &'static str,
     /// Whether the encoding was guessed (an older one, without a mark to say so).
     pub guessed: bool,
@@ -39,71 +39,120 @@ impl std::fmt::Debug for Decoded {
 /// How much of a file the guess looks at.
 const LOOK: usize = 256 * 1024;
 
-/// Decodes `bytes` as the text they are. `truncated` says they're only the start of the file (a
-/// character cut at the end then isn't an error).
+/// UTF-32 in one order of its bytes.
+struct Utf32 {
+    /// The byte order mark it is told by.
+    mark: [u8; 4],
+    name: &'static str,
+    /// The number four bytes of it stand for.
+    number: fn([u8; 4]) -> u32,
+}
+
+/// UTF-32, which `encoding_rs` doesn't read.
+const UTF_32: [Utf32; 2] = [
+    Utf32 {
+        mark: [0xFF, 0xFE, 0, 0],
+        name: "UTF-32LE",
+        number: u32::from_le_bytes,
+    },
+    Utf32 {
+        mark: [0, 0, 0xFE, 0xFF],
+        name: "UTF-32BE",
+        number: u32::from_be_bytes,
+    },
+];
+
+/// Decodes `bytes` as the text they are. When `truncated`, they're only the start of the file: what its end has of a
+/// character that was cut there is left out.
 #[must_use]
 pub fn decode(bytes: &[u8], truncated: bool) -> Decoded {
+    let text = |text, encoding, guessed| Decoded {
+        text,
+        encoding,
+        guessed,
+        binary: false,
+    };
+    // Its little-endian mark begins as UTF-16's does.
+    if let Some((read, name)) = utf32(bytes) {
+        return text(read, name, false);
+    }
     if let Some((encoding, bom)) = Encoding::for_bom(bytes) {
-        let (text, _) = encoding.decode_without_bom_handling(&bytes[bom..]);
-        return Decoded {
-            text: text.into_owned(),
-            encoding: encoding.name(),
-            guessed: false,
-            binary: false,
-        };
+        return text(text_in(encoding, &bytes[bom..], truncated), encoding.name(), false);
     }
     let head = &bytes[..bytes.len().min(8000)];
     if head.contains(&0) {
         // UTF-16 without a mark: most of one byte of each pair is zero in Latin text.
-        if let Some(encoding) = utf16_without_bom(head) {
-            let (text, _) = encoding.decode_without_bom_handling(bytes);
+        let Some(encoding) = utf16_without_bom(head) else {
             return Decoded {
-                text: text.into_owned(),
-                encoding: encoding.name(),
-                guessed: true,
-                binary: false,
+                binary: true,
+                ..text(String::new(), "", false)
             };
-        }
-        return Decoded {
-            text: String::new(),
-            encoding: "",
-            guessed: false,
-            binary: true,
         };
+        return text(text_in(encoding, bytes, truncated), encoding.name(), true);
     }
-    if utf8_valid(bytes, truncated) {
-        return Decoded {
-            text: String::from_utf8_lossy(bytes).into_owned(),
-            encoding: "UTF-8",
-            guessed: false,
-            binary: false,
-        };
+    if let Some(valid) = utf8(bytes, truncated) {
+        return text(valid.to_owned(), "UTF-8", false);
     }
     let encoding = guess(bytes, truncated);
-    let (text, _) = encoding.decode_without_bom_handling(bytes);
-    Decoded {
-        text: text.into_owned(),
-        encoding: encoding.name(),
-        guessed: true,
-        binary: false,
-    }
+    text(text_in(encoding, bytes, truncated), encoding.name(), true)
 }
 
-/// Decodes `bytes` as `label` says (an encoding's name), for choosing another than the guess.
+/// Decodes `bytes` as `label` says (an encoding's name), for choosing another than the guess. None for a name that
+/// isn't known. `truncated` is as in [`decode`].
 #[must_use]
-pub fn decode_as(bytes: &[u8], label: &str) -> Option<String> {
+pub fn decode_as(bytes: &[u8], label: &str, truncated: bool) -> Option<String> {
+    if let Some((text, name)) = utf32(bytes)
+        && name.eq_ignore_ascii_case(label)
+    {
+        return Some(text);
+    }
     let encoding = Encoding::for_label(label.as_bytes())?;
-    let (bom_encoding, bom) = Encoding::for_bom(bytes).unwrap_or((encoding, 0));
-    let body = if bom_encoding == encoding { &bytes[bom..] } else { bytes };
-    Some(encoding.decode_without_bom_handling(body).0.into_owned())
+    let body = match Encoding::for_bom(bytes) {
+        Some((marked, bom)) if marked == encoding => &bytes[bom..],
+        _ => bytes,
+    };
+    Some(text_in(encoding, body, truncated))
 }
 
-/// Valid UTF-8, but for a character the cut at the end may have split.
-fn utf8_valid(bytes: &[u8], truncated: bool) -> bool {
-    match std::str::from_utf8(bytes) {
-        Ok(_) => true,
-        Err(e) => truncated && e.error_len().is_none() && bytes.len() - e.valid_up_to() < 4,
+/// `bytes` as text in `encoding`, without what there is of a character cut at their end when they are `truncated`.
+fn text_in(encoding: &'static Encoding, bytes: &[u8], truncated: bool) -> String {
+    let mut decoder = encoding.new_decoder_without_bom_handling();
+    let mut text = String::with_capacity(bytes.len());
+    let mut rest = bytes;
+    loop {
+        // A character that isn't all there is only written, as one that couldn't be read, at the text's own end.
+        let (result, read, _) = decoder.decode_to_string(rest, &mut text, !truncated);
+        rest = &rest[read..];
+        match result {
+            CoderResult::InputEmpty => return text,
+            // The worst case is None past what memory can hold.
+            CoderResult::OutputFull => text.reserve(decoder.max_utf8_buffer_length(rest.len()).unwrap_or(usize::MAX)),
+        }
     }
+}
+
+/// `bytes` as text when they are UTF-8, without what there is of a character cut at their end when they are
+/// `truncated`.
+fn utf8(bytes: &[u8], truncated: bool) -> Option<&str> {
+    match std::str::from_utf8(bytes) {
+        Ok(text) => Some(text),
+        // Without a length, it is the end that is missing.
+        Err(error) if truncated && error.error_len().is_none() => {
+            std::str::from_utf8(&bytes[..error.valid_up_to()]).ok()
+        }
+        Err(_) => None,
+    }
+}
+
+/// `bytes` as text and the encoding's name when they begin with one of [`UTF_32`]'s marks. A character is four bytes,
+/// and fewer at the end aren't one.
+fn utf32(bytes: &[u8]) -> Option<(String, &'static str)> {
+    UTF_32.iter().find_map(|Utf32 { mark, name, number }| {
+        let body = bytes.strip_prefix(mark)?;
+        let characters = body.as_chunks::<4>().0.iter();
+        let text = characters.map(|four| char::from_u32(number(*four)).unwrap_or(char::REPLACEMENT_CHARACTER));
+        Some((text.collect(), *name))
+    })
 }
 
 fn utf16_without_bom(head: &[u8]) -> Option<&'static Encoding> {
@@ -126,8 +175,12 @@ fn utf16_without_bom(head: &[u8]) -> Option<&'static Encoding> {
 /// chardetng's guess for an older encoding, hinted by this PC's code page.
 fn guess(bytes: &[u8], truncated: bool) -> &'static Encoding {
     let mut detector = chardetng::EncodingDetector::new(chardetng::Iso2022JpDetection::Deny);
-    let look = &bytes[..bytes.len().min(LOOK)];
-    detector.feed(look, !truncated && look.len() == bytes.len());
+    // ASCII says nothing of it, and a long log may begin with more of that than is looked at. The character before the
+    // first other one counts: it tells a letter in a word from a sign on its own.
+    let from = Encoding::ascii_valid_up_to(bytes).saturating_sub(1);
+    let rest = &bytes[from..];
+    let look = &rest[..rest.len().min(LOOK)];
+    detector.feed(look, !truncated && look.len() == rest.len());
     detector.guess(region_hint(), chardetng::Utf8Detection::Deny)
 }
 
@@ -218,7 +271,7 @@ pub async fn text_to_utf8(
                 let path = &job.inputs[0];
                 let bytes = std::fs::read(path).map_err(fsx::Error::File)?;
                 let text = if let Some(label) = &encoding {
-                    decode_as(&bytes, label).ok_or_else(|| FileError::UnknownEncoding(label.clone()))?
+                    decode_as(&bytes, label, false).ok_or_else(|| FileError::UnknownEncoding(label.clone()))?
                 } else {
                     let decoded = decode(&bytes, false);
                     if decoded.binary {
@@ -293,14 +346,104 @@ mod tests {
         bom16.extend_from_slice(&utf16);
         assert_eq!(decode(&bom16, false).encoding, "UTF-16LE");
 
-        // A character cut at the end of a preview is still UTF-8.
-        let cut = &"عربي".as_bytes()[..7];
-        assert_eq!(decode(cut, true).encoding, "UTF-8");
-
         // Binary stays binary; a chosen encoding decodes as told.
         assert!(decode(&[0x4D, 0x5A, 0x90, 0, 3, 0, 0, 0, 4, 0, 0, 0, 0xFF, 0xFF, 0, 0], false).binary);
-        assert_eq!(decode_as(&bytes, "windows-1256").unwrap(), arabic);
-        assert!(decode_as(&bytes, "no-such-encoding").is_none());
+        assert_eq!(decode_as(&bytes, "windows-1256", false).unwrap(), arabic);
+        assert!(decode_as(&bytes, "no-such-encoding", false).is_none());
+    }
+
+    /// Characters of one to four bytes in UTF-8, the last one a pair of surrogates in UTF-16.
+    const MIXED: &str = "a é 汉 𐐷 مرحبا";
+
+    /// `text` in UTF-16, with each number written as `bytes` does.
+    fn utf16(text: &str, bytes: fn(u16) -> [u8; 2]) -> Vec<u8> {
+        text.encode_utf16().flat_map(bytes).collect()
+    }
+
+    #[test]
+    fn a_character_cut_at_the_end_of_a_read_is_left_out() {
+        let encoded = |encoding: &'static Encoding, text| encoding.encode(text).0.into_owned();
+        for (label, text, bytes) in [
+            ("UTF-8", MIXED, MIXED.as_bytes().to_vec()),
+            ("UTF-16LE", MIXED, utf16(MIXED, u16::to_le_bytes)),
+            ("UTF-16BE", MIXED, utf16(MIXED, u16::to_be_bytes)),
+            ("windows-1256", "مرحبا", encoded(encoding_rs::WINDOWS_1256, "مرحبا")),
+            (
+                "Shift_JIS",
+                "日本語、テスト",
+                encoded(encoding_rs::SHIFT_JIS, "日本語、テスト"),
+            ),
+            ("gb18030", "汉字 𐐷 é", encoded(encoding_rs::GB18030, "汉字 𐐷 é")),
+            ("EUC-KR", "한국어", encoded(encoding_rs::EUC_KR, "한국어")),
+        ] {
+            assert_eq!(
+                decode_as(&bytes, label, false).as_deref(),
+                Some(text),
+                "{label}, all of it"
+            );
+            for end in 0..=bytes.len() {
+                let cut = decode_as(&bytes[..end], label, true).unwrap();
+                assert!(text.starts_with(&cut), "{label}, its first {end} bytes: {cut:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_cut_character_does_not_change_what_the_text_is_taken_for() {
+        for end in 0..=MIXED.len() {
+            let decoded = decode(&MIXED.as_bytes()[..end], true);
+            assert_eq!(
+                (decoded.encoding, decoded.guessed),
+                ("UTF-8", false),
+                "its first {end} bytes"
+            );
+            assert!(MIXED.starts_with(&decoded.text), "{:?}", decoded.text);
+        }
+        // A file that ends inside a character isn't UTF-8.
+        let half = &MIXED.as_bytes()[..3];
+        assert_ne!(decode(half, false).encoding, "UTF-8");
+        // With its mark a UTF-16 file is told by two bytes, and a third is half a character.
+        let decoded = decode(&[0xFF, 0xFE, b'a'], true);
+        assert_eq!((decoded.encoding, decoded.text.as_str()), ("UTF-16LE", ""));
+    }
+
+    #[test]
+    fn utf_32_is_told_by_its_mark() {
+        for (name, mark, bytes) in [
+            ("UTF-32LE", [0xFF, 0xFE, 0, 0], u32::to_le_bytes as fn(u32) -> [u8; 4]),
+            ("UTF-32BE", [0, 0, 0xFE, 0xFF], u32::to_be_bytes),
+        ] {
+            let body = MIXED.chars().flat_map(|c| bytes(u32::from(c)));
+            let file: Vec<u8> = mark.into_iter().chain(body).collect();
+            let decoded = decode(&file, false);
+            assert_eq!(
+                (decoded.encoding, decoded.guessed, decoded.binary),
+                (name, false, false)
+            );
+            assert_eq!(decoded.text, MIXED);
+            // What Convert to UTF-8 reads it with.
+            assert_eq!(decode_as(&file, name, false).as_deref(), Some(MIXED));
+            // Cut inside a character, and with a number that is none.
+            assert_eq!(decode(&file[..file.len() - 1], true).text, "a é 汉 𐐷 مرحب");
+            let surrogate = [&mark[..], &bytes(0xD800)].concat();
+            assert_eq!(decode(&surrogate, false).text, "\u{FFFD}");
+        }
+        // Without one it can't be told from other zero bytes.
+        assert!(decode(&[b'a', 0, 0, 0, b'b', 0, 0, 0], false).binary);
+        assert_eq!(decode_as(b"abc", "UTF-32LE", false), None);
+    }
+
+    #[test]
+    fn the_guess_looks_at_the_text_past_a_long_start_of_plain_ascii() {
+        let cyrillic = "Журнал: соединение закрыто, повторная попытка через минуту.";
+        let (bytes, _, _) = encoding_rs::WINDOWS_1251.encode(cyrillic);
+        let mut log = b"connected\n".repeat(LOOK / 10 + 1);
+        assert!(log.len() > LOOK);
+        let plain = log.len();
+        log.extend_from_slice(&bytes);
+        let decoded = decode(&log, false);
+        assert_eq!((decoded.encoding, decoded.guessed), ("windows-1251", true));
+        assert_eq!(decoded.text.get(plain..), Some(cyrillic));
     }
 
     /// Why a file wasn't converted is said in the interface's language.

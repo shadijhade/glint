@@ -50,6 +50,23 @@ pub fn below(event: &ClickEvent) -> Point<Pixels> {
     }
 }
 
+/// Where the menu of a button at the foot of a view opens ([`Opens::Up`]): just over the pointer, or over the button
+/// when a key pressed it.
+#[must_use]
+pub fn above(event: &ClickEvent) -> Point<Pixels> {
+    match event {
+        ClickEvent::Keyboard(pressed) => {
+            let start = if i18n::is_rtl() {
+                pressed.bounds.top_right()
+            } else {
+                pressed.bounds.origin
+            };
+            start - point(px(0.), px(4.))
+        }
+        ClickEvent::Mouse(_) | ClickEvent::Touch(_) => event.position() - point(px(0.), px(16.)),
+    }
+}
+
 /// Where a menu opens in `area` for a key pressed in it ([`Opens::Down`]): a little inside the corner its first line
 /// starts in.
 #[must_use]

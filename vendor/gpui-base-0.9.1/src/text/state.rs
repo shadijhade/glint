@@ -813,6 +813,26 @@ impl TextViewState {
         Ok(())
     }
 
+    /// Scroll a scrollable view to where another one is, whose text `before` is
+    /// an earlier one of the same document and which is scrolled to `top`: what
+    /// the block at its top has become is at the top here, scrolled into as far.
+    pub fn scroll_to_same_place(
+        &mut self,
+        before: &RenderedText,
+        top: ListOffset,
+        cx: &mut Context<Self>,
+    ) {
+        self.pending_reveal = None;
+        let document = &self.parsed_content.document;
+        // A text that hasn't been drawn yet has no rows to scroll to.
+        document.give_rows(&self.list_state);
+        self.list_state.scroll_to(ListOffset {
+            item_ix: document.index_of(before.document(), top.item_ix),
+            offset_in_item: top.offset_in_item,
+        });
+        cx.notify();
+    }
+
     /// Remove all range highlights.
     pub fn clear_range_highlights(&mut self, cx: &mut Context<Self>) {
         if self.range_highlights.take().is_some() {

@@ -277,6 +277,11 @@ impl MarksBlock {
         }));
     }
 
+    /// Reads the marks again: the items were written since, and may not have brought theirs along.
+    pub fn renew(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.refresh(true, window, cx);
+    }
+
     /// Takes the marks the rows hold, and reads those not known (all of them when `force`: something changed).
     fn refresh(&mut self, force: bool, window: &mut Window, cx: &mut Context<Self>) {
         let mut held = if force {

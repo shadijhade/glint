@@ -29,8 +29,8 @@ pub type Ask<T> = Rc<dyn Fn(&Path) -> Fut<T>>;
 /// How much of a file is read to show it as text.
 pub const TEXT_BYTES: usize = 256 * 1024;
 
-/// The start of a file as text: the path, and the encoding to read it as (`None`: as detected).
-pub type TextFn = Rc<dyn Fn(&Path, Option<String>) -> Fut<Result<TextRead, Unread>>>;
+/// The start of a file as text: the path, how many bytes of it, and the encoding to read it as (`None`: as detected).
+pub type TextFn = Rc<dyn Fn(&Path, usize, Option<String>) -> Fut<Result<TextRead, Unread>>>;
 
 /// Windows' thumbnail of a picture, as core answers: the path, its date and its size.
 pub type ThumbFn = Rc<dyn Fn(&Path, i64, u64) -> Fut<Result<glint_core::thumbs::Thumbnail, ThumbnailError>>>;
@@ -206,10 +206,10 @@ impl Sources {
     pub fn core(cx: &App) -> Self {
         let app = cx.try_global::<core_bridge::Core>().map(|core| core.app.clone());
         Sources {
-            text: Rc::new(|path, encoding| {
+            text: Rc::new(|path, bytes, encoding| {
                 Box::pin(on_core::try_run(glint_core::fsx::read_text_preview(
                     into_text(path),
-                    TEXT_BYTES,
+                    bytes,
                     encoding,
                 )))
             }),
@@ -357,15 +357,16 @@ pub fn sources(cx: &mut App) -> Sources {
     cx.global::<Shared>().0.clone()
 }
 
-/// The start of the file at `path` as text, in `encoding` (`None`: as detected), made into what is shown by `ready`.
-/// Both the reading and the making are done off the UI thread.
+/// The first `bytes` of the file at `path` as text, in `encoding` (`None`: as detected), made into what is shown by
+/// `ready`. Both the reading and the making are done off the UI thread.
 pub fn read_text<T: Send + 'static>(
     path: &Path,
+    bytes: usize,
     encoding: Option<String>,
     ready: impl FnOnce(TextRead) -> T + Send + 'static,
     cx: &mut App,
 ) -> Fut<Result<T, Unread>> {
-    let reading = (sources(cx).text)(path, encoding);
+    let reading = (sources(cx).text)(path, bytes, encoding);
     let background = cx.background_executor().clone();
     Box::pin(async move {
         let read = reading.await?;
@@ -384,12 +385,17 @@ pub mod fake {
 
     /// Reads every text as `answer`, made afresh for each read since errors aren't `Clone`.
     pub fn texts(cx: &mut App, answer: impl Fn() -> Result<TextRead, Unread> + 'static) -> Asked {
+        texts_of(cx, move |_, _| answer())
+    }
+
+    /// Reads every text as `answer` says for the bytes asked for and the encoding, if one is.
+    pub fn texts_of(cx: &mut App, answer: impl Fn(usize, Option<&str>) -> Result<TextRead, Unread> + 'static) -> Asked {
         let asked = Asked::default();
         let log = asked.clone();
         let mut fake = sources(cx);
-        fake.text = Rc::new(move |path: &Path, encoding| {
+        fake.text = Rc::new(move |path: &Path, bytes, encoding: Option<String>| {
+            let answer = answer(bytes, encoding.as_deref());
             log.borrow_mut().push((path.to_path_buf(), encoding));
-            let answer = answer();
             Box::pin(async move { answer })
         });
         init_with(cx, fake);
@@ -402,8 +408,8 @@ pub mod fake {
         let (release, released) = async_channel::bounded::<()>(1);
         let mut held = sources(cx);
         let text = held.text.clone();
-        held.text = Rc::new(move |path: &Path, encoding| {
-            let (read, released) = (text(path, encoding), released.clone());
+        held.text = Rc::new(move |path: &Path, bytes, encoding| {
+            let (read, released) = (text(path, bytes, encoding), released.clone());
             Box::pin(async move {
                 // Nothing is ever sent: the wait ends when the channel closes.
                 released.recv().await.ok();

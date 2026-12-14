@@ -12,6 +12,7 @@ mod menu;
 mod pane;
 mod picture;
 mod quick_look;
+mod renew;
 
 use super::choose::{Body, View};
 use super::frame::{EntryView, chosen};
@@ -224,7 +225,7 @@ impl Fake {
     /// The start of a file: what is set for it, or "text".
     fn text(self: &Rc<Self>) -> TextFn {
         let fake = self.clone();
-        Rc::new(move |path, _| {
+        Rc::new(move |path, _, _| {
             fake.note(format!("text {}", path.display()));
             let set = fake.texts.borrow().get(path.to_str().unwrap()).cloned();
             let answer = set.unwrap_or_else(|| Ok(read_of("text"))).map_err(|failure| failure());

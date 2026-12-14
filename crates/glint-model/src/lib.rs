@@ -32,6 +32,7 @@ pub mod hex;
 pub mod i18n;
 pub mod json_tree;
 pub mod keyboard;
+pub mod lines;
 pub mod location;
 pub mod markdown;
 pub mod marks;

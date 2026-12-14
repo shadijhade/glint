@@ -4,6 +4,9 @@ use super::Error;
 use crate::host::async_runtime::spawn_blocking;
 use std::io::Read;
 
+/// The most of a file that is read as text for a preview, in bytes.
+pub const MOST_TEXT: usize = 4 << 20;
+
 /// The start of a file, read as text.
 #[derive(Clone)]
 pub struct TextPreview {
@@ -31,15 +34,15 @@ impl std::fmt::Debug for TextPreview {
     }
 }
 
-/// The start of a file as text for the preview pane: in its own encoding (detected, or `encoding` when
-/// one's chosen), and binary files are detected, not decoded.
+/// The start of a file as text for the preview pane, `max_bytes` of it and no more than [`MOST_TEXT`]: in its own
+/// encoding (detected, or `encoding` when one's chosen), and binary files are detected, not decoded.
 ///
 /// # Errors
 ///
 /// When `path` can't be opened or read, or from the task that reads it.
 pub async fn read_text_preview(path: String, max_bytes: usize, encoding: Option<String>) -> Result<TextPreview, Error> {
     spawn_blocking(move || {
-        let limit = max_bytes.clamp(1024, 4 << 20);
+        let limit = max_bytes.clamp(1024, MOST_TEXT);
         if let Some(read) = crate::archive::read_prefix(&path, limit) {
             let (bytes, truncated) = read?;
             return Ok(decode_text_as(&bytes, truncated, encoding.as_deref()));
@@ -65,7 +68,7 @@ pub(super) fn decode_text(bytes: &[u8], truncated: bool) -> TextPreview {
 /// `decode_text`, read as `encoding` when one's given (and known).
 fn decode_text_as(bytes: &[u8], truncated: bool, encoding: Option<&str>) -> TextPreview {
     if let Some(label) = encoding
-        && let Some(text) = crate::textenc::decode_as(bytes, label)
+        && let Some(text) = crate::textenc::decode_as(bytes, label, truncated)
     {
         return TextPreview {
             text,

@@ -8,6 +8,7 @@ use crate::flashfill::{Example, synthesize_with_doubt};
 use crate::front_matter::{Property, Value, front_matter};
 use crate::json_tree::{parse_json, preview, tree_rows};
 use crate::keyboard::ascii_syntax;
+use crate::lines::FirstLines;
 use crate::page_text::{Glyph, PageText, Vector};
 use crate::paths::*;
 use crate::plain::plain_query;
@@ -368,6 +369,35 @@ proptest! {
             prop_assert!(text.as_str().get(word.clone()).is_some(), "{word:?}");
             prop_assert!(text.as_str().get(line.clone()).is_some_and(|line| !line.contains('\n')), "{line:?}");
             prop_assert_eq!(text.areas_of([word, at..at]).count(), 2);
+        }
+    }
+
+    #[test]
+    fn the_first_lines_are_the_texts_own(
+        pieces in prop::collection::vec(prop::sample::select(&["a", "é", "公", "…", "\n", "\r\n", "\r", "bcdefgh"][..]), 0..24),
+        most in 1_usize..9,
+        longest in 8_usize..20,
+        truncated in any::<bool>(),
+    ) {
+        let text = pieces.concat();
+        let first = FirstLines::within(&text, most, longest, truncated);
+        // The text's lines, told apart another way.
+        let whole = if truncated { text.strip_suffix('\r').unwrap_or(&text) } else { &text };
+        let end = if whole.contains('\n') { "\r\n" } else { "\r" };
+        let written = whole.replace(end, "\n");
+        prop_assert!(first.count <= most);
+        prop_assert_eq!(first.count == 0, whole.is_empty());
+        if first.more || first.cut {
+            let rows: Vec<_> = first.text.split('\n').collect();
+            let is_ended = !first.more && first.text.ends_with('\n');
+            prop_assert_eq!(rows.len() - usize::from(is_ended), first.count.max(1));
+            for (row, line) in rows.iter().zip(written.split('\n')) {
+                prop_assert!(row.len() <= longest, "{row:?}");
+                let start = row.strip_suffix('…').unwrap_or(row);
+                prop_assert!(*row == line || line.starts_with(start), "{row:?} of {line:?}");
+            }
+        } else {
+            prop_assert_eq!(first.text.as_ref(), &written);
         }
     }
 

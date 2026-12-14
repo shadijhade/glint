@@ -11,9 +11,9 @@ use super::hex::HexPreview;
 use super::markdown::{Document, MarkdownPreview};
 use super::previewer::{AnyPreviewer, Copyable, Previewer};
 use super::shell::ShellHost;
-use super::sources::{Unread, read_text};
+use super::sources::{TEXT_BYTES, Unread, read_text};
 use super::states::{Waiting, empty};
-use super::text::{Start, TextPreview};
+use super::text::{Extent, Start, TextPreview};
 use super::trouble::{Told, Trouble, cant_show};
 use crate::dialogs::password::PasswordForm;
 use crate::keep::Keep;
@@ -27,6 +27,16 @@ use gpui_kit::Task;
 pub enum As {
     Text,
     Markdown,
+}
+
+/// What the previewer of a text says when the file was written since and holds no text any more, or can't be read.
+#[derive(Clone, Copy, Debug)]
+pub struct NoText;
+
+/// Whether the start of a file is text, and not blanks alone in the whole of the file.
+#[must_use]
+pub fn has_text(read: &TextRead) -> bool {
+    !read.binary && (read.truncated || !read.text.trim().is_empty())
 }
 
 /// What the start of a file holds, ready to show.
@@ -45,11 +55,11 @@ impl Found {
         if read.binary {
             return Found::Binary;
         }
-        if !read.truncated && read.text.trim().is_empty() {
+        if !has_text(&read) {
             return Found::Empty;
         }
         match kind {
-            As::Text => Found::Text(Start::of(read)),
+            As::Text => Found::Text(Start::of(read, Extent::START)),
             As::Markdown => Found::Markdown(Document::of(read)),
         }
     }
@@ -78,10 +88,12 @@ pub struct TextProbe {
     place: Option<Place>,
     waiting: Entity<Waiting>,
     state: Probed,
-    /// The words looked for before there is a previewer to look for them in.
+    /// The words looked for, for the previewer that comes next.
     words: SharedString,
     /// The previewer it became tells this view when its own reading is in.
     inner: Keep<Subscription>,
+    /// Or that the file has no text for it any more.
+    no_text: Keep<Subscription>,
     reading: Keep<Task<()>>,
 }
 
@@ -97,23 +109,44 @@ impl TextProbe {
             state: Probed::Reading,
             words: SharedString::default(),
             inner: Keep::default(),
+            no_text: Keep::default(),
             reading: Keep::default(),
         };
         probe.read(window, cx);
         probe
     }
 
-    /// Reads the start of the file.
+    /// Reads the start of the file. What is shown stays until then.
     fn read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let kind = self.kind;
-        let reading = read_text(&self.entry.path, None, move |read| Found::of(read, kind), cx);
-        self.state = Probed::Reading;
+        let ready = move |read| Found::of(read, kind);
+        let reading = read_text(&self.entry.path, TEXT_BYTES, None, ready, cx);
         self.reading.hold(cx.spawn_in(window, async move |this, cx| {
             let found = reading.await;
             this.update_in(cx, |this, window, cx| this.found(found, window, cx))
                 .ok();
         }));
+    }
+
+    /// Reads it again after it couldn't be read.
+    fn try_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.state = Probed::Reading;
+        self.read(window, cx);
         cx.notify();
+    }
+
+    /// Has `view` show the file's text for as long as there is some.
+    fn shows<V: Previewer + EventEmitter<NoText>>(
+        &mut self,
+        view: Entity<V>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Probed {
+        let read = |this: &mut Self, _: &Entity<V>, _: &NoText, window: &mut Window, cx: &mut Context<Self>| {
+            this.read(window, cx);
+        };
+        self.no_text.hold(cx.subscribe_in(&view, window, read));
+        Probed::Text(view.into())
     }
 
     /// How it read.
@@ -132,7 +165,7 @@ impl TextProbe {
     }
 
     fn found(&mut self, found: Result<Found, Unread>, window: &mut Window, cx: &mut Context<Self>) {
-        let entry = &self.entry;
+        let entry = &self.entry.clone();
         self.state = match found {
             Err(error) if is_archived(entry) && error.wants_password() => Probed::Locked(
                 error.to_string().into(),
@@ -148,16 +181,19 @@ impl TextProbe {
                 })
             }
             Ok(Found::Empty) => Probed::Empty,
-            Ok(Found::Text(start)) => Probed::Text(cx.new(|cx| TextPreview::new(entry, start, window, cx)).into()),
+            Ok(Found::Text(start)) => {
+                let view = cx.new(|cx| TextPreview::new(entry, start, window, cx));
+                self.shows(view, window, cx)
+            }
             Ok(Found::Markdown(document)) => {
-                Probed::Text(cx.new(|cx| MarkdownPreview::new(entry, &document, cx)).into())
+                let view = cx.new(|cx| MarkdownPreview::new(entry, &document, cx));
+                self.shows(view, window, cx)
             }
         };
         if let Some(previewer) = self.previewer().cloned() {
             self.inner.hold(previewer.notifies(cx));
             if !self.words.is_empty() {
-                let words = std::mem::take(&mut self.words);
-                previewer.find_with(FindCommand::Look(words), window, cx);
+                previewer.find_with(FindCommand::Look(self.words.clone()), window, cx);
             }
         }
         cx.notify();
@@ -198,15 +234,32 @@ impl Previewer for TextProbe {
     }
 
     fn find_with(&mut self, command: FindCommand, window: &mut Window, cx: &mut Context<Self>) {
+        if let FindCommand::Look(words) = &command {
+            self.words = words.clone();
+        }
         if let Some(previewer) = self.previewer() {
             previewer.find_with(command, window, cx);
-        } else if let FindCommand::Look(words) = command {
-            self.words = words;
         }
     }
 
     fn find_status(&self, cx: &App) -> Option<FindStatus> {
         self.previewer()?.find_status(cx)
+    }
+
+    fn go_to_line(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.previewer()
+            .is_some_and(|previewer| previewer.go_to_line(window, cx))
+    }
+
+    fn renew(&mut self, entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Probed::Text(previewer) = &self.state else {
+            return false;
+        };
+        let renews = previewer.renew(entry, window, cx);
+        if renews {
+            self.entry = entry.clone();
+        }
+        renews
     }
 }
 
@@ -215,7 +268,7 @@ impl Render for TextProbe {
         match &self.state {
             Probed::Reading => self.waiting.clone().into_any_element(),
             Probed::Failed(trouble) => {
-                let told = Told::new(trouble).or_again(cx.listener(|this, _, window, cx| this.read(window, cx)));
+                let told = Told::new(trouble).or_again(cx.listener(|this, _, window, cx| this.try_again(window, cx)));
                 cant_show(&self.entry, told, cx).into_any_element()
             }
             Probed::Locked(line, form) => password_card(line.clone(), form.clone(), cx).into_any_element(),

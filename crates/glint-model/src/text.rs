@@ -36,6 +36,26 @@ pub fn is_line_break(c: char) -> bool {
     matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
 
+/// The number somebody typed, in European, Arabic, Persian or full-width digits, with or without signs and blanks that
+/// group them. `None` when it is something else. One past what a `usize` holds is the largest.
+#[must_use]
+pub fn typed_number(text: &str) -> Option<usize> {
+    const ZEROS: [char; 4] = ['0', '\u{660}', '\u{6F0}', '\u{FF10}'];
+    let mut number = None;
+    for c in text.chars() {
+        if let Some(digit) = ZEROS
+            .iter()
+            .find_map(|zero| (*zero..).take(10).position(|digit| digit == c))
+        {
+            let tens = number.unwrap_or(0_usize).saturating_mul(10);
+            number = Some(tens.saturating_add(digit));
+        } else if !c.is_whitespace() && !",.'’٬".contains(c) {
+            return None;
+        }
+    }
+    number
+}
+
 // RgMatch has only the fields `segments()` reads. Offsets are `usize`, so a caller building it from rg's JSON
 // must convert the numbers without `as` truncation and reject values that do not fit.
 
@@ -405,6 +425,29 @@ mod tests {
         assert!(is_space('\u{a0}') && is_space('\u{3000}') && is_space('\u{feff}'));
         assert!(!is_space('\u{85}') && !is_space('\u{200b}') && !is_space('x'));
         assert_eq!(trim("\u{a0} hi \u{2028}"), "hi");
+    }
+
+    #[test]
+    fn a_number_is_read_in_the_digits_it_was_typed_in() {
+        for (text, number) in [
+            ("1200", Some(1200)),
+            (" 1,200 ", Some(1200)),
+            ("1.200", Some(1200)),
+            ("1\u{202f}200", Some(1200)),
+            ("١٬٢٠٠", Some(1200)),
+            ("۱۲۰۰", Some(1200)),
+            ("１２００", Some(1200)),
+            ("0", Some(0)),
+            ("99999999999999999999999999", Some(usize::MAX)),
+            ("", None),
+            (" ", None),
+            (",", None),
+            ("-5", None),
+            ("12a", None),
+            ("½", None),
+        ] {
+            assert_eq!(typed_number(text), number, "{text:?}");
+        }
     }
 
     fn opts() -> SearchOptions {

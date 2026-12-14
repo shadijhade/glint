@@ -8,7 +8,7 @@
 mod tests;
 
 use crate::components::preview::markdown::{Document, MarkdownPreview};
-use crate::components::preview::sources::read_text;
+use crate::components::preview::sources::{TEXT_BYTES, read_text};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
@@ -134,7 +134,7 @@ impl ReadmeCard {
 
     fn read(&mut self, cx: &mut Context<Self>) {
         self.load = Load::Reading;
-        let reading = read_text(&self.entry.path, None, Readme::of, cx);
+        let reading = read_text(&self.entry.path, TEXT_BYTES, None, Readme::of, cx);
         self.reading.hold(cx.spawn(async move |this, cx| {
             // One that couldn't be read shows no card.
             let readme = reading.await.ok().flatten();

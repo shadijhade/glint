@@ -322,6 +322,25 @@ impl EntryView {
         &self.entry
     }
 
+    /// Shows `entry`, which is its file written since, when its previewer can in place. Returns whether it does.
+    pub(super) fn renew(&mut self, entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let key = Key::of(entry, &self.chosen, &self.unlocks, cx);
+        if key != self.built.key || !self.built.previewer.renew(entry, window, cx) {
+            return false;
+        }
+        self.entry = entry.clone();
+        if let Some(marks) = &self.marks {
+            marks.update(cx, |marks, cx| marks.renew(window, cx));
+        }
+        cx.notify();
+        true
+    }
+
+    /// Ctrl+G: has the number of a line to go to typed in the previewer. Returns false for one that has no such lines.
+    pub fn go_to_line(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.built.previewer.go_to_line(window, cx)
+    }
+
     /// The previewer it has now.
     #[must_use]
     pub fn body(&self) -> Body {
@@ -633,6 +652,11 @@ impl Render for EntryView {
             .on_action(cx.listener(|this, _: &actions::ShowItemMenu, window, cx| this.open_menu_by_key(window, cx)))
             .on_action(cx.listener(|this, _: &actions::FindInPreview, window, cx| {
                 if !this.find(window, cx) {
+                    cx.propagate();
+                }
+            }))
+            .on_action(cx.listener(|this, _: &actions::GoToLine, window, cx| {
+                if !this.go_to_line(window, cx) {
                     cx.propagate();
                 }
             }))
