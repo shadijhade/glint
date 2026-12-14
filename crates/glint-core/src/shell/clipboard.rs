@@ -272,6 +272,18 @@ pub(super) fn dib_to_png(dib: &[u8]) -> Option<Vec<u8>> {
     Some(png)
 }
 
+/// What [`clipboard_paste_file`] would make a file of, to say so before it does. A picture isn't read to know that it is
+/// there: a screenshot of a 4K display takes 17 ms to copy, and the program that put it there may draw it only once it
+/// is asked for.
+///
+/// # Errors
+///
+/// When the clipboard stays busy.
+pub async fn clipboard_kind(window: Window) -> Result<glint_model::aware::Clip, Error> {
+    let owner = owner(&window);
+    on_main_clipboard(&window, move || imp::clipboard_kind(owner)).await
+}
+
 /// Empties the clipboard.
 ///
 /// # Errors

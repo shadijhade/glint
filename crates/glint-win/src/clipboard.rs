@@ -180,20 +180,13 @@ pub fn clipboard_sequence() -> u32 {
     unsafe { GetClipboardSequenceNumber() }
 }
 
-/// The UTF-16 text in little-endian `bytes`, up to its first NUL. A last odd byte is left out.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "an app copied this as text, and files come whole from `files`"
-)]
+/// The UTF-16 text in little-endian `bytes`, up to its first NUL. A last odd byte is left out, and an unpaired surrogate
+/// becomes U+FFFD: an app copied this as text, and files come whole from `files`.
 fn text(bytes: &[u8]) -> String {
-    let units: Vec<u16> = bytes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|&pair| u16::from_le_bytes(pair))
-        .take_while(|&unit| unit != 0)
-        .collect();
-    String::from_utf16_lossy(&units)
+    let units = bytes.as_chunks::<2>().0.iter().map(|&pair| u16::from_le_bytes(pair));
+    char::decode_utf16(units.take_while(|&unit| unit != 0))
+        .map(|char| char.unwrap_or(char::REPLACEMENT_CHARACTER))
+        .collect()
 }
 
 /// A copy of all the bytes of a memory block. `None` when Windows won't lock it.

@@ -1,6 +1,7 @@
 //! Files put on the clipboard and read from it as Explorer does, and a picture or text on it to paste as a file.
 
 use super::super::{Clip, ClipboardFiles, ClipboardMode, Error};
+use glint_model::aware::{self, copied_hash};
 use glint_win::clipboard::{Clipboard, Format, ReadError};
 use glint_win::window::Hwnd;
 use std::path::PathBuf;
@@ -93,6 +94,36 @@ fn read_clip(clipboard: &Clipboard, png: Option<Format>) -> Option<Clip> {
         .filter(|&f| f.is_available())
         .find_map(|f| clipboard.bytes(f).ok())
         .map(Clip::Bitmap)
+}
+
+/// What [`clipboard_content`] would find, without reading a picture.
+///
+/// # Errors
+///
+/// When the clipboard is busy.
+pub(crate) fn clipboard_kind(owner: isize) -> Result<aware::Clip, Error> {
+    let text = if Format::UNICODE_TEXT.is_available() {
+        open_clipboard(owner)?.text().ok()
+    } else {
+        None
+    };
+    Ok(kind_of(Format::is_available, text.as_deref()))
+}
+
+/// What a paste makes a file of when the clipboard `has` these formats and this `text`, in the order of [`read_clip`].
+/// Nothing when there are files: it pastes those.
+pub(crate) fn kind_of(has: impl Fn(Format) -> bool, text: Option<&str>) -> aware::Clip {
+    if has(Format::FILES) {
+        aware::Clip::Empty
+    } else if Format::registered("PNG").is_ok_and(&has) {
+        aware::Clip::Picture
+    } else if let Some(text) = text.filter(|text| !text.trim().is_empty()) {
+        aware::Clip::Text(copied_hash(text))
+    } else if has(Format::DIBV5) || has(Format::DIB) {
+        aware::Clip::Picture
+    } else {
+        aware::Clip::Empty
+    }
 }
 
 /// The files on the clipboard, and whether they were copied or cut.

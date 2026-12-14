@@ -12,7 +12,7 @@ use crate::persistence;
 use crate::testing;
 use glint_core::aware::{Answer, Ask, Lane};
 use glint_model::aware::Kind;
-use glint_model::aware::{Clip, Origin, Part, Want};
+use glint_model::aware::{Clip, Origin, Part, Want, copied_hash};
 use glint_model::entries::attr;
 use glint_model::paths::into_text;
 use gpui_kit::TestAppContext;
@@ -239,10 +239,7 @@ fn a_file_is_said_to_match_or_not_match_the_checksum_copied_and_the_head_follows
     rig.ui.visual.update(|window, _| window.activate_window());
     let sha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     // The page's checksum is copied; the file the person is on is looked at for it.
-    rig.ui
-        .visual
-        .update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(sha.to_string())));
-    *rig.fake.clip.borrow_mut() = Clip::Text;
+    *rig.fake.clip.borrow_mut() = Clip::Text(copied_hash(sha));
     rig.fake.seq.set(1);
     rig.ui.visual.executor().advance_clock(Duration::from_millis(800));
     rig.ui.frame();

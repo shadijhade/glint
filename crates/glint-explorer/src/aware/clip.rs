@@ -6,7 +6,8 @@
 use super::Aware;
 use crate::core_bridge;
 use crate::kit::prelude::*;
-use glint_model::aware::{Clip, ClipboardMode, CopiedHash, copied_hash};
+use glint_core::shell;
+use glint_model::aware::{Clip, ClipboardMode};
 use glint_model::paths::{base_name, parent_path};
 use std::time::Duration;
 
@@ -39,16 +40,13 @@ pub(super) fn watch(cx: &mut Context<Aware>) -> Task<()> {
             let clip = reading.await;
             let gone = this
                 .update(cx, |this, cx| {
-                    // Text that is a checksum: whatever is selected is compared with it from now on.
-                    let copied = if clip == Clip::Text { copied_hash_of(cx) } else { None };
-                    let changed = this.clip != clip || this.copied != copied;
-                    let looks = copied.is_some() && this.copied != copied;
-                    this.clip = clip;
-                    this.copied = copied;
-                    if changed {
-                        cx.notify();
+                    if this.clip == clip {
+                        return;
                     }
-                    if looks {
+                    this.clip = clip;
+                    cx.notify();
+                    // Text that is a checksum: whatever is selected is compared with it from now on.
+                    if this.copied().is_some() {
                         this.look_at_selection(cx);
                     }
                 })
@@ -65,51 +63,27 @@ fn this_is_gone(this: &WeakEntity<Aware>) -> bool {
     this.upgrade().is_none()
 }
 
-/// What is on the clipboard now, from Windows: files first, then a picture, then text.
+/// What is on the clipboard now, from Windows: files first, then what a paste would make a file of.
 pub(super) fn read(cx: &mut App) -> Task<Clip> {
-    let main = core_bridge::main_window(cx);
-    cx.spawn(async move |cx| {
-        if let Some(main) = main {
-            let files = core_bridge::call(glint_core::shell::clipboard_get_files(main)).await;
-            // Paste's tooltip shows these files by name, with the folder they came from.
-            if let Ok(Some(files)) = files
-                && let paths = files
-                    .paths
-                    .into_iter()
-                    .map(glint_model::paths::into_text)
-                    .collect::<Vec<_>>()
-                && let Some(clip) = files_clip(&paths, files.mode)
-            {
-                return clip;
-            }
-        }
-        cx.update(|cx| from_system(cx))
-    })
-}
-
-/// The checksum the clipboard's text is, if it is one.
-fn copied_hash_of(cx: &App) -> Option<CopiedHash> {
-    let item = cx.read_from_clipboard()?;
-    item.entries.iter().find_map(|entry| match entry {
-        ClipboardEntry::String(string) => copied_hash(string.text()),
-        _ => None,
-    })
-}
-
-/// A picture or text, if that is what the clipboard holds.
-fn from_system(cx: &App) -> Clip {
-    let Some(item) = cx.read_from_clipboard() else {
-        return Clip::Empty;
+    let Some(main) = core_bridge::main_window(cx) else {
+        return Task::ready(Clip::Empty);
     };
-    let mut text = false;
-    for entry in &item.entries {
-        match entry {
-            ClipboardEntry::Image(_) => return Clip::Picture,
-            ClipboardEntry::String(string) if !string.text().is_empty() => text = true,
-            _ => {}
+    cx.background_spawn(async move {
+        let files = core_bridge::call(shell::clipboard_get_files(main.clone())).await;
+        // Paste's tooltip shows these files by name, with the folder they came from.
+        if let Ok(Some(files)) = files
+            && let paths = files
+                .paths
+                .into_iter()
+                .map(glint_model::paths::into_text)
+                .collect::<Vec<_>>()
+            && let Some(clip) = files_clip(&paths, files.mode)
+        {
+            return clip;
         }
-    }
-    if text { Clip::Text } else { Clip::Empty }
+        // One that stays busy is taken for empty, which Paste says nothing of.
+        core_bridge::call(shell::clipboard_kind(main)).await.unwrap_or_default()
+    })
 }
 
 /// Files copied or cut: how many, the first names, and the folder they all share. None when there are none.

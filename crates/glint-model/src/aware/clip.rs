@@ -1,5 +1,7 @@
 //! What is on the clipboard, as far as a paste can use it.
 
+use super::CopiedHash;
+
 /// How files are on the clipboard, which decides what a paste does with them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClipboardMode {
@@ -28,6 +30,6 @@ pub enum Clip {
     },
     /// A picture (a paste makes a file of it).
     Picture,
-    /// Text (a paste makes a file of it).
-    Text,
+    /// Text (a paste makes a file of it), and the checksum it is, when it is one.
+    Text(Option<CopiedHash>),
 }

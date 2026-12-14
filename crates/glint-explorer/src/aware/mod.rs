@@ -104,8 +104,6 @@ pub struct Aware {
     quiet: Option<Run>,
     now: Option<Run>,
     clip: Clip,
-    /// The checksum on the clipboard, when the text there is one.
-    copied: Option<CopiedHash>,
     /// The last clipboard count read, so the same one is not read twice.
     clip_seen: Option<u32>,
     pulses: Pulses,
@@ -207,7 +205,6 @@ impl Aware {
             quiet: None,
             now: None,
             clip: Clip::Empty,
-            copied: None,
             clip_seen: None,
             pulses: Pulses::default(),
             settle: None,
@@ -311,7 +308,10 @@ impl Aware {
     /// The checksum on the clipboard, when the text there is one: a selected or hovered file is compared with it.
     #[must_use]
     pub fn copied(&self) -> Option<&CopiedHash> {
-        self.copied.as_ref()
+        match &self.clip {
+            Clip::Text(checksum) => checksum.as_ref(),
+            _ => None,
+        }
     }
 
     /// What is on the clipboard.
@@ -430,7 +430,7 @@ impl Aware {
     ) -> Plan<'a> {
         // A file is compared with a checksum on the clipboard on the quiet lane, and only for one item of a
         // size worth reading for it ([`HASH_CAP`]).
-        let sums = match (&self.copied, one, lane) {
+        let sums = match (self.copied(), one, lane) {
             (Some(copied), true, Lane::Quiet) => copied.sums_wanted(),
             _ => SumsWant::default(),
         };
@@ -572,7 +572,7 @@ impl Aware {
         let mut any = false;
         let mut matched_sum = false;
         for answer in batch {
-            if let (Some(copied), glint_model::aware::Part::Sums(sums)) = (&self.copied, &answer.part)
+            if let (Some(copied), glint_model::aware::Part::Sums(sums)) = (self.copied(), &answer.part)
                 && matches!(
                     glint_model::aware::verdict(sums, copied),
                     Some(glint_model::aware::Verdict::Match(_))

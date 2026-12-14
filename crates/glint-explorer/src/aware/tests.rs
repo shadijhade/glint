@@ -7,7 +7,7 @@ use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{ClipboardMode, Drive, Explorer, NavOptions};
 use crate::testing;
-use glint_model::aware::{Algo, Origin, Part, Sums, Verdict, verdict};
+use glint_model::aware::{Algo, Origin, Part, Sums, Verdict, copied_hash, verdict};
 use glint_model::entries::attr;
 use glint_model::location::Location;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -986,10 +986,9 @@ fn the_clipboard_is_read_when_its_count_moves_and_not_otherwise(cx: &mut TestApp
 
 const SHA256_ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
-/// Puts `text` on the clipboard as the system holds it, and tells the fake the clipboard is text and changed.
+/// Puts `text` on the fake's clipboard.
 fn copy_text(cx: &mut VisualTestContext, fake: &Fake, text: &str) {
-    cx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(text.to_string())));
-    *fake.clip.borrow_mut() = Clip::Text;
+    *fake.clip.borrow_mut() = Clip::Text(copied_hash(text));
     fake.seq.set(fake.seq.get() + 1);
     cx.executor().advance_clock(Duration::from_millis(800));
     cx.run_until_parked();

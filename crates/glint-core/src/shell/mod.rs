@@ -19,8 +19,8 @@ mod imp;
 mod tests;
 
 pub use clipboard::{
-    Clip, ClipboardFiles, ClipboardMode, clipboard_clear, clipboard_get_files, clipboard_paste_file, clipboard_paths,
-    clipboard_set_files,
+    Clip, ClipboardFiles, ClipboardMode, clipboard_clear, clipboard_get_files, clipboard_kind, clipboard_paste_file,
+    clipboard_paths, clipboard_set_files,
 };
 pub use error::{Error, WindowsError};
 pub(crate) use file_op::recycle;

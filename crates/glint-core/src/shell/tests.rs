@@ -188,6 +188,24 @@ fn a_clipboard_call_is_tried_again_while_busy_and_not_after_another_error() {
     assert_eq!(waited, CLIPBOARD_PATIENCE);
 }
 
+/// Excel's cells come with a picture of themselves, and a paste makes a text file of them.
+#[test]
+fn the_clipboards_kind_is_what_a_paste_would_make_a_file_of() {
+    use glint_model::aware::{Clip, copied_hash};
+    use glint_win::clipboard::Format;
+    let png = Format::registered("PNG").expect("a registered format");
+    let kind = |formats: &[Format], text| imp::clipboard::kind_of(|format| formats.contains(&format), text);
+    assert_eq!(kind(&[Format::DIBV5, Format::DIB], None), Clip::Picture);
+    assert_eq!(kind(&[Format::DIB], Some("1\t2\r\n")), Clip::Text(None));
+    assert_eq!(kind(&[Format::DIB], Some(" \r\n")), Clip::Picture, "blank text");
+    assert_eq!(kind(&[png], Some("1\t2\r\n")), Clip::Picture);
+    assert_eq!(kind(&[], Some(" \r\n")), Clip::Empty);
+    assert_eq!(kind(&[Format::FILES, Format::DIB], Some("C:\\a.png")), Clip::Empty);
+    let md5 = "d41d8cd98f00b204e9800998ecf8427e";
+    assert!(copied_hash(md5).is_some());
+    assert_eq!(kind(&[], Some(md5)), Clip::Text(copied_hash(md5)));
+}
+
 /// A cloud file whose attributes can't be read fails with Windows' error as the cause, under its exact path, a name
 /// with an unpaired surrogate included. Any such failure was "Can't find" with the path as lossy text, whatever Windows
 /// had said.
