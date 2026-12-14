@@ -16,7 +16,8 @@
 //!
 //! What core finds comes as `search-event`s ([`Explorer::inside_heard`]). One pump reads them in order: each is
 //! parsed on a background thread, the files not seen yet are read for their size and date through the
-//! [`Source`](super::Source), then the lot is added to the run ([`Explorer::inside_apply`]).
+//! [`Source`](super::Source), then the lot is added to the run ([`Explorer::inside_apply`]). It takes in no more while a
+//! long list's rows are being put in order ([`Explorer::rows_built`]).
 //!
 //! # What a run holds
 //!
@@ -343,9 +344,10 @@ impl Explorer {
     }
 
     /// The pump, made at the first content search: the events waiting, their new files read through the source,
-    /// then applied. Every event that is waiting is taken with the first: each application
-    /// copies the run's lines and rows, so taking them one at a time while they came faster than they were applied
-    /// made a big search's cost grow with the square of what it found.
+    /// then applied. Every event that is waiting is taken with the first, and so is what comes while a long list's rows
+    /// are being put in order: each application copies the run's results and puts its rows in order again, so taking
+    /// them one at a time while they came faster than they were applied made a big search's cost grow with the square
+    /// of what it found.
     fn ensure_inside_pump(&mut self, cx: &mut Context<Self>) {
         if self.searching.inside_events.is_some() {
             return;
@@ -355,6 +357,12 @@ impl Explorer {
         let source = self.source.clone();
         cx.spawn(async move |this, cx| {
             while let Ok(first) = heard.recv().await {
+                let Ok(tab) = this.update(cx, |this, _| this.searching.inside.as_ref().map(|job| job.tab)) else {
+                    return;
+                };
+                if let Some(tab) = tab {
+                    Self::rows_built(&this, tab, cx).await;
+                }
                 let mut waiting = vec![first];
                 while let Ok(more) = heard.try_recv() {
                     waiting.push(more);

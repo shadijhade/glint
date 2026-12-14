@@ -1183,6 +1183,52 @@ fn a_huge_folder_that_needs_sorting_is_sorted_in_the_background(cx: &mut TestApp
     });
 }
 
+/// A file saved into a big folder: its rows stay as they are until the new listing is in order. They were the listing
+/// as it came for a frame or two, by name and with the hidden items, whatever the order in force.
+#[gpui_kit::test]
+fn a_huge_folder_keeps_its_order_while_a_change_in_it_is_taken_in(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    cx.update(|cx| {
+        crate::state::update(cx, |s| {
+            s.folder.per_folder_views = false;
+            s.sort = sort_by(SortKey::Modified, true);
+        });
+    });
+    let listing = |files: i32, folder: &str| -> Vec<_> {
+        (0..files)
+            .map(|i| file(folder, &format!("f{i:05}.txt"), 1, i64::from(i)))
+            .chain([hidden(folder, "secret.txt")])
+            .collect()
+    };
+    h.disk.folder("C:\\big", listing(6_000, "C:\\big"));
+    assert!(h.go(cx, "C:\\big"));
+    let drawn = rows_drawn(&h.explorer, cx);
+    h.disk.folder("C:\\big", listing(6_001, "C:\\big"));
+    h.task(cx, |e, cx| e.reload(None, cx));
+    for names in drawn.borrow().iter() {
+        assert!(names.is_sorted_by(|a, b| a > b), "the newest first, all the way");
+        assert!(
+            !names.iter().any(|name| name == "secret.txt"),
+            "no hidden item among them"
+        );
+    }
+    assert_eq!(drawn.borrow().last().map(Vec::len), Some(6_001));
+
+    // Another folder's rows don't stay: its own show as it opens, all that came, and are put in order then.
+    h.disk.folder("C:\\less", listing(5_500, "C:\\less"));
+    let opening = h.explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::parse("C:\\less"), NavOptions::default(), cx)
+    });
+    while h.path(cx) != "C:\\less" {
+        assert!(cx.executor().tick(), "the folder opens");
+    }
+    assert_eq!(h.names(cx).len(), 5_501);
+    assert!(cx.foreground_executor().block_test(opening));
+    cx.run_until_parked();
+    assert_eq!(h.names(cx).len(), 5_500);
+}
+
 #[gpui_kit::test]
 fn zooming_the_grid_steps_the_tile_size_in_settings(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -230,6 +230,8 @@ pub struct FileGrid {
     saved_place: Option<f32>,
     /// The focused item the list was last scrolled to.
     scrolled_to: Option<PathBuf>,
+    /// It had no row then: a new file in a big folder is selected a moment before the rows are in order with it.
+    awaits_row: bool,
     press: Option<Press>,
     /// The pointer rests on a tile: the wait before its item is looked at ahead (`aware::rest_on`).
     resting: Option<Task<()>>,
@@ -315,6 +317,10 @@ impl FileGrid {
                         | ExplorerEvent::ViewChanged(_)
                 ) {
                     this.asked.take();
+                    // The focused item may have its row now.
+                    if std::mem::take(&mut this.awaits_row) {
+                        this.scrolled_to = None;
+                    }
                 }
                 // What follows from the tab changing is done as it changes, not while drawing.
                 this.follow(window, cx);
@@ -346,6 +352,7 @@ impl FileGrid {
             placed_for: None,
             saved_place: None,
             scrolled_to: None,
+            awaits_row: false,
             scroll_ahead: ahead::ScrollAhead::default(),
             press: None,
             resting: None,

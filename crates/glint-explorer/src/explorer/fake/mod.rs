@@ -25,7 +25,7 @@ mod operations;
 mod search;
 mod source;
 
-pub use harness::{EventRig, ExplorerRig, GoAsserts, GoSettles, explorer_on_disk, indexed, tab_names};
+pub use harness::{EventRig, ExplorerRig, GoAsserts, GoSettles, explorer_on_disk, indexed, rows_drawn, tab_names};
 pub use search::{fd_said, inside_event, inside_match};
 
 /// A file entry in `dir`.

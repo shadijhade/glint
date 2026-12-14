@@ -490,6 +490,52 @@ fn only_the_visible_rows_are_drawn_and_scrolling_brings_the_rest(cx: &mut TestAp
     assert!(end.iter().any(|name| name == "f599.dat"), "{end:?}");
 }
 
+/// A big folder's rows are put in order a moment after it is read, so a file made in it is selected before it has one.
+/// The grid goes to it once it does, and only then: scrolled away from it, it stays there as the folder changes.
+#[gpui_kit::test]
+fn a_new_file_in_a_big_folder_is_gone_to_once_it_has_a_row(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk(0);
+    let holds = |files: u32| {
+        let files = (0..files).map(|i| file("C:\\x", &format!("f{i:05}.dat"), 1, i64::from(i)));
+        disk.folder("C:\\x", files.collect());
+    };
+    let reread = |env: &mut Env, select: Option<Vec<PathBuf>>| {
+        let options = NavOptions {
+            select,
+            quiet: true,
+            ..NavOptions::default()
+        };
+        env.explorer.update(&mut env.visual, |e, cx| {
+            e.navigate(Location::from_path("C:\\x"), options, cx);
+        });
+    };
+    let oldest_first = Sort {
+        key: SortKey::Modified,
+        desc: false,
+    };
+    holds(6_000);
+    let mut env = env(cx, &disk, plain());
+    env.explorer
+        .update(&mut env.visual, |e, cx| e.set_sort(oldest_first, cx));
+    env.settle(|env| env.tile_names()[0] == "f00000.dat");
+
+    holds(6_001);
+    reread(&mut env, Some(vec![PathBuf::from("C:\\x\\f06000.dat")]));
+    env.settle(|env| env.tile_names().iter().any(|name| name == "f06000.dat"));
+
+    env.wheel(100_000., Modifiers::default());
+    assert_eq!(env.tile_names()[0], "f00000.dat");
+    holds(6_002);
+    reread(&mut env, None);
+    env.settle(|env| {
+        env.explorer.read_with(&env.visual, |e, _| {
+            e.pane_tab(0).is_some_and(|tab| tab.rows.len() == 6_002)
+        })
+    });
+    assert_eq!(env.tile_names()[0], "f00000.dat");
+}
+
 #[gpui_kit::test]
 fn thumbnails_are_asked_for_the_visible_rows_once_not_again_every_frame(cx: &mut TestAppContext) {
     let _guard = testing::lock();

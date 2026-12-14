@@ -25,7 +25,7 @@ use glint_model::groups::GroupBy;
 use glint_model::location::{Location, Place};
 use glint_model::paths::{into_text, same_path};
 use glint_model::store::{FolderViewPatch, Settings, StartFolder};
-use gpui_kit::{App, AppContext as _, Context, EventEmitter, Subscription, Task};
+use gpui_kit::{App, AppContext as _, AsyncApp, Context, EventEmitter, Subscription, Task, WeakEntity};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -877,7 +877,8 @@ impl Explorer {
 
     /// Rebuilds a tab's rows if their inputs changed (the listing, the sort, a setting, the filter). A
     /// listing of more than 5,000 entries that needs real sorting is sorted on a background thread: until it
-    /// is done the tab shows the listing in the engine's order.
+    /// is done the tab keeps the rows it has of the same folder or search, and else shows the listing in the engine's
+    /// order.
     pub(super) fn rebuild_rows(&mut self, id: TabId, cx: &mut Context<Self>) {
         use std::sync::atomic::Ordering::Relaxed;
         let _span = crate::perf::span("rebuild rows");
@@ -892,6 +893,7 @@ impl Explorer {
             Some(find) => find.entries.clone(),
             None => tab.shared_entries().unwrap_or_else(|| Arc::from(Vec::new())),
         };
+        let of_this_place = tab.take_rows_to_place();
         if tab.rows_spec.as_ref() == Some(&spec) && tab.rows_source_is(&source) {
             return;
         }
@@ -913,35 +915,57 @@ impl Explorer {
                 )
             });
             tab.set_rows_source(&source);
+            tab.rows_coming = None;
             cx.emit(ExplorerEvent::RowsChanged(id));
             // Grouped rows are entries of their own.
             let_go(Some(old.shared().clone()), cx);
             return;
         }
-        if !tab.rows_source_is(&source) {
-            // A different listing: the old rows no longer fit it. Show it as the engine sent it meanwhile.
+        // Rows of the same folder or search stay until the new ones are in order. With the listing shown as the engine
+        // sent it meanwhile, the list jumped at every batch of a search and at every change in a big folder.
+        let stays = tab.rows_source_is(&source) || (of_this_place && !tab.rows.shared().is_empty());
+        tab.set_rows_source(&source);
+        if !stays {
+            // The old rows are another place's, or none: show the listing as the engine sent it meanwhile.
             let old = std::mem::replace(&mut tab.rows, Rows::identity(source.clone()));
-            tab.set_rows_source(&source);
             cx.emit(ExplorerEvent::RowsChanged(id));
             let_go(Some(old.shared().clone()), cx);
         }
+        let (built, coming) = async_channel::bounded::<()>(1);
+        tab.rows_coming = Some(coming);
         cx.spawn(async move |this, cx| {
+            // Dropped once these rows are the tab's, or given up.
+            let _built = built;
             let rows = cx
                 // A newer build (more typed into the box) ends this one part way.
                 .background_spawn(async move { build_rows_while(&source, &spec, now, &|| newest.load(Relaxed) == seq) })
                 .await;
             this.update(cx, |this, cx| {
                 // A newer rebuild (or a closed tab) makes this result stale.
-                if let Some(tab) = this.tabs.get_mut(&id).filter(|t| t.rows_seq.load(Relaxed) == seq) {
+                let unshown = if let Some(tab) = this.tabs.get_mut(&id).filter(|t| t.rows_seq.load(Relaxed) == seq) {
                     let old = std::mem::replace(&mut tab.rows, rows);
                     cx.emit(ExplorerEvent::RowsChanged(id));
                     cx.notify();
-                    let_go(Some(old.shared().clone()), cx);
-                }
+                    old
+                } else {
+                    rows
+                };
+                let_go(Some(unshown.shared().clone()), cx);
             })
             .ok();
         })
         .detach();
+    }
+
+    /// Waits for the rows being built on a background thread for `tab`, if any are. A search that adds to a long list
+    /// does, before it takes in what it found next: newer rows would throw those away half built, and one that finds
+    /// things faster than they are put in order would show none of them in order before its end.
+    pub(super) async fn rows_built(this: &WeakEntity<Self>, tab: TabId, cx: &mut AsyncApp) {
+        let coming = |this: &mut Self, _: &mut Context<Self>| this.tabs.get(&tab)?.rows_on_their_way();
+        while let Ok(Some(coming)) = this.update(cx, coming) {
+            // Closed, with nothing sent, when they are.
+            while coming.recv().await.is_ok() {}
+        }
     }
 
     /// A folder on screen changed on disk, the Gallery's dates were read, a search inside files found more, or the

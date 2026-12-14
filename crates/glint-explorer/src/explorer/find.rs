@@ -600,6 +600,11 @@ impl Explorer {
             flagged: Flagged::default(),
         };
         while let Ok(first) = stream.recv().await {
+            // A long list is put in order first, and what is found meanwhile goes in with this. Once the search has
+            // ended these are its last results, and they wait for nothing.
+            if !stream.is_closed() {
+                Self::rows_built(this, tab, cx).await;
+            }
             let mut batch = vec![first];
             while let Ok(more) = stream.try_recv() {
                 batch.push(more);

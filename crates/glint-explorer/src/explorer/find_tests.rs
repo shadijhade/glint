@@ -7,6 +7,7 @@ use super::find::SLOW_WITHOUT_INDEX;
 use super::find_types::{FindOptions, Matching};
 use super::*;
 use crate::testing;
+use glint_model::entries::{Sort, SortKey};
 use glint_model::location::{Location, Place};
 use glint_model::store::SavedSearch;
 use gpui_kit::{Entity, TestAppContext};
@@ -430,6 +431,119 @@ fn a_long_list_waits_for_small_batches_but_the_end_shows_everything(cx: &mut Tes
     cx.foreground_executor().block_test(waiting);
     assert_eq!(shown(&r, cx), 4_110);
     assert!(!r.run_of(cx).expect("a search").running);
+}
+
+/// `n` files of `C:\\a` named with the numbers from `from`, the last first: the list puts them in order.
+fn numbered(from: usize, n: usize) -> Vec<glint_model::entries::FileEntry> {
+    (from..from + n)
+        .rev()
+        .map(|i| file("C:\\a", &format!("many{i:05}.txt"), 1, 1))
+        .collect()
+}
+
+/// More than is put in order on the spot: what is listed stays in order while what comes next is put in its place.
+/// The list went back to the order the search found things in at every batch.
+#[gpui_kit::test]
+fn a_long_list_stays_in_order_while_the_search_adds_to_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    reports(&r.disk);
+    r.go(cx, "C:\\");
+    let live = r.disk.live_find("many");
+    let waiting = r.start(cx, "many");
+    live.try_send(Found::Entries(numbered(6_000, 6_000))).expect("open");
+    cx.run_until_parked();
+    let drawn = rows_drawn(&r.explorer, cx);
+    live.try_send(Found::Entries(numbered(0, 6_000))).expect("open");
+    cx.run_until_parked();
+    live.try_send(finished(12_000)).expect("open");
+    cx.foreground_executor().block_test(waiting);
+    cx.run_until_parked();
+    assert_eq!(drawn.borrow().last().map(Vec::len), Some(12_000));
+    // Searched again, it shows these until the first new ones are in order.
+    let live = r.disk.live_find("many");
+    let waiting = r.start(cx, "many");
+    live.try_send(Found::Entries(numbered(0, 7_000))).expect("open");
+    live.try_send(finished(7_000)).expect("open");
+    cx.foreground_executor().block_test(waiting);
+    cx.run_until_parked();
+    assert_eq!(drawn.borrow().last().map(Vec::len), Some(7_000));
+    assert!(drawn.borrow().iter().all(|names| names.is_sorted()));
+}
+
+/// What comes while a long list is put in order waits for it. Taken in at once, it threw that work away, and a search
+/// that found things faster than they were put in order showed none of them in order before its end.
+#[gpui_kit::test]
+fn what_a_search_finds_meanwhile_waits_for_the_rows_being_put_in_order(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    reports(&r.disk);
+    r.go(cx, "C:\\");
+    let found = |cx: &TestAppContext| r.run_of(cx).map_or(0, |run| run.entries.len());
+    let listed = |cx: &TestAppContext| r.read(cx, |e| e.active_tab().map_or(0, |tab| tab.rows.len()));
+    // One task at a time: the search has a batch, whose rows can't be in order yet, as the next one comes.
+    let taken_in = |cx: &TestAppContext, all| {
+        while found(cx) < all {
+            assert!(cx.executor().tick(), "the batch is taken in");
+        }
+    };
+    // What is found, and what of it the list shows, at every change.
+    let steps = |cx: &TestAppContext| {
+        let mut steps = Vec::new();
+        while cx.executor().tick() {
+            let now = (found(cx), listed(cx));
+            if steps.last() != Some(&now) {
+                steps.push(now);
+            }
+        }
+        steps
+    };
+    let live = r.disk.live_find("many");
+    let waiting = r.start(cx, "many");
+    live.try_send(Found::Entries(numbered(0, 6_000))).expect("open");
+    taken_in(cx, 6_000);
+    assert_eq!(
+        listed(cx),
+        6_000,
+        "with nothing listed yet, the first show as they came"
+    );
+    cx.run_until_parked();
+    live.try_send(Found::Entries(numbered(6_000, 6_000))).expect("open");
+    taken_in(cx, 12_000);
+    live.try_send(Found::Entries(numbered(12_000, 6_000))).expect("open");
+    assert_eq!(
+        steps(cx),
+        [(12_000, 6_000), (12_000, 12_000), (18_000, 12_000), (18_000, 18_000)]
+    );
+    // The last of it doesn't: rows without it would be replaced as soon as they show.
+    live.try_send(Found::Entries(numbered(18_000, 6_000))).expect("open");
+    taken_in(cx, 24_000);
+    live.try_send(Found::Entries(numbered(24_000, 6_000))).expect("open");
+    live.try_send(finished(30_000)).expect("open");
+    drop(live);
+    assert_eq!(steps(cx), [(24_000, 18_000), (30_000, 18_000), (30_000, 30_000)]);
+    cx.foreground_executor().block_test(waiting);
+}
+
+/// A big folder's rows can still be on their way as a search starts in it. What it finds doesn't wait for them.
+#[gpui_kit::test]
+fn a_new_search_does_not_wait_for_the_rows_of_the_list_before_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.disk.folder("C:\\a", numbered(0, 6_000));
+    r.go(cx, "C:\\a");
+    let newest_first = Sort {
+        key: SortKey::Modified,
+        desc: true,
+    };
+    let waits = |e: &Explorer| e.active_tab().is_some_and(|tab| tab.rows_on_their_way().is_some());
+    let (folder, search) = r.explorer.update(cx, |e, cx| {
+        e.set_sort(newest_first, cx);
+        let folder = waits(e);
+        e.run_find("many", &Wider::default(), cx).detach();
+        (folder, waits(e))
+    });
+    assert!(folder && !search);
 }
 
 #[gpui_kit::test]

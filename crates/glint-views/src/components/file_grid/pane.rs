@@ -203,9 +203,11 @@ impl FileGrid {
             }
         }
         if focus != self.scrolled_to {
-            if let Some(row) = Self::focus_index(&pane.rows, &pane.selection) {
+            let row = Self::focus_index(&pane.rows, &pane.selection);
+            if let Some(row) = row {
                 self.scroll_to_row(row / m.cols);
             }
+            self.awaits_row = focus.is_some() && row.is_none();
             self.scrolled_to.clone_from(&focus);
         }
     }

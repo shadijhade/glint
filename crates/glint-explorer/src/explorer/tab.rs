@@ -256,8 +256,13 @@ pub struct Tab {
     /// What the entries say of themselves, handed in while the sort reads it.
     pub(super) media: Option<RowFileMedia>,
     pub(super) rows_spec: Option<RowSpec>,
-    /// The entries `rows` were built from, to tell a new listing from a new sort.
-    pub(super) rows_for: Option<Arc<[FileEntry]>>,
+    /// The entries `rows` were built from, or are being built from on a background thread, to tell a new listing from a
+    /// new sort.
+    rows_for: Option<Arc<[FileEntry]>>,
+    /// The folder or search `rows` are of ([`Tab::view_key`]).
+    rows_place: String,
+    /// The rows being built on a background thread: closed once they are the tab's.
+    pub(super) rows_coming: Option<async_channel::Receiver<()>>,
     /// Counts the builds of `rows`: the newest wins, and a build on a background thread reads it to stop when it
     /// is no longer the newest.
     pub(super) rows_seq: Arc<std::sync::atomic::AtomicU64>,
@@ -309,6 +314,8 @@ impl Tab {
             media: None,
             rows_spec: None,
             rows_for: None,
+            rows_place: String::new(),
+            rows_coming: None,
             rows_seq: Arc::default(),
             scroll: None,
             nav: NavState::default(),
@@ -323,6 +330,18 @@ impl Tab {
 
     pub(super) fn set_rows_source(&mut self, entries: &Arc<[FileEntry]>) {
         self.rows_for = Some(entries.clone());
+    }
+
+    /// The rows being built on a background thread, if any are. Nothing is sent: they are there once it is closed.
+    pub(super) fn rows_on_their_way(&self) -> Option<async_channel::Receiver<()>> {
+        self.rows_coming.clone().filter(|coming| !coming.is_closed())
+    }
+
+    /// The tab's rows are the ones of the folder or search it shows from now on. Whether they were already.
+    pub(super) fn take_rows_to_place(&mut self) -> bool {
+        let place = self.view_key();
+        let before = std::mem::replace(&mut self.rows_place, place);
+        before == self.rows_place
     }
 
     /// The entries of the folder shown (empty for This PC and before the first folder opens).

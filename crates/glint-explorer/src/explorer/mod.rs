@@ -42,7 +42,8 @@
 //! arrives. Each tab numbers its navigations; a result that arrives for an older number is dropped. The
 //! listing arrives presorted (folders first, natural order); [`Tab::rows`] is that, narrowed by the hidden
 //! items setting and the filter and re-sorted for any other sort (`rows`). A listing of more than
-//! `ROWS_IN_BACKGROUND` (5,000, in `model.rs`) entries that needs real sorting is sorted on a background thread.
+//! `ROWS_IN_BACKGROUND` (5,000, in `model.rs`) entries that needs real sorting is sorted on a background thread, and
+//! the rows the tab has of the same folder or search stay until it is.
 //!
 //! # Adding to it
 //!

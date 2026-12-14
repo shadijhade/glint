@@ -4,7 +4,7 @@
 use super::fake::*;
 use super::*;
 use crate::testing;
-use glint_model::entries::{Sort, SortKey};
+use glint_model::entries::{FileEntry, Sort, SortKey};
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
 use std::path::Path;
 
@@ -244,6 +244,41 @@ fn freezing_a_list_that_was_filtered_or_hides_items_keeps_them_all_in_the_listin
         names(&["c.txt", "a.txt", "b.log"]),
         "what the filter hid comes back after the rows that were shown"
     );
+}
+
+/// A big folder's rows follow its listing a moment later, put in order on a background thread. Frozen in that moment,
+/// it holds what the folder has now, in the order on screen.
+#[gpui_kit::test]
+fn a_big_folder_frozen_before_its_rows_have_caught_up_holds_what_is_there_now(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let files = |sizes: std::ops::Range<u32>| -> Vec<FileEntry> {
+        sizes
+            .map(|i| file(DIR, &format!("f{i:05}.txt"), u64::from(i), 1))
+            .collect()
+    };
+    h.disk.folder(DIR, files(0..6_000));
+    h.go(cx, DIR);
+    sorted_by_size(&h, cx);
+    // The biggest file goes and another grows.
+    let mut now = files(0..5_999);
+    now[10].size = 7;
+    h.disk.folder(DIR, now);
+    h.explorer.update(cx, |e, cx| e.reload(None, cx).detach());
+    let listed = |cx: &TestAppContext| {
+        h.explorer.read_with(cx, |e, _| {
+            e.active_tab().and_then(|t| t.listing.as_ref().map(|l| l.entries.len()))
+        })
+    };
+    while listed(cx) != Some(5_999) {
+        assert!(cx.executor().tick(), "the folder is read again");
+    }
+    assert_eq!(h.names(cx).len(), 6_000, "its rows are still on their way");
+    h.run(cx, |e, cx| e.set_frozen(None, true, cx));
+    let shown = h.names(cx);
+    assert_eq!(shown.len(), 5_999, "what went isn't held");
+    assert!(shown.is_sorted_by(|a, b| a > b), "the order on screen");
+    assert_eq!(h.size_of(cx, "f00010.txt"), Some(7));
 }
 
 #[gpui_kit::test]

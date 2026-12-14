@@ -195,6 +195,63 @@ fn a_batch_changes_the_hits_in_place_rather_than_copying_them(cx: &mut TestAppCo
     assert_eq!(second.len(), 2, "both batches are in it");
 }
 
+/// `n` files named with the numbers from `from`, the last first, each with a line that matches.
+fn numbered(from: usize, n: usize) -> glint_core::TextSaid {
+    glint_core::TextSaid::Matches(
+        (from..from + n)
+            .rev()
+            .map(|i| inside_match(&format!("C:\\proj\\many\\f{i:05}.txt"), "needle\n", 1, 0, 6))
+            .collect(),
+    )
+}
+
+/// More files than are put in order on the spot: the list keeps its order at every batch, and what is found while its
+/// rows are being made waits for them. Their lines are then added to the one map, which the rows being made hold too:
+/// taken in at once, they were added to a copy of it.
+#[gpui_kit::test(iterations = 10)]
+fn a_long_list_stays_in_order_while_more_is_found_inside_files(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, "C:\\proj");
+    r.find(cx, "needle", &Wider::default());
+    r.say(cx, numbered(0, 6_000));
+    let map = std::sync::Arc::as_ptr(&r.run_of(cx).inside.hits);
+    let drawn = rows_drawn(&r.explorer, cx);
+    let hear = |cx: &mut TestAppContext, said| {
+        let event = inside_event(&r.inside_id(), said);
+        r.explorer.update(cx, |e, cx| e.inside_heard(&event, cx));
+    };
+    let found = |cx: &TestAppContext| r.run_of(cx).entries.len();
+    let listed = |cx: &TestAppContext| r.read(cx, |e| e.active_tab().map_or(0, |tab| tab.rows.len()));
+    hear(cx, numbered(6_000, 6_000));
+    // One task at a time: the search has this batch, whose rows can't be in order yet, as the next one comes.
+    while found(cx) < 12_001 {
+        assert!(cx.executor().tick(), "the batch is taken in");
+    }
+    hear(cx, numbered(12_000, 6_000));
+    let mut steps = Vec::new();
+    while cx.executor().tick() {
+        let now = (found(cx), listed(cx));
+        if steps.last() != Some(&now) {
+            steps.push(now);
+        }
+    }
+    assert_eq!(
+        steps,
+        [(12_001, 6_001), (12_001, 12_001), (18_001, 12_001), (18_001, 18_001)],
+        "what is found, and what of it the list shows"
+    );
+    // The file found by its name is first, then the others in their own order.
+    assert!(drawn.borrow().iter().all(|names| names[1..].is_sorted()));
+    let hits = r.run_of(cx).inside.hits;
+    assert_eq!(hits.len(), 18_000);
+    assert_eq!(
+        map,
+        std::sync::Arc::as_ptr(&hits),
+        "no batch copied what was found before it"
+    );
+}
+
 /// How long a content search took is read on the executor's clock, as the name search's is: a test's time, which
 /// moves only when the test moves it. A search that ends before it moves still ran, and took no time. It was read on
 /// the wall clock, and zero meant it never ran.

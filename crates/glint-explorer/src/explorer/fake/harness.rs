@@ -168,6 +168,23 @@ pub fn indexed(drives: &[&str]) -> SearchIndex {
     }
 }
 
+/// The names the list drew each time the active tab's rows changed, from now on.
+#[must_use]
+pub fn rows_drawn(explorer: &Entity<Explorer>, cx: &mut TestAppContext) -> Rc<RefCell<Vec<Vec<String>>>> {
+    let drawn = Rc::new(RefCell::new(Vec::new()));
+    let sink = drawn.clone();
+    cx.update(|cx| {
+        cx.subscribe(explorer, move |explorer, event: &ExplorerEvent, cx| {
+            if let (ExplorerEvent::RowsChanged(_), Some(tab)) = (event, explorer.read(cx).active_tab()) {
+                sink.borrow_mut()
+                    .push(tab.rows.iter().map(|row| row.name.clone()).collect());
+            }
+        })
+        .detach();
+    });
+    drawn
+}
+
 /// The names of the active tab's rows.
 #[must_use]
 pub fn tab_names(explorer: &Entity<Explorer>, cx: &TestAppContext) -> Vec<String> {

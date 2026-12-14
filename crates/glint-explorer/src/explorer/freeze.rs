@@ -209,13 +209,19 @@ impl Explorer {
             if same {
                 return None;
             }
-            // The rows in their order, then what they leave out (hidden items, what the filter narrows away).
-            let shown: HashSet<&OsStr> = tab.rows.iter().map(|row| row.path.as_os_str()).collect();
-            let mut all: Vec<FileEntry> = tab.rows.iter().cloned().collect();
+            // The rows in their order, then what they leave out (hidden items, what the filter narrows away). The rows
+            // of a big folder can be from before its last read, so each item is taken as the listing has it.
+            let mut left: HashMap<&OsStr, &FileEntry> =
+                entries.iter().map(|entry| (entry.path.as_os_str(), entry)).collect();
+            let mut all: Vec<FileEntry> = tab
+                .rows
+                .iter()
+                .filter_map(|row| left.remove(row.path.as_os_str()).cloned())
+                .collect();
             all.extend(
                 entries
                     .iter()
-                    .filter(|entry| !shown.contains(entry.path.as_os_str()))
+                    .filter(|entry| left.contains_key(entry.path.as_os_str()))
                     .cloned(),
             );
             Some(all)
