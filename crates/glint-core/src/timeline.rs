@@ -26,6 +26,11 @@ const MAX_LIVE_EVENTS: usize = 500;
 /// The walk reads no further folder once it has looked at this many files.
 const MAX_SCAN_FILES: usize = 150_000;
 const MAX_TIMELINE_ITEMS: usize = 400;
+/// The hot folders a report shows.
+const HOT_FOLDERS_SHOWN: usize = 8;
+/// Folders the tally keeps while counting: several times what a report shows, so a folder still changing can
+/// overtake one that stopped.
+const TALLIED_FOLDERS: usize = 8 * HOT_FOLDERS_SHOWN;
 /// The shortest time window, one minute.
 const MIN_WINDOW_MS: i64 = 60_000;
 const HOUR_MS: u64 = 3_600_000;
@@ -358,6 +363,9 @@ impl Tally {
         };
         share.1 = share.1.saturating_add(size);
         share.2 += 1;
+        if self.by_folder.len() > TALLIED_FOLDERS {
+            self.drop_least();
+        }
         self.entries.push(TimelineEntry {
             path: child(folder, &name),
             name,
@@ -369,6 +377,21 @@ impl Tally {
         if self.entries.len() >= 2 * MAX_TIMELINE_ITEMS {
             keep_newest(&mut self.entries);
         }
+    }
+
+    /// Drops the folder that ranks last once the tally is past its cap. The cap keeps several times the
+    /// folders a report shows, so a dropped folder can't be one of them: more than that many rank above it,
+    /// and the ones kept only grow.
+    fn drop_least(&mut self) {
+        let Some(key) = self
+            .by_folder
+            .iter()
+            .max_by(|a, b| rank((&a.1.0, a.1.1, a.1.2), (&b.1.0, b.1.1, b.1.2)))
+            .map(|(key, _)| key.clone())
+        else {
+            return;
+        };
+        self.by_folder.remove(&key);
     }
 
     /// The report for `root`, whose files are below `first`.
@@ -427,13 +450,18 @@ fn hot_folders(by_folder: HashMap<String, (String, u64, usize)>) -> Vec<HotSubfo
         })
         .collect();
     hot_folders.sort_by(|a, b| {
-        b.bytes_changed
-            .cmp(&a.bytes_changed)
-            .then_with(|| b.files_changed.cmp(&a.files_changed))
-            .then_with(|| a.path.cmp(&b.path))
+        rank(
+            (&a.path, a.bytes_changed, a.files_changed),
+            (&b.path, b.bytes_changed, b.files_changed),
+        )
     });
-    hot_folders.truncate(8);
+    hot_folders.truncate(HOT_FOLDERS_SHOWN);
     hot_folders
+}
+
+/// The order hot folders rank in, best first: most bytes changed, then most files, then by path.
+fn rank(a: (&str, u64, usize), b: (&str, u64, usize)) -> std::cmp::Ordering {
+    b.1.cmp(&a.1).then_with(|| b.2.cmp(&a.2)).then_with(|| a.0.cmp(b.0))
 }
 
 /// The latest events of the flight recorder in the folder or below it, sized as they are now.
@@ -959,6 +987,35 @@ mod tests {
         assert_eq!(report.entries[0].name, "f0000.txt");
         assert_eq!(report.entries[1].name, "f0001.txt");
         assert_eq!(report.entries[MAX_TIMELINE_ITEMS - 1].name, "f0399.txt");
+    }
+
+    #[test]
+    fn the_folder_tally_keeps_its_hot_ones_within_its_cap() {
+        let mut tally = Tally::default();
+        let mut all = HashMap::new();
+        for i in 0..(TALLIED_FOLDERS + 100) {
+            let folder = format!("X:\\f{i:04}");
+            let key = folder.to_lowercase();
+            let size = u64::try_from(i).unwrap() + 1;
+            tally.add(&key, &folder, format!("f{i:04}.txt"), size, HOUR);
+            all.insert(key, (folder, size, 1));
+        }
+        assert_eq!(
+            tally.by_folder.len(),
+            TALLIED_FOLDERS,
+            "the tally keeps its cap, not every folder"
+        );
+        let shown = |by_folder: HashMap<String, (String, u64, usize)>| -> Vec<(String, u64, usize)> {
+            hot_folders(by_folder)
+                .into_iter()
+                .map(|h| (h.path, h.bytes_changed, h.files_changed))
+                .collect()
+        };
+        assert_eq!(
+            shown(tally.by_folder.clone()),
+            shown(all),
+            "the folders shown don't depend on the cap"
+        );
     }
 
     #[test]
