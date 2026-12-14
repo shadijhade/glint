@@ -10,6 +10,7 @@ mod draw;
 mod layout;
 mod worker;
 
+use super::previewer::Previewer as _;
 use super::sources::{ArchiveError, Ask, sources};
 use super::states::Waiting;
 use crate::keep::Keep;
@@ -619,23 +620,6 @@ impl PdfView {
             }
             self.asked = wanted;
         }
-    }
-
-    /// Scrolls the pages a page (Page Down and Page Up in Quick Look: 0.85 of the box). Returns whether it moved.
-    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
-        let (_, vh) = self.scroll.viewport();
-        let step = vh * 0.85;
-        let moved = self.scroll.by(
-            0.,
-            match page {
-                Page::Down => step,
-                Page::Up => -step,
-            },
-        );
-        if moved {
-            cx.notify();
-        }
-        moved
     }
 
     /// Scrolls so that page `n` (1 is the first) is at the top; false when there is no such page.

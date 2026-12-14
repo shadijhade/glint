@@ -10,16 +10,15 @@ mod source;
 mod table_viewer;
 
 use super::on_core;
-use super::text::{big_icon, entry_of, is_archived_path, redraw_after_delay};
+use super::previewer::Previewer;
+use super::text::{is_archived_path, redraw_after_delay};
 use crate::components::settings::tools::Tools;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{clipboard, t, theme};
 use glint_model::cut::Cut;
-use glint_model::entries::FileEntry;
-use glint_model::file_types::{DataFormat, data_format};
+use glint_model::file_types::DataFormat;
 use glint_model::json_tree::{JsonValue, PAGE, initially_open};
-use glint_model::paths::into_text;
 use gpui_kit::{ScrollStrategy, Task, UniformListScrollHandle};
 use rows::{Body, Row, build_rows, pretty_json, value_at, walk_open};
 use std::collections::HashMap;
@@ -36,24 +35,6 @@ const OPEN_ALL: isize = 2000;
 const ROW: Rems = rems(1.375);
 /// How much of a delimited file is sampled.
 pub const TABLE_BYTES: usize = 256 * 1024;
-
-/// How a data file is shown.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DataKind {
-    /// JSON, YAML or TOML: the values as a tree.
-    Tree(DataFormat),
-    /// CSV, TSV and JSON lines: the rows as a table.
-    Table,
-}
-
-/// A file's way of being shown, by its extension.
-#[must_use]
-pub fn data_kind(path: &str) -> Option<DataKind> {
-    if let Some(format) = data_format(&entry_of(path)) {
-        return Some(DataKind::Tree(format));
-    }
-    matches!(super::text::ext_of(path).as_str(), "csv" | "tsv" | "jsonl" | "ndjson").then_some(DataKind::Table)
-}
 
 /// What the tree's Copy puts on the clipboard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -132,7 +113,12 @@ impl DataTree {
         cx.notify();
     }
 
-    /// The tree of the file at `path`, read as `format` through `source` (tests pass fakes).
+    /// The tree of the file at `path`, read as `format` in the background.
+    pub fn new(path: String, format: DataFormat, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::with_source(path, format, core_data_source(), window, cx)
+    }
+
+    /// [`DataTree::new`] reading through `source` (tests pass fakes).
     pub fn with_source(
         path: String,
         format: DataFormat,
@@ -237,11 +223,6 @@ impl DataTree {
             .ok();
         }));
         cx.notify();
-    }
-
-    /// Scrolls the rows a page (Page Down and Page Up in Quick Look). Returns whether it moved.
-    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
-        crate::kit::page_view(&self.scroll, page, cx)
     }
 
     /// Stops the query running.
@@ -413,6 +394,16 @@ impl DataTree {
     }
 }
 
+impl Previewer for DataTree {
+    fn is_ready(&self, _: &App) -> bool {
+        !matches!(self.answer, Answer::Waiting)
+    }
+
+    fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
+        crate::kit::page_view(&self.scroll, page, cx)
+    }
+}
+
 impl Drop for DataTree {
     // Nothing is left to show the answer of the query under way, and each preview's queries run in a slot of their
     // own, which no newer query from another preview ends.
@@ -424,67 +415,6 @@ impl Drop for DataTree {
 impl Focusable for DataTree {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
-    }
-}
-
-/// What the previewer holds.
-enum Shown {
-    Tree(Entity<DataTree>),
-    Table(Entity<TableViewer>),
-    /// Not a file this shows.
-    Neither,
-}
-
-/// JSON, YAML and TOML as a tree; CSV and TSV as a table.
-pub struct DataPreview {
-    path: String,
-    shown: Shown,
-}
-
-impl DataPreview {
-    /// The previewer for `entry`'s file. Reading happens in the background; the view shows its loading state until
-    /// then.
-    pub fn new(entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::with_source(entry, core_data_source(), window, cx)
-    }
-
-    /// [`DataPreview::new`] reading through `source` (tests pass fakes).
-    pub fn with_source(entry: &FileEntry, source: DataSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        // The previews read the file through glint-core, which takes paths as text.
-        let path = into_text(entry.path.clone());
-        let file = path.clone();
-        let shown = match data_kind(&path) {
-            Some(DataKind::Tree(format)) => {
-                Shown::Tree(cx.new(|cx| DataTree::with_source(file, format, source, window, cx)))
-            }
-            Some(DataKind::Table) => Shown::Table(cx.new(|cx| TableViewer::with_source(entry, source, window, cx))),
-            None => Shown::Neither,
-        };
-        Self { path, shown }
-    }
-
-    /// Scrolls the preview a page (Page Down and Page Up in Quick Look). Returns whether it moved.
-    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
-        match &self.shown {
-            Shown::Tree(tree) => tree.update(cx, |tree, cx| tree.page(page, cx)),
-            Shown::Table(table) => table.update(cx, |table, cx| table.page(page, cx)),
-            Shown::Neither => false,
-        }
-    }
-}
-
-impl Render for DataPreview {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let root = div().id("data-preview").size_full().min_h_0();
-        match &self.shown {
-            Shown::Tree(tree) => root.child(tree.clone()),
-            Shown::Table(table) => root.child(table.clone()),
-            Shown::Neither => root.child(big_icon(
-                &self.path,
-                Some(t!("This isn't a data file Glint shows as a tree or a table")),
-                cx,
-            )),
-        }
     }
 }
 

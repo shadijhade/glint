@@ -6,6 +6,7 @@
 use super::hex::HexPreview;
 use super::more::{self, OpenMore};
 use super::on_core::{self, TaskError};
+use super::previewer::Previewer;
 use crate::components::menus::kinds::on_disk;
 use crate::components::menus::{Entry, Node};
 use crate::dialogs::action_run::{self, CoreError, Fut};
@@ -534,30 +535,6 @@ impl TextPreview {
         cx.notify();
     }
 
-    /// Whether the text is read (shown, or why not): not still waiting for the first read.
-    #[must_use]
-    pub fn is_ready(&self) -> bool {
-        !matches!(self.state, Load::Waiting)
-    }
-
-    /// Scrolls the text a page (Page Down and Page Up in Quick Look). Returns whether it moved.
-    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
-        match &self.state {
-            Load::Shown(shown) => shown.editor.update(cx, |editor, cx| {
-                let offset = editor.scroll_offset();
-                let step = editor.input_bounds().size.height * 0.85;
-                let y = page.moved(offset.y, step).min(px(0.));
-                if y == offset.y {
-                    return false;
-                }
-                editor.set_scroll_offset(point(offset.x, y), cx);
-                true
-            }),
-            Load::Binary(hex) => hex.update(cx, |hex, cx| hex.page(page, cx)),
-            _ => false,
-        }
-    }
-
     /// Whether long lines wrap (off at first).
     #[cfg(test)]
     #[must_use]
@@ -837,6 +814,29 @@ impl TextPreview {
             .children(encoding)
             .child(wrap_button)
             .child(copy_button)
+    }
+}
+
+impl Previewer for TextPreview {
+    fn is_ready(&self, _: &App) -> bool {
+        !matches!(self.state, Load::Waiting)
+    }
+
+    fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
+        match &self.state {
+            Load::Shown(shown) => shown.editor.update(cx, |editor, cx| {
+                let offset = editor.scroll_offset();
+                let step = editor.input_bounds().size.height * 0.85;
+                let y = page.moved(offset.y, step).min(px(0.));
+                if y == offset.y {
+                    return false;
+                }
+                editor.set_scroll_offset(point(offset.x, y), cx);
+                true
+            }),
+            Load::Binary(hex) => hex.update(cx, |hex, cx| hex.page(page, cx)),
+            _ => false,
+        }
     }
 }
 

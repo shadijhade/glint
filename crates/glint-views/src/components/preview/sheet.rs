@@ -7,6 +7,7 @@
 //! Picking another sheet reads it while the one before stays on screen, and starts the filter and the sort over.
 
 use super::on_core::{self, TaskError};
+use super::previewer::Previewer;
 use super::table::{Grid, filter_rows, page_rows};
 use super::text::{big_icon, name_of, note_centered, redraw_after_delay, waiting};
 use crate::i18n::{self, Separator};
@@ -156,14 +157,6 @@ impl SheetPreview {
         }
         self.wanted = Some(index);
         self.read(window, cx);
-    }
-
-    /// Scrolls the rows a page (Page Down and Page Up in Quick Look). Returns whether it moved.
-    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
-        let Load::Ready { grid, .. } = &self.load else {
-            return false;
-        };
-        page_rows(grid, page, cx)
     }
 
     fn read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -340,6 +333,19 @@ impl SheetPreview {
                         ),
                 ),
             )
+    }
+}
+
+impl Previewer for SheetPreview {
+    fn is_ready(&self, _: &App) -> bool {
+        !matches!(self.load, Load::Waiting)
+    }
+
+    fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
+        let Load::Ready { grid, .. } = &self.load else {
+            return false;
+        };
+        page_rows(grid, page, cx)
     }
 }
 

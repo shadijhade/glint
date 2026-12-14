@@ -17,6 +17,7 @@ pub mod pane;
 pub mod pdf;
 pub mod picture;
 pub mod player;
+pub mod previewer;
 pub mod probe;
 pub mod quick_look;
 pub mod sheet;

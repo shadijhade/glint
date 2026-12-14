@@ -2,6 +2,7 @@
 
 use super::rows::{Body, KeyText, LeafKind, Row, row_label};
 use super::{Answer, Copied, DataTree, ROW};
+use crate::components::preview::previewer::Previewer as _;
 use crate::components::preview::text::waiting;
 use crate::components::settings::tools::needed;
 use crate::i18n::{self, Separator};

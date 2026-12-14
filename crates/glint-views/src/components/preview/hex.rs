@@ -10,6 +10,7 @@
 
 use super::details::size_and_bytes;
 use super::on_core::{self, TaskError};
+use super::previewer::Previewer;
 use super::text::{big_icon, is_archived_path, note_centered, redraw_after_delay, waiting};
 use crate::kit::prelude::*;
 use crate::{actions, t, theme};
@@ -250,11 +251,6 @@ impl HexPreview {
     #[must_use]
     pub fn path(&self) -> &str {
         &self.path
-    }
-
-    /// Scrolls the rows a page (Page Down and Page Up in Quick Look). Returns whether it moved.
-    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
-        crate::kit::page_view(&self.scroll, page, cx)
     }
 
     /// The selected byte's offset.
@@ -697,6 +693,20 @@ impl HexPreview {
             .child(div().flex_none().child(chars_styled))
             .font_family(mono.clone())
             .into_any_element()
+    }
+}
+
+impl Previewer for HexPreview {
+    fn is_ready(&self, _: &App) -> bool {
+        match self.readable {
+            Readable::Pending => false,
+            Readable::Ready(_) => self.size.is_some(),
+            Readable::Failed(_) => true,
+        }
+    }
+
+    fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
+        crate::kit::page_view(&self.scroll, page, cx)
     }
 }
 

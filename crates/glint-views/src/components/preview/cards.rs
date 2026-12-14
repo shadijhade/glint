@@ -1,6 +1,7 @@
 //! The small previews that are a card in the middle of the pane: a folder's counts, an archive's summary, a file that
 //! can't be read, a file that is only online, a folder Windows keeps closed.
 
+use super::previewer::Previewer;
 use super::sources::{ArchiveError, ArchiveFacts, CountError, Counts, sources};
 use super::states::{Waiting, big_icon, centered, icon_and_text, sentence};
 use crate::dialogs::password::PasswordForm;
@@ -35,6 +36,8 @@ impl PlainCard {
         PlainCard { entry, plain }
     }
 }
+
+impl Previewer for PlainCard {}
 
 impl Render for PlainCard {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -134,6 +137,12 @@ impl FolderCard {
             parent.same(explorer.current_location()),
             explorer.is_sizing(),
         )
+    }
+}
+
+impl Previewer for FolderCard {
+    fn is_ready(&self, _: &App) -> bool {
+        self.counts.is_some()
     }
 }
 
@@ -237,6 +246,12 @@ impl ArchiveCard {
             facts: None,
             _task: task,
         }
+    }
+}
+
+impl Previewer for ArchiveCard {
+    fn is_ready(&self, _: &App) -> bool {
+        self.facts.is_some()
     }
 }
 
@@ -376,6 +391,12 @@ impl LockedCard {
         } else {
             self.reason.clone()
         }
+    }
+}
+
+impl Previewer for LockedCard {
+    fn is_ready(&self, _: &App) -> bool {
+        self.sentence().is_some()
     }
 }
 

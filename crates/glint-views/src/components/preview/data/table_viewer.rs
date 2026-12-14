@@ -1,7 +1,8 @@
 //! A delimited file as a table: its rows filtered and sorted, with the file's text on offer.
 
 use super::on_core;
-use super::source::{DataSource, TableError};
+use super::source::{DataSource, TableError, core_data_source};
+use crate::components::preview::previewer::Previewer;
 use crate::components::preview::sheet::counts_text;
 use crate::components::preview::table::{Grid, filter_rows, page_rows};
 use crate::components::preview::text::{TextPreview, big_icon, name_of, note_centered, redraw_after_delay, waiting};
@@ -45,7 +46,12 @@ pub struct TableViewer {
 }
 
 impl TableViewer {
-    /// The table of `entry`'s delimited file, read through `source` (tests pass fakes).
+    /// The table of `entry`'s delimited file, read in the background.
+    pub fn new(entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::with_source(entry, core_data_source(), window, cx)
+    }
+
+    /// [`TableViewer::new`] reading through `source` (tests pass fakes).
     pub fn with_source(entry: &FileEntry, source: DataSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let filter = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Filter rows…")));
         let events = cx.subscribe(&filter, |this, _, event: &InputEvent, cx| {
@@ -126,20 +132,6 @@ impl TableViewer {
         cx.notify();
     }
 
-    /// Scrolls the rows a page (Page Down and Page Up in Quick Look). Returns whether it moved.
-    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
-        if self.showing_raw {
-            return match &self.raw {
-                Some(raw) => raw.update(cx, |raw, cx| raw.page(page, cx)),
-                None => false,
-            };
-        }
-        let TableLoad::Ready { grid, .. } = &self.load else {
-            return false;
-        };
-        page_rows(grid, page, cx)
-    }
-
     /// Switches between the grid and the file's text (`mode`).
     pub fn toggle_raw(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.showing_raw = !self.showing_raw;
@@ -212,6 +204,20 @@ impl TableViewer {
                 t!("Switch to raw text view")
             })
             .on_click(cx.listener(|this, _, window, cx| this.toggle_raw(window, cx)))
+    }
+}
+
+impl Previewer for TableViewer {
+    fn is_ready(&self, _: &App) -> bool {
+        !matches!(self.load, TableLoad::Waiting)
+    }
+
+    fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
+        match (&self.load, &self.raw) {
+            (_, Some(raw)) if self.showing_raw => raw.update(cx, |raw, cx| raw.page(page, cx)),
+            (TableLoad::Ready { grid, .. }, _) => page_rows(grid, page, cx),
+            _ => false,
+        }
     }
 }
 

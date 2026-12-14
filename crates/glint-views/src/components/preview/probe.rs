@@ -6,6 +6,7 @@
 
 use super::hex::HexPreview;
 use super::markdown::MarkdownPreview;
+use super::previewer::{AnyPreviewer, Previewer};
 use super::shell::ShellHost;
 use super::sources::{Probe, Unread, sources};
 use super::states::{Waiting, big_icon, empty};
@@ -33,9 +34,9 @@ pub enum Probed {
     /// Nothing in it.
     Empty,
     /// Not text: Windows' previewer for it over its bytes (a file in an archive: its bytes).
-    Binary(AnyView),
+    Binary(AnyPreviewer),
     /// Text: the previewer.
-    Text(AnyView),
+    Text(AnyPreviewer),
 }
 
 /// A file read to be shown as text or Markdown.
@@ -43,7 +44,7 @@ pub struct TextProbe {
     entry: FileEntry,
     waiting: Entity<Waiting>,
     state: Probed,
-    /// The text previewer's own reading tells this view when it is in.
+    /// The previewer it became tells this view when its own reading is in.
     inner: Keep<Subscription>,
     _task: Task<()>,
 }
@@ -75,16 +76,11 @@ impl TextProbe {
         &self.state
     }
 
-    /// Whether what shows is the file itself or why it can't be: the start has been read and, for text, the
-    /// previewer has read its text.
-    pub fn is_ready(&self, cx: &App) -> bool {
+    /// The previewer it became, once the start has been read.
+    fn previewer(&self) -> Option<&AnyPreviewer> {
         match &self.state {
-            Probed::Reading => false,
-            Probed::Text(view) => view
-                .clone()
-                .downcast::<TextPreview>()
-                .map_or(true, |text| text.read(cx).is_ready()),
-            _ => true,
+            Probed::Binary(previewer) | Probed::Text(previewer) => Some(previewer),
+            Probed::Reading | Probed::Failed(..) | Probed::Empty => None,
         }
     }
 
@@ -106,7 +102,7 @@ impl TextProbe {
                 Probed::Failed(error.to_string().into(), form)
             }
             Ok(Probe { binary: true, .. }) => {
-                let hex: AnyView = cx.new(|cx| HexPreview::new(path, window, cx)).into();
+                let hex: AnyPreviewer = cx.new(|cx| HexPreview::new(path, window, cx)).into();
                 // A file of a kind Glint doesn't know, that isn't text: Windows' previewer for it, if it has one,
                 // or its bytes. (Markdown that isn't text is just its bytes.)
                 if is_archived(&entry) || kind == As::Markdown {
@@ -118,15 +114,30 @@ impl TextProbe {
             }
             Ok(Probe { empty: true, .. }) => Probed::Empty,
             Ok(_) => match kind {
-                As::Text => {
-                    let text = cx.new(|cx| TextPreview::new(&entry, window, cx));
-                    self.inner.hold(cx.observe(&text, |_, _, cx| cx.notify()));
-                    Probed::Text(text.into())
-                }
+                As::Text => Probed::Text(cx.new(|cx| TextPreview::new(&entry, window, cx)).into()),
                 As::Markdown => Probed::Text(cx.new(|cx| MarkdownPreview::new(path, window, cx)).into()),
             },
         };
+        let inner = self.previewer().cloned().map(|previewer| previewer.notifies(cx));
+        self.inner.hold(inner);
         cx.notify();
+    }
+}
+
+impl Previewer for TextProbe {
+    fn is_ready(&self, cx: &App) -> bool {
+        match self.previewer() {
+            Some(previewer) => previewer.is_ready(cx),
+            None => !matches!(self.state, Probed::Reading),
+        }
+    }
+
+    fn is_native(&self, cx: &App) -> bool {
+        self.previewer().is_some_and(|previewer| previewer.is_native(cx))
+    }
+
+    fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
+        self.previewer().is_some_and(|previewer| previewer.page(page, cx))
     }
 }
 
@@ -142,7 +153,7 @@ impl Render for TextProbe {
             )
             .into_any_element(),
             Probed::Empty => empty(cx).into_any_element(),
-            Probed::Binary(view) | Probed::Text(view) => view.clone().into_any_element(),
+            Probed::Binary(previewer) | Probed::Text(previewer) => previewer.view().into_any_element(),
         }
     }
 }

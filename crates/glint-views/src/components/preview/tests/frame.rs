@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::components::preview::{details, quick_look};
+use glint_model::file_types::DataFormat;
 
 #[gpui_kit::test]
 fn a_file_that_is_empty_or_unreadable_is_told_so(cx: &mut TestAppContext) {
@@ -55,7 +56,7 @@ fn json_is_a_tree_with_a_text_view(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
     env.select("data.json");
-    assert_eq!(env.body(), Some(Body::Data));
+    assert_eq!(env.body(), Some(Body::Tree(DataFormat::Json)));
     assert!(env.has("Tree") && env.has("Text"));
     env.click(("preview-view", 1usize));
     assert_eq!(env.body(), Some(Body::Text));

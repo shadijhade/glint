@@ -2,6 +2,7 @@
 
 use super::sources::Media;
 use crate::{i18n, t};
+use glint_core::media::medium_of;
 use glint_model::english;
 use glint_model::entries::{FileEntry, is_recycled};
 use glint_model::file_types::type_label;
@@ -10,17 +11,10 @@ use glint_model::num::usize_from_u64;
 use glint_model::paths::{into_text, parent_path};
 use gpui_kit::SharedString;
 
-const PICTURES: &str = "jpg jpeg jpe jfif heic heif avif png tif tiff webp dng cr2 cr3 nef nrw arw srf sr2 raf orf rw2 pef iiq srw gif bmp ico jxl psd qoi";
-const VIDEOS: &str = "mp4 m4v mov 3gp 3g2 mkv webm";
-const SONGS: &str = "mp3 flac m4a m4b ogg oga opus wav aif aiff aifc ape wv mpc spx aac";
-
 /// Photos, videos and songs: the files with details to read.
 #[must_use]
 pub fn has_details(entry: &FileEntry) -> bool {
-    !entry.dir
-        && [PICTURES, VIDEOS, SONGS]
-            .iter()
-            .any(|list| list.split(' ').any(|ext| ext == entry.ext()))
+    !entry.dir && medium_of(entry.ext()).is_some()
 }
 
 /// One row: what it is, its label, and its value.

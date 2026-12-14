@@ -4,6 +4,7 @@ use super::{
     Backdrop, CELL, CHECK, DARK_BACKDROP, LIGHT_BACKDROP, Load, Loupe, PictureView, RADIUS, Ready, fit, measuring,
     more, release_retired, retire,
 };
+use crate::components::preview::previewer::Previewer;
 use crate::components::preview::states::big_icon;
 use crate::kit::prelude::*;
 use crate::{t, theme};
@@ -125,6 +126,12 @@ fn backdrop_layer(backdrop: Backdrop, checks: Hsla) -> impl IntoElement {
     )
     .absolute()
     .size_full()
+}
+
+impl Previewer for PictureView {
+    fn is_ready(&self, _: &App) -> bool {
+        !matches!(self.load, Load::Loading)
+    }
 }
 
 impl Render for PictureView {

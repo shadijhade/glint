@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::components::preview::MIN_WIDTH;
+use crate::components::preview::cards::{Plain, PlainCard};
 
 #[gpui_kit::test]
 fn a_binary_file_goes_to_windows_previewer_over_its_bytes(cx: &mut TestAppContext) {
@@ -18,7 +19,7 @@ fn a_binary_file_goes_to_windows_previewer_over_its_bytes(cx: &mut TestAppContex
     env.select("blob.zzqq");
     let probe = env.body_as::<TextProbe>().expect("an unknown extension is probed");
     let host = probe.read_with(&env.visual, |p, _| match p.state() {
-        Probed::Binary(view) => view.clone().downcast::<ShellHost>().ok(),
+        Probed::Binary(previewer) => previewer.view().downcast::<ShellHost>().ok(),
         _ => None,
     });
     let host = host.expect("windows' previewer is asked for");
@@ -222,7 +223,7 @@ fn the_refusal_and_its_unblock_button_fit_a_preview_pane(cx: &mut TestAppContext
         for width in [MIN_WIDTH, 290., 448.] {
             let (mut visual, _) = testing::open_window(cx, |_, cx| {
                 cx.new(|cx| {
-                    let under = cx.new(|_| testing::Host).into();
+                    let under = cx.new(|_| PlainCard::new(entry.clone(), Plain::Icon)).into();
                     let host = cx.new(|cx| ShellHost::new(&entry, PANE, false, under, cx));
                     Boxed { host, width }
                 })

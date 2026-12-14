@@ -6,15 +6,11 @@
 use super::player::Kind as PlayerKind;
 use crate::t;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_locked, is_online_only};
-use glint_model::file_types::{PreviewKind, data_format, is_known_type, is_markdown, kind_of};
+use glint_model::file_types::{
+    DataFormat, PreviewKind, TABLES, WORKBOOKS, data_format, is_known_type, is_markdown, kind_of,
+};
 use gpui_kit::SharedString;
 
-/// Plain tables.
-const TABULAR: [&str; 4] = ["csv", "tsv", "jsonl", "ndjson"];
-/// Workbooks.
-const SHEETS: [&str; 10] = [
-    "xlsx", "xlsm", "xltx", "xltm", "xlam", "xlsb", "xls", "xla", "xlt", "ods",
-];
 /// JSON bigger than this isn't a tree (`DATA_MAX`).
 const DATA_MAX: u64 = 64 * 1024 * 1024;
 
@@ -58,8 +54,10 @@ pub enum Body {
     Text,
     /// Markdown, rendered (`preview::markdown`).
     Markdown,
-    /// JSON, YAML and TOML as a tree, CSV and TSV as a table (`preview::data`).
-    Data,
+    /// JSON, YAML and TOML: the values as a tree (`preview::data`).
+    Tree(DataFormat),
+    /// CSV, TSV and JSON lines: the rows as a table (`preview::data`).
+    Table,
     /// A workbook as a table (`preview::sheet`).
     Sheet,
     /// The bytes (`preview::hex`).
@@ -89,21 +87,20 @@ fn rendered_markdown(entry: &FileEntry) -> bool {
     readable(entry) && is_markdown(entry)
 }
 
-/// JSON, YAML, TOML, CSV and TSV as a tree or a table (up to the 64 MB the tree reads).
-fn data_kind(entry: &FileEntry) -> bool {
-    readable(entry)
-        && ((data_format(entry).is_some() && entry.size <= DATA_MAX)
-            || (!is_archived(entry) && one_of(entry, &TABULAR)))
+/// A data file's values as a tree (up to the 64 MB the tree reads), or its rows as a table.
+fn data_body(entry: &FileEntry) -> Option<Body> {
+    if !readable(entry) {
+        return None;
+    }
+    match data_format(entry) {
+        Some(format) => (entry.size <= DATA_MAX).then_some(Body::Tree(format)),
+        None => (!is_archived(entry) && one_of(entry, TABLES)).then_some(Body::Table),
+    }
 }
 
 /// A workbook, read from disk (`sheet`).
 fn is_sheet(entry: &FileEntry) -> bool {
-    readable(entry) && !is_archived(entry) && one_of(entry, &SHEETS)
-}
-
-/// A workbook, which Windows' previewer shows too (Excel's, with Office installed) (`workbook`).
-fn is_workbook(entry: &FileEntry) -> bool {
-    is_sheet(entry)
+    readable(entry) && !is_archived(entry) && one_of(entry, WORKBOOKS)
 }
 
 /// The views the header offers (more than one shows the "Show" group): the file as it reads, as written, its bytes
@@ -111,32 +108,25 @@ fn is_workbook(entry: &FileEntry) -> bool {
 #[must_use]
 pub fn views(entry: &FileEntry) -> Vec<ViewChoice> {
     let mut views = Vec::new();
-    let sheet = is_sheet(entry);
     let choice = |view, label: SharedString, title: SharedString| ViewChoice { view, label, title };
     if rendered_markdown(entry) {
         views.push(choice(View::File, t!("Rendered"), t!("The Markdown as it reads")));
         views.push(choice(View::Source, t!("Source"), t!("The Markdown as written")));
-    } else if data_kind(entry) {
-        let tree = data_format(entry).is_some();
-        views.push(choice(
-            View::File,
-            if tree { t!("Tree") } else { t!("Table") },
-            if tree {
-                t!("Its values as a tree, with a jq filter")
-            } else {
-                t!("Its rows, read by Glint")
-            },
-        ));
+    } else if let Some(data) = data_body(entry) {
+        views.push(if matches!(data, Body::Tree(_)) {
+            choice(View::File, t!("Tree"), t!("Its values as a tree, with a jq filter"))
+        } else {
+            choice(View::File, t!("Table"), t!("Its rows, read by Glint"))
+        });
         views.push(choice(View::Source, t!("Text"), t!("The file as written")));
-    } else if sheet {
+    } else if is_sheet(entry) {
         views.push(choice(View::File, t!("Table"), t!("Its rows, read by Glint")));
-        if is_workbook(entry) {
-            views.push(choice(
-                View::Source,
-                t!("Previewer"),
-                t!("As Windows' previewer for it shows it (Excel's, with Office installed)"),
-            ));
-        }
+        // Offered whether or not Windows has a previewer for workbooks: without one, the view says so.
+        views.push(choice(
+            View::Source,
+            t!("Previewer"),
+            t!("As Windows' previewer for it shows it (Excel's, with Office installed)"),
+        ));
     } else {
         views.push(choice(View::File, t!("File"), t!("The file as it is")));
     }
@@ -190,22 +180,15 @@ pub fn choose(entry: &FileEntry, view: View) -> Body {
         Some(PreviewKind::Pdf) => return Body::Pdf,
         _ => {}
     }
-    if !archived && one_of(entry, &TABULAR) && data_format(entry).is_none() {
-        return if source { Body::Text } else { Body::Data };
-    }
     if is_sheet(entry) {
         // A workbook's Previewer view is Windows' own, over its icon.
-        return if source && is_workbook(entry) {
-            Body::Shell
-        } else {
-            Body::Sheet
-        };
+        return if source { Body::Shell } else { Body::Sheet };
     }
     if rendered_markdown(entry) {
         return if source { Body::Text } else { Body::Markdown };
     }
-    if data_kind(entry) {
-        return if source { Body::Text } else { Body::Data };
+    if let Some(data) = data_body(entry) {
+        return if source { Body::Text } else { data };
     }
     // Unknown extensions get a text preview attempt; the probe spots binary files.
     if kind_of(entry).preview == Some(PreviewKind::Text) || !is_known_type(entry) {
@@ -240,10 +223,10 @@ mod tests {
         assert_eq!(body("photo.png"), Body::Picture);
         assert_eq!(body("a.jpg"), Body::Picture);
         assert_eq!(body("notes.md"), Body::Markdown);
-        assert_eq!(body("data.json"), Body::Data);
-        assert_eq!(body("settings.toml"), Body::Data);
-        assert_eq!(body("table.csv"), Body::Data);
-        assert_eq!(body("table.tsv"), Body::Data);
+        assert_eq!(body("data.json"), Body::Tree(DataFormat::Json));
+        assert_eq!(body("settings.toml"), Body::Tree(DataFormat::Toml));
+        assert_eq!(body("table.csv"), Body::Table);
+        assert_eq!(body("table.tsv"), Body::Table);
         assert_eq!(body("main.rs"), Body::Text);
         assert_eq!(body("README"), Body::Text);
         // An extension nobody knows is tried as text; the probe tells binary from text.
@@ -379,5 +362,111 @@ mod tests {
         let cast = file("C:\\x", "c.cast", 10, 1);
         assert_eq!(choose(&cast, View::File), Body::Text);
         assert_eq!(labels(&cast), pairs(&[(View::File, "File"), (View::Hex, "Hex")]));
+    }
+
+    /// What each view offered for `entry` draws, as "File: Picture, Hex: Hex".
+    fn route(entry: &FileEntry) -> String {
+        let drawn = |choice: ViewChoice| format!("{}: {:?}", choice.label, choose(entry, choice.view));
+        views(entry).into_iter().map(drawn).collect::<Vec<_>>().join(", ")
+    }
+
+    /// The types Glint names, and some it doesn't, by what each of their views draws. A type given another previewer
+    /// moves here too, so a change to the rules moves none by accident.
+    const ROUTES: &[(&str, &str)] = &[
+        ("File: Picture, Hex: Hex", "png jpg jpeg gif webp bmp ico svg avif"),
+        ("File: Player(Video), Hex: Hex", "mp4 webm m4v mov ogv"),
+        ("File: Player(Audio), Hex: Hex", "mp3 wav ogg oga opus m4a aac flac"),
+        ("File: Pdf, Hex: Hex", "pdf"),
+        (
+            "File: Archive, Hex: Hex",
+            "zip rar 7z tar gz tgz txz tbz tbz2 tzst bz2 xz zst lz4 cab vmdk dmg",
+        ),
+        (
+            "Table: Sheet, Previewer: Shell, Hex: Hex",
+            "xls xlsx xlsm xlsb xltx xltm xlam xla xlt ods",
+        ),
+        ("Table: Table, Text: Text, Hex: Hex", "csv tsv jsonl ndjson"),
+        ("Tree: Tree(Json), Text: Text, Hex: Hex", "json geojson webmanifest har"),
+        ("Tree: Tree(Yaml), Text: Text, Hex: Hex", "yaml yml"),
+        ("Tree: Tree(Toml), Text: Text, Hex: Hex", "toml"),
+        (
+            "Rendered: Markdown, Source: Text, Hex: Hex",
+            "md markdown mdown mkd mkdn",
+        ),
+        // Text, and the types nobody named, which are tried as text.
+        (
+            "File: Text, Hex: Hex",
+            "rs py html xml ini txt log env properties cast jsonc json5 ipynb eml msg vcf ics dot stl glb zzqq",
+        ),
+        (
+            "File: Text, Hex: Hex",
+            "jfif jpe dib pnm ppm pgm pbm qoi svgz mka m4b ape wv mpc spx 3g2",
+        ),
+        // Windows' own previewer, or the type's icon.
+        (
+            "File: Shell, Hex: Hex",
+            "doc docx odt rtf pages ppt pptx odp key numbers epub mobi azw3 cbz cbr",
+        ),
+        (
+            "File: Shell, Hex: Hex",
+            "tif tiff heic heif jxl psd raw cr2 nef arw dng mkv avi wmv flv mpg mpeg 3gp m2ts wma aiff aif mid midi",
+        ),
+        (
+            "File: Shell, Hex: Hex",
+            "exe msi com scr appx dll sys so cpl ttf otf woff woff2 eot fon iso img vhd vhdx lnk url db sqlite mdb \
+             parquet pem crt pfx gpg",
+        ),
+    ];
+
+    #[test]
+    fn every_type_keeps_its_route() {
+        for (expected, extensions) in ROUTES {
+            for extension in extensions.split_whitespace() {
+                let entry = file("C:\\x", &format!("a.{extension}"), 10, 1);
+                assert_eq!(route(&entry), *expected, "{extension}");
+            }
+        }
+    }
+
+    /// What stands in the way of reading a file comes before its type, whatever the type, and leaves it no other view.
+    #[test]
+    fn every_state_keeps_its_route() {
+        for (attrs, expected) in [
+            (attr::OFFLINE, "File: OnlineOnly"),
+            (attr::CLOSED, "File: Closed"),
+            (attr::ENCRYPTED, "File: Locked"),
+            (attr::IN_ARCHIVE | attr::ENCRYPTED, "File: Locked"),
+            (attr::IN_ARCHIVE | attr::UNREADABLE, "File: Locked"),
+        ] {
+            for name in ["a.png", "a.mp4", "a.mp3", "a.pdf", "a.zip", "a.xlsx", "a.txt", "a.docx"] {
+                assert_eq!(route(&marked(name, attrs)), expected, "{name}");
+            }
+        }
+        for (name, expected) in [
+            ("a.png", "File: Picture, Hex: Hex"),
+            ("a.zip", "File: Archive, Hex: Hex"),
+            ("a.docx", "File: Shell, Hex: Hex"),
+            ("a.csv", "Table: Table, Text: Text, Hex: Hex"),
+        ] {
+            assert_eq!(
+                route(&marked(name, attr::RECYCLED)),
+                expected,
+                "{name} in the Recycle Bin"
+            );
+        }
+        for (name, expected) in [
+            ("a.png", "File: Picture, Hex: Hex"),
+            ("a.mp4", "File: Player(Video), Hex: Hex"),
+            ("a.pdf", "File: Pdf, Hex: Hex"),
+            ("a.txt", "File: Text, Hex: Hex"),
+            ("a.md", "Rendered: Markdown, Source: Text, Hex: Hex"),
+            ("a.json", "Tree: Tree(Json), Text: Text, Hex: Hex"),
+            ("a.csv", "File: Text, Hex: Hex"),
+            ("a.xlsx", "File: Icon, Hex: Hex"),
+            ("a.docx", "File: Icon, Hex: Hex"),
+        ] {
+            assert_eq!(route(&marked(name, attr::IN_ARCHIVE)), expected, "{name} in an archive");
+        }
+        assert_eq!(route(&folder("C:\\x", "a.png")), "File: Folder");
     }
 }

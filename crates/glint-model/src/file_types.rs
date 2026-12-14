@@ -529,6 +529,14 @@ pub fn preview_kind(entry: &FileEntry) -> Option<PreviewKind> {
     kind_of(entry).preview
 }
 
+/// The extensions of the files whose rows the preview shows as a table: delimited text and JSON Lines.
+pub const TABLES: &[&str] = &["csv", "tsv", "jsonl", "ndjson"];
+
+/// The extensions of the workbooks whose sheets the preview shows as tables: Excel's and OpenDocument's.
+pub const WORKBOOKS: &[&str] = &[
+    "xlsx", "xlsm", "xltx", "xltm", "xlam", "xlsb", "xls", "xla", "xlt", "ods",
+];
+
 /// Markdown, which the preview shows as it reads (or as written).
 #[must_use]
 pub fn is_markdown(entry: &FileEntry) -> bool {

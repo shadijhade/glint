@@ -3,6 +3,7 @@ use super::source::{AnswerError, JqAnswer, parse_answer};
 use super::table_viewer::TableLoad;
 use super::*;
 use crate::components::preview::table::shown_rows;
+use crate::components::preview::text::entry_of;
 use crate::components::settings::{Backend, tests::Fake};
 use crate::testing::{self, frames, has};
 use glint_core::data_lens::{ColumnKind, TableColumn, TablePreview};
@@ -155,20 +156,6 @@ fn ready_tree(view: &Entity<DataTree>, visual: &mut VisualTestContext) {
 
 fn rows_of(view: &Entity<DataTree>, visual: &VisualTestContext) -> Vec<String> {
     view.read_with(visual, |v, _| v.row_texts())
-}
-
-#[test]
-fn files_get_a_tree_or_a_table_by_their_extension() {
-    assert_eq!(data_kind("C:\\a\\x.json"), Some(DataKind::Tree(DataFormat::Json)));
-    assert_eq!(data_kind("C:\\a\\x.geojson"), Some(DataKind::Tree(DataFormat::Json)));
-    assert_eq!(data_kind("C:\\a\\x.YML"), Some(DataKind::Tree(DataFormat::Yaml)));
-    assert_eq!(data_kind("C:\\a\\x.toml"), Some(DataKind::Tree(DataFormat::Toml)));
-    assert_eq!(data_kind("C:\\a\\x.csv"), Some(DataKind::Table));
-    assert_eq!(data_kind("C:\\a\\x.tsv"), Some(DataKind::Table));
-    assert_eq!(data_kind("C:\\a\\x.ndjson"), Some(DataKind::Table));
-    assert_eq!(data_kind("C:\\a\\x.jsonl"), Some(DataKind::Table));
-    assert_eq!(data_kind("C:\\a\\x.txt"), None);
-    assert_eq!(data_kind("C:\\a\\json"), None);
 }
 
 fn queried(truncated: bool, error: Option<&str>, elapsed: f64, values: &[u8]) -> glint_core::jq::Queried {
@@ -599,7 +586,6 @@ fn a_filter_runs_again_and_stop_and_stopped_are_handled(cx: &mut TestAppContext)
 fn a_filter_without_jaq_offers_to_install_it_and_runs_again_once_it_is_there(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    cx.update(testing::init);
     let missing = || {
         QueryError::Jq(glint_core::jq::Error::Jaq(glint_core::tools::Error::NotInstalled(
             "jaq",
@@ -613,14 +599,7 @@ fn a_filter_without_jaq_offers_to_install_it_and_runs_again_once_it_is_there(cx:
         let tools: Arc<dyn Backend> = tools.clone();
         Some(cx.new(|cx| Tools::new(tools, cx)))
     });
-    // The previewer makes the tree, as it does in the app.
-    let (mut visual, preview) = testing::open_window(cx, move |window, cx| {
-        cx.new(|cx| DataPreview::with_source(&entry_of("C:\\data\\a.json"), source, window, cx))
-    });
-    let view = preview.read_with(&visual, |preview, _| match &preview.shown {
-        Shown::Tree(tree) => tree.clone(),
-        _ => panic!("a JSON file gets a tree"),
-    });
+    let (view, mut visual) = open_tree(cx, "C:\\data\\a.json", DataFormat::Json, source);
     let run = |visual: &mut VisualTestContext, filter: &str| {
         visual.update(|window, cx| view.update(cx, |v, cx| v.run(filter, window, cx)));
     };
@@ -763,32 +742,6 @@ fn a_long_table_only_draws_its_visible_rows_and_says_it_is_a_sample(cx: &mut Tes
     // Far fewer rows are in the tree of elements than the file has.
     let drawn = visual.update(|window, _| window.find_all_by_role(Role::Row).len());
     assert!(drawn < 200, "{drawn} rows drawn");
-}
-
-#[gpui_kit::test]
-fn the_previewer_picks_a_tree_a_table_or_neither(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    testing::set_rtl(false);
-    let (source, _, _) = fake(Ok(sample()), Ok(table_of(&[("a", ColumnKind::Text)], &[&["1"]])));
-    cx.update(testing::init);
-    let (mut visual, neither) = {
-        let source = source.clone();
-        testing::open_window(cx, move |window, cx| {
-            cx.new(|cx| DataPreview::with_source(&entry_of("C:\\data\\c.txt"), source, window, cx))
-        })
-    };
-    assert!(neither.read_with(&visual, |v, _| matches!(v.shown, Shown::Neither)));
-    assert!(has(
-        &mut visual,
-        "This isn't a data file Glint shows as a tree or a table"
-    ));
-    let mut made = |path: &str| {
-        let (path, source) = (path.to_string(), source.clone());
-        visual.update(|window, cx| cx.new(|cx| DataPreview::with_source(&entry_of(&path), source, window, cx)))
-    };
-    let (tree, table) = (made("C:\\data\\a.json"), made("C:\\data\\b.csv"));
-    assert!(tree.read_with(&visual, |v, _| matches!(v.shown, Shown::Tree(_))));
-    assert!(table.read_with(&visual, |v, _| matches!(v.shown, Shown::Table(_))));
 }
 
 #[test]

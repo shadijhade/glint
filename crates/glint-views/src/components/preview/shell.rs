@@ -5,6 +5,7 @@
 //! window, where child windows are invisible). The host shows one preview at a time, and Quick Look's wins over the
 //! pane's.
 
+use super::previewer::{AnyPreviewer, Previewer};
 use super::sources::{Native, UnblockFn, sources};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
@@ -109,7 +110,7 @@ pub struct ShellHost {
     path: PathBuf,
     claimant: u32,
     quiet: bool,
-    fallback: AnyView,
+    fallback: AnyPreviewer,
     native: Native,
     unblock: UnblockFn,
     state: State,
@@ -128,7 +129,7 @@ pub struct ShellHost {
 impl ShellHost {
     /// A host for `entry` for `claimant` ([`PANE`] or [`QUICK_LOOK`]). `fallback` is drawn in the box until the
     /// previewer covers it, and instead of it when there is none. `quiet` leaves the host's reason unsaid.
-    pub fn new(entry: &FileEntry, claimant: u32, quiet: bool, fallback: AnyView, cx: &mut Context<Self>) -> Self {
+    pub fn new(entry: &FileEntry, claimant: u32, quiet: bool, fallback: AnyPreviewer, cx: &mut Context<Self>) -> Self {
         if claimant == QUICK_LOOK {
             QUICK_LOOKS.with(|n| n.set(n.get() + 1));
         }
@@ -313,6 +314,21 @@ impl Drop for ShellHost {
     }
 }
 
+impl Previewer for ShellHost {
+    fn is_ready(&self, cx: &App) -> bool {
+        self.state == State::Ready || self.fallback.is_ready(cx)
+    }
+
+    fn is_native(&self, _: &App) -> bool {
+        true
+    }
+
+    /// What is under Windows' previewer scrolls only where it can be seen.
+    fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
+        self.state != State::Ready && self.fallback.page(page, cx)
+    }
+}
+
 impl Render for ShellHost {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
@@ -339,7 +355,7 @@ impl Render for ShellHost {
             .relative()
             .size_full()
             .child(measure)
-            .child(div().flex_1().min_h_0().child(self.fallback.clone()))
+            .child(div().flex_1().min_h_0().child(self.fallback.view()))
             .children(note.map(|(reason, unblock)| self.note(reason, unblock, &t)))
     }
 }

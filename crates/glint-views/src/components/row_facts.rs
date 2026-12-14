@@ -9,12 +9,14 @@
 //! few times, then once the folder is listed again.
 //! Reads run on core's runtime, never on the UI thread. Tests give `init_with` fakes, whose reads run in place.
 
+use crate::components::preview::details::has_details;
 use crate::explorer::tags::{self, Backend, Fut, TagsChanged};
 use crate::explorer::{self, ExplorerEvent, Tab};
 use crate::i18n;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_core::host::async_runtime::{self, JoinError};
+use glint_core::media::{Medium, medium_of};
 use glint_model::columns::clock_time;
 use glint_model::entries::{FileEntry, MediaFacts, is_archived, is_recycled};
 use glint_model::format::{format_date, format_full_date};
@@ -64,23 +66,10 @@ pub struct Want {
     pub media: Media,
 }
 
-const PICTURES: &str = "jpg jpeg jpe jfif heic heif avif png tif tiff webp dng cr2 cr3 nef nrw arw srf sr2 raf orf rw2 pef iiq srw gif bmp ico jxl psd qoi";
-const VIDEOS: &str = "mp4 m4v mov 3gp 3g2 mkv webm";
-
-fn listed(list: &str, ext: &str) -> bool {
-    !ext.is_empty() && list.split(' ').any(|known| known == ext)
-}
-
 /// Photos and videos: the files that can say when they were taken.
 #[must_use]
 pub fn can_be_taken(entry: &FileEntry) -> bool {
-    !entry.dir && (listed(PICTURES, entry.ext()) || listed(VIDEOS, entry.ext()))
-}
-
-/// Photos, videos and songs: the files with details to read.
-#[must_use]
-pub fn has_details(entry: &FileEntry) -> bool {
-    !entry.dir && crate::components::preview::details::has_details(entry)
+    !entry.dir && matches!(medium_of(entry.ext()), Some(Medium::Picture | Medium::Video))
 }
 
 /// Whether the files behind `entry` can be asked for their tags: not an item inside an archive, not one in the

@@ -429,10 +429,8 @@ impl PreviewPane {
             } else {
                 let entry = entry.clone();
                 let fresh = cx.new(|cx| EntryView::new(entry, Place::Pane, window, cx));
-                // A preview that is all there at once, or one Windows draws in a window of its own (it can't
-                // wait behind another), takes its place now; so does the first, with nothing to hold.
-                let native = matches!(fresh.read(cx).body(), Some(Body::Shell));
-                if self.view.is_none() || native || fresh.read(cx).ready(cx) {
+                // The first preview takes its place at once: there is nothing to hold.
+                if self.view.is_none() || fresh.read(cx).can_show(cx) {
                     self.drop_incoming();
                     self.view = Some(fresh);
                 } else {
@@ -455,7 +453,7 @@ impl PreviewPane {
     fn hold(&mut self, fresh: Entity<EntryView>, window: &mut Window, cx: &mut Context<Self>) {
         self.arrival
             .hold(cx.observe_in(&fresh, window, |this, fresh, window, cx| {
-                if fresh.read(cx).ready(cx) {
+                if fresh.read(cx).can_show(cx) {
                     this.arrive(window, cx);
                 }
             }));
@@ -500,7 +498,7 @@ impl Render for PreviewPane {
         let unseen = self
             .incoming
             .as_ref()
-            .filter(|view| matches!(view.read(cx).body(), Some(Body::Picture)))
+            .filter(|view| view.read(cx).body() == Body::Picture)
             .map(|view| div().absolute().size_full().opacity(0.).child(view.clone()));
         col()
             .id("preview-pane")

@@ -646,6 +646,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// What the preview takes for a workbook by its extension, this module opens as one.
+    #[test]
+    fn every_workbook_the_preview_shows_has_a_reader() {
+        let missing = std::env::temp_dir().join("glint-sheet-no-such-workbook");
+        for extension in glint_model::file_types::WORKBOOKS {
+            let opened = Book::open(&missing, extension);
+            assert!(matches!(opened, Err(Error::Io(_))), "{extension}");
+        }
+    }
+
     /// A workbook whose entries say they expand past the cap is refused before the reader loads any of it:
     /// a few MB of zip can hold gigabytes.
     #[test]

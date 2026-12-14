@@ -373,7 +373,7 @@ impl Env {
 
     pub(super) fn body(&mut self) -> Option<Body> {
         self.entry_view()
-            .and_then(|view| view.read_with(&self.visual, |v, _| v.body()))
+            .map(|view| view.read_with(&self.visual, |v, _| v.body()))
     }
 
     pub(super) fn shown(&mut self) -> Shown {
@@ -383,7 +383,7 @@ impl Env {
     /// The previewer's view, as a view of type `T`.
     pub(super) fn body_as<T: 'static + Render>(&mut self) -> Option<Entity<T>> {
         let view = self.entry_view()?;
-        let body = view.read_with(&self.visual, |v, _| v.body_view().cloned())?;
+        let body = view.read_with(&self.visual, |v, _| v.body_view());
         body.downcast::<T>().ok()
     }
 

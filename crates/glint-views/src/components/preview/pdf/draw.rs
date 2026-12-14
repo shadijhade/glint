@@ -2,11 +2,35 @@
 
 use super::layout::Layout;
 use super::{PAGE_INK, PAGE_WHITE, PdfView, State, Texts};
+use crate::components::preview::previewer::Previewer;
 use crate::components::preview::states::{big_icon, centered, sentence};
 use crate::kit::prelude::*;
 use crate::{actions, t, theme};
 use glint_model::format::plural_sentence;
 use gpui_kit::{MouseButton, ObjectFit, ScrollEvent, canvas, img};
+
+impl Previewer for PdfView {
+    fn is_ready(&self, _: &App) -> bool {
+        self.state != State::Opening
+    }
+
+    /// 0.85 of the box's height, as the other previewers move.
+    fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
+        let (_, vh) = self.scroll.viewport();
+        let step = vh * 0.85;
+        let moved = self.scroll.by(
+            0.,
+            match page {
+                Page::Down => step,
+                Page::Up => -step,
+            },
+        );
+        if moved {
+            cx.notify();
+        }
+        moved
+    }
+}
 
 impl Render for PdfView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

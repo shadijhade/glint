@@ -6,19 +6,13 @@
 //! Compare works on the pair the explorer would compare (Ctrl+M: [`crate::components::command_bar::Facts`]'s
 //! `pair`): two files selected, or one against the other pane's. It is read when the selection moves.
 
-use super::cards::{ArchiveCard, FolderCard, LockedCard, Plain, PlainCard};
 use super::choose::{Body, View, choose, effective_view, views};
-use super::data::DataPreview;
 use super::details::{has_details, map_link, rows};
-use super::hex::HexPreview;
 use super::marks::MarksBlock;
 use super::more::{self, OpenMore};
-use super::pdf::PdfView;
-use super::picture::{PictureView, release_retired};
-use super::player::PlayerView;
-use super::probe::{As, TextProbe};
-use super::sheet::SheetPreview;
-use super::shell::{PANE, QUICK_LOOK, ShellHost};
+use super::picture::release_retired;
+use super::previewer::AnyPreviewer;
+use super::shell::{PANE, QUICK_LOOK};
 use super::sources::{Media, Sources, sources};
 use crate::components::command_bar::{Facts, Pair};
 use crate::components::menus::{Entry, Node, on_disk};
@@ -26,7 +20,6 @@ use crate::components::row_facts;
 use crate::dialogs::password::{Unlocks, unlocks};
 use crate::dialogs::{compare_files, xray};
 use crate::explorer::{self, Explorer, ExplorerEvent};
-use crate::keep::Keep;
 use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
@@ -107,12 +100,46 @@ pub fn chosen(cx: &mut App) -> Entity<Chosen> {
     chosen
 }
 
-/// What the body was built for: it is built again when any of it changes.
+/// What a previewer was built for: another is built when any of it changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Key {
     body: Body,
     view: View,
+    /// How many passwords have been given: one more may open what was locked.
     unlocks: usize,
+}
+
+impl Key {
+    /// What `entry` calls for now, in the view chosen if it has it.
+    fn of(entry: &FileEntry, chosen: &Entity<Chosen>, unlocks: &Entity<Unlocks>, cx: &App) -> Self {
+        let view = effective_view(entry, chosen.read(cx).view);
+        Key {
+            body: choose(entry, view),
+            view,
+            unlocks: unlocks.read(cx).count(),
+        }
+    }
+}
+
+/// The previewer on screen.
+struct Built {
+    key: Key,
+    previewer: AnyPreviewer,
+    /// It tells the frame when its reading is in, for [`EntryView::ready`].
+    _watch: Subscription,
+}
+
+impl Built {
+    /// The previewer `key` calls for.
+    fn new(key: Key, entry: &FileEntry, place: Place, window: &mut Window, cx: &mut Context<EntryView>) -> Self {
+        let previewer = AnyPreviewer::new(key.body, entry, place, window, cx);
+        let watch = previewer.notifies(cx);
+        Built {
+            key,
+            previewer,
+            _watch: watch,
+        }
+    }
 }
 
 /// An item's preview: header, previewer, details.
@@ -122,8 +149,7 @@ pub struct EntryView {
     sources: Sources,
     chosen: Entity<Chosen>,
     unlocks: Entity<Unlocks>,
-    key: Option<Key>,
-    body: Option<AnyView>,
+    built: Built,
     media: Option<Media>,
     /// What the details read is in (or nothing was asked for): the rows are all there.
     media_done: bool,
@@ -136,8 +162,6 @@ pub struct EntryView {
     /// The header's "…" menu while it is open.
     more: Option<OpenMore>,
     _media: Option<Task<()>>,
-    /// The picture or text being read tells the frame when it is in, for [`EntryView::ready`].
-    body_watch: Keep<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -149,8 +173,8 @@ impl EntryView {
         let sources = sources(cx);
         let explorer = explorer::explorer(cx);
         let subscriptions = vec![
-            cx.observe_in(&chosen, window, |this, _, window, cx| this.build(window, cx)),
-            cx.observe_in(&unlocks, window, |this, _, window, cx| this.build(window, cx)),
+            cx.observe_in(&chosen, window, |this, _, window, cx| this.rebuild(window, cx)),
+            cx.observe_in(&unlocks, window, |this, _, window, cx| this.rebuild(window, cx)),
             // The pair Compare opens follows the selection (and the other pane's).
             cx.subscribe(&explorer, |this, _, event: &ExplorerEvent, cx| {
                 if matches!(
@@ -181,14 +205,14 @@ impl EntryView {
         // Marks are kept by the path as text.
         let marks = row_facts::on_this_disk(&entry)
             .then(|| cx.new(|cx| MarksBlock::new(vec![into_text(entry.path.clone())], place.prefix(), window, cx)));
-        let mut view = EntryView {
+        let key = Key::of(&entry, &chosen, &unlocks, cx);
+        EntryView {
+            built: Built::new(key, &entry, place, window, cx),
             entry,
             place,
             sources,
             chosen,
             unlocks,
-            key: None,
-            body: None,
             media: None,
             media_done: media.is_none(),
             maximized: false,
@@ -197,11 +221,8 @@ impl EntryView {
             marks,
             more: None,
             _media: media,
-            body_watch: Keep::default(),
             _subscriptions: subscriptions,
-        };
-        view.build(window, cx);
-        view
+        }
     }
 
     /// The two files Compare would open now.
@@ -243,18 +264,16 @@ impl EntryView {
 
     /// Whether the preview is all there: what the previewer reads is in (a picture decoded, a text read) and so
     /// are the details. The pane keeps the old preview up until the next one is.
+    #[must_use]
     pub fn ready(&self, cx: &App) -> bool {
-        if !self.media_done {
-            return false;
-        }
-        let Some(body) = &self.body else { return true };
-        if let Ok(picture) = body.clone().downcast::<PictureView>() {
-            return picture.read(cx).is_ready();
-        }
-        if let Ok(probe) = body.clone().downcast::<TextProbe>() {
-            return probe.read(cx).is_ready(cx);
-        }
-        true
+        self.media_done && self.built.previewer.is_ready(cx)
+    }
+
+    /// Whether it can take the place of the preview before it: it is all there, or Windows draws it in a window of
+    /// its own, which can't wait behind another preview.
+    #[must_use]
+    pub fn can_show(&self, cx: &App) -> bool {
+        self.ready(cx) || self.built.previewer.is_native(cx)
     }
 
     /// The Marks block above the details, when the item has one (tests).
@@ -270,17 +289,17 @@ impl EntryView {
         &self.entry
     }
 
-    /// What is drawn for it now.
+    /// The previewer it has now.
     #[must_use]
-    pub fn body(&self) -> Option<Body> {
-        self.key.map(|key| key.body)
+    pub fn body(&self) -> Body {
+        self.built.key.body
     }
 
-    /// The previewer's view, once built.
+    /// That previewer's view.
     #[cfg(test)]
     #[must_use]
-    pub fn body_view(&self) -> Option<&AnyView> {
-        self.body.as_ref()
+    pub fn body_view(&self) -> AnyView {
+        self.built.previewer.view()
     }
 
     /// Quick Look's maximize state, for the button.
@@ -292,23 +311,7 @@ impl EntryView {
     /// Page Down and Page Up in Quick Look: the frame scrolls its body a page when it is taller than the box,
     /// else the previewer that scrolls itself does. Returns whether anything moved.
     pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
-        self.page_frame(page, cx) || self.page_body(page, cx)
-    }
-
-    /// The previewers that scroll inside themselves take the page keys for Quick Look.
-    fn page_body(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
-        let Some(body) = self.body.clone() else {
-            return false;
-        };
-        macro_rules! page_of {
-            ($($view:ty),*) => {$(
-                if let Ok(view) = body.clone().downcast::<$view>() {
-                    return view.update(cx, |view, cx| view.page(page, cx));
-                }
-            )*};
-        }
-        page_of!(HexPreview, DataPreview, SheetPreview, PdfView);
-        false
+        self.page_frame(page, cx) || self.built.previewer.page(page, cx)
     }
 
     /// Scrolls the body a page (0.85 of its height) when the frame scrolls it. Returns whether it moved.
@@ -329,59 +332,13 @@ impl EntryView {
         true
     }
 
-    /// Builds the previewer for the file in the view chosen, unless it is the one already built.
-    fn build(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let view = effective_view(&self.entry, self.chosen.read(cx).view);
-        let kind = choose(&self.entry, view);
-        let key = Key {
-            body: kind,
-            view,
-            unlocks: self.unlocks.read(cx).count(),
-        };
-        if self.key == Some(key) {
-            return;
+    /// Builds the previewer again when something else is called for than what is on screen.
+    fn rebuild(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let key = Key::of(&self.entry, &self.chosen, &self.unlocks, cx);
+        if self.built.key != key {
+            self.built = Built::new(key, &self.entry, self.place, window, cx);
+            cx.notify();
         }
-        self.key = Some(key);
-        self.body_watch.hold(None);
-        let entry = self.entry.clone();
-        // The previews read the file through glint-core, which takes paths as text.
-        let path = into_text(entry.path.clone());
-        let claimant = self.place.claimant();
-        let plain = |plain: Plain, cx: &mut Context<Self>| -> AnyView {
-            let entry = entry.clone();
-            cx.new(|_| PlainCard::new(entry, plain)).into()
-        };
-        let body: AnyView = match kind {
-            Body::Folder => cx.new(|cx| FolderCard::new(entry.clone(), window, cx)).into(),
-            Body::OnlineOnly => plain(Plain::OnlineOnly, cx),
-            Body::Closed => plain(Plain::Closed, cx),
-            Body::Icon => plain(Plain::Icon, cx),
-            Body::Locked => cx.new(|cx| LockedCard::new(&entry, window, cx)).into(),
-            Body::Archive => cx.new(|cx| ArchiveCard::new(entry.clone(), cx)).into(),
-            Body::Picture => {
-                let view = cx.new(|cx| PictureView::new(entry.clone(), window, cx));
-                self.body_watch.hold(cx.observe(&view, |_, _, cx| cx.notify()));
-                view.into()
-            }
-            Body::Text | Body::Markdown => {
-                let kind = if kind == Body::Text { As::Text } else { As::Markdown };
-                let view = cx.new(|cx| TextProbe::new(&entry, kind, claimant, window, cx));
-                self.body_watch.hold(cx.observe(&view, |_, _, cx| cx.notify()));
-                view.into()
-            }
-            Body::Data => cx.new(|cx| DataPreview::new(&entry, window, cx)).into(),
-            Body::Hex => cx.new(|cx| HexPreview::new(path, window, cx)).into(),
-            Body::Sheet => cx.new(|cx| SheetPreview::new(path, window, cx)).into(),
-            Body::Player(kind) => cx.new(|cx| PlayerView::new(entry.clone(), kind, window, cx)).into(),
-            Body::Pdf => cx.new(|cx| PdfView::new(entry.clone(), window, cx)).into(),
-            Body::Shell => {
-                let under = plain(Plain::Icon, cx);
-                let host = cx.new(|cx| ShellHost::new(&entry, claimant, false, under, cx));
-                host.into()
-            }
-        };
-        self.body = Some(body);
-        cx.notify();
     }
 
     fn open(&mut self, cx: &mut App) {
@@ -471,7 +428,7 @@ impl EntryView {
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
-        let current = self.key.map(|k| k.view).unwrap_or_default();
+        let current = self.built.key.view;
         let choices = views(&self.entry);
         (choices.len() > 1).then(|| {
             row_start()
@@ -680,10 +637,6 @@ impl Render for EntryView {
         let prefix = self.place.prefix();
         let header = self.header(prefix, &t, cx);
         let menu = self.more.as_ref().map(more::element);
-        let body = self.body.clone().map_or_else(
-            || div().into_any_element(),
-            |body| div().size_full().child(body).into_any_element(),
-        );
 
         col()
             .id(format!("{prefix}-entry"))
@@ -703,7 +656,7 @@ impl Render for EntryView {
                     .bg(t.card)
                     .overflow_y_scroll()
                     .track_scroll(&self.scroll)
-                    .child(body),
+                    .child(div().size_full().child(self.built.previewer.view())),
             )
             // The marks and the details take at most half the frame, and scroll past it: the preview keeps the rest.
             .child(

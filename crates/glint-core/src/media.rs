@@ -84,17 +84,31 @@ pub fn taken_and_place(path: &Path) -> (Option<i64>, Option<[f64; 2]>) {
     }
 }
 
-fn kind_of(path: &Path) -> Option<&'static str> {
-    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
-    if PICTURES.contains(&ext.as_str()) {
-        Some("picture")
-    } else if VIDEOS.contains(&ext.as_str()) {
-        Some("video")
-    } else if SONGS.contains(&ext.as_str()) {
-        Some("song")
-    } else {
-        None
-    }
+/// A kind of file that says something of itself, which [`media_details`] reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Medium {
+    /// A picture: its size, camera, lens, exposure, date and place.
+    Picture,
+    /// A video: its size, date, length and place.
+    Video,
+    /// A song: its tags, length and cover.
+    Song,
+}
+
+/// What a file ending in `.extension`, in lowercase, is read as, or `None` when there is nothing to read of it.
+#[must_use]
+pub fn medium_of(extension: &str) -> Option<Medium> {
+    [
+        (Medium::Picture, PICTURES),
+        (Medium::Video, VIDEOS),
+        (Medium::Song, SONGS),
+    ]
+    .into_iter()
+    .find_map(|(medium, extensions)| extensions.contains(&extension).then_some(medium))
+}
+
+fn kind_of(path: &Path) -> Option<Medium> {
+    medium_of(&path.extension()?.to_str()?.to_ascii_lowercase())
 }
 
 /// A photo's, video's or song's details; None for other files, or when it says nothing.
@@ -125,7 +139,7 @@ fn song_key(path: &Path) -> SongKey {
 }
 
 fn details_kept(path: &Path) -> Option<MediaDetails> {
-    if kind_of(path) != Some("song") {
+    if kind_of(path) != Some(Medium::Song) {
         return details(path, true);
     }
     let key = song_key(path);
@@ -232,37 +246,38 @@ pub fn details_now(path: &Path) -> Option<MediaDetails> {
 }
 
 fn details(path: &Path, cover: bool) -> Option<MediaDetails> {
-    let kind = kind_of(path)?;
-    let mut found = match kind {
-        "song" => song(path, cover),
-        "video" => picture_or_video(path),
-        _ => None,
+    let found = match kind_of(path)? {
+        Medium::Picture => picture(path),
+        Medium::Video => picture_or_video(path),
+        Medium::Song => song(path, cover),
     };
-    if kind == "picture" {
-        // The file is opened once: its header's size read, then its EXIF from the start again (it was opened once
-        // for each).
-        use std::io::Seek;
-        let mut reader = std::io::BufReader::new(std::fs::File::open(path).ok()?);
-        let size = imagesize::reader_size(&mut reader).ok();
-        found = reader
-            .rewind()
-            .ok()
-            .and_then(|()| MediaSource::seekable(reader).ok())
-            .and_then(picture_or_video_from);
-        // A picture's size from its header (EXIF sizes go stale when a photo is resized), but a RAW file's
-        // from its EXIF; turned as the photo shows.
-        let raw = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| RAW.contains(&e.to_ascii_lowercase().as_str()));
-        if let Some(size) = size.filter(|_| !raw || found.as_ref().is_none_or(|f| f.width.is_none())) {
-            let found = found.get_or_insert_with(MediaDetails::default);
-            let (w, h) = (u32::try_from(size.width).ok(), u32::try_from(size.height).ok());
-            (found.width, found.height) = if found.turned { (h, w) } else { (w, h) };
-        }
+    found.filter(|found| *found != MediaDetails::default())
+}
+
+/// A picture's size, and what its EXIF says of it.
+fn picture(path: &Path) -> Option<MediaDetails> {
+    use std::io::Seek;
+    // The file is opened once: its header's size read, then its EXIF from the start again (it was opened once
+    // for each).
+    let mut reader = std::io::BufReader::new(std::fs::File::open(path).ok()?);
+    let size = imagesize::reader_size(&mut reader).ok();
+    let mut found = reader
+        .rewind()
+        .ok()
+        .and_then(|()| MediaSource::seekable(reader).ok())
+        .and_then(picture_or_video_from);
+    // A picture's size from its header (EXIF sizes go stale when a photo is resized), but a RAW file's
+    // from its EXIF; turned as the photo shows.
+    let raw = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| RAW.contains(&e.to_ascii_lowercase().as_str()));
+    if let Some(size) = size.filter(|_| !raw || found.as_ref().is_none_or(|f| f.width.is_none())) {
+        let found = found.get_or_insert_with(MediaDetails::default);
+        let (w, h) = (u32::try_from(size.width).ok(), u32::try_from(size.height).ok());
+        (found.width, found.height) = if found.turned { (h, w) } else { (w, h) };
     }
-    let found = found?;
-    (found != MediaDetails::default()).then_some(found)
+    found
 }
 
 /// A naive date's milliseconds, read as this PC's local time (a camera writes its own clock's time).
@@ -908,8 +923,9 @@ mod tests {
                 Some(nearest_f64(t.timestamp_millis()))
             )
         );
-        assert_eq!(kind_of(Path::new("C:\\a\\IMG_1.HEIC")), Some("picture"));
-        assert_eq!(kind_of(Path::new("C:\\a\\song.flac")), Some("song"));
+        assert_eq!(kind_of(Path::new("C:\\a\\IMG_1.HEIC")), Some(Medium::Picture));
+        assert_eq!(kind_of(Path::new("C:\\a\\clip.MOV")), Some(Medium::Video));
+        assert_eq!(kind_of(Path::new("C:\\a\\song.flac")), Some(Medium::Song));
         assert_eq!(kind_of(Path::new("C:\\a\\notes.txt")), None);
     }
 

@@ -174,12 +174,6 @@ impl PictureView {
         view
     }
 
-    /// Whether the picture is in (drawn or failed), so there is something to show in the place of the wait.
-    #[must_use]
-    pub fn is_ready(&self) -> bool {
-        !matches!(self.load, Load::Loading)
-    }
-
     /// The picture's size in pixels once it has been decoded.
     #[cfg(test)]
     #[must_use]

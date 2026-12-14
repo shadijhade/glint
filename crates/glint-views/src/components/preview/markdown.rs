@@ -5,6 +5,7 @@
 
 use super::hex::HexPreview;
 use super::on_core;
+use super::previewer::Previewer;
 use super::text::{
     TextError, TextSource, big_icon, core_text_source, name_of, note_centered, redraw_after_delay, typed_source,
     waiting,
@@ -366,23 +367,6 @@ impl MarkdownPreview {
         this
     }
 
-    /// Scrolls the document a page (Page Down and Page Up in Quick Look). Returns whether it moved.
-    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
-        match &self.load {
-            Load::Shown(shown) => shown.state.update(cx, |state, cx| {
-                let step = state.bounds().size.height * 0.85;
-                state.list_state().scroll_by(match page {
-                    Page::Down => step,
-                    Page::Up => -step,
-                });
-                cx.notify();
-                true
-            }),
-            Load::Binary(hex) => hex.update(cx, |hex, cx| hex.page(page, cx)),
-            _ => false,
-        }
-    }
-
     /// The text as the view draws it, once it has been parsed.
     #[cfg(test)]
     pub fn rendered_text(&self, cx: &App) -> Option<String> {
@@ -470,6 +454,28 @@ impl MarkdownPreview {
                     }
                 },
             )
+    }
+}
+
+impl Previewer for MarkdownPreview {
+    fn is_ready(&self, _: &App) -> bool {
+        !matches!(self.load, Load::Waiting)
+    }
+
+    fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
+        match &self.load {
+            Load::Shown(shown) => shown.state.update(cx, |state, cx| {
+                let step = state.bounds().size.height * 0.85;
+                state.list_state().scroll_by(match page {
+                    Page::Down => step,
+                    Page::Up => -step,
+                });
+                cx.notify();
+                true
+            }),
+            Load::Binary(hex) => hex.update(cx, |hex, cx| hex.page(page, cx)),
+            _ => false,
+        }
     }
 }
 
