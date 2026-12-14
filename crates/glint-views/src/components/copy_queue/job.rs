@@ -12,6 +12,7 @@ use glint_model::format::{format_count, format_size, plural};
 use glint_model::num::{saturating_u64, usize_from_u64};
 use glint_model::paths::{base_name, parent_path};
 use gpui_kit::SharedString;
+use std::collections::HashSet;
 
 /// `finished(job)`: done, cancelled or failed.
 #[must_use]
@@ -232,14 +233,14 @@ impl Reached {
 /// Where a job's items came from, for its tooltip: each folder once, in order.
 #[must_use]
 pub fn job_from(job: &JobView) -> String {
-    let mut seen: Vec<String> = Vec::new();
-    for source in &job.sources {
-        let parent = parent_path(source);
-        if !seen.contains(&parent) {
-            seen.push(parent);
-        }
-    }
-    i18n::list(&seen)
+    let mut seen = HashSet::new();
+    let folders: Vec<String> = job
+        .sources
+        .iter()
+        .map(|source| parent_path(source))
+        .filter(|folder| seen.insert(folder.clone()))
+        .collect();
+    i18n::list(&folders)
 }
 
 /// How the taskbar button's bar should look for these jobs: no bar with nothing running, yellow when all running jobs

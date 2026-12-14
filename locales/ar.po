@@ -5363,6 +5363,10 @@ msgid "“{name}” is there already."
 msgstr "«{name}» موجود بالفعل."
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+msgid "From {from} to {to}"
+msgstr "من {from} إلى {to}"
+
+#: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "Resume"
 msgstr "استئناف"
 
@@ -5439,10 +5443,6 @@ msgstr "إخفاء قائمة انتظار النسخ"
 #: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "Jobs"
 msgstr "المهام"
-
-#: crates/glint-views/src/components/copy_queue/mod.rs
-msgid "From {from} to {to}"
-msgstr "من {from} إلى {to}"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "Replace it"

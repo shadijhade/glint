@@ -4,6 +4,7 @@
 use super::job::{left, state_text, took};
 use super::*;
 use crate::platform::window_state::ProgressState;
+use crate::testing::allocations::allocations_of;
 use crate::testing::{self, has, role_of};
 use glint_core::queue::{Failure, FailureKind};
 use glint_model::format::plural;
@@ -434,6 +435,33 @@ fn the_panels_header_names_its_buttons_and_the_bar_slides_to_each_new_number(cx:
     tell(&mut visual, &[more]);
     visual.run_until_parked();
     assert_eq!(slide(&mut visual), Some((0.4, 0.7, 1)));
+}
+
+/// Thousands of files found by a search and copied from there come out of as many folders. A card names them in its
+/// tooltip alone: drawn, it costs what one for a single folder does. Every folder was looked up among all the others
+/// each time the card was drawn, which is at every step of its bar.
+#[gpui_kit::test]
+fn a_card_costs_the_same_to_draw_however_many_folders_its_items_are_from(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, queue, _) = open(cx, Fake::default());
+    let mut cost = |folders: usize| {
+        let mut j = job(1, JobState::Copying);
+        j.sources = (0..5_000).map(|i| format!("C:\\f{}\\{i}.txt", i % folders)).collect();
+        queue.update(&mut visual, |queue, cx| {
+            queue.apply(vec![j], cx);
+            allocations_of(|| drop(queue.job_list(cx))).0
+        })
+    };
+    // The first card drawn fills caches.
+    cost(1);
+    assert_eq!(cost(5_000), cost(1));
+    // Asked for, the tooltip names each folder once, in order.
+    queue.update(&mut visual, |queue, cx| {
+        queue.apply(vec![job(1, JobState::Copying)], cx);
+    });
+    let route = |id| queue.read_with(&visual, |queue, _| queue.route_of(id));
+    assert_eq!(route(1), "From C:\\Photos to D:\\Backup");
+    assert_eq!(route(2), "", "a job that has gone");
 }
 
 #[gpui_kit::test]

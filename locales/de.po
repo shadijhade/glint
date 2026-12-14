@@ -5253,6 +5253,10 @@ msgid "“{name}” is there already."
 msgstr "„{name}“ ist bereits vorhanden."
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+msgid "From {from} to {to}"
+msgstr "Von {from} nach {to}"
+
+#: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "Resume"
 msgstr "Fortsetzen"
 
@@ -5329,10 +5333,6 @@ msgstr "Kopierwarteschlange ausblenden"
 #: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "Jobs"
 msgstr "Aufträge"
-
-#: crates/glint-views/src/components/copy_queue/mod.rs
-msgid "From {from} to {to}"
-msgstr "Von {from} nach {to}"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "Replace it"

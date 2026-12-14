@@ -4939,6 +4939,10 @@ msgid "“{name}” is there already."
 msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+msgid "From {from} to {to}"
+msgstr ""
+
+#: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "Resume"
 msgstr ""
 
@@ -5014,10 +5018,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "Jobs"
-msgstr ""
-
-#: crates/glint-views/src/components/copy_queue/mod.rs
-msgid "From {from} to {to}"
 msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/mod.rs

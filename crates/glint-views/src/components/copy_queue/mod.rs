@@ -305,22 +305,34 @@ fn failure_words(name: &str, reason: &str) -> (String, Range<usize>) {
 }
 
 impl CopyQueue {
-    /// The job's title and its status line, with the whole route in a tooltip.
+    /// Where the job `id` takes its items from and to, in words; nothing for a job that has gone.
+    fn route_of(&self, id: u64) -> SharedString {
+        self.jobs
+            .iter()
+            .find(|job| job.id == id)
+            .map(|job| t!("From {from} to {to}", from = job_from(job), to = job.dest))
+            .unwrap_or_default()
+    }
+
+    /// The job's title and its status line, with the whole route in a tooltip. It is put in words when the tooltip
+    /// shows: a job can have thousands of items, each out of another folder, and its card is drawn at every step of its
+    /// bar.
     fn job_words(
-        key: usize,
+        id: u64,
         title: &SharedString,
         status: &SharedString,
-        from_to: &SharedString,
         t: &theme::Tokens,
+        cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
+        let queue = cx.entity();
         col()
-            .id(("copy-queue-words", key))
+            .id(("copy-queue-words", job_key(id)))
             .flex_1()
             .min_w_0()
             .align_start()
-            .tooltip({
-                let from_to = from_to.clone();
-                move |window, cx| tooltip(from_to.clone(), window, cx)
+            .tooltip(move |window, cx| {
+                let route = queue.read(cx).route_of(id);
+                tooltip(route, window, cx)
             })
             .child(
                 div()
@@ -537,7 +549,6 @@ impl CopyQueue {
             .unwrap_or_else(|| (0., nearest_f32(share / 100.0), 0));
         let title = SharedString::from(job_title(job));
         let status = SharedString::from(status_line(job));
-        let from_to = t!("From {from} to {to}", from = job_from(job), to = job.dest);
 
         let head_icon = icon(if job.kind == JobKind::Move {
             IconName::FolderInput
@@ -549,7 +560,7 @@ impl CopyQueue {
         .flex_none()
         .text_color(t.primary);
 
-        let words = Self::job_words(key, &title, &status, &from_to, &t);
+        let words = Self::job_words(id, &title, &status, &t, cx);
 
         let buttons = (!over).then(|| Self::job_buttons(job, key, cx));
 

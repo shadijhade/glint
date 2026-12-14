@@ -4944,6 +4944,10 @@ msgid "“{name}” is there already."
 msgstr "“{name}”已存在。"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+msgid "From {from} to {to}"
+msgstr "从 {from} 到 {to}"
+
+#: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "Resume"
 msgstr "继续"
 
@@ -5020,10 +5024,6 @@ msgstr "隐藏复制队列"
 #: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "Jobs"
 msgstr "任务"
-
-#: crates/glint-views/src/components/copy_queue/mod.rs
-msgid "From {from} to {to}"
-msgstr "从 {from} 到 {to}"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "Replace it"
