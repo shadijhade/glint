@@ -17,8 +17,8 @@ pub(crate) use backup::BackupReader;
 #[cfg(test)]
 pub(crate) use files::Oplock;
 pub(crate) use files::{
-    ByReference, DRIVE_REMOTE, drive_type, file_attributes, file_information, fixed_drives, local_file_time,
-    open_by_id, open_by_reference, open_in, volume_information, volume_mount_paths, volume_names,
+    ByReference, DRIVE_REMOTE, drive_is_real, drive_type, file_attributes, file_information, fixed_drives,
+    local_file_time, open_by_id, open_by_reference, open_in, volume_information, volume_mount_paths, volume_names,
 };
 pub(crate) use handle::Handle;
 #[cfg(test)]

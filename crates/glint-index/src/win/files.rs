@@ -21,7 +21,7 @@ use windows::Win32::Storage::FileSystem::{
     FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileTimeToLocalFileTime,
     FindFirstVolumeW, FindNextVolumeW, FindVolumeClose, GetDriveTypeW, GetFileAttributesW,
     GetFileInformationByHandleEx, GetLogicalDrives, GetVolumeInformationW, GetVolumePathNamesForVolumeNameW,
-    INVALID_FILE_ATTRIBUTES, OpenFileById, SYNCHRONIZE,
+    INVALID_FILE_ATTRIBUTES, OpenFileById, QueryDosDeviceW, SYNCHRONIZE,
 };
 use windows::Win32::System::IO::IO_STATUS_BLOCK;
 #[cfg(test)]
@@ -202,6 +202,23 @@ pub(crate) fn drive_type(root: &str) -> u32 {
     let root = wide(root);
     // SAFETY: `root` ends in a NUL and outlives the call.
     unsafe { GetDriveTypeW(PCWSTR(root.as_ptr())) }
+}
+
+/// Whether the drive whose root folder is `root`, such as `C:\`, leads to a device of its own, rather than
+/// being a substitution to a folder anywhere (`subst`) that sends every path under it wherever its maker chose.
+pub(crate) fn drive_is_real(root: &str) -> bool {
+    let name = wide(root.trim_end_matches('\\'));
+    let mut target = [0u16; 256];
+    // SAFETY: `name` ends in a NUL and outlives the call; `target` is the buffer the call writes, as long as it
+    // is told it is.
+    let len = unsafe { QueryDosDeviceW(PCWSTR(name.as_ptr()), Some(&mut target)) };
+    if len == 0 {
+        return false;
+    }
+    let read = usize::try_from(len).unwrap_or(usize::MAX).min(target.len());
+    // A volume is `\Device\HarddiskVolumeN` (or a network's `\Device\Mup\…`); a substitution is `\??\C:\…`.
+    let volume: Vec<u16> = r"\Device\".encode_utf16().collect();
+    target[..read].starts_with(&volume)
 }
 
 /// The letters of the fixed drives.

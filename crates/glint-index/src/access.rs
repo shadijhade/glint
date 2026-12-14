@@ -83,6 +83,10 @@ fn local_folder(path: &Path) -> Result<(), Failure> {
     if win::drive_type(&root) == win::DRIVE_REMOTE {
         return Err(Failure::NotAFolder);
     }
+    // A substituted drive (`subst`) is a link at the root, below which nothing looks like one.
+    if !win::drive_is_real(&root) {
+        return Err(Failure::NotAFolder);
+    }
     let plain_folder = |part: &Path| -> Result<bool, Failure> {
         let attrs = win::file_attributes(part)?;
         Ok(attrs & FILE_ATTRIBUTE_DIRECTORY.0 != 0 && attrs & FILE_ATTRIBUTE_REPARSE_POINT.0 == 0)
@@ -334,6 +338,42 @@ mod tests {
         let through = grant(&link.join("deep"), &me);
         crate::remove_test_files(&dir);
         assert!(matches!(through, Err(Failure::NotAFolder)), "{through:?}");
+    }
+
+    #[test]
+    fn a_substituted_drive_is_not_opened() {
+        // `subst` makes a drive letter lead to a folder anywhere, a link at the root that the walk
+        // below it can't see.
+        let dir = std::env::temp_dir().join(format!("glint-access-subst-{}", std::process::id()));
+        crate::remove_test_files(&dir);
+        std::fs::create_dir_all(dir.join("deep")).unwrap();
+        // `subst` says no to a letter already in use, so no drive is probed (an empty one could raise a box).
+        let mut used = None;
+        for letter in ('D'..='Z').rev() {
+            let made = Command::new("cmd")
+                .args(["/C", "subst"])
+                .arg(format!("{letter}:"))
+                .arg(&dir)
+                .output()
+                .unwrap();
+            if made.status.success() {
+                used = Some(letter);
+                break;
+            }
+        }
+        let letter = used.expect("a free drive letter");
+        let me = win::current_user_sid().unwrap();
+        let through = grant(&PathBuf::from(format!("{letter}:\\deep")), &me);
+        let real = win::drive_is_real(&format!("{letter}:\\"));
+        let _ = Command::new("cmd")
+            .args(["/C", "subst"])
+            .arg(format!("{letter}:"))
+            .arg("/D")
+            .status();
+        crate::remove_test_files(&dir);
+        assert!(!real, "a substituted drive is no volume");
+        assert!(matches!(through, Err(Failure::NotAFolder)), "{through:?}");
+        assert!(win::drive_is_real(r"C:\"));
     }
 
     #[test]
