@@ -4,6 +4,7 @@
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::said;
+use glint_model::custom::for_terminal;
 use glint_model::english;
 use glint_model::paths::into_text;
 use std::ffi::OsString;
@@ -173,15 +174,18 @@ pub async fn openers() -> Result<Vec<Opener>, JoinError> {
 /// terminal opens a file's folder; yazi runs in Windows Terminal when there is one.
 fn command_for(id: &str, exe: &Path, path: &Path, dir: bool, terminal_at: Option<&Path>) -> (PathBuf, Vec<OsString>) {
     let folder = if dir { path } else { path.parent().unwrap_or(path) };
-    let (path, folder) = (path.as_os_str().to_owned(), folder.as_os_str().to_owned());
+    let (path, folder) = (path.as_os_str(), folder.as_os_str());
     match id {
-        "wt" => (exe.into(), vec!["-d".into(), folder]),
-        "wezterm" => (exe.into(), vec!["start".into(), "--cwd".into(), folder]),
+        "wt" => (exe.into(), vec!["-d".into(), for_terminal(folder)]),
+        "wezterm" => (exe.into(), vec!["start".into(), "--cwd".into(), folder.into()]),
         "yazi" => match terminal_at {
-            Some(wt) => (wt.into(), vec!["-d".into(), folder, exe.as_os_str().to_owned(), path]),
-            None => (exe.into(), vec![path]),
+            Some(wt) => {
+                let [folder, yazi, path] = [folder, exe.as_os_str(), path].map(for_terminal);
+                (wt.into(), vec!["-d".into(), folder, yazi, path])
+            }
+            None => (exe.into(), vec![path.into()]),
         },
-        _ => (exe.into(), vec![path]),
+        _ => (exe.into(), vec![path.into()]),
     }
 }
 
@@ -276,6 +280,13 @@ mod tests {
             args("wezterm", Path::new(r"C:\w.exe"), r"C:\Projects", true, None),
             ["start", "--cwd", r"C:\Projects"]
         );
+        // Windows Terminal ended a command at the `;` of a name, and took the rest for another.
+        assert_eq!(args("wt", wt, r"C:\a;b", true, None), ["-d", r"C:\a\;b"]);
+        assert_eq!(
+            args("yazi", yazi, r"C:\a;b\c;d.txt", false, Some(wt)),
+            ["-d", r"C:\a\;b", r"C:\yazi.exe", r"C:\a\;b\c\;d.txt"]
+        );
+        assert_eq!(args("yazi", yazi, r"C:\a;b", true, None), [r"C:\a;b"]);
         // yazi in Windows Terminal when there is one, with the item it opens on.
         assert_eq!(
             command_for("yazi", yazi, Path::new(r"C:\Projects\a.txt"), false, Some(wt)),

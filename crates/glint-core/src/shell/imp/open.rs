@@ -3,6 +3,7 @@
 
 use super::super::Error;
 use super::{context_verb, in_sta};
+use glint_model::custom::for_terminal;
 use glint_model::cut::after_prefix;
 use glint_model::paths::into_text;
 use glint_win::shell::{Shortcut, open};
@@ -124,7 +125,8 @@ pub(crate) fn open_terminal(path: &Path) -> Result<(), Error> {
     if in_wsl(path).iter_mut().any(|command| command.spawn().is_ok()) {
         return Ok(());
     }
-    if Command::new("wt.exe").arg("-d").arg(path).spawn().is_ok() {
+    let mut terminal = Command::new("wt.exe");
+    if terminal.arg("-d").arg(for_terminal(path.as_os_str())).spawn().is_ok() {
         return Ok(());
     }
     Command::new("cmd.exe")
@@ -146,7 +148,10 @@ fn in_wsl(path: &Path) -> Vec<Command> {
         return Vec::new();
     }
     let mut terminal = Command::new("wt.exe");
-    terminal.arg("-d").arg(path).args(["wsl.exe", "-d", distro]);
+    terminal
+        .arg("-d")
+        .arg(for_terminal(path.as_os_str()))
+        .args(["wsl.exe", "-d", distro]);
     let mut console = Command::new("wsl.exe");
     console
         .args(["-d", distro, "--cd"])
@@ -169,16 +174,24 @@ pub(crate) fn windows_share(owner: isize, paths: &[PathBuf]) -> Result<(), Error
 mod tests {
     use super::in_wsl;
     use std::ffi::OsStr;
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
 
     #[test]
     fn a_wsl_folder_reaches_its_terminal_with_every_unit_of_its_path() {
-        let path = PathBuf::from(r"\\wsl.localhost\Ubuntu\home").join(crate::testing::name_with("a", 0xD800, "b"));
+        let home = Path::new(r"\\wsl.localhost\Ubuntu\home");
+        let path = home.join(crate::testing::name_with("a;b", 0xD800, "c"));
         let commands = in_wsl(&path);
         let args: Vec<Vec<&OsStr>> = commands.iter().map(|c| c.get_args().collect()).collect();
         let [d, cd, wsl, ubuntu] = ["-d", "--cd", "wsl.exe", "Ubuntu"].map(OsStr::new);
-        let p = path.as_os_str();
-        assert_eq!(args, [vec![d, p, wsl, d, ubuntu], vec![d, ubuntu, cd, p]]);
+        // Windows Terminal would end its command at the semicolon.
+        let in_terminal = home.join(crate::testing::name_with(r"a\;b", 0xD800, "c"));
+        assert_eq!(
+            args,
+            [
+                vec![d, in_terminal.as_os_str(), wsl, d, ubuntu],
+                vec![d, ubuntu, cd, path.as_os_str()]
+            ]
+        );
         assert!(in_wsl(Path::new(r"C:\Users")).is_empty());
     }
 }
