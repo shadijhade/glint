@@ -31,7 +31,7 @@ use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, CompressFormat, Explorer, Measured, NavOptions};
 use crate::kit::prelude::*;
 use crate::platform::preview_host::{Event, Options, PreviewError, Token};
-use crate::testing::{self, read_of};
+use crate::testing::{self, Scratch, read_of};
 use glint_core::archive::{Failure, Unreadable};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::{FileEntry, attr};
@@ -331,11 +331,9 @@ pub(crate) struct Env {
     pub disk: FakeDisk,
     pub explorer: Entity<Explorer>,
     pub pane: Entity<PreviewPane>,
-    pub dir: PathBuf,
+    pub dir: Scratch,
     pub folder: String,
 }
-
-static FOLDERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 impl Env {
     /// The path of a file in the folder.
@@ -615,12 +613,7 @@ fn entries(dir: &str) -> Vec<FileEntry> {
 /// `صورة.bmp`.
 pub(crate) fn setup(cx: &mut TestAppContext) -> Env {
     cx.update(testing::init);
-    let dir = std::env::temp_dir().join(format!(
-        "glint-preview-{}-{}",
-        std::process::id(),
-        FOLDERS.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
-    ));
-    std::fs::create_dir_all(&dir).expect("the temp folder is made");
+    let dir = Scratch::new("preview");
     std::fs::write(dir.join("photo.bmp"), bmp(4, 2, [0x33, 0x66, 0x99])).expect("the picture is written");
     std::fs::write(dir.join("صورة.bmp"), bmp(8, 4, [0x10, 0x20, 0x30])).expect("the Arabic picture is written");
     let folder_path = dir.to_string_lossy().into_owned();
@@ -636,7 +629,7 @@ pub(crate) fn setup(cx: &mut TestAppContext) -> Env {
     let executor = cx.executor();
     let (mut visual, pane) = testing::open_window(cx, |window, cx| cx.new(|cx| PreviewPane::new(window, cx)));
     let explorer = cx.update(|cx| explorer::explorer(cx));
-    let target = Location::from_path(dir.clone());
+    let target = Location::from_path(dir.to_path_buf());
     explorer.update(&mut visual, |e, cx| {
         e.navigate(target, NavOptions::default(), cx);
     });
@@ -653,12 +646,6 @@ pub(crate) fn setup(cx: &mut TestAppContext) -> Env {
     };
     env.settle();
     env
-}
-
-impl Drop for Env {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
-    }
 }
 
 /// A read of a file that isn't text.

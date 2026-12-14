@@ -87,6 +87,7 @@ Glint's window is drawn in-process by Rust on [GPUI](https://www.gpui.rs/). Ther
 - Each window crate has a `testing` module with what its layer adds, and re-exports the helpers below it. The crates above compile it through their `test-support` feature, which the app is built without.
 - Hold `let _guard = testing::lock();` in every test that renders, because language and direction are process-wide. A helper must not take the lock and return a window: the guard drops when the helper returns.
 - A test's saved state is held in memory, with no file: `persistence::init_with(cx, state)`.
+- Real files go in a `testing::Scratch`, a folder in `%TEMP%` that is deleted when the test ends, pass or fail.
 - Call `window.render_frame(cx)` before querying.
 - Tests that await core poll: `cx.run_until_parked()`, check, sleep 5 ms, repeat. `testing::open_window` allows parking for core's threads.
 

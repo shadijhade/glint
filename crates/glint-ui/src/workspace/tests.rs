@@ -26,7 +26,7 @@ use glint_model::paths::into_text;
 use glint_model::store::{AppState, FolderViewPatch, SavedSearch, ViewMode};
 
 use crate::explorer::fake::{FakeDisk, file, file_at, folder, path_with_unit};
-use crate::testing::{self, bounds_of, role_of};
+use crate::testing::{self, Scratch, bounds_of, role_of};
 use async_channel::RecvError;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -879,8 +879,7 @@ fn delete_sends_the_selection_to_the_recycle_bin_and_shift_delete_deletes_it_for
 fn unblock_takes_the_mark_off_and_has_the_previews_asked_for_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, workspace) = open_workspace(cx, false);
-    let dir = std::env::temp_dir().join(format!("glint-unblock-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("the temp folder is made");
+    let dir = Scratch::new("unblock");
     let file = dir.join("report.doc");
     std::fs::write(&file, b"report").expect("the file is written");
     let mut mark = file.clone().into_os_string();
@@ -903,15 +902,13 @@ fn unblock_takes_the_mark_off_and_has_the_previews_asked_for_again(cx: &mut Test
     testing::settle(&mut visual, "the previews are told", |_| !told.borrow().is_empty());
     assert_eq!(*told.borrow(), [vec![path]]);
     assert_eq!(glint_core::xray::zone_of(&file).unwrap(), None, "the mark is gone");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[gpui_kit::test]
 fn an_unblock_whose_window_closes_before_it_ends_still_has_the_previews_asked_for_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, workspace) = open_workspace(cx, false);
-    let dir = std::env::temp_dir().join(format!("glint-unblock-closed-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("the temp folder is made");
+    let dir = Scratch::new("unblock-closed");
     let file = dir.join("report.doc");
     std::fs::write(&file, b"report").expect("the file is written");
     let mut mark = file.clone().into_os_string();
@@ -942,7 +939,6 @@ fn an_unblock_whose_window_closes_before_it_ends_still_has_the_previews_asked_fo
     );
     assert_eq!(*told.borrow(), [vec![path]]);
     assert_eq!(glint_core::xray::zone_of(&file).unwrap(), None, "the mark is gone");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Makes the preview's OCR read `lines` in every picture.
@@ -2100,19 +2096,11 @@ fn a_rename_waits_while_time_machine_has_the_pane(cx: &mut TestAppContext) {
     type_gamma_and_wait_for_the_rename(&mut visual, &disk);
 }
 
-/// A real folder on the disk, emptied first, for what reads files rather than the fake disk.
-fn real_folder(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("glint-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("the test folder is made");
-    dir
-}
-
 /// Hiding the preview takes away the view that had the keyboard. With nothing having it, no key would do anything.
 #[gpui_kit::test]
 fn the_files_have_the_keyboard_once_the_preview_that_had_it_is_hidden(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let dir = real_folder("preview-keyboard");
+    let dir = Scratch::new("preview-keyboard");
     std::fs::write(dir.join("notes.txt"), "text").expect("the file is written");
     let folder = dir.to_string_lossy().into_owned();
     let (mut visual, workspace) = open_workspace_on(cx, false, |disk| {
@@ -2143,7 +2131,6 @@ fn the_files_have_the_keyboard_once_the_preview_that_had_it_is_hidden(cx: &mut T
     visual.update(|_, cx| preview::toggle_pane(cx));
     visual.run_until_parked();
     assert!(on_the_files(&mut visual));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The window gives its files the keyboard before the folder it starts on is there, while it is still on This PC. That
@@ -2180,7 +2167,7 @@ fn readme_title(workspace: &Entity<Workspace>, visual: &VisualTestContext) -> Op
 #[gpui_kit::test]
 fn a_readme_edited_in_place_is_read_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let dir = real_folder("readme-edited");
+    let dir = Scratch::new("readme-edited");
     let readme = dir.join("README.md");
     std::fs::write(&readme, "# Before\n").expect("the README is written");
     let folder = dir.to_string_lossy().into_owned();
@@ -2211,7 +2198,6 @@ fn a_readme_edited_in_place_is_read_again(cx: &mut TestAppContext) {
         |visual: &mut VisualTestContext| visual.run_until_parked(),
         |visual| readme_title(&workspace, visual).as_deref() == Some("After"),
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[gpui_kit::test]

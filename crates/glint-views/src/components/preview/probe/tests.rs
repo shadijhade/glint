@@ -4,7 +4,7 @@
 use super::*;
 use crate::components::preview::sources::fake::{self, Asked};
 use crate::t;
-use crate::testing::{self, entry_of, has, read_of};
+use crate::testing::{self, Scratch, entry_of, has, read_of};
 use glint_model::entries::attr;
 use glint_model::i18n::{Language, speaking};
 use glint_model::paths::into_text;
@@ -294,8 +294,7 @@ fn the_loading_card_speaks_the_interfaces_language(cx: &mut TestAppContext) {
 fn the_real_core_reads_a_file_from_disk(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let dir = std::env::temp_dir().join(format!("glint-text-preview-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("the temp folder");
+    let dir = Scratch::new("text-preview");
     let file = dir.join("ملف.txt");
     std::fs::write(&file, "سطر أول\r\nline two\r\n").expect("the temp file");
     cx.update(testing::init);
@@ -311,5 +310,4 @@ fn the_real_core_reads_a_file_from_disk(cx: &mut TestAppContext) {
         text.read_with(&visual, TextPreview::shown_text).as_ref(),
         "سطر أول\nline two\n"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }

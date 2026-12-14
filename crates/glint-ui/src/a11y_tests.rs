@@ -7,7 +7,7 @@ use crate::components::row_facts;
 use crate::components::shown::{Shown, shown_in};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, Drive, DriveKind, Explorer, KnownFolder, KnownId, NavOptions, Wider};
-use crate::testing;
+use crate::testing::{self, Scratch};
 use crate::workspace::Workspace;
 use glint_model::location::Location;
 use glint_model::paths::THIS_PC;
@@ -111,16 +111,14 @@ fn bmp(width: u32, height: u32) -> Vec<u8> {
     out
 }
 
-/// A temp folder with a text file and a picture in it, so the preview has something real to read. Removed on drop.
+/// A temp folder with a text file and a picture in it, so the preview has something real to read.
 struct Files {
-    dir: PathBuf,
+    dir: Scratch,
 }
 
 impl Files {
     fn new(tag: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("glint-a11y-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let _ = std::fs::create_dir_all(&dir);
+        let dir = Scratch::new(&format!("a11y-{tag}"));
         let _ = std::fs::write(dir.join("notes.txt"), "Some notes\nA second line\n");
         let _ = std::fs::write(dir.join("pic.bmp"), bmp(8, 8));
         Files { dir }
@@ -132,12 +130,6 @@ impl Files {
 
     fn join(&self, name: &str) -> String {
         self.dir.join(name).to_string_lossy().into_owned()
-    }
-}
-
-impl Drop for Files {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
 

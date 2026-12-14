@@ -22,10 +22,14 @@ use crate::kit::prelude::{Role, WindowExt};
 use crate::platform::secondary::{SecondaryGuard, as_secondary, window_on};
 #[cfg(test)]
 use glint_core::data_lens::{ColumnKind, TableColumn, TablePreview};
+use glint_core::fsx::{Unreported, unreported};
 use glint_model::store::AppState;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{App, AppContext as _, ClipboardItem, TestAppContext, VisualTestContext};
+use std::ops::Deref;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The top crate's part of the start, which [`init`] runs once it is set (glint-ui's About card).
 static TOP_INIT: OnceLock<fn(&mut App)> = OnceLock::new();
@@ -139,6 +143,43 @@ pub fn held_clipboard(cx: &mut VisualTestContext, before: &str) -> Refusing {
     cx.update(WindowExt::clear_notifications);
     settle_notifications(cx);
     refusing()
+}
+
+/// A fresh folder for one test's files, deleted with what is in it when this drops, also when the test fails.
+pub struct Scratch(PathBuf);
+
+impl Scratch {
+    /// A folder named for `name`. No other test gets the same one, even when it gives the same `name`.
+    ///
+    /// # Panics
+    ///
+    /// When the folder can't be made.
+    #[must_use]
+    pub fn new(name: &str) -> Self {
+        static MADE: AtomicUsize = AtomicUsize::new(0);
+        let made = MADE.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("glint-{name}-{}-{made}", std::process::id()));
+        // Left by an earlier test process that had the same id.
+        if dir.exists() {
+            std::fs::remove_dir_all(&dir).expect("the old folder of that name is deleted");
+        }
+        std::fs::create_dir_all(&dir).expect("the test's folder is made");
+        Self(dir)
+    }
+}
+
+impl Deref for Scratch {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        unreported(std::fs::remove_dir_all(&self.0), Unreported::Scratch);
+    }
 }
 
 /// Makes this thread a secondary window until the guard drops, with `state` as the saved state the main window left.

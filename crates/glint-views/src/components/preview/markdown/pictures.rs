@@ -322,7 +322,7 @@ mod tests {
     use crate::components::preview::sources;
     use crate::components::preview::tests::{Fake, bmp};
     use crate::kit::{TextView, TextViewState};
-    use crate::testing::{self, entry_of, has, read_of};
+    use crate::testing::{self, Scratch, entry_of, has, read_of};
     use glint_model::paths::into_text;
     use gpui_kit::{TestAppContext, VisualTestContext, WeakEntity};
     use std::fs;
@@ -336,7 +336,7 @@ mod tests {
 
     /// A document on the disk, in a folder of its own, on screen: its window is all that holds the view.
     struct Page {
-        dir: PathBuf,
+        dir: Scratch,
         fake: Rc<Fake>,
         view: WeakEntity<MarkdownPreview>,
         visual: VisualTestContext,
@@ -345,10 +345,7 @@ mod tests {
     impl Page {
         /// Shows `text`, with what `files` puts in its folder beside it, once each of its pictures was read.
         fn open(cx: &mut TestAppContext, text: &str, files: impl FnOnce(&Path)) -> Self {
-            static MADE: AtomicUsize = AtomicUsize::new(0);
-            let made = MADE.fetch_add(1, Ordering::Relaxed);
-            let dir = std::env::temp_dir().join(format!("glint-markdown-{}-{made}", std::process::id()));
-            fs::create_dir_all(&dir).expect("the folder is made");
+            let dir = Scratch::new("markdown");
             files(&dir);
             let fake = Rc::new(Fake::default());
             cx.update(|cx| {
@@ -401,12 +398,6 @@ mod tests {
                 let size = picture.get()?.size(0);
                 Some((size.width.0, size.height.0))
             })
-        }
-    }
-
-    impl Drop for Page {
-        fn drop(&mut self) {
-            fs::remove_dir_all(&self.dir).ok();
         }
     }
 

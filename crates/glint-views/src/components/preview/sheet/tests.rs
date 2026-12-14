@@ -1,7 +1,7 @@
 use super::*;
 use crate::components::preview::sources::{Sources, init_with};
 use crate::platform::pickers::{self, Kind};
-use crate::testing::{self, entry_of, frames, has, has_id, table_of};
+use crate::testing::{self, Scratch, entry_of, frames, has, has_id, table_of};
 use glint_core::archive::{Damage, Failure};
 use glint_core::data_lens::ColumnKind;
 use glint_model::entries::attr;
@@ -391,7 +391,8 @@ fn what_the_workbooks_reader_says_is_only_in_the_details(cx: &mut TestAppContext
     let _guard = testing::lock();
     testing::set_rtl(false);
     cx.update(testing::init);
-    let path = std::env::temp_dir().join(format!("glint-sheet-broken-{}.xlsx", std::process::id()));
+    let dir = Scratch::new("sheet-broken");
+    let path = dir.join("broken.xlsx");
     std::fs::write(&path, b"no workbook").expect("the temp file");
     let entry = entry_of(&into_text(&path));
     let (mut visual, view) =

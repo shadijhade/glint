@@ -6,7 +6,7 @@ use super::*;
 use crate::explorer;
 use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file};
-use crate::testing;
+use crate::testing::{self, Scratch};
 use glint_model::location::Location;
 use glint_model::time_machine::{EntryDelta, MomentKind};
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
@@ -567,7 +567,8 @@ fn a_single_source_has_no_chips(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn space_stages_the_row_and_opens_quick_look_over_time_machine_and_escape_comes_back(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let file_path = std::env::temp_dir().join(format!("glint-tm-look-{}.txt", std::process::id()));
+    let dir = Scratch::new("tm-look");
+    let file_path = dir.join("lost.txt");
     std::fs::write(&file_path, "the old version\n").unwrap();
     let mut fake = Fake::new(vec![moment("v1", 1_700_000_000_000, MomentSource::VssShadow)]);
     fake.stage_to = Some(file_path.to_string_lossy().into_owned());
@@ -616,7 +617,6 @@ fn space_stages_the_row_and_opens_quick_look_over_time_machine_and_escape_comes_
             .iter()
             .all(|e| !matches!(e, TimeMachineEvent::Error { .. }))
     );
-    let _ = std::fs::remove_file(&file_path);
 }
 
 #[test]

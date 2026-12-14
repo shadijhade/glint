@@ -9,7 +9,7 @@ use super::worker::{Bitmap, PageError, readable_size};
 use super::*;
 use crate::components::preview::tests::setup as preview_setup;
 use crate::explorer::fake::file;
-use crate::testing::{self, has};
+use crate::testing::{self, Scratch, has};
 use glint_core::doctext::WorkerError;
 use glint_core::ocr;
 use glint_model::num::nearest_f64;
@@ -1165,17 +1165,10 @@ fn with_cross_references(objects: &[String], trailer: &str) -> Vec<u8> {
     pdf.into_bytes()
 }
 
-/// A temp folder of `test`'s own: tests run side by side, and each removes its folder when it is done.
-fn scratch_folder(test: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("glint-pdf-test-{test}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a temp folder");
-    dir
-}
-
 /// Page one drawn: a blue rectangle on white, read back from the pixels.
 #[test]
 fn windows_draws_page_one_of_a_pdf_written_here() {
-    let dir = scratch_folder("drawn");
+    let dir = Scratch::new("pdf-drawn");
     let path = dir.join("two.pdf");
     std::fs::write(&path, written_pdf(2, 200, 100)).expect("a temp file");
     // Windows' PDF objects are used on a thread of their own, as the view does.
@@ -1191,7 +1184,6 @@ fn windows_draws_page_one_of_a_pdf_written_here() {
         Ok::<_, String>((sizes, page))
     })
     .join();
-    let _ = std::fs::remove_dir_all(&dir);
     let ((count, first, second, third), page) = drawn.expect("the thread ran").expect("it drew");
     assert_eq!(count, 2);
     // 200 x 100 points are 266.67 x 133.33 device-independent pixels.
@@ -1219,7 +1211,7 @@ fn windows_draws_page_one_of_a_pdf_written_here() {
 fn the_view_shows_a_pdf_written_here_through_windows(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let dir = scratch_folder("shown");
+    let dir = Scratch::new("pdf-shown");
     let path = dir.join("تقرير.pdf");
     std::fs::write(&path, written_pdf(3, 200, 100)).expect("a temp file");
     cx.update(testing::init);
@@ -1248,14 +1240,11 @@ fn the_view_shows_a_pdf_written_here_through_windows(cx: &mut TestAppContext) {
         (glint_model::num::nearest_f32(w) / glint_model::num::nearest_f32(h) - 2.).abs() < 0.01,
         "the page is twice as wide as it is tall"
     );
-    drop(view);
-    drop(visual);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn windows_tells_a_locked_pdf_a_wrong_password_a_damaged_file_and_a_file_that_is_no_pdf() {
-    let dir = scratch_folder("told-apart");
+    let dir = Scratch::new("pdf-told-apart");
     let locked = dir.join("locked.pdf");
     std::fs::write(&locked, locked_pdf()).expect("a temp file");
     let damaged = dir.join("damaged.pdf");
@@ -1279,7 +1268,6 @@ fn windows_tells_a_locked_pdf_a_wrong_password_a_damaged_file_and_a_file_that_is
         (none, wrong, right, damaged, not_pdf, missing)
     })
     .join();
-    let _ = std::fs::remove_dir_all(&dir);
     let (none, wrong, right, damaged, not_pdf, missing) = answers.expect("the thread ran");
     assert!(matches!(none, Some(OpenError::Password { wrong: false })), "{none:?}");
     assert!(matches!(wrong, Some(OpenError::Password { wrong: true })), "{wrong:?}");

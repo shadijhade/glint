@@ -14,7 +14,7 @@ use super::pictures::{PictureMode, bmp_of, decode, pixel_diff};
 use super::text::{TextModel, TextPane};
 use crate::kit::prelude::*;
 use crate::testing::pictures::{gif, gzip, of_every_kind, webp};
-use crate::testing::{self, has, role_of, settle, window};
+use crate::testing::{self, Scratch, has, role_of, settle, window};
 use glint_core::filediff::{self, CompareOptions, IgnoreWhitespace, TextCompare, TextEngine};
 use glint_model::cut::Cut;
 use glint_model::find::Words;
@@ -23,6 +23,7 @@ use gpui_kit::{RenderImage, SvgRenderer, TestAppContext, VisualTestContext, poin
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::ops::Range;
+use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::Duration;
 
@@ -1106,10 +1107,8 @@ fn the_bytes_view_says_when_they_are_the_same_and_goes_to_an_offset(cx: &mut Tes
     );
 }
 
-/// A BMP of `w` x `h` pixels, every one `bgra`, written to a temp file named `name`.
-fn write_bmp(name: &str, w: u32, h: u32, bgra: [u8; 4]) -> String {
-    let dir = std::env::temp_dir().join(format!("glint-compare-pictures-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a temp folder");
+/// A BMP of `w` x `h` pixels, every one `bgra`, written to the file `name` in `dir`.
+fn write_bmp(dir: &Path, name: &str, w: u32, h: u32, bgra: [u8; 4]) -> String {
     let path = dir.join(name);
     let pixels: Vec<u8> = (0..w * h).flat_map(|_| bgra).collect();
     std::fs::write(&path, bmp_of(w, h, &pixels)).expect("the picture is written");
@@ -1119,10 +1118,11 @@ fn write_bmp(name: &str, w: u32, h: u32, bgra: [u8; 4]) -> String {
 #[gpui_kit::test]
 fn two_pictures_open_in_the_pictures_view_and_the_pixel_diff_counts_what_differs(cx: &mut TestAppContext) {
     let _guard = testing::lock();
+    let dir = Scratch::new("compare-pictures");
     let mut visual = window(cx);
-    let first_path = write_bmp("a.bmp", 8, 4, [10, 20, 30, 255]);
-    let same_path = write_bmp("b.bmp", 8, 4, [10, 20, 30, 255]);
-    let third_path = write_bmp("c.bmp", 8, 4, [200, 20, 30, 255]);
+    let first_path = write_bmp(&dir, "a.bmp", 8, 4, [10, 20, 30, 255]);
+    let same_path = write_bmp(&dir, "b.bmp", 8, 4, [10, 20, 30, 255]);
+    let third_path = write_bmp(&dir, "c.bmp", 8, 4, [200, 20, 30, 255]);
     let fake = Fake::with(&[]);
     let dialog = open_fake(&mut visual, &fake, Side::new(&first_path), Side::new(&same_path));
     assert_eq!(
@@ -1198,7 +1198,7 @@ fn two_pictures_open_in_the_pictures_view_and_the_pixel_diff_counts_what_differs
     assert_eq!((same_changed, same_total), (0, 32));
     // Pictures of other sizes compare over the bigger: what only one has differs.
     let small = decode(
-        &write_bmp("small.bmp", 4, 4, [10, 20, 30, 255]),
+        &write_bmp(&dir, "small.bmp", 4, 4, [10, 20, 30, 255]),
         visual.update(|_, cx| cx.svg_renderer()),
     )
     .expect("small");
@@ -1215,9 +1215,10 @@ fn two_pictures_open_in_the_pictures_view_and_the_pixel_diff_counts_what_differs
 #[gpui_kit::test]
 fn a_replaced_difference_picture_leaves_the_atlas(cx: &mut TestAppContext) {
     let _guard = testing::lock();
+    let dir = Scratch::new("compare-pictures");
     let mut visual = window(cx);
-    let first_path = write_bmp("atlas-a.bmp", 8, 4, [10, 20, 30, 255]);
-    let other_path = write_bmp("atlas-c.bmp", 8, 4, [200, 20, 30, 255]);
+    let first_path = write_bmp(&dir, "atlas-a.bmp", 8, 4, [10, 20, 30, 255]);
+    let other_path = write_bmp(&dir, "atlas-c.bmp", 8, 4, [200, 20, 30, 255]);
     let fake = Fake::with(&[]);
     let dialog = open_fake(&mut visual, &fake, Side::new(&first_path), Side::new(&other_path));
     let pane = dialog
@@ -1264,9 +1265,10 @@ fn a_replaced_difference_picture_leaves_the_atlas(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_sideways_scroll_leaves_the_pictures_zoom_alone(cx: &mut TestAppContext) {
     let _guard = testing::lock();
+    let dir = Scratch::new("compare-pictures");
     let mut visual = window(cx);
-    let first_path = write_bmp("tilt-a.bmp", 8, 4, [10, 20, 30, 255]);
-    let other_path = write_bmp("tilt-b.bmp", 8, 4, [10, 20, 30, 255]);
+    let first_path = write_bmp(&dir, "tilt-a.bmp", 8, 4, [10, 20, 30, 255]);
+    let other_path = write_bmp(&dir, "tilt-b.bmp", 8, 4, [10, 20, 30, 255]);
     let fake = Fake::with(&[]);
     let dialog = open_fake(&mut visual, &fake, Side::new(&first_path), Side::new(&other_path));
     let pane = dialog
@@ -1316,16 +1318,15 @@ fn the_pixel_diff_picture_is_a_bmp_gpui_can_read() {
 /// The picture in `bytes` as it is decoded for the comparison, or None when it can't be. The decode runs on a thread of
 /// its own so that one that never ends fails the test instead of hanging it.
 fn decoded(name: &str, bytes: &[u8]) -> Option<Arc<RenderImage>> {
-    let path = std::env::temp_dir().join(format!("glint-compare-{}-{name}", std::process::id()));
+    let dir = Scratch::new("compare");
+    let path = dir.join(name);
     std::fs::write(&path, bytes).unwrap();
     let (sender, receiver) = mpsc::channel();
     let file = path.to_string_lossy().into_owned();
     std::thread::spawn(move || {
         sender.send(decode(&file, SvgRenderer::new(Arc::new(()))).ok()).ok();
     });
-    let image = receiver.recv_timeout(Duration::from_secs(60)).expect("the decode ends");
-    std::fs::remove_file(&path).ok();
-    image
+    receiver.recv_timeout(Duration::from_secs(60)).expect("the decode ends")
 }
 
 /// Every type that the comparison takes for a picture by its name is one that it reads.

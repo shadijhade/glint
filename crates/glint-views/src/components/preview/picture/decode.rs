@@ -388,6 +388,7 @@ fn read_file(path: &Path, waited_for: impl Fn() -> bool) -> Result<Vec<u8>, NoPi
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::Scratch;
     use crate::testing::pictures::{gif, gzip, of_every_kind, webp};
     use image::{ExtendedColorType, ImageEncoder as _, Rgb, RgbImage, Rgba, RgbaImage};
     use std::cell::Cell;
@@ -439,7 +440,8 @@ mod tests {
 
     #[test]
     fn a_file_is_read_up_to_the_cap_and_not_past_it() {
-        let path = std::env::temp_dir().join(format!("glint-picture-cap-{}.bmp", std::process::id()));
+        let dir = Scratch::new("picture-cap");
+        let path = dir.join("picture.bmp");
         let read = || read_file(&path, || true).map(|bytes| bytes.len() as u64);
         let file = File::create(&path).unwrap();
         for size in [MAX_BYTES, MAX_BYTES - 1, 1 << 20, 1, 0] {
@@ -455,7 +457,8 @@ mod tests {
 
     #[test]
     fn a_file_nobody_waits_for_any_more_isnt_read_to_its_end() {
-        let path = std::env::temp_dir().join(format!("glint-picture-left-{}.bmp", std::process::id()));
+        let dir = Scratch::new("picture-left");
+        let path = dir.join("picture.bmp");
         File::create(&path).unwrap().set_len(5 << 20).unwrap();
         let asked = Cell::new(0);
         let read = read_file(&path, || {
@@ -464,7 +467,6 @@ mod tests {
         });
         assert!(read.is_err());
         assert_eq!(asked.get(), 3, "two pieces, and no more");
-        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]

@@ -1,7 +1,7 @@
 use super::*;
 use crate::explorer::fake::file;
 use crate::testing::pictures::gzip;
-use crate::testing::{self, Host};
+use crate::testing::{self, Host, Scratch};
 use std::cell::RefCell;
 
 /// The answer core sends: a picture of `width` x `height` pixels of one colour.
@@ -139,8 +139,7 @@ fn the_pixels_become_the_picture_gpui_draws_as_they_are() {
 /// without a click.
 #[test]
 fn a_drawing_has_the_pictures_written_in_it_and_opens_none_it_names() {
-    let dir = std::env::temp_dir().join(format!("glint-vector-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a temp folder");
+    let dir = Scratch::new("vector");
     let red = dir.join("red.png");
     image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255]))
         .save(&red)
@@ -162,19 +161,18 @@ fn a_drawing_has_the_pictures_written_in_it_and_opens_none_it_names() {
         !drawn(red.to_str().expect("a path in Unicode")),
         "a file it names was opened"
     );
-    std::fs::remove_dir_all(&dir).ok();
 }
 
 #[test]
 fn a_packed_drawing_is_drawn_as_the_others_are() {
     assert!(is_vector(&file("C:\\x", "drawing.svgz", 5, 1)));
-    let path = std::env::temp_dir().join(format!("glint-vector-{}.svgz", std::process::id()));
+    let dir = Scratch::new("packed-vector");
+    let path = dir.join("drawing.svgz");
     let svg = gzip(br#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="8"/>"#);
     std::fs::write(&path, svg).expect("a drawing");
     let renderer = SvgRenderer::new(Arc::new(()));
     let tile = draw_vector(path.to_str().expect("a path in Unicode"), 32, &renderer).expect("it is drawn");
     assert_eq!(tile.size(0).map(|side| side.0), size(32, 16));
-    std::fs::remove_file(&path).ok();
 }
 
 #[test]

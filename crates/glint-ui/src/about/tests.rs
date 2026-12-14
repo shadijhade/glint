@@ -6,7 +6,7 @@ use crate::components::settings::tests::{
     Fake, click, frame, go_to, has, label_of, lock, open_settings, reveal, settings, settle,
 };
 use crate::kit::prelude::*;
-use crate::testing;
+use crate::testing::{self, Scratch};
 use crate::{persistence, state};
 use glint_model::location::Location;
 use gpui_kit::test::TestWindowExt as _;
@@ -31,10 +31,8 @@ fn the_settings_file_exports_everything_and_imports_the_parts_ticked(cx: &mut Te
     let _guard = testing::lock();
     let fake = Arc::new(Fake::new());
     let (mut visual, view) = open_settings(cx, &fake, None);
-    let dir = std::env::temp_dir().join(format!("glint-settings-file-{}", std::process::id()));
-    let _ = std::fs::create_dir_all(&dir);
+    let dir = Scratch::new("settings-file");
     let path = dir.join("out.json");
-    let _ = std::fs::remove_file(&path);
     visual.update(|_, cx| {
         state::update(cx, |s| s.show_hidden = true);
         persistence::update_app(cx, |app| app.pinned.push(Location::from_path("C:\\Projects")));
