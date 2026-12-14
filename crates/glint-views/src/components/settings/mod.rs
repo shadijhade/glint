@@ -459,7 +459,8 @@ impl SettingsView {
     /// Opens what search found: its page, the search put away, its row marked and scrolled into view.
     fn open_found(&mut self, found: &pages::Entry, window: &mut Window, cx: &mut Context<Self>) {
         self.show_page(found.page, window, cx);
-        widgets::mark(Some(found.label.into()));
+        // A row is drawn with its name in the interface's language.
+        widgets::mark(Some(crate::i18n::translate(found.label)));
         self.marked_until = Some(Instant::now() + MARKED_FOR);
         self.reveal_mark = true;
         cx.spawn(async move |this, cx| {
@@ -505,8 +506,11 @@ impl SettingsView {
             return;
         }
         let Some(row) = widgets::marked_at() else {
-            // Not drawn yet: next frame.
-            cx.notify();
+            // Not drawn yet: next frame, while the mark lasts. A page found by its own name may have no such row.
+            self.reveal_mark = self.marked_until.is_some();
+            if self.reveal_mark {
+                cx.notify();
+            }
             return;
         };
         self.reveal_mark = false;

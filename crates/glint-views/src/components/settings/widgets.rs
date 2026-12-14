@@ -42,8 +42,9 @@ fn marked(label: &str) -> bool {
     MARKED.with(|marked| marked.borrow().as_deref() == Some(label))
 }
 
-/// A row's mark: a soft wash of the accent, and a probe that says where the row is.
-fn with_mark<E: Styled + ParentElement>(row: E, label: &str, t: &theme::Tokens) -> E {
+/// A row's mark: a soft wash of the accent, and a probe that says where the row is. The row is `relative`, for the probe
+/// to cover it.
+pub fn with_mark<E: Styled + ParentElement>(row: E, label: &str, t: &theme::Tokens) -> E {
     if !marked(label) {
         return row;
     }
@@ -88,9 +89,7 @@ pub fn section(
         .w_full()
         .child(
             // The title starts where the card's edge is, so a page's sections line up under one another.
-            row_start()
-                .h(space(7.))
-                .mb(space(2.))
+            with_mark(row_start().relative().h(space(7.)).mb(space(2.)), &title, t)
                 .justify_between()
                 .child(
                     div()

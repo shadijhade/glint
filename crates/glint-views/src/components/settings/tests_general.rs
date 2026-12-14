@@ -7,6 +7,7 @@ use crate::explorer::fake::path_with_unit;
 use crate::platform::pickers::PickerError;
 use crate::testing;
 use async_channel::RecvError;
+use glint_model::i18n::{Language, speaking};
 use glint_model::location::Location;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -450,4 +451,54 @@ fn search_finds_a_setting_by_other_words_and_opens_its_page_with_the_row_marked(
     visual.update(|window, cx| window.press("enter", cx));
     visual.run_until_parked();
     assert_eq!(view.read_with(&visual, |v, _| v.page()), Page::Quick);
+}
+
+/// What search opens was marked by its English name, which no row has in another language, and the title of a section
+/// and the button that adds a label never were: they stayed out of view.
+#[gpui_kit::test]
+fn search_brings_what_it_found_into_view_in_another_language(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    speaking(Language::De, || {
+        let (mut visual, view) = open_settings(cx, &Arc::new(Fake::new()), None);
+        // Tools is the name of a page, and the app draws About.
+        let rows = pages::SEARCH
+            .iter()
+            .filter(|found| !matches!(found.page, Page::Tools | Page::About));
+        for found in rows {
+            visual.update(|window, cx| view.update(cx, |view, cx| view.open_found(found, window, cx)));
+            // Drawn, scrolled to, and drawn there.
+            for _ in 0..3 {
+                frame(&mut visual);
+                visual.run_until_parked();
+            }
+            let (page, row) = visual.update(|window, _| (window.find("settings-body").bounds(), widgets::marked_at()));
+            assert!(
+                row.is_some_and(|row| row.top() >= page.top() && row.top() < page.bottom()),
+                "{}: {row:?} starts in {page:?}",
+                found.label
+            );
+        }
+    });
+}
+
+/// Settings draws itself again until what search opened is drawn, and went on for good when nothing on the page was.
+#[gpui_kit::test]
+fn settings_stops_looking_for_what_search_found_once_the_mark_is_gone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, view) = open_settings(cx, &Arc::new(Fake::new()), None);
+    let looks = |visual: &mut VisualTestContext| {
+        frame(visual);
+        visual.update(|_, cx| view.read(cx).reveal_mark)
+    };
+    let tools = pages::SEARCH.iter().find(|found| found.label == "Tools").unwrap();
+    visual.update(|window, cx| {
+        view.update(cx, |view, cx| {
+            view.open_found(tools, window, cx);
+            view.marked_until = Some(Instant::now());
+        });
+    });
+    assert!(looks(&mut visual), "no row is named as the page is");
+    visual.executor().advance_clock(MARKED_FOR);
+    visual.run_until_parked();
+    assert!(!looks(&mut visual));
 }

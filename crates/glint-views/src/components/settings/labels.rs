@@ -529,7 +529,7 @@ impl Render for LabelRows {
             rows.push(self.row(i, label, last, &t, cx));
         }
         rows.push(
-            row_start()
+            widgets::with_mark(row_start().relative(), &t!("Add a label"), &t)
                 .px(space(4.))
                 .py(space(3.))
                 .gap(space(2.))
