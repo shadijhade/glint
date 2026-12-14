@@ -10,10 +10,10 @@ use crate::explorer::{Drive, DriveKind, Explorer, KnownFolder, KnownId, init_wit
 use crate::testing;
 use glint_model::location::Place;
 use glint_model::rank::Visit;
+use glint_model::store::AppState;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
-use std::path::PathBuf;
 use std::rc::Rc;
 
 const NOW: i64 = 1_800_000_000_000;
@@ -402,17 +402,9 @@ struct World {
     got: Rc<RefCell<Vec<&'static str>>>,
 }
 
-fn state_file(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("glint-palette-test-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a temp folder");
-    let file = dir.join(format!("{name}.json"));
-    let _ = std::fs::remove_file(&file);
-    file
-}
-
 /// A window over an explorer on a fake disk (Home with Downloads and Documents), opened at Home, with one
 /// pinned folder with an Arabic name.
-fn world(cx: &mut TestAppContext, name: &str) -> World {
+fn world(cx: &mut TestAppContext) -> World {
     cx.update(testing::init);
     let disk = FakeDisk::new();
     disk.set_known(vec![
@@ -449,8 +441,13 @@ fn world(cx: &mut TestAppContext, name: &str) -> World {
     );
     cx.update(|cx| {
         init_with(cx, disk.source());
-        persistence::init_at(cx, &state_file(name));
-        persistence::update_app(cx, |app| app.pinned.push(Location::from_path("C:\\مستندات\\تقارير")));
+        persistence::init_with(
+            cx,
+            AppState {
+                pinned: vec![Location::from_path("C:\\مستندات\\تقارير")],
+                ..AppState::default()
+            },
+        );
     });
     let explorer = cx.update(|cx| explorer(cx));
     let got = Rc::new(RefCell::new(Vec::new()));
@@ -540,7 +537,7 @@ impl World {
 #[gpui_kit::test]
 fn opens_as_a_dialog_with_the_box_focused_and_the_lists_named(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "opens");
+    let mut w = world(cx);
     w.open();
     assert!(w.is_open());
     assert_eq!(w.role_of("Command palette"), Some(Role::Group));
@@ -575,7 +572,7 @@ fn opens_as_a_dialog_with_the_box_focused_and_the_lists_named(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn typing_filters_and_arrows_and_enter_run_a_command(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "command");
+    let mut w = world(cx);
     w.open();
     w.type_text("new tab");
     let results = w.results();
@@ -614,7 +611,7 @@ fn typing_filters_and_arrows_and_enter_run_a_command(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_click_runs_the_row_and_hovering_moves_the_highlight(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "click");
+    let mut w = world(cx);
     w.open();
     w.type_text("new tab");
     w.cx.update(|window, cx| {
@@ -629,7 +626,7 @@ fn a_click_runs_the_row_and_hovering_moves_the_highlight(cx: &mut TestAppContext
 #[gpui_kit::test]
 fn a_folder_opens_in_the_active_tab(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "folder");
+    let mut w = world(cx);
     w.open();
     w.type_text("downloads");
     assert_eq!(w.results()[0], "Downloads");
@@ -641,7 +638,7 @@ fn a_folder_opens_in_the_active_tab(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn typed_paths_are_gone_to(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "goto");
+    let mut w = world(cx);
     w.explorer.update(&mut w.cx, |_, _| {});
     w.open();
     w.type_text(DOCUMENTS);
@@ -653,7 +650,7 @@ fn typed_paths_are_gone_to(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn escape_closes_it_and_ctrl_k_again_does_too(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "escape");
+    let mut w = world(cx);
     w.open();
     assert!(w.is_open());
     w.press("escape");
@@ -674,7 +671,7 @@ fn escape_closes_it_and_ctrl_k_again_does_too(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn tab_leaves_the_keyboard_in_the_box_and_nothing_matching_says_so(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "tab");
+    let mut w = world(cx);
     w.open();
     w.press("tab");
     w.cx.update(|window, cx| {
@@ -694,7 +691,7 @@ fn tab_leaves_the_keyboard_in_the_box_and_nothing_matching_says_so(cx: &mut Test
 #[gpui_kit::test]
 fn the_list_is_never_taller_than_a_menu_may_be(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "cap");
+    let mut w = world(cx);
     w.cx.simulate_resize(size(px(900.), px(420.)));
     w.open();
     w.cx.update(|window, cx| {
@@ -708,7 +705,7 @@ fn the_list_is_never_taller_than_a_menu_may_be(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_change_without_an_action_is_made(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "change");
+    let mut w = world(cx);
     w.open();
     w.type_text("pin this");
     assert_eq!(w.results()[0], "Pin this folder to the sidebar");
@@ -721,9 +718,8 @@ fn a_change_without_an_action_is_made(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_pin_a_secondary_window_cannot_make_is_said_and_changes_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "change-secondary");
-    let empty = glint_model::store::AppState::default();
-    let _secondary = w.cx.update(|_, cx| testing::secondary_state(cx, "palette-pin", &empty));
+    let mut w = world(cx);
+    let _secondary = w.cx.update(|_, cx| testing::secondary_state(cx, AppState::default()));
     w.open();
     w.type_text("pin this");
     assert_eq!(w.results()[0], "Pin this folder to the sidebar");
@@ -740,7 +736,7 @@ fn a_pin_a_secondary_window_cannot_make_is_said_and_changes_nothing(cx: &mut Tes
 #[gpui_kit::test]
 fn arabic_names_are_listed_found_highlighted_and_opened_in_the_mirrored_layout(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "arabic");
+    let mut w = world(cx);
     testing::set_rtl(true);
     w.open();
     w.type_text("تقارير");
@@ -766,7 +762,7 @@ fn in_chinese_a_commands_english_name_finds_it_shows_beside_it_and_runs_it(cx: &
     use glint_model::i18n::{Language, speaking};
     let _guard = testing::lock();
     speaking(Language::ZhHans, || {
-        let mut w = world(cx, "english-names");
+        let mut w = world(cx);
         w.open();
         w.type_text("settings");
         let first = w.palette().read_with(&w.cx, |p, _| p.results[0].clone());

@@ -5,6 +5,7 @@ use crate::explorer::tags::{Fut, init_with};
 use crate::testing::{self, Host, has, press, role_of};
 use glint_model::location::Location;
 use glint_model::marks::Home;
+use glint_model::store::AppState;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::{Arc, Mutex};
@@ -275,13 +276,9 @@ fn the_box_starts_with_what_the_items_share_and_save_adds_and_removes(cx: &mut T
 #[gpui_kit::test]
 fn recent_tags_are_saved_with_the_state_and_come_back_after_a_restart(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let dir = std::env::temp_dir().join(format!("glint-recent-tags-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("makes the folder");
-    let path = dir.join("state.json");
     let fake = Fake::new(&[(r"C:\a\one.txt", &[])]);
     cx.update(testing::init);
-    cx.update(|cx| crate::persistence::init_at(cx, &path));
+    cx.update(|cx| crate::persistence::init_with(cx, AppState::default()));
     let mut visual = window(cx, &fake);
     visual.update(|window, cx| {
         set_tags(
@@ -296,15 +293,16 @@ fn recent_tags_are_saved_with_the_state_and_come_back_after_a_restart(cx: &mut T
         let tags = cx.update(|_, cx| hub(cx));
         tags.read_with(cx, |t, _| t.recent() == ["Work", "Blue"])
     });
-    cx.update(crate::persistence::save_now);
-    assert_eq!(crate::persistence::load_from(&path).state.recent_tags, ["Work", "Blue"]);
-    // A restart: the state is read again and the shared model starts from it.
-    cx.update(|cx| crate::persistence::init_at(cx, &path));
+    let saved = cx
+        .update(|cx| crate::persistence::app(cx).cloned())
+        .expect("a saved state");
+    assert_eq!(saved.recent_tags, ["Work", "Blue"]);
+    // A restart: the app starts from the state that was saved, and the shared model from the tags in it.
+    cx.update(|cx| crate::persistence::init_with(cx, saved));
     let backend: Arc<dyn Backend> = fake.clone();
     cx.update(|cx| init_with(cx, backend));
     let tags = cx.update(hub);
     assert_eq!(tags.read_with(cx, |t, _| t.recent().to_vec()), ["Work", "Blue"]);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[gpui_kit::test]

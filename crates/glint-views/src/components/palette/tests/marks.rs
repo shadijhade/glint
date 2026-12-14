@@ -210,7 +210,7 @@ impl World {
 #[gpui_kit::test]
 fn an_arabic_label_is_listed_found_by_typing_it_and_mirrors_like_the_other_rows(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "marks-arabic");
+    let mut w = world(cx);
     testing::set_rtl(true);
     open_over(&mut w, inputs(), &names(&["عاجل", "Orange"]));
     let data = commands::rank(&commands::all_with(&inputs(), &names(&["عاجل", "Orange"])), "عاجل");

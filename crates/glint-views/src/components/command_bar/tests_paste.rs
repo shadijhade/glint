@@ -9,10 +9,9 @@ use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file};
 use crate::testing;
 use glint_model::aware::ClipboardMode;
+use glint_model::store::AppState;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn files(count: usize, mode: ClipboardMode, from: Option<&str>, names: &[&str]) -> Clip {
     Clip::Files {
@@ -125,16 +124,7 @@ struct Rig {
     cx: VisualTestContext,
     bar: Entity<CommandBar>,
     board: Board,
-    dir: PathBuf,
 }
-
-impl Drop for Rig {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
-    }
-}
-
-static RIGS: AtomicUsize = AtomicUsize::new(0);
 
 fn disk() -> FakeDisk {
     let disk = FakeDisk::new();
@@ -166,17 +156,10 @@ fn open(cx: &mut TestAppContext, width: f32) -> Rig {
         e.navigate_task(Location::from_path("C:\\Work"), NavOptions::default(), cx)
     });
     cx.foreground_executor().block_test(task);
-    let dir = std::env::temp_dir().join(format!(
-        "glint-bar-paste-{}-{}",
-        std::process::id(),
-        RIGS.fetch_add(1, Ordering::SeqCst)
-    ));
-    let _ = std::fs::create_dir_all(&dir);
     let board = Board::default();
-    let (state_file, sources) = (dir.join("state.json"), board.sources());
     cx.update(|cx| {
-        crate::persistence::init_at(cx, &state_file);
-        aware::init_with(cx, sources);
+        crate::persistence::init_with(cx, AppState::default());
+        aware::init_with(cx, board.sources());
     });
     let (mut visual, shell) = testing::open_window(cx, move |window, cx| {
         let bar = cx.new(|cx| CommandBar::with_sources(window, cx, Sources::empty()));
@@ -184,12 +167,7 @@ fn open(cx: &mut TestAppContext, width: f32) -> Rig {
     });
     let bar = shell.read_with(&visual, |shell, _| shell.bar.clone());
     visual.update(|window, _| window.activate_window());
-    let mut rig = Rig {
-        cx: visual,
-        bar,
-        board,
-        dir,
-    };
+    let mut rig = Rig { cx: visual, bar, board };
     rig.settle();
     rig
 }

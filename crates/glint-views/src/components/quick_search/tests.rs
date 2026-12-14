@@ -8,6 +8,7 @@ use crate::explorer::fake::path_with_unit;
 use crate::platform::dragdrop::{DragEnd, DragError, DropEffect};
 use crate::testing;
 use glint_model::entries::{RawEntry, with_details};
+use glint_model::store::AppState;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -572,22 +573,19 @@ fn a_used_folder_whose_name_is_not_valid_unicode_opens_at_its_exact_path(cx: &mu
     let _guard = testing::lock();
     let mut rig = rig(cx, false, FakeSource::new());
     let odd = path_with_unit(r"D:\Work\odd", 0xD800, "");
-    let saved = std::env::temp_dir().join(format!("glint-quick-search-odd-test-{}.json", std::process::id()));
-    let _ = std::fs::remove_file(&saved);
+    let mut saved = AppState::default();
+    saved.visits.insert(
+        Location::from_path(odd.clone()).map_key().into_owned(),
+        Visit {
+            count: 3,
+            last: glint_model::format::now_ms(),
+        },
+    );
     rig.visual.update(|window, cx| {
-        persistence::init_at(cx, &saved);
-        persistence::update_app(cx, |app| {
-            let visit = Visit {
-                count: 3,
-                last: glint_model::format::now_ms(),
-            };
-            app.visits
-                .insert(Location::from_path(odd.clone()).map_key().into_owned(), visit);
-        });
+        persistence::init_with(cx, saved);
         rig.view.update(cx, |quick, cx| quick.shown(window, cx));
     });
     rig.settle();
-    let _ = std::fs::remove_file(&saved);
     assert_eq!(rig.rows(), ["odd\u{FFFD}"]);
     rig.press("enter");
     assert_eq!(rig.events(), [QuickSearchEvent::Reveal { path: odd, dir: true }]);
@@ -686,21 +684,17 @@ fn escape_puts_the_window_away_and_so_does_losing_the_foreground(cx: &mut TestAp
 fn before_anything_is_typed_the_folders_used_most_are_offered(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, FakeSource::new());
+    let mut saved = AppState::default();
+    let last = glint_model::format::now_ms();
+    for (path, count) in [(r"D:\Work", 3), (r"C:\Users\me\Projects", 9)] {
+        saved.visits.insert(path.to_string(), Visit { count, last });
+    }
     // The visits are read each time the window is summoned.
-    let saved = std::env::temp_dir().join(format!("glint-quick-search-test-{}.json", std::process::id()));
-    let _ = std::fs::remove_file(&saved);
     rig.visual.update(|window, cx| {
-        persistence::init_at(cx, &saved);
-        persistence::update_app(cx, |app| {
-            let last = glint_model::format::now_ms();
-            for (path, count) in [(r"D:\Work", 3), (r"C:\Users\me\Projects", 9)] {
-                app.visits.insert(path.to_string(), Visit { count, last });
-            }
-        });
+        persistence::init_with(cx, saved);
         rig.view.update(cx, |quick, cx| quick.shown(window, cx));
     });
     rig.settle();
-    let _ = std::fs::remove_file(&saved);
     assert!(rig.has("Folders you use most"));
     assert_eq!(rig.rows(), ["Projects", "Work"]);
     assert_eq!(rig.role("Projects"), Some(Role::ListBoxOption));

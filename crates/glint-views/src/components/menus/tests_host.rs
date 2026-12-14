@@ -1,7 +1,7 @@
 //! Tests of the menu host using what Glint knows.
 //!
-//! The window tests start the app's pieces as `tests.rs`'s `open` does, plus the saved state (in a folder of its
-//! own, removed at the end) and an Aware entity whose probe is a fake the test holds both ends of.
+//! The window tests start the app's pieces as `tests.rs`'s `open` does, plus a saved state and an Aware entity whose
+//! probe is a fake the test holds both ends of.
 
 use super::tests::*;
 use super::*;
@@ -15,14 +15,14 @@ use glint_model::aware::Kind;
 use glint_model::aware::{Clip, Origin, Part, Want, copied_hash};
 use glint_model::entries::attr;
 use glint_model::paths::into_text;
+use glint_model::store::AppState;
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestQueryExt as _;
 use std::cell::RefCell;
 use std::path::Path;
-use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// One call of the fake probe.
 struct Call {
@@ -84,17 +84,10 @@ impl Fake {
     }
 }
 
-/// The window, the fake, and the folder the saved state lives in.
+/// The window and the fake.
 struct Rig {
     ui: Ui,
     fake: Fake,
-    dir: PathBuf,
-}
-
-impl Drop for Rig {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.dir);
-    }
 }
 
 fn drive(path: &str) -> Drive {
@@ -117,8 +110,6 @@ fn host_disk() -> FakeDisk {
     disk
 }
 
-static RIGS: AtomicUsize = AtomicUsize::new(0);
-
 /// The app's pieces, opened on `path`, with saved state and an Aware entity that asks the fake.
 fn rig(cx: &mut TestAppContext, path: &str) -> Rig {
     let disk = host_disk();
@@ -131,19 +122,12 @@ fn rig_on(cx: &mut TestAppContext, disk: &FakeDisk, path: &str) -> Rig {
     let ui = open(cx, disk, path);
     let task = ui.explorer.update(cx, Explorer::refresh_drives);
     cx.foreground_executor().block_test(task);
-    let dir = std::env::temp_dir().join(format!(
-        "glint-menus-host-{}-{}",
-        std::process::id(),
-        RIGS.fetch_add(1, Ordering::SeqCst)
-    ));
-    let _ = std::fs::create_dir_all(&dir);
     let fake = Fake::default();
-    let (state_file, sources) = (dir.join("state.json"), fake.sources());
     cx.update(|cx| {
-        persistence::init_at(cx, &state_file);
-        aware::init_with(cx, sources);
+        persistence::init_with(cx, AppState::default());
+        aware::init_with(cx, fake.sources());
     });
-    Rig { ui, fake, dir }
+    Rig { ui, fake }
 }
 
 impl Rig {

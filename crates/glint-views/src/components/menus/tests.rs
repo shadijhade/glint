@@ -10,6 +10,7 @@ use crate::{actions, testing};
 use glint_model::entries::{RawEntry, attr, with_details};
 use glint_model::location::Place;
 use glint_model::marks::{Marks, default_labels};
+use glint_model::store::AppState;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -1886,10 +1887,9 @@ fn copy_path_copies_or_says_it_could_not(cx: &mut TestAppContext) {
 fn a_pin_a_secondary_window_cannot_make_is_said_and_changes_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = open(cx, &disk(), "C:\\x");
-    let empty = glint_model::store::AppState::default();
     let _secondary = ui
         .visual
-        .update(|_, cx| testing::secondary_state(cx, "menus-pin", &empty));
+        .update(|_, cx| testing::secondary_state(cx, AppState::default()));
     let menus = ui.menus.clone();
     let docs = Location::from_path("C:\\x\\docs");
     ui.visual.update(|window, cx| {

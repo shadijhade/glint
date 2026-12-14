@@ -159,10 +159,8 @@ fn the_window_holds_the_views_and_the_marks_menu_opens_the_shortcuts(cx: &mut Te
 fn the_about_cards_shortcuts_row_opens_the_sheet(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, workspace) = open_workspace(cx, false);
-    // Settings reads and writes the saved state: give it one of this test's own.
-    let dir = std::env::temp_dir().join(format!("glint-about-sheet-{}", std::process::id()));
-    let _ = std::fs::create_dir_all(&dir);
-    visual.update(|_, cx| crate::persistence::init_at(cx, &dir.join("state.json")));
+    // Settings reads the saved state and changes it.
+    visual.update(|_, cx| crate::persistence::init_with(cx, AppState::default()));
     visual.update(|window, cx| {
         workspace.update(cx, |_, cx| Workspace::open_settings_at(Some("about"), window, cx));
     });
@@ -181,7 +179,6 @@ fn the_about_cards_shortcuts_row_opens_the_sheet(cx: &mut TestAppContext) {
         role_of(&mut visual, "F2: Rename (several selected: all at once)"),
         Some(Role::Group)
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

@@ -11,7 +11,7 @@ use crate::state;
 use crate::testing;
 use glint_model::cut::Cut;
 use glint_model::location::{Location, Place};
-use glint_model::store::ViewMode;
+use glint_model::store::{AppState, ViewMode};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use std::sync::Arc;
@@ -33,16 +33,8 @@ struct Rig {
     host: Entity<Host>,
 }
 
-fn state_file(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("glint-pane-bars-test-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a temp folder");
-    let file = dir.join(format!("{name}.json"));
-    let _ = std::fs::remove_file(&file);
-    file
-}
-
 /// `C:\a` and `C:\b` with reports in both, an Arabic name in `b`; the explorer is in `C:\a`.
-fn rig(cx: &mut TestAppContext, name: &str, rtl: bool) -> Rig {
+fn rig(cx: &mut TestAppContext, rtl: bool) -> Rig {
     cx.update(testing::init);
     let disk = FakeDisk::new();
     disk.folder("C:\\", vec![folder("C:\\", "a"), folder("C:\\", "b")]);
@@ -60,7 +52,7 @@ fn rig(cx: &mut TestAppContext, name: &str, rtl: bool) -> Rig {
     disk.deny("C:\\locked");
     cx.update(|cx| {
         crate::explorer::init_with(cx, disk.source());
-        persistence::init_at(cx, &state_file(name));
+        persistence::init_with(cx, AppState::default());
     });
     // After the saved state loads: it sets the language, too.
     testing::set_rtl(rtl);
@@ -226,7 +218,7 @@ fn info() -> SearchInfo {
 #[gpui_kit::test]
 fn a_plain_folder_draws_no_bar(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = rig(cx, "plain", false);
+    let mut rig = rig(cx, false);
     assert_eq!(rig.bar(0), Bar::Hidden);
     assert!(!rig.there(("pane-search-bar", 0)) && !rig.there(("pane-closed-bar", 0)));
     // The second pane isn't shown: whatever the first one shows, it has nothing.
@@ -236,7 +228,7 @@ fn a_plain_folder_draws_no_bar(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_search_bar_while_it_runs_has_a_spinner_and_stop_ends_the_search(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = rig(cx, "running", false);
+    let mut rig = rig(cx, false);
     let (live, _task) = rig.start("rep");
     live.try_send(Found::Started { engine: FindEngine::Fd }).expect("open");
     settle(&mut rig.visual);
@@ -277,7 +269,7 @@ fn the_search_bar_while_it_runs_has_a_spinner_and_stop_ends_the_search(cx: &mut 
 #[gpui_kit::test]
 fn nothing_in_the_bar_moves_when_the_spinner_and_stop_go(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = rig(cx, "no-jump", false);
+    let mut rig = rig(cx, false);
     let (live, _task) = rig.start("rep");
     live.try_send(Found::Started { engine: FindEngine::Fd }).expect("open");
     settle(&mut rig.visual);
@@ -312,7 +304,7 @@ fn nothing_in_the_bar_moves_when_the_spinner_and_stop_go(cx: &mut TestAppContext
 #[gpui_kit::test]
 fn a_finished_search_says_results_for_the_query_in_the_folder_and_close_ends_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = rig(cx, "finished", false);
+    let mut rig = rig(cx, false);
     rig.find("report");
     assert!(rig.run().is_some());
     assert_eq!(
@@ -330,7 +322,7 @@ fn a_finished_search_says_results_for_the_query_in_the_folder_and_close_ends_it(
 #[gpui_kit::test]
 fn a_search_of_this_pc_says_all_drives_without_its_subfolders(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = rig(cx, "this-pc", false);
+    let mut rig = rig(cx, false);
     rig.act(|e, cx| e.navigate(Location::Place(Place::ThisPc), NavOptions::default(), cx));
     let task = rig.explorer.update(&mut rig.visual, |e, cx| {
         e.run_find("report", &Wider::in_scope(Location::Place(Place::ThisPc)), cx)
@@ -346,7 +338,7 @@ fn a_search_of_this_pc_says_all_drives_without_its_subfolders(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn close_matches_are_said_when_nothing_matched_as_typed(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = rig(cx, "fuzzy", false);
+    let mut rig = rig(cx, false);
     let (live, task) = rig.start("repotr");
     live.try_send(Found::Started {
         engine: FindEngine::Index,
@@ -379,7 +371,7 @@ fn close_matches_are_said_when_nothing_matched_as_typed(cx: &mut TestAppContext)
 #[gpui_kit::test]
 fn a_search_that_hit_the_limit_says_stopped_at_and_show_all_runs_it_without_the_limit(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = rig(cx, "capped", false);
+    let mut rig = rig(cx, false);
     rig.visual
         .update(|_, cx| state::update(cx, |s| s.find_max_results = Some(1)));
     rig.act(|e, cx| e.navigate(Location::from_path("C:\\"), NavOptions::default(), cx));
@@ -404,7 +396,7 @@ fn a_search_that_hit_the_limit_says_stopped_at_and_show_all_runs_it_without_the_
 #[gpui_kit::test]
 fn a_search_inside_the_files_that_cant_start_says_so_and_why(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = rig(cx, "inside-refused", false);
+    let mut rig = rig(cx, false);
     rig.disk.refuse_next_inside("rg.exe is missing next to the app");
     rig.find("report");
     let failed = ("pane-search-inside-failed", 0);
@@ -430,7 +422,7 @@ fn a_search_inside_the_files_that_cant_start_says_so_and_why(cx: &mut TestAppCon
 #[gpui_kit::test]
 fn a_search_inside_the_files_that_ripgrep_ended_says_so_in_its_words(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = rig(cx, "inside-said", false);
+    let mut rig = rig(cx, false);
     rig.disk.live_inside();
     rig.find("report");
     assert!(
@@ -458,7 +450,7 @@ fn a_search_inside_the_files_that_ripgrep_ended_says_so_in_its_words(cx: &mut Te
 #[gpui_kit::test]
 fn save_keeps_the_search_in_the_sidebar_and_saved_takes_it_out(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = rig(cx, "save", false);
+    let mut rig = rig(cx, false);
     rig.find("report");
     assert!(rig.has(0, "Save") && !rig.has(0, "Saved"));
     rig.click(("pane-search-save", 0));
@@ -480,11 +472,10 @@ fn save_keeps_the_search_in_the_sidebar_and_saved_takes_it_out(cx: &mut TestAppC
 #[gpui_kit::test]
 fn save_in_a_secondary_window_keeps_nothing_and_says_why(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = rig(cx, "save-secondary", false);
-    let empty = glint_model::store::AppState::default();
+    let mut rig = rig(cx, false);
     let _secondary = rig
         .visual
-        .update(|_, cx| testing::secondary_state(cx, "pane-bars-save", &empty));
+        .update(|_, cx| testing::secondary_state(cx, AppState::default()));
     rig.find("report");
     rig.click(("pane-search-save", 0));
     assert_eq!(rig.saved(), Vec::<SavedSearch>::new());
@@ -613,8 +604,8 @@ fn a_folder_on_disk_or_denied_outright_has_no_closed_bar() {
 }
 
 /// The closed bar over the denied `C:\locked`, as if the index had listed it.
-fn closed_rig(cx: &mut TestAppContext, name: &str, rtl: bool, refused: bool, can_get_access: bool) -> Rig {
-    let mut rig = rig(cx, name, rtl);
+fn closed_rig(cx: &mut TestAppContext, rtl: bool, refused: bool, can_get_access: bool) -> Rig {
+    let mut rig = rig(cx, rtl);
     rig.act(|e, cx| e.navigate(Location::from_path("C:\\locked"), NavOptions::default(), cx));
     let tab = rig.explorer.read_with(&rig.visual, |e, _| e.active_tab_id());
     let forced = Bar::Closed(ClosedInfo {
@@ -633,7 +624,7 @@ fn closed_rig(cx: &mut TestAppContext, name: &str, rtl: bool, refused: bool, can
 #[gpui_kit::test]
 fn the_closed_bar_says_why_and_get_access_opens_the_folder(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = closed_rig(cx, "closed", false, false, true);
+    let mut rig = closed_rig(cx, false, false, true);
     assert!(
         rig.explorer
             .read_with(&rig.visual, |e, _| e.active_tab().is_some_and(Tab::is_closed))
@@ -658,7 +649,7 @@ fn the_closed_bar_says_why_and_get_access_opens_the_folder(cx: &mut TestAppConte
 #[gpui_kit::test]
 fn the_closed_bar_says_to_itself_and_offers_nothing_when_windows_refused(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = closed_rig(cx, "refused", false, true, false);
+    let mut rig = closed_rig(cx, false, true, false);
     assert_eq!(
         rig.label_of(("pane-closed-text", 0)).as_deref(),
         Some("Windows keeps this folder to itself: shown read-only from instant search.")
@@ -669,7 +660,7 @@ fn the_closed_bar_says_to_itself_and_offers_nothing_when_windows_refused(cx: &mu
 #[gpui_kit::test]
 fn a_folder_the_index_lists_gets_the_closed_bar_and_get_access_opens_it_for_real(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = rig(cx, "indexed", false);
+    let mut rig = rig(cx, false);
     rig.disk
         .index_folder("C:\\indexed", vec![file("C:\\indexed", "seen.txt", 3, 1)]);
     rig.act(|e, cx| e.navigate(Location::from_path("C:\\indexed"), NavOptions::default(), cx));
@@ -719,7 +710,7 @@ fn a_folder_the_index_lists_gets_the_closed_bar_and_get_access_opens_it_for_real
 #[gpui_kit::test]
 fn the_search_bar_ends_with_close_in_english(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = rig(cx, "ltr", false);
+    let mut rig = rig(cx, false);
     rig.find("report");
     let (words, close) = (rig.x_of(("pane-search-text", 0)), rig.x_of(("pane-search-close", 0)));
     assert!(close > words, "Close ends the bar, on the right");
@@ -728,7 +719,7 @@ fn the_search_bar_ends_with_close_in_english(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_search_bar_mirrors_in_arabic_and_names_an_arabic_query(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = rig(cx, "rtl", true);
+    let mut rig = rig(cx, true);
     rig.act(|e, cx| e.navigate(Location::from_path(r"C:\b"), NavOptions::default(), cx));
     rig.find("تقرير");
     let (words, close) = (rig.x_of(("pane-search-text", 0)), rig.x_of(("pane-search-close", 0)));
@@ -743,7 +734,7 @@ fn the_search_bar_mirrors_in_arabic_and_names_an_arabic_query(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn the_closed_bar_keeps_get_access_after_the_words_in_english(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = closed_rig(cx, "closed-ltr", false, false, true);
+    let mut rig = closed_rig(cx, false, false, true);
     let (words, get) = (
         rig.x_of(("pane-closed-text", 0)),
         rig.x_of(("pane-closed-get-access", 0)),
@@ -754,7 +745,7 @@ fn the_closed_bar_keeps_get_access_after_the_words_in_english(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn the_closed_bar_mirrors_in_arabic(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = closed_rig(cx, "closed-rtl", true, false, true);
+    let mut rig = closed_rig(cx, true, false, true);
     let (words, get) = (
         rig.x_of(("pane-closed-text", 0)),
         rig.x_of(("pane-closed-get-access", 0)),
@@ -814,7 +805,7 @@ fn the_flat_view_says_it_lists_every_file_and_has_nothing_to_save() {
 #[gpui_kit::test]
 fn the_flat_view_has_a_bar_without_save_and_with_close(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = rig(cx, "flat", false);
+    let mut rig = rig(cx, false);
     rig.act(|e, cx| e.toggle_flat_view(cx).detach());
     settle(&mut rig.visual);
     assert!(matches!(rig.bar(0), Bar::Search(ref info) if info.is_flat()));

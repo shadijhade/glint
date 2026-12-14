@@ -20,9 +20,9 @@ use crate::testing::{self, Host};
 use glint_core::host::async_runtime::JoinError;
 use glint_core::index::{VolumeSource, VolumeState};
 use glint_core::{openers, verbs};
-use glint_model::store::Backdrop;
 #[cfg(test)]
 use glint_model::store::Theme;
+use glint_model::store::{AppState, Backdrop};
 use glint_win::window::Hwnd;
 #[cfg(test)]
 use gpui_kit::test::ElementSnapshot;
@@ -249,8 +249,7 @@ impl Backend for Fake {
     }
 }
 
-/// An app with the skeleton's globals and a saved state in a temporary folder, a window, and Settings open over
-/// `fake`.
+/// An app with the skeleton's globals and a saved state, a window, and Settings open over `fake`.
 pub fn open_settings(
     cx: &mut TestAppContext,
     fake: &Arc<Fake>,
@@ -258,15 +257,7 @@ pub fn open_settings(
 ) -> (VisualTestContext, Entity<SettingsView>) {
     cx.update(|cx| {
         testing::init(cx);
-        let dir = std::env::temp_dir().join(format!(
-            "glint-settings-test-{}-{:?}",
-            std::process::id(),
-            std::thread::current().id()
-        ));
-        let _ = std::fs::create_dir_all(&dir);
-        let file = dir.join("state.json");
-        let _ = std::fs::remove_file(&file);
-        crate::persistence::init_at(cx, &file);
+        crate::persistence::init_with(cx, AppState::default());
         state::update(cx, |s| s.backdrop = Backdrop::Solid);
     });
     let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Host));

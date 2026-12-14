@@ -233,15 +233,10 @@ mod tests {
         assert_ne!(key_of(&pinned, &frequent), key_of(&pinned, &frequent[..1]));
     }
 
-    /// The app with a saved state in a folder of this test's own, named for `name`.
-    fn app_with_state(cx: &mut TestAppContext, name: &str) -> std::path::PathBuf {
+    /// The app with a saved state that has nothing in it yet.
+    fn app_with_state(cx: &mut TestAppContext) {
         cx.update(testing::init);
-        let dir = std::env::temp_dir().join(format!("glint-jump-list-{name}-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
-        let file = dir.join("state.json");
-        let _ = std::fs::remove_file(&file);
-        cx.update(|cx| persistence::init_at(cx, &file));
-        dir
+        cx.update(|cx| persistence::init_with(cx, AppState::default()));
     }
 
     fn add_visit(cx: &mut TestAppContext, folder: &str, visit: Visit) {
@@ -260,7 +255,7 @@ mod tests {
     #[gpui_kit::test]
     fn the_jump_list_is_synced_only_when_what_it_shows_changes(cx: &mut TestAppContext) {
         let _guard = testing::lock();
-        let dir = app_with_state(cx, "key");
+        app_with_state(cx);
         // The real Jump List belongs to the person at the PC: a secondary window's sync leaves it alone.
         let _secondary = secondary::as_secondary(secondary::window_on("C:\\"));
         add_visit(cx, "C:\\A", visit(1, 0));
@@ -275,13 +270,12 @@ mod tests {
         // A folder that joins them changes the list.
         add_visit(cx, "C:\\B", visit(9, 0));
         assert!(cx.update(update_jump_list_now), "a new folder is shown");
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[gpui_kit::test]
     fn a_change_waits_five_seconds_and_rapid_changes_share_one_update(cx: &mut TestAppContext) {
         let _guard = testing::lock();
-        let dir = app_with_state(cx, "debounce");
+        app_with_state(cx);
         // The real Jump List belongs to the person at the PC: a secondary window's sync leaves it alone.
         let _secondary = secondary::as_secondary(secondary::window_on("C:\\"));
         cx.update(keep_jump_list);
@@ -299,6 +293,5 @@ mod tests {
         );
         cx.executor().advance_clock(Duration::from_secs(3));
         assert_eq!(shown_visits(cx), base + 2, "one update shows both");
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

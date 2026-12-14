@@ -72,6 +72,13 @@ pub fn init(cx: &mut App) {
     }
 }
 
+/// [`init`] with `app` as the saved state and no file (tests): nothing is read, written or watched.
+#[cfg(any(test, feature = "test-support"))]
+pub fn init_with(cx: &mut App, app: AppState) {
+    let held = without_file(cx, app);
+    cx.set_global(held);
+}
+
 /// [`init`] with the state file at `path`.
 pub fn init_at(cx: &mut App, path: &Path) {
     // A secondary window reads the file and never writes it.
@@ -88,21 +95,7 @@ pub fn init_at(cx: &mut App, path: &Path) {
             aside.display()
         ));
     }
-    let mut app = loaded.state;
-    let follows = secondary.then(|| app.clone());
-    if secondary {
-        // The tabs and the last folder are the main window's: this one opens on its own folder.
-        app.session = None;
-        app.last_folder = None;
-    }
-    let saved_settings = app.settings.clone();
-    crate::state::update(cx, |settings| *settings = saved_settings);
-    // Debug builds' environment overrides (as state::init reads them) win over the saved settings, and are
-    // the baseline, so looking at the other mode doesn't by itself write anything.
-    if cfg!(debug_assertions) {
-        apply_debug_overrides(cx);
-        app.settings = crate::state::settings(cx).clone();
-    }
+    let held = without_file(cx, loaded.state);
     // Whether this run writes the file.
     let writes = !loaded.keep_file && !secondary;
     if writes {
@@ -114,14 +107,12 @@ pub fn init_at(cx: &mut App, path: &Path) {
     };
     let follow = if secondary { follow_main(cx, path) } else { None };
     cx.set_global(Persistence {
-        app,
-        follows,
         saver,
         set_aside: loaded.set_aside,
         file_kept: loaded.keep_file && !secondary,
-        on_failed: None,
         _follow: follow,
         _asks: asks,
+        ..held
     });
     // The saver asks for the state once changes settle: handed over as it is then. A write that failed is told.
     if let Some(asked) = asked {
@@ -148,6 +139,36 @@ pub fn init_at(cx: &mut App, path: &Path) {
     }
 
     cx.on_app_quit(save_on_quit).detach();
+}
+
+/// Puts the settings of the saved state `app` in use, and gives what holds it: without a file yet, so that nothing is
+/// saved or followed.
+fn without_file(cx: &mut App, mut app: AppState) -> Persistence {
+    let secondary = crate::platform::secondary::is_secondary();
+    let follows = secondary.then(|| app.clone());
+    if secondary {
+        // The tabs and the last folder are the main window's: this one opens on its own folder.
+        app.session = None;
+        app.last_folder = None;
+    }
+    let saved_settings = app.settings.clone();
+    crate::state::update(cx, |settings| *settings = saved_settings);
+    // Debug builds' environment overrides (as state::init reads them) win over the saved settings, and are
+    // the baseline, so looking at the other mode doesn't by itself write anything.
+    if cfg!(debug_assertions) {
+        apply_debug_overrides(cx);
+        app.settings = crate::state::settings(cx).clone();
+    }
+    Persistence {
+        app,
+        follows,
+        saver: None,
+        set_aside: None,
+        file_kept: false,
+        on_failed: None,
+        _follow: None,
+        _asks: None,
+    }
 }
 
 /// Quitting's save: written before this returns. GPUI waits at most 200 ms for the future quitting hands it, and the

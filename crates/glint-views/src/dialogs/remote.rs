@@ -904,6 +904,7 @@ fn title_of(editing: Option<&RemoteConnection>) -> SharedString {
 mod tests {
     use super::*;
     use crate::testing::{self, Host, has, role_of, settle, share as saved, type_into};
+    use glint_model::store::AppState;
     use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
@@ -996,20 +997,17 @@ mod tests {
         }
     }
 
-    /// An app with a saved state in a temporary folder (holding `remotes`), and a window.
+    /// An app with a saved state that holds `remotes`, and a window.
     fn window(cx: &mut TestAppContext, remotes: Vec<RemoteConnection>) -> VisualTestContext {
         cx.update(|cx| {
             testing::init(cx);
-            let dir = std::env::temp_dir().join(format!(
-                "glint-remote-test-{}-{:?}",
-                std::process::id(),
-                std::thread::current().id()
-            ));
-            let _ = std::fs::create_dir_all(&dir);
-            let file = dir.join("state.json");
-            let _ = std::fs::remove_file(&file);
-            persistence::init_at(cx, &file);
-            persistence::update_app(cx, |app| app.remotes = remotes);
+            persistence::init_with(
+                cx,
+                AppState {
+                    remotes,
+                    ..AppState::default()
+                },
+            );
         });
         testing::open_window(cx, |_, cx| cx.new(|_| Host)).0
     }
@@ -1018,13 +1016,12 @@ mod tests {
     fn secondary_window(
         cx: &mut TestAppContext,
         remotes: Vec<RemoteConnection>,
-        name: &str,
     ) -> (VisualTestContext, crate::platform::secondary::SecondaryGuard) {
         let mut visual = window(cx, remotes);
         let state = visual
             .update(|_, cx| persistence::app(cx).cloned())
             .expect("a saved state");
-        let secondary = visual.update(|_, cx| testing::secondary_state(cx, name, &state));
+        let secondary = visual.update(|_, cx| testing::secondary_state(cx, state));
         (visual, secondary)
     }
 
@@ -1293,7 +1290,7 @@ mod tests {
     #[gpui_kit::test]
     fn a_connection_a_secondary_window_cannot_keep_keeps_no_secret_and_says_why(cx: &mut TestAppContext) {
         let _guard = testing::lock();
-        let (mut visual, _secondary) = secondary_window(cx, vec![saved("nas", "NAS", r"\\nas\photos")], "remote-save");
+        let (mut visual, _secondary) = secondary_window(cx, vec![saved("nas", "NAS", r"\\nas\photos")]);
         let fake = Fake::new();
         let (_, view) = open(&mut visual, &fake, None);
         fill(&mut visual, &view, "Other", r"\\pc\share", "pw");
@@ -1312,8 +1309,7 @@ mod tests {
     #[gpui_kit::test]
     fn a_connection_a_secondary_window_cannot_remove_keeps_its_secret_and_says_why(cx: &mut TestAppContext) {
         let _guard = testing::lock();
-        let (mut visual, _secondary) =
-            secondary_window(cx, vec![saved("nas", "NAS", r"\\nas\photos")], "remote-remove");
+        let (mut visual, _secondary) = secondary_window(cx, vec![saved("nas", "NAS", r"\\nas\photos")]);
         let fake = Fake::new();
         let backend: Arc<dyn Backend> = fake.clone();
         let then = Rc::new(std::cell::Cell::new(false));

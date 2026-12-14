@@ -7,6 +7,7 @@ use crate::explorer::{Drive, DriveKind};
 use crate::testing;
 use glint_kit::testing::passes_on;
 use glint_model::entries::{RawEntry, with_details};
+use glint_model::store::AppState;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
@@ -77,7 +78,7 @@ fn rig(cx: &mut TestAppContext, rtl: bool, width: f32, start: &str) -> Rig {
     rig_full(cx, rtl, width, start, None)
 }
 
-/// [`rig`], with these searches (query, folder) among the recent ones, newest first, in a state file of its own.
+/// [`rig`], with a saved state that has these searches (query, folder) among the recent ones, newest first.
 fn rig_with_history(cx: &mut TestAppContext, start: &str, history: &[(&str, &str)]) -> Rig {
     rig_full(cx, false, 900., start, Some(history))
 }
@@ -85,22 +86,12 @@ fn rig_with_history(cx: &mut TestAppContext, start: &str, history: &[(&str, &str
 fn rig_full(cx: &mut TestAppContext, rtl: bool, width: f32, start: &str, history: Option<&[(&str, &str)]>) -> Rig {
     cx.update(testing::init);
     if let Some(history) = history {
-        static STATES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let dir = std::env::temp_dir().join(format!(
-            "glint-bar-hints-{}-{}",
-            std::process::id(),
-            STATES.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
-        ));
-        let _ = std::fs::create_dir_all(&dir);
-        cx.update(|cx| {
-            crate::persistence::init_at(cx, &dir.join("state.json"));
-            // Oldest first, so the newest ends up on top.
-            for (at, (query, folder)) in history.iter().rev().enumerate() {
-                crate::persistence::update_app(cx, |app| {
-                    app.add_to_history(query, &Location::parse(folder), i64::try_from(at).unwrap() + 1);
-                });
-            }
-        });
+        let mut saved = AppState::default();
+        // Oldest first, so the newest ends up on top.
+        for (at, (query, folder)) in history.iter().rev().enumerate() {
+            saved.add_to_history(query, &Location::parse(folder), i64::try_from(at).unwrap() + 1);
+        }
+        cx.update(|cx| crate::persistence::init_with(cx, saved));
     }
     // After init, which starts every test in English.
     testing::set_rtl(rtl);
@@ -1502,9 +1493,7 @@ fn a_secondary_window_forgets_no_recent_search_and_says_why(cx: &mut TestAppCont
         .visual
         .update(|_, cx| crate::persistence::app(cx).cloned())
         .expect("a saved state");
-    let _secondary = rig
-        .visual
-        .update(|_, cx| testing::secondary_state(cx, "address-bar-forget", &state));
+    let _secondary = rig.visual.update(|_, cx| testing::secondary_state(cx, state));
     rig.focus_search();
     rig.click(("address-recent-forget", 1usize));
     assert_eq!(saved_history(&mut rig), ["invoice", "holiday", "zip"]);

@@ -11,7 +11,7 @@ use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
 use crate::testing;
 use glint_model::location::{Location, Place};
 use glint_model::paths::THIS_PC;
-use glint_model::store::RemoteConnection;
+use glint_model::store::{AppState, RemoteConnection};
 use gpui_kit::test::{ClickOptions, ElementSnapshot, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -159,17 +159,9 @@ struct World {
     _subscriptions: Vec<Subscription>,
 }
 
-fn state_file(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("glint-sidebar-test-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a temp folder");
-    let file = dir.join(format!("{name}.json"));
-    let _ = std::fs::remove_file(&file);
-    file
-}
-
 /// A window with the sidebar over an explorer on a fake disk: Home with Documents and Pictures, drives C: and a
 /// USB drive E:, opened at Home.
-fn world(cx: &mut TestAppContext, name: &str) -> World {
+fn world(cx: &mut TestAppContext) -> World {
     cx.update(testing::init);
     let disk = FakeDisk::new();
     disk.set_known(vec![
@@ -219,7 +211,7 @@ fn world(cx: &mut TestAppContext, name: &str) -> World {
     let fakes = Arc::new(Fakes::default());
     cx.update(|cx| {
         init_with(cx, disk.source());
-        persistence::init_at(cx, &state_file(name));
+        persistence::init_with(cx, AppState::default());
         tags::init_with(cx, Arc::new(NoTags(fakes.clone())));
         // Settings start with the seven labels, which would add a section to every list below: the tests of
         // labels set their own. And Quick access is a list here, each place with its tree, as these tests were
@@ -392,7 +384,7 @@ impl World {
 #[gpui_kit::test]
 fn draws_the_places_with_roles_and_names(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "draws");
+    let mut w = world(cx);
     assert_eq!(w.role_of("Places"), Some(Role::Navigation));
     // The sections: Pinned, Searches and Remote's title only appear with something in them.
     assert_eq!(
@@ -445,7 +437,7 @@ fn draws_the_places_with_roles_and_names(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_click_opens_the_place_and_a_middle_click_opens_it_in_a_new_tab(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "clicks");
+    let mut w = world(cx);
     w.click("Documents");
     w.settle(|w| w.path() == DOCS && !w.tab_loading());
     assert_eq!(w.selected("Documents"), Some(true));
@@ -468,7 +460,7 @@ fn a_click_opens_the_place_and_a_middle_click_opens_it_in_a_new_tab(cx: &mut Tes
 #[gpui_kit::test]
 fn pinned_folders_show_with_their_names_and_the_menu_pins_and_unpins(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "pins");
+    let mut w = world(cx);
     w.pin("D:\\Work\\تقارير 2024");
     assert_eq!(w.names()[5..7], ["# Pinned", "تقارير 2024"]);
     assert_eq!(
@@ -496,7 +488,7 @@ fn a_pinned_share_sits_below_the_recycle_bin_and_takes_a_name_from_the_rename_bo
     // Issue #10: `\\192.168.1.6\share` below the Recycle Bin as "nShare", opened with one click, its path in the
     // tooltip, and more than one of them.
     let _guard = testing::lock();
-    let mut w = world(cx, "shares");
+    let mut w = world(cx);
     let share = r"\\192.168.1.6\share";
     let other = r"\\nas\photos";
     w.disk.folder(share, vec![file(share, "movie.mkv", 5, 1)]);
@@ -571,7 +563,7 @@ fn a_pinned_share_sits_below_the_recycle_bin_and_takes_a_name_from_the_rename_bo
 #[gpui_kit::test]
 fn a_pinned_folder_whose_path_is_not_valid_unicode_opens_and_asks_for_its_menu_as_it_is(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "odd-pin");
+    let mut w = world(cx);
     let odd = Location::from_path(path_with_unit("C:\\Work\\a", 0xD800, ""));
     // The fake files its folders by their paths as text.
     w.disk.folder("C:\\Work\\a\u{FFFD}", vec![]);
@@ -591,7 +583,7 @@ fn a_pinned_folder_whose_path_is_not_valid_unicode_opens_and_asks_for_its_menu_a
 #[gpui_kit::test]
 fn the_tree_opens_and_closes_from_the_keyboard(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "keys");
+    let mut w = world(cx);
     w.focus();
     // Tabbing in lands on the folder shown.
     assert_eq!(w.cursor_row().as_deref(), Some(&*format!("p:{HOME}")));
@@ -642,7 +634,7 @@ fn the_tree_opens_and_closes_from_the_keyboard(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn clicking_a_folder_in_the_tree_opens_it_and_marks_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "tree-click");
+    let mut w = world(cx);
     w.focus();
     w.press("right");
     w.settle(|w| w.names().contains(&"> Documents".to_string()));
@@ -676,7 +668,7 @@ fn clicking_a_folder_in_the_tree_opens_it_and_marks_it(cx: &mut TestAppContext) 
 #[gpui_kit::test]
 fn an_explorer_change_the_sidebar_does_not_show_rebuilds_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "unchanged");
+    let mut w = world(cx);
     w.settle(|w| w.path() == HOME && !w.tab_loading());
     let built = |w: &mut World| w.sidebar.read_with(&w.cx, |s, _| s.built);
     let before = built(&mut w);
@@ -698,7 +690,7 @@ fn an_explorer_change_the_sidebar_does_not_show_rebuilds_nothing(cx: &mut TestAp
 #[gpui_kit::test]
 fn the_tree_follows_the_folder_shown_when_asked_and_keeps_up_with_its_listing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "follows");
+    let mut w = world(cx);
     // Off by default: going into Documents opens nothing.
     w.explorer.update(&mut w.cx, |e, cx| {
         e.navigate(
@@ -743,7 +735,7 @@ fn the_tree_follows_the_folder_shown_when_asked_and_keeps_up_with_its_listing(cx
 #[gpui_kit::test]
 fn a_listing_tells_the_open_folder_which_folders_it_holds(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "saw");
+    let mut w = world(cx);
     w.focus();
     w.press("right");
     w.settle(|w| w.names().contains(&"> Pictures".to_string()));
@@ -765,7 +757,7 @@ fn a_listing_tells_the_open_folder_which_folders_it_holds(cx: &mut TestAppContex
 #[gpui_kit::test]
 fn showing_hidden_folders_reads_the_open_ones_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "hidden");
+    let mut w = world(cx);
     w.focus();
     w.press("right");
     w.settle(|w| w.names().contains(&"> Pictures".to_string()));
@@ -778,7 +770,7 @@ fn showing_hidden_folders_reads_the_open_ones_again(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_folder_that_cannot_be_read_says_so_and_a_search_reports_its_count(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "failing");
+    let mut w = world(cx);
     w.focus();
     // Windows isn't listed in the fake source for D:, so opening a drive that fails shows the note.
     w.fakes.folders.lock().unwrap().clear();
@@ -824,7 +816,7 @@ fn a_folder_that_cannot_be_read_says_so_and_a_search_reports_its_count(cx: &mut 
 #[gpui_kit::test]
 fn a_secondary_window_removes_no_saved_search_and_says_why(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "secondary-search");
+    let mut w = world(cx);
     // The main window's state, with the settings `world` chose, and a saved search.
     let mut state =
         w.cx.update(|_, cx| persistence::app(cx).cloned())
@@ -833,8 +825,7 @@ fn a_secondary_window_removes_no_saved_search_and_says_why(cx: &mut TestAppConte
         query: "invoice".into(),
         folder: Location::Place(Place::ThisPc),
     });
-    let _secondary =
-        w.cx.update(|_, cx| testing::secondary_state(cx, "sidebar-search", &state));
+    let _secondary = w.cx.update(|_, cx| testing::secondary_state(cx, state));
     w.settle(|w| w.has("Remove the saved search “invoice”"));
     // The cross (shown while the pointer is on its row) and Delete leave the saved search where it is, and each
     // says why.
@@ -860,14 +851,13 @@ fn a_secondary_window_removes_no_saved_search_and_says_why(cx: &mut TestAppConte
 #[gpui_kit::test]
 fn a_secondary_window_names_no_pin_and_says_why(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "secondary-pin-name");
+    let mut w = world(cx);
     let share = r"\\192.168.1.6\share";
     let mut state =
         w.cx.update(|_, cx| persistence::app(cx).cloned())
             .expect("a saved state");
     state.pinned.push(Location::parse(share));
-    let _secondary =
-        w.cx.update(|_, cx| testing::secondary_state(cx, "sidebar-pin-name", &state));
+    let _secondary = w.cx.update(|_, cx| testing::secondary_state(cx, state));
     let before = w.notices();
     // Rename in sidebar… closes its box and leaves the pin without a name of its own.
     w.cx.update(|window, cx| pins::ask_name(window, cx, Location::parse(share)));
@@ -901,7 +891,7 @@ impl World {
 #[gpui_kit::test]
 fn the_tags_instant_search_lists_show_with_their_counts_and_a_click_finds_what_has_one(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "tags-indexed");
+    let mut w = world(cx);
     // 15 tags in the index, most used first: the sidebar shows twelve, with how many items have each.
     let all: Vec<(String, u64)> = (0..15).map(|n| (format!("tag{n:02}"), 100 - n)).collect();
     *w.fakes.tags.lock().unwrap() = Ok(all);
@@ -944,7 +934,7 @@ fn the_tags_instant_search_lists_show_with_their_counts_and_a_click_finds_what_h
 #[gpui_kit::test]
 fn with_no_tags_from_instant_search_the_recent_ones_show_and_setting_a_tag_adds_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "tags-recent");
+    let mut w = world(cx);
     // Instant search is off (its answer is an error) and nothing was tagged yet: no section at all.
     w.cx.run_until_parked();
     assert_eq!(w.tag_rows(), Vec::<(String, Option<u64>)>::new());
@@ -980,7 +970,7 @@ fn with_no_tags_from_instant_search_the_recent_ones_show_and_setting_a_tag_adds_
 #[gpui_kit::test]
 fn an_arabic_tag_draws_with_its_name_and_the_mirrored_row_still_fills_the_sidebar(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "tags-arabic");
+    let mut w = world(cx);
     *w.fakes.tags.lock().unwrap() = Ok(vec![("ضريبة".to_string(), 4)]);
     w.sidebar.update(&mut w.cx, Sidebar::read_tags);
     w.settle(|w| w.tag_rows().len() == 1);
@@ -1069,7 +1059,7 @@ fn labels_come_above_tags_in_the_settings_order_with_their_counts_and_a_tag_name
     cx: &mut TestAppContext,
 ) {
     let _guard = testing::lock();
-    let mut w = world(cx, "labels-counts");
+    let mut w = world(cx);
     w.set_labels(vec![
         mark_label("Important", 0x00ef_4444, &["Red"]),
         mark_label("Later", 0x003b_82f6, &[]),
@@ -1107,7 +1097,7 @@ fn labels_come_above_tags_in_the_settings_order_with_their_counts_and_a_tag_name
 #[gpui_kit::test]
 fn with_no_counts_known_the_labels_have_no_numbers_and_with_no_labels_there_is_no_section(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "labels-bare");
+    let mut w = world(cx);
     // Marks can't be counted and neither can the tags: the seven of Settings are listed, each without a number.
     w.set_labels(glint_model::marks::default_labels());
     let labels = w.label_rows();
@@ -1129,7 +1119,7 @@ fn with_no_counts_known_the_labels_have_no_numbers_and_with_no_labels_there_is_n
 #[gpui_kit::test]
 fn a_press_on_a_label_finds_what_has_it_at_this_pc_by_the_mouse_and_by_enter(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "labels-press");
+    let mut w = world(cx);
     w.set_labels(vec![
         mark_label("Important", 0x00ef_4444, &[]),
         mark_label("Later", 0x003b_82f6, &[]),
@@ -1164,7 +1154,7 @@ fn a_press_on_a_label_finds_what_has_it_at_this_pc_by_the_mouse_and_by_enter(cx:
 #[gpui_kit::test]
 fn the_mirrored_rows_of_a_label_and_a_tag_with_arabic_names_still_fill_the_sidebar(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "labels-arabic");
+    let mut w = world(cx);
     w.set_labels(vec![mark_label("مهم", 0x00ef_4444, &[])]);
     w.count_marks(&[("مهم", 2)], &[("ضريبة", 4)]);
     w.settle(|w| w.label_rows() == [("مهم".to_string(), Some(2))] && w.tag_rows().len() == 1);
@@ -1182,8 +1172,8 @@ fn the_mirrored_rows_of_a_label_and_a_tag_with_arabic_names_still_fill_the_sideb
 }
 
 /// A world with the tag "Work" listed, and two files that have it.
-fn world_with_work(cx: &mut TestAppContext, name: &str) -> World {
-    let mut w = world(cx, name);
+fn world_with_work(cx: &mut TestAppContext) -> World {
+    let mut w = world(cx);
     w.count_marks(&[], &[("Work", 2)]);
     w.settle(|w| w.tag_rows() == [("Work".to_string(), Some(2))]);
     *w.fakes.tagged.lock().unwrap() = Ok(vec![FILE_A.to_string(), FILE_B.to_string()]);
@@ -1193,7 +1183,7 @@ fn world_with_work(cx: &mut TestAppContext, name: &str) -> World {
 #[gpui_kit::test]
 fn the_menu_key_on_a_tags_row_opens_its_two_rows_and_not_the_shared_menu(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world_with_work(cx, "tag-menu");
+    let mut w = world_with_work(cx);
     let before = w.rows();
     w.open_tag_menu_by_key("Work");
     assert!(w.has("Rename everywhere…") && w.has("Take off every file…"));
@@ -1222,7 +1212,7 @@ fn rename_everywhere_asks_set_tags_once_with_the_paths_found_and_an_empty_or_unc
     cx: &mut TestAppContext,
 ) {
     let _guard = testing::lock();
-    let mut w = world_with_work(cx, "tag-rename");
+    let mut w = world_with_work(cx);
     w.open_tag_menu_by_key("Work");
     w.click("Rename everywhere…");
     // The dialog opens at once; it is ready when it has stopped saying it is finding.
@@ -1258,7 +1248,7 @@ fn take_off_every_file_asks_with_the_number_and_yes_takes_the_tag_off_those_path
     cx: &mut TestAppContext,
 ) {
     let _guard = testing::lock();
-    let mut w = world_with_work(cx, "tag-take-off");
+    let mut w = world_with_work(cx);
     // No: nothing is changed.
     w.open_tag_menu_by_key("Work");
     w.click("Take off every file…");
@@ -1295,7 +1285,7 @@ fn take_off_every_file_asks_with_the_number_and_yes_takes_the_tag_off_those_path
 #[gpui_kit::test]
 fn while_the_files_with_a_tag_are_being_found_both_dialogs_say_so_and_their_button_waits(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world_with_work(cx, "tag-finding");
+    let mut w = world_with_work(cx);
     let finding = "Finding what has “Work”…";
     for (row, button, id) in [
         ("Rename everywhere…", "Rename", "rename-tag-ok"),
@@ -1363,7 +1353,7 @@ impl World {
 #[gpui_kit::test]
 fn a_source_that_finds_nothing_says_so_and_opens_no_dialog(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world_with_work(cx, "tag-nothing");
+    let mut w = world_with_work(cx);
     *w.fakes.tagged.lock().unwrap() = Ok(Vec::new());
     for row in ["Rename everywhere…", "Take off every file…"] {
         w.choose_and_be_told(row);
@@ -1375,7 +1365,7 @@ fn a_source_that_finds_nothing_says_so_and_opens_no_dialog(cx: &mut TestAppConte
 #[gpui_kit::test]
 fn a_search_that_fails_says_it_failed_and_not_that_nothing_has_the_tag(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world_with_work(cx, "tag-failed");
+    let mut w = world_with_work(cx);
     for failure in [CoreError::failed("The index is off"), CoreError::SearchNotReady] {
         *w.fakes.tagged.lock().unwrap() = Err(failure.clone());
         for row in ["Rename everywhere…", "Take off every file…"] {
@@ -1389,7 +1379,7 @@ fn a_search_that_fails_says_it_failed_and_not_that_nothing_has_the_tag(cx: &mut 
 #[gpui_kit::test]
 fn setting_a_tag_reads_the_counts_again_labels_included(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "labels-changed");
+    let mut w = world(cx);
     w.set_labels(vec![mark_label("Important", 0x00ef_4444, &[])]);
     w.count_marks(&[("Important", 1)], &[]);
     w.settle(|w| w.label_rows() == [("Important".to_string(), Some(1))]);
@@ -1410,7 +1400,7 @@ fn setting_a_tag_reads_the_counts_again_labels_included(cx: &mut TestAppContext)
 #[gpui_kit::test]
 fn a_shares_connection_is_listed_with_the_drives_and_the_add_button_asks_for_the_dialog(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "remotes");
+    let mut w = world(cx);
     let remotes = vec![RemoteConnection {
         id: "nas".into(),
         name: "NAS".into(),
@@ -1437,7 +1427,7 @@ fn a_shares_connection_is_listed_with_the_drives_and_the_add_button_asks_for_the
 #[gpui_kit::test]
 fn arabic_names_draw_and_the_arabic_interface_mirrors(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "arabic");
+    let mut w = world(cx);
     w.pin("D:\\تقارير");
     w.focus();
     w.press("right");
@@ -1521,7 +1511,7 @@ impl World {
 #[gpui_kit::test]
 fn the_menu_key_and_shift_f10_ask_for_the_menu_at_the_rows_bottom_start_corner(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "menu-key");
+    let mut w = world(cx);
     w.focus();
     assert_eq!(w.cursor_row().as_deref(), Some(&*format!("p:{HOME}")));
     let ix = w.row_of(&format!("p:{HOME}"));
@@ -1566,7 +1556,7 @@ fn the_menu_key_and_shift_f10_ask_for_the_menu_at_the_rows_bottom_start_corner(c
 #[gpui_kit::test]
 fn ejecting_goes_through_the_explorer_and_the_button_is_a_tab_stop(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "eject");
+    let mut w = world(cx);
     // Tab moves from the list through the Workspaces button (at the top) on to the eject button of the removable
     // drive, which then shows.
     w.focus();
@@ -1595,7 +1585,7 @@ fn ejecting_goes_through_the_explorer_and_the_button_is_a_tab_stop(cx: &mut Test
 #[gpui_kit::test]
 fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "drop-folder");
+    let mut w = world(cx);
     w.disk.folder(
         "D:\\Inbox",
         vec![file("D:\\Inbox", "a.txt", 3, 1), file("D:\\Inbox", "ملف.txt", 3, 1)],
@@ -1644,7 +1634,7 @@ fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mu
 #[gpui_kit::test]
 fn views_and_titles_refuse_files_and_the_bin_takes_them(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "drop-refuse");
+    let mut w = world(cx);
     w.disk.folder("D:\\Inbox", vec![file("D:\\Inbox", "a.txt", 3, 1)]);
     let files = vec![PathBuf::from("D:\\Inbox\\a.txt")];
     let answers = DropAnswers::default();
@@ -1741,7 +1731,7 @@ mod workspace_tests {
         cx: &mut TestAppContext,
     ) {
         let _guard = testing::lock();
-        let mut w = world(cx, "ws-switch");
+        let mut w = world(cx);
         // "Work": Home and Documents (as tiles) on the left, This drive on the right, split at 30 %, the right
         // list scrolled a little.
         act(&mut w, |e, cx| e.new_tab(Some(Location::parse(DOCS)), cx));
@@ -1808,7 +1798,7 @@ mod workspace_tests {
     #[gpui_kit::test]
     fn workspaces_are_saved_again_under_a_name_renamed_and_deleted(cx: &mut TestAppContext) {
         let _guard = testing::lock();
-        let mut w = world(cx, "ws-rename");
+        let mut w = world(cx);
         let work = w.cx.update(|_, cx| workspaces::save_as("Work", cx)).unwrap();
         act(&mut w, |e, cx| e.new_tab(Some(Location::parse(DOCS)), cx));
         let photos = w.cx.update(|_, cx| workspaces::save_as("تقارير", cx)).unwrap();
@@ -1861,7 +1851,7 @@ mod workspace_tests {
         cx: &mut TestAppContext,
     ) {
         let _guard = testing::lock();
-        let mut w = world(cx, "ws-menu");
+        let mut w = world(cx);
         assert_eq!(w.role_of("Workspaces"), Some(Role::Button));
 
         // Nothing saved: the menu says so and offers to save.
@@ -1913,15 +1903,14 @@ mod workspace_tests {
     #[gpui_kit::test]
     fn a_secondary_window_saves_renames_and_deletes_no_workspace_and_says_why(cx: &mut TestAppContext) {
         let _guard = testing::lock();
-        let mut w = world(cx, "ws-secondary");
+        let mut w = world(cx);
         let work =
             w.cx.update(|_, cx| workspaces::save_as("Work", cx))
                 .expect("saved in the main window");
         let state =
             w.cx.update(|_, cx| persistence::app(cx).cloned())
                 .expect("a saved state");
-        let _secondary =
-            w.cx.update(|_, cx| testing::secondary_state(cx, "sidebar-workspaces", &state));
+        let _secondary = w.cx.update(|_, cx| testing::secondary_state(cx, state));
         let refused = workspaces::WorkspaceError::NotChanged(persistence::NotChanged::SecondaryWindow);
         assert_eq!(
             w.cx.update(|_, cx| workspaces::save_as("Other", cx)),
@@ -1995,7 +1984,7 @@ mod workspace_tests {
 #[gpui_kit::test]
 fn the_rail_fades_at_its_bottom_edge_only_while_more_is_below(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "edge-fade");
+    let mut w = world(cx);
     // The test window is tall: everything fits, nothing fades.
     w.frame();
     w.frame();
@@ -2023,7 +2012,7 @@ fn the_rail_fades_at_its_bottom_edge_only_while_more_is_below(cx: &mut TestAppCo
 fn scrolling_the_rail_moves_its_fade_and_never_panics(cx: &mut TestAppContext) {
     use gpui_kit::InputEvent as _;
     let _guard = testing::lock();
-    let mut w = world(cx, "edge-fade-scroll");
+    let mut w = world(cx);
     w.cx.simulate_resize(size(px(300.), px(180.)));
     w.frame();
     w.frame();
@@ -2061,7 +2050,7 @@ fn scrolling_the_rail_moves_its_fade_and_never_panics(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_drive_without_a_known_size_keeps_the_bars_place_so_rows_do_not_jump(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "drive-bar-place");
+    let mut w = world(cx);
     let names = w.names();
     // C: has a size, E: (a USB drive) doesn't know its own this moment.
     let (c, e) = (
@@ -2105,7 +2094,7 @@ impl World {
 #[gpui_kit::test]
 fn quick_access_is_tiles_two_to_a_line_and_the_keys_walk_them_as_a_grid(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "tiles");
+    let mut w = world(cx);
     w.tiles(true);
     let (home_key, docs_key) = (format!("p:{HOME}"), format!("p:{DOCS}"));
     let (recent, gallery) = (w.drawn("place", "p:shell:Recent"), w.drawn("place", "p:shell:Gallery"));
@@ -2153,7 +2142,7 @@ fn quick_access_is_tiles_two_to_a_line_and_the_keys_walk_them_as_a_grid(cx: &mut
 #[gpui_kit::test]
 fn the_switch_at_quick_accesss_title_turns_the_tiles_into_a_list_and_back(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "tiles-switch");
+    let mut w = world(cx);
     w.tiles(true);
     assert_eq!(w.role_of("Show Quick access as a list"), Some(Role::Button));
     // The switch shows to the pointer on the title's line, and while the keyboard is on the title.
@@ -2176,7 +2165,7 @@ fn the_switch_at_quick_accesss_title_turns_the_tiles_into_a_list_and_back(cx: &m
 #[gpui_kit::test]
 fn a_section_folds_to_its_title_from_the_pointer_and_from_the_keyboard_and_stays_so(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "fold");
+    let mut w = world(cx);
     assert!(w.names().contains(&"Recent".to_string()));
     // Its arrow says what a press does; a press folds the section to its title, and the settings keep it.
     assert_eq!(w.role_of("Fold Quick access"), Some(Role::Button));
@@ -2215,7 +2204,7 @@ fn a_section_folds_to_its_title_from_the_pointer_and_from_the_keyboard_and_stays
 #[gpui_kit::test]
 fn the_labels_are_one_line_of_dots_and_the_tags_a_line_of_chips(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut w = world(cx, "dots");
+    let mut w = world(cx);
     w.set_labels(vec![
         mark_label("Important", 0x00ef_4444, &[]),
         mark_label("Later", 0x003b_82f6, &[]),

@@ -1169,10 +1169,11 @@ mod service_tests {
         assert_eq!(rig.notifications(), 0);
     }
 
-    /// A run of the app on the state file at `path`: the saved state is read again, as at a start.
-    fn restart(rig: &mut Rig, path: &Path) {
+    /// The app's next run: it starts from the saved state that the one before left, or from none the first time.
+    fn restart(rig: &mut Rig) {
         rig.window.update(|_, cx| {
-            crate::persistence::init_at(cx, path);
+            let saved = crate::persistence::app(cx).cloned().unwrap_or_default();
+            crate::persistence::init_with(cx, saved);
             if cx.has_global::<ServiceChecked>() {
                 cx.remove_global::<ServiceChecked>();
             }
@@ -1184,28 +1185,22 @@ mod service_tests {
     #[gpui_kit::test]
     fn the_service_offer_is_made_once_per_app_version_across_restarts(cx: &mut TestAppContext) {
         let _guard = testing::lock();
-        let dir = std::env::temp_dir().join(format!("glint-notices-service-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("makes the folder");
-        let path = dir.join("state.json");
         let mut rig = rig(
             cx,
             Ok(info(IndexState::On, "0.9.0", "0.10.0")),
             Err(IndexError::Failed("not quietly".into())),
             Err(IndexError::Failed("never asked".into())),
         );
-        restart(&mut rig, &path);
+        restart(&mut rig);
         rig.start();
         assert!(rig.has("Update"), "the first time for 0.10.0 it is offered");
-        rig.window.update(|_, cx| crate::persistence::save_now(cx));
         // The next start, same app version: the quiet update is tried again, the offer is not made again.
-        restart(&mut rig, &path);
+        restart(&mut rig);
         assert!(!rig.has("Update"));
         rig.start();
         assert_eq!(rig.asked().len(), 4, "status and update, twice");
         assert!(!rig.has("Update"), "once per version");
         assert_eq!(rig.notifications(), 0);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[gpui_kit::test]
@@ -1237,28 +1232,22 @@ mod service_tests {
     #[gpui_kit::test]
     fn the_instant_search_offer_is_made_once_ever_across_restarts(cx: &mut TestAppContext) {
         let _guard = testing::lock();
-        let dir = std::env::temp_dir().join(format!("glint-notices-offer-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("makes the folder");
-        let path = dir.join("state.json");
         let mut rig = rig(
             cx,
             Ok(info(IndexState::On, "0.10.0", "0.10.0")),
             Err(IndexError::Failed("never asked".into())),
             Err(IndexError::Failed("never asked".into())),
         );
-        restart(&mut rig, &path);
+        restart(&mut rig);
         rig.window
             .update(|window, cx| find(&FindNotice::OfferInstantSearch, window, cx));
         assert!(rig.has("Turn on"));
-        rig.window.update(|_, cx| crate::persistence::save_now(cx));
-        restart(&mut rig, &path);
+        restart(&mut rig);
         assert!(!rig.has("Turn on"), "the offer has gone by itself");
         rig.window
             .update(|window, cx| find(&FindNotice::OfferInstantSearch, window, cx));
         rig.settle();
         assert!(!rig.has("Turn on"), "never again");
         assert_eq!(rig.notifications(), 0);
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }
