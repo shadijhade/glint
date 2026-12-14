@@ -6,6 +6,7 @@ use crate::kit::prelude::*;
 use crate::{core_bridge, explorer, t};
 use glint_core::timeline::{LiveFsEvent, TimelineEntry, TimelineReport};
 use glint_model::location::Location;
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -250,16 +251,19 @@ pub fn filter_live(events: &[LiveFsEvent], query: &str) -> Vec<usize> {
 
 /// A folder as the list shows it: from the root down (`sub\deeper`), "." for the root itself, else whole.
 pub(super) fn relative_folder(root: &str, folder: &str) -> String {
-    if folder.starts_with(root) {
-        let rest: String = folder.chars().skip(root.chars().count()).collect();
-        let rest = rest.trim_start_matches('\\');
-        if rest.is_empty() {
-            ".".to_string()
-        } else {
-            rest.to_string()
+    let mut rest = Path::new(folder).components();
+    for part in Path::new(root).components() {
+        match rest.next() {
+            Some(found) if found.as_os_str().eq_ignore_ascii_case(part.as_os_str()) => {}
+            _ => return folder.to_string(),
         }
+    }
+    let rest = glint_model::paths::into_text(rest.as_path().as_os_str());
+    let rest = rest.trim_start_matches(['\\', '/']);
+    if rest.is_empty() {
+        ".".to_string()
     } else {
-        folder.to_string()
+        rest.to_string()
     }
 }
 
@@ -268,4 +272,21 @@ pub(super) fn bar_percent(bytes: u64, busiest: u64) -> f32 {
     let busiest = busiest.max(1);
     let pct = (glint_model::num::nearest_f64(bytes) / glint_model::num::nearest_f64(busiest) * 100.0).round();
     glint_model::num::nearest_f32(pct.clamp(4.0, 100.0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::relative_folder;
+
+    #[test]
+    fn a_folder_is_shown_from_the_root_only_while_it_is_under_it() {
+        assert_eq!(relative_folder("C:\\Work", "C:\\Work\\src\\deep"), "src\\deep");
+        assert_eq!(relative_folder("C:\\Work", "C:\\Work"), ".");
+        assert_eq!(relative_folder("C:\\Work", "D:\\Elsewhere"), "D:\\Elsewhere");
+        // A folder whose name only starts with the root's is not under it.
+        assert_eq!(relative_folder("C:\\foo", "C:\\foobar"), "C:\\foobar");
+        assert_eq!(relative_folder("C:\\foo", "C:\\foobar\\x"), "C:\\foobar\\x");
+        // Windows paths compare without case.
+        assert_eq!(relative_folder("C:\\Work", "c:\\work\\src"), "src");
+    }
 }
