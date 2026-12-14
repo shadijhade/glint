@@ -2,11 +2,13 @@
 
 use super::on_core;
 use super::source::{DataSource, TableError, core_data_source};
-use crate::components::preview::previewer::Previewer;
+use crate::components::preview::find::{FindCommand, FindStatus, Searched};
+use crate::components::preview::previewer::{Copyable, Previewer};
 use crate::components::preview::probe::{As, TextProbe};
 use crate::components::preview::sheet::counts_text;
 use crate::components::preview::states::{Waiting, big_icon, empty};
 use crate::components::preview::table::{Grid, filter_rows, page_rows};
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::theme::Tailwind;
 use crate::{t, theme};
@@ -35,6 +37,8 @@ pub struct TableViewer {
     /// The file's text in place of the grid, made the first time it is asked for.
     pub(super) raw: Option<Entity<TextProbe>>,
     pub(super) showing_raw: bool,
+    /// What is looked for in that text is said by what is around this view.
+    followed: Keep<Subscription>,
     _reading: Task<()>,
     _filter_events: Subscription,
 }
@@ -66,6 +70,7 @@ impl TableViewer {
             filter,
             raw: None,
             showing_raw: false,
+            followed: Keep::default(),
             _reading: reading,
             _filter_events: events,
         }
@@ -110,11 +115,18 @@ impl TableViewer {
         cx.notify();
     }
 
+    /// The file's text, while it shows.
+    fn text(&self) -> Option<&Entity<TextProbe>> {
+        self.raw.as_ref().filter(|_| self.showing_raw)
+    }
+
     /// Switches between the grid and the file's text.
     pub fn toggle_raw(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.showing_raw = !self.showing_raw;
         if self.showing_raw && self.raw.is_none() {
-            self.raw = Some(cx.new(|cx| TextProbe::new(&self.entry, As::Text, None, window, cx)));
+            let text = cx.new(|cx| TextProbe::new(&self.entry, As::Text, None, window, cx));
+            self.followed.hold(cx.observe(&text, |_, _, cx| cx.notify()));
+            self.raw = Some(text);
         }
         cx.notify();
     }
@@ -191,11 +203,39 @@ impl Previewer for TableViewer {
     }
 
     fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
-        match (&self.load, &self.raw) {
-            (_, Some(raw)) if self.showing_raw => raw.update(cx, |raw, cx| raw.page(page, cx)),
-            (TableLoad::Ready { grid, .. }, _) => page_rows(grid, page, cx),
-            _ => false,
+        match (self.text(), &self.load) {
+            (Some(text), _) => text.update(cx, |text, cx| text.page(page, cx)),
+            (None, TableLoad::Ready { grid, .. }) => page_rows(grid, page, cx),
+            (None, _) => false,
         }
+    }
+
+    fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable> {
+        self.text()?.read(cx).copyable(window, cx)
+    }
+
+    fn select_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(text) = self.text() {
+            text.update(cx, |text, cx| text.select_all(window, cx));
+        }
+    }
+
+    fn searched(&self, cx: &App) -> Option<Searched> {
+        match (self.text(), &self.load) {
+            (Some(text), _) => text.read(cx).searched(cx),
+            (None, TableLoad::Ready { .. }) => Some(Searched::ByBox(self.filter.clone())),
+            (None, _) => None,
+        }
+    }
+
+    fn find_with(&mut self, command: FindCommand, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(text) = self.text() {
+            text.update(cx, |text, cx| text.find_with(command, window, cx));
+        }
+    }
+
+    fn find_status(&self, cx: &App) -> Option<FindStatus> {
+        self.text()?.read(cx).find_status(cx)
     }
 }
 

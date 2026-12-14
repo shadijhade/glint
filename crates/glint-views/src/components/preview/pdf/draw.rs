@@ -2,12 +2,13 @@
 
 use super::layout::Layout;
 use super::{PAGE_INK, PAGE_WHITE, PdfView, State, Texts, Zoom};
+use crate::actions::FindInPreview;
+use crate::components::preview::find::{FindCommand, FindStatus, Searched};
 use crate::components::preview::previewer::Previewer;
 use crate::components::preview::states::{big_icon, centered, sentence};
 use crate::components::preview::toolbar::{ZoomCommand, tool_button, zoom_level};
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_model::format::plural_sentence;
 use gpui_kit::{MouseButton, ObjectFit, ScrollEvent, canvas, img};
 
 impl Previewer for PdfView {
@@ -40,6 +41,24 @@ impl Previewer for PdfView {
             cx.notify();
         }
         moved
+    }
+
+    fn searched(&self, _: &App) -> Option<Searched> {
+        matches!(self.state, State::Opening | State::Ready).then_some(Searched::ByBar)
+    }
+
+    fn find_with(&mut self, command: FindCommand, window: &mut Window, cx: &mut Context<Self>) {
+        match command {
+            FindCommand::Look(typed) => self.look_for(&typed, window, cx),
+            // After a text that couldn't be read, another try.
+            _ if matches!(self.texts, Texts::Failed(_)) => self.begin_search(window, cx),
+            FindCommand::Next => self.step_match(true, cx),
+            FindCommand::Previous => self.step_match(false, cx),
+        }
+    }
+
+    fn find_status(&self, _: &App) -> Option<FindStatus> {
+        self.search_status()
     }
 }
 
@@ -99,14 +118,8 @@ impl Render for PdfView {
             .children(focus_ring(&self.focus, window, cx))
             .scrollbar(&self.scroll, base::ScrollbarAxis::Both);
 
-        let find = self.finding.then(|| self.find_row(&t, cx));
-        root.children(find).child(area).child(self.toolbar(&t, cx))
+        root.child(area).child(self.toolbar(&t, cx))
     }
-}
-
-/// Where the text looked for is: "On 1 page", "On 3 pages".
-pub(super) fn on_pages(pages: usize) -> SharedString {
-    plural_sentence(pages, "On {n} page", "On {n} pages", &[]).into()
 }
 
 impl PdfView {
@@ -228,73 +241,6 @@ impl PdfView {
             .child(div().w_full().flex().justify_center().child(form))
     }
 
-    /// Find: the box, Previous and Next, and what was found.
-    fn find_row(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let query = self.find.read(cx).value().trim().to_string();
-        let status: SharedString = match &self.texts {
-            Texts::Reading | Texts::Unread => t!("Reading the text…"),
-            Texts::Failed(error) => error.to_string().into(),
-            Texts::Ready(_) if query.is_empty() => t!("Type the words to look for"),
-            Texts::Ready(_) if self.matches.is_empty() => t!("Not found"),
-            Texts::Ready(_) => on_pages(self.matches.len()),
-        };
-        let step = |id: &'static str, glyph: IconName, label: SharedString, forward: bool, cx: &mut Context<Self>| {
-            Button::new(id)
-                .ghost()
-                .small()
-                .icon(glyph)
-                .accessibility_label(label.clone())
-                .tooltip(label)
-                .disabled(self.matches.is_empty())
-                .on_click(cx.listener(move |this, _, window, cx| this.find_step(forward, window, cx)))
-        };
-        let previous = step(
-            "pdf-find-previous",
-            IconName::ChevronUp,
-            t!("Previous match"),
-            false,
-            cx,
-        );
-        let next = step("pdf-find-next", IconName::ChevronDown, t!("Next match"), true, cx);
-        row_start()
-            .id("pdf-find")
-            .role(Role::Group)
-            .aria_label(t!("Find bar"))
-            .test_support()
-            .flex_none()
-            .gap(space(1.5))
-            .px(space(3.))
-            .py(space(1.5))
-            .border_b_1()
-            .border_color(t.border)
-            .text_size(theme::size::XS)
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                if event.keystroke.key == "escape" {
-                    this.close_find(window, cx);
-                    cx.stop_propagation();
-                }
-            }))
-            .child(
-                div()
-                    .w(space(48.))
-                    .flex_none()
-                    .child(Input::new(&self.find).small().aria_label(t!("Find in this PDF"))),
-            )
-            .child(previous)
-            .child(next)
-            .child(
-                div()
-                    .id("pdf-find-status")
-                    .role(Role::Status)
-                    .aria_label(status.clone())
-                    .test_support()
-                    .min_w_0()
-                    .truncate()
-                    .text_color(t.muted_foreground)
-                    .child(status),
-            )
-    }
-
     /// The row under the pages: the page box, Previous and Next page, zoom, Find and Copy text.
     fn toolbar(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let count = self.page_count().unwrap_or(0);
@@ -336,17 +282,15 @@ impl PdfView {
         .toggled(self.is_fit())
         .on_click(cx.listener(|this, _, _, cx| this.fit_width(cx)));
         let find = tool_button(
-            "pdf-find-toggle",
+            "pdf-find",
             IconName::Search,
             t!("Find"),
             t!("Find words: which pages have them (a page is a picture, so they aren't marked on it)"),
         )
-        .selected(self.finding)
-        .toggled(self.finding)
-        .on_click(cx.listener(|this, _, window, cx| this.toggle_find(window, cx)));
+        .on_click(cx.listener(|this, _, window, cx| this.focus.dispatch_action(&FindInPreview, window, cx)));
         let copy = tool_button(
             "pdf-copy-text",
-            if matches!(self.texts, Texts::Reading) && self.then.copy.is_some() {
+            if matches!(self.texts, Texts::Reading) && self.copying.is_some() {
                 IconName::LoaderCircle
             } else {
                 IconName::Copy

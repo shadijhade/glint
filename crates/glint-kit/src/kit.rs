@@ -259,6 +259,8 @@ pub use gpui_kit::component::dialog::DialogFooter;
 /// and code previews. And a multi-line text box.
 pub use gpui_kit::component::input::{Editor, EditorState, Textarea, TextareaState};
 pub use gpui_kit::component::input::{Input, InputEvent, InputState};
+/// What marks ranges of an [`Editor`]'s text, such as the matches of a search.
+pub use gpui_kit::component::input::{RangeDecoration, RangeDecorationCollection, RangeDecorationStyle, RopeExt};
 pub use gpui_kit::component::kbd::Kbd;
 #[cfg(any(test, feature = "test-support"))]
 pub use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
@@ -318,7 +320,7 @@ pub use gpui_kit::component::spinner::Spinner;
 pub use gpui_kit::component::switch::Switch;
 pub use gpui_kit::component::table::{Column, DataTable, TableDelegate, TableState};
 /// Rendered Markdown (CommonMark and GitHub's extensions) and plain rich text: the Markdown preview, notes.
-pub use gpui_kit::component::text::{MissingImage, TextView, TextViewState};
+pub use gpui_kit::component::text::{MissingImage, RangeHighlight, RenderedText, TextView, TextViewState};
 pub use gpui_kit::component::{Disableable, Icon, Selectable, Sizable, TitleBar, WindowExt};
 pub use gpui_kit::component::{h_resizable, resizable_panel};
 

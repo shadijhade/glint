@@ -4,8 +4,8 @@
 
 use super::MAX_SHOWN_CHARS;
 use super::analysis::{
-    Analysis, ChangeBlock, Item, Mark, RowFilter, Shaped, byte_row, change_blocks, differing, find_spans_in_line,
-    marks, matching_rows, visible_index_of, visible_items,
+    Analysis, ChangeBlock, Item, Mark, RowFilter, Shaped, byte_row, change_blocks, differing, marks, matching_rows,
+    visible_index_of, visible_items,
 };
 use super::backend::{Backend, BytesWindow, CompareError, Fut, Side, is_picture};
 use super::bytes::{BytesPane, First};
@@ -17,6 +17,7 @@ use crate::testing::pictures::{gif, webp};
 use crate::testing::{self, has, role_of, settle, window};
 use glint_core::filediff::{self, CompareOptions, IgnoreWhitespace, TextCompare, TextEngine};
 use glint_model::cut::Cut;
+use glint_model::find::Words;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{RenderImage, SvgRenderer, TestAppContext, VisualTestContext, point};
 use std::collections::{HashMap, HashSet};
@@ -164,21 +165,6 @@ fn a_row_is_found_in_the_list_whatever_the_filter() {
 }
 
 #[test]
-fn find_spans_ignore_case_and_count_bytes_of_the_original() {
-    assert_eq!(find_spans_in_line("Hello hello HELLO", "hello"), [0..5, 6..11, 12..17]);
-    assert_eq!(find_spans_in_line("aaaa", "aa"), [0..2, 2..4], "hits don't overlap");
-    assert_eq!(find_spans_in_line("abc", ""), Vec::<Range<usize>>::new());
-    assert_eq!(find_spans_in_line("abc", "x"), Vec::<Range<usize>>::new());
-    // Bytes, not UTF-16 units or characters: the é is two bytes, the U+1F600 four.
-    assert_eq!(find_spans_in_line("é\u{1F600}x", "x"), [span(6, 7)]);
-    assert_eq!(find_spans_in_line("é\u{1F600}x", "É"), [span(0, 2)]);
-    // Arabic: the letters are two bytes each, the space one.
-    assert_eq!(find_spans_in_line("تقرير الربع", "الربع"), [span(11, 21)]);
-    // A capital that lowercases to two characters still maps back to its own bytes.
-    assert_eq!(find_spans_in_line("İx", "x"), [span(2, 3)]);
-}
-
-#[test]
 fn matching_rows_look_at_both_sides_ignoring_case() {
     let compare = TextCompare {
         left: lines("Alpha\nBeta\nGamma"),
@@ -186,14 +172,11 @@ fn matching_rows_look_at_both_sides_ignoring_case() {
         rows: vec![[Some(0), Some(0)], [Some(1), Some(1)], [Some(2), None]],
         ..Default::default()
     };
-    assert_eq!(matching_rows(&compare, "ALPHA"), [0]);
-    assert_eq!(
-        matching_rows(&compare, "ta"),
-        [1],
-        "beta on the left, delta on the right: one row"
-    );
-    assert_eq!(matching_rows(&compare, "gam"), [2]);
-    assert_eq!(matching_rows(&compare, ""), Vec::<usize>::new());
+    let rows = |typed| matching_rows(&compare, &Words::new(typed).expect("something is typed"));
+    assert_eq!(rows("ALPHA"), [0]);
+    assert_eq!(rows("ta"), [1], "beta on the left, delta on the right: one row");
+    assert_eq!(rows("gam"), [2]);
+    assert_eq!(rows("epsilon"), Vec::<usize>::new());
 }
 
 #[test]

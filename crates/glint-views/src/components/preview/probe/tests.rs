@@ -144,6 +144,26 @@ fn a_long_document_keeps_the_loading_card_until_it_is_parsed(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
+fn words_looked_for_while_a_file_is_read_are_found_once_it_is_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let read = Ok(read_of("one two\nONE three\n"));
+    let (view, mut visual, _, release) = open(cx, entry_of("C:\\docs\\a.txt"), As::Text, read);
+    view.update_in(&mut visual, |v, window, cx| {
+        assert!(matches!(v.searched(cx), Some(Searched::ByBar)));
+        v.find_with(FindCommand::Look("one".into()), window, cx);
+        v.find_with(FindCommand::Next, window, cx);
+        assert!(v.find_status(cx).is_none(), "nothing is said before there is a text");
+    });
+    release.close();
+    testing::settle(&mut visual, "the file is read", |cx| {
+        view.read_with(cx, Previewer::is_ready)
+    });
+    let status = view.read_with(&visual, Previewer::find_status);
+    assert_eq!(status.expect("the words are looked for").text, "1 of 2");
+}
+
+#[gpui_kit::test]
 fn the_start_of_the_file_says_what_is_shown(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);

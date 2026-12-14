@@ -5,6 +5,7 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
 mod cards;
+mod find;
 mod frame;
 mod host;
 mod menu;

@@ -65,7 +65,7 @@ impl TextPane {
             t: t.clone(),
             mono: theme::mono_font(cx),
             at: self.at,
-            query: SharedString::from(self.find.query.clone()),
+            words: self.find.words.clone(),
         });
         let list_frame = frame.clone();
         let list = uniform_list(

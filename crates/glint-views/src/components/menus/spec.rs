@@ -144,6 +144,8 @@ pub struct Entry {
     pub why_not: Option<SharedString>,
     /// A label's own color (`0xRRGGBB`) for its dot in [`Node::Swatches`]; none draws the hollow ring of "No label".
     pub tone: Option<u32>,
+    /// How deep it is under the rows before it, from 0, in a menu that is an outline: it is indented by that.
+    pub level: Option<usize>,
 }
 
 impl Entry {
@@ -162,6 +164,7 @@ impl Entry {
             run,
             why_not: None,
             tone: None,
+            level: None,
         }
     }
 
@@ -254,6 +257,13 @@ impl Entry {
     #[must_use]
     pub fn checked(mut self, yes: bool) -> Entry {
         self.check = Some(yes);
+        self
+    }
+
+    /// `level` deep in an outline, from 0.
+    #[must_use]
+    pub fn at_level(mut self, level: usize) -> Entry {
+        self.level = Some(level);
         self
     }
 

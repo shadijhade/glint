@@ -9,6 +9,7 @@ use crate::components::menus::spec::{Badge, Entry, Head, HeadPicture, Node, Run,
 use crate::kit::prelude::*;
 use crate::kit::rtl_line;
 use crate::{art, i18n, t, theme};
+use glint_model::num::nearest_f32;
 
 impl MenuView {
     fn icon_of(entry: &Entry, tint: Option<Hsla>) -> Option<AnyElement> {
@@ -109,6 +110,11 @@ impl MenuView {
             .gap(space(2.))
             .px(space(2.))
             .py(space(1.25))
+            .when_some(entry.level, |d, level| {
+                // A row the filter found stands by itself.
+                let depth = if let Spot::Row(..) = spot { level } else { 0 };
+                d.ps(2. + 3. * nearest_f32(depth)).aria_level(level + 1)
+            })
             .rounded(theme::size::RADIUS)
             .text_size(theme::size::SM)
             .text_start()

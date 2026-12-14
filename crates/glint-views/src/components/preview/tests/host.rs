@@ -53,6 +53,28 @@ fn a_binary_file_goes_to_windows_previewer_over_its_bytes(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
+fn the_bytes_are_searched_until_windows_previewer_is_over_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_files("bytes", &[("blob.zzqq", b"\0\0 a needle \0")]);
+    env.fake.texts.borrow_mut().insert(env.path("blob.zzqq"), Ok(bytes()));
+    env.select("blob.zzqq");
+    let view = env.entry_view().expect("an item is shown");
+    assert!(view.update_in(&mut env.visual, EntryView::find));
+    env.type_in("needle");
+    env.until("the bytes are searched", |env| {
+        let status = view.read_with(&env.visual, EntryView::find_status);
+        status.is_some_and(|status| status.text == "1 of 1")
+    });
+    assert!(env.has("1 of 1"), "the bar follows the bytes under the previewer");
+    // What Windows draws can't be searched from here.
+    env.fake.say(Event::Ready);
+    env.settle();
+    assert!(!env.has_id("preview-find"));
+    assert!(!view.update_in(&mut env.visual, EntryView::find));
+}
+
+#[gpui_kit::test]
 fn the_host_follows_the_box_hides_for_dialogs_and_menus_and_lets_go_when_the_item_changes(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);

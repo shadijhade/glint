@@ -98,6 +98,19 @@ fn text_reads_on_every_depth() {
 }
 
 #[test]
+fn text_reads_on_a_match_and_the_one_gone_to_stands_out() {
+    for t in [Tokens::light(), Tokens::dark()] {
+        let (others, found) = (t.card.blend(match_tone(&t)), found_tone(&t));
+        assert_eq!(found.a, 1., "nothing shows through it");
+        for ground in [others, found] {
+            let reads = contrast(t.foreground, ground);
+            assert!(reads >= 4.5, "{reads} on {ground:?}, dark: {}", t.dark);
+        }
+        assert!(contrast(others, found) >= 1.3, "dark: {}", t.dark);
+    }
+}
+
+#[test]
 fn windows_accent_replaces_pink_with_its_shade_for_the_mode() {
     let accent = WindowsAccent {
         accent: [0, 120, 212],

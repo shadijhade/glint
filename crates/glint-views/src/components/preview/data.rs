@@ -9,6 +9,7 @@ mod rows;
 mod source;
 mod table_viewer;
 
+use super::find::Searched;
 use super::on_core;
 use super::previewer::Previewer;
 use super::states::Waiting;
@@ -411,6 +412,10 @@ impl Previewer for DataTree {
 
     fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
         crate::kit::page_view(&self.scroll, page, cx)
+    }
+
+    fn searched(&self, _: &App) -> Option<Searched> {
+        Some(Searched::ByBox(self.typed.clone()))
     }
 }
 

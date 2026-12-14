@@ -9,8 +9,10 @@
 //! are exact only up to 16 million of them, so a page can't be a million rows.
 
 mod rows;
+mod search;
 
 use super::details::size_and_bytes;
+use super::find::{FindCommand, FindStatus, Searched};
 use super::on_core::{self, TaskError};
 use super::previewer::Previewer;
 use super::states::{Waiting, big_icon, empty};
@@ -23,6 +25,7 @@ use glint_model::hex::{ByteClass, hex, parse_offset};
 use glint_model::paths::into_text;
 use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, Task, TextLayout, UniformListScrollHandle};
 use rows::{Rows, Run, byte_of_hex_char, hex_at};
+use search::Search;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::future::Future;
@@ -98,35 +101,39 @@ fn class_color(class: ByteClass, t: &theme::Tokens) -> Hsla {
     }
 }
 
-/// How a row's piece is drawn: each run in its class's color, and the selected byte, which parts its run, on a tinted
-/// ground.
+/// A part of a row and the color under it: of its bytes, or of one of its texts.
+type Ground = (Range<usize>, Hsla);
+
+/// `grounds` of a row's bytes as those of one of its texts, which has each byte `at` its own place.
+fn placed(grounds: &[Ground], at: impl Fn(usize) -> Range<usize>) -> Vec<Ground> {
+    grounds
+        .iter()
+        .map(|(bytes, tone)| (at(bytes.start).start..at(bytes.end - 1).end, *tone))
+        .collect()
+}
+
+/// How one of a row's texts is drawn: each run in its class's color, parted where one of the `grounds` begins or ends.
+/// What is on a ground, the last one that has it, is in the color of text.
 fn highlights(
     runs: &[Run],
-    selected: Option<Range<usize>>,
+    grounds: &[Ground],
     t: &theme::Tokens,
 ) -> impl Iterator<Item = (Range<usize>, HighlightStyle)> {
-    let chosen = HighlightStyle {
-        color: Some(t.foreground),
-        background_color: Some(t.primary.opacity(0.22)),
-        ..Default::default()
-    };
-    runs.iter()
-        .flat_map(move |(run, class)| {
-            let plain = HighlightStyle {
-                color: Some(class_color(*class, t)),
+    runs.iter().flat_map(move |(run, class)| {
+        let mut rest = run.clone();
+        std::iter::from_fn(move || {
+            let edges = grounds.iter().flat_map(|(ground, _)| [ground.start, ground.end]);
+            let end = edges.filter(|&edge| edge > rest.start).fold(rest.end, usize::min);
+            let part = std::mem::replace(&mut rest.start, end)..end;
+            let ground = grounds.iter().rfind(|(ground, _)| ground.contains(&part.start));
+            let style = HighlightStyle {
+                color: Some(ground.map_or_else(|| class_color(*class, t), |_| t.foreground)),
+                background_color: ground.map(|&(_, tone)| tone),
                 ..Default::default()
             };
-            let here = match &selected {
-                Some(byte) if run.contains(&byte.start) => byte.clone(),
-                _ => run.end..run.end,
-            };
-            [
-                (run.start..here.start, plain),
-                (here.clone(), chosen),
-                (here.end..run.end, plain),
-            ]
+            (!part.is_empty()).then_some((part, style))
         })
-        .filter(|(range, _)| !range.is_empty())
+    })
 }
 
 /// A window of bytes: asked for, or read. One still asked for holds its read, which ends with it.
@@ -158,6 +165,7 @@ pub struct HexPreview {
     at: Option<u64>,
     /// The "Go to" box.
     typed: Entity<InputState>,
+    search: Option<Search>,
     scroll: UniformListScrollHandle,
     focus: FocusHandle,
     /// The list's size, measured as it is laid out.
@@ -205,6 +213,7 @@ impl HexPreview {
             rows: Rows::default(),
             at: None,
             typed,
+            search: None,
             scroll: UniformListScrollHandle::new(),
             focus: cx.focus_handle().tab_stop(true),
             measured: Rc::new(Cell::new(Size::default())),
@@ -272,7 +281,9 @@ impl HexPreview {
             this.update(cx, |this, cx| {
                 match result {
                     Ok((size, bytes)) => {
-                        this.size = Some(size);
+                        if this.size.replace(size).is_none() {
+                            this.run_search(cx);
+                        }
                         // The selection stays inside the file, which may have shrunk since the byte was selected.
                         if this.at.is_some_and(|at| at >= size) {
                             this.at = size.checked_sub(1);
@@ -578,21 +589,16 @@ impl HexPreview {
         let width = glint_model::num::usize_from_u64(cols);
         let slice = bytes.get(from..(from + width).min(bytes.len())).unwrap_or_default();
         let text = self.rows.row(offset, slice, width);
-        let selected = self
-            .at
-            .filter(|&at| at >= offset && at < offset + slice.len() as u64)
-            .map(|at| glint_model::num::usize_from_u64(at - offset));
-        let hex_styled =
-            StyledText::new(text.hex.clone()).with_highlights(highlights(&text.hex_runs, selected.map(hex_at), t));
-        let chars_styled = StyledText::new(text.chars.clone()).with_highlights(highlights(
-            &text.char_runs,
-            selected.map(|byte| text.char_at(byte)),
-            t,
-        ));
+        let count = slice.len();
+        let grounds = self.grounds(offset, count, t);
+        let in_hex = placed(&grounds, hex_at);
+        let in_chars = placed(&grounds, |byte| text.char_at(byte));
+        let hex_styled = StyledText::new(text.hex.clone()).with_highlights(highlights(&text.hex_runs, &in_hex, t));
+        let chars_styled =
+            StyledText::new(text.chars.clone()).with_highlights(highlights(&text.char_runs, &in_chars, t));
         let (hex_layout, chars_layout): (TextLayout, TextLayout) =
             (hex_styled.layout().clone(), chars_styled.layout().clone());
         let chars_text = text.chars.clone();
-        let count = slice.len();
         row()
             .id(("hex-row", index))
             .role(Role::Row)
@@ -640,6 +646,22 @@ impl Previewer for HexPreview {
 
     fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
         crate::kit::page_view(&self.scroll, page, cx)
+    }
+
+    fn searched(&self, _: &App) -> Option<Searched> {
+        (!matches!(self.readable, Readable::Failed(_))).then_some(Searched::ByBar)
+    }
+
+    fn find_with(&mut self, command: FindCommand, _: &mut Window, cx: &mut Context<Self>) {
+        match command {
+            FindCommand::Look(typed) => self.look_for(&typed, cx),
+            FindCommand::Next => self.step_match(true, cx),
+            FindCommand::Previous => self.step_match(false, cx),
+        }
+    }
+
+    fn find_status(&self, _: &App) -> Option<FindStatus> {
+        self.search.as_ref().map(Search::status)
     }
 }
 
@@ -777,488 +799,4 @@ impl Focusable for HexPreview {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::components::preview::choose::View;
-    use crate::components::preview::tests::{Env, setup as preview_setup};
-    use crate::testing::allocations::allocations_of;
-    use crate::testing::{self, entry_of, has};
-    use glint_model::entries::attr;
-    use gpui_kit::test::TestWindowExt;
-    use gpui_kit::{TestAppContext, VisualTestContext};
-    use std::sync::Mutex;
-    use std::sync::atomic::{AtomicU64, Ordering};
-
-    /// The paths a fake source was asked for, in order.
-    type PathLog = Arc<Mutex<Vec<String>>>;
-
-    /// A file of `size` bytes whose byte at `i` is `pattern(i)`, the paths it was read from, and the paths a copy
-    /// was asked for.
-    fn fake(size: u64, pattern: fn(u64) -> u8) -> (HexSource, PathLog, PathLog) {
-        let read_log = Arc::new(Mutex::new(Vec::new()));
-        let copy_log = Arc::new(Mutex::new(Vec::new()));
-        let (reads, copies) = (read_log.clone(), copy_log.clone());
-        let source = HexSource {
-            bytes: Arc::new(move |path, offset, len| {
-                if let Ok(mut log) = reads.lock() {
-                    log.push(path);
-                }
-                let end = size.min(offset + u64::from(len));
-                let bytes: Vec<u8> = (offset.min(size)..end).map(pattern).collect();
-                Box::pin(async move { Ok((size, bytes)) })
-            }),
-            copy: Arc::new(move |path| {
-                if let Ok(mut log) = copies.lock() {
-                    log.push(path.clone());
-                }
-                Box::pin(async move { Ok(format!("C:\\temp\\copy-of-{}", glint_model::paths::base_name(&path))) })
-            }),
-        };
-        (source, read_log, copy_log)
-    }
-
-    /// `source` with every read held until the returned sender is closed: a read under way is then a state the test
-    /// looks at for as long as it likes, however soon core's threads would answer.
-    fn held(source: HexSource) -> (HexSource, async_channel::Sender<()>) {
-        let (release, released) = async_channel::bounded::<()>(1);
-        let bytes = source.bytes.clone();
-        let held = HexSource {
-            bytes: Arc::new(move |path, offset, len| {
-                let (asked, released) = (bytes(path, offset, len), released.clone());
-                Box::pin(async move {
-                    // Nothing is ever sent: the wait ends when the channel closes.
-                    released.recv().await.unwrap_or(());
-                    asked.await
-                })
-            }),
-            ..source
-        };
-        (held, release)
-    }
-
-    fn counting(i: u64) -> u8 {
-        i.to_le_bytes()[0]
-    }
-
-    fn open(cx: &mut TestAppContext, path: &str, source: HexSource) -> (Entity<HexPreview>, VisualTestContext) {
-        open_entry(cx, entry_of(path), source)
-    }
-
-    /// [`open`] for an entry as its listing has it.
-    fn open_entry(
-        cx: &mut TestAppContext,
-        entry: FileEntry,
-        source: HexSource,
-    ) -> (Entity<HexPreview>, VisualTestContext) {
-        cx.update(testing::init);
-        let (visual, view) = testing::open_window(cx, move |window, cx| {
-            cx.new(|cx| HexPreview::with_source(&entry, source, window, cx))
-        });
-        (view, visual)
-    }
-
-    fn settle(cx: &mut VisualTestContext, done: impl FnMut(&mut VisualTestContext) -> bool) {
-        testing::settle(cx, "the bytes", done);
-    }
-
-    /// Frames until the rows on screen have their bytes: a frame asks for the windows its rows need, and the next
-    /// comes once they are read.
-    fn frames(visual: &mut VisualTestContext, view: &Entity<HexPreview>) {
-        loop {
-            visual.update(TestWindowExt::render_frame);
-            visual.run_until_parked();
-            if !view.read_with(visual, |v, _| v.reading()) {
-                return;
-            }
-            settle(visual, |cx| !view.read_with(cx, |v, _| v.reading()));
-        }
-    }
-
-    /// Waits for the first rows to be on screen.
-    fn ready(view: &Entity<HexPreview>, visual: &mut VisualTestContext) {
-        settle(visual, |cx| view.read_with(cx, |v, _| v.size().is_some()));
-        frames(visual, view);
-    }
-
-    fn press(visual: &mut VisualTestContext, view: &Entity<HexPreview>, key: &str) {
-        visual.update(|window, cx| {
-            let focus = view.read(cx).focus.clone();
-            window.focus(&focus, cx);
-            window.press(key, cx);
-        });
-        frames(visual, view);
-    }
-
-    fn selected(visual: &VisualTestContext, view: &Entity<HexPreview>) -> Option<u64> {
-        view.read_with(visual, |v, _| v.selected())
-    }
-
-    #[gpui_kit::test]
-    fn the_two_and_four_byte_readings_say_they_are_little_endian(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        testing::set_rtl(false);
-        let (source, _, _) = fake(100_000, counting);
-        let (view, mut visual) = open(cx, "C:\\data\\blob.bin", source);
-        ready(&view, &mut visual);
-        assert!(
-            view.read_with(&visual, |v, _| v.status_parts()).is_none(),
-            "no byte, no readings"
-        );
-        view.update_in(&mut visual, |v, _, cx| v.select_at(2, cx));
-        frames(&mut visual, &view);
-        let parts = view
-            .read_with(&visual, |v, _| v.status_parts())
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(text, tip)| (text, tip.map(|tip| tip.to_string())))
-            .collect::<Vec<_>>();
-        assert_eq!(parts.len(), 4, "offset, byte, u16, u32");
-        assert_eq!(parts[0].1, None);
-        assert_eq!(parts[1].1, None);
-        assert!(parts[2].0.starts_with("u16 "));
-        assert_eq!(parts[2].1.as_deref(), Some("The two bytes from here, little-endian"));
-        assert!(parts[3].0.starts_with("u32 "));
-        assert_eq!(parts[3].1.as_deref(), Some("The four bytes from here, little-endian"));
-    }
-
-    #[gpui_kit::test]
-    fn the_first_rows_show_their_bytes_and_arrows_move_the_selection(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        testing::set_rtl(false);
-        let (source, reads, _) = fake(100_000, counting);
-        let (source, release) = held(source);
-        let (view, mut visual) = open(cx, "C:\\data\\blob.bin", source);
-        // Reading is under way, so there is no size yet, and nothing is selected.
-        assert!(view.read_with(&visual, |v, _| v.reading()
-            && v.size().is_none()
-            && v.selected().is_none()));
-        release.close();
-        ready(&view, &mut visual);
-        assert_eq!(
-            reads.lock().ok().and_then(|r| r.first().cloned()).as_deref(),
-            Some("C:\\data\\blob.bin")
-        );
-        let size_text = format!("{} ({} bytes)", format_size(100_000), format_count(100_000));
-        assert!(has(&mut visual, &size_text), "the size, in full");
-        assert!(has(
-            &mut visual,
-            "00000000: 00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F"
-        ));
-        assert!(has(
-            &mut visual,
-            "00000010: 10 11 12 13 14 15 16 17 18 19 1A 1B 1C 1D 1E 1F"
-        ));
-        assert!(has(&mut visual, "Click a byte, or go to an offset"));
-        // The arrows start from the first byte and move one, a row, a page.
-        press(&mut visual, &view, "right");
-        // The first arrow moves from byte 0, not onto it.
-        assert_eq!(selected(&visual, &view), Some(1));
-        press(&mut visual, &view, "right");
-        assert_eq!(selected(&visual, &view), Some(2));
-        let expected = format!(
-            "0x00000002 (2)   02 = 2   u16 {}   u32 {}",
-            format_count(0x0302),
-            format_count(0x0504_0302)
-        );
-        assert!(has(&mut visual, &expected), "{expected}");
-        press(&mut visual, &view, "down");
-        assert_eq!(selected(&visual, &view), Some(18));
-        press(&mut visual, &view, "left");
-        assert_eq!(selected(&visual, &view), Some(17));
-        press(&mut visual, &view, "home");
-        assert_eq!(selected(&visual, &view), Some(16));
-        press(&mut visual, &view, "end");
-        assert_eq!(selected(&visual, &view), Some(31));
-        press(&mut visual, &view, "up");
-        press(&mut visual, &view, "up");
-        assert_eq!(selected(&visual, &view), Some(0), "the first byte is the start");
-        // A printable byte is shown as its character too.
-        view.update_in(&mut visual, |v, _, cx| v.select_at(0x41, cx));
-        frames(&mut visual, &view);
-        let printable = format!(
-            "0x00000041 (65)   41 = 65 = 'A'   u16 {}   u32 {}",
-            format_count(0x4241),
-            format_count(0x4443_4241)
-        );
-        assert!(has(&mut visual, &printable), "{printable}");
-        // A file longer than a window: the last byte's window is read when it's reached; past the end stays inside.
-        view.update_in(&mut visual, |v, _, cx| v.select_at(i128::from(u64::MAX), cx));
-        assert_eq!(selected(&visual, &view), Some(99_999), "kept inside the file");
-        frames(&mut visual, &view);
-        let last = format!(
-            "0x0001869F ({})   {} = {}",
-            format_count(99_999),
-            hex(99_999 % 256, 2),
-            99_999 % 256
-        );
-        assert!(has(&mut visual, &last), "{last}");
-    }
-
-    /// A row's text is made once, and not at every frame the row is on screen.
-    #[gpui_kit::test]
-    fn a_row_drawn_again_is_not_made_again(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        let (source, _, _) = fake(100_000, counting);
-        let (view, mut visual) = open(cx, "C:\\data\\blob.bin", source);
-        ready(&view, &mut visual);
-        let mut drawn = || {
-            view.update(&mut visual, |v, cx| {
-                let (t, mono) = (theme::tokens(cx).clone(), theme::mono_font(cx));
-                allocations_of(|| v.data_row(2000, 0, 16, &t, &mono, cx)).0
-            })
-        };
-        let (first, again) = (drawn(), drawn());
-        // What is left is what the row's elements take themselves.
-        assert!(again <= 16 && again < first, "{first} allocations, then {again}");
-    }
-
-    #[gpui_kit::test]
-    fn page_down_and_page_up_scroll_the_rows_for_quick_look(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        testing::set_rtl(false);
-        let (source, _, _) = fake(100_000, counting);
-        let (view, mut visual) = open(cx, "C:\\data\\blob.bin", source);
-        ready(&view, &mut visual);
-        assert!(
-            !view.update_in(&mut visual, |v, _, cx| v.page(Page::Up, cx)),
-            "already at the top"
-        );
-        assert!(
-            view.update_in(&mut visual, |v, _, cx| v.page(Page::Down, cx)),
-            "a long file scrolls"
-        );
-        frames(&mut visual, &view);
-        // The rows after the first page are the ones on screen now.
-        assert!(!has(
-            &mut visual,
-            "00000000: 00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F"
-        ));
-        assert!(view.update_in(&mut visual, |v, _, cx| v.page(Page::Up, cx)));
-        frames(&mut visual, &view);
-        assert!(has(
-            &mut visual,
-            "00000000: 00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F"
-        ));
-    }
-
-    #[gpui_kit::test]
-    fn in_quick_look_the_arrows_move_the_byte_and_a_space_is_typed_in_the_go_to_box(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        testing::set_rtl(false);
-        let mut env = preview_setup(cx);
-        let bytes: Vec<u8> = (0..=255).cycle().take(4096).collect();
-        env.open_files("data", &[("a.txt", &bytes), ("b.txt", &bytes)]);
-        env.select("a.txt");
-        env.show_as(View::Hex);
-        env.look();
-        let hex = env.looked_as::<HexPreview>();
-        let at = |env: &Env| hex.read_with(&env.visual, |hex, _| hex.selected());
-        env.tab_to(&hex);
-        env.press("right");
-        let first = at(&env).expect("a byte is chosen");
-        env.press("right");
-        env.press("down");
-        assert_eq!(env.looked_at().as_deref(), Some("a.txt"), "the same file");
-        assert!(
-            at(&env).is_some_and(|now| now > first + 1),
-            "the byte moved: {:?}",
-            at(&env)
-        );
-        let typed = hex.read_with(&env.visual, |hex, _| hex.typed.clone());
-        env.focus(&typed);
-        env.type_in("0x 10");
-        assert_eq!(
-            typed.read_with(&env.visual, |typed, _| typed.value().to_string()),
-            "0x 10"
-        );
-        env.press("escape");
-        assert_eq!(typed.read_with(&env.visual, |typed, _| typed.value().to_string()), "");
-        assert_eq!(env.looked_at().as_deref(), Some("a.txt"));
-        env.press("escape");
-        assert_eq!(env.looked_at(), None);
-    }
-
-    #[gpui_kit::test]
-    fn go_to_takes_hex_and_decimal_and_says_what_is_wrong(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        testing::set_rtl(false);
-        let (source, _, _) = fake(4096, counting);
-        let (view, mut visual) = open(cx, "C:\\data\\small.bin", source);
-        ready(&view, &mut visual);
-        let go = |visual: &mut VisualTestContext, text: &str| {
-            let text = text.to_string();
-            visual.update(|window, cx| {
-                view.update(cx, |v, cx| {
-                    v.typed.update(cx, |input, cx| input.set_value(text, window, cx));
-                    v.go(window, cx);
-                });
-            });
-            visual.run_until_parked();
-        };
-        go(&mut visual, "0x20");
-        assert_eq!(selected(&visual, &view), Some(32));
-        go(&mut visual, "256");
-        assert_eq!(selected(&visual, &view), Some(256));
-        // Not an offset, and past the end: the selection stays, and a notification says why.
-        go(&mut visual, "zzz");
-        assert_eq!(selected(&visual, &view), Some(256));
-        go(&mut visual, "4096");
-        assert_eq!(selected(&visual, &view), Some(256));
-        go(&mut visual, "FFh");
-        assert_eq!(selected(&visual, &view), Some(255));
-        // The box is named.
-        assert!(has(&mut visual, "Go to offset"));
-    }
-
-    #[gpui_kit::test]
-    fn a_huge_file_is_shown_a_page_at_a_time(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        testing::set_rtl(false);
-        let five_gib = 5u64 << 30;
-        let (source, _, _) = fake(five_gib, |i| (i.wrapping_mul(7) % 251) as u8);
-        let (view, mut visual) = open(cx, "D:\\images\\disk.img", source);
-        ready(&view, &mut visual);
-        assert!(has(&mut visual, "The part before"));
-        assert!(has(&mut visual, "The part after"));
-        let page = PAGE_ROWS * 16;
-        assert!(has(
-            &mut visual,
-            &format!("The part shown: {}–{}", hex(0, 8), hex(page - 1, 8))
-        ));
-        // Going into the third page moves to it: the rows are that page's, read from where they are.
-        let target = 2 * page + 5;
-        view.update_in(&mut visual, |v, _, cx| v.select_at(i128::from(target), cx));
-        frames(&mut visual, &view);
-        assert!(has(
-            &mut visual,
-            &format!("The part shown: {}–{}", hex(2 * page, 8), hex(3 * page - 1, 8))
-        ));
-        let bytes: Vec<String> = (0..16u64)
-            .map(|k| hex((2 * page + k).wrapping_mul(7) % 251, 2))
-            .collect();
-        assert!(
-            has(&mut visual, &format!("{}: {}", hex(2 * page, 8), bytes.join(" "))),
-            "the page's first row"
-        );
-        // The buttons step by a page, from the page's start.
-        visual.update(|window, cx| window.click("hex-before", cx));
-        visual.run_until_parked();
-        assert_eq!(selected(&visual, &view), Some(page));
-        // Only the windows near the rows on screen are kept.
-        assert!(view.read_with(&visual, |v, _| v.chunks.len()) <= KEPT_WINDOWS);
-    }
-
-    /// When a file is cut short while a later page is shown, the next window read finds it shorter, and the selection
-    /// and the rows stay inside what is left.
-    #[gpui_kit::test]
-    fn a_file_cut_short_keeps_the_selection_inside_it(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        testing::set_rtl(false);
-        let page = PAGE_ROWS * 16;
-        let size = Arc::new(AtomicU64::new(3 * page));
-        let now = size.clone();
-        let source = HexSource {
-            bytes: Arc::new(move |_, offset, len| {
-                let size = now.load(Ordering::SeqCst);
-                let end = size.min(offset + u64::from(len));
-                let bytes: Vec<u8> = (offset.min(size)..end).map(counting).collect();
-                Box::pin(async move { Ok((size, bytes)) })
-            }),
-            copy: Arc::new(|path| Box::pin(async move { Ok(path) })),
-        };
-        let (view, mut visual) = open(cx, "D:\\logs\\service.log", source);
-        ready(&view, &mut visual);
-        view.update_in(&mut visual, |v, _, cx| v.select_at(i128::from(2 * page + 5), cx));
-        frames(&mut visual, &view);
-        size.store(100, Ordering::SeqCst);
-        // Reading a window not read yet finds the file shorter.
-        view.update_in(&mut visual, |v, _, cx| v.select_at(i128::from(page + 5), cx));
-        frames(&mut visual, &view);
-        assert_eq!(view.read_with(&visual, |v, _| v.size()), Some(100));
-        assert_eq!(selected(&visual, &view), Some(99));
-        let first: Vec<String> = (0..16u64).map(|k| hex(k, 2)).collect();
-        assert!(
-            has(&mut visual, &format!("{}: {}", hex(0, 8), first.join(" "))),
-            "the first page's rows"
-        );
-    }
-
-    #[gpui_kit::test]
-    fn empty_failed_and_archived_files_each_say_what_they_are(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        testing::set_rtl(false);
-        let (source, _, _) = fake(0, counting);
-        let (view, mut visual) = open(cx, "C:\\data\\empty.bin", source);
-        settle(&mut visual, |cx| view.read_with(cx, |v, _| v.size() == Some(0)));
-        assert!(has(&mut visual, "This file is empty."));
-
-        let failing = HexSource {
-            bytes: Arc::new(|_, _, _| {
-                let denied =
-                    std::io::Error::new(std::io::ErrorKind::PermissionDenied, "Access is denied. (os error 5)");
-                Box::pin(async { Err(denied.into()) })
-            }),
-            copy: Arc::new(|path| Box::pin(async move { Ok(path) })),
-        };
-        let (view, mut visual) = open(cx, "C:\\data\\locked.bin", failing);
-        settle(&mut visual, |cx| {
-            view.read_with(cx, |v, _| matches!(v.readable, Readable::Failed(_)))
-        });
-        assert!(has(&mut visual, "Access is denied. (os error 5)"));
-
-        // In an archive, the bytes come from a copy made for the preview.
-        let (source, reads, copies) = fake(300, counting);
-        let mut inside = entry_of("C:\\backup\\old.zip\\inside\\data.bin");
-        inside.attrs |= attr::IN_ARCHIVE;
-        let (view, mut visual) = open_entry(cx, inside, source);
-        ready(&view, &mut visual);
-        assert_eq!(
-            copies.lock().map(|c| c.clone()).unwrap_or_default(),
-            ["C:\\backup\\old.zip\\inside\\data.bin"]
-        );
-        assert_eq!(
-            reads.lock().ok().and_then(|r| r.first().cloned()).as_deref(),
-            Some("C:\\temp\\copy-of-data.bin")
-        );
-        assert!(has(
-            &mut visual,
-            "00000000: 00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F"
-        ));
-        // A zip file itself is read where it is.
-        let (source, reads, copies) = fake(300, counting);
-        let (view, mut visual) = open(cx, "C:\\backup\\old.zip", source);
-        ready(&view, &mut visual);
-        assert!(copies.lock().is_ok_and(|c| c.is_empty()));
-        assert_eq!(
-            reads.lock().ok().and_then(|r| r.first().cloned()).as_deref(),
-            Some("C:\\backup\\old.zip")
-        );
-    }
-
-    #[gpui_kit::test]
-    fn the_arabic_interface_names_the_parts_and_keeps_the_bytes_left_to_right(cx: &mut TestAppContext) {
-        let _guard = testing::lock();
-        testing::set_rtl(true);
-        let (source, _, _) = fake(2000, counting);
-        let (view, mut visual) = open(cx, "C:\\مستندات\\ملف.bin", source);
-        ready(&view, &mut visual);
-        assert!(has(&mut visual, &t!("Go to offset")));
-        assert!(has(&mut visual, &t!("Bytes")));
-        assert!(has(
-            &mut visual,
-            "00000000: 00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F"
-        ));
-        assert!(has(&mut visual, &t!("Click a byte, or go to an offset")));
-        testing::set_rtl(false);
-    }
-
-    #[test]
-    fn every_icon_the_hex_views_draw_is_embedded() {
-        use gpui_kit::AssetSource as _;
-        use gpui_kit::assets::AllAssets;
-        for name in [IconName::ChevronLeft, IconName::ChevronRight] {
-            let path = name.path();
-            assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
-        }
-    }
-}
+mod tests;

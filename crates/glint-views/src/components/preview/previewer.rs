@@ -1,11 +1,12 @@
 //! What the frame asks of any previewer: whether it is ready, whether Windows draws it, to scroll a page and to zoom,
-//! and what there is to copy in it.
+//! what there is to copy in it, and to look for words.
 //!
 //! [`choose`](super::choose::choose) names the previewer an item gets, and [`AnyPreviewer::new`] builds it.
 
 use super::cards::{ArchiveCard, FolderCard, LockedCard, Plain, PlainCard};
 use super::choose::Body;
 use super::data::{DataTree, TableViewer};
+use super::find::{FindCommand, FindStatus, Searched};
 use super::frame::Place;
 use super::hex::HexPreview;
 use super::pdf::PdfView;
@@ -76,6 +77,19 @@ pub trait Previewer: Render {
     /// Selects all its text, for one whose [`Previewer::copyable`] is text.
     fn select_all(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {}
 
+    /// How words are looked for in it, if they can be.
+    fn searched(&self, _cx: &App) -> Option<Searched> {
+        None
+    }
+
+    /// Looks for words, for one that is searched with the find bar ([`Searched::ByBar`]).
+    fn find_with(&mut self, _command: FindCommand, _window: &mut Window, _cx: &mut Context<Self>) {}
+
+    /// What there is to say of the words looked for: None when none are.
+    fn find_status(&self, _cx: &App) -> Option<FindStatus> {
+        None
+    }
+
     /// Quick Look opened over it: stops what plays.
     fn suspend(&mut self, _cx: &mut Context<Self>) {}
 }
@@ -89,6 +103,9 @@ trait Erased {
     fn zoom_with(&self, command: ZoomCommand, cx: &mut App) -> bool;
     fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable>;
     fn select_all(&self, window: &mut Window, cx: &mut App);
+    fn searched(&self, cx: &App) -> Option<Searched>;
+    fn find_with(&self, command: FindCommand, window: &mut Window, cx: &mut App);
+    fn find_status(&self, cx: &App) -> Option<FindStatus>;
     fn suspend(&self, cx: &mut App);
     fn observe(&self, changed: Box<dyn Fn(&mut App)>, cx: &mut App) -> Subscription;
 }
@@ -120,6 +137,18 @@ impl<V: Previewer> Erased for Entity<V> {
 
     fn select_all(&self, window: &mut Window, cx: &mut App) {
         self.update(cx, |view, cx| view.select_all(window, cx));
+    }
+
+    fn searched(&self, cx: &App) -> Option<Searched> {
+        self.read(cx).searched(cx)
+    }
+
+    fn find_with(&self, command: FindCommand, window: &mut Window, cx: &mut App) {
+        self.update(cx, |view, cx| view.find_with(command, window, cx));
+    }
+
+    fn find_status(&self, cx: &App) -> Option<FindStatus> {
+        self.read(cx).find_status(cx)
     }
 
     fn suspend(&self, cx: &mut App) {
@@ -209,6 +238,23 @@ impl AnyPreviewer {
     /// [`Previewer::select_all`].
     pub fn select_all(&self, window: &mut Window, cx: &mut App) {
         self.0.select_all(window, cx);
+    }
+
+    /// [`Previewer::searched`].
+    #[must_use]
+    pub fn searched(&self, cx: &App) -> Option<Searched> {
+        self.0.searched(cx)
+    }
+
+    /// [`Previewer::find_with`].
+    pub fn find_with(&self, command: FindCommand, window: &mut Window, cx: &mut App) {
+        self.0.find_with(command, window, cx);
+    }
+
+    /// [`Previewer::find_status`].
+    #[must_use]
+    pub fn find_status(&self, cx: &App) -> Option<FindStatus> {
+        self.0.find_status(cx)
     }
 
     /// [`Previewer::suspend`].

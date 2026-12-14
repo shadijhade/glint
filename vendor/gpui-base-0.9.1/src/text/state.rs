@@ -13,8 +13,8 @@ use web_time::Instant;
 
 use gpui::{
     App, AppContext as _, Bounds, Context, EntityId, FocusHandle, IntoElement, KeyBinding,
-    ListState, ParentElement as _, Pixels, Point, Render, SharedString, Styled as _, Task, Window,
-    prelude::FluentBuilder as _, px,
+    ListOffset, ListState, ParentElement as _, Pixels, Point, Render, SharedString, Styled as _,
+    Task, Window, prelude::FluentBuilder as _, px,
 };
 
 use crate::{
@@ -745,6 +745,35 @@ impl TextViewState {
         self.pending_reveal = Some(
             PendingReveal::new(&text, &range, now).ok_or(RangeHighlightError::InvalidRange(0))?,
         );
+        cx.notify();
+        Ok(())
+    }
+
+    /// Scroll a scrollable view so that the block `range` starts in is at its
+    /// top, or as near to it as the end of the content lets it be.
+    ///
+    /// `range` is a byte range of the current rendered text, as with
+    /// [`Self::set_range_highlights`]. [`Self::reveal_range`] scrolls no
+    /// further than it takes to show the range, which leaves a heading below
+    /// the view as its last line.
+    pub fn scroll_to_block(
+        &mut self,
+        range: Range<usize>,
+        cx: &mut Context<Self>,
+    ) -> Result<(), RangeHighlightError> {
+        if self.format != TextViewFormat::Markdown {
+            return Err(RangeHighlightError::Unsupported);
+        }
+        let now = cx.background_executor().now();
+        let target = PendingReveal::new(&self.rendered_text(), &range, now)
+            .ok_or(RangeHighlightError::InvalidRange(0))?;
+        self.pending_reveal = None;
+        if let Some(item_ix) = target.block_ix(&self.parsed_content.document) {
+            self.list_state.scroll_to(ListOffset {
+                item_ix,
+                offset_in_item: px(0.),
+            });
+        }
         cx.notify();
         Ok(())
     }

@@ -501,6 +501,18 @@ pub fn label_wash(color: u32) -> Hsla {
     wash
 }
 
+/// What a match of the words in a find box is drawn on, under its text.
+#[must_use]
+pub fn match_tone(t: &Tokens) -> Hsla {
+    Tailwind::Amber400.hsla().opacity(if t.dark { 0.30 } else { 0.55 })
+}
+
+/// [`match_tone`] for the match gone to, which stands out among the others. It covers theirs where it lies over it.
+#[must_use]
+pub fn found_tone(t: &Tokens) -> Hsla {
+    t.card.blend(Tailwind::Orange500.hsla().opacity(0.6))
+}
+
 /// The colors of the compare marks, and (amber) of the bars over a closed folder and a search that stopped early.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tone {

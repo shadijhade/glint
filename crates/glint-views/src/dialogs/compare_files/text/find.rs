@@ -13,7 +13,7 @@ impl TextPane {
     /// The find box's bar (`Inline search bar`).
     pub(super) fn find_bar(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let count = self.find.matches.len();
-        let status = (!self.find.query.is_empty()).then(|| {
+        let status = (!self.find.input.read(cx).value().is_empty()).then(|| {
             let text = if count > 0 {
                 t!(
                     "{n} of {matches}",

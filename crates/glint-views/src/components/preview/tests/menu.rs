@@ -78,7 +78,7 @@ fn the_menu_opens_from_its_button_with_the_right_button_and_by_key(cx: &mut Test
     let _guard = testing::lock();
     let mut env = setup(cx);
     env.select("notes.txt");
-    let rows = [&FILE[..], &["Quick Look"]].concat();
+    let rows = [&FILE[..], &["Find", "Quick Look"]].concat();
     assert_eq!(env.more_rows(), rows);
     env.right_click("preview-name");
     assert_eq!(env.rows(), rows);
@@ -101,7 +101,7 @@ fn quick_look_has_the_same_menu_with_its_own_size_and_closing(cx: &mut TestAppCo
     let mut env = setup(cx);
     env.select("notes.txt");
     env.look();
-    let rows = |size: &'static str| [&FILE[..], &[size, "Close"]].concat();
+    let rows = |size: &'static str| [&FILE[..], &["Find", size, "Close"]].concat();
     // The box has the keyboard.
     env.press("menu");
     assert_eq!(env.looked_rows(), rows("Maximize preview"));
@@ -215,6 +215,22 @@ fn selected_text_is_copied_from_the_menu_over_it(cx: &mut TestAppContext) {
             "{name}"
         );
     }
+}
+
+#[gpui_kit::test]
+fn the_text_of_a_table_is_copied_as_any_other(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_files("rows", &[("table.csv", b"a,b\n1,2\n")]);
+    env.select("table.csv");
+    assert_eq!(env.more_rows()[0], "Open", "the rows have no text to select");
+    env.click("table-raw");
+    env.settle();
+    env.right_click("text-preview");
+    env.choose("Select all");
+    env.right_click("text-preview");
+    env.choose("Copy");
+    assert_eq!(testing::clipboard_text(&mut env.visual).as_deref(), Some("text"));
 }
 
 #[gpui_kit::test]

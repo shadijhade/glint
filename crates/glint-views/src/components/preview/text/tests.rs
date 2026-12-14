@@ -2,7 +2,7 @@ use super::*;
 use crate::components::preview::sources::{Unread, fake};
 use crate::testing::{self, Host, entry_of, has, read_of};
 use glint_model::entries::attr;
-use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::fmt::Write as _;
 use std::sync::Mutex;
@@ -611,4 +611,112 @@ fn every_icon_the_previewer_draws_is_embedded() {
         let path = name.path();
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
     }
+}
+
+/// Has the previewer do what the find bar asks, and gives what there is to say of it.
+fn find(visual: &mut VisualTestContext, view: &Entity<TextPreview>, command: FindCommand) -> String {
+    view.update_in(visual, |v, window, cx| v.find_with(command, window, cx));
+    visual.run_until_parked();
+    let status = view.read_with(visual, Previewer::find_status);
+    status.map(|status| status.text.to_string()).unwrap_or_default()
+}
+
+/// Looking for `words`.
+fn look(words: &'static str) -> FindCommand {
+    FindCommand::Look(words.into())
+}
+
+/// The places marked: those of the matches, and that of the one gone to.
+fn marks(visual: &VisualTestContext, view: &Entity<TextPreview>) -> (Vec<Range<usize>>, Option<Range<usize>>) {
+    view.read_with(visual, |v, cx| (v.marks.get_ranges(cx), v.mark.get_ranges(cx).pop()))
+}
+
+/// What is selected in the editor.
+fn selection(visual: &VisualTestContext, view: &Entity<TextPreview>) -> Range<usize> {
+    view.read_with(visual, |v, cx| v.editor.read(cx).selected_range())
+}
+
+#[gpui_kit::test]
+fn matches_are_marked_and_the_one_gone_to_is_selected(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let (view, mut visual) = preview(cx, "C:\\t\\a.txt", read_of("one two\r\nONE three\r\nstone\r\n"));
+    let places = vec![0..3, 8..11, 20..23];
+    assert_eq!(find(&mut visual, &view, look("one")), "1 of 3");
+    assert_eq!(marks(&visual, &view), (places.clone(), Some(0..3)));
+    assert_eq!(selection(&visual, &view), 0..3);
+    assert_eq!(find(&mut visual, &view, FindCommand::Next), "2 of 3");
+    assert_eq!(marks(&visual, &view), (places, Some(8..11)));
+    assert_eq!(selection(&visual, &view), 8..11);
+    // Typing on goes on from there.
+    assert_eq!(find(&mut visual, &view, look("one t")), "2 of 2");
+    assert_eq!(selection(&visual, &view), 8..13);
+    assert_eq!(find(&mut visual, &view, look("one x")), "No matches");
+    assert_eq!(marks(&visual, &view), (vec![], None));
+    // The end of the search leaves the last match selected.
+    assert_eq!(find(&mut visual, &view, look("one t")), "2 of 2");
+    assert_eq!(find(&mut visual, &view, look("")), "");
+    assert_eq!(marks(&visual, &view), (vec![], None));
+    assert_eq!(selection(&visual, &view), 8..13);
+    assert_eq!(find(&mut visual, &view, FindCommand::Next), "", "nothing is looked for");
+}
+
+#[gpui_kit::test]
+fn a_search_begins_at_the_line_in_view_and_shows_a_match_further_down(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut text = lines(600, "\n");
+    text.push_str("needle\n");
+    let (view, mut visual) = preview(cx, "C:\\t\\long.txt", read_of(&text));
+    let in_view = |visual: &mut VisualTestContext| {
+        for _ in 0..3 {
+            visual.update(TestWindowExt::render_frame);
+            visual.run_until_parked();
+        }
+        let rows = view.read_with(visual, |v, cx| v.editor.read(cx).visible_row_range());
+        rows.expect("the text is laid out")
+    };
+    assert!(in_view(&mut visual).contains(&0));
+    assert_eq!(find(&mut visual, &view, look("needle")), "1 of 1");
+    let rows = in_view(&mut visual);
+    assert!(rows.contains(&600), "{rows:?}");
+    // With nothing selected, the first match looked for from here is in view.
+    view.update(&mut visual, |v, cx| {
+        v.editor.update(cx, |editor, cx| editor.set_selected_range(0..0, cx));
+    });
+    visual.run_until_parked();
+    let first = in_view(&mut visual).start;
+    find(&mut visual, &view, look("line"));
+    let place = selection(&visual, &view);
+    let line = view.read_with(&visual, |v, _| v.start.lines.cut(..place.start).matches('\n').count());
+    assert!(line >= first, "{line} is at or after {first}");
+}
+
+#[gpui_kit::test]
+fn a_text_read_again_is_searched_for_the_same_words(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let (view, mut visual) = preview(cx, "C:\\old\\a.txt", old_arabic_read());
+    assert_eq!(find(&mut visual, &view, look("letters")), "No matches");
+    visual.update(|window, cx| {
+        fake::texts(cx, || Ok(read_of("other letters")));
+        view.update(cx, |v, cx| v.read_as(Some("ISO-8859-6".into()), window, cx));
+    });
+    visual.run_until_parked();
+    let status = view
+        .read_with(&visual, Previewer::find_status)
+        .expect("a search goes on");
+    assert_eq!(status.text, "1 of 1");
+    assert_eq!(marks(&visual, &view).1, Some(6..13));
+}
+
+#[gpui_kit::test]
+fn a_search_of_the_start_of_a_file_says_that_it_is_no_more(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut cut = read_of("the start of it");
+    cut.truncated = true;
+    let (view, mut visual) = preview(cx, "C:\\t\\big.log", cut);
+    assert_eq!(find(&mut visual, &view, look("end")), "No matches in the part shown");
+    assert_eq!(find(&mut visual, &view, look("start")), "1 of 1");
 }

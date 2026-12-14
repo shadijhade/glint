@@ -6,6 +6,7 @@
 //!
 //! Picking another sheet reads it while the one before stays on screen, and starts the filter and the sort over.
 
+use super::find::Searched;
 use super::on_core::{self, TaskError};
 use super::previewer::Previewer;
 use super::states::{Waiting, big_icon, empty};
@@ -323,6 +324,10 @@ impl Previewer for SheetPreview {
         };
         page_rows(grid, page, cx)
     }
+
+    fn searched(&self, _: &App) -> Option<Searched> {
+        matches!(self.load, Load::Ready { .. }).then(|| Searched::ByBox(self.filter.clone()))
+    }
 }
 
 impl Render for SheetPreview {
@@ -516,12 +521,19 @@ mod tests {
         let (view, mut visual) = open(cx, "C:\\data\\book.xlsx", source);
         // The read is under way: the UI thread didn't wait for it.
         assert!(view.read_with(&visual, |v, _| v.sheet_index().is_none()));
+        assert!(
+            view.read_with(&visual, |v, cx| v.searched(cx).is_none()),
+            "there are no rows to filter yet"
+        );
         // Closing the gate's channel lets the read go on.
         go.close();
         ready(&view, &mut visual, 0);
         assert_eq!(asked.lock().map(|a| a.clone()).unwrap_or_default(), vec![None]);
         assert!(has(&mut visual, "XLSX"));
         assert!(has(&mut visual, "3 columns · 3 rows"));
+        let filter = view.read_with(&visual, |v, _| v.filter.clone());
+        let searched = view.read_with(&visual, Previewer::searched);
+        assert!(matches!(searched, Some(Searched::ByBox(input)) if input == filter));
         let lists = visual.update(|window, _| window.find_all_by_role(Role::TabList).len());
         assert_eq!(lists, 1);
         let tabs = |visual: &mut VisualTestContext| {

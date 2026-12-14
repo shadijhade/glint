@@ -4,6 +4,7 @@
 //! goes to Windows' previewer for it, or its bytes are shown; one that can't be read says why, and an empty one that
 //! it is empty.
 
+use super::find::{FindCommand, FindStatus, Searched};
 use super::frame::Place;
 use super::hex::HexPreview;
 use super::markdown::{Document, MarkdownPreview};
@@ -71,6 +72,8 @@ pub struct TextProbe {
     entry: FileEntry,
     waiting: Entity<Waiting>,
     state: Probed,
+    /// The words looked for before there is a previewer to look for them in.
+    words: SharedString,
     /// The previewer it became tells this view when its own reading is in.
     inner: Keep<Subscription>,
     _task: Task<()>,
@@ -90,6 +93,7 @@ impl TextProbe {
             entry: entry.clone(),
             waiting: cx.new(|cx| Waiting::new(entry, None, cx)),
             state: Probed::Reading,
+            words: SharedString::default(),
             inner: Keep::default(),
             _task: task,
         }
@@ -138,8 +142,13 @@ impl TextProbe {
                 Probed::Text(cx.new(|cx| MarkdownPreview::new(entry, &document, cx)).into())
             }
         };
-        let inner = self.previewer().cloned().map(|previewer| previewer.notifies(cx));
-        self.inner.hold(inner);
+        if let Some(previewer) = self.previewer().cloned() {
+            self.inner.hold(previewer.notifies(cx));
+            if !self.words.is_empty() {
+                let words = std::mem::take(&mut self.words);
+                previewer.find_with(FindCommand::Look(words), window, cx);
+            }
+        }
         cx.notify();
     }
 }
@@ -168,6 +177,25 @@ impl Previewer for TextProbe {
         if let Some(previewer) = self.previewer() {
             previewer.select_all(window, cx);
         }
+    }
+
+    fn searched(&self, cx: &App) -> Option<Searched> {
+        match self.previewer() {
+            Some(previewer) => previewer.searched(cx),
+            None => matches!(self.state, Probed::Reading).then_some(Searched::ByBar),
+        }
+    }
+
+    fn find_with(&mut self, command: FindCommand, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(previewer) = self.previewer() {
+            previewer.find_with(command, window, cx);
+        } else if let FindCommand::Look(words) = command {
+            self.words = words;
+        }
+    }
+
+    fn find_status(&self, cx: &App) -> Option<FindStatus> {
+        self.previewer()?.find_status(cx)
     }
 }
 

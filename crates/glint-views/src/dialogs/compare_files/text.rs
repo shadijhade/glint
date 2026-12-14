@@ -5,6 +5,7 @@ use crate::components::settings::tools::Tools;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_core::filediff::TextEngine;
+use glint_model::find::Words;
 use gpui_kit::base::actions::Cancel;
 use gpui_kit::{Bounds, ScrollStrategy, UniformListScrollHandle};
 use std::cell::Cell;
@@ -42,8 +43,9 @@ pub(super) enum PaneEvent {
 pub(super) struct Find {
     open: bool,
     input: Entity<InputState>,
-    query: String,
-    /// Rows where either side has the query.
+    /// What is typed in it, if that can be looked for.
+    words: Option<Words>,
+    /// Rows where either side has the words.
     matches: Arc<Vec<usize>>,
     /// Which match was jumped to last (none until Enter).
     current: Option<usize>,
@@ -58,7 +60,7 @@ struct Frame {
     t: theme::Tokens,
     mono: SharedString,
     at: Option<usize>,
-    query: SharedString,
+    words: Option<Words>,
 }
 
 /// The side-by-side text of two files with its toolbar, find box and minimap (`TextView`).
@@ -116,7 +118,7 @@ impl TextPane {
             find: Find {
                 open: false,
                 input,
-                query: String::new(),
+                words: None,
                 matches: Arc::new(Vec::new()),
                 current: None,
                 generation: 0,
@@ -255,10 +257,10 @@ impl TextPane {
         cx.notify();
     }
 
-    /// Closes the find box and clears its query.
+    /// Closes the find box and clears it.
     pub(super) fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.find.open = false;
-        self.find.query.clear();
+        self.find.words = None;
         self.find.matches = Arc::new(Vec::new());
         self.find.current = None;
         self.find.generation += 1;
@@ -276,7 +278,7 @@ impl TextPane {
     ) {
         match event {
             InputEvent::Change => {
-                self.find.query = input.read(cx).value().to_string();
+                self.find.words = Words::new(&input.read(cx).value());
                 self.find.current = None;
                 self.refresh_matches(cx);
             }
@@ -285,12 +287,11 @@ impl TextPane {
         }
     }
 
-    /// Looks for the query in the background.
+    /// Looks for the words in the background.
     fn refresh_matches(&mut self, cx: &mut Context<Self>) {
         self.find.generation += 1;
         let generation = self.find.generation;
-        let query = self.find.query.clone();
-        let Some(analysis) = self.model.read(cx).analysis().filter(|_| !query.is_empty()) else {
+        let Some((analysis, words)) = self.model.read(cx).analysis().zip(self.find.words.clone()) else {
             self.find.matches = Arc::new(Vec::new());
             self.find.current = None;
             cx.notify();
@@ -299,7 +300,7 @@ impl TextPane {
         cx.spawn(async move |this, cx| {
             let rows = cx
                 .background_executor()
-                .spawn(async move { matching_rows(&analysis.compare, &query) })
+                .spawn(async move { matching_rows(&analysis.compare, &words) })
                 .await;
             this.update(cx, |this, cx| {
                 if this.find.generation == generation {

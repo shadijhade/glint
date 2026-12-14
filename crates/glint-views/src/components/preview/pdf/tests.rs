@@ -1,6 +1,7 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::worker::{Bitmap, PageError, pages_of};
 use super::*;
+use crate::components::preview::find::FindCommand;
 use crate::components::preview::tests::setup as preview_setup;
 use crate::explorer::fake::file;
 use crate::testing::{self, has};
@@ -800,11 +801,11 @@ fn different_sized_pages_are_laid_out_as_their_sizes_arrive(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
-fn copy_text_and_find_use_the_pages_text_and_say_when_there_is_none(cx: &mut TestAppContext) {
+fn copy_text_uses_the_pages_text_and_says_when_there_is_none(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let pages = ["Quarterly report alpha", "", "beta ALPHA gamma", "تقرير ربع سنوي"];
-    let (view, mut visual) = open_named(cx, "report.pdf", 1000, Fake::letter(4), texts(&pages));
+    let pages = ["Quarterly report alpha", ""];
+    let (view, mut visual) = open_named(cx, "report.pdf", 1000, Fake::letter(2), texts(&pages));
     ready(&view, &mut visual);
     // Copy text copies the page in the middle of the box.
     click(&mut visual, "pdf-copy-text");
@@ -822,41 +823,6 @@ fn copy_text_and_find_use_the_pages_text_and_say_when_there_is_none(cx: &mut Tes
         assert!(testing::take_down_not_copied(&mut visual));
         assert_eq!(testing::clipboard_text(&mut visual).as_deref(), Some("before"));
     }
-    // Find: which pages have the words, case ignored; Next goes round.
-    click(&mut visual, "pdf-find-toggle");
-    assert!(has(&mut visual, "Find in this PDF"));
-    // Typed, as a person would: the box has the focus, its text is replaced.
-    let search = |visual: &mut VisualTestContext, text: &'static str| {
-        visual.update(|window, cx| {
-            let input = view.read(cx).find.clone();
-            input.update(cx, |input, cx| input.focus(window, cx));
-        });
-        press(visual, "ctrl-a");
-        visual.update(|window, cx| window.input(text, cx));
-        frames(visual);
-    };
-    until(&mut visual, "the text is read", |cx| {
-        view.read_with(cx, |v, _| matches!(v.texts, Texts::Ready(_)))
-    });
-    search(&mut visual, "alpha");
-    assert_eq!(view.read_with(&visual, |v, _| v.found_on()), [1, 3]);
-    assert!(has(&mut visual, "On 2 pages"));
-    click(&mut visual, "pdf-find-next");
-    assert_eq!(view.read_with(&visual, |v, _| v.current_page()), Some(3));
-    click(&mut visual, "pdf-find-next");
-    assert_eq!(
-        view.read_with(&visual, |v, _| v.current_page()),
-        Some(1),
-        "round to the first"
-    );
-    click(&mut visual, "pdf-find-next");
-    click(&mut visual, "pdf-find-previous");
-    assert_eq!(view.read_with(&visual, |v, _| v.current_page()), Some(1));
-    search(&mut visual, "zzz");
-    assert!(has(&mut visual, "Not found"));
-    // Arabic words are found as Arabic.
-    search(&mut visual, "ربع");
-    assert_eq!(view.read_with(&visual, |v, _| v.found_on()), [4]);
     // A page without text can't be copied.
     view.update(&mut visual, |v, cx| {
         v.go_to_page(2, cx);
@@ -870,6 +836,53 @@ fn copy_text_and_find_use_the_pages_text_and_say_when_there_is_none(cx: &mut Tes
         Some("before"),
         "a scanned page copies nothing"
     );
+}
+
+/// Has the view do what the find bar asks, and waits until it is done.
+fn find(view: &Entity<PdfView>, visual: &mut VisualTestContext, command: FindCommand) -> String {
+    view.update_in(visual, |v, window, cx| v.find_with(command, window, cx));
+    until(visual, "the search is over", |cx| {
+        view.read_with(cx, |v, cx| !v.find_status(cx).is_some_and(|status| status.searching))
+    });
+    frames(visual);
+    view.read_with(visual, |v, cx| {
+        v.find_status(cx)
+            .map(|status| status.text.to_string())
+            .unwrap_or_default()
+    })
+}
+
+/// Looking for `words`.
+fn look(words: &'static str) -> FindCommand {
+    FindCommand::Look(words.into())
+}
+
+#[gpui_kit::test]
+fn the_pages_that_have_the_words_are_counted_and_gone_to_round_the_ends(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let pages = ["Quarterly\nreport alpha", "", "beta ALPHA gamma", "تقرير ربع سنوي"];
+    let (view, mut visual) = open_named(cx, "report.pdf", 1000, Fake::letter(4), texts(&pages));
+    ready(&view, &mut visual);
+    let page = |visual: &VisualTestContext| view.read_with(visual, |v, _| v.current_page());
+    assert_eq!(find(&view, &mut visual, look("alpha")), "On 2 pages");
+    assert_eq!(page(&visual), Some(1), "typing leaves the page where it is");
+    find(&view, &mut visual, FindCommand::Next);
+    assert_eq!(page(&visual), Some(3));
+    find(&view, &mut visual, FindCommand::Next);
+    assert_eq!(page(&visual), Some(1), "round to the first");
+    find(&view, &mut visual, FindCommand::Previous);
+    assert_eq!(page(&visual), Some(3), "and back round to the last");
+    // Words that a line's end is between are found too, and Arabic ones as Arabic.
+    assert_eq!(find(&view, &mut visual, look("quarterly report")), "On 1 page");
+    assert_eq!(find(&view, &mut visual, look("ربع")), "On 1 page");
+    assert_eq!(find(&view, &mut visual, look("zzz")), "No matches");
+    assert_eq!(
+        find(&view, &mut visual, look(" ")),
+        "",
+        "blanks alone aren't looked for"
+    );
+    assert_eq!(page(&visual), Some(3));
 }
 
 /// The text on the clipboard.
@@ -907,22 +920,22 @@ fn copy_and_find_asked_for_while_the_text_is_read_are_both_done(cx: &mut TestApp
         let (view, mut visual) = open_named(cx, "report.pdf", 1000, Fake::letter(3), texts(&pages));
         ready(&view, &mut visual);
         visual.write_to_clipboard(ClipboardItem::new_string("before".into()));
-        // The find box is opened and typed in, and Copy pressed, before the text is read.
-        visual.update(|window, cx| {
-            view.update(cx, |v, cx| {
-                if copy_first {
-                    v.copy_text(window, cx);
-                }
-                v.toggle_find(window, cx);
-                let find = v.find.clone();
-                find.update(cx, |input, cx| input.set_value("alpha", window, cx));
-                if !copy_first {
-                    v.copy_text(window, cx);
-                }
-            });
+        // Words are typed in the find bar and Enter pressed, and Copy, before the text is read.
+        view.update_in(&mut visual, |v, window, cx| {
+            if copy_first {
+                v.copy_text(window, cx);
+            }
+            v.find_with(look("alpha"), window, cx);
+            v.find_with(FindCommand::Next, window, cx);
+            let status = v.find_status(cx).expect("words are looked for");
+            assert_eq!(status.text, "Reading the text…");
+            assert!(status.searching && !status.any);
+            if !copy_first {
+                v.copy_text(window, cx);
+            }
         });
-        until(&mut visual, "the text is read", |cx| {
-            view.read_with(cx, |v, _| matches!(v.texts, Texts::Ready(_)))
+        until(&mut visual, "the search is over", |cx| {
+            view.read_with(cx, |v, cx| v.find_status(cx).is_some_and(|status| status.any))
         });
         frames(&mut visual);
         assert_eq!(
@@ -931,9 +944,9 @@ fn copy_and_find_asked_for_while_the_text_is_read_are_both_done(cx: &mut TestApp
             "copy first: {copy_first}"
         );
         assert_eq!(
-            view.read_with(&visual, |v, _| v.found_on()),
-            [1, 3],
-            "copy first: {copy_first}"
+            view.read_with(&visual, |v, _| v.current_page()),
+            Some(3),
+            "Enter was for when the pages are known; copy first: {copy_first}"
         );
     }
 }
@@ -950,11 +963,23 @@ fn text_that_cannot_be_read_is_said(cx: &mut TestAppContext) {
         FakeText(Err("the reader died".into())),
     );
     ready(&view, &mut visual);
-    click(&mut visual, "pdf-find-toggle");
+    assert_eq!(find(&view, &mut visual, look("a")), "the reader died");
+    assert_eq!(testing::notices(&mut visual), 0, "the find bar says it");
+    // Each letter typed after it doesn't read the text again; Enter does.
+    let unread = |visual: &mut VisualTestContext, command| {
+        view.update_in(visual, |v, window, cx| {
+            v.find_with(command, window, cx);
+            matches!(v.texts, Texts::Reading)
+        })
+    };
+    assert!(!unread(&mut visual, look("ab")));
+    assert!(unread(&mut visual, FindCommand::Next));
     until(&mut visual, "the reading fails", |cx| {
         view.read_with(cx, |v, _| matches!(v.texts, Texts::Failed(_)))
     });
-    assert!(has(&mut visual, "the reader died"));
+    // A copy that can't be made is said in a notice.
+    click(&mut visual, "pdf-copy-text");
+    until(&mut visual, "a notice", |cx| testing::notices(cx) > 0);
 }
 
 #[gpui_kit::test]
@@ -1006,7 +1031,6 @@ fn no_accessible_name_appears_twice(cx: &mut TestAppContext) {
     testing::set_rtl(false);
     let (view, mut visual) = open(cx, Fake::letter(2));
     ready(&view, &mut visual);
-    click(&mut visual, "pdf-find-toggle");
     let names = visual.update(|window, _| {
         let mut names: Vec<String> = [Role::Button, Role::Image, Role::Status, Role::Group, Role::List]
             .into_iter()
@@ -1021,41 +1045,11 @@ fn no_accessible_name_appears_twice(cx: &mut TestAppContext) {
     assert_eq!(names, deduped, "a name twice");
 }
 
-#[gpui_kit::test]
-fn escape_in_the_find_box_takes_the_row_away_and_gives_the_pages_the_keyboard(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    testing::set_rtl(false);
-    let (view, mut visual) = open_named(
-        cx,
-        "report.pdf",
-        1000,
-        Fake::letter(3),
-        texts(&["one two", "three", "four"]),
-    );
-    ready(&view, &mut visual);
-    visual.update(|window, cx| view.update(cx, |view, cx| view.toggle_find(window, cx)));
-    frames(&mut visual);
-    visual.update(|window, cx| window.input("two", cx));
-    frames(&mut visual);
-    assert_eq!(view.read_with(&visual, |view, _| view.found_on()), [1]);
-    press(&mut visual, "escape");
-    assert!(!has(&mut visual, "Find in this PDF"), "the row is gone");
-    let focus = view.read_with(&visual, |view, _| view.focus.clone());
-    assert!(
-        visual.update(|window, _| focus.is_focused(window)),
-        "the pages have the keyboard"
-    );
-    press(&mut visual, "pagedown");
-    assert!(
-        view.read_with(&visual, |view, _| view.scrolled()) > 0.,
-        "and their keys work"
-    );
-}
-
-/// The find box in Quick Look: what is typed goes to it, spaces and arrows too, and one Escape is the box's.
+/// The find bar in Quick Look, opened with the PDF's button: what is typed goes to it, spaces and arrows too, and one
+/// Escape is the bar's.
 #[gpui_kit::test]
 #[ignore = "needs Windows' PDF renderer (Windows.Data.Pdf)"]
-fn in_quick_look_the_find_box_is_typed_in_and_the_file_stays(cx: &mut TestAppContext) {
+fn in_quick_look_the_find_bar_is_typed_in_and_the_file_stays(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
     let mut env = preview_setup(cx);
@@ -1063,22 +1057,19 @@ fn in_quick_look_the_find_box_is_typed_in_and_the_file_stays(cx: &mut TestAppCon
     env.open_files("pages", &[("a.pdf", &pdf), ("b.pdf", &pdf)]);
     env.select("a.pdf");
     env.look();
-    let view = env.looked_as::<PdfView>();
-    env.visual
-        .update(|window, cx| view.update(cx, |view, cx| view.toggle_find(window, cx)));
+    env.click("pdf-find");
     env.settle();
     env.type_in("a b");
     env.press("left");
-    let find = view.read_with(&env.visual, |view, _| view.find.clone());
-    assert_eq!(find.read_with(&env.visual, |find, _| find.value().to_string()), "a b");
+    assert_eq!(env.words(), "a b");
     assert_eq!(env.looked_at().as_deref(), Some("a.pdf"));
     env.press("escape");
     assert_eq!(
         env.looked_at().as_deref(),
         Some("a.pdf"),
-        "the first Escape is the find box's"
+        "the first Escape is the find bar's"
     );
-    assert!(!view.read_with(&env.visual, |view, _| view.finding));
+    assert!(!env.has_id("quick-look-find"));
     env.press("escape");
     assert_eq!(env.looked_at(), None);
 }
@@ -1276,9 +1267,9 @@ fn where_the_text_is_counts_the_pages_in_the_languages_own_forms() {
     use glint_model::format::plural;
     use glint_model::i18n::{Language, speaking};
     let _guard = testing::lock();
-    assert_eq!(draw::on_pages(1), "On 1 page");
-    assert_eq!(draw::on_pages(1204), "On 1,204 pages");
+    assert_eq!(search::on_pages(1), "On 1 page");
+    assert_eq!(search::on_pages(1204), "On 1,204 pages");
     // The count is part of the sentence: a language words it with the rest, not on its own.
-    let (said, page) = speaking(Language::Pseudo, || (draw::on_pages(2), plural(2, "page")));
+    let (said, page) = speaking(Language::Pseudo, || (search::on_pages(2), plural(2, "page")));
     assert!(!said.contains(&page), "{said}");
 }

@@ -1,9 +1,9 @@
-//! What the previewers that zoom have in common: what their zoom is asked for, and the parts of the row of tools under
-//! them.
+//! What the previewers' tools have in common: the buttons in a row under a picture or a page, what their zoom is asked
+//! for, and the buttons over the corner of a text.
 
 use crate::kit::prelude::*;
-use crate::{t, theme};
-use gpui_kit::Keystroke;
+use crate::{i18n, t, theme};
+use gpui_kit::{ElementId, Keystroke};
 
 /// What a key or a button asks of the zoom.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,13 +37,40 @@ impl ZoomCommand {
 }
 
 /// One of the row's icon buttons: what it is called, and what its tooltip says.
-pub(super) fn tool_button(id: &'static str, glyph: IconName, name: SharedString, hint: SharedString) -> Button {
+pub(super) fn tool_button(id: impl Into<ElementId>, glyph: IconName, name: SharedString, hint: SharedString) -> Button {
     Button::new(id)
         .ghost()
         .small()
         .icon(glyph)
         .accessibility_label(name)
         .tooltip(hint)
+}
+
+/// The buttons over a text, to be placed [`in_corner`].
+pub(super) fn corner_tools(id: &'static str, cx: &App) -> impl IntoElement + ParentElement + use<> {
+    let t = theme::tokens(cx);
+    row_start()
+        .id(id)
+        .role(Role::Toolbar)
+        .aria_label(t!("Text tools"))
+        .test_support()
+        .occlude()
+        .gap(space(0.5))
+        .p(space(0.5))
+        .rounded(theme::size::RADIUS)
+        .border_1()
+        .border_color(t.border)
+        .bg(t.card)
+}
+
+/// Places `tools` over the corner of their parent that its first line ends in.
+pub(super) fn in_corner(tools: impl IntoElement) -> Div {
+    let corner = div().absolute().top(space(2.)).child(tools);
+    if i18n::is_rtl() {
+        corner.left(space(3.))
+    } else {
+        corner.right(space(3.))
+    }
 }
 
 /// The zoom in percent, for something drawn `times` its own size.

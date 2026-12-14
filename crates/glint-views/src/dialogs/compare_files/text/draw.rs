@@ -1,9 +1,9 @@
 //! The list's lines: a changed or equal line, the gutter, and one side's half of a line.
 
-use super::helpers::{clipped, find_tone, side_tone};
+use super::helpers::{clipped, side_tone};
 use super::{Frame, TextPane};
 use crate::dialogs::compare_files::LINE;
-use crate::dialogs::compare_files::analysis::{Item, Mark, Shaped, find_spans_in_line, marks};
+use crate::dialogs::compare_files::analysis::{Item, Mark, Shaped, marks};
 use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{t, theme};
@@ -111,13 +111,12 @@ impl TextPane {
         let changes = frame.analysis.changes(side, line);
         let tone = side_tone(side);
         let shaped = Shaped::new(text);
-        let finds = if frame.query.is_empty() {
-            Vec::new()
-        } else {
-            find_spans_in_line(text, &frame.query)
-        };
+        let finds: Vec<Range<usize>> = frame
+            .words
+            .as_ref()
+            .map_or_else(Vec::new, |words| words.places(text).collect());
         let runs = marks(&shaped, changes.map_or(&[][..], Vec::as_slice), &finds);
-        let (change_color, find_color) = (tone.opacity(0.35), find_tone(t));
+        let (change_color, find_color) = (tone.opacity(0.35), theme::match_tone(t));
         let highlights: Vec<(Range<usize>, HighlightStyle)> = runs
             .into_iter()
             .map(|(range, mark)| {

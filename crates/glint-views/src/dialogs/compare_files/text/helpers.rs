@@ -1,4 +1,4 @@
-//! Small pieces the panes draw with: the sides' colors, the find color and the toolbar pill.
+//! Small pieces the panes draw with: the sides' colors and the toolbar pill.
 
 use super::{Div, Hsla, Styled, row, space, theme};
 
@@ -9,13 +9,6 @@ pub(in super::super) fn side_tone(side: usize) -> Hsla {
     } else {
         theme::Tailwind::Emerald500.hsla()
     }
-}
-
-/// What a hit of the find box is drawn on: amber, at 55% (40% in the dark).
-pub(super) fn find_tone(t: &theme::Tokens) -> Hsla {
-    theme::Tailwind::Amber400
-        .hsla()
-        .opacity(if t.dark { 0.40 } else { 0.55 })
 }
 
 /// A short text for a screen reader: at most `max` characters of `text`.

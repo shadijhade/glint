@@ -6,6 +6,7 @@
 //! pane's.
 
 use super::cover::is_covered;
+use super::find::{FindCommand, FindStatus, Searched};
 use super::frame::Place;
 use super::previewer::{AnyPreviewer, Previewer};
 use super::sources::{Native, UnblockFn, sources};
@@ -111,7 +112,7 @@ pub struct ShellHost {
     /// The box, as drawn last.
     bounds: Cell<Option<Bounds<Pixels>>>,
     events: Keep<Task<()>>,
-    _unblocked: Subscription,
+    _subscriptions: [Subscription; 2],
 }
 
 impl ShellHost {
@@ -126,6 +127,7 @@ impl ShellHost {
         let unblocked = cx.subscribe(&unblocks, |this, _, event: &Unblocked, cx| {
             this.unblocked(&event.paths, cx);
         });
+        let followed = fallback.notifies(cx);
         ShellHost {
             path: entry.path.clone(),
             place,
@@ -139,8 +141,13 @@ impl ShellHost {
             taken: 0,
             bounds: Cell::new(None),
             events: Keep::default(),
-            _unblocked: unblocked,
+            _subscriptions: [unblocked, followed],
         }
+    }
+
+    /// What is under Windows' previewer, where it can be seen.
+    fn seen(&self) -> Option<&AnyPreviewer> {
+        (!matches!(self.state, State::Ready(_))).then_some(&self.fallback)
     }
 
     /// How the host stands.
@@ -320,16 +327,29 @@ impl Drop for ShellHost {
 
 impl Previewer for ShellHost {
     fn is_ready(&self, cx: &App) -> bool {
-        matches!(self.state, State::Ready(_)) || self.fallback.is_ready(cx)
+        self.seen().is_none_or(|under| under.is_ready(cx))
     }
 
     fn is_native(&self, _: &App) -> bool {
         true
     }
 
-    /// What is under Windows' previewer scrolls only where it can be seen.
     fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
-        !matches!(self.state, State::Ready(_)) && self.fallback.page(page, cx)
+        self.seen().is_some_and(|under| under.page(page, cx))
+    }
+
+    fn searched(&self, cx: &App) -> Option<Searched> {
+        self.seen()?.searched(cx)
+    }
+
+    fn find_with(&mut self, command: FindCommand, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(under) = self.seen() {
+            under.find_with(command, window, cx);
+        }
+    }
+
+    fn find_status(&self, cx: &App) -> Option<FindStatus> {
+        self.seen()?.find_status(cx)
     }
 }
 

@@ -3,11 +3,13 @@
 //! The view is given the start of the file, read already ([`Start`]), and shows the first 2,000 lines of it, with a note
 //! that says so. It reads the file again itself only to show it in another encoding.
 
+use super::find::{FindCommand, FindStatus, Searched, TextSearch};
 use super::more;
 use super::on_core::{self, TaskError};
 use super::previewer::{Copyable, Previewer};
 use super::sources::read_text;
 use super::states::only_the_start;
+use super::toolbar::{corner_tools, in_corner};
 use crate::clipboard::CopyButton;
 use crate::components::menus::kinds::on_disk;
 use crate::components::menus::{Entry, Node, OpenMenu, Opens};
@@ -15,9 +17,9 @@ use crate::dialogs::action_run::{self, CoreError, Fut};
 use crate::explorer::UndoWhat;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::kit::{Editor, EditorState};
+use crate::kit::{Editor, EditorState, RangeDecoration, RangeDecorationCollection, RangeDecorationStyle, RopeExt as _};
 use crate::theme::Tailwind;
-use crate::{core_bridge, i18n, state, t, theme};
+use crate::{core_bridge, state, t, theme};
 use glint_core::actions::{Output, Report};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::cut::Cut;
@@ -25,6 +27,7 @@ use glint_model::entries::FileEntry;
 use glint_model::format::plural;
 use glint_model::paths::into_text;
 use gpui_kit::Task;
+use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -269,15 +272,6 @@ fn failure_title(made: usize, failed: usize) -> SharedString {
     }
 }
 
-/// `px` from the reading direction's end edge, for something placed over a corner of its parent.
-pub(super) fn at_end(element: Div, offset: Rems) -> Div {
-    if i18n::is_rtl() {
-        element.left(offset)
-    } else {
-        element.right(offset)
-    }
-}
-
 /// The start of a text file, ready to show.
 pub struct Start {
     /// All that was read, for Copy.
@@ -330,6 +324,10 @@ pub struct TextPreview {
     start: Start,
     editor: Entity<EditorState>,
     wrap: bool,
+    search: Option<TextSearch>,
+    /// What the matches are marked with in the editor, and over that the one gone to.
+    marks: RangeDecorationCollection,
+    mark: RangeDecorationCollection,
     /// The encoding menu while it is open.
     menu: Option<OpenMenu>,
     /// The file being read again, in another encoding.
@@ -359,12 +357,18 @@ impl TextPreview {
             }
             editor.default_value(start.lines.clone())
         });
-        editor.update(cx, |editor, cx| editor.set_readonly(true, cx));
+        let [marks, mark] = editor.update(cx, |editor, cx| {
+            editor.set_readonly(true, cx);
+            [(); 2].map(|()| editor.create_range_decorations_collection(Vec::new(), cx))
+        });
         let mut this = Self {
             entry: entry.clone(),
             start,
             editor,
             wrap: false,
+            search: None,
+            marks,
+            mark,
             menu: None,
             read: Keep::default(),
             convert: Keep::default(),
@@ -411,6 +415,13 @@ impl TextPreview {
     #[must_use]
     pub fn encoding_read(&self) -> Option<(&str, bool)> {
         self.start.encoding.as_deref().map(|label| (label, self.start.guessed))
+    }
+
+    /// The editor the text is shown in.
+    #[cfg(test)]
+    #[must_use]
+    pub fn editor(&self) -> &Entity<EditorState> {
+        &self.editor
     }
 
     /// The lines on screen.
@@ -467,6 +478,41 @@ impl TextPreview {
         self.editor
             .update(cx, |editor, cx| editor.set_value(start.lines.clone(), window, cx));
         self.start = start;
+        if let Some(search) = self.search.take() {
+            self.look_for(search.typed, cx);
+        }
+        cx.notify();
+    }
+
+    /// Looks for what is typed from the selection on, which is where the match gone to last is, or else from the first
+    /// line in view. An empty text ends the search, and leaves the match gone to selected.
+    fn look_for(&mut self, typed: SharedString, cx: &mut Context<Self>) {
+        let editor = self.editor.read(cx);
+        let selected = editor.selected_range();
+        let from = if selected.is_empty() {
+            let line = editor.visible_row_range().map_or(0, |lines| lines.start);
+            editor.text().line_start_offset(line)
+        } else {
+            selected.start
+        };
+        self.search = TextSearch::new(typed, &self.start.lines, from);
+        let tone = theme::match_tone(theme::tokens(cx));
+        let matches = self.search.iter().flat_map(|search| search.matches.places());
+        self.marks.set(matches.map(|place| marked(place, tone)).collect(), cx);
+        self.show_match(cx);
+    }
+
+    /// Marks the match gone to and selects it. The editor scrolls to what is selected, and shows that only while it has
+    /// the keyboard.
+    fn show_match(&mut self, cx: &mut Context<Self>) {
+        let current = self.search.as_ref().and_then(|search| search.matches.current());
+        let tone = theme::found_tone(theme::tokens(cx));
+        self.mark
+            .set(current.iter().map(|place| marked(place, tone)).collect(), cx);
+        if let Some(place) = current {
+            self.editor
+                .update(cx, |editor, cx| editor.set_selected_range(place, cx));
+        }
         cx.notify();
     }
 
@@ -522,8 +568,9 @@ impl TextPreview {
         cx.notify();
     }
 
-    /// The buttons over the text's corner: encoding, wrap, copy.
-    fn toolbar(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    /// The buttons over the text: encoding, wrap, copy.
+    fn tools(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let t = theme::tokens(cx);
         let encoding = self.start.encoding.as_ref().map(|label| {
             let name = encoding_name(label);
             let tip = if self.start.guessed {
@@ -575,18 +622,7 @@ impl TextPreview {
             t!("Couldn't copy the text"),
             move |cx| this.read(cx).start.text.to_string(),
         );
-        row_start()
-            .id("text-toolbar")
-            .role(Role::Toolbar)
-            .aria_label(t!("Text tools"))
-            .test_support()
-            .occlude()
-            .gap(space(0.5))
-            .p(space(0.5))
-            .rounded(theme::size::RADIUS)
-            .border_1()
-            .border_color(t.border)
-            .bg(t.card.opacity(0.9))
+        corner_tools("text-toolbar", cx)
             .children(encoding)
             .child(wrap_button)
             .child(copy_button)
@@ -616,12 +652,38 @@ impl Previewer for TextPreview {
     fn select_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.editor.update(cx, |editor, cx| editor.select_all(window, cx));
     }
+
+    fn searched(&self, _: &App) -> Option<Searched> {
+        Some(Searched::ByBar)
+    }
+
+    fn find_with(&mut self, command: FindCommand, _: &mut Window, cx: &mut Context<Self>) {
+        let forward = match command {
+            FindCommand::Look(typed) => return self.look_for(typed, cx),
+            FindCommand::Next => true,
+            FindCommand::Previous => false,
+        };
+        if let Some(search) = &mut self.search {
+            search.matches.step(forward);
+            self.show_match(cx);
+        }
+    }
+
+    fn find_status(&self, _: &App) -> Option<FindStatus> {
+        Some(self.search.as_ref()?.matches.status(self.start.more))
+    }
+}
+
+/// The ground `place` of the editor's text is drawn on.
+fn marked(place: &Range<usize>, tone: Hsla) -> RangeDecoration {
+    RangeDecoration::new(place.clone())
+        .with_style(RangeDecorationStyle::Fill)
+        .with_color(tone)
 }
 
 impl Render for TextPreview {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
-        let toolbar = at_end(div().absolute().top(space(2.)).child(self.toolbar(&t, cx)), space(3.));
+        let tools = in_corner(self.tools(cx));
         col()
             .id("text-preview")
             .test_support()
@@ -642,7 +704,7 @@ impl Render for TextPreview {
                             .text_size(rems(0.8125))
                             .size_full(),
                     )
-                    .child(toolbar),
+                    .child(tools),
             )
             .children(self.start.more.then(|| only_the_start(cx)))
             .children(self.menu.as_ref().map(OpenMenu::layer))

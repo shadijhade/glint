@@ -21,6 +21,8 @@ enum Action {
     Copy(Copyable),
     /// Selects all the text in it.
     SelectAll,
+    /// Looks for words in it.
+    Find,
     Open,
     /// Opens it with an app picked in Windows' app picker.
     OpenWith,
@@ -39,14 +41,25 @@ enum Action {
     Close,
 }
 
+/// What the previewer an item is shown in has for the menu.
+#[derive(Default)]
+struct Inside {
+    copyable: Option<Copyable>,
+    /// Words can be looked for in it.
+    searched: bool,
+}
+
 /// The menu's rows for `entry`, in sections.
-fn rows(entry: &FileEntry, place: Place, maximized: bool, copyable: Option<Copyable>) -> Vec<Node> {
+fn rows(entry: &FileEntry, place: Place, maximized: bool, inside: Inside) -> Vec<Node> {
     let sections = [
-        copy_rows(copyable),
+        copy_rows(inside.copyable),
         open_rows(entry),
         path_rows(entry, place),
         about_rows(entry, place),
-        box_rows(place, maximized),
+        find_row(place, inside.searched)
+            .into_iter()
+            .chain(box_rows(place, maximized))
+            .collect(),
     ];
     sections
         .into_iter()
@@ -147,6 +160,16 @@ fn about_rows(entry: &FileEntry, place: Place) -> Vec<Entry> {
     rows
 }
 
+/// Looking for words in it. The key searches the folder while the list beside it has the keyboard, so the pane's menu
+/// doesn't name it.
+fn find_row(place: Place, searched: bool) -> Option<Entry> {
+    let row = searched.then(|| Entry::pick(t!("Find"), IconName::Search, Action::Find))?;
+    Some(match place {
+        Place::Pane => row,
+        Place::QuickLook => row.hinted("Ctrl+F"),
+    })
+}
+
 /// The size it is shown at: the pane's larger one is Quick Look.
 fn box_rows(place: Place, maximized: bool) -> Vec<Entry> {
     if place == Place::Pane {
@@ -175,8 +198,11 @@ fn with_the_lists_key(row: Entry, command: Command, place: Place) -> Entry {
 impl EntryView {
     /// Opens the menu at `at`, from where it `opens`.
     pub(super) fn open_menu(&mut self, at: Point<Pixels>, opens: Opens, window: &mut Window, cx: &mut Context<Self>) {
-        let copyable = self.built.previewer.copyable(window, cx);
-        let rows = rows(&self.entry, self.place, self.maximized, copyable);
+        let inside = Inside {
+            copyable: self.built.previewer.copyable(window, cx),
+            searched: self.built.previewer.searched(cx).is_some(),
+        };
+        let rows = rows(&self.entry, self.place, self.maximized, inside);
         self.menu = more::open(
             rows,
             t!("More actions"),
@@ -204,6 +230,9 @@ impl EntryView {
         match action {
             Action::Copy(copyable) => copyable.copy(window, cx),
             Action::SelectAll => self.built.previewer.select_all(window, cx),
+            Action::Find => {
+                self.find(window, cx);
+            }
             Action::Open => self.open(cx),
             Action::OpenWith => self.open_with(cx),
             Action::Restore => self.restore(cx),
@@ -292,7 +321,7 @@ mod tests {
 
     /// What the menu offers for `entry`, a dash between its sections.
     fn offered(entry: &FileEntry, place: Place) -> Vec<String> {
-        let rows = visible_items(rows(entry, place, false, None));
+        let rows = visible_items(rows(entry, place, false, Inside::default()));
         rows.iter()
             .map(|row| match row {
                 Node::Item(entry) => entry.label.to_string(),
@@ -358,7 +387,11 @@ mod tests {
     #[test]
     fn the_keys_of_the_list_are_shown_only_beside_the_list() {
         let keys = |place| {
-            let rows = rows(&file(r"C:\x", "a.txt", 1, 1), place, false, None);
+            let inside = Inside {
+                searched: true,
+                ..Inside::default()
+            };
+            let rows = rows(&file(r"C:\x", "a.txt", 1, 1), place, false, inside);
             let hinted = rows.iter().filter_map(|row| match row {
                 Node::Item(entry) => Some((entry.label.to_string(), entry.hint.clone()?.to_string())),
                 _ => None,
@@ -375,6 +408,9 @@ mod tests {
                 key("Quick Look", "Space")
             ]
         );
-        assert_eq!(keys(Place::QuickLook), [key("Open", "Enter"), key("Close", "Space")]);
+        assert_eq!(
+            keys(Place::QuickLook),
+            [key("Open", "Enter"), key("Find", "Ctrl+F"), key("Close", "Space")]
+        );
     }
 }

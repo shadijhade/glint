@@ -9,6 +9,7 @@
 //! Compare works on the pair the explorer would compare (Ctrl+M: [`crate::components::command_bar::Facts`]'s
 //! `pair`): two files selected, or one against the other pane's. It is read when the selection moves.
 
+mod find;
 mod menu;
 
 use super::choose::{Body, View, choose, effective_view, views};
@@ -30,6 +31,7 @@ use crate::dialogs::password::{Unlocks, unlocks};
 use crate::explorer::{self, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::{actions, state, t, theme};
+use find::FindBar;
 use glint_model::entries::{FileEntry, is_recycled};
 use glint_model::format::format_count;
 use glint_model::paths::into_text;
@@ -182,6 +184,8 @@ pub struct EntryView {
     marks: Option<Entity<MarksBlock>>,
     /// The item's menu while it is open.
     menu: Option<OpenMenu>,
+    /// The bar words are looked for with, while it is open.
+    find: Option<FindBar>,
     _media: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
@@ -242,6 +246,7 @@ impl EntryView {
             scroll: ScrollHandle::new(),
             marks,
             menu: None,
+            find: None,
             _media: media,
             _subscriptions: subscriptions,
         }
@@ -382,6 +387,7 @@ impl EntryView {
         let key = Key::of(&self.entry, &self.chosen, &self.unlocks, cx);
         if self.built.key != key {
             self.built = Built::new(key, &self.entry, self.place, window, cx);
+            self.begin_find(window, cx);
             cx.notify();
         }
     }
@@ -619,6 +625,7 @@ impl Render for EntryView {
         let t = theme::tokens(cx).clone();
         let prefix = self.place.prefix();
         let header = self.header(prefix, &t, window, cx);
+        let find = self.find_bar(&t, cx);
 
         col()
             .id(format!("{prefix}-entry"))
@@ -627,6 +634,18 @@ impl Render for EntryView {
             .test_support()
             .key_context("Preview")
             .on_action(cx.listener(|this, _: &actions::ShowItemMenu, window, cx| this.open_menu_by_key(window, cx)))
+            .on_action(cx.listener(|this, _: &actions::FindInPreview, window, cx| {
+                if !this.find(window, cx) {
+                    cx.propagate();
+                }
+            }))
+            // Escape that nothing inside had a use for.
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                let escape = event.keystroke.key == "escape" && !event.keystroke.modifiers.modified();
+                if escape && this.close_find(window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
             .on_aux_click(cx.listener(|this, event: &ClickEvent, window, cx| {
                 if event.is_secondary() {
                     this.open_menu(event.position(), Opens::Down, window, cx);
@@ -636,6 +655,7 @@ impl Render for EntryView {
             .min_h_0()
             .min_w_0()
             .child(header)
+            .children(find)
             .child(
                 div()
                     .id(format!("{prefix}-body"))

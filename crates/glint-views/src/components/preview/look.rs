@@ -226,14 +226,17 @@ impl Look {
         })
     }
 
-    /// Escape: closes the box, or hands it the keyboard back. What it is taken from hears the key too, and clears a
-    /// filter typed in it.
+    /// Escape: takes the find bar away or else closes the box, or hands it the keyboard back. What it is taken from hears
+    /// the key too, and clears a filter typed in it or closes.
     fn back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.focus.is_focused(window) {
-            Self::close(window, cx);
-        } else {
+        if !self.focus.is_focused(window) {
             window.focus(&self.focus, cx);
             cx.propagate();
+            return;
+        }
+        let view = self.view(cx).clone();
+        if !view.update(cx, |view, cx| view.close_find(window, cx)) {
+            Self::close(window, cx);
         }
     }
 
@@ -357,6 +360,10 @@ impl Render for Look {
             .on_action(cx.listener(|this, _: &actions::ShowItemMenu, window, cx| {
                 let view = this.view(cx).clone();
                 view.update(cx, |view, cx| view.open_menu_by_key(window, cx));
+            }))
+            .on_action(cx.listener(|this, _: &actions::FindInPreview, window, cx| {
+                let view = this.view(cx).clone();
+                view.update(cx, |view, cx| view.find(window, cx));
             }))
             .on_action(Self::own::<actions::QuickLookScrollDown>(
                 |this, _, cx| this.page(Page::Down, cx),

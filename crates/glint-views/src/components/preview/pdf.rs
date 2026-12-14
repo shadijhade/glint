@@ -8,6 +8,7 @@
 
 mod draw;
 mod layout;
+mod search;
 mod worker;
 
 use super::previewer::Previewer as _;
@@ -20,6 +21,7 @@ use crate::{clipboard, t};
 use glint_model::entries::{FileEntry, is_archived};
 use gpui_kit::{Bounds, FocusHandle, Focusable, KeyDownEvent, RenderImage, ScrollEvent, Task, point, size};
 pub use layout::{Anchor, Layout, device_size, zoom_in, zoom_out};
+use search::Search;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::ops::Range;
@@ -170,15 +172,6 @@ enum Texts {
     Failed(glint_core::doctext::WorkerError),
 }
 
-/// What was asked of the pages' text while it is read, all of it done once it is.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Then {
-    /// Copy the text of this page (1 is the first), the one in view when Copy was pressed.
-    copy: Option<usize>,
-    /// Look for the find box's words.
-    find: bool,
-}
-
 /// How the person asked for the zoom.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Zoom {
@@ -215,10 +208,9 @@ pub struct PdfView {
     password_busy: bool,
     drag: Option<(Point<Pixels>, (f32, f32))>,
     texts: Texts,
-    then: Then,
-    finding: bool,
-    find: Entity<InputState>,
-    matches: Vec<usize>,
+    /// The page (1 is the first) whose text is copied once it is read: the one in view when Copy was pressed.
+    copying: Option<usize>,
+    search: Option<Search>,
     task: Keep<Task<()>>,
     pump: Keep<Task<()>>,
     _subscriptions: Vec<Subscription>,
@@ -243,18 +235,12 @@ impl PdfView {
         let extracting = extract.as_ref().map(|_| t!("Extracting from the archive…"));
         let waiting = cx.new(|cx| Waiting::new(&entry, extracting, cx));
         let go_to = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Page")));
-        let find = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Find in this PDF")));
         let password = cx.new(|cx| InputState::new(window, cx).masked(true).placeholder(t!("Password")));
         let subscriptions = vec![
             cx.subscribe_in(&go_to, window, |this, _, event: &InputEvent, window, cx| {
                 if matches!(event, InputEvent::PressEnter { .. }) {
                     this.go_from_box(window, cx);
                 }
-            }),
-            cx.subscribe_in(&find, window, |this, _, event: &InputEvent, window, cx| match event {
-                InputEvent::PressEnter { .. } => this.find_step(true, window, cx),
-                InputEvent::Change => this.search(cx),
-                _ => {}
             }),
             cx.subscribe_in(
                 &password,
@@ -293,10 +279,8 @@ impl PdfView {
             password_busy: false,
             drag: None,
             texts: Texts::Unread,
-            then: Then::default(),
-            finding: false,
-            find,
-            matches: Vec::new(),
+            copying: None,
+            search: None,
             task: Keep::default(),
             pump: Keep::default(),
             _subscriptions: subscriptions,
@@ -356,13 +340,6 @@ impl PdfView {
     #[must_use]
     pub fn drawn_bytes(&self) -> usize {
         self.drawn.values().map(|d| d.bytes).sum()
-    }
-
-    /// The pages (1 is the first) that Find found words on.
-    #[cfg(test)]
-    #[must_use]
-    pub fn found_on(&self) -> Vec<usize> {
-        self.matches.iter().map(|p| p + 1).collect()
     }
 
     /// Where the scroll is: pixels from the top of the first page's margin.
@@ -447,6 +424,7 @@ impl PdfView {
                 // Not focused: the file list keeps the keyboard while the selection moves; a click on the pages takes
                 // it.
                 self.state = State::Ready;
+                self.begin_search(window, cx);
             }
             Reply::Failed(error) => {
                 self.session = None;
@@ -701,7 +679,7 @@ impl PdfView {
     }
 
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        // The pages' own keys: not for what is typed in the page box or the Find box under them.
+        // The pages' own keys: not for what is typed in the page box under them.
         if !self.focus.is_focused(window) {
             return;
         }
@@ -723,10 +701,6 @@ impl PdfView {
             "end" => {
                 let (_, my) = self.scroll.max();
                 self.scroll.set(self.scroll.get().x, my.max(vh))
-            }
-            "f" if keystroke.modifiers.control || keystroke.modifiers.platform => {
-                self.toggle_find(window, cx);
-                true
             }
             _ => return,
         };
@@ -766,7 +740,7 @@ impl PdfView {
         self.open(Some(typed), window, cx);
     }
 
-    /// Reads the pages' text in the background, unless it is read or being read, and then does what `then` asks.
+    /// Reads the pages' text in the background, unless it is read or being read, and then does what it was asked for.
     fn read_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match &self.texts {
             Texts::Ready(_) => return self.text_ready(window, cx),
@@ -793,24 +767,17 @@ impl PdfView {
     }
 
     fn text_ready(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let then = std::mem::take(&mut self.then);
-        let pages = match &self.texts {
-            Texts::Ready(pages) => pages.clone(),
-            Texts::Failed(error) => {
-                if then != Then::default() {
+        if let Some(page) = self.copying.take() {
+            match &self.texts {
+                Texts::Ready(pages) => Self::copy_page(pages, page, window, cx),
+                Texts::Failed(error) => {
                     let note = Notification::error(error.to_string()).title(t!("Couldn't read the text"));
                     window.push_notification(note, cx);
                 }
-                return;
+                Texts::Unread | Texts::Reading => {}
             }
-            Texts::Unread | Texts::Reading => return,
-        };
-        if let Some(page) = then.copy {
-            Self::copy_page(&pages, page, window, cx);
         }
-        if then.find {
-            self.search(cx);
-        }
+        self.search_text(cx);
     }
 
     /// Puts the text of `page` (1 is the first) on the clipboard, and says how that went.
@@ -834,71 +801,8 @@ impl PdfView {
     /// Copy text: the text of the page in the middle of the box when it is pressed.
     pub fn copy_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(page) = self.current_page() {
-            self.then.copy = Some(page);
+            self.copying = Some(page);
             self.read_text(window, cx);
-        }
-    }
-
-    fn toggle_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.finding {
-            self.close_find(window, cx);
-            return;
-        }
-        self.finding = true;
-        self.then.find = true;
-        self.read_text(window, cx);
-        self.find.update(cx, |input, cx| input.focus(window, cx));
-        cx.notify();
-    }
-
-    /// Takes the find row away. The pages have the keyboard if it had.
-    fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.finding = false;
-        if self.find.focus_handle(cx).is_focused(window) {
-            window.focus(&self.focus, cx);
-        }
-        cx.notify();
-    }
-
-    /// Finds the words in the pages' text: which pages have them (case ignored).
-    fn search(&mut self, cx: &mut Context<Self>) {
-        let query = self.find.read(cx).value().trim().to_lowercase();
-        self.matches = match &self.texts {
-            Texts::Ready(pages) if !query.is_empty() => pages
-                .iter()
-                .enumerate()
-                .filter(|(_, text)| text.to_lowercase().contains(&query))
-                .map(|(i, _)| i)
-                .collect(),
-            _ => Vec::new(),
-        };
-        cx.notify();
-    }
-
-    /// Goes to the next (or previous) page that has the words, after the page in view, round to the first.
-    fn find_step(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if matches!(self.texts, Texts::Unread | Texts::Failed(_)) {
-            self.then.find = true;
-            return self.read_text(window, cx);
-        }
-        self.search(cx);
-        let here = self.current_page().unwrap_or(1) - 1;
-        let target = if forward {
-            self.matches
-                .iter()
-                .copied()
-                .find(|&p| p > here)
-                .or_else(|| self.matches.first().copied())
-        } else {
-            self.matches
-                .iter()
-                .rev()
-                .copied()
-                .find(|&p| p < here)
-                .or_else(|| self.matches.last().copied())
-        };
-        if let Some(page) = target {
-            self.go_to_page(page + 1, cx);
         }
     }
 }

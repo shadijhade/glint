@@ -2,6 +2,7 @@
 
 use super::{BYTES_ROW, CONTEXT_LINES, MAX_SHOWN_CHARS};
 use glint_core::filediff::TextCompare;
+use glint_model::find::Words;
 use glint_model::hex::{byte_char, hex};
 use std::collections::HashSet;
 use std::ops::Range;
@@ -210,15 +211,11 @@ pub(super) fn visible_index_of(items: &[Item], row: usize) -> Option<usize> {
     }
 }
 
-/// The rows where either side has `query` in its line, ignoring case.
-pub(super) fn matching_rows(compare: &TextCompare, query: &str) -> Vec<usize> {
-    if query.is_empty() {
-        return Vec::new();
-    }
-    let needle = query.to_lowercase();
+/// The rows where either side has `words` in its line.
+pub(super) fn matching_rows(compare: &TextCompare, words: &Words) -> Vec<usize> {
     let has = |lines: &[String], line: Option<u32>| {
         line.and_then(|n| lines.get(n as usize))
-            .is_some_and(|text| text.to_lowercase().contains(&needle))
+            .is_some_and(|text| words.are_in(text))
     };
     compare
         .rows
@@ -227,40 +224,6 @@ pub(super) fn matching_rows(compare: &TextCompare, query: &str) -> Vec<usize> {
         .filter(|(_, [l, r])| has(&compare.left, *l) || has(&compare.right, *r))
         .map(|(row, _)| row)
         .collect()
-}
-
-/// Where `query` is in `text`, ignoring case: UTF-8 byte ranges in `text`, in order and not overlapping.
-pub(super) fn find_spans_in_line(text: &str, query: &str) -> Vec<Range<usize>> {
-    let needle: Vec<char> = query.to_lowercase().chars().collect();
-    if needle.is_empty() {
-        return Vec::new();
-    }
-    // Each character of the lowercased text, with where in `text` it came from.
-    let mut hay: Vec<(char, usize, usize)> = Vec::new();
-    for (start, ch) in text.char_indices() {
-        let end = start + ch.len_utf8();
-        hay.extend(ch.to_lowercase().map(|low| (low, start, end)));
-    }
-    let mut out: Vec<Range<usize>> = Vec::new();
-    let mut at = 0;
-    while at + needle.len() <= hay.len() {
-        if hay[at..at + needle.len()]
-            .iter()
-            .map(|h| h.0)
-            .eq(needle.iter().copied())
-        {
-            let range = hay[at].1..hay[at + needle.len() - 1].2;
-            // A match that shares a character with the last one (a letter that lowercases to two) is one mark.
-            match out.last_mut() {
-                Some(last) if last.end > range.start => last.end = last.end.max(range.end),
-                _ => out.push(range),
-            }
-            at += needle.len();
-        } else {
-            at += 1;
-        }
-    }
-    out
 }
 
 /// A line ready to draw: tabs spread to tab stops of four, a very long line cut, and the way from the positions the

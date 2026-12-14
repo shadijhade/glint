@@ -10,6 +10,7 @@ pub mod cards;
 pub mod choose;
 mod cover;
 pub mod details;
+pub mod find;
 pub mod frame;
 mod handover;
 pub mod look;

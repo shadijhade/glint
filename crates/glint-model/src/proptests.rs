@@ -3,6 +3,7 @@
 
 use crate::chardiff;
 use crate::entries::{natural_compare, terms};
+use crate::find::{Bytes, Scan, Words};
 use crate::flashfill::{Example, synthesize_with_doubt};
 use crate::json_tree::{parse_json, preview, tree_rows};
 use crate::keyboard::ascii_syntax;
@@ -204,6 +205,37 @@ proptest! {
         if query.is_ascii() {
             prop_assert_eq!(&syntax, &query);
         }
+    }
+
+    #[test]
+    fn typed_words_are_found_where_they_are(before in any_text(), typed in any_text(), after in any_text()) {
+        prop_assume!(!typed.is_empty());
+        let text = format!("{before}{typed}{after}");
+        let words = Words::new(&typed).expect("a short text can be looked for");
+        prop_assert!(words.are_in(&text));
+        let mut end = 0;
+        for place in words.places(&text) {
+            prop_assert!(place.start >= end && place.start < place.end);
+            end = place.end;
+            let found = text.get(place).expect("a match is whole characters");
+            prop_assert!(words.are_in(found));
+        }
+        let bytes = Bytes::new(&typed).expect("a short text can be looked for");
+        prop_assert!(bytes.places(text.as_bytes()).next().is_some());
+    }
+
+    #[test]
+    fn a_file_read_in_any_pieces_gives_the_same_matches(
+        typed in "[01aA]{1,4}",
+        pieces in prop::collection::vec("[01aA\\x00\\x01\\x0A]{0,6}", 0..8),
+    ) {
+        let bytes = Bytes::new(&typed).expect("a short text can be looked for");
+        let file = pieces.concat();
+        let whole: Vec<_> = bytes.places(file.as_bytes()).map(|place| place.start as u64..place.end as u64).collect();
+        let mut scan = Scan::new(bytes);
+        let mut found: Vec<_> = pieces.iter().flat_map(|piece| scan.read(piece.as_bytes(), false)).collect();
+        found.extend(scan.read(&[], true));
+        prop_assert_eq!(found, whole);
     }
 
     #[test]

@@ -1,4 +1,4 @@
-//! The hex view: bytes as hex and characters, offsets typed in.
+//! The hex view: bytes as hex and characters, offsets and bytes typed in.
 //!
 //! Offsets are `u64` byte positions. A file offset is never negative, and `parse_offset` returns one only when
 //! the text reads as a whole number that fits.
@@ -94,6 +94,24 @@ pub fn parse_offset(text: &str) -> Option<u64> {
     None
 }
 
+/// Bytes typed as hex: pairs of digits, together or apart, with or without a 0x before them: "48 65 6C", "48656C" or
+/// "0x4865". Returns None for anything else, a digit without its pair among it.
+#[must_use]
+pub fn parse_bytes(text: &str) -> Option<Vec<u8>> {
+    let digit = |c: u8| char::from(c).to_digit(16).and_then(|value| u8::try_from(value).ok());
+    let mut bytes = Vec::new();
+    for part in text.split_whitespace() {
+        let (pairs, odd) = strip_0x(part).unwrap_or(part).as_bytes().as_chunks();
+        if pairs.is_empty() || !odd.is_empty() {
+            return None;
+        }
+        for &[high, low] in pairs {
+            bytes.push(digit(high)? * 16 + digit(low)?);
+        }
+    }
+    (!bytes.is_empty()).then_some(bytes)
+}
+
 /// The digits after a 0x or 0X prefix, if there is one.
 fn strip_0x(value: &str) -> Option<&str> {
     value.strip_prefix("0x").or_else(|| value.strip_prefix("0X"))
@@ -158,5 +176,15 @@ mod tests {
         assert_eq!(parse_offset(""), None);
         assert_eq!(parse_offset("0x"), None);
         assert_eq!(parse_offset("99999999999999999999999"), None, "too big for a u64");
+    }
+
+    #[test]
+    fn bytes_read_as_pairs_of_hex_digits() {
+        assert_eq!(parse_bytes("48 65 6c"), Some(vec![0x48, 0x65, 0x6C]));
+        assert_eq!(parse_bytes(" 48656C"), Some(vec![0x48, 0x65, 0x6C]));
+        assert_eq!(parse_bytes("0xFF00 0X1a"), Some(vec![0xFF, 0x00, 0x1A]));
+        for text in ["", " ", "0x", "4", "48 6", "4 8", "4g", "+1", "é0"] {
+            assert_eq!(parse_bytes(text), None, "{text:?}");
+        }
     }
 }
