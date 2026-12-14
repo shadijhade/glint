@@ -25,12 +25,6 @@ pub enum CloudPin {
 /// What a menu asked the window to do.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MenuEvent {
-    /// A menu is now on screen over part of the window. A native preview in an owned pop-up draws above GPUI,
-    /// so the window hides it now (`platform::preview_host::hide(claimant)`).
-    Shown,
-    /// The menu was closed, chosen from or not: the window shows the preview again (`preview_host::reveal`).
-    Closed,
-
     /// "Restore": these entries go back where they were deleted from.
     Restore { paths: Vec<PathBuf> },
     /// "Empty the Recycle Bin"; the window confirms.

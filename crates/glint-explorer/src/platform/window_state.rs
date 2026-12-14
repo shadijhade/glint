@@ -541,6 +541,7 @@ mod imp {
         BUTTONS, FIRST_ID, JumpListError, LinkSpec, ProgressState, clicked_button, folder_links, progress_value,
         system32, task_links, thumb_channel,
     };
+    use crate::platform::reg_dword;
     use crate::unheard::{Unheard, unheard};
     use glint_win::CallError;
     use glint_win::icon::Icon;
@@ -551,17 +552,7 @@ mod imp {
     use glint_win::window::Hwnd;
     use std::path::Path;
     use std::rc::Rc;
-    use windows::Win32::System::Registry::KEY_QUERY_VALUE;
     use windows::Win32::UI::WindowsAndMessaging::{WM_COMMAND, WM_SETTINGCHANGE};
-    use windows_registry::{CURRENT_USER, Type};
-
-    fn reg_dword(path: &str, name: &str) -> Option<u32> {
-        let key = CURRENT_USER.options().access(KEY_QUERY_VALUE.0).open(path).ok()?;
-        if key.get_type(name).ok()? != Type::U32 {
-            return None;
-        }
-        key.get_u32(name).ok()
-    }
 
     /// Windows' "Show recently opened items in Start, Jump Lists and File Explorer": on unless the DWORD is 0.
     fn shows_recent() -> bool {

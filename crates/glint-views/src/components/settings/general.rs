@@ -444,6 +444,16 @@ impl SettingsView {
                 |s, v| s.preview.show_preview_pane = v,
                 t,
             ),
+            Self::flag(
+                "windows-previewers",
+                t!("Use Windows' previewers"),
+                Some(t!(
+                    "For the files Glint doesn't show itself, such as Office documents and fonts, as File Explorer's preview pane does"
+                )),
+                s.preview.windows_previewers,
+                |s, v| s.preview.windows_previewers = v,
+                t,
+            ),
         ]
     }
 

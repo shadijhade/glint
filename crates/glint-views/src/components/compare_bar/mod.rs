@@ -480,8 +480,7 @@ impl CompareBar {
 
     /// Closes the menu without choosing anything.
     fn close_menu(&mut self, cx: &mut Context<Self>) {
-        if let Some(open) = self.menu.take() {
-            open.close(cx);
+        if self.menu.take().is_some() {
             cx.notify();
         }
     }

@@ -2,6 +2,7 @@
 //! opening one at a point, the keyboard, choosing, submenus, Windows' own menu and the Arabic interface.
 
 use super::*;
+use crate::components::preview::is_covered;
 use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
 use crate::explorer::{self, NavOptions, NoAccess};
 use crate::t;
@@ -1428,27 +1429,9 @@ impl Ui {
         self.log.borrow().clone()
     }
 
-    /// What the window was asked to do (not the menu appearing and going).
+    /// What the window was asked to do.
     pub(super) fn events(&self) -> Vec<MenuEvent> {
-        self.events
-            .borrow()
-            .iter()
-            .filter(|e| !matches!(e, MenuEvent::Shown | MenuEvent::Closed))
-            .cloned()
-            .collect()
-    }
-
-    /// Whether the menu covered the window after each change: true when shown, false when closed.
-    pub(super) fn covers(&self) -> Vec<bool> {
-        self.events
-            .borrow()
-            .iter()
-            .filter_map(|e| match e {
-                MenuEvent::Shown => Some(true),
-                MenuEvent::Closed => Some(false),
-                _ => None,
-            })
-            .collect()
+        self.events.borrow().clone()
     }
 
     pub(super) fn menu_bounds(&mut self, name: &str) -> Bounds<Pixels> {
@@ -1493,14 +1476,10 @@ fn a_right_click_opens_the_item_menu_at_the_pointer_and_escape_closes_it(cx: &mu
         ui.visual.update(|window, _| window.find_all_by_role(Role::Menu).len()),
         1
     );
-    assert_eq!(
-        ui.covers(),
-        [true],
-        "the window hides a native preview while the menu is over it"
-    );
+    assert!(is_covered(), "Windows' previewers are hidden while the menu is open");
     ui.press("escape");
     assert!(!ui.is_open());
-    assert_eq!(ui.covers(), [true, false]);
+    assert!(!is_covered());
     assert!(ui.list_has_keyboard(), "the keyboard goes back to the list");
     assert_eq!(ui.logged(), Vec::<&str>::new());
 }

@@ -7,6 +7,7 @@ use crate::t;
 use crate::testing::{self, entry_of, has, read_of};
 use glint_model::entries::attr;
 use glint_model::i18n::{Language, speaking};
+use glint_model::paths::into_text;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::fmt::Write as _;
@@ -47,7 +48,7 @@ fn opened(
     let (view, mut visual, _, release) = open(cx, entry_of(path), kind, read);
     release.close();
     testing::settle(&mut visual, "the file is read", |cx| {
-        view.read_with(cx, |v, cx| v.is_ready(cx))
+        view.read_with(cx, Previewer::is_ready)
     });
     (view, visual)
 }
@@ -90,7 +91,7 @@ fn the_name_and_the_kind_are_up_at_once_and_a_spinner_after_a_moment(cx: &mut Te
         let card = Some((Some(Role::Status), format!("Loading {name}")));
         assert_eq!(waiting(&mut visual), card);
         assert!(!spins(&view, &visual), "no spinner for what takes no time");
-        assert!(!view.read_with(&visual, |v, cx| v.is_ready(cx)));
+        assert!(!view.read_with(&visual, Previewer::is_ready));
         visual.executor().advance_clock(Duration::from_millis(290));
         visual.run_until_parked();
         assert!(!spins(&view, &visual));
@@ -104,7 +105,7 @@ fn the_name_and_the_kind_are_up_at_once_and_a_spinner_after_a_moment(cx: &mut Te
         for frame in 0..60 {
             visual.executor().advance_clock(Duration::from_millis(16));
             visual.run_until_parked();
-            let ready = view.read_with(&visual, |v, cx| v.is_ready(cx));
+            let ready = view.read_with(&visual, Previewer::is_ready);
             assert_eq!(waiting(&mut visual).is_none(), ready, "frame {frame} of {name}");
             assert!(ready || !shown, "what is shown stays");
             shown |= ready;
@@ -130,7 +131,7 @@ fn a_long_document_keeps_the_loading_card_until_it_is_parsed(cx: &mut TestAppCon
     release.close();
     // One step of the app at a time: the document is there before it is parsed, and the card stays up for it.
     let mut unparsed = 0;
-    while !view.read_with(&visual, |v, cx| v.is_ready(cx)) {
+    while !view.read_with(&visual, Previewer::is_ready) {
         if view.read_with(&visual, |v, _| matches!(v.state, Probed::Text(_))) {
             unparsed += 1;
             assert!(waiting(&mut visual).is_some());
@@ -196,7 +197,7 @@ fn a_file_in_an_archive_takes_the_password_where_the_reason_is(cx: &mut TestAppC
         let (view, mut visual, _, release) = open(cx, entry, As::Text, Err(locked));
         release.close();
         testing::settle(&mut visual, "the file is read", |cx| {
-            view.read_with(cx, |v, cx| v.is_ready(cx))
+            view.read_with(cx, Previewer::is_ready)
         });
         assert_eq!(has(&mut visual, "Password"), asks);
     }
@@ -224,12 +225,12 @@ fn the_real_core_reads_a_file_from_disk(cx: &mut TestAppContext) {
     let file = dir.join("ملف.txt");
     std::fs::write(&file, "سطر أول\r\nline two\r\n").expect("the temp file");
     cx.update(testing::init);
-    let entry = entry_of(&file.to_string_lossy());
+    let entry = entry_of(&into_text(&file));
     let (mut visual, view) = testing::open_window(cx, move |window, cx| {
         cx.new(|cx| TextProbe::new(&entry, As::Text, None, window, cx))
     });
     testing::settle(&mut visual, "the file is read", |cx| {
-        view.read_with(cx, |v, cx| v.is_ready(cx))
+        view.read_with(cx, Previewer::is_ready)
     });
     let text = shown_as::<TextPreview>(&view, &visual).expect("it is text");
     assert_eq!(

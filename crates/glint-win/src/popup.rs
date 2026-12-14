@@ -1,4 +1,5 @@
-//! Pop-ups: windows of our own that float over another window, such as GPUI's, and never take the activation.
+//! Pop-ups: windows of our own that float over another window, such as GPUI's, and never take the activation. Another
+//! program may draw in one.
 
 use crate::error::{CallError, Named};
 use crate::window::{Hwnd, OwnedWindow, Rect, register_class};
@@ -16,7 +17,8 @@ const CLASS: &str = "GlintPopup";
 /// A pop-up of the calling thread's, without a taskbar button, which a click leaves the activation where it was.
 ///
 /// It fills itself with its background color until something draws in it. It is destroyed when dropped, and stays on
-/// the thread that made it, as only that thread can destroy it.
+/// the thread that made it, as only that thread can destroy it. One that a program that hangs draws in is left behind
+/// then, hidden, as Windows would wait for that program.
 #[derive(Debug)]
 pub struct Popup {
     window: OwnedWindow,

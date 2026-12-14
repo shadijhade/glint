@@ -329,9 +329,12 @@ where
         ..Report::default()
     };
     let kept_work = if *output == Output::Replace {
+        // Until each result is in its place, which can be an original's.
+        let mut freed = Vec::new();
         let mut recycle = |originals: &[PathBuf]| -> RecycledTo {
             // The window's previews know a path as text.
-            crate::host::previews::release(&originals.iter().map(into_text).collect::<Vec<_>>());
+            let originals_text: Vec<_> = originals.iter().map(into_text).collect();
+            freed.push(crate::host::previews::release(&originals_text));
             crate::shell::recycle(owner, originals.to_vec())
                 .map(|performed| {
                     performed

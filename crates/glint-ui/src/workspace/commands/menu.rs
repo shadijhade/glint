@@ -107,9 +107,6 @@ impl Workspace {
     /// [`menus::run`](crate::components::menus::run) (the Ctrl+K palette, the preview's Unblock).
     pub(crate) fn menu_command(event: &MenuEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
-            // A menu covers the preview pane: Windows' previewer (a window of its own) steps aside meanwhile.
-            MenuEvent::Shown => preview::cover(cx),
-            MenuEvent::Closed => preview::uncover(cx),
             // The Recycle Bin.
             MenuEvent::Restore { paths } => Self::explorer(cx, |e, cx| Self::restore_paths(e, paths, cx)),
             MenuEvent::EmptyRecycleBin => Self::confirm_empty_recycle_bin(window, cx),

@@ -10,6 +10,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# A previewer that tests play (`preview::stage`), for the tests of the crates above. The app is built without it.
+test-support = []
+
 [dependencies]
 # Structure sizes as the u32 Windows reads them (size_u32).
 glint-num = { path = "../glint-num" }

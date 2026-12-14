@@ -25,6 +25,9 @@ use std::path::PathBuf;
 
 const SAVED: &str = include_str!("fixtures/saved_state_0_21_0.json");
 
+/// Settings that came after 0.21.0, which the file doesn't have, and what Glint writes for each of them now.
+const NEWER: [(&str, &str); 1] = [("windowsPreviewers", r#","windowsPreviewers":true"#)];
+
 /// The fields of the saved state, in the order they are written.
 const STATE_FIELDS: [&str; 17] = [
     "query",
@@ -159,6 +162,8 @@ fn expected() -> AppState {
             preview: PreviewSettings {
                 show_preview_pane: false,
                 list_thumbnails: false,
+                // Newer than the file.
+                windows_previewers: true,
             },
             folder: FolderSettings {
                 per_folder_views: false,
@@ -411,8 +416,13 @@ fn the_saved_state_loads_with_every_field_as_saved() {
 }
 
 #[test]
-fn the_saved_state_is_the_text_glint_writes() {
-    assert_eq!(persisted_json(&expected()).unwrap(), SAVED);
+fn the_saved_state_is_the_text_glint_writes_less_newer_settings() {
+    let mut written = persisted_json(&expected()).unwrap();
+    for (name, newer) in NEWER {
+        assert!(written.contains(newer), "{name}");
+        written = written.replacen(newer, "", 1);
+    }
+    assert_eq!(written, SAVED);
 }
 
 #[test]
@@ -428,7 +438,7 @@ fn no_field_of_the_saved_state_has_its_default() {
     for name in STATE_FIELDS {
         assert_ne!(saved.get(name), default.get(name), "{name}");
     }
-    for name in keys(&default["settings"]) {
+    for name in keys(&default["settings"]).filter(|name| NEWER.iter().all(|(newer, _)| newer != name)) {
         assert_ne!(
             saved["settings"].get(name),
             default["settings"].get(name),

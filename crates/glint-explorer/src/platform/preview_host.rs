@@ -6,37 +6,68 @@
 //! Like File Explorer, it keeps away from files downloaded from the internet, as previewing one can leak credentials,
 //! and from everything when Glint runs as administrator.
 //!
-//! Calls into a handler pump messages, so they run from jobs posted to the UI thread, never inside a GPUI callback. A
-//! watchdog cancels a call that hangs for 15 seconds, and that handler isn't used again this session.
+//! There is one preview at a time, and the view that asked for one last has it. Each view goes by the [`Token`] that
+//! [`show`] gave it, so what an older one still asks for does nothing.
+//!
+//! While a handler is called, the window handles what other threads and programs send it, so the calls are made from
+//! jobs posted to the UI thread, never inside a GPUI callback. A watchdog cancels a call that hangs for 15 seconds, and
+//! that handler isn't used again this session.
 
+mod claims;
+mod held;
+#[cfg(test)]
+mod tests;
+mod watch;
+
+pub use claims::Token;
+
+use super::reg_dword;
 use crate::core_bridge;
 use crate::t;
 use crate::unheard::{Unheard, unheard};
-use glint_model::format::now_ms;
+use claims::Claims;
+use glint_core::host::async_runtime;
+use glint_core::host::previews::Freed;
 use glint_win::CallError;
 use glint_win::com::CallCanceller;
 use glint_win::popup::Popup;
-use glint_win::preview::{Colors, PreviewHandler, Previewer};
+use glint_win::preview::{Colors, Lost, PreviewHandler, Previewer};
 use glint_win::subclass::{self, Message, Next, Subclass};
 use glint_win::window::{Hwnd, Point, Rect, Show};
-use gpui_kit::{Bounds, Pixels, Window};
+use gpui_kit::{Bounds, Pixels, SharedString, Window};
+use held::Hold;
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
-use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{RecvTimeoutError, channel};
-use std::sync::{Mutex, Once, PoisonError};
-use std::time::Duration;
-use windows::Win32::Foundation::{RPC_E_CALL_CANCELED, RPC_E_DISCONNECTED, S_FALSE};
+use std::sync::{Arc, Once};
+use std::time::{Duration, SystemTime};
+use watch::Watch;
+use windows::Win32::Foundation::S_FALSE;
 use windows::Win32::UI::Shell::{IPreviewHandlerFrame, IPreviewHandlerFrame_Impl, PREVIEWHANDLERFRAMEINFO};
-use windows::Win32::UI::WindowsAndMessaging::{WM_DPICHANGED, WM_MOVE, WM_SHOWWINDOW, WM_SIZE, WM_WINDOWPOSCHANGED};
+use windows::Win32::UI::WindowsAndMessaging::{
+    WM_CLOSE, WM_DPICHANGED, WM_MOVE, WM_SHOWWINDOW, WM_SIZE, WM_WINDOWPOSCHANGED,
+};
 use windows::core::{ComObject, Result as WinResult};
 
-/// A handler that takes longer than this in one call is stopped, and not used again this session.
-const HUNG: Duration = Duration::from_secs(15);
+/// A handler that takes longer than this over one thing is stopped, and not used again this session.
+const HUNG: Duration = if cfg!(test) {
+    Duration::from_secs(1)
+} else {
+    Duration::from_secs(15)
+};
+/// How long a handler has to let go of its file as Glint ends.
+const LEAVING: Duration = Duration::from_secs(1);
+/// The first of the zones that File Explorer previews nothing from: the internet, and restricted sites after it.
+const INTERNET: u32 = 3;
+/// Where Windows keeps an administrator's policies for File Explorer.
+const POLICIES_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
+/// Where Windows keeps File Explorer's own options.
+const OPTIONS_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
 /// HTML and mail previewers run a browser engine on the file, which would load what a page or a message links to:
-/// Glint's own preview shows the HTML types, and mail is text.
-const SKIPPED: [&str; 7] = ["htm", "html", "xhtml", "mht", "mhtml", "eml", "svg"];
+/// Glint's own preview shows the HTML types and pictures, and mail is text.
+const SKIPPED: [&str; 9] = ["htm", "html", "xhtml", "mht", "mhtml", "eml", "msg", "svg", "svgz"];
 /// The pane's colors in the dark theme, for a handler that takes colors.
 const DARK: Colors = Colors {
     background: 0x001C_1C1C,
@@ -44,22 +75,41 @@ const DARK: Colors = Colors {
 };
 /// The pane's background in the light theme.
 const LIGHT_BACKGROUND: u32 = 0x00FF_FFFF;
+/// Where a handler draws while the pane has no place for it yet: out of the way.
+const NO_PLACE: Rect = Rect {
+    left: 0,
+    top: 0,
+    right: 1,
+    bottom: 1,
+};
 
-/// What happened to a preview, sent on the channel [`show`] returns.
+/// What happened to a preview, sent on the channel [`show`] returns. The channel closes without one when another view
+/// has the preview.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
     /// The preview is on screen (or will be as soon as it's placed).
     Ready,
-    /// No preview, and why (empty when the type simply has no previewer).
+    /// No preview, or none any more, and why.
     Unavailable {
         /// Why there is none, or empty when the type has no previewer.
-        reason: String,
+        reason: SharedString,
     },
     /// No preview because Windows marked the file as downloaded from the internet. Once the mark is taken off,
     /// a new [`show`] previews it.
     Downloaded,
     /// Glint let the file go because it is about to rename, move or recycle it; the preview is gone.
     Released,
+    /// Glint is done with a file it let go, and the file is still there: a new [`show`] previews it.
+    Returned,
+}
+
+/// What a preview depends on besides its file and its place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Options {
+    /// Whether the window is dark, for the handler's background and text.
+    pub dark: bool,
+    /// Whether Settings lets handlers be used.
+    pub allowed: bool,
 }
 
 /// Why [`show`] couldn't even start.
@@ -89,146 +139,108 @@ pub fn init() {
     HOOK.call_once(|| glint_core::host::previews::set_release_hook(release));
 }
 
+/// Call once the app has ended, on the UI thread: the handler lets go of the file on screen, which it would otherwise
+/// keep open after Glint until Windows notices.
+pub fn shutdown() {
+    serialized(|| close_current(LEAVING));
+}
+
 /// Shows `path` over `bounds` (the pane's rectangle in the window's client area, in logical pixels; None
-/// keeps it hidden until [`set_rect`]) for the claimant `claimant` (the preview pane or Quick Look: the
-/// newest call wins). `dark` picks the handler's background and text colors. Call from the UI thread.
+/// keeps it hidden until [`set_rect`]), in place of any other preview. Call from the UI thread.
 ///
-/// Returns at once: the handler is created from a posted job. The receiver gets [`Event::Ready`],
-/// [`Event::Unavailable`] or [`Event::Downloaded`], and [`Event::Released`] later if core needs the file.
+/// Returns at once: the handler is created from a posted job. The token stands for this preview in the calls below. The
+/// receiver gets [`Event::Ready`], [`Event::Unavailable`] or [`Event::Downloaded`], and [`Event::Released`] later if
+/// core needs the file.
 ///
 /// # Errors
 ///
 /// [`PreviewError::NoWindow`] when the window has no Win32 handle yet.
 pub fn show(
     window: &Window,
-    claimant: u32,
     bounds: Option<Bounds<Pixels>>,
-    path: &str,
-    dark: bool,
-) -> Result<async_channel::Receiver<Event>, PreviewError> {
+    path: &Path,
+    options: Options,
+) -> Result<(Token, async_channel::Receiver<Event>), PreviewError> {
     let owner = core_bridge::hwnd_of(window).ok_or(PreviewError::NoWindow)?;
     init();
     install_subclass(owner);
-    let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
-    HOST.with(|host| {
-        host.borrow_mut().wanted = Wanted {
-            claimant,
-            rect: bounds.map(Logical::from_bounds),
-            covered: false,
-        }
+    let (view, events) = async_channel::unbounded();
+    let mut request = Request::new(owner, bounds.map(Logical::from_bounds), path, options.dark, view);
+    let token = request.token;
+    // The preview on screen was another view's, and goes out of sight.
+    follow();
+    // The registry and the disk are read off the UI thread, as either can take long.
+    async_runtime::spawn_blocking(move || {
+        request.written = written(&request.path);
+        let previewer = previewer_for(&request.path, options.allowed);
+        core_bridge::post_to_ui(move || serialized(move || open_job(request, previewer)));
     });
-    let (reply, events) = async_channel::unbounded();
-    let path = path.to_string();
-    // Known to core's release hook from now on, not only once the handler has it: a rename asked for while
-    // the open job waits must wait for it too.
-    lock(&PENDING_PATHS).push(path.clone());
-    core_bridge::post_to_ui(move || {
-        serialized(move || {
-            let pending = path.clone();
-            open_job(generation, claimant, owner, &path, dark, &reply);
-            let mut paths = lock(&PENDING_PATHS);
-            if let Some(i) = paths.iter().position(|p| *p == pending) {
-                paths.swap_remove(i);
-            }
-        });
-    });
-    Ok(events)
+    Ok((token, events))
 }
 
 /// Moves and resizes the preview to `bounds` (logical pixels in the window's client area) when the pane
 /// moves or changes size. Cheap to call every frame: nothing happens unless the rectangle changed.
-pub fn set_rect(claimant: u32, bounds: Bounds<Pixels>) {
+pub fn set_rect(token: Token, bounds: Bounds<Pixels>) {
     let rect = Logical::from_bounds(bounds);
-    let changed = HOST.with(|host| {
-        let mut host = host.borrow_mut();
-        if host.wanted.claimant != claimant || host.wanted.rect == Some(rect) {
-            return false;
-        }
-        host.wanted.rect = Some(rect);
-        true
-    });
-    if changed {
+    if HOST.with(|host| host.borrow_mut().claims.place(token, rect)) {
         post_apply();
     }
 }
 
 /// Hides the preview while something covers the pane (a menu, a dialog, the palette). [`reveal`] undoes it.
-pub fn hide(claimant: u32) {
-    set_covered(claimant, true);
+pub fn hide(token: Token) {
+    if HOST.with(|host| host.borrow_mut().claims.cover(token, true)) {
+        // Hiding is immediate and needs no COM.
+        follow();
+    }
 }
 
 /// Shows the preview again after [`hide`].
-pub fn reveal(claimant: u32) {
-    set_covered(claimant, false);
-}
-
-/// Ends the preview of `claimant`'s (unless another claimant took over): the handler is unloaded and its
-/// window destroyed. Nothing is waited for.
-pub fn unload(claimant: u32) {
-    let ours = HOST.with(|host| {
-        let mut host = host.borrow_mut();
-        let ours = host.wanted.claimant == claimant;
-        if ours {
-            host.wanted.rect = None;
-            // A show still waiting to open is superseded.
-            GENERATION.fetch_add(1, Ordering::SeqCst);
-        }
-        ours
-    });
-    // Out of sight now; the handler is unloaded from the posted job.
-    if ours {
-        follow();
+pub fn reveal(token: Token) {
+    if HOST.with(|host| host.borrow_mut().claims.cover(token, false)) {
+        post_apply();
     }
-    core_bridge::post_to_ui(move || serialized(move || close_job(claimant)));
 }
 
-/// Whether Windows has a preview handler this module would use for a file like `path`.
-#[cfg(test)]
-#[must_use]
-pub fn has_handler(path: &str) -> bool {
-    handler_for(path).is_some()
-}
-
-fn set_covered(claimant: u32, covered: bool) {
-    let changed = HOST.with(|host| {
+/// Ends the preview, unless another view has it: the handler is unloaded and its window destroyed. Nothing is waited
+/// for.
+pub fn unload(token: Token) {
+    let popup = HOST.with(|host| {
         let mut host = host.borrow_mut();
-        if host.wanted.claimant != claimant || host.wanted.covered == covered {
-            return false;
-        }
-        host.wanted.covered = covered;
-        true
+        host.claims.give_up(token);
+        let shown = host.shown.as_ref().filter(|shown| shown.request.token == token)?;
+        Some(shown.drawing.popup.handle())
     });
-    if changed {
-        // Hiding is immediate and needs no COM; showing again goes through the normal placement.
-        if covered {
-            follow();
-        } else {
-            post_apply();
-        }
+    if let Some(popup) = popup {
+        // Out of sight now; the handler is unloaded from the posted job. The window may go before that comes.
+        popup.show(Show::Hidden);
+        popup.set_owner(None);
     }
+    core_bridge::post_to_ui(move || {
+        serialized(move || close_if(|shown| shown.request.token == token));
+    });
 }
 
 /// Before Glint moves, renames or deletes `paths`: a handler may hold one of them open. Called by core
-/// from any thread; waits (briefly) for the UI thread to let go.
-fn release(paths: &[String]) {
-    let named = |held: &str| paths.iter().any(|p| p.eq_ignore_ascii_case(held));
-    let holds = lock(&SHOWN_PATH).as_deref().is_some_and(named) || lock(&PENDING_PATHS).iter().any(|p| named(p));
-    if !holds {
-        return;
+/// from any thread; waits (briefly) for the UI thread to let go. Once what it gives back is dropped, the views hear of
+/// the files that are still there.
+fn release(paths: &[String]) -> Freed {
+    let taken = held::take_back(paths);
+    if taken.is_empty() {
+        return Freed::default();
     }
+    let close = || close_if(|shown| !shown.request.hold.is_held());
     if ON_UI_THREAD.with(Cell::get) {
         // Already on the UI thread: nobody else can run the job, so don't wait for it.
-        let paths = paths.to_vec();
-        serialized(move || release_job(&paths));
-        return;
+        serialized(close);
+        return Freed::until(taken);
     }
     let (done, wait) = channel();
-    let paths = paths.to_vec();
     // `done` goes when the job has run, not when it was queued: behind an open that is inside a handler call
     // it runs later, and core must not touch the file before.
     core_bridge::post_to_ui(move || {
         serialized(move || {
-            release_job(&paths);
+            close();
             // After the wait below gave up, no one is waiting.
             unheard(done.send(()), Unheard::Left);
         });
@@ -240,6 +252,7 @@ fn release(paths: &[String]) {
             "a preview handler kept files for over 3 seconds; the file operation goes ahead"
         ));
     }
+    Freed::until(taken)
 }
 
 /// A rectangle in the window's client area in logical pixels.
@@ -285,46 +298,141 @@ impl Logical {
     }
 }
 
-/// What the views asked for, kept even while the handler is still opening.
-#[derive(Clone, Copy)]
-struct Wanted {
-    claimant: u32,
-    rect: Option<Logical>,
-    covered: bool,
+/// `area` with its corner at the origin, as a handler takes the place in its pop-up.
+fn at_origin(area: Rect) -> Rect {
+    Rect {
+        left: 0,
+        top: 0,
+        right: area.right - area.left,
+        bottom: area.bottom - area.top,
+    }
+}
+
+/// A preview that a view asked for, until it ends or is refused. The view's channel closes with it.
+struct Request {
+    token: Token,
+    owner: Hwnd,
+    path: PathBuf,
+    /// When the file was last written, as far as that could be read.
+    written: Option<SystemTime>,
+    dark: bool,
+    /// Known to core from the start, not only once the handler has the file: a rename asked for while the open job
+    /// waits must wait for it too.
+    hold: Hold,
+}
+
+impl Request {
+    /// The newest request, so the one that counts.
+    fn new(owner: Hwnd, rect: Option<Logical>, path: &Path, dark: bool, view: async_channel::Sender<Event>) -> Self {
+        let token = HOST.with(|host| host.borrow_mut().claims.take(rect));
+        Self {
+            token,
+            owner,
+            path: path.to_owned(),
+            written: None,
+            dark,
+            hold: Hold::new(token, path, view),
+        }
+    }
+
+    /// Checks that the view still waits for the preview: no other view has it, the window is there, and core doesn't
+    /// need the file. Any of these can change while a handler is called.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::Unwanted`] when it doesn't.
+    fn still_wanted(&self) -> Result<(), Refusal> {
+        let claimed = HOST.with(|host| host.borrow().claims.get(self.token).is_some());
+        if claimed && self.owner.is_window() && self.hold.is_held() {
+            Ok(())
+        } else {
+            Err(Refusal::Unwanted)
+        }
+    }
+
+    /// Whether the preview that `other` asks for looks the same, wherever it goes in the window.
+    fn looks_like(&self, other: &Self) -> bool {
+        self.owner == other.owner
+            && self.dark == other.dark
+            && self.written == other.written
+            && self.path.as_os_str().eq_ignore_ascii_case(&other.path)
+    }
 }
 
 /// The preview on screen.
 struct Shown {
-    claimant: u32,
-    path: String,
+    request: Request,
+    drawing: Drawing,
+    /// The area last given to the handler, in physical pixels.
+    area: Rect,
+}
+
+impl Shown {
+    /// Where the pop-up goes on the screen. Nowhere while another view has the preview, its view has no place for it or
+    /// something covers that, or the window isn't up.
+    fn spot(&self, claims: &Claims) -> Option<Rect> {
+        let owner = self.request.owner;
+        let claim = claims.get(self.request.token).filter(|claim| !claim.covered)?;
+        let rect = claim.rect?;
+        (owner.is_visible() && !owner.is_minimized()).then(|| rect.on_screen(owner))
+    }
+}
+
+/// A handler and the pop-up it draws in.
+struct Drawing {
     previewer: Previewer,
     handler: PreviewHandler,
     popup: Popup,
-    owner: Hwnd,
-    /// The size last given to the handler, in physical pixels.
-    size: (i32, i32),
-    reply: async_channel::Sender<Event>,
+}
+
+impl Drawing {
+    /// Has the handler draw the file of `request` in `area` of the pop-up.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::Unavailable`] when the handler fails, and [`Refusal::Unwanted`] as soon as no view waits for it.
+    fn draw(&self, request: &Request, area: Rect) -> Result<(), Refusal> {
+        request.still_wanted()?;
+        watched(self.previewer, HUNG, || self.handler.load(&request.path))?;
+        request.still_wanted()?;
+        let frame: IPreviewHandlerFrame = ComObject::new(Frame).to_interface();
+        let colors = request.dark.then_some(DARK);
+        watched(self.previewer, HUNG, || {
+            self.handler.show(self.popup.handle(), area, &frame, colors)
+        })?;
+        request.still_wanted()
+    }
+
+    /// Has the handler let go of the file within `patience`, and destroys the pop-up.
+    fn close(self, patience: Duration) {
+        let Self {
+            previewer,
+            handler,
+            popup,
+        } = self;
+        popup.handle().show(Show::Hidden);
+        // One that fails to let go of the file has nothing more to be asked.
+        let _ = watched(previewer, patience, || handler.unload());
+    }
 }
 
 struct Host {
-    wanted: Wanted,
+    claims: Claims,
     shown: Option<Shown>,
-    /// The pop-up and the window it is owned by, while a preview has one (the placement needs no more).
-    tracked: Option<(Hwnd, Hwnd)>,
-    /// Handlers that hung or failed this session: not tried again.
-    bad: Vec<Previewer>,
+    /// Handlers that hung this session: not tried again, as each time would cost the window [`HUNG`]. A handler whose
+    /// process ended is tried again: Word's is Word itself, which ends when the person quits it.
+    hung: Vec<Previewer>,
 }
 
 thread_local! {
     /// The preview on screen and what is wanted next. Per thread, because its handlers are COM objects that live on
     /// the UI thread.
     static HOST: RefCell<Host> = const { RefCell::new(Host {
-        wanted: Wanted { claimant: 0, rect: None, covered: false },
+        claims: Claims::new(),
         shown: None,
-        tracked: None,
-        bad: Vec::new(),
+        hung: Vec::new(),
     }) };
-    /// Jobs that arrived while another was inside a handler call (which pumps messages).
+    /// Jobs that arrived while another was inside a handler call.
     static QUEUE: RefCell<VecDeque<Box<dyn FnOnce()>>> = const { RefCell::new(VecDeque::new()) };
     /// Whether a job is running, so that [`serialized`] queues the next one. Per thread, like the jobs.
     static RUNNING: Cell<bool> = const { Cell::new(false) };
@@ -332,23 +440,11 @@ thread_local! {
     static APPLY_QUEUED: Cell<bool> = const { Cell::new(false) };
     /// Set by [`ui_ready`] on the UI thread.
     static ON_UI_THREAD: Cell<bool> = const { Cell::new(false) };
+    /// Times the calls into handlers for the watchdog. Per thread, like the calls.
+    static WATCH: Arc<Watch> = Arc::default();
 }
 
-/// Bumped by every show and unload, so a show that has been overtaken is not made at all (arrowing through
-/// files asks for many previews and only the last matters).
-static GENERATION: AtomicU64 = AtomicU64::new(0);
-/// When a call into a handler started (ms since the epoch), 0 when none is running.
-static BUSY: AtomicU64 = AtomicU64::new(0);
-/// The file on screen, for core's release hook, which runs on other threads.
-static SHOWN_PATH: Mutex<Option<String>> = Mutex::new(None);
-/// Files asked for whose open job hasn't finished yet (one entry per show in flight).
-static PENDING_PATHS: Mutex<Vec<String>> = Mutex::new(Vec::new());
-
-fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// Runs `job` now, or after the job running now if that one is inside a handler call: those pump messages,
+/// Runs `job` now, or after the job running now if that one is inside a handler call: those let messages in,
 /// and a second job starting in the middle of the first would see a half-made preview.
 fn serialized(job: impl FnOnce() + 'static) {
     /// Clears RUNNING however the jobs end: a job that panicked must not leave every later one queued.
@@ -372,8 +468,6 @@ fn serialized(job: impl FnOnce() + 'static) {
 
 /// Makes this thread ready to talk to handlers: COM, call cancellation, the watchdog.
 fn ui_ready() {
-    // Process-wide: the first thread made ready starts the one watchdog thread.
-    static WATCHDOG: Once = Once::new();
     if ON_UI_THREAD.with(|on| on.replace(true)) {
         return;
     }
@@ -381,54 +475,107 @@ fn ui_ready() {
     glint_win::com::sta();
     // Without cancelling, the watchdog could only watch a hung handler.
     if let Ok(canceller) = CallCanceller::enable() {
-        WATCHDOG.call_once(|| {
-            glint_core::named_thread("glint-preview-watchdog", move || watchdog(canceller));
-        });
+        let watch = WATCH.with(Arc::clone);
+        glint_core::named_thread("glint-preview-watchdog", move || watchdog(&watch, canceller));
     }
 }
 
-/// Cancels a call into a handler that hangs, so the UI thread comes back.
-fn watchdog(canceller: CallCanceller) -> ! {
+/// Cancels each call into a handler that hangs, so the UI thread comes back.
+fn watchdog(watch: &Watch, canceller: CallCanceller) -> ! {
     glint_win::com::mta();
     loop {
-        std::thread::sleep(Duration::from_secs(1));
-        let since = BUSY.load(Ordering::Relaxed);
-        if since != 0
-            && now_ms().cast_unsigned().saturating_sub(since) > u64::try_from(HUNG.as_millis()).unwrap_or(u64::MAX)
-        {
-            BUSY.store(0, Ordering::Relaxed);
-            // The call may have ended since BUSY was read, and then there is none to cancel.
-            let _ = canceller.cancel();
-        }
+        watch.wait_for_hung();
+        // The call may have ended since, and then there is none to cancel.
+        let _ = canceller.cancel();
     }
 }
 
-/// A call into the handler, watched by the watchdog.
+/// A call into the handler of `previewer`, which the watchdog cancels after `patience`. One that hangs isn't used again.
 ///
 /// # Errors
 ///
 /// Any error from `call`.
-fn watched<T>(call: impl FnOnce() -> Result<T, CallError>) -> Result<T, CallError> {
-    BUSY.store(now_ms().cast_unsigned(), Ordering::Relaxed);
+fn watched<T>(
+    previewer: Previewer,
+    patience: Duration,
+    call: impl FnOnce() -> Result<T, CallError>,
+) -> Result<T, CallError> {
+    let watch = WATCH.with(Arc::clone);
+    let timed = watch.time(patience);
     let result = call();
-    BUSY.store(0, Ordering::Relaxed);
+    drop(timed);
+    if let Err(error) = &result
+        && Lost::from_error(error) == Some(Lost::Hung)
+    {
+        HOST.with(|host| {
+            let hung = &mut host.borrow_mut().hung;
+            if !hung.contains(&previewer) {
+                hung.push(previewer);
+            }
+        });
+    }
     result
-}
-
-/// The watchdog cancelled the call, or the handler's process went away: that handler isn't used again.
-fn broken<T>(result: &Result<T, CallError>) -> bool {
-    result
-        .as_ref()
-        .is_err_and(|e| e.code() == RPC_E_CALL_CANCELED || e.code() == RPC_E_DISCONNECTED)
 }
 
 /// The preview handler for files like `path`, unless the type is one Glint keeps away from.
-fn handler_for(path: &str) -> Option<Previewer> {
-    let ext = Path::new(path).extension()?.to_str()?.to_lowercase();
+fn handler_for(path: &Path) -> Option<Previewer> {
+    let ext = path.extension()?.to_str()?.to_lowercase();
     if SKIPPED.contains(&ext.as_str()) {
         return None;
     }
     Previewer::for_extension(&ext)
+}
+
+/// The preview handler that may show the file at `path`, as long as Settings has them `allowed`. It reads the registry
+/// and the disk.
+///
+/// # Errors
+///
+/// [`Refusal::Downloaded`] for a file Windows marked as downloaded from the internet, otherwise why there is none.
+fn previewer_for(path: &Path, allowed: bool) -> Result<Previewer, Refusal> {
+    // A type without one needs no other reason.
+    let Some(previewer) = handler_for(path) else {
+        return Err(Refusal::Unavailable(SharedString::default()));
+    };
+    if let Some(reason) = why_off(allowed, glint_win::process::is_admin(), reg_dword) {
+        return Err(Refusal::Unavailable(reason));
+    }
+    check_mark(glint_core::xray::zone_of(path))?;
+    Ok(previewer)
+}
+
+/// Why no handler is used, whatever the file, if that is so: Settings doesn't have them `allowed`, Glint runs as `admin`,
+/// or File Explorer doesn't use them either. `number` reads a setting of Windows' by its key and name.
+fn why_off(allowed: bool, admin: bool, number: impl Fn(&str, &str) -> Option<u32>) -> Option<SharedString> {
+    if !allowed {
+        return Some(t!("Windows' previewers are turned off in Settings."));
+    }
+    if admin {
+        return Some(t!("Windows' previewers don't run while Glint runs as administrator."));
+    }
+    // "Turn off Preview Pane", an administrator's policy, and "Show preview handlers in preview pane", an option.
+    let policy = number(POLICIES_KEY, "NoReadingPane").is_some_and(|off| off != 0);
+    (policy || number(OPTIONS_KEY, "ShowPreviewHandlers") == Some(0))
+        .then(|| t!("Windows' previewers are turned off for File Explorer, so Glint doesn't use them either."))
+}
+
+/// Checks the `zone` that Windows marked a file with, which can be missing or unreadable.
+///
+/// # Errors
+///
+/// [`Refusal::Downloaded`] for a file from the internet, and [`Refusal::Unavailable`] when the mark can't be read, as
+/// the file may be from there.
+fn check_mark(zone: io::Result<Option<u32>>) -> Result<(), Refusal> {
+    match zone {
+        Ok(Some(INTERNET..)) => Err(Refusal::Downloaded),
+        Ok(_) => Ok(()),
+        Err(error) => Err(Refusal::Unavailable(couldnt_show(&error.to_string()))),
+    }
+}
+
+/// When the file at `path` was last written. `None` when that can't be read.
+fn written(path: &Path) -> Option<SystemTime> {
+    std::fs::metadata(path).and_then(|file| file.modified()).ok()
 }
 
 /// The host's side of the conversation: no accelerators of its own, no keys taken back.
@@ -458,56 +605,21 @@ impl IPreviewHandlerFrame_Impl for Frame_Impl {
     }
 }
 
-/// Where the pop-up goes ([`place_popup`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Placing {
-    /// Off the screen.
-    Hidden,
-    /// Shown at the top-left corner of the rectangle (screen), its size as it is: it follows the window.
-    MovedTo(Rect),
-    /// Shown over the rectangle (screen), sized to it: the pane changed.
-    Over(Rect),
-}
-
-impl Placing {
-    /// `placing` where the pop-up may be on screen (`may_show`), or hidden.
-    fn when(shown: bool, placing: Placing) -> Placing {
-        if shown { placing } else { Placing::Hidden }
-    }
-}
-
-/// Puts the pop-up where `placing` says, and shows or hides it.
-fn place_popup(popup: Hwnd, placing: Placing) {
-    // The calls fail only for a pop-up that is gone, which needs no place.
-    let _ = match placing {
-        Placing::Hidden => {
-            popup.show(Show::Hidden);
-            return;
-        }
-        Placing::MovedTo(at) => popup.show_at(Point { x: at.left, y: at.top }),
-        Placing::Over(at) => popup.show_in(at),
-    };
-}
-
-/// Whether the pop-up may be on screen: something wanted it, nothing covers it, and the window is up.
-fn may_show(wanted: &Wanted, owner: Hwnd) -> bool {
-    let up = owner.is_window() && owner.is_visible() && !owner.is_minimized();
-    up && wanted.rect.is_some() && !wanted.covered
-}
-
 /// Keeps the pop-up over its pane: called when the window moves, resizes, minimizes or restores. Only
 /// moves and shows or hides; the size changes with the pane (`apply`).
 fn follow() {
     let target = HOST.with(|host| {
         let host = host.borrow();
-        let (popup, owner) = host.tracked?;
-        Some((popup, owner, host.wanted.rect, may_show(&host.wanted, owner)))
+        let shown = host.shown.as_ref()?;
+        Some((shown.drawing.popup.handle(), shown.spot(&host.claims)))
     });
-    let Some((popup, owner, rect, visible)) = target else {
+    let Some((popup, spot)) = target else { return };
+    let Some(at) = spot else {
+        popup.show(Show::Hidden);
         return;
     };
-    let at = rect.map_or_else(Rect::default, |r| r.on_screen(owner));
-    place_popup(popup, Placing::when(visible, Placing::MovedTo(at)));
+    // It fails only for a pop-up that is gone, which needs no place.
+    let _ = popup.show_at(Point { x: at.left, y: at.top });
 }
 
 fn post_apply() {
@@ -523,42 +635,37 @@ fn post_apply() {
 /// Moves the pop-up to where the pane is now, and tells the handler when its size changed.
 fn apply() {
     let target = HOST.with(|host| {
-        let host = host.borrow();
-        let (popup, owner) = host.tracked?;
-        let shown = host.shown.as_ref();
-        Some((
-            popup,
-            owner,
-            host.wanted,
-            shown.map(|s| s.size),
-            shown.map(|s| s.handler.clone()),
-        ))
+        let host = &mut *host.borrow_mut();
+        let shown = host.shown.as_mut()?;
+        let spot = shown.spot(&host.claims);
+        let resized = spot.map(at_origin).filter(|area| *area != shown.area);
+        if let Some(area) = resized {
+            shown.area = area;
+        }
+        let drawing = &shown.drawing;
+        let resize = resized.map(|area| (area, drawing.previewer, drawing.handler.clone()));
+        Some((drawing.popup.handle(), spot, resize))
     });
-    let Some((popup, owner, wanted, size, handler)) = target else {
+    let Some((popup, spot, resize)) = target else { return };
+    let Some(at) = spot else {
+        popup.show(Show::Hidden);
         return;
     };
-    let Some(rect) = wanted.rect else {
-        place_popup(popup, Placing::Hidden);
+    // It fails only for a pop-up that is gone, which needs no place.
+    let _ = popup.show_in(at);
+    let Some((area, previewer, handler)) = resize else {
         return;
     };
-    let at = rect.on_screen(owner);
-    let now = (at.right - at.left, at.bottom - at.top);
-    place_popup(popup, Placing::when(may_show(&wanted, owner), Placing::Over(at)));
-    if let (Some(handler), true) = (handler, size.is_some_and(|size| size != now)) {
-        let inside = Rect {
-            left: 0,
-            top: 0,
-            right: now.0,
-            bottom: now.1,
-        };
-        // No borrow is held: the call pumps messages, which may come back into this module. A handler that fails
-        // keeps its old size.
-        let _ = watched(|| handler.set_rect(inside));
-        HOST.with(|host| {
-            if let Some(shown) = host.borrow_mut().shown.as_mut().filter(|s| s.popup.handle() == popup) {
-                shown.size = now;
-            }
+    // Nothing is borrowed during the call: messages it lets in may come back into this module.
+    let resized = watched(previewer, HUNG, move || handler.set_rect(area));
+    // A handler that only fails to keeps its old size.
+    if let Err(error) = resized
+        && Lost::from_error(&error).is_some()
+    {
+        tell_shown(Event::Unavailable {
+            reason: failure(&error),
         });
+        close_current(HUNG);
     }
 }
 
@@ -573,385 +680,195 @@ fn install_subclass(owner: Hwnd) {
 struct FollowOwner;
 
 impl Subclass for FollowOwner {
-    fn message(_: Hwnd, message: &Message, next: Next<'_>) -> isize {
-        let answer = next.pass();
-        // GPUI has handled the message; now the pop-up follows. Minimizing hides it with its owner.
-        if matches!(
-            message.id(),
-            WM_WINDOWPOSCHANGED | WM_MOVE | WM_SIZE | WM_SHOWWINDOW | WM_DPICHANGED
-        ) {
-            follow();
+    fn message(window: Hwnd, message: &Message, next: Next<'_>) -> isize {
+        let closes = message.id() == WM_CLOSE;
+        if closes {
+            set_owned(window, false);
         }
+        let answer = next.pass();
+        if closes && window.is_window() {
+            // It only hid, as when Glint stays in the tray.
+            set_owned(window, true);
+        }
+        after(message.id());
         answer
     }
 
-    fn destroyed(window: Hwnd) {
-        // The pop-up, which the window owns, goes with it.
-        serialized_close_now(window);
+    fn destroyed(_: Hwnd) {
+        // The pop-up goes with the window. From a job, as the handler can't be called while the window goes.
+        core_bridge::post_to_ui(|| serialized(|| close_if(|shown| !shown.request.owner.is_window())));
     }
 }
 
-/// The owner is being destroyed: drop what we hold without calling the handler (the apartment may be
-/// going too), and destroy the pop-up.
-fn serialized_close_now(owner: Hwnd) {
-    let shown = HOST.with(|host| {
-        let mut host = host.borrow_mut();
-        if host.shown.as_ref().is_some_and(|s| s.owner == owner) {
-            host.tracked = None;
-            host.shown.take()
-        } else {
-            None
+/// Has the pop-up follow its owner, once GPUI has handled `message`. Minimizing hides it with its owner.
+fn after(message: u32) {
+    match message {
+        WM_WINDOWPOSCHANGED | WM_MOVE | WM_SIZE | WM_SHOWWINDOW => follow(),
+        WM_DPICHANGED => {
+            follow();
+            // The pane is as large as before in logical pixels, so no view tells the handler of it.
+            post_apply();
         }
-    });
-    if let Some(shown) = shown {
-        *SHOWN_PATH.lock().unwrap_or_else(PoisonError::into_inner) = None;
-        drop(shown.popup);
-        unheard(shown.reply.try_send(Event::Released), Unheard::Left);
+        _ => {}
     }
 }
 
-fn open_job(generation: u64, claimant: u32, owner: Hwnd, path: &str, dark: bool, reply: &async_channel::Sender<Event>) {
-    // The replies go to a viewer that may have closed meanwhile.
-    let unavailable = |reason: String| {
-        unheard(reply.try_send(Event::Unavailable { reason }), Unheard::Left);
-    };
-    if GENERATION.load(Ordering::SeqCst) != generation {
-        // Overtaken by a later show or an unload.
-        return unavailable(String::new());
-    }
-    // The same file for another claimant (Quick Look closing): it moves.
-    let same = HOST.with(|host| {
-        let mut host = host.borrow_mut();
-        match host.shown.as_mut().filter(|s| s.path.eq_ignore_ascii_case(path)) {
-            Some(shown) => {
-                shown.claimant = claimant;
-                shown.reply = reply.clone();
-                true
-            }
-            None => false,
-        }
+/// Has the pop-up over `window`, if there is one, be its own again, or no window's while `window` closes. Windows
+/// destroys a window's pop-ups with it, and then waits without a limit for a handler that hangs.
+fn set_owned(window: Hwnd, owned: bool) {
+    let popup = HOST.with(|host| {
+        let host = host.borrow();
+        let shown = host.shown.as_ref().filter(|shown| shown.request.owner == window)?;
+        Some(shown.drawing.popup.handle())
     });
-    if same {
-        apply();
-        unheard(reply.try_send(Event::Ready), Unheard::Left);
+    if let Some(popup) = popup {
+        popup.set_owner(owned.then_some(window));
+    }
+}
+
+/// Puts the preview that `request` asks for on screen, or tells its view why there is none.
+fn open_job(request: Request, previewer: Result<Previewer, Refusal>) {
+    if request.still_wanted().is_err() {
         return;
     }
-    close_current(false);
-    match open(claimant, path, owner, dark, reply) {
-        Ok(()) => {
-            // A handler can take the keyboard (Office does): the list keeps it.
-            owner.focus();
-            apply();
-            unheard(reply.try_send(Event::Ready), Unheard::Left);
-        }
-        Err(Refusal::Unavailable(reason)) => unavailable(reason),
-        Err(Refusal::Downloaded) => unheard(reply.try_send(Event::Downloaded), Unheard::Left),
-    }
-}
-
-/// Why [`open`] made no preview.
-enum Refusal {
-    /// Words for the person saying why; empty when the type simply has no previewer.
-    Unavailable(String),
-    /// Windows marked the file as downloaded from the internet.
-    Downloaded,
-}
-
-/// For `?` on errors already worded for the person, such as the pop-up failing to open.
-impl From<String> for Refusal {
-    fn from(reason: String) -> Self {
-        Refusal::Unavailable(reason)
-    }
-}
-
-fn close_job(claimant: u32) {
-    let ours = HOST.with(|host| host.borrow().shown.as_ref().is_some_and(|s| s.claimant == claimant));
-    if ours {
-        close_current(false);
-    }
-}
-
-fn release_job(paths: &[String]) {
-    let holds = HOST.with(|host| {
-        host.borrow()
-            .shown
-            .as_ref()
-            .map(|s| paths.iter().any(|p| p.eq_ignore_ascii_case(&s.path)))
+    let same = HOST.with(|host| {
+        let mut host = host.borrow_mut();
+        host.shown
+            .take_if(|shown| previewer.is_ok() && shown.request.looks_like(&request) && shown.request.hold.is_held())
     });
-    if holds == Some(true) {
-        close_current(true);
-    }
+    let shown = if let Some(shown) = same {
+        // For another view, as when Quick Look opens on the file in the pane: it moves to this one.
+        Shown { request, ..shown }
+    } else {
+        close_current(HUNG);
+        match previewer.and_then(|previewer| open(&request, previewer)) {
+            Ok((drawing, area)) => {
+                // A handler can take the keyboard (Office does): the list keeps it.
+                request.owner.focus();
+                Shown { request, drawing, area }
+            }
+            Err(refusal) => return refusal.tell(&request.hold),
+        }
+    };
+    // A new one has no owner yet, and the view that had this one may have let go of it.
+    shown.drawing.popup.handle().set_owner(Some(shown.request.owner));
+    HOST.with(|host| host.borrow_mut().shown = Some(shown));
+    apply();
+    tell_shown(Event::Ready);
 }
 
-/// Why `path` gets no preview, or the preview made, hidden until `apply` places it.
+/// Starts the handler of `previewer` and has it draw the file of `request` in a pop-up, which [`apply`] then shows.
+/// Returns the area it drew in too.
 ///
 /// # Errors
 ///
-/// [`Refusal::Downloaded`] for a file Windows marked as downloaded from the internet; otherwise words for the
-/// person saying why there is no preview, empty when the type simply has none.
-fn open(
-    claimant: u32,
-    path: &str,
-    owner: Hwnd,
-    dark: bool,
-    reply: &async_channel::Sender<Event>,
-) -> Result<(), Refusal> {
-    if glint_win::process::is_admin() {
-        let reason = t!("Windows' previewers don't run while Glint runs as administrator.");
-        return Err(Refusal::Unavailable(reason.to_string()));
+/// [`Refusal::Unavailable`] when the handler hung before, or fails now, and [`Refusal::Unwanted`] as soon as no view
+/// waits for it.
+fn open(request: &Request, previewer: Previewer) -> Result<(Drawing, Rect), Refusal> {
+    // Closing the preview before this one may have taken long.
+    request.still_wanted()?;
+    if HOST.with(|host| host.borrow().hung.contains(&previewer)) {
+        return Err(Refusal::Unavailable(stopped_responding()));
     }
-    if glint_core::xray::zone_of(Path::new(path)).is_some_and(|zone| zone >= 3) {
-        return Err(Refusal::Downloaded);
-    }
-    let Some(previewer) = handler_for(path) else {
-        return Err(Refusal::Unavailable(String::new()));
+    let handler = watched(previewer, HUNG, || PreviewHandler::start(previewer))?;
+    let place = HOST.with(|host| host.borrow().claims.get(request.token).and_then(|claim| claim.rect));
+    let place = place.map_or(NO_PLACE, |rect| rect.on_screen(request.owner));
+    let background = if request.dark {
+        DARK.background
+    } else {
+        LIGHT_BACKGROUND
     };
-    if HOST.with(|host| host.borrow().bad.contains(&previewer)) {
-        let reason = t!("This kind of file's previewer stopped responding. Open it to see it.");
-        return Err(Refusal::Unavailable(reason.to_string()));
-    }
-    let wanted = HOST.with(|host| host.borrow().wanted);
-    let at = wanted.rect.map_or(
-        Rect {
-            left: 0,
-            top: 0,
-            right: 1,
-            bottom: 1,
-        },
-        |r| r.on_screen(owner),
-    );
-    let (width, height) = ((at.right - at.left).max(1), (at.bottom - at.top).max(1));
-    let background = if dark { DARK.background } else { LIGHT_BACKGROUND };
-    let popup = Popup::new(Some(owner), at, background).map_err(|e| e.message())?;
-    let inside = Rect {
-        left: 0,
-        top: 0,
-        right: width,
-        bottom: height,
+    // It has no owner until it is shown: a window that closes meanwhile would take it along, and wait for the handler.
+    let popup = Popup::new(None, place, background)?;
+    let drawing = Drawing {
+        previewer,
+        handler,
+        popup,
     };
-    let frame: IPreviewHandlerFrame = ComObject::new(Frame).to_interface();
-    let handler = watched(|| {
-        PreviewHandler::open(
-            previewer,
-            Path::new(path),
-            popup.handle(),
-            inside,
-            &frame,
-            dark.then_some(DARK),
-        )
-    });
-    if broken(&handler) {
-        HOST.with(|host| host.borrow_mut().bad.push(previewer));
-    }
-    let handler = match handler {
-        Ok(handler) => handler,
-        Err(e) => {
-            let reason = t!("Windows' previewer couldn't show it: {reason}", reason = e.message());
-            return Err(Refusal::Unavailable(reason.to_string()));
+    let area = at_origin(place);
+    match drawing.draw(request, area) {
+        Ok(()) => Ok((drawing, area)),
+        Err(refusal) => {
+            drawing.close(HUNG);
+            Err(refusal)
         }
-    };
+    }
+}
+
+/// Closes the preview on screen when `goes` says so.
+fn close_if(goes: impl FnOnce(&Shown) -> bool) {
+    if HOST.with(|host| host.borrow().shown.as_ref().is_some_and(goes)) {
+        close_current(HUNG);
+    }
+}
+
+/// Closes the preview on screen, if there is one. Its handler gets `patience` to let go of the file.
+fn close_current(patience: Duration) {
+    // Nothing is borrowed during the calls, as messages they let in may come back into this module.
+    if let Some(Shown { request, drawing, .. }) = HOST.with(|host| host.borrow_mut().shown.take()) {
+        drawing.close(patience);
+        // Until here the file was in use, and core has to know.
+        drop(request);
+    }
+}
+
+/// Tells the view of the preview on screen `event`.
+fn tell_shown(event: Event) {
     HOST.with(|host| {
-        let mut host = host.borrow_mut();
-        host.tracked = Some((popup.handle(), owner));
-        host.shown = Some(Shown {
-            claimant,
-            path: path.to_string(),
-            previewer,
-            handler,
-            popup,
-            owner,
-            size: (width, height),
-            reply: reply.clone(),
-        });
+        if let Some(shown) = &host.borrow().shown {
+            shown.request.hold.tell(event);
+        }
     });
-    *SHOWN_PATH.lock().unwrap_or_else(PoisonError::into_inner) = Some(path.to_string());
-    Ok(())
 }
 
-/// Unloads the handler and destroys its pop-up. `released` tells the view the file was let go for core.
-fn close_current(released: bool) {
-    let Some(shown) = HOST.with(|host| {
-        let mut host = host.borrow_mut();
-        host.tracked = None;
-        host.shown.take()
-    }) else {
-        return;
-    };
-    *SHOWN_PATH.lock().unwrap_or_else(PoisonError::into_inner) = None;
-    shown.popup.handle().show(Show::Hidden);
-    // No borrow is held during the calls: they pump messages.
-    let unloaded = watched(|| shown.handler.unload());
-    if broken(&unloaded) {
-        HOST.with(|host| host.borrow_mut().bad.push(shown.previewer));
-    }
-    drop(shown.popup);
-    if released {
-        unheard(shown.reply.try_send(Event::Released), Unheard::Left);
+/// Why a request gets no preview.
+#[derive(Debug, PartialEq, Eq)]
+enum Refusal {
+    /// Words for the person saying why; empty when the type simply has no previewer.
+    Unavailable(SharedString),
+    /// Windows marked the file as downloaded from the internet.
+    Downloaded,
+    /// No view waits for it any more.
+    Unwanted,
+}
+
+impl Refusal {
+    /// Tells the view that keeps the file by `hold`, if it waits.
+    fn tell(self, hold: &Hold) {
+        match self {
+            Self::Unavailable(reason) => hold.tell(Event::Unavailable { reason }),
+            Self::Downloaded => hold.tell(Event::Downloaded),
+            Self::Unwanted => {}
+        }
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use glint_model::num::saturating_i32;
-    use glint_win::message::pump;
-
-    #[test]
-    fn text_files_have_a_windows_previewer() {
-        assert!(has_handler("C:\\notes\\readme.txt"));
-        assert!(
-            handler_for("C:\\notes\\README.TXT").is_some(),
-            "the lookup ignores case"
-        );
+impl From<CallError> for Refusal {
+    fn from(error: CallError) -> Self {
+        Self::Unavailable(failure(&error))
     }
+}
 
-    #[test]
-    fn files_without_a_previewer_or_with_a_browser_engine_have_none() {
-        assert!(!has_handler("C:\\notes\\no extension"));
-        assert!(!has_handler("C:\\notes\\page.html"));
-        assert!(!has_handler("C:\\notes\\mail.eml"));
-        assert!(!has_handler("C:\\notes\\unknown.zzqqxx"));
+/// Says why a handler failed with `error`.
+fn failure(error: &CallError) -> SharedString {
+    if Lost::from_error(error).is_some() {
+        return stopped_responding();
     }
-
-    #[test]
-    fn pdf_lookup_does_not_fail_or_panic() {
-        // Edge's PDF previewer is registered on most PCs but not all; either answer is fine, a crash is not.
-        let _ = handler_for("C:\\docs\\report.pdf");
+    let message = error.message();
+    if message.is_empty() {
+        // Windows has no words for the errors that only handlers give.
+        couldnt_show(&format!("0x{:08X}", error.code().0))
+    } else {
+        couldnt_show(&message)
     }
+}
 
-    #[test]
-    fn logical_rectangles_become_physical_screen_rectangles() {
-        let window = test_window(false);
-        let owner = window.handle();
-        let origin = owner
-            .client_to_screen(Point::default())
-            .expect("the window's client area is on the screen");
-        let at = Logical {
-            x: 10.0,
-            y: 20.0,
-            width: 100.0,
-            height: 50.0,
-        }
-        .on_screen(owner);
-        let dpi = owner.dpi().max(96);
-        let scale = glint_model::num::nearest_f32(dpi) / 96.0;
-        assert_eq!(at.left, origin.x + saturating_i32((10.0 * scale).round()));
-        assert_eq!(at.top, origin.y + saturating_i32((20.0 * scale).round()));
-        assert_eq!(
-            at.right - at.left,
-            saturating_i32((110.0 * scale).round() - (10.0 * scale).round())
-        );
-    }
+/// Says that a handler hung, or that its process ended.
+fn stopped_responding() -> SharedString {
+    t!("This kind of file's previewer stopped responding. Open it to see it.")
+}
 
-    #[test]
-    fn the_subclass_moves_a_tracked_popup_with_its_owner() {
-        let window = test_window(true);
-        let owner = window.handle();
-        install_subclass(owner);
-        let pane = Logical {
-            x: 25.0,
-            y: 15.0,
-            width: 160.0,
-            height: 90.0,
-        };
-        let popup = Popup::new(Some(owner), pane.on_screen(owner), DARK.background).expect("a pop-up window");
-        let handle = popup.handle();
-        HOST.with(|host| {
-            let mut host = host.borrow_mut();
-            host.wanted = Wanted {
-                claimant: 1,
-                rect: Some(pane),
-                covered: false,
-            };
-            host.tracked = Some((handle, owner));
-        });
-        follow();
-        assert!(handle.is_visible(), "the pop-up shows over its pane");
-        let first = handle.rect().expect("the pop-up's rectangle");
-        assert_eq!(first, pane.on_screen(owner), "it starts over the pane");
-
-        let (left, top) = off_screen();
-        owner
-            .show_at(Point {
-                x: left + 420,
-                y: top + 310,
-            })
-            .expect("the owner moves");
-        pump();
-        let moved = handle.rect().expect("the pop-up's rectangle");
-        assert_eq!(
-            moved,
-            pane.on_screen(owner),
-            "the pop-up sits over the pane after the owner moved"
-        );
-        assert_ne!(first.left, moved.left, "it really moved");
-        assert_eq!(
-            moved.right - moved.left,
-            first.right - first.left,
-            "following keeps the size"
-        );
-
-        // A cover hides it, revealing shows it again.
-        HOST.with(|host| host.borrow_mut().wanted.covered = true);
-        follow();
-        assert!(!handle.is_visible(), "a cover hides it");
-        HOST.with(|host| host.borrow_mut().wanted.covered = false);
-        follow();
-        assert!(handle.is_visible(), "revealing shows it again");
-
-        // A hidden owner (as when minimized) hides the pop-up.
-        owner.show(Show::Hidden);
-        pump();
-        assert!(!handle.is_visible(), "a hidden owner hides the pop-up");
-
-        HOST.with(|host| host.borrow_mut().tracked = None);
-    }
-
-    /// A point to the right of and below every monitor, where a window shows nothing on the screen.
-    fn off_screen() -> (i32, i32) {
-        let monitors = glint_win::window::monitors();
-        let right = monitors.iter().map(|m| m.right).max().unwrap_or(0);
-        let bottom = monitors.iter().map(|m| m.bottom).max().unwrap_or(0);
-        (right.saturating_add(4000), bottom.saturating_add(4000))
-    }
-
-    /// A pop-up's owner at [`off_screen`], shown only when `shown` is true. It is itself a pop-up, which has no
-    /// taskbar button and leaves the user's windows alone.
-    fn test_window(shown: bool) -> Popup {
-        glint_win::com::sta();
-        let (left, top) = off_screen();
-        let at = Rect {
-            left,
-            top,
-            right: left + 800,
-            bottom: top + 600,
-        };
-        let owner = Popup::new(None, at, LIGHT_BACKGROUND).expect("a test window");
-        if shown {
-            owner.handle().show_in(at).expect("the test window shows");
-        }
-        owner
-    }
-
-    #[test]
-    fn the_pending_queue_keeps_jobs_in_order() {
-        let order = std::rc::Rc::new(RefCell::new(Vec::new()));
-        let (a, b, c) = (order.clone(), order.clone(), order.clone());
-        serialized(move || {
-            a.borrow_mut().push(1);
-            // Arrives while the first is running (as when a handler call pumps messages).
-            serialized(move || b.borrow_mut().push(3));
-            c.borrow_mut().push(2);
-        });
-        assert_eq!(*order.borrow(), vec![1, 2, 3]);
-    }
-
-    #[test]
-    fn release_ignores_paths_when_nothing_is_shown() {
-        // No UI thread, no job posted, no wait.
-        *SHOWN_PATH.lock().unwrap_or_else(PoisonError::into_inner) = None;
-        let started = std::time::Instant::now();
-        release(&["C:\\a.txt".to_string()]);
-        assert!(started.elapsed() < Duration::from_millis(500));
-    }
+/// Says that the handler can't show the file, for the `reason` Windows gives.
+fn couldnt_show(reason: &str) -> SharedString {
+    t!("Windows' previewer couldn't show it: {reason}", reason = reason)
 }

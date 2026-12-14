@@ -474,7 +474,7 @@ mod tests {
             "C:\\docs\\README.md",
             "# Title\n\nSome **bold** text and a [link](https://example.com).\n\n```rust\nfn main() {}\n```\n\n```mermaid\ngraph TD;\n```\n",
         );
-        settle(&mut visual, |cx| view.read_with(cx, |v, cx| v.is_ready(cx)));
+        settle(&mut visual, |cx| view.read_with(cx, Previewer::is_ready));
         assert!(has(&mut visual, "README.md"));
         // The text the view draws is the document without its marks.
         let drawn = view.read_with(&visual, MarkdownPreview::rendered_text);
@@ -508,7 +508,7 @@ mod tests {
         // After `open`: starting the app's services puts the language back to English.
         testing::set_rtl(true);
         view.update(&mut visual, |_, cx| cx.notify());
-        settle(&mut visual, |cx| view.read_with(cx, |v, cx| v.is_ready(cx)));
+        settle(&mut visual, |cx| view.read_with(cx, Previewer::is_ready));
         assert!(has(&mut visual, "تقرير.md"));
         let anchors = view.read_with(&visual, |v, _| {
             v.links.headings.iter().map(|h| h.slug.clone()).collect::<Vec<_>>()
@@ -554,7 +554,7 @@ mod tests {
                     .with_code_block(StyleRefinement::default().underline());
                 cx.set_global(TextViewDefaults::new().with_style(style));
             });
-            settle(&mut visual, |cx| view.read_with(cx, |v, cx| v.is_ready(cx)));
+            settle(&mut visual, |cx| view.read_with(cx, Previewer::is_ready));
             view.update(&mut visual, |v, cx| {
                 v.state.update(cx, |state, cx| {
                     let len = state.rendered_text().as_str().len();
@@ -886,7 +886,7 @@ mod tests {
         testing::set_rtl(false);
         let text = "Area $x^2 + y^2$ here.\n\n$$\n\\sum_{i=1}^{n} i\n$$\n\n```math\n\\frac{a}{b}\n```\n\n```dot\ndigraph G { a -> b; }\n```\n";
         let (view, mut visual) = open(cx, "C:\\docs\\README.md", text);
-        settle(&mut visual, |cx| view.read_with(cx, |v, cx| v.is_ready(cx)));
+        settle(&mut visual, |cx| view.read_with(cx, Previewer::is_ready));
         let drawn = view.read_with(&visual, MarkdownPreview::rendered_text);
         assert!(drawn.contains("digraph G"), "{drawn}");
         assert!(drawn.contains("x^2 + y^2"), "{drawn}");

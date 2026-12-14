@@ -98,7 +98,8 @@ pub fn run() -> i32 {
         startup::start(cx, request);
         cx.activate(true);
     });
-    // The tray icon and the shortcut go with the app.
+    // The tray icon and the shortcut go with the app, and Windows' previewer lets go of its file.
     platform::tray::shutdown();
+    platform::preview_host::shutdown();
     core_bridge::exit_code()
 }

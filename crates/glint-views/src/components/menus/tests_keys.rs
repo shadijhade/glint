@@ -82,10 +82,8 @@ fn task_key(task: &Task) -> String {
 
 fn event_key(event: &MenuEvent) -> Option<String> {
     let key = match event {
-        MenuEvent::Shown
-        | MenuEvent::Closed
         // The basket's own rows are the dock's, not something the menus suggest.
-        | MenuEvent::BasketAdd { .. }
+        MenuEvent::BasketAdd { .. }
         | MenuEvent::BasketMove
         | MenuEvent::BasketCopy
         | MenuEvent::BasketZip

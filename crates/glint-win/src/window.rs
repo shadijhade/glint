@@ -29,13 +29,13 @@ use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, DestroyWindow, EVENT_SYSTEM_FOREGROUND, EnumChildWindows, EnumWindows, FindWindowExW,
-    GA_PARENT, GetAncestor, GetClassNameW, GetDlgItem, GetForegroundWindow, GetWindowPlacement, GetWindowRect,
-    GetWindowThreadProcessId, IDC_ARROW, IsIconic, IsWindow, IsWindowVisible, LoadCursorW, MONITORINFOF_PRIMARY,
-    OBJID_WINDOW, RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SMTO_ABORTIFHUNG, SW_HIDE, SW_RESTORE,
-    SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER,
-    SWP_SHOWWINDOW, SendMessageTimeoutW, SendMessageW, SetForegroundWindow, SetWindowPlacement, SetWindowPos,
-    ShowWindow, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_GETTEXT, WM_GETTEXTLENGTH, WM_SETTEXT, WNDCLASSW, WNDPROC,
-    WPF_RESTORETOMAXIMIZED,
+    GA_PARENT, GWLP_HWNDPARENT, GetAncestor, GetClassNameW, GetDlgItem, GetForegroundWindow, GetWindowPlacement,
+    GetWindowRect, GetWindowThreadProcessId, IDC_ARROW, IsIconic, IsWindow, IsWindowVisible, LoadCursorW,
+    MONITORINFOF_PRIMARY, OBJID_WINDOW, RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SMTO_ABORTIFHUNG,
+    SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOSIZE,
+    SWP_NOZORDER, SWP_SHOWWINDOW, SendMessageTimeoutW, SendMessageW, SetForegroundWindow, SetWindowLongPtrW,
+    SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_GETTEXT, WM_GETTEXTLENGTH,
+    WM_NULL, WM_SETTEXT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR};
 
@@ -43,6 +43,9 @@ pub mod drop;
 
 /// The most units of a window's text read, more than any path has.
 pub const LONGEST_TEXT: usize = 0x1_0000;
+
+/// How long another thread's window has to answer before its thread is taken to hang.
+const ANSWER: Duration = Duration::from_millis(500);
 
 /// A handle to a window of this process or of another.
 ///
@@ -350,6 +353,12 @@ impl Hwnd {
         process
     }
 
+    /// The id of the thread that made the window. Zero for a handle with no window.
+    fn thread_id(self) -> u32 {
+        // SAFETY: Windows checks the handle, and nothing is written.
+        unsafe { GetWindowThreadProcessId(self.get(), None) }
+    }
+
     /// The name of the window's class, such as `#32770` for a dialog box. Empty for a handle with no window.
     #[must_use]
     pub fn class_name(self) -> OsString {
@@ -374,6 +383,36 @@ impl Hwnd {
         // SAFETY: `visit::<F>` is given the address of `each`, which outlives the call, and nothing else uses it
         // meanwhile.
         let _ = unsafe { EnumChildWindows(Some(self.get()), Some(visit::<F>), LPARAM(&raw mut each as isize)) };
+    }
+
+    /// A window in this one that another thread than this one's made, such as the one that another program draws in.
+    #[must_use]
+    pub fn guest(self) -> Option<Hwnd> {
+        let host = self.thread_id();
+        let mut guest = None;
+        self.each_child(|child| {
+            if child.thread_id() == host {
+                return ControlFlow::Continue(());
+            }
+            guest = Some(child);
+            ControlFlow::Break(())
+        });
+        guest
+    }
+
+    /// Whether the window's thread takes a message within `timeout`. False for a handle with no window.
+    #[must_use]
+    pub fn answers_within(self, timeout: Duration) -> bool {
+        // SAFETY: the message carries nothing.
+        unsafe { self.send_within(WM_NULL, WPARAM(0), LPARAM(0), timeout) }.is_ok()
+    }
+
+    /// Has `owner` own the window, which is a top-level one, or nothing own it. Windows keeps a window above its owner,
+    /// hides it with a minimized one, and destroys it with one that goes.
+    pub fn set_owner(self, owner: Option<Hwnd>) {
+        // SAFETY: Windows checks both handles. The result is the owner before, which may be none, so it doesn't say
+        // whether the call worked.
+        unsafe { SetWindowLongPtrW(self.get(), GWLP_HWNDPARENT, owner.map_or(0, Hwnd::raw)) };
     }
 
     /// The window's text, such as its title or what an edit field holds, up to [`LONGEST_TEXT`] units of it. Empty for
@@ -741,6 +780,10 @@ unsafe extern "system" fn front_changed(
 
 /// A window the calling thread made, destroyed when dropped. Only the thread that made a window can destroy it, so this
 /// stays on that thread: it isn't `Send`.
+///
+/// One that another program's window is in, when that program hangs, is left behind instead, hidden and with no owner,
+/// until this program ends. Windows waits for the thread of every window in it before it destroys one, with no limit, so
+/// a hung program would take this thread with it.
 #[derive(Debug)]
 pub(crate) struct OwnedWindow {
     handle: Hwnd,
@@ -768,6 +811,11 @@ impl OwnedWindow {
 
 impl Drop for OwnedWindow {
     fn drop(&mut self) {
+        if self.handle.guest().is_some_and(|guest| !guest.answers_within(ANSWER)) {
+            self.handle.show(Show::Hidden);
+            self.handle.set_owner(None);
+            return;
+        }
         // SAFETY: a window the calling thread made and only this destroys (as `new` requires), destroyed on that
         // thread, as the value isn't `Send`. A window whose owner was destroyed first is gone already, and then the
         // call fails.
@@ -935,6 +983,87 @@ mod tests {
             .expect("Windows makes a child window");
             Self(hwnd.into())
         }
+    }
+
+    /// A thread that puts a window in `host` and then handles no message until the test is done with it.
+    struct Hung {
+        let_go: Option<std::sync::mpsc::Sender<()>>,
+        thread: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl Hung {
+        fn inside(host: Hwnd) -> Self {
+            let (made, wait) = std::sync::mpsc::channel();
+            let (let_go, held) = std::sync::mpsc::channel::<()>();
+            let thread = std::thread::spawn(move || {
+                let window = Hidden::child_of(host);
+                made.send(()).expect("the test waits");
+                // It ends when the test drops the sender.
+                let _ = held.recv();
+                drop(window);
+            });
+            // Making a window in another thread's sends that one messages, which it handles meanwhile.
+            while wait.try_recv().is_err() {
+                crate::message::pump();
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            Self {
+                let_go: Some(let_go),
+                thread: Some(thread),
+            }
+        }
+    }
+
+    impl Drop for Hung {
+        fn drop(&mut self) {
+            drop(self.let_go.take());
+            let Some(thread) = self.thread.take() else { return };
+            // Its window's going sends the host's thread messages too.
+            while !thread.is_finished() {
+                crate::message::pump();
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            thread.join().expect("the thread finishes");
+        }
+    }
+
+    /// A window of this thread's, as [`Popup`](crate::popup::Popup) makes them.
+    fn owned(owner: Option<Hwnd>) -> OwnedWindow {
+        let hidden = std::mem::ManuallyDrop::new(Hidden::new());
+        hidden.0.set_owner(owner);
+        // SAFETY: a window this thread just made, which nothing else destroys.
+        unsafe { OwnedWindow::new(hidden.0.get()) }
+    }
+
+    #[test]
+    fn a_window_is_destroyed_when_dropped() {
+        let window = owned(None);
+        let handle = window.handle();
+        let _child = Hidden::child_of(handle);
+        assert_eq!(handle.guest(), None, "a child of this thread's is no guest");
+        drop(window);
+        assert!(!handle.is_window());
+    }
+
+    #[test]
+    fn a_window_that_holds_one_of_a_hung_thread_is_left_behind_rather_than_waited_for() {
+        let owner = Hidden::new();
+        let window = owned(Some(owner.0));
+        let handle = window.handle();
+        let hung = Hung::inside(handle);
+        let guest = handle.guest().expect("the other thread's window is in it");
+        assert!(!guest.answers_within(Duration::from_millis(20)));
+
+        let started = std::time::Instant::now();
+        drop(window);
+        assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+        assert!(handle.is_window() && !handle.is_visible());
+        // Nor does it go with its owner, whose end would then wait for the hung thread.
+        drop(owner);
+        assert!(handle.is_window());
+        drop(hung);
+        // SAFETY: a window this thread made, which nothing else destroys any more.
+        unsafe { DestroyWindow(handle.get()) }.expect("the window goes once nothing hangs in it");
     }
 
     impl Drop for Hidden {

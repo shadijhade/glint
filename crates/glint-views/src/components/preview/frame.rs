@@ -12,7 +12,6 @@ use super::marks::MarksBlock;
 use super::more::{self, OpenMore};
 use super::picture::release_retired;
 use super::previewer::AnyPreviewer;
-use super::shell::{PANE, QUICK_LOOK};
 use super::sources::{Media, Sources, sources};
 use crate::components::command_bar::{Facts, Pair};
 use crate::components::menus::kinds::readable;
@@ -35,15 +34,6 @@ pub enum Place {
 }
 
 impl Place {
-    /// The preview host's claimant for Windows' previewers (Quick Look's win).
-    #[must_use]
-    pub fn claimant(self) -> u32 {
-        match self {
-            Place::Pane => PANE,
-            Place::QuickLook => QUICK_LOOK,
-        }
-    }
-
     /// The start of the ids of the header's buttons, so both can be on screen at once.
     #[must_use]
     pub fn prefix(self) -> &'static str {

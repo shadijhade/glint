@@ -5,54 +5,30 @@
 //! window, where child windows are invisible). The host shows one preview at a time, and Quick Look's wins over the
 //! pane's.
 
+use super::cover::is_covered;
+use super::frame::Place;
 use super::previewer::{AnyPreviewer, Previewer};
 use super::sources::{Native, UnblockFn, sources};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::platform::preview_host::Event;
-use crate::{t, theme};
+use crate::platform::preview_host::{Event, Options, Token};
+use crate::{state, t, theme};
 use glint_model::entries::FileEntry;
-use gpui_kit::{Bounds, Subscription, Task, canvas};
+use gpui_kit::{Bounds, FutureExt as _, Subscription, Task, canvas};
 use std::cell::Cell;
 use std::path::PathBuf;
+use std::time::Duration;
 
-/// The pane's claim on the preview host (`preview_host::show`'s claimant).
-pub const PANE: u32 = 1;
-/// Quick Look's, which wins over the pane's.
-pub const QUICK_LOOK: u32 = 2;
 /// A box smaller than this isn't worth a preview (`r.width < 8`).
 const TOO_SMALL: f32 = 8.;
+/// How long the host has to answer. It stops a previewer that hangs itself, so this is for a disk that doesn't answer.
+pub(super) const PATIENCE: Duration = Duration::from_secs(30);
 
 thread_local! {
     /// Raised whenever Quick Look takes the host: a pane preview shown before must be shown again.
     static TAKEN: Cell<u64> = const { Cell::new(0) };
     /// How many Quick Look hosts are alive (one at most, but one that is closing counts until it is gone).
     static QUICK_LOOKS: Cell<usize> = const { Cell::new(0) };
-    /// A menu is open over the window.
-    static COVERED: Cell<bool> = const { Cell::new(false) };
-}
-
-fn taken() -> u64 {
-    TAKEN.with(Cell::get)
-}
-
-/// A menu (or anything else that is not a dialog) covers the window: Windows' previewers are hidden until
-/// [`uncover`]. The workspace calls it for `MenuEvent::Shown`.
-pub fn cover(cx: &mut App) {
-    if !COVERED.with(|c| c.replace(true)) {
-        cx.refresh_windows();
-    }
-}
-
-/// The menu is gone: Windows' previewers are shown again (`MenuEvent::Closed`).
-pub fn uncover(cx: &mut App) {
-    if COVERED.with(|c| c.replace(false)) {
-        cx.refresh_windows();
-    }
-}
-
-fn menu_open() -> bool {
-    COVERED.with(Cell::get)
 }
 
 /// Emitted by [`unblocks`] after the workspace tried to take Windows' "downloaded from the internet" mark off
@@ -93,32 +69,44 @@ pub fn unblocked(paths: &[String], cx: &mut App) {
 /// How the host stands for this preview.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
-    /// Waiting for the box's place, or for the handler.
-    Starting,
+    /// To be asked for, once the box has a place and nothing is over it.
+    Waiting,
+    /// Asked for.
+    Starting(Token),
     /// On screen.
-    Ready,
+    Ready(Token),
     /// No previewer, with why (empty when the type simply has none).
-    Unavailable(String),
+    Unavailable(SharedString),
     /// No previewer while Windows marks the file as downloaded from the internet.
     Downloaded,
     /// Glint let the file go for a rename, move or delete.
     Released,
 }
 
+impl State {
+    /// The preview as the host knows it, while it has one for this view.
+    fn token(&self) -> Option<Token> {
+        match self {
+            State::Starting(token) | State::Ready(token) => Some(*token),
+            State::Waiting | State::Unavailable(_) | State::Downloaded | State::Released => None,
+        }
+    }
+}
+
 /// Windows' previewer for one file, over a box, with `fallback` underneath.
 pub struct ShellHost {
     path: PathBuf,
-    claimant: u32,
+    place: Place,
     quiet: bool,
     fallback: AnyPreviewer,
     native: Native,
     unblock: UnblockFn,
     state: State,
-    /// `show` was called and the handler wasn't unloaded since.
-    shown: bool,
     /// Hidden now for a dialog or menu.
     hidden: bool,
-    /// [`taken`] when this preview was shown.
+    /// What this preview was asked for with.
+    options: Option<Options>,
+    /// [`TAKEN`] when it was asked for.
     taken: u64,
     /// The box, as drawn last.
     bounds: Cell<Option<Bounds<Pixels>>>,
@@ -127,11 +115,11 @@ pub struct ShellHost {
 }
 
 impl ShellHost {
-    /// A host for `entry` for `claimant` ([`PANE`] or [`QUICK_LOOK`]). `fallback` is drawn in the box until the
-    /// previewer covers it, and instead of it when there is none. `quiet` leaves the host's reason unsaid.
-    pub fn new(entry: &FileEntry, claimant: u32, quiet: bool, fallback: AnyPreviewer, cx: &mut Context<Self>) -> Self {
-        if claimant == QUICK_LOOK {
-            QUICK_LOOKS.with(|n| n.set(n.get() + 1));
+    /// A host for `entry` in `place`. `fallback` is drawn in the box until the previewer covers it, and instead of it
+    /// when there is none. `quiet` leaves the host's reason unsaid.
+    pub fn new(entry: &FileEntry, place: Place, quiet: bool, fallback: AnyPreviewer, cx: &mut Context<Self>) -> Self {
+        if place == Place::QuickLook {
+            QUICK_LOOKS.set(QUICK_LOOKS.get() + 1);
         }
         let sources = sources(cx);
         let unblocks = unblocks(cx);
@@ -140,15 +128,15 @@ impl ShellHost {
         });
         ShellHost {
             path: entry.path.clone(),
-            claimant,
+            place,
             quiet,
             fallback,
             native: sources.native,
             unblock: sources.unblock,
-            state: State::Starting,
-            shown: false,
+            state: State::Waiting,
             hidden: false,
-            taken: taken(),
+            options: None,
+            taken: 0,
             bounds: Cell::new(None),
             events: Keep::default(),
             _unblocked: unblocked,
@@ -161,101 +149,122 @@ impl ShellHost {
         &self.state
     }
 
-    /// Whether the handler was asked for and not unloaded.
-    #[cfg(test)]
-    pub fn is_shown(&self) -> bool {
-        self.shown
-    }
-
     /// Where the box was drawn last, in the window.
     #[cfg(test)]
     pub fn bounds(&self) -> Option<Bounds<Pixels>> {
         self.bounds.get()
     }
 
-    fn on_event(&mut self, event: Event, cx: &mut Context<Self>) {
+    /// Whether Quick Look took the host since this preview was asked for.
+    fn overtaken(&self) -> bool {
+        self.place == Place::Pane && self.taken != TAKEN.get()
+    }
+
+    /// The host says `event` of the preview `token`.
+    fn on_event(&mut self, token: Token, event: Event, cx: &mut Context<Self>) {
         self.state = match event {
-            Event::Ready => State::Ready,
+            Event::Ready => State::Ready(token),
             Event::Unavailable { reason } => State::Unavailable(reason),
             Event::Downloaded => State::Downloaded,
-            Event::Released => {
-                self.shown = false;
-                State::Released
-            }
+            Event::Released => State::Released,
+            Event::Returned => State::Waiting,
         };
         cx.notify();
     }
 
+    /// The preview `token` doesn't come, for `reason`. One that Quick Look took is asked for again once Quick Look is
+    /// gone ([`Self::follow`]).
+    fn lost(&mut self, token: Token, reason: SharedString, cx: &mut Context<Self>) {
+        if self.state == State::Starting(token) && !self.overtaken() {
+            (self.native.unload)(token);
+            self.state = State::Unavailable(reason);
+            cx.notify();
+        }
+    }
+
     /// Asks for the preview again on the next frame when this file was refused for its mark and is in `paths`.
-    /// Nothing was loaded for the refusal, so there is nothing to unload first.
     fn unblocked(&mut self, paths: &[String], cx: &mut Context<Self>) {
         if self.state == State::Downloaded
             && paths
                 .iter()
                 .any(|path| self.path.as_os_str().eq_ignore_ascii_case(path))
         {
-            self.state = State::Starting;
-            self.shown = false;
+            self.state = State::Waiting;
             cx.notify();
         }
     }
 
-    /// Asks the host for the previewer over `bounds`.
-    fn show(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        let dark = theme::tokens(cx).dark;
-        if self.claimant == QUICK_LOOK {
-            TAKEN.with(|t| t.set(t.get().wrapping_add(1)));
+    /// Asks the host for the previewer over `bounds`, in place of the one it had for this view.
+    fn ask(&mut self, bounds: Bounds<Pixels>, options: Options, window: &mut Window, cx: &mut Context<Self>) {
+        if self.place == Place::QuickLook {
+            TAKEN.set(TAKEN.get().wrapping_add(1));
         }
-        self.taken = taken();
-        self.shown = true;
-        if let Ok(events) = (self.native.show)(window, self.claimant, Some(bounds), &self.path, dark) {
-            self.state = State::Starting;
-            self.events.hold(cx.spawn(async move |this, cx| {
-                while let Ok(event) = events.recv().await {
-                    if this.update(cx, |this, cx| this.on_event(event, cx)).is_err() {
-                        break;
-                    }
-                }
-            }));
-        } else {
+        self.taken = TAKEN.get();
+        self.options = Some(options);
+        self.hidden = false;
+        let Ok((token, events)) = (self.native.show)(window, Some(bounds), &self.path, options) else {
             // The window has no handle (a headless one): there is no previewer, and nothing to say.
-            self.shown = false;
-            self.state = State::Unavailable(String::new());
-            cx.notify();
-        }
+            self.state = State::Unavailable(SharedString::default());
+            return;
+        };
+        self.state = State::Starting(token);
+        self.events.hold(cx.spawn(async move |this, cx| {
+            let answer = events.recv().with_timeout(PATIENCE, cx.background_executor()).await;
+            let Ok(mut next) = answer else {
+                let reason = t!("This kind of file's previewer stopped responding. Open it to see it.");
+                this.update(cx, |this, cx| this.lost(token, reason, cx)).ok();
+                return;
+            };
+            while let Ok(event) = next {
+                if this.update(cx, |this, cx| this.on_event(token, event, cx)).is_err() {
+                    return;
+                }
+                next = events.recv().await;
+            }
+            this.update(cx, |this, cx| this.lost(token, SharedString::default(), cx))
+                .ok();
+        }));
     }
 
-    /// Follows the box: shows the previewer the first time, moves it with the box, and hides it while covered.
-    fn place(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+    /// Follows the box: asks for the previewer once it has a place, then keeps it there, and hides it while something is
+    /// over it. A previewer asked for with other options, such as in the other theme, is asked for again.
+    fn follow(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         self.bounds.set(Some(bounds));
-        if matches!(self.state, State::Unavailable(_) | State::Released) && !self.shown {
-            return;
+        let options = Options {
+            dark: theme::tokens(cx).dark,
+            allowed: state::settings(cx).preview.windows_previewers,
+        };
+        let current = self.options == Some(options);
+        match self.state {
+            State::Released => return,
+            State::Unavailable(_) | State::Downloaded if current => return,
+            _ => {}
         }
         let small = f32::from(bounds.size.width) < TOO_SMALL || f32::from(bounds.size.height) < TOO_SMALL;
         // Quick Look is a dialog, so the pane's preview is covered while it is open; Quick Look's own is not.
-        let covered = small || menu_open() || (self.claimant == PANE && window.has_active_dialog(cx));
+        let covered = small || is_covered() || (self.place == Place::Pane && window.has_active_dialog(cx));
         if covered {
-            if self.shown && !self.hidden {
+            if let Some(token) = self.state.token()
+                && !self.hidden
+            {
                 self.hidden = true;
-                (self.native.hide)(self.claimant);
+                (self.native.hide)(token);
             }
             return;
         }
-        // Quick Look took the host while the pane's preview was covered: shown again once it has let it go.
-        let stale = self.claimant == PANE && self.taken != taken();
-        if stale && QUICK_LOOKS.with(Cell::get) > 0 {
-            window.request_animation_frame();
+        let Some(token) = self.state.token().filter(|_| current && !self.overtaken()) else {
+            // Quick Look's goes first, which it may do some frames after Quick Look was closed.
+            if self.place == Place::Pane && QUICK_LOOKS.get() > 0 {
+                window.request_animation_frame();
+            } else {
+                self.ask(bounds, options, window, cx);
+            }
             return;
-        }
-        if !self.shown || stale {
-            self.hidden = false;
-            self.show(bounds, window, cx);
-            return;
-        }
-        (self.native.set_rect)(self.claimant, bounds);
+        };
+        (self.native.set_rect)(token, bounds);
         if self.hidden {
             self.hidden = false;
-            (self.native.reveal)(self.claimant);
+            (self.native.reveal)(token);
         }
     }
 
@@ -275,12 +284,7 @@ impl ShellHost {
             .child(reason);
         let button = unblock.then(|| {
             let (path, unblock) = (self.path.clone(), self.unblock.clone());
-            let id = if self.claimant == QUICK_LOOK {
-                "quick-look-unblock"
-            } else {
-                "preview-unblock"
-            };
-            Button::new(id)
+            Button::new(format!("{}-unblock", self.place.prefix()))
                 .outline()
                 .small()
                 .icon(IconName::LockOpen)
@@ -305,18 +309,18 @@ impl ShellHost {
 
 impl Drop for ShellHost {
     fn drop(&mut self) {
-        if self.shown {
-            (self.native.unload)(self.claimant);
+        if let Some(token) = self.state.token() {
+            (self.native.unload)(token);
         }
-        if self.claimant == QUICK_LOOK {
-            QUICK_LOOKS.with(|n| n.set(n.get().saturating_sub(1)));
+        if self.place == Place::QuickLook {
+            QUICK_LOOKS.set(QUICK_LOOKS.get() - 1);
         }
     }
 }
 
 impl Previewer for ShellHost {
     fn is_ready(&self, cx: &App) -> bool {
-        self.state == State::Ready || self.fallback.is_ready(cx)
+        matches!(self.state, State::Ready(_)) || self.fallback.is_ready(cx)
     }
 
     fn is_native(&self, _: &App) -> bool {
@@ -325,7 +329,7 @@ impl Previewer for ShellHost {
 
     /// What is under Windows' previewer scrolls only where it can be seen.
     fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
-        self.state != State::Ready && self.fallback.page(page, cx)
+        !matches!(self.state, State::Ready(_)) && self.fallback.page(page, cx)
     }
 }
 
@@ -335,7 +339,7 @@ impl Render for ShellHost {
         let this = cx.entity();
         let measure = canvas(
             move |bounds, window, cx| {
-                this.update(cx, |this, cx| this.place(bounds, window, cx));
+                this.update(cx, |this, cx| this.follow(bounds, window, cx));
             },
             |_, (), _, _| {},
         )
@@ -343,7 +347,7 @@ impl Render for ShellHost {
         .size_full();
         let note: Option<(SharedString, bool)> = match &self.state {
             _ if self.quiet => None,
-            State::Unavailable(reason) if !reason.is_empty() => Some((reason.clone().into(), false)),
+            State::Unavailable(reason) if !reason.is_empty() => Some((reason.clone(), false)),
             State::Downloaded => Some((
                 t!("Downloaded from the internet: like File Explorer, Glint doesn't preview these. Open it to see it."),
                 true,

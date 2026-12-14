@@ -232,6 +232,8 @@ pub struct PreviewSettings {
     pub show_preview_pane: bool,
     /// Small thumbnails of pictures and videos in the list's icon column.
     pub list_thumbnails: bool,
+    /// Whether Windows' previewers show the files that Glint doesn't show itself, on by default.
+    pub windows_previewers: bool,
 }
 
 /// What a folder keeps and shows of its own.
@@ -406,6 +408,7 @@ impl Default for Settings {
             preview: PreviewSettings {
                 show_preview_pane: true,
                 list_thumbnails: true,
+                windows_previewers: true,
             },
             folder: FolderSettings {
                 per_folder_views: true,
@@ -443,7 +446,7 @@ impl Default for Settings {
 impl Serialize for Settings {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct as _;
-        let mut out = serializer.serialize_struct("Settings", 49)?;
+        let mut out = serializer.serialize_struct("Settings", 50)?;
         out.serialize_field("theme", &self.theme)?;
         out.serialize_field("backdrop", &self.backdrop)?;
         out.serialize_field("accent", &self.accent)?;
@@ -493,6 +496,7 @@ impl Serialize for Settings {
         out.serialize_field("sidebarFolded", &self.sidebar_folded)?;
         out.serialize_field("quickRenames", &self.quick_renames)?;
         out.serialize_field("quickFolders", &self.quick_folders)?;
+        out.serialize_field("windowsPreviewers", &self.preview.windows_previewers)?;
         out.end()
     }
 }
@@ -560,4 +564,5 @@ lenient_deserialize!(Settings {
     "sidebarFolded" => sidebar_folded,
     "quickRenames" => quick_renames,
     "quickFolders" => quick_folders,
+    "windowsPreviewers" => preview.windows_previewers,
 });

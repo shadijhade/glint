@@ -11,6 +11,7 @@ use glint_model::format::format_count;
 use glint_model::json_tree::{preview, size_of};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
+use std::fmt::Write as _;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 
@@ -774,7 +775,7 @@ fn in_quick_look_a_tables_filter_is_typed_in_and_the_page_keys_still_page_the_ro
     let mut env = preview_setup(cx);
     let mut csv = String::from("name,city\n");
     for row in 0..200 {
-        csv.push_str(&format!("row {row},city {row}\n"));
+        writeln!(csv, "row {row},city {row}").expect("a string takes any text");
     }
     env.open_files("data", &[("a.csv", csv.as_bytes())]);
     env.select("a.csv");

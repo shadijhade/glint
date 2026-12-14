@@ -3,6 +3,7 @@
 
 use crate::checksums::hex;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::marks::caps::keeps_streams;
 use crate::said;
 use glint_model::english;
 use glint_model::paths::into_text;
@@ -17,6 +18,15 @@ use std::time::Instant;
 /// Bytes hashed when the X-Ray opens (256 MB), so a multi-GB ISO doesn't keep it waiting; asked for, the
 /// whole file is hashed.
 const MAX_HASH_BYTES: u64 = 256 * 1024 * 1024;
+
+/// The stream that holds the mark Windows puts on a file from elsewhere.
+const MARK: &str = "Zone.Identifier";
+
+/// The most bytes of a mark that are read: more than its zone and two addresses take, each at most 2,083 characters.
+const LONGEST_MARK: u64 = 16 * 1024;
+
+/// The zone of the internet.
+const INTERNET: u32 = 3;
 
 /// An NTFS alternate data stream of a file.
 #[derive(Clone, Debug)]
@@ -177,20 +187,41 @@ pub(crate) fn list_streams(path: &Path) -> Vec<NtfsStream> {
     streams
 }
 
-/// The zone Windows marked a downloaded file with (3: the internet, 4: restricted sites), if it was;
-/// a mark that can't be read counts as the internet.
-#[must_use]
-pub fn zone_of(path: &Path) -> Option<u32> {
-    let bytes = fs::read(stream_path(path, "Zone.Identifier")).ok()?;
-    Some(parse_zone_identifier(&String::from_utf8_lossy(&bytes)).map_or(3, |z| z.zone_id))
+/// The zone Windows marked a downloaded file with (3: the internet, 4: restricted sites), if it was. A mark that names
+/// no zone counts as the internet.
+///
+/// # Errors
+///
+/// When the mark can't be read, so that the file may be from anywhere.
+pub fn zone_of(path: &Path) -> io::Result<Option<u32>> {
+    let mark = read_mark(path)?;
+    Ok(mark.map(|mark| parse_zone_identifier(&mark).map_or(INTERNET, |zone| zone.zone_id)))
 }
 
 /// What Windows marked a downloaded file with: its zone and where it came from. None for a file with no mark
 /// (one made on this PC), or one that can't be read.
 #[must_use]
 pub fn zone_info(path: &Path) -> Option<ZoneIdentifier> {
-    let bytes = fs::read(stream_path(path, "Zone.Identifier")).ok()?;
-    parse_zone_identifier(&String::from_utf8_lossy(&bytes))
+    let mark = read_mark(path).ok()??;
+    parse_zone_identifier(&mark)
+}
+
+/// The start of the mark on the file at `path`, or `None` when it has none.
+///
+/// # Errors
+///
+/// When there may be a mark, and it can't be read.
+fn read_mark(path: &Path) -> io::Result<Option<String>> {
+    let mut mark = Vec::new();
+    let read = File::open(stream_path(path, MARK)).and_then(|stream| stream.take(LONGEST_MARK).read_to_end(&mut mark));
+    match read {
+        Ok(_) => Ok(Some(String::from_utf8_lossy(&mark).into_owned())),
+        // No such stream, or a volume such as a FAT one, where the stream's path is no name at all.
+        Err(error) if matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::InvalidFilename) => Ok(None),
+        // Some shares and drives of other programs say it in another way, but know that they keep no streams.
+        Err(_) if keeps_streams(path).is_ok_and(|keeps| !keeps) => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 fn parse_zone_identifier(text: &str) -> Option<ZoneIdentifier> {
@@ -272,6 +303,34 @@ pub fn analyze_file(path: &Path, full: bool, cancel: &AtomicBool) -> Result<File
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A folder of its own for one test, with a file in it, deleted at the end.
+    struct Sample(PathBuf);
+
+    impl Sample {
+        fn new(test: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("glint_xray_{test}_{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("report.docx"), b"x").unwrap();
+            Self(dir)
+        }
+
+        fn file(&self) -> PathBuf {
+            self.0.join("report.docx")
+        }
+
+        /// Marks the file with `text`. False where the volume keeps no streams.
+        fn mark(&self, text: &[u8]) -> bool {
+            fs::write(stream_path(&self.file(), MARK), text).is_ok()
+        }
+    }
+
+    impl Drop for Sample {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
 
     #[test]
     fn reports_standard_checksums() {
@@ -376,11 +435,45 @@ mod tests {
             let zone = zone_info(&path).unwrap();
             assert_eq!(zone.zone_id, 3);
             assert_eq!(zone.host_url.as_deref(), Some("https://example.com/file.zip"));
-            assert_eq!(zone_of(&path), Some(3));
+            assert_eq!(zone_of(&path).unwrap(), Some(3));
             delete_ads(&path, "Zone.Identifier").unwrap();
             assert!(zone_info(&path).is_none());
+            assert_eq!(zone_of(&path).unwrap(), None);
         }
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// What says whether a file may be given to Windows' previewers: no mark, however odd, lets one through that
+    /// Windows marked.
+    #[test]
+    fn a_mark_without_a_zone_is_from_the_internet_and_an_endless_one_is_read_no_further_than_one_can_be() {
+        let sample = Sample::new("odd_mark");
+        let path = sample.file();
+        if !sample.mark(b"[ZoneTransfer]\r\n") {
+            return;
+        }
+        assert_eq!(zone_of(&path).unwrap(), Some(INTERNET));
+
+        let mut endless = vec![b' '; 10 * 1024 * 1024];
+        endless.extend_from_slice(b"\r\nZoneId=0\r\n");
+        assert!(sample.mark(&endless));
+        assert_eq!(zone_of(&path).unwrap(), Some(INTERNET), "its end isn't read");
+        assert!(zone_info(&path).is_none());
+    }
+
+    #[test]
+    fn a_mark_that_cannot_be_read_is_an_error_and_not_a_file_without_one() {
+        let sample = Sample::new("denied_mark");
+        let path = sample.file();
+        if !sample.mark(b"[ZoneTransfer]\r\nZoneId=3\r\n") {
+            return;
+        }
+        crate::testing::icacls(&path, &["/deny", "*S-1-1-0:(RD)"]);
+        let refused = zone_of(&path);
+        crate::testing::icacls(&path, &["/remove:d", "*S-1-1-0"]);
+        assert_eq!(refused.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(zone_of(&path).unwrap(), Some(INTERNET));
+        assert_eq!(zone_of(&path.with_file_name("no such file")).unwrap(), None);
     }
 
     /// Why a file's stream couldn't be found or removed is said in the interface's language; the stream's name and

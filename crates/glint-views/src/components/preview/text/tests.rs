@@ -1,4 +1,3 @@
-#![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::*;
 use crate::components::preview::sources::{Unread, fake};
 use crate::testing::{self, Host, entry_of, has, read_of};

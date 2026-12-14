@@ -204,15 +204,31 @@ pub(crate) fn ensure_message_window() -> Option<Poster> {
     make_message_window()
 }
 
-/// Makes the hidden message-only window on the calling (UI) thread and keeps it, replacing any other. `None`
-/// if Windows refuses; jobs are then dropped, each noted in the crash log. Only the message-window tests replace
-/// a live window, to have one of their own.
+/// Gives a test a message window on its own thread, for as long as it keeps what this returns. There is one per
+/// process, so the tests that pump it take turns: otherwise one's window replaces the other's and its jobs land on a
+/// thread that never pumps them. Every other test leaves a window that is there alone ([`ensure_message_window`]).
 #[cfg(test)]
-pub(crate) fn create_message_window() -> Option<Poster> {
-    let _turn = MESSAGE_WINDOW_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
-    make_message_window()
+pub(crate) fn take_message_window() -> std::sync::MutexGuard<'static, ()> {
+    static TURNS: Mutex<()> = Mutex::new(());
+    let turn = TURNS.lock().unwrap_or_else(PoisonError::into_inner);
+    let _look = MESSAGE_WINDOW_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
+    assert!(make_message_window().is_some(), "Windows makes the message window");
+    turn
 }
 
+/// Pumps this thread's messages until `done`, as the app's message loop does. False when that takes too long.
+#[cfg(test)]
+pub(crate) fn pump_until(done: impl Fn() -> bool) -> bool {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !done() && std::time::Instant::now() < deadline {
+        message::pump();
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    done()
+}
+
+/// Makes the hidden message-only window on the calling (UI) thread and keeps it, replacing any other. `None`
+/// if Windows refuses; jobs are then dropped, each noted in the crash log.
 fn make_message_window() -> Option<Poster> {
     let window = MessageWindow::message_only::<Bridge>("GlintCoreBridge", "Glint core bridge").ok()?;
     let poster = window.poster();
@@ -423,27 +439,11 @@ pub fn subscribe<V: 'static>(
 mod tests {
     use super::*;
 
-    /// Pumps this thread's messages until `done`, like the app's message loop does (and a modal loop would).
-    fn pump_until(done: impl Fn() -> bool) -> bool {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while !done() && std::time::Instant::now() < deadline {
-            message::pump();
-            std::thread::sleep(std::time::Duration::from_millis(1));
-        }
-        done()
-    }
-
-    /// The message window is one per process: the tests that make and pump it take turns, or one's window
-    /// replaces the other's mid-test and its jobs land on a thread that never pumps them. Every other test's
-    /// `testing::init` leaves a window that is there alone (`ensure_message_window`), so none takes it from them.
-    static MESSAGE_WINDOW_TESTS: Mutex<()> = Mutex::new(());
-
     #[test]
     fn jobs_posted_from_any_thread_run_on_the_ui_thread_from_the_message_pump() {
         use std::sync::Arc;
         use std::sync::atomic::AtomicBool;
-        let _turn = MESSAGE_WINDOW_TESTS.lock().unwrap_or_else(PoisonError::into_inner);
-        assert!(create_message_window().is_some());
+        let _window = take_message_window();
         let ui_thread = std::thread::current().id();
         let ran = Arc::new(AtomicBool::new(false));
         let ran_in_job = ran.clone();
@@ -467,8 +467,7 @@ mod tests {
     fn a_panicking_job_does_not_take_the_ui_down() {
         use std::sync::Arc;
         use std::sync::atomic::AtomicBool;
-        let _turn = MESSAGE_WINDOW_TESTS.lock().unwrap_or_else(PoisonError::into_inner);
-        assert!(create_message_window().is_some());
+        let _window = take_message_window();
         let after = Arc::new(AtomicBool::new(false));
         let after_in_job = after.clone();
         post_to_ui(|| panic!("a job that fails"));

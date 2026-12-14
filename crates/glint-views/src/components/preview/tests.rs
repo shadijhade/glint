@@ -18,7 +18,7 @@ use super::picture::{Backdrop, PictureView};
 use super::probe::{Probed, TextProbe};
 use super::quick_look::{QuickLook, current as open_quick_look, toggle as toggle_quick_look};
 use super::sheet::SheetPreview;
-use super::shell::{self, PANE, QUICK_LOOK, ShellHost, State};
+use super::shell::{self, ShellHost, State};
 use super::sources::{
     self, ArchiveError, ArchiveFacts, Ask, CountError, Counts, Media, Native, OcrError, Sources, TextFn,
     ThumbnailError, UnblockFn, Unread,
@@ -27,7 +27,7 @@ use crate::components::file_grid::thumbnail::{self, NoThumbs};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, CompressFormat, Explorer, Measured, NavOptions};
 use crate::kit::prelude::*;
-use crate::platform::preview_host::{Event, PreviewError};
+use crate::platform::preview_host::{Event, Options, PreviewError, Token};
 use crate::testing::{self, read_of};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::{FileEntry, attr};
@@ -103,8 +103,10 @@ pub(crate) struct Fake {
     pub extracted: RefCell<HashMap<String, String>>,
     /// Everything the pane asked of the sources, in order: "text <path>", "media <path>", "show 1 <path>"…
     pub log: RefCell<Vec<String>>,
-    /// The channels of the previews shown, to send the host's events on.
-    pub senders: RefCell<Vec<async_channel::Sender<Event>>>,
+    /// The previews the host was asked for. The log has their numbers, from 1.
+    asked: RefCell<Vec<(Token, Options)>>,
+    /// Where the view of the newest hears of it, until it is over: the host has one preview at a time.
+    view: RefCell<Option<async_channel::Sender<Event>>>,
     /// The host has no window to preview in.
     pub no_window: Cell<bool>,
     /// The last rectangle given to the host.
@@ -248,40 +250,64 @@ impl Fake {
         })
     }
 
-    /// The preview host: it logs what it is asked and hands out channels for the host's events.
+    /// The preview host: it logs what it is asked, and [`Fake::say`] says what becomes of the preview.
     fn native(self: &Rc<Self>) -> Native {
-        let fake = self.clone();
+        let logs = |call: &'static str| {
+            let fake = self.clone();
+            Rc::new(move |token| fake.note(format!("{call} {}", fake.number(token))))
+        };
+        let (asked, placed, unloaded) = (self.clone(), self.clone(), self.clone());
         Native {
-            show: {
-                let fake = fake.clone();
-                Rc::new(move |_window, claimant, bounds, path, _dark| {
-                    fake.note(format!("show {claimant} {}", path.display()));
-                    fake.rect.set(bounds);
-                    if fake.no_window.get() {
-                        return Err(PreviewError::NoWindow);
-                    }
-                    let (tx, rx) = async_channel::unbounded();
-                    fake.senders.borrow_mut().push(tx);
-                    Ok(rx)
-                })
-            },
-            set_rect: {
-                let fake = fake.clone();
-                Rc::new(move |claimant, bounds| {
-                    fake.note(format!("set_rect {claimant}"));
-                    fake.rect.set(Some(bounds));
-                })
-            },
-            hide: {
-                let fake = fake.clone();
-                Rc::new(move |claimant| fake.note(format!("hide {claimant}")))
-            },
-            reveal: {
-                let fake = fake.clone();
-                Rc::new(move |claimant| fake.note(format!("reveal_host {claimant}")))
-            },
-            unload: Rc::new(move |claimant| fake.note(format!("unload {claimant}"))),
+            show: Rc::new(move |_window, bounds, path, options| {
+                if asked.no_window.get() {
+                    return Err(PreviewError::NoWindow);
+                }
+                let token = Token::next();
+                asked.asked.borrow_mut().push((token, options));
+                asked.note(format!("show {} {}", asked.number(token), path.display()));
+                asked.rect.set(bounds);
+                let (view, events) = async_channel::unbounded();
+                // The view that had the preview hears no more.
+                asked.view.replace(Some(view));
+                Ok((token, events))
+            }),
+            set_rect: Rc::new(move |token, bounds| {
+                placed.note(format!("set_rect {}", placed.number(token)));
+                placed.rect.set(Some(bounds));
+            }),
+            hide: logs("hide"),
+            reveal: logs("reveal_host"),
+            unload: Rc::new(move |token| {
+                unloaded.note(format!("unload {}", unloaded.number(token)));
+                if unloaded.asked.borrow().last().is_some_and(|&(last, _)| last == token) {
+                    unloaded.lose();
+                }
+            }),
         }
+    }
+
+    /// The number of a preview the host was asked for, from 1.
+    fn number(&self, token: Token) -> usize {
+        let asked = self.asked.borrow();
+        1 + asked
+            .iter()
+            .position(|&(other, _)| other == token)
+            .expect("it was asked for")
+    }
+
+    /// The host says `event` of its preview. It says no more of one that it doesn't have.
+    pub(super) fn say(&self, event: Event) {
+        let over = matches!(event, Event::Unavailable { .. } | Event::Downloaded);
+        let view = self.view.borrow().clone().expect("the host has a preview");
+        view.try_send(event).expect("its view listens");
+        if over {
+            self.lose();
+        }
+    }
+
+    /// The host is done with its preview, without a word.
+    pub(super) fn lose(&self) {
+        self.view.take();
     }
 
     /// Adds a line to the log of what the sources were asked.

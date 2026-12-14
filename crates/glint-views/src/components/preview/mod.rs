@@ -8,6 +8,7 @@ pub mod text;
 
 pub mod cards;
 pub mod choose;
+mod cover;
 pub mod details;
 pub mod frame;
 pub mod look;
@@ -29,9 +30,12 @@ mod table;
 #[cfg(test)]
 mod tests;
 
+pub use cover::Cover;
+#[cfg(test)]
+pub(crate) use cover::is_covered;
 pub use frame::{EntryEvent, EntryView, Place};
 pub use pane::{PreviewPane, should_show, toggle as toggle_pane};
-pub use shell::{cover, unblocked, uncover};
+pub use shell::unblocked;
 
 /// A line of a file to show in its preview: a search's matching line that was pressed in the list. The text
 /// previewer showing that file scrolls to the line and selects it, once.

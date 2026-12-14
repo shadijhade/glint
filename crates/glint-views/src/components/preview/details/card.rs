@@ -151,7 +151,7 @@ impl RenderOnce for DetailsCard {
             .rows
             .iter()
             .enumerate()
-            .map(|(i, row)| self.row(i, row, &t))
+            .map(|(i, row)| self.row(i, row, t))
             .collect();
         col()
             .id(format!("{}-details", self.prefix))

@@ -10,6 +10,7 @@ use crate::components::file_grid::thumbnail::{self, Look, Thumbnails, Want};
 use crate::components::file_list::pointer::start_drag;
 use crate::components::menus::MenuEvent;
 use crate::components::panel_header::tool_button;
+use crate::components::preview::Cover;
 use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::{self, Offer};
@@ -93,7 +94,8 @@ pub struct BasketDrawer {
     explorer: Entity<Explorer>,
     thumbs: Entity<Thumbnails>,
     focus: FocusHandle,
-    open: bool,
+    /// While it is open.
+    open: Option<Cover>,
     /// What the basket holds, as last seen (its order).
     paths: Vec<String>,
     /// What is known of each item: its size, date and kind.
@@ -125,7 +127,7 @@ impl BasketDrawer {
         let subscriptions = vec![
             cx.observe(&explorer, |this: &mut Self, _, cx| this.sync(cx)),
             cx.observe(&thumbs, |this: &mut Self, _, cx| {
-                if this.open {
+                if this.is_open() {
                     cx.notify();
                 }
             }),
@@ -134,7 +136,7 @@ impl BasketDrawer {
             explorer,
             thumbs,
             focus: cx.focus_handle(),
-            open: false,
+            open: None,
             paths: Vec::new(),
             entries: HashMap::new(),
             reading: HashSet::new(),
@@ -160,7 +162,7 @@ impl BasketDrawer {
     /// Whether the drawer is open.
     #[must_use]
     pub fn is_open(&self) -> bool {
-        self.open
+        self.open.is_some()
     }
 
     /// The item the keyboard is on.
@@ -195,7 +197,7 @@ impl BasketDrawer {
     pub fn set_here(&mut self, here: bool, cx: &mut Context<Self>) {
         if self.here != here {
             self.here = here;
-            if self.open {
+            if self.is_open() {
                 cx.notify();
             }
         }
@@ -214,10 +216,10 @@ impl BasketDrawer {
     /// Opens the drawer.
     pub fn open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sync(cx);
-        if self.paths.is_empty() || self.open {
+        if self.paths.is_empty() || self.is_open() {
             return;
         }
-        self.open = true;
+        self.open = Some(Cover::new(cx));
         self.cursor = self.cursor.min(self.paths.len() - 1);
         self.asked = 0;
         self.focus.focus(window, cx);
@@ -228,8 +230,7 @@ impl BasketDrawer {
 
     /// Closes the drawer. The dock gives the keyboard back.
     pub fn close(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        if self.open {
-            self.open = false;
+        if self.open.take().is_some() {
             self.release(cx);
             cx.emit(BasketDrawerEvent::Closed);
             cx.notify();
@@ -283,8 +284,7 @@ impl BasketDrawer {
             })
             .detach();
         }
-        if self.paths.is_empty() && self.open {
-            self.open = false;
+        if self.paths.is_empty() && self.open.take().is_some() {
             self.release(cx);
             cx.emit(BasketDrawerEvent::Closed);
         }
@@ -641,7 +641,7 @@ impl BasketDrawer {
 
 impl Render for BasketDrawer {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if !self.open || self.paths.is_empty() {
+        if !self.is_open() || self.paths.is_empty() {
             return div().into_any_element();
         }
         let t = theme::tokens(cx).clone();
@@ -685,8 +685,7 @@ impl Render for BasketDrawer {
             .shadow(theme::elevation::floating(cx))
             .text_start()
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
-                if this.open {
-                    this.open = false;
+                if this.open.take().is_some() {
                     this.dismissed_at = Some(std::time::Instant::now());
                     this.release(cx);
                     cx.emit(BasketDrawerEvent::Dismissed);

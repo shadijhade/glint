@@ -1,7 +1,8 @@
 //! How the host shows a menu, and carries out what a menu's row chose.
 
 use super::open::give_back;
-use super::{MenuEvent, MenuHost, MenuView, MenuViewEvent, Open, Run, Shown, Task, apps_changed};
+use super::{MenuHost, MenuView, MenuViewEvent, Open, Run, Shown, Task, apps_changed};
+use crate::components::preview::Cover;
 use crate::core_bridge::{self, main_window};
 use crate::explorer::{Explorer, NavOptions, try_explorer};
 use crate::kit::prelude::*;
@@ -47,17 +48,16 @@ impl MenuHost {
             focus,
             targets,
             folder,
+            _cover: Cover::new(cx),
             _subscription: subscription,
             _aware: watch,
         });
-        cx.emit(MenuEvent::Shown);
         cx.notify();
     }
 
     fn on_view(&mut self, event: MenuViewEvent, window: &mut Window, cx: &mut Context<Self>) {
         let Some(open) = self.open.take() else { return };
         Self::rest_aware(cx);
-        cx.emit(MenuEvent::Closed);
         cx.notify();
         give_back(&open.view, open.focus.as_ref(), &event, window, cx);
         if let MenuViewEvent::Chose(run) = event {

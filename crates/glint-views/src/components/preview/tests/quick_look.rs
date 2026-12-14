@@ -99,35 +99,42 @@ fn quick_look_can_be_maximized_and_closed_with_its_buttons(cx: &mut TestAppConte
     assert!(!env.dialog_open());
 }
 
-#[gpui_kit::test]
-fn quick_look_takes_windows_previewer_from_the_pane_and_gives_it_back(cx: &mut TestAppContext) {
+/// The pane's preview in the log is 1, Quick Look's 2, and the pane's is 3 when it's asked for again.
+fn quick_look_borrows_windows_previewer(cx: &mut TestAppContext, the_panes_was_ready: bool) {
     let _guard = testing::lock();
     let mut env = setup(cx);
     env.select("report.doc");
     let path = env.path("report.doc");
-    assert_eq!(env.fake.count(&format!("show {PANE} {path}")), 1);
-    env.visual.update(quick_look::toggle);
-    env.visual.run_until_parked();
-    env.visual.update(TestWindowExt::render_frame);
-    env.visual.update(TestWindowExt::render_frame);
-    assert_eq!(
-        env.fake.count(&format!("show {QUICK_LOOK} {path}")),
-        1,
-        "{:?}",
-        env.fake.logged()
-    );
+    assert_eq!(env.fake.count(&format!("show 1 {path}")), 1);
+    if the_panes_was_ready {
+        env.fake.say(Event::Ready);
+    }
+    env.look();
+    env.fake.say(Event::Ready);
+    testing::frames(&mut env.visual);
+    assert_eq!(env.fake.count(&format!("show 2 {path}")), 1, "{:?}", env.fake.logged());
     // The pane's own is covered by the dialog and doesn't fight for the host.
-    assert_eq!(env.fake.count(&format!("show {PANE} {path}")), 1);
+    assert_eq!(env.fake.count("show"), 2);
     env.press("space");
-    env.visual.update(TestWindowExt::render_frame);
-    env.visual.update(TestWindowExt::render_frame);
-    assert_eq!(env.fake.count(&format!("unload {QUICK_LOOK}")), 1);
-    assert_eq!(
-        env.fake.count(&format!("show {PANE} {path}")),
-        2,
-        "the pane's previewer is shown again: {:?}",
-        env.fake.logged()
+    testing::frames(&mut env.visual);
+    let log = env.fake.logged();
+    let at = |line: &str| log.iter().position(|logged| logged == line);
+    let (gone, back) = (at("unload 2"), at(&format!("show 3 {path}")));
+    assert!(
+        gone.is_some() && back > gone,
+        "the pane's previewer is shown again once Quick Look's is gone: {log:?}"
     );
+    assert_eq!(env.fake.count("show"), 3);
+}
+
+#[gpui_kit::test]
+fn quick_look_takes_windows_previewer_from_the_pane_and_gives_it_back(cx: &mut TestAppContext) {
+    quick_look_borrows_windows_previewer(cx, true);
+}
+
+#[gpui_kit::test]
+fn quick_look_takes_windows_previewer_while_the_panes_is_starting_and_gives_it_back(cx: &mut TestAppContext) {
+    quick_look_borrows_windows_previewer(cx, false);
 }
 
 #[gpui_kit::test]

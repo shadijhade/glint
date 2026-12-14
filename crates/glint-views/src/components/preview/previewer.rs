@@ -90,7 +90,7 @@ impl AnyPreviewer {
             Body::Archive => cx.new(|cx| ArchiveCard::new(entry.clone(), cx)).into(),
             Body::Picture => cx.new(|cx| PictureView::new(entry.clone(), window, cx)).into(),
             Body::Text => cx
-                .new(|cx| TextProbe::new(entry, As::Text, Some(place.claimant()), window, cx))
+                .new(|cx| TextProbe::new(entry, As::Text, Some(place), window, cx))
                 .into(),
             Body::Markdown => cx
                 .new(|cx| TextProbe::new(entry, As::Markdown, None, window, cx))
@@ -103,8 +103,7 @@ impl AnyPreviewer {
             Body::Pdf => cx.new(|cx| PdfView::new(entry.clone(), window, cx)).into(),
             Body::Shell => {
                 let under = plain(Plain::Icon, cx).into();
-                cx.new(|cx| ShellHost::new(entry, place.claimant(), false, under, cx))
-                    .into()
+                cx.new(|cx| ShellHost::new(entry, place, false, under, cx)).into()
             }
         }
     }

@@ -23,7 +23,6 @@ use crate::actions;
 use crate::components::basket_drawer::{BasketDrawer, BasketDrawerEvent};
 use crate::components::disk_usage;
 use crate::components::menus::{MenuEvent, MenuViewEvent, Node, OpenMenu, Run, Task as MenuTask, quick, visible_items};
-use crate::components::preview;
 use crate::dialogs::action_run::CoreError;
 use crate::explorer::{self, Explorer, JobKind};
 use crate::kit::prelude::*;
@@ -477,8 +476,7 @@ impl CommandBar {
 
     /// Closes the menu without choosing anything.
     fn close_menu(&mut self, cx: &mut Context<Self>) {
-        if let Some((_, open)) = self.menu.take() {
-            open.close(cx);
+        if self.menu.take().is_some() {
             cx.notify();
         }
     }
@@ -556,8 +554,6 @@ impl CommandBar {
         self.close_menu(cx);
         self.drawer_focus = window.focused(cx);
         self.drawer.update(cx, |drawer, cx| drawer.open(window, cx));
-        // A native preview draws above GPUI: it steps aside while the drawer covers it.
-        preview::cover(cx);
         cx.notify();
     }
 
@@ -572,14 +568,12 @@ impl CommandBar {
         match event {
             BasketDrawerEvent::Menu(menu) => cx.emit(CommandBarEvent::Menu(menu.clone())),
             BasketDrawerEvent::Closed => {
-                preview::uncover(cx);
                 if let Some(focus) = self.drawer_focus.take() {
                     focus.focus(window, cx);
                 }
                 cx.notify();
             }
             BasketDrawerEvent::Dismissed => {
-                preview::uncover(cx);
                 self.drawer_focus = None;
                 cx.notify();
             }

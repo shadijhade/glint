@@ -193,10 +193,8 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
             FileOp::MoveBack { items } => items.iter().map(|b| &b.path).collect(),
             FileOp::Copy { .. } | FileOp::Restore { .. } | FileOp::CopyInto { .. } => Vec::new(),
         };
-        if !leaving.is_empty() {
-            let leaving: Vec<String> = leaving.into_iter().map(|path| text(path)).collect();
-            crate::host::previews::release(&leaving);
-        }
+        let leaving: Vec<String> = leaving.into_iter().map(|path| text(path)).collect();
+        let _freed = crate::host::previews::release(&leaving);
         imp::file_op(owner, op)
     })
     .await?

@@ -4,6 +4,7 @@
 //! goes to Windows' previewer for it, or its bytes are shown; one that can't be read says why, and an empty one that
 //! it is empty.
 
+use super::frame::Place;
 use super::hex::HexPreview;
 use super::markdown::{Document, MarkdownPreview};
 use super::previewer::{AnyPreviewer, Previewer};
@@ -77,18 +78,12 @@ pub struct TextProbe {
 
 impl TextProbe {
     /// Reads the start of `entry`, then shows it as `kind`. When it isn't text, Windows' previewer for it is shown for
-    /// `claimant` (the pane's or Quick Look's); without one, its bytes are.
-    pub fn new(
-        entry: &FileEntry,
-        kind: As,
-        claimant: Option<u32>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    /// `place`; without one, its bytes are.
+    pub fn new(entry: &FileEntry, kind: As, place: Option<Place>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let reading = read_text(&entry.path, None, move |read| Found::of(read, kind), cx);
         let task = cx.spawn_in(window, async move |this, cx| {
             let found = reading.await;
-            this.update_in(cx, |this, window, cx| this.found(claimant, found, window, cx))
+            this.update_in(cx, |this, window, cx| this.found(place, found, window, cx))
                 .ok();
         });
         TextProbe {
@@ -117,7 +112,7 @@ impl TextProbe {
 
     fn found(
         &mut self,
-        claimant: Option<u32>,
+        place: Option<Place>,
         found: Result<Found, Unread>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -132,8 +127,8 @@ impl TextProbe {
             Ok(Found::Binary) => {
                 let bytes = cx.new(|cx| HexPreview::new(entry, window, cx)).into();
                 // Windows' previewers read the file from the disk themselves, and one in an archive isn't there.
-                Probed::Binary(match claimant.filter(|_| !is_archived(entry)) {
-                    Some(claimant) => cx.new(|cx| ShellHost::new(entry, claimant, true, bytes, cx)).into(),
+                Probed::Binary(match place.filter(|_| !is_archived(entry)) {
+                    Some(place) => cx.new(|cx| ShellHost::new(entry, place, true, bytes, cx)).into(),
                     None => bytes,
                 })
             }

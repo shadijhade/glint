@@ -300,8 +300,7 @@ impl FileList {
 
     /// Closes the header's menu without choosing anything.
     pub(super) fn close_header_menu(&mut self, cx: &mut Context<Self>) {
-        if let Some(open) = self.header_menu.take() {
-            open.menu.close(cx);
+        if self.header_menu.take().is_some() {
             cx.notify();
         }
     }

@@ -3,6 +3,7 @@
 use super::folder;
 use super::{Awaited, FolderHead, LOOK_FIRST, MenuHost, Shown, Waiting, editor_name, folder_entry, kinds};
 use super::{Command, Connection, FolderCtx, FolderView, ItemCtx, folder_menu, shell_menu_fits};
+use crate::components::preview::Cover;
 use crate::core_bridge::{self, main_window};
 use crate::explorer::{same_item, try_explorer};
 use crate::kit::prelude::*;
@@ -417,8 +418,10 @@ impl MenuHost {
         let focus = window.focused(cx);
         let (x, y) = (f64::from(f32::from(at.x)), f64::from(f32::from(at.y)));
         let many = paths.len() > 1;
+        let cover = Cover::new(cx);
         cx.spawn_in(window, async move |_, cx| {
             let verb = core_bridge::call(glint_core::shellmenu::shell_menu(main, paths, x, y)).await;
+            drop(cover);
             cx.update(|window, cx| match verb {
                 // Rename and Delete are Glint's own, with Undo.
                 Ok(verb) if verb == "rename" || verb == "delete" => {

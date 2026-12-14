@@ -461,6 +461,14 @@ pub fn post_enter(window: Hwnd) -> Result<(), CallError> {
     unsafe { PostMessageW(Some(window.get()), WM_KEYUP, enter, LPARAM(0xC000_0001)) }.named("PostMessageW")
 }
 
+/// Sends `window` what a press of its close button does, and waits until it has handled that.
+#[cfg(any(test, feature = "test-support"))]
+pub fn send_close(window: Hwnd) {
+    use windows::Win32::UI::WindowsAndMessaging::WM_CLOSE;
+    // SAFETY: Windows checks the handle, and the message carries no pointers.
+    unsafe { SendMessageW(window.get(), WM_CLOSE, Some(WPARAM(0)), Some(LPARAM(0))) };
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -53,3 +53,5 @@ test-support = ["gpui-kit/test-support", "glint-kit/test-support"]
 gpui-kit = { version = "=0.9.1", features = ["test-support"] }
 # The kit's test helpers (`glint_kit::testing`) and its test-only items, for the same tests.
 glint-kit = { path = "../glint-kit", features = ["test-support"] }
+# A previewer that the preview host's tests play.
+glint-win = { path = "../glint-win", features = ["test-support"] }

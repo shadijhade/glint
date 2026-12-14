@@ -3,7 +3,7 @@
 
 use super::{ReadmeCard, readme_of};
 use crate::components::preview::markdown::MarkdownPreview;
-use crate::components::preview::previewer::Previewer as _;
+use crate::components::preview::previewer::Previewer;
 use crate::components::preview::sources::{Unread, fake};
 use crate::explorer;
 use crate::explorer::fake::{FakeDisk, file};
@@ -97,7 +97,7 @@ fn a_readme_is_folded_to_its_title_until_it_is_opened(cx: &mut TestAppContext) {
         .read_with(&env.visual, |c, _| c.document().cloned())
         .expect("a document");
     env.settle_until("the Markdown is parsed", |env| {
-        document.read_with(&env.visual, |d, cx| d.is_ready(cx))
+        document.read_with(&env.visual, Previewer::is_ready)
     });
     let text = document.read_with(&env.visual, MarkdownPreview::rendered_text);
     assert!(text.contains("A fast file explorer."), "{text}");
@@ -124,7 +124,7 @@ fn a_readme_in_arabic_shows_its_title_and_its_text(cx: &mut TestAppContext) {
         .read_with(&env.visual, |c, _| c.document().cloned())
         .expect("a document");
     env.settle_until("the Markdown is parsed", |env| {
-        document.read_with(&env.visual, |d, cx| d.is_ready(cx))
+        document.read_with(&env.visual, Previewer::is_ready)
     });
     let text = document.read_with(&env.visual, MarkdownPreview::rendered_text);
     assert!(text.contains("نص عربي طويل."), "{text}");

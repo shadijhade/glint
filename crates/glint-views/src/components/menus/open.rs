@@ -3,16 +3,18 @@
 
 use super::spec::Node;
 use super::view::{MenuView, MenuViewEvent};
-use crate::components::preview;
+use crate::components::preview::Cover;
 use crate::i18n;
 use crate::kit::prelude::*;
 use gpui_kit::{Anchor, anchored, deferred};
 
-/// A menu on screen: where it is, and what had the keyboard before it.
+/// A menu on screen: where it is, and what had the keyboard before it. Dropped, it closes with nothing chosen, and the
+/// keyboard stays where it is.
 pub struct OpenMenu {
     view: Entity<MenuView>,
     at: Point<Pixels>,
     focus: Option<FocusHandle>,
+    _cover: Cover,
     _subscription: Subscription,
 }
 
@@ -33,25 +35,17 @@ impl OpenMenu {
         let subscription = cx.subscribe_in(&view, window, move |this, _, event: &MenuViewEvent, window, cx| {
             heard(this, event.clone(), window, cx);
         });
-        // A native preview draws above GPUI: it steps aside while the menu covers it.
-        preview::cover(cx);
         Self {
             view,
             at,
             focus,
+            _cover: Cover::new(cx),
             _subscription: subscription,
         }
     }
 
-    /// Closes the menu with nothing chosen. The keyboard stays where it is.
-    pub fn close(self, cx: &mut App) {
-        preview::uncover(cx);
-        drop(self);
-    }
-
     /// The menu said `event` and is gone: the keyboard goes back as `give_back` says.
     pub fn ended(&self, event: &MenuViewEvent, window: &mut Window, cx: &mut App) {
-        preview::uncover(cx);
         give_back(&self.view, self.focus.as_ref(), event, window, cx);
     }
 

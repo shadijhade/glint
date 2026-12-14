@@ -1,36 +1,41 @@
 //! What a volume can do, asked of the volume rather than guessed from an error's text: whether it keeps
 //! named streams (`GetVolumeInformationByHandleW`'s `FILE_NAMED_STREAMS`).
 
+use std::io;
+use std::os::windows::fs::OpenOptionsExt;
+use std::path::Path;
+
 /// Whether the volume `path` is on keeps named streams; false when it can't be asked.
 #[must_use]
-pub fn has_streams(path: &std::path::Path) -> bool {
-    use std::os::windows::fs::OpenOptionsExt;
+pub fn has_streams(path: &Path) -> bool {
+    path.is_absolute() && keeps_streams(path).unwrap_or(false)
+}
+
+/// Whether the volume `path` is on keeps named streams.
+///
+/// # Errors
+///
+/// When the volume can't be asked, as when neither the item nor its folder can be opened.
+pub fn keeps_streams(path: &Path) -> io::Result<bool> {
     const FILE_READ_ATTRIBUTES: u32 = 0x80;
     const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
 
-    if !path.is_absolute() {
-        return false;
-    }
     // The item itself, or its folder when it isn't there (being made, or just moved away), opened for its
     // attributes alone: a handle is on the volume the path really leads to, through a mounted folder or a link
     // too, and asking it costs one open where walking the path for its volume's root costs one a folder.
-    let open = |p: &std::path::Path| {
+    let open = |path: &Path| {
         std::fs::OpenOptions::new()
             .access_mode(FILE_READ_ATTRIBUTES)
             .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
-            .open(p)
-            .ok()
+            .open(path)
     };
-    let Some(file) = path.ancestors().take(2).find_map(open) else {
-        return false;
-    };
-    glint_win::volumes::keeps_named_streams(&file).unwrap_or(false)
+    let file = open(path).or_else(|error| path.parent().map_or(Err(error), open))?;
+    glint_win::volumes::keeps_named_streams(&file)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
 
     #[test]
     fn the_temp_folder_is_what_trying_says_and_odd_paths_are_false() {

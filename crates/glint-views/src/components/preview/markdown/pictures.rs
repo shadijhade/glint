@@ -271,6 +271,7 @@ mod tests {
     use crate::components::preview::tests::{Fake, bmp};
     use crate::kit::{TextView, TextViewState};
     use crate::testing::{self, entry_of, has, read_of};
+    use glint_model::paths::into_text;
     use gpui_kit::{TestAppContext, VisualTestContext, WeakEntity};
     use std::fs;
     use std::path::Path;
@@ -302,7 +303,7 @@ mod tests {
                 testing::init(cx);
                 sources::init_with(cx, fake.sources());
             });
-            let entry = entry_of(&dir.join("page.md").to_string_lossy());
+            let entry = entry_of(&into_text(dir.join("page.md")));
             let document = Document::of(read_of(text));
             let (visual, view) = testing::open_window(cx, move |_, cx| {
                 cx.new(|cx| MarkdownPreview::new(&entry, &document, cx))

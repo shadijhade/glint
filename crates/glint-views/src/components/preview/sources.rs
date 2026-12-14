@@ -9,7 +9,7 @@
 use super::on_core::{self, TaskError};
 use crate::components::menus::{self, MenuEvent};
 use crate::core_bridge;
-use crate::platform::preview_host::{self, Event, PreviewError};
+use crate::platform::preview_host::{self, Event, Options, PreviewError, Token};
 use glint_core::archive::ExtractPurpose;
 use glint_core::fsx::TextPreview as TextRead;
 use glint_core::shell::QuarterTurn;
@@ -35,9 +35,14 @@ pub type TextFn = Rc<dyn Fn(&Path, Option<String>) -> Fut<Result<TextRead, Unrea
 /// Windows' thumbnail of a picture, as core answers: the path, its date and its size.
 pub type ThumbFn = Rc<dyn Fn(&Path, i64, u64) -> Fut<Result<glint_core::thumbs::Thumbnail, ThumbnailError>>>;
 
-/// `preview_host::show`: the window, the claimant, the pane's bounds, the file, whether the theme is dark.
+/// `preview_host::show`: the window, the box's bounds, the file, and what else the preview depends on.
 pub type ShowFn = Rc<
-    dyn Fn(&Window, u32, Option<Bounds<Pixels>>, &Path, bool) -> Result<async_channel::Receiver<Event>, PreviewError>,
+    dyn Fn(
+        &Window,
+        Option<Bounds<Pixels>>,
+        &Path,
+        Options,
+    ) -> Result<(Token, async_channel::Receiver<Event>), PreviewError>,
 >;
 
 /// Takes Windows' "downloaded from the internet" mark off a file, as the menus' Unblock does.
@@ -144,22 +149,20 @@ pub struct Native {
     /// `preview_host::show`.
     pub show: ShowFn,
     /// `preview_host::set_rect`.
-    pub set_rect: Rc<dyn Fn(u32, Bounds<Pixels>)>,
+    pub set_rect: Rc<dyn Fn(Token, Bounds<Pixels>)>,
     /// `preview_host::hide`.
-    pub hide: Rc<dyn Fn(u32)>,
+    pub hide: Rc<dyn Fn(Token)>,
     /// `preview_host::reveal`.
-    pub reveal: Rc<dyn Fn(u32)>,
+    pub reveal: Rc<dyn Fn(Token)>,
     /// `preview_host::unload`.
-    pub unload: Rc<dyn Fn(u32)>,
+    pub unload: Rc<dyn Fn(Token)>,
 }
 
 impl Native {
     /// `platform::preview_host` itself.
     pub fn host() -> Self {
         Native {
-            show: Rc::new(|window, claimant, bounds, path, dark| {
-                preview_host::show(window, claimant, bounds, &into_text(path), dark)
-            }),
+            show: Rc::new(preview_host::show),
             set_rect: Rc::new(preview_host::set_rect),
             hide: Rc::new(preview_host::hide),
             reveal: Rc::new(preview_host::reveal),

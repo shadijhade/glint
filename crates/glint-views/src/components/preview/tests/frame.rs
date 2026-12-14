@@ -79,7 +79,7 @@ fn a_workbook_shows_a_table_or_windows_previewer(cx: &mut TestAppContext) {
     assert!(
         env.fake
             .logged()
-            .contains(&format!("show {PANE} {}", env.path("sheet.xlsx")))
+            .contains(&format!("show 1 {}", env.path("sheet.xlsx")))
     );
     let view = env.visual.update(|_, cx| chosen(cx));
     view.update(&mut env.visual, |c, _| c.view = View::File);

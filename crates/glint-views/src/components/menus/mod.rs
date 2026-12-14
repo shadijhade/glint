@@ -51,6 +51,7 @@ pub use running::show_properties;
 pub use spec::{Choice, Command, Entry, Head, Node, Picked, Run, Task, Tone, key_text, visible_items};
 pub use view::{MenuView, MenuViewEvent};
 
+use crate::components::preview::Cover;
 use crate::core_bridge;
 use crate::explorer::try_explorer;
 use crate::kit::prelude::*;
@@ -91,6 +92,7 @@ struct Open {
     /// The open folder's head, for the folder's own menu of the folder shown: it follows what is found out about
     /// the folder.
     folder: Option<FolderHead>,
+    _cover: Cover,
     _subscription: Subscription,
     /// Hears Aware's answers while the menu is open.
     _aware: Option<Subscription>,
@@ -424,7 +426,6 @@ impl MenuHost {
         self.waiting = None;
         if self.open.take().is_some() {
             Self::rest_aware(cx);
-            cx.emit(MenuEvent::Closed);
             cx.notify();
         }
     }

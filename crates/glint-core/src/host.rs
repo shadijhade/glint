@@ -367,23 +367,39 @@ impl Manager for Window {
 /// Windows preview handlers hold the files they show open; before a file is renamed, moved, recycled or replaced, the
 /// UI releases them. The UI registers how.
 pub mod previews {
+    use std::any::Any;
     use std::sync::OnceLock;
 
-    type Release = dyn Fn(&[String]) + Send + Sync;
+    type Release = dyn Fn(&[String]) -> Freed + Send + Sync;
     /// How the UI releases the files its previews hold. Process-wide, as the UI sets it once and any file operation may
     /// need it.
     static RELEASE: OnceLock<Box<Release>> = OnceLock::new();
 
+    /// Files that the previews keep away from until this is dropped.
+    #[derive(Debug, Default)]
+    #[must_use = "the previews may open the files again as soon as this is dropped"]
+    pub struct Freed {
+        _until: Option<Box<dyn Any + Send>>,
+    }
+
+    impl Freed {
+        /// Files that the previews keep away from until `guard` is dropped, which tells them.
+        pub fn until(guard: impl Any + Send) -> Self {
+            Self {
+                _until: Some(Box::new(guard)),
+            }
+        }
+    }
+
     /// Set once by the UI at start.
-    pub fn set_release_hook(release: impl Fn(&[String]) + Send + Sync + 'static) {
+    pub fn set_release_hook(release: impl Fn(&[String]) -> Freed + Send + Sync + 'static) {
         let _ = RELEASE.set(Box::new(release));
     }
 
-    /// Lets go of `paths` if a preview holds any of them; nothing without a UI.
-    pub fn release(paths: &[String]) {
-        if let Some(release) = RELEASE.get() {
-            release(paths);
-        }
+    /// Lets go of the files at `paths`, and of those in folders there, that a preview holds; nothing without a UI. Keep
+    /// what it returns until the work on the files is over.
+    pub fn release(paths: &[String]) -> Freed {
+        RELEASE.get().map_or_else(Freed::default, |release| release(paths))
     }
 }
 

@@ -904,7 +904,7 @@ fn unblock_takes_the_mark_off_and_has_the_previews_asked_for_again(cx: &mut Test
     let mut mark = file.clone().into_os_string();
     mark.push(":Zone.Identifier");
     std::fs::write(&mark, "[ZoneTransfer]\r\nZoneId=3\r\n").expect("the mark is written");
-    assert_eq!(glint_core::xray::zone_of(&file), Some(3));
+    assert_eq!(glint_core::xray::zone_of(&file).unwrap(), Some(3));
     let path = file.to_string_lossy().into_owned();
     let told = std::rc::Rc::new(std::cell::RefCell::new(Vec::<Vec<String>>::new()));
     let log = told.clone();
@@ -920,7 +920,7 @@ fn unblock_takes_the_mark_off_and_has_the_previews_asked_for_again(cx: &mut Test
     visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx)));
     testing::settle(&mut visual, "the previews are told", |_| !told.borrow().is_empty());
     assert_eq!(*told.borrow(), [vec![path]]);
-    assert_eq!(glint_core::xray::zone_of(&file), None, "the mark is gone");
+    assert_eq!(glint_core::xray::zone_of(&file).unwrap(), None, "the mark is gone");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -959,7 +959,7 @@ fn an_unblock_whose_window_closes_before_it_ends_still_has_the_previews_asked_fo
         |_| !told.borrow().is_empty(),
     );
     assert_eq!(*told.borrow(), [vec![path]]);
-    assert_eq!(glint_core::xray::zone_of(&file), None, "the mark is gone");
+    assert_eq!(glint_core::xray::zone_of(&file).unwrap(), None, "the mark is gone");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

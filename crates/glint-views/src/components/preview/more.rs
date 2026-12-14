@@ -5,7 +5,7 @@
 //! the one that hears the choice, so nothing here goes through the menus' host.
 
 use crate::components::menus::{Choice, MenuView, MenuViewEvent, Node, visible_items};
-use crate::components::preview::cover;
+use crate::components::preview::Cover;
 use crate::kit::prelude::*;
 use gpui_kit::{Anchor, Subscription, anchored, deferred};
 
@@ -13,6 +13,7 @@ use gpui_kit::{Anchor, Subscription, anchored, deferred};
 pub struct OpenMore {
     view: Entity<MenuView>,
     at: Point<Pixels>,
+    _cover: Cover,
     _subscription: Subscription,
 }
 
@@ -42,19 +43,18 @@ pub fn open<T: 'static, P: Choice + Clone>(
     }
     let view = cx.new(|cx| MenuView::new(nodes, label, cx));
     view.update(cx, |view, cx| view.focus(window, cx));
-    let subscription = cx.subscribe_in(&view, window, move |this, _, event: &MenuViewEvent, window, cx| {
-        // A native preview draws above GPUI: it comes back now that the menu is gone.
-        crate::components::preview::uncover(cx);
-        match event {
+    let subscription = cx.subscribe_in(
+        &view,
+        window,
+        move |this, _, event: &MenuViewEvent, window, cx| match event {
             MenuViewEvent::Chose(run) => heard(this, run.picked::<P>().cloned(), window, cx),
             MenuViewEvent::Dismissed => heard(this, None, window, cx),
-        }
-    });
-    // A native preview draws above GPUI: it steps aside while the menu covers it.
-    cover(cx);
+        },
+    );
     Some(OpenMore {
         view,
         at,
+        _cover: Cover::new(cx),
         _subscription: subscription,
     })
 }
