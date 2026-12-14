@@ -10,6 +10,7 @@
 //! core and Windows' dialogs (a fake in the tests). The app makes About, through [`AboutSlot`].
 
 mod backend;
+mod custom_menu;
 mod general;
 pub mod instant;
 pub mod integration;
@@ -27,6 +28,8 @@ pub mod widgets;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod tests;
+#[cfg(test)]
+mod tests_custom_menu;
 #[cfg(test)]
 mod tests_general;
 #[cfg(test)]
@@ -120,6 +123,7 @@ pub struct SettingsView {
     pub(crate) exclusions: Entity<pattern::PatternEditor>,
     pub(crate) quick_renames: Entity<pattern::PatternEditor>,
     pub(crate) quick_folders: Entity<pattern::PatternEditor>,
+    pub(crate) custom_menu: Entity<custom_menu::CommandRows>,
     pub(crate) instant: Entity<instant::InstantSearch>,
     pub(crate) tools: Entity<tools::Tools>,
     pub(crate) integration: Entity<integration::FileExplorerRows>,
@@ -271,9 +275,10 @@ impl SettingsView {
         widgets::mark(None);
 
         let page = section.and_then(Page::of_section).unwrap_or(Page::Overview);
+        let scroll = ScrollHandle::new();
         let mut this = Self {
             backend,
-            scroll: ScrollHandle::new(),
+            scroll: scroll.clone(),
             focus: cx.focus_handle(),
             page,
             order: Vec::new(),
@@ -290,6 +295,7 @@ impl SettingsView {
             exclusions,
             quick_renames,
             quick_folders,
+            custom_menu: cx.new(|cx| custom_menu::CommandRows::new(scroll, window, cx)),
             instant,
             tools,
             integration,

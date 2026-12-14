@@ -150,7 +150,7 @@ impl Page {
         match self {
             Page::Overview => &["overview"],
             Page::Appearance => &["appearance"],
-            Page::Files => &["files", "labels", "marks", "quick-names"],
+            Page::Files => &["files", "context-menu", "labels", "marks", "quick-names"],
             Page::History => &["history"],
             Page::Instant => &["instant-search"],
             Page::Find => &["find-files-by-name"],
@@ -291,6 +291,11 @@ pub const SEARCH: &[Entry] = &[
         Page::Files,
         glint_model::english!("Gallery folders"),
         "photos pictures gallery",
+    ),
+    entry(
+        Page::Files,
+        glint_model::english!("Right-click menu"),
+        "context menu custom commands add a command program open with terminal prompt powershell",
     ),
     entry(
         Page::Files,

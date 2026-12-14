@@ -7,6 +7,7 @@
 //! from `glint_core::shellmenu`, posted to the UI thread's message window. What has no handler here is a [`MenuEvent`].
 //! Make the host once per window, draw it as the last child of the root, and subscribe to its events.
 
+pub(crate) mod custom;
 mod data;
 mod event;
 pub mod filter;
