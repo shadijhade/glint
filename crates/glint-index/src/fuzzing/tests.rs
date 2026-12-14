@@ -447,7 +447,7 @@ fn found(query: &str, hidden: bool) -> Vec<String> {
         matcher: &matcher,
         filters: &filters,
         now: NOW,
-        scope: ROOT,
+        scopes: &[ROOT],
         hidden,
         excludes: &excludes,
     };

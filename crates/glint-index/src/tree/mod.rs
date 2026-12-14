@@ -300,8 +300,8 @@ pub struct Search<'a> {
     pub filters: &'a Filters,
     /// The time ages count from, as a FILETIME.
     pub now: i64,
-    /// The folder to search below; ROOT for the whole volume.
-    pub scope: u32,
+    /// The folders to search below, all in one scan; ROOT for the whole volume. A name below several is found once.
+    pub scopes: &'a [u32],
     /// Include hidden files and folders (and everything inside hidden folders).
     pub hidden: bool,
     /// The names and paths to skip.

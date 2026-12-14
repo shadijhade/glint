@@ -726,7 +726,7 @@ fn bench_queries(letter: char, tree: &Tree, excludes: &Excludes) {
             matcher: &matcher,
             filters: &Filters::default(),
             now: 0,
-            scope: ROOT,
+            scopes: &[ROOT],
             hidden: false,
             excludes,
         };

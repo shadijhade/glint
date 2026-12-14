@@ -145,7 +145,7 @@ fn a_name_that_isnt_valid_unicode_is_kept_and_matched_as_its_text() {
             matcher: &matcher,
             filters: &Filters::default(),
             now: 0,
-            scope: ROOT,
+            scopes: &[ROOT],
             hidden: true,
             excludes: &excludes,
         });
@@ -196,7 +196,7 @@ fn find(tree: &Tree, query: &str, scope: u32, hidden: bool, excludes: &[&str]) -
             matcher: &matcher,
             filters: &filters,
             now,
-            scope,
+            scopes: &[scope],
             hidden,
             excludes: &excludes,
         })
@@ -475,7 +475,7 @@ fn ranks_the_best_matches_first() {
         matcher: &matcher,
         filters: &Filters::default(),
         now: 0,
-        scope: ROOT,
+        scopes: &[ROOT],
         hidden: false,
         excludes: &Excludes::default(),
     };
@@ -521,7 +521,7 @@ fn close_matches_come_closest_first() {
             matcher: &matcher,
             filters: &Filters::default(),
             now: 0,
-            scope: ROOT,
+            scopes: &[ROOT],
             hidden: false,
             excludes: &Excludes::default(),
         })
@@ -567,7 +567,7 @@ fn a_search_that_needs_only_so_many_ends_early_with_the_first_ones() {
         matcher: &matcher,
         filters: &Filters::default(),
         now: 0,
-        scope: ROOT,
+        scopes: &[ROOT],
         hidden: false,
         excludes: &Excludes::default(),
     };
@@ -594,7 +594,7 @@ fn the_closest_match_comes_first_however_late_the_scan_comes_to_it() {
         matcher: &matcher,
         filters: &Filters::default(),
         now: 0,
-        scope: ROOT,
+        scopes: &[ROOT],
         hidden: false,
         excludes: &Excludes::default(),
     };
@@ -616,7 +616,7 @@ fn a_ranked_search_keeps_the_best_of_what_every_task_found() {
         matcher: &matcher,
         filters: &Filters::default(),
         now: 0,
-        scope: ROOT,
+        scopes: &[ROOT],
         hidden: false,
         excludes: &Excludes::default(),
     };

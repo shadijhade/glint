@@ -162,7 +162,7 @@ fn found_by_marks(
         matcher: &matcher,
         filters: &filters,
         now: 134_116_992_000_000_000,
-        scope,
+        scopes: &[scope],
         hidden,
         excludes: &excludes,
     };

@@ -118,7 +118,7 @@ fn common_words_under_many_exclusions_cost_little() {
             matcher: &matcher,
             filters: &Filters::default(),
             now: 0,
-            scope: ROOT,
+            scopes: &[ROOT],
             hidden: false,
             excludes: &excludes,
         };
@@ -180,7 +180,7 @@ fn counting_below_a_folder_costs_little() {
             matcher: &matcher,
             filters: &filters,
             now: 0,
-            scope: dir,
+            scopes: &[dir],
             hidden: true,
             excludes: &Excludes::default(),
         };
@@ -232,7 +232,7 @@ fn close_matches_cost_little_more() {
                 matcher,
                 filters: &Filters::default(),
                 now: 0,
-                scope: ROOT,
+                scopes: &[ROOT],
                 hidden: false,
                 excludes: &Excludes::default(),
             })
@@ -277,7 +277,7 @@ fn real_names_close_matches() {
                     matcher,
                     filters: &Filters::default(),
                     now: 0,
-                    scope: ROOT,
+                    scopes: &[ROOT],
                     hidden: true,
                     excludes: &Excludes::default(),
                 })
@@ -418,7 +418,7 @@ fn plain_search_conditions() {
                     matcher: &matcher,
                     filters: &Filters::default(),
                     now: 0,
-                    scope: ROOT,
+                    scopes: &[ROOT],
                     hidden: true,
                     excludes: &Excludes::default(),
                 })

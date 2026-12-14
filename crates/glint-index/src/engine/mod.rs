@@ -294,12 +294,20 @@ impl Engine {
     /// An engine serving one ready drive from `tree`, with no workers.
     #[cfg(test)]
     pub(crate) fn with_tree(letter: char, tree: Tree) -> Arc<Engine> {
-        let status = VolumeStatus {
-            volume: format!("{letter}:"),
-            state: VolumeState::Ready,
-            ..Default::default()
-        };
-        let slot = Arc::new(Slot::new(letter, tree, true, status));
+        Engine::with_trees([(letter, tree)])
+    }
+
+    /// [`Engine::with_tree`], serving several drives.
+    #[cfg(test)]
+    pub(crate) fn with_trees(trees: impl IntoIterator<Item = (char, Tree)>) -> Arc<Engine> {
+        let slots = trees.into_iter().map(|(letter, tree)| {
+            let status = VolumeStatus {
+                volume: format!("{letter}:"),
+                state: VolumeState::Ready,
+                ..Default::default()
+            };
+            Arc::new(Slot::new(letter, tree, true, status))
+        });
         let log = Log {
             file: Mutex::new(None),
             echo: false,
@@ -307,7 +315,7 @@ impl Engine {
         Arc::new(Engine {
             data: PathBuf::new(),
             only: None,
-            slots: RwLock::new(vec![slot]),
+            slots: RwLock::new(slots.collect()),
             stop: Stop::default(),
             workers: Mutex::default(),
             active_requests: std::sync::atomic::AtomicUsize::new(0),

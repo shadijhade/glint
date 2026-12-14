@@ -683,7 +683,7 @@ mod tests {
             matcher: &matcher,
             filters: &Filters::default(),
             now: 0,
-            scope: ROOT,
+            scopes: &[ROOT],
             hidden: true,
             excludes: &excludes,
         });
@@ -744,7 +744,7 @@ mod tests {
             matcher: &NameMatcher::new("a.txt").unwrap(),
             filters: &Filters::default(),
             now: 0,
-            scope: ROOT,
+            scopes: &[ROOT],
             hidden: true,
             excludes: &excludes,
         });
@@ -823,7 +823,7 @@ mod tests {
             matcher: &NameMatcher::new("b\u{FFFD}.t").unwrap(),
             filters: &Filters::default(),
             now: 0,
-            scope: ROOT,
+            scopes: &[ROOT],
             hidden: true,
             excludes: &excludes,
         });

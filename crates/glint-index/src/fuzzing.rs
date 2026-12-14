@@ -143,7 +143,7 @@ fn walk(tree: &Tree) {
             matcher: &matcher,
             filters: &filters,
             now: 0,
-            scope: ROOT,
+            scopes: &[ROOT],
             hidden: true,
             excludes: &excludes,
         });
@@ -390,7 +390,7 @@ pub fn query(data: &[u8]) {
                 matcher: &matcher,
                 filters: &filters,
                 now: NOW,
-                scope: ROOT,
+                scopes: &[ROOT],
                 hidden,
                 excludes: &excludes,
             });

@@ -94,7 +94,7 @@ struct FolderScan {
     path_buf: Vec<u8>,
     last_parent: u32,
     last_dir_len: usize,
-    // Whether each folder holding matches is reachable (`Tree::reachable` walks up to the scope and checks
+    // Whether each folder holding matches is reachable (`Tree::reachable` walks up to a scope and checks
     // every folder on the way against hidden and the exclusions). Siblings share one lookup.
     reach_parent: u32,
     reach_known: bool,
@@ -115,7 +115,7 @@ impl FolderScan {
         }
     }
 
-    /// Whether the folder `parent` is the search's scope or below it, with nothing hidden or excluded on the way.
+    /// Whether the folder `parent` is in the search (`Tree::reachable`).
     fn reachable(&mut self, tree: &Tree, parent: u32, search: &Search) -> bool {
         if parent != self.reach_parent {
             self.reach_known = if let Some(&known) = self.reached.get(&parent) {
@@ -268,7 +268,7 @@ impl<'t> Ranking<'t> {
 }
 
 impl Tree {
-    /// Every matching name below `search.scope`, in index order. With a typo-tolerant matcher, close matches
+    /// Every matching name below `search.scopes`, in index order. With a typo-tolerant matcher, close matches
     /// come closest first.
     #[must_use]
     pub fn search(&self, search: &Search) -> Vec<u32> {
@@ -569,11 +569,11 @@ impl Tree {
         (length, in_system_folder(folders))
     }
 
-    /// Whether folder `dir` is the scope or below it, with nothing hidden (unless wanted) or excluded
-    /// on the way; the scope itself is never filtered out, as fd searches any folder it's given.
+    /// Whether folder `dir` is one of the scopes or below one, with nothing hidden (unless wanted) or excluded
+    /// on the way; a scope itself is never filtered out, as fd searches any folder it's given.
     fn reachable(&self, mut dir: u32, search: &Search) -> bool {
         for _ in 0..MAX_DEPTH {
-            if dir == search.scope {
+            if search.scopes.contains(&dir) {
                 return true;
             }
             let Some(rec) = self.recs.get(dir as usize) else {
@@ -594,11 +594,12 @@ impl Tree {
         false
     }
 
-    /// Whether a path exclusion (one with a separator) covers the name or a folder it's in.
+    /// Whether a path exclusion (one with a separator) covers the name or a folder it's in, its path counted from
+    /// the nearest scope.
     fn excluded_path(&self, id: u32, search: &Search) -> bool {
         let mut parts = vec![id];
         let mut dir = self.links[id as usize].parent;
-        while dir != search.scope && dir != NONE && parts.len() < MAX_DEPTH {
+        while !search.scopes.contains(&dir) && dir != NONE && parts.len() < MAX_DEPTH {
             let Some(rec) = self.recs.get(dir as usize).filter(|r| r.first_link != NONE) else {
                 return false;
             };

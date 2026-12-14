@@ -218,8 +218,8 @@ impl Engine {
         )
     }
 
-    /// Sends the plan of a search, saying which folders the index covers. Returns the drives and folders to
-    /// search, each once and at most `MAX_TARGETS`. The rest are in the plan as not covered.
+    /// Sends the plan of a search, saying which folders the index covers. Returns the drives to search, each once
+    /// with the folders to search on it: at most `MAX_TARGETS` in all. The rest are in the plan as not covered.
     ///
     /// # Errors
     ///
@@ -229,11 +229,11 @@ impl Engine {
         request: &SearchRequest,
         matcher: &NameMatcher,
         out: &mut dyn Write,
-    ) -> io::Result<Vec<(Arc<Slot>, u32)>> {
-        let mut targets: Vec<(Arc<Slot>, u32)> = Vec::new();
+    ) -> io::Result<Vec<Target>> {
+        let mut folders: Vec<(Arc<Slot>, u32)> = Vec::new();
         let (mut indexed, mut skipped) = (Vec::new(), Vec::new());
         for root in &request.roots {
-            let target = split_drive(root.as_bytes()).and_then(|(letter, rest)| {
+            let folder = split_drive(root.as_bytes()).and_then(|(letter, rest)| {
                 let slot = self.ready_slot(letter)?;
                 let scope = {
                     let tree = tree_if_ready(&slot, slot.tree.read().unwrap_or_else(PoisonError::into_inner))?;
@@ -241,20 +241,30 @@ impl Engine {
                 };
                 Some((slot, scope))
             });
-            match target {
-                // Named twice. Scan it once, or its matches would be sent twice.
-                Some((slot, scope)) if targets.iter().any(|(s, at)| s.letter == slot.letter && *at == scope) => {
+            match folder {
+                // Named twice. It's searched once, and counts once against `MAX_TARGETS`.
+                Some((slot, scope)) if folders.iter().any(|(s, at)| s.letter == slot.letter && *at == scope) => {
                     indexed.push(root.clone());
                 }
-                Some(target) if targets.len() < MAX_TARGETS => {
-                    targets.push(target);
+                Some(folder) if folders.len() < MAX_TARGETS => {
+                    folders.push(folder);
                     indexed.push(root.clone());
                 }
                 _ => skipped.push(root.clone()),
             }
         }
         proto::write_message(out, &Message::Plan { indexed, skipped })?;
-        targets.retain(|(slot, _)| matcher.wants_drive(slot.letter));
+        folders.retain(|(slot, _)| matcher.wants_drive(slot.letter));
+        let mut targets: Vec<Target> = Vec::new();
+        for (slot, scope) in folders {
+            match targets.iter_mut().find(|target| target.slot.letter == slot.letter) {
+                Some(target) => target.scopes.push(scope),
+                None => targets.push(Target {
+                    slot,
+                    scopes: vec![scope],
+                }),
+            }
+        }
         Ok(targets)
     }
 
@@ -531,10 +541,10 @@ fn ranking_word(names: &[String]) -> String {
 }
 
 /// The labels and tags that exist on the drives nearest to the ones `filters` asks for, if any are near.
-fn nearest_marks(targets: &[(Arc<Slot>, u32)], filters: &Filters) -> Option<glint_query::MarksFilter> {
+fn nearest_marks(targets: &[Target], filters: &Filters) -> Option<glint_query::MarksFilter> {
     let (mut labels, mut tags) = (Vec::new(), Vec::new());
-    for (slot, _) in targets {
-        let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
+    for target in targets {
+        let tree = target.slot.tree.read().unwrap_or_else(PoisonError::into_inner);
         labels.extend(tree.label_counts().into_iter().map(|(n, _)| n));
         tags.extend(tree.tag_counts().into_iter().map(|(n, _)| n));
     }
@@ -545,9 +555,15 @@ fn nearest_marks(targets: &[(Arc<Slot>, u32)], filters: &Filters) -> Option<glin
     filters.marks().nearest(&labels, &tags)
 }
 
+/// A drive to search, and the folders to search on it: one scan of its names, however many there are.
+struct Target {
+    slot: Arc<Slot>,
+    scopes: Vec<u32>,
+}
+
 /// State shared by the passes of one name search.
 struct SearchRun<'a> {
-    targets: &'a [(Arc<Slot>, u32)],
+    targets: &'a [Target],
     request: &'a SearchRequest,
     /// The time ages are measured from, as a FILETIME.
     now: i64,
@@ -574,13 +590,13 @@ impl SearchRun<'_> {
         }
     }
 
-    /// The search of one target's folder.
-    fn search<'s>(&'s self, matcher: &'s NameMatcher, filters: &'s Filters, scope: u32) -> Search<'s> {
+    /// The search of one target's folders.
+    fn search<'s>(&'s self, matcher: &'s NameMatcher, filters: &'s Filters, scopes: &'s [u32]) -> Search<'s> {
         Search {
             matcher,
             filters,
             now: self.now,
-            scope,
+            scopes,
             hidden: self.request.hidden,
             excludes: self.excludes,
         }
@@ -623,7 +639,7 @@ impl SearchRun<'_> {
         out: &mut dyn Write,
     ) -> io::Result<(usize, bool)> {
         let (mut count, mut limited) = (0, false);
-        for (slot, scope) in self.targets {
+        for Target { slot, scopes } in self.targets {
             if count >= self.max {
                 limited = true;
                 break;
@@ -632,7 +648,7 @@ impl SearchRun<'_> {
             // Results are encoded under the lock, because ids are valid only until the next change, then sent.
             let (mut frames, found) = {
                 let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
-                let search = self.search(matcher, filters, *scope);
+                let search = self.search(matcher, filters, scopes);
                 if self.request.answer.count_only {
                     // Counting only. No path is built or sent.
                     (
@@ -664,11 +680,11 @@ impl SearchRun<'_> {
         out: &mut dyn Write,
     ) -> io::Result<()> {
         let (count, limited) = sent;
-        for (slot, scope) in self.targets {
+        for Target { slot, scopes } in self.targets {
             self.check()?;
             let (mut frames, found) = {
                 let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
-                let search = self.search(matcher, filters, *scope);
+                let search = self.search(matcher, filters, scopes);
                 let found = tree.search_marks(&search, words, self.gone);
                 let taken = &found[..found.len().min(self.max - *count)];
                 let taken = if self.request.answer.count_only { &[][..] } else { taken };
@@ -724,11 +740,11 @@ impl SearchRun<'_> {
         let (targets, max, gone) = (self.targets, self.max, self.gone);
         // Single-drive fast path: `search_ranked` already returns the best `max` in rank order,
         // so encode each batch straight into ready-to-send frames without re-sorting or double-copying.
-        if let [(slot, scope)] = targets {
+        if let [Target { slot, scopes }] = targets {
             self.check()?;
             let (mut frames, sent, total) = {
                 let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
-                let search = self.search(matcher, filters, *scope);
+                let search = self.search(matcher, filters, scopes);
                 let (ranked, total) = tree.search_ranked(&search, self.word, max, gone);
                 self.check()?;
                 let (frames, sent) = HitEncoder::new(&tree, slot.letter, self.wtf8).ranked_frames(&ranked, gone);
@@ -743,13 +759,13 @@ impl SearchRun<'_> {
         let mut total = 0;
         // Only the best `max` so far is kept, so memory holds `max` hits, not one set per target.
         let mut best = Encoded::default();
-        for (slot, scope) in targets {
+        for Target { slot, scopes } in targets {
             self.check()?;
             // Ranked and encoded under the lock, because ids are valid only until the next change. The merge
             // needs only the encoded hits, so changes can continue meanwhile.
             let encoded = {
                 let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
-                let search = self.search(matcher, filters, *scope);
+                let search = self.search(matcher, filters, scopes);
                 let (ranked, found) = tree.search_ranked(&search, self.word, max, gone);
                 self.check()?;
                 total += found;

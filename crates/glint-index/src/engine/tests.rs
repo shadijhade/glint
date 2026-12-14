@@ -684,6 +684,65 @@ fn a_search_past_its_limit_says_so_whether_it_sends_or_only_counts() {
 }
 
 #[test]
+fn folders_inside_one_another_are_searched_together_and_send_each_file_once() {
+    let entry = |dir: bool, parent: u32, name: &str| RecordState {
+        seq: 1,
+        dir,
+        names: vec![(make_ref(parent, if parent == ROOT { 5 } else { 1 }), name.into())],
+        ..Default::default()
+    };
+    // T:\a\{x1, c\x2, .git\x3}, T:\b\x4 and T:\x5.
+    let mut tree = Tree::default();
+    tree.set_record(
+        ROOT,
+        &RecordState {
+            seq: 5,
+            ..entry(true, ROOT, ".")
+        },
+    );
+    for (n, parent, name) in [(100, ROOT, "a"), (101, 100, "c"), (102, 100, ".git"), (103, ROOT, "b")] {
+        tree.set_record(n, &entry(true, parent, name));
+    }
+    for (n, parent, name) in [
+        (111, 100, "x1"),
+        (112, 101, "x2"),
+        (113, 102, "x3"),
+        (114, 103, "x4"),
+        (115, ROOT, "x5"),
+    ] {
+        tree.set_record(n, &entry(false, parent, name));
+    }
+    let engine = Engine::with_tree('T', tree);
+    for rank in [false, true] {
+        let found = |roots: &[&str], exclude: &[&str]| {
+            let mut request = search("x", false);
+            request.roots = roots.iter().map(ToString::to_string).collect();
+            request.exclude = exclude.iter().map(ToString::to_string).collect();
+            request.hidden = false;
+            request.matching.rank = rank;
+            let (hits, (count, ..)) = ask(&engine, &request);
+            assert_eq!(hits.len() as u64, count);
+            let mut names: Vec<_> = by(&hits).into_iter().map(|(name, _)| name).collect();
+            names.sort_unstable();
+            names
+        };
+        assert_eq!(found(&[r"T:\a", r"T:\b"], &[]), ["x1", "x2", "x4"]);
+        assert_eq!(
+            found(&[r"T:\a", r"T:\a\c"], &[]),
+            ["x1", "x2"],
+            "once, though both hold x2"
+        );
+        // A folder asked for by its own path is searched, though it's hidden or excluded inside the other one.
+        assert_eq!(found(&[r"T:\a\.git", r"T:\a"], &[]), ["x1", "x2", "x3"]);
+        assert_eq!(found(&[r"T:\a", r"T:\a\c"], &["c"]), ["x1", "x2"]);
+        // An excluded path counts from the nearest of the folders, and from no other.
+        assert_eq!(found(&[r"T:\a"], &[r"c\x2"]), ["x1"]);
+        assert_eq!(found(&[r"T:\a", r"T:\a\c"], &[r"c\x2"]), ["x1", "x2"]);
+        assert_eq!(found(&[r"T:\", r"T:\a"], &[r"c\x2"]), ["x1", "x4", "x5"]);
+    }
+}
+
+#[test]
 fn a_folder_named_twice_is_searched_once_and_a_search_scans_at_most_max_targets() {
     let entry = |dir: bool, parent: u64, name: String| RecordState {
         seq: 1,
@@ -752,52 +811,65 @@ fn a_ranked_search_over_several_roots_returns_the_global_best_max_in_rank_order(
         names: vec![(parent, name.into())],
         ..Default::default()
     };
-    let mut tree = Tree::default();
-    tree.set_record(
-        ROOT,
-        &RecordState {
-            seq: 5,
-            dir: true,
-            names: vec![(make_ref(ROOT, 5), ".".into())],
-            ..Default::default()
-        },
-    );
-    // Three folders of the same name length, with 8 files each: more than the `max` of 5 asked below, so each root's
+    // Three folders of the same name length, with 8 files each: more than the `max` of 5 asked below, so each drive's
     // own ranking cuts it to `max` before the merge. File `j` of folder `r` has a name of 1 + 3 * j + r padding
     // letters: no two paths are the same length, so the global order is the same however ties are broken, and the
     // best ones come from every root.
-    for r in 0..3u32 {
-        let folder = 100 + 100 * r;
-        tree.set_record(folder, &entry(true, make_ref(ROOT, 5), format!("d{r}")));
-        for j in 0..8u32 {
-            let name = format!("x{}.txt", "a".repeat((1 + 3 * j + r) as usize));
-            tree.set_record(folder + 1 + j, &entry(false, make_ref(folder, 1), name));
+    let drive = |folders: &[u32]| {
+        let mut tree = Tree::default();
+        tree.set_record(
+            ROOT,
+            &RecordState {
+                seq: 5,
+                dir: true,
+                names: vec![(make_ref(ROOT, 5), ".".into())],
+                ..Default::default()
+            },
+        );
+        for &r in folders {
+            let folder = 100 + 100 * r;
+            tree.set_record(folder, &entry(true, make_ref(ROOT, 5), format!("d{r}")));
+            for j in 0..8u32 {
+                let name = format!("x{}.txt", "a".repeat((1 + 3 * j + r) as usize));
+                tree.set_record(folder + 1 + j, &entry(false, make_ref(folder, 1), name));
+            }
         }
-    }
-    let engine = Engine::with_tree('T', tree);
-    let paths = |max: usize| {
-        let mut request = search("x", false);
-        request.roots = (0..3).map(|r| format!(r"T:\d{r}")).collect();
-        request.matching.rank = true;
-        request.max_results = Some(max);
-        let (hits, (count, limited, _)) = ask(&engine, &request);
-        (hits.into_iter().map(|h| h.path).collect::<Vec<_>>(), count, limited)
+        tree
     };
-    let (all, count, limited) = paths(100);
-    assert_eq!((all.len(), count, limited), (24, 24, false));
-    assert!(
-        all.windows(2).all(|w| w[0].len() < w[1].len()),
-        "shortest path first: {all:?}"
-    );
-    let (best, count, limited) = paths(5);
-    assert_eq!((count, limited), (5, true));
-    assert_eq!(best, all[..5], "the global best five, from every root");
-    let folders: HashSet<_> = best.iter().filter_map(|p| p.split('\\').nth(1)).collect();
-    assert_eq!(folders.len(), 3);
+    for (engine, roots) in [
+        (
+            Engine::with_tree('T', drive(&[0, 1, 2])),
+            [r"T:\d0", r"T:\d1", r"T:\d2"],
+        ),
+        (
+            Engine::with_trees([('T', drive(&[0])), ('U', drive(&[1])), ('V', drive(&[2]))]),
+            [r"T:\d0", r"U:\d1", r"V:\d2"],
+        ),
+    ] {
+        let paths = |max: usize| {
+            let mut request = search("x", false);
+            request.roots = roots.map(String::from).into();
+            request.matching.rank = true;
+            request.max_results = Some(max);
+            let (hits, (count, limited, _)) = ask(&engine, &request);
+            (hits.into_iter().map(|h| h.path).collect::<Vec<_>>(), count, limited)
+        };
+        let (all, count, limited) = paths(100);
+        assert_eq!((all.len(), count, limited), (24, 24, false));
+        assert!(
+            all.windows(2).all(|w| w[0].len() < w[1].len()),
+            "shortest path first: {all:?}"
+        );
+        let (best, count, limited) = paths(5);
+        assert_eq!((count, limited), (5, true));
+        assert_eq!(best, all[..5], "the global best five, from every root");
+        let folders: HashSet<_> = best.iter().filter_map(|p| p.split('\\').nth(1)).collect();
+        assert_eq!(folders.len(), 3);
+    }
 }
 
 /// More hits than a frame holds go out in frames of `BATCH`, then one of the rest: searched ranked or not, over one
-/// folder or two, and listed.
+/// folder, two or two drives, and listed.
 #[test]
 fn hits_past_a_frames_worth_go_in_frames_of_a_batch() {
     let entry = |dir: bool, parent: u64, name: String| RecordState {
@@ -824,7 +896,9 @@ fn hits_past_a_frames_worth_go_in_frames_of_a_batch() {
     for n in 0..u32::try_from(BATCH).unwrap() + 3 {
         tree.set_record(200 + n, &entry(false, make_ref(100, 1), format!("x{n}.txt")));
     }
-    let engine = Engine::with_tree('T', tree);
+    let mut other = Tree::default();
+    other.set_record(100, &entry(false, make_ref(ROOT, 5), "x.txt".into()));
+    let engine = Engine::with_trees([('T', tree), ('U', other)]);
     // How many hits each hit frame of an answer holds.
     let frames = |wire: &[u8]| {
         let mut reader = wire;
@@ -839,8 +913,10 @@ fn hits_past_a_frames_worth_go_in_frames_of_a_batch() {
     for (roots, rank, want) in [
         (&[r"T:\d"][..], false, &[BATCH, 3][..]),
         (&[r"T:\d"], true, &[BATCH, 3]),
-        (&[r"T:\d", r"T:\e"], false, &[BATCH, 3, 1]),
+        (&[r"T:\d", r"T:\e"], false, &[BATCH, 4]),
         (&[r"T:\d", r"T:\e"], true, &[BATCH, 4]),
+        (&[r"T:\d", r"U:\"], false, &[BATCH, 3, 1]),
+        (&[r"T:\d", r"U:\"], true, &[BATCH, 4]),
     ] {
         let mut request = search("x", false);
         request.roots = roots.iter().map(ToString::to_string).collect();
