@@ -735,8 +735,12 @@ msgid "File is empty"
 msgstr "文件为空"
 
 #: crates/glint-core/src/data_lens.rs
-msgid "No valid JSON objects found"
-msgstr "未找到有效的 JSON 对象"
+msgid "It isn't a table inside, whatever its name says."
+msgstr "不管它叫什么名字，其内容并不是表格。"
+
+#: crates/glint-core/src/data_lens.rs
+msgid "None of its lines is a JSON object."
+msgstr "它没有一行是 JSON 对象。"
 
 #: crates/glint-core/src/doctext/worker.rs
 msgid "The document reader couldn't read it"
@@ -839,10 +843,12 @@ msgid ""
 msgstr "Glint 以只读方式打开压缩包。要更改其中的项目，请先将其复制出来。"
 
 #: crates/glint-core/src/fsx.rs
+#: crates/glint-explorer/src/platform/preview_host.rs
 msgid "This file doesn't exist (anymore)."
 msgstr "此文件不存在（或已不存在）。"
 
 #: crates/glint-core/src/fsx.rs
+#: crates/glint-explorer/src/platform/preview_host.rs
 msgid "You don't have permission to read this file."
 msgstr "你没有读取此文件的权限。"
 
@@ -1001,7 +1007,7 @@ msgstr "无法读取 {what}（其中包括“{path}”），因此未导出任�
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
-#: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "{n} folder"
@@ -1012,7 +1018,7 @@ msgstr "{n} 个文件夹"
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
-#: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "{n} folders"
@@ -1099,6 +1105,8 @@ msgstr "{mm} mm（等效全画幅 {full} mm）"
 
 #. a song's place on its album, in the Track row of its preview: "3 of 12".
 #: crates/glint-core/src/media.rs
+#: crates/glint-views/src/components/preview/find.rs
+#: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "{n} of {total}"
 msgstr "{total} 中的 {n}"
@@ -1219,6 +1227,10 @@ msgstr "那里空间不足：需要 {need}，可用 {free}"
 #: crates/glint-core/src/queue/run.rs
 msgid "Every numbered name is taken too, so it wasn't copied"
 msgstr "带编号的名称也都已被占用，因此未复制"
+
+#: crates/glint-core/src/queue/run.rs
+msgid "A copying thread failed unexpectedly"
+msgstr "复制线程意外失败"
 
 #: crates/glint-core/src/queue/run.rs
 msgid "Copied, but the original couldn't go: {error}"
@@ -1374,6 +1386,17 @@ msgid "This workbook has no sheet to show."
 msgstr "此工作簿没有可显示的工作表。"
 
 #: crates/glint-core/src/sheet.rs
+msgid ""
+"The rows of this sheet are out of order, so it can't be saved as a CSV file."
+msgstr "此工作表的行顺序错乱，因此无法另存为 CSV 文件。"
+
+#: crates/glint-core/src/sheet.rs
+msgid ""
+"This sheet has a cell farther out than spreadsheets go, so it can't be saved "
+"as a CSV file."
+msgstr "此工作表有一个单元格超出了电子表格的范围，因此无法另存为 CSV 文件。"
+
+#: crates/glint-core/src/sheet.rs
 msgid "This workbook can't be read: {error}"
 msgstr "无法读取此工作簿：{error}"
 
@@ -1466,6 +1489,7 @@ msgid "Glint doesn't know the encoding “{encoding}”"
 msgstr "Glint 不认识编码“{encoding}”"
 
 #: crates/glint-core/src/textenc.rs
+#: crates/glint-views/src/components/preview/text/reading.rs
 msgid "It isn't a text file"
 msgstr "它不是文本文件"
 
@@ -1862,16 +1886,30 @@ msgid "Couldn't open the picker"
 msgstr "无法打开选择对话框"
 
 #: crates/glint-explorer/src/platform/preview_host.rs
+msgid "Windows' previewers are turned off in Settings."
+msgstr "Windows 的预览器已在设置中关闭。"
+
+#: crates/glint-explorer/src/platform/preview_host.rs
 msgid "Windows' previewers don't run while Glint runs as administrator."
 msgstr "Glint 以管理员身份运行时，Windows 的预览器不运行。"
 
 #: crates/glint-explorer/src/platform/preview_host.rs
-msgid "This kind of file's previewer stopped responding. Open it to see it."
-msgstr "此类型文件的预览器停止响应。打开以查看。"
+msgid ""
+"Windows' previewers are turned off for File Explorer, so Glint doesn't use "
+"them either."
+msgstr "文件资源管理器已关闭 Windows 的预览器，因此 Glint 也不使用它们。"
 
 #: crates/glint-explorer/src/platform/preview_host.rs
-msgid "Windows' previewer couldn't show it: {reason}"
-msgstr "Windows 的预览器无法显示：{reason}"
+msgid "Its rights management keeps Windows' previewer from showing it."
+msgstr "其权限管理使 Windows 的预览器无法显示它。"
+
+#: crates/glint-explorer/src/platform/preview_host.rs
+msgid "This file is damaged."
+msgstr "此文件已损坏。"
+
+#: crates/glint-explorer/src/platform/preview_host.rs
+msgid "Windows' previewer couldn't show it."
+msgstr "Windows 的预览器无法显示它。"
 
 #: crates/glint-explorer/src/platform/secondary.rs
 msgid "Couldn't open a new window"
@@ -1941,6 +1979,7 @@ msgstr "退出 Glint"
 #: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/tab_strip/draw.rs
@@ -1954,6 +1993,7 @@ msgstr "打开"
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Quick Look"
 msgstr "快速预览"
@@ -2006,7 +2046,7 @@ msgstr "移到回收站（按 Shift：彻底删除）"
 msgid "Delete for good"
 msgstr "彻底删除"
 
-#: crates/glint-kit/src/actions.rs
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/labels.rs
@@ -2017,25 +2057,29 @@ msgstr "彻底删除"
 msgid "Undo"
 msgstr "撤销"
 
-#: crates/glint-kit/src/actions.rs
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 msgid "Select all"
 msgstr "全选"
 
-#: crates/glint-kit/src/actions.rs crates/glint-ui/src/about.rs
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
+#: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
 msgid "Copy"
 msgstr "复制"
 
-#: crates/glint-kit/src/actions.rs
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Cut"
 msgstr "剪切"
 
-#: crates/glint-kit/src/actions.rs
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
 msgid "Paste"
@@ -2054,6 +2098,7 @@ msgstr "选中项的菜单（或菜单键）"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 msgid "Properties"
 msgstr "属性"
 
@@ -2239,16 +2284,24 @@ msgid "This sheet"
 msgstr "此速查表"
 
 #: crates/glint-kit/src/actions.rs
+msgid "Leave a box or a view in it, then close it"
+msgstr "先离开其中的输入框或视图，然后关闭它"
+
+#: crates/glint-kit/src/actions.rs
 msgid "Close it"
 msgstr "关闭它"
 
 #: crates/glint-kit/src/actions.rs
-msgid "The previous item in the folder"
-msgstr "文件夹中的上一个项目"
+msgid "Open it"
+msgstr "打开它"
 
 #: crates/glint-kit/src/actions.rs
-msgid "The next item in the folder"
-msgstr "文件夹中的下一个项目"
+msgid "The item before or after it"
+msgstr "上一个或下一个项目"
+
+#: crates/glint-kit/src/actions.rs
+msgid "The first or the last item"
+msgstr "第一个或最后一个项目"
 
 #: crates/glint-kit/src/actions.rs
 msgid "Scroll it up"
@@ -2257,6 +2310,19 @@ msgstr "向上滚动"
 #: crates/glint-kit/src/actions.rs
 msgid "Scroll it down"
 msgstr "向下滚动"
+
+#: crates/glint-kit/src/actions.rs
+msgid "The menu of what's previewed (or the menu key)"
+msgstr "预览项的菜单（或菜单键）"
+
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+msgid "Find in what's previewed"
+msgstr "在预览内容中查找"
+
+#: crates/glint-kit/src/actions.rs
+msgid "Go to a line of a text"
+msgstr "转到文本的某一行"
 
 #: crates/glint-kit/src/actions.rs
 msgid "The previous change"
@@ -2269,6 +2335,10 @@ msgstr "下一处更改"
 #: crates/glint-kit/src/actions.rs
 msgid "Find text in both"
 msgstr "在两个文件中查找文本"
+
+#: crates/glint-kit/src/kit/edit_menu.rs
+msgid "Redo"
+msgstr "重做"
 
 #: crates/glint-kit/src/kit.rs
 msgid "{free} free of {total}"
@@ -2313,13 +2383,13 @@ msgstr "时长"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/view/draw.rs
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Label"
 msgstr "颜色标签"
 
 #: crates/glint-model/src/columns.rs
 #: crates/glint-views/src/components/file_grid/header.rs
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Tags"
@@ -2329,7 +2399,7 @@ msgstr "标签"
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_grid/tile.rs
 #: crates/glint-views/src/components/file_list/cells/marks.rs
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/dialogs/comment.rs
 msgid "Comment"
 msgstr "注释"
@@ -2457,6 +2527,11 @@ msgstr "% 文件"
 #: crates/glint-model/src/file_types.rs
 msgid "Presentation"
 msgstr "演示文稿"
+
+#. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
+#: crates/glint-model/src/file_types.rs
+msgid "Jupyter notebook"
+msgstr "Jupyter 笔记本"
 
 #. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
 #: crates/glint-model/src/file_types.rs
@@ -2606,6 +2681,7 @@ msgid "Earlier this year"
 msgstr "今年早些时候"
 
 #: crates/glint-model/src/groups.rs
+#: crates/glint-views/src/components/preview/details.rs
 msgid "Unknown"
 msgstr "未知"
 
@@ -2686,7 +2762,7 @@ msgid "These are more tags than a file can hold (4 KB)"
 msgstr "这些标签超出了一个文件可容纳的上限（4 KB）"
 
 #: crates/glint-model/src/marks/mod.rs
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/dialogs/comment.rs
 msgid "A comment can be 64 KB at most"
 msgstr "注释最多 64 KB"
@@ -3049,6 +3125,7 @@ msgstr "Windows 关闭了“{name}”"
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/cards.rs
 msgid "Get access"
 msgstr "获取访问权限"
 
@@ -3132,6 +3209,7 @@ msgstr "正在读取 {name}… {percent}%"
 #: crates/glint-views/src/components/file_list/cells.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/preview/data/draw.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/marks_export.rs
@@ -3490,44 +3568,6 @@ msgstr "{name} 与其 {algo} 校验和匹配"
 msgid "{name} doesn't match its {algo} checksum"
 msgstr "{name} 与其 {algo} 校验和不匹配"
 
-#: crates/glint-ui/src/workspace/commands/files.rs
-#: crates/glint-views/src/components/address_bar/mod.rs
-#: crates/glint-views/src/components/menus/running.rs
-#: crates/glint-views/src/components/preview/data.rs
-#: crates/glint-views/src/components/quick_search/mod.rs
-#: crates/glint-views/src/components/status_bar/mod.rs
-msgid "Couldn't copy the path"
-msgstr "无法复制路径"
-
-#: crates/glint-ui/src/workspace/commands/files.rs
-#: crates/glint-views/src/components/menus/running.rs
-#: crates/glint-views/src/components/status_bar/mod.rs
-msgid "Couldn't copy the paths"
-msgstr "无法复制这些路径"
-
-#: crates/glint-ui/src/workspace/commands/files.rs
-#: crates/glint-views/src/components/preview/data.rs
-#: crates/glint-views/src/components/status_bar/mod.rs
-msgid "Copied the path"
-msgstr "已复制路径"
-
-#: crates/glint-ui/src/workspace/commands/files.rs
-#: crates/glint-views/src/notices.rs
-msgid "Copied {what}"
-msgstr "已复制 {what}"
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/workspace/commands/files.rs
-#: crates/glint-views/src/components/status_bar/mod.rs
-msgid "{n} path"
-msgstr "{n} 个路径"
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/workspace/commands/files.rs
-#: crates/glint-views/src/components/status_bar/mod.rs
-msgid "{n} paths"
-msgstr "{n} 个路径"
-
 #. a count of one: {n} is 1
 #: crates/glint-ui/src/workspace/commands/files.rs
 #: crates/glint-ui/src/workspace/commands.rs
@@ -3536,8 +3576,8 @@ msgstr "{n} 个路径"
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
-#: crates/glint-views/src/components/preview/pane.rs
-#: crates/glint-views/src/components/preview/text.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
@@ -3558,8 +3598,8 @@ msgstr "{n} 个文件"
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
-#: crates/glint-views/src/components/preview/pane.rs
-#: crates/glint-views/src/components/preview/text.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
@@ -3657,6 +3697,49 @@ msgstr "无法解除阻止 {n}"
 #: crates/glint-views/src/clipboard.rs
 msgid "Another program may be using the clipboard. Try again in a moment."
 msgstr "可能有其他程序正在使用剪贴板。请稍后重试。"
+
+#: crates/glint-views/src/clipboard.rs
+#: crates/glint-views/src/components/address_bar/mod.rs
+#: crates/glint-views/src/components/menus/running.rs
+#: crates/glint-views/src/components/preview/data.rs
+#: crates/glint-views/src/components/quick_search/mod.rs
+#: crates/glint-views/src/components/status_bar/mod.rs
+msgid "Couldn't copy the path"
+msgstr "无法复制路径"
+
+#: crates/glint-views/src/clipboard.rs
+#: crates/glint-views/src/components/menus/running.rs
+#: crates/glint-views/src/components/status_bar/mod.rs
+msgid "Couldn't copy the paths"
+msgstr "无法复制这些路径"
+
+#: crates/glint-views/src/clipboard.rs
+#: crates/glint-views/src/components/preview/data.rs
+#: crates/glint-views/src/components/status_bar/mod.rs
+msgid "Copied the path"
+msgstr "已复制路径"
+
+#: crates/glint-views/src/clipboard.rs crates/glint-views/src/notices.rs
+msgid "Copied {what}"
+msgstr "已复制 {what}"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/clipboard.rs
+#: crates/glint-views/src/components/status_bar/mod.rs
+msgid "{n} path"
+msgstr "{n} 个路径"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/clipboard.rs
+#: crates/glint-views/src/components/status_bar/mod.rs
+msgid "{n} paths"
+msgstr "{n} 个路径"
+
+#. a copy button's tooltip for a moment after it was pressed.
+#: crates/glint-views/src/clipboard.rs
+#: crates/glint-views/src/components/preview/pdf/copy.rs
+msgid "Copied"
+msgstr "已复制"
 
 #: crates/glint-views/src/components/address_bar/field.rs
 msgid "The left pane: F6 for the right one"
@@ -3967,7 +4050,7 @@ msgid "Batch rename"
 msgstr "批量重命名"
 
 #: crates/glint-views/src/components/basket_drawer.rs
-#: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Compare"
@@ -3975,7 +4058,7 @@ msgstr "比较"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Zip"
 msgstr "压缩"
@@ -4036,6 +4119,12 @@ msgid "It's empty"
 msgstr "它为空"
 
 #: crates/glint-views/src/components/columns_view/columns.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Can't open this folder"
+msgstr "无法打开此文件夹"
+
+#: crates/glint-views/src/components/columns_view/columns.rs
 msgid "← and → move between the columns."
 msgstr "← 和 → 在列之间移动。"
 
@@ -4065,7 +4154,9 @@ msgstr "清空回收站：彻底删除其中所有驱动器上的所有内容（
 
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Restore"
@@ -4375,7 +4466,7 @@ msgstr "重命名 {items}"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/sidebar/pins.rs
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
@@ -4408,7 +4499,7 @@ msgstr "检查"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
-#: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "File X-Ray"
 msgstr "文件 X-Ray"
@@ -5136,6 +5227,9 @@ msgstr "无法绘制“{title}”"
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
 msgid "Try again"
 msgstr "重试"
@@ -5181,8 +5275,8 @@ msgid "0%"
 msgstr "0%"
 
 #: crates/glint-views/src/components/disk_usage/words.rs
-#: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
+#: crates/glint-views/src/components/preview/toolbar.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/components/this_pc/tiles.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
@@ -5300,6 +5394,7 @@ msgstr "文件"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/preview/find.rs
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "Searching…"
 msgstr "正在搜索…"
@@ -5543,6 +5638,7 @@ msgstr "标签：{tags}"
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/components/menus/view/draw.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 msgid "+{n}"
 msgstr "+{n}"
 
@@ -5572,6 +5668,7 @@ msgstr "{files} 中的 {lines}"
 #: crates/glint-views/src/components/file_list/cells.rs
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/preview/picture.rs
+#: crates/glint-views/src/components/preview/text/status.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} line"
 msgstr "{n} 行"
@@ -5580,6 +5677,7 @@ msgstr "{n} 行"
 #: crates/glint-views/src/components/file_list/cells.rs
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/preview/picture.rs
+#: crates/glint-views/src/components/preview/text/status.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} lines"
 msgstr "{n} 行"
@@ -5680,7 +5778,6 @@ msgstr "正在准备合并"
 
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/file_list/states.rs
-#: crates/glint-views/src/components/preview/text.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Loading…"
 msgstr "正在加载…"
@@ -5688,10 +5785,6 @@ msgstr "正在加载…"
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "No name and no line matches “{query}”"
 msgstr "没有名称或行匹配“{query}”"
-
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Can't open this folder"
-msgstr "无法打开此文件夹"
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "Nothing in the Recycle Bin matches “{filter}”."
@@ -6029,6 +6122,7 @@ msgstr "在侧边栏中重命名…"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 msgid "Copy path"
 msgstr "复制路径"
 
@@ -6058,7 +6152,8 @@ msgstr "在此搜索"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
-#: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 msgid "Show the archive in File Explorer"
 msgstr "在文件资源管理器中显示压缩包"
 
@@ -6253,6 +6348,7 @@ msgstr "指向 {name}"
 
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 msgid "Open with…"
 msgstr "打开方式…"
 
@@ -6270,7 +6366,8 @@ msgid "Open in new window"
 msgstr "在新窗口中打开"
 
 #: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/dialogs/timeline/rows.rs
 msgid "Show in File Explorer"
 msgstr "在文件资源管理器中显示"
@@ -6292,6 +6389,7 @@ msgid "Show more options"
 msgstr "显示更多选项"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy paths"
 msgstr "复制路径"
@@ -6306,15 +6404,18 @@ msgstr "在 {app} 中打开"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 msgid "Open {n} item"
 msgstr "打开 {n} 个项目"
 
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 msgid "Open {n} items"
 msgstr "打开 {n} 个项目"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/details/card.rs
 #: crates/glint-views/src/dialogs/timeline/rows.rs
 msgid "Open file location"
 msgstr "打开文件所在位置"
@@ -6356,6 +6457,7 @@ msgid "Open with {editor}"
 msgstr "用 {editor} 打开"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/markdown/pictures.rs
 msgid "Picture"
 msgstr "图片"
 
@@ -6463,14 +6565,17 @@ msgid "Restore {items}"
 msgstr "恢复 {items}"
 
 #: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 msgid "Open the folder it was deleted from"
 msgstr "打开它被删除时所在的文件夹"
 
 #: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 msgid "Copy original path"
 msgstr "复制原始路径"
 
 #: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 msgid "Copy original paths"
 msgstr "复制原始路径"
 
@@ -6511,7 +6616,7 @@ msgid "Clear marks"
 msgstr "清除标记"
 
 #: crates/glint-views/src/components/menus/item/submenus.rs
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Marks"
 msgstr "标记"
@@ -6573,11 +6678,6 @@ msgstr "已复制路径"
 #: crates/glint-views/src/components/menus/running.rs
 msgid "Copied paths"
 msgstr "已复制路径"
-
-#: crates/glint-views/src/components/menus/running.rs
-#: crates/glint-views/src/notices.rs
-msgid "Couldn't open the app picker"
-msgstr "无法打开应用选择器"
 
 #: crates/glint-views/src/components/menus/running.rs
 msgid "Couldn't run it as administrator"
@@ -7014,6 +7114,7 @@ msgid ""
 msgstr "同时读取此处文件的内容。整个驱动器需要一些时间，因此会等待你要求"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Saved"
 msgstr "已保存"
 
@@ -7034,6 +7135,7 @@ msgid "Keep this search in the sidebar, to run it again with one click"
 msgstr "将此搜索保留在侧边栏，以便一键重新运行"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/dialogs/history.rs
 #: crates/glint-views/src/dialogs/marks_export.rs
@@ -7135,6 +7237,11 @@ msgid ""
 msgstr "Windows 对你的账户关闭了此文件所在的文件夹，因此无法预览或打开。请先获取该文件夹的访问权限。"
 
 #: crates/glint-views/src/components/preview/cards.rs
+msgid ""
+"Windows' previewers can't look inside an archive. Open the file to see it."
+msgstr "Windows 的预览器无法查看压缩包内部。打开该文件以查看。"
+
+#: crates/glint-views/src/components/preview/cards.rs
 msgid "{size} in files directly inside"
 msgstr "直接内部文件占 {size}"
 
@@ -7142,6 +7249,10 @@ msgstr "直接内部文件占 {size}"
 #: crates/glint-views/src/components/preview/pane.rs
 msgid "{size} in total"
 msgstr "总共 {size}"
+
+#: crates/glint-views/src/components/preview/cards.rs
+msgid "Open like a folder"
+msgstr "像文件夹一样打开"
 
 #: crates/glint-views/src/components/preview/cards.rs
 msgid "{size} as a {format} file"
@@ -7156,15 +7267,12 @@ msgid "{size} when extracted"
 msgstr "解压后为 {size}"
 
 #: crates/glint-views/src/components/preview/cards.rs
-msgid "Open like a folder"
-msgstr "像文件夹一样打开"
-
-#: crates/glint-views/src/components/preview/cards.rs
 msgid "Glint can't read this file from the archive."
 msgstr "Glint 无法从压缩包读取此文件。"
 
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/preview/sheet.rs
 msgid "This file is password-protected."
 msgstr "此文件受密码保护。"
 
@@ -7189,13 +7297,13 @@ msgid "Tree"
 msgstr "树"
 
 #: crates/glint-views/src/components/preview/choose.rs
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-msgid "Table"
-msgstr "表格"
-
-#: crates/glint-views/src/components/preview/choose.rs
 msgid "Its values as a tree, with a jq filter"
 msgstr "以树显示的其值，带 jq 筛选器"
+
+#: crates/glint-views/src/components/preview/choose.rs
+#: crates/glint-views/src/components/preview/delimited.rs
+msgid "Table"
+msgstr "表格"
 
 #: crates/glint-views/src/components/preview/choose.rs
 msgid "Its rows, read by Glint"
@@ -7319,53 +7427,6 @@ msgstr "{values}（到此为止：还有更多）"
 msgid "{how} in {ms} ms"
 msgstr "{how} 用时 {ms} 毫秒"
 
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "Filter rows…"
-msgstr "筛选行…"
-
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-msgid "Raw"
-msgstr "原始"
-
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-msgid "Switch to structured table grid"
-msgstr "切换到结构化表格网格"
-
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-msgid "Switch to raw text view"
-msgstr "切换到原始文本视图"
-
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "Reading the table…"
-msgstr "正在读取表格…"
-
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-#: crates/glint-views/src/components/preview/hex.rs
-#: crates/glint-views/src/components/preview/markdown.rs
-#: crates/glint-views/src/components/preview/sheet.rs
-#: crates/glint-views/src/components/preview/states.rs
-#: crates/glint-views/src/components/preview/text.rs
-msgid "This file is empty."
-msgstr "此文件为空。"
-
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-msgid "Showing the first {rows} sampled from the file header."
-msgstr "仅显示从文件开头读取的前 {rows}。"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "{n} row"
-msgstr "{n} 行"
-
-#. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "{n} rows"
-msgstr "{n} 行"
-
 #: crates/glint-views/src/components/preview/data.rs
 msgid "Copied the value"
 msgstr "已复制该值"
@@ -7374,9 +7435,77 @@ msgstr "已复制该值"
 msgid "Couldn't copy the value"
 msgstr "无法复制该值"
 
-#: crates/glint-views/src/components/preview/data.rs
-msgid "This isn't a data file Glint shows as a tree or a table"
-msgstr "这不是 Glint 以树或表格显示的数据文件"
+#: crates/glint-views/src/components/preview/delimited/status.rs
+msgid "Comma"
+msgstr "逗号"
+
+#: crates/glint-views/src/components/preview/delimited/status.rs
+msgid "Semicolon"
+msgstr "分号"
+
+#: crates/glint-views/src/components/preview/delimited/status.rs
+msgid "Vertical bar"
+msgstr "竖线"
+
+#: crates/glint-views/src/components/preview/delimited/status.rs
+msgid "Tab character"
+msgstr "制表符"
+
+#: crates/glint-views/src/components/preview/delimited/status.rs
+msgid "First row names the columns"
+msgstr "首行是列名"
+
+#: crates/glint-views/src/components/preview/delimited/status.rs
+msgid "Delimiter"
+msgstr "分隔符"
+
+#: crates/glint-views/src/components/preview/delimited/status.rs
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Text encoding"
+msgstr "文本编码"
+
+#: crates/glint-views/src/components/preview/delimited/status.rs
+msgid "What separates the columns"
+msgstr "列之间的分隔符"
+
+#: crates/glint-views/src/components/preview/delimited.rs
+#: crates/glint-views/src/components/preview/sheet.rs
+msgid "Reading the table…"
+msgstr "正在读取表格…"
+
+#: crates/glint-views/src/components/preview/delimited.rs
+msgid "Couldn't read the table"
+msgstr "无法读取表格"
+
+#: crates/glint-views/src/components/preview/delimited.rs
+msgid "Switch to structured table grid"
+msgstr "切换到结构化表格网格"
+
+#: crates/glint-views/src/components/preview/delimited.rs
+msgid "Raw"
+msgstr "原始"
+
+#: crates/glint-views/src/components/preview/delimited.rs
+msgid "Switch to raw text view"
+msgstr "切换到原始文本视图"
+
+#: crates/glint-views/src/components/preview/details/card.rs
+msgid "Show it on OpenStreetMap"
+msgstr "在 OpenStreetMap 上显示它"
+
+#: crates/glint-views/src/components/preview/details/card.rs
+#: crates/glint-views/src/dialogs/xray.rs
+msgid "Copy {name}"
+msgstr "复制 {name}"
+
+#: crates/glint-views/src/components/preview/details/card.rs
+#: crates/glint-views/src/dialogs/xray.rs
+msgid "Couldn't copy {name}"
+msgstr "无法复制 {name}"
+
+#: crates/glint-views/src/components/preview/details/card.rs
+msgid "Details"
+msgstr "详情"
 
 #: crates/glint-views/src/components/preview/details.rs
 msgid "{size} ({bytes})"
@@ -7398,9 +7527,174 @@ msgstr "已修改"
 msgid "Location"
 msgstr "位置"
 
+#. an encoding of text files, as in "Arabic (Windows-1256)".
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "{writing} ({encoding})"
+msgstr "{writing}（{encoding}）"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Unicode"
+msgstr "Unicode"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Arabic"
+msgstr "阿拉伯语"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Western"
+msgstr "西欧"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Central European"
+msgstr "中欧"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Cyrillic"
+msgstr "西里尔文"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Greek"
+msgstr "希腊语"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Turkish"
+msgstr "土耳其语"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Hebrew"
+msgstr "希伯来语"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Baltic"
+msgstr "波罗的海语"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Vietnamese"
+msgstr "越南语"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Thai"
+msgstr "泰语"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Japanese"
+msgstr "日语"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Chinese, simplified"
+msgstr "简体中文"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Chinese, traditional"
+msgstr "繁体中文"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Korean"
+msgstr "韩语"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Detected as {name}: choose another"
+msgstr "检测为 {name}：选择其他"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Read as {name}: choose another"
+msgstr "以 {name} 读取：选择其他"
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Read as"
+msgstr "以…读取"
+
+#: crates/glint-views/src/components/preview/find.rs
+msgid "No matches in the part shown"
+msgstr "显示的部分中无匹配"
+
+#: crates/glint-views/src/components/preview/find.rs
+#: crates/glint-views/src/dialogs/compare_files/text/find.rs
+msgid "No matches"
+msgstr "无匹配"
+
+#. the third match of 120 found while the search goes on: "3 of 120 so far".
+#: crates/glint-views/src/components/preview/find.rs
+msgid "{n} of {total} so far"
+msgstr "目前 {total} 中的 {n}"
+
+#. the third match, of more than are counted: "3 of more than 10,000".
+#: crates/glint-views/src/components/preview/find.rs
+msgid "{n} of more than {total}"
+msgstr "超过 {total} 个中的 {n}"
+
+#: crates/glint-views/src/components/preview/frame/find.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+msgid "Find"
+msgstr "查找"
+
+#: crates/glint-views/src/components/preview/frame/find.rs
+msgid "Previous match"
+msgstr "上一处匹配"
+
+#: crates/glint-views/src/components/preview/frame/find.rs
+#: crates/glint-views/src/dialogs/compare_files/text/find.rs
+msgid "Previous match (Shift+Enter)"
+msgstr "上一处匹配（Shift+Enter）"
+
+#: crates/glint-views/src/components/preview/frame/find.rs
+msgid "Next match"
+msgstr "下一处匹配"
+
+#: crates/glint-views/src/components/preview/frame/find.rs
+#: crates/glint-views/src/dialogs/compare_files/text/find.rs
+msgid "Next match (Enter)"
+msgstr "下一处匹配（Enter）"
+
+#: crates/glint-views/src/components/preview/frame/find.rs
+msgid "Close find"
+msgstr "关闭查找"
+
+#: crates/glint-views/src/components/preview/frame/find.rs
+#: crates/glint-views/src/dialogs/compare_files/text/find.rs
+msgid "Close find bar (Esc)"
+msgstr "关闭查找栏（Esc）"
+
+#: crates/glint-views/src/components/preview/frame/find.rs
+msgid "Find in preview"
+msgstr "在预览中查找"
+
+#: crates/glint-views/src/components/preview/frame/menu.rs
+msgid "Copy {hex}"
+msgstr "复制 {hex}"
+
+#: crates/glint-views/src/components/preview/frame/menu.rs
+msgid "Save as CSV…"
+msgstr "另存为 CSV…"
+
+#: crates/glint-views/src/components/preview/frame/menu.rs
+msgid "Copy name"
+msgstr "复制名称"
+
+#: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
+msgid "Restore size"
+msgstr "恢复大小"
+
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/frame.rs
+msgid "Maximize preview"
+msgstr "最大化预览"
+
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 msgid "More actions"
 msgstr "更多操作"
+
+#: crates/glint-views/src/components/preview/frame/menu.rs
+msgid "Copied the name"
+msgstr "已复制名称"
+
+#: crates/glint-views/src/components/preview/frame/menu.rs
+msgid "Couldn't copy the name"
+msgstr "无法复制名称"
 
 #: crates/glint-views/src/components/preview/frame.rs
 msgid "Compare “{a}” and “{b}” (Ctrl+M)"
@@ -7415,20 +7709,8 @@ msgid "the folder it was deleted from"
 msgstr "它被删除时所在的文件夹"
 
 #: crates/glint-views/src/components/preview/frame.rs
-msgid "More: Show in File Explorer, File X-Ray…"
-msgstr "更多：在文件资源管理器中显示、文件 X-Ray…"
-
-#: crates/glint-views/src/components/preview/frame.rs
 msgid "Open (Enter)"
 msgstr "打开（Enter）"
-
-#: crates/glint-views/src/components/preview/frame.rs
-msgid "Restore size"
-msgstr "恢复大小"
-
-#: crates/glint-views/src/components/preview/frame.rs
-msgid "Maximize preview"
-msgstr "最大化预览"
 
 #: crates/glint-views/src/components/preview/frame.rs
 msgid "Close (Space or Esc)"
@@ -7438,17 +7720,17 @@ msgstr "关闭（空格或 Esc）"
 msgid "Preview of {name}"
 msgstr "{name} 的预览"
 
-#: crates/glint-views/src/components/preview/frame.rs
-msgid "Details"
-msgstr "详情"
-
-#: crates/glint-views/src/components/preview/frame.rs
-msgid "Show it on OpenStreetMap"
-msgstr "在 OpenStreetMap 上显示它"
-
 #: crates/glint-views/src/components/preview/hex.rs
 msgid "Go to 0x1F00 or 8192"
 msgstr "转到 0x1F00 或 8192"
+
+#: crates/glint-views/src/components/preview/hex.rs
+#: crates/glint-views/src/components/preview/pdf.rs
+#: crates/glint-views/src/components/preview/picture.rs
+#: crates/glint-views/src/components/preview/player/mod.rs
+#: crates/glint-views/src/components/preview/sheet.rs
+msgid "Extracting from the archive…"
+msgstr "正在从压缩包解压…"
 
 #: crates/glint-views/src/components/preview/hex.rs
 msgid "Type an offset: 0x1F00, or 8192"
@@ -7489,62 +7771,161 @@ msgid "Go to offset"
 msgstr "转到偏移量"
 
 #: crates/glint-views/src/components/preview/hex.rs
-#: crates/glint-views/src/components/preview/pdf.rs
-#: crates/glint-views/src/components/preview/picture.rs
-#: crates/glint-views/src/components/preview/player/mod.rs
-msgid "Extracting from the archive…"
-msgstr "正在从压缩包解压…"
-
-#: crates/glint-views/src/components/preview/hex.rs
 #: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Bytes"
 msgstr "字节"
 
-#: crates/glint-views/src/components/preview/markdown.rs
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Preview shows the beginning of the file. Open it to see the rest."
-msgstr "预览显示文件的开头。打开它以查看其余部分。"
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Previous item"
+msgstr "上一个项目"
 
-#: crates/glint-views/src/components/preview/marks.rs
+#. the arrow key that points as the button does: Right in a right-to-left language.
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Previous item (Left)"
+msgstr "上一个项目（←）"
+
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Next item"
+msgstr "下一个项目"
+
+#. the arrow key that points as the button does: Left in a right-to-left language.
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Next item (Right)"
+msgstr "下一个项目（→）"
+
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Quick Look: {name}"
+msgstr "快速预览：{name}"
+
+#. heads a paragraph set apart in a Markdown document, as GitHub shows it. The next four too.
+#: crates/glint-views/src/components/preview/markdown/alerts.rs
+msgid "Note"
+msgstr "备注"
+
+#: crates/glint-views/src/components/preview/markdown/alerts.rs
+msgid "Tip"
+msgstr "提示"
+
+#: crates/glint-views/src/components/preview/markdown/alerts.rs
+msgid "Important"
+msgstr "重要"
+
+#: crates/glint-views/src/components/preview/markdown/alerts.rs
+msgid "Warning"
+msgstr "警告"
+
+#: crates/glint-views/src/components/preview/markdown/alerts.rs
+msgid "Caution"
+msgstr "小心"
+
+#: crates/glint-views/src/components/preview/markdown/copy.rs
+msgid "Copy code"
+msgstr "复制代码"
+
+#: crates/glint-views/src/components/preview/markdown/copy.rs
+msgid "Couldn't copy the code"
+msgstr "无法复制代码"
+
+#: crates/glint-views/src/components/preview/markdown/copy.rs
+msgid "Copy table"
+msgstr "复制表格"
+
+#: crates/glint-views/src/components/preview/markdown/copy.rs
+msgid "Couldn't copy the table"
+msgstr "无法复制表格"
+
+#: crates/glint-views/src/components/preview/markdown/pictures.rs
+msgid "Open in browser"
+msgstr "在浏览器中打开"
+
+#. {name} is the document with the link that was followed.
+#: crates/glint-views/src/components/preview/markdown/trail.rs
+msgid "Back to {name}"
+msgstr "返回 {name}"
+
+#: crates/glint-views/src/components/preview/markdown/trail.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+msgid "Show it in its folder"
+msgstr "在其文件夹中显示"
+
+#: crates/glint-views/src/components/preview/markdown.rs
+msgid "Outline"
+msgstr "大纲"
+
+#: crates/glint-views/src/components/preview/marks/adding.rs
 msgid "Add a tag"
 msgstr "添加标签"
 
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/adding.rs
+#: crates/glint-views/src/dialogs/tags/dialog.rs
+msgid "Suggested tags"
+msgstr "建议的标签"
+
+#: crates/glint-views/src/components/preview/marks/comment.rs
 msgid "Add a comment"
 msgstr "添加注释"
 
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/comment.rs
 #: crates/glint-views/src/dialogs/comment.rs
 msgid "Several comments"
 msgstr "多条注释"
 
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Remove tag {tag}"
 msgstr "移除标签 {tag}"
 
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
+msgid "Couldn't read the marks"
+msgstr "无法读取标记"
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+msgid "Reading the marks…"
+msgstr "正在读取标记…"
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+msgid "Not saved. Ctrl+Enter tries again."
+msgstr "未保存。按 Ctrl+Enter 重试。"
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/dialogs/comment.rs
+msgid "Ctrl+Enter saves"
+msgstr "Ctrl+Enter 保存"
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+msgid "Enter adds the tag"
+msgstr "按 Enter 添加标签"
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Kept beside the file"
 msgstr "保存在文件旁"
 
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Kept on this PC"
 msgstr "保存在此电脑上"
 
+#: crates/glint-views/src/components/preview/pane/several.rs
+msgid "{oldest} – {newest}"
+msgstr "{oldest} – {newest}"
+
 #. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{n} selected item"
 msgstr "已选中 {n} 个项目"
 
 #. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{n} selected items"
 msgstr "已选中 {n} 个项目"
 
-#: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 msgid "Selected items"
 msgstr "选中的项目"
+
+#: crates/glint-views/src/components/preview/pane/several.rs
+msgid "Not for items in an archive, the Recycle Bin or a closed folder"
+msgstr "不适用于压缩包、回收站或已关闭的文件夹中的项目"
 
 #: crates/glint-views/src/components/preview/pane.rs
 msgid "Select a file to preview it"
@@ -7562,23 +7943,38 @@ msgstr "选择一个查看"
 msgid "{items} opened lately"
 msgstr "最近打开的 {items}"
 
-#: crates/glint-views/src/components/preview/pane.rs
-msgid "{oldest} – {newest}"
-msgstr "{oldest} – {newest}"
+#: crates/glint-views/src/components/preview/pdf/copy.rs
+#: crates/glint-views/src/components/preview/previewer.rs
+#: crates/glint-views/src/components/preview/text.rs
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Couldn't copy the text"
+msgstr "无法复制文本"
+
+#: crates/glint-views/src/components/preview/pdf/copy.rs
+msgid "No text found"
+msgstr "未找到文本"
+
+#: crates/glint-views/src/components/preview/pdf/copy.rs
+msgid "Copied without the pages that are pictures"
+msgstr "已复制，不含图片形式的页面"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/pdf/copy.rs
+msgid "Copied the text of {n} page"
+msgstr "已复制 {n} 页的文本"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/pdf/copy.rs
+msgid "Copied the text of {n} pages"
+msgstr "已复制 {n} 页的文本"
+
+#: crates/glint-views/src/components/preview/pdf/copy.rs
+msgid "Copied the text of page {n}"
+msgstr "已复制第 {n} 页的文本"
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 msgid "Pages of {name}"
 msgstr "{name} 的页面"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "On {n} page"
-msgstr "出现于 {n} 页"
-
-#. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "On {n} pages"
-msgstr "出现于 {n} 页"
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 msgid "Page {n}"
@@ -7594,35 +7990,6 @@ msgstr "密码"
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 msgid "That password didn't open it."
 msgstr "该密码无法打开它。"
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Reading the text…"
-msgstr "正在读取文本…"
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Type the words to look for"
-msgstr "输入要查找的文字"
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Not found"
-msgstr "未找到"
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Previous match"
-msgstr "上一处匹配"
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Next match"
-msgstr "下一处匹配"
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Find bar"
-msgstr "查找栏"
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-#: crates/glint-views/src/components/preview/pdf.rs
-msgid "Find in this PDF"
-msgstr "在此 PDF 中查找"
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 msgid "Previous page"
@@ -7645,20 +8012,24 @@ msgid "Page {n} of {count}"
 msgstr "第 {n} 页，共 {count} 页"
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Zoom out"
 msgstr "缩小"
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Zoom out (-)"
 msgstr "缩小（-）"
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Zoom in"
 msgstr "放大"
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Zoom in (+)"
 msgstr "放大（+）"
 
@@ -7671,25 +8042,13 @@ msgid "Fit the page to the width of the pane (0)"
 msgstr "使页面适应窗格宽度（0）"
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Find"
-msgstr "查找"
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid ""
-"Find words: which pages have them (a page is a picture, so they aren't "
-"marked on it)"
-msgstr "查找文字：哪些页面有它们（页面是图片，因此不会在页面上标出）"
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Copy text"
 msgstr "复制文本"
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid ""
-"Copy the text of this page (a page is a picture, so it can't be selected on "
-"it)"
-msgstr "复制此页的文本（页面是图片，因此无法在页面上选中）"
+msgid "Copy the selected text, or all text of this page"
+msgstr "复制选中的文本，或此页的全部文本"
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 msgid "PDF tools"
@@ -7700,73 +8059,80 @@ msgid "Go to page"
 msgstr "转到页面"
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Zoom: {percent}"
-msgstr "缩放：{percent}"
+msgid "Couldn't draw this page"
+msgstr "无法绘制此页"
+
+#. Windows is recognizing the words in the picture of a page: "Reading page 3 of 120…".
+#: crates/glint-views/src/components/preview/pdf/search.rs
+msgid "Reading page {n} of {count}…"
+msgstr "正在读取第 {n} 页，共 {count} 页…"
 
 #: crates/glint-views/src/components/preview/pdf.rs
 msgid "Page"
 msgstr "页"
 
 #: crates/glint-views/src/components/preview/pdf.rs
-#: crates/glint-views/src/components/preview/picture.rs
-msgid "Too big to preview here: open it to read it."
-msgstr "过大，无法在此预览：打开它来阅读。"
-
-#: crates/glint-views/src/components/preview/pdf.rs
-msgid "This PDF is damaged, so it can't be shown."
-msgstr "此 PDF 已损坏，因此无法显示。"
-
-#: crates/glint-views/src/components/preview/pdf.rs
 msgid "This PDF has no pages."
 msgstr "此 PDF 没有页面。"
 
 #: crates/glint-views/src/components/preview/pdf.rs
-msgid "This file isn't a PDF inside, so it isn't shown."
-msgstr "此文件内部并非 PDF，因此不显示。"
+msgid "It isn't a PDF inside, whatever its name says."
+msgstr "不管它叫什么名字，其内容并不是 PDF。"
 
 #: crates/glint-views/src/components/preview/pdf.rs
-msgid "Couldn't read the PDF: {reason}"
-msgstr "无法读取 PDF：{reason}"
+msgid "This PDF is damaged."
+msgstr "此 PDF 已损坏。"
 
 #: crates/glint-views/src/components/preview/pdf.rs
 msgid "Type a page number, 1 to {n}"
 msgstr "输入页码，1 到 {n}"
 
-#: crates/glint-views/src/components/preview/pdf.rs
-#: crates/glint-views/src/components/preview/picture.rs
-msgid "Couldn't read the text"
-msgstr "无法读取文本"
-
-#: crates/glint-views/src/components/preview/pdf.rs
-msgid "No text on this page: it may be a scan, which is only a picture"
-msgstr "此页无文本：可能是扫描件，仅是一张图片"
-
-#: crates/glint-views/src/components/preview/pdf.rs
-msgid "Copied the text of page {n}"
-msgstr "已复制第 {n} 页的文本"
-
-#: crates/glint-views/src/components/preview/pdf.rs
-msgid "Couldn't copy the text of page {n}"
-msgstr "无法复制第 {n} 页的文字"
-
 #: crates/glint-views/src/components/preview/picture/draw.rs
 msgid "Picture: {name}"
 msgstr "图片：{name}"
+
+#: crates/glint-views/src/components/preview/picture/draw.rs
+msgid "Zoom {n}%, {w} × {h}"
+msgstr "缩放 {n}%，{w} × {h}"
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Picture tools"
+msgstr "图片工具"
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Fit to pane"
+msgstr "适应窗格"
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Fit to the pane (0)"
+msgstr "适应窗格（0）"
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "More picture tools"
+msgstr "更多图片工具"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Rotate"
 msgstr "旋转"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Colors"
+msgstr "颜色"
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Wallpaper"
+msgstr "壁纸"
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Backdrop: {name}"
+msgstr "背景：{name}"
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
 msgid ""
 "Turn it a quarter clockwise, in place (a photo keeps its quality: only its "
 "orientation changes)"
 msgstr "原地顺时针旋转四分之一圈（照片保持画质：仅方向改变）"
-
-#: crates/glint-views/src/components/preview/picture/tools.rs
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Colors"
-msgstr "颜色"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid ""
@@ -7779,38 +8145,20 @@ msgid "Copy the text in this picture, read by Windows' OCR"
 msgstr "复制此图片中的文本，由 Windows OCR 读取"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Wallpaper"
-msgstr "壁纸"
-
-#: crates/glint-views/src/components/preview/picture/tools.rs
-#: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Backdrop"
-msgstr "背景"
-
-#: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "What shows through a transparent picture: checks, dark or light"
 msgstr "透过透明图片显示的内容：棋盘格、深色或浅色"
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Actual size"
+msgstr "实际大小"
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Fill the pane"
+msgstr "填满窗格"
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "{size} px"
 msgstr "{size} 像素"
-
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Zoom: {zoom}×"
-msgstr "缩放：{zoom}×"
-
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Click to reset zoom to 1×"
-msgstr "点击将缩放重置为 1×"
-
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "More picture tools"
-msgstr "更多图片工具"
-
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Backdrop: {name}"
-msgstr "背景：{name}"
 
 #: crates/glint-views/src/components/preview/picture.rs
 msgid "Checks"
@@ -7829,17 +8177,8 @@ msgid "Light"
 msgstr "浅色"
 
 #: crates/glint-views/src/components/preview/picture.rs
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-msgid "This image can't be shown here"
-msgstr "此图片无法在此显示"
-
-#: crates/glint-views/src/components/preview/picture.rs
-msgid "Copied {hex}"
-msgstr "已复制 {hex}"
-
-#: crates/glint-views/src/components/preview/picture.rs
-msgid "Couldn't copy {hex}"
-msgstr "无法复制 {hex}"
+msgid "It's damaged, or Glint doesn't read its kind of picture."
+msgstr "它已损坏，或者 Glint 不读取这种图片。"
 
 #: crates/glint-views/src/components/preview/picture.rs
 msgid "No text found in this picture"
@@ -7852,6 +8191,11 @@ msgstr "已复制一行文本"
 #: crates/glint-views/src/components/preview/picture.rs
 msgid "Copied {lines} of text"
 msgstr "已复制文字（{lines}）"
+
+#: crates/glint-views/src/components/preview/picture.rs
+#: crates/glint-views/src/components/preview/text/reading.rs
+msgid "Couldn't read the text"
+msgstr "无法读取文本"
 
 #: crates/glint-views/src/components/preview/picture.rs
 msgid "Couldn't rotate “{name}”"
@@ -7924,6 +8268,14 @@ msgid "Volume"
 msgstr "音量"
 
 #: crates/glint-views/src/components/preview/player/mod.rs
+msgid "It's copy-protected."
+msgstr "它有复制保护。"
+
+#: crates/glint-views/src/components/preview/player/mod.rs
+msgid "It's damaged, or Windows has no codec for it."
+msgstr "它已损坏，或者 Windows 没有它的编解码器。"
+
+#: crates/glint-views/src/components/preview/player/mod.rs
 msgid "This video can't be played here"
 msgstr "此视频无法在此播放"
 
@@ -7935,62 +8287,53 @@ msgstr "此录音无法在此播放"
 msgid "At {time}"
 msgstr "在 {time}"
 
-#: crates/glint-views/src/components/preview/quick_look.rs
-#: crates/glint-views/src/components/time_machine/look.rs
-msgid "Quick Look: {name}"
-msgstr "快速预览：{name}"
+#: crates/glint-views/src/components/preview/previewer.rs
+msgid "Copied {hex}"
+msgstr "已复制 {hex}"
+
+#: crates/glint-views/src/components/preview/previewer.rs
+msgid "Couldn't copy {hex}"
+msgstr "无法复制 {hex}"
+
+#: crates/glint-views/src/components/preview/sheet/save.rs
+msgid "Save as CSV"
+msgstr "另存为 CSV"
+
+#: crates/glint-views/src/components/preview/sheet/save.rs
+msgid "CSV file"
+msgstr "CSV 文件"
+
+#: crates/glint-views/src/components/preview/sheet/save.rs
+msgid "Saving the sheet as a CSV file…"
+msgstr "正在将工作表另存为 CSV 文件…"
+
+#: crates/glint-views/src/components/preview/sheet/save.rs
+msgid "Saved the sheet as a CSV file"
+msgstr "已将工作表另存为 CSV 文件"
+
+#: crates/glint-views/src/components/preview/sheet/save.rs
+msgid "Couldn't save the sheet"
+msgstr "无法保存工作表"
 
 #: crates/glint-views/src/components/preview/sheet.rs
-msgid "at least {rows}"
-msgstr "至少 {rows}"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "{shown} of {n} row"
-msgstr "{n} 行中的 {shown}"
-
-#. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "{shown} of {n} rows"
-msgstr "{n} 行中的 {shown}"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "{shown} of at least {n} row"
-msgstr "至少 {n} 行中的 {shown}"
-
-#. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "{shown} of at least {n} rows"
-msgstr "至少 {n} 行中的 {shown}"
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "{n} column"
-msgstr "{n} 列"
-
-#. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "{n} columns"
-msgstr "{n} 列"
+msgid "This workbook is damaged, or isn't a workbook inside."
+msgstr "此工作簿已损坏，或者其内容并不是工作簿。"
 
 #: crates/glint-views/src/components/preview/sheet.rs
 msgid "Sheets"
 msgstr "工作表"
 
 #: crates/glint-views/src/components/preview/sheet.rs
+msgid "This sheet is empty."
+msgstr "此工作表为空。"
+
+#: crates/glint-views/src/components/preview/sheet.rs
 msgid "Table of {name}"
 msgstr "{name} 的表格"
 
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "Rows of {name}"
-msgstr "{name} 的行"
-
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid ""
-"Showing the first {count} rows of {total}. Open it to see the rest, or ask "
-"Query."
-msgstr "显示 {total} 行中的前 {count} 行。打开以查看其余，或使用查询。"
+#: crates/glint-views/src/components/preview/shell.rs
+msgid "There is no preview for this type of file."
+msgstr "此类型的文件没有预览。"
 
 #: crates/glint-views/src/components/preview/shell.rs
 msgid ""
@@ -7998,70 +8341,230 @@ msgid ""
 "these. Open it to see it."
 msgstr "来自互联网的下载：与文件资源管理器一样，Glint 不预览这些。打开以查看。"
 
+#: crates/glint-views/src/components/preview/shell.rs
+msgid "This kind of file's previewer stopped responding. Open it to see it."
+msgstr "此类型文件的预览器停止响应。打开以查看。"
+
 #: crates/glint-views/src/components/preview/states.rs
+msgid "This file is empty."
+msgstr "此文件为空。"
+
+#: crates/glint-views/src/components/preview/states.rs
+msgid "Preview shows the beginning of the file. Open it to see the rest."
+msgstr "预览显示文件的开头。打开它以查看其余部分。"
+
+#: crates/glint-views/src/components/preview/states.rs
+msgid "Loading {name}"
+msgstr "正在加载 {name}"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{n} row"
+msgstr "{n} 行"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{n} rows"
+msgstr "{n} 行"
+
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "at least {rows}"
+msgstr "至少 {rows}"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of {n} row"
+msgstr "{n} 行中的 {shown}"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of {n} rows"
+msgstr "{n} 行中的 {shown}"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of at least {n} row"
+msgstr "至少 {n} 行中的 {shown}"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of at least {n} rows"
+msgstr "至少 {n} 行中的 {shown}"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{n} column"
+msgstr "{n} 列"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{n} columns"
+msgstr "{n} 列"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "First row"
+msgstr "第一行"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "First {n} rows"
+msgstr "前 {n} 行"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "First column"
+msgstr "第一列"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "First {n} columns"
+msgstr "前 {n} 列"
+
+#: crates/glint-views/src/components/preview/table/draw.rs
+#: crates/glint-views/src/components/preview/table.rs
+msgid "Filter rows…"
+msgstr "筛选行…"
+
+#: crates/glint-views/src/components/preview/table/draw.rs
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Open it to see the rest"
+msgstr "打开它以查看其余部分"
+
+#: crates/glint-views/src/components/preview/table/grid.rs
+msgid "No rows"
+msgstr "没有行"
+
+#: crates/glint-views/src/components/preview/table/grid.rs
+msgid "No rows match."
+msgstr "没有匹配的行。"
+
+#: crates/glint-views/src/components/preview/table.rs
+msgid "Rows of {name}"
+msgstr "{name} 的行"
+
+#: crates/glint-views/src/components/preview/text/convert.rs
+msgid "Couldn't convert it to UTF-8"
+msgstr "无法将其转换为 UTF-8"
+
+#: crates/glint-views/src/components/preview/text/convert.rs
+msgid "Converted {files} to UTF-8"
+msgstr "已将 {files} 转换为 UTF-8"
+
+#: crates/glint-views/src/components/preview/text/convert.rs
+msgid "The marks of {files} didn't come along"
+msgstr "{files} 的标记未随之带过去"
+
+#: crates/glint-views/src/components/preview/text/convert.rs
+msgid "{files} not converted"
+msgstr "{files} 未转换"
+
+#: crates/glint-views/src/components/preview/text/go_to.rs
+msgid "Go to line"
+msgstr "转到行"
+
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Plain text"
+msgstr "纯文本"
+
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Convert to UTF-8"
+msgstr "转换为 UTF-8"
+
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Language"
+msgstr "语言"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "First line"
+msgstr "第一行"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "First {n} lines"
+msgstr "前 {n} 行"
+
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Go to line (Ctrl+G)"
+msgstr "转到行（Ctrl+G）"
+
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Show more"
+msgstr "显示更多"
+
+#: crates/glint-views/src/components/preview/text/status.rs
 #: crates/glint-views/src/dialogs/marks_import.rs
 msgid "Reading…"
 msgstr "正在读取…"
 
-#: crates/glint-views/src/components/preview/table.rs
-msgid "No rows match."
-msgstr "没有匹配的行。"
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Highlighted as {language}: choose another"
+msgstr "按 {language} 高亮：选择其他语言"
 
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Couldn't convert it to UTF-8"
-msgstr "无法将其转换为 UTF-8"
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Not highlighted: choose a language"
+msgstr "未高亮：选择语言"
 
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Converted {files} to UTF-8"
-msgstr "已将 {files} 转换为 UTF-8"
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Unix line endings (LF)"
+msgstr "Unix 行尾（LF）"
 
-#: crates/glint-views/src/components/preview/text.rs
-msgid "The marks of {files} didn't come along"
-msgstr "{files} 的标记未随之带过去"
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Windows line endings (CRLF)"
+msgstr "Windows 行尾（CRLF）"
 
-#: crates/glint-views/src/components/preview/text.rs
-msgid "{files} not converted"
-msgstr "{files} 未转换"
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Old Mac line endings (CR)"
+msgstr "旧版 Mac 行尾（CR）"
 
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Couldn't copy the text"
-msgstr "无法复制文本"
-
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Convert to UTF-8"
-msgstr "转换为 UTF-8"
-
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Read as"
-msgstr "以…读取"
-
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Text encoding"
-msgstr "文本编码"
-
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Detected as {name}: choose another"
-msgstr "检测为 {name}：选择其他"
-
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Read as {name}: choose another"
-msgstr "以 {name} 读取：选择其他"
-
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Unwrap lines (scroll horizontally)"
-msgstr "不换行（水平滚动）"
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Both Windows and Unix line endings (CRLF and LF)"
+msgstr "Windows 和 Unix 行尾并存（CRLF 和 LF）"
 
 #: crates/glint-views/src/components/preview/text.rs
 msgid "Wrap long lines"
 msgstr "自动换行长行"
 
 #: crates/glint-views/src/components/preview/text.rs
+msgid "Unwrap lines (scroll horizontally)"
+msgstr "不换行（水平滚动）"
+
+#: crates/glint-views/src/components/preview/text.rs
 msgid "Copy text to clipboard"
 msgstr "将文本复制到剪贴板"
 
 #: crates/glint-views/src/components/preview/text.rs
+msgid "Copy the beginning of the text to clipboard"
+msgstr "将文本的开头复制到剪贴板"
+
+#: crates/glint-views/src/components/preview/toolbar.rs
 msgid "Text tools"
 msgstr "文本工具"
+
+#: crates/glint-views/src/components/preview/toolbar.rs
+msgid "Zoom: {percent}"
+msgstr "缩放：{percent}"
+
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Can't show this file"
+msgstr "无法显示此文件"
+
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Something went wrong while reading it."
+msgstr "读取时出了问题。"
+
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Too big to preview here: open it to read it."
+msgstr "过大，无法在此预览：打开它来阅读。"
+
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Glint couldn't start the process that reads RAR archives."
+msgstr "Glint 无法启动读取 RAR 压缩包的进程。"
+
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Error details"
+msgstr "错误详情"
 
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "Search every drive…"
@@ -8224,6 +8727,11 @@ msgid "System"
 msgstr "系统"
 
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Backdrop"
+msgstr "背景"
+
+#: crates/glint-views/src/components/settings/general.rs
 msgid "Mica needs Windows 11: the window stays solid here"
 msgstr "Mica 需要 Windows 11：此处窗口保持纯色"
 
@@ -8365,6 +8873,16 @@ msgstr "其列、排序和列表或网格，如你上次在那里设置；在此
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Alt+P"
 msgstr "Alt+P"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Use Windows' previewers"
+msgstr "使用 Windows 的预览器"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"For the files Glint doesn't show itself, such as Office documents and fonts, "
+"as File Explorer's preview pane does"
+msgstr "用于 Glint 自身不显示的文件，例如 Office 文档和字体，如同文件资源管理器的预览窗格"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -9442,6 +9960,11 @@ msgstr "无法导出设置"
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "Couldn't import it"
 msgstr "无法导入"
+
+#: crates/glint-views/src/components/settings/transfer.rs
+#: crates/glint-views/src/notices/kept.rs
+msgid "Glint has no app data folder to keep it in."
+msgstr "Glint 没有可用于保存它的应用数据文件夹。"
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "Replaced with the file's"
@@ -10931,10 +11454,6 @@ msgid ""
 "one too big for the Recycle Bin."
 msgstr "移到回收站：Ctrl+Z 可恢复。对回收站容纳不下的，Windows 会先询问。"
 
-#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
-msgid "Show it in its folder"
-msgstr "在其文件夹中显示"
-
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Looking below “{folder}”…"
 msgstr "正在查看“{folder}”下方…"
@@ -11126,10 +11645,6 @@ msgid "Couldn't read the comment: {reason}"
 msgstr "无法读取注释：{reason}"
 
 #: crates/glint-views/src/dialogs/comment.rs
-msgid "Ctrl+Enter saves"
-msgstr "Ctrl+Enter 保存"
-
-#: crates/glint-views/src/dialogs/comment.rs
 msgid "Comment of “{name}”"
 msgstr "“{name}”的注释"
 
@@ -11237,6 +11752,10 @@ msgid "More: {what}"
 msgstr "增加：{what}"
 
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
+msgid "This image can't be shown here"
+msgstr "此图片无法在此显示"
+
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
 #: crates/glint-views/src/dialogs/compare_files/text/body.rs
 msgid "Side by side"
 msgstr "并排"
@@ -11308,10 +11827,6 @@ msgid "{n} matching rows"
 msgstr "{n} 个匹配行"
 
 #: crates/glint-views/src/dialogs/compare_files/text/find.rs
-msgid "No matches"
-msgstr "无匹配"
-
-#: crates/glint-views/src/dialogs/compare_files/text/find.rs
 msgid "Find in files"
 msgstr "在文件中查找"
 
@@ -11319,18 +11834,6 @@ msgstr "在文件中查找"
 #: crates/glint-views/src/dialogs/compare_files/text.rs
 msgid "Find text in either file…"
 msgstr "在任一文件中查找文本…"
-
-#: crates/glint-views/src/dialogs/compare_files/text/find.rs
-msgid "Previous match (Shift+Enter)"
-msgstr "上一处匹配（Shift+Enter）"
-
-#: crates/glint-views/src/dialogs/compare_files/text/find.rs
-msgid "Next match (Enter)"
-msgstr "下一处匹配（Enter）"
-
-#: crates/glint-views/src/dialogs/compare_files/text/find.rs
-msgid "Close find bar (Esc)"
-msgstr "关闭查找栏（Esc）"
 
 #: crates/glint-views/src/dialogs/compare_files/text/find.rs
 msgid "Diff minimap — click to jump to change"
@@ -11913,12 +12416,16 @@ msgid "Labels are kept by the main Glint window. Import the marks there."
 msgstr "颜色标签由 Glint 主窗口保存。请在那里导入标记。"
 
 #: crates/glint-views/src/dialogs/media_tools.rs
-msgid "FFmpeg makes a copy that plays here, usually in seconds."
-msgstr "FFmpeg 制作可在此播放的副本，通常数秒内完成。"
-
-#: crates/glint-views/src/dialogs/media_tools.rs
 msgid "This video doesn't play here as it is"
 msgstr "此视频无法在此按原样播放"
+
+#: crates/glint-views/src/dialogs/media_tools.rs
+msgid "This recording doesn't play here as it is"
+msgstr "此录音无法按原样在此播放"
+
+#: crates/glint-views/src/dialogs/media_tools.rs
+msgid "FFmpeg makes a copy that plays here, usually in seconds."
+msgstr "FFmpeg 制作可在此播放的副本，通常数秒内完成。"
 
 #: crates/glint-views/src/dialogs/media_tools.rs
 msgid "Making a copy that plays · {n}%"
@@ -12100,10 +12607,6 @@ msgstr "在 Glint 任意位置按 F1 或 Ctrl+/ 显示此速查表"
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Work, Taxes 2026, Red"
 msgstr "工作、2026 税务、红色"
-
-#: crates/glint-views/src/dialogs/tags/dialog.rs
-msgid "Suggested tags"
-msgstr "建议的标签"
 
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Tags to add or take off"
@@ -12486,16 +12989,8 @@ msgid "Not checked: hash the whole file first"
 msgstr "未检查：请先对整个文件哈希"
 
 #: crates/glint-views/src/dialogs/xray.rs
-msgid "Copy {name}"
-msgstr "复制 {name}"
-
-#: crates/glint-views/src/dialogs/xray.rs
 msgid "Copied {name}"
 msgstr "已复制 {name}"
-
-#: crates/glint-views/src/dialogs/xray.rs
-msgid "Couldn't copy {name}"
-msgstr "无法复制 {name}"
 
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "Of the first 256 MB ·"
@@ -12610,10 +13105,6 @@ msgid ""
 "Pins, saved searches, workspaces, connections and recent searches are kept "
 "by the main Glint window."
 msgstr "固定项、保存的搜索、工作区、连接和最近搜索由 Glint 主窗口保存。"
-
-#: crates/glint-views/src/notices/kept.rs
-msgid "Glint has no app data folder to keep it in."
-msgstr "Glint 没有可用于保存它的应用数据文件夹。"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices/undo.rs
@@ -13650,6 +14141,10 @@ msgid "Couldn't open the file"
 msgstr "无法打开文件"
 
 #: crates/glint-views/src/notices.rs
+msgid "Couldn't open the app picker"
+msgstr "无法打开应用选择器"
+
+#: crates/glint-views/src/notices.rs
 msgid "Couldn't open File Explorer"
 msgstr "无法打开文件资源管理器"
 
@@ -13690,6 +14185,84 @@ msgstr "已将“{name}”从“最近”移除"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "已将 {what} 从“最近”移除"
+
+#~ msgid "No valid JSON objects found"
+#~ msgstr "未找到有效的 JSON 对象"
+
+#~ msgid "Windows' previewer couldn't show it: {reason}"
+#~ msgstr "Windows 的预览器无法显示：{reason}"
+
+#~ msgid "The previous item in the folder"
+#~ msgstr "文件夹中的上一个项目"
+
+#~ msgid "The next item in the folder"
+#~ msgstr "文件夹中的下一个项目"
+
+#~ msgid "Showing the first {rows} sampled from the file header."
+#~ msgstr "仅显示从文件开头读取的前 {rows}。"
+
+#~ msgid "This isn't a data file Glint shows as a tree or a table"
+#~ msgstr "这不是 Glint 以树或表格显示的数据文件"
+
+#~ msgid "More: Show in File Explorer, File X-Ray…"
+#~ msgstr "更多：在文件资源管理器中显示、文件 X-Ray…"
+
+#~ msgid "On {n} page"
+#~ msgstr "出现于 {n} 页"
+
+#~ msgid "On {n} pages"
+#~ msgstr "出现于 {n} 页"
+
+#~ msgid "Reading the text…"
+#~ msgstr "正在读取文本…"
+
+#~ msgid "Type the words to look for"
+#~ msgstr "输入要查找的文字"
+
+#~ msgid "Not found"
+#~ msgstr "未找到"
+
+#~ msgid "Find bar"
+#~ msgstr "查找栏"
+
+#~ msgid "Find in this PDF"
+#~ msgstr "在此 PDF 中查找"
+
+#~ msgid ""
+#~ "Find words: which pages have them (a page is a picture, so they aren't "
+#~ "marked on it)"
+#~ msgstr "查找文字：哪些页面有它们（页面是图片，因此不会在页面上标出）"
+
+#~ msgid ""
+#~ "Copy the text of this page (a page is a picture, so it can't be selected "
+#~ "on it)"
+#~ msgstr "复制此页的文本（页面是图片，因此无法在页面上选中）"
+
+#~ msgid "This PDF is damaged, so it can't be shown."
+#~ msgstr "此 PDF 已损坏，因此无法显示。"
+
+#~ msgid "This file isn't a PDF inside, so it isn't shown."
+#~ msgstr "此文件内部并非 PDF，因此不显示。"
+
+#~ msgid "Couldn't read the PDF: {reason}"
+#~ msgstr "无法读取 PDF：{reason}"
+
+#~ msgid "No text on this page: it may be a scan, which is only a picture"
+#~ msgstr "此页无文本：可能是扫描件，仅是一张图片"
+
+#~ msgid "Couldn't copy the text of page {n}"
+#~ msgstr "无法复制第 {n} 页的文字"
+
+#~ msgid "Zoom: {zoom}×"
+#~ msgstr "缩放：{zoom}×"
+
+#~ msgid "Click to reset zoom to 1×"
+#~ msgstr "点击将缩放重置为 1×"
+
+#~ msgid ""
+#~ "Showing the first {count} rows of {total}. Open it to see the rest, or "
+#~ "ask Query."
+#~ msgstr "显示 {total} 行中的前 {count} 行。打开以查看其余，或使用查询。"
 
 #~ msgid ""
 #~ "Couldn't read the marks of {what}, among them “{path}”, so nothing was "

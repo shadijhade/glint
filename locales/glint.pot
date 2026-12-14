@@ -734,7 +734,11 @@ msgid "File is empty"
 msgstr ""
 
 #: crates/glint-core/src/data_lens.rs
-msgid "No valid JSON objects found"
+msgid "It isn't a table inside, whatever its name says."
+msgstr ""
+
+#: crates/glint-core/src/data_lens.rs
+msgid "None of its lines is a JSON object."
 msgstr ""
 
 #: crates/glint-core/src/doctext/worker.rs
@@ -836,10 +840,12 @@ msgid ""
 msgstr ""
 
 #: crates/glint-core/src/fsx.rs
+#: crates/glint-explorer/src/platform/preview_host.rs
 msgid "This file doesn't exist (anymore)."
 msgstr ""
 
 #: crates/glint-core/src/fsx.rs
+#: crates/glint-explorer/src/platform/preview_host.rs
 msgid "You don't have permission to read this file."
 msgstr ""
 
@@ -998,7 +1004,7 @@ msgstr ""
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
-#: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "{n} folder"
@@ -1009,7 +1015,7 @@ msgstr ""
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
-#: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "{n} folders"
@@ -1096,6 +1102,8 @@ msgstr ""
 
 #. a song's place on its album, in the Track row of its preview: "3 of 12".
 #: crates/glint-core/src/media.rs
+#: crates/glint-views/src/components/preview/find.rs
+#: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "{n} of {total}"
 msgstr ""
@@ -1215,6 +1223,10 @@ msgstr ""
 
 #: crates/glint-core/src/queue/run.rs
 msgid "Every numbered name is taken too, so it wasn't copied"
+msgstr ""
+
+#: crates/glint-core/src/queue/run.rs
+msgid "A copying thread failed unexpectedly"
 msgstr ""
 
 #: crates/glint-core/src/queue/run.rs
@@ -1371,6 +1383,17 @@ msgid "This workbook has no sheet to show."
 msgstr ""
 
 #: crates/glint-core/src/sheet.rs
+msgid ""
+"The rows of this sheet are out of order, so it can't be saved as a CSV file."
+msgstr ""
+
+#: crates/glint-core/src/sheet.rs
+msgid ""
+"This sheet has a cell farther out than spreadsheets go, so it can't be saved "
+"as a CSV file."
+msgstr ""
+
+#: crates/glint-core/src/sheet.rs
 msgid "This workbook can't be read: {error}"
 msgstr ""
 
@@ -1463,6 +1486,7 @@ msgid "Glint doesn't know the encoding “{encoding}”"
 msgstr ""
 
 #: crates/glint-core/src/textenc.rs
+#: crates/glint-views/src/components/preview/text/reading.rs
 msgid "It isn't a text file"
 msgstr ""
 
@@ -1857,15 +1881,29 @@ msgid "Couldn't open the picker"
 msgstr ""
 
 #: crates/glint-explorer/src/platform/preview_host.rs
+msgid "Windows' previewers are turned off in Settings."
+msgstr ""
+
+#: crates/glint-explorer/src/platform/preview_host.rs
 msgid "Windows' previewers don't run while Glint runs as administrator."
 msgstr ""
 
 #: crates/glint-explorer/src/platform/preview_host.rs
-msgid "This kind of file's previewer stopped responding. Open it to see it."
+msgid ""
+"Windows' previewers are turned off for File Explorer, so Glint doesn't use "
+"them either."
 msgstr ""
 
 #: crates/glint-explorer/src/platform/preview_host.rs
-msgid "Windows' previewer couldn't show it: {reason}"
+msgid "Its rights management keeps Windows' previewer from showing it."
+msgstr ""
+
+#: crates/glint-explorer/src/platform/preview_host.rs
+msgid "This file is damaged."
+msgstr ""
+
+#: crates/glint-explorer/src/platform/preview_host.rs
+msgid "Windows' previewer couldn't show it."
 msgstr ""
 
 #: crates/glint-explorer/src/platform/secondary.rs
@@ -1936,6 +1974,7 @@ msgstr ""
 #: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/tab_strip/draw.rs
@@ -1949,6 +1988,7 @@ msgstr ""
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Quick Look"
 msgstr ""
@@ -2001,7 +2041,7 @@ msgstr ""
 msgid "Delete for good"
 msgstr ""
 
-#: crates/glint-kit/src/actions.rs
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/labels.rs
@@ -2012,25 +2052,29 @@ msgstr ""
 msgid "Undo"
 msgstr ""
 
-#: crates/glint-kit/src/actions.rs
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 msgid "Select all"
 msgstr ""
 
-#: crates/glint-kit/src/actions.rs crates/glint-ui/src/about.rs
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
+#: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
 msgid "Copy"
 msgstr ""
 
-#: crates/glint-kit/src/actions.rs
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Cut"
 msgstr ""
 
-#: crates/glint-kit/src/actions.rs
+#: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
 msgid "Paste"
@@ -2049,6 +2093,7 @@ msgstr ""
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 msgid "Properties"
 msgstr ""
 
@@ -2234,15 +2279,23 @@ msgid "This sheet"
 msgstr ""
 
 #: crates/glint-kit/src/actions.rs
+msgid "Leave a box or a view in it, then close it"
+msgstr ""
+
+#: crates/glint-kit/src/actions.rs
 msgid "Close it"
 msgstr ""
 
 #: crates/glint-kit/src/actions.rs
-msgid "The previous item in the folder"
+msgid "Open it"
 msgstr ""
 
 #: crates/glint-kit/src/actions.rs
-msgid "The next item in the folder"
+msgid "The item before or after it"
+msgstr ""
+
+#: crates/glint-kit/src/actions.rs
+msgid "The first or the last item"
 msgstr ""
 
 #: crates/glint-kit/src/actions.rs
@@ -2251,6 +2304,19 @@ msgstr ""
 
 #: crates/glint-kit/src/actions.rs
 msgid "Scroll it down"
+msgstr ""
+
+#: crates/glint-kit/src/actions.rs
+msgid "The menu of what's previewed (or the menu key)"
+msgstr ""
+
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+msgid "Find in what's previewed"
+msgstr ""
+
+#: crates/glint-kit/src/actions.rs
+msgid "Go to a line of a text"
 msgstr ""
 
 #: crates/glint-kit/src/actions.rs
@@ -2263,6 +2329,10 @@ msgstr ""
 
 #: crates/glint-kit/src/actions.rs
 msgid "Find text in both"
+msgstr ""
+
+#: crates/glint-kit/src/kit/edit_menu.rs
+msgid "Redo"
 msgstr ""
 
 #: crates/glint-kit/src/kit.rs
@@ -2308,13 +2378,13 @@ msgstr ""
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/view/draw.rs
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Label"
 msgstr ""
 
 #: crates/glint-model/src/columns.rs
 #: crates/glint-views/src/components/file_grid/header.rs
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Tags"
@@ -2324,7 +2394,7 @@ msgstr ""
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_grid/tile.rs
 #: crates/glint-views/src/components/file_list/cells/marks.rs
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/dialogs/comment.rs
 msgid "Comment"
 msgstr ""
@@ -2451,6 +2521,11 @@ msgstr ""
 #. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
 #: crates/glint-model/src/file_types.rs
 msgid "Presentation"
+msgstr ""
+
+#. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
+#: crates/glint-model/src/file_types.rs
+msgid "Jupyter notebook"
 msgstr ""
 
 #. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
@@ -2601,6 +2676,7 @@ msgid "Earlier this year"
 msgstr ""
 
 #: crates/glint-model/src/groups.rs
+#: crates/glint-views/src/components/preview/details.rs
 msgid "Unknown"
 msgstr ""
 
@@ -2681,7 +2757,7 @@ msgid "These are more tags than a file can hold (4 KB)"
 msgstr ""
 
 #: crates/glint-model/src/marks/mod.rs
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/dialogs/comment.rs
 msgid "A comment can be 64 KB at most"
 msgstr ""
@@ -3044,6 +3120,7 @@ msgstr ""
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/cards.rs
 msgid "Get access"
 msgstr ""
 
@@ -3127,6 +3204,7 @@ msgstr ""
 #: crates/glint-views/src/components/file_list/cells.rs
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/preview/data/draw.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/marks_export.rs
@@ -3485,44 +3563,6 @@ msgstr ""
 msgid "{name} doesn't match its {algo} checksum"
 msgstr ""
 
-#: crates/glint-ui/src/workspace/commands/files.rs
-#: crates/glint-views/src/components/address_bar/mod.rs
-#: crates/glint-views/src/components/menus/running.rs
-#: crates/glint-views/src/components/preview/data.rs
-#: crates/glint-views/src/components/quick_search/mod.rs
-#: crates/glint-views/src/components/status_bar/mod.rs
-msgid "Couldn't copy the path"
-msgstr ""
-
-#: crates/glint-ui/src/workspace/commands/files.rs
-#: crates/glint-views/src/components/menus/running.rs
-#: crates/glint-views/src/components/status_bar/mod.rs
-msgid "Couldn't copy the paths"
-msgstr ""
-
-#: crates/glint-ui/src/workspace/commands/files.rs
-#: crates/glint-views/src/components/preview/data.rs
-#: crates/glint-views/src/components/status_bar/mod.rs
-msgid "Copied the path"
-msgstr ""
-
-#: crates/glint-ui/src/workspace/commands/files.rs
-#: crates/glint-views/src/notices.rs
-msgid "Copied {what}"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-ui/src/workspace/commands/files.rs
-#: crates/glint-views/src/components/status_bar/mod.rs
-msgid "{n} path"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-ui/src/workspace/commands/files.rs
-#: crates/glint-views/src/components/status_bar/mod.rs
-msgid "{n} paths"
-msgstr ""
-
 #. a count of one: {n} is 1
 #: crates/glint-ui/src/workspace/commands/files.rs
 #: crates/glint-ui/src/workspace/commands.rs
@@ -3531,8 +3571,8 @@ msgstr ""
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
-#: crates/glint-views/src/components/preview/pane.rs
-#: crates/glint-views/src/components/preview/text.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
@@ -3553,8 +3593,8 @@ msgstr ""
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
-#: crates/glint-views/src/components/preview/pane.rs
-#: crates/glint-views/src/components/preview/text.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/components/preview/text/convert.rs
 #: crates/glint-views/src/components/status_bar/activity.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
@@ -3651,6 +3691,49 @@ msgstr ""
 
 #: crates/glint-views/src/clipboard.rs
 msgid "Another program may be using the clipboard. Try again in a moment."
+msgstr ""
+
+#: crates/glint-views/src/clipboard.rs
+#: crates/glint-views/src/components/address_bar/mod.rs
+#: crates/glint-views/src/components/menus/running.rs
+#: crates/glint-views/src/components/preview/data.rs
+#: crates/glint-views/src/components/quick_search/mod.rs
+#: crates/glint-views/src/components/status_bar/mod.rs
+msgid "Couldn't copy the path"
+msgstr ""
+
+#: crates/glint-views/src/clipboard.rs
+#: crates/glint-views/src/components/menus/running.rs
+#: crates/glint-views/src/components/status_bar/mod.rs
+msgid "Couldn't copy the paths"
+msgstr ""
+
+#: crates/glint-views/src/clipboard.rs
+#: crates/glint-views/src/components/preview/data.rs
+#: crates/glint-views/src/components/status_bar/mod.rs
+msgid "Copied the path"
+msgstr ""
+
+#: crates/glint-views/src/clipboard.rs crates/glint-views/src/notices.rs
+msgid "Copied {what}"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/clipboard.rs
+#: crates/glint-views/src/components/status_bar/mod.rs
+msgid "{n} path"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/clipboard.rs
+#: crates/glint-views/src/components/status_bar/mod.rs
+msgid "{n} paths"
+msgstr ""
+
+#. a copy button's tooltip for a moment after it was pressed.
+#: crates/glint-views/src/clipboard.rs
+#: crates/glint-views/src/components/preview/pdf/copy.rs
+msgid "Copied"
 msgstr ""
 
 #: crates/glint-views/src/components/address_bar/field.rs
@@ -3962,7 +4045,7 @@ msgid "Batch rename"
 msgstr ""
 
 #: crates/glint-views/src/components/basket_drawer.rs
-#: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Compare"
@@ -3970,7 +4053,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Zip"
 msgstr ""
@@ -4031,6 +4114,12 @@ msgid "It's empty"
 msgstr ""
 
 #: crates/glint-views/src/components/columns_view/columns.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Can't open this folder"
+msgstr ""
+
+#: crates/glint-views/src/components/columns_view/columns.rs
 msgid "← and → move between the columns."
 msgstr ""
 
@@ -4060,7 +4149,9 @@ msgstr ""
 
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Restore"
@@ -4370,7 +4461,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/sidebar/pins.rs
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 #: crates/glint-views/src/components/sidebar/workspaces.rs
@@ -4403,7 +4494,7 @@ msgstr ""
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
-#: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "File X-Ray"
 msgstr ""
@@ -5131,6 +5222,9 @@ msgstr ""
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/preview/trouble.rs
 #: crates/glint-views/src/dialogs/media_tools.rs
 msgid "Try again"
 msgstr ""
@@ -5175,8 +5269,8 @@ msgid "0%"
 msgstr ""
 
 #: crates/glint-views/src/components/disk_usage/words.rs
-#: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
+#: crates/glint-views/src/components/preview/toolbar.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/components/this_pc/tiles.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
@@ -5294,6 +5388,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/preview/find.rs
 #: crates/glint-views/src/components/quick_search/mod.rs
 msgid "Searching…"
 msgstr ""
@@ -5535,6 +5630,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/components/menus/view/draw.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 msgid "+{n}"
 msgstr ""
 
@@ -5564,6 +5660,7 @@ msgstr ""
 #: crates/glint-views/src/components/file_list/cells.rs
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/preview/picture.rs
+#: crates/glint-views/src/components/preview/text/status.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} line"
 msgstr ""
@@ -5572,6 +5669,7 @@ msgstr ""
 #: crates/glint-views/src/components/file_list/cells.rs
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/preview/picture.rs
+#: crates/glint-views/src/components/preview/text/status.rs
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{n} lines"
 msgstr ""
@@ -5672,17 +5770,12 @@ msgstr ""
 
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/file_list/states.rs
-#: crates/glint-views/src/components/preview/text.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Loading…"
 msgstr ""
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "No name and no line matches “{query}”"
-msgstr ""
-
-#: crates/glint-views/src/components/file_list/states.rs
-msgid "Can't open this folder"
 msgstr ""
 
 #: crates/glint-views/src/components/file_list/states.rs
@@ -6017,6 +6110,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 msgid "Copy path"
 msgstr ""
 
@@ -6046,7 +6140,8 @@ msgstr ""
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
-#: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 msgid "Show the archive in File Explorer"
 msgstr ""
 
@@ -6241,6 +6336,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/menus/item/more.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 msgid "Open with…"
 msgstr ""
 
@@ -6258,7 +6354,8 @@ msgid "Open in new window"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/item/more.rs
-#: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/dialogs/timeline/rows.rs
 msgid "Show in File Explorer"
 msgstr ""
@@ -6280,6 +6377,7 @@ msgid "Show more options"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Copy paths"
 msgstr ""
@@ -6294,15 +6392,18 @@ msgstr ""
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 msgid "Open {n} item"
 msgstr ""
 
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 msgid "Open {n} items"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/details/card.rs
 #: crates/glint-views/src/dialogs/timeline/rows.rs
 msgid "Open file location"
 msgstr ""
@@ -6344,6 +6445,7 @@ msgid "Open with {editor}"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/preview/markdown/pictures.rs
 msgid "Picture"
 msgstr ""
 
@@ -6451,14 +6553,17 @@ msgid "Restore {items}"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 msgid "Open the folder it was deleted from"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 msgid "Copy original path"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/item/submenus.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 msgid "Copy original paths"
 msgstr ""
 
@@ -6499,7 +6604,7 @@ msgid "Clear marks"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/item/submenus.rs
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Marks"
 msgstr ""
@@ -6560,11 +6665,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/menus/running.rs
 msgid "Copied paths"
-msgstr ""
-
-#: crates/glint-views/src/components/menus/running.rs
-#: crates/glint-views/src/notices.rs
-msgid "Couldn't open the app picker"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/running.rs
@@ -7002,6 +7102,7 @@ msgid ""
 msgstr ""
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Saved"
 msgstr ""
 
@@ -7022,6 +7123,7 @@ msgid "Keep this search in the sidebar, to run it again with one click"
 msgstr ""
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/dialogs/history.rs
 #: crates/glint-views/src/dialogs/marks_export.rs
@@ -7123,12 +7225,21 @@ msgid ""
 msgstr ""
 
 #: crates/glint-views/src/components/preview/cards.rs
+msgid ""
+"Windows' previewers can't look inside an archive. Open the file to see it."
+msgstr ""
+
+#: crates/glint-views/src/components/preview/cards.rs
 msgid "{size} in files directly inside"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane.rs
 msgid "{size} in total"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/cards.rs
+msgid "Open like a folder"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/cards.rs
@@ -7144,15 +7255,12 @@ msgid "{size} when extracted"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/cards.rs
-msgid "Open like a folder"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/cards.rs
 msgid "Glint can't read this file from the archive."
 msgstr ""
 
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/preview/sheet.rs
 msgid "This file is password-protected."
 msgstr ""
 
@@ -7177,12 +7285,12 @@ msgid "Tree"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/choose.rs
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-msgid "Table"
+msgid "Its values as a tree, with a jq filter"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/choose.rs
-msgid "Its values as a tree, with a jq filter"
+#: crates/glint-views/src/components/preview/delimited.rs
+msgid "Table"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/choose.rs
@@ -7307,53 +7415,6 @@ msgstr ""
 msgid "{how} in {ms} ms"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "Filter rows…"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-msgid "Raw"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-msgid "Switch to structured table grid"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-msgid "Switch to raw text view"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "Reading the table…"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-#: crates/glint-views/src/components/preview/hex.rs
-#: crates/glint-views/src/components/preview/markdown.rs
-#: crates/glint-views/src/components/preview/sheet.rs
-#: crates/glint-views/src/components/preview/states.rs
-#: crates/glint-views/src/components/preview/text.rs
-msgid "This file is empty."
-msgstr ""
-
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-msgid "Showing the first {rows} sampled from the file header."
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "{n} row"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/data/table_viewer.rs
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "{n} rows"
-msgstr ""
-
 #: crates/glint-views/src/components/preview/data.rs
 msgid "Copied the value"
 msgstr ""
@@ -7362,8 +7423,76 @@ msgstr ""
 msgid "Couldn't copy the value"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/data.rs
-msgid "This isn't a data file Glint shows as a tree or a table"
+#: crates/glint-views/src/components/preview/delimited/status.rs
+msgid "Comma"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/delimited/status.rs
+msgid "Semicolon"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/delimited/status.rs
+msgid "Vertical bar"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/delimited/status.rs
+msgid "Tab character"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/delimited/status.rs
+msgid "First row names the columns"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/delimited/status.rs
+msgid "Delimiter"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/delimited/status.rs
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Text encoding"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/delimited/status.rs
+msgid "What separates the columns"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/delimited.rs
+#: crates/glint-views/src/components/preview/sheet.rs
+msgid "Reading the table…"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/delimited.rs
+msgid "Couldn't read the table"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/delimited.rs
+msgid "Switch to structured table grid"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/delimited.rs
+msgid "Raw"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/delimited.rs
+msgid "Switch to raw text view"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/details/card.rs
+msgid "Show it on OpenStreetMap"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/details/card.rs
+#: crates/glint-views/src/dialogs/xray.rs
+msgid "Copy {name}"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/details/card.rs
+#: crates/glint-views/src/dialogs/xray.rs
+msgid "Couldn't copy {name}"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/details/card.rs
+msgid "Details"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/details.rs
@@ -7386,8 +7515,173 @@ msgstr ""
 msgid "Location"
 msgstr ""
 
+#. an encoding of text files, as in "Arabic (Windows-1256)".
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "{writing} ({encoding})"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Unicode"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Arabic"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Western"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Central European"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Cyrillic"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Greek"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Turkish"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Hebrew"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Baltic"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Vietnamese"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Thai"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Japanese"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Chinese, simplified"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Chinese, traditional"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Korean"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Detected as {name}: choose another"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Read as {name}: choose another"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/encodings.rs
+msgid "Read as"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/find.rs
+msgid "No matches in the part shown"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/find.rs
+#: crates/glint-views/src/dialogs/compare_files/text/find.rs
+msgid "No matches"
+msgstr ""
+
+#. the third match of 120 found while the search goes on: "3 of 120 so far".
+#: crates/glint-views/src/components/preview/find.rs
+msgid "{n} of {total} so far"
+msgstr ""
+
+#. the third match, of more than are counted: "3 of more than 10,000".
+#: crates/glint-views/src/components/preview/find.rs
+msgid "{n} of more than {total}"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/frame/find.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/pdf/draw.rs
+msgid "Find"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/frame/find.rs
+msgid "Previous match"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/frame/find.rs
+#: crates/glint-views/src/dialogs/compare_files/text/find.rs
+msgid "Previous match (Shift+Enter)"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/frame/find.rs
+msgid "Next match"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/frame/find.rs
+#: crates/glint-views/src/dialogs/compare_files/text/find.rs
+msgid "Next match (Enter)"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/frame/find.rs
+msgid "Close find"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/frame/find.rs
+#: crates/glint-views/src/dialogs/compare_files/text/find.rs
+msgid "Close find bar (Esc)"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/frame/find.rs
+msgid "Find in preview"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/frame/menu.rs
+msgid "Copy {hex}"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/frame/menu.rs
+msgid "Save as CSV…"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/frame/menu.rs
+msgid "Copy name"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
+msgid "Restore size"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/frame.rs
+msgid "Maximize preview"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 msgid "More actions"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/frame/menu.rs
+msgid "Copied the name"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/frame/menu.rs
+msgid "Couldn't copy the name"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/frame.rs
@@ -7403,19 +7697,7 @@ msgid "the folder it was deleted from"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/frame.rs
-msgid "More: Show in File Explorer, File X-Ray…"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/frame.rs
 msgid "Open (Enter)"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/frame.rs
-msgid "Restore size"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/frame.rs
-msgid "Maximize preview"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/frame.rs
@@ -7426,16 +7708,16 @@ msgstr ""
 msgid "Preview of {name}"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/frame.rs
-msgid "Details"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/frame.rs
-msgid "Show it on OpenStreetMap"
+#: crates/glint-views/src/components/preview/hex.rs
+msgid "Go to 0x1F00 or 8192"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/hex.rs
-msgid "Go to 0x1F00 or 8192"
+#: crates/glint-views/src/components/preview/pdf.rs
+#: crates/glint-views/src/components/preview/picture.rs
+#: crates/glint-views/src/components/preview/player/mod.rs
+#: crates/glint-views/src/components/preview/sheet.rs
+msgid "Extracting from the archive…"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/hex.rs
@@ -7477,61 +7759,160 @@ msgid "Go to offset"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/hex.rs
-#: crates/glint-views/src/components/preview/pdf.rs
-#: crates/glint-views/src/components/preview/picture.rs
-#: crates/glint-views/src/components/preview/player/mod.rs
-msgid "Extracting from the archive…"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/hex.rs
 #: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Bytes"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/markdown.rs
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Preview shows the beginning of the file. Open it to see the rest."
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Previous item"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/marks.rs
+#. the arrow key that points as the button does: Right in a right-to-left language.
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Previous item (Left)"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Next item"
+msgstr ""
+
+#. the arrow key that points as the button does: Left in a right-to-left language.
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Next item (Right)"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/look.rs
+msgid "Quick Look: {name}"
+msgstr ""
+
+#. heads a paragraph set apart in a Markdown document, as GitHub shows it. The next four too.
+#: crates/glint-views/src/components/preview/markdown/alerts.rs
+msgid "Note"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/markdown/alerts.rs
+msgid "Tip"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/markdown/alerts.rs
+msgid "Important"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/markdown/alerts.rs
+msgid "Warning"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/markdown/alerts.rs
+msgid "Caution"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/markdown/copy.rs
+msgid "Copy code"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/markdown/copy.rs
+msgid "Couldn't copy the code"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/markdown/copy.rs
+msgid "Copy table"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/markdown/copy.rs
+msgid "Couldn't copy the table"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/markdown/pictures.rs
+msgid "Open in browser"
+msgstr ""
+
+#. {name} is the document with the link that was followed.
+#: crates/glint-views/src/components/preview/markdown/trail.rs
+msgid "Back to {name}"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/markdown/trail.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+msgid "Show it in its folder"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/markdown.rs
+msgid "Outline"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/marks/adding.rs
 msgid "Add a tag"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/adding.rs
+#: crates/glint-views/src/dialogs/tags/dialog.rs
+msgid "Suggested tags"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/marks/comment.rs
 msgid "Add a comment"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/comment.rs
 #: crates/glint-views/src/dialogs/comment.rs
 msgid "Several comments"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Remove tag {tag}"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
+msgid "Couldn't read the marks"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+msgid "Reading the marks…"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+msgid "Not saved. Ctrl+Enter tries again."
+msgstr ""
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+#: crates/glint-views/src/dialogs/comment.rs
+msgid "Ctrl+Enter saves"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
+msgid "Enter adds the tag"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Kept beside the file"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/marks.rs
+#: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Kept on this PC"
 msgstr ""
 
+#: crates/glint-views/src/components/preview/pane/several.rs
+msgid "{oldest} – {newest}"
+msgstr ""
+
 #. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{n} selected item"
 msgstr ""
 
 #. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{n} selected items"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
 msgid "Selected items"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/pane/several.rs
+msgid "Not for items in an archive, the Recycle Bin or a closed folder"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pane.rs
@@ -7550,22 +7931,37 @@ msgstr ""
 msgid "{items} opened lately"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/pane.rs
-msgid "{oldest} – {newest}"
+#: crates/glint-views/src/components/preview/pdf/copy.rs
+#: crates/glint-views/src/components/preview/previewer.rs
+#: crates/glint-views/src/components/preview/text.rs
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Couldn't copy the text"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/pdf/copy.rs
+msgid "No text found"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/pdf/copy.rs
+msgid "Copied without the pages that are pictures"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/pdf/copy.rs
+msgid "Copied the text of {n} page"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/pdf/copy.rs
+msgid "Copied the text of {n} pages"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/pdf/copy.rs
+msgid "Copied the text of page {n}"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 msgid "Pages of {name}"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "On {n} page"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "On {n} pages"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
@@ -7581,35 +7977,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 msgid "That password didn't open it."
-msgstr ""
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Reading the text…"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Type the words to look for"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Not found"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Previous match"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Next match"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Find bar"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-#: crates/glint-views/src/components/preview/pdf.rs
-msgid "Find in this PDF"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
@@ -7633,20 +8000,24 @@ msgid "Page {n} of {count}"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Zoom out"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Zoom out (-)"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Zoom in"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Zoom in (+)"
 msgstr ""
 
@@ -7659,24 +8030,12 @@ msgid "Fit the page to the width of the pane (0)"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Find"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid ""
-"Find words: which pages have them (a page is a picture, so they aren't "
-"marked on it)"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Copy text"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid ""
-"Copy the text of this page (a page is a picture, so it can't be selected on "
-"it)"
+msgid "Copy the selected text, or all text of this page"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
@@ -7688,7 +8047,12 @@ msgid "Go to page"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf/draw.rs
-msgid "Zoom: {percent}"
+msgid "Couldn't draw this page"
+msgstr ""
+
+#. Windows is recognizing the words in the picture of a page: "Reading page 3 of 120…".
+#: crates/glint-views/src/components/preview/pdf/search.rs
+msgid "Reading page {n} of {count}…"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf.rs
@@ -7696,49 +8060,43 @@ msgid "Page"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf.rs
-#: crates/glint-views/src/components/preview/picture.rs
-msgid "Too big to preview here: open it to read it."
-msgstr ""
-
-#: crates/glint-views/src/components/preview/pdf.rs
-msgid "This PDF is damaged, so it can't be shown."
-msgstr ""
-
-#: crates/glint-views/src/components/preview/pdf.rs
 msgid "This PDF has no pages."
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf.rs
-msgid "This file isn't a PDF inside, so it isn't shown."
+msgid "It isn't a PDF inside, whatever its name says."
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf.rs
-msgid "Couldn't read the PDF: {reason}"
+msgid "This PDF is damaged."
 msgstr ""
 
 #: crates/glint-views/src/components/preview/pdf.rs
 msgid "Type a page number, 1 to {n}"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/pdf.rs
-#: crates/glint-views/src/components/preview/picture.rs
-msgid "Couldn't read the text"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/pdf.rs
-msgid "No text on this page: it may be a scan, which is only a picture"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/pdf.rs
-msgid "Copied the text of page {n}"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/pdf.rs
-msgid "Couldn't copy the text of page {n}"
+#: crates/glint-views/src/components/preview/picture/draw.rs
+msgid "Picture: {name}"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/picture/draw.rs
-msgid "Picture: {name}"
+msgid "Zoom {n}%, {w} × {h}"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Picture tools"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Fit to pane"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Fit to the pane (0)"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "More picture tools"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
@@ -7746,14 +8104,22 @@ msgid "Rotate"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
-msgid ""
-"Turn it a quarter clockwise, in place (a photo keeps its quality: only its "
-"orientation changes)"
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Colors"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Colors"
+msgid "Wallpaper"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Backdrop: {name}"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid ""
+"Turn it a quarter clockwise, in place (a photo keeps its quality: only its "
+"orientation changes)"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
@@ -7767,37 +8133,19 @@ msgid "Copy the text in this picture, read by Windows' OCR"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Wallpaper"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/picture/tools.rs
-#: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Backdrop"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "What shows through a transparent picture: checks, dark or light"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Actual size"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
+msgid "Fill the pane"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "{size} px"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Zoom: {zoom}×"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Click to reset zoom to 1×"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "More picture tools"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/picture/tools.rs
-msgid "Backdrop: {name}"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/picture.rs
@@ -7817,16 +8165,7 @@ msgid "Light"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/picture.rs
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-msgid "This image can't be shown here"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/picture.rs
-msgid "Copied {hex}"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/picture.rs
-msgid "Couldn't copy {hex}"
+msgid "It's damaged, or Glint doesn't read its kind of picture."
 msgstr ""
 
 #: crates/glint-views/src/components/preview/picture.rs
@@ -7839,6 +8178,11 @@ msgstr ""
 
 #: crates/glint-views/src/components/preview/picture.rs
 msgid "Copied {lines} of text"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/picture.rs
+#: crates/glint-views/src/components/preview/text/reading.rs
+msgid "Couldn't read the text"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/picture.rs
@@ -7912,6 +8256,14 @@ msgid "Volume"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/player/mod.rs
+msgid "It's copy-protected."
+msgstr ""
+
+#: crates/glint-views/src/components/preview/player/mod.rs
+msgid "It's damaged, or Windows has no codec for it."
+msgstr ""
+
+#: crates/glint-views/src/components/preview/player/mod.rs
 msgid "This video can't be played here"
 msgstr ""
 
@@ -7923,43 +8275,36 @@ msgstr ""
 msgid "At {time}"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/quick_look.rs
-#: crates/glint-views/src/components/time_machine/look.rs
-msgid "Quick Look: {name}"
+#: crates/glint-views/src/components/preview/previewer.rs
+msgid "Copied {hex}"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/previewer.rs
+msgid "Couldn't copy {hex}"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/sheet/save.rs
+msgid "Save as CSV"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/sheet/save.rs
+msgid "CSV file"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/sheet/save.rs
+msgid "Saving the sheet as a CSV file…"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/sheet/save.rs
+msgid "Saved the sheet as a CSV file"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/sheet/save.rs
+msgid "Couldn't save the sheet"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/sheet.rs
-msgid "at least {rows}"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "{shown} of {n} row"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "{shown} of {n} rows"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "{shown} of at least {n} row"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "{shown} of at least {n} rows"
-msgstr ""
-
-#. a count of one: {n} is 1
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "{n} column"
-msgstr ""
-
-#. a count other than one: {n} is the number
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "{n} columns"
+msgid "This workbook is damaged, or isn't a workbook inside."
 msgstr ""
 
 #: crates/glint-views/src/components/preview/sheet.rs
@@ -7967,17 +8312,15 @@ msgid "Sheets"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/sheet.rs
+msgid "This sheet is empty."
+msgstr ""
+
+#: crates/glint-views/src/components/preview/sheet.rs
 msgid "Table of {name}"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid "Rows of {name}"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/sheet.rs
-msgid ""
-"Showing the first {count} rows of {total}. Open it to see the rest, or ask "
-"Query."
+#: crates/glint-views/src/components/preview/shell.rs
+msgid "There is no preview for this type of file."
 msgstr ""
 
 #: crates/glint-views/src/components/preview/shell.rs
@@ -7986,57 +8329,185 @@ msgid ""
 "these. Open it to see it."
 msgstr ""
 
+#: crates/glint-views/src/components/preview/shell.rs
+msgid "This kind of file's previewer stopped responding. Open it to see it."
+msgstr ""
+
 #: crates/glint-views/src/components/preview/states.rs
+msgid "This file is empty."
+msgstr ""
+
+#: crates/glint-views/src/components/preview/states.rs
+msgid "Preview shows the beginning of the file. Open it to see the rest."
+msgstr ""
+
+#: crates/glint-views/src/components/preview/states.rs
+msgid "Loading {name}"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{n} row"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{n} rows"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "at least {rows}"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of {n} row"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of {n} rows"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of at least {n} row"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{shown} of at least {n} rows"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{n} column"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "{n} columns"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "First row"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "First {n} rows"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "First column"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/table/draw.rs
+msgid "First {n} columns"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/table/draw.rs
+#: crates/glint-views/src/components/preview/table.rs
+msgid "Filter rows…"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/table/draw.rs
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Open it to see the rest"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/table/grid.rs
+msgid "No rows"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/table/grid.rs
+msgid "No rows match."
+msgstr ""
+
+#: crates/glint-views/src/components/preview/table.rs
+msgid "Rows of {name}"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/convert.rs
+msgid "Couldn't convert it to UTF-8"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/convert.rs
+msgid "Converted {files} to UTF-8"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/convert.rs
+msgid "The marks of {files} didn't come along"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/convert.rs
+msgid "{files} not converted"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/go_to.rs
+msgid "Go to line"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Plain text"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Convert to UTF-8"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Language"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "First line"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "First {n} lines"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Go to line (Ctrl+G)"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Show more"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text/status.rs
 #: crates/glint-views/src/dialogs/marks_import.rs
 msgid "Reading…"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/table.rs
-msgid "No rows match."
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Highlighted as {language}: choose another"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Couldn't convert it to UTF-8"
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Not highlighted: choose a language"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Converted {files} to UTF-8"
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Unix line endings (LF)"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/text.rs
-msgid "The marks of {files} didn't come along"
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Windows line endings (CRLF)"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/text.rs
-msgid "{files} not converted"
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Old Mac line endings (CR)"
 msgstr ""
 
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Couldn't copy the text"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Convert to UTF-8"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Read as"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Text encoding"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Detected as {name}: choose another"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Read as {name}: choose another"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/text.rs
-msgid "Unwrap lines (scroll horizontally)"
+#: crates/glint-views/src/components/preview/text/status.rs
+msgid "Both Windows and Unix line endings (CRLF and LF)"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/text.rs
@@ -8044,11 +8515,43 @@ msgid "Wrap long lines"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/text.rs
+msgid "Unwrap lines (scroll horizontally)"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/text.rs
 msgid "Copy text to clipboard"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/text.rs
+msgid "Copy the beginning of the text to clipboard"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/toolbar.rs
 msgid "Text tools"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/toolbar.rs
+msgid "Zoom: {percent}"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Can't show this file"
+msgstr ""
+
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Something went wrong while reading it."
+msgstr ""
+
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Too big to preview here: open it to read it."
+msgstr ""
+
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Glint couldn't start the process that reads RAR archives."
+msgstr ""
+
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Error details"
 msgstr ""
 
 #: crates/glint-views/src/components/quick_search/mod.rs
@@ -8212,6 +8715,11 @@ msgid "System"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Backdrop"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/general.rs
 msgid "Mica needs Windows 11: the window stays solid here"
 msgstr ""
 
@@ -8349,6 +8857,16 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Alt+P"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Use Windows' previewers"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"For the files Glint doesn't show itself, such as Office documents and fonts, "
+"as File Explorer's preview pane does"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
@@ -9418,6 +9936,11 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "Couldn't import it"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/transfer.rs
+#: crates/glint-views/src/notices/kept.rs
+msgid "Glint has no app data folder to keep it in."
 msgstr ""
 
 #: crates/glint-views/src/components/settings/transfer.rs
@@ -10902,10 +11425,6 @@ msgid ""
 "one too big for the Recycle Bin."
 msgstr ""
 
-#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
-msgid "Show it in its folder"
-msgstr ""
-
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Looking below “{folder}”…"
 msgstr ""
@@ -11097,10 +11616,6 @@ msgid "Couldn't read the comment: {reason}"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/comment.rs
-msgid "Ctrl+Enter saves"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/comment.rs
 msgid "Comment of “{name}”"
 msgstr ""
 
@@ -11208,6 +11723,10 @@ msgid "More: {what}"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
+msgid "This image can't be shown here"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
 #: crates/glint-views/src/dialogs/compare_files/text/body.rs
 msgid "Side by side"
 msgstr ""
@@ -11279,28 +11798,12 @@ msgid "{n} matching rows"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/text/find.rs
-msgid "No matches"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/compare_files/text/find.rs
 msgid "Find in files"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/text/find.rs
 #: crates/glint-views/src/dialogs/compare_files/text.rs
 msgid "Find text in either file…"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/compare_files/text/find.rs
-msgid "Previous match (Shift+Enter)"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/compare_files/text/find.rs
-msgid "Next match (Enter)"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/compare_files/text/find.rs
-msgid "Close find bar (Esc)"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/text/find.rs
@@ -11884,11 +12387,15 @@ msgid "Labels are kept by the main Glint window. Import the marks there."
 msgstr ""
 
 #: crates/glint-views/src/dialogs/media_tools.rs
-msgid "FFmpeg makes a copy that plays here, usually in seconds."
+msgid "This video doesn't play here as it is"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/media_tools.rs
-msgid "This video doesn't play here as it is"
+msgid "This recording doesn't play here as it is"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/media_tools.rs
+msgid "FFmpeg makes a copy that plays here, usually in seconds."
 msgstr ""
 
 #: crates/glint-views/src/dialogs/media_tools.rs
@@ -12068,10 +12575,6 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Work, Taxes 2026, Red"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/tags/dialog.rs
-msgid "Suggested tags"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/tags/dialog.rs
@@ -12455,15 +12958,7 @@ msgid "Not checked: hash the whole file first"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/xray.rs
-msgid "Copy {name}"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/xray.rs
 msgid "Copied {name}"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/xray.rs
-msgid "Couldn't copy {name}"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/xray.rs
@@ -12578,10 +13073,6 @@ msgstr ""
 msgid ""
 "Pins, saved searches, workspaces, connections and recent searches are kept "
 "by the main Glint window."
-msgstr ""
-
-#: crates/glint-views/src/notices/kept.rs
-msgid "Glint has no app data folder to keep it in."
 msgstr ""
 
 #. a count of one: {n} is 1
@@ -13616,6 +14107,10 @@ msgstr ""
 
 #: crates/glint-views/src/notices.rs
 msgid "Couldn't open the file"
+msgstr ""
+
+#: crates/glint-views/src/notices.rs
+msgid "Couldn't open the app picker"
 msgstr ""
 
 #: crates/glint-views/src/notices.rs
