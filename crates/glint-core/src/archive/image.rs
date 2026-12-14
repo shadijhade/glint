@@ -351,17 +351,10 @@ mod tests {
 
     #[test]
     fn a_failed_run_is_reported() {
-        let status = |code: &str| {
-            Command::new("cmd.exe")
-                .args(["/d", "/c", code])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .status()
-                .unwrap()
-        };
-        assert!(finished(status("exit 0")).is_ok());
+        use std::os::windows::process::ExitStatusExt;
+        assert!(finished(ExitStatus::from_raw(0)).is_ok());
         assert!(matches!(
-            finished(status("exit 1")),
+            finished(ExitStatus::from_raw(1)),
             Err(Failure::Unreadable(Unreadable::SevenZipCantExtract))
         ));
     }
