@@ -591,6 +591,45 @@ Add-Check 'settings' 'Ctrl+, opens Settings with its sections; Escape closes it'
     Assert-True (Get-FileList) 'and the files are back under it'
 }
 
+Add-Check 'custom-menu' "a command made in Settings is in the folder menu and in a folder's own menu, and runs in the folder right-clicked" {
+    Send-Key 'ctrl+,'
+    Assert-Eventually { Get-SettingsDialog } 'Ctrl+, opens Settings'
+    Invoke-Click (Find-El -Type Edit -Name 'Search settings')
+    Send-Text 'right-click menu'
+    Assert-Eventually { Get-Button 'Files*Right-click menu' } 'the search in Settings finds the section'
+    Click-Button 'Files*Right-click menu'
+    Assert-Eventually { Get-Button 'Add a command' } 'and shows it'
+    Click-Button 'Add a command'
+    Assert-Eventually { Find-El -Type Edit -Name 'Command' } 'Add a command makes one and opens its boxes'
+    # The page scrolls to show all of the boxes, and the button under them with it: it is at rest once they are.
+    Wait-ButtonSettled 'Add a command' -StillMs 250 -Seconds 3
+    foreach ($box in @('Name', 'Note its name'), @('Command', 'cmd.exe /c echo {name}>noted.txt')) {
+        Invoke-Click (Find-El -Type Edit -Name $box[0])
+        Send-Key 'ctrl+a'
+        Send-Text $box[1]
+    }
+    Click-Button 'Done'
+    Assert-Eventually { -not (Find-El -Type Edit -Name 'Command') } 'Done puts the boxes away'
+    Send-Key 'escape'
+    Assert-Eventually { -not (Get-SettingsDialog) } 'Escape closes Settings'
+
+    $p = Get-EmptyListPoint
+    Invoke-ClickAt $p.X $p.Y -Right
+    Assert-Eventually { Get-OpenMenu -Name 'Folder menu' } "a right-click on the empty list opens the 'Folder menu'"
+    Assert-True (Find-El -Type MenuItem -Name 'Note its name' -Root (Get-OpenMenu -Name 'Folder menu')) 'the folder menu has the command'
+    Send-Key 'escape'
+    Assert-Eventually { -not (Get-OpenMenu) } 'Escape closes the menu'
+
+    Invoke-Click (Get-Row 'inbox') -Right
+    Select-MenuItem -Menu 'Item menu' -Item 'Note its name'
+    $noted = Get-ArenaPath 'inbox\noted.txt'
+    Assert-Eventually { (Test-Path -LiteralPath $noted) -and (Get-Content -LiteralPath $noted -Raw) } 'the command wrote its file into the folder right-clicked'
+    Assert-Equal (Get-Content -LiteralPath $noted -Raw).Trim() '"inbox"' "and got the folder's name"
+    # The console the command ran in (Windows Terminal, when that is where Windows opens them) comes up over Glint and
+    # goes again: the next check starts once it has.
+    Start-Sleep -Milliseconds 1500
+}
+
 Add-Check 'tabs-sidebar' 'Ctrl+T opens a tab, a sidebar place opens in it, Ctrl+W closes it' {
     Send-Key 'ctrl+t'
     Assert-Eventually { @(Find-Els -Type TabItem).Count -eq 2 } 'Ctrl+T adds a tab'

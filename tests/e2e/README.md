@@ -91,6 +91,7 @@ lines say which.
 | `escape-minimize` | Escape clears a search typed in the box and leaves the keyboard there (what is typed next goes in); with the box empty it minimizes the window. In the list it clears the selection, then minimizes |
 | `marks` | Alt+1 puts the first label (Red) on the selected file and its row says "label Red" (in its description, UI Automation's FullDescription); `label:red` in the search box finds it; a rename made by `ren` outside Glint keeps the label on the row with the new name. Fails on a dev build whose version is the installed instant search service's while that service is older than marks (0.16.1 before the bump to 0.17.0): the search goes to the service, which reads `label:red` as a name |
 | `settings` | Ctrl+, opens Settings (it is a dialog inside the main window), a section can be chosen, Escape closes it |
+| `custom-menu` | A command of one's own: the search in Settings finds **Right-click menu**, **Add a command** makes one and its boxes take a name and a line, the *Folder menu* and a folder's *Item menu* both have it, and choosing it on a folder runs `cmd.exe` in that folder with its name filled in |
 | `tabs-sidebar` | Ctrl+T adds a tab, a sidebar place opens in it, Ctrl+W closes it |
 | `quit` | Closing the window ends the process with exit code 0 and writes `state.json` with the session. When it doesn't end, the failure says whether the window was hidden (kept running in the tray), is still shown, or closed with the process left behind, and lists the windows the process still has |
 
