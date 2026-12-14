@@ -1,7 +1,7 @@
 //! The commands Ctrl+K lists for what the window shows, group by group: find and view, tabs, panes, files, edits,
 //! the basket and the app.
 
-use super::files::{inspect_and_clean, marks, marks_files, share_and_files, to_the_other_pane, tools};
+use super::files::{custom_commands, inspect_and_clean, marks, marks_files, share_and_files, to_the_other_pane, tools};
 use super::{Change, Closed, Command, Inputs, Kind, Listing, Run, WorkspaceDo, shortcut_of};
 use crate::actions;
 use crate::components::menus::MenuEvent;
@@ -472,6 +472,9 @@ pub(super) fn file_commands(
         }),
     );
     for command in tools(inputs, place) {
+        push(true, command);
+    }
+    for command in custom_commands(inputs, place) {
         push(true, command);
     }
 }

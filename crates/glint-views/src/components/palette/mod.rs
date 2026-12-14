@@ -627,6 +627,7 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
             .pair
             .map(|p| ((p.left, p.left_name), (p.right, p.right_name))),
         new_kinds: kinds.iter().map(|kind| (kind.ext.clone(), kind.name.clone())).collect(),
+        custom: settings.custom_commands.clone(),
         pinned: kept.map(|app| app.pinned.clone()).unwrap_or_default(),
         remotes: kept.map(|app| app.remotes.clone()).unwrap_or_default(),
         visits: kept.map(visits).unwrap_or_default(),

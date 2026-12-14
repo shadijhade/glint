@@ -27,6 +27,8 @@ mod tests;
 #[cfg(test)]
 mod tests_content;
 #[cfg(test)]
+mod tests_custom;
+#[cfg(test)]
 mod tests_flyout;
 #[cfg(test)]
 mod tests_head;

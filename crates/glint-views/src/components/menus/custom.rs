@@ -1,9 +1,14 @@
-//! The icons of the commands a person added to the right-click menus (Settings → Files → Right-click menu).
+//! The commands a person added to the right-click menus (Settings → Files → Right-click menu), as rows.
 
+use super::event::MenuEvent;
+use super::spec::{Entry, Node};
 use crate::i18n;
 use crate::kit::prelude::*;
-use glint_model::custom::CustomCommand;
+use glint_model::custom::{CustomCommand, Kinds, Menu, Target};
 use glint_model::english;
+use glint_model::entries::FileEntry;
+use std::path::PathBuf;
+use std::sync::Arc;
 
 /// An icon a command's row can have.
 pub(crate) struct RowIcon {
@@ -46,4 +51,51 @@ pub(crate) fn icon_of(command: &CustomCommand) -> &'static RowIcon {
     const FIRST: &RowIcon = &ICONS[0];
     let key = command.icon.as_deref();
     ICONS.iter().find(|icon| Some(icon.key) == key).unwrap_or(FIRST)
+}
+
+/// The menu of `chosen`, some files and folders, as the commands know it.
+pub(crate) fn menu_of(chosen: &[FileEntry]) -> Menu {
+    Menu::Items(Kinds::of(chosen.iter().map(|entry| entry.dir)))
+}
+
+/// What a command chosen in the menu of `chosen` runs on.
+pub(crate) fn items(chosen: &[FileEntry]) -> Arc<[Target]> {
+    let target = |entry: &FileEntry| Target {
+        path: entry.path.clone(),
+        is_folder: entry.dir,
+    };
+    chosen.iter().map(target).collect()
+}
+
+/// What a command chosen in the menu of the folder at `path` runs on.
+pub(crate) fn folder(path: PathBuf) -> Arc<[Target]> {
+    Arc::new([Target { path, is_folder: true }])
+}
+
+/// What choosing `command` asks of the window.
+pub(crate) fn event(command: &CustomCommand, targets: &Arc<[Target]>) -> MenuEvent {
+    MenuEvent::CustomCommand {
+        id: command.id.clone(),
+        targets: targets.clone(),
+    }
+}
+
+/// The rows `menu` has for `commands`, in the person's order. `targets` is only asked for when there are any: a menu
+/// can be of a hundred thousand files, which the rows share.
+pub(super) fn rows(
+    commands: &[CustomCommand],
+    menu: Menu,
+    targets: impl FnOnce() -> Arc<[Target]>,
+) -> Vec<Option<Node>> {
+    let mut shown = commands.iter().filter(|command| command.is_in(menu)).peekable();
+    if shown.peek().is_none() {
+        return Vec::new();
+    }
+    let targets = targets();
+    shown
+        .map(|command| {
+            let label = command.label.clone().into();
+            Some(Entry::ask(label, icon_of(command).icon, event(command, &targets)).node())
+        })
+        .collect()
 }

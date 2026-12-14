@@ -158,6 +158,7 @@ fn event_key(event: &MenuEvent) -> Option<String> {
             JobKind::Move => "do:move-to-choose",
             JobKind::Copy => "do:copy-to-choose",
         },
+        MenuEvent::CustomCommand { id, .. } => return Some(format!("do:custom:{id}")),
     };
     Some(key.to_string())
 }

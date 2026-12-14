@@ -4,13 +4,16 @@ use super::groups::{Place, menu};
 use super::{ActionMaker, Command, Inputs, Kind, Run, shortcut_of};
 use crate::actions;
 use crate::components::menus::kinds::{is_marks_file, on_disk};
-use crate::components::menus::{CompressFormat, MenuEvent, key_text};
+use crate::components::menus::{CompressFormat, MenuEvent, custom, key_text};
 use crate::explorer::JobKind;
 use crate::kit::prelude::*;
 use crate::t;
+use glint_model::custom::{CustomCommand, Menu, Target};
 use glint_model::entries::{FileEntry, is_archive_file, is_archived};
 use glint_model::file_types::PreviewKind;
 use glint_model::paths::into_text;
+use std::cell::LazyCell;
+use std::sync::Arc;
 
 /// Whether "Convert the selected text files to UTF-8" is offered. It is for a selection of text files on disk, none a
 /// folder, nor in an archive, the Recycle Bin or a closed folder, which can't be rewritten where they are.
@@ -296,6 +299,36 @@ pub(super) fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
         ));
     }
     out
+}
+
+/// The commands the person added to the right-click menus, each once: for what is selected when that menu has it, else
+/// for the folder shown.
+pub(super) fn custom_commands(inputs: &Inputs, place: &Place) -> Vec<Command> {
+    if inputs.custom.is_empty() {
+        return Vec::new();
+    }
+    let chosen = inputs.chosen_entries.as_slice();
+    let on_chosen = (!chosen.is_empty() && chosen.iter().all(on_disk)).then(|| custom::menu_of(chosen));
+    let on_folder = (place.writable() && !place.shut()).then_some(Menu::Folder);
+    // Made for the first command that runs on them: a hundred thousand files can be selected.
+    let items = LazyCell::new(|| custom::items(chosen));
+    let folder = LazyCell::new(|| custom::folder(inputs.path.to_path_buf()));
+    let listed = |command: &CustomCommand| {
+        let targets: &Arc<[Target]> = if on_chosen.is_some_and(|menu| command.is_in(menu)) {
+            &items
+        } else if on_folder.is_some_and(|menu| command.is_in(menu)) {
+            &folder
+        } else {
+            return None;
+        };
+        Some(menu(
+            &format!("custom-{}", command.id),
+            command.label.clone(),
+            custom::icon_of(command).icon,
+            custom::event(command, targets),
+        ))
+    };
+    inputs.custom.iter().filter_map(listed).collect()
 }
 
 /// X-Ray, comparing, the folder's history and cleaning up.

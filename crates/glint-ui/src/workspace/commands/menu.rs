@@ -9,9 +9,11 @@ use crate::kit::prelude::*;
 use crate::platform::haptics::HapticCue;
 use crate::platform::{haptics, pickers};
 use crate::workspace::Workspace;
-use crate::{clipboard, core_bridge, dialogs, explorer, state, t};
+use crate::{clipboard, core_bridge, dialogs, explorer, notices, state, t};
+use glint_model::custom::Target;
 use glint_model::location::Location;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 impl Workspace {
     /// Opens the Time Machine on `folder` in the active tab.
@@ -198,7 +200,25 @@ impl Workspace {
             // Connections to other machines.
             MenuEvent::EditConnection { id } => dialogs::remote::open_edit(window, cx, id),
             MenuEvent::RemoveConnection { id } => dialogs::remote::remove_remote(window, cx, id),
+            // The person's own commands.
+            MenuEvent::CustomCommand { id, targets } => Self::run_custom_command(id, targets, window, cx),
         }
+    }
+
+    /// Runs the command `id` of Settings on `targets`. A menu that was open while it was removed there can still name
+    /// it.
+    fn run_custom_command(id: &str, targets: &Arc<[Target]>, window: &mut Window, cx: &mut Context<Self>) {
+        let commands = &state::settings(cx).custom_commands;
+        let Some(command) = commands.iter().find(|command| command.id == id).cloned() else {
+            window.push_notification(Notification::error(t!("That command is no longer in Settings")), cx);
+            return;
+        };
+        notices::report(
+            t!("Couldn't run “{name}”", name = command.label),
+            glint_core::shell::run_custom_command(command, targets.clone()),
+            window,
+            cx,
+        );
     }
 
     /// "Unblock": takes Windows' "downloaded" mark off the files, forgets what was known about them, and has the
@@ -307,3 +327,6 @@ impl Workspace {
         .detach();
     }
 }
+
+#[cfg(test)]
+mod tests;

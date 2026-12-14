@@ -8,8 +8,10 @@
 use crate::dialogs::batch_rename::Item;
 use crate::explorer::{JobKind, QuarterTurn};
 pub use glint_model::archives::CompressFormat;
+use glint_model::custom::Target;
 use glint_model::location::Location;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// Which way a cloud file is kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -159,4 +161,6 @@ pub enum MenuEvent {
     CopyTextIn { path: String },
     /// "Choose a folder…" under "Move or copy to": asks where these items go.
     ChooseSendTo { paths: Vec<PathBuf>, kind: JobKind },
+    /// A command the person added to the menus, by its id in Settings. The rows of one menu share what they run on.
+    CustomCommand { id: String, targets: Arc<[Target]> },
 }

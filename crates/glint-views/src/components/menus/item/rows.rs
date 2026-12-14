@@ -3,7 +3,7 @@
 use super::{Cloud, Facts, TEXT_PICTURES, entry_node, is_program, path_text};
 use crate::components::menus::kinds::{can_rotate, can_wallpaper, is_picture_file, on_disk};
 use crate::components::menus::spec::{Command, Entry, Node, Task, separator, when};
-use crate::components::menus::{CloudPin, CompressFormat, MenuEvent, quick, send_to};
+use crate::components::menus::{CloudPin, CompressFormat, MenuEvent, custom, quick, send_to};
 use crate::explorer::{JobKind, QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
 use crate::t;
@@ -294,6 +294,19 @@ impl Facts<'_> {
                 Entry::command(t!("Quick Look"), IconName::Eye, Command::QuickLook).node(),
             ));
         }
+    }
+
+    /// The commands the person added, between lines of their own, for items another program can reach.
+    pub(super) fn custom_rows(&self, m: &mut Vec<Option<Node>>) {
+        let commands = &self.c.data.custom;
+        if commands.is_empty() || !self.targets.iter().all(on_disk) {
+            return;
+        }
+        m.push(Some(separator()));
+        m.extend(custom::rows(commands, custom::menu_of(self.targets), || {
+            custom::items(self.targets)
+        }));
+        m.push(Some(separator()));
     }
 
     /// What kind of thing it is: a heading and the rows of each kind that applies to the items.

@@ -1137,6 +1137,13 @@ fn every_icon_the_menus_draw_is_in_the_embedded_assets() {
             path: String::new(),
         },
     ];
+    c.data.custom = custom::ICONS
+        .iter()
+        .map(|icon| glint_model::custom::CustomCommand {
+            icon: Some(icon.key.into()),
+            ..Default::default()
+        })
+        .collect();
     let mut found: Vec<IconName> = vec![
         IconName::Check,
         IconName::ChevronLeft,

@@ -1,14 +1,16 @@
 //! The commands that do things to files, the tools, and the saved searches: each is listed exactly when it
 //! applies, and choosing it gives the run its menu item would.
 
-use super::super::commands::{Command, Inputs, Listing, Run, Selection, actions, all};
+use super::super::commands::{Command, Inputs, Listing, Run, Selection, actions, all, rank};
 use crate::actions as keys;
 use crate::components::menus::{CompressFormat, MenuEvent};
 use crate::explorer::JobKind;
 use crate::explorer::fake::{file, folder};
+use crate::kit::prelude::IconName;
 use glint_core::openers::Opener;
+use glint_model::custom::{CustomCommand, Kinds, Scope};
 use glint_model::entries::attr;
-use glint_model::location::Location;
+use glint_model::location::{Location, Place};
 use glint_model::paths::into_text;
 use glint_model::store::SavedSearch;
 use std::path::{Path, PathBuf};
@@ -225,6 +227,112 @@ fn a_closed_folder_a_search_and_an_archive_take_the_tools_away() {
     for id in ["terminal", "open-in-vscode", "explorer", "timeline", "cleanup"] {
         assert!(find(&commands, id).is_none(), "{id} in an archive");
     }
+}
+
+/// A command the person added, called `label`.
+fn custom(label: &str, scope: Scope, kinds: Kinds) -> CustomCommand {
+    CustomCommand {
+        id: label.to_lowercase(),
+        label: label.into(),
+        program: "tool.exe".into(),
+        scope,
+        kinds,
+        ..CustomCommand::default()
+    }
+}
+
+/// The person's commands that `inputs` offer, each with the paths it runs on.
+fn customs(inputs: &Inputs) -> Vec<(String, Vec<PathBuf>)> {
+    actions(inputs)
+        .iter()
+        .filter(|command| command.id.starts_with("custom-"))
+        .map(|command| match menu_event(command) {
+            MenuEvent::CustomCommand { id, targets } => {
+                assert_eq!(command.id, format!("custom-{id}"));
+                let paths = targets.iter().map(|target| target.path.clone()).collect();
+                (command.label.to_string(), paths)
+            }
+            other => panic!("{} runs {other:?}", command.id),
+        })
+        .collect()
+}
+
+#[test]
+fn the_persons_commands_run_on_the_selection_their_menu_has_them_for_and_else_on_the_folder() {
+    let commands = vec![
+        custom("Both", Scope::Both, Kinds::Any),
+        custom("Files or here", Scope::Both, Kinds::Files),
+        custom("Files", Scope::Items, Kinds::Files),
+        custom("Here", Scope::Folders, Kinds::Any),
+        CustomCommand {
+            enabled: false,
+            ..custom("Off", Scope::Both, Kinds::Any)
+        },
+    ];
+    let with = |names: &[&str]| Inputs {
+        custom: commands.clone(),
+        ..with_selected(names)
+    };
+    let row = |label: &str, paths: &[&str]| (label.to_string(), paths.iter().map(PathBuf::from).collect::<Vec<_>>());
+    let (file, docs) = (path("a.txt"), path("docs"));
+    assert_eq!(
+        customs(&with(&["a.txt"])),
+        [
+            row("Both", &[&file]),
+            row("Files or here", &[&file]),
+            row("Files", &[&file]),
+            row("Here", &[HERE]),
+        ]
+    );
+    assert_eq!(
+        customs(&with(&["a.txt", "docs/"])),
+        [
+            row("Both", &[&file, &docs]),
+            row("Files or here", &[HERE]),
+            row("Here", &[HERE]),
+        ]
+    );
+    let here = [
+        row("Both", &[HERE]),
+        row("Files or here", &[HERE]),
+        row("Here", &[HERE]),
+    ];
+    assert_eq!(customs(&with(&[])), here);
+    // Nothing in an archive or a closed folder can be handed to another program.
+    let mut archive = with(&["a.txt"]);
+    archive.listing.in_archive = true;
+    archive.chosen_entries[0].attrs |= attr::IN_ARCHIVE;
+    assert_eq!(customs(&archive), []);
+    let mut shut = with(&["a.txt"]);
+    shut.closed.shut = true;
+    shut.chosen_entries[0].attrs |= attr::CLOSED;
+    assert_eq!(customs(&shut), []);
+    // A place holds items, and is no folder.
+    let recent = Inputs {
+        path: Location::Place(Place::Recent),
+        ..with(&["a.txt"])
+    };
+    assert_eq!(
+        customs(&recent),
+        [
+            row("Both", &[&file]),
+            row("Files or here", &[&file]),
+            row("Files", &[&file]),
+        ]
+    );
+}
+
+#[test]
+fn a_persons_command_is_found_by_its_label_and_has_its_icon() {
+    let mut inputs = with_selected(&[]);
+    inputs.custom = vec![CustomCommand {
+        icon: Some("wrench".into()),
+        ..custom("Öffne im WSL", Scope::Both, Kinds::Any)
+    }];
+    let offered = all(&inputs);
+    let found = rank(&offered, "wsl");
+    assert_eq!(found[0].label.as_ref(), "Öffne im WSL");
+    assert_eq!(found[0].icon, IconName::Wrench);
 }
 
 #[test]

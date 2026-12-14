@@ -13,6 +13,7 @@ use crate::kit::prelude::*;
 use crate::theme::Tailwind;
 use crate::{i18n, t};
 use glint_core::openers::Opener;
+use glint_model::custom::CustomCommand;
 use glint_model::entries::FileEntry;
 use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
@@ -333,6 +334,8 @@ pub struct Inputs {
     pub archive_top: Option<ArchiveTop>,
     /// File Explorer's New menu kinds on this PC: extension with its dot, and name.
     pub new_kinds: Vec<(String, String)>,
+    /// The commands the person added to the right-click menus.
+    pub custom: Vec<CustomCommand>,
 }
 
 /// The archive file a tab is at the top of.

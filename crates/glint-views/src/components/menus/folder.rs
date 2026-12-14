@@ -9,11 +9,12 @@ use super::data::MenuData;
 use super::event::MenuEvent;
 use super::item::{closed_note, open_in_menu, read_only_note};
 use super::kinds::on_a_drive;
-use super::quick;
 use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
+use super::{custom, quick};
 use crate::explorer::{NoAccess, TabId};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
+use glint_model::custom::Menu;
 use glint_model::entries::{InArchive, Sort, SortKey};
 use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::groups::{GROUP_BYS, GroupBy};
@@ -406,12 +407,13 @@ impl Facts<'_> {
         ]
     }
 
-    /// The rows after the view menus: Terminal, Search here, Folder sizes.
+    /// The rows after the view menus: Terminal and the commands the person added, then Search here and Folder sizes.
     fn place_rows(&self, m: &mut Vec<Option<Node>>) {
         let Facts {
             place,
             folder,
             current,
+            c,
             find,
             ..
         } = *self;
@@ -423,6 +425,14 @@ impl Facts<'_> {
                 Task::OpenTerminal(place.clone()),
             ))
         }));
+        // Recent and the Gallery are places with no folder for a program to start in.
+        if reads && place.is_folder_path() {
+            let rows = custom::rows(&c.data.custom, Menu::Folder, || custom::folder(self.folder_path()));
+            if !rows.is_empty() {
+                m.extend(rows);
+                m.push(Some(separator()));
+            }
+        }
         m.push(when(reads, || {
             Node::Item(Entry::ask(
                 t!("Search here"),

@@ -9,6 +9,7 @@ use crate::dialogs::action_run::CoreError;
 use crate::explorer::UndoWhat;
 use glint_core::newmenu::NewKind;
 use glint_core::openers::Opener;
+use glint_model::custom::CustomCommand;
 use glint_model::marks::{Label, Marks};
 use gpui_kit::App;
 use std::collections::HashMap;
@@ -38,6 +39,8 @@ pub struct MenuData {
     /// `quick_folders`): the host fills them each time a menu opens.
     pub quick_renames: Vec<String>,
     pub quick_folders: Vec<String>,
+    /// The commands the person added to the menus, from Settings (`custom_commands`), filled with them.
+    pub custom: Vec<CustomCommand>,
     /// When the menu opened, Unix milliseconds: what `{now}` in their rows stands for, so a row does what it says.
     pub now: i64,
 }
@@ -62,11 +65,13 @@ impl MenuData {
             .unwrap_or_default();
     }
 
-    /// Takes the quick renames and quick folders of Settings, and the time now for their rows.
+    /// Takes the quick renames, the quick folders and the person's own commands of Settings, and the time now for the
+    /// rows of the first two.
     pub fn read_quick(&mut self, cx: &App) {
         if let Some(settings) = crate::state::try_settings(cx) {
             self.quick_renames.clone_from(&settings.quick_renames);
             self.quick_folders.clone_from(&settings.quick_folders);
+            self.custom.clone_from(&settings.custom_commands);
         }
         self.now = glint_model::format::now_ms();
     }

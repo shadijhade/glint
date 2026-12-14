@@ -253,6 +253,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
 
     f.lead_open_rows(&mut m);
     f.lead_app_rows(&mut m);
+    f.custom_rows(&mut m);
 
     // A section is a heading, the kind's most used rows, and "More … tools" with the rest. A mixed selection
     // gets each kind's section; what can't apply to anything chosen isn't there.
