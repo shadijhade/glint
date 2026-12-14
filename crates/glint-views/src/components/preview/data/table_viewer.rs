@@ -15,7 +15,7 @@ use crate::theme::Tailwind;
 use crate::{t, theme};
 use glint_core::data_lens::{self, TablePreview};
 use glint_model::entries::FileEntry;
-use glint_model::format::plural;
+use glint_model::format::{format_duration, plural};
 use glint_model::paths::into_text;
 use gpui_kit::Task;
 use std::sync::Arc;
@@ -310,7 +310,7 @@ fn read_time(ms: f64, t: &theme::Tokens, cx: &App) -> impl IntoElement {
         .font_family(theme::mono_font(cx))
         .text_size(theme::size::XXS)
         .text_color(t.muted_foreground)
-        .child(format!("{ms:.2} ms"))
+        .child(format_duration(ms))
 }
 
 impl Render for TableViewer {

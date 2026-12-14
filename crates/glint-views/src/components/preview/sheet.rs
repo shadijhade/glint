@@ -20,7 +20,7 @@ use crate::theme::Tailwind;
 use crate::{t, theme};
 use glint_core::sheet::{self, SheetPreview as Sheet};
 use glint_model::entries::FileEntry;
-use glint_model::format::{format_count, plural, plural_sentence};
+use glint_model::format::{format_count, format_duration, plural, plural_sentence};
 use glint_model::paths::into_text;
 use gpui_kit::Task;
 use std::future::Future;
@@ -381,7 +381,7 @@ impl SheetPreview {
                     .font_family(theme::mono_font(cx))
                     .text_size(theme::size::XXS)
                     .text_color(t.muted_foreground)
-                    .child(format!("{:.2} ms", sheet.table.elapsed_ms)),
+                    .child(format_duration(sheet.table.elapsed_ms)),
             )
     }
 

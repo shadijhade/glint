@@ -412,7 +412,7 @@ impl EntryView {
                 .flex_none()
                 .ms(2.)
                 .rounded(theme::size::RADIUS)
-                .bg(t.foreground.opacity(0.05))
+                .bg(t.muted)
                 .p(px(2.))
                 .children(choices.into_iter().enumerate().map(|(i, choice)| {
                     let active = current == choice.view;
@@ -420,14 +420,10 @@ impl EntryView {
                     Button::new((SharedString::from(format!("{prefix}-view")), i))
                         .custom(
                             ButtonCustomVariant::new(cx)
-                                .color(if active {
-                                    if t.dark {
-                                        t.foreground.opacity(0.12)
-                                    } else {
-                                        t.background
-                                    }
-                                } else {
-                                    t.background.opacity(0.)
+                                .color(match (active, t.dark) {
+                                    (true, true) => t.pressed,
+                                    (true, false) => t.background,
+                                    (false, _) => t.background.opacity(0.),
                                 })
                                 .foreground(if active { t.primary } else { t.muted_foreground })
                                 .hover(t.accent)

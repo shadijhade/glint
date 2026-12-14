@@ -338,7 +338,7 @@ impl Render for Look {
             .size_full()
             .overflow_hidden()
             .rounded(theme::size::RADIUS_XL)
-            .bg(t.card)
+            .bg(t.popover)
             .text_start()
             .on_action(cx.listener(|this, _: &actions::QuickLookBack, window, cx| this.back(window, cx)))
             .on_action(Self::own::<actions::CloseQuickLook>(

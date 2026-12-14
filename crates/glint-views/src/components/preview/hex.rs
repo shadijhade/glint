@@ -18,6 +18,7 @@ use super::previewer::Previewer;
 use super::states::{Waiting, empty};
 use super::trouble::{Told, Trouble, cant_show};
 use crate::kit::prelude::*;
+use crate::kit::rtl_line;
 use crate::{t, theme};
 use glint_core::archive::ExtractPurpose;
 use glint_core::filediff;
@@ -577,7 +578,7 @@ impl HexPreview {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .child(size_text),
+                    .child(rtl_line(size_text)),
             )
             .children(pages)
     }

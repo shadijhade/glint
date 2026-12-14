@@ -89,7 +89,7 @@ impl Render for PdfView {
 
         let scroll = self.scroll.get();
         let (vw, _) = self.scroll.viewport();
-        let pages = self.page_views(layout, &t);
+        let pages = self.page_views(layout, &t, cx);
         let measuring = self.measuring(cx);
 
         let overflows = scroll.content.0 > vw + 0.5;
@@ -128,7 +128,7 @@ impl Render for PdfView {
 
 impl PdfView {
     /// The pages in view, each at its place in the column and with its picture or, until that is drawn, its number.
-    fn page_views(&self, layout: &Layout, t: &theme::Tokens) -> Vec<AnyElement> {
+    fn page_views(&self, layout: &Layout, t: &theme::Tokens, cx: &App) -> Vec<AnyElement> {
         let scroll = self.scroll.get();
         let (viewport_width, viewport_height) = self.scroll.viewport();
         let content_width = layout.width(viewport_width);
@@ -152,7 +152,7 @@ impl PdfView {
                     .bg(rgb(PAGE_WHITE))
                     .border_1()
                     .border_color(t.border)
-                    .shadow_sm()
+                    .shadow(theme::elevation::raised(cx))
                     .overflow_hidden()
                     .map(|page| match picture {
                         Some(image) => page.child(img(image).object_fit(ObjectFit::Fill).size_full()),

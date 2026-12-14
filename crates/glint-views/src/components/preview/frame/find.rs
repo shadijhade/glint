@@ -8,6 +8,7 @@ use crate::components::preview::find::{FindCommand, Searched};
 use crate::components::preview::previewer::Copyable;
 use crate::components::preview::toolbar::tool_button;
 use crate::kit::prelude::*;
+use crate::kit::rtl_line;
 use crate::{t, theme};
 use gpui_kit::WeakFocusHandle;
 use gpui_kit::accesskit::Live;
@@ -188,7 +189,7 @@ impl EntryView {
                 let text = text.clone();
                 move |window, cx| tooltip(text.clone(), window, cx)
             })
-            .child(text);
+            .child(rtl_line(text));
         Some(
             row_start()
                 .id(format!("{prefix}-find"))

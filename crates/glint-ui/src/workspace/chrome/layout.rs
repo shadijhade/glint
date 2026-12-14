@@ -198,9 +198,7 @@ impl Workspace {
                 let container = (f32::from(window.viewport_size().width) - f32::from(self.sidebar_width)).max(0.);
                 let width = preview::pane_width(state::settings(cx).preview_width, container, rem, false);
                 let shown = resizable_panel().child(files);
-                let side = resizable_panel()
-                    .size(px(width))
-                    .child(div().id("preview-pane").size_full().child(pane.clone()));
+                let side = resizable_panel().size(px(width)).child(pane.clone());
                 // The preview is the last panel from the start, or the first when the window is mirrored.
                 let side_index = usize::from(!rtl);
                 let group = h_resizable("files-preview").on_resize(move |sizes, _, cx| {

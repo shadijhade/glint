@@ -174,7 +174,7 @@ impl PlayerView {
                 .flex_none()
                 .overflow_hidden()
                 .rounded(theme::size::RADIUS)
-                .shadow_md()
+                .shadow(theme::elevation::raised(cx))
                 .child(img(cover).object_fit(ObjectFit::Cover).size_full())
                 .into_any_element();
         }
@@ -462,7 +462,7 @@ fn slider(
         .bg(t.primary)
         .border_2()
         .border_color(if focused { t.ring } else { t.background })
-        .shadow_sm();
+        .shadow(theme::elevation::raised(cx));
     let (filled, knob) = if rtl {
         (filled.right_0(), knob.right(relative(at)).mr(space(-2.)))
     } else {

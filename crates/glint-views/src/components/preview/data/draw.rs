@@ -5,6 +5,7 @@ use super::{Answer, Copied, DataTree, ROW};
 use crate::components::settings::tools::needed;
 use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
+use crate::kit::rtl_line;
 use crate::{t, theme};
 use glint_model::format::{format_count, plural};
 use glint_model::json_tree::PAGE;
@@ -267,7 +268,7 @@ impl DataTree {
                 .aria_label(text.clone())
                 .test_support()
                 .truncate()
-                .child(text),
+                .child(rtl_line(text)),
         )
         .into_any_element()
     }

@@ -4,7 +4,7 @@ use super::comment::{Sending, Standing};
 use super::{BOX_CONTEXT, Facts, Known, MarksBlock, PutBack, SaveComment, marks_id};
 use crate::dialogs::tags::tag_color;
 use crate::kit::prelude::*;
-use crate::kit::{Textarea, one_line};
+use crate::kit::{Textarea, one_line, rtl_line};
 use crate::{state, t, theme};
 use glint_model::marks::Home;
 use gpui_kit::accesskit::Live;
@@ -196,7 +196,7 @@ impl MarksBlock {
                     said.text_color(t.destructive).child(note.text)
                 } else {
                     said.text_color(t.muted_foreground)
-                        .child(one_line(self.id("line"), note.text))
+                        .child(one_line(self.id("line"), rtl_line(note.text)))
                 }
             }))
             .when(matches!(self.known, Known::Failed), |line| {
