@@ -1165,8 +1165,9 @@ fn with_cross_references(objects: &[String], trailer: &str) -> Vec<u8> {
     pdf.into_bytes()
 }
 
-fn scratch_folder() -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("glint-pdf-test-{}", std::process::id()));
+/// A temp folder of `test`'s own: tests run side by side, and each removes its folder when it is done.
+fn scratch_folder(test: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("glint-pdf-test-{test}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a temp folder");
     dir
 }
@@ -1174,7 +1175,7 @@ fn scratch_folder() -> PathBuf {
 /// Page one drawn: a blue rectangle on white, read back from the pixels.
 #[test]
 fn windows_draws_page_one_of_a_pdf_written_here() {
-    let dir = scratch_folder();
+    let dir = scratch_folder("drawn");
     let path = dir.join("two.pdf");
     std::fs::write(&path, written_pdf(2, 200, 100)).expect("a temp file");
     // Windows' PDF objects are used on a thread of their own, as the view does.
@@ -1218,7 +1219,7 @@ fn windows_draws_page_one_of_a_pdf_written_here() {
 fn the_view_shows_a_pdf_written_here_through_windows(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let dir = scratch_folder();
+    let dir = scratch_folder("shown");
     let path = dir.join("تقرير.pdf");
     std::fs::write(&path, written_pdf(3, 200, 100)).expect("a temp file");
     cx.update(testing::init);
@@ -1254,7 +1255,7 @@ fn the_view_shows_a_pdf_written_here_through_windows(cx: &mut TestAppContext) {
 
 #[test]
 fn windows_tells_a_locked_pdf_a_wrong_password_a_damaged_file_and_a_file_that_is_no_pdf() {
-    let dir = scratch_folder();
+    let dir = scratch_folder("told-apart");
     let locked = dir.join("locked.pdf");
     std::fs::write(&locked, locked_pdf()).expect("a temp file");
     let damaged = dir.join("damaged.pdf");
