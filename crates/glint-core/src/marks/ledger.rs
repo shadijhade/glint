@@ -74,6 +74,31 @@ struct FileRead {
     cut: bool,
 }
 
+/// What an open of the file that failed does, while another process may be swapping the file in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OpenFailure {
+    /// Look again in a moment.
+    Again,
+    /// The file was not there for the whole wait: it reads as none.
+    Gone,
+    /// The error stands.
+    Error,
+}
+
+/// What an open that failed with `kind` after `waited` of looking does, with the file `was_there` at the last read.
+/// Another process swaps its ledger in with a rename (`crate::write_whole`); while it does, the name can point at
+/// no file, and Windows can refuse the open ("Access is denied"). Both are looked at again for up to [`SWAP_GAP`]:
+/// a file that is there may hold lines this process never read, so a refusal that lasts is kept as an error rather
+/// than read as none.
+fn open_failure(kind: std::io::ErrorKind, was_there: bool, waited: Duration) -> OpenFailure {
+    let patience = if was_there { SWAP_GAP } else { Duration::ZERO };
+    match kind {
+        std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied if waited < patience => OpenFailure::Again,
+        std::io::ErrorKind::NotFound => OpenFailure::Gone,
+        _ => OpenFailure::Error,
+    }
+}
+
 /// The file's lines, from at most `max` bytes of it (`read_ledger`: a line cut short is left out), the stamp of the
 /// file they come from, and whether it holds more. A file that isn't there holds none, after up to [`SWAP_GAP`] of
 /// looking again when it `was_there` at the last read.
@@ -82,21 +107,21 @@ struct FileRead {
 ///
 /// Why a file that is there couldn't be opened or read.
 fn read_file(path: &Path, was_there: bool, max: usize) -> std::io::Result<FileRead> {
-    let give_up = Instant::now() + if was_there { SWAP_GAP } else { Duration::ZERO };
+    let start = Instant::now();
     let f = loop {
         match std::fs::File::open(path) {
             Ok(f) => break f,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                if Instant::now() >= give_up {
+            Err(e) => match open_failure(e.kind(), was_there, start.elapsed()) {
+                OpenFailure::Again => std::thread::sleep(Duration::from_millis(1)),
+                OpenFailure::Gone => {
                     return Ok(FileRead {
                         stamp: None,
                         lines: Vec::new(),
                         cut: false,
                     });
                 }
-                std::thread::sleep(Duration::from_millis(1));
-            }
-            Err(e) => return Err(e),
+                OpenFailure::Error => return Err(e),
+            },
         }
     };
     // The open file's, not the path's: a write that lands after the open gives the path another stamp, so the next
@@ -732,6 +757,41 @@ mod tests {
         let mut v: Vec<String> = l.lines().map(|x| x.name.clone()).collect();
         v.sort();
         v
+    }
+
+    /// While another process swaps its ledger in, a read can find no file or be refused ("Access is denied"). Both
+    /// are looked at again for the same wait, so a save made then keeps the pending changes. A refusal that lasts
+    /// is still an error: the file may hold lines this process never read.
+    #[test]
+    fn an_open_refused_while_another_process_swaps_the_ledger_in_is_looked_at_again() {
+        use std::io::ErrorKind;
+        let quick = Duration::from_millis(1);
+        let done = SWAP_GAP;
+        // The name points at no file for a moment: looked at again, then counted gone.
+        assert_eq!(open_failure(ErrorKind::NotFound, true, quick), OpenFailure::Again);
+        assert_eq!(open_failure(ErrorKind::NotFound, true, done), OpenFailure::Gone);
+        assert_eq!(
+            open_failure(ErrorKind::NotFound, false, Duration::ZERO),
+            OpenFailure::Gone
+        );
+        // Windows can refuse the open in that moment: looked at again the same way, then the refusal stands.
+        assert_eq!(
+            open_failure(ErrorKind::PermissionDenied, true, quick),
+            OpenFailure::Again
+        );
+        assert_eq!(
+            open_failure(ErrorKind::PermissionDenied, true, done),
+            OpenFailure::Error
+        );
+        assert_eq!(
+            open_failure(ErrorKind::PermissionDenied, false, Duration::ZERO),
+            OpenFailure::Error
+        );
+        // Any other error is not waited on.
+        assert_eq!(
+            open_failure(ErrorKind::InvalidData, true, Duration::ZERO),
+            OpenFailure::Error
+        );
     }
 
     #[test]
