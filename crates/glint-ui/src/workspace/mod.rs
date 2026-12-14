@@ -603,7 +603,7 @@ impl Workspace {
     }
 
     /// Gives the keyboard to the active pane's file view (the list, the grid, the map, or This PC's first tile).
-    fn focus_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn focus_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let pane = explorer::explorer(cx).read(cx).active_pane().min(1);
         let Some(views) = &self.panes[pane] else {
             window.focus(&self.focus, cx);
@@ -691,6 +691,15 @@ pub(crate) fn open_main_window(cx: &mut App) -> Result<(AnyWindowHandle, Entity<
         window_min_size: Some(size(px(520.), px(360.))),
         show: false,
         ..TitleBar::window_options()
+    };
+    let options = if crate::perf::kept() {
+        // Measured, it draws as often behind another window as in front: what is in front isn't what is measured.
+        WindowOptions {
+            inactive_frame_interval: None,
+            ..options
+        }
+    } else {
+        options
     };
     open_window(options, cx, |window, cx| cx.new(|cx| Workspace::new(window, cx)))
 }

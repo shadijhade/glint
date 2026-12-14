@@ -638,6 +638,7 @@ impl Explorer {
             return;
         };
         let ms = started.elapsed().as_secs_f64() * 1000.0;
+        crate::perf::note("nav shown", ms);
         crate::perf::say(|| format!("nav shown at={ms:.2}"));
         self.update_tab(tab, |t| t.shown_in = ms);
         cx.emit(ExplorerEvent::ShownTimed(tab));
@@ -902,6 +903,7 @@ impl Explorer {
         if !heavy {
             let building = std::time::Instant::now();
             let old = std::mem::replace(&mut tab.rows, build_rows(&source, &spec, now));
+            crate::perf::note("rows built", crate::perf::ms(building));
             crate::perf::say(|| {
                 format!(
                     "rows built items={} took={:.2} filter={:?}",

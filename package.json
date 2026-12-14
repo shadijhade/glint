@@ -18,6 +18,7 @@
     "test:store": "node scripts/lib/store-submission.test.mjs",
     "test:setup": "node scripts/lib/hands-off.test.mjs",
     "test:i18n": "node scripts/lib/i18n.test.mjs",
+    "test:bench": "node scripts/lib/bench-report.test.mjs",
     "site": "npm --prefix site run dev",
     "bench": "node scripts/bench.mjs"
   }

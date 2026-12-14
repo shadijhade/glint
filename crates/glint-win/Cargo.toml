@@ -83,6 +83,8 @@ windows = { workspace = true, features = [
     # What the internet connection costs (network/cost.rs) and the processes running (process.rs).
     "Networking_Connectivity",
     "Win32_System_Diagnostics_ToolHelp",
+    # The memory this process uses (process.rs), for the measuring runs.
+    "Win32_System_ProcessStatus",
     # Pages of PDFs by Windows' own PDF reader (pdf.rs). glint-core and glint-views open the documents.
     "Data_Pdf",
     "Win32_Graphics_Direct2D_Common",

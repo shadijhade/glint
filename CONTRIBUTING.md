@@ -127,6 +127,7 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-it
 npm run test:signing                       # if you touched scripts/lib/minisign.mjs
 npm run test:store                         # if you touched scripts/store.mjs or scripts/lib/store-submission.mjs
 npm run test:i18n                          # if you touched scripts/i18n.mjs or scripts/lib/i18n.mjs
+npm run test:bench                         # if you touched scripts/lib/bench-report.mjs
 node scripts/i18n.mjs status               # if you touched locales/: the translations Glint can't use
 powershell -STA -File tests\e2e\run.ps1    # the real app, driven by real clicks: leave the mouse and keyboard alone while it runs
 ```

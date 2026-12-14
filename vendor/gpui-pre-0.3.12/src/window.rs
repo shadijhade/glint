@@ -1292,6 +1292,8 @@ pub struct Window {
     /// Tracks recent input event timestamps to determine if input is arriving at a high rate.
     /// Used to selectively enable VRR optimization only when input rate exceeds 60fps.
     pub(crate) input_rate_tracker: Rc<RefCell<InputRateTracker>>,
+    /// Glint: when the first input the next frame answers came, while frames are timed.
+    unanswered_input: Option<std::time::Instant>,
     #[cfg(feature = "profiler")]
     pub(crate) window_profiler: profiler::WindowProfiler,
     last_input_modality: InputModality,
@@ -1406,6 +1408,64 @@ fn frame_log_line(started: std::time::Instant, draw: Duration, present: Duration
         a11y,
         present.as_secs_f64() * 1000.,
     );
+}
+
+/// Glint: what a drawn frame cost, in milliseconds (see [`on_frame_timed`]).
+#[derive(Clone, Copy, Debug)]
+pub struct FrameCost {
+    /// Building the frame, the four phases below included.
+    pub draw: f32,
+    /// Asking every element for its layout.
+    pub layout: f32,
+    /// Working the layout out and placing the elements.
+    pub prepaint: f32,
+    /// Painting them into the scene.
+    pub paint: f32,
+    /// Telling a screen reader what changed.
+    pub a11y: f32,
+    /// Handing the frame to the display.
+    pub present: f32,
+    /// From the first input the frame answers until the frame was shown. `None` when no input asked for it.
+    pub input: Option<f32>,
+}
+
+/// Glint: who is told what each frame cost.
+static FRAME_TIMED: std::sync::OnceLock<fn(FrameCost)> = std::sync::OnceLock::new();
+
+/// Glint: has `told` called on the UI thread after every drawn frame of every window. Only the first call counts.
+pub fn on_frame_timed(told: fn(FrameCost)) {
+    FRAME_TIMED.get_or_init(|| told);
+}
+
+/// Glint: the time, while frames are timed: for the frame log, or for `on_frame_timed`.
+pub(crate) fn frame_clock() -> Option<std::time::Instant> {
+    (frame_log_enabled() || FRAME_TIMED.get().is_some()).then(std::time::Instant::now)
+}
+
+/// Glint: a frame begun at `started` took `draw` to build and `present` to show, and the first input it answers came at
+/// `input`: for the frame log, and for who asked with `on_frame_timed`.
+fn frame_timed(
+    started: std::time::Instant,
+    input: Option<std::time::Instant>,
+    draw: Duration,
+    present: Duration,
+) {
+    if frame_log_enabled() {
+        frame_log_line(started, draw, present);
+    }
+    if let Some(told) = FRAME_TIMED.get() {
+        let ms = |took: Duration| took.as_secs_f32() * 1000.;
+        let [layout, prepaint, paint, a11y] = FRAME_LOG_PHASES.with(Cell::get);
+        told(FrameCost {
+            draw: ms(draw),
+            layout,
+            prepaint,
+            paint,
+            a11y,
+            present: ms(present),
+            input: input.map(|came| ms(came.elapsed())),
+        });
+    }
 }
 
 fn minimum_frame_interval(
@@ -2089,13 +2149,14 @@ impl Window {
                                     // atlas tile references after a GPU device recovery.
                                     window.refresh();
                                 }
-                                // Glint: the frame log (off unless GLINT_FRAME_LOG is set).
-                                let log_start = frame_log_enabled().then(std::time::Instant::now);
+                                // Glint: the frame's cost (None unless frames are timed).
+                                let log_start = frame_clock();
+                                let input = window.unanswered_input.take();
                                 let arena_clear_needed = window.draw(cx);
                                 let drawn = log_start.map(|start| start.elapsed());
                                 window.present();
                                 if let (Some(start), Some(drawn)) = (log_start, drawn) {
-                                    frame_log_line(start, drawn, start.elapsed().saturating_sub(drawn));
+                                    frame_timed(start, input, drawn, start.elapsed().saturating_sub(drawn));
                                 }
                                 arena_clear_needed.clear(cx);
                             })
@@ -2469,6 +2530,7 @@ impl Window {
             hovered,
             needs_present,
             input_rate_tracker,
+            unanswered_input: None,
             #[cfg(feature = "profiler")]
             window_profiler: profiler::WindowProfiler::new(handle.window_id())?,
             last_input_modality: InputModality::Mouse,
@@ -4006,8 +4068,8 @@ impl Window {
         let scale_factor = self.scale_factor();
         #[cfg(feature = "profiler")]
         let request_layout_start = Instant::now();
-        // Glint: the frame log's phase marks (None unless GLINT_FRAME_LOG is set).
-        let log_layout_start = frame_log_enabled().then(std::time::Instant::now);
+        // Glint: the frame's phase marks (None unless frames are timed).
+        let log_layout_start = frame_clock();
         let mut root_element = self.root.as_ref().unwrap().clone().into_any_element();
         let root_layout_id = root_element.request_layout(self, cx);
         #[cfg(feature = "profiler")]
@@ -4138,7 +4200,7 @@ impl Window {
             self.a11y_flush_task = None;
         }
 
-        // Glint: the frame log's phases, read by `frame_log_line` once the frame is presented.
+        // Glint: the frame's phases, read by `frame_timed` once the frame is presented.
         if let (Some(layout), Some(prepaint), Some(paint), Some(end)) =
             (log_layout_start, log_prepaint_start, log_paint_start, log_paint_end)
         {
@@ -6095,6 +6157,8 @@ impl Window {
         #[cfg(feature = "profiler")]
         self.window_profiler.begin_input(event.kind_name());
         let update_count_before = self.invalidator.update_count();
+        // Glint: for `FrameCost::input`.
+        let input = self.input_comes();
         // Track input modality for focus-visible styling and hover suppression.
         // Hover is suppressed during keyboard modality so that keyboard navigation
         // doesn't show hover highlights on the item under the mouse cursor.
@@ -6263,6 +6327,7 @@ impl Window {
         if caused_invalidation {
             self.input_rate_tracker.borrow_mut().record_input();
         }
+        self.input_handled(input, cx);
         #[cfg(feature = "profiler")]
         self.window_profiler.end_input(caused_invalidation);
 
@@ -6270,6 +6335,29 @@ impl Window {
             propagate: cx.propagate_event,
             default_prevented: self.default_prevented,
         }
+    }
+
+    /// Glint: an input is about to be handled: when, and how often the window had changed by then, for `input_handled`.
+    /// None unless frames are timed.
+    pub(crate) fn input_comes(&self) -> Option<(std::time::Instant, usize)> {
+        frame_clock().map(|came| (came, self.invalidator.update_count()))
+    }
+
+    /// Glint: an input has been handled. The next frame answers it ([`FrameCost::input`]) if the window has changed by
+    /// the time those who follow what the input changed have heard of it. One that still waits for its frame came first,
+    /// and stays the one that counts.
+    pub(crate) fn input_handled(&self, input: Option<(std::time::Instant, usize)>, cx: &mut App) {
+        let Some((came, changes)) = input else { return };
+        let window = self.handle;
+        cx.defer(move |cx| {
+            window
+                .update(cx, |_, window, _| {
+                    if window.invalidator.update_count() > changes {
+                        window.unanswered_input.get_or_insert(came);
+                    }
+                })
+                .ok();
+        });
     }
 
     fn promote_external_drag_to_platform(&mut self, event: &PlatformInput, cx: &mut App) {

@@ -7,7 +7,10 @@
 //! the folder for the copies, writes what it saw to `<folder>\selftest.log` and quits.
 //!
 //! `GLINT_SELFTEST=show:<file>` opens the file's folder with it selected and the preview pane on, and stays
-//! open for a look (a capture). Release builds ignore the variable.
+//! open for a look (a capture). `GLINT_SELFTEST=bench:<folder>` measures the window ([`mod@bench`]). Release builds ignore
+//! the variable.
+
+mod bench;
 
 use crate::explorer::{self, NavOptions, UndoWhat, Wider};
 use crate::kit::prelude::*;
@@ -35,6 +38,8 @@ pub(crate) fn start(cx: &mut App) {
         search_text(rest, cx);
     } else if let Some(rest) = script.strip_prefix("fly:") {
         fly(rest, cx);
+    } else if let Some(folder) = script.strip_prefix("bench:") {
+        bench::start(folder, cx);
     } else {
         run_ops_script(&script, cx);
     }

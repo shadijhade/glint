@@ -2109,8 +2109,11 @@ impl PlatformInputHandler {
     pub fn replace_text_in_range(&mut self, replacement_range: Option<Range<usize>>, text: &str) {
         self.cx
             .update(|window, cx| {
+                // Glint: typed text is an input of its own, after its key's (`FrameCost::input`).
+                let input = window.input_comes();
                 self.handler
                     .replace_text_in_range(replacement_range, text, window, cx);
+                window.input_handled(input, cx);
             })
             .ok();
     }
@@ -2169,7 +2172,10 @@ impl PlatformInputHandler {
     }
 
     pub fn dispatch_input(&mut self, input: &str, window: &mut Window, cx: &mut App) {
+        // Glint: as in `replace_text_in_range`.
+        let typed = window.input_comes();
         self.handler.replace_text_in_range(None, input, window, cx);
+        window.input_handled(typed, cx);
     }
 
     pub fn compute_ime_candidate_bounds(

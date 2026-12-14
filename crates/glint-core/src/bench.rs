@@ -6,7 +6,8 @@
 //! small files one at a time (the copy queue's way) against several at once.
 //!
 //! `npm run bench` (scripts/bench.mjs) runs it and compares the run with the one before. Each measure
-//! is run `--runs` times (after one warm-up run), and its median and best are reported, in ms.
+//! is run `--runs` times (after one warm-up run), and its median, its 95th percentile and its best are reported, in ms.
+//! What the window keeps of a measured run (`GLINT_FRAME_STATS`, glint-kit's perf.rs) is written as the same [`Report`].
 
 use crate::fsx::{Unreported, unreported};
 use glint_model::paths::into_text;
@@ -16,19 +17,75 @@ use std::num::NonZero;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-#[derive(Serialize)]
+/// One thing that was timed, and what its times come to, in ms.
+#[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Measure {
+pub struct Measure {
     name: String,
     median_ms: f64,
+    p95_ms: f64,
+    p99_ms: f64,
+    max_ms: f64,
     best_ms: f64,
-    /// What it worked on: a folder's items, a search's results, files copied.
+    /// What it worked on: a folder's items, a search's results, files copied. Of the window's numbers, how many there
+    /// were.
     items: u64,
 }
 
-#[derive(Serialize)]
+impl Measure {
+    /// What `times`, in ms, come to. `None` without any.
+    #[must_use]
+    pub fn of(name: String, mut times: Vec<f64>, items: u64) -> Option<Self> {
+        times.sort_by(f64::total_cmp);
+        let (best_ms, max_ms) = (*times.first()?, *times.last()?);
+        // The least of them that at least `percent` in a hundred are no longer than.
+        let within = |percent: usize| times[(times.len() * percent).div_ceil(100) - 1];
+        Some(Self {
+            name,
+            median_ms: times[times.len() / 2],
+            p95_ms: within(95),
+            p99_ms: within(99),
+            max_ms,
+            best_ms,
+            items,
+        })
+    }
+}
+
+/// The memory this process used at a step of a measured run, in MB.
+#[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Report {
+pub struct MemoryUse {
+    after: String,
+    working_set_mb: f64,
+    private_mb: f64,
+    peak_working_set_mb: f64,
+}
+
+impl MemoryUse {
+    /// What it uses now, after the step `after`. `None` when Windows won't say.
+    #[must_use]
+    pub fn now(after: &str) -> Option<Self> {
+        let used = glint_win::process::memory()?;
+        // A process of 2^53 bytes, where an f64 starts to round, is far off.
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a process's bytes are counted exactly in an f64"
+        )]
+        let mb = |bytes: usize| bytes as f64 / f64::from(1 << 20);
+        Some(Self {
+            after: after.to_string(),
+            working_set_mb: mb(used.working_set),
+            private_mb: mb(used.private),
+            peak_working_set_mb: mb(used.peak_working_set),
+        })
+    }
+}
+
+/// A run's numbers, as scripts/bench.mjs reads them.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Report {
     version: &'static str,
     /// Unix ms.
     when: i64,
@@ -36,6 +93,39 @@ struct Report {
     threads: usize,
     runs: usize,
     measures: Vec<Measure>,
+    /// The window's, step by step: `Glint.exe bench` has none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    memory: Vec<MemoryUse>,
+}
+
+impl Report {
+    /// `measures` and `memory` as this version's numbers on this PC now, each measure timed `runs` times.
+    #[must_use]
+    pub fn new(runs: usize, measures: Vec<Measure>, memory: Vec<MemoryUse>) -> Self {
+        Self {
+            version: env!("CARGO_PKG_VERSION"),
+            when: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX)),
+            cpu: std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_default(),
+            threads: std::thread::available_parallelism().map_or(1, NonZero::get),
+            runs,
+            measures,
+            memory,
+        }
+    }
+
+    /// Writes it to `out` as JSON, in a folder made for it when there is none.
+    ///
+    /// # Errors
+    ///
+    /// When the file can't be written.
+    pub fn write(&self, out: &Path) -> std::io::Result<()> {
+        if let Some(dir) = out.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::write(out, serde_json::to_string_pretty(self)?)
+    }
 }
 
 struct Options {
@@ -43,11 +133,12 @@ struct Options {
     runs: usize,
     copy: usize,
     make: usize,
+    fill: Option<PathBuf>,
     folders: Vec<String>,
 }
 
-/// `Glint.exe bench [--runs N] [--out file.json] [--copy N] [--make N] [folder…]`: None when that isn't what was
-/// asked.
+/// `Glint.exe bench [--runs N] [--out file.json] [--copy N] [--make N] [folder…]`, or `Glint.exe bench --fill <folder>
+/// [--make N]`, which only makes the generated files there, for a window to open: None when that isn't what was asked.
 pub fn cli() -> Option<i32> {
     let mut args = crate::proc::args();
     if args.next().as_deref() != Some("bench") {
@@ -58,6 +149,7 @@ pub fn cli() -> Option<i32> {
         runs: 7,
         copy: 0,
         make: 0,
+        fill: None,
         folders: Vec::new(),
     };
     while let Some(arg) = args.next() {
@@ -66,8 +158,12 @@ pub fn cli() -> Option<i32> {
             "--runs" => options.runs = args.next().and_then(|n| n.parse().ok()).unwrap_or(7).clamp(1, 1000),
             "--copy" => options.copy = args.next().and_then(|n| n.parse().ok()).unwrap_or(5000).min(1_000_000),
             "--make" => options.make = args.next().and_then(|n| n.parse().ok()).unwrap_or(10_000).min(1 << 20),
+            "--fill" => options.fill = args.next().map(PathBuf::from),
             _ => options.folders.push(arg),
         }
+    }
+    if let Some(folder) = &options.fill {
+        return Some(fill(folder, options.make));
     }
     if options.folders.is_empty() {
         options.folders.push(
@@ -77,24 +173,32 @@ pub fn cli() -> Option<i32> {
     let report = run(&options);
     for m in &report.measures {
         say(&format!(
-            "{:<44} {:>10.2} ms  (best {:>9.2})  {:>9} items",
-            m.name, m.median_ms, m.best_ms, m.items
+            "{:<44} {:>10.2} ms  (p95 {:>9.2}, best {:>9.2})  {:>9} items",
+            m.name, m.median_ms, m.p95_ms, m.best_ms, m.items
         ));
     }
-    let json = serde_json::to_string_pretty(&report).unwrap_or_default();
     match &options.out {
         Some(out) => {
-            if let Some(dir) = out.parent() {
-                unreported(std::fs::create_dir_all(dir), Unreported::NextStepReports);
-            }
-            if let Err(e) = std::fs::write(out, json) {
+            if let Err(e) = report.write(out) {
                 say(&format!("Couldn't write {}: {e}", out.display()));
                 return Some(1);
             }
         }
-        None => say(&json),
+        None => say(&serde_json::to_string_pretty(&report).unwrap_or_default()),
     }
     Some(0)
+}
+
+/// Makes `count` generated files in `folder` (10,000 when no number was given): the exit code.
+fn fill(folder: &Path, count: usize) -> i32 {
+    let count = if count == 0 { 10_000 } else { count };
+    match make_files(folder, count) {
+        Ok(()) => 0,
+        Err(e) => {
+            say(&format!("Couldn't make the files in {}: {e}", folder.display()));
+            1
+        }
+    }
 }
 
 fn say(line: &str) {
@@ -105,30 +209,25 @@ fn say(line: &str) {
     );
 }
 
-/// Runs `work` once to warm up, then `runs` times: its median and best, and what the last run counted.
-fn time(runs: usize, mut work: impl FnMut() -> u64) -> (f64, f64, u64) {
+/// How long each run of a measure took, in ms, and what the last one counted.
+type Timed = (Vec<f64>, u64);
+
+/// Runs `work` once to warm up, then `runs` times.
+fn time(runs: usize, mut work: impl FnMut() -> u64) -> Timed {
     let mut items = work();
-    let mut times: Vec<f64> = (0..runs)
+    let times = (0..runs)
         .map(|_| {
             let started = Instant::now();
             items = work();
             started.elapsed().as_secs_f64() * 1000.0
         })
         .collect();
-    times.sort_by(f64::total_cmp);
-    (times[times.len() / 2], times[0], items)
+    (times, items)
 }
 
 fn run(options: &Options) -> Report {
     let mut measures = Vec::new();
-    let mut add = |name: String, (median_ms, best_ms, items): (f64, f64, u64)| {
-        measures.push(Measure {
-            name,
-            median_ms,
-            best_ms,
-            items,
-        });
-    };
+    let mut add = |name: String, (times, items): Timed| measures.extend(Measure::of(name, times, items));
     for folder in &options.folders {
         listing(options.runs, Path::new(folder), &short(folder), &mut add);
     }
@@ -141,20 +240,11 @@ fn run(options: &Options) -> Report {
     if options.copy > 0 {
         copies(options.copy, &mut add);
     }
-    Report {
-        version: env!("CARGO_PKG_VERSION"),
-        when: std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX)),
-        cpu: std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_default(),
-        threads: std::thread::available_parallelism().map_or(1, NonZero::get),
-        runs: options.runs,
-        measures,
-    }
+    Report::new(options.runs, measures, Vec::new())
 }
 
 /// Lists, sorts, and lists and sorts `path`, as the app opens a folder: false when it can't be listed.
-fn listing(runs: usize, path: &Path, label: &str, add: &mut impl FnMut(String, (f64, f64, u64))) -> bool {
+fn listing(runs: usize, path: &Path, label: &str, add: &mut impl FnMut(String, Timed)) -> bool {
     let Ok(entries) = crate::fsx::read_dir(path) else {
         say(&format!("Couldn't list {}", path.display()));
         return false;
@@ -192,7 +282,7 @@ fn short(folder: &str) -> String {
 
 /// Name search (as typed and with a typo) over every fixed drive, and a folder's size, through the
 /// instant search service, end to end as the app asks (the pipe included). Skipped when it isn't running.
-fn index(runs: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
+fn index(runs: usize, add: &mut impl FnMut(String, Timed)) {
     use glint_index::client::{self, PathEvent};
     if client::status().is_err() {
         say("The instant search service isn't running: its measures are skipped.");
@@ -250,7 +340,7 @@ const FILTERS: [&str; 4] = ["img", "ext:pdf", "size:>1kb", "ext:txt size:>100"];
 
 /// Lists the generated folder as the named ones are, then times the window's own filter (`matcher`, as the rows
 /// are built with it) over its entries.
-fn generated(runs: usize, count: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
+fn generated(runs: usize, count: usize, add: &mut impl FnMut(String, Timed)) {
     use glint_model::entries::matcher;
     let scratch = Scratch(std::env::temp_dir().join(format!("glint-bench-make-{}", std::process::id())));
     let folder = scratch.0.join("flat");
@@ -329,7 +419,15 @@ fn generated_size(i: usize) -> usize {
     }
 }
 
-/// Makes `count` entries in `folder`: files by `generated_name` and `generated_size`, every 25th a folder, and every
+/// What file `i` of a generated set holds: a line for a search inside files to find (`needle`), then filler, cut where
+/// the file ends.
+fn generated_text(i: usize) -> Vec<u8> {
+    let mut text = b"needle\n".to_vec();
+    text.resize(generated_size(i), b'x');
+    text
+}
+
+/// Makes `count` entries in `folder`: files by `generated_name` and `generated_text`, every 25th a folder, and every
 /// 50th file hidden.
 ///
 /// # Errors
@@ -343,7 +441,7 @@ fn make_files(folder: &Path, count: usize) -> std::io::Result<()> {
             continue;
         }
         let path = folder.join(generated_name(i));
-        std::fs::write(&path, vec![b'x'; generated_size(i)])?;
+        std::fs::write(&path, generated_text(i))?;
         if i % 50 == 7 {
             crate::actions::hide(&path);
         }
@@ -362,7 +460,7 @@ fn fixed_drives() -> Vec<String> {
 
 /// `count` files of 4 KB, made in the temp folder, copied one at a time with `CopyFileEx` (as the copy
 /// queue does) and then by a pool of threads, each into a fresh folder; everything made is removed after.
-fn copies(count: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
+fn copies(count: usize, add: &mut impl FnMut(String, Timed)) {
     let root = std::env::temp_dir().join(format!("glint-bench-{}", std::process::id()));
     let source = root.join("from");
     if std::fs::create_dir_all(&source).is_err() {
@@ -384,7 +482,7 @@ fn copies(count: usize, add: &mut impl FnMut(String, (f64, f64, u64))) {
         let copied = copy_all(&files, &to, threads);
         let ms = started.elapsed().as_secs_f64() * 1000.0;
         unreported(std::fs::remove_dir_all(&to), Unreported::Scratch);
-        (ms, ms, copied)
+        (vec![ms], copied)
     };
     add(format!("copy {count} small files, one at a time"), once(1));
     let threads = std::thread::available_parallelism()
@@ -429,6 +527,42 @@ mod tests {
         assert_eq!(short(r"C:\Windows\System32"), r"Windows\System32");
         assert_eq!(short(r"D:\test\100k\"), r"test\100k");
         assert_eq!(short(r"C:\"), "C:");
+    }
+
+    #[test]
+    fn times_come_to_their_percentiles() {
+        let hundred = (1..=100).rev().map(f64::from).collect();
+        assert_eq!(
+            Measure::of("draw".into(), hundred, 100),
+            Some(Measure {
+                name: "draw".into(),
+                median_ms: 51.0,
+                p95_ms: 95.0,
+                p99_ms: 99.0,
+                max_ms: 100.0,
+                best_ms: 1.0,
+                items: 100,
+            })
+        );
+        // Of a few, the slowest is the 95th percentile and the 99th.
+        let few = Measure::of("list".into(), vec![3.0, 1.0, 2.0], 9).unwrap();
+        assert_eq!((few.median_ms, few.p95_ms, few.p99_ms), (2.0, 3.0, 3.0));
+        let one = Measure::of("copy".into(), vec![4.0], 1).unwrap();
+        assert_eq!((one.best_ms, one.median_ms, one.max_ms), (4.0, 4.0, 4.0));
+        assert_eq!(Measure::of("none".into(), Vec::new(), 0), None);
+    }
+
+    #[test]
+    fn a_report_reads_as_the_bench_script_expects() {
+        let measures = Measure::of("draw".into(), vec![1.5], 1).into_iter().collect();
+        let memory = MemoryUse::now("start").into_iter().collect();
+        let json = serde_json::to_value(Report::new(1, measures, memory)).unwrap();
+        assert_eq!(json["measures"][0]["medianMs"], 1.5);
+        assert_eq!(json["measures"][0]["p95Ms"], 1.5);
+        assert_eq!(json["memory"][0]["after"], "start");
+        assert!(json["memory"][0]["privateMb"].as_f64().unwrap() > 1.0);
+        let engine = serde_json::to_value(Report::new(1, Vec::new(), Vec::new())).unwrap();
+        assert_eq!(engine.get("memory"), None);
     }
 
     #[test]

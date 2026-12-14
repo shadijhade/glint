@@ -59,6 +59,7 @@ pub fn run() -> i32 {
     glint_core::startup::mark("single instance");
     let app = gpui_kit::application().with_assets(gpui_kit::assets::AllAssets);
     glint_core::startup::mark("gpui application");
+    perf::keep_frames();
     app.run(move |cx| {
         glint_core::startup::mark("gpui running");
         gpui_kit::init(cx);
@@ -102,5 +103,6 @@ pub fn run() -> i32 {
     // The tray icon and the shortcut go with the app, and Windows' previewer lets go of its file.
     platform::tray::shutdown();
     platform::preview_host::shutdown();
+    perf::write_kept();
     core_bridge::exit_code()
 }

@@ -1,5 +1,6 @@
-//! Processes: whether this one runs as administrator, the package it runs from and how long ago Windows made it, the
-//! processes running and the program another runs, starting one in a folder, and waiting for one to end.
+//! Processes: whether this one runs as administrator, the package it runs from, how long ago Windows made it and the
+//! memory it uses, the processes running and the program another runs, starting one in a folder, and waiting for one to
+//! end.
 
 use crate::error::{CallError, Named};
 use crate::sync::wait;
@@ -17,6 +18,7 @@ use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFamilyName;
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
+use windows::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX};
 use windows::Win32::System::SystemInformation::GetSystemTimePreciseAsFileTime;
 use windows::Win32::System::Threading::{
     CREATE_UNICODE_ENVIRONMENT, CreateProcessW, GetCurrentProcess, GetProcessTimes, OpenProcess, PROCESS_INFORMATION,
@@ -189,6 +191,34 @@ pub fn age() -> Option<Duration> {
     ))
 }
 
+/// The memory a process uses, in bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Memory {
+    /// What of it is in RAM now, with the pages it shares with other processes.
+    pub working_set: usize,
+    /// The most `working_set` has been.
+    pub peak_working_set: usize,
+    /// What it has for itself alone, in RAM or not.
+    pub private: usize,
+}
+
+/// The memory this process uses. `None` when Windows won't say.
+#[must_use]
+pub fn memory() -> Option<Memory> {
+    let mut counters = PROCESS_MEMORY_COUNTERS_EX {
+        cb: size_u32::<PROCESS_MEMORY_COUNTERS_EX>(),
+        ..Default::default()
+    };
+    // SAFETY: the call takes either of the two structures and writes as much as `cb` says, which is the size of this
+    // one, a local that outlives the call. The pseudo-handle needs no closing.
+    let read = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), (&raw mut counters).cast(), counters.cb) };
+    read.as_bool().then_some(Memory {
+        working_set: counters.WorkingSetSize,
+        peak_working_set: counters.PeakWorkingSetSize,
+        private: counters.PrivateUsage,
+    })
+}
+
 /// Starts the command line `command` in the folder `folder`, as File Explorer starts an app's command, and returns
 /// without waiting for it.
 ///
@@ -287,6 +317,18 @@ mod tests {
         let own = image_path_from(std::process::id(), 4).expect("this process's program");
         assert!(own.as_os_str().len() > 4);
         assert_eq!(Some(own), image_path(std::process::id()));
+    }
+
+    #[test]
+    fn memory_in_use_is_counted() {
+        const BLOCK: usize = 64 << 20;
+        let before = memory().expect("Windows says");
+        let block = std::hint::black_box(vec![1u8; BLOCK]);
+        let with = memory().expect("Windows says");
+        // Half of it: the other tests run in this process too, and may let go of some meanwhile.
+        assert!(with.private > before.private + BLOCK / 2, "{before:?} {with:?}");
+        assert!(with.peak_working_set >= with.working_set, "{with:?}");
+        drop(block);
     }
 
     #[test]

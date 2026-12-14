@@ -133,7 +133,11 @@ fn start_shared_services(cx: &mut App, main: bool, started_in_tray: bool) {
     // instant search lists with one. A secondary window leaves both to the main one.
     if main {
         hand_labels_to_core(cx);
-        glint_core::marks::settle::start();
+        // Not in the build Glint is measured with (Cargo.toml's `profiling`) either: core, which starts it in a release
+        // build alone, is built as for a release there.
+        if !cfg!(debug_assertions) {
+            glint_core::marks::settle::start();
+        }
         cx.on_app_quit(|_| async { glint_core::marks::settle::stop() }).detach();
     }
     // The saved remote connections, handed to core so their folders open.

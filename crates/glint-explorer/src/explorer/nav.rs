@@ -296,6 +296,7 @@ impl Explorer {
             if let Some(watch) = watch {
                 watch.finish(cx);
             }
+            crate::perf::note("nav read", crate::perf::ms(started));
             crate::perf::say(|| {
                 let (items, core) = match &outcome {
                     Some(Ok(listing)) => (listing.entries.len(), listing.elapsed),
@@ -318,6 +319,7 @@ impl Explorer {
                         options: &options,
                     };
                     let landed = this.finish_navigation(&nav, outcome, cx);
+                    crate::perf::note("nav applied", crate::perf::ms(started));
                     crate::perf::say(|| {
                         format!(
                             "nav applied at={:.2} took={:.2}",
@@ -329,6 +331,7 @@ impl Explorer {
                 })
                 .unwrap_or(Landed::Superseded);
             // Everyone who follows the explorer has heard by now.
+            crate::perf::note("nav told", crate::perf::ms(started));
             crate::perf::say(|| format!("nav told at={:.2}", crate::perf::ms(started)));
             landed
         })
