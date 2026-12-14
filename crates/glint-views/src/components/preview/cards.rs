@@ -358,7 +358,7 @@ impl LockedCard {
     pub fn new(entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let encrypted = entry.attrs & attr::ENCRYPTED != 0;
         let sources = sources(cx);
-        let waiting = cx.new(|cx| Waiting::new(None, cx));
+        let waiting = cx.new(|cx| Waiting::new(entry, None, cx));
         let form = encrypted.then(|| cx.new(|cx| PasswordForm::new(entry.path.clone(), window, cx)));
         let task = (!encrypted).then(|| {
             let running = (sources.why_locked)(&entry.path);

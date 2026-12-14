@@ -486,7 +486,7 @@ impl Workspace {
             }
             self.shown[pane] = now;
         }
-        self.sync_readmes(window, cx);
+        self.sync_readmes(cx);
         // The command bar's Folder sizes says Stop while they are measured.
         let sizing = explorer::explorer(cx).read(cx).is_sizing();
         if sizing != self.sizing {
@@ -500,7 +500,7 @@ impl Workspace {
 
     /// Each pane's README card, above the files: the setting on, a folder on a drive read from disk (not from the
     /// index), no search, no map, and a README in it.
-    fn sync_readmes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn sync_readmes(&mut self, cx: &mut Context<Self>) {
         let show = state::settings(cx).folder.show_readme;
         for pane in 0..2 {
             let listing = {
@@ -536,9 +536,9 @@ impl Workspace {
                     let path = entry.path.clone();
                     match &self.readmes[pane] {
                         // The card re-reads only what changed: the path, or the file's date.
-                        Some((_, card)) => card.update(cx, |card, cx| card.set_entry(entry, window, cx)),
+                        Some((_, card)) => card.update(cx, |card, cx| card.set_entry(entry, cx)),
                         None => {
-                            self.readmes[pane] = Some((path.clone(), cx.new(|cx| ReadmeCard::new(entry, window, cx))));
+                            self.readmes[pane] = Some((path.clone(), cx.new(|cx| ReadmeCard::new(entry, cx))));
                         }
                     }
                     // Kept in step with what the card shows, so the next look compares the same file.

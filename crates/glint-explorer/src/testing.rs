@@ -8,8 +8,9 @@ use crate::platform::dragdrop::{Answer as DropAnswer, Under};
 use crate::{core_bridge, state};
 use glint_core::aware::Answer;
 use glint_model::aware::Part;
+use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::marks::Marks;
-use glint_model::paths::into_text;
+use glint_model::paths::{base_name, into_text};
 use glint_model::store::{Backdrop, RemoteConnection};
 use gpui_kit::App;
 use std::cell::RefCell;
@@ -35,6 +36,17 @@ pub fn read_of(text: &str) -> glint_core::fsx::TextPreview {
         encoding: None,
         guessed: false,
     }
+}
+
+/// The listing's entry for the file at `path`, of which nothing more is known.
+#[must_use]
+pub fn entry_of(path: &str) -> FileEntry {
+    let raw = RawEntry {
+        name: base_name(path).into(),
+        path: Some(path.into()),
+        ..Default::default()
+    };
+    with_details(raw, "")
 }
 
 /// Answers the `call`th probe a fake aware source was asked, as its worker would.

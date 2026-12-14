@@ -186,7 +186,8 @@ impl PlayerView {
         let sources = player_sources(cx);
         let archived = is_archived(&entry);
         let local = !archived;
-        let waiting_card = cx.new(|cx| Waiting::new(archived.then(|| t!("Extracting from the archive…")), cx));
+        let extracting = archived.then(|| t!("Extracting from the archive…"));
+        let waiting_card = cx.new(|cx| Waiting::new(&entry, extracting, cx));
         let subscriptions = Vec::new();
         let mut view = PlayerView {
             kind,

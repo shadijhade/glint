@@ -27,7 +27,7 @@ fn one_file_is_shown_once_the_selection_has_rested(cx: &mut TestAppContext) {
     env.settle();
     assert!(matches!(env.shown(), Shown::One(ref entry) if entry.name == "notes.txt"));
     assert_eq!(env.body(), Some(Body::Text));
-    assert!(env.has("notes.txt"), "the header names the file");
+    assert_eq!(env.header().as_deref(), Some("notes.txt"));
     // The details under it: type, size, date, place.
     assert!(env.has(&format!("Location: {}", env.folder)));
     assert!(env.has("Size: 200 B (200 bytes)"));

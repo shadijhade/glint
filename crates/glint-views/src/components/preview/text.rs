@@ -1,12 +1,13 @@
 //! Text and code, highlighted with the kit's Editor (read-only).
 //!
-//! The file is read in the background (the first 256 KB, in its own encoding or the one chosen), and only
-//! the first 2,000 lines are shown, with the note that says so.
+//! The view is given the start of the file, read already ([`Start`]), and shows the first 2,000 lines of it, with a note
+//! that says so. It reads the file again itself only to show it in another encoding.
 
-use super::hex::HexPreview;
 use super::more::{self, OpenMore};
 use super::on_core::{self, TaskError};
 use super::previewer::Previewer;
+use super::sources::read_text;
+use super::states::only_the_start;
 use crate::components::menus::kinds::on_disk;
 use crate::components::menus::{Entry, Node};
 use crate::dialogs::action_run::{self, CoreError, Fut};
@@ -18,27 +19,19 @@ use crate::theme::Tailwind;
 use crate::{actions, clipboard, core_bridge, i18n, state, t, theme};
 use glint_core::actions::{Output, Report};
 use glint_core::fsx::TextPreview as TextRead;
+use glint_model::cut::Cut;
 use glint_model::entries::FileEntry;
 use glint_model::format::plural;
 use glint_model::paths::into_text;
 use gpui_kit::Task;
-use std::future::Future;
 use std::path::PathBuf;
-use std::pin::Pin;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-/// How much of a file is read for its text preview (`TEXT_BYTES`).
-pub const TEXT_BYTES: usize = 256 * 1024;
-/// How many lines of it are shown (`TEXT_LINES`).
+/// How many lines of a file are shown.
 pub const TEXT_LINES: usize = 2000;
-
-/// How long a read may take before the spinner shows: a spinner is only for what takes a moment (`Waiting`).
-#[cfg(not(any(test, feature = "test-support")))]
-pub(super) const SPINNER_DELAY: Duration = Duration::from_millis(300);
-/// Tests show the spinner at once.
-#[cfg(any(test, feature = "test-support"))]
-pub(super) const SPINNER_DELAY: Duration = Duration::ZERO;
+/// How long the check mark of a copy stays.
+const COPIED_FOR: Duration = Duration::from_millis(1400);
 
 /// The languages Glint highlights, by Prism's names: anything else previews as plain text.
 #[cfg(test)]
@@ -166,146 +159,6 @@ pub fn encoding_name(label: &str) -> String {
         .map_or_else(|| label.to_string(), |(_, name)| (*name).to_string())
 }
 
-/// A file's extension as the listing keeps it: lowercase, without the dot, empty for a name that starts with
-/// its only dot (`.gitignore`) or has none.
-pub(super) fn ext_of(path: &str) -> String {
-    let name = glint_model::paths::base_name(path);
-    match name.rfind('.') {
-        Some(dot) if dot > 0 => name.get(dot + 1..).unwrap_or("").to_lowercase(),
-        _ => String::new(),
-    }
-}
-
-/// A file's name as the accessibility tree reads it.
-pub(super) fn name_of(path: &str) -> SharedString {
-    SharedString::from(glint_model::paths::base_name(path).to_string())
-}
-
-/// The listing's entry for a path we only know the name of, for the kind of file it is.
-pub(super) fn entry_of(path: &str) -> FileEntry {
-    glint_model::entries::with_details(
-        glint_model::entries::RawEntry {
-            name: glint_model::paths::base_name(path).into(),
-            path: Some(path.into()),
-            ..Default::default()
-        },
-        "",
-    )
-}
-
-/// Whether the file is read out of an archive: its parent is in one. A zip file itself is a file like any other.
-pub(super) fn is_archived_path(path: &str) -> bool {
-    use glint_model::paths::{in_archive_path, parent_path};
-    in_archive_path(&parent_path(path))
-}
-
-/// What is still being read (`Waiting`): nothing at first, a spinner once it has taken a moment.
-pub(super) fn waiting(started: Instant, what: Option<SharedString>, cx: &App) -> AnyElement {
-    if started.elapsed() < SPINNER_DELAY {
-        return div().size_full().into_any_element();
-    }
-    let t = theme::tokens(cx);
-    let label = what.clone().unwrap_or_else(|| t!("Loading…"));
-    col()
-        .id("preview-waiting")
-        .role(Role::Status)
-        .aria_label(label)
-        .test_support()
-        .size_full()
-        .items_center()
-        .justify_center()
-        .gap(space(3.))
-        .p(space(6.))
-        .text_size(theme::size::SM)
-        .text_color(t.muted_foreground)
-        .child(Spinner::new().color(t.primary))
-        .children(what.map(|what| div().text_center().child(what)))
-        .into_any_element()
-}
-
-/// Redraws `view` once the spinner's delay has passed. Nothing in tests, where the spinner shows at once.
-pub(super) fn redraw_after_delay<V: 'static>(cx: &mut Context<V>) {
-    if SPINNER_DELAY.is_zero() {
-        return;
-    }
-    cx.spawn(async move |this, cx| {
-        cx.background_executor().timer(SPINNER_DELAY).await;
-        this.update(cx, |_, cx| cx.notify()).ok();
-    })
-    .detach();
-}
-
-/// A message in the middle of the pane (`Centered`), named for screen readers by the message itself.
-pub(super) fn note_centered(id: &'static str, text: SharedString, cx: &App) -> AnyElement {
-    let t = theme::tokens(cx);
-    col()
-        .id(id)
-        .role(Role::Status)
-        .aria_label(text.clone())
-        .test_support()
-        .size_full()
-        .items_center()
-        .justify_center()
-        .gap(space(3.))
-        .p(space(6.))
-        .text_center()
-        .text_size(theme::size::SM)
-        .text_color(t.muted_foreground)
-        .child(text)
-        .into_any_element()
-}
-
-/// The file's kind, large, with why it isn't shown. (The archive password form under a note asking for one is
-/// `probe.rs`'s `Failed` body.)
-pub(super) fn big_icon(path: &str, note: Option<SharedString>, cx: &App) -> AnyElement {
-    let kind = glint_model::file_types::kind_of(&entry_of(path));
-    let t = theme::tokens(cx);
-    col()
-        .id("preview-big-icon")
-        .role(Role::Group)
-        .aria_label(note.clone().unwrap_or_else(|| name_of(path)))
-        .test_support()
-        .size_full()
-        .items_center()
-        .justify_center()
-        .gap(space(3.))
-        .p(space(6.))
-        .text_center()
-        .text_size(theme::size::SM)
-        .text_color(t.muted_foreground)
-        .child(crate::art::kind(kind, px(88.), cx))
-        .children(note.map(|note| div().max_w(space(96.)).child(note)))
-        .into_any_element()
-}
-
-/// A read of a file's start as text: the path and the encoding to read it as (None: as detected). `E` is why a read
-/// failed.
-pub type TextSource<E> =
-    Arc<dyn Fn(String, Option<String>) -> Pin<Box<dyn Future<Output = Result<TextRead, E>> + Send>> + Send + Sync>;
-
-/// Why a file's text couldn't be read.
-#[derive(Debug, thiserror::Error)]
-pub enum TextError {
-    #[error(transparent)]
-    Task(#[from] TaskError),
-    #[error(transparent)]
-    Read(#[from] glint_core::fsx::Error),
-}
-
-/// `source` with its failures as [`TextError`]s.
-pub(super) fn typed_source<E: Into<TextError> + Send + 'static>(source: TextSource<E>) -> TextSource<TextError> {
-    Arc::new(move |path, encoding| {
-        let read = source(path, encoding);
-        Box::pin(async move { read.await.map_err(Into::into) })
-    })
-}
-
-/// glint-core's `read_text_preview`, as a [`TextSource`] (the first [`TEXT_BYTES`] of the file).
-#[must_use]
-pub fn core_text_source() -> TextSource<glint_core::fsx::Error> {
-    Arc::new(|path, encoding| Box::pin(glint_core::fsx::read_text_preview(path, TEXT_BYTES, encoding)))
-}
-
 /// A conversion to UTF-8: the files and the encoding to read them as (None: as detected). The app uses core's;
 /// tests pass fakes through `init_convert_with`.
 pub type Convert = Arc<dyn Fn(Vec<String>, Option<String>) -> Fut<Report, ConvertError> + Send + Sync>;
@@ -427,51 +280,62 @@ pub(super) fn at_end(element: Div, offset: Rems) -> Div {
     }
 }
 
-/// What the previewer is showing.
-enum Load {
-    /// Still reading.
-    Waiting,
-    /// The read failed, with why.
-    Failed(TextError),
-    /// Not text: its bytes (Windows' previewer for it is the frame's to offer).
-    Binary(Entity<HexPreview>),
-    /// "This file is empty."
-    Empty,
-    /// The text, in the editor.
-    Shown(Shown),
-}
-
-/// A file's text on screen.
-struct Shown {
-    editor: Entity<EditorState>,
-    /// All that was read, for Copy (the editor holds the first [`TEXT_LINES`] lines).
-    full_text: SharedString,
-    /// The read stopped at [`TEXT_BYTES`].
-    truncated: bool,
-    /// More than [`TEXT_LINES`] lines were read.
-    cut: bool,
+/// The start of a text file, ready to show.
+pub struct Start {
+    /// All that was read, for Copy.
+    text: SharedString,
+    /// What the editor holds: the first [`TEXT_LINES`] lines, each ended by `\n` alone.
+    lines: SharedString,
+    /// The file goes on past `lines`.
+    more: bool,
     /// What it was read as, when not plain UTF-8.
     encoding: Option<String>,
     /// Whether that was a guess.
     guessed: bool,
 }
 
+impl Start {
+    /// Readies what was read. It goes over the whole text, which isn't work for the UI thread.
+    #[must_use]
+    pub fn of(read: TextRead) -> Self {
+        let text = SharedString::from(read.text);
+        // Where the last line shown ends, when another follows it.
+        let end = text
+            .match_indices('\n')
+            .nth(TEXT_LINES - 1)
+            .map(|(at, _)| at)
+            .filter(|at| at + 1 < text.len());
+        let shown = end.map_or(text.as_str(), |end| text.cut(..end));
+        // Lines end with \n in the editor; the \r of a Windows file isn't a character to draw.
+        let lines = if shown.contains('\r') {
+            let shown = end.and_then(|_| shown.strip_suffix('\r')).unwrap_or(shown);
+            shown.replace("\r\n", "\n").into()
+        } else if end.is_some() {
+            shown.to_owned().into()
+        } else {
+            text.clone()
+        };
+        Self {
+            lines,
+            more: end.is_some() || read.truncated,
+            encoding: read.encoding,
+            guessed: read.guessed,
+            text,
+        }
+    }
+}
+
 /// Text and code, highlighted with the kit's Editor (read-only).
 pub struct TextPreview {
     /// The file as its listing has it, whose attributes say whether it can be rewritten where it is.
     entry: FileEntry,
-    path: String,
-    source: TextSource<TextError>,
-    state: Load,
-    started: Instant,
-    /// The encoding picked from the menu (None: as detected).
-    encoding: Option<String>,
+    start: Start,
+    editor: Entity<EditorState>,
     wrap: bool,
     copied: bool,
     /// The encoding menu while it is open.
     menu: Option<OpenMore>,
-    /// Which read is current: an answer for an older one is dropped.
-    generation: u64,
+    /// The file being read again, in another encoding.
     read: Keep<Task<()>>,
     convert: Keep<Task<()>>,
     copied_reset: Keep<Task<()>>,
@@ -481,55 +345,51 @@ pub struct TextPreview {
 }
 
 impl TextPreview {
-    /// The previewer for `entry`'s file. Reading happens in the background; the view shows its loading state until
-    /// then.
-    pub fn new(entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::with_source(entry, core_text_source(), window, cx)
-    }
-
-    /// [`TextPreview::new`] reading through `source` (tests pass fakes).
-    pub fn with_source<E: Into<TextError> + Send + 'static>(
-        entry: &FileEntry,
-        source: TextSource<E>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    /// The text of `entry`'s file, whose start has been read.
+    pub fn new(entry: &FileEntry, start: Start, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let settings = cx.observe_global_in::<state::UiState>(window, TextPreview::apply_settings);
         let spot = cx.observe_global::<super::Spot>(TextPreview::show_spot);
+        let numbers = state::settings(cx).text_search.show_line_numbers;
+        let editor = cx.new(|cx| {
+            let mut editor = EditorState::new(window, cx)
+                .line_number(numbers)
+                .soft_wrap(false)
+                .searchable(false)
+                .folding(false);
+            if let Some(language) = editor_language(language_for(entry.ext())) {
+                editor = editor.language(language);
+            }
+            editor.default_value(start.lines.clone())
+        });
+        editor.update(cx, |editor, cx| editor.set_readonly(true, cx));
         let mut this = Self {
             entry: entry.clone(),
-            // The previews read the file through glint-core, which takes paths as text.
-            path: into_text(entry.path.clone()),
-            source: typed_source(source),
-            state: Load::Waiting,
-            started: Instant::now(),
-            encoding: None,
+            start,
+            editor,
             wrap: false,
             copied: false,
             menu: None,
-            generation: 0,
             read: Keep::default(),
             convert: Keep::default(),
             copied_reset: Keep::default(),
             _settings: settings,
             _spot: spot,
         };
-        this.read(window, cx);
+        // A search's line was pressed for this file while it was being read.
+        this.show_spot(cx);
         this
     }
 
     /// Shows the line a search's result named, if it is a line of this file and nobody has shown it yet: the
     /// editor scrolls to it and selects it. The keyboard stays where it is (in the list).
     fn show_spot(&mut self, cx: &mut Context<Self>) {
-        let Load::Shown(shown) = &self.state else { return };
         let line = match cx.try_global::<super::Spot>() {
-            Some(spot) if !spot.shown && glint_model::paths::same_path(&spot.path, &self.path) => spot.line,
+            Some(spot) if !spot.shown && glint_model::paths::same_path(&spot.path, &self.path()) => spot.line,
             _ => return,
         };
-        let editor = shown.editor.clone();
         // Marked first: marking it tells every previewer again, and this one must not answer twice.
         cx.global_mut::<super::Spot>().shown = true;
-        editor.update(cx, |editor, cx| {
+        self.editor.update(cx, |editor, cx| {
             editor.reveal_line(usize::try_from(line.saturating_sub(1)).unwrap_or(0), cx);
         });
         cx.notify();
@@ -545,153 +405,95 @@ impl TextPreview {
     /// Wraps long lines or scrolls them sideways.
     pub fn set_wrap(&mut self, wrap: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.wrap = wrap;
-        if let Load::Shown(shown) = &self.state {
-            shown
-                .editor
-                .update(cx, |editor, cx| editor.set_soft_wrap(wrap, window, cx));
-        }
+        self.editor
+            .update(cx, |editor, cx| editor.set_soft_wrap(wrap, window, cx));
         cx.notify();
-    }
-
-    /// Reads the file as `label` says (an encoding's name from [`ENCODINGS`]).
-    pub fn set_encoding(&mut self, label: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
-        self.encoding = label;
-        self.menu = None;
-        self.read(window, cx);
     }
 
     /// What the file was read as, when it isn't plain UTF-8, and whether that was a guess.
     #[cfg(test)]
     #[must_use]
     pub fn encoding_read(&self) -> Option<(&str, bool)> {
-        match &self.state {
-            Load::Shown(shown) => shown.encoding.as_deref().map(|e| (e, shown.guessed)),
-            _ => None,
-        }
+        self.start.encoding.as_deref().map(|label| (label, self.start.guessed))
     }
 
-    /// The lines on screen, when there are some.
+    /// The lines on screen.
     #[cfg(test)]
-    pub fn shown_text(&self, cx: &App) -> Option<SharedString> {
-        match &self.state {
-            Load::Shown(shown) => Some(shown.editor.read(cx).value()),
-            _ => None,
-        }
+    pub fn shown_text(&self, cx: &App) -> SharedString {
+        self.editor.read(cx).value()
+    }
+
+    /// The file's path as glint-core takes it, which is text.
+    fn path(&self) -> String {
+        into_text(self.entry.path.clone())
     }
 
     /// Convert to UTF-8: the file read as `read_as` is rewritten in its place; when that made it, it is read again as
     /// detected (UTF-8 now).
     fn convert(&mut self, read_as: String, window: &mut Window, cx: &mut Context<Self>) {
         self.menu = None;
-        let task = convert_to_utf8(vec![self.path.clone()], Some(read_as), window, cx);
+        let task = convert_to_utf8(vec![self.path()], Some(read_as), window, cx);
         self.convert.hold(cx.spawn_in(window, async move |this, cx| {
             if task.await {
-                this.update_in(cx, |this, window, cx| this.set_encoding(None, window, cx))
+                this.update_in(cx, |this, window, cx| this.read_as(None, window, cx))
                     .ok();
             }
         }));
         cx.notify();
     }
 
-    fn read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.generation += 1;
-        let generation = self.generation;
-        self.state = Load::Waiting;
-        self.started = Instant::now();
-        let read = (self.source)(self.path.clone(), self.encoding.clone());
+    /// Reads the file again as `encoding` (a name from [`ENCODINGS`]; None: as detected). The text on screen stays
+    /// until the new one is in, and for good if the file can't be read, which a notice then says.
+    pub fn read_as(&mut self, encoding: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
+        let ready = |read: TextRead| (!read.binary).then(|| Start::of(read));
+        let reading = read_text(&self.entry.path, encoding, ready, cx);
         self.read.hold(cx.spawn_in(window, async move |this, cx| {
-            let result = on_core::try_run(read).await;
-            this.update_in(cx, |this, window, cx| {
-                if this.generation == generation {
-                    this.arrived(result, window, cx);
+            let reason = match reading.await {
+                Ok(Some(start)) => {
+                    this.update_in(cx, |this, window, cx| this.show(start, window, cx)).ok();
+                    return;
                 }
+                Ok(None) => t!("It isn't a text file").to_string(),
+                Err(error) => error.to_string(),
+            };
+            this.update_in(cx, |_, window, cx| {
+                let notice = Notification::error(reason).title(t!("Couldn't read the text"));
+                window.push_notification(notice, cx);
             })
             .ok();
         }));
-        redraw_after_delay(cx);
         cx.notify();
     }
 
-    /// The read has an answer.
-    fn arrived(&mut self, result: Result<TextRead, TextError>, window: &mut Window, cx: &mut Context<Self>) {
-        self.state = match result {
-            Err(error) => Load::Failed(error),
-            Ok(read) if read.binary => {
-                let path = self.path.clone();
-                Load::Binary(cx.new(|cx| HexPreview::new(path, window, cx)))
-            }
-            Ok(read) if read.text.is_empty() => Load::Empty,
-            Ok(read) => Load::Shown(self.show(read, window, cx)),
-        };
-        // A search's line was pressed for this file while it was being read.
-        self.show_spot(cx);
+    /// Shows `start` in place of what was read before.
+    fn show(&mut self, start: Start, window: &mut Window, cx: &mut Context<Self>) {
+        self.editor
+            .update(cx, |editor, cx| editor.set_value(start.lines.clone(), window, cx));
+        self.start = start;
         cx.notify();
-    }
-
-    /// The editor for a read.
-    fn show(&self, read: TextRead, window: &mut Window, cx: &mut Context<Self>) -> Shown {
-        let lines = read.text.split('\n').count();
-        let cut = lines > TEXT_LINES;
-        // Lines end with \n in the editor; the \r of a Windows file isn't a character to draw.
-        let shown: String = if cut {
-            read.text.split('\n').take(TEXT_LINES).collect::<Vec<_>>().join("\n")
-        } else {
-            read.text.clone()
-        };
-        let shown = shown.replace("\r\n", "\n");
-        let language = editor_language(language_for(&ext_of(&self.path)));
-        let numbers = state::settings(cx).text_search.show_line_numbers;
-        let wrap = self.wrap;
-        let editor = cx.new(|cx| {
-            let mut editor = EditorState::new(window, cx)
-                .line_number(numbers)
-                .soft_wrap(wrap)
-                .searchable(false)
-                .folding(false);
-            if let Some(language) = language {
-                editor = editor.language(language);
-            }
-            editor.default_value(shown)
-        });
-        editor.update(cx, |editor, cx| editor.set_readonly(true, cx));
-        Shown {
-            editor,
-            full_text: read.text.into(),
-            truncated: read.truncated,
-            cut,
-            encoding: read.encoding,
-            guessed: read.guessed,
-        }
     }
 
     /// A setting changed: the line numbers follow `showLineNumbers`.
     fn apply_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let numbers = state::settings(cx).text_search.show_line_numbers;
-        if let Load::Shown(shown) = &self.state {
-            shown
-                .editor
-                .update(cx, |editor, cx| editor.set_line_number(numbers, window, cx));
-        }
+        self.editor
+            .update(cx, |editor, cx| editor.set_line_number(numbers, window, cx));
         cx.notify();
     }
 
     /// Copy: all the text that was read, to the clipboard, with a check mark for a moment, or says in `window` that
     /// it wasn't copied.
     fn copy_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Load::Shown(shown) = &self.state else { return };
-        self.copied = clipboard::copy_text(cx, shown.full_text.to_string()).is_ok();
+        self.copied = clipboard::copy_text(cx, self.start.text.to_string()).is_ok();
         cx.notify();
         if !self.copied {
             // No mark from an earlier copy stays to say otherwise.
             window.push_notification(clipboard::not_copied(t!("Couldn't copy the text")), cx);
             return;
         }
-        if SPINNER_DELAY.is_zero() {
-            // Tests: no timer; the mark stays so it can be looked at.
-            return;
-        }
         self.copied_reset.hold(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_millis(1400)).await;
+            cx.background_executor().timer(COPIED_FOR).await;
             this.update(cx, |this, cx| {
                 this.copied = false;
                 cx.notify();
@@ -702,12 +504,9 @@ impl TextPreview {
 
     /// The encoding menu's rows: Convert to UTF-8 when the file isn't UTF-8, then what it can be read as.
     fn encoding_nodes(&self) -> Vec<Node> {
-        let Load::Shown(shown) = &self.state else {
-            return Vec::new();
-        };
-        let current = shown.encoding.clone().unwrap_or_default();
+        let current = self.start.encoding.as_deref().unwrap_or_default();
         let mut nodes = Vec::new();
-        if can_convert_to_utf8(&self.entry, shown.encoding.as_deref()) {
+        if can_convert_to_utf8(&self.entry, self.start.encoding.as_deref()) {
             nodes.push(Node::Item(Entry::pick(
                 t!("Convert to UTF-8"),
                 IconName::FileCheck,
@@ -719,15 +518,14 @@ impl TextPreview {
         for (label, name) in ENCODINGS {
             let mut row = Entry::pick(name.into(), IconName::Languages, EncodingRow::ReadAs(label));
             row.icon = None;
-            nodes.push(Node::Item(row.checked(label.eq_ignore_ascii_case(&current))));
+            nodes.push(Node::Item(row.checked(label.eq_ignore_ascii_case(current))));
         }
         nodes
     }
 
     /// Opens the encoding menu below the click.
     fn open_encoding_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        let Load::Shown(shown) = &self.state else { return };
-        let read_as = shown.encoding.clone().unwrap_or_default();
+        let read_as = self.start.encoding.clone().unwrap_or_default();
         self.menu = more::open(
             self.encoding_nodes(),
             t!("Text encoding"),
@@ -739,7 +537,7 @@ impl TextPreview {
                 cx.notify();
                 match row {
                     Some(EncodingRow::Convert) => this.convert(read_as.clone(), window, cx),
-                    Some(EncodingRow::ReadAs(label)) => this.set_encoding(Some(label.to_string()), window, cx),
+                    Some(EncodingRow::ReadAs(label)) => this.read_as(Some(label.to_string()), window, cx),
                     None => {}
                 }
             },
@@ -748,10 +546,10 @@ impl TextPreview {
     }
 
     /// The buttons over the text's corner: encoding, wrap, copy.
-    fn toolbar(&self, shown: &Shown, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let encoding = shown.encoding.as_ref().map(|label| {
+    fn toolbar(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let encoding = self.start.encoding.as_ref().map(|label| {
             let name = encoding_name(label);
-            let tip = if shown.guessed {
+            let tip = if self.start.guessed {
                 t!("Detected as {name}: choose another", name = name)
             } else {
                 t!("Read as {name}: choose another", name = name)
@@ -818,89 +616,53 @@ impl TextPreview {
 }
 
 impl Previewer for TextPreview {
-    fn is_ready(&self, _: &App) -> bool {
-        !matches!(self.state, Load::Waiting)
-    }
-
     fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
-        match &self.state {
-            Load::Shown(shown) => shown.editor.update(cx, |editor, cx| {
-                let offset = editor.scroll_offset();
-                let step = editor.input_bounds().size.height * 0.85;
-                let y = page.moved(offset.y, step).min(px(0.));
-                if y == offset.y {
-                    return false;
-                }
-                editor.set_scroll_offset(point(offset.x, y), cx);
-                true
-            }),
-            Load::Binary(hex) => hex.update(cx, |hex, cx| hex.page(page, cx)),
-            _ => false,
-        }
+        self.editor.update(cx, |editor, cx| {
+            let offset = editor.scroll_offset();
+            let step = editor.input_bounds().size.height * 0.85;
+            let y = page.moved(offset.y, step).min(px(0.));
+            if y == offset.y {
+                return false;
+            }
+            editor.set_scroll_offset(point(offset.x, y), cx);
+            true
+        })
     }
 }
 
 impl Render for TextPreview {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        let root = col().id("text-preview").size_full().min_h_0();
-        let body = match &self.state {
-            Load::Waiting => waiting(self.started, None, cx),
-            Load::Failed(error) => big_icon(&self.path, Some(error.to_string().into()), cx),
-            Load::Binary(hex) => hex.clone().into_any_element(),
-            Load::Empty => note_centered("text-empty", t!("This file is empty."), cx),
-            Load::Shown(shown) => {
-                let toolbar = at_end(
-                    div().absolute().top(space(2.)).child(self.toolbar(shown, &t, cx)),
-                    space(3.),
-                );
-                let note = (shown.cut || shown.truncated).then(|| {
-                    let text = t!("Preview shows the beginning of the file. Open it to see the rest.");
-                    div()
-                        .id("text-shows-start")
-                        .role(Role::Status)
-                        .aria_label(text.clone())
-                        .test_support()
-                        .px(space(4.))
-                        .pb(space(3.))
-                        .pt(space(1.))
-                        .text_size(theme::size::XS)
-                        .text_color(t.muted_foreground)
-                        .child(text)
-                });
-                col()
-                    .size_full()
-                    .min_h_0()
-                    .child(
-                        div()
-                            .relative()
-                            .flex_1()
-                            .min_h_0()
-                            .child(
-                                Editor::new(&shown.editor)
-                                    .readonly(true)
-                                    .appearance(false)
-                                    .bordered(false)
-                                    .aria_label(name_of(&self.path))
-                                    .text_size(rems(0.8125))
-                                    .size_full(),
-                            )
-                            .child(toolbar),
-                    )
-                    .children(note)
-                    .into_any_element()
-            }
-        };
-        let menu = self.menu.as_ref().map(more::element);
-        root.text_start()
+        let toolbar = at_end(div().absolute().top(space(2.)).child(self.toolbar(&t, cx)), space(3.));
+        col()
+            .id("text-preview")
+            .size_full()
+            .min_h_0()
+            .text_start()
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| {
                 this.page(Page::Down, cx);
             }))
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| {
                 this.page(Page::Up, cx);
             }))
-            .child(body)
-            .children(menu)
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .child(
+                        Editor::new(&self.editor)
+                            .readonly(true)
+                            .appearance(false)
+                            .bordered(false)
+                            .aria_label(self.entry.name.clone())
+                            .text_size(rems(0.8125))
+                            .size_full(),
+                    )
+                    .child(toolbar),
+            )
+            .children(self.start.more.then(|| only_the_start(cx)))
+            .children(self.menu.as_ref().map(more::element))
     }
 }
 

@@ -1966,7 +1966,7 @@ fn readme_title(workspace: &Entity<Workspace>, visual: &VisualTestContext) -> Op
     workspace.read_with(visual, |workspace, cx| {
         workspace.readmes[0]
             .as_ref()
-            .and_then(|(_, card)| card.read(cx).title().map(str::to_string))
+            .and_then(|(_, card)| card.read(cx).title().map(ToString::to_string))
     })
 }
 

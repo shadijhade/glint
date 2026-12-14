@@ -3,7 +3,8 @@
 
 use super::{ReadmeCard, readme_of};
 use crate::components::preview::markdown::MarkdownPreview;
-use crate::components::preview::text::TextSource;
+use crate::components::preview::previewer::Previewer as _;
+use crate::components::preview::sources::{Unread, fake};
 use crate::explorer;
 use crate::explorer::fake::{FakeDisk, file};
 use crate::kit::prelude::*;
@@ -12,7 +13,6 @@ use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::{FileEntry, RawEntry, attr, with_details};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{ElementId, TestAppContext, VisualTestContext};
-use std::sync::Arc;
 
 struct Env {
     visual: VisualTestContext,
@@ -44,23 +44,6 @@ impl Env {
     }
 }
 
-/// A source answering with `read` (a failure made afresh for each read).
-fn text_source(read: Result<TextRead, fn() -> glint_core::fsx::Error>) -> TextSource<glint_core::fsx::Error> {
-    Arc::new(move |_, _| {
-        let answer = match &read {
-            Ok(r) => Ok(TextRead {
-                text: r.text.clone(),
-                truncated: r.truncated,
-                binary: r.binary,
-                encoding: r.encoding.clone(),
-                guessed: r.guessed,
-            }),
-            Err(failure) => Err(failure()),
-        };
-        Box::pin(async move { answer })
-    })
-}
-
 /// A window holding the card of a README that reads as `read`.
 struct Host {
     card: Entity<ReadmeCard>,
@@ -75,14 +58,17 @@ impl Render for Host {
 fn with_readme(
     cx: &mut TestAppContext,
     rtl: bool,
-    read: Result<TextRead, fn() -> glint_core::fsx::Error>,
+    read: Result<TextRead, fn() -> Unread>,
 ) -> (Env, Entity<ReadmeCard>) {
     cx.update(testing::init);
     testing::set_rtl(rtl);
-    cx.update(|cx| explorer::init_with(cx, FakeDisk::new().source()));
-    let (visual, host) = testing::open_window(cx, move |window, cx| {
+    cx.update(|cx| {
+        explorer::init_with(cx, FakeDisk::new().source());
+        fake::texts(cx, move || read.clone().map_err(|failure| failure()));
+    });
+    let (visual, host) = testing::open_window(cx, move |_, cx| {
         let entry = file("C:\\repo", "README.md", 40, 4);
-        let card = cx.new(|cx| ReadmeCard::with_source(entry, text_source(read), window, cx));
+        let card = cx.new(|cx| ReadmeCard::new(entry, cx));
         cx.new(|_| Host { card })
     });
     let card = host.read_with(&visual, |host, _| host.card.clone());
@@ -94,7 +80,7 @@ fn a_readme_is_folded_to_its_title_until_it_is_opened(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut env, card) = with_readme(cx, false, Ok(read_of("# Glint\n\nA fast file explorer.\n")));
     env.settle_until("the title", |env| {
-        card.read_with(&env.visual, |c, _| c.title() == Some("Glint"))
+        card.read_with(&env.visual, |c, _| c.title().is_some_and(|title| title == "Glint"))
     });
     assert_eq!(env.role_of("README: README.md"), Some(Role::Button));
     assert!(!env.has("README.md"), "folded: no document yet");
@@ -111,11 +97,9 @@ fn a_readme_is_folded_to_its_title_until_it_is_opened(cx: &mut TestAppContext) {
         .read_with(&env.visual, |c, _| c.document().cloned())
         .expect("a document");
     env.settle_until("the Markdown is parsed", |env| {
-        document.read_with(&env.visual, |d, cx| d.rendered_text(cx).is_some())
+        document.read_with(&env.visual, |d, cx| d.is_ready(cx))
     });
-    let text = document
-        .read_with(&env.visual, MarkdownPreview::rendered_text)
-        .unwrap_or_default();
+    let text = document.read_with(&env.visual, MarkdownPreview::rendered_text);
     assert!(text.contains("A fast file explorer."), "{text}");
     // Folding it again.
     env.click("readme-toggle");
@@ -129,7 +113,9 @@ fn a_readme_in_arabic_shows_its_title_and_its_text(cx: &mut TestAppContext) {
     env.visual
         .update(|_, cx| crate::state::update(cx, |s| s.folder.readme_open = true));
     env.settle_until("the title", |env| {
-        card.read_with(&env.visual, |c, _| c.title() == Some("مرحبا بكم في المشروع"))
+        card.read_with(&env.visual, |c, _| {
+            c.title().is_some_and(|title| title == "مرحبا بكم في المشروع")
+        })
     });
     env.settle_until("the document", |env| {
         card.read_with(&env.visual, |c, _| c.document().is_some())
@@ -138,19 +124,17 @@ fn a_readme_in_arabic_shows_its_title_and_its_text(cx: &mut TestAppContext) {
         .read_with(&env.visual, |c, _| c.document().cloned())
         .expect("a document");
     env.settle_until("the Markdown is parsed", |env| {
-        document.read_with(&env.visual, |d, cx| d.rendered_text(cx).is_some())
+        document.read_with(&env.visual, |d, cx| d.is_ready(cx))
     });
-    let text = document
-        .read_with(&env.visual, MarkdownPreview::rendered_text)
-        .unwrap_or_default();
+    let text = document.read_with(&env.visual, MarkdownPreview::rendered_text);
     assert!(text.contains("نص عربي طويل."), "{text}");
     // The header's chevron points to the end in the Arabic interface, and the card is a group with a name.
     assert_eq!(env.role_of("README"), Some(Role::Group));
 }
 
 /// The error a read of a file that went away gives.
-fn gone() -> glint_core::fsx::Error {
-    std::io::Error::from(std::io::ErrorKind::NotFound).into()
+fn gone() -> Unread {
+    Unread::Read(std::io::Error::from(std::io::ErrorKind::NotFound).into())
 }
 
 #[gpui_kit::test]
@@ -158,11 +142,12 @@ fn a_readme_that_cannot_be_shown_draws_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     for read in [
         Ok(read_of("")),
+        Ok(read_of(" \n\n")),
         Ok(TextRead {
             binary: true,
             ..read_of("\u{0}\u{1}")
         }),
-        Err(gone as fn() -> glint_core::fsx::Error),
+        Err(gone as fn() -> Unread),
     ] {
         let (mut env, card) = with_readme(cx, false, read);
         env.settle_until("hidden", |env| card.read_with(&env.visual, |c, _| !c.is_shown()));

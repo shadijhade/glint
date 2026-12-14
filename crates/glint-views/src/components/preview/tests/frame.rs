@@ -10,17 +10,11 @@ fn a_file_that_is_empty_or_unreadable_is_told_so(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
     let path = env.path("notes.txt");
-    env.fake.probes.borrow_mut().insert(
-        path,
-        Ok(Probe {
-            binary: false,
-            empty: true,
-        }),
-    );
+    env.fake.texts.borrow_mut().insert(path, Ok(read_of("")));
     env.select("notes.txt");
     assert!(env.has("This file is empty."));
     let path = env.path("readme.md");
-    env.fake.probes.borrow_mut().insert(
+    env.fake.texts.borrow_mut().insert(
         path,
         Err(|| Unread::Read(std::io::Error::other("Access is denied. (os error 5)").into())),
     );
@@ -120,7 +114,7 @@ fn the_arabic_interface_previews_arabic_names(cx: &mut TestAppContext) {
     testing::set_rtl(true);
     env.select("تقرير الربع.txt");
     assert_eq!(env.body(), Some(Body::Text));
-    assert!(env.has("تقرير الربع.txt"), "the header names the file");
+    assert_eq!(env.header().as_deref(), Some("تقرير الربع.txt"));
     assert!(env.has(&format!("Location: {}", env.folder)));
     // An Arabic picture is decoded and drawn.
     env.select("صورة.bmp");

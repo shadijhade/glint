@@ -1,0 +1,240 @@
+//! Headless tests of how a file that may be text is read: what each answer shows, and that something is on screen from
+//! the first frame to the last.
+
+use super::*;
+use crate::components::preview::sources::fake::{self, Asked};
+use crate::t;
+use crate::testing::{self, entry_of, has, read_of};
+use glint_model::entries::attr;
+use glint_model::i18n::{Language, speaking};
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{TestAppContext, VisualTestContext};
+use std::fmt::Write as _;
+use std::time::Duration;
+
+/// A Markdown document longer than the view parses at once.
+fn long_document() -> String {
+    (0..400).fold("# Title\n".to_string(), |mut text, i| {
+        let _ = writeln!(text, "\nParagraph {i} of a *long* document.");
+        text
+    })
+}
+
+/// Opens `entry` to be shown as `kind` in a window of its own, with every text read as `read`, once the returned sender
+/// is closed.
+fn open(
+    cx: &mut TestAppContext,
+    entry: FileEntry,
+    kind: As,
+    read: Result<TextRead, fn() -> Unread>,
+) -> (Entity<TextProbe>, VisualTestContext, Asked, async_channel::Sender<()>) {
+    cx.update(testing::init);
+    let asked = cx.update(|cx| fake::texts(cx, move || read.clone().map_err(|failure| failure())));
+    let release = cx.update(fake::hold_texts);
+    let (visual, view) = testing::open_window(cx, move |window, cx| {
+        cx.new(|cx| TextProbe::new(&entry, kind, None, window, cx))
+    });
+    (view, visual, asked, release)
+}
+
+/// [`open`], read already.
+fn opened(
+    cx: &mut TestAppContext,
+    path: &str,
+    kind: As,
+    read: Result<TextRead, fn() -> Unread>,
+) -> (Entity<TextProbe>, VisualTestContext) {
+    let (view, mut visual, _, release) = open(cx, entry_of(path), kind, read);
+    release.close();
+    testing::settle(&mut visual, "the file is read", |cx| {
+        view.read_with(cx, |v, cx| v.is_ready(cx))
+    });
+    (view, visual)
+}
+
+/// The view the file is shown in, if it is a `V`.
+fn shown_as<V: 'static + Render>(view: &Entity<TextProbe>, visual: &VisualTestContext) -> Option<Entity<V>> {
+    let shown = view.read_with(visual, |v, _| v.previewer().map(AnyPreviewer::view))?;
+    shown.downcast().ok()
+}
+
+/// The error a read of a file this account may not open gives.
+fn denied() -> Unread {
+    Unread::Read(std::io::Error::other("Access is denied. (os error 5)").into())
+}
+
+/// The picture of the kind and the words of the loading card, in one look at the window: its role and its name.
+fn waiting(visual: &mut VisualTestContext) -> Option<(Option<Role>, String)> {
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window
+            .try_find("preview-waiting")
+            .map(|card| (card.role(), card.label().unwrap_or_default().to_string()))
+    })
+}
+
+/// Whether the spinner is on screen: it alone turns, so it alone asks for frames.
+fn spins(view: &Entity<TextProbe>, visual: &VisualTestContext) -> bool {
+    view.read_with(visual, |v, cx| v.waiting.read(cx).is_late())
+}
+
+#[gpui_kit::test]
+fn the_name_and_the_kind_are_up_at_once_and_a_spinner_after_a_moment(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    for (kind, path) in [(As::Text, "C:\\src\\main.rs"), (As::Markdown, "C:\\docs\\README.md")] {
+        let entry = entry_of(path);
+        let name = entry.name.clone();
+        let (view, mut visual, asked, release) = open(cx, entry, kind, Ok(read_of(&long_document())));
+        // The first frame: the read is under way, and the UI thread didn't wait for it.
+        let card = Some((Some(Role::Status), format!("Loading {name}")));
+        assert_eq!(waiting(&mut visual), card);
+        assert!(!spins(&view, &visual), "no spinner for what takes no time");
+        assert!(!view.read_with(&visual, |v, cx| v.is_ready(cx)));
+        visual.executor().advance_clock(Duration::from_millis(290));
+        visual.run_until_parked();
+        assert!(!spins(&view, &visual));
+        visual.executor().advance_clock(Duration::from_millis(20));
+        visual.run_until_parked();
+        assert!(spins(&view, &visual), "a read that takes a while says so");
+        assert_eq!(waiting(&mut visual), card);
+        // Frame by frame from here, the file is either on screen or still being waited for.
+        release.close();
+        let mut shown = false;
+        for frame in 0..60 {
+            visual.executor().advance_clock(Duration::from_millis(16));
+            visual.run_until_parked();
+            let ready = view.read_with(&visual, |v, cx| v.is_ready(cx));
+            assert_eq!(waiting(&mut visual).is_none(), ready, "frame {frame} of {name}");
+            assert!(ready || !shown, "what is shown stays");
+            shown |= ready;
+            if ready {
+                assert!(has(&mut visual, &name), "frame {frame}: the file itself");
+            }
+        }
+        assert!(shown);
+        assert_eq!(asked.borrow().len(), 1, "the file is read once");
+    }
+}
+
+#[gpui_kit::test]
+fn a_long_document_keeps_the_loading_card_until_it_is_parsed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let (view, mut visual, _, release) = open(
+        cx,
+        entry_of("C:\\docs\\README.md"),
+        As::Markdown,
+        Ok(read_of(&long_document())),
+    );
+    release.close();
+    // One step of the app at a time: the document is there before it is parsed, and the card stays up for it.
+    let mut unparsed = 0;
+    while !view.read_with(&visual, |v, cx| v.is_ready(cx)) {
+        if view.read_with(&visual, |v, _| matches!(v.state, Probed::Text(_))) {
+            unparsed += 1;
+            assert!(waiting(&mut visual).is_some());
+        }
+        assert!(visual.executor().tick(), "there is work left until it is parsed");
+    }
+    assert!(unparsed > 0, "the parsing takes a step of its own");
+    assert!(waiting(&mut visual).is_none());
+    assert!(has(&mut visual, "README.md"));
+}
+
+#[gpui_kit::test]
+fn the_start_of_the_file_says_what_is_shown(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    // Text and Markdown go to their own views.
+    let (view, visual) = opened(cx, "C:\\src\\main.rs", As::Text, Ok(read_of("fn main() {}")));
+    assert!(shown_as::<TextPreview>(&view, &visual).is_some());
+    let (view, visual) = opened(cx, "C:\\docs\\README.md", As::Markdown, Ok(read_of("# Title")));
+    assert!(shown_as::<MarkdownPreview>(&view, &visual).is_some());
+    for (kind, path) in [(As::Text, "C:\\src\\a.txt"), (As::Markdown, "C:\\docs\\a.md")] {
+        // Nothing, or blanks alone.
+        for empty in ["", "  \n\n"] {
+            let (_view, mut visual) = opened(cx, path, kind, Ok(read_of(empty)));
+            assert!(has(&mut visual, "This file is empty."), "{empty:?}");
+        }
+        // Couldn't be read: why.
+        let (_view, mut visual) = opened(cx, path, kind, Err(denied));
+        assert!(has(&mut visual, "Access is denied. (os error 5)"));
+        // Not text: its bytes, as nothing was said of Windows' previewers.
+        let bytes = TextRead {
+            binary: true,
+            ..read_of("")
+        };
+        let (view, visual) = opened(cx, path, kind, Ok(bytes));
+        let hex = shown_as::<HexPreview>(&view, &visual).expect("the bytes are shown");
+        hex.read_with(&visual, |hex, _| assert_eq!(hex.entry().path.as_os_str(), path));
+    }
+}
+
+#[gpui_kit::test]
+fn blanks_at_the_start_of_a_long_file_are_not_an_empty_file(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut read = read_of("\n\n\n");
+    read.truncated = true;
+    let (_view, mut visual) = opened(cx, "C:\\logs\\a.log", As::Text, Ok(read));
+    assert!(!has(&mut visual, "This file is empty."));
+    assert!(has(
+        &mut visual,
+        "Preview shows the beginning of the file. Open it to see the rest."
+    ));
+}
+
+#[gpui_kit::test]
+fn a_file_in_an_archive_takes_the_password_where_the_reason_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let locked: fn() -> Unread = || Unread::Read(glint_core::archive::Failure::Encrypted.into());
+    for (attrs, asks) in [(attr::IN_ARCHIVE, true), (0, false)] {
+        let mut entry = entry_of("C:\\files\\a.zip\\notes.txt");
+        entry.attrs = attrs;
+        let (view, mut visual, _, release) = open(cx, entry, As::Text, Err(locked));
+        release.close();
+        testing::settle(&mut visual, "the file is read", |cx| {
+            view.read_with(cx, |v, cx| v.is_ready(cx))
+        });
+        assert_eq!(has(&mut visual, "Password"), asks);
+    }
+}
+
+#[gpui_kit::test]
+fn the_loading_card_speaks_the_interfaces_language(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let (_view, mut visual, _, _release) =
+        open(cx, entry_of("C:\\docs\\تقرير.md"), As::Markdown, Ok(read_of("# عنوان")));
+    speaking(Language::Pseudo, || {
+        visual.update(|window, _| window.refresh());
+        let name = waiting(&mut visual).map(|(_, name)| name);
+        assert_eq!(name, Some(t!("Loading {name}", name = "تقرير.md").to_string()));
+    });
+}
+
+#[gpui_kit::test]
+fn the_real_core_reads_a_file_from_disk(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let dir = std::env::temp_dir().join(format!("glint-text-preview-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("the temp folder");
+    let file = dir.join("ملف.txt");
+    std::fs::write(&file, "سطر أول\r\nline two\r\n").expect("the temp file");
+    cx.update(testing::init);
+    let entry = entry_of(&file.to_string_lossy());
+    let (mut visual, view) = testing::open_window(cx, move |window, cx| {
+        cx.new(|cx| TextProbe::new(&entry, As::Text, None, window, cx))
+    });
+    testing::settle(&mut visual, "the file is read", |cx| {
+        view.read_with(cx, |v, cx| v.is_ready(cx))
+    });
+    let text = shown_as::<TextPreview>(&view, &visual).expect("it is text");
+    assert_eq!(
+        text.read_with(&visual, TextPreview::shown_text).as_ref(),
+        "سطر أول\nline two\n"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

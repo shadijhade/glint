@@ -3,7 +3,6 @@
 use super::rows::{Body, KeyText, LeafKind, Row, row_label};
 use super::{Answer, Copied, DataTree, ROW};
 use crate::components::preview::previewer::Previewer as _;
-use crate::components::preview::text::waiting;
 use crate::components::settings::tools::needed;
 use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
@@ -57,8 +56,8 @@ impl Render for DataTree {
                 .text_color(t.destructive)
                 .child(SharedString::from(text))
         });
-        let body = if matches!(self.answer, Answer::Waiting) {
-            waiting(self.started, None, cx)
+        let body = if let Answer::Waiting(waiting) = &self.answer {
+            waiting.clone().into_any_element()
         } else {
             let many = self.values().len() > 1;
             let rows = self.rows.clone();

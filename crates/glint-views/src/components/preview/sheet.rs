@@ -8,20 +8,21 @@
 
 use super::on_core::{self, TaskError};
 use super::previewer::Previewer;
+use super::states::{Waiting, big_icon, empty};
 use super::table::{Grid, filter_rows, page_rows};
-use super::text::{big_icon, name_of, note_centered, redraw_after_delay, waiting};
 use crate::i18n::{self, Separator};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::theme::Tailwind;
 use crate::{actions, t, theme};
 use glint_core::sheet::SheetPreview as Sheet;
+use glint_model::entries::FileEntry;
 use glint_model::format::{format_count, plural, plural_sentence};
+use glint_model::paths::into_text;
 use gpui_kit::Task;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::time::Instant;
 
 /// Reads a sheet: the path and which sheet (None: the first one that isn't hidden).
 pub type SheetSource = Arc<
@@ -72,7 +73,7 @@ pub fn counts_text(columns: usize, shown: Option<usize>, total: usize, at_least:
 /// What the previewer shows.
 enum Load {
     /// Nothing read yet.
-    Waiting,
+    Waiting(Entity<Waiting>),
     /// The read failed, with why.
     Failed(SheetError),
     /// A sheet read, and its grid.
@@ -84,26 +85,22 @@ enum Load {
 
 /// A workbook's sheet (with its others to pick from), as a table.
 pub struct SheetPreview {
-    path: String,
+    entry: FileEntry,
     source: SheetSource,
     load: Load,
-    /// The sheet asked for (None: the first one that isn't hidden).
-    wanted: Option<usize>,
     filter: Entity<InputState>,
-    started: Instant,
-    generation: u64,
     read: Keep<Task<()>>,
     _filter_events: Subscription,
 }
 
 impl SheetPreview {
-    /// The previewer for the workbook at `path`. Reading happens in the background.
-    pub fn new(path: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::with_source(path, core_sheet_source(), window, cx)
+    /// The workbook `entry`, read in the background.
+    pub fn new(entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::with_source(entry, core_sheet_source(), window, cx)
     }
 
     /// [`SheetPreview::new`] reading through `source` (tests pass fakes).
-    pub fn with_source(path: String, source: SheetSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn with_source(entry: &FileEntry, source: SheetSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let filter = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Filter rows…")));
         let events = cx.subscribe(&filter, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
@@ -111,17 +108,14 @@ impl SheetPreview {
             }
         });
         let mut this = Self {
-            path,
+            entry: entry.clone(),
             source,
-            load: Load::Waiting,
-            wanted: None,
+            load: Load::Waiting(cx.new(|cx| Waiting::new(entry, Some(t!("Reading the table…")), cx))),
             filter,
-            started: Instant::now(),
-            generation: 0,
             read: Keep::default(),
             _filter_events: events,
         };
-        this.read(window, cx);
+        this.read(None, window, cx);
         this
     }
 
@@ -155,25 +149,16 @@ impl SheetPreview {
         if self.sheet_index() == Some(index) {
             return;
         }
-        self.wanted = Some(index);
-        self.read(window, cx);
+        self.read(Some(index), window, cx);
     }
 
-    fn read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.generation += 1;
-        let generation = self.generation;
-        self.started = Instant::now();
-        // The sheet on screen stays until the next one is read; a first read shows the wait.
-        if matches!(self.load, Load::Failed(_)) {
-            self.load = Load::Waiting;
-        }
-        let read = (self.source)(self.path.clone(), self.wanted);
+    /// Reads the sheet at `index` (None: the first one that isn't hidden). The one on screen stays until it is in.
+    fn read(&mut self, index: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
+        // glint-core takes the path as text.
+        let read = (self.source)(into_text(self.entry.path.clone()), index);
         self.read.hold(cx.spawn_in(window, async move |this, cx| {
             let result = on_core::try_run(read).await;
             this.update_in(cx, |this, window, cx| {
-                if this.generation != generation {
-                    return;
-                }
                 this.load = match result {
                     Err(error) => Load::Failed(error),
                     Ok(sheet) => {
@@ -194,8 +179,6 @@ impl SheetPreview {
             })
             .ok();
         }));
-        redraw_after_delay(cx);
-        cx.notify();
     }
 
     /// The filter box changed: the rows follow (the sort is kept by the grid).
@@ -338,7 +321,7 @@ impl SheetPreview {
 
 impl Previewer for SheetPreview {
     fn is_ready(&self, _: &App) -> bool {
-        !matches!(self.load, Load::Waiting)
+        !matches!(self.load, Load::Waiting(_))
     }
 
     fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
@@ -355,7 +338,7 @@ impl Render for SheetPreview {
         let root = col()
             .id("sheet-preview")
             .role(Role::Group)
-            .aria_label(t!("Table of {name}", name = name_of(&self.path)))
+            .aria_label(t!("Table of {name}", name = self.entry.name.clone()))
             .test_support()
             .size_full()
             .min_h_0()
@@ -367,13 +350,15 @@ impl Render for SheetPreview {
                 this.page(Page::Up, cx);
             }));
         let (sheet, grid) = match &self.load {
-            Load::Waiting => return root.child(waiting(self.started, Some(t!("Reading the table…")), cx)),
-            Load::Failed(error) => return root.child(big_icon(&self.path, Some(error.to_string().into()), cx)),
+            Load::Waiting(waiting) => return root.child(waiting.clone()),
+            Load::Failed(error) => {
+                return root.child(big_icon(&self.entry, Some(error.to_string().into()), None, cx));
+            }
             Load::Ready { sheet, grid } => (sheet.clone(), grid.clone()),
         };
         let shown = grid.read(cx).delegate().order.len();
         let body = if sheet.table.rows.is_empty() {
-            note_centered("sheet-empty", t!("This file is empty."), cx)
+            empty(cx).into_any_element()
         } else {
             div()
                 .flex_1()
@@ -381,7 +366,7 @@ impl Render for SheetPreview {
                 .child(
                     DataTable::new(&grid)
                         .bordered(false)
-                        .accessibility_label(t!("Rows of {name}", name = name_of(&self.path))),
+                        .accessibility_label(t!("Rows of {name}", name = self.entry.name.clone())),
                 )
                 .into_any_element()
         };
@@ -415,7 +400,7 @@ impl Render for SheetPreview {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{self, frames, has};
+    use crate::testing::{self, entry_of, frames, has};
     use glint_core::data_lens::{ColumnKind, TableColumn, TablePreview};
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
     use gpui_kit::{TestAppContext, VisualTestContext};
@@ -493,9 +478,9 @@ mod tests {
 
     fn open(cx: &mut TestAppContext, path: &str, source: SheetSource) -> (Entity<SheetPreview>, VisualTestContext) {
         cx.update(testing::init);
-        let path = path.to_string();
+        let entry = entry_of(path);
         let (visual, view) = testing::open_window(cx, move |window, cx| {
-            cx.new(|cx| SheetPreview::with_source(path, source, window, cx))
+            cx.new(|cx| SheetPreview::with_source(&entry, source, window, cx))
         });
         (view, visual)
     }

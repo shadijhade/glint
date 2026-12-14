@@ -1,21 +1,21 @@
-//! Text and Markdown: the start of the file is read first to tell text from bytes, so the frame can show why a file
-//! can't be read, say a file is empty, and send a file that isn't text to Windows' previewer (or its bytes).
+//! Text and Markdown: the start of the file is read once, off the UI thread, and what it holds says what is shown.
 //!
-//! The text itself is drawn by the text previewers ([`TextPreview`], [`MarkdownPreview`]); this view builds one of
-//! them once the start of the file is known to be text.
+//! Text goes to an editor ([`TextPreview`]) and Markdown to a document ([`MarkdownPreview`]). A file that isn't text
+//! goes to Windows' previewer for it, or its bytes are shown; one that can't be read says why, and an empty one that
+//! it is empty.
 
 use super::hex::HexPreview;
-use super::markdown::MarkdownPreview;
+use super::markdown::{Document, MarkdownPreview};
 use super::previewer::{AnyPreviewer, Previewer};
 use super::shell::ShellHost;
-use super::sources::{Probe, Unread, sources};
+use super::sources::{Unread, read_text};
 use super::states::{Waiting, big_icon, empty};
-use super::text::TextPreview;
+use super::text::{Start, TextPreview};
 use crate::dialogs::password::PasswordForm;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
+use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::{FileEntry, is_archived};
-use glint_model::paths::into_text;
 use gpui_kit::Task;
 
 /// What the file is read to be shown as.
@@ -23,6 +23,32 @@ use gpui_kit::Task;
 pub enum As {
     Text,
     Markdown,
+}
+
+/// What the start of a file holds, ready to show.
+enum Found {
+    /// Bytes, not text.
+    Binary,
+    /// Nothing, or blanks alone in the whole of the file.
+    Empty,
+    Text(Start),
+    Markdown(Document),
+}
+
+impl Found {
+    /// Readies what was read to be shown as `kind`. It goes over the whole text, which isn't work for the UI thread.
+    fn of(read: TextRead, kind: As) -> Self {
+        if read.binary {
+            return Found::Binary;
+        }
+        if !read.truncated && read.text.trim().is_empty() {
+            return Found::Empty;
+        }
+        match kind {
+            As::Text => Found::Text(Start::of(read)),
+            As::Markdown => Found::Markdown(Document::of(read)),
+        }
+    }
 }
 
 /// How the start of the file read.
@@ -33,7 +59,7 @@ pub enum Probed {
     Failed(SharedString, Option<Entity<PasswordForm>>),
     /// Nothing in it.
     Empty,
-    /// Not text: Windows' previewer for it over its bytes (a file in an archive: its bytes).
+    /// Not text: Windows' previewer for it over its bytes, or its bytes alone.
     Binary(AnyPreviewer),
     /// Text: the previewer.
     Text(AnyPreviewer),
@@ -50,19 +76,24 @@ pub struct TextProbe {
 }
 
 impl TextProbe {
-    /// Reads the start of `entry`, then shows it as `kind` for `claimant` (the pane's or Quick Look's).
-    pub fn new(entry: &FileEntry, kind: As, claimant: u32, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let waiting = cx.new(|cx| Waiting::new(None, cx));
-        let running = (sources(cx).probe)(&entry.path);
-        let shown = entry.clone();
+    /// Reads the start of `entry`, then shows it as `kind`. When it isn't text, Windows' previewer for it is shown for
+    /// `claimant` (the pane's or Quick Look's); without one, its bytes are.
+    pub fn new(
+        entry: &FileEntry,
+        kind: As,
+        claimant: Option<u32>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let reading = read_text(&entry.path, None, move |read| Found::of(read, kind), cx);
         let task = cx.spawn_in(window, async move |this, cx| {
-            let probe = running.await;
-            this.update_in(cx, |this, window, cx| this.probed(kind, claimant, probe, window, cx))
+            let found = reading.await;
+            this.update_in(cx, |this, window, cx| this.found(claimant, found, window, cx))
                 .ok();
         });
         TextProbe {
-            entry: shown,
-            waiting,
+            entry: entry.clone(),
+            waiting: cx.new(|cx| Waiting::new(entry, None, cx)),
             state: Probed::Reading,
             inner: Keep::default(),
             _task: task,
@@ -84,39 +115,33 @@ impl TextProbe {
         }
     }
 
-    fn probed(
+    fn found(
         &mut self,
-        kind: As,
-        claimant: u32,
-        probe: Result<Probe, Unread>,
+        claimant: Option<u32>,
+        found: Result<Found, Unread>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let entry = self.entry.clone();
-        // The previews read the file through glint-core, which takes paths as text.
-        let path = into_text(entry.path.clone());
-        self.state = match probe {
+        let entry = &self.entry;
+        self.state = match found {
             Err(error) => {
-                let form = (is_archived(&entry) && error.wants_password())
+                let form = (is_archived(entry) && error.wants_password())
                     .then(|| cx.new(|cx| PasswordForm::new(entry.path.clone(), window, cx)));
                 Probed::Failed(error.to_string().into(), form)
             }
-            Ok(Probe { binary: true, .. }) => {
-                let hex: AnyPreviewer = cx.new(|cx| HexPreview::new(path, window, cx)).into();
-                // A file of a kind Glint doesn't know, that isn't text: Windows' previewer for it, if it has one,
-                // or its bytes. (Markdown that isn't text is just its bytes.)
-                if is_archived(&entry) || kind == As::Markdown {
-                    Probed::Binary(hex)
-                } else {
-                    let host = cx.new(|cx| ShellHost::new(&entry, claimant, true, hex, cx));
-                    Probed::Binary(host.into())
-                }
+            Ok(Found::Binary) => {
+                let bytes = cx.new(|cx| HexPreview::new(entry, window, cx)).into();
+                // Windows' previewers read the file from the disk themselves, and one in an archive isn't there.
+                Probed::Binary(match claimant.filter(|_| !is_archived(entry)) {
+                    Some(claimant) => cx.new(|cx| ShellHost::new(entry, claimant, true, bytes, cx)).into(),
+                    None => bytes,
+                })
             }
-            Ok(Probe { empty: true, .. }) => Probed::Empty,
-            Ok(_) => match kind {
-                As::Text => Probed::Text(cx.new(|cx| TextPreview::new(&entry, window, cx)).into()),
-                As::Markdown => Probed::Text(cx.new(|cx| MarkdownPreview::new(path, window, cx)).into()),
-            },
+            Ok(Found::Empty) => Probed::Empty,
+            Ok(Found::Text(start)) => Probed::Text(cx.new(|cx| TextPreview::new(entry, start, window, cx)).into()),
+            Ok(Found::Markdown(document)) => {
+                Probed::Text(cx.new(|cx| MarkdownPreview::new(entry, &document, cx)).into())
+            }
         };
         let inner = self.previewer().cloned().map(|previewer| previewer.notifies(cx));
         self.inner.hold(inner);
@@ -153,7 +178,12 @@ impl Render for TextProbe {
             )
             .into_any_element(),
             Probed::Empty => empty(cx).into_any_element(),
+            // A long document is still being laid out from its Markdown.
+            Probed::Text(previewer) if !previewer.is_ready(cx) => self.waiting.clone().into_any_element(),
             Probed::Binary(previewer) | Probed::Text(previewer) => previewer.view().into_any_element(),
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

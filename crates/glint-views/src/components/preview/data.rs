@@ -11,19 +11,20 @@ mod table_viewer;
 
 use super::on_core;
 use super::previewer::Previewer;
-use super::text::{is_archived_path, redraw_after_delay};
+use super::states::Waiting;
 use crate::components::settings::tools::Tools;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{clipboard, t, theme};
 use glint_model::cut::Cut;
+use glint_model::entries::{FileEntry, is_archived};
 use glint_model::file_types::DataFormat;
 use glint_model::json_tree::{JsonValue, PAGE, initially_open};
+use glint_model::paths::into_text;
 use gpui_kit::{ScrollStrategy, Task, UniformListScrollHandle};
 use rows::{Body, Row, build_rows, pretty_json, value_at, walk_open};
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Instant;
 
 pub use source::{DataSource, QueryError, core_data_source};
 pub use table_viewer::TableViewer;
@@ -48,7 +49,7 @@ enum Copied {
 /// What the last query gave.
 enum Answer {
     /// Not answered yet.
-    Waiting,
+    Waiting(Entity<Waiting>),
     /// The answer.
     Values {
         values: Vec<JsonValue>,
@@ -62,7 +63,7 @@ enum Answer {
 
 /// A JSON, YAML or TOML file as a tree of its values, with a jq filter over it, run by jaq (installed on demand).
 pub struct DataTree {
-    path: String,
+    entry: FileEntry,
     format: DataFormat,
     source: DataSource,
     /// The filter box.
@@ -78,8 +79,6 @@ pub struct DataTree {
     scroll: UniformListScrollHandle,
     focus: FocusHandle,
     height: std::rc::Rc<std::cell::Cell<Pixels>>,
-    started: Instant,
-    generation: u64,
     task: Keep<Task<()>>,
     _typed_events: Subscription,
     /// What looks for jaq and installs it: none before a filter needs jaq, or without core.
@@ -113,14 +112,14 @@ impl DataTree {
         cx.notify();
     }
 
-    /// The tree of the file at `path`, read as `format` in the background.
-    pub fn new(path: String, format: DataFormat, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::with_source(path, format, core_data_source(), window, cx)
+    /// The tree of `entry`'s file, read as `format` in the background.
+    pub fn new(entry: &FileEntry, format: DataFormat, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::with_source(entry, format, core_data_source(), window, cx)
     }
 
     /// [`DataTree::new`] reading through `source` (tests pass fakes).
     pub fn with_source(
-        path: String,
+        entry: &FileEntry,
         format: DataFormat,
         source: DataSource,
         window: &mut Window,
@@ -134,12 +133,12 @@ impl DataTree {
             }
         });
         let mut this = Self {
-            path,
+            entry: entry.clone(),
             format,
             source,
             typed,
             filter: ".".to_string(),
-            answer: Answer::Waiting,
+            answer: Answer::Waiting(cx.new(|cx| Waiting::new(entry, None, cx))),
             running: false,
             open: HashMap::new(),
             selected: None,
@@ -147,8 +146,6 @@ impl DataTree {
             scroll: UniformListScrollHandle::new(),
             focus: cx.focus_handle(),
             height: std::rc::Rc::default(),
-            started: Instant::now(),
-            generation: 0,
             task: Keep::default(),
             _typed_events: events,
             tools: None,
@@ -185,14 +182,12 @@ impl DataTree {
 
     /// Runs the query for the current filter.
     fn query(&mut self, cx: &mut Context<Self>) {
-        self.generation += 1;
-        let generation = self.generation;
         self.running = true;
-        self.started = Instant::now();
-        redraw_after_delay(cx);
-        let (path, format, filter) = (self.path.clone(), self.format, self.filter.clone());
+        // glint-core takes the path as text.
+        let path = into_text(self.entry.path.clone());
+        let (format, filter) = (self.format, self.filter.clone());
         let source = self.source.clone();
-        let archived = is_archived_path(&self.path);
+        let archived = is_archived(&self.entry);
         self.task.hold(cx.spawn(async move |this, cx| {
             let result = on_core::try_run(async move {
                 let path = if archived { (source.copy)(path).await? } else { path };
@@ -200,9 +195,6 @@ impl DataTree {
             })
             .await;
             this.update(cx, |this, cx| {
-                if this.generation != generation {
-                    return;
-                }
                 match result {
                     Ok(answer) => {
                         this.open = initially_open(&answer.values).into_iter().collect();
@@ -396,7 +388,7 @@ impl DataTree {
 
 impl Previewer for DataTree {
     fn is_ready(&self, _: &App) -> bool {
-        !matches!(self.answer, Answer::Waiting)
+        !matches!(self.answer, Answer::Waiting(_))
     }
 
     fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {

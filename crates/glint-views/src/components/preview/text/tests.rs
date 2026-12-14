@@ -1,76 +1,31 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::*;
-use crate::testing::{self, Host, has, read_of};
+use crate::components::preview::sources::{Unread, fake};
+use crate::testing::{self, Host, entry_of, has, read_of};
 use glint_model::entries::attr;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::fmt::Write as _;
 use std::sync::Mutex;
 
-/// What a fake source was asked: the path and the encoding.
-type Asked = Arc<Mutex<Vec<(String, Option<String>)>>>;
+/// The note under a text that goes on past what is shown.
+const ONLY_THE_START: &str = "Preview shows the beginning of the file. Open it to see the rest.";
 
 /// The error a read of a file this account may not open gives.
-fn denied() -> glint_core::fsx::Error {
-    std::io::Error::new(std::io::ErrorKind::PermissionDenied, "Access is denied. (os error 5)").into()
+fn denied() -> Unread {
+    Unread::Read(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "Access is denied. (os error 5)").into())
 }
 
-/// A source answering with `answer` (a failure made afresh for each read), remembering what it was asked.
-fn fake(answer: Result<TextRead, fn() -> glint_core::fsx::Error>) -> (TextSource<glint_core::fsx::Error>, Asked) {
-    let asked = Arc::new(Mutex::new(Vec::new()));
-    let log = asked.clone();
-    let source: TextSource<glint_core::fsx::Error> = Arc::new(move |path, encoding| {
-        if let Ok(mut log) = log.lock() {
-            log.push((path, encoding));
-        }
-        let answer = match &answer {
-            Ok(read) => Ok(TextRead {
-                text: read.text.clone(),
-                truncated: read.truncated,
-                binary: read.binary,
-                encoding: read.encoding.clone(),
-                guessed: read.guessed,
-            }),
-            Err(failure) => Err(failure()),
-        };
-        Box::pin(async move { answer })
-    });
-    (source, asked)
-}
-
-/// `source` with every read held until the returned sender is closed: a read under way is then a state the test
-/// looks at for as long as it likes, however soon core's threads would answer.
-fn held(source: TextSource<glint_core::fsx::Error>) -> (TextSource<glint_core::fsx::Error>, async_channel::Sender<()>) {
-    let (release, released) = async_channel::bounded::<()>(1);
-    let held: TextSource<glint_core::fsx::Error> = Arc::new(move |path, encoding| {
-        let (read, released) = (source(path, encoding), released.clone());
-        Box::pin(async move {
-            // Nothing is ever sent: the wait ends when the channel closes.
-            released.recv().await.unwrap_or(());
-            read.await
-        })
-    });
-    (held, release)
-}
-
-/// Opens a previewer for the file at `path` on disk, reading through `source`, in a window of its own.
-fn preview(
-    cx: &mut TestAppContext,
-    path: &str,
-    source: TextSource<glint_core::fsx::Error>,
-) -> (Entity<TextPreview>, VisualTestContext) {
-    preview_of(cx, entry_of(path), source)
+/// Opens a previewer for the file at `path`, which starts with `read`, in a window of its own.
+fn preview(cx: &mut TestAppContext, path: &str, read: TextRead) -> (Entity<TextPreview>, VisualTestContext) {
+    preview_of(cx, entry_of(path), read)
 }
 
 /// [`preview`] for an entry as its listing has it.
-fn preview_of(
-    cx: &mut TestAppContext,
-    entry: FileEntry,
-    source: TextSource<glint_core::fsx::Error>,
-) -> (Entity<TextPreview>, VisualTestContext) {
+fn preview_of(cx: &mut TestAppContext, entry: FileEntry, read: TextRead) -> (Entity<TextPreview>, VisualTestContext) {
     cx.update(testing::init);
     let (visual, view) = testing::open_window(cx, move |window, cx| {
-        cx.new(|cx| TextPreview::with_source(&entry, source, window, cx))
+        cx.new(|cx| TextPreview::new(&entry, Start::of(read), window, cx))
     });
     (view, visual)
 }
@@ -138,45 +93,68 @@ fn encodings_are_named_as_people_call_them() {
     assert_eq!(ENCODINGS.len(), 22);
 }
 
+/// `n` lines of text, each ended by `end`.
+fn lines(n: usize, end: &str) -> String {
+    (0..n).fold(String::new(), |mut text, i| {
+        let _ = write!(text, "line {i}{end}");
+        text
+    })
+}
+
 #[test]
-fn paths_give_their_extension_and_whether_they_are_in_an_archive() {
-    assert_eq!(ext_of("C:\\src\\Main.RS"), "rs");
-    assert_eq!(ext_of("C:\\src\\.gitignore"), "");
-    assert_eq!(ext_of("C:\\src\\Makefile"), "");
-    assert_eq!(ext_of("C:\\notes\\تقرير.md"), "md");
-    assert!(!is_archived_path("C:\\files\\a.zip"));
-    assert!(is_archived_path("C:\\files\\a.zip\\inside\\b.txt"));
+fn a_text_is_cut_only_when_lines_follow_the_last_one_shown() {
+    // The last line shown ends the file, with a line break or without one: nothing is left out.
+    let whole = Start::of(read_of(&lines(TEXT_LINES, "\n")));
+    assert_eq!(whole.lines, whole.text);
+    assert!(!whole.more);
+    let whole = Start::of(read_of(lines(TEXT_LINES, "\n").trim_end()));
+    assert_eq!(whole.lines, whole.text);
+    assert!(!whole.more);
+    // One line more is left out, however short.
+    for next in ["x", "\n"] {
+        let start = Start::of(read_of(&format!("{}{next}", lines(TEXT_LINES, "\n"))));
+        assert!(start.more, "{next:?}");
+        assert_eq!(start.lines.split('\n').count(), TEXT_LINES, "{next:?}");
+        assert!(start.lines.ends_with("line 1999"), "{next:?}");
+        assert!(start.text.ends_with(next), "all that was read is kept to be copied");
+    }
+    // A read that stopped before the end of the file says so, however few its lines.
+    let mut stopped = read_of("a\nb\n");
+    stopped.truncated = true;
+    assert!(Start::of(stopped).more);
+}
+
+#[test]
+fn a_windows_files_line_ends_are_shown_as_line_ends_alone() {
+    let start = Start::of(read_of("one\r\ntwo\r\n\r\nfour"));
+    assert_eq!(start.lines.as_ref(), "one\ntwo\n\nfour");
+    assert_eq!(start.text.as_ref(), "one\r\ntwo\r\n\r\nfour", "copied as it is written");
+    // The last line shown of a cut file keeps nothing of its line end.
+    let start = Start::of(read_of(&lines(TEXT_LINES + 1, "\r\n")));
+    assert!(start.more);
+    assert!(start.lines.ends_with("line 1999"));
+    assert!(!start.lines.contains('\r'));
+    // A \r that ends no line is a character like another.
+    assert_eq!(Start::of(read_of("a\rb\r\n")).lines.as_ref(), "a\rb\n");
 }
 
 #[gpui_kit::test]
 fn the_text_shows_in_a_read_only_editor_named_for_the_file(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let (source, asked) = fake(Ok(read_of("fn main() {\n    println!(\"hi\");\n}\n")));
-    let (source, release) = held(source);
-    let (view, mut visual) = preview(cx, "C:\\src\\main.rs", source);
-    // The read is under way: the UI thread didn't wait for it.
-    assert!(view.read_with(&visual, |v, _| matches!(v.state, Load::Waiting)));
-    assert!(has(&mut visual, "Loading…"));
-    release.close();
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
-    });
-    assert_eq!(
-        asked.lock().map(|a| a.clone()).unwrap_or_default(),
-        vec![("C:\\src\\main.rs".to_string(), None)]
+    let (view, mut visual) = preview(
+        cx,
+        "C:\\src\\main.rs",
+        read_of("fn main() {\n    println!(\"hi\");\n}\n"),
     );
     assert!(has(&mut visual, "main.rs"), "the editor is named for the file");
-    let (text, language) = view.read_with(&visual, |v, cx| match &v.state {
-        Load::Shown(shown) => (shown.editor.read(cx).value(), shown.editor.read(cx).language_name()),
-        _ => Default::default(),
+    let (text, language) = view.read_with(&visual, |v, cx| {
+        let editor = v.editor.read(cx);
+        (editor.value(), editor.language_name())
     });
     assert_eq!(text.as_ref(), "fn main() {\n    println!(\"hi\");\n}\n");
     assert_eq!(language.as_ref(), "rs", "highlighted as Rust");
-    assert!(!has(
-        &mut visual,
-        "Preview shows the beginning of the file. Open it to see the rest."
-    ));
+    assert!(!has(&mut visual, ONLY_THE_START));
     // The toolbar's buttons are named.
     for label in ["Wrap long lines", "Copy text to clipboard"] {
         assert!(has(&mut visual, label), "{label}");
@@ -196,16 +174,9 @@ fn the_text_shows_in_a_read_only_editor_named_for_the_file(cx: &mut TestAppConte
 fn a_search_line_pressed_in_the_list_is_shown_in_the_open_preview(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let (source, _) = fake(Ok(read_of("one\ntwo\nthree\nfour\n")));
-    let (view, mut visual) = preview(cx, "C:\\src\\main.rs", source);
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
-    });
+    let (view, mut visual) = preview(cx, "C:\\src\\main.rs", read_of("one\ntwo\nthree\nfour\n"));
     let selected = |view: &Entity<TextPreview>, visual: &VisualTestContext| {
-        view.read_with(visual, |v, cx| match &v.state {
-            Load::Shown(shown) => shown.editor.read(cx).selected_text().to_string(),
-            _ => String::new(),
-        })
+        view.read_with(visual, |v, cx| v.editor.read(cx).selected_text().to_string())
     };
     assert_eq!(selected(&view, &visual), "");
     // Another file's line is not this one's.
@@ -222,26 +193,13 @@ fn a_search_line_pressed_in_the_list_is_shown_in_the_open_preview(cx: &mut TestA
 fn a_big_file_shows_its_first_lines_and_says_so(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let text = (0..3000).fold(String::new(), |mut text, i| {
-        let _ = writeln!(text, "line {i}");
-        text
-    });
-    let mut read = read_of(&text);
-    read.truncated = true;
-    let (source, _) = fake(Ok(read));
-    let (view, mut visual) = preview(cx, "C:\\logs\\big.log", source);
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
-    });
-    let shown = view.read_with(&visual, TextPreview::shown_text).unwrap_or_default();
+    let text = lines(3000, "\n");
+    let (view, mut visual) = preview(cx, "C:\\logs\\big.log", read_of(&text));
+    let shown = view.read_with(&visual, TextPreview::shown_text);
     // 2,000 lines, not 3,000 (the 2,001st would be "line 2000").
     assert_eq!(shown.split('\n').count(), TEXT_LINES);
     assert!(shown.ends_with("line 1999"));
-    assert!(!shown.contains("line 2000"));
-    assert!(has(
-        &mut visual,
-        "Preview shows the beginning of the file. Open it to see the rest."
-    ));
+    assert!(has(&mut visual, ONLY_THE_START));
     // Copy has everything that was read.
     visual.update(|window, cx| window.click("text-copy", cx));
     visual.run_until_parked();
@@ -257,18 +215,11 @@ fn a_big_file_shows_its_first_lines_and_says_so(cx: &mut TestAppContext) {
         assert!(!view.read_with(&visual, |v, _| v.copied), "no check");
         assert!(testing::take_down_not_copied(&mut visual));
     }
-    // A short file that stopped at the byte limit says so too.
-    let mut short = read_of("a\nb\n");
-    short.truncated = true;
-    let (source, _) = fake(Ok(short));
-    let (view2, mut visual2) = preview(cx, "C:\\logs\\cut.log", source);
-    settle(&mut visual2, |cx| {
-        view2.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
-    });
-    assert!(has(
-        &mut visual2,
-        "Preview shows the beginning of the file. Open it to see the rest."
-    ));
+    // The check goes after a while.
+    visual.update(|window, cx| window.click("text-copy", cx));
+    visual.run_until_parked();
+    assert!(view.read_with(&visual, |v, _| v.copied));
+    settle(&mut visual, |cx| view.read_with(cx, |v, _| !v.copied));
 }
 
 #[gpui_kit::test]
@@ -276,68 +227,19 @@ fn arabic_text_shows_in_the_arabic_interface(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(true);
     let arabic = "# تقرير الربع الأول\nمرحبا بالعالم\n";
-    let (source, _) = fake(Ok(read_of(arabic)));
-    let (view, mut visual) = preview(cx, "C:\\مستندات\\ملاحظات.md", source);
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
-    });
+    let (view, mut visual) = preview(cx, "C:\\مستندات\\ملاحظات.md", read_of(arabic));
     assert!(has(&mut visual, "ملاحظات.md"));
-    assert_eq!(
-        view.read_with(&visual, TextPreview::shown_text).as_deref(),
-        Some(arabic)
-    );
+    assert_eq!(view.read_with(&visual, TextPreview::shown_text).as_ref(), arabic);
     // The toolbar is named in Arabic and still there (placed at the end edge, which is the left).
     assert!(has(&mut visual, &t!("Wrap long lines")));
     testing::set_rtl(false);
 }
 
 #[gpui_kit::test]
-fn a_failed_read_a_binary_file_and_an_empty_one_each_say_what_they_are(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    testing::set_rtl(false);
-    // Failed: the kind's icon and why.
-    let (source, _) = fake(Err(denied));
-    let (view, mut visual) = preview(cx, "C:\\locked\\a.txt", source);
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.state, Load::Failed(_)))
-    });
-    assert!(has(&mut visual, "Access is denied. (os error 5)"));
-    // Empty.
-    let (source, _) = fake(Ok(read_of("")));
-    let (view, mut visual) = preview(cx, "C:\\empty\\a.txt", source);
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.state, Load::Empty))
-    });
-    assert!(has(&mut visual, "This file is empty."));
-    // Binary: the bytes take its place.
-    let mut binary = read_of("");
-    binary.binary = true;
-    let (source, _) = fake(Ok(binary));
-    let (view, mut visual) = preview(cx, "C:\\bin\\a.dat", source);
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.state, Load::Binary(_)))
-    });
-    assert_eq!(
-        view.read_with(&visual, |v, cx| match &v.state {
-            Load::Binary(hex) => hex.read(cx).path().to_string(),
-            _ => String::new(),
-        }),
-        "C:\\bin\\a.dat"
-    );
-}
-
-#[gpui_kit::test]
 fn another_encoding_reads_the_file_again_and_wrap_toggles(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let mut read = read_of("مرحبا");
-    read.encoding = Some("windows-1256".into());
-    read.guessed = true;
-    let (source, asked) = fake(Ok(read));
-    let (view, mut visual) = preview(cx, "C:\\old\\a.txt", source);
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
-    });
+    let (view, mut visual) = preview(cx, "C:\\old\\a.txt", old_arabic_read());
     assert_eq!(
         view.read_with(&visual, |v, _| v.encoding_read().map(|(e, g)| (e.to_string(), g))),
         Some(("windows-1256".into(), true))
@@ -351,48 +253,69 @@ fn another_encoding_reads_the_file_again_and_wrap_toggles(cx: &mut TestAppContex
         view.read_with(&visual, |v, _| v.menu.is_some()),
         "the encoding menu is open"
     );
-    // Choosing one reads again, asking for it.
-    let before = asked.lock().map_or(0, |a| a.len());
-    visual.update(|window, cx| view.update(cx, |v, cx| v.set_encoding(Some("ISO-8859-6".into()), window, cx)));
-    settle(&mut visual, |_| asked.lock().map_or(0, |a| a.len()) > before);
-    assert_eq!(
-        asked.lock().ok().and_then(|a| a.last().cloned()),
-        Some(("C:\\old\\a.txt".to_string(), Some("ISO-8859-6".to_string())))
-    );
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
-    });
     // The wrap button flips, and its name with it.
+    visual.update(|window, cx| window.press("escape", cx));
+    visual.run_until_parked();
     assert!(has(&mut visual, "Wrap long lines"));
     visual.update(|window, cx| window.click("text-wrap", cx));
     visual.run_until_parked();
     assert!(view.read_with(&visual, |v, _| v.wrapping()));
     assert!(has(&mut visual, "Unwrap lines (scroll horizontally)"));
+    // Choosing an encoding reads the file again, asking for it. The text on screen stays until the new one is in.
+    let asked = visual.update(|_, cx| {
+        fake::texts(cx, || {
+            let mut read = read_of("other letters");
+            read.encoding = Some("ISO-8859-6".into());
+            Ok(read)
+        })
+    });
+    let release = visual.update(|_, cx| fake::hold_texts(cx));
+    visual.update(|window, cx| view.update(cx, |v, cx| v.read_as(Some("ISO-8859-6".into()), window, cx)));
+    visual.run_until_parked();
+    assert_eq!(
+        *asked.borrow(),
+        [(PathBuf::from("C:\\old\\a.txt"), Some("ISO-8859-6".to_string()))]
+    );
+    assert_eq!(view.read_with(&visual, TextPreview::shown_text).as_ref(), "مرحبا");
+    release.close();
+    visual.run_until_parked();
+    assert_eq!(
+        view.read_with(&visual, TextPreview::shown_text).as_ref(),
+        "other letters"
+    );
+    assert_eq!(
+        view.read_with(&visual, |v, _| v.encoding_read().map(|(e, g)| (e.to_string(), g))),
+        Some(("ISO-8859-6".into(), false))
+    );
+    assert!(view.read_with(&visual, |v, _| v.wrapping()), "it is still wrapped");
 }
 
 #[gpui_kit::test]
-fn the_real_core_reads_a_file_from_disk(cx: &mut TestAppContext) {
+fn a_text_that_cannot_be_read_again_stays_as_it_was_and_says_why(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let dir = std::env::temp_dir().join(format!("glint-text-preview-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("the temp folder");
-    let file = dir.join("ملف.txt");
-    std::fs::write(&file, "سطر أول\nline two\n").expect("the temp file");
-    let (mut visual, view) = {
-        cx.update(testing::init);
-        let path = file.to_string_lossy().into_owned();
-        testing::open_window(cx, move |window, cx| {
-            cx.new(|cx| TextPreview::new(&entry_of(&path), window, cx))
+    let (view, mut visual) = preview(cx, "C:\\old\\a.txt", old_arabic_read());
+    let mut read_as = |encoding: &str, answer: fn() -> Result<TextRead, Unread>| {
+        visual.update(|window, cx| {
+            fake::texts(cx, answer);
+            view.update(cx, |v, cx| v.read_as(Some(encoding.into()), window, cx));
+        });
+        visual.run_until_parked();
+        assert_eq!(view.read_with(&visual, TextPreview::shown_text).as_ref(), "مرحبا");
+        assert_eq!(
+            view.read_with(&visual, |v, _| v.encoding_read().map(|(e, _)| e.to_string())),
+            Some("windows-1256".into())
+        );
+        visual.update(|window, cx| window.notifications(cx).len())
+    };
+    assert_eq!(read_as("ISO-8859-6", || Err(denied())), 1, "a notice says why");
+    let binary = || {
+        Ok(TextRead {
+            binary: true,
+            ..read_of("")
         })
     };
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
-    });
-    assert_eq!(
-        view.read_with(&visual, TextPreview::shown_text).as_deref(),
-        Some("سطر أول\nline two\n")
-    );
-    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(read_as("UTF-16LE", binary), 2, "and that it isn't text any more");
 }
 
 #[test]
@@ -416,7 +339,10 @@ fn convert_to_utf8_is_for_files_on_disk_that_are_not_utf8() {
     assert!(!can_convert_to_utf8(&closed, Some("windows-1256")));
 }
 
-/// A conversion that answers `report` and remembers what it was asked (the files, the encoding).
+/// What a fake conversion was asked: the files, and the encoding.
+type Asked = Arc<Mutex<Vec<(String, Option<String>)>>>;
+
+/// A conversion that answers `report` and remembers what it was asked.
 fn fake_convert(cx: &mut VisualTestContext, report: Report) -> Asked {
     let asked: Asked = Arc::new(Mutex::new(Vec::new()));
     let log = asked.clone();
@@ -482,22 +408,14 @@ fn the_encoding_menu_offers_convert_only_for_a_file_that_is_not_utf8(cx: &mut Te
     let _guard = testing::lock();
     testing::set_rtl(false);
     // An old Arabic file: the item is there, above "Read as".
-    let (source, _) = fake(Ok(old_arabic_read()));
-    let (view, mut visual) = preview(cx, "C:\\old\\a.txt", source);
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
-    });
+    let (view, mut visual) = preview(cx, "C:\\old\\a.txt", old_arabic_read());
     visual.update(|window, cx| window.click("text-encoding", cx));
     visual.run_until_parked();
     assert!(has(&mut visual, "Convert to UTF-8"));
     assert!(has_heading(&view, &visual, "Read as"));
 
     // A UTF-8 file: the menu has the encodings only.
-    let (source, _) = fake(Ok(read_of("plain")));
-    let (view, mut visual) = preview(cx, "C:\\old\\b.txt", source);
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
-    });
+    let (view, mut visual) = preview(cx, "C:\\old\\b.txt", read_of("plain"));
     assert!(view.read_with(&visual, |v, _| v.encoding_read().is_none()));
     visual.update(|window, cx| view.update(cx, |v, cx| v.open_encoding_menu(point(px(10.), px(10.)), window, cx)));
     visual.run_until_parked();
@@ -507,11 +425,7 @@ fn the_encoding_menu_offers_convert_only_for_a_file_that_is_not_utf8(cx: &mut Te
     // A file in an archive or the Recycle Bin is read, never rewritten.
     let inside = marked("C:\\old\\bundle.zip\\a.txt", attr::IN_ARCHIVE);
     for entry in [inside, marked(RECYCLED, attr::RECYCLED)] {
-        let (source, _) = fake(Ok(old_arabic_read()));
-        let (view, mut visual) = preview_of(cx, entry, source);
-        settle(&mut visual, |cx| {
-            view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
-        });
+        let (view, mut visual) = preview_of(cx, entry, old_arabic_read());
         visual.update(|window, cx| view.update(cx, |v, cx| v.open_encoding_menu(point(px(10.), px(10.)), window, cx)));
         visual.run_until_parked();
         assert!(has_heading(&view, &visual, "Read as"));
@@ -523,11 +437,8 @@ fn the_encoding_menu_offers_convert_only_for_a_file_that_is_not_utf8(cx: &mut Te
 fn the_encoding_menu_is_a_menu_view_and_choosing_a_row_reads_the_file_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let (source, asked) = fake(Ok(old_arabic_read()));
-    let (view, mut visual) = preview(cx, r"C:\old\a.txt", source);
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
-    });
+    let (view, mut visual) = preview(cx, r"C:\old\a.txt", old_arabic_read());
+    let asked = visual.update(|_, cx| fake::texts(cx, || Ok(read_of("again"))));
     visual.update(|window, cx| window.click("text-encoding", cx));
     visual.run_until_parked();
     // The rows: Convert, a line, the heading, then every encoding, the one it was read as checked.
@@ -565,12 +476,11 @@ fn the_encoding_menu_is_a_menu_view_and_choosing_a_row_reads_the_file_again(cx: 
             .position(|node| matches!(node, Node::Item(e) if e.label == "Arabic (ISO-8859-6)"))
             .expect("the row")
     });
-    let before = asked.lock().map_or(0, |a| a.len());
     visual.update(|window, cx| window.click(("menu-row", index), cx));
-    settle(&mut visual, |_| asked.lock().map_or(0, |a| a.len()) > before);
+    visual.run_until_parked();
     assert_eq!(
-        asked.lock().ok().and_then(|a| a.last().cloned()),
-        Some((r"C:\old\a.txt".to_string(), Some("ISO-8859-6".to_string())))
+        *asked.borrow(),
+        [(PathBuf::from(r"C:\old\a.txt"), Some("ISO-8859-6".to_string()))]
     );
     assert!(view.read_with(&visual, |v, _| v.menu.is_none()));
 }
@@ -579,17 +489,13 @@ fn the_encoding_menu_is_a_menu_view_and_choosing_a_row_reads_the_file_again(cx: 
 fn converting_asks_core_for_the_file_as_read_offers_undo_and_reads_it_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let (source, read_asked) = fake(Ok(old_arabic_read()));
-    let (view, mut visual) = preview(cx, "C:\\old\\a.txt", source);
+    let (view, mut visual) = preview(cx, "C:\\old\\a.txt", old_arabic_read());
     let explorer = with_explorer(&mut visual);
     let convert_asked = fake_convert(&mut visual, made("C:\\old\\a.txt"));
-    settle(&mut visual, |cx| {
-        view.read_with(cx, |v, _| matches!(v.state, Load::Shown(_)))
-    });
-    let reads = read_asked.lock().map_or(0, |a| a.len());
+    let read_asked = visual.update(|_, cx| fake::texts(cx, || Ok(read_of("مرحبا"))));
 
     visual.update(|window, cx| view.update(cx, |v, cx| v.convert("windows-1256".into(), window, cx)));
-    settle(&mut visual, |_| read_asked.lock().map_or(0, |a| a.len()) > reads);
+    settle(&mut visual, |_| !read_asked.borrow().is_empty());
 
     // Core was asked for that one file, read as the encoding on screen.
     assert_eq!(
@@ -599,10 +505,7 @@ fn converting_asks_core_for_the_file_as_read_offers_undo_and_reads_it_again(cx: 
     // Ctrl+Z (and the notification's Undo) take it back.
     assert_eq!(next_undo(&visual, &explorer), Some(UndoWhat::ConvertToUtf8(1)));
     // The file is read again as detected, not as the old encoding.
-    assert_eq!(
-        read_asked.lock().ok().and_then(|a| a.last().cloned()),
-        Some(("C:\\old\\a.txt".to_string(), None))
-    );
+    assert_eq!(*read_asked.borrow(), [(PathBuf::from("C:\\old\\a.txt"), None)]);
     // The notification offers Undo.
     let offered = visual.update(|window, cx| {
         window.render_frame(cx);

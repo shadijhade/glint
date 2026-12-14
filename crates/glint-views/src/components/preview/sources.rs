@@ -11,6 +11,7 @@ use crate::components::menus::{self, MenuEvent};
 use crate::core_bridge;
 use crate::platform::preview_host::{self, Event, PreviewError};
 use glint_core::archive::ExtractPurpose;
+use glint_core::fsx::TextPreview as TextRead;
 use glint_core::shell::QuarterTurn;
 use glint_model::paths::into_text;
 use gpui_kit::{App, Bounds, Global, Pixels, Window};
@@ -24,6 +25,12 @@ pub type Fut<T> = Pin<Box<dyn Future<Output = T>>>;
 
 /// One thing asked of the outside world about a path.
 pub type Ask<T> = Rc<dyn Fn(&Path) -> Fut<T>>;
+
+/// How much of a file is read to show it as text.
+pub const TEXT_BYTES: usize = 256 * 1024;
+
+/// The start of a file as text: the path, and the encoding to read it as (`None`: as detected).
+pub type TextFn = Rc<dyn Fn(&Path, Option<String>) -> Fut<Result<TextRead, Unread>>>;
 
 /// Windows' thumbnail of a picture, as core answers: the path, its date and its size.
 pub type ThumbFn = Rc<dyn Fn(&Path, i64, u64) -> Fut<Result<glint_core::thumbs::Thumbnail, ThumbnailError>>>;
@@ -102,15 +109,6 @@ pub enum OcrError {
     Ocr(#[from] glint_core::ocr::Error),
 }
 
-/// What the start of a file says about it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Probe {
-    /// Not text: the preview shows Windows' previewer for it, or its bytes.
-    pub binary: bool,
-    /// Nothing in it (or only blanks, and the whole file was read).
-    pub empty: bool,
-}
-
 /// What is directly inside a folder.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
@@ -173,8 +171,8 @@ impl Native {
 /// Everything the preview asks of the outside world.
 #[derive(Clone)]
 pub struct Sources {
-    /// The start of a file, to tell text from bytes.
-    pub probe: Ask<Result<Probe, Unread>>,
+    /// The start of a file as text, [`TEXT_BYTES`] of it, or that it isn't text.
+    pub text: TextFn,
     /// What is directly inside a folder.
     pub counts: Ask<Result<Counts, CountError>>,
     /// A file in an archive (or on a remote), copied out to a temp file to be shown: its path.
@@ -207,7 +205,13 @@ impl Sources {
     pub fn core(cx: &App) -> Self {
         let app = cx.try_global::<core_bridge::Core>().map(|core| core.app.clone());
         Sources {
-            probe: Rc::new(probe_file),
+            text: Rc::new(|path, encoding| {
+                Box::pin(on_core::try_run(glint_core::fsx::read_text_preview(
+                    into_text(path),
+                    TEXT_BYTES,
+                    encoding,
+                )))
+            }),
             counts: Rc::new(count_folder),
             extract: Rc::new(|path| {
                 let running = on_core::try_run::<_, _, ArchiveError>(glint_core::archive::archive_extract(
@@ -272,20 +276,6 @@ impl Sources {
             native: Native::host(),
         }
     }
-}
-
-/// The start of a file: whether it is text, and whether it is empty.
-fn probe_file(path: &Path) -> Fut<Result<Probe, Unread>> {
-    let running = on_core::try_run::<_, _, Unread>(glint_core::fsx::read_text_preview(into_text(path), 4096, None));
-    Box::pin(async move {
-        let read = running.await?;
-        // Blanks alone are "empty" only when that was the whole file.
-        let blank = read.text.trim().is_empty() && !read.truncated;
-        Ok(Probe {
-            binary: read.binary,
-            empty: !read.binary && blank,
-        })
-    })
 }
 
 /// What is directly inside a folder.
@@ -377,4 +367,62 @@ pub fn sources(cx: &mut App) -> Sources {
     let core = Sources::core(cx);
     init_with(cx, core);
     cx.global::<Shared>().0.clone()
+}
+
+/// The start of the file at `path` as text, in `encoding` (`None`: as detected), made into what is shown by `ready`.
+/// Both the reading and the making are done off the UI thread.
+pub fn read_text<T: Send + 'static>(
+    path: &Path,
+    encoding: Option<String>,
+    ready: impl FnOnce(TextRead) -> T + Send + 'static,
+    cx: &mut App,
+) -> Fut<Result<T, Unread>> {
+    let reading = (sources(cx).text)(path, encoding);
+    let background = cx.background_executor().clone();
+    Box::pin(async move {
+        let read = reading.await?;
+        Ok(background.spawn(async move { ready(read) }).await)
+    })
+}
+
+/// Texts that aren't on the disk, for tests.
+#[cfg(test)]
+pub mod fake {
+    use super::{App, Path, PathBuf, Rc, TextRead, Unread, init_with, sources};
+    use std::cell::RefCell;
+
+    /// Each text asked for: its path, and the encoding to read it in.
+    pub type Asked = Rc<RefCell<Vec<(PathBuf, Option<String>)>>>;
+
+    /// Reads every text as `answer`, made afresh for each read since errors aren't `Clone`.
+    pub fn texts(cx: &mut App, answer: impl Fn() -> Result<TextRead, Unread> + 'static) -> Asked {
+        let asked = Asked::default();
+        let log = asked.clone();
+        let mut fake = sources(cx);
+        fake.text = Rc::new(move |path: &Path, encoding| {
+            log.borrow_mut().push((path.to_path_buf(), encoding));
+            let answer = answer();
+            Box::pin(async move { answer })
+        });
+        init_with(cx, fake);
+        asked
+    }
+
+    /// Holds every read asked for from now on until the returned sender is closed: a read under way is then a state a
+    /// test can look at for as long as it likes.
+    pub fn hold_texts(cx: &mut App) -> async_channel::Sender<()> {
+        let (release, released) = async_channel::bounded::<()>(1);
+        let mut held = sources(cx);
+        let text = held.text.clone();
+        held.text = Rc::new(move |path: &Path, encoding| {
+            let (read, released) = (text(path, encoding), released.clone());
+            Box::pin(async move {
+                // Nothing is ever sent: the wait ends when the channel closes.
+                released.recv().await.ok();
+                read.await
+            })
+        });
+        init_with(cx, held);
+        release
+    }
 }

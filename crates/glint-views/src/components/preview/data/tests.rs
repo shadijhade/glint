@@ -3,9 +3,8 @@ use super::source::{AnswerError, JqAnswer, parse_answer};
 use super::table_viewer::TableLoad;
 use super::*;
 use crate::components::preview::table::shown_rows;
-use crate::components::preview::text::entry_of;
 use crate::components::settings::{Backend, tests::Fake};
-use crate::testing::{self, frames, has};
+use crate::testing::{self, entry_of, frames, has};
 use glint_core::data_lens::{ColumnKind, TableColumn, TablePreview};
 use glint_model::format::format_count;
 use glint_model::json_tree::{preview, size_of};
@@ -140,16 +139,16 @@ fn open_tree(
     source: DataSource,
 ) -> (Entity<DataTree>, VisualTestContext) {
     cx.update(testing::init);
-    let path = path.to_string();
+    let entry = entry_of(path);
     let (visual, view) = testing::open_window(cx, move |window, cx| {
-        cx.new(|cx| DataTree::with_source(path, format, source, window, cx))
+        cx.new(|cx| DataTree::with_source(&entry, format, source, window, cx))
     });
     (view, visual)
 }
 
 fn ready_tree(view: &Entity<DataTree>, visual: &mut VisualTestContext) {
     settle(visual, |cx| {
-        view.read_with(cx, |v, _| !matches!(v.answer, Answer::Waiting))
+        view.read_with(cx, |v, _| !matches!(v.answer, Answer::Waiting(_)))
     });
     frames(visual);
 }
@@ -364,7 +363,7 @@ fn the_tree_shows_the_values_and_opens_and_closes_by_click_and_key(cx: &mut Test
     let (source, release) = held(source);
     let (view, mut visual) = open_tree(cx, "C:\\data\\project.json", DataFormat::Json, source);
     // Under way: nothing to show yet.
-    assert!(view.read_with(&visual, |v, _| matches!(v.answer, Answer::Waiting)));
+    assert!(view.read_with(&visual, |v, _| matches!(v.answer, Answer::Waiting(_))));
     release.close();
     ready_tree(&view, &mut visual);
     assert_eq!(
@@ -653,7 +652,7 @@ fn the_table_shows_its_rows_and_filters_them(cx: &mut TestAppContext) {
     let (source, _, _) = fake(Ok(vec![]), Ok(table));
     cx.update(testing::init);
     let (mut visual, view) = testing::open_window(cx, move |window, cx| {
-        cx.new(|cx| TableViewer::with_source(&entry_of("C:\\data\\sheet.csv"), source, window, cx))
+        cx.new(|cx| TableViewer::with_source(&entry_of("C:\\data\\sheet.csv"), &source, window, cx))
     });
     settle(&mut visual, |cx| {
         view.read_with(cx, |v, _| matches!(v.load, TableLoad::Ready { .. }))
@@ -689,7 +688,7 @@ fn the_table_header_trades_the_filter_for_the_text_and_back(cx: &mut TestAppCont
     let (source, _, _) = fake(Ok(vec![]), Ok(table_of(&[("name", ColumnKind::Text)], &[&["alpha"]])));
     cx.update(testing::init);
     let (mut visual, view) = testing::open_window(cx, move |window, cx| {
-        cx.new(|cx| TableViewer::with_source(&entry_of("C:\\data\\sheet.csv"), source, window, cx))
+        cx.new(|cx| TableViewer::with_source(&entry_of("C:\\data\\sheet.csv"), &source, window, cx))
     });
     settle(&mut visual, |cx| {
         view.read_with(cx, |v, _| matches!(v.load, TableLoad::Ready { .. }))
@@ -722,7 +721,7 @@ fn a_long_table_only_draws_its_visible_rows_and_says_it_is_a_sample(cx: &mut Tes
     let (source, _, _) = fake(Ok(vec![]), Ok(table));
     cx.update(testing::init);
     let (mut visual, view) = testing::open_window(cx, move |window, cx| {
-        cx.new(|cx| TableViewer::with_source(&entry_of("C:\\data\\big.csv"), source, window, cx))
+        cx.new(|cx| TableViewer::with_source(&entry_of("C:\\data\\big.csv"), &source, window, cx))
     });
     settle(&mut visual, |cx| {
         view.read_with(cx, |v, _| matches!(v.load, TableLoad::Ready { .. }))

@@ -3,10 +3,10 @@
 use super::on_core;
 use super::source::{DataSource, TableError, core_data_source};
 use crate::components::preview::previewer::Previewer;
+use crate::components::preview::probe::{As, TextProbe};
 use crate::components::preview::sheet::counts_text;
+use crate::components::preview::states::{Waiting, big_icon, empty};
 use crate::components::preview::table::{Grid, filter_rows, page_rows};
-use crate::components::preview::text::{TextPreview, big_icon, name_of, note_centered, redraw_after_delay, waiting};
-use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::theme::Tailwind;
 use crate::{actions, t, theme};
@@ -16,11 +16,10 @@ use glint_model::format::plural;
 use glint_model::paths::into_text;
 use gpui_kit::Task;
 use std::sync::Arc;
-use std::time::Instant;
 
 /// What the table shows.
 pub(super) enum TableLoad {
-    Waiting,
+    Waiting(Entity<Waiting>),
     Failed(TableError),
     Ready {
         table: Arc<TablePreview>,
@@ -30,51 +29,46 @@ pub(super) enum TableLoad {
 
 /// A table's rows, filtered and sorted by a click on a column, with the file's text on offer.
 pub struct TableViewer {
-    /// The file as its listing has it, for the text view (`raw`).
     entry: FileEntry,
-    path: String,
-    source: DataSource,
     pub(super) load: TableLoad,
     pub(super) filter: Entity<InputState>,
-    /// The file's text in place of the grid (`mode` "raw"), made the first time it is asked for.
-    pub(super) raw: Option<Entity<TextPreview>>,
+    /// The file's text in place of the grid, made the first time it is asked for.
+    pub(super) raw: Option<Entity<TextProbe>>,
     pub(super) showing_raw: bool,
-    started: Instant,
-    generation: u64,
-    task: Keep<Task<()>>,
+    _reading: Task<()>,
     _filter_events: Subscription,
 }
 
 impl TableViewer {
     /// The table of `entry`'s delimited file, read in the background.
     pub fn new(entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::with_source(entry, core_data_source(), window, cx)
+        Self::with_source(entry, &core_data_source(), window, cx)
     }
 
     /// [`TableViewer::new`] reading through `source` (tests pass fakes).
-    pub fn with_source(entry: &FileEntry, source: DataSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn with_source(entry: &FileEntry, source: &DataSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let filter = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Filter rows…")));
         let events = cx.subscribe(&filter, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
                 this.filter_changed(cx);
             }
         });
-        let mut this = Self {
+        // glint-core takes the path as text.
+        let read = (source.table)(into_text(entry.path.clone()));
+        let reading = cx.spawn_in(window, async move |this, cx| {
+            let table = on_core::try_run(read).await;
+            this.update_in(cx, |this, window, cx| this.arrived(table, window, cx))
+                .ok();
+        });
+        Self {
             entry: entry.clone(),
-            // The previews read the file through glint-core, which takes paths as text.
-            path: into_text(entry.path.clone()),
-            source,
-            load: TableLoad::Waiting,
+            load: TableLoad::Waiting(cx.new(|cx| Waiting::new(entry, Some(t!("Reading the table…")), cx))),
             filter,
             raw: None,
             showing_raw: false,
-            started: Instant::now(),
-            generation: 0,
-            task: Keep::default(),
+            _reading: reading,
             _filter_events: events,
-        };
-        this.read(window, cx);
-        this
+        }
     }
 
     /// The rows the grid shows now, as text.
@@ -89,37 +83,21 @@ impl TableViewer {
         }
     }
 
-    fn read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.generation += 1;
-        let generation = self.generation;
-        self.load = TableLoad::Waiting;
-        self.started = Instant::now();
-        let read = (self.source.table)(self.path.clone());
-        self.task.hold(cx.spawn_in(window, async move |this, cx| {
-            let result = on_core::try_run(read).await;
-            this.update_in(cx, |this, window, cx| {
-                if this.generation != generation {
-                    return;
-                }
-                this.load = match result {
-                    Err(error) => TableLoad::Failed(error),
-                    Ok(table) => {
-                        let table = Arc::new(table);
-                        let rem = theme::rem_size(cx);
-                        let grid_table = table.clone();
-                        let grid = cx.new(|cx| {
-                            TableState::new(Grid::new(grid_table, rem), window, cx)
-                                .col_movable(false)
-                                .row_selectable(true)
-                        });
-                        TableLoad::Ready { table, grid }
-                    }
-                };
-                cx.notify();
-            })
-            .ok();
-        }));
-        redraw_after_delay(cx);
+    /// The table was read, or couldn't be.
+    fn arrived(&mut self, table: Result<TablePreview, TableError>, window: &mut Window, cx: &mut Context<Self>) {
+        self.load = match table {
+            Err(error) => TableLoad::Failed(error),
+            Ok(table) => {
+                let table = Arc::new(table);
+                let rows = Grid::new(table.clone(), theme::rem_size(cx));
+                let grid = cx.new(|cx| {
+                    TableState::new(rows, window, cx)
+                        .col_movable(false)
+                        .row_selectable(true)
+                });
+                TableLoad::Ready { table, grid }
+            }
+        };
         cx.notify();
     }
 
@@ -132,12 +110,11 @@ impl TableViewer {
         cx.notify();
     }
 
-    /// Switches between the grid and the file's text (`mode`).
+    /// Switches between the grid and the file's text.
     pub fn toggle_raw(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.showing_raw = !self.showing_raw;
         if self.showing_raw && self.raw.is_none() {
-            let entry = self.entry.clone();
-            self.raw = Some(cx.new(|cx| TextPreview::new(&entry, window, cx)));
+            self.raw = Some(cx.new(|cx| TextProbe::new(&self.entry, As::Text, None, window, cx)));
         }
         cx.notify();
     }
@@ -209,7 +186,7 @@ impl TableViewer {
 
 impl Previewer for TableViewer {
     fn is_ready(&self, _: &App) -> bool {
-        !matches!(self.load, TableLoad::Waiting)
+        !matches!(self.load, TableLoad::Waiting(_))
     }
 
     fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
@@ -285,23 +262,23 @@ impl Render for TableViewer {
                 this.page(Page::Up, cx);
             }));
         let (table, grid) = match &self.load {
-            TableLoad::Waiting => {
-                return root.child(waiting(self.started, Some(t!("Reading the table…")), cx));
+            TableLoad::Waiting(waiting) => return root.child(waiting.clone()),
+            TableLoad::Failed(error) => {
+                return root.child(big_icon(&self.entry, Some(error.to_string().into()), None, cx));
             }
-            TableLoad::Failed(error) => return root.child(big_icon(&self.path, Some(error.to_string().into()), cx)),
             TableLoad::Ready { table, grid } => (table.clone(), grid.clone()),
         };
         let shown = grid.read(cx).delegate().order.len();
         let body = match (&self.raw, self.showing_raw) {
             (Some(raw), true) => div().flex_1().min_h_0().child(raw.clone()).into_any_element(),
-            _ if table.rows.is_empty() => note_centered("table-empty", t!("This file is empty."), cx),
+            _ if table.rows.is_empty() => empty(cx).into_any_element(),
             _ => div()
                 .flex_1()
                 .min_h_0()
                 .child(
                     DataTable::new(&grid)
                         .bordered(false)
-                        .accessibility_label(name_of(&self.path)),
+                        .accessibility_label(self.entry.name.clone()),
                 )
                 .into_any_element(),
         };

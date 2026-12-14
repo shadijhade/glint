@@ -15,7 +15,6 @@ use super::sheet::SheetPreview;
 use super::shell::ShellHost;
 use crate::kit::prelude::*;
 use glint_model::entries::FileEntry;
-use glint_model::paths::into_text;
 use std::rc::Rc;
 
 /// A view that shows one item. The answers given here are those of a card that is all there at once.
@@ -82,8 +81,6 @@ impl AnyPreviewer {
     /// The previewer `body` names, for `entry`, in the pane or in Quick Look.
     pub fn new(body: Body, entry: &FileEntry, place: Place, window: &mut Window, cx: &mut App) -> Self {
         let plain = |plain, cx: &mut App| cx.new(|_| PlainCard::new(entry.clone(), plain));
-        // glint-core reads the file by its path as text.
-        let path = || into_text(entry.path.clone());
         match body {
             Body::Folder => cx.new(|cx| FolderCard::new(entry.clone(), window, cx)).into(),
             Body::OnlineOnly => plain(Plain::OnlineOnly, cx).into(),
@@ -93,15 +90,15 @@ impl AnyPreviewer {
             Body::Archive => cx.new(|cx| ArchiveCard::new(entry.clone(), cx)).into(),
             Body::Picture => cx.new(|cx| PictureView::new(entry.clone(), window, cx)).into(),
             Body::Text => cx
-                .new(|cx| TextProbe::new(entry, As::Text, place.claimant(), window, cx))
+                .new(|cx| TextProbe::new(entry, As::Text, Some(place.claimant()), window, cx))
                 .into(),
             Body::Markdown => cx
-                .new(|cx| TextProbe::new(entry, As::Markdown, place.claimant(), window, cx))
+                .new(|cx| TextProbe::new(entry, As::Markdown, None, window, cx))
                 .into(),
-            Body::Tree(format) => cx.new(|cx| DataTree::new(path(), format, window, cx)).into(),
+            Body::Tree(format) => cx.new(|cx| DataTree::new(entry, format, window, cx)).into(),
             Body::Table => cx.new(|cx| TableViewer::new(entry, window, cx)).into(),
-            Body::Hex => cx.new(|cx| HexPreview::new(path(), window, cx)).into(),
-            Body::Sheet => cx.new(|cx| SheetPreview::new(path(), window, cx)).into(),
+            Body::Hex => cx.new(|cx| HexPreview::new(entry, window, cx)).into(),
+            Body::Sheet => cx.new(|cx| SheetPreview::new(entry, window, cx)).into(),
             Body::Player(kind) => cx.new(|cx| PlayerView::new(entry.clone(), kind, window, cx)).into(),
             Body::Pdf => cx.new(|cx| PdfView::new(entry.clone(), window, cx)).into(),
             Body::Shell => {

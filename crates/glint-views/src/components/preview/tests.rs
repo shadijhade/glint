@@ -19,15 +19,16 @@ use super::probe::{Probed, TextProbe};
 use super::sheet::SheetPreview;
 use super::shell::{self, PANE, QUICK_LOOK, ShellHost, State};
 use super::sources::{
-    self, ArchiveError, ArchiveFacts, Ask, CountError, Counts, Media, Native, OcrError, Probe, Sources, ThumbnailError,
-    UnblockFn, Unread,
+    self, ArchiveError, ArchiveFacts, Ask, CountError, Counts, Media, Native, OcrError, Sources, TextFn,
+    ThumbnailError, UnblockFn, Unread,
 };
 use crate::components::file_grid::thumbnail::{self, NoThumbs};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, CompressFormat, Explorer, Measured, NavOptions};
 use crate::kit::prelude::*;
 use crate::platform::preview_host::{Event, PreviewError};
-use crate::testing;
+use crate::testing::{self, read_of};
+use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::{FileEntry, attr};
 use glint_model::location::{Location, Place};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
@@ -87,7 +88,8 @@ type Set<T, E> = Option<Answer<T, E>>;
 /// What the fake sources answer, and what they were asked.
 #[derive(Default)]
 pub(crate) struct Fake {
-    pub probes: RefCell<HashMap<String, Answer<Probe, Unread>>>,
+    /// What a file reads as, by its path: "text" for one not in here.
+    pub texts: RefCell<HashMap<String, Answer<TextRead, Unread>>>,
     pub counts: RefCell<Set<Counts, CountError>>,
     pub archive: RefCell<Set<ArchiveFacts, ArchiveError>>,
     pub media: RefCell<Option<Media>>,
@@ -98,7 +100,7 @@ pub(crate) struct Fake {
     /// The next read of a picture's text waits for a message on this (None: answers at once).
     pub ocr_gate: RefCell<Option<async_channel::Receiver<()>>>,
     pub extracted: RefCell<HashMap<String, String>>,
-    /// Everything the pane asked of the sources, in order: "rotate <path>", "show 1 <path>"…
+    /// Everything the pane asked of the sources, in order: "text <path>", "show 1 <path>"…
     pub log: RefCell<Vec<String>>,
     /// The channels of the previews shown, to send the host's events on.
     pub senders: RefCell<Vec<async_channel::Sender<Event>>>,
@@ -130,19 +132,7 @@ impl Fake {
     pub(super) fn sources(self: &Rc<Self>) -> Sources {
         let fake = self.clone();
         Sources {
-            probe: {
-                let fake = fake.clone();
-                Rc::new(move |path| {
-                    let answer = fake
-                        .probes
-                        .borrow()
-                        .get(path.to_str().unwrap())
-                        .cloned()
-                        .unwrap_or_else(|| Ok(Probe::default()))
-                        .map_err(|failure| failure());
-                    Box::pin(async move { answer })
-                })
-            },
+            text: self.text(),
             counts: {
                 let fake = fake.clone();
                 Rc::new(move |_| {
@@ -219,6 +209,17 @@ impl Fake {
             unblock: self.unblock(),
             native: self.native(),
         }
+    }
+
+    /// The start of a file: what is set for it, or "text".
+    fn text(self: &Rc<Self>) -> TextFn {
+        let fake = self.clone();
+        Rc::new(move |path, _| {
+            fake.note(format!("text {}", path.display()));
+            let set = fake.texts.borrow().get(path.to_str().unwrap()).cloned();
+            let answer = set.unwrap_or_else(|| Ok(read_of("text"))).map_err(|failure| failure());
+            Box::pin(async move { answer })
+        })
     }
 
     /// Windows' OCR: the lines set, once the gate (when one is set) opens.
@@ -342,6 +343,15 @@ impl Env {
 
     pub(super) fn has_id(&mut self, id: &'static str) -> bool {
         testing::has_id(&mut self.visual, id)
+    }
+
+    /// What the header calls the item shown.
+    pub(super) fn header(&mut self) -> Option<SharedString> {
+        self.visual.update(|window, cx| {
+            window.render_frame(cx);
+            let name = window.try_find("preview-name")?;
+            name.label().map(|label| SharedString::from(label.to_string()))
+        })
     }
 
     pub(super) fn click(&mut self, id: impl Into<ElementId>) {
@@ -489,6 +499,14 @@ pub(crate) fn setup(cx: &mut TestAppContext) -> Env {
 impl Drop for Env {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// A read of a file that isn't text.
+fn bytes() -> TextRead {
+    TextRead {
+        binary: true,
+        ..read_of("")
     }
 }
 

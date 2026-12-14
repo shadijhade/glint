@@ -151,7 +151,8 @@ pub struct PictureView {
 impl PictureView {
     /// The picture of `entry`; its decoding starts at once, off the UI thread.
     pub fn new(entry: FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let waiting = cx.new(|cx| Waiting::new(is_archived(&entry).then(|| t!("Extracting from the archive…")), cx));
+        let extracting = is_archived(&entry).then(|| t!("Extracting from the archive…"));
+        let waiting = cx.new(|cx| Waiting::new(&entry, extracting, cx));
         let mut view = PictureView {
             entry,
             sources: sources(cx),

@@ -9,13 +9,7 @@ fn a_binary_file_goes_to_windows_previewer_over_its_bytes(cx: &mut TestAppContex
     let _guard = testing::lock();
     let mut env = setup(cx);
     let path = env.path("blob.zzqq");
-    env.fake.probes.borrow_mut().insert(
-        path.clone(),
-        Ok(Probe {
-            binary: true,
-            empty: false,
-        }),
-    );
+    env.fake.texts.borrow_mut().insert(path.clone(), Ok(bytes()));
     env.select("blob.zzqq");
     let probe = env.body_as::<TextProbe>().expect("an unknown extension is probed");
     let host = probe.read_with(&env.visual, |p, _| match p.state() {

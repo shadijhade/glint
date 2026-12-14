@@ -233,7 +233,8 @@ impl PdfView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let waiting = cx.new(|cx| Waiting::new(extract.as_ref().map(|_| t!("Extracting from the archive…")), cx));
+        let extracting = extract.as_ref().map(|_| t!("Extracting from the archive…"));
+        let waiting = cx.new(|cx| Waiting::new(&entry, extracting, cx));
         let go_to = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Page")));
         let find = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Find in this PDF")));
         let password = cx.new(|cx| InputState::new(window, cx).masked(true).placeholder(t!("Password")));

@@ -103,27 +103,26 @@ impl PlayerView {
     fn video_view(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let scale = window.scale_factor();
         let measuring = measuring(self.area.clone(), cx.entity_id());
-        let picture = self.frame.clone().map(|frame| {
+        let focused = self.focus.is_focused(window);
+        let stage = if let Some(frame) = self.frame.clone() {
             // One image pixel to one device pixel: the engine made it the size it is drawn at.
             let (w, h) = (
                 px(glint_model::num::nearest_f32(frame.width) / scale),
                 px(glint_model::num::nearest_f32(frame.height) / scale),
             );
-            img(frame.image)
-                .object_fit(ObjectFit::Fill)
-                .w(w)
-                .h(h)
+            div()
+                .flex_none()
+                .overflow_hidden()
+                .rounded(theme::size::RADIUS_SM)
+                .bg(black())
+                .child(img(frame.image).object_fit(ObjectFit::Fill).w(w).h(h))
                 .into_any_element()
-        });
-        let focused = self.focus.is_focused(window);
-        let stage = if let Some(picture) = picture {
-            picture
         } else if self.loaded && !self.facts.has_video {
             // A "video" with no picture in it: its kind's icon.
             let kind = kind_of(&self.entry);
             crate::art::kind(kind, px(88.), cx).into_any_element()
         } else {
-            div().size(px(96.)).child(self.waiting_card.clone()).into_any_element()
+            self.waiting_card.clone().into_any_element()
         };
         div()
             .id("player-video")
@@ -150,14 +149,7 @@ impl PlayerView {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(
-                        div()
-                            .flex_none()
-                            .overflow_hidden()
-                            .rounded(theme::size::RADIUS_SM)
-                            .when(self.frame.is_some(), |stage| stage.bg(black()))
-                            .child(stage),
-                    ),
+                    .child(stage),
             )
             // The ring is its own layer, so the picture doesn't move when the keyboard arrives.
             .when(focused, |video| {

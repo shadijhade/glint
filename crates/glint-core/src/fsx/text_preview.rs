@@ -5,6 +5,7 @@ use crate::host::async_runtime::spawn_blocking;
 use std::io::Read;
 
 /// The start of a file, read as text.
+#[derive(Clone)]
 pub struct TextPreview {
     /// The decoded text. Empty when `binary` is set.
     pub text: String,

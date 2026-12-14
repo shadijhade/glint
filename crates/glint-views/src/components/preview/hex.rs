@@ -11,13 +11,15 @@
 use super::details::size_and_bytes;
 use super::on_core::{self, TaskError};
 use super::previewer::Previewer;
-use super::text::{big_icon, is_archived_path, note_centered, redraw_after_delay, waiting};
+use super::states::{Waiting, big_icon, empty};
 use crate::kit::prelude::*;
 use crate::{actions, t, theme};
 use glint_core::archive::ExtractPurpose;
+use glint_model::entries::{FileEntry, is_archived};
 use glint_model::format::{format_count, format_size};
 use glint_model::hex::{ByteClass, byte_char, byte_class, hex, parse_offset};
-use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, TextLayout, UniformListScrollHandle};
+use glint_model::paths::into_text;
+use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, Task, TextLayout, UniformListScrollHandle};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::future::Future;
@@ -25,7 +27,6 @@ use std::ops::Range;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Instant;
 
 /// How many bytes are read at a time (`WINDOW`).
 pub const WINDOW: u64 = 64 * 1024;
@@ -175,16 +176,16 @@ fn highlights(
         .collect()
 }
 
-/// A window of bytes: asked for, or read.
+/// A window of bytes: asked for, or read. One still asked for holds its read, which ends with it.
 enum Chunk {
-    Loading,
+    Loading { _read: Task<()> },
     Loaded(Arc<Vec<u8>>),
 }
 
 /// What the bytes are read from.
 enum Readable {
-    /// A copy is being made (a file in an archive).
-    Pending,
+    /// A copy of a file in an archive, being made by the task.
+    Pending { _copy: Task<()> },
     /// This path.
     Ready(String),
     /// It couldn't be made or read, with why.
@@ -193,9 +194,10 @@ enum Readable {
 
 /// A file's bytes as hex and text, virtualized.
 pub struct HexPreview {
-    path: String,
+    entry: FileEntry,
     source: HexSource,
     readable: Readable,
+    waiting: Entity<Waiting>,
     size: Option<u64>,
     chunks: HashMap<u64, Chunk>,
     /// The selected byte (`at`).
@@ -206,31 +208,44 @@ pub struct HexPreview {
     focus: FocusHandle,
     /// The list's size, measured as it is laid out.
     measured: Rc<Cell<Size<Pixels>>>,
-    /// When the read started, for the spinner's delay.
-    started: Instant,
-    generation: u64,
     _typed_events: Subscription,
 }
 
 impl HexPreview {
-    /// The previewer for the file at `path`. Reading happens in the background; the view shows its loading state
-    /// until then.
-    pub fn new(path: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::with_source(path, core_hex_source(), window, cx)
+    /// The bytes of `entry`'s file, read in the background.
+    pub fn new(entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::with_source(entry, core_hex_source(), window, cx)
     }
 
     /// [`HexPreview::new`] reading through `source` (tests pass fakes).
-    pub fn with_source(path: String, source: HexSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn with_source(entry: &FileEntry, source: HexSource, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let typed = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Go to 0x1F00 or 8192")));
         let events = cx.subscribe_in(&typed, window, |this, _, event: &InputEvent, window, cx| {
             if matches!(event, InputEvent::PressEnter { .. }) {
                 this.go(window, cx);
             }
         });
+        // glint-core takes the path as text.
+        let path = into_text(entry.path.clone());
+        let archived = is_archived(entry);
+        let readable = if archived {
+            // In an archive, the bytes are read from a copy extracted for the preview.
+            let copying = (source.copy)(path);
+            Readable::Pending {
+                _copy: cx.spawn(async move |this, cx| {
+                    let copied = on_core::try_run(copying).await;
+                    this.update(cx, |this, cx| this.copied(copied, cx)).ok();
+                }),
+            }
+        } else {
+            Readable::Ready(path)
+        };
+        let extracting = archived.then(|| t!("Extracting from the archive…"));
         let mut this = Self {
-            path,
+            entry: entry.clone(),
             source,
-            readable: Readable::Pending,
+            readable,
+            waiting: cx.new(|cx| Waiting::new(entry, extracting, cx)),
             size: None,
             chunks: HashMap::new(),
             at: None,
@@ -238,19 +253,17 @@ impl HexPreview {
             scroll: UniformListScrollHandle::new(),
             focus: cx.focus_handle(),
             measured: Rc::new(Cell::new(Size::default())),
-            started: Instant::now(),
-            generation: 0,
             _typed_events: events,
         };
-        this.start(cx);
+        this.load(0, cx);
         this
     }
 
     /// The file shown.
     #[cfg(test)]
     #[must_use]
-    pub fn path(&self) -> &str {
-        &self.path
+    pub fn entry(&self) -> &FileEntry {
+        &self.entry
     }
 
     /// The selected byte's offset.
@@ -272,51 +285,25 @@ impl HexPreview {
     #[must_use]
     pub fn reading(&self) -> bool {
         match self.readable {
-            Readable::Pending => true,
-            Readable::Ready(_) => self.chunks.values().any(|chunk| matches!(chunk, Chunk::Loading)),
+            Readable::Pending { .. } => true,
+            Readable::Ready(_) => self.chunks.values().any(|chunk| matches!(chunk, Chunk::Loading { .. })),
             Readable::Failed(_) => false,
         }
     }
 
-    /// Starts over for the path: the archive's copy first, then the first window.
-    fn start(&mut self, cx: &mut Context<Self>) {
-        self.generation += 1;
-        let generation = self.generation;
-        self.chunks.clear();
-        self.size = None;
-        self.at = None;
-        self.started = Instant::now();
-        redraw_after_delay(cx);
-        if is_archived_path(&self.path) {
-            // In an archive, the bytes are read from a copy extracted for the preview.
-            self.readable = Readable::Pending;
-            let copy = (self.source.copy)(self.path.clone());
-            let task = cx.spawn(async move |this, cx| {
-                let result = on_core::try_run(copy).await;
-                this.update(cx, |this, cx| {
-                    if this.generation != generation {
-                        return;
-                    }
-                    match result {
-                        Ok(copy) => {
-                            this.readable = Readable::Ready(copy);
-                            this.load(0, cx);
-                        }
-                        Err(error) => this.readable = Readable::Failed(error),
-                    }
-                    cx.notify();
-                })
-                .ok();
-            });
-            task.detach();
-        } else {
-            self.readable = Readable::Ready(self.path.clone());
-            self.load(0, cx);
+    /// The archive's copy is made, or couldn't be: its first window is asked for.
+    fn copied(&mut self, copied: Result<String, BytesError>, cx: &mut Context<Self>) {
+        match copied {
+            Ok(copy) => {
+                self.readable = Readable::Ready(copy);
+                self.load(0, cx);
+            }
+            Err(error) => self.readable = Readable::Failed(error),
         }
         cx.notify();
     }
 
-    /// Asks for window `n` unless it is asked for already (`load`).
+    /// Asks for window `n` unless it is asked for already, or there is nothing to read it from yet.
     fn load(&mut self, n: u64, cx: &mut Context<Self>) {
         let Readable::Ready(path) = &self.readable else {
             return;
@@ -324,15 +311,10 @@ impl HexPreview {
         if self.chunks.contains_key(&n) {
             return;
         }
-        self.chunks.insert(n, Chunk::Loading);
-        let generation = self.generation;
-        let read = (self.source.bytes)(path.clone(), n * WINDOW, u32::try_from(WINDOW).unwrap_or(u32::MAX));
-        let task = cx.spawn(async move |this, cx| {
-            let result = on_core::try_run(read).await;
+        let reading = (self.source.bytes)(path.clone(), n * WINDOW, u32::try_from(WINDOW).unwrap_or(u32::MAX));
+        let read = cx.spawn(async move |this, cx| {
+            let result = on_core::try_run(reading).await;
             this.update(cx, |this, cx| {
-                if this.generation != generation {
-                    return;
-                }
                 match result {
                     Ok((size, bytes)) => {
                         this.size = Some(size);
@@ -349,7 +331,7 @@ impl HexPreview {
             })
             .ok();
         });
-        task.detach();
+        self.chunks.insert(n, Chunk::Loading { _read: read });
     }
 
     /// Keeps the windows nearest `near`, so a long scroll through a big file doesn't hold all of it.
@@ -699,7 +681,7 @@ impl HexPreview {
 impl Previewer for HexPreview {
     fn is_ready(&self, _: &App) -> bool {
         match self.readable {
-            Readable::Pending => false,
+            Readable::Pending { .. } => false,
             Readable::Ready(_) => self.size.is_some(),
             Readable::Failed(_) => true,
         }
@@ -787,17 +769,17 @@ impl Render for HexPreview {
                 this.page(Page::Up, cx);
             }));
         match &self.readable {
-            Readable::Pending => {
-                return root.child(waiting(self.started, Some(t!("Extracting from the archive…")), cx));
+            Readable::Pending { .. } => return root.child(self.waiting.clone()),
+            Readable::Failed(error) => {
+                return root.child(big_icon(&self.entry, Some(error.to_string().into()), None, cx));
             }
-            Readable::Failed(error) => return root.child(big_icon(&self.path, Some(error.to_string().into()), cx)),
             Readable::Ready(_) => {}
         }
         let Some(size) = self.size else {
-            return root.child(waiting(self.started, None, cx));
+            return root.child(self.waiting.clone());
         };
         if size == 0 {
-            return root.child(note_centered("hex-empty", t!("This file is empty."), cx));
+            return root.child(empty(cx));
         }
         let cols = self.cols();
         let page_bytes = PAGE_ROWS * cols;
@@ -856,8 +838,9 @@ impl Focusable for HexPreview {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{self, has};
+    use crate::testing::{self, entry_of, has};
     use glint_model::cut::Cut;
+    use glint_model::entries::attr;
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
@@ -915,10 +898,18 @@ mod tests {
     }
 
     fn open(cx: &mut TestAppContext, path: &str, source: HexSource) -> (Entity<HexPreview>, VisualTestContext) {
+        open_entry(cx, entry_of(path), source)
+    }
+
+    /// [`open`] for an entry as its listing has it.
+    fn open_entry(
+        cx: &mut TestAppContext,
+        entry: FileEntry,
+        source: HexSource,
+    ) -> (Entity<HexPreview>, VisualTestContext) {
         cx.update(testing::init);
-        let path = path.to_string();
         let (visual, view) = testing::open_window(cx, move |window, cx| {
-            cx.new(|cx| HexPreview::with_source(path, source, window, cx))
+            cx.new(|cx| HexPreview::with_source(&entry, source, window, cx))
         });
         (view, visual)
     }
@@ -1268,7 +1259,9 @@ mod tests {
 
         // In an archive, the bytes come from a copy made for the preview.
         let (source, reads, copies) = fake(300, counting);
-        let (view, mut visual) = open(cx, "C:\\backup\\old.zip\\inside\\data.bin", source);
+        let mut inside = entry_of("C:\\backup\\old.zip\\inside\\data.bin");
+        inside.attrs |= attr::IN_ARCHIVE;
+        let (view, mut visual) = open_entry(cx, inside, source);
         ready(&view, &mut visual);
         assert_eq!(
             copies.lock().map(|c| c.clone()).unwrap_or_default(),

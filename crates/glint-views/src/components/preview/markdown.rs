@@ -3,28 +3,23 @@
 //! - The kit's `TextView` parses CommonMark and GitHub's extensions itself (no HTML is made, so nothing can run).
 //! - `image_source`: pictures beside the file, on its drive, or written in it; the web's are not fetched.
 
-use super::hex::HexPreview;
-use super::on_core;
 use super::previewer::Previewer;
-use super::text::{
-    TextError, TextSource, big_icon, core_text_source, name_of, note_centered, redraw_after_delay, typed_source,
-    waiting,
-};
+use super::states::only_the_start;
+use crate::actions;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::kit::{TextView, TextViewState};
-use crate::{actions, t, theme};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::cut::Cut;
+use glint_model::entries::FileEntry;
 use glint_model::markdown::safe_href;
-use glint_model::paths::{linked_path, parent_path, percent_decode, volume_of};
-use gpui_kit::{Image, ImageFormat, ImageSource, Resource, SharedUri, Task, WeakEntity};
+use glint_model::paths::{into_text, linked_path, parent_path, percent_decode, volume_of};
+use gpui_kit::{Image, ImageFormat, ImageSource, Resource, SharedUri, WeakEntity};
 use std::collections::HashMap;
 use std::hash::BuildHasher;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Instant;
 
 /// A heading of the document: its anchor, and where its text is in the source.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -309,128 +304,88 @@ fn image_source(
     move |uri| picture_source(uri.as_ref(), &folder, &root, &written)
 }
 
-/// What the previewer is showing.
-enum Load {
-    Waiting,
-    Failed(TextError),
-    /// Not text: its bytes.
-    Binary(Entity<HexPreview>),
-    /// "This file is empty."
-    Empty,
-    Shown(Shown),
+/// The start of a Markdown file, ready to show.
+#[derive(Clone)]
+pub struct Document {
+    text: SharedString,
+    headings: Arc<Vec<Heading>>,
+    /// The file goes on past `text`.
+    more: bool,
 }
 
-/// The document on screen.
-struct Shown {
-    state: Entity<TextViewState>,
-    headings: Arc<Vec<Heading>>,
-    /// The read stopped at the byte limit.
-    truncated: bool,
+impl Document {
+    /// Readies what was read. It goes over the whole text, which isn't work for the UI thread.
+    #[must_use]
+    pub fn of(read: TextRead) -> Self {
+        Self {
+            headings: Arc::new(headings(&read.text)),
+            more: read.truncated,
+            text: read.text.into(),
+        }
+    }
 }
 
 /// Markdown rendered with the kit's `TextView`.
 pub struct MarkdownPreview {
-    path: String,
-    source: TextSource<TextError>,
-    load: Load,
-    started: Instant,
-    generation: u64,
+    name: SharedString,
+    /// The folder it is in, which its links and pictures are relative to.
+    folder: String,
+    /// What the links and pictures that start with / are relative to: the drive's root.
+    root: String,
+    headings: Arc<Vec<Heading>>,
+    more: bool,
+    state: Entity<TextViewState>,
     /// The pictures written in the document, decoded once however many frames draw it.
     written: Arc<Mutex<HashMap<String, Arc<Image>>>>,
-    read: Keep<Task<()>>,
+    /// Tells when the document has been parsed: a long one is, off the UI thread, a moment after it is given.
+    parsed: Keep<Subscription>,
 }
 
 impl MarkdownPreview {
-    /// The previewer for the file at `path`. Reading happens in the background; the view shows its loading state
-    /// until then.
-    pub fn new(path: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::with_source(path, core_text_source(), window, cx)
-    }
-
-    /// [`MarkdownPreview::new`] reading through `source` (tests pass fakes, the README card what it read).
-    pub fn with_source<E: Into<TextError> + Send + 'static>(
-        path: String,
-        source: TextSource<E>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        let mut this = Self {
-            path,
-            source: typed_source(source),
-            load: Load::Waiting,
-            started: Instant::now(),
-            generation: 0,
+    /// The document of `entry`'s file, whose start has been read.
+    pub fn new(entry: &FileEntry, document: &Document, cx: &mut Context<Self>) -> Self {
+        let state = cx.new(|cx| TextViewState::markdown(&document.text, cx).selectable(true));
+        let mut parsed = Keep::default();
+        if !state.read(cx).is_parsed() {
+            parsed.hold(cx.observe(&state, |this: &mut Self, state, cx| {
+                if state.read(cx).is_parsed() {
+                    this.parsed.hold(None);
+                    cx.notify();
+                }
+            }));
+        }
+        // Links are told apart as text.
+        let path = into_text(entry.path.clone());
+        Self {
+            name: entry.name.clone().into(),
+            folder: parent_path(&path),
+            root: format!("{}\\", volume_of(&path)),
+            headings: document.headings.clone(),
+            more: document.more,
+            state,
             written: Arc::default(),
-            read: Keep::default(),
-        };
-        this.read(window, cx);
-        this
+            parsed,
+        }
     }
 
     /// The text as the view draws it, once it has been parsed.
     #[cfg(test)]
-    pub fn rendered_text(&self, cx: &App) -> Option<String> {
-        match &self.load {
-            Load::Shown(shown) => Some(shown.state.read(cx).rendered_text().as_str().to_string()),
-            _ => None,
-        }
-    }
-
-    fn read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.generation += 1;
-        let generation = self.generation;
-        self.load = Load::Waiting;
-        self.started = Instant::now();
-        let read = (self.source)(self.path.clone(), None);
-        self.read.hold(cx.spawn_in(window, async move |this, cx| {
-            let result = on_core::try_run(read).await;
-            this.update_in(cx, |this, window, cx| {
-                if this.generation == generation {
-                    this.arrived(result, window, cx);
-                }
-            })
-            .ok();
-        }));
-        redraw_after_delay(cx);
-        cx.notify();
-    }
-
-    fn arrived(&mut self, result: Result<TextRead, TextError>, window: &mut Window, cx: &mut Context<Self>) {
-        self.load = match result {
-            Err(error) => Load::Failed(error),
-            Ok(read) if read.binary => {
-                let path = self.path.clone();
-                Load::Binary(cx.new(|cx| HexPreview::new(path, window, cx)))
-            }
-            Ok(read) if read.text.trim().is_empty() => Load::Empty,
-            Ok(read) => {
-                let headings = Arc::new(headings(&read.text));
-                let text = read.text;
-                Load::Shown(Shown {
-                    state: cx.new(|cx| TextViewState::markdown(&text, cx).selectable(true)),
-                    headings,
-                    truncated: read.truncated,
-                })
-            }
-        };
-        cx.notify();
+    pub fn rendered_text(&self, cx: &App) -> String {
+        self.state.read(cx).rendered_text().as_str().to_string()
     }
 
     /// The document's view: pictures beside it, links that open the web outside and files here, headings that
     /// scroll.
-    fn document(&self, shown: &Shown) -> TextView {
-        let folder = parent_path(&self.path);
-        // What links that start with / are relative to: the drive's root.
-        let root = format!("{}\\", volume_of(&self.path));
-        let state: WeakEntity<TextViewState> = shown.state.downgrade();
-        let headings = shown.headings.clone();
-        let (link_folder, link_root) = (folder.clone(), root.clone());
-        TextView::new(&shown.state)
+    fn document(&self) -> TextView {
+        let state: WeakEntity<TextViewState> = self.state.downgrade();
+        let headings = self.headings.clone();
+        let (folder, root) = (self.folder.clone(), self.root.clone());
+        TextView::new(&self.state)
             .selectable(true)
             .scrollable(true)
-            .image_source(image_source(folder, root, self.written.clone()))
+            .image_source(image_source(folder.clone(), root.clone(), self.written.clone()))
             .on_link_click(
-                move |url, _, _, cx| match link_action(url.as_ref(), &link_folder, &link_root, &headings) {
+                move |url, _, _, cx| match link_action(url.as_ref(), &folder, &root, &headings) {
                     LinkAction::None => {}
                     LinkAction::Heading(range) => {
                         state
@@ -458,68 +413,25 @@ impl MarkdownPreview {
 }
 
 impl Previewer for MarkdownPreview {
-    fn is_ready(&self, _: &App) -> bool {
-        !matches!(self.load, Load::Waiting)
+    fn is_ready(&self, cx: &App) -> bool {
+        self.state.read(cx).is_parsed()
     }
 
     fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
-        match &self.load {
-            Load::Shown(shown) => shown.state.update(cx, |state, cx| {
-                let step = state.bounds().size.height * 0.85;
-                state.list_state().scroll_by(match page {
-                    Page::Down => step,
-                    Page::Up => -step,
-                });
-                cx.notify();
-                true
-            }),
-            Load::Binary(hex) => hex.update(cx, |hex, cx| hex.page(page, cx)),
-            _ => false,
-        }
+        self.state.update(cx, |state, cx| {
+            let step = state.bounds().size.height * 0.85;
+            state.list_state().scroll_by(match page {
+                Page::Down => step,
+                Page::Up => -step,
+            });
+            cx.notify();
+        });
+        true
     }
 }
 
 impl Render for MarkdownPreview {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
-        let body = match &self.load {
-            Load::Waiting => waiting(self.started, None, cx),
-            Load::Failed(error) => big_icon(&self.path, Some(error.to_string().into()), cx),
-            Load::Binary(hex) => hex.clone().into_any_element(),
-            Load::Empty => note_centered("markdown-empty", t!("This file is empty."), cx),
-            Load::Shown(shown) => {
-                let note = shown.truncated.then(|| {
-                    let text = t!("Preview shows the beginning of the file. Open it to see the rest.");
-                    div()
-                        .id("markdown-shows-start")
-                        .role(Role::Status)
-                        .aria_label(text.clone())
-                        .test_support()
-                        .px(space(5.))
-                        .pb(space(3.))
-                        .text_size(theme::size::XS)
-                        .text_color(t.muted_foreground)
-                        .child(text)
-                });
-                col()
-                    .size_full()
-                    .min_h_0()
-                    .child(
-                        div()
-                            .id("markdown-document")
-                            .role(Role::Document)
-                            .aria_label(name_of(&self.path))
-                            .test_support()
-                            .flex_1()
-                            .min_h_0()
-                            .px(space(5.))
-                            .py(space(4.))
-                            .child(self.document(shown).size_full()),
-                    )
-                    .children(note)
-                    .into_any_element()
-            }
-        };
         col()
             .id("markdown-preview")
             .size_full()
@@ -531,39 +443,40 @@ impl Render for MarkdownPreview {
             .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| {
                 this.page(Page::Up, cx);
             }))
-            .child(body)
+            .child(
+                div()
+                    .id("markdown-document")
+                    .role(Role::Document)
+                    .aria_label(self.name.clone())
+                    .test_support()
+                    .flex_1()
+                    .min_h_0()
+                    .px(space(5.))
+                    .py(space(4.))
+                    .child(self.document().size_full()),
+            )
+            .children(self.more.then(|| only_the_start(cx)))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{self, has, read_of};
+    use crate::testing::{self, entry_of, has, read_of};
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
     use gpui_kit::{TestAppContext, VisualTestContext};
 
-    fn fake(read: TextRead) -> TextSource<glint_core::fsx::Error> {
-        Arc::new(move |_, _| {
-            let answer = Ok(TextRead {
-                text: read.text.clone(),
-                truncated: read.truncated,
-                binary: read.binary,
-                encoding: read.encoding.clone(),
-                guessed: read.guessed,
-            });
-            Box::pin(async move { answer })
-        })
+    /// The document `text`, the whole of the file at `path`, in a window of its own.
+    fn open(cx: &mut TestAppContext, path: &str, text: &str) -> (Entity<MarkdownPreview>, VisualTestContext) {
+        open_read(cx, path, read_of(text))
     }
 
-    fn open(
-        cx: &mut TestAppContext,
-        path: &str,
-        source: TextSource<glint_core::fsx::Error>,
-    ) -> (Entity<MarkdownPreview>, VisualTestContext) {
+    /// [`open`] for a file that starts with `read`.
+    fn open_read(cx: &mut TestAppContext, path: &str, read: TextRead) -> (Entity<MarkdownPreview>, VisualTestContext) {
         cx.update(testing::init);
-        let path = path.to_string();
-        let (visual, view) = testing::open_window(cx, move |window, cx| {
-            cx.new(|cx| MarkdownPreview::with_source(path, source, window, cx))
+        let entry = entry_of(path);
+        let (visual, view) = testing::open_window(cx, move |_, cx| {
+            cx.new(|cx| MarkdownPreview::new(&entry, &Document::of(read), cx))
         });
         (view, visual)
     }
@@ -720,25 +633,16 @@ mod tests {
         let (view, mut visual) = open(
             cx,
             "C:\\docs\\README.md",
-            fake(read_of(
-                "# Title\n\nSome **bold** text and a [link](https://example.com).\n\n```rust\nfn main() {}\n```\n\n```mermaid\ngraph TD;\n```\n",
-            )),
+            "# Title\n\nSome **bold** text and a [link](https://example.com).\n\n```rust\nfn main() {}\n```\n\n```mermaid\ngraph TD;\n```\n",
         );
-        assert!(has(&mut visual, "Loading…"));
-        settle(&mut visual, |cx| {
-            view.read_with(cx, |v, _| matches!(v.load, Load::Shown(_)))
-        });
+        settle(&mut visual, |cx| view.read_with(cx, |v, cx| v.is_ready(cx)));
         assert!(has(&mut visual, "README.md"));
-        // The parse lands in the background; the text the view draws is the document without its marks.
-        settle(&mut visual, |cx| {
-            view.read_with(cx, |v, cx| {
-                v.rendered_text(cx).is_some_and(|text| text.contains("Some bold text"))
-            })
-        });
-        let drawn = view
-            .read_with(&visual, MarkdownPreview::rendered_text)
-            .unwrap_or_default();
-        assert!(drawn.contains("Title") && drawn.contains("and a link."), "{drawn}");
+        // The text the view draws is the document without its marks.
+        let drawn = view.read_with(&visual, MarkdownPreview::rendered_text);
+        assert!(
+            drawn.contains("Title") && drawn.contains("Some bold text and a link."),
+            "{drawn}"
+        );
         // Code is drawn as code, the Mermaid diagram too.
         assert!(drawn.contains("fn main() {}") && drawn.contains("graph TD;"), "{drawn}");
         assert!(!drawn.contains("**") && !drawn.contains("```"), "no marks: {drawn}");
@@ -760,66 +664,31 @@ mod tests {
         let (view, mut visual) = open(
             cx,
             "C:\\مستندات\\تقرير.md",
-            fake(read_of(
-                "# تقرير الربع الأول\n\nمرحبا **بالعالم** و [رابط](#تقرير-الربع-الأول).\n",
-            )),
+            "# تقرير الربع الأول\n\nمرحبا **بالعالم** و [رابط](#تقرير-الربع-الأول).\n",
         );
         // After `open`: starting the app's services puts the language back to English.
         testing::set_rtl(true);
         view.update(&mut visual, |_, cx| cx.notify());
-        settle(&mut visual, |cx| {
-            view.read_with(cx, |v, _| matches!(v.load, Load::Shown(_)))
-        });
+        settle(&mut visual, |cx| view.read_with(cx, |v, cx| v.is_ready(cx)));
         assert!(has(&mut visual, "تقرير.md"));
-        let anchors = view.read_with(&visual, |v, _| match &v.load {
-            Load::Shown(shown) => shown.headings.iter().map(|h| h.slug.clone()).collect::<Vec<_>>(),
-            _ => Vec::new(),
+        let anchors = view.read_with(&visual, |v, _| {
+            v.headings.iter().map(|h| h.slug.clone()).collect::<Vec<_>>()
         });
         assert_eq!(anchors, ["تقرير-الربع-الأول"]);
         testing::set_rtl(false);
     }
 
     #[gpui_kit::test]
-    fn truncated_empty_failed_and_binary_files_say_what_they_are(cx: &mut TestAppContext) {
+    fn a_document_that_goes_on_past_what_was_read_says_so(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         testing::set_rtl(false);
         let mut cut = read_of("# Long\n");
         cut.truncated = true;
-        let (view, mut visual) = open(cx, "C:\\docs\\long.md", fake(cut));
-        settle(&mut visual, |cx| {
-            view.read_with(cx, |v, _| matches!(v.load, Load::Shown(_)))
-        });
+        let (_view, mut visual) = open_read(cx, "C:\\docs\\long.md", cut);
         assert!(has(
             &mut visual,
             "Preview shows the beginning of the file. Open it to see the rest."
         ));
-
-        // Only white space is an empty file.
-        let (view, mut visual) = open(cx, "C:\\docs\\empty.md", fake(read_of("  \n\n")));
-        settle(&mut visual, |cx| {
-            view.read_with(cx, |v, _| matches!(v.load, Load::Empty))
-        });
-        assert!(has(&mut visual, "This file is empty."));
-
-        let failing: TextSource<glint_core::fsx::Error> = Arc::new(|_, _| {
-            let gone = std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                "The system cannot find the file specified.",
-            );
-            Box::pin(async { Err(gone.into()) })
-        });
-        let (view, mut visual) = open(cx, "C:\\docs\\gone.md", failing);
-        settle(&mut visual, |cx| {
-            view.read_with(cx, |v, _| matches!(v.load, Load::Failed(_)))
-        });
-        assert!(has(&mut visual, "The system cannot find the file specified."));
-
-        let mut binary = read_of("");
-        binary.binary = true;
-        let (view, mut visual) = open(cx, "C:\\docs\\not.md", fake(binary));
-        settle(&mut visual, |cx| {
-            view.read_with(cx, |v, _| matches!(v.load, Load::Binary(_)))
-        });
     }
 
     /// Where a document's text is drawn. The whole text is highlighted (the `TextView` paints a highlight under
@@ -836,7 +705,7 @@ mod tests {
         /// Opens the document `text` at `C:\docs\README.md` and waits until it is parsed and drawn, with its
         /// text highlighted and its list markers and code underlined.
         fn show(cx: &mut TestAppContext, text: &str, rtl: bool) -> (Entity<MarkdownPreview>, VisualTestContext) {
-            let (view, mut visual) = open(cx, "C:\\docs\\README.md", fake(read_of(text)));
+            let (view, mut visual) = open(cx, "C:\\docs\\README.md", text);
             // After `open`: starting the app's services puts the language back to English.
             testing::set_rtl(rtl);
             view.update(&mut visual, |_, cx| cx.notify());
@@ -846,17 +715,13 @@ mod tests {
                     .with_code_block(StyleRefinement::default().underline());
                 cx.set_global(TextViewDefaults::new().with_style(style));
             });
-            settle(&mut visual, |cx| {
-                view.read_with(cx, |v, cx| v.rendered_text(cx).is_some_and(|t| !t.trim().is_empty()))
-            });
+            settle(&mut visual, |cx| view.read_with(cx, |v, cx| v.is_ready(cx)));
             view.update(&mut visual, |v, cx| {
-                if let Load::Shown(shown) = &v.load {
-                    shown.state.update(cx, |state, cx| {
-                        let len = state.rendered_text().as_str().len();
-                        let all = RangeHighlight::new(0..len, red());
-                        assert!(state.set_range_highlights([all], cx).is_ok());
-                    });
-                }
+                v.state.update(cx, |state, cx| {
+                    let len = state.rendered_text().as_str().len();
+                    let all = RangeHighlight::new(0..len, red());
+                    assert!(state.set_range_highlights([all], cx).is_ok());
+                });
             });
             // The frames that draw the parsed document and then its measured rows.
             for _ in 0..3 {
@@ -1163,9 +1028,7 @@ mod tests {
             // The code block's text is underlined (see `show`), so its rows show where it is drawn.
             let text = "مرحبا\n\n```\nlet x = 1;\n```\n";
             let (view, mut visual) = show(cx, text, true);
-            let drawn = view
-                .read_with(&visual, MarkdownPreview::rendered_text)
-                .unwrap_or_default();
+            let drawn = view.read_with(&visual, MarkdownPreview::rendered_text);
             assert!(drawn.contains("let x = 1;"), "{drawn}");
             let area = area(&mut visual);
             let code = underlined(&mut visual);
@@ -1183,13 +1046,10 @@ mod tests {
         let _guard = testing::lock();
         testing::set_rtl(false);
         let text = "Area $x^2 + y^2$ here.\n\n$$\n\\sum_{i=1}^{n} i\n$$\n\n```math\n\\frac{a}{b}\n```\n\n```dot\ndigraph G { a -> b; }\n```\n";
-        let (view, mut visual) = open(cx, "C:\\docs\\README.md", fake(read_of(text)));
-        settle(&mut visual, |cx| {
-            view.read_with(cx, |v, cx| v.rendered_text(cx).is_some_and(|t| t.contains("digraph G")))
-        });
-        let drawn = view
-            .read_with(&visual, MarkdownPreview::rendered_text)
-            .unwrap_or_default();
+        let (view, mut visual) = open(cx, "C:\\docs\\README.md", text);
+        settle(&mut visual, |cx| view.read_with(cx, |v, cx| v.is_ready(cx)));
+        let drawn = view.read_with(&visual, MarkdownPreview::rendered_text);
+        assert!(drawn.contains("digraph G"), "{drawn}");
         assert!(drawn.contains("x^2 + y^2"), "{drawn}");
         assert!(drawn.contains("\\sum_{i=1}^{n} i"), "{drawn}");
         assert!(drawn.contains("\\frac{a}{b}"), "{drawn}");

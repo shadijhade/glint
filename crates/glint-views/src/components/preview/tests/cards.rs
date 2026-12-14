@@ -134,7 +134,7 @@ fn a_file_in_an_archive_that_asks_for_a_password_shows_the_password_box(cx: &mut
     let _guard = testing::lock();
     let mut env = setup(cx);
     let path = env.path("inside.txt");
-    env.fake.probes.borrow_mut().insert(
+    env.fake.texts.borrow_mut().insert(
         path,
         Err(|| Unread::Read(glint_core::archive::Failure::Encrypted.into())),
     );

@@ -7,17 +7,15 @@
 #[cfg(test)]
 mod tests;
 
-use crate::components::preview::markdown::MarkdownPreview;
-use crate::components::preview::text::TextSource;
+use crate::components::preview::markdown::{Document, MarkdownPreview};
+use crate::components::preview::sources::read_text;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::{FileEntry, is_locked, is_online_only};
 use glint_model::markdown::markdown_title;
-use glint_model::paths::into_text;
 use gpui_kit::Task;
-use std::sync::Arc;
 
 /// The names a folder's README goes by, in the order one is picked.
 const README_NAMES: [&str; 5] = [
@@ -51,35 +49,20 @@ pub fn readme_of(entries: &[FileEntry]) -> Option<&FileEntry> {
     best
 }
 
-/// How much of a README is read.
-const README_BYTES: usize = 256 * 1024;
-
-/// What a README read gave, kept to hand to the Markdown view when it is opened.
-struct Read {
-    text: String,
-    truncated: bool,
-    encoding: Option<String>,
-    guessed: bool,
+/// A README that was read, ready to show.
+struct Readme {
+    title: SharedString,
+    document: Document,
 }
 
-/// Where a README is read: the folder's text source in the app, a fake in tests.
-fn core_source() -> TextSource<glint_core::fsx::Error> {
-    Arc::new(|path, encoding| Box::pin(glint_core::fsx::read_text_preview(path, README_BYTES, encoding)))
-}
-
-/// A source that hands back what was already read, so the Markdown view doesn't read the file twice.
-fn once_read(read: &Read) -> TextSource<glint_core::fsx::Error> {
-    let (text, truncated, encoding, guessed) = (read.text.clone(), read.truncated, read.encoding.clone(), read.guessed);
-    Arc::new(move |_, _| {
-        let answer = Ok(TextRead {
-            text: text.clone(),
-            truncated,
-            binary: false,
-            encoding: encoding.clone(),
-            guessed,
-        });
-        Box::pin(async move { answer })
-    })
+impl Readme {
+    /// Readies what was read, which isn't work for the UI thread. `None` for bytes, and for nothing but blanks.
+    fn of(read: TextRead) -> Option<Self> {
+        (!read.binary && !read.text.trim().is_empty()).then(|| Self {
+            title: markdown_title(&read.text).into(),
+            document: Document::of(read),
+        })
+    }
 }
 
 enum Load {
@@ -88,8 +71,7 @@ enum Load {
     /// Binary, empty, or unreadable: no card.
     Hidden,
     Shown {
-        title: String,
-        read: Read,
+        readme: Readme,
         /// Made when the card is first opened: a folded README needs only its title.
         view: Option<Entity<MarkdownPreview>>,
     },
@@ -99,51 +81,37 @@ enum Load {
 /// or folded stays from folder to folder (`settings.readme_open`).
 pub struct ReadmeCard {
     entry: FileEntry,
-    source: TextSource<glint_core::fsx::Error>,
     load: Load,
-    generation: u64,
     reading: Keep<Task<()>>,
 }
 
 impl ReadmeCard {
     /// The card of `entry` (a folder's README: see [`readme_of`]), read in the background.
-    pub fn new(entry: FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::with_source(entry, core_source(), window, cx)
-    }
-
-    /// [`ReadmeCard::new`] reading through `source` (tests pass fakes).
-    pub fn with_source(
-        entry: FileEntry,
-        source: TextSource<glint_core::fsx::Error>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(entry: FileEntry, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
             entry,
-            source,
             load: Load::Reading,
-            generation: 0,
             reading: Keep::default(),
         };
-        this.read(window, cx);
+        this.read(cx);
         this
     }
 
-    /// Shows another README, or reads this one again when it changed on disk (the effect's `[path, modified]`).
-    pub fn set_entry(&mut self, entry: FileEntry, window: &mut Window, cx: &mut Context<Self>) {
+    /// Shows another README, or reads this one again when it changed on disk.
+    pub fn set_entry(&mut self, entry: FileEntry, cx: &mut Context<Self>) {
         let changed = entry.path != self.entry.path || entry.modified != self.entry.modified;
         self.entry = entry;
         if changed {
-            self.read(window, cx);
+            self.read(cx);
         }
     }
 
     /// The title the folded card shows, once the file is read.
     #[must_use]
-    pub fn title(&self) -> Option<&str> {
+    pub fn title(&self) -> Option<&SharedString> {
         match &self.load {
-            Load::Shown { title, .. } => Some(title),
-            _ => None,
+            Load::Shown { readme, .. } => Some(&readme.title),
+            Load::Reading | Load::Hidden => None,
         }
     }
 
@@ -164,35 +132,14 @@ impl ReadmeCard {
         !matches!(self.load, Load::Hidden)
     }
 
-    fn read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.generation += 1;
-        let generation = self.generation;
+    fn read(&mut self, cx: &mut Context<Self>) {
         self.load = Load::Reading;
-        // The text is read through glint-core, which takes the path as text.
-        let asked = (self.source)(into_text(self.entry.path.clone()), None);
-        self.reading.hold(cx.spawn_in(window, async move |this, cx| {
-            // A read that failed, or whose task panicked, shows no card.
-            let result = glint_core::host::async_runtime::spawn(asked)
-                .await
-                .ok()
-                .and_then(Result::ok);
-            this.update_in(cx, |this, _, cx| {
-                if this.generation != generation {
-                    return;
-                }
-                this.load = match result {
-                    Some(read) if !read.binary && !read.text.is_empty() => Load::Shown {
-                        title: markdown_title(&read.text),
-                        read: Read {
-                            text: read.text,
-                            truncated: read.truncated,
-                            encoding: read.encoding,
-                            guessed: read.guessed,
-                        },
-                        view: None,
-                    },
-                    _ => Load::Hidden,
-                };
+        let reading = read_text(&self.entry.path, None, Readme::of, cx);
+        self.reading.hold(cx.spawn(async move |this, cx| {
+            // One that couldn't be read shows no card.
+            let readme = reading.await.ok().flatten();
+            this.update(cx, |this, cx| {
+                this.load = readme.map_or(Load::Hidden, |readme| Load::Shown { readme, view: None });
                 cx.notify();
             })
             .ok();
@@ -209,7 +156,7 @@ impl ReadmeCard {
 
     /// The always-visible line: the toggle with the README's name and title, and the button that hides READMEs.
     fn header(&self, open: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let title = self.title().filter(|title| !title.is_empty()).map(str::to_string);
+        let title = self.title().filter(|title| !title.is_empty()).cloned();
         let name = self.entry.name.clone();
         let tip = if open {
             t!("Fold the README")
@@ -285,11 +232,8 @@ impl Render for ReadmeCard {
         let t = theme::tokens(cx).clone();
         let open = state::settings(cx).folder.readme_open;
         // The document is made the first time it is opened.
-        if let (true, Load::Shown { read, view, .. }) = (open, &mut self.load)
-            && view.is_none()
-        {
-            let (path, source) = (into_text(self.entry.path.clone()), once_read(read));
-            *view = Some(cx.new(|cx| MarkdownPreview::with_source(path, source, window, cx)));
+        if let (true, Load::Shown { readme, view }) = (open, &mut self.load) {
+            view.get_or_insert_with(|| cx.new(|cx| MarkdownPreview::new(&self.entry, &readme.document, cx)));
         }
         // It opens to a share of the window: the document scrolls inside it.
         let height = (window.viewport_size().height * 0.4).max(space_px(10., cx));

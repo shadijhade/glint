@@ -653,6 +653,14 @@ impl TextViewState {
         cx.notify();
     }
 
+    /// Whether the text last set has been parsed, or couldn't be.
+    ///
+    /// Until then the view draws the document before it, which is empty for a
+    /// new state. The state notifies when it turns true.
+    pub fn is_parsed(&self) -> bool {
+        self.parsed_error.is_some() || self.has_current_copy_document()
+    }
+
     /// The text this view renders, which [`RangeHighlight`] ranges index.
     ///
     /// This is the string plain copy produces, as of the last parse that
