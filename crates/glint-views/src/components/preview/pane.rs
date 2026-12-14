@@ -9,6 +9,10 @@
 //! Between two items the old preview stays up until the new one is ready (its picture decoded, its text read,
 //! its details in), at most `HOLD`. The pane never shows the empty frame of a preview still being read.
 
+mod model;
+
+pub use model::{Many, Shown, Summary, resolve};
+
 use super::cards::items;
 use super::choose::Body;
 use super::frame::{EntryView, Place};
@@ -16,217 +20,28 @@ use super::marks::MarksBlock;
 use super::picture::release_retired;
 use super::states::centered;
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
-use crate::components::menus::kinds::readable;
-use crate::components::menus::on_disk;
 use crate::components::seen_listing::SeenListing;
 use crate::dialogs::{batch_rename, compare_files};
-use crate::explorer::{self, CompressFormat, Explorer, ExplorerEvent, Rows, Selection, Tab};
+use crate::explorer::{self, CompressFormat, Explorer, ExplorerEvent};
 use crate::i18n::{self, Separator};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
-use glint_model::entries::FileEntry;
 use glint_model::file_types::kind_of;
 use glint_model::format::{format_date, format_size, plural};
 use glint_model::paths::{THIS_PC, base_name, into_text, is_gallery, is_recent, is_recycle_bin};
 use gpui_kit::{Subscription, Task};
-use std::path::{Path, PathBuf};
+use model::{Fingerprint, MARKS_FOR, Scan};
+use std::path::PathBuf;
 use std::time::Duration;
 
 /// How long a selection rests before one item is previewed.
 const SETTLE: Duration = Duration::from_millis(70);
 /// The longest the old preview stays up for the next one to be ready; after it the new one shows as it is.
 const HOLD: Duration = Duration::from_millis(150);
-/// The deck shows this many items.
-const DECK: usize = 3;
 /// A card in the deck, and its thumbnail, in pixels at the usual text size.
 const CARD: f32 = 72.;
 const THUMB: f32 = 56.;
-
-/// What the folder shown has to say when nothing is selected.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Summary {
-    /// The folder, or where a search looks.
-    pub path: String,
-    pub items: usize,
-    /// Everything inside, once known: the Recycle Bin's, from its listing.
-    pub total: Option<u64>,
-    /// Windows keeps this account out of it: there is nothing listed to count.
-    pub no_access: bool,
-}
-
-/// What a listing is scanned for: the Recycle Bin's total. It takes a pass over every entry, so
-/// it is done once per listing, not once per selection.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Scan {
-    total: Option<u64>,
-}
-
-impl Scan {
-    fn of(tab: &Tab) -> Scan {
-        let find = tab.find.is_some();
-        let bin = tab.is_recycle_bin() && !find;
-        Scan {
-            total: bin.then(|| tab.entries().iter().map(|e| e.size).sum()),
-        }
-    }
-}
-
-impl Summary {
-    /// What `tab` shows, with what its listing was scanned for and the total its folder sizes came to (the bin's own
-    /// total comes first).
-    fn of(tab: &Tab, scan: Scan, sized: Option<u64>) -> Summary {
-        let find = tab.find.is_some();
-        Summary {
-            path: tab
-                .find
-                .as_ref()
-                // The summary names the folder as text.
-                .map_or_else(|| tab.location.text(), |find| find.scope.text())
-                .into_owned(),
-            items: tab.rows.len(),
-            total: scan.total.or(sized),
-            no_access: tab.is_closed() && !find,
-        }
-    }
-}
-
-/// The most items the pane's Marks block is about (it reads each one's marks, and draws what they share).
-const MARKS_FOR: usize = 1000;
-
-/// Two or more items selected: their totals and the first few for the deck.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Many {
-    pub count: usize,
-    pub folders: usize,
-    pub files: usize,
-    /// The files' sizes added up.
-    pub bytes: u64,
-    /// The oldest and newest modified dates among those with one (ms; 0 when none has).
-    pub oldest: i64,
-    pub newest: i64,
-    pub deck: Vec<FileEntry>,
-    /// The items' paths as text, which the Marks block and the compare dialog take.
-    pub paths: Vec<String>,
-    /// None is in an archive, the Recycle Bin or closed: they can be renamed and zipped.
-    pub writable: bool,
-    /// They are all here to be read, none online-only: their marks are shown.
-    pub readable: bool,
-}
-
-/// What the selection comes to.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Shown {
-    /// Nothing selected: the folder's card.
-    Nothing,
-    /// One item.
-    One(FileEntry),
-    /// Several.
-    Many(Many),
-}
-
-/// What `selection` is among `rows`: nothing (or nothing found), one item, or several with their totals.
-pub fn resolve(rows: &Rows, selection: &Selection) -> Shown {
-    match selection.len() {
-        0 => Shown::Nothing,
-        1 => selection
-            .iter()
-            .next()
-            .and_then(|path| rows.position_of(path))
-            .and_then(|i| rows.get(i))
-            .map_or(Shown::Nothing, |entry| Shown::One(entry.clone())),
-        _ => {
-            let mut many = Many {
-                count: 0,
-                folders: 0,
-                files: 0,
-                bytes: 0,
-                oldest: 0,
-                newest: 0,
-                deck: Vec::new(),
-                paths: Vec::new(),
-                writable: true,
-                readable: true,
-            };
-            // Rows::chosen: asked on every selection change, and it stops at the last selected row.
-            for entry in rows.chosen(selection) {
-                many.count += 1;
-                if entry.dir {
-                    many.folders += 1;
-                } else {
-                    many.files += 1;
-                    many.bytes = many.bytes.saturating_add(entry.size);
-                }
-                if entry.modified > 0 {
-                    many.oldest = if many.oldest == 0 {
-                        entry.modified
-                    } else {
-                        many.oldest.min(entry.modified)
-                    };
-                    many.newest = many.newest.max(entry.modified);
-                }
-                if many.deck.len() < DECK {
-                    many.deck.push(entry.clone());
-                }
-                many.writable &= on_disk(entry);
-                many.readable &= readable(entry);
-                // Paths are only kept for the Marks block (capped at MARKS_FOR) and two-file compare;
-                // large selections (e.g. Ctrl+A on 100k files) read paths from Explorer on click instead.
-                if many.count <= MARKS_FOR {
-                    many.paths.push(into_text(entry.path.clone()));
-                } else if !many.paths.is_empty() {
-                    many.paths = Vec::new();
-                }
-            }
-            // The selection named things the rows no longer have (a filter hides them): what is left decides.
-            match many.count {
-                0 => Shown::Nothing,
-                1 => Shown::One(many.deck.remove(0)),
-                _ => Shown::Many(many),
-            }
-        }
-    }
-}
-
-/// What makes two refreshes the same, so a notification that changed nothing the pane shows costs nothing.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Fingerprint {
-    tab: explorer::TabId,
-    entries: Option<SeenListing>,
-    read_ms: u64,
-    rows: usize,
-    selected: usize,
-    first: Option<PathBuf>,
-    focus: Option<PathBuf>,
-    anchor: Option<PathBuf>,
-    summary_path: String,
-    closed: bool,
-    /// The folder sizes measured for the folder, once done.
-    sized: Option<u64>,
-}
-
-impl Fingerprint {
-    fn of(tab: &Tab, sized: Option<u64>) -> Fingerprint {
-        Fingerprint {
-            tab: tab.id,
-            entries: tab.listing.as_ref().map(|listing| SeenListing::of(&listing.entries)),
-            read_ms: tab.listing.as_ref().map_or(0, |l| l.elapsed.to_bits()),
-            rows: tab.rows.len(),
-            selected: tab.selection.len(),
-            first: tab.selection.iter().next().map(Path::to_path_buf),
-            focus: tab.selection.focus().map(Path::to_path_buf),
-            anchor: tab.selection.anchor().map(Path::to_path_buf),
-            // The summary names the folder as text.
-            summary_path: tab
-                .find
-                .as_ref()
-                .map_or_else(|| tab.location.text(), |f| f.scope.text())
-                .into_owned(),
-            closed: tab.is_closed(),
-            sized,
-        }
-    }
-}
 
 /// The preview pane: an entity the workspace places at the end edge of the files.
 ///
