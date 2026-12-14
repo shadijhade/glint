@@ -68,7 +68,7 @@ pub struct PreviewPane {
     menu: Option<OpenMenu>,
     /// How far their card is scrolled, and where it is.
     card: ScrollHandle,
-    _subscription: Subscription,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl PreviewPane {
@@ -76,7 +76,7 @@ impl PreviewPane {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let explorer = explorer::explorer(cx);
         let thumbs = thumbnail::thumbnails(cx);
-        let subscription = cx.subscribe_in(
+        let mut subscriptions = vec![cx.subscribe_in(
             &explorer,
             window,
             |this, explorer, event: &ExplorerEvent, window, cx| match event {
@@ -92,7 +92,12 @@ impl PreviewPane {
                 | ExplorerEvent::TabChanged(_) => this.refresh(window, cx),
                 _ => {}
             },
-        );
+        )];
+        // Dropping the pane lets go of the deck's thumbnails, as the grid and the list do.
+        let (viewer, service) = (cx.entity_id(), thumbs.clone());
+        subscriptions.push(cx.on_release(move |_, cx| {
+            service.update(cx, |thumbs, cx| thumbs.release(viewer, cx));
+        }));
         let mut pane = PreviewPane {
             explorer,
             thumbs,
@@ -108,7 +113,7 @@ impl PreviewPane {
             marks: None,
             menu: None,
             card: ScrollHandle::new(),
-            _subscription: subscription,
+            _subscriptions: subscriptions,
         };
         pane.refresh(window, cx);
         pane
@@ -479,4 +484,74 @@ pub fn toggle(cx: &mut App) {
     state::update(cx, |settings| {
         settings.preview.show_preview_pane = !settings.preview.show_preview_pane;
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::components::file_grid::thumbnail::{self, Ask, ThumbSource, Thumbnail};
+    use crate::core_bridge::CallError;
+    use crate::explorer::fake::{FakeDisk, file};
+    use crate::explorer::{self, NavOptions};
+    use crate::testing;
+    use glint_model::location::Location;
+    use gpui_kit::TestAppContext;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    /// A thumbnail source whose answers never come: what it was asked stays out until it is released.
+    #[derive(Default)]
+    struct Never {
+        asked: RefCell<usize>,
+        cancelled: RefCell<usize>,
+    }
+
+    impl ThumbSource for Rc<Never> {
+        fn thumbnail(&self, _ask: Ask) -> thumbnail::Fut<Result<Thumbnail, CallError>> {
+            *self.asked.borrow_mut() += 1;
+            Box::pin(std::future::pending())
+        }
+
+        fn cancel(&self, _lane: &str, _paths: Option<Vec<String>>, _up_to: u32) {
+            *self.cancelled.borrow_mut() += 1;
+        }
+    }
+
+    /// Dropping the pane takes its deck's thumbnails out of the service, as the grid and the list let theirs go
+    /// when their entity is dropped. Nothing stays asked for by a view that is gone.
+    #[gpui_kit::test]
+    fn the_decks_thumbnails_are_let_go_when_the_pane_is_dropped(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let disk = FakeDisk::new();
+        let folder = "C:\\Users\\me\\Pictures";
+        let photos = ["a.jpg", "b.jpg", "c.jpg"];
+        disk.folder(folder, photos.map(|name| file(folder, name, 10, 1)).to_vec());
+        cx.update(|cx| explorer::init_with(cx, disk.source()));
+        let never = Rc::new(Never::default());
+        let source: Rc<dyn ThumbSource> = Rc::new(never.clone());
+        let thumbs = cx.update(|cx| thumbnail::init_with(cx, source));
+        let (mut visual, pane) = testing::open_window(cx, |window, cx| cx.new(|cx| PreviewPane::new(window, cx)));
+        let explorer = cx.update(|cx| explorer::explorer(cx));
+        explorer.update(&mut visual, |explorer, cx| {
+            explorer.navigate(Location::from_path(folder), NavOptions::default(), cx);
+        });
+        visual.run_until_parked();
+        let paths: Vec<String> = photos.map(|name| format!("{folder}\\{name}")).to_vec();
+        explorer.update(&mut visual, |explorer, cx| {
+            explorer.set_selection(paths.iter().map(String::as_str), None, None, cx);
+        });
+        for _ in 0..30 {
+            visual.run_until_parked();
+        }
+        assert_eq!(*never.asked.borrow(), 3, "the deck asked for its pictures");
+        drop(pane);
+        // The window holds what it shows; letting it show something else lets the pane go.
+        visual.update(|window, cx| {
+            window.replace_root(cx, |_, _| testing::Host);
+        });
+        visual.run_until_parked();
+        assert_eq!(thumbs.read_with(&visual, |thumbs, _| thumbs.pending_count()), 0);
+        assert!(*never.cancelled.borrow() >= 1, "the source was told to drop them");
+    }
 }
