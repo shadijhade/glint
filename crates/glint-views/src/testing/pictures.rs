@@ -14,6 +14,29 @@ pub fn png(width: u32, height: u32, color: impl Fn(u32, u32) -> [u8; 4]) -> Vec<
     bytes.into_inner()
 }
 
+/// A gzip file that holds `bytes` as they are, none of them packed.
+#[must_use]
+pub fn gzip(bytes: &[u8]) -> Vec<u8> {
+    let mut file = vec![0x1F, 0x8B, 8, 0, 0, 0, 0, 0, 0, 0xFF];
+    let blocks = bytes.chunks(usize::from(u16::MAX));
+    let last = blocks.len().saturating_sub(1);
+    for (n, block) in blocks.enumerate() {
+        file.push(u8::from(n == last));
+        let len = u16::try_from(block.len()).unwrap();
+        file.extend_from_slice(&len.to_le_bytes());
+        file.extend_from_slice(&(!len).to_le_bytes());
+        file.extend_from_slice(block);
+    }
+    let sum = !bytes.iter().fold(u32::MAX, |sum, byte| {
+        (0..8).fold(sum ^ u32::from(*byte), |sum, _| {
+            (sum >> 1) ^ (0xEDB8_8320 & (sum & 1).wrapping_neg())
+        })
+    });
+    file.extend_from_slice(&sum.to_le_bytes());
+    file.extend_from_slice(&u32::try_from(bytes.len()).unwrap().to_le_bytes());
+    file
+}
+
 /// A GIF of `frames` black frames, each `frame` pixels wide and high, on a canvas of `canvas`, with `tail` before
 /// its end.
 #[must_use]

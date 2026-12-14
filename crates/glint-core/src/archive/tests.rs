@@ -2301,6 +2301,21 @@ fn lists_50000_entries_in_milliseconds() {
 }
 
 #[test]
+fn a_gzip_file_unpacks_up_to_the_most_there_may_be() {
+    let packed = compressed(&vec![b'a'; 100_000], Codec::Gz);
+    assert!(packed.len() < 1000, "a hundred times smaller");
+    assert_eq!(gunzip(&packed, 100_000).unwrap(), vec![b'a'; 100_000]);
+    assert_eq!(gunzip(&packed, 99_999).unwrap_err().kind(), io::ErrorKind::FileTooLarge);
+    // Two of them one after the other are one, as gzip's own tool reads them.
+    let two = [compressed(b"one, ", Codec::Gz), compressed(b"two", Codec::Gz)].concat();
+    assert_eq!(gunzip(&two, 8).unwrap(), b"one, two");
+    assert_eq!(gunzip(&two, 7).unwrap_err().kind(), io::ErrorKind::FileTooLarge);
+    for broken in [&b""[..], b"<svg/>", &packed[..packed.len() / 2]] {
+        assert_ne!(gunzip(broken, 100_000).unwrap_err().kind(), io::ErrorKind::FileTooLarge);
+    }
+}
+
+#[test]
 fn only_a_path_named_like_it_could_be_in_an_archive_asks_the_disk() {
     // By name (what other tests sniffed would make `maybe_inside` say yes to anything).
     assert!(!named_inside(r"C:\Photos\beach.jpg"));

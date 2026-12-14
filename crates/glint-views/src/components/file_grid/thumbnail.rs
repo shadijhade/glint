@@ -6,6 +6,7 @@
 //! after it leaves the set and returns. The pixels are straight-alpha BGRA, as GPUI draws them, shared by every tile
 //! that shows them. Each frame the view frees what was evicted ([`Thumbnails::take_evicted`]).
 
+use crate::components::preview::picture::drawing;
 use crate::core_bridge::CallError;
 use crate::explorer::{self, ExplorerEvent};
 use crate::kit::prelude::*;
@@ -220,7 +221,11 @@ fn picture_path(entry: &FileEntry) -> Option<&str> {
 /// this PC is not drawn (reading it would download it): it asks Windows' cache like any other file.
 #[must_use]
 pub fn is_vector(entry: &FileEntry) -> bool {
-    is_eligible(entry) && entry.ext() == "svg" && !is_archived(entry) && !is_online_only(entry) && entry.size <= MAX_SVG
+    is_eligible(entry)
+        && matches!(entry.ext(), "svg" | "svgz")
+        && !is_archived(entry)
+        && !is_online_only(entry)
+        && entry.size <= MAX_SVG
 }
 
 /// Draws the SVG file at `path` crisp for a square of `step` device pixels: parsed once, then rasterized at the size
@@ -238,7 +243,7 @@ fn draw_vector(path: &str, step: u32, renderer: &SvgRenderer) -> Option<Arc<Rend
     if u64::try_from(bytes.len()).ok()? > MAX_SVG {
         return None;
     }
-    let svg = renderer.parse_svg(&bytes).ok()?;
+    let svg = drawing(&bytes, MAX_SVG, renderer)?;
     let at = |width: i32| SvgSize::Size(size(DevicePixels(width), DevicePixels(width)));
     // Read intrinsic dimensions directly from the parsed SVG tree without rasterizing a throwaway probe pixmap.
     let natural = svg.size();

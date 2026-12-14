@@ -8,6 +8,7 @@ use crate::components::preview::sources::Sources;
 use crate::core_bridge;
 use crate::kit::Picture;
 use async_channel::{Receiver, Sender};
+use glint_core::archive::gunzip;
 use glint_model::entries::FileEntry;
 use glint_model::num::{nearest_f32, saturating_i32, saturating_u32, usize_from_u64};
 use gpui_kit::{
@@ -180,7 +181,7 @@ impl Whole {
     pub(crate) fn of(bytes: Vec<u8>, ext: &str, renderer: SvgRenderer, permit: Permit) -> Option<Self> {
         let made_of = if sniff(&bytes, ext)? == ImageFormat::Svg {
             MadeOf::Shapes {
-                shapes: Box::new(renderer.parse_svg(&bytes).ok()?),
+                shapes: Box::new(drawing(&bytes, MAX_BYTES, &renderer)?),
                 renderer,
             }
         } else {
@@ -296,6 +297,17 @@ fn turned(size: Size<f32>, turn: Orientation) -> Size<f32> {
     }
 }
 
+/// The drawing in `file`, the bytes of an SVG. One packed with gzip (`.svgz`) may have up to `most` bytes in it. None when
+/// it is broken.
+pub(crate) fn drawing(file: &[u8], most: u64, renderer: &SvgRenderer) -> Option<ParsedSvg> {
+    const GZIP: [u8; 2] = [0x1F, 0x8B];
+    if file.starts_with(&GZIP) {
+        renderer.parse_svg(&gunzip(file, most).ok()?).ok()
+    } else {
+        renderer.parse_svg(file).ok()
+    }
+}
+
 /// How many pixels `image` has each way.
 pub(super) fn pixels_of(image: &RenderImage) -> Size<f32> {
     image.size(0).map(|side| nearest_f32(side.0))
@@ -308,8 +320,7 @@ fn is_see_through(image: &RenderImage) -> bool {
 }
 
 /// The format a file's first bytes (or, for SVG, its extension and text) say it is.
-#[must_use]
-pub fn sniff(bytes: &[u8], ext: &str) -> Option<ImageFormat> {
+pub(crate) fn sniff(bytes: &[u8], ext: &str) -> Option<ImageFormat> {
     let starts = |magic: &[u8]| bytes.starts_with(magic);
     if starts(&[0x89, b'P', b'N', b'G']) {
         Some(ImageFormat::Png)
@@ -370,9 +381,10 @@ fn read_file(path: &Path, waited_for: impl Fn() -> bool) -> Result<Vec<u8>, NoPi
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::pictures::{gif, webp};
+    use crate::testing::pictures::{gif, gzip, webp};
     use image::{ExtendedColorType, ImageEncoder as _, Rgb, RgbImage, Rgba, RgbaImage};
     use std::cell::Cell;
+    use std::fmt::Write as _;
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
 
@@ -526,6 +538,39 @@ mod tests {
         let line =
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="9000" height="1"><rect width="9000" height="1"/></svg>"#;
         assert_eq!(held(line.into(), size(500., 0.06)), (size(500., 1.), false));
+    }
+
+    #[test]
+    fn a_packed_drawing_is_unpacked_up_to_a_limit() {
+        let packed = gzip(DRAWING.as_bytes());
+        let own = whole(packed.clone()).expect("the drawing is read").own_size();
+        assert_eq!((own.size, own.shapes), (size(24., 12.), true));
+        let renderer = SvgRenderer::new(Arc::new(()));
+        let most = DRAWING.len() as u64;
+        assert!(drawing(&packed, most, &renderer).is_some());
+        assert!(drawing(&packed, most - 1, &renderer).is_none());
+        // GPUI's own reader unpacks nothing, so no other way around the limit is left.
+        assert!(renderer.parse_svg(&packed).is_err());
+    }
+
+    #[test]
+    fn a_drawing_packed_inside_another_isnt_unpacked() {
+        let drawn = |inner: &[u8]| {
+            let mut outer = String::from(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="12"><image width="24" height="12" href="data:image/svg+xml,"#,
+            );
+            for byte in inner {
+                write!(outer, "%{byte:02x}").expect("a string takes any text");
+            }
+            outer.push_str(r#""/></svg>"#);
+            let decoded = whole(outer.into())
+                .and_then(|whole| whole.at(size(24., 12.)))
+                .expect("the drawing is drawn");
+            let pixels = decoded.image.as_bytes(0).expect("it has a frame");
+            pixels.iter().any(|byte| *byte != 0)
+        };
+        assert!(drawn(DRAWING.as_bytes()));
+        assert!(!drawn(&gzip(DRAWING.as_bytes())));
     }
 
     #[test]

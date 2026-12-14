@@ -511,6 +511,22 @@ pub(crate) fn tar_gz_member(file: &Path, member: &str, limit: u64) -> Result<Vec
     }
 }
 
+/// What `packed`, the bytes of a gzip file, unpacks to, when that is no more than `most` bytes.
+///
+/// # Errors
+///
+/// When `packed` isn't a gzip file or is damaged, and [`io::ErrorKind::FileTooLarge`] when there is more in it.
+pub fn gunzip(packed: &[u8], most: u64) -> io::Result<Vec<u8>> {
+    let mut unpacked = Vec::new();
+    flate2::bufread::MultiGzDecoder::new(packed)
+        .take(most.saturating_add(1))
+        .read_to_end(&mut unpacked)?;
+    if unpacked.len() as u64 > most {
+        return Err(io::ErrorKind::FileTooLarge.into());
+    }
+    Ok(unpacked)
+}
+
 /// An archive read into memory: its entries as a tree, and how to get at their bytes.
 pub struct Opened {
     /// Its own path as the UI writes it: the archive file, or an entry of another archive.

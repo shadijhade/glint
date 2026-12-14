@@ -185,7 +185,16 @@ impl SvgRenderer {
             // Glint: an SVG has the pictures written in it (`data:`) and opens none it names. usvg's own resolver
             // opens any path, and one can lead to a server, which Windows signs in to.
             image_href_resolver: usvg::ImageHrefResolver {
-                resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
+                resolve_data: Box::new({
+                    let resolve = usvg::ImageHrefResolver::default_data_resolver();
+                    move |mime, data, options| {
+                        // Another SVG in it, packed: see `parse_tree`.
+                        if data.starts_with(&GZIP) {
+                            return None;
+                        }
+                        resolve(mime, data, options)
+                    }
+                }),
                 resolve_string: Box::new(|_, _| None),
             },
             font_resolver: usvg::FontResolver {
@@ -202,7 +211,7 @@ impl SvgRenderer {
 
     /// Parses SVG data into a [`ParsedSvg`] that can be rasterized at any scale.
     pub fn parse_svg(&self, bytes: &[u8]) -> Result<ParsedSvg, usvg::Error> {
-        usvg::Tree::from_data(bytes, &self.usvg_options).map(ParsedSvg)
+        parse_tree(bytes, &self.usvg_options).map(ParsedSvg)
     }
 
     /// Rasterizes a previously parsed SVG into an image buffer.
@@ -276,9 +285,20 @@ impl SvgRenderer {
     }
 
     fn render_pixmap(&self, bytes: &[u8], size: SvgSize) -> Result<Pixmap, usvg::Error> {
-        let tree = usvg::Tree::from_data(bytes, &self.usvg_options)?;
+        let tree = parse_tree(bytes, &self.usvg_options)?;
         rasterize_tree(&tree, size)
     }
+}
+
+/// Glint: what a gzip file starts with.
+const GZIP: [u8; 2] = [0x1f, 0x8b];
+
+/// Glint: the SVG whose text is `bytes`. `usvg::Tree::from_data` also takes one that is packed with
+/// gzip, and unpacks all of it, however much that is: a thousand times the file, or gigabytes. An app
+/// that has packed ones unpacks them itself, up to as much as it wants.
+fn parse_tree(bytes: &[u8], options: &usvg::Options) -> Result<usvg::Tree, usvg::Error> {
+    let text = std::str::from_utf8(bytes).map_err(|_| usvg::Error::NotAnUtf8Str)?;
+    usvg::Tree::from_str(text, options)
 }
 
 fn rasterize_tree(tree: &usvg::Tree, size: SvgSize) -> Result<Pixmap, usvg::Error> {
