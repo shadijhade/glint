@@ -134,6 +134,36 @@ fn the_pixels_become_the_picture_gpui_draws_as_they_are() {
     );
 }
 
+/// Windows signs in to the server a path names, which tells the server who you are, and a folder's tiles are drawn
+/// without a click.
+#[test]
+fn a_drawing_has_the_pictures_written_in_it_and_opens_none_it_names() {
+    let dir = std::env::temp_dir().join(format!("glint-vector-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a temp folder");
+    let red = dir.join("red.png");
+    image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255]))
+        .save(&red)
+        .expect("a picture");
+    let renderer = SvgRenderer::new(Arc::new(()));
+    let drawn = |picture: &str| {
+        let path = dir.join("drawing.svg");
+        let svg = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><image href="{picture}" width="8" height="8"/></svg>"#
+        );
+        std::fs::write(&path, svg).expect("a drawing");
+        let image = draw_vector(path.to_str().expect("a path in Unicode"), 8, &renderer).expect("it is drawn");
+        image.as_bytes(0).expect("its pixels").iter().any(|byte| *byte != 0)
+    };
+    // The same picture in four pixels, as an SVG can hold it.
+    let written = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+    assert!(drawn(written), "a picture written in it is drawn");
+    assert!(
+        !drawn(red.to_str().expect("a path in Unicode")),
+        "a file it names was opened"
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 #[test]
 fn a_picture_fits_its_square_without_being_blown_up() {
     // Smaller than the square: kept at its own size. Bigger: shrunk to fit, shape kept.

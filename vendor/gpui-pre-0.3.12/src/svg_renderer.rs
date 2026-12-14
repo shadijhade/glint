@@ -182,6 +182,12 @@ impl SvgRenderer {
             },
         );
         let options = usvg::Options {
+            // Glint: an SVG has the pictures written in it (`data:`) and opens none it names. usvg's own resolver
+            // opens any path, and one can lead to a server, which Windows signs in to.
+            image_href_resolver: usvg::ImageHrefResolver {
+                resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
+                resolve_string: Box::new(|_, _| None),
+            },
             font_resolver: usvg::FontResolver {
                 select_font: font_resolver,
                 select_fallback: fallback_selection,
