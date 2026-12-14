@@ -8,6 +8,7 @@ use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::format::format_count;
+use glint_model::num::usize_from_u64;
 use glint_model::paths::base_name;
 use gpui_kit::{Image, ImageFormat, MouseButton, MouseDownEvent, ObjectFit, RenderImage, img, point};
 use std::borrow::Cow;
@@ -371,9 +372,9 @@ impl PicturesPane {
 /// Reads and decodes a picture (on a background thread), with GPUI's own decoders.
 ///
 /// # Errors
-/// When the file can't be read, or isn't a picture GPUI can decode.
+/// When the file can't be read, is too big to be read for its picture, or isn't a picture GPUI can decode.
 pub(super) fn decode(path: &str, renderer: SvgRenderer) -> Result<Arc<RenderImage>, PictureError> {
-    let bytes = std::fs::read(path)?;
+    let bytes = read_bounded(path)?;
     let ext = base_name(path).rsplit('.').next().unwrap_or("").to_lowercase();
     let format = picture::sniff(&bytes, &ext).ok_or(PictureError::Unsupported)?;
     // GPUI takes a drawing as its text. A packed one is unpacked here, up to what the preview reads of one.
@@ -390,11 +391,30 @@ pub(super) fn decode(path: &str, renderer: SvgRenderer) -> Result<Arc<RenderImag
         .map_err(|_| PictureError::Unsupported)
 }
 
+/// The bytes of the file at `path`, up to [`picture::MAX_BYTES`], which is as much of a picture as the preview reads.
+///
+/// # Errors
+/// When it can't be read, or is bigger than that.
+fn read_bounded(path: &str) -> Result<Vec<u8>, PictureError> {
+    use std::io::Read as _;
+    let file = std::fs::File::open(path)?;
+    let mut bytes = Vec::new();
+    // One byte past the cap tells a file that grew since it was listed.
+    file.take(picture::MAX_BYTES + 1).read_to_end(&mut bytes)?;
+    if bytes.len() > usize_from_u64(picture::MAX_BYTES) {
+        return Err(PictureError::TooBig);
+    }
+    Ok(bytes)
+}
+
 /// Why a picture wasn't shown.
 #[derive(Debug, thiserror::Error)]
 pub(super) enum PictureError {
     #[error(transparent)]
     Read(#[from] std::io::Error),
+    /// Bigger than what is read of a picture ([`picture::MAX_BYTES`]).
+    #[error("{}", t!("Too big to preview here: open it to read it."))]
+    TooBig,
     /// Not a picture GPUI can decode.
     #[error("{}", t!("This image can't be shown here"))]
     Unsupported,
@@ -713,5 +733,49 @@ impl Render for PicturesPane {
                     .child(stage),
             ),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    /// A file of `len` bytes at a path of its own, removed when the guard drops.
+    struct Temp(PathBuf);
+
+    impl Drop for Temp {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    fn file_of(name: &str, len: u64) -> Temp {
+        let path = std::env::temp_dir().join(format!("glint-compare-{}-{name}.bmp", std::process::id()));
+        std::fs::File::create(&path)
+            .and_then(|file| file.set_len(len))
+            .expect("a file of that length");
+        Temp(path)
+    }
+
+    fn decode_of(file: &Temp) -> PictureError {
+        let path = file.0.to_str().expect("a path in Unicode");
+        let Err(error) = decode(path, SvgRenderer::new(Arc::new(()))) else {
+            panic!("not a picture");
+        };
+        error
+    }
+
+    /// A picture's file is read up to the size the preview reads one, and no further. A bigger one gets the
+    /// preview's too-big answer, not a whole read that ends unsupported.
+    #[test]
+    fn a_picture_bigger_than_the_preview_reads_is_too_big() {
+        let at_the_cap = file_of("at-cap", picture::MAX_BYTES);
+        assert!(
+            matches!(decode_of(&at_the_cap), PictureError::Unsupported),
+            "a file of the cap is read, and isn't a picture"
+        );
+        let past_the_cap = file_of("past-cap", picture::MAX_BYTES + 1);
+        assert!(matches!(decode_of(&past_the_cap), PictureError::TooBig));
     }
 }
