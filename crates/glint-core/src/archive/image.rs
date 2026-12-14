@@ -11,7 +11,7 @@ use super::{Damage, Failure, Unreadable};
 use glint_win::job_objects::Job;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 
 /// Extensions 7-Zip opens that Enter browses (Windows can't mount these).
 pub(super) const BROWSED: &[&str] = &[
@@ -192,6 +192,19 @@ fn ended(child: &mut Child, error: Failure) -> Result<Option<Job>, Failure> {
     Err(error)
 }
 
+/// The outcome of one 7-Zip run, kept so that a failure isn't read as success.
+///
+/// # Errors
+///
+/// When 7-Zip ended with a failure status.
+fn finished(status: ExitStatus) -> Result<(), Failure> {
+    if status.success() {
+        Ok(())
+    } else {
+        Err(Failure::Unreadable(Unreadable::SevenZipCantExtract))
+    }
+}
+
 impl ImageSource {
     pub(super) fn problem(&self, item: ItemIndex) -> Option<Failure> {
         (item >= self.names.len()).then_some(Failure::NotFound)
@@ -239,7 +252,7 @@ impl ImageSource {
                 .arg("--")
                 .arg(&self.path);
             command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-            command.status().map_err(|e| Failure::Io(e.into()))?;
+            finished(command.status().map_err(|e| Failure::Io(e.into()))?)?;
             Ok(())
         })();
         if let Err(e) = result {
@@ -334,6 +347,23 @@ mod tests {
         // 2024-06-01 12:30:15 UTC.
         assert_eq!(items[1].modified, 1_717_245_015_000);
         assert!(matches!(parse_listing(text, 1), Err(Failure::TooManyEntries(1))));
+    }
+
+    #[test]
+    fn a_failed_run_is_reported() {
+        let status = |code: &str| {
+            Command::new("cmd.exe")
+                .args(["/d", "/c", code])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .status()
+                .unwrap()
+        };
+        assert!(finished(status("exit 0")).is_ok());
+        assert!(matches!(
+            finished(status("exit 1")),
+            Err(Failure::Unreadable(Unreadable::SevenZipCantExtract))
+        ));
     }
 
     #[test]
