@@ -189,9 +189,8 @@ static KINDS: &[(&str, Kind)] = &[
             "text-sky-500",
         ),
     ),
-    // Pictures that Windows' codecs read: some come with Windows, the others from its Store.
     (
-        "avif heic heif hif jxl jxr wdp raw dng cr2 cr3 nef nrw arw srf sr2 raf orf rw2 pef iiq srw",
+        CODEC_PICTURES,
         kind(
             Icon::FileImage,
             crate::english!("% image"),
@@ -544,6 +543,17 @@ pub fn preview_kind(entry: &FileEntry) -> Option<PreviewKind> {
     kind_of(entry).preview
 }
 
+/// The extensions of the pictures that only Windows' codecs read: some come with Windows, the others from its Store.
+const CODEC_PICTURES: &str =
+    "avif heic heif hif jxl jxr wdp raw dng cr2 cr3 nef nrw arw srf sr2 raf orf rw2 pef iiq srw";
+
+/// A picture that only Windows' codecs read (HEIC, AVIF, JPEG XL, a camera's RAW). The preview shows the thumbnail that
+/// Windows makes of it; what reads a picture's pixels itself can't read this one.
+#[must_use]
+pub fn is_codec_picture(entry: &FileEntry) -> bool {
+    !entry.dir && CODEC_PICTURES.split(' ').any(|ext| ext == entry.ext())
+}
+
 /// The extensions of delimited text, whose rows the preview shows as a table.
 pub const DELIMITED: &[&str] = &["csv", "tsv"];
 
@@ -736,6 +746,9 @@ mod tests {
             assert_eq!(preview_kind(&entry(picture)), Some(PreviewKind::Image), "{picture}");
         }
         assert_eq!(preview_kind(&entry("a.psd")), None);
+        let from_codecs = |name| is_codec_picture(&entry(name));
+        assert!(from_codecs("a.heic") && from_codecs("a.AVIF") && from_codecs("a.nef"));
+        assert!(!from_codecs("a.png") && !from_codecs("a.tif") && !from_codecs("a.psd") && !from_codecs("heic"));
         for video in ["a.mp4", "a.mkv", "a.avi", "a.wmv", "a.3g2"] {
             assert_eq!(preview_kind(&entry(video)), Some(PreviewKind::Video), "{video}");
         }

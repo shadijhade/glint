@@ -10,6 +10,7 @@ use crate::{i18n, t, theme};
 use glint_model::format::format_count;
 use glint_model::paths::base_name;
 use gpui_kit::{Image, ImageFormat, MouseButton, MouseDownEvent, ObjectFit, RenderImage, img, point};
+use std::borrow::Cow;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -375,6 +376,15 @@ pub(super) fn decode(path: &str, renderer: SvgRenderer) -> Result<Arc<RenderImag
     let bytes = std::fs::read(path)?;
     let ext = base_name(path).rsplit('.').next().unwrap_or("").to_lowercase();
     let format = picture::sniff(&bytes, &ext).ok_or(PictureError::Unsupported)?;
+    // GPUI takes a drawing as its text. A packed one is unpacked here, up to what the preview reads of one.
+    let unpacked = match format {
+        ImageFormat::Svg => picture::svg_text(&bytes, picture::MAX_BYTES).ok_or(PictureError::Unsupported)?,
+        _ => Cow::Borrowed(&*bytes),
+    };
+    let bytes = match unpacked {
+        Cow::Owned(text) => text,
+        Cow::Borrowed(_) => bytes,
+    };
     Image::from_bytes(format, bytes)
         .to_image_data(renderer)
         .map_err(|_| PictureError::Unsupported)

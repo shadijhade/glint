@@ -1,6 +1,6 @@
 //! Pictures made byte by byte, for the tests of what reads them.
 
-use image::{Rgba, RgbaImage};
+use image::{DynamicImage, Rgb, RgbImage, Rgba, RgbaImage};
 use std::io::Cursor;
 
 /// A PNG of `width` x `height` whose pixels have the red, green, blue and opacity that `color` gives for their place.
@@ -12,6 +12,36 @@ pub fn png(width: u32, height: u32, color: impl Fn(u32, u32) -> [u8; 4]) -> Vec<
         .write_to(&mut bytes, image::ImageFormat::Png)
         .expect("the picture is encoded");
     bytes.into_inner()
+}
+
+/// A picture of `width` x `height` in one color, as a file of each kind that is read here, with the kind's name. A
+/// pixmap (PNM) is written here: `image` writes one with a header of another kind (PAM), which no file type here is.
+#[must_use]
+pub fn of_every_kind(width: u32, height: u32) -> Vec<(&'static str, Vec<u8>)> {
+    use image::ImageFormat as Kind;
+    let picture = DynamicImage::ImageRgb8(RgbImage::from_pixel(width, height, Rgb([200, 30, 30])));
+    let written_of = |picture: &DynamicImage, kind| {
+        let mut file = Cursor::new(Vec::new());
+        picture
+            .write_to(&mut file, kind)
+            .expect("a picture of this kind is written");
+        file.into_inner()
+    };
+    let written = |kind| written_of(&picture, kind);
+    // An icon's pixels each have an opacity, which a JPEG's can't have.
+    let with_opacity = DynamicImage::ImageRgba8(picture.to_rgba8());
+    let mut pixmap = format!("P6\n{width} {height}\n255\n").into_bytes();
+    pixmap.extend_from_slice(picture.as_bytes());
+    vec![
+        ("png", written(Kind::Png)),
+        ("jpg", written(Kind::Jpeg)),
+        ("bmp", written(Kind::Bmp)),
+        ("tif", written(Kind::Tiff)),
+        ("ico", written_of(&with_opacity, Kind::Ico)),
+        ("gif", written(Kind::Gif)),
+        ("webp", written(Kind::WebP)),
+        ("ppm", pixmap),
+    ]
 }
 
 /// A gzip file that holds `bytes` as they are, none of them packed.

@@ -13,7 +13,7 @@ use super::dialog::{CompareDialog, View, open_with};
 use super::pictures::{PictureMode, bmp_of, decode, pixel_diff};
 use super::text::{TextModel, TextPane};
 use crate::kit::prelude::*;
-use crate::testing::pictures::{gif, webp};
+use crate::testing::pictures::{gif, gzip, of_every_kind, webp};
 use crate::testing::{self, has, role_of, settle, window};
 use glint_core::filediff::{self, CompareOptions, IgnoreWhitespace, TextCompare, TextEngine};
 use glint_model::cut::Cut;
@@ -256,6 +256,15 @@ fn a_side_is_named_by_its_file() {
     assert_eq!(Side::new("C:\\a\\تقرير.txt").name(), "تقرير.txt");
     assert!(is_picture("C:\\a\\photo.PNG"));
     assert!(!is_picture("C:\\a\\notes.txt"));
+    // What only Windows' codecs read is compared by its bytes.
+    for (name, read_here) in [
+        ("scan.tif", true),
+        ("logo.svgz", true),
+        ("shot.heic", false),
+        ("raw.nef", false),
+    ] {
+        assert_eq!(is_picture(&format!("C:\\a\\{name}")), read_here, "{name}");
+    }
 }
 
 #[test]
@@ -1317,6 +1326,24 @@ fn decoded(name: &str, bytes: &[u8]) -> Option<Arc<RenderImage>> {
     let image = receiver.recv_timeout(Duration::from_secs(60)).expect("the decode ends");
     std::fs::remove_file(&path).ok();
     image
+}
+
+/// Every type that the comparison takes for a picture by its name is one that it reads.
+#[test]
+fn a_picture_of_every_kind_taken_for_one_by_its_name_is_decoded() {
+    for (kind, file) in of_every_kind(6, 4) {
+        let name = format!("picture.{kind}");
+        assert!(is_picture(&name), "{name}");
+        let image = decoded(&name, &file).unwrap_or_else(|| panic!("{name} decodes"));
+        assert_eq!(image.size(0).map(|side| side.0), size(6, 4), "{name}");
+    }
+    let drawing =
+        br#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="12"><rect width="12" height="12"/></svg>"#;
+    assert!(
+        decoded("logo.svgz", &gzip(drawing)).is_some(),
+        "a packed drawing is unpacked"
+    );
+    assert!(decoded("broken.svgz", &[0x1F, 0x8B, 8, 0]).is_none());
 }
 
 #[test]

@@ -16,13 +16,14 @@ use gpui_kit::{
 };
 use image::metadata::Orientation;
 use image::{DynamicImage, Frame, ImageDecoder as _, ImageReader};
+use std::borrow::Cow;
 use std::fs::File;
 use std::io::{self, Cursor, Read as _};
 use std::path::Path;
 use std::sync::Arc;
 
 /// The biggest file read here; a bigger one is shown from Windows' thumbnail if it has one.
-pub(super) const MAX_BYTES: u64 = 64 << 20;
+pub(crate) const MAX_BYTES: u64 = 64 << 20;
 /// The most memory a picture takes as it is decoded: a file of a few bytes can say it is one of 16 GB.
 const MAX_DECODED: u64 = 512 << 20;
 /// The most memory a picture on screen is held in. A larger one, or one with a longer side than can be drawn, is held
@@ -300,11 +301,17 @@ fn turned(size: Size<f32>, turn: Orientation) -> Size<f32> {
 /// The drawing in `file`, the bytes of an SVG. One packed with gzip (`.svgz`) may have up to `most` bytes in it. None when
 /// it is broken.
 pub(crate) fn drawing(file: &[u8], most: u64, renderer: &SvgRenderer) -> Option<ParsedSvg> {
+    renderer.parse_svg(&svg_text(file, most)?).ok()
+}
+
+/// The text of the SVG in `file`: one packed with gzip (`.svgz`) is unpacked, and may have up to `most` bytes in it.
+/// None when it can't be unpacked, or has more.
+pub(crate) fn svg_text(file: &[u8], most: u64) -> Option<Cow<'_, [u8]>> {
     const GZIP: [u8; 2] = [0x1F, 0x8B];
     if file.starts_with(&GZIP) {
-        renderer.parse_svg(&gunzip(file, most).ok()?).ok()
+        gunzip(file, most).ok().map(Cow::Owned)
     } else {
-        renderer.parse_svg(file).ok()
+        Some(Cow::Borrowed(file))
     }
 }
 
@@ -381,7 +388,7 @@ fn read_file(path: &Path, waited_for: impl Fn() -> bool) -> Result<Vec<u8>, NoPi
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::pictures::{gif, gzip, webp};
+    use crate::testing::pictures::{gif, gzip, of_every_kind, webp};
     use image::{ExtendedColorType, ImageEncoder as _, Rgb, RgbImage, Rgba, RgbaImage};
     use std::cell::Cell;
     use std::fmt::Write as _;
@@ -589,6 +596,15 @@ mod tests {
         );
         // Of a drawing there are twice as many, for a sharp screen, and GPUI gives it the room of half of them.
         assert_eq!(pixels_of(&in_text(DRAWING.into(), 1000.)), size(48., 24.));
+    }
+
+    /// A file is read by what is in it, whatever its name says: a JPEG that is called a PNG is a JPEG.
+    #[test]
+    fn every_kind_of_picture_read_here_is_told_by_its_bytes() {
+        for (kind, file) in of_every_kind(6, 4) {
+            let read = whole(file).unwrap_or_else(|| panic!("{kind} is read"));
+            assert_eq!(read.own_size().size, size(6., 4.), "{kind}");
+        }
     }
 
     #[test]

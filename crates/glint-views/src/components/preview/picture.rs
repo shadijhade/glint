@@ -4,7 +4,7 @@
 //! The file is read and decoded on a background thread, one in an archive from a temp copy of it. A picture that can't
 //! be read here (HEIC, AVIF, RAW, PSD…) is shown from Windows' own thumbnail of it, large. Only as many of its pixels
 //! are held as it is drawn on: zoomed in past those it is read again for more, which are let go of when it is zoomed
-//! out ([`PictureView::keep_sharp`]). What isn't shown any more is let go of the GPU's atlas by the next frame
+//! out (`PictureView::keep_sharp`). What isn't shown any more is let go of the GPU's atlas by the next frame
 //! ([`release_retired`]).
 
 mod decode;
@@ -26,8 +26,8 @@ use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{clipboard, t};
 use decode::{Decoded, NoPicture, OwnSize, pixels_of};
+pub(crate) use decode::{MAX_BYTES, drawing, sniff, svg_text};
 pub(super) use decode::{Permits, Whole, open};
-pub(crate) use decode::{drawing, sniff};
 use glint_model::entries::{FileEntry, is_archived};
 use glint_model::format::plural;
 use gpui_kit::{AsyncWindowContext, EntityId, IsZero as _, RenderImage, ScrollEvent, Size, Task, WeakEntity, canvas};
