@@ -66,7 +66,7 @@ pub(super) fn ensure_bound(cx: &mut App) {
         KeyBinding::new("enter", ListAccept, Some("AddressFlyout > Input")),
         KeyBinding::new("escape", ListCancel, Some("AddressFlyout > Input")),
         // The search box: Tab takes the filters it read from plain words, Down goes to the list, Escape
-        // clears and leaves.
+        // clears the search.
         KeyBinding::new("tab", ListComplete, Some("AddressFind > Input")),
         KeyBinding::new("down", ListDown, Some("AddressFind > Input")),
         // The empty box's hints: Up and Down step through them, Delete forgets a recent search.

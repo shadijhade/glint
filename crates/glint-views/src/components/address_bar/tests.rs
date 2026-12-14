@@ -5,6 +5,7 @@ use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, path_with_unit};
 use crate::explorer::{Drive, DriveKind};
 use crate::testing;
+use glint_kit::testing::passes_on;
 use glint_model::entries::{RawEntry, with_details};
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -199,6 +200,13 @@ impl Rig {
         self.settle();
     }
 
+    /// [`Rig::press`], saying whether the bar left the key for the window.
+    fn passes_on(&mut self, key: &str) -> bool {
+        let passed = passes_on(&mut self.visual, key);
+        self.settle();
+        passed
+    }
+
     fn type_text(&mut self, text: &str) {
         self.visual.update(|window, cx| {
             window.render_frame(cx);
@@ -232,6 +240,27 @@ impl Rig {
 
     fn events(&self) -> Vec<AddressBarEvent> {
         self.events.borrow().clone()
+    }
+
+    fn search(&self) -> Entity<InputState> {
+        self.bar.read_with(&self.visual, |bar, _| bar.search.clone())
+    }
+
+    fn search_text(&self) -> String {
+        self.search()
+            .read_with(&self.visual, |input, _| input.value().to_string())
+    }
+
+    /// Whether the search box has the keyboard.
+    fn in_search(&mut self) -> bool {
+        let search = self.search();
+        self.visual
+            .update(|window, cx| search.read(cx).focus_handle(cx).is_focused(window))
+    }
+
+    /// Whether the empty search box's hints are on screen.
+    fn hints(&mut self) -> bool {
+        self.has("Search filters")
     }
 
     fn roles(&mut self, role: Role) -> Vec<String> {
@@ -664,12 +693,8 @@ fn a_filter_typed_on_a_chinese_keyboard_means_what_it_would_in_ascii_and_the_box
     // The full-width colon and semicolon of a Chinese input method, after a filter's key.
     rig.type_text("ext：txt；md");
     assert_eq!(rig.filter(), "ext:txt;md", "the folder is filtered by what it means");
-    let typed = |rig: &mut Rig| {
-        let search = rig.bar.read_with(&rig.visual, |bar, _| bar.search.clone());
-        search.read_with(&rig.visual, |input, _| input.value().to_string())
-    };
     assert_eq!(
-        typed(&mut rig),
+        rig.search_text(),
         "ext：txt；md",
         "and the box still holds what was typed"
     );
@@ -683,21 +708,109 @@ fn a_filter_typed_on_a_chinese_keyboard_means_what_it_would_in_ascii_and_the_box
     rig.focus_search();
     rig.type_text("label：红色");
     assert_eq!(rig.filter(), "label:Red");
-    assert_eq!(typed(&mut rig), "label：红色");
+    assert_eq!(rig.search_text(), "label：红色");
 }
 
 #[gpui_kit::test]
-fn escape_clears_the_search_and_down_hands_the_keyboard_to_the_list(cx: &mut TestAppContext) {
+fn escape_clears_the_search_and_the_next_one_is_the_windows(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users");
+    rig.focus_search();
+    rig.type_text("zip");
+    assert!(!rig.passes_on("escape"));
+    assert_eq!((rig.search_text(), rig.filter()), (String::new(), String::new()));
+    assert_eq!(rig.events(), [AddressBarEvent::ClearFind]);
+    assert!(rig.in_search(), "the box keeps the keyboard");
+    assert!(rig.passes_on("escape"));
+    assert_eq!(rig.events(), [AddressBarEvent::ClearFind], "there was nothing to clear");
+}
+
+#[gpui_kit::test]
+fn escape_clears_results_shown_with_nothing_in_the_box(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users");
+    // Flat view: a search with nothing to match.
+    rig.visual
+        .update(|_, cx| rig.explorer.update(cx, |e, cx| e.toggle_flat_view(cx).detach()));
+    rig.settle();
+    assert_eq!(rig.filter(), "");
+    rig.focus_search();
+    assert!(!rig.passes_on("escape"));
+    assert_eq!(rig.events(), [AddressBarEvent::ClearFind]);
+}
+
+#[gpui_kit::test]
+fn escape_never_leaves_the_box_while_an_input_method_composes(cx: &mut TestAppContext) {
+    use gpui_kit::EntityInputHandler as _;
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users");
+    rig.focus_search();
+    let search = rig.search();
+    rig.visual.update(|window, cx| {
+        search.update(cx, |input, cx| {
+            input.replace_and_mark_text_in_range(None, "にほん", None, window, cx);
+        });
+    });
+    rig.settle();
+    assert_eq!(rig.filter(), "", "nothing is searched for until it is accepted");
+    assert!(!rig.passes_on("escape"));
+    assert_eq!(rig.search_text(), "");
+}
+
+#[gpui_kit::test]
+fn hints_that_escape_shut_open_again_only_when_the_box_is_asked_for(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users");
+    let clear = |rig: &mut Rig| {
+        rig.type_text("zip");
+        rig.press("escape");
+        assert!(!rig.hints(), "they would be over the files that came back");
+    };
+    rig.focus_search();
+    assert!(rig.hints());
+    clear(&mut rig);
+    // With no hints to step through, Down goes to the files.
+    rig.press("down");
+    assert!(rig.events().contains(&AddressBarEvent::FocusFiles { first: true }));
+
+    // Another window in front and this one again, as after minimizing, is not asking.
+    rig.visual.deactivate_window();
+    rig.settle();
+    rig.visual.update(|window, _| window.activate_window());
+    rig.settle();
+    assert!(rig.in_search());
+    assert!(!rig.hints());
+
+    // Ctrl+F is.
+    rig.focus_search();
+    assert!(rig.hints());
+    // So is a click in the box,
+    clear(&mut rig);
+    rig.click("address-search");
+    assert!(rig.hints());
+    // typing,
+    clear(&mut rig);
+    rig.type_text("z");
+    rig.press("backspace");
+    assert!(rig.hints());
+    // and coming back to it from elsewhere.
+    clear(&mut rig);
+    rig.focus_address();
+    let search = rig.search();
+    rig.visual
+        .update(|window, cx| search.update(cx, |input, cx| input.focus(window, cx)));
+    rig.settle();
+    assert!(rig.hints());
+}
+
+#[gpui_kit::test]
+fn down_in_the_search_box_hands_the_keyboard_to_the_list(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 900., "C:\\Users");
     rig.focus_search();
     rig.type_text("zip");
     rig.press("down");
-    assert!(rig.events().contains(&AddressBarEvent::FocusFiles { first: true }));
-    rig.focus_search();
-    rig.press("escape");
-    assert_eq!(rig.filter(), "");
-    assert!(rig.events().contains(&AddressBarEvent::ClearFind));
+    assert_eq!(rig.events(), [AddressBarEvent::FocusFiles { first: true }]);
 }
 
 #[gpui_kit::test]
@@ -1315,7 +1428,7 @@ fn the_arrows_step_through_the_recent_searches_then_the_filters_and_enter_takes_
 }
 
 #[gpui_kit::test]
-fn the_last_hint_stays_and_escape_still_leaves_the_box(cx: &mut TestAppContext) {
+fn the_last_hint_stays_and_escape_lets_go_of_it_first(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig_with_history(cx, "C:\\Users", &searches());
     rig.focus_search();
@@ -1325,11 +1438,15 @@ fn the_last_hint_stays_and_escape_still_leaves_the_box(cx: &mut TestAppContext) 
     }
     assert_eq!(current_hints(&mut rig), ["artist:beatles"]);
     assert!(!rig.events().contains(&AddressBarEvent::FocusFiles { first: true }));
-    rig.press("escape");
-    assert!(rig.events().contains(&AddressBarEvent::FocusFiles { first: false }));
-    // Back in the box, the hints start over.
-    rig.focus_search();
+    assert!(!rig.passes_on("escape"));
     assert_eq!(current_hints(&mut rig), Vec::<String>::new());
+    assert!(rig.hints(), "only the hint it was on is given up");
+    assert!(rig.passes_on("escape"));
+    assert!(!rig.hints());
+    // Asked for again, the hints start over.
+    rig.focus_search();
+    rig.press("down");
+    assert_eq!(current_hints(&mut rig), ["invoice in Users"]);
 }
 
 #[gpui_kit::test]

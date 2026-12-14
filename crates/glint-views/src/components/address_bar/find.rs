@@ -19,6 +19,15 @@ use std::time::Duration;
 /// How many of the last searches the empty box offers.
 const RECENT_SHOWN: usize = 5;
 
+/// The empty search box's hints, the recent searches and then the filters, which show while the box has the keyboard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Hints {
+    /// With the one the arrow keys have stepped to, as its place in that list. Enter takes it.
+    Open(Option<usize>),
+    /// Escape shut them. They open again when the box is typed in, clicked, asked for with Ctrl+F, or left.
+    Shut,
+}
+
 /// How long typing rests before a search as you type starts. Only the index is asked as you type, and it
 /// answers in milliseconds, so the pause is not there to spare the search: it spares the list, which a letter or
 /// two would fill with half the drive only for the next letter to throw it away. From three letters on the
@@ -132,7 +141,7 @@ impl AddressBar {
         match event {
             InputEvent::Change => {
                 let value = self.search.read(cx).value().to_string();
-                self.hint_at = None;
+                self.hints = Hints::Open(None);
                 self.filter_changed(&value, cx);
             }
             // The hint the arrows are on is what Enter takes; with none, it searches.
@@ -148,7 +157,10 @@ impl AddressBar {
             }
             InputEvent::Blur => {
                 self.find_focused = false;
-                self.hint_at = None;
+                // While another window is in front the box only waits: hints that Escape shut stay shut for its return.
+                if self.hints != Hints::Shut || window.is_window_active() {
+                    self.hints = Hints::Open(None);
+                }
                 self.plain = None;
                 cx.notify();
             }
@@ -258,7 +270,23 @@ impl AddressBar {
 
     /// Whether the empty box's hints are showing.
     fn hints_open(&self) -> bool {
-        self.find_focused && self.seen.filter.is_empty() && !self.seen.tab_state.has_find
+        self.find_focused && self.hints != Hints::Shut && self.seen.filter.is_empty() && !self.seen.tab_state.has_find
+    }
+
+    /// The hint the arrows are on, while the hints are showing.
+    fn current_hint(&self) -> Option<usize> {
+        match self.hints {
+            Hints::Open(at) if self.hints_open() => at,
+            _ => None,
+        }
+    }
+
+    /// The box is asked for again, by Ctrl+F or a click: hints that Escape shut open again.
+    pub(super) fn reopen_hints(&mut self, cx: &mut Context<Self>) {
+        if self.hints == Hints::Shut {
+            self.hints = Hints::Open(None);
+            cx.notify();
+        }
     }
 
     /// The last searches the empty box offers (query and folder), newest first.
@@ -286,15 +314,16 @@ impl AddressBar {
             cx.emit(AddressBarEvent::FocusFiles { first: true });
             return;
         }
-        self.hint_at = Some(self.hint_at.map_or(0, |at| (at + 1).min(count - 1)));
+        let next = self.current_hint().map_or(0, |at| (at + 1).min(count - 1));
+        self.hints = Hints::Open(Some(next));
         cx.notify();
     }
 
     /// Up in the empty box: to the hint before, and from the first back to the box. Elsewhere it is the box's.
     fn hint_up(&mut self, cx: &mut Context<Self>) {
-        match self.hint_at.filter(|_| self.hints_open()) {
+        match self.current_hint() {
             Some(at) => {
-                self.hint_at = at.checked_sub(1);
+                self.hints = Hints::Open(at.checked_sub(1));
                 cx.notify();
             }
             None => cx.propagate(),
@@ -304,10 +333,10 @@ impl AddressBar {
     /// Enter on the hint the arrows are on: a recent search runs again, a filter goes into the box. False when
     /// the arrows are on none.
     fn take_hint(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(at) = self.hint_at.filter(|_| self.hints_open()) else {
+        let Some(at) = self.current_hint() else {
             return false;
         };
-        self.hint_at = None;
+        self.hints = Hints::Open(None);
         let recent = Self::recent_searches(cx);
         if let Some((query, folder)) = recent.get(at) {
             self.run_recent(query.clone(), folder.clone(), cx);
@@ -327,17 +356,17 @@ impl AddressBar {
             app.remove_from_history(query, folder);
         });
         // The arrows stay near where they were.
-        let count = Self::hint_count(cx);
-        self.hint_at = self
-            .hint_at
-            .and_then(|at| count.checked_sub(1).map(|last| at.min(last)));
+        let last = Self::hint_count(cx).saturating_sub(1);
+        if let Hints::Open(Some(at)) = &mut self.hints {
+            *at = last.min(*at);
+        }
         cx.notify();
     }
 
     /// Delete with the arrows on a recent search forgets it; anywhere else it edits the box.
     fn forget_current(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let recent = Self::recent_searches(cx);
-        match self.hint_at.filter(|_| self.hints_open()).and_then(|at| recent.get(at)) {
+        match self.current_hint().and_then(|at| recent.get(at)) {
             Some((query, folder)) => self.forget_recent(query, folder, window, cx),
             None => cx.propagate(),
         }
@@ -360,15 +389,23 @@ impl AddressBar {
         self.filter_changed(text, cx);
     }
 
-    /// Escape: clears the search and goes back to the list, like Explorer.
-    fn leave_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.find_timer = None;
-        self.hint_at = None;
-        if !self.search.read(cx).value().is_empty() || self.seen.tab_state.has_find {
+    /// Escape: lets go of the hint the arrows are on, else clears the search. The box keeps the keyboard, and with
+    /// nothing to clear the key is the window's. Text an input method is still composing is in the box too, so it is
+    /// cleared like the rest.
+    fn on_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.current_hint().is_some() {
+            self.hints = Hints::Open(None);
+            cx.notify();
+            return;
+        }
+        // Open, the hints would lie over the files, and take the Down that goes to them.
+        self.hints = Hints::Shut;
+        if self.search.read(cx).value().is_empty() && !self.seen.tab_state.has_find {
+            cx.notify();
+            cx.propagate();
+        } else {
             self.clear_search(window, cx);
         }
-        window.focus(&self.focus, cx);
-        cx.emit(AddressBarEvent::FocusFiles { first: false });
     }
 
     /// The clear button: the filter empties and the folder itself comes back.
@@ -410,7 +447,7 @@ impl AddressBar {
 
         let plain = self.plain_hint(t, cx);
 
-        let current_hint = self.hint_at;
+        let current_hint = self.current_hint();
         let hints = self
             .hints_open()
             .then(|| Self::hints_panel(t, current_hint, viewport, rem, options, cx));
@@ -436,7 +473,8 @@ impl AddressBar {
             .on_action(cx.listener(|this, _: &ListDown, _, cx| this.hint_down(cx)))
             .on_action(cx.listener(|this, _: &ListUp, _, cx| this.hint_up(cx)))
             .on_action(cx.listener(|this, _: &ListRemove, window, cx| this.forget_current(window, cx)))
-            .on_action(cx.listener(|this, _: &ListCancel, window, cx| this.leave_search(window, cx)))
+            .on_action(cx.listener(|this, _: &ListCancel, window, cx| this.on_escape(window, cx)))
+            .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.reopen_hints(cx)))
             .when(!self.find_focused, |d| {
                 d.tooltip(tip(t!(
                     "Filter this folder, or press Enter to search subfolders (Ctrl+F)"

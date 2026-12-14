@@ -50,7 +50,7 @@ const COPIED_FOR: Duration = Duration::from_millis(1200);
 /// should do.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AddressBarEvent {
-    /// Give the keyboard to the file list or grid: Escape left a field, or a path was entered and opened.
+    /// Give the keyboard to the file list or grid: Escape gave up typing a path, or one was entered and opened.
     /// With `first`, move to its first item as well (Down arrow out of the search box).
     FocusFiles { first: bool },
     /// Enter in the search box: search the folder and its subfolders.
@@ -291,9 +291,7 @@ pub struct AddressBar {
     find_was_open: Option<(bool, Pixels)>,
     find_prev_width: Pixels,
     find_width_turn: usize,
-    /// The hint the arrow keys have stepped to in the empty search box's popup (recent searches first, then the
-    /// filters), as its place in that list. Enter takes it.
-    hint_at: Option<usize>,
+    hints: find::Hints,
     plain: Option<glint_model::plain::Plain>,
     find_timer: Option<Task<()>>,
     /// A crumb pressed, and where: dragged past [`DRAG_THRESHOLD`] with the button down, it drags its folder out.
@@ -373,7 +371,7 @@ impl AddressBar {
             find_was_open: None,
             find_prev_width: px(0.),
             find_width_turn: 0,
-            hint_at: None,
+            hints: find::Hints::Open(None),
             plain: None,
             find_timer: None,
             crumb_press: None,
@@ -410,6 +408,7 @@ impl AddressBar {
 
     /// Ctrl+F (the `SearchHere` action): into the search box, its text selected.
     pub fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.reopen_hints(cx);
         self.search.update(cx, |input, cx| {
             input.select_all(window, cx);
             input.focus(window, cx);
