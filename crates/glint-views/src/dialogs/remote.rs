@@ -123,7 +123,11 @@ pub fn remote_id(name: &str, taken: &[String]) -> String {
     let mut id = base.clone();
     let mut n = 2;
     while taken.contains(&id) {
-        id = format!("{base}-{n}");
+        let suffix = format!("-{n}");
+        // The number counts toward the 32 characters: the name gives way so the whole stays within them.
+        let keep = 32usize.saturating_sub(suffix.len());
+        let shortened: String = base.chars().take(keep).collect();
+        id = format!("{}{suffix}", shortened.trim_end_matches('-'));
         n += 1;
     }
     id
@@ -1447,5 +1451,16 @@ mod tests {
         assert_eq!(remote_id("صور", &[]), "remote");
         assert_eq!(remote_id("nas", &["nas".into(), "nas-2".into()]), "nas-3");
         assert_eq!(remote_id(&"x".repeat(40), &[]).len(), 32);
+        // A number counts toward the 32 characters: the name gives way so the whole stays within them.
+        let long = "x".repeat(32);
+        let numbered = remote_id(&"x".repeat(40), std::slice::from_ref(&long));
+        assert_eq!(numbered.len(), 32, "{numbered}");
+        assert!(numbered.ends_with("-2"), "{numbered}");
+        assert_ne!(numbered, long);
+        let thirty = "x".repeat(30);
+        assert_eq!(
+            remote_id(&"x".repeat(40), &[long, format!("{thirty}-2")]),
+            format!("{thirty}-3")
+        );
     }
 }
