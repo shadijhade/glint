@@ -1,4 +1,5 @@
 use super::*;
+use crate::custom::CustomCommand;
 use crate::entries::SortKey;
 use crate::grid::TileSize;
 use crate::groups::GroupBy;
@@ -85,6 +86,35 @@ fn default_settings_values() {
     assert_eq!(s.tile_size, TileSize::Medium);
     assert_eq!(s.find_max_results, Some(50000));
     assert_eq!(s.growth_days, 7);
+    assert_eq!(s.custom_commands, []);
+}
+
+/// A list of commands Glint can't read, from a newer version or a file edited by hand, costs the commands it can't read
+/// and no other setting.
+#[test]
+fn the_persons_commands_are_kept_and_a_damaged_one_costs_only_itself() {
+    let mut state = AppState::default();
+    state.settings.custom_commands = vec![CustomCommand {
+        id: "cmd-1".into(),
+        label: "فتح هنا".into(),
+        program: "wt.exe".into(),
+        args: vec!["-d".into(), "{folder}".into()],
+        ..CustomCommand::default()
+    }];
+    let json = persisted_json(&state).unwrap();
+    assert!(
+        json.contains(r#""customCommands":[{"id":"cmd-1","label":"فتح هنا","program":"wt.exe""#),
+        "{json}"
+    );
+    assert_eq!(load_persisted(&json), state);
+    let damaged = r#"{"state":{"settings":{"theme":"dark","customCommands":[{"label":5,"program":"a.exe"},
+        {"label":"Kept","program":"a.exe"}]}},"version":0}"#;
+    let settings = load_persisted(damaged).settings;
+    assert_eq!(settings.theme, Theme::Dark);
+    let labels: Vec<&str> = settings.custom_commands.iter().map(|c| c.label.as_str()).collect();
+    assert_eq!(labels, ["Kept"]);
+    let no_list = r#"{"state":{"settings":{"theme":"dark","customCommands":"x"}},"version":0}"#;
+    assert_eq!(load_persisted(no_list).settings.custom_commands, []);
 }
 
 #[test]

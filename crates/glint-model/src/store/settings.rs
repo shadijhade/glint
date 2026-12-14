@@ -2,6 +2,7 @@
 
 use super::saved_paths::{PathOut, PathsOut, read_paths};
 use crate::columns::ColumnId;
+use crate::custom::{CustomCommand, read_commands};
 use crate::entries::{Sort, SortKey};
 use crate::grid::TileSize;
 use crate::groups::GroupBy;
@@ -198,6 +199,8 @@ pub struct Settings {
     pub quick_renames: Vec<String>,
     /// New's quick folders: the names a folder made in one press gets, dates in them (`{now:yyyy-MM-dd}`).
     pub quick_folders: Vec<String>,
+    /// The person's own commands in the right-click menus, in their order there. Not written while there are none.
+    pub custom_commands: Vec<CustomCommand>,
     /// What the text search shows and asks.
     pub text_search: TextSearchSettings,
     /// Previews of files.
@@ -401,6 +404,7 @@ impl Default for Settings {
                 "{name}_{now:yyyyMMdd}",
             ]),
             quick_folders: strings(&["{now:yyyy-MM-dd}", "{now:yyyyMMdd_HHmm}"]),
+            custom_commands: Vec::new(),
             text_search: TextSearchSettings {
                 show_line_numbers: true,
                 save_search_history: true,
@@ -446,7 +450,7 @@ impl Default for Settings {
 impl Serialize for Settings {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct as _;
-        let mut out = serializer.serialize_struct("Settings", 50)?;
+        let mut out = serializer.serialize_struct("Settings", 50 + usize::from(!self.custom_commands.is_empty()))?;
         out.serialize_field("theme", &self.theme)?;
         out.serialize_field("backdrop", &self.backdrop)?;
         out.serialize_field("accent", &self.accent)?;
@@ -497,6 +501,9 @@ impl Serialize for Settings {
         out.serialize_field("quickRenames", &self.quick_renames)?;
         out.serialize_field("quickFolders", &self.quick_folders)?;
         out.serialize_field("windowsPreviewers", &self.preview.windows_previewers)?;
+        if !self.custom_commands.is_empty() {
+            out.serialize_field("customCommands", &self.custom_commands)?;
+        }
         out.end()
     }
 }
@@ -565,4 +572,5 @@ lenient_deserialize!(Settings {
     "quickRenames" => quick_renames,
     "quickFolders" => quick_folders,
     "windowsPreviewers" => preview.windows_previewers,
+    "customCommands" => custom_commands with read_commands,
 });

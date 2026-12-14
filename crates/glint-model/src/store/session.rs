@@ -108,7 +108,7 @@ pub fn clean_pin_name(name: &str) -> String {
 }
 
 /// `name`'s words with single spaces between them, at most `longest` characters.
-fn clean_name(name: &str, longest: usize) -> String {
+pub(crate) fn clean_name(name: &str, longest: usize) -> String {
     let words = name.split_whitespace().collect::<Vec<_>>().join(" ");
     words.chars().take(longest).collect::<String>().trim_end().to_string()
 }

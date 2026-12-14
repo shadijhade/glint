@@ -22,10 +22,12 @@ mod settings;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use lenient::lenient_deserialize;
 pub use ordered::OrderedMap;
 pub use persist::{load_persisted, parse_persisted, persisted_json};
 pub use remote::RemoteConnection;
 pub use search::{HistoryItem, MatchOptions, Mode, SearchOptionKey, SearchOptions};
+pub(crate) use session::clean_name;
 pub use session::{
     LONGEST_PIN_NAME, LONGEST_WORKSPACE_NAME, MOST_WORKSPACES, Session, SessionPane, TabScroll, ViewMode, Workspace,
     WorkspaceNotSaved, clean_pin_name, clean_workspace_name,

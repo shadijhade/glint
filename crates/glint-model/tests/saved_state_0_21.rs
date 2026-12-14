@@ -155,6 +155,8 @@ fn expected() -> AppState {
             sidebar_folded: strings(&["Tags"]),
             quick_renames: strings(&["{name}_old"]),
             quick_folders: strings(&["{now:yyyy}"]),
+            // 0.21.0 had none, and they aren't written while there are none.
+            custom_commands: Vec::new(),
             text_search: TextSearchSettings {
                 show_line_numbers: false,
                 save_search_history: false,

@@ -2,6 +2,7 @@
 //! character.
 
 use crate::chardiff;
+use crate::custom::{CustomCommand, line, read_command_line};
 use crate::delimited::{Delimited, Delimiter, push_record};
 use crate::entries::{natural_compare, terms};
 use crate::find::{Bytes, Scan, Words};
@@ -234,6 +235,22 @@ proptest! {
         prop_assert_eq!(percent_decode(&encoded), text.as_bytes());
         let plain = text.replace('%', "");
         prop_assert_eq!(percent_decode(&plain), plain.as_bytes());
+    }
+
+    #[test]
+    fn a_command_line_gives_back_the_words_it_is_written_from(words in prop::collection::vec(any_text(), 0..6)) {
+        prop_assert_eq!(line::split(&line::join(&words)), Some(words));
+    }
+
+    #[test]
+    fn a_command_line_is_read_as_settings_shows_it(
+        start in prop::sample::select(&["", "a.exe ", "cmd /C ", r#""C:\x y\cmd.exe" /s/k"#]),
+        line in any_text(),
+    ) {
+        if let Ok((program, args)) = read_command_line(&format!("{start}{line}")) {
+            let command = CustomCommand { program, args, ..CustomCommand::default() };
+            prop_assert_eq!(read_command_line(&command.command_line()), Ok((command.program, command.args)));
+        }
     }
 
     #[test]
