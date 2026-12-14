@@ -23,29 +23,54 @@ enum Token<T> {
 
 /// A whole-name glob (`*` and `?`; every other character is literal), case-insensitive.
 #[derive(Debug, Clone)]
-pub struct Glob {
-    tokens: Vec<Token<char>>,
+pub struct Glob(Pattern);
+
+/// What a glob asks of a name, in lowercase. Most exclusions and many typed patterns only compare text, which costs
+/// far less than a walk over the name's characters.
+#[derive(Debug, Clone)]
+enum Pattern {
+    /// `node_modules`: the whole name.
+    Name(String),
+    /// `*.pdf`: the end of the name.
+    Ending(String),
+    /// `*draft*`: any part of the name.
+    Holding(String),
+    /// Any other, for `glob`.
+    Other(Vec<Token<char>>),
 }
 
 impl Glob {
     /// Compiles `pattern`, matching case-insensitively.
     #[must_use]
     pub fn new(pattern: &str) -> Self {
-        let tokens = fold(pattern)
-            .chars()
-            .map(|c| match c {
-                '*' => Token::Star,
-                '?' => Token::One,
-                c => Token::Lit(c),
-            })
-            .collect();
-        Glob { tokens }
+        let pattern = fold(pattern);
+        let plain = |text: &&str| !text.contains(['*', '?']);
+        let after_star = pattern.strip_prefix('*');
+        let between_stars = after_star.and_then(|rest| rest.strip_suffix('*'));
+        Glob(if plain(&pattern.as_str()) {
+            Pattern::Name(pattern)
+        } else if let Some(text) = after_star.filter(plain) {
+            Pattern::Ending(text.into())
+        } else if let Some(text) = between_stars.filter(plain) {
+            Pattern::Holding(text.into())
+        } else {
+            Pattern::Other(tokens(&pattern))
+        })
     }
 
     /// `name` is the name as stored; `folded` its lowercase form, given when the name isn't ASCII.
     #[must_use]
     pub fn matches(&self, name: &[u8], folded: Option<&[u8]>) -> bool {
-        glob(&self.tokens, folded.unwrap_or(name))
+        let lower = folded.unwrap_or(name);
+        match &self.0 {
+            Pattern::Name(text) => lower.eq_ignore_ascii_case(text.as_bytes()),
+            Pattern::Ending(text) => lower
+                .len()
+                .checked_sub(text.len())
+                .is_some_and(|start| lower[start..].eq_ignore_ascii_case(text.as_bytes())),
+            Pattern::Holding(text) => contains_ascii(lower, text.as_bytes()),
+            Pattern::Other(tokens) => glob(tokens, lower),
+        }
     }
 }
 
@@ -57,6 +82,18 @@ fn char_width(lead: u8) -> usize {
         0xC0..=0xDF => 2,
         _ => 1,
     }
+}
+
+/// The tokens of `pattern`, a folded glob.
+fn tokens(pattern: &str) -> Vec<Token<char>> {
+    pattern
+        .chars()
+        .map(|c| match c {
+            '*' => Token::Star,
+            '?' => Token::One,
+            c => Token::Lit(c),
+        })
+        .collect()
 }
 
 /// Classic wildcard matching over UTF-8 that backtracks only to the last star. It is linear for one star and
@@ -120,7 +157,7 @@ pub(crate) fn contains_folded(text: &str, folded: &str) -> bool {
     }
 }
 
-/// Whether `hay` contains `needle` (lowercase ASCII), ignoring ASCII case.
+/// Whether `hay` contains `needle` (lowercase), ignoring ASCII case.
 fn contains_ascii(hay: &[u8], needle: &[u8]) -> bool {
     let Some((&first, rest)) = needle.split_first() else {
         return true;

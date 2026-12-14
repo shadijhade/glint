@@ -74,6 +74,58 @@ fn globs_match_the_whole_name() {
 }
 
 #[test]
+fn a_glob_that_only_compares_text_matches_what_the_walk_over_characters_does() {
+    let patterns = [
+        "Report.pdf",
+        "*.PDF",
+        "*port*",
+        "rep*",
+        "*r*t*",
+        "?eport.pdf",
+        "*.???",
+        "*",
+        "**",
+        "***",
+        "?",
+        "été",
+        "*é",
+        "*É*",
+        "*ß",
+    ];
+    let names = [
+        "",
+        "r",
+        "f",
+        ".pdf",
+        "report.pdf",
+        "REPORT.PDF",
+        "report.pdf.bak",
+        "my report.pdf",
+        "Port",
+        "ort",
+        "é",
+        "ÉTÉ",
+        "été.pdf",
+        "Café",
+        "cafe\u{301}",
+        "Straße",
+        "\u{FFFD}port\u{FFFD}",
+    ];
+    for pattern in patterns {
+        let walked = tokens(&fold(pattern));
+        for name in names {
+            let folded = (!name.is_ascii()).then(|| fold(name));
+            let folded = folded.as_deref().map(str::as_bytes);
+            assert_eq!(
+                Glob::new(pattern).matches(name.as_bytes(), folded),
+                glob(&walked, folded.unwrap_or(name.as_bytes())),
+                "{pattern} on {name}"
+            );
+        }
+    }
+}
+
+#[test]
 fn non_ascii_names_and_terms() {
     assert!(matches("résumé", "Mon RÉSUMÉ.pdf"));
     assert!(matches("ÉTÉ", "photos été 2026"));
