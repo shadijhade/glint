@@ -33,7 +33,8 @@ msgid "Nothing was made"
 msgstr ""
 
 #: crates/glint-core/src/actions.rs crates/glint-core/src/media_tools.rs
-#: crates/glint-core/src/openers.rs crates/glint-core/src/text_search.rs
+#: crates/glint-core/src/openers.rs crates/glint-core/src/shell/error.rs
+#: crates/glint-core/src/text_search.rs
 msgid "Couldn't start {name}: {error}"
 msgstr ""
 
@@ -1426,6 +1427,24 @@ msgid "Couldn't open a terminal: {error}"
 msgstr ""
 
 #: crates/glint-core/src/shell/error.rs
+msgid "It runs once for each item, for up to {count} at a time. Select fewer."
+msgstr ""
+
+#: crates/glint-core/src/shell/error.rs
+msgid "There are too many items for one command line. Select fewer."
+msgstr ""
+
+#: crates/glint-core/src/shell/error.rs
+msgid ""
+"Command Prompt can't start in a network folder. Put {token} in the command, "
+"as in “{example}”."
+msgstr ""
+
+#: crates/glint-core/src/shell/error.rs
+msgid "Windows can't find the program {name}"
+msgstr ""
+
+#: crates/glint-core/src/shell/error.rs
 msgid "Only a drive with a letter can be ejected"
 msgstr ""
 
@@ -2043,6 +2062,7 @@ msgstr ""
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/dialogs/action_run.rs
@@ -2596,6 +2616,7 @@ msgid "File folder"
 msgstr ""
 
 #: crates/glint-model/src/file_types.rs
+#: crates/glint-views/src/components/menus/custom.rs
 #: crates/glint-views/src/components/preview/choose.rs
 msgid "File"
 msgstr ""
@@ -2710,6 +2731,7 @@ msgstr ""
 #: crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -3633,6 +3655,14 @@ msgid ""
 msgstr ""
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
+msgid "That command is no longer in Settings"
+msgstr ""
+
+#: crates/glint-ui/src/workspace/commands/menu.rs
+msgid "Couldn't run “{name}”"
+msgstr ""
+
+#: crates/glint-ui/src/workspace/commands/menu.rs
 msgid "Unblocked"
 msgstr ""
 
@@ -4396,6 +4426,7 @@ msgstr ""
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/disk_usage/words.rs
 #: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/menus/custom.rs
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "Folder"
@@ -4777,6 +4808,7 @@ msgid "Asks you"
 msgstr ""
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Done"
 msgstr ""
 
@@ -5380,6 +5412,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/file_grid/body.rs
 #: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/dialogs/shortcuts.rs
@@ -5536,6 +5569,7 @@ msgstr ""
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Name"
 msgstr ""
@@ -6087,6 +6121,41 @@ msgstr ""
 msgid ""
 "Every item you can jump to has a badge of letters. Type them to go there. "
 "Escape cancels."
+msgstr ""
+
+#. what an icon shows, for a screen reader: one of those a command in the right-click menu can have.
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Terminal"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Code"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/custom.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "Play"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Wrench"
+msgstr ""
+
+#. an icon of a branch as Git has them.
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Branch"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Globe"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Archive"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Star"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/folder.rs
@@ -8224,10 +8293,6 @@ msgid "{time} of {total}"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/player/draw.rs
-msgid "Play"
-msgstr ""
-
-#: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Unmute"
 msgstr ""
 
@@ -8680,6 +8745,151 @@ msgstr ""
 #. the kind of file Import settings and Export settings list, files of Glint's settings.
 #: crates/glint-views/src/components/settings/backend.rs
 msgid "Glint settings"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "New command"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Give the command a name"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "A command's name is {count} characters at most"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Another command is called that"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Start with a program, such as wt.exe"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "{token} can be in the arguments, not in the program"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "A command has {count} arguments at most"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "A quote is open: close it, or take it out"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Glint doesn't know {token}. Double its braces to keep it as it is."
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "{token} has to be an argument of its own"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"Take out the ^ before {token}: because of it, Command Prompt could run a "
+"part of a name"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Empty space"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Files and folders"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Icon"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Show “{name}”"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Move up"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Move down"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/dialogs/remote.rs
+msgid "Edit “{name}”"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Remove “{name}”"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Removed “{name}”"
+msgstr ""
+
+#. in a language written right to left, start this with one of its own words. A text that starts with {path} is set from the left.
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"{path} is the item, {name} its name and {parent} the folder it is in. "
+"{folder} is the folder itself, or the one the items are in. {paths} and "
+"{names} are every item selected. Names with spaces need no quotes."
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Command"
+msgstr ""
+
+#. which right-click menus have a command: "Everywhere", "Files and folders" or "Empty space".
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Shown on"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Everywhere"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Kind of items"
+msgstr ""
+
+#. any kind of items, beside "Files" and "Folders".
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Any"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "With several selected"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Run once"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Run for each"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Your own commands, in the right-click menus and the command palette"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "{count} commands at most"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Add a command"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Right-click menu"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
@@ -9397,18 +9607,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Name of the label"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Move up"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Move down"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Remove “{name}”"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/labels.rs
@@ -12523,10 +12721,6 @@ msgstr ""
 msgid ""
 "It opens like a folder on this PC: read, write, copy and drag as anywhere "
 "else"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/remote.rs
-msgid "Edit “{name}”"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/shortcuts.rs

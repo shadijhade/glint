@@ -34,7 +34,8 @@ msgid "Nothing was made"
 msgstr "没有生成任何内容"
 
 #: crates/glint-core/src/actions.rs crates/glint-core/src/media_tools.rs
-#: crates/glint-core/src/openers.rs crates/glint-core/src/text_search.rs
+#: crates/glint-core/src/openers.rs crates/glint-core/src/shell/error.rs
+#: crates/glint-core/src/text_search.rs
 msgid "Couldn't start {name}: {error}"
 msgstr "无法启动 {name}：{error}"
 
@@ -1429,6 +1430,24 @@ msgid "Couldn't open a terminal: {error}"
 msgstr "无法打开终端：{error}"
 
 #: crates/glint-core/src/shell/error.rs
+msgid "It runs once for each item, for up to {count} at a time. Select fewer."
+msgstr "它会为每个项目各运行一次，一次最多 {count} 个。请少选一些。"
+
+#: crates/glint-core/src/shell/error.rs
+msgid "There are too many items for one command line. Select fewer."
+msgstr "项目太多，一条命令行放不下。请少选一些。"
+
+#: crates/glint-core/src/shell/error.rs
+msgid ""
+"Command Prompt can't start in a network folder. Put {token} in the command, "
+"as in “{example}”."
+msgstr "命令提示符无法在网络文件夹中启动。请在命令中加入 {token}，例如“{example}”。"
+
+#: crates/glint-core/src/shell/error.rs
+msgid "Windows can't find the program {name}"
+msgstr "Windows 找不到程序 {name}"
+
+#: crates/glint-core/src/shell/error.rs
 msgid "Only a drive with a letter can be ejected"
 msgstr "只能弹出有驱动器号的驱动器"
 
@@ -2048,6 +2067,7 @@ msgstr "彻底删除"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/dialogs/action_run.rs
@@ -2601,6 +2621,7 @@ msgid "File folder"
 msgstr "文件夹"
 
 #: crates/glint-model/src/file_types.rs
+#: crates/glint-views/src/components/menus/custom.rs
 #: crates/glint-views/src/components/preview/choose.rs
 msgid "File"
 msgstr "文件"
@@ -2715,6 +2736,7 @@ msgstr "巨大（超过 1 GB）"
 #: crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/disk_usage/view.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/status_bar/summary.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -3638,6 +3660,14 @@ msgid ""
 msgstr "彻底删除回收站中的所有内容？此后无法恢复。"
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
+msgid "That command is no longer in Settings"
+msgstr "该命令已不在设置中"
+
+#: crates/glint-ui/src/workspace/commands/menu.rs
+msgid "Couldn't run “{name}”"
+msgstr "无法运行“{name}”"
+
+#: crates/glint-ui/src/workspace/commands/menu.rs
 msgid "Unblocked"
 msgstr "已解除阻止"
 
@@ -4401,6 +4431,7 @@ msgstr "重命名（{0}）· {1} 重命名多个"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/disk_usage/words.rs
 #: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/menus/custom.rs
 #: crates/glint-views/src/components/menus/head.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
 msgid "Folder"
@@ -4782,6 +4813,7 @@ msgid "Asks you"
 msgstr "询问你"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Done"
 msgstr "完成"
 
@@ -5386,6 +5418,7 @@ msgstr "搜索结果"
 
 #: crates/glint-views/src/components/file_grid/body.rs
 #: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/dialogs/shortcuts.rs
@@ -5544,6 +5577,7 @@ msgstr "日期"
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Name"
 msgstr "名称"
@@ -6100,6 +6134,41 @@ msgid ""
 "Every item you can jump to has a badge of letters. Type them to go there. "
 "Escape cancels."
 msgstr "每个可跳转的项目都有字母徽标。输入即可前往。Esc 取消。"
+
+#. what an icon shows, for a screen reader: one of those a command in the right-click menu can have.
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Terminal"
+msgstr "终端"
+
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Code"
+msgstr "代码"
+
+#: crates/glint-views/src/components/menus/custom.rs
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "Play"
+msgstr "播放"
+
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Wrench"
+msgstr "扳手"
+
+#. an icon of a branch as Git has them.
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Branch"
+msgstr "分支"
+
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Globe"
+msgstr "地球仪"
+
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Archive"
+msgstr "压缩包"
+
+#: crates/glint-views/src/components/menus/custom.rs
+msgid "Star"
+msgstr "星形"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item.rs
@@ -8236,10 +8305,6 @@ msgid "{time} of {total}"
 msgstr "{total} 中的 {time}"
 
 #: crates/glint-views/src/components/preview/player/draw.rs
-msgid "Play"
-msgstr "播放"
-
-#: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Unmute"
 msgstr "取消静音"
 
@@ -8693,6 +8758,153 @@ msgstr "导出设置"
 #: crates/glint-views/src/components/settings/backend.rs
 msgid "Glint settings"
 msgstr "Glint 设置"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "New command"
+msgstr "新建命令"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Give the command a name"
+msgstr "给命令起个名字"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "A command's name is {count} characters at most"
+msgstr "命令名称最多 {count} 个字符"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Another command is called that"
+msgstr "已有另一个命令叫这个名字"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Start with a program, such as wt.exe"
+msgstr "请以程序开头，例如 wt.exe"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "{token} can be in the arguments, not in the program"
+msgstr "{token} 只能用在参数中，不能用在程序中"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "A command has {count} arguments at most"
+msgstr "一个命令最多有 {count} 个参数"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "A quote is open: close it, or take it out"
+msgstr "有一个引号没有闭合：请闭合它，或将其删除"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Glint doesn't know {token}. Double its braces to keep it as it is."
+msgstr "Glint 不认识 {token}。要原样保留它，请把花括号写成两个。"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "{token} has to be an argument of its own"
+msgstr "{token} 必须单独作为一个参数"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"Take out the ^ before {token}: because of it, Command Prompt could run a "
+"part of a name"
+msgstr "请去掉 {token} 前面的 ^：因为它，命令提示符可能会把名称的一部分当作命令运行"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Empty space"
+msgstr "空白处"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Files and folders"
+msgstr "文件和文件夹"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Icon"
+msgstr "图标"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Show “{name}”"
+msgstr "显示“{name}”"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Move up"
+msgstr "上移"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Move down"
+msgstr "下移"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/dialogs/remote.rs
+msgid "Edit “{name}”"
+msgstr "编辑“{name}”"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/labels.rs
+msgid "Remove “{name}”"
+msgstr "移除“{name}”"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Removed “{name}”"
+msgstr "已移除“{name}”"
+
+#. in a language written right to left, start this with one of its own words. A text that starts with {path} is set from the left.
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"{path} is the item, {name} its name and {parent} the folder it is in. "
+"{folder} is the folder itself, or the one the items are in. {paths} and "
+"{names} are every item selected. Names with spaces need no quotes."
+msgstr ""
+"{path} 是该项目，{name} 是它的名称，{parent} 是它所在的文件夹。{folder} "
+"是文件夹本身，或这些项目所在的文件夹。{paths} 和 {names} 是所有选中的项目。含空格的名称无需加引号。"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Command"
+msgstr "命令"
+
+#. which right-click menus have a command: "Everywhere", "Files and folders" or "Empty space".
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Shown on"
+msgstr "显示位置"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Everywhere"
+msgstr "所有位置"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Kind of items"
+msgstr "项目类型"
+
+#. any kind of items, beside "Files" and "Folders".
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Any"
+msgstr "任意"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "With several selected"
+msgstr "选中多个项目时"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Run once"
+msgstr "运行一次"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Run for each"
+msgstr "为每个运行一次"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Your own commands, in the right-click menus and the command palette"
+msgstr "你自己的命令，显示在右键菜单和命令面板中"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "{count} commands at most"
+msgstr "最多 {count} 个命令"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Add a command"
+msgstr "添加命令"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Right-click menu"
+msgstr "右键菜单"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Binaries"
@@ -9419,18 +9631,6 @@ msgstr "{name} 的颜色"
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Name of the label"
 msgstr "颜色标签的名称"
-
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Move up"
-msgstr "上移"
-
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Move down"
-msgstr "下移"
-
-#: crates/glint-views/src/components/settings/labels.rs
-msgid "Remove “{name}”"
-msgstr "移除“{name}”"
 
 #: crates/glint-views/src/components/settings/labels.rs
 msgid ""
@@ -12555,10 +12755,6 @@ msgid ""
 "It opens like a folder on this PC: read, write, copy and drag as anywhere "
 "else"
 msgstr "像这台电脑上的文件夹一样打开：可读写、复制和拖放，与别处无异"
-
-#: crates/glint-views/src/dialogs/remote.rs
-msgid "Edit “{name}”"
-msgstr "编辑“{name}”"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Tabs and panes"
