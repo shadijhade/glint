@@ -4,8 +4,8 @@ use super::arena::Kids;
 use super::builder::{Builder, parents_first};
 use super::marks_of;
 use super::{
-    ATTRS, FIRST_USER_RECORD, LINK_USED, MAX_SIZE, Marked, NONE, REC_DIR, REC_USED, ROOT, Rank, Rec, RecordState,
-    Search, Tree, UsageItem, make_ref,
+    ATTRS, FIRST_USER_RECORD, LINK_USED, MAX_SIZE, Marked, NONE, REC_DIR, REC_USED, ROOT, Rec, RecordState, Search,
+    Tree, UsageItem, make_ref,
 };
 use crate::num;
 use crate::proto::{HIT_BY_COMMENT, HIT_BY_TAG};
@@ -479,9 +479,10 @@ fn ranks_the_best_matches_first() {
         hidden: false,
         excludes: &Excludes::default(),
     };
-    let found = tree.search(&search);
     let mut cache = HashMap::new();
-    let mut paths = |ranked: Vec<Rank>| {
+    let mut best = |max: usize| {
+        let (ranked, found) = tree.search_ranked(&search, b"report", max, &|| false);
+        assert_eq!(found, 6, "every match is counted, whatever is kept");
         ranked
             .into_iter()
             .map(|r| text(tree.path(r.id, &mut cache)))
@@ -490,7 +491,7 @@ fn ranks_the_best_matches_first() {
     // As typed (the shorter path first), starting with it, a word starting with it, then inside a
     // word; Windows' own copy, though named as typed, behind every other one named as typed.
     assert_eq!(
-        paths(tree.rank(&found, &search, b"report", 10)),
+        best(10),
         [
             r"Users\me\Report.docx",
             r"Users\me\docs\Report.pdf",
@@ -501,13 +502,10 @@ fn ranks_the_best_matches_first() {
         ]
     );
     // The best two of them all, whatever the index order.
-    assert_eq!(
-        paths(tree.rank(&found, &search, b"report", 2)),
-        [r"Users\me\Report.docx", r"Users\me\docs\Report.pdf"]
-    );
+    assert_eq!(best(2), [r"Users\me\Report.docx", r"Users\me\docs\Report.pdf"]);
     // No one waits for the answer any more: the scan gives up.
-    assert_eq!(tree.search_until(&search, &|| false), found);
     assert_eq!(tree.search_until(&search, &|| true), Vec::<u32>::new());
+    assert_eq!(tree.search_ranked(&search, b"report", 10, &|| true), (Vec::new(), 0));
 }
 
 #[test]
@@ -535,6 +533,53 @@ fn close_matches_come_closest_first() {
         [r"Data\Photographs.zip", r"Data\Phtograhps 2.zip"],
         "one edit away before two, whatever the index order"
     );
+}
+
+/// A tree of files with these names, a hundred to a folder: more of them than one task of a search looks at.
+fn many_files(names: impl Iterator<Item = String>) -> Tree {
+    let mut builder = Builder::new(50_000);
+    let (mut n, mut folder) = (FIRST_USER_RECORD, ROOT);
+    for (i, name) in names.enumerate() {
+        if i % 100 == 0 {
+            folder = n;
+            builder.record(folder, 1, true, 0, 1);
+            builder.name(folder, parent_ref(ROOT), &format!("d{}", i / 100).into());
+            n += 1;
+        }
+        builder.record(n, 1, false, 0x20, 2);
+        builder.name(n, parent_ref(folder), &name.into());
+        n += 1;
+    }
+    builder.finish()
+}
+
+#[test]
+fn a_ranked_search_keeps_the_best_of_what_every_task_found() {
+    let tree = many_files((0..40_000).map(|n| match n % 5 {
+        0 => "report.txt".into(),
+        1 => format!("report {}.txt", n % 90),
+        2 => format!("old report {}.txt", n % 900),
+        3 => format!("misreported {n}.txt"),
+        _ => format!("other {n}.txt"),
+    }));
+    let matcher = NameMatcher::new("report").unwrap();
+    let search = Search {
+        matcher: &matcher,
+        filters: &Filters::default(),
+        now: 0,
+        scope: ROOT,
+        hidden: false,
+        excludes: &Excludes::default(),
+    };
+    let best = |max: usize| tree.search_ranked(&search, b"report", max, &|| false);
+    let (all, found) = best(usize::MAX);
+    assert_eq!(found, 32_000);
+    let mut ids: Vec<u32> = all.iter().map(|rank| rank.id).collect();
+    ids.sort_unstable();
+    assert_eq!(ids, tree.search(&search), "every match once");
+    for max in [0, 1, 3_000, 31_999, 32_000] {
+        assert_eq!(best(max), (all[..max.min(all.len())].to_vec(), found), "the best {max}");
+    }
 }
 
 #[test]

@@ -203,7 +203,7 @@ pub struct SearchMatching {
     /// `fuzzy`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fuzzy: bool,
-    /// The best `max_results` matches across all drives, best first (`Tree::rank`), instead of the first
+    /// The best `max_results` matches across all drives, best first (`Tree::search_ranked`), instead of the first
     /// matches in index order, drive by drive.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub rank: bool,

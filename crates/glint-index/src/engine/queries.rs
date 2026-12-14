@@ -712,25 +712,21 @@ impl SearchRun<'_> {
     }
 
     /// Ranks every drive's matches and sends the best, best first. Returns how many were sent and whether
-    /// there were more. Gives up with a broken-pipe error once the client has gone, checked between drives and
-    /// before ranking.
+    /// there were more. Gives up with a broken-pipe error once the client has gone, checked between drives.
     ///
     /// # Errors
     ///
     /// Any error from writing to `out`, and a broken-pipe error once the client has gone.
     fn send_ranked(&self, matcher: &NameMatcher, filters: &Filters, out: &mut dyn Write) -> io::Result<(usize, bool)> {
         let (targets, max, gone) = (self.targets, self.max, self.gone);
-        // Single-drive fast path: `rank_edits_until` already returns the best `max` in rank order,
+        // Single-drive fast path: `search_ranked` already returns the best `max` in rank order,
         // so encode each batch straight into ready-to-send frames without re-sorting or double-copying.
         if let [(slot, scope)] = targets {
             self.check()?;
             let (mut frames, sent, total) = {
                 let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
                 let search = self.search(matcher, filters, *scope);
-                let found = tree.search_until_edits(&search, gone);
-                self.check()?;
-                let total = found.len();
-                let ranked = tree.rank_edits_until(&found, self.word, max, gone);
+                let (ranked, total) = tree.search_ranked(&search, self.word, max, gone);
                 self.check()?;
                 let (frames, sent) = HitEncoder::new(&tree, slot.letter, self.wtf8).ranked_frames(&ranked, gone);
                 (frames, sent, total)
@@ -751,11 +747,9 @@ impl SearchRun<'_> {
             let encoded = {
                 let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
                 let search = self.search(matcher, filters, *scope);
-                let found = tree.search_until_edits(&search, gone);
+                let (ranked, found) = tree.search_ranked(&search, self.word, max, gone);
                 self.check()?;
-                total += found.len();
-                let ranked = tree.rank_edits_until(&found, self.word, max, gone);
-                self.check()?;
+                total += found;
                 HitEncoder::new(&tree, slot.letter, self.wtf8).ranked_hits(&ranked, gone)
             };
             // A target's best hits already number at most `max`, so the first target with any is kept as is.

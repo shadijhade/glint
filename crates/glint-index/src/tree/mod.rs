@@ -27,7 +27,7 @@ pub(crate) use marks::counted_names;
 /// No record or link.
 pub const NONE: u32 = u32::MAX;
 
-/// How many folders' `reachable` results a search chunk caches before clearing the cache.
+/// How many folders one task of a search keeps what it knows of (`reachable`, `folder_info`) before it forgets them.
 const REACHED_KEPT: usize = 4096;
 
 /// The root folder's MFT record.
@@ -280,7 +280,7 @@ pub(crate) fn marks_of(label: &str, tags: &str, comment: &str) -> Marked {
     }
 }
 
-/// A match's place in a ranked search (`Tree::rank`): lower is better.
+/// A match's place in a ranked search (`Tree::search_ranked`): lower is better.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Rank {
     /// How well the name matches the typed text, and its position.

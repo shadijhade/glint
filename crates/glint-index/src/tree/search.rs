@@ -10,6 +10,15 @@ use rayon::prelude::*;
 use std::collections::HashMap;
 use std::hash::BuildHasherDefault;
 
+/// How many names one task of a search looks at.
+const CHUNK: usize = 1 << 14;
+
+/// Whether the search's marks filter rejects unmarked records, so only records in `Tree::marks` can match.
+fn only_marked(search: &Search) -> bool {
+    let marks = search.filters.marks();
+    !marks.is_empty() && !marks.accepts_tags("", "".lines(), "")
+}
+
 /// A record under one of its names, as the filters test it. `now` is a FILETIME (100 ns ticks).
 fn item<'n>(rec: &Rec, name: &'n [u8], folded: Option<&'n [u8]>, now: i64) -> Item<'n> {
     Item {
@@ -160,6 +169,103 @@ impl FolderScan {
     }
 }
 
+/// A name the scan let through.
+struct Match<'t> {
+    /// The name's link id.
+    id: u32,
+    link: &'t Link,
+    name: &'t [u8],
+    /// Its lowercase copy, when it isn't ASCII.
+    folded: Option<&'t [u8]>,
+    /// How many edits it is from what was typed, 0 for a name matched as typed.
+    edits: u32,
+}
+
+/// The best matches one task of a ranked search has come to, in no order, and how many matches it came to.
+struct Ranking<'t> {
+    tree: &'t Tree,
+    /// The text names are compared with, folded.
+    word: &'t [u8],
+    /// How many matches to keep.
+    max: usize,
+    best: Vec<Rank>,
+    found: usize,
+    /// `Tree::folder_info` of the folders the matches are in, so siblings share the walk up.
+    folders: HashMap<u32, (u32, bool), BuildHasherDefault<RecordHasher>>,
+    /// The last match's folder, with its `folder_info`.
+    last_folder: (u32, (u32, bool)),
+    /// `folder_info`'s scratch space.
+    parts: Vec<&'t [u8]>,
+}
+
+impl<'t> Ranking<'t> {
+    fn new(tree: &'t Tree, word: &'t [u8], max: usize) -> Ranking<'t> {
+        Ranking {
+            tree,
+            word,
+            max,
+            best: Vec::new(),
+            found: 0,
+            folders: HashMap::default(),
+            last_folder: (NONE, (0, false)),
+            parts: Vec::new(),
+        }
+    }
+
+    /// Counts a match, and keeps it while it may be among the best.
+    fn add(&mut self, found: &Match<'t>) {
+        let lower = found.folded.unwrap_or(found.name);
+        // A close match that doesn't contain the typed text ranks behind every name that does.
+        let class = name_class(lower, self.word, || found.edits);
+        let (dir_len, is_system) = self.folder(found.link.parent);
+        let hidden = is_hidden(self.tree.recs[found.link.rec as usize].attrs(), found.name);
+        self.best.push(Rank {
+            score: class * 4 + if is_system { 2 } else { 0 } + u32::from(hidden),
+            len: u32::from(found.link.len) + 3 + dir_len,
+            id: found.id,
+        });
+        self.found += 1;
+        // Cut at twice as many as wanted, so one cut's work is spread over all the matches it drops.
+        if self.best.len() >= self.max.saturating_mul(2).max(1 << 10) {
+            self.cut();
+        }
+    }
+
+    /// `Tree::folder_info` of `folder`.
+    fn folder(&mut self, folder: u32) -> (u32, bool) {
+        if folder != self.last_folder.0 {
+            let info = if let Some(&info) = self.folders.get(&folder) {
+                info
+            } else {
+                let info = self.tree.folder_info(folder, &mut self.parts);
+                if self.folders.len() >= REACHED_KEPT {
+                    self.folders.clear();
+                }
+                self.folders.insert(folder, info);
+                info
+            };
+            self.last_folder = (folder, info);
+        }
+        self.last_folder.1
+    }
+
+    /// Drops all but the best `max`.
+    fn cut(&mut self) {
+        if self.best.len() > self.max {
+            self.best.select_nth_unstable(self.max);
+            self.best.truncate(self.max);
+        }
+    }
+
+    /// The best of both.
+    fn merge(mut self, other: Ranking<'t>) -> Ranking<'t> {
+        self.best.extend(other.best);
+        self.found += other.found;
+        self.cut();
+        self
+    }
+}
+
 impl Tree {
     /// Every matching name below `search.scope`, in index order. With a typo-tolerant matcher, close matches
     /// come closest first.
@@ -172,44 +278,89 @@ impl Tree {
     /// newer key press. Each chunk of names checks `gone` first, so a scan of millions of names ends within one
     /// chunk's time. The partial result is incomplete and must be discarded.
     pub fn search_until(&self, search: &Search, gone: &(dyn Fn() -> bool + Sync)) -> Vec<u32> {
-        self.search_until_edits(search, gone)
-            .into_iter()
-            .map(|(id, _)| id)
-            .collect()
+        if search.matcher.is_near() {
+            // Equally close names stay in index order.
+            let mut found = self.matches(search, gone, |m| (m.edits, m.id));
+            found.sort_unstable();
+            return found.into_iter().map(|(_, id)| id).collect();
+        }
+        self.matches(search, gone, |m| m.id)
     }
 
-    /// Like [`Tree::search_until`], returning `(link_id, edits)` so ranking doesn't recompute the edit distance.
-    pub fn search_until_edits(&self, search: &Search, gone: &(dyn Fn() -> bool + Sync)) -> Vec<(u32, u32)> {
-        const CHUNK: usize = 1 << 14;
-        // Fast path. When a marks filter rejects unmarked records, only records in `self.marks` can match.
-        let marks = search.filters.marks();
-        if !marks.is_empty() && !marks.accepts_tags("", "".lines(), "") {
-            return self.search_marked_edits(search, gone);
+    /// What `of` makes of each match, in index order.
+    fn matches<T: Ord + Send>(
+        &self,
+        search: &Search,
+        gone: &(dyn Fn() -> bool + Sync),
+        of: impl Fn(&Match) -> T + Sync,
+    ) -> Vec<T> {
+        if only_marked(search) {
+            let mut found = Vec::new();
+            self.scan_marked(search, gone, |m| found.push(of(m)));
+            found.sort_unstable();
+            return found;
         }
-
-        let found: Vec<Vec<(u32, u32)>> = self
+        let chunks: Vec<Vec<T>> = self
             .links
             .par_chunks(CHUNK)
             .enumerate()
-            .map(|(chunk, links)| self.search_chunk(search, gone, chunk * CHUNK, links))
+            .map_init(
+                || FolderScan::new(search.matcher.has_paths()),
+                |folders, (chunk, links)| {
+                    let mut found = Vec::new();
+                    self.scan_chunk(search, gone, chunk * CHUNK, links, folders, |m| found.push(of(m)));
+                    found
+                },
+            )
             .collect();
-        let mut found = found.concat();
-        if search.matcher.is_near() {
-            // Stable sort, so equally close names stay in index order.
-            found.sort_by_key(|&(_, edits)| edits);
-        }
-        found
+        chunks.into_iter().flatten().collect()
     }
 
-    /// [`Tree::search_until_edits`] over the marked records only.
-    fn search_marked_edits(&self, search: &Search, gone: &(dyn Fn() -> bool + Sync)) -> Vec<(u32, u32)> {
+    /// The best `max` of the names that match, best first, and how many match. They are ranked as quick search ranks
+    /// them: a name that is the first word typed (`word`, folded) or whose stem is, then one that starts with it, then
+    /// one with a word that does, then any other, then close matches by their typos; each a little behind when it's in
+    /// Windows' own folders or a cache, and when it's hidden; then the shorter path, then index order. Abandoned once
+    /// `gone`, as [`Tree::search_until`] is.
+    pub fn search_ranked(
+        &self,
+        search: &Search,
+        word: &[u8],
+        max: usize,
+        gone: &(dyn Fn() -> bool + Sync),
+    ) -> (Vec<Rank>, usize) {
+        let none = || Ranking::new(self, word, max);
+        let mut ranking = if only_marked(search) {
+            let mut ranking = none();
+            self.scan_marked(search, gone, |m| ranking.add(m));
+            ranking
+        } else {
+            self.links
+                .par_chunks(CHUNK)
+                .enumerate()
+                .fold(
+                    || (FolderScan::new(search.matcher.has_paths()), none()),
+                    |(mut folders, mut ranking), (chunk, links)| {
+                        self.scan_chunk(search, gone, chunk * CHUNK, links, &mut folders, |m| ranking.add(m));
+                        (folders, ranking)
+                    },
+                )
+                .map(|(_, ranking)| ranking)
+                .reduce_with(Ranking::merge)
+                .unwrap_or_else(none)
+        };
+        ranking.cut();
+        ranking.best.par_sort_unstable();
+        (ranking.best, ranking.found)
+    }
+
+    /// Hands `each` the matches among the marked records only, in no order.
+    fn scan_marked<'t>(&'t self, search: &Search, gone: &(dyn Fn() -> bool + Sync), mut each: impl FnMut(&Match<'t>)) {
         let has_filters = !search.filters.is_empty();
         let marks = search.filters.marks();
-        let mut found = Vec::new();
         let mut scan = FolderScan::new(search.matcher.has_paths());
         for (seen, (&n, marked)) in self.marks.iter().enumerate() {
             if seen.trailing_zeros() >= 10 && gone() {
-                return Vec::new();
+                return;
             }
             if n < FIRST_USER_RECORD
                 || !self.in_use(n)
@@ -242,28 +393,30 @@ impl Tree {
                 {
                     continue;
                 }
-                found.push((id, edits));
+                each(&Match {
+                    id,
+                    link,
+                    name,
+                    folded,
+                    edits,
+                });
             }
         }
-        if search.matcher.is_near() {
-            found.sort_unstable_by_key(|&(id, edits)| (edits, id));
-        } else {
-            found.sort_unstable_by_key(|&(id, _)| id);
-        }
-        found
     }
 
-    /// The matches among `links`, which start at link id `first`.
-    fn search_chunk(
-        &self,
+    /// Hands `each` the matches among `links`, which start at link id `first`, in index order. `folders` is kept
+    /// from one chunk to the next.
+    fn scan_chunk<'t>(
+        &'t self,
         search: &Search,
         gone: &(dyn Fn() -> bool + Sync),
         first: usize,
-        links: &[Link],
-    ) -> Vec<(u32, u32)> {
-        let mut found = Vec::new();
+        links: &'t [Link],
+        folders: &mut FolderScan,
+        mut each: impl FnMut(&Match<'t>),
+    ) {
         if gone() {
-            return found;
+            return;
         }
         let has_filters = !search.filters.is_empty();
         // label:, tag:, comment: and has: test each record's own marks. Most records have none, and the filter's
@@ -271,7 +424,6 @@ impl Tree {
         let marks = search.filters.marks();
         let has_marks = !marks.is_empty();
         let unmarked = marks.accepts_tags("", "".lines(), "");
-        let mut scan = FolderScan::new(search.matcher.has_paths());
         for (i, link) in links.iter().enumerate() {
             if link.flags & LINK_USED == 0 || link.rec < FIRST_USER_RECORD {
                 continue;
@@ -302,15 +454,20 @@ impl Tree {
             if search.excludes.name(name, folded) {
                 continue;
             }
-            if !scan.reachable(self, link.parent, search)
-                || !scan.path_matches(self, link, name, folded, search)
+            if !folders.reachable(self, link.parent, search)
+                || !folders.path_matches(self, link, name, folded, search)
                 || (search.excludes.has_paths() && self.excluded_path(id, search))
             {
                 continue;
             }
-            found.push((id, edits));
+            each(&Match {
+                id,
+                link,
+                name,
+                folded,
+                edits,
+            });
         }
-        found
     }
 
     /// The names of marked records whose marks hold every one of `words` (folded, plain: no wildcard, no path),
@@ -371,112 +528,6 @@ impl Tree {
         }
         found.sort_unstable_by_key(|&(id, _)| id);
         found
-    }
-
-    /// The best `max` of `found` (what `search` matched), best first, as quick search ranks them: a name
-    /// that is the first word typed (`word`, folded) or whose stem is, then one that starts with it, then
-    /// one with a word that does, then any other, then close matches by their typos; each a little
-    /// behind when it's in Windows' own folders or a cache, and when it's hidden; then the shorter path.
-    #[must_use]
-    pub fn rank(&self, found: &[u32], search: &Search, word: &[u8], max: usize) -> Vec<Rank> {
-        self.rank_impl(found.len(), |i| (found[i], None), Some(search), word, max, &|| false)
-    }
-
-    /// Like [`Tree::rank`], reusing precomputed fuzzy edit distances from [`Tree::search_until_edits`]
-    /// and aborting early when `gone()` becomes true.
-    pub fn rank_edits_until(
-        &self,
-        found: &[(u32, u32)],
-        word: &[u8],
-        max: usize,
-        gone: &(dyn Fn() -> bool + Sync),
-    ) -> Vec<Rank> {
-        self.rank_impl(found.len(), |i| (found[i].0, Some(found[i].1)), None, word, max, gone)
-    }
-
-    fn rank_impl<F>(
-        &self,
-        len: usize,
-        item: F,
-        search: Option<&Search>,
-        word: &[u8],
-        max: usize,
-        gone: &(dyn Fn() -> bool + Sync),
-    ) -> Vec<Rank>
-    where
-        F: Fn(usize) -> (u32, Option<u32>) + Sync,
-    {
-        const CHUNK: usize = 1 << 12;
-        if max == 0 || len == 0 {
-            return Vec::new();
-        }
-        let chunks: Vec<Vec<Rank>> = (0..len.div_ceil(CHUNK))
-            .into_par_iter()
-            .map(|c| {
-                if gone() {
-                    return Vec::new();
-                }
-                let start = c * CHUNK;
-                let end = (start + CHUNK).min(len);
-                let mut parent_cache: HashMap<u32, (u32, bool), BuildHasherDefault<RecordHasher>> = HashMap::default();
-                let mut folders: Vec<&[u8]> = Vec::with_capacity(16);
-                let (mut last_parent, mut last_info) = (NONE, (0u32, false));
-                let mut out = Vec::with_capacity(end - start);
-                for i in start..end {
-                    let (id, known_edits) = item(i);
-                    let link = &self.links[id as usize];
-                    let name = &self.names[link.name as usize..link.name as usize + link.len as usize];
-                    // Only names that fold differently have a folded copy. An ASCII name is compared ignoring case.
-                    let folded = Tree::folded_in(&self.names, link);
-                    let lower = folded.unwrap_or(name);
-                    // A close match that doesn't contain the typed text ranks behind every name that does.
-                    let class = name_class(lower, word, || {
-                        known_edits
-                            .unwrap_or_else(|| search.and_then(|s| s.matcher.distance(name, folded)).unwrap_or(3))
-                    });
-                    // Cache `(dir_path_len, in_system_folder)` per parent folder, because siblings share the ancestor
-                    // walk.
-                    let (dir_len, is_system) = if link.parent == last_parent {
-                        last_info
-                    } else {
-                        let info = if let Some(&info) = parent_cache.get(&link.parent) {
-                            info
-                        } else {
-                            let info = self.folder_info(link.parent, &mut folders);
-                            if parent_cache.len() >= REACHED_KEPT {
-                                parent_cache.clear();
-                            }
-                            parent_cache.insert(link.parent, info);
-                            info
-                        };
-                        last_parent = link.parent;
-                        last_info = info;
-                        info
-                    };
-                    let hidden = is_hidden(self.recs[link.rec as usize].attrs(), name);
-                    out.push(Rank {
-                        score: class * 4 + if is_system { 2 } else { 0 } + u32::from(hidden),
-                        len: u32::from(link.len) + 3 + dir_len,
-                        id,
-                    });
-                }
-                if out.len() > max {
-                    out.select_nth_unstable(max);
-                    out.truncate(max);
-                }
-                out
-            })
-            .collect();
-        if gone() {
-            return Vec::new();
-        }
-        let mut ranked = chunks.concat();
-        if ranked.len() > max {
-            ranked.select_nth_unstable(max);
-            ranked.truncate(max);
-        }
-        ranked.sort_unstable();
-        ranked
     }
 
     /// The length of the path of the folder `parent` (a separator after each of its folders), and whether
