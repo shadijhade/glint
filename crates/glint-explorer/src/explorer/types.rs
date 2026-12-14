@@ -250,6 +250,9 @@ pub struct FindRun {
     pub scope: Location,
     /// The matches found so far, in the order they arrived.
     pub entries: Arc<[FileEntry]>,
+    /// The same folder was searched again, and no name was found yet: `entries` are the older search's, but for the
+    /// files this one has found by their contents ([`Inside::only`]).
+    pub kept: bool,
     /// True until the last answer has arrived or the search was stopped.
     pub running: bool,
     /// How long the search took, once it has ended (zero while it runs), by the executor's clock.

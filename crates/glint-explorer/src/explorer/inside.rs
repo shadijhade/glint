@@ -199,9 +199,9 @@ struct BatchFiles {
 }
 
 impl BatchFiles {
-    /// Sorts out the `files` of a search that has `listed` these results and narrows by `filters`. It goes through
-    /// all of the results and copies them, so it is for a background thread.
-    fn new(files: Vec<FileEntry>, listed: Arc<[FileEntry]>, filters: &str) -> Self {
+    /// Sorts out the `files` of a search that has `listed` these results, which may be `kept` from an older one, and
+    /// narrows by `filters`. It goes through all of the results and copies them, so it is for a background thread.
+    fn new(files: Vec<FileEntry>, listed: Arc<[FileEntry]>, kept: bool, filters: &str) -> Self {
         // The filters narrow these files as they narrow the names (`ext:pdf budget`).
         let test = matcher(filters, None);
         let (files, refused): (Vec<_>, Vec<_>) = files
@@ -213,7 +213,7 @@ impl BatchFiles {
                 .into_iter()
                 .map(|file| glint_model::paths::into_text(file.path))
                 .collect(),
-            entries: with_files(&listed, &files),
+            entries: with_files(&listed, &files, kept),
             files,
             listed,
         }
@@ -221,9 +221,14 @@ impl BatchFiles {
 }
 
 /// `listed` and, after it, those of `files` that aren't in it: the files the name search listed already keep their
-/// rows, and their lines go under them.
-fn with_files(listed: &Arc<[FileEntry]>, files: &[FileEntry]) -> Arc<[FileEntry]> {
+/// rows, and their lines go under them. Results `kept` from an older search ([`FindRun::kept`]) don't say what this one
+/// found by name: the rows these files had in them go, and all of `files` are added.
+fn with_files(listed: &Arc<[FileEntry]>, files: &[FileEntry], kept: bool) -> Arc<[FileEntry]> {
     let mut new: HashSet<&OsStr> = files.iter().map(|file| file.path.as_os_str()).collect();
+    if kept {
+        let others = listed.iter().filter(|entry| !new.contains(entry.path.as_os_str()));
+        return others.chain(files).cloned().collect();
+    }
     for entry in listed.iter() {
         new.remove(entry.path.as_os_str());
     }
@@ -488,8 +493,8 @@ impl Explorer {
         let Some(run) = run else {
             return Task::ready(BatchFiles::default());
         };
-        let (listed, filters) = (run.entries.clone(), inside_filters(&run.query));
-        cx.background_spawn(async move { BatchFiles::new(files, listed, &filters) })
+        let (listed, kept, filters) = (run.entries.clone(), run.kept, inside_filters(&run.query));
+        cx.background_spawn(async move { BatchFiles::new(files, listed, kept, &filters) })
     }
 
     /// Takes the tab's hit map and inside-only set into `run`: the rows keep their own lines and the row spec is
@@ -549,9 +554,15 @@ impl Explorer {
             let entries = if Arc::ptr_eq(&batch.listed, &run.entries) {
                 batch.entries
             } else {
-                with_files(&run.entries, &batch.files)
+                with_files(&run.entries, &batch.files, run.kept)
             };
-            let added = entries.iter().skip(run.entries.len()).filter_map(|e| e.path.to_str());
+            // The files added come last. Beside an older search's results, they are all of the batch's.
+            let others = if run.kept {
+                entries.len().saturating_sub(batch.files.len())
+            } else {
+                run.entries.len()
+            };
+            let added = entries.iter().skip(others).filter_map(|e| e.path.to_str());
             Arc::make_mut(&mut run.inside.only).extend(added.map(str::to_string));
             run.entries = entries;
         }
@@ -699,11 +710,15 @@ mod tests {
                 .collect()
         };
         let listed: Arc<[FileEntry]> = files(&["b.txt", "a.txt"]).into();
-        let all = with_files(&listed, &files(&["d.txt", "a.txt", "c.txt"]));
+        let all = with_files(&listed, &files(&["d.txt", "a.txt", "c.txt"]), false);
         let names: Vec<&str> = all.iter().map(|file| file.name.as_str()).collect();
         assert_eq!(names, ["b.txt", "a.txt", "d.txt", "c.txt"]);
-        let same = with_files(&listed, &files(&["a.txt"]));
+        let same = with_files(&listed, &files(&["a.txt"]), false);
         assert!(Arc::ptr_eq(&same, &listed), "nothing new, so nothing is copied");
+        // An older search's results: the file they have too is listed as this one found it.
+        let anew = with_files(&listed, &files(&["d.txt", "a.txt", "c.txt"]), true);
+        let names: Vec<&str> = anew.iter().map(|file| file.name.as_str()).collect();
+        assert_eq!(names, ["b.txt", "d.txt", "a.txt", "c.txt"]);
     }
 
     #[test]

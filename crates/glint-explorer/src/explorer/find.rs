@@ -80,8 +80,6 @@ pub(super) struct Searching {
 
 /// What a stream has brought that is not yet part of the run.
 struct Progress {
-    /// The run still shows the older search's results (same folder searched again): the first results replace them.
-    kept: bool,
     pending: Vec<FileEntry>,
     /// What the index found by a comment or a tag (`in_comments.rs`).
     flagged: Flagged,
@@ -93,8 +91,6 @@ struct Streaming {
     tab: TabId,
     id: u64,
     started: Instant,
-    /// The run still shows the older search's results (see [`Progress::kept`]).
-    kept: bool,
 }
 
 /// Which search a tab runs in core: the tab's own lane.
@@ -418,6 +414,7 @@ impl Explorer {
                 engine,
                 scope,
                 entries,
+                kept,
                 running: true,
                 elapsed: Duration::ZERO,
                 caveats: Caveats::default(),
@@ -439,7 +436,6 @@ impl Explorer {
             tab,
             id,
             started: cx.background_executor().now(),
-            kept,
         };
         let waiting = self.start_reading(streaming, roots, asked.to_string(), options, cx);
         if inside_now {
@@ -578,6 +574,7 @@ impl Explorer {
                 find.running = false;
                 find.error = Some(Arc::new(error));
                 find.entries = no_entries();
+                find.kept = false;
                 find.inside = Inside::default();
             }
         });
@@ -593,9 +590,8 @@ impl Explorer {
         stream: &async_channel::Receiver<Found>,
         of: Streaming,
     ) {
-        let Streaming { tab, id, started, kept } = of;
+        let Streaming { tab, id, started } = of;
         let mut progress = Progress {
-            kept,
             pending: Vec::new(),
             flagged: Flagged::default(),
         };
@@ -667,10 +663,7 @@ impl Explorer {
                 }
                 Found::Marked(marked) => to_read.append(&mut progress.flagged.note(marked)),
                 Found::Entries(mut entries) => {
-                    if std::mem::replace(&mut progress.kept, false) {
-                        drop_kept(&mut run);
-                        changed = true;
-                    }
+                    changed |= drop_kept(&mut run);
                     progress.pending.append(&mut entries);
                 }
                 Found::Error(error) => {
@@ -683,6 +676,7 @@ impl Explorer {
                     run.caveats = Caveats::default();
                     run.error = Some(Arc::new(FindError::Find(error)));
                     run.entries = no_entries();
+                    run.kept = false;
                     run.inside = Inside::default();
                     progress.pending.clear();
                     break;
@@ -693,9 +687,7 @@ impl Explorer {
                     let took = cx.background_executor().now().saturating_duration_since(started);
                     flagged.extend(add_pending(&mut run, progress));
                     // Nothing came at all: the older results (if they were kept) are not this search's.
-                    if std::mem::replace(&mut progress.kept, false) {
-                        drop_kept(&mut run);
-                    }
+                    drop_kept(&mut run);
                     run.running = false;
                     run.elapsed = took;
                     run.caveats.limited = limited;
@@ -891,11 +883,14 @@ fn add_pending(run: &mut FindRun, progress: &mut Progress) -> Vec<String> {
 }
 
 /// The older search's results, kept on screen until this one's first came, go: all but the files this search has
-/// found by their contents meanwhile.
-fn drop_kept(run: &mut FindRun) {
+/// found by their contents meanwhile. Returns whether the run still had them.
+fn drop_kept(run: &mut FindRun) -> bool {
+    if !std::mem::replace(&mut run.kept, false) {
+        return false;
+    }
     if run.inside.only.is_empty() {
         run.entries = no_entries();
-        return;
+        return true;
     }
     let only = run.inside.only.clone();
     let ours: Vec<FileEntry> = run
@@ -905,6 +900,7 @@ fn drop_kept(run: &mut FindRun) {
         .cloned()
         .collect();
     run.entries = ours.into();
+    true
 }
 
 #[cfg(test)]

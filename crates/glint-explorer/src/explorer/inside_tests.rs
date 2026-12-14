@@ -6,7 +6,7 @@ use super::inside::InsideEngine;
 use super::*;
 use crate::testing;
 use glint_model::location::Location;
-use gpui_kit::{AppContext as _, Entity, TestAppContext};
+use gpui_kit::{AppContext as _, Entity, Task, TestAppContext};
 use std::time::Duration;
 
 struct Rig {
@@ -52,13 +52,20 @@ impl GoAsserts for Rig {}
 impl Rig {
     /// Searches the active tab; the names are in when this returns, the contents still being searched.
     fn find(&self, cx: &mut TestAppContext, query: &str, wider: &Wider) {
+        let task = self.start(cx, query, wider);
+        cx.foreground_executor().block_test(task);
+        cx.run_until_parked();
+    }
+
+    /// Starts a search and lets what is ready happen, without waiting for the names.
+    fn start(&self, cx: &mut TestAppContext, query: &str, wider: &Wider) -> Task<()> {
         // As the app does it: the words are in the box (where they filter what is shown by name), then Enter.
         let task = self.explorer.update(cx, |e, cx| {
             e.set_filter(query, None, cx);
             e.run_find(query, wider, cx)
         });
-        cx.foreground_executor().block_test(task);
         cx.run_until_parked();
+        task
     }
 
     /// The id core's content search was started with, last.
@@ -289,6 +296,147 @@ fn a_file_found_by_its_name_and_by_its_contents_at_once_is_listed_once(cx: &mut 
             "# Inside files (1)",
             "main.rs",
             "  1: a needle",
+        ]
+    );
+}
+
+/// A search run again shows the older one's results until it has found a name. What it had found inside files by then
+/// went with them, where the older search had found it too: the lines were counted, and no row had them.
+#[gpui_kit::test]
+fn a_file_found_inside_again_before_any_name_keeps_its_row(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, "C:\\proj");
+    let in_main = inside_match("C:\\proj\\src\\main.rs", "let needle = 1;\n", 3, 4, 10);
+    let found = [
+        "# Names (1)",
+        "needle-notes.txt",
+        "# Inside files (1)",
+        "main.rs",
+        "  3: let needle = 1;",
+    ];
+    r.find(cx, "needle", &Wider::default());
+    r.say(cx, glint_core::TextSaid::Matches(vec![in_main.clone()]));
+    r.say(cx, glint_core::TextSaid::Finished);
+    assert_eq!(r.lines(cx), found);
+
+    // The file was written to since.
+    r.disk
+        .folder("C:\\proj\\src", vec![file("C:\\proj\\src", "main.rs", 400, 9)]);
+    let names = r.disk.live_find("needle");
+    let finding = r.start(cx, "needle", &Wider::default());
+    r.say(cx, glint_core::TextSaid::Matches(vec![in_main]));
+    assert_eq!(r.lines(cx), found, "beside the name the older search found");
+    let notes = file("C:\\proj", "needle-notes.txt", 10, 1);
+    names.try_send(Found::Entries(vec![notes])).expect("open");
+    cx.run_until_parked();
+    assert_eq!(r.lines(cx), found, "beside the name this one found");
+    drop(names);
+    cx.foreground_executor().block_test(finding);
+    cx.run_until_parked();
+    assert_eq!(r.lines(cx), found, "with every name found");
+    let run = r.run_of(cx);
+    assert_eq!((run.inside.files(), run.entries.len()), (1, 2));
+    let main = run.entries.iter().find(|entry| entry.name == "main.rs");
+    assert_eq!(main.map(|entry| entry.size), Some(400), "as the file is now");
+}
+
+/// The same for a file that the search run again finds by its name too, after its contents or while those are being
+/// added: it is listed once, under "Names", with its lines.
+#[gpui_kit::test]
+fn a_file_found_inside_again_and_by_its_name_is_listed_once(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, "C:\\proj");
+    let said = glint_core::TextSaid::Matches(vec![
+        inside_match("C:\\proj\\src\\main.rs", "let needle = 1;\n", 3, 4, 10),
+        inside_match("C:\\proj\\needle-notes.txt", "a needle in here\n", 1, 2, 8),
+    ]);
+    let found = [
+        "# Names (1)",
+        "needle-notes.txt",
+        "  1: a needle in here",
+        "# Inside files (1)",
+        "main.rs",
+        "  3: let needle = 1;",
+    ];
+    r.find(cx, "needle", &Wider::default());
+    r.say(cx, said.clone());
+    assert_eq!(r.lines(cx), found);
+
+    for at_once in [false, true] {
+        let names = r.disk.live_find("needle");
+        let finding = r.start(cx, "needle", &Wider::default());
+        let inside = inside_event(&r.inside_id(), said.clone());
+        r.explorer.update(cx, |e, cx| e.inside_heard(&inside, cx));
+        if !at_once {
+            cx.run_until_parked();
+            assert_eq!(r.run_of(cx).inside.matches, 2, "the contents are first");
+        }
+        let notes = file("C:\\proj", "needle-notes.txt", 10, 1);
+        names.try_send(Found::Entries(vec![notes])).expect("open");
+        drop(names);
+        cx.foreground_executor().block_test(finding);
+        cx.run_until_parked();
+        assert_eq!(r.lines(cx), found, "at once: {at_once}");
+        let run = r.run_of(cx);
+        assert_eq!((run.entries.len(), run.inside.only.len()), (2, 1));
+    }
+}
+
+/// Words that are in files and in no file's name: the end of the search for names took the older results away, and the
+/// files found inside again by then with them.
+#[gpui_kit::test]
+fn a_file_found_inside_again_keeps_its_row_when_no_name_is_found(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, "C:\\proj");
+    let said = glint_core::TextSaid::Matches(vec![inside_match("C:\\proj\\readme.md", "the budget\n", 2, 4, 10)]);
+    let found = ["# Inside files (1)", "readme.md", "  2: the budget"];
+    r.find(cx, "budget", &Wider::default());
+    r.say(cx, said.clone());
+    assert_eq!(r.lines(cx), found);
+
+    let names = r.disk.live_find("budget");
+    let finding = r.start(cx, "budget", &Wider::default());
+    r.say(cx, said);
+    assert_eq!(r.lines(cx), found, "while names are looked for");
+    drop(names);
+    cx.foreground_executor().block_test(finding);
+    cx.run_until_parked();
+    assert_eq!(r.lines(cx), found, "with none found");
+}
+
+/// The older results can be those of other words, with a file in them that is named like those. This search finds it by
+/// its contents, and lists it as such.
+#[gpui_kit::test]
+fn a_file_an_older_search_found_by_its_name_is_listed_for_what_is_in_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, "C:\\proj");
+    r.find(cx, "readme", &Wider::default());
+    assert_eq!(r.lines(cx), ["readme.md"]);
+
+    let names = r.disk.live_find("needle");
+    let finding = r.start(cx, "needle", &Wider::default());
+    r.say(
+        cx,
+        glint_core::TextSaid::Matches(vec![inside_match("C:\\proj\\readme.md", "the needle\n", 2, 4, 10)]),
+    );
+    assert_eq!(r.lines(cx), ["# Inside files (1)", "readme.md", "  2: the needle"]);
+    let notes = file("C:\\proj", "needle-notes.txt", 10, 1);
+    names.try_send(Found::Entries(vec![notes])).expect("open");
+    drop(names);
+    cx.foreground_executor().block_test(finding);
+    cx.run_until_parked();
+    assert_eq!(
+        r.lines(cx),
+        [
+            "# Names (1)",
+            "needle-notes.txt",
+            "# Inside files (1)",
+            "readme.md",
+            "  2: the needle",
         ]
     );
 }
