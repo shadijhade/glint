@@ -114,7 +114,7 @@ fn shortcut_folder(path: &Path) -> Option<PathBuf> {
 }
 
 /// The process creation flag that gives a program a console of its own.
-const CREATE_NEW_CONSOLE: u32 = 0x10;
+pub(super) const CREATE_NEW_CONSOLE: u32 = 0x10;
 
 /// Opens Windows Terminal in `path`, or a Command Prompt where it isn't installed.
 ///

@@ -6,8 +6,10 @@
 use crate::host::Window;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use file_op::inner;
+use glint_model::custom::{CustomCommand, Target};
 use glint_win::shell::drag::DropEffect;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 mod clipboard;
 mod error;
@@ -127,6 +129,16 @@ pub async fn start_drag(window: Window, paths: Vec<PathBuf>, allowed: DropEffect
 /// When neither Terminal nor a Command Prompt can be started, or the task fails.
 pub async fn open_terminal(path: PathBuf) -> Result<(), Error> {
     spawn_blocking(move || imp::open_terminal(&path)).await?
+}
+
+/// Runs a command the person added to the right-click menus on what they chose it for. Whatever it starts is left
+/// running.
+///
+/// # Errors
+///
+/// When there are too many items for it, its program can't be found or started, or the task fails.
+pub async fn run_custom_command(command: CustomCommand, targets: Arc<[Target]>) -> Result<(), Error> {
+    spawn_blocking(move || imp::run_custom_command(&command, &targets)).await?
 }
 
 /// Opens the native Windows 11 Share flyout (Nearby Sharing, Phone Link, Outlook, Teams…) for `paths`.

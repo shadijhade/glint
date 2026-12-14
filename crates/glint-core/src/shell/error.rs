@@ -3,6 +3,7 @@
 use crate::host::async_runtime::JoinError;
 use crate::remote::smb::Refusal;
 use crate::{fsx, host, said};
+use glint_model::custom::MOST_RUNS;
 use glint_model::english;
 use glint_win::CallError;
 use glint_win::clipboard::PutError;
@@ -82,6 +83,27 @@ pub enum Error {
     /// The terminal app couldn't be started.
     #[error("{}", said(english!("Couldn't open a terminal: {error}"), &[("error", &.0.to_string())]))]
     Terminal(io::Error),
+    /// A command from the right-click menu that runs for each item was chosen on more than it can run for.
+    #[error("{}", said(english!("It runs once for each item, for up to {count} at a time. Select fewer."), &[("count", &MOST_RUNS.to_string())]))]
+    TooManyRuns,
+    /// The items' paths are longer than the command line of the program they were for can be.
+    #[error("{}", said(english!("There are too many items for one command line. Select fewer."), &[]))]
+    LongCommandLine,
+    /// A command from the right-click menu that Command Prompt would run was chosen in a network folder, where it can't
+    /// start, and has nothing in it that says where its items are.
+    #[error("{}", said(english!("Command Prompt can't start in a network folder. Put {token} in the command, as in “{example}”."), &[("token", "{folder}"), ("example", "cmd.exe /K pushd {folder}")]))]
+    PromptInNetworkFolder,
+    /// The program of a command from the right-click menu isn't there. Holds it as the command names it.
+    #[error("{}", said(english!("Windows can't find the program {name}"), &[("name", .0.as_str())]))]
+    NoProgram(String),
+    /// The program of a command from the right-click menu couldn't be started.
+    #[error("{}", said(english!("Couldn't start {name}: {error}"), &[("name", name.as_str()), ("error", &error.to_string())]))]
+    Program {
+        /// The program, as the command names it.
+        name: String,
+        /// Why Windows couldn't start it.
+        error: io::Error,
+    },
     /// The path doesn't start with a drive letter.
     #[error("{}", said(english!("Only a drive with a letter can be ejected"), &[]))]
     NotADrive,

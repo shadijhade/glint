@@ -2,6 +2,7 @@
 
 pub(super) mod clipboard;
 mod cloud;
+mod command;
 mod copy_engine;
 pub(super) mod drag;
 mod drives;
@@ -11,6 +12,7 @@ pub(super) mod pictures;
 use super::Error;
 pub(super) use clipboard::{clear_clipboard, clipboard_content, clipboard_files, set_clipboard_files};
 pub(super) use cloud::set_cloud_pin;
+pub(super) use command::run_custom_command;
 pub(super) use copy_engine::file_op;
 pub(super) use drag::start_drag;
 pub(super) use drives::{eject_drive, mount_disk_image, mounts_by_default};
