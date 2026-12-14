@@ -46,7 +46,8 @@ fn expected_default_json() -> String {
             r#"{{"name":"Blue","color":3900150}},{{"name":"Purple","color":11032055}},"#,
             r#"{{"name":"Gray","color":10265519}}],"followXyplorer":false,"sidebarTiles":true,"sidebarFolded":[],"#,
             r#""quickRenames":["{{now:yyyyMMdd}}_{{name}}","{{now:yyyyMMdd_HHmm}}_{{name}}","{{name}}_{{now:yyyyMMdd}}"],"#,
-            r#""quickFolders":["{{now:yyyy-MM-dd}}","{{now:yyyyMMdd_HHmm}}"],"windowsPreviewers":true}}"#
+            r#""quickFolders":["{{now:yyyy-MM-dd}}","{{now:yyyyMMdd_HHmm}}"],"windowsPreviewers":true,"#,
+            r#""previewDetailsOpen":false,"previewLabelsOpen":false}}"#
         ),
         DEFAULT_EXCLUSIONS
     );

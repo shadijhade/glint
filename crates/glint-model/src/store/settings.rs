@@ -205,6 +205,8 @@ pub struct Settings {
     pub text_search: TextSearchSettings,
     /// Previews of files.
     pub preview: PreviewSettings,
+    /// The strip under a preview.
+    pub strip: StripSettings,
     /// What a folder keeps and shows of its own.
     pub folder: FolderSettings,
     /// How Glint starts and stays.
@@ -237,6 +239,15 @@ pub struct PreviewSettings {
     pub list_thumbnails: bool,
     /// Whether Windows' previewers show the files that Glint doesn't show itself, on by default.
     pub windows_previewers: bool,
+}
+
+/// The strip under a preview: what of it was left open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StripSettings {
+    /// Whether the details are open as rows rather than folded to one line, off by default.
+    pub details_open: bool,
+    /// Whether the label dots stay out rather than folded into the label, off by default.
+    pub labels_open: bool,
 }
 
 /// What a folder keeps and shows of its own.
@@ -414,6 +425,10 @@ impl Default for Settings {
                 list_thumbnails: true,
                 windows_previewers: true,
             },
+            strip: StripSettings {
+                details_open: false,
+                labels_open: false,
+            },
             folder: FolderSettings {
                 per_folder_views: true,
                 show_readme: true,
@@ -450,7 +465,7 @@ impl Default for Settings {
 impl Serialize for Settings {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct as _;
-        let mut out = serializer.serialize_struct("Settings", 50 + usize::from(!self.custom_commands.is_empty()))?;
+        let mut out = serializer.serialize_struct("Settings", 52 + usize::from(!self.custom_commands.is_empty()))?;
         out.serialize_field("theme", &self.theme)?;
         out.serialize_field("backdrop", &self.backdrop)?;
         out.serialize_field("accent", &self.accent)?;
@@ -501,6 +516,8 @@ impl Serialize for Settings {
         out.serialize_field("quickRenames", &self.quick_renames)?;
         out.serialize_field("quickFolders", &self.quick_folders)?;
         out.serialize_field("windowsPreviewers", &self.preview.windows_previewers)?;
+        out.serialize_field("previewDetailsOpen", &self.strip.details_open)?;
+        out.serialize_field("previewLabelsOpen", &self.strip.labels_open)?;
         if !self.custom_commands.is_empty() {
             out.serialize_field("customCommands", &self.custom_commands)?;
         }
@@ -572,5 +589,7 @@ lenient_deserialize!(Settings {
     "quickRenames" => quick_renames,
     "quickFolders" => quick_folders,
     "windowsPreviewers" => preview.windows_previewers,
+    "previewDetailsOpen" => strip.details_open,
+    "previewLabelsOpen" => strip.labels_open,
     "customCommands" => custom_commands with read_commands,
 });

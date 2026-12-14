@@ -62,6 +62,8 @@ fn the_switches_of_the_fixture_are_all_read() {
         "followXyplorer",
         "sidebarTiles",
         "windowsPreviewers",
+        "previewDetailsOpen",
+        "previewLabelsOpen",
     ] {
         let default = persisted_json(&glint_model::store::AppState::default()).unwrap();
         let value = |text: &str| text.contains(&format!("\"{name}\":true"));

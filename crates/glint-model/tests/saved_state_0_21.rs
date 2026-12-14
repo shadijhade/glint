@@ -14,8 +14,8 @@ use glint_model::rank::Visit;
 use glint_model::store::{
     Accent, AppSettings, AppState, Backdrop, ColumnWidths, CompareSettings, FileOpSettings, FolderSettings, FolderView,
     FontSize, HistoryItem, MatchOptions, Mode, OrderedMap, PreviewSettings, RemoteConnection, SavedSearch,
-    SearchOptions, Session, SessionPane, Settings, SidebarSettings, StartFolder, StartupSettings, TabScroll,
-    TextSearchSettings, Theme, ViewMode, Workspace, parse_persisted, persisted_json,
+    SearchOptions, Session, SessionPane, Settings, SidebarSettings, StartFolder, StartupSettings, StripSettings,
+    TabScroll, TextSearchSettings, Theme, ViewMode, Workspace, parse_persisted, persisted_json,
 };
 use glint_model::{Location, Place};
 use serde::{Deserialize, Serialize};
@@ -26,7 +26,11 @@ use std::path::PathBuf;
 const SAVED: &str = include_str!("fixtures/saved_state_0_21_0.json");
 
 /// Settings that came after 0.21.0, which the file doesn't have, and what Glint writes for each of them now.
-const NEWER: [(&str, &str); 1] = [("windowsPreviewers", r#","windowsPreviewers":true"#)];
+const NEWER: [(&str, &str); 3] = [
+    ("windowsPreviewers", r#","windowsPreviewers":true"#),
+    ("previewDetailsOpen", r#","previewDetailsOpen":false"#),
+    ("previewLabelsOpen", r#","previewLabelsOpen":false"#),
+];
 
 /// The fields of the saved state, in the order they are written.
 const STATE_FIELDS: [&str; 17] = [
@@ -166,6 +170,11 @@ fn expected() -> AppState {
                 list_thumbnails: false,
                 // Newer than the file.
                 windows_previewers: true,
+            },
+            // Newer than the file.
+            strip: StripSettings {
+                details_open: false,
+                labels_open: false,
             },
             folder: FolderSettings {
                 per_folder_views: false,
