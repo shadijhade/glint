@@ -626,6 +626,8 @@ fn a_password_protected_pdf_says_so_asks_for_the_password_and_opens_with_the_rig
     );
 }
 
+const TOO_BIG: &str = "Can't show this file · Too big to preview here: open it to read it.";
+
 #[gpui_kit::test]
 fn what_cannot_be_shown_says_why(cx: &mut TestAppContext) {
     type Refusal = fn() -> OpenError;
@@ -635,28 +637,47 @@ fn what_cannot_be_shown_says_why(cx: &mut TestAppContext) {
         refuse: Some(error),
         ..Fake::letter(1)
     };
-    let cases: [(Refusal, &str); 3] = [
-        (|| OpenError::NotPdf, "This file isn't a PDF inside, so it isn't shown."),
-        (|| OpenError::Damaged, "This PDF is damaged, so it can't be shown."),
+    let cases: [(Refusal, &str, bool); 3] = [
         (
-            || OpenError::Unreadable(std::io::Error::other("access denied")),
-            "Couldn't read the PDF: access denied",
+            || OpenError::NotPdf,
+            "Can't show this file · It isn't a PDF inside, whatever its name says.",
+            false,
+        ),
+        (
+            || OpenError::Damaged,
+            "Can't show this file · This PDF is damaged.",
+            false,
+        ),
+        (
+            || OpenError::Unreadable(std::io::Error::from_raw_os_error(32)),
+            "Can't show this file · Another app is using this file, so it can't be read right now.",
+            true,
         ),
     ];
-    for (error, sentence) in cases {
-        let (view, mut visual) = open(cx, refused(error));
-        until(&mut visual, "it fails", |cx| {
-            view.read_with(cx, |v, _| matches!(v.state(), State::Failed(_)))
-        });
+    for (error, sentence, passing) in cases {
+        let fake = refused(error);
+        let (view, mut visual) = open(cx, fake.clone());
+        let fails = |visual: &mut VisualTestContext| {
+            until(visual, "it fails", |cx| {
+                view.read_with(cx, |v, _| matches!(v.state(), State::Failed(_)))
+            });
+        };
+        fails(&mut visual);
         assert!(has(&mut visual, sentence), "{sentence}");
-        assert_eq!(role_of(&mut visual, sentence), Some(Role::Status));
+        assert_eq!(role_of(&mut visual, sentence), Some(Role::Alert));
+        assert_eq!(has(&mut visual, "Try again"), passing, "{sentence}");
+        if passing {
+            click(&mut visual, "preview-try-again");
+            fails(&mut visual);
+            assert_eq!(fake.tried(), [None, None], "it is opened again");
+        }
     }
     // No pages at all.
     let (view, mut visual) = open(cx, Fake::letter(0));
     until(&mut visual, "it fails", |cx| {
         view.read_with(cx, |v, _| matches!(v.state(), State::Failed(_)))
     });
-    assert!(has(&mut visual, "This PDF has no pages."));
+    assert!(has(&mut visual, "Can't show this file · This PDF has no pages."));
     // Too big isn't even opened.
     let big = Fake::letter(3);
     let (view, mut visual) = open_named(cx, "huge.pdf", MAX_BYTES + 1, big.clone(), texts(&[]));
@@ -664,7 +685,7 @@ fn what_cannot_be_shown_says_why(cx: &mut TestAppContext) {
         view.read_with(&visual, |v, _| v.state().clone()),
         State::Failed(_)
     ));
-    assert!(has(&mut visual, "Too big to preview here: open it to read it."));
+    assert!(has(&mut visual, TOO_BIG));
     assert_eq!(big.tried(), Vec::new());
 }
 
@@ -682,7 +703,7 @@ fn a_pdf_that_says_it_has_too_many_pages_is_not_laid_out(cx: &mut TestAppContext
         until(&mut visual, "it fails", |cx| {
             view.read_with(cx, |v, _| matches!(v.state(), State::Failed(_)))
         });
-        assert!(has(&mut visual, "Too big to preview here: open it to read it."));
+        assert!(has(&mut visual, TOO_BIG));
         assert!(view.read_with(&visual, |v, _| v.layout.is_none()), "{pages} pages");
     }
     let (view, mut visual) = open(cx, says(MAX_PAGES));

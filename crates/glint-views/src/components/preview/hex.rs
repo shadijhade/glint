@@ -15,10 +15,12 @@ use super::details::size_and_bytes;
 use super::find::{FindCommand, FindStatus, Searched};
 use super::on_core::{self, TaskError};
 use super::previewer::Previewer;
-use super::states::{Waiting, big_icon, empty};
+use super::states::{Waiting, empty};
+use super::trouble::{Told, Trouble, cant_show};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_core::archive::ExtractPurpose;
+use glint_core::filediff;
 use glint_model::entries::{FileEntry, is_archived};
 use glint_model::format::{format_count, format_size};
 use glint_model::hex::{ByteClass, hex, parse_offset};
@@ -47,11 +49,7 @@ const WIDE: f32 = 540.;
 
 /// A read of `len` bytes of a file from `offset`: the file's size, and the bytes.
 pub type BytesSource = Arc<
-    dyn Fn(
-            String,
-            u64,
-            u32,
-        ) -> Pin<Box<dyn Future<Output = Result<(u64, Vec<u8>), glint_core::filediff::Error>> + Send>>
+    dyn Fn(String, u64, u32) -> Pin<Box<dyn Future<Output = Result<(u64, Vec<u8>), filediff::Error>> + Send>>
         + Send
         + Sync,
 >;
@@ -70,7 +68,18 @@ pub enum BytesError {
     #[error(transparent)]
     Copy(#[from] glint_core::archive::Error),
     #[error(transparent)]
-    Read(#[from] glint_core::filediff::Error),
+    Read(#[from] filediff::Error),
+}
+
+impl From<&BytesError> for Trouble {
+    fn from(error: &BytesError) -> Self {
+        match error {
+            BytesError::Task(error) => error.into(),
+            BytesError::Copy(error) => error.into(),
+            BytesError::Read(filediff::Error::Open { error, .. } | filediff::Error::Io(error)) => error.into(),
+            BytesError::Read(filediff::Error::Task(error)) => error.into(),
+        }
+    }
 }
 
 /// What the hex view reads from: glint-core in the app, a fake in tests.
@@ -86,7 +95,7 @@ pub struct HexSource {
 #[must_use]
 pub fn core_hex_source() -> HexSource {
     HexSource {
-        bytes: Arc::new(|path, offset, len| Box::pin(glint_core::filediff::file_bytes(path.into(), offset, len))),
+        bytes: Arc::new(|path, offset, len| Box::pin(filediff::file_bytes(path.into(), offset, len))),
         copy: Arc::new(|path| Box::pin(glint_core::archive::archive_extract(path, ExtractPurpose::Preview))),
     }
 }
@@ -148,8 +157,26 @@ enum Readable {
     Pending { _copy: Task<()> },
     /// This path.
     Ready(String),
-    /// It couldn't be made or read, with why.
-    Failed(BytesError),
+    /// It couldn't be made or read, and why.
+    Failed(Trouble),
+}
+
+impl Readable {
+    /// What the bytes of `entry` are read from: its file, or a copy of one in an archive, which `source` starts to make.
+    fn of(entry: &FileEntry, source: &HexSource, cx: &mut Context<HexPreview>) -> Self {
+        // glint-core takes the path as text.
+        let path = into_text(entry.path.clone());
+        if !is_archived(entry) {
+            return Readable::Ready(path);
+        }
+        let copying = (source.copy)(path);
+        Readable::Pending {
+            _copy: cx.spawn(async move |this, cx| {
+                let copied = on_core::try_run(copying).await;
+                this.update(cx, |this, cx| this.copied(copied, cx)).ok();
+            }),
+        }
+    }
 }
 
 /// A file's bytes as hex and text, virtualized.
@@ -187,26 +214,11 @@ impl HexPreview {
                 this.go(window, cx);
             }
         });
-        // glint-core takes the path as text.
-        let path = into_text(entry.path.clone());
-        let archived = is_archived(entry);
-        let readable = if archived {
-            // In an archive, the bytes are read from a copy extracted for the preview.
-            let copying = (source.copy)(path);
-            Readable::Pending {
-                _copy: cx.spawn(async move |this, cx| {
-                    let copied = on_core::try_run(copying).await;
-                    this.update(cx, |this, cx| this.copied(copied, cx)).ok();
-                }),
-            }
-        } else {
-            Readable::Ready(path)
-        };
-        let extracting = archived.then(|| t!("Extracting from the archive…"));
+        let extracting = is_archived(entry).then(|| t!("Extracting from the archive…"));
         let mut this = Self {
             entry: entry.clone(),
+            readable: Readable::of(entry, &source, cx),
             source,
-            readable,
             waiting: cx.new(|cx| Waiting::new(entry, extracting, cx)),
             size: None,
             chunks: HashMap::new(),
@@ -255,6 +267,16 @@ impl HexPreview {
         }
     }
 
+    /// Reads the file anew, from its start.
+    fn again(&mut self, cx: &mut Context<Self>) {
+        self.readable = Readable::of(&self.entry, &self.source, cx);
+        self.size = None;
+        self.chunks.clear();
+        self.rows.forget();
+        self.load(0, cx);
+        cx.notify();
+    }
+
     /// The archive's copy is made, or couldn't be: its first window is asked for.
     fn copied(&mut self, copied: Result<String, BytesError>, cx: &mut Context<Self>) {
         match copied {
@@ -262,7 +284,7 @@ impl HexPreview {
                 self.readable = Readable::Ready(copy);
                 self.load(0, cx);
             }
-            Err(error) => self.readable = Readable::Failed(error),
+            Err(error) => self.readable = Readable::Failed(Trouble::from(&error)),
         }
         cx.notify();
     }
@@ -277,7 +299,7 @@ impl HexPreview {
         }
         let reading = (self.source.bytes)(path.clone(), n * WINDOW, u32::try_from(WINDOW).unwrap_or(u32::MAX));
         let read = cx.spawn(async move |this, cx| {
-            let result = on_core::try_run(reading).await;
+            let result: Result<_, BytesError> = on_core::try_run(reading).await;
             this.update(cx, |this, cx| {
                 match result {
                     Ok((size, bytes)) => {
@@ -292,7 +314,7 @@ impl HexPreview {
                         this.rows.forget();
                         this.forget_far(n);
                     }
-                    Err(error) => this.readable = Readable::Failed(error),
+                    Err(error) => this.readable = Readable::Failed(Trouble::from(&error)),
                 }
                 cx.notify();
             })
@@ -733,8 +755,9 @@ impl Render for HexPreview {
         let root = col().id("hex-preview").size_full().min_h_0().text_start();
         match &self.readable {
             Readable::Pending { .. } => return root.child(self.waiting.clone()),
-            Readable::Failed(error) => {
-                return root.child(big_icon(&self.entry, Some(error.to_string().into()), None, cx));
+            Readable::Failed(trouble) => {
+                let told = Told::new(trouble).or_again(cx.listener(|this, _, _, cx| this.again(cx)));
+                return root.child(cant_show(&self.entry, told, cx));
             }
             Readable::Ready(_) => {}
         }
@@ -783,6 +806,7 @@ impl Render for HexPreview {
                     .overflow_hidden()
                     .text_size(theme::size::XS)
                     .py(space(1.))
+                    .child(keeps_wheel(&self.scroll))
                     .child(measure)
                     .child(list)
                     .children(focus_ring(&self.focus, window, cx))

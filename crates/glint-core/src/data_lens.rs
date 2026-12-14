@@ -56,7 +56,7 @@ pub enum Error {
     #[error("{}", said(english!("File is empty"), &[]))]
     Empty,
     /// No line of a JSON-lines file is a JSON object.
-    #[error("{}", said(english!("No valid JSON objects found"), &[]))]
+    #[error("{}", said(english!("None of its lines is a JSON object."), &[]))]
     NoObjects,
     /// The file couldn't be opened.
     #[error(transparent)]

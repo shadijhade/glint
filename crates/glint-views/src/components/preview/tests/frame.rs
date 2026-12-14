@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::components::preview::quick_look;
+use crate::explorer::{FileOp, MoveItem};
 use glint_model::file_types::DataFormat;
 
 #[gpui_kit::test]
@@ -14,12 +15,12 @@ fn a_file_that_is_empty_or_unreadable_is_told_so(cx: &mut TestAppContext) {
     env.select("notes.txt");
     assert!(env.has("This file is empty."));
     let path = env.path("readme.md");
-    env.fake.texts.borrow_mut().insert(
-        path,
-        Err(|| Unread::Read(std::io::Error::other("Access is denied. (os error 5)").into())),
-    );
+    env.fake
+        .texts
+        .borrow_mut()
+        .insert(path, Err(|| Unread::Read(std::io::Error::from_raw_os_error(5).into())));
     env.select("readme.md");
-    assert!(env.has("Access is denied. (os error 5)"));
+    assert!(env.has("Can't show this file · You don't have permission to read this file."));
 }
 
 #[gpui_kit::test]
@@ -287,6 +288,20 @@ fn an_item_in_the_recycle_bin_is_restored_not_opened(cx: &mut TestAppContext) {
     assert!(
         env.has(r"Deleted from: C:\Users\a\Documents"),
         "the place it goes back to"
+    );
+    env.click("preview-restore");
+    env.choose_from_menu("Restore");
+    let back = FileOp::Restore {
+        items: vec![MoveItem {
+            path: env.path("gone.txt").into(),
+            folder: r"C:\Users\a\Documents".into(),
+            name: "gone.txt".into(),
+        }],
+    };
+    assert_eq!(
+        env.disk.ops(),
+        [back.clone(), back],
+        "by its button, and by the menu's row"
     );
     // A folder there comes with its size, as Windows noted it.
     env.select("old");

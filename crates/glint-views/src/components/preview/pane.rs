@@ -1,9 +1,8 @@
 //! The preview pane beside the files.
 //!
-//! It shows what the active tab has selected: one item as its [`EntryView`], several as a deck and their totals
-//! ([`several`]), nothing as a card about the folder (or the Recycle Bin, the Gallery, Recent, a folder Windows keeps
-//! closed). A
-//! single item is shown once the selection has rested for 70 ms, so arrowing quickly through a list doesn't load every
+//! It shows what the active tab has selected: one item as its [`EntryView`](super::EntryView), several as a deck and
+//! their totals (`several.rs`), nothing as a card about the folder (or the Recycle Bin, the Gallery, Recent, a folder
+//! Windows keeps closed). A single item is shown once the selection has rested for 70 ms, so arrowing quickly through a list doesn't load every
 //! file on the way; the other states show at once. What a selection is made of is worked out on a background thread, so
 //! a folder of a million files with everything selected doesn't stop the UI.
 //!
@@ -25,7 +24,7 @@ use super::handover::Handover;
 use super::marks::MarksBlock;
 use super::picture::release_retired;
 use super::quick_look;
-use super::states::centered;
+use super::states::{Middle, middle};
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
 use crate::components::menus::OpenMenu;
 use crate::components::seen_listing::SeenListing;
@@ -415,13 +414,8 @@ fn special_folder(summary: &Summary, t: &theme::Tokens, cx: &App) -> Option<AnyE
 }
 
 /// A quiet card: a small picture, the name, the facts and one hint, close together.
-fn folder_card(id: &'static str, label: SharedString, cx: &App) -> impl ParentElement + IntoElement + use<> {
-    centered(cx)
-        .id(id)
-        .role(Role::Group)
-        .aria_label(label)
-        .test_support()
-        .gap(space(1.5))
+fn folder_card(id: &'static str, label: SharedString, cx: &App) -> Middle {
+    middle(id, Role::Group, label, cx).gap(space(1.5))
 }
 
 /// The folder's name on its card.

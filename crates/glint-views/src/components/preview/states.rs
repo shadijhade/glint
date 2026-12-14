@@ -11,11 +11,13 @@ const SPINNER_AFTER: Duration = Duration::from_millis(300);
 /// How large a file's kind is drawn where the file itself isn't.
 const ART: Pixels = px(88.);
 
-/// The middle of the pane: a column, centred, in small muted text. The caller adds the children.
-pub fn centered(cx: &App) -> Div {
+/// A column of small muted text, in the middle of what is around it while there is room for all of it, else from the
+/// top on, to be scrolled.
+pub fn column(cx: &App) -> Div {
     let t = theme::tokens(cx);
     col()
-        .size_full()
+        .w_full()
+        .min_h_full()
         .items_center()
         .justify_center()
         .gap(space(3.))
@@ -25,14 +27,68 @@ pub fn centered(cx: &App) -> Div {
         .text_color(t.muted_foreground)
 }
 
+/// What is in the middle of the pane: a [`column()`], which scrolls where the pane is too low for it.
+#[derive(IntoElement)]
+pub struct Middle {
+    id: &'static str,
+    role: Role,
+    name: SharedString,
+    column: Div,
+}
+
+/// The middle of the pane, found by `id` and known to a screen reader as a `role` called `name`. The caller adds the
+/// children.
+pub fn middle(id: &'static str, role: Role, name: impl Into<SharedString>, cx: &App) -> Middle {
+    Middle {
+        id,
+        role,
+        name: name.into(),
+        column: column(cx),
+    }
+}
+
+impl ParentElement for Middle {
+    fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
+        self.column.extend(elements);
+    }
+}
+
+/// Styles its column.
+impl Styled for Middle {
+    fn style(&mut self) -> &mut StyleRefinement {
+        self.column.style()
+    }
+}
+
+impl RenderOnce for Middle {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let scroll = window.use_keyed_state("preview-middle-scroll", cx, |_, _| ScrollHandle::new());
+        let scroll = scroll.read(cx).clone();
+        div()
+            .id(self.id)
+            .role(self.role)
+            .aria_label(self.name)
+            .test_support()
+            .relative()
+            .size_full()
+            .min_h_0()
+            .child(keeps_wheel(&scroll))
+            .child(
+                div()
+                    .id("preview-middle")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&scroll)
+                    .child(self.column),
+            )
+            .vertical_scrollbar(&scroll)
+    }
+}
+
 /// "This file is empty." in the middle of the pane.
-pub fn empty(cx: &App) -> impl IntoElement {
-    centered(cx)
-        .id("preview-empty")
-        .role(Role::Status)
-        .aria_label(t!("This file is empty."))
-        .test_support()
-        .child(t!("This file is empty."))
+pub fn empty(cx: &App) -> Middle {
+    let empty = t!("This file is empty.");
+    middle("preview-empty", Role::Status, empty.clone(), cx).child(empty)
 }
 
 /// A line of the pane's own words, in the middle of it, wrapped at 24 rem.
@@ -58,56 +114,21 @@ pub fn only_the_start(cx: &App) -> impl IntoElement + use<> {
         .child(text)
 }
 
-/// The file's kind, large, with why it isn't shown (or nothing to show). `extra` goes below the note (the password
-/// form).
-pub fn big_icon(
-    entry: &FileEntry,
-    note: Option<SharedString>,
-    extra: Option<AnyElement>,
-    cx: &App,
-) -> impl IntoElement {
-    let label: SharedString = type_label(entry).into();
-    let mut body = centered(cx)
-        .id("preview-icon")
-        .role(Role::Group)
-        .aria_label(label)
-        .test_support()
-        .child(crate::art::kind(kind_of(entry), ART, cx));
-    if let Some(note) = note {
-        body = body.child(
-            sentence(note.clone())
-                .id("preview-note")
-                .role(Role::Status)
-                .aria_label(note)
-                .test_support(),
-        );
-    }
-    if let Some(extra) = extra {
-        body = body.child(extra);
-    }
-    body
+/// The file's kind, drawn large where the file itself isn't shown.
+pub fn kind_picture(entry: &FileEntry, cx: &App) -> impl IntoElement + use<> {
+    crate::art::kind(kind_of(entry), ART, cx)
 }
 
-/// One icon and a sentence or two, in the middle of the pane: a cloud for online-only, a lock for closed.
-pub fn icon_and_text(
-    name: IconName,
-    color: Hsla,
-    id: &'static str,
-    text: SharedString,
-    extra: Option<AnyElement>,
-    cx: &App,
-) -> impl IntoElement {
-    let mut body = centered(cx)
-        .id(id)
-        .role(Role::Group)
-        .aria_label(text.clone())
-        .test_support()
+/// The file's kind in the middle of the pane, and nothing else.
+pub fn big_icon(entry: &FileEntry, cx: &App) -> Middle {
+    middle("preview-icon", Role::Group, type_label(entry), cx).child(kind_picture(entry, cx))
+}
+
+/// An icon and a sentence or two, in the middle of the pane: a cloud for online-only, a lock for what is closed.
+pub fn icon_and_text(id: &'static str, name: IconName, color: Hsla, text: SharedString, cx: &App) -> Middle {
+    middle(id, Role::Group, text.clone(), cx)
         .child(icon(name).size(px(56.)).flex_none().text_color(color))
-        .child(sentence(text));
-    if let Some(extra) = extra {
-        body = body.child(extra);
-    }
-    body
+        .child(sentence(text))
 }
 
 /// A file still being read: its kind and its name at once, and a spinner once it takes a moment. The spinner's line has
@@ -153,11 +174,8 @@ impl Render for Waiting {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         let late = self.late.then(|| Spinner::new().color(t.primary));
-        centered(cx)
-            .id("preview-waiting")
-            .role(Role::Status)
-            .aria_label(t!("Loading {name}", name = self.name.clone()))
-            .test_support()
+        let loading = t!("Loading {name}", name = self.name.clone());
+        middle("preview-waiting", Role::Status, loading, cx)
             .child(crate::art::kind(self.kind, ART, cx))
             .child(sentence(isolate(self.name.clone())).truncate())
             .child(

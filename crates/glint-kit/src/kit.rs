@@ -580,6 +580,17 @@ pub enum Page {
 }
 
 impl Page {
+    /// Which way `keystroke` moves what scrolls, when it is one of the two keys by itself.
+    #[must_use]
+    pub fn of(keystroke: &gpui_kit::Keystroke) -> Option<Self> {
+        match keystroke.key.as_str() {
+            _ if keystroke.modifiers.modified() => None,
+            "pageup" => Some(Page::Up),
+            "pagedown" => Some(Page::Down),
+            _ => None,
+        }
+    }
+
     /// A vertical scroll offset moved `step` this way. Offsets go below zero toward the end, as GPUI keeps them.
     #[must_use]
     pub fn moved(self, offset: Pixels, step: Pixels) -> Pixels {

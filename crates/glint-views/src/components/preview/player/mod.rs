@@ -24,15 +24,17 @@ pub use sources::{PlayerSources, player_sources};
 
 use super::picture::retire;
 use super::states::Waiting;
+use super::trouble::Trouble;
 use crate::dialogs::media_tools::{self, CantPlay, CantPlayEvent};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{i18n, t};
 use engine::{across, next_speed};
 use glint_model::entries::{FileEntry, is_archived};
+use glint_model::errors::WithSources;
 use glint_model::paths::into_text;
+use glint_win::media::engine::{EngineError, MediaError};
 use gpui_kit::{KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, RenderImage, Task, actions};
-use sources::WithSources;
 use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
@@ -107,7 +109,7 @@ enum Phase {
     /// Windows can't play it: the card that makes a copy that it can.
     Cant(Entity<CantPlay>),
     /// It can't be played, and why.
-    Failed(SharedString),
+    Failed(Trouble),
 }
 
 /// What the pointer is dragging.
@@ -193,7 +195,7 @@ impl PlayerView {
             kind,
             local,
             sources,
-            phase: if archived { Phase::Extracting } else { Phase::Playing },
+            phase: Phase::Playing,
             engine: None,
             copy: None,
             facts: Facts::default(),
@@ -293,9 +295,9 @@ impl PlayerView {
     /// Why it can't be played, once the engine said so and no copy was offered.
     #[cfg(test)]
     #[must_use]
-    pub fn failure(&self) -> Option<&str> {
+    pub fn failure(&self) -> Option<&Trouble> {
         match &self.phase {
-            Phase::Failed(note) => Some(note),
+            Phase::Failed(trouble) => Some(trouble),
             _ => None,
         }
     }
@@ -310,8 +312,11 @@ impl PlayerView {
         }
     }
 
+    /// Opens the file to be played, and reads what is shown beside it.
     fn begin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.tasks.clear();
         if is_archived(&self.entry) {
+            self.phase = Phase::Extracting;
             let running = (self.sources.extract)(&self.entry.path);
             self.tasks.push(cx.spawn_in(window, async move |this, cx| {
                 let copy = running.await;
@@ -320,7 +325,7 @@ impl PlayerView {
                         this.phase = Phase::Playing;
                         this.start(&path, window, cx);
                     }
-                    Err(reason) => this.give_up(SharedString::from(reason.to_string()), cx),
+                    Err(error) => this.give_up(Trouble::from(&error), cx),
                 })
                 .ok();
             }));
@@ -456,21 +461,14 @@ impl PlayerView {
             );
             self.phase = Phase::Cant(card);
         } else {
-            self.give_up(
-                if self.kind == Kind::Video {
-                    t!("This video can't be played here")
-                } else {
-                    t!("This recording can't be played here")
-                },
-                cx,
-            );
+            self.give_up(unplayable(self.kind, error), cx);
         }
         cx.notify();
     }
 
-    fn give_up(&mut self, note: SharedString, cx: &mut Context<Self>) {
+    fn give_up(&mut self, trouble: Trouble, cx: &mut Context<Self>) {
         self.engine = None;
-        self.phase = Phase::Failed(note);
+        self.phase = Phase::Failed(trouble);
         cx.notify();
     }
 
@@ -642,6 +640,30 @@ impl PlayerView {
             self.seek(to, cx);
         }
     }
+}
+
+/// A file that Windows can't play, as `error` says.
+fn unplayable(kind: Kind, error: &PlayError) -> Trouble {
+    let trouble = match error {
+        PlayError::Thread(_)
+        | PlayError::Engine(
+            EngineError::ResourceLost
+            | EngineError::Stopped {
+                error: MediaError::Aborted | MediaError::Network,
+                ..
+            },
+        ) => Trouble::broken_off(),
+        PlayError::Engine(EngineError::Stopped {
+            error: MediaError::Encrypted,
+            ..
+        }) => Trouble::new(t!("It's copy-protected.")),
+        PlayError::Engine(_) => Trouble::new(t!("It's damaged, or Windows has no codec for it.")),
+    };
+    let headline = match kind {
+        Kind::Video => t!("This video can't be played here"),
+        Kind::Audio => t!("This recording can't be played here"),
+    };
+    trouble.headed(headline).with_raw(&WithSources(error))
 }
 
 impl Drop for PlayerView {

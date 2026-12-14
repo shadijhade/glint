@@ -7,7 +7,7 @@ use super::choose::Body;
 use super::frame::{EntryEvent, EntryView, Place, Position};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use glint_model::entries::FileEntry;
+use glint_model::entries::{FileEntry, is_closed, is_locked, is_online_only};
 use std::time::Duration;
 
 /// The longest a preview stays up for the next one to be ready; after it the next one shows as it is.
@@ -45,10 +45,12 @@ impl Preview {
         }
     }
 
-    /// Whether it is of `entry`, as the file is now.
+    /// Whether it is of `entry`, as the file is now: written since, or come within reach (a cloud file downloaded, a
+    /// closed folder opened), it isn't.
     fn is_of(&self, entry: &FileEntry, cx: &App) -> bool {
+        let reach = |entry: &FileEntry| (is_online_only(entry), is_closed(entry), is_locked(entry));
         let shown = self.view.read(cx).entry();
-        shown.path == entry.path && shown.modified == entry.modified
+        shown.path == entry.path && shown.modified == entry.modified && reach(shown) == reach(entry)
     }
 }
 

@@ -8,8 +8,8 @@
 //! Nothing here is called from a GPUI callback with a GPUI window in hand.
 
 use super::engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, PlayError};
-use super::sources::WithSources;
 use crate::unheard::{Unheard, unheard};
+use glint_model::errors::WithSources;
 use glint_win::media::engine::{self as media_engine, Listener, Remote};
 use gpui_kit::RenderImage;
 use std::path::Path;

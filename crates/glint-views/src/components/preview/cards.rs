@@ -2,10 +2,12 @@
 //! can't be read, a file that is only online, a folder Windows keeps closed.
 
 use super::previewer::Previewer;
-use super::sources::{ArchiveError, ArchiveFacts, CountError, Counts, sources};
-use super::states::{Waiting, big_icon, centered, icon_and_text, sentence};
+use super::sources::{ArchiveFacts, Counts, sources};
+use super::states::{Middle, Waiting, icon_and_text, middle};
+use super::trouble::{Told, Trouble, no_preview};
 use crate::dialogs::password::PasswordForm;
-use crate::explorer::{self, Explorer, ExplorerEvent, NavOptions};
+use crate::explorer::{self, Explorer, ExplorerEvent, NavOptions, NoAccess};
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::entries::{FileEntry, attr};
@@ -20,20 +22,36 @@ pub enum Plain {
     OnlineOnly,
     /// In a folder Windows keeps closed to this account.
     Closed,
-    /// The kind's icon, nothing else.
-    Icon,
+    /// In an archive, and of a type only Windows' own previewers show.
+    InArchive,
 }
 
 /// A [`Plain`] card for one file.
 pub struct PlainCard {
     entry: FileEntry,
     plain: Plain,
+    /// The folder on screen, which access is asked for.
+    _folder: Option<Subscription>,
 }
 
 impl PlainCard {
-    #[must_use]
-    pub fn new(entry: FileEntry, plain: Plain) -> Self {
-        PlainCard { entry, plain }
+    pub fn new(entry: FileEntry, plain: Plain, cx: &mut Context<Self>) -> Self {
+        let explorer = explorer::try_explorer(cx).filter(|_| plain == Plain::Closed);
+        let folder = explorer.map(|explorer| {
+            cx.subscribe(&explorer, |_, _, event: &ExplorerEvent, cx| {
+                if matches!(
+                    event,
+                    ExplorerEvent::TabChanged(_) | ExplorerEvent::ListingChanged { .. }
+                ) {
+                    cx.notify();
+                }
+            })
+        });
+        PlainCard {
+            entry,
+            plain,
+            _folder: folder,
+        }
     }
 }
 
@@ -43,26 +61,46 @@ impl Render for PlainCard {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         match self.plain {
             Plain::OnlineOnly => icon_and_text(
+                "preview-online-only",
                 IconName::Cloud,
                 theme::Tailwind::Sky500.hsla(),
-                "preview-online-only",
                 t!("This file is online-only. Opening it downloads it."),
-                None,
                 cx,
-            )
-            .into_any_element(),
+            ),
             Plain::Closed => icon_and_text(
+                "preview-closed",
                 IconName::FolderLock,
                 amber(cx),
-                "preview-closed",
                 t!("Windows keeps the folder this file is in closed to your account, so it can't be previewed or opened. Get access to the folder first."),
-                None,
                 cx,
             )
-            .into_any_element(),
-            Plain::Icon => big_icon(&self.entry, None, None, cx).into_any_element(),
+            .children(get_access(&self.entry, cx)),
+            Plain::InArchive => no_preview(
+                &self.entry,
+                t!("Windows' previewers can't look inside an archive. Open the file to see it."),
+                cx,
+            ),
         }
     }
+}
+
+/// The button that gets access to the folder `entry` is in, where that is the one on screen and Glint can ask for it.
+fn get_access(entry: &FileEntry, cx: &App) -> Option<Button> {
+    let explorer = explorer::try_explorer(cx)?.read(cx);
+    let here = Location::from_path(entry.path.clone())
+        .parent()
+        .same(explorer.current_location());
+    let closed = explorer.active_tab().and_then(explorer::Tab::no_access);
+    (here && closed.is_some_and(NoAccess::can_get)).then(|| {
+        Button::new("preview-get-access")
+            .outline()
+            .small()
+            .icon(IconName::ShieldCheck)
+            .label(t!("Get access"))
+            .on_click(|_, _, cx| {
+                explorer::explorer(cx).update(cx, |explorer, cx| explorer.get_access(None, cx).detach());
+            })
+    })
 }
 
 /// An item's tint: Tailwind's amber, in the shade for the theme.
@@ -84,23 +122,14 @@ pub fn items(n: usize) -> String {
 /// A folder: what is directly inside it, and how big it is once measured.
 pub struct FolderCard {
     entry: FileEntry,
-    counts: Option<Result<Counts, CountError>>,
-    _task: Task<()>,
+    counts: Option<Result<Counts, Trouble>>,
+    counting: Keep<Task<()>>,
     /// Folder sizes arriving (the explorer measures them) redraw the card.
     _sizes: Option<Subscription>,
 }
 
 impl FolderCard {
-    pub fn new(entry: FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let running = (sources(cx).counts)(&entry.path);
-        let task = cx.spawn_in(window, async move |this, cx| {
-            let counts = running.await;
-            this.update_in(cx, |this, _window, cx| {
-                this.counts = Some(counts);
-                cx.notify();
-            })
-            .ok();
-        });
+    pub fn new(entry: FileEntry, cx: &mut Context<Self>) -> Self {
         let sizes = explorer::try_explorer(cx).map(|explorer| {
             cx.subscribe(&explorer, |_, _, event: &ExplorerEvent, cx| {
                 if matches!(
@@ -113,12 +142,29 @@ impl FolderCard {
                 }
             })
         });
-        FolderCard {
+        let mut card = FolderCard {
             entry,
             counts: None,
-            _task: task,
+            counting: Keep::default(),
             _sizes: sizes,
-        }
+        };
+        card.count(cx);
+        card
+    }
+
+    /// Counts what is directly inside the folder.
+    fn count(&mut self, cx: &mut Context<Self>) {
+        let running = (sources(cx).counts)(&self.entry.path);
+        self.counts = None;
+        self.counting.hold(cx.spawn(async move |this, cx| {
+            let counts = running.await;
+            this.update(cx, |this, cx| {
+                this.counts = Some(counts.map_err(|error| Trouble::from(&error)));
+                cx.notify();
+            })
+            .ok();
+        }));
+        cx.notify();
     }
 
     /// The folder's size when it has been measured here (the explorer's folder sizes), else a Recycle Bin item's own,
@@ -151,20 +197,17 @@ impl Render for FolderCard {
         let t = theme::tokens(cx).clone();
         // A folder in the Recycle Bin comes with its size, as Windows noted it.
         let (size, can_calculate, sizing) = self.size(cx);
-        let mut card = centered(cx)
-            .id("preview-folder")
-            .role(Role::Group)
-            .aria_label(self.entry.name.clone())
-            .test_support()
-            .child(
-                icon(IconName::FolderOpen)
-                    .size(px(64.))
-                    .flex_none()
-                    .text_color(theme::Tailwind::Amber500.hsla()),
-            );
+        let mut card = middle("preview-folder", Role::Group, self.entry.name.clone(), cx).child(
+            icon(IconName::FolderOpen)
+                .size(px(64.))
+                .flex_none()
+                .text_color(theme::Tailwind::Amber500.hsla()),
+        );
         match &self.counts {
             None => {}
-            Some(Err(error)) => card = card.child(sentence(error.to_string())),
+            Some(Err(trouble)) => {
+                card = card.child(Told::new(trouble).or_again(cx.listener(|this, _, _, cx| this.count(cx))));
+            }
             Some(Ok(counts)) => {
                 let what = if counts.folders + counts.files == 0 {
                     t!("Empty").to_string()
@@ -226,26 +269,34 @@ impl Render for FolderCard {
 /// An archive: what's in it, from its list of entries.
 pub struct ArchiveCard {
     entry: FileEntry,
-    facts: Option<Result<ArchiveFacts, ArchiveError>>,
-    _task: Task<()>,
+    facts: Option<Result<ArchiveFacts, Trouble>>,
+    reading: Keep<Task<()>>,
 }
 
 impl ArchiveCard {
     pub fn new(entry: FileEntry, cx: &mut Context<Self>) -> Self {
-        let running = (sources(cx).archive)(&entry.path);
-        let task = cx.spawn(async move |this, cx| {
+        let mut card = ArchiveCard {
+            entry,
+            facts: None,
+            reading: Keep::default(),
+        };
+        card.read(cx);
+        card
+    }
+
+    /// Reads the archive's list of entries.
+    fn read(&mut self, cx: &mut Context<Self>) {
+        let running = (sources(cx).archive)(&self.entry.path);
+        self.facts = None;
+        self.reading.hold(cx.spawn(async move |this, cx| {
             let facts = running.await;
             this.update(cx, |this, cx| {
-                this.facts = Some(facts);
+                this.facts = Some(facts.map_err(|error| Trouble::from(&error)));
                 cx.notify();
             })
             .ok();
-        });
-        ArchiveCard {
-            entry,
-            facts: None,
-            _task: task,
-        }
+        }));
+        cx.notify();
     }
 }
 
@@ -257,80 +308,67 @@ impl Previewer for ArchiveCard {
 
 impl Render for ArchiveCard {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
         let archive = Location::from_path(self.entry.path.clone());
-        let summary = match &self.facts {
-            None => None,
-            Some(Err(error)) => Some(sentence(error.to_string()).into_any_element()),
-            Some(Ok(facts)) => Some(match (facts.entries, facts.unpacked) {
-                // A big compressed tar keeps no list of what's in it: it's read when opened, not on selection.
-                (None, _) | (_, None) => col()
-                    .max_w(rems(24.))
-                    .child(line(
-                        "preview-archive-packed",
-                        t!(
-                            "{size} as a {format} file",
-                            size = format_size(facts.packed),
-                            format = facts.format.clone()
-                        ),
-                    ))
-                    .child(div().text_size(theme::size::XS).child(line(
-                        "preview-archive-note",
-                        t!("Opening it reads it from start to end once, to list what's in it."),
-                    )))
-                    .into_any_element(),
-                (Some(entries), Some(unpacked)) => col()
-                    .child(line("preview-archive-entries", items(entries)))
-                    .child(
-                        col()
-                            .text_color(t.foreground)
-                            .child(div().font_weight(FontWeight::SEMIBOLD).child(line(
-                                "preview-archive-unpacked",
-                                t!("{size} when extracted", size = format_size(unpacked)),
-                            )))
-                            .child(
-                                div()
-                                    .text_size(theme::size::XS)
-                                    .text_color(t.muted_foreground)
-                                    .child(line(
-                                        "preview-archive-packed",
-                                        t!(
-                                            "{size} as a {format} file",
-                                            size = format_size(facts.packed),
-                                            format = facts.format.clone()
-                                        ),
-                                    )),
-                            ),
-                    )
-                    .into_any_element(),
-            }),
-        };
-        centered(cx)
-            .id("preview-archive")
-            .role(Role::Group)
-            .aria_label(self.entry.name.clone())
-            .test_support()
-            .child(
-                icon(IconName::FileArchive)
-                    .size(px(64.))
-                    .flex_none()
-                    .text_color(amber(cx)),
-            )
-            .children(summary)
-            .child(
-                Button::new("preview-archive-open")
-                    .outline()
-                    .small()
-                    .icon(IconName::FolderOpen)
-                    .label(t!("Open like a folder"))
-                    .accessibility_label(t!("Open like a folder"))
-                    .on_click(move |_, _, cx| {
-                        let archive = archive.clone();
-                        explorer::explorer(cx)
-                            .update(cx, |explorer, cx| explorer.navigate(archive, NavOptions::default(), cx));
-                    }),
-            )
+        let open = Button::new("preview-archive-open")
+            .outline()
+            .small()
+            .icon(IconName::FolderOpen)
+            .label(t!("Open like a folder"))
+            .accessibility_label(t!("Open like a folder"))
+            .on_click(move |_, _, cx| {
+                let archive = archive.clone();
+                explorer::explorer(cx).update(cx, |explorer, cx| explorer.navigate(archive, NavOptions::default(), cx));
+            });
+        let card = middle("preview-archive", Role::Group, self.entry.name.clone(), cx).child(
+            icon(IconName::FileArchive)
+                .size(px(64.))
+                .flex_none()
+                .text_color(amber(cx)),
+        );
+        match &self.facts {
+            None => card.child(open),
+            Some(Err(trouble)) => card.child(
+                Told::new(trouble)
+                    .or_again(cx.listener(|this, _, _, cx| this.read(cx)))
+                    .child(open),
+            ),
+            Some(Ok(facts)) => card.child(held(facts, theme::tokens(cx))).child(open),
+        }
     }
+}
+
+/// What an archive holds, in a few lines.
+fn held(facts: &ArchiveFacts, t: &theme::Tokens) -> Div {
+    let packed = line(
+        "preview-archive-packed",
+        t!(
+            "{size} as a {format} file",
+            size = format_size(facts.packed),
+            format = facts.format.clone()
+        ),
+    );
+    let (Some(entries), Some(unpacked)) = (facts.entries, facts.unpacked) else {
+        // A big compressed tar keeps no list of what's in it: it's read when opened, not on selection.
+        return col()
+            .max_w(rems(24.))
+            .child(packed)
+            .child(div().text_size(theme::size::XS).child(line(
+                "preview-archive-note",
+                t!("Opening it reads it from start to end once, to list what's in it."),
+            )));
+    };
+    col()
+        .child(line("preview-archive-entries", items(entries)))
+        .child(
+            div()
+                .text_color(t.foreground)
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(line(
+                    "preview-archive-unpacked",
+                    t!("{size} when extracted", size = format_size(unpacked)),
+                )),
+        )
+        .child(div().text_size(theme::size::XS).child(packed))
 }
 
 /// A line of a card, named for the accessibility tree.
@@ -347,76 +385,80 @@ fn line(id: &'static str, text: impl Into<SharedString>) -> impl IntoElement {
 /// A file in an archive that can't be read: password-protected, or why not as the archive says (a method, a volume or
 /// cabinet that isn't there, a link UnRAR doesn't pass on…), asked of the backend, which knows.
 pub struct LockedCard {
-    encrypted: bool,
-    reason: Option<SharedString>,
-    form: Option<Entity<PasswordForm>>,
+    entry: FileEntry,
+    lock: Lock,
     waiting: Entity<Waiting>,
-    _task: Option<Task<()>>,
+    asking: Keep<Task<()>>,
+}
+
+/// What keeps a file in an archive from being read.
+enum Lock {
+    /// Being asked.
+    Unknown,
+    /// The archive's password, which the form takes.
+    Password(Entity<PasswordForm>),
+    /// Something else.
+    Other(Trouble),
 }
 
 impl LockedCard {
     pub fn new(entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let encrypted = entry.attrs & attr::ENCRYPTED != 0;
-        let sources = sources(cx);
-        let waiting = cx.new(|cx| Waiting::new(entry, None, cx));
-        let form = encrypted.then(|| cx.new(|cx| PasswordForm::new(entry.path.clone(), window, cx)));
-        let task = (!encrypted).then(|| {
-            let running = (sources.why_locked)(&entry.path);
-            cx.spawn(async move |this, cx| {
-                let reason = running.await;
-                this.update(cx, |this, cx| {
-                    this.reason = Some(reason.map_or_else(
-                        || t!("Glint can't read this file from the archive."),
-                        |error| error.to_string().into(),
-                    ));
-                    cx.notify();
-                })
-                .ok();
-            })
-        });
-        LockedCard {
-            encrypted,
-            reason: None,
-            form,
-            waiting,
-            _task: task,
+        let mut card = LockedCard {
+            entry: entry.clone(),
+            lock: Lock::Unknown,
+            waiting: cx.new(|cx| Waiting::new(entry, None, cx)),
+            asking: Keep::default(),
+        };
+        if entry.attrs & attr::ENCRYPTED != 0 {
+            card.lock = Lock::Password(cx.new(|cx| PasswordForm::new(entry.path.clone(), window, cx)));
+        } else {
+            card.ask(cx);
         }
+        card
     }
 
-    /// The line shown, once there is one.
-    #[must_use]
-    pub fn sentence(&self) -> Option<SharedString> {
-        if self.encrypted {
-            Some(t!("This file is password-protected."))
-        } else {
-            self.reason.clone()
-        }
+    /// Asks why the file can't be read.
+    fn ask(&mut self, cx: &mut Context<Self>) {
+        let running = (sources(cx).why_locked)(&self.entry.path);
+        self.lock = Lock::Unknown;
+        self.asking.hold(cx.spawn(async move |this, cx| {
+            let why = running.await;
+            this.update(cx, |this, cx| {
+                this.lock = Lock::Other(why.as_ref().map_or_else(
+                    || Trouble::new(t!("Glint can't read this file from the archive.")),
+                    Trouble::from,
+                ));
+                cx.notify();
+            })
+            .ok();
+        }));
+        cx.notify();
     }
 }
 
 impl Previewer for LockedCard {
     fn is_ready(&self, _: &App) -> bool {
-        self.sentence().is_some()
+        !matches!(self.lock, Lock::Unknown)
     }
 }
 
 impl Render for LockedCard {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some(line) = self.sentence() else {
-            return self.waiting.clone().into_any_element();
-        };
-        centered(cx)
-            .id("preview-locked")
-            .role(Role::Group)
-            .aria_label(line.clone())
-            .test_support()
-            .child(icon(IconName::FileLock).size(px(56.)).flex_none().text_color(amber(cx)))
-            .child(sentence(line))
-            .children(
-                self.form
-                    .clone()
-                    .map(|form| div().w_full().flex().justify_center().child(form)),
-            )
-            .into_any_element()
+        match &self.lock {
+            Lock::Unknown => self.waiting.clone().into_any_element(),
+            Lock::Password(form) => {
+                password_card(t!("This file is password-protected."), form.clone(), cx).into_any_element()
+            }
+            Lock::Other(trouble) => middle("preview-locked", Role::Group, self.entry.name.clone(), cx)
+                .child(icon(IconName::FileLock).size(px(56.)).flex_none().text_color(amber(cx)))
+                .child(Told::new(trouble).or_again(cx.listener(|this, _, _, cx| this.ask(cx))))
+                .into_any_element(),
+        }
     }
+}
+
+/// A file that a password opens: the `line` that says so, over the `form` that takes the password.
+pub fn password_card(line: SharedString, form: impl IntoElement, cx: &App) -> Middle {
+    icon_and_text("preview-locked", IconName::FileLock, amber(cx), line, cx)
+        .child(div().w_full().flex().justify_center().child(form))
 }

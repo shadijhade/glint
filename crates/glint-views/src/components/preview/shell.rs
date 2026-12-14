@@ -10,14 +10,15 @@ use super::find::{FindCommand, FindStatus, Searched};
 use super::frame::Place;
 use super::previewer::{AnyPreviewer, Previewer};
 use super::sources::{Native, UnblockFn, sources};
+use super::states::{Middle, Waiting, big_icon};
+use super::trouble::{Told, Trouble, cant_show, no_preview};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::platform::preview_host::{Event, Options, Token};
+use crate::platform::preview_host::{Event, Lost, Options, Reason, Token};
 use crate::{state, t, theme};
 use glint_model::entries::FileEntry;
 use gpui_kit::{Bounds, FutureExt as _, Subscription, Task, canvas};
 use std::cell::Cell;
-use std::path::PathBuf;
 use std::time::Duration;
 
 /// A box smaller than this isn't worth a preview (`r.width < 8`).
@@ -76,8 +77,8 @@ pub enum State {
     Starting(Token),
     /// On screen.
     Ready(Token),
-    /// No previewer, with why (empty when the type simply has none).
-    Unavailable(SharedString),
+    /// No preview, and why.
+    Unavailable(Reason),
     /// No previewer while Windows marks the file as downloaded from the internet.
     Downloaded,
     /// Glint let the file go for a rename, move or delete.
@@ -94,12 +95,19 @@ impl State {
     }
 }
 
-/// Windows' previewer for one file, over a box, with `fallback` underneath.
+/// What is in the box while Windows' previewer isn't over it.
+enum Under {
+    /// The file's bytes. They are something to see, so why there is no more than that goes unsaid.
+    Bytes(AnyPreviewer),
+    /// The file's kind, with this spinner while its previewer starts, and why there is no preview once that is known.
+    Kind(Entity<Waiting>),
+}
+
+/// Windows' previewer for one file, over a box.
 pub struct ShellHost {
-    path: PathBuf,
+    entry: FileEntry,
     place: Place,
-    quiet: bool,
-    fallback: AnyPreviewer,
+    under: Under,
     native: Native,
     unblock: UnblockFn,
     state: State,
@@ -112,13 +120,13 @@ pub struct ShellHost {
     /// The box, as drawn last.
     bounds: Cell<Option<Bounds<Pixels>>>,
     events: Keep<Task<()>>,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: Vec<Subscription>,
 }
 
 impl ShellHost {
-    /// A host for `entry` in `place`. `fallback` is drawn in the box until the previewer covers it, and instead of it
-    /// when there is none. `quiet` leaves the host's reason unsaid.
-    pub fn new(entry: &FileEntry, place: Place, quiet: bool, fallback: AnyPreviewer, cx: &mut Context<Self>) -> Self {
+    /// A host for `entry` in `place`. Where Windows' previewer isn't there, the box has the file's `bytes`, or its kind
+    /// and why.
+    pub fn new(entry: &FileEntry, place: Place, bytes: Option<AnyPreviewer>, cx: &mut Context<Self>) -> Self {
         if place == Place::QuickLook {
             QUICK_LOOKS.set(QUICK_LOOKS.get() + 1);
         }
@@ -127,12 +135,11 @@ impl ShellHost {
         let unblocked = cx.subscribe(&unblocks, |this, _, event: &Unblocked, cx| {
             this.unblocked(&event.paths, cx);
         });
-        let followed = fallback.notifies(cx);
+        let followed = bytes.as_ref().map(|bytes| bytes.notifies(cx));
         ShellHost {
-            path: entry.path.clone(),
+            entry: entry.clone(),
             place,
-            quiet,
-            fallback,
+            under: bytes.map_or_else(|| Under::Kind(cx.new(|cx| Waiting::new(entry, None, cx))), Under::Bytes),
             native: sources.native,
             unblock: sources.unblock,
             state: State::Waiting,
@@ -141,13 +148,16 @@ impl ShellHost {
             taken: 0,
             bounds: Cell::new(None),
             events: Keep::default(),
-            _subscriptions: [unblocked, followed],
+            _subscriptions: std::iter::once(unblocked).chain(followed).collect(),
         }
     }
 
-    /// What is under Windows' previewer, where it can be seen.
+    /// The bytes, while they can be seen.
     fn seen(&self) -> Option<&AnyPreviewer> {
-        (!matches!(self.state, State::Ready(_))).then_some(&self.fallback)
+        match &self.under {
+            Under::Bytes(bytes) if !matches!(self.state, State::Ready(_)) => Some(bytes),
+            Under::Bytes(_) | Under::Kind(_) => None,
+        }
     }
 
     /// How the host stands.
@@ -171,7 +181,7 @@ impl ShellHost {
     fn on_event(&mut self, token: Token, event: Event, cx: &mut Context<Self>) {
         self.state = match event {
             Event::Ready => State::Ready(token),
-            Event::Unavailable { reason } => State::Unavailable(reason),
+            Event::Unavailable(reason) => State::Unavailable(reason),
             Event::Downloaded => State::Downloaded,
             Event::Released => State::Released,
             Event::Returned => State::Waiting,
@@ -179,14 +189,20 @@ impl ShellHost {
         cx.notify();
     }
 
-    /// The preview `token` doesn't come, for `reason`. One that Quick Look took is asked for again once Quick Look is
-    /// gone ([`Self::follow`]).
-    fn lost(&mut self, token: Token, reason: SharedString, cx: &mut Context<Self>) {
+    /// The preview `token` doesn't come, as its previewer or the host itself is `lost`. One that Quick Look took is asked
+    /// for again once Quick Look is gone ([`Self::follow`]).
+    fn given_up(&mut self, token: Token, lost: Lost, cx: &mut Context<Self>) {
         if self.state == State::Starting(token) && !self.overtaken() {
             (self.native.unload)(token);
-            self.state = State::Unavailable(reason);
+            self.state = State::Unavailable(Reason::Stopped(lost));
             cx.notify();
         }
+    }
+
+    /// Has the preview asked for on the next frame, as if it never was.
+    fn again(&mut self, cx: &mut Context<Self>) {
+        self.state = State::Waiting;
+        cx.notify();
     }
 
     /// Asks for the preview again on the next frame when this file was refused for its mark and is in `paths`.
@@ -194,10 +210,9 @@ impl ShellHost {
         if self.state == State::Downloaded
             && paths
                 .iter()
-                .any(|path| self.path.as_os_str().eq_ignore_ascii_case(path))
+                .any(|path| self.entry.path.as_os_str().eq_ignore_ascii_case(path))
         {
-            self.state = State::Waiting;
-            cx.notify();
+            self.again(cx);
         }
     }
 
@@ -209,17 +224,16 @@ impl ShellHost {
         self.taken = TAKEN.get();
         self.options = Some(options);
         self.hidden = false;
-        let Ok((token, events)) = (self.native.show)(window, Some(bounds), &self.path, options) else {
-            // The window has no handle (a headless one): there is no previewer, and nothing to say.
-            self.state = State::Unavailable(SharedString::default());
+        let Ok((token, events)) = (self.native.show)(window, Some(bounds), &self.entry.path, options) else {
+            // The window has no handle (a headless one), so nothing can be drawn over it.
+            self.state = State::Unavailable(Reason::NoPreviewer);
             return;
         };
         self.state = State::Starting(token);
         self.events.hold(cx.spawn(async move |this, cx| {
             let answer = events.recv().with_timeout(PATIENCE, cx.background_executor()).await;
             let Ok(mut next) = answer else {
-                let reason = t!("This kind of file's previewer stopped responding. Open it to see it.");
-                this.update(cx, |this, cx| this.lost(token, reason, cx)).ok();
+                this.update(cx, |this, cx| this.given_up(token, Lost::Hung, cx)).ok();
                 return;
             };
             while let Ok(event) = next {
@@ -228,8 +242,7 @@ impl ShellHost {
                 }
                 next = events.recv().await;
             }
-            this.update(cx, |this, cx| this.lost(token, SharedString::default(), cx))
-                .ok();
+            this.update(cx, |this, cx| this.given_up(token, Lost::Ended, cx)).ok();
         }));
     }
 
@@ -275,42 +288,57 @@ impl ShellHost {
         }
     }
 
-    /// Why there is no preview, under the icon. A file refused for its mark has Unblock beside the words, or under
-    /// them when the pane is too narrow for both.
-    fn note(&self, reason: SharedString, unblock: bool, t: &theme::Tokens) -> impl IntoElement {
-        // At least 12 rem for the words, so in a narrow pane the button wraps under them rather than squeezing
-        // them to two or three words a line.
-        let words = div()
-            .id("preview-shell-note")
-            .role(Role::Status)
-            .aria_label(reason.clone())
-            .test_support()
-            .flex_1()
-            .min_w(space(48.))
-            .text_center()
-            .child(reason);
-        let button = unblock.then(|| {
-            let (path, unblock) = (self.path.clone(), self.unblock.clone());
-            Button::new(format!("{}-unblock", self.place.prefix()))
-                .outline()
-                .small()
-                .icon(IconName::LockOpen)
-                .label(t!("Unblock"))
-                .accessibility_label(t!("Unblock"))
-                .on_click(move |_, _, cx| unblock(&path, cx))
-        });
-        row_start()
-            .w_full()
-            .flex_wrap()
-            .justify_center()
-            .items_center()
-            .gap(space(3.))
-            .px(space(6.))
-            .pb(space(6.))
-            .text_size(theme::size::SM)
-            .text_color(t.muted_foreground)
-            .child(words)
-            .children(button)
+    /// The kind's card, with why there is no preview when there is none.
+    fn card(&self, waiting: &Entity<Waiting>, cx: &Context<Self>) -> AnyElement {
+        let entry = &self.entry;
+        let card = match &self.state {
+            State::Starting(_) => return waiting.clone().into_any_element(),
+            State::Waiting | State::Ready(_) | State::Released => big_icon(entry, cx),
+            State::Downloaded => cant_show(entry, Told::new(&downloaded()).child(self.unblock_button()), cx),
+            State::Unavailable(reason) => match reason {
+                Reason::NoPreviewer => no_preview(entry, t!("There is no preview for this type of file."), cx),
+                Reason::Off(why) => no_preview(entry, why.clone(), cx),
+                Reason::Stopped(lost) => self.failed(&stopped(*lost), cx),
+                Reason::Failed { why, error } => self.failed(&Trouble::new(why.clone()).passing().with_raw(error), cx),
+            },
+        };
+        card.into_any_element()
+    }
+
+    /// The card of a preview that failed, with another try where that may help.
+    fn failed(&self, trouble: &Trouble, cx: &Context<Self>) -> Middle {
+        let told = Told::new(trouble).or_again(cx.listener(|this, _, _, cx| this.again(cx)));
+        cant_show(&self.entry, told, cx)
+    }
+
+    /// Takes the mark of a download off the file.
+    fn unblock_button(&self) -> Button {
+        let (path, unblock) = (self.entry.path.clone(), self.unblock.clone());
+        Button::new(format!("{}-unblock", self.place.prefix()))
+            .outline()
+            .small()
+            .icon(IconName::LockOpen)
+            .label(t!("Unblock"))
+            .accessibility_label(t!("Unblock"))
+            .on_click(move |_, _, cx| unblock(&path, cx))
+    }
+}
+
+/// A file that Windows marked as downloaded from the internet.
+fn downloaded() -> Trouble {
+    Trouble::new(t!(
+        "Downloaded from the internet: like File Explorer, Glint doesn't preview these. Open it to see it."
+    ))
+}
+
+/// A file whose previewer answers no more. Only one that hung isn't tried again.
+fn stopped(lost: Lost) -> Trouble {
+    let trouble = Trouble::new(t!(
+        "This kind of file's previewer stopped responding. Open it to see it."
+    ));
+    match lost {
+        Lost::Hung => trouble,
+        Lost::Ended => trouble.passing(),
     }
 }
 
@@ -355,7 +383,6 @@ impl Previewer for ShellHost {
 
 impl Render for ShellHost {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
         let this = cx.entity();
         let measure = canvas(
             move |bounds, window, cx| {
@@ -365,21 +392,15 @@ impl Render for ShellHost {
         )
         .absolute()
         .size_full();
-        let note: Option<(SharedString, bool)> = match &self.state {
-            _ if self.quiet => None,
-            State::Unavailable(reason) if !reason.is_empty() => Some((reason.clone(), false)),
-            State::Downloaded => Some((
-                t!("Downloaded from the internet: like File Explorer, Glint doesn't preview these. Open it to see it."),
-                true,
-            )),
-            _ => None,
+        let under = match &self.under {
+            Under::Bytes(bytes) => bytes.view().into_any_element(),
+            Under::Kind(waiting) => self.card(waiting, cx),
         };
-        col()
+        div()
             .id("preview-shell")
             .relative()
             .size_full()
             .child(measure)
-            .child(div().flex_1().min_h_0().child(self.fallback.view()))
-            .children(note.map(|(reason, unblock)| self.note(reason, unblock, &t)))
+            .child(under)
     }
 }

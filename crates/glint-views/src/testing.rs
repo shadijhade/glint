@@ -6,6 +6,8 @@
 #[cfg(test)]
 pub mod allocations;
 #[cfg(test)]
+pub mod around;
+#[cfg(test)]
 pub mod pictures;
 
 pub use glint_explorer::testing::{entry_of, marks, name_of, read_of, send_answer, share, under};

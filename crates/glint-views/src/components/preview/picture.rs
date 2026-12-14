@@ -17,6 +17,7 @@ mod viewport;
 
 use super::sources::{Sources, sources};
 use super::states::Waiting;
+use super::trouble::Trouble;
 #[cfg(test)]
 use crate::components::menus::Node;
 use crate::components::menus::{OpenMenu, on_disk};
@@ -25,7 +26,7 @@ use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{clipboard, t};
 pub use decode::sniff;
-use decode::{Decoded, MAX_BYTES, OwnSize, pixels_of};
+use decode::{Decoded, NoPicture, OwnSize, pixels_of};
 pub(super) use decode::{Permits, Whole, open};
 use glint_model::entries::{FileEntry, is_archived};
 use glint_model::format::plural;
@@ -155,8 +156,18 @@ struct Reading {
 
 enum Load {
     Loading,
-    Failed(SharedString),
+    Failed(Trouble),
     Ready(Ready),
+}
+
+impl From<&NoPicture> for Trouble {
+    fn from(why: &NoPicture) -> Self {
+        match why {
+            NoPicture::Unread(error) => error.into(),
+            NoPicture::TooBig => Self::too_big(),
+            NoPicture::Unknown => Self::new(t!("It's damaged, or Glint doesn't read its kind of picture.")),
+        }
+    }
 }
 
 /// A picture on screen, with its tools.
@@ -237,10 +248,17 @@ impl PictureView {
         let loading = self.read(1., window, cx, |this, read| {
             this.load = match read {
                 Ok(reading) => Load::Ready(Ready::new(reading)),
-                Err(note) => Load::Failed(note),
+                Err(trouble) => Load::Failed(trouble),
             };
         });
         self.loading.hold(loading);
+    }
+
+    /// Reads the picture anew, after it couldn't be shown.
+    fn again(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.load = Load::Loading;
+        self.load(window, cx);
+        cx.notify();
     }
 
     /// Reads the picture again when more of its pixels are wanted than are held, and lets go of those that aren't
@@ -279,16 +297,16 @@ impl PictureView {
         headroom: f32,
         window: &Window,
         cx: &mut Context<Self>,
-        done: impl FnOnce(&mut Self, Result<Reading, SharedString>) + 'static,
+        done: impl FnOnce(&mut Self, Result<Reading, Trouble>) + 'static,
     ) -> Task<()> {
         let whole = self.whole(cx);
         cx.spawn_in(window, async move |this, cx| {
             let read = match whole.await {
                 Ok(whole) => {
                     let made = Self::make(&this, whole, headroom, cx).await;
-                    made.ok_or_else(cannot_be_shown)
+                    made.ok_or_else(|| Trouble::from(&NoPicture::Unknown))
                 }
-                Err(note) => Err(note),
+                Err(trouble) => Err(trouble),
             };
             this.update(cx, |this, cx| {
                 done(this, read);
@@ -322,22 +340,19 @@ impl PictureView {
     /// # Errors
     ///
     /// Why it can't be shown, as the person is told it.
-    fn whole(&self, cx: &App) -> impl Future<Output = Result<Whole, SharedString>> + use<> {
+    fn whole(&self, cx: &App) -> impl Future<Output = Result<Whole, Trouble>> + use<> {
         let (entry, sources) = (self.entry.clone(), self.sources.clone());
         let (renderer, background) = (cx.svg_renderer(), cx.background_executor().clone());
         let permits = PERMITS.with(Clone::clone);
         async move {
             let path = if is_archived(&entry) {
                 let copied = (sources.extract)(&entry.path).await;
-                copied.map_err(|error| SharedString::from(error.to_string()))?
+                copied.map_err(|error| Trouble::from(&error))?
             } else {
                 entry.path.clone()
             };
-            match open(&path, &entry, &permits, &sources, renderer, &background).await {
-                Some(whole) => Ok(whole),
-                None if entry.size > MAX_BYTES => Err(t!("Too big to preview here: open it to read it.")),
-                None => Err(cannot_be_shown()),
-            }
+            let whole = open(&path, &entry, &permits, &sources, renderer, &background).await;
+            whole.map_err(|why| Trouble::from(&why))
         }
     }
 
@@ -474,11 +489,6 @@ impl Focusable for PictureView {
     }
 }
 
-/// Why the file can't be shown isn't said: the person is told that in plain words.
-fn cannot_be_shown() -> SharedString {
-    t!("This image can't be shown here")
-}
-
 #[cfg(test)]
 impl PictureView {
     /// The picture's own size, once it was read.
@@ -490,9 +500,9 @@ impl PictureView {
 
     /// Why it isn't shown.
     #[must_use]
-    pub fn failure(&self) -> Option<&str> {
+    pub fn failure(&self) -> Option<&Trouble> {
         match &self.load {
-            Load::Failed(note) => Some(note),
+            Load::Failed(trouble) => Some(trouble),
             _ => None,
         }
     }

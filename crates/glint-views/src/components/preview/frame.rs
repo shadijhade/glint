@@ -36,7 +36,9 @@ use glint_model::entries::{FileEntry, is_recycled};
 use glint_model::format::format_count;
 use glint_model::paths::into_text;
 use gpui_kit::accesskit::Live;
-use gpui_kit::{ScrollHandle, Subscription, Task};
+use gpui_kit::{Subscription, Task, canvas};
+use std::cell::Cell;
+use std::rc::Rc;
 
 /// The height of the header's first line, as [`space`] counts.
 pub(super) const HEADER: f32 = 10.;
@@ -179,7 +181,8 @@ pub struct EntryView {
     announced: bool,
     /// The two files Compare would open, when there are two.
     pair: Option<Pair>,
-    scroll: ScrollHandle,
+    /// Where the previewer was drawn last, in the window.
+    body: Rc<Cell<Bounds<Pixels>>>,
     /// The Marks block above the details, for an item whose marks can be read where it is.
     marks: Option<Entity<MarksBlock>>,
     /// The item's menu while it is open.
@@ -243,7 +246,7 @@ impl EntryView {
             position: None,
             announced: false,
             pair,
-            scroll: ScrollHandle::new(),
+            body: Rc::default(),
             marks,
             menu: None,
             find: None,
@@ -353,33 +356,27 @@ impl EntryView {
         self.built.previewer.suspend(cx);
     }
 
-    /// Page Down and Page Up in Quick Look: the frame scrolls its body a page when it is taller than the box,
-    /// else the previewer that scrolls itself does. Returns whether anything moved.
-    pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
-        self.page_frame(page, cx) || self.built.previewer.page(page, cx)
+    /// Page Down and Page Up. Returns whether the previewer had further to scroll.
+    pub fn page(&self, page: Page, cx: &mut App) -> bool {
+        self.built.previewer.page(page, cx)
+    }
+
+    /// Keys that nothing inside took: Escape takes the find bar away, and Page Down and Page Up scroll the preview.
+    fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let keystroke = &event.keystroke;
+        let taken = if keystroke.key == "escape" && !keystroke.modifiers.modified() {
+            self.close_find(window, cx)
+        } else {
+            Page::of(keystroke).is_some_and(|page| self.page(page, cx))
+        };
+        if taken {
+            cx.stop_propagation();
+        }
     }
 
     /// The zoom keys in Quick Look. Returns whether the previewer is one that zooms.
     pub fn zoom_with(&self, command: ZoomCommand, cx: &mut App) -> bool {
         self.built.previewer.zoom_with(command, cx)
-    }
-
-    /// Scrolls the body a page (0.85 of its height) when the frame scrolls it. Returns whether it moved.
-    fn page_frame(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
-        let max = self.scroll.max_offset().y;
-        let viewport = self.scroll.bounds().size.height;
-        if max <= px(0.) {
-            return false;
-        }
-        let offset = self.scroll.offset();
-        let step = viewport * 0.85;
-        let top = page.moved(offset.y, step).clamp(-max, px(0.));
-        if top == offset.y {
-            return false;
-        }
-        self.scroll.set_offset(point(offset.x, top));
-        cx.notify();
-        true
     }
 
     /// Builds the previewer again when something else is called for than what is on screen.
@@ -626,6 +623,7 @@ impl Render for EntryView {
         let prefix = self.place.prefix();
         let header = self.header(prefix, &t, window, cx);
         let find = self.find_bar(&t, cx);
+        let body = self.body.clone();
 
         col()
             .id(format!("{prefix}-entry"))
@@ -639,13 +637,7 @@ impl Render for EntryView {
                     cx.propagate();
                 }
             }))
-            // Escape that nothing inside had a use for.
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                let escape = event.keystroke.key == "escape" && !event.keystroke.modifiers.modified();
-                if escape && this.close_find(window, cx) {
-                    cx.stop_propagation();
-                }
-            }))
+            .on_key_down(cx.listener(Self::on_key_down))
             .on_aux_click(cx.listener(|this, event: &ClickEvent, window, cx| {
                 if event.is_secondary() {
                     this.open_menu(event.position(), Opens::Down, window, cx);
@@ -658,14 +650,18 @@ impl Render for EntryView {
             .children(find)
             .child(
                 div()
-                    .id(format!("{prefix}-body"))
+                    .relative()
                     .flex_1()
                     .min_h_0()
                     .w_full()
                     .bg(t.card)
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
-                    .child(div().size_full().child(self.built.previewer.view())),
+                    .overflow_hidden()
+                    .child(
+                        canvas(move |bounds, _, _| body.set(bounds), |_, (), _, _| {})
+                            .absolute()
+                            .size_full(),
+                    )
+                    .child(self.built.previewer.view()),
             )
             // The marks and the details take at most half the frame, and scroll past it: the preview keeps the rest.
             .child(

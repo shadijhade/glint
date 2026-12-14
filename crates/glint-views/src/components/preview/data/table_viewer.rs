@@ -1,18 +1,19 @@
 //! A delimited file as a table: its rows filtered and sorted, with the file's text on offer.
 
 use super::on_core;
-use super::source::{DataSource, TableError, core_data_source};
+use super::source::{DataSource, TableError, TableSource, core_data_source};
 use crate::components::preview::find::{FindCommand, FindStatus, Searched};
 use crate::components::preview::previewer::{Copyable, Previewer};
 use crate::components::preview::probe::{As, TextProbe};
 use crate::components::preview::sheet::counts_text;
-use crate::components::preview::states::{Waiting, big_icon, empty};
+use crate::components::preview::states::{Waiting, empty};
 use crate::components::preview::table::{Grid, filter_rows, page_rows};
+use crate::components::preview::trouble::{Told, Trouble, cant_show};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::theme::Tailwind;
 use crate::{t, theme};
-use glint_core::data_lens::TablePreview;
+use glint_core::data_lens::{self, TablePreview};
 use glint_model::entries::FileEntry;
 use glint_model::format::plural;
 use glint_model::paths::into_text;
@@ -22,7 +23,10 @@ use std::sync::Arc;
 /// What the table shows.
 pub(super) enum TableLoad {
     Waiting(Entity<Waiting>),
-    Failed(TableError),
+    /// There is nothing in the file.
+    Empty,
+    /// It couldn't be read, and why.
+    Failed(Trouble),
     Ready {
         table: Arc<TablePreview>,
         grid: Entity<TableState<Grid>>,
@@ -32,6 +36,7 @@ pub(super) enum TableLoad {
 /// A table's rows, filtered and sorted by a click on a column, with the file's text on offer.
 pub struct TableViewer {
     entry: FileEntry,
+    source: TableSource,
     pub(super) load: TableLoad,
     pub(super) filter: Entity<InputState>,
     /// The file's text in place of the grid, made the first time it is asked for.
@@ -39,7 +44,7 @@ pub struct TableViewer {
     pub(super) showing_raw: bool,
     /// What is looked for in that text is said by what is around this view.
     followed: Keep<Subscription>,
-    _reading: Task<()>,
+    reading: Keep<Task<()>>,
     _filter_events: Subscription,
 }
 
@@ -57,23 +62,42 @@ impl TableViewer {
                 this.filter_changed(cx);
             }
         });
-        // glint-core takes the path as text.
-        let read = (source.table)(into_text(entry.path.clone()));
-        let reading = cx.spawn_in(window, async move |this, cx| {
-            let table = on_core::try_run(read).await;
-            this.update_in(cx, |this, window, cx| this.arrived(table, window, cx))
-                .ok();
-        });
-        Self {
+        let mut viewer = Self {
             entry: entry.clone(),
-            load: TableLoad::Waiting(cx.new(|cx| Waiting::new(entry, Some(t!("Reading the table…")), cx))),
+            source: source.table.clone(),
+            load: Self::waiting(entry, cx),
             filter,
             raw: None,
             showing_raw: false,
             followed: Keep::default(),
-            _reading: reading,
+            reading: Keep::default(),
             _filter_events: events,
-        }
+        };
+        viewer.read(window, cx);
+        viewer
+    }
+
+    /// What shows while the file is read.
+    fn waiting(entry: &FileEntry, cx: &mut Context<Self>) -> TableLoad {
+        TableLoad::Waiting(cx.new(|cx| Waiting::new(entry, Some(t!("Reading the table…")), cx)))
+    }
+
+    /// Reads the file's table.
+    fn read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // glint-core takes the path as text.
+        let read = (self.source)(into_text(self.entry.path.clone()));
+        self.reading.hold(cx.spawn_in(window, async move |this, cx| {
+            let table = on_core::try_run(read).await;
+            this.update_in(cx, |this, window, cx| this.arrived(table, window, cx))
+                .ok();
+        }));
+    }
+
+    /// Reads the file anew, after it couldn't be.
+    fn again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.load = Self::waiting(&self.entry, cx);
+        self.read(window, cx);
+        cx.notify();
     }
 
     /// The rows the grid shows now, as text.
@@ -91,7 +115,8 @@ impl TableViewer {
     /// The table was read, or couldn't be.
     fn arrived(&mut self, table: Result<TablePreview, TableError>, window: &mut Window, cx: &mut Context<Self>) {
         self.load = match table {
-            Err(error) => TableLoad::Failed(error),
+            Err(TableError::Read(data_lens::Error::Empty)) => TableLoad::Empty,
+            Err(error) => TableLoad::Failed(Trouble::from(&error)),
             Ok(table) => {
                 let table = Arc::new(table);
                 let rows = Grid::new(table.clone(), theme::rem_size(cx));
@@ -294,8 +319,10 @@ impl Render for TableViewer {
         let root = col().id("table-viewer").size_full().min_h_0().text_start();
         let (table, grid) = match &self.load {
             TableLoad::Waiting(waiting) => return root.child(waiting.clone()),
-            TableLoad::Failed(error) => {
-                return root.child(big_icon(&self.entry, Some(error.to_string().into()), None, cx));
+            TableLoad::Empty => return root.child(empty(cx)),
+            TableLoad::Failed(trouble) => {
+                let told = Told::new(trouble).or_again(cx.listener(|this, _, window, cx| this.again(window, cx)));
+                return root.child(cant_show(&self.entry, told, cx));
             }
             TableLoad::Ready { table, grid } => (table.clone(), grid.clone()),
         };

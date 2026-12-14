@@ -11,14 +11,22 @@ fn a_folder_shows_what_is_directly_inside_it(cx: &mut TestAppContext) {
     assert_eq!(env.body(), Some(Body::Folder));
     assert!(env.has("1 folder and 2 files"));
     assert!(env.has("2.9 KB in files directly inside"));
-    // A folder that can't be listed says why.
+}
+
+#[gpui_kit::test]
+fn a_folder_that_cannot_be_listed_says_why_and_is_counted_again_on_request(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
     *env.fake.counts.borrow_mut() = Some(Err(|| {
         CountError::List(glint_core::fsx::ListError::other("C:\\sub", "Access is denied."))
     }));
-    env.explorer.update(&mut env.visual, |e, cx| e.select_only(None, cx));
     env.select("sub");
-    // (The same folder shown again keeps its card.)
-    assert_eq!(env.body(), Some(Body::Folder));
+    assert!(env.has("Can't open this folder · Access is denied."));
+    assert!(env.has_id("preview-folder"), "the rest of the card stays");
+    *env.fake.counts.borrow_mut() = None;
+    env.click("preview-try-again");
+    assert!(env.has("1 folder and 2 files"));
+    assert!(!env.has_id("preview-trouble"));
 }
 
 /// The no-access card's line sets its count apart from "No access" by the separator the language words, and says only
@@ -110,13 +118,105 @@ fn an_archive_says_what_it_holds_and_opens_like_a_folder(cx: &mut TestAppContext
 }
 
 #[gpui_kit::test]
-fn files_that_cannot_be_read_say_why(cx: &mut TestAppContext) {
+fn an_archive_that_cannot_be_listed_says_why_and_still_opens(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
-    // Online-only: opening it downloads it.
+    *env.fake.archive.borrow_mut() = Some(Err(|| {
+        let locked = std::io::Error::from_raw_os_error(32);
+        glint_core::archive::Error::from(Failure::Io(locked.into())).into()
+    }));
+    env.select("pack.zip");
+    assert!(env.has("Can't show this file · Another app is using this file, so it can't be read right now."));
+    assert!(env.has("Open like a folder"));
+    *env.fake.archive.borrow_mut() = None;
+    env.click("preview-try-again");
+    assert!(env.has("3 items"));
+}
+
+/// A card that is taller than its place is scrolled there, rather than cut off at its top and bottom.
+#[gpui_kit::test]
+fn a_card_scrolls_where_the_pane_is_too_low_for_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select("pack.zip");
+    let open = |env: &mut Env| {
+        let button = testing::by_id(&mut env.visual, "preview-archive-open").bounds();
+        let card = testing::by_id(&mut env.visual, "preview-archive").bounds();
+        (card.top() <= button.top() && button.bottom() <= card.bottom(), button)
+    };
+    assert!(open(&mut env).0, "all of it fits");
+    env.visual.simulate_resize(size(px(900.), px(330.)));
+    let (inside, at_first) = open(&mut env);
+    assert!(!inside, "{at_first:?}");
+    env.visual.update(|window, cx| {
+        window.scroll("preview-archive", ScrollDelta::Pixels(point(px(0.), px(-400.))), cx);
+    });
+    let (inside, then) = open(&mut env);
+    assert!(inside, "{at_first:?} -> {then:?}");
+}
+
+#[gpui_kit::test]
+fn a_file_in_a_closed_folder_offers_access_to_the_folder_on_screen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let secret = "C:\\secret";
+    let plans = || file(secret, "plans.txt", 5, 5);
+    let closed = || {
+        let mut entry = plans();
+        entry.attrs |= attr::CLOSED;
+        entry
+    };
+    // Found by a search, the file is in another folder than the one on screen.
+    env.open_folder("found", |_| vec![closed()]);
+    env.folder = secret.to_string();
+    env.select("plans.txt");
+    assert!(env.has_id("preview-closed"));
+    assert!(!env.has_id("preview-get-access"));
+
+    env.disk.index_folder(secret, vec![closed()]);
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.navigate(Location::parse(secret), NavOptions::default(), cx);
+    });
+    env.settle();
+    env.select("plans.txt");
+    assert!(env.has_id("preview-closed"));
+    // Windows lets this account in.
+    env.disk.folder(secret, vec![plans()]);
+    env.click("preview-get-access");
+    env.settle();
+    assert!(!env.has_id("preview-closed"));
+    assert_eq!(env.body(), Some(Body::Text));
+}
+
+#[gpui_kit::test]
+fn a_file_kept_online_is_read_once_it_is_downloaded(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let sky = |attrs| FileEntry {
+        attrs,
+        ..file("C:\\sky", "cloud.txt", 400, 4)
+    };
+    env.disk.folder("C:\\sky", vec![sky(attr::RECALL_ON_DATA_ACCESS)]);
+    env.folder = "C:\\sky".to_string();
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.navigate(Location::parse("C:\\sky"), NavOptions::default(), cx);
+    });
+    env.settle();
     env.select("cloud.txt");
     assert_eq!(env.body(), Some(Body::OnlineOnly));
     assert!(env.has("This file is online-only. Opening it downloads it."));
+    // Its time of writing stays as it was.
+    env.disk.folder("C:\\sky", vec![sky(0)]);
+    env.explorer
+        .update(&mut env.visual, |e, cx| e.reload(None, cx).detach());
+    env.settle();
+    assert_eq!(env.body(), Some(Body::Text));
+}
+
+#[gpui_kit::test]
+fn files_that_cannot_be_read_say_why(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
     // Password-protected in an archive: the password box is there.
     env.select("locked.txt");
     assert_eq!(env.body(), Some(Body::Locked));
@@ -124,9 +224,14 @@ fn files_that_cannot_be_read_say_why(cx: &mut TestAppContext) {
     assert!(env.has("Password"), "the password box is labelled");
     // Unreadable for another reason: the archive's own words.
     env.select("stuck.txt");
-    env.until("the reason arrives", |env| {
-        env.has("This archive needs its other volume.")
-    });
+    let missing = "Glint can't read it: it goes on in the next volume (“pack.r00”), which isn't there.";
+    let line = format!("Can't show this file · {missing}");
+    env.until("the reason arrives", |env| env.has(&line));
+    // The volume may be put beside it.
+    assert_eq!(env.fake.count("why_locked"), 1);
+    env.click("preview-try-again");
+    env.until("the reason arrives again", |env| env.has(&line));
+    assert_eq!(env.fake.count("why_locked"), 2);
 }
 
 #[gpui_kit::test]
@@ -134,10 +239,10 @@ fn a_file_in_an_archive_that_asks_for_a_password_shows_the_password_box(cx: &mut
     let _guard = testing::lock();
     let mut env = setup(cx);
     let path = env.path("inside.txt");
-    env.fake.texts.borrow_mut().insert(
-        path,
-        Err(|| Unread::Read(glint_core::archive::Failure::Encrypted.into())),
-    );
+    env.fake
+        .texts
+        .borrow_mut()
+        .insert(path, Err(|| Unread::Read(Failure::Encrypted.into())));
     env.select("inside.txt");
     assert!(env.has("It's password-protected: its preview takes the password."));
     assert!(env.has("Password"), "the box that asks for it");
@@ -198,8 +303,8 @@ fn a_folder_that_is_not_where_the_tab_is_has_no_calculate_button(cx: &mut TestAp
     let _guard = testing::lock();
     let env = setup(cx);
     // A search result's folder is somewhere else than the folder on screen: sizing here would not reach it.
-    let (mut visual, _card) = testing::open_window(cx, |window, cx| {
-        cx.new(|cx| cards::FolderCard::new(folder(r"C:\elsewhere", "far"), window, cx))
+    let (mut visual, _card) = testing::open_window(cx, |_, cx| {
+        cx.new(|cx| cards::FolderCard::new(folder(r"C:\elsewhere", "far"), cx))
     });
     visual.run_until_parked();
     let found = visual.update(|window, cx| {

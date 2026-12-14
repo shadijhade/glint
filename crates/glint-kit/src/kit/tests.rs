@@ -18,6 +18,22 @@ fn no_menu_is_as_tall_as_the_window() {
 }
 
 #[test]
+fn page_up_and_page_down_turn_pages_only_by_themselves() {
+    for (key, page) in [
+        ("pageup", Some(Page::Up)),
+        ("pagedown", Some(Page::Down)),
+        // With Ctrl they go from tab to tab.
+        ("ctrl-pagedown", None),
+        ("shift-pageup", None),
+        ("down", None),
+        ("space", None),
+    ] {
+        let keystroke = gpui_kit::Keystroke::parse(key).expect("a key's name");
+        assert_eq!(Page::of(&keystroke), page, "{key}");
+    }
+}
+
+#[test]
 fn page_up_moves_an_offset_toward_the_start_and_page_down_toward_the_end() {
     // GPUI's offsets go below zero as what scrolls moves toward its end.
     assert_eq!(Page::Up.moved(px(-100.), px(30.)), px(-70.));

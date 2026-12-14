@@ -574,6 +574,27 @@ fn a_taken_name_is_numbered_before_a_files_extension_and_after_a_folders_whole_n
 /// `describe` and `file_error` read the kind and code of a failed call, so an error from Windows keeps its code, even
 /// one that isn't a Win32 error.
 #[test]
+fn a_file_that_could_not_be_read_is_told_in_words_where_there_are_some() {
+    let of = |code| why_unread(&io::Error::from_raw_os_error(code));
+    // ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND.
+    for code in [2, 3] {
+        assert_eq!(of(code).as_deref(), Some("This file doesn't exist (anymore)."));
+    }
+    assert_eq!(of(5).as_deref(), Some("You don't have permission to read this file."));
+    // ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION.
+    for code in [32, 33] {
+        assert_eq!(
+            of(code).as_deref(),
+            Some("Another app is using this file, so it can't be read right now.")
+        );
+    }
+    // ERROR_CRC: Windows' own words say it, where there are no better.
+    assert_eq!(of(23), None);
+    let crc = io::Error::from_raw_os_error(23);
+    assert_eq!(file_error(&crc), crc.to_string());
+}
+
+#[test]
 fn a_failed_call_keeps_the_code_windows_gave() {
     use windows::Win32::Foundation::{E_FAIL, ERROR_PATH_NOT_FOUND};
     let missing = std::env::temp_dir().join("glint-no-such-folder").join("deeper");

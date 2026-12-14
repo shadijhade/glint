@@ -9,7 +9,7 @@ use super::archive_types::OpenHow;
 use super::errors::{AccessError, OpenWithError, ResolveError};
 use super::model::Explorer;
 use super::source::Resolved;
-use super::types::{ExplorerEvent, Handoff, LoadState, NavOptions, Notice, TabId};
+use super::types::{ExplorerEvent, Handoff, LoadState, NavOptions, NoAccess, Notice, TabId};
 use crate::aware;
 use glint_core::access::Access;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_recycled};
@@ -36,7 +36,7 @@ impl Explorer {
         let Some(t) = self.tabs.get(&id) else {
             return;
         };
-        let can_get_access = t.no_access().is_some_and(|n| !n.remote && !n.refused);
+        let can_get_access = t.no_access().is_some_and(NoAccess::can_get);
         cx.emit(ExplorerEvent::Notice(Notice::Closed {
             // The notice names the folder as text.
             path: t.location.text().into_owned(),

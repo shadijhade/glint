@@ -195,13 +195,15 @@ impl Previewer for MarkdownPreview {
     fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
         self.state.update(cx, |state, cx| {
             let step = state.bounds().size.height * 0.85;
-            state.list_state().scroll_by(match page {
+            let blocks = state.list_state();
+            let before = blocks.logical_scroll_top();
+            blocks.scroll_by(match page {
                 Page::Down => step,
                 Page::Up => -step,
             });
             cx.notify();
-        });
-        true
+            blocks.logical_scroll_top() != before
+        })
     }
 
     fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable> {

@@ -3,10 +3,11 @@
 use super::TABLE_BYTES;
 use crate::components::preview::hex::{CopySource, core_hex_source};
 use crate::components::preview::on_core::TaskError;
+use crate::components::preview::trouble::Trouble;
 use crate::components::settings::tools::Tools;
 use crate::dialogs::action_run::tools_model;
 use glint_core::cancel::Cancellable;
-use glint_core::data_lens::TablePreview;
+use glint_core::data_lens::{self, TablePreview};
 use glint_model::file_types::DataFormat;
 use glint_model::json_tree::{JsonValue, parse_json};
 use gpui_kit::{App, Entity};
@@ -36,11 +37,8 @@ pub(super) type QuerySource = Arc<
 >;
 
 /// A delimited file's first rows.
-pub(super) type TableSource = Arc<
-    dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<TablePreview, glint_core::data_lens::Error>> + Send>>
-        + Send
-        + Sync,
->;
+pub(super) type TableSource =
+    Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<TablePreview, data_lens::Error>> + Send>> + Send + Sync>;
 
 /// Why jq's values couldn't be read as the tree shows them.
 #[derive(Debug, thiserror::Error)]
@@ -81,7 +79,19 @@ pub(super) enum TableError {
     #[error(transparent)]
     Task(#[from] TaskError),
     #[error(transparent)]
-    Read(#[from] glint_core::data_lens::Error),
+    Read(#[from] data_lens::Error),
+}
+
+impl From<&TableError> for Trouble {
+    fn from(error: &TableError) -> Self {
+        match error {
+            TableError::Task(error) => error.into(),
+            TableError::Read(data_lens::Error::Open(error)) => error.into(),
+            TableError::Read(data_lens::Error::Read(error)) => error.into(),
+            TableError::Read(data_lens::Error::Task(error)) => error.into(),
+            TableError::Read(error) => Self::new(error.to_string()),
+        }
+    }
 }
 
 /// Makes the tools model (none without core).
@@ -150,7 +160,7 @@ pub fn core_data_source() -> DataSource {
             })
         }),
         stop: Arc::new(move || stops.stop()),
-        table: Arc::new(|path| Box::pin(glint_core::data_lens::inspect_tabular(path.into(), TABLE_BYTES))),
+        table: Arc::new(|path| Box::pin(data_lens::inspect_tabular(path.into(), TABLE_BYTES))),
         copy: core_hex_source().copy,
         tools: Arc::new(tools_model),
     }

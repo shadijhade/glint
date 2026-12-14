@@ -438,11 +438,28 @@ fn a_file_that_cannot_be_copied_out_says_why(cx: &mut TestAppContext) {
         )));
     });
     assert!(env.opening.opened.borrow().is_empty());
-    assert_eq!(
-        env.read(|v| v.failure().map(str::to_string)).as_deref(),
-        Some("The archive is damaged: bad header.")
-    );
-    assert!(env.has("The archive is damaged: bad header."));
+    assert!(env.has("Can't show this file · The archive is damaged: bad header."));
+    assert!(!env.has("Try again"), "it would be damaged all the same");
+}
+
+/// The file itself is told from what keeps it from being played now.
+#[gpui_kit::test]
+fn a_file_is_opened_again_only_where_that_may_help(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = open(cx, "odd.mp3", Kind::Audio);
+    env.say([fake::stopped(MediaError::Encrypted)]);
+    assert!(env.has("This recording can't be played here · It's copy-protected."));
+    assert!(!env.has("Try again"));
+
+    let mut env = open(cx, "odd.mp3", Kind::Audio);
+    env.say([Event::Failed(PlayError::Engine(EngineError::ResourceLost))]);
+    assert!(env.has("This recording can't be played here · Something went wrong while reading it."));
+    env.click("preview-error-details");
+    assert!(env.has("the media engine lost a resource it plays with"));
+    env.click("preview-try-again");
+    assert_eq!(env.opening.opened.borrow().len(), 2);
+    assert!(env.read(|v| v.failure().is_none()));
 }
 
 #[gpui_kit::test]
@@ -466,11 +483,7 @@ fn a_video_windows_cannot_play_offers_a_copy_that_plays(cx: &mut TestAppContext)
     assert!(env.read(|v| v.cant_play().is_none()));
     // The copy failing too is the end of it.
     env.say([fake::stopped(MediaError::NotSupported)]);
-    assert_eq!(
-        env.read(|v| v.failure().map(str::to_string)).as_deref(),
-        Some("This video can't be played here")
-    );
-    assert!(env.has("This video can't be played here"));
+    assert!(env.has("This video can't be played here · It's damaged, or Windows has no codec for it."));
 }
 
 #[gpui_kit::test]
@@ -480,11 +493,7 @@ fn a_recording_that_cannot_be_played_says_so(cx: &mut TestAppContext) {
     let mut env = open(cx, "odd.mp3", Kind::Audio);
     env.say([fake::stopped(MediaError::Decode)]);
     assert!(env.read(|v| v.cant_play().is_none()));
-    assert_eq!(
-        env.read(|v| v.failure().map(str::to_string)).as_deref(),
-        Some("This recording can't be played here")
-    );
-    assert!(env.has("This recording can't be played here"));
+    assert!(env.has("This recording can't be played here · It's damaged, or Windows has no codec for it."));
 }
 
 struct Holder(Option<Entity<PlayerView>>);

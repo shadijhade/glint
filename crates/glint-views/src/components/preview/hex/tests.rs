@@ -3,6 +3,7 @@ use crate::components::preview::choose::View;
 use crate::components::preview::find::FindCommand;
 use crate::components::preview::tests::{Env, setup as preview_setup};
 use crate::testing::allocations::allocations_of;
+use crate::testing::around::{Around, turn_wheel};
 use crate::testing::{self, entry_of, has};
 use glint_model::entries::attr;
 use glint_model::num::usize_from_u64;
@@ -109,6 +110,26 @@ fn press(visual: &mut VisualTestContext, view: &Entity<HexPreview>, key: &str) {
 
 fn selected(visual: &VisualTestContext, view: &Entity<HexPreview>) -> Option<u64> {
     view.read_with(visual, |v, _| v.selected())
+}
+
+#[gpui_kit::test]
+fn the_wheel_scrolls_the_rows_and_goes_on_to_the_pane_at_their_end(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    cx.update(testing::init);
+    let (source, _, _) = fake(100_000, counting);
+    let entry = entry_of("C:\\data\\blob.bin");
+    let (mut visual, view, pane) = Around::open(cx, |window, cx| {
+        cx.new(|cx| HexPreview::with_source(&entry, source, window, cx))
+    });
+    ready(&view, &mut visual);
+    let mut left = |notches| turn_wheel(&mut visual, &pane, "hex-bytes", notches, Modifiers::default());
+    assert!(left(1.), "they are at their start");
+    assert!(!left(-1.));
+    assert!(!left(1.), "back to their start");
+    assert!(left(1.));
+    press(&mut visual, &view, "ctrl-end");
+    assert!(turn_wheel(&mut visual, &pane, "hex-bytes", -1., Modifiers::default()));
 }
 
 #[gpui_kit::test]
@@ -421,7 +442,10 @@ fn empty_failed_and_archived_files_each_say_what_they_are(cx: &mut TestAppContex
     settle(&mut visual, |cx| {
         view.read_with(cx, |v, _| matches!(v.readable, Readable::Failed(_)))
     });
-    assert!(has(&mut visual, "Access is denied. (os error 5)"));
+    assert!(has(
+        &mut visual,
+        "Can't show this file · You don't have permission to read this file."
+    ));
 
     // In an archive, the bytes come from a copy made for the preview.
     let (source, reads, copies) = fake(300, counting);

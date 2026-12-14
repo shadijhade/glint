@@ -1,8 +1,10 @@
 //! Pictures: how sharp they are held, zooming and moving them, their tools, and the ones nobody can draw.
 
 use super::*;
+use crate::components::preview::trouble::Trouble;
+use crate::testing::around::{Around, turn_wheel};
 use crate::testing::pictures::png;
-use gpui_kit::{InputEvent as _, PinchEvent, ScrollEvent};
+use gpui_kit::{PinchEvent, ScrollEvent};
 use std::sync::LazyLock;
 
 /// A photo, all black, whose own size is more both ways than the tests' windows have.
@@ -337,58 +339,27 @@ fn the_wheel_without_ctrl_moves_a_zoomed_photo_and_zooms_none(cx: &mut TestAppCo
     assert_eq!(picture.zoom(), "Zoom: 100%");
 }
 
-/// What a photo does with the wheel it has no use for: it leaves it to the pane around it.
 #[gpui_kit::test]
 fn the_wheel_goes_on_to_the_pane_once_a_photo_is_at_its_edge(cx: &mut TestAppContext) {
-    struct Pane {
-        picture: Entity<PictureView>,
-        heard: usize,
-    }
-    impl Render for Pane {
-        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            div()
-                .id("around")
-                .size_full()
-                .on_scroll(cx.listener(|this, _: &ScrollEvent, _, _| this.heard += 1))
-                .child(self.picture.clone())
-        }
-    }
     let _guard = testing::lock();
     let env = setup(cx);
     let path = env.dir.join("photo.png");
     std::fs::write(&path, &*PHOTO).expect("the photo is written");
     let entry = testing::entry_of(path.to_str().expect("a plain path"));
-    let (mut visual, pane) = testing::open_window(cx, |window, cx| {
-        let picture = cx.new(|cx| PictureView::new(entry, window, cx));
-        cx.new(|_| Pane { picture, heard: 0 })
-    });
-    let view = pane.read_with(&visual, |pane, _| pane.picture.clone());
+    let (mut visual, view, pane) = Around::open(cx, |window, cx| cx.new(|cx| PictureView::new(entry, window, cx)));
     testing::settle(&mut visual, "the photo is read", |visual| {
         view.read_with(visual, |view, _| view.dimensions().is_some())
     });
-    let mut wheel = |notches: f32, modifiers: Modifiers| {
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            let event = ScrollEvent {
-                position: window.find("preview-picture").bounds().center(),
-                delta: ScrollDelta::Lines(point(0., notches * 3.)),
-                modifiers,
-                ..ScrollEvent::default()
-            };
-            window.dispatch_event(event.to_platform_input(), cx);
-        });
-        pane.read_with(&visual, |pane, _| pane.heard)
-    };
-    assert_eq!(wheel(-1., Modifiers::default()), 1, "all of the photo shows");
-    assert_eq!(wheel(12., Modifiers::control()), 1, "it zooms");
-    assert_eq!(wheel(-1., Modifiers::default()), 1, "it moves");
+    let mut left = |notches, modifiers| turn_wheel(&mut visual, &pane, "preview-picture", notches, modifiers);
+    assert!(left(-1., Modifiers::default()), "all of the photo shows");
+    assert!(!left(12., Modifiers::control()), "it zooms");
+    assert!(!left(-1., Modifiers::default()), "it moves");
     for _ in 0..80 {
-        wheel(-1., Modifiers::default());
+        left(-1., Modifiers::default());
     }
-    let before = wheel(-1., Modifiers::default());
-    assert_eq!(wheel(-1., Modifiers::default()), before + 1, "it is at its end");
+    assert!(left(-1., Modifiers::default()), "it is at its end");
     // Zooming past the largest is no scroll either.
-    assert_eq!(wheel(12., Modifiers::control()), before + 1);
+    assert!(!left(12., Modifiers::control()));
 }
 
 #[gpui_kit::test]
@@ -732,9 +703,9 @@ fn a_picture_nobody_can_draw_says_so(cx: &mut TestAppContext) {
         view.read_with(&env.visual, |p, _| p.failure().is_some())
     });
     assert_eq!(
-        view.read_with(&env.visual, |p, _| p.failure().map(str::to_string))
+        view.read_with(&env.visual, |p, _| p.failure().map(Trouble::line))
             .as_deref(),
-        Some("This image can't be shown here")
+        Some("Can't show this file · It's damaged, or Glint doesn't read its kind of picture.")
     );
 }
 
@@ -752,8 +723,30 @@ fn a_picture_too_big_to_decode_says_so(cx: &mut TestAppContext) {
         view.read_with(&env.visual, |p, _| p.failure().is_some())
     });
     assert_eq!(
-        view.read_with(&env.visual, |p, _| p.failure().map(str::to_string))
+        view.read_with(&env.visual, |p, _| p.failure().map(Trouble::line))
             .as_deref(),
-        Some("Too big to preview here: open it to read it.")
+        Some("Can't show this file · Too big to preview here: open it to read it.")
     );
+}
+
+#[gpui_kit::test]
+fn a_picture_another_app_holds_is_shown_by_another_try(cx: &mut TestAppContext) {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let held = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(env.dir.join("photo.bmp"))
+        .expect("the picture is there");
+    env.select("photo.bmp");
+    env.until("it fails", |env| {
+        env.has("Can't show this file · Another app is using this file, so it can't be read right now.")
+    });
+    drop(held);
+    env.click("preview-try-again");
+    let picture = env.picture();
+    env.until("it is shown", |env| {
+        picture.read_with(&env.visual, |p, _| p.failure().is_none() && p.dimensions().is_some())
+    });
 }

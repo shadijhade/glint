@@ -2,6 +2,8 @@
 
 use super::*;
 use crate::components::preview::{pane_width, quick_look, should_show, toggle_pane};
+use crate::explorer::FileOp;
+use crate::t;
 use gpui_kit::{ScrollDelta, size};
 
 #[gpui_kit::test]
@@ -72,6 +74,15 @@ fn several_items_show_a_deck_and_their_totals(cx: &mut TestAppContext) {
     assert!(env.has("1 folder and 2 files · 500 B"));
     // The count takes the language's forms, so the pseudo-language words the whole of it.
     pseudo_has(&mut env, || glint_model::format::plural(3, "selected item"));
+    let labels: [fn() -> SharedString; 4] = [
+        || t!("Selected items"),
+        || t!("Rename"),
+        || t!("Zip"),
+        || t!("More actions"),
+    ];
+    for label in labels {
+        pseudo_has(&mut env, || label().to_string());
+    }
     // Rename is offered for items on disk.
     assert!(env.has_id("preview-rename"));
 }
@@ -252,6 +263,14 @@ fn several_items_in_the_recycle_bin_go_back_together(cx: &mut TestAppContext) {
     env.choose("Copy original paths");
     let original = [r"C:\Users\a\Documents\a.txt", r"C:\Users\a\Documents\b.txt"];
     assert_eq!(testing::clipboard_text(&mut env.visual), Some(original.join("\r\n")));
+    let paths: Vec<PathBuf> = ["a.txt", "b.txt"].map(|name| env.path(name).into()).to_vec();
+    env.click("preview-many-more");
+    env.choose("Restore");
+    let ops = env.disk.ops();
+    let [FileOp::Restore { items }] = &ops[..] else {
+        panic!("one restore of both: {ops:?}");
+    };
+    assert_eq!(items.iter().map(|item| item.path.clone()).collect::<Vec<_>>(), paths);
 }
 
 /// In a low window the card scrolls: nothing of it is out of reach.

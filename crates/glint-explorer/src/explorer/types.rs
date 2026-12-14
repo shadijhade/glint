@@ -189,6 +189,14 @@ pub struct NoAccess {
     pub share: Option<glint_core::remote::smb::Trouble>,
 }
 
+impl NoAccess {
+    /// Whether [`Explorer::get_access`](super::Explorer::get_access) may open the folder.
+    #[must_use]
+    pub fn can_get(&self) -> bool {
+        !self.remote && !self.refused
+    }
+}
+
 /// How much of a tab's folder is there to show.
 #[derive(Clone, Debug, PartialEq)]
 pub enum LoadState {

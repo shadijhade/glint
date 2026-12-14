@@ -3,6 +3,7 @@ mod direction;
 use super::*;
 use crate::components::menus::Node;
 use crate::testing::{self, entry_of, has, read_of};
+use glint_model::i18n::{Language, speaking};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
@@ -24,6 +25,7 @@ fn open_read(cx: &mut TestAppContext, path: &str, read: TextRead) -> (Entity<Mar
 fn settle(cx: &mut VisualTestContext, done: impl FnMut(&mut VisualTestContext) -> bool) {
     testing::settle(cx, "the Markdown", done);
 }
+
 #[gpui_kit::test]
 fn the_document_renders_and_is_named_for_the_file(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -279,4 +281,8 @@ fn the_outline_is_offered_at_the_reading_end_where_there_are_headings_to_go_to(c
     let left = testing::by_id(&mut visual, "markdown-outline").bounds().left();
     testing::set_rtl(false);
     assert!(left < px(100.), "{left:?}");
+    speaking(Language::Pseudo, || {
+        visual.update(|window, _| window.refresh());
+        assert!(has(&mut visual, &t!("Outline")));
+    });
 }

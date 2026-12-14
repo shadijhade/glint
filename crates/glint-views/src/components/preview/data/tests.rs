@@ -4,6 +4,7 @@ use super::table_viewer::TableLoad;
 use super::*;
 use crate::components::preview::tests::{Env, setup as preview_setup};
 use crate::components::settings::{Backend, tests::Fake};
+use crate::testing::around::{Around, turn_wheel};
 use crate::testing::{self, entry_of, frames, has};
 use glint_core::data_lens::{ColumnKind, TableColumn, TablePreview};
 use glint_model::format::format_count;
@@ -436,6 +437,38 @@ fn several_values_are_numbered_and_big_ones_page(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_wheel_scrolls_a_long_tree_and_goes_on_to_the_pane_at_its_end(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    cx.update(testing::init);
+    let long = vec![JsonValue::Array(
+        (0..300).map(|i| JsonValue::Number(f64::from(i))).collect(),
+    )];
+    let (source, _, _) = fake(Ok(long), no_table());
+    let entry = entry_of("C:\\data\\long.json");
+    let (mut visual, tree, pane) = Around::open(cx, |window, cx| {
+        cx.new(|cx| DataTree::with_source(&entry, DataFormat::Json, source, window, cx))
+    });
+    ready_tree(&tree, &mut visual);
+    let top =
+        |visual: &VisualTestContext| tree.read_with(visual, |tree, _| tree.scroll.0.borrow().base_handle.offset().y);
+    let left = |visual: &mut VisualTestContext, notches| {
+        turn_wheel(visual, &pane, "json-values", notches, Modifiers::default())
+    };
+    assert!(left(&mut visual, 1.), "it is at its start");
+    assert!(!left(&mut visual, -1.));
+    assert!(top(&visual) < px(0.), "the tree moved");
+    tree.update(&mut visual, |tree, cx| {
+        tree.scroll.scroll_to_bottom();
+        cx.notify();
+    });
+    frames(&mut visual);
+    let end = top(&visual);
+    assert!(left(&mut visual, -1.), "it is at its end");
+    assert_eq!(top(&visual), end);
+}
+
+#[gpui_kit::test]
 fn arabic_keys_and_strings_show_and_a_bad_file_says_why(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(true);
@@ -746,7 +779,7 @@ fn in_quick_look_a_tables_filter_is_typed_in_and_the_page_keys_still_page_the_ro
     let first_row = |env: &Env| {
         table.read_with(&env.visual, |table, cx| match &table.load {
             TableLoad::Ready { grid, .. } => grid.read(cx).visible_range().rows().start,
-            TableLoad::Waiting(_) | TableLoad::Failed(_) => panic!("the table is shown"),
+            TableLoad::Waiting(_) | TableLoad::Empty | TableLoad::Failed(_) => panic!("the table is shown"),
         })
     };
     env.focus(&filter);

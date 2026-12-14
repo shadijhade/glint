@@ -257,7 +257,7 @@ impl Look {
     }
 
     /// Keys that nothing inside took. The zoom's are typed in a text box, so they are the box's own; Page Down and Page
-    /// Up scroll the preview from a filter box too.
+    /// Up scroll the preview from its buttons too.
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.focus.is_focused(window)
             && let Some(command) = ZoomCommand::of(&event.keystroke)
@@ -268,15 +268,10 @@ impl Look {
             }
             return;
         }
-        if event.keystroke.modifiers.modified() {
-            return;
+        if let Some(page) = Page::of(&event.keystroke) {
+            self.page(page, cx);
+            cx.stop_propagation();
         }
-        match event.keystroke.key.as_str() {
-            "pagedown" => self.page(Page::Down, cx),
-            "pageup" => self.page(Page::Up, cx),
-            _ => return,
-        }
-        cx.stop_propagation();
     }
 }
 

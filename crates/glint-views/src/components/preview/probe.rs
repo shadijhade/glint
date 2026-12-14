@@ -4,6 +4,7 @@
 //! goes to Windows' previewer for it, or its bytes are shown; one that can't be read says why, and an empty one that
 //! it is empty.
 
+use super::cards::password_card;
 use super::find::{FindCommand, FindStatus, Searched};
 use super::frame::Place;
 use super::hex::HexPreview;
@@ -11,8 +12,9 @@ use super::markdown::{Document, MarkdownPreview};
 use super::previewer::{AnyPreviewer, Copyable, Previewer};
 use super::shell::ShellHost;
 use super::sources::{Unread, read_text};
-use super::states::{Waiting, big_icon, empty};
+use super::states::{Waiting, empty};
 use super::text::{Start, TextPreview};
+use super::trouble::{Told, Trouble, cant_show};
 use crate::dialogs::password::PasswordForm;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
@@ -57,8 +59,10 @@ impl Found {
 pub enum Probed {
     /// Being read.
     Reading,
-    /// Couldn't be read, with why (and the password form when that is the reason, for an archive).
-    Failed(SharedString, Option<Entity<PasswordForm>>),
+    /// Couldn't be read, and why.
+    Failed(Trouble),
+    /// In an archive that wants its password, as the sentence says, which the form takes.
+    Locked(SharedString, Entity<PasswordForm>),
     /// Nothing in it.
     Empty,
     /// Not text: Windows' previewer for it over its bytes, or its bytes alone.
@@ -70,33 +74,46 @@ pub enum Probed {
 /// A file read to be shown as text or Markdown.
 pub struct TextProbe {
     entry: FileEntry,
+    kind: As,
+    place: Option<Place>,
     waiting: Entity<Waiting>,
     state: Probed,
     /// The words looked for before there is a previewer to look for them in.
     words: SharedString,
     /// The previewer it became tells this view when its own reading is in.
     inner: Keep<Subscription>,
-    _task: Task<()>,
+    reading: Keep<Task<()>>,
 }
 
 impl TextProbe {
     /// Reads the start of `entry`, then shows it as `kind`. When it isn't text, Windows' previewer for it is shown for
     /// `place`; without one, its bytes are.
     pub fn new(entry: &FileEntry, kind: As, place: Option<Place>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let reading = read_text(&entry.path, None, move |read| Found::of(read, kind), cx);
-        let task = cx.spawn_in(window, async move |this, cx| {
-            let found = reading.await;
-            this.update_in(cx, |this, window, cx| this.found(place, found, window, cx))
-                .ok();
-        });
-        TextProbe {
+        let mut probe = TextProbe {
             entry: entry.clone(),
+            kind,
+            place,
             waiting: cx.new(|cx| Waiting::new(entry, None, cx)),
             state: Probed::Reading,
             words: SharedString::default(),
             inner: Keep::default(),
-            _task: task,
-        }
+            reading: Keep::default(),
+        };
+        probe.read(window, cx);
+        probe
+    }
+
+    /// Reads the start of the file.
+    fn read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let kind = self.kind;
+        let reading = read_text(&self.entry.path, None, move |read| Found::of(read, kind), cx);
+        self.state = Probed::Reading;
+        self.reading.hold(cx.spawn_in(window, async move |this, cx| {
+            let found = reading.await;
+            this.update_in(cx, |this, window, cx| this.found(found, window, cx))
+                .ok();
+        }));
+        cx.notify();
     }
 
     /// How it read.
@@ -110,29 +127,23 @@ impl TextProbe {
     fn previewer(&self) -> Option<&AnyPreviewer> {
         match &self.state {
             Probed::Binary(previewer) | Probed::Text(previewer) => Some(previewer),
-            Probed::Reading | Probed::Failed(..) | Probed::Empty => None,
+            Probed::Reading | Probed::Failed(_) | Probed::Locked(..) | Probed::Empty => None,
         }
     }
 
-    fn found(
-        &mut self,
-        place: Option<Place>,
-        found: Result<Found, Unread>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn found(&mut self, found: Result<Found, Unread>, window: &mut Window, cx: &mut Context<Self>) {
         let entry = &self.entry;
         self.state = match found {
-            Err(error) => {
-                let form = (is_archived(entry) && error.wants_password())
-                    .then(|| cx.new(|cx| PasswordForm::new(entry.path.clone(), window, cx)));
-                Probed::Failed(error.to_string().into(), form)
-            }
+            Err(error) if is_archived(entry) && error.wants_password() => Probed::Locked(
+                error.to_string().into(),
+                cx.new(|cx| PasswordForm::new(entry.path.clone(), window, cx)),
+            ),
+            Err(error) => Probed::Failed(Trouble::from(&error)),
             Ok(Found::Binary) => {
                 let bytes = cx.new(|cx| HexPreview::new(entry, window, cx)).into();
                 // Windows' previewers read the file from the disk themselves, and one in an archive isn't there.
-                Probed::Binary(match place.filter(|_| !is_archived(entry)) {
-                    Some(place) => cx.new(|cx| ShellHost::new(entry, place, true, bytes, cx)).into(),
+                Probed::Binary(match self.place.filter(|_| !is_archived(entry)) {
+                    Some(place) => cx.new(|cx| ShellHost::new(entry, place, Some(bytes), cx)).into(),
                     None => bytes,
                 })
             }
@@ -203,13 +214,11 @@ impl Render for TextProbe {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         match &self.state {
             Probed::Reading => self.waiting.clone().into_any_element(),
-            Probed::Failed(error, form) => big_icon(
-                &self.entry,
-                Some(error.clone()),
-                form.clone().map(IntoElement::into_any_element),
-                cx,
-            )
-            .into_any_element(),
+            Probed::Failed(trouble) => {
+                let told = Told::new(trouble).or_again(cx.listener(|this, _, window, cx| this.read(window, cx)));
+                cant_show(&self.entry, told, cx).into_any_element()
+            }
+            Probed::Locked(line, form) => password_card(line.clone(), form.clone(), cx).into_any_element(),
             Probed::Empty => empty(cx).into_any_element(),
             // A long document is still being laid out from its Markdown.
             Probed::Text(previewer) if !previewer.is_ready(cx) => self.waiting.clone().into_any_element(),

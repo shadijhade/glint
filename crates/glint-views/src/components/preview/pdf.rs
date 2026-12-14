@@ -15,6 +15,7 @@ use super::previewer::Previewer as _;
 use super::sources::{ArchiveError, Ask, sources};
 use super::states::Waiting;
 use super::toolbar::ZoomCommand;
+use super::trouble::Trouble;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{clipboard, t};
@@ -151,8 +152,8 @@ pub enum State {
     Opening,
     /// Needs a password (`wrong`: the one tried didn't open it).
     Password { wrong: bool },
-    /// Can't be shown (the sentence).
-    Failed(SharedString),
+    /// Can't be shown, and why.
+    Failed(Trouble),
     /// Open: the pages are drawn.
     Ready,
 }
@@ -352,10 +353,11 @@ impl PdfView {
     /// Starts over: the archive's copy first, then the worker.
     fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.entry.size > MAX_BYTES {
-            self.state = State::Failed(t!("Too big to preview here: open it to read it."));
+            self.state = State::Failed(Trouble::too_big());
             return;
         }
         self.state = State::Opening;
+        cx.notify();
         match self.extract.clone() {
             Some(extract) => {
                 let running = extract(&self.entry.path);
@@ -366,7 +368,7 @@ impl PdfView {
                             this.path = path;
                             this.open(None, window, cx);
                         }
-                        Err(error) => this.fail(error.to_string().into(), cx),
+                        Err(error) => this.fail(Trouble::from(&error), cx),
                     })
                     .ok();
                 }));
@@ -389,10 +391,10 @@ impl PdfView {
                     return;
                 }
             }
-            // The worker ended without opening it (it could not start, or died).
+            // The worker ended without opening it: it could not start, or died.
             this.update_in(cx, |this, _, cx| {
                 if this.state == State::Opening {
-                    this.fail(t!("This PDF is damaged, so it can't be shown."), cx);
+                    this.fail(Trouble::broken_off(), cx);
                 }
             })
             .ok();
@@ -400,8 +402,8 @@ impl PdfView {
         cx.notify();
     }
 
-    fn fail(&mut self, note: SharedString, cx: &mut Context<Self>) {
-        self.state = State::Failed(note);
+    fn fail(&mut self, trouble: Trouble, cx: &mut Context<Self>) {
+        self.state = State::Failed(trouble);
         self.session = None;
         self.password_busy = false;
         cx.notify();
@@ -413,7 +415,7 @@ impl PdfView {
                 self.password_busy = false;
                 self.password.update(cx, |input, cx| input.set_value("", window, cx));
                 if pages == 0 {
-                    self.fail(t!("This PDF has no pages."), cx);
+                    self.fail(Trouble::new(t!("This PDF has no pages.")), cx);
                     return;
                 }
                 self.layout = Some(Layout::new(pages, first));
@@ -429,15 +431,15 @@ impl PdfView {
             Reply::Failed(error) => {
                 self.session = None;
                 self.password_busy = false;
-                match error {
-                    OpenError::Password { wrong } => self.state = State::Password { wrong },
-                    OpenError::NotPdf => self.fail(t!("This file isn't a PDF inside, so it isn't shown."), cx),
-                    OpenError::Damaged => self.fail(t!("This PDF is damaged, so it can't be shown."), cx),
-                    OpenError::TooManyPages => self.fail(t!("Too big to preview here: open it to read it."), cx),
-                    OpenError::Unreadable(error) => {
-                        self.fail(t!("Couldn't read the PDF: {reason}", reason = error.to_string()), cx);
+                self.state = match error {
+                    OpenError::Password { wrong } => State::Password { wrong },
+                    OpenError::NotPdf => {
+                        State::Failed(Trouble::new(t!("It isn't a PDF inside, whatever its name says.")))
                     }
-                }
+                    OpenError::Damaged => State::Failed(Trouble::new(t!("This PDF is damaged."))),
+                    OpenError::TooManyPages => State::Failed(Trouble::too_big()),
+                    OpenError::Unreadable(error) => State::Failed(Trouble::from(&error)),
+                };
             }
             Reply::Sizes { from, sizes } => {
                 let anchor = self.anchor();

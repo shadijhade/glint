@@ -61,7 +61,7 @@ fn shown_as<V: 'static + Render>(view: &Entity<TextProbe>, visual: &VisualTestCo
 
 /// The error a read of a file this account may not open gives.
 fn denied() -> Unread {
-    Unread::Read(std::io::Error::other("Access is denied. (os error 5)").into())
+    Unread::Read(std::io::Error::from_raw_os_error(5).into())
 }
 
 /// The picture of the kind and the words of the loading card, in one look at the window: its role and its name.
@@ -178,9 +178,17 @@ fn the_start_of_the_file_says_what_is_shown(cx: &mut TestAppContext) {
             let (_view, mut visual) = opened(cx, path, kind, Ok(read_of(empty)));
             assert!(has(&mut visual, "This file is empty."), "{empty:?}");
         }
-        // Couldn't be read: why.
-        let (_view, mut visual) = opened(cx, path, kind, Err(denied));
-        assert!(has(&mut visual, "Access is denied. (os error 5)"));
+        // Couldn't be read: why, and another try that reads it.
+        let (view, mut visual) = opened(cx, path, kind, Err(denied));
+        assert!(has(
+            &mut visual,
+            "Can't show this file · You don't have permission to read this file."
+        ));
+        visual.update(|_, cx| fake::texts(cx, || Ok(read_of("words"))));
+        visual.update(|window, cx| window.click("preview-try-again", cx));
+        testing::settle(&mut visual, "the file is read", |cx| {
+            view.read_with(cx, |probe, _| matches!(probe.state(), Probed::Text(_)))
+        });
         // Not text: its bytes, as nothing was said of Windows' previewers.
         let bytes = TextRead {
             binary: true,

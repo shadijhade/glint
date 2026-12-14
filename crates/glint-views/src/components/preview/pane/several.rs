@@ -7,7 +7,7 @@ use crate::clipboard;
 use crate::components::file_grid::thumbnail;
 use crate::components::menus::{Command, Entry, Node, OpenMenu, Opens};
 use crate::components::preview::more;
-use crate::components::preview::states::centered;
+use crate::components::preview::states::column;
 use crate::dialogs::{batch_rename, compare_files};
 use crate::explorer::{CompressFormat, Explorer};
 use crate::i18n::{self, Separator};
@@ -164,10 +164,7 @@ impl PreviewPane {
             .overflow_y_scroll()
             .track_scroll(&self.card)
             .child(
-                // In the middle while there is room for all of it, else from the top on.
-                centered(cx)
-                    .h_auto()
-                    .min_h_full()
+                column(cx)
                     .p(space(4.))
                     .child(self.deck(many, t, window, cx))
                     .child(totals(many, t))

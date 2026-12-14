@@ -20,6 +20,7 @@ mod tests;
 mod watch;
 
 pub use claims::Token;
+pub use glint_win::preview::Lost;
 
 use super::reg_dword;
 use crate::core_bridge;
@@ -28,10 +29,11 @@ use crate::unheard::{Unheard, unheard};
 use claims::Claims;
 use glint_core::host::async_runtime;
 use glint_core::host::previews::Freed;
+use glint_model::errors::WithSources;
 use glint_win::CallError;
 use glint_win::com::CallCanceller;
 use glint_win::popup::Popup;
-use glint_win::preview::{Colors, Lost, PreviewHandler, Previewer};
+use glint_win::preview::{Colors, PreviewHandler, Previewer};
 use glint_win::subclass::{self, Message, Next, Subclass};
 use glint_win::window::{Hwnd, Point, Rect, Show};
 use gpui_kit::{Bounds, Pixels, SharedString, Window};
@@ -44,12 +46,15 @@ use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::sync::{Arc, Once};
 use std::time::{Duration, SystemTime};
 use watch::Watch;
-use windows::Win32::Foundation::S_FALSE;
-use windows::Win32::UI::Shell::{IPreviewHandlerFrame, IPreviewHandlerFrame_Impl, PREVIEWHANDLERFRAMEINFO};
+use windows::Win32::Foundation::{E_ACCESSDENIED, S_FALSE};
+use windows::Win32::UI::Shell::{
+    E_PREVIEWHANDLER_CORRUPT, E_PREVIEWHANDLER_DRM_FAIL, E_PREVIEWHANDLER_NOAUTH, E_PREVIEWHANDLER_NOTFOUND,
+    IPreviewHandlerFrame, IPreviewHandlerFrame_Impl, PREVIEWHANDLERFRAMEINFO,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     WM_CLOSE, WM_DPICHANGED, WM_MOVE, WM_SHOWWINDOW, WM_SIZE, WM_WINDOWPOSCHANGED,
 };
-use windows::core::{ComObject, Result as WinResult};
+use windows::core::{ComObject, HRESULT, Result as WinResult};
 
 /// A handler that takes longer than this over one thing is stopped, and not used again this session.
 const HUNG: Duration = if cfg!(test) {
@@ -90,10 +95,7 @@ pub enum Event {
     /// The preview is on screen (or will be as soon as it's placed).
     Ready,
     /// No preview, or none any more, and why.
-    Unavailable {
-        /// Why there is none, or empty when the type has no previewer.
-        reason: SharedString,
-    },
+    Unavailable(Reason),
     /// No preview because Windows marked the file as downloaded from the internet. Once the mark is taken off,
     /// a new [`show`] previews it.
     Downloaded,
@@ -101,6 +103,24 @@ pub enum Event {
     Released,
     /// Glint is done with a file it let go, and the file is still there: a new [`show`] previews it.
     Returned,
+}
+
+/// Why there is no preview.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Reason {
+    /// Windows has no previewer for the type, or none that Glint uses.
+    NoPreviewer,
+    /// None is used, whatever the file, for this reason: a sentence.
+    Off(SharedString),
+    /// The previewer answers no more. One that hung isn't used again this session.
+    Stopped(Lost),
+    /// The previewer can't show the file.
+    Failed {
+        /// Why, as a sentence.
+        why: SharedString,
+        /// The error, in Windows' words.
+        error: SharedString,
+    },
 }
 
 /// What a preview depends on besides its file and its place.
@@ -535,10 +555,10 @@ fn handler_for(path: &Path) -> Option<Previewer> {
 fn previewer_for(path: &Path, allowed: bool) -> Result<Previewer, Refusal> {
     // A type without one needs no other reason.
     let Some(previewer) = handler_for(path) else {
-        return Err(Refusal::Unavailable(SharedString::default()));
+        return Err(Refusal::Unavailable(Reason::NoPreviewer));
     };
     if let Some(reason) = why_off(allowed, glint_win::process::is_admin(), reg_dword) {
-        return Err(Refusal::Unavailable(reason));
+        return Err(Refusal::Unavailable(Reason::Off(reason)));
     }
     check_mark(glint_core::xray::zone_of(path))?;
     Ok(previewer)
@@ -569,7 +589,10 @@ fn check_mark(zone: io::Result<Option<u32>>) -> Result<(), Refusal> {
     match zone {
         Ok(Some(INTERNET..)) => Err(Refusal::Downloaded),
         Ok(_) => Ok(()),
-        Err(error) => Err(Refusal::Unavailable(couldnt_show(&error.to_string()))),
+        Err(error) => Err(Refusal::Unavailable(Reason::Failed {
+            why: couldnt_show(),
+            error: error.to_string().into(),
+        })),
     }
 }
 
@@ -662,9 +685,7 @@ fn apply() {
     if let Err(error) = resized
         && Lost::from_error(&error).is_some()
     {
-        tell_shown(Event::Unavailable {
-            reason: failure(&error),
-        });
+        tell_shown(Event::Unavailable(failure(&error)));
         close_current(HUNG);
     }
 }
@@ -768,7 +789,7 @@ fn open(request: &Request, previewer: Previewer) -> Result<(Drawing, Rect), Refu
     // Closing the preview before this one may have taken long.
     request.still_wanted()?;
     if HOST.with(|host| host.borrow().hung.contains(&previewer)) {
-        return Err(Refusal::Unavailable(stopped_responding()));
+        return Err(Refusal::Unavailable(Reason::Stopped(Lost::Hung)));
     }
     let handler = watched(previewer, HUNG, || PreviewHandler::start(previewer))?;
     let place = HOST.with(|host| host.borrow().claims.get(request.token).and_then(|claim| claim.rect));
@@ -824,8 +845,8 @@ fn tell_shown(event: Event) {
 /// Why a request gets no preview.
 #[derive(Debug, PartialEq, Eq)]
 enum Refusal {
-    /// Words for the person saying why; empty when the type simply has no previewer.
-    Unavailable(SharedString),
+    /// There is none, and why.
+    Unavailable(Reason),
     /// Windows marked the file as downloaded from the internet.
     Downloaded,
     /// No view waits for it any more.
@@ -836,7 +857,7 @@ impl Refusal {
     /// Tells the view that keeps the file by `hold`, if it waits.
     fn tell(self, hold: &Hold) {
         match self {
-            Self::Unavailable(reason) => hold.tell(Event::Unavailable { reason }),
+            Self::Unavailable(reason) => hold.tell(Event::Unavailable(reason)),
             Self::Downloaded => hold.tell(Event::Downloaded),
             Self::Unwanted => {}
         }
@@ -849,26 +870,29 @@ impl From<CallError> for Refusal {
     }
 }
 
-/// Says why a handler failed with `error`.
-fn failure(error: &CallError) -> SharedString {
-    if Lost::from_error(error).is_some() {
-        return stopped_responding();
+/// Why a handler that failed with `error` shows nothing.
+fn failure(error: &CallError) -> Reason {
+    if let Some(lost) = Lost::from_error(error) {
+        return Reason::Stopped(lost);
     }
-    let message = error.message();
-    if message.is_empty() {
-        // Windows has no words for the errors that only handlers give.
-        couldnt_show(&format!("0x{:08X}", error.code().0))
-    } else {
-        couldnt_show(&message)
+    Reason::Failed {
+        why: in_words(error.code()),
+        error: WithSources(error).to_string().into(),
     }
 }
 
-/// Says that a handler hung, or that its process ended.
-fn stopped_responding() -> SharedString {
-    t!("This kind of file's previewer stopped responding. Open it to see it.")
+/// What is wrong when a handler gives `code`. Windows has no words for the codes that only handlers give.
+fn in_words(code: HRESULT) -> SharedString {
+    match code {
+        E_PREVIEWHANDLER_DRM_FAIL => t!("Its rights management keeps Windows' previewer from showing it."),
+        E_PREVIEWHANDLER_NOAUTH | E_ACCESSDENIED => t!("You don't have permission to read this file."),
+        E_PREVIEWHANDLER_NOTFOUND => t!("This file doesn't exist (anymore)."),
+        E_PREVIEWHANDLER_CORRUPT => t!("This file is damaged."),
+        _ => couldnt_show(),
+    }
 }
 
-/// Says that the handler can't show the file, for the `reason` Windows gives.
-fn couldnt_show(reason: &str) -> SharedString {
-    t!("Windows' previewer couldn't show it: {reason}", reason = reason)
+/// Says that the handler can't show the file, for whatever reason.
+fn couldnt_show() -> SharedString {
+    t!("Windows' previewer couldn't show it.")
 }

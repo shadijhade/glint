@@ -3,8 +3,8 @@
 use super::loupe::Loupe;
 use super::{Backdrop, Load, PictureView, Ready, measuring, release_retired, retire};
 use crate::components::menus::OpenMenu;
-use crate::components::preview::states::big_icon;
 use crate::components::preview::toolbar::percent_of;
+use crate::components::preview::trouble::{Told, cant_show};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::num::{nearest_f32, saturating_i32, saturating_u8, saturating_u32};
@@ -151,7 +151,10 @@ impl Render for PictureView {
         self.follow_space(window);
         self.keep_sharp(window, cx);
         let (picture, tools) = match &self.load {
-            Load::Failed(note) => return big_icon(&self.entry, Some(note.clone()), None, cx).into_any_element(),
+            Load::Failed(trouble) => {
+                let told = Told::new(trouble).or_again(cx.listener(|this, _, window, cx| this.again(window, cx)));
+                return cant_show(&self.entry, told, cx).into_any_element();
+            }
             Load::Loading => (self.waiting.clone().into_any_element(), None),
             Load::Ready(ready) => {
                 let stage = self.stage(ready, window, cx).into_any_element();

@@ -8,14 +8,14 @@ use crate::components::preview::sources::Sources;
 use crate::core_bridge;
 use async_channel::{Receiver, Sender};
 use glint_model::entries::FileEntry;
-use glint_model::num::{nearest_f32, saturating_i32, saturating_u32};
+use glint_model::num::{nearest_f32, saturating_i32, saturating_u32, usize_from_u64};
 use gpui_kit::{
     BackgroundExecutor, DevicePixels, ImageFormat, ParsedSvg, Pixels, RenderImage, Size, SvgRenderer, SvgSize, px, size,
 };
 use image::metadata::Orientation;
 use image::{DynamicImage, Frame, ImageDecoder as _, ImageReader};
 use std::fs::File;
-use std::io::{Cursor, Read as _};
+use std::io::{self, Cursor, Read as _};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -105,6 +105,20 @@ enum MadeOf {
     Thumbnail(Arc<RenderImage>),
 }
 
+/// Why there is no picture of a file.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum NoPicture {
+    /// Its file couldn't be read.
+    #[error(transparent)]
+    Unread(#[from] io::Error),
+    /// Its file is bigger than [`MAX_BYTES`].
+    #[error("the file is too big to be read for its picture")]
+    TooBig,
+    /// It is broken, or of a kind read neither here nor by Windows.
+    #[error("the file has no picture that can be read")]
+    Unknown,
+}
+
 /// A picture made for one size.
 pub(super) struct Decoded {
     pub(super) image: Arc<RenderImage>,
@@ -116,7 +130,11 @@ pub(super) struct Decoded {
 
 /// Reads the picture `entry` whole from `path` (a temp copy for one in an archive), off the UI thread and until the
 /// future is dropped. What can't be read here (HEIC, AVIF, RAW, PSD…), or is bigger than [`MAX_BYTES`], comes from
-/// Windows' own thumbnail of it, large. None when neither shows it.
+/// Windows' own thumbnail of it, large.
+///
+/// # Errors
+///
+/// Why it can't be read here, when Windows has no thumbnail of it either.
 pub(crate) async fn open(
     path: &Path,
     entry: &FileEntry,
@@ -124,8 +142,8 @@ pub(crate) async fn open(
     sources: &Sources,
     renderer: SvgRenderer,
     background: &BackgroundExecutor,
-) -> Option<Whole> {
-    if entry.size <= MAX_BYTES {
+) -> Result<Whole, NoPicture> {
+    let why = if entry.size <= MAX_BYTES {
         let permit = permits.take().await;
         // It goes with this future, which tells the reading that nobody waits for it any more.
         let waiting = Arc::new(());
@@ -134,18 +152,23 @@ pub(crate) async fn open(
         let whole = background
             .spawn(async move {
                 let bytes = read_file(&path, || waited_for.strong_count() > 0)?;
-                Whole::of(bytes, &ext, renderer, permit)
+                Whole::of(bytes, &ext, renderer, permit).ok_or(NoPicture::Unknown)
             })
             .await;
         drop(waiting);
-        if whole.is_some() {
-            return whole;
+        match whole {
+            Ok(whole) => return Ok(whole),
+            Err(why) => why,
         }
-    }
-    let answer = (sources.thumbnail)(path, entry.modified, entry.size).await.ok()?;
+    } else {
+        NoPicture::TooBig
+    };
+    let Ok(answer) = (sources.thumbnail)(path, entry.modified, entry.size).await else {
+        return Err(why);
+    };
     let thumbnail = background.spawn(async move { core_bridge::picture(answer.pixels.as_deref()?) });
-    Some(Whole {
-        made_of: MadeOf::Thumbnail(thumbnail.await?),
+    Ok(Whole {
+        made_of: MadeOf::Thumbnail(thumbnail.await.ok_or(why)?),
         permit: None,
     })
 }
@@ -317,22 +340,30 @@ fn looks_like_svg(bytes: &[u8]) -> bool {
     head.windows(4).any(|w| w == b"<svg")
 }
 
-/// The bytes of the file at `path`, read for as long as `waited_for` says somebody waits for them. None when nobody
-/// does, when it can't be read, or when it is bigger than [`MAX_BYTES`] by now, whatever its entry said.
-fn read_file(path: &Path, waited_for: impl Fn() -> bool) -> Option<Vec<u8>> {
+/// The bytes of the file at `path`, read for as long as `waited_for` says somebody waits for them.
+///
+/// # Errors
+///
+/// When it can't be read, or is bigger than [`MAX_BYTES`] by now, whatever its entry said. Once nobody waits for the
+/// bytes nobody hears this either.
+fn read_file(path: &Path, waited_for: impl Fn() -> bool) -> Result<Vec<u8>, NoPicture> {
     /// How much is read before asking again.
     const PIECE: u64 = 1 << 20;
-    let file = File::open(path).ok()?;
-    let size = file.metadata().ok()?.len().min(MAX_BYTES);
-    let mut bytes = Vec::with_capacity(usize::try_from(size).ok()?);
+    let file = File::open(path)?;
+    let size = file.metadata()?.len().min(MAX_BYTES);
+    let mut bytes = Vec::with_capacity(usize_from_u64(size));
     let mut file = file.take(MAX_BYTES + 1);
     while waited_for() {
-        if file.by_ref().take(PIECE).read_to_end(&mut bytes).ok()? == 0 {
+        if file.by_ref().take(PIECE).read_to_end(&mut bytes)? == 0 {
             // It is read to its end, or to the byte past the most there may be.
-            return (file.limit() > 0).then_some(bytes);
+            return if file.limit() > 0 {
+                Ok(bytes)
+            } else {
+                Err(NoPicture::TooBig)
+            };
         }
     }
-    None
+    Err(NoPicture::Unknown)
 }
 
 #[cfg(test)]
@@ -393,13 +424,13 @@ mod tests {
         let file = File::create(&path).unwrap();
         for size in [MAX_BYTES, MAX_BYTES - 1, 1 << 20, 1, 0] {
             file.set_len(size).unwrap();
-            assert_eq!(read(), Some(size));
+            assert_eq!(read().ok(), Some(size));
         }
         file.set_len(MAX_BYTES + 1).unwrap();
-        assert_eq!(read(), None);
+        assert!(matches!(read(), Err(NoPicture::TooBig)));
         drop(file);
         std::fs::remove_file(&path).unwrap();
-        assert_eq!(read(), None, "it is gone");
+        assert!(matches!(read(), Err(NoPicture::Unread(gone)) if gone.kind() == io::ErrorKind::NotFound));
     }
 
     #[test]
@@ -411,7 +442,7 @@ mod tests {
             asked.set(asked.get() + 1);
             asked.get() < 3
         });
-        assert!(read.is_none());
+        assert!(read.is_err());
         assert_eq!(asked.get(), 3, "two pieces, and no more");
         std::fs::remove_file(&path).unwrap();
     }

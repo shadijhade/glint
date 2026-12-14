@@ -19,6 +19,7 @@ pub mod columns;
 pub mod cut;
 pub mod editor;
 pub mod entries;
+pub mod errors;
 pub mod file_lego;
 pub mod file_types;
 pub mod find;

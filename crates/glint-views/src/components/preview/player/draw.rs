@@ -7,7 +7,8 @@ use super::{
 };
 use crate::components::preview::picture::{measuring, release_retired};
 use crate::components::preview::previewer::Previewer;
-use crate::components::preview::states::centered;
+use crate::components::preview::states::middle;
+use crate::components::preview::trouble::{Told, cant_show};
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::file_types::{kind_of, type_label};
@@ -32,11 +33,15 @@ impl Render for PlayerView {
         let narrow = self.kind == Kind::Audio;
         match &self.phase {
             Phase::Extracting => return self.waiting_card.clone().into_any_element(),
-            Phase::Cant(card) => return centered(cx).p(space(3.)).child(card.clone()).into_any_element(),
-            Phase::Failed(note) => {
-                let note = note.clone();
-                return crate::components::preview::states::big_icon(&self.entry, Some(note), None, cx)
+            Phase::Cant(card) => {
+                return middle("player-cant-play", Role::Group, type_label(&self.entry), cx)
+                    .p(space(3.))
+                    .child(card.clone())
                     .into_any_element();
+            }
+            Phase::Failed(trouble) => {
+                let told = Told::new(trouble).or_again(cx.listener(|this, _, window, cx| this.begin(window, cx)));
+                return cant_show(&self.entry, told, cx).into_any_element();
             }
             Phase::Playing => {}
         }

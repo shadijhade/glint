@@ -59,13 +59,13 @@ impl Env {
     }
 
     /// Opens the menu of the item in the pane and clicks the row with this label.
-    fn choose_from_menu(&mut self, label: &str) {
+    pub(super) fn choose_from_menu(&mut self, label: &str) {
         self.click("preview-more");
         self.choose(label);
     }
 
     /// Gives the keyboard to the first control there is.
-    pub(super) fn focus_first(&mut self) -> FocusHandle {
+    pub(crate) fn focus_first(&mut self) -> FocusHandle {
         self.visual.update(|window, cx| {
             window.focus_next(cx);
             window.focused(cx).expect("there is a control")

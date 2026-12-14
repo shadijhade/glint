@@ -6,7 +6,9 @@ use async_channel::{Receiver, TryRecvError};
 use glint_model::paths::into_text;
 use glint_win::message::{pump, send_close};
 use glint_win::preview::stage::{Answer, Call, Stage};
+use std::collections::HashSet;
 use std::time::Instant;
+use windows::Win32::Foundation::E_FAIL;
 
 /// Where the pane is in its window.
 const PANE: Logical = Logical {
@@ -96,10 +98,8 @@ fn popup() -> Option<Hwnd> {
     HOST.with(|host| Some(host.borrow().shown.as_ref()?.drawing.popup.handle()))
 }
 
-fn stopped() -> Event {
-    Event::Unavailable {
-        reason: stopped_responding(),
-    }
+fn stopped(lost: Lost) -> Event {
+    Event::Unavailable(Reason::Stopped(lost))
 }
 
 #[test]
@@ -240,7 +240,7 @@ fn a_handler_that_hangs_is_waited_for_once_and_not_used_again() {
     let began = Instant::now();
     let (_, events) = scene.show(&file("hangs.docx"));
     assert!(began.elapsed() >= HUNG && began.elapsed() < HUNG * 2);
-    assert_eq!(events.try_recv(), Ok(stopped()));
+    assert_eq!(events.try_recv(), Ok(stopped(Lost::Hung)));
     assert_eq!(events.try_recv(), Err(TryRecvError::Closed));
     assert_eq!(popup(), None);
     let _ = scene.stage.asked();
@@ -249,7 +249,7 @@ fn a_handler_that_hangs_is_waited_for_once_and_not_used_again() {
     let (_, events) = scene.show(&file("hangs-too.docx"));
     assert!(began.elapsed() < HUNG);
     assert_eq!(scene.stage.asked(), []);
-    assert_eq!(events.try_recv(), Ok(stopped()));
+    assert_eq!(events.try_recv(), Ok(stopped(Lost::Hung)));
 }
 
 /// Windows destroys a window's pop-ups with it, and waits for the program that draws in them.
@@ -293,7 +293,7 @@ fn a_handler_whose_process_ended_gives_way_to_a_note_and_is_tried_again() {
     let wider = Logical { width: 300.0, ..PANE };
     assert!(HOST.with(|host| host.borrow_mut().claims.place(token, wider)));
     apply();
-    assert_eq!(events.try_recv(), Ok(stopped()));
+    assert_eq!(events.try_recv(), Ok(stopped(Lost::Ended)));
     assert_eq!(events.try_recv(), Err(TryRecvError::Closed));
     assert_eq!(popup(), None, "nothing is left over the pane");
     let _ = scene.stage.asked();
@@ -307,14 +307,32 @@ fn a_handler_that_refuses_a_file_says_why_and_shows_the_next_one() {
     let scene = Scene::new();
     scene.stage.on(Call::Initialize, Answer::Refuses);
     let (_, events) = scene.show(&file("refused.docx"));
-    let Ok(Event::Unavailable { reason }) = events.try_recv() else {
+    let Ok(Event::Unavailable(Reason::Failed { why, error })) = events.try_recv() else {
         panic!("the view hears why");
     };
-    assert!(!reason.is_empty() && reason != stopped_responding(), "{reason}");
+    assert_eq!(why, couldnt_show());
+    assert!(
+        error.contains("Initialize") && error.contains("0x80004005"),
+        "the call, and Windows' words for what went wrong: {error}"
+    );
     assert_eq!(scene.stage.alive(), 0);
     let _ = scene.stage.asked();
     let _ = scene.show(&file("refused-too.docx"));
     assert_eq!(scene.stage.asked().first(), Some(&Call::Create));
+}
+
+#[test]
+fn the_codes_that_only_handlers_give_have_words_of_their_own() {
+    let codes = [
+        E_PREVIEWHANDLER_DRM_FAIL,
+        E_PREVIEWHANDLER_NOAUTH,
+        E_PREVIEWHANDLER_NOTFOUND,
+        E_PREVIEWHANDLER_CORRUPT,
+        E_FAIL,
+    ];
+    let words: HashSet<SharedString> = codes.into_iter().map(in_words).collect();
+    assert_eq!(words.len(), codes.len(), "{words:?}");
+    assert_eq!(in_words(E_FAIL), couldnt_show());
 }
 
 #[test]
@@ -453,8 +471,8 @@ fn types_without_a_handler_or_with_a_browser_engine_have_none() {
         assert_eq!(handler_for(Path::new(name)), None, "{name}");
         assert_eq!(
             previewer_for(Path::new(name), false),
-            Err(Refusal::Unavailable(SharedString::default())),
-            "{name} has nothing to say"
+            Err(Refusal::Unavailable(Reason::NoPreviewer)),
+            "{name}"
         );
     }
 }
@@ -468,7 +486,10 @@ fn files_from_the_internet_and_those_whose_mark_cannot_be_read_are_kept_from_han
         assert_eq!(check_mark(Ok(Some(elsewhere))), Err(Refusal::Downloaded));
     }
     let unreadable = io::Error::from(io::ErrorKind::PermissionDenied);
-    assert!(matches!(check_mark(Err(unreadable)), Err(Refusal::Unavailable(reason)) if !reason.is_empty()));
+    assert!(matches!(
+        check_mark(Err(unreadable)),
+        Err(Refusal::Unavailable(Reason::Failed { .. }))
+    ));
 }
 
 #[test]

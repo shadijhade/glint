@@ -223,7 +223,7 @@ impl EntryView {
 
     /// Opens the menu over the preview, for a key.
     pub fn open_menu_by_key(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_menu(more::inside(self.scroll.bounds()), Opens::Down, window, cx);
+        self.open_menu(more::inside(self.body.get()), Opens::Down, window, cx);
     }
 
     fn act(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {

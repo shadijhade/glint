@@ -113,7 +113,9 @@ impl Reader {
         if choose(&entry, View::File) != Body::Picture {
             return None;
         }
-        let whole = open(&entry.path, &entry, &permits, &sources, renderer, &background).await?;
+        let whole = open(&entry.path, &entry, &permits, &sources, renderer, &background)
+            .await
+            .ok()?;
         background.spawn(async move { whole.in_text(widest) }).await
     }
 

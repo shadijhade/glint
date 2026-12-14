@@ -4,19 +4,21 @@
 //! streamed, so a big one isn't read whole). The header counts the rows the sheet has, not the ones read, and a
 //! note under the grid says how many were read.
 //!
-//! Picking another sheet reads it while the one before stays on screen, and starts the filter and the sort over.
+//! Picking another sheet reads it while the one before stays on screen, and starts the filter and the sort over. When
+//! it can't be read the others are still there to pick.
 
 use super::find::Searched;
 use super::on_core::{self, TaskError};
 use super::previewer::Previewer;
-use super::states::{Waiting, big_icon, empty};
+use super::states::{Waiting, empty};
 use super::table::{Grid, filter_rows, page_rows};
+use super::trouble::{Told, Trouble, cant_show};
 use crate::i18n::{self, Separator};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::theme::Tailwind;
 use crate::{t, theme};
-use glint_core::sheet::SheetPreview as Sheet;
+use glint_core::sheet::{self, SheetPreview as Sheet};
 use glint_model::entries::FileEntry;
 use glint_model::format::{format_count, plural, plural_sentence};
 use glint_model::paths::into_text;
@@ -27,9 +29,7 @@ use std::sync::Arc;
 
 /// Reads a sheet: the path and which sheet (None: the first one that isn't hidden).
 pub type SheetSource = Arc<
-    dyn Fn(String, Option<usize>) -> Pin<Box<dyn Future<Output = Result<Sheet, glint_core::sheet::Error>> + Send>>
-        + Send
-        + Sync,
+    dyn Fn(String, Option<usize>) -> Pin<Box<dyn Future<Output = Result<Sheet, sheet::Error>> + Send>> + Send + Sync,
 >;
 
 /// Why a sheet couldn't be read.
@@ -38,13 +38,28 @@ pub enum SheetError {
     #[error(transparent)]
     Task(#[from] TaskError),
     #[error(transparent)]
-    Read(#[from] glint_core::sheet::Error),
+    Read(#[from] sheet::Error),
+}
+
+impl From<&SheetError> for Trouble {
+    fn from(error: &SheetError) -> Self {
+        match error {
+            SheetError::Task(error) => error.into(),
+            SheetError::Read(sheet::Error::Io(error)) => error.into(),
+            SheetError::Read(sheet::Error::Task(error)) => error.into(),
+            SheetError::Read(error) if error.wants_password() => Self::new(t!("This file is password-protected.")),
+            SheetError::Read(error) => match error.of_reader() {
+                Some(words) => Self::new(t!("This workbook is damaged, or isn't a workbook inside.")).with_raw(&words),
+                None => Self::new(error.to_string()),
+            },
+        }
+    }
 }
 
 /// glint-core's `inspect_sheet`.
 #[must_use]
 pub fn core_sheet_source() -> SheetSource {
-    Arc::new(|path, sheet| Box::pin(glint_core::sheet::inspect_sheet(path.into(), sheet)))
+    Arc::new(|path, sheet| Box::pin(sheet::inspect_sheet(path.into(), sheet)))
 }
 
 /// The counts in a table's header: its columns and rows ("3 columns · 1,200 rows"), and while a filter is on the rows
@@ -75,8 +90,8 @@ pub fn counts_text(columns: usize, shown: Option<usize>, total: usize, at_least:
 enum Load {
     /// Nothing read yet.
     Waiting(Entity<Waiting>),
-    /// The read failed, with why.
-    Failed(SheetError),
+    /// The sheet couldn't be read, and why.
+    Failed(Trouble),
     /// A sheet read, and its grid.
     Ready {
         sheet: Arc<Sheet>,
@@ -84,11 +99,20 @@ enum Load {
     },
 }
 
+/// A workbook's sheets by name.
+struct Sheets {
+    names: Vec<String>,
+    /// The one that is shown, or that couldn't be read.
+    at: usize,
+}
+
 /// A workbook's sheet (with its others to pick from), as a table.
 pub struct SheetPreview {
     entry: FileEntry,
     source: SheetSource,
     load: Load,
+    /// What there is to pick from, once one of them was read.
+    sheets: Option<Sheets>,
     filter: Entity<InputState>,
     read: Keep<Task<()>>,
     _filter_events: Subscription,
@@ -111,7 +135,8 @@ impl SheetPreview {
         let mut this = Self {
             entry: entry.clone(),
             source,
-            load: Load::Waiting(cx.new(|cx| Waiting::new(entry, Some(t!("Reading the table…")), cx))),
+            load: Self::waiting(entry, cx),
+            sheets: None,
             filter,
             read: Keep::default(),
             _filter_events: events,
@@ -120,11 +145,25 @@ impl SheetPreview {
         this
     }
 
+    /// What shows while a sheet is read and there is none to show yet.
+    fn waiting(entry: &FileEntry, cx: &mut Context<Self>) -> Load {
+        Load::Waiting(cx.new(|cx| Waiting::new(entry, Some(t!("Reading the table…")), cx)))
+    }
+
     /// The sheet showing (its position among the sheets that aren't hidden), once read.
     #[must_use]
     pub fn sheet_index(&self) -> Option<usize> {
         match &self.load {
             Load::Ready { sheet, .. } => Some(sheet.sheet),
+            _ => None,
+        }
+    }
+
+    /// Why the sheet asked for isn't shown.
+    #[cfg(test)]
+    fn failure(&self) -> Option<&Trouble> {
+        match &self.load {
+            Load::Failed(trouble) => Some(trouble),
             _ => None,
         }
     }
@@ -158,28 +197,53 @@ impl SheetPreview {
         // glint-core takes the path as text.
         let read = (self.source)(into_text(self.entry.path.clone()), index);
         self.read.hold(cx.spawn_in(window, async move |this, cx| {
-            let result = on_core::try_run(read).await;
-            this.update_in(cx, |this, window, cx| {
-                this.load = match result {
-                    Err(error) => Load::Failed(error),
-                    Ok(sheet) => {
-                        // A new sheet starts the filter and the sort over.
-                        this.filter.update(cx, |filter, cx| filter.set_value("", window, cx));
-                        let sheet = Arc::new(sheet);
-                        let table = Arc::new(sheet.table.clone());
-                        let rem = theme::rem_size(cx);
-                        let grid = cx.new(|cx| {
-                            TableState::new(Grid::new(table, rem), window, cx)
-                                .col_movable(false)
-                                .row_selectable(true)
-                        });
-                        Load::Ready { sheet, grid }
-                    }
-                };
-                cx.notify();
-            })
-            .ok();
+            let sheet = on_core::try_run(read).await;
+            this.update_in(cx, |this, window, cx| this.arrived(index, sheet, window, cx))
+                .ok();
         }));
+    }
+
+    /// The sheet asked for at `index` was read, or couldn't be.
+    fn arrived(
+        &mut self,
+        index: Option<usize>,
+        sheet: Result<Sheet, SheetError>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.load = match sheet {
+            Err(error) => {
+                if let (Some(sheets), Some(index)) = (&mut self.sheets, index) {
+                    sheets.at = index;
+                }
+                Load::Failed(Trouble::from(&error))
+            }
+            Ok(sheet) => {
+                self.sheets = Some(Sheets {
+                    names: sheet.sheets.clone(),
+                    at: sheet.sheet,
+                });
+                // A new sheet starts the filter and the sort over.
+                self.filter.update(cx, |filter, cx| filter.set_value("", window, cx));
+                let sheet = Arc::new(sheet);
+                let table = Arc::new(sheet.table.clone());
+                let rem = theme::rem_size(cx);
+                let grid = cx.new(|cx| {
+                    TableState::new(Grid::new(table, rem), window, cx)
+                        .col_movable(false)
+                        .row_selectable(true)
+                });
+                Load::Ready { sheet, grid }
+            }
+        };
+        cx.notify();
+    }
+
+    /// Reads the sheet anew that couldn't be read.
+    fn again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.load = Self::waiting(&self.entry, cx);
+        self.read(self.sheets.as_ref().map(|sheets| sheets.at), window, cx);
+        cx.notify();
     }
 
     /// The filter box changed: the rows follow (the sort is kept by the grid).
@@ -192,10 +256,8 @@ impl SheetPreview {
     }
 
     /// The sheets as tabs, when there is more than one.
-    fn picker(sheet: &Sheet, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        if sheet.sheets.len() < 2 {
-            return None;
-        }
+    fn picker(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let Sheets { names, at } = self.sheets.as_ref().filter(|sheets| sheets.names.len() > 1)?;
         Some(
             row_start()
                 .id("sheet-tabs")
@@ -206,8 +268,8 @@ impl SheetPreview {
                 .max_w_full()
                 .gap(space(0.5))
                 .overflow_x_scroll()
-                .children(sheet.sheets.iter().enumerate().map(|(i, name)| {
-                    let active = i == sheet.sheet;
+                .children(names.iter().enumerate().map(|(i, name)| {
+                    let active = i == *at;
                     Button::new(("sheet-tab", i))
                         .role(Role::Tab)
                         .aria_selected(active)
@@ -240,8 +302,38 @@ impl SheetPreview {
         )
     }
 
-    /// The header: the format, the counts, how long it took, the sheets, and the filter.
-    fn header(&self, sheet: &Sheet, shown: usize, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The header: the sheets and, of the one that was `read` with so many rows shown, its facts and the filter. None
+    /// while there is nothing to say or pick.
+    fn header(
+        &self,
+        read: Option<(&Sheet, usize)>,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        let picker = self.picker(t, cx);
+        if read.is_none() && picker.is_none() {
+            return None;
+        }
+        Some(
+            row_start()
+                .flex_none()
+                .flex_wrap()
+                .items_center()
+                .gap(space(2.))
+                .px(space(3.))
+                .py(space(2.))
+                .border_b_1()
+                .border_color(t.border)
+                .bg(t.muted.opacity(0.2))
+                .text_size(theme::size::XS)
+                .children(read.map(|(sheet, shown)| self.facts(sheet, shown, t, cx)))
+                .children(picker)
+                .children(read.map(|_| self.filter_box(t))),
+        )
+    }
+
+    /// The sheet's format, its counts with `shown` of its rows left by the filter, and how long it took to read.
+    fn facts(&self, sheet: &Sheet, shown: usize, t: &theme::Tokens, cx: &App) -> impl IntoElement + use<> {
         let filtered = !self.filter.read(cx).value().trim().is_empty();
         let counts = counts_text(
             sheet.table.columns.len(),
@@ -256,16 +348,9 @@ impl SheetPreview {
         }
         .hsla();
         row_start()
-            .flex_none()
             .flex_wrap()
             .items_center()
             .gap(space(2.))
-            .px(space(3.))
-            .py(space(2.))
-            .border_b_1()
-            .border_color(t.border)
-            .bg(t.muted.opacity(0.2))
-            .text_size(theme::size::XS)
             .child(
                 row_start()
                     .id("sheet-format")
@@ -298,19 +383,43 @@ impl SheetPreview {
                     .text_color(t.muted_foreground)
                     .child(format!("{:.2} ms", sheet.table.elapsed_ms)),
             )
-            .children(Self::picker(sheet, t, cx))
-            .child(
-                align_row(1.).ms(0.).flex_1().justify_end().child(
-                    div().w(space(40.)).on_key_down(clears_on_escape(&self.filter)).child(
-                        Input::new(&self.filter)
-                            .small()
-                            .cleanable(true)
-                            .aria_label(t!("Filter rows…"))
-                            .prefix(icon(IconName::Search).size_3().text_color(t.muted_foreground)),
-                    ),
-                ),
-            )
     }
+
+    /// The box that filters the rows, at the row's end.
+    fn filter_box(&self, t: &theme::Tokens) -> impl IntoElement + use<> {
+        align_row(1.).ms(0.).flex_1().justify_end().child(
+            div().w(space(40.)).on_key_down(clears_on_escape(&self.filter)).child(
+                Input::new(&self.filter)
+                    .small()
+                    .cleanable(true)
+                    .aria_label(t!("Filter rows…"))
+                    .prefix(icon(IconName::Search).size_3().text_color(t.muted_foreground)),
+            ),
+        )
+    }
+}
+
+/// Says that only the first rows of `sheet` were read.
+fn cut_note(sheet: &Sheet, t: &theme::Tokens) -> impl IntoElement + use<> {
+    let text = t!(
+        "Showing the first {count} rows of {total}. Open it to see the rest, or ask Query.",
+        count = format_count(sheet.table.rows.len()),
+        total = format_count(glint_model::num::usize_from_u64(sheet.total_rows))
+    );
+    div()
+        .id("sheet-truncated")
+        .role(Role::Status)
+        .aria_label(text.clone())
+        .test_support()
+        .flex_none()
+        .px(space(3.))
+        .py(space(2.))
+        .border_t_1()
+        .border_color(t.border)
+        .bg(t.muted.opacity(0.1))
+        .text_size(theme::size::XXS)
+        .text_color(t.muted_foreground)
+        .child(text)
 }
 
 impl Previewer for SheetPreview {
@@ -341,50 +450,26 @@ impl Render for SheetPreview {
             .size_full()
             .min_h_0()
             .text_start();
-        let (sheet, grid) = match &self.load {
-            Load::Waiting(waiting) => return root.child(waiting.clone()),
-            Load::Failed(error) => {
-                return root.child(big_icon(&self.entry, Some(error.to_string().into()), None, cx));
+        let body = match &self.load {
+            Load::Waiting(waiting) => waiting.clone().into_any_element(),
+            Load::Failed(trouble) => {
+                let told = Told::new(trouble).or_again(cx.listener(|this, _, window, cx| this.again(window, cx)));
+                cant_show(&self.entry, told, cx).into_any_element()
             }
-            Load::Ready { sheet, grid } => (sheet.clone(), grid.clone()),
+            Load::Ready { sheet, .. } if sheet.table.rows.is_empty() => empty(cx).into_any_element(),
+            Load::Ready { grid, .. } => DataTable::new(grid)
+                .bordered(false)
+                .accessibility_label(t!("Rows of {name}", name = self.entry.name.clone()))
+                .into_any_element(),
         };
-        let shown = grid.read(cx).delegate().shown().len();
-        let body = if sheet.table.rows.is_empty() {
-            empty(cx).into_any_element()
-        } else {
-            div()
-                .flex_1()
-                .min_h_0()
-                .child(
-                    DataTable::new(&grid)
-                        .bordered(false)
-                        .accessibility_label(t!("Rows of {name}", name = self.entry.name.clone())),
-                )
-                .into_any_element()
+        let read = match &self.load {
+            Load::Ready { sheet, grid } => Some((sheet.clone(), grid.read(cx).delegate().shown().len())),
+            Load::Waiting(_) | Load::Failed(_) => None,
         };
-        let note = sheet.table.truncated.then(|| {
-            let text = t!(
-                "Showing the first {count} rows of {total}. Open it to see the rest, or ask Query.",
-                count = format_count(sheet.table.rows.len()),
-                total = format_count(glint_model::num::usize_from_u64(sheet.total_rows))
-            );
-            div()
-                .id("sheet-truncated")
-                .role(Role::Status)
-                .aria_label(text.clone())
-                .test_support()
-                .flex_none()
-                .px(space(3.))
-                .py(space(2.))
-                .border_t_1()
-                .border_color(t.border)
-                .bg(t.muted.opacity(0.1))
-                .text_size(theme::size::XXS)
-                .text_color(t.muted_foreground)
-                .child(text)
-        });
-        root.child(self.header(&sheet, shown, &t, cx))
-            .child(body)
+        let cut = read.as_ref().filter(|(sheet, _)| sheet.table.truncated);
+        let note = cut.map(|(sheet, _)| cut_note(sheet, &t));
+        root.children(self.header(read.as_ref().map(|(sheet, shown)| (&**sheet, *shown)), &t, cx))
+            .child(div().w_full().flex_1().min_h_0().child(body))
             .children(note)
     }
 }
@@ -397,6 +482,7 @@ mod tests {
     use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
 
     fn columns(list: &[(&str, ColumnKind)]) -> Vec<TableColumn> {
@@ -619,15 +705,71 @@ mod tests {
         let (view, mut visual) = open(cx, "C:\\data\\blank.xlsx", empty);
         ready(&view, &mut visual, 0);
         assert!(has(&mut visual, "This file is empty."));
-        let failing: SheetSource = Arc::new(|_, _| {
-            let locked = std::io::Error::other("The workbook is password-protected");
-            Box::pin(async { Err(locked.into()) })
+        let failing: SheetSource = Arc::new(|_, _| Box::pin(async { Err(sheet::Error::TooBig) }));
+        let (view, mut visual) = open(cx, "C:\\data\\huge.xlsx", failing);
+        settle(&mut visual, |cx| view.read_with(cx, |v, _| v.failure().is_some()));
+        let line = format!("Can't show this file · {}", sheet::Error::TooBig);
+        assert!(has(&mut visual, &line));
+        assert!(!has(&mut visual, "Try again"));
+    }
+
+    /// The sheets that can be read are still there to pick from when one of them can't.
+    #[gpui_kit::test]
+    fn a_sheet_that_cannot_be_read_leaves_the_others_to_pick(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        testing::set_rtl(false);
+        let (workbook, asked) = workbook();
+        let held = Arc::new(AtomicBool::new(true));
+        let holds = held.clone();
+        let source: SheetSource = Arc::new(move |path, sheet| {
+            if sheet == Some(1) && holds.load(Ordering::Relaxed) {
+                let locked = std::io::Error::from_raw_os_error(32);
+                return Box::pin(async { Err(locked.into()) });
+            }
+            workbook(path, sheet)
         });
-        let (view, mut visual) = open(cx, "C:\\data\\locked.xlsx", failing);
-        settle(&mut visual, |cx| {
-            view.read_with(cx, |v, _| matches!(v.load, Load::Failed(_)))
-        });
-        assert!(has(&mut visual, "The workbook is password-protected"));
+        let (view, mut visual) = open(cx, "C:\\data\\book.xlsx", source);
+        ready(&view, &mut visual, 0);
+        let tab =
+            |visual: &mut VisualTestContext, index: usize| testing::by_id(visual, ("sheet-tab", index)).selected();
+        visual.update(|window, cx| window.click(("sheet-tab", 1usize), cx));
+        settle(&mut visual, |cx| view.read_with(cx, |v, _| v.failure().is_some()));
+        frames(&mut visual);
+        assert!(testing::has_id(&mut visual, "preview-failed"));
+        assert_eq!((tab(&mut visual, 0), tab(&mut visual, 1)), (Some(false), Some(true)));
+        assert!(!has(&mut visual, "Filter rows…"), "there are no rows");
+
+        visual.update(|window, cx| window.click(("sheet-tab", 0usize), cx));
+        ready(&view, &mut visual, 0);
+        visual.update(|window, cx| window.click(("sheet-tab", 1usize), cx));
+        settle(&mut visual, |cx| view.read_with(cx, |v, _| v.failure().is_some()));
+        // The app that had the file lets go of it.
+        held.store(false, Ordering::Relaxed);
+        frames(&mut visual);
+        visual.update(|window, cx| window.click("preview-try-again", cx));
+        ready(&view, &mut visual, 1);
+        assert!(has(&mut visual, "Filter rows…"));
+        assert_eq!(asked.lock().map_or(0, |asked| asked.len()), 3);
+    }
+
+    #[gpui_kit::test]
+    fn what_the_workbooks_reader_says_is_only_in_the_details(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        testing::set_rtl(false);
+        let path = std::env::temp_dir().join(format!("glint-sheet-broken-{}.xlsx", std::process::id()));
+        std::fs::write(&path, b"no workbook").expect("the temp file");
+        let (view, mut visual) = open(cx, &into_text(&path), core_sheet_source());
+        settle(&mut visual, |cx| view.read_with(cx, |v, _| v.failure().is_some()));
+        std::fs::remove_file(&path).expect("nobody has it open");
+        assert!(has(
+            &mut visual,
+            "Can't show this file · This workbook is damaged, or isn't a workbook inside."
+        ));
+        assert!(!testing::has_id(&mut visual, "preview-error"));
+        visual.update(|window, cx| window.click("preview-error-details", cx));
+        frames(&mut visual);
+        let words = testing::by_id(&mut visual, "preview-error").label().map(str::to_string);
+        assert!(words.is_some_and(|words| words.contains("Zip")), "the reader's words");
     }
 
     #[test]

@@ -3,10 +3,11 @@
 use super::layout::Layout;
 use super::{PAGE_INK, PAGE_WHITE, PdfView, State, Texts, Zoom};
 use crate::actions::FindInPreview;
+use crate::components::preview::cards::password_card;
 use crate::components::preview::find::{FindCommand, FindStatus, Searched};
 use crate::components::preview::previewer::Previewer;
-use crate::components::preview::states::{big_icon, centered, sentence};
 use crate::components::preview::toolbar::{ZoomCommand, tool_button, zoom_level};
+use crate::components::preview::trouble::{Told, cant_show};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use gpui_kit::{MouseButton, ObjectFit, ScrollEvent, canvas, img};
@@ -74,7 +75,10 @@ impl Render for PdfView {
             .on_key_down(cx.listener(Self::on_key_down));
         match self.state.clone() {
             State::Opening => return root.child(self.waiting.clone()),
-            State::Failed(note) => return root.child(big_icon(&self.entry, Some(note), None, cx)),
+            State::Failed(trouble) => {
+                let told = Told::new(&trouble).or_again(cx.listener(|this, _, window, cx| this.start(window, cx)));
+                return root.child(cant_show(&self.entry, told, cx));
+            }
             State::Password { wrong } => return root.child(self.password_card(wrong, &t, cx)),
             State::Ready => {}
         }
@@ -185,7 +189,6 @@ impl PdfView {
 impl PdfView {
     /// A PDF that needs a password: the sentence and the form (the viewer asked for one itself).
     fn password_card(&self, wrong: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let line = t!("This file is password-protected.");
         let empty = self.password.read(cx).value().is_empty();
         let form = col()
             .id("pdf-password")
@@ -226,19 +229,7 @@ impl PdfView {
                         .child(note),
                 )
             });
-        centered(cx)
-            .id("pdf-locked")
-            .role(Role::Group)
-            .aria_label(line.clone())
-            .test_support()
-            .child(
-                icon(IconName::FileLock)
-                    .size(px(56.))
-                    .flex_none()
-                    .text_color(t.muted_foreground),
-            )
-            .child(sentence(line))
-            .child(div().w_full().flex().justify_center().child(form))
+        password_card(t!("This file is password-protected."), form, cx)
     }
 
     /// The row under the pages: the page box, Previous and Next page, zoom, Find and Copy text.

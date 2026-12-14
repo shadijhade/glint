@@ -193,6 +193,17 @@ fn details_fill_path_lower_and_ext() {
 }
 
 #[test]
+fn only_what_is_in_the_recycle_bin_has_an_original_path() {
+    let deleted = FileEntry {
+        path: r"C:\$Recycle.Bin\S-1-5-21\$RAB12CD.txt".into(),
+        origin: Some(r"C:\docs".into()),
+        ..entry("notes.txt")
+    };
+    assert_eq!(deleted.original_path(), Some(PathBuf::from(r"C:\docs\notes.txt")));
+    assert_eq!(entry("notes.txt").original_path(), None);
+}
+
+#[test]
 fn a_name_with_an_unpaired_surrogate_keeps_every_unit_in_its_path() {
     use std::os::windows::ffi::{OsStrExt, OsStringExt};
     let units: Vec<u16> = "a"

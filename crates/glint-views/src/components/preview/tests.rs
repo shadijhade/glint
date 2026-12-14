@@ -31,6 +31,7 @@ use crate::explorer::{self, CompressFormat, Explorer, Measured, NavOptions};
 use crate::kit::prelude::*;
 use crate::platform::preview_host::{Event, Options, PreviewError, Token};
 use crate::testing::{self, read_of};
+use glint_core::archive::{Failure, Unreadable};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::{FileEntry, attr};
 use glint_model::location::{Location, Place};
@@ -192,10 +193,14 @@ impl Fake {
                     Box::pin(async move { answer })
                 })
             },
-            why_locked: Rc::new(|_| {
-                let missing = std::io::Error::other("This archive needs its other volume.");
-                Box::pin(async { Some(missing.into()) })
-            }),
+            why_locked: {
+                let fake = fake.clone();
+                Rc::new(move |path| {
+                    fake.note(format!("why_locked {}", path.display()));
+                    let missing = Unreadable::NextVolumeMissing("pack.r00".to_string());
+                    Box::pin(async { Some(Failure::Unreadable(missing).into()) })
+                })
+            },
             rotate: {
                 let fake = fake.clone();
                 Rc::new(move |path| {
@@ -298,7 +303,7 @@ impl Fake {
 
     /// The host says `event` of its preview. It says no more of one that it doesn't have.
     pub(super) fn say(&self, event: Event) {
-        let over = matches!(event, Event::Unavailable { .. } | Event::Downloaded);
+        let over = matches!(event, Event::Unavailable(_) | Event::Downloaded);
         let view = self.view.borrow().clone().expect("the host has a preview");
         view.try_send(event).expect("its view listens");
         if over {
@@ -700,9 +705,11 @@ fn every_icon_the_preview_draws_is_embedded() {
         IconName::Pipette,
         IconName::Play,
         IconName::RotateCcw,
+        IconName::RotateCw,
         IconName::RotateCwSquare,
         IconName::ScanText,
         IconName::Search,
+        IconName::ShieldCheck,
         IconName::Square,
         IconName::Table2,
         IconName::TextWrap,

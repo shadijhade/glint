@@ -71,6 +71,29 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
+impl Error {
+    /// What the reader of the workbook's format says, for one that it couldn't read.
+    #[must_use]
+    pub fn of_reader(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Error::Xlsx(error) => Some(error),
+            Error::Xlsb(error) => Some(error),
+            Error::Xls(error) => Some(error),
+            Error::Ods(error) => Some(error),
+            _ => None,
+        }
+    }
+
+    /// Whether the workbook opens only with a password, which none of the readers takes.
+    #[must_use]
+    pub fn wants_password(&self) -> bool {
+        matches!(
+            self,
+            Error::Xlsx(XlsxError::Password) | Error::Xls(XlsError::Password) | Error::Ods(OdsError::Password)
+        )
+    }
+}
+
 /// Why a workbook can't be read, the reader's words (`error`) in a sentence of Glint's.
 fn unreadable(error: &dyn std::fmt::Display) -> String {
     said(
@@ -775,6 +798,26 @@ mod tests {
             grid.put((0, u32::try_from(MAX_COLS).unwrap() + 5), Value::Int(1)),
             "columns past the cap are skipped, not the end"
         );
+    }
+
+    #[test]
+    fn a_workbook_with_a_password_is_told_from_one_that_cannot_be_read() {
+        for error in [
+            Error::Xlsx(XlsxError::Password),
+            Error::Xls(XlsError::Password),
+            Error::Ods(OdsError::Password),
+        ] {
+            assert!(error.wants_password() && error.of_reader().is_some(), "{error}");
+        }
+        let broken = Error::Xlsx(XlsxError::FileNotFound("xl/workbook.xml".into()));
+        assert!(!broken.wants_password());
+        assert_eq!(
+            broken.of_reader().map(ToString::to_string),
+            Some(XlsxError::FileNotFound("xl/workbook.xml".into()).to_string())
+        );
+        for error in [Error::TooBig, Error::NoSheet, Error::Io(io::Error::other("gone"))] {
+            assert!(!error.wants_password() && error.of_reader().is_none(), "{error}");
+        }
     }
 
     /// Why a workbook can't be shown is said in the interface's language; the reader's words go in as it gives them.

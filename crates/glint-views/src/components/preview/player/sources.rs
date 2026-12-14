@@ -11,6 +11,7 @@ use crate::components::preview::on_core::{self, TaskError};
 use crate::components::preview::picture::sniff;
 use crate::components::preview::sources::{ArchiveError, Ask, Fut, sources};
 use crate::unheard::{Unheard, unheard};
+use glint_model::errors::WithSources;
 use gpui_kit::{App, Global, Image, RenderImage};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -57,22 +58,6 @@ fn off_thread<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> F
 fn noted<T>(work: &str, error: &dyn std::fmt::Display) -> Option<T> {
     glint_core::crash::note(format_args!("couldn't {work}: {error}"));
     None
-}
-
-/// An error and each of its sources, as `error: source: source`, so a note keeps the call that failed and Windows'
-/// description of why.
-pub(super) struct WithSources<'a>(pub(super) &'a (dyn std::error::Error + 'static));
-
-impl std::fmt::Display for WithSources<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.0)?;
-        let mut source = self.0.source();
-        while let Some(error) = source {
-            write!(f, ": {error}")?;
-            source = error.source();
-        }
-        Ok(())
-    }
 }
 
 impl PlayerSources {

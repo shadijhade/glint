@@ -68,8 +68,8 @@ pub enum Body {
     Pdf,
     /// Windows' own previewer for the type, over the kind's icon.
     Shell,
-    /// The kind's icon and nothing else.
-    Icon,
+    /// In an archive, and of a type only Windows' own previewers show, which can't look in there.
+    InArchive,
 }
 
 /// Whether the file's contents can be looked at (`readable`).
@@ -198,7 +198,7 @@ pub fn choose(entry: &FileEntry, view: View) -> Body {
     if !archived {
         return Body::Shell;
     }
-    Body::Icon
+    Body::InArchive
 }
 
 #[cfg(test)]
@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(choose(&inside("a.png"), View::File), Body::Picture);
         assert_eq!(choose(&inside("a.txt"), View::File), Body::Text);
         assert_eq!(choose(&inside("a.md"), View::File), Body::Markdown);
-        assert_eq!(choose(&inside("a.docx"), View::File), Body::Icon);
+        assert_eq!(choose(&inside("a.docx"), View::File), Body::InArchive);
         // Video, sound and PDFs are played or drawn from a copy the view extracts itself.
         assert_eq!(choose(&inside("a.mp4"), View::File), Body::Player(PlayerKind::Video));
         assert_eq!(choose(&inside("a.pdf"), View::File), Body::Pdf);
@@ -462,8 +462,8 @@ mod tests {
             ("a.md", "Rendered: Markdown, Source: Text, Hex: Hex"),
             ("a.json", "Tree: Tree(Json), Text: Text, Hex: Hex"),
             ("a.csv", "File: Text, Hex: Hex"),
-            ("a.xlsx", "File: Icon, Hex: Hex"),
-            ("a.docx", "File: Icon, Hex: Hex"),
+            ("a.xlsx", "File: InArchive, Hex: Hex"),
+            ("a.docx", "File: InArchive, Hex: Hex"),
         ] {
             assert_eq!(route(&marked(name, attr::IN_ARCHIVE)), expected, "{name} in an archive");
         }

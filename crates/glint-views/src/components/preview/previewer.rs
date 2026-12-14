@@ -59,7 +59,7 @@ pub trait Previewer: Render {
         false
     }
 
-    /// Scrolls it a page (Page Down and Page Up in Quick Look). Returns whether it moved.
+    /// Scrolls it a page (Page Down and Page Up). Returns whether it moved.
     fn page(&mut self, _page: Page, _cx: &mut Context<Self>) -> bool {
         false
     }
@@ -173,12 +173,12 @@ impl<V: Previewer> From<Entity<V>> for AnyPreviewer {
 impl AnyPreviewer {
     /// The previewer `body` names, for `entry`, in the pane or in Quick Look.
     pub fn new(body: Body, entry: &FileEntry, place: Place, window: &mut Window, cx: &mut App) -> Self {
-        let plain = |plain, cx: &mut App| cx.new(|_| PlainCard::new(entry.clone(), plain));
+        let plain = |plain, cx: &mut App| cx.new(|cx| PlainCard::new(entry.clone(), plain, cx));
         match body {
-            Body::Folder => cx.new(|cx| FolderCard::new(entry.clone(), window, cx)).into(),
+            Body::Folder => cx.new(|cx| FolderCard::new(entry.clone(), cx)).into(),
             Body::OnlineOnly => plain(Plain::OnlineOnly, cx).into(),
             Body::Closed => plain(Plain::Closed, cx).into(),
-            Body::Icon => plain(Plain::Icon, cx).into(),
+            Body::InArchive => plain(Plain::InArchive, cx).into(),
             Body::Locked => cx.new(|cx| LockedCard::new(entry, window, cx)).into(),
             Body::Archive => cx.new(|cx| ArchiveCard::new(entry.clone(), cx)).into(),
             Body::Picture => cx.new(|cx| PictureView::new(entry.clone(), window, cx)).into(),
@@ -194,10 +194,7 @@ impl AnyPreviewer {
             Body::Sheet => cx.new(|cx| SheetPreview::new(entry, window, cx)).into(),
             Body::Player(kind) => cx.new(|cx| PlayerView::new(entry.clone(), kind, window, cx)).into(),
             Body::Pdf => cx.new(|cx| PdfView::new(entry.clone(), window, cx)).into(),
-            Body::Shell => {
-                let under = plain(Plain::Icon, cx).into();
-                cx.new(|cx| ShellHost::new(entry, place, false, under, cx)).into()
-            }
+            Body::Shell => cx.new(|cx| ShellHost::new(entry, place, None, cx)).into(),
         }
     }
 
@@ -278,7 +275,7 @@ mod tests {
     use super::*;
     use crate::components::preview::choose::View;
     use crate::components::preview::player::Kind;
-    use crate::components::preview::tests::setup;
+    use crate::components::preview::tests::{Env, setup};
     use crate::testing;
     use glint_model::file_types::DataFormat;
     use gpui_kit::TestAppContext;
@@ -297,7 +294,7 @@ mod tests {
             (Body::Folder, "sub", is::<FolderCard>()),
             (Body::OnlineOnly, "cloud.txt", is::<PlainCard>()),
             (Body::Closed, "notes.txt", is::<PlainCard>()),
-            (Body::Icon, "notes.txt", is::<PlainCard>()),
+            (Body::InArchive, "notes.txt", is::<PlainCard>()),
             (Body::Locked, "locked.txt", is::<LockedCard>()),
             (Body::Archive, "pack.zip", is::<ArchiveCard>()),
             (Body::Picture, "photo.bmp", is::<PictureView>()),
@@ -354,5 +351,30 @@ mod tests {
             env.press("escape");
             env.show_as(View::File);
         }
+    }
+
+    /// Text, Markdown and tables don't take the keyboard themselves, so the keys work from wherever it is in the pane.
+    #[gpui_kit::test]
+    fn the_page_keys_scroll_the_pane_from_its_header(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut env = setup(cx);
+        let lines = "line\n\n".repeat(300);
+        env.open_files("long", &[("lines.md", lines.as_bytes())]);
+        let path = env.path("lines.md");
+        env.fake.texts.borrow_mut().insert(path, Ok(testing::read_of(&lines)));
+        env.select("lines.md");
+        env.focus_first();
+        let at_its_start = |env: &mut Env| {
+            let view = env.entry_view().expect("an item is shown");
+            !view.update(&mut env.visual, |view, cx| view.page(Page::Up, cx))
+        };
+        assert!(at_its_start(&mut env));
+        env.press("pagedown");
+        env.press("pagedown");
+        env.press("pageup");
+        assert!(!at_its_start(&mut env), "two pages down and one up");
+        env.press("ctrl-pageup");
+        env.press("pageup");
+        assert!(at_its_start(&mut env));
     }
 }

@@ -143,18 +143,24 @@ impl Error {
 /// What a change inside an archive is answered with.
 pub const READ_ONLY: &str = english!("Archives open read-only in Glint. Copy items out of the archive to change them.");
 
-/// Why a file couldn't be read, in words in the interface's language, or in Windows' own (the preview pane shows it).
-pub(crate) fn file_error(e: &io::Error) -> String {
-    match e.kind() {
-        io::ErrorKind::NotFound => said(english!("This file doesn't exist (anymore)."), &[]),
-        io::ErrorKind::PermissionDenied => said(english!("You don't have permission to read this file."), &[]),
+/// Why a file couldn't be read, as a sentence in the interface's language. None where only Windows has words for it.
+#[must_use]
+pub fn why_unread(e: &io::Error) -> Option<String> {
+    let why = match e.kind() {
+        io::ErrorKind::NotFound => english!("This file doesn't exist (anymore)."),
+        io::ErrorKind::PermissionDenied => english!("You don't have permission to read this file."),
         // ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION.
-        _ if matches!(e.raw_os_error(), Some(32 | 33)) => said(
-            english!("Another app is using this file, so it can't be read right now."),
-            &[],
-        ),
-        _ => e.to_string(),
-    }
+        _ if matches!(e.raw_os_error(), Some(32 | 33)) => {
+            english!("Another app is using this file, so it can't be read right now.")
+        }
+        _ => return None,
+    };
+    Some(said(why, &[]))
+}
+
+/// [`why_unread`], or Windows' own words.
+pub(crate) fn file_error(e: &io::Error) -> String {
+    why_unread(e).unwrap_or_else(|| e.to_string())
 }
 
 /// Why a folder couldn't be read, in words in the interface's language, or in Windows' own.

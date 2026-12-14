@@ -79,6 +79,7 @@ impl Render for DataTree {
                 .min_h_0()
                 .overflow_hidden()
                 .py(space(1.))
+                .child(keeps_wheel(&self.scroll))
                 .child(measure)
                 .child(list)
                 .children(focus_ring(&self.focus, window, cx))
