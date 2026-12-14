@@ -322,13 +322,17 @@ pub fn keeps_wheel<H: gpui_kit::base::ScrollbarHandle + Clone>(handle: &H) -> im
     .absolute()
     .inset_0()
 }
+/// Rendered Markdown (CommonMark and GitHub's extensions) and plain rich text: the Markdown preview, notes.
+pub use gpui_kit::base::text::{CODE_BLOCK_GROUP, CodeBlock, TABLE_GROUP};
 /// A drop-down list (`Select` over a `SelectState<Vec<SharedString>>` entity; it emits `SelectEvent::Confirm`).
 pub use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 pub use gpui_kit::component::spinner::Spinner;
 pub use gpui_kit::component::switch::Switch;
 pub use gpui_kit::component::table::{Column, DataTable, TableDelegate, TableState};
-/// Rendered Markdown (CommonMark and GitHub's extensions) and plain rich text: the Markdown preview, notes.
-pub use gpui_kit::component::text::{MissingImage, RangeHighlight, RenderedText, TextView, TextViewState};
+pub use gpui_kit::component::text::{
+    MarkdownExtensions, MarkdownNode, MissingImage, RangeHighlight, RenderedText, TableData, TextView, TextViewState,
+    markdown_ast,
+};
 pub use gpui_kit::component::{Disableable, Icon, Selectable, Sizable, TitleBar, WindowExt};
 pub use gpui_kit::component::{h_resizable, resizable_panel};
 

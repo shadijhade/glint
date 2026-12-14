@@ -111,6 +111,18 @@ fn text_reads_on_a_match_and_the_one_gone_to_stands_out() {
 }
 
 #[test]
+fn text_in_a_tone_reads_on_a_surface_that_isnt_tinted() {
+    for t in [Tokens::light(), Tokens::dark()] {
+        for tone in [Tone::Amber, Tone::Emerald, Tone::Sky, Tone::Violet, Tone::Red] {
+            for surface in [t.background, t.card, t.popover] {
+                let reads = contrast(tone.bar_text(t.dark), surface);
+                assert!(reads >= 4.5, "{tone:?}: {reads} on {surface:?}");
+            }
+        }
+    }
+}
+
+#[test]
 fn windows_accent_replaces_pink_with_its_shade_for_the_mode() {
     let accent = WindowsAccent {
         accent: [0, 120, 212],

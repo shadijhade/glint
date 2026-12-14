@@ -102,7 +102,7 @@ impl TextViewDefaults {
 
 /// Type for the table actions generator function.
 pub(crate) type TableActionsFn =
-    dyn Fn(&TableData, &mut Window, &mut App) -> AnyElement + Send + Sync;
+    dyn Fn(&Arc<TableData>, &mut Window, &mut App) -> AnyElement + Send + Sync;
 
 pub(crate) type ImageSourceFn = dyn Fn(&gpui::SharedUri) -> gpui::ImageSource + Send + Sync;
 
@@ -450,7 +450,10 @@ impl TextView {
     /// Set custom block actions for code blocks.
     ///
     /// The closure receives the [`CodeBlock`],
-    /// and returns an element to display.
+    /// and returns an element to display in the block's top-right corner,
+    /// over the code. The block is a hover group,
+    /// [`CODE_BLOCK_GROUP`](super::CODE_BLOCK_GROUP), and its language is shown
+    /// at the start of the line the corner is on.
     pub fn code_block_actions<F, E>(mut self, f: F) -> Self
     where
         F: Fn(&CodeBlock, &mut Window, &mut App) -> E + Send + Sync + 'static,
@@ -491,13 +494,15 @@ impl TextView {
         self
     }
 
-    /// Set custom actions to be rendered below each Markdown table.
+    /// Set custom actions for the Markdown tables.
     ///
-    /// The closure receives the [`TableData`],
-    /// and returns an element to display.
+    /// The closure receives the [`TableData`], which is the same one in every
+    /// frame, and returns an element to display over the table, in the top corner
+    /// that a line of text ends in. The table is a hover group,
+    /// [`TABLE_GROUP`](super::TABLE_GROUP).
     pub fn table_actions<F, E>(mut self, f: F) -> Self
     where
-        F: Fn(&TableData, &mut Window, &mut App) -> E + Send + Sync + 'static,
+        F: Fn(&Arc<TableData>, &mut Window, &mut App) -> E + Send + Sync + 'static,
         E: IntoElement,
     {
         self.table_actions = Some(Arc::new(move |table, window, cx| {
@@ -2550,7 +2555,7 @@ mod tests {
                     .style(TextViewStyle::default().with_table(table_style))
                     .table_actions(move |table, _, _| {
                         if let Ok(mut captured) = captured.lock() {
-                            captured.push(table.clone());
+                            captured.push(TableData::clone(table));
                         }
                         div().debug_selector(|| "table-action".into()).child("Copy")
                     }),
@@ -2585,15 +2590,14 @@ mod tests {
     }
 
     #[gpui::test]
-    fn table_actions_render_below_the_table(cx: &mut TestAppContext) {
+    fn table_actions_render_over_the_tables_corner(cx: &mut TestAppContext) {
         for scroll in [false, true] {
             let (bounds, data) = draw_table_with_actions(cx, scroll);
 
-            // Header plus two data rows are painted above the actions row.
-            assert!(
-                bounds.top() > px(40.),
-                "actions should sit below the table (scroll: {scroll}), got {:?}",
-                bounds.top()
+            assert_eq!(
+                bounds.top_right(),
+                point(px(316.), px(4.)),
+                "scroll: {scroll}"
             );
             assert_eq!(data.headers, vec!["Name", "Age"]);
             assert_eq!(data.rows, vec![vec!["Alice", "30"], vec!["Bob", "41"]]);

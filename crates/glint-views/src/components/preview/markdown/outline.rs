@@ -69,9 +69,9 @@ fn plain_heading(text: &str) -> String {
     out
 }
 
-/// The headings of a Markdown source, in order: `# Title` lines and `Title` over `===` or `---`, outside code
-/// fences. Repeated titles get `-1`, `-2`, as GitHub numbers them.
-pub(super) fn headings(source: &str) -> Vec<Heading> {
+/// The headings of a Markdown source whose text begins at `start`, in order: `# Title` lines and `Title` over `===` or
+/// `---`, outside code fences. Repeated titles get `-1`, `-2`, as GitHub numbers them.
+pub(super) fn headings(source: &str, start: usize) -> Vec<Heading> {
     let mut found: Vec<Heading> = Vec::new();
     let mut add = |level, text: &str, range| {
         let slug = slug_of(text);
@@ -79,8 +79,8 @@ pub(super) fn headings(source: &str) -> Vec<Heading> {
     };
     let mut fence: Option<(char, usize)> = None;
     let mut previous: Option<(Range<usize>, &str)> = None;
-    let mut at = 0;
-    for line in source.split_inclusive('\n') {
+    let mut at = start;
+    for line in source.cut(start..).split_inclusive('\n') {
         let start = at;
         at += line.len();
         let trimmed_end = line.trim_end_matches(['\n', '\r']);
@@ -196,7 +196,7 @@ mod tests {
     #[test]
     fn headings_are_found_outside_code_with_their_places() {
         let source = "# Title\n\nText\n\n## Setup ##\n\n```sh\n# not a heading\n```\n\nSetext one\n==========\n\n### Setup\n\n#hashtag\n";
-        let found = headings(source);
+        let found = headings(source, 0);
         let slugs: Vec<_> = found.iter().map(|h| h.slug.as_str()).collect();
         assert_eq!(slugs, ["title", "setup", "setext-one", "setup-1"]);
         let levels: Vec<_> = found.iter().map(|h| h.level).collect();
@@ -205,13 +205,18 @@ mod tests {
         assert_eq!(source.cut(found[1].range.clone()), "Setup");
         assert_eq!(source.cut(found[2].range.clone()), "Setext one");
         assert_eq!(source.cut(found[3].range.clone()), "Setup");
-        assert_eq!(headings("Over dashes\n---\n")[0].level, 2);
+        assert_eq!(headings("Over dashes\n---\n", 0)[0].level, 2);
         // Arabic headings keep their text and their place (a byte range, not a character one).
         let arabic = "مقدمة\n\n# عنوان رئيسي\n";
-        let found = headings(arabic);
+        let found = headings(arabic, 0);
         assert_eq!(found.len(), 1);
         assert_eq!(arabic.cut(found[0].range.clone()), "عنوان رئيسي");
         assert_eq!(found[0].slug, "عنوان-رئيسي");
+        // What is before the text has none.
+        let source = "---\ntitle: A\n---\n# B\n";
+        let found = headings(source, "---\ntitle: A\n---\n".len());
+        assert_eq!(found.len(), 1);
+        assert_eq!(source.cut(found[0].range.clone()), "B");
     }
 
     /// `count` headings of each of these levels, one after the other.

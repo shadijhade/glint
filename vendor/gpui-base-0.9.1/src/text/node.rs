@@ -9,14 +9,15 @@ use gpui::{
     AnyElement, App, Axis, Bounds, DefiniteLength, Div, Element, ElementId, FontStyle, FontWeight,
     GlobalElementId, HighlightStyle, Hsla, Image, ImageFormat, ImageSource, InspectorElementId,
     InteractiveElement as _, IntoElement, IsZero as _, LayoutId, ObjectFit, Overflow,
-    ParentElement, Pixels, Point, Refineable as _, Rems, ScrollHandle, SharedString, SharedUri,
-    StatefulInteractiveElement, StyleRefinement, Styled, StyledImage as _, TextStyleRefinement,
-    WhiteSpace, Window, div, img, prelude::FluentBuilder as _, px, relative, rems,
+    ParentElement, Pixels, Point, Refineable as _, Rems, Role, ScrollHandle, SharedString,
+    SharedUri, StatefulInteractiveElement, StyleRefinement, Styled, StyledImage as _, TextAlign,
+    TextStyleRefinement, WhiteSpace, Window, div, img, prelude::FluentBuilder as _, px, relative,
+    rems,
 };
 use markdown::mdast;
 
 use crate::{
-    GlobalState, ScrollableMask, Scrollbar, StyledExt, h_flex,
+    GlobalState, ScrollableMask, Scrollbar, StyledExt, TestSupportExt as _, h_flex,
     scrollable_mask::horizontal_scroll_area,
     text::{
         CodeBlockActionsFn, CodeBlockHighlighterFn, LinkClickHandlerFn, MarkdownExtensions,
@@ -28,6 +29,7 @@ use crate::{
         },
         inline_flow::{InlineFlow, InlineFlowItem, slice_ranges},
         range_highlight::{RangeHighlightFrame, RevealAt, RevealRequest},
+        spoken::{heard, heard_alone, is_heard},
         stream_fade::{StreamFadeFrame, TextLeafKey},
         text_view::handle_link_click,
     },
@@ -957,15 +959,20 @@ impl ImageNode {
             .to_string()
     }
 
-    /// What stands in for this image knows of it.
-    fn missing(&self) -> MissingImage {
-        let text = [&self.alt, &self.title]
+    /// The words for this image: its alternative text, or its title without
+    /// one.
+    pub(super) fn words(&self) -> Option<&SharedString> {
+        [&self.alt, &self.title]
             .into_iter()
             .flatten()
-            .find(|text| !text.is_empty());
+            .find(|text| !text.is_empty())
+    }
+
+    /// What stands in for this image knows of it.
+    fn missing(&self) -> MissingImage {
         MissingImage {
             url: self.url.clone(),
-            text: text.cloned().unwrap_or_default(),
+            text: self.words().cloned().unwrap_or_default(),
             link: self.link.as_ref().map(|link| link.url.clone()),
         }
     }
@@ -2459,6 +2466,14 @@ impl Paragraph {
     }
 }
 
+/// The hover group of a code block that has
+/// [actions](crate::text::TextView::code_block_actions).
+pub const CODE_BLOCK_GROUP: &str = "code-block";
+
+/// The hover group of a table that has
+/// [actions](crate::text::TextView::table_actions).
+pub const TABLE_GROUP: &str = "table";
+
 #[derive(Debug, Clone)]
 pub struct CodeBlock {
     lang: Option<SharedString>,
@@ -2667,24 +2682,24 @@ impl CodeBlock {
     ) -> AnyElement {
         let style = &node_cx.style;
         let leaf_key = self.span.map(|span| TextLeafKey::block(span.start));
-        // The language sits quietly in the top-right corner, where custom
-        // actions go instead when the caller provides them; the top padding
-        // keeps the first line clear of it. Like the actions, it stays out of
-        // the scrolled content so it holds its corner.
-        let lang_label = self
-            .lang()
-            .filter(|lang| !lang.is_empty() && node_cx.code_block_actions.is_none())
-            .map(|lang| {
-                div()
-                    .absolute()
-                    .top(px(7.))
-                    .right_3()
-                    .font_family(cx.theme().tokens.typography.sans.clone())
-                    .text_size(cx.theme().tokens.typography.xs.size)
-                    .line_height(px(16.))
-                    .text_color(style.muted_foreground())
-                    .child(lang)
-            });
+        // The language sits quietly in the top-right corner, or over the
+        // start of the code when the caller has actions for that corner; the
+        // top padding keeps the first line clear of it. Like the actions, it
+        // stays out of the scrolled content so it holds its corner.
+        let lang_label = self.lang().filter(|lang| !lang.is_empty()).map(|lang| {
+            div()
+                .absolute()
+                .top(px(7.))
+                .map(|this| match &node_cx.code_block_actions {
+                    Some(_) => this.left_4(),
+                    None => this.right_3(),
+                })
+                .font_family(cx.theme().tokens.typography.sans.clone())
+                .text_size(cx.theme().tokens.typography.xs.size)
+                .line_height(px(16.))
+                .text_color(style.muted_foreground())
+                .child(lang)
+        });
 
         let block = div()
             .w_full()
@@ -2728,10 +2743,8 @@ impl CodeBlock {
             div()
                 .id("actions")
                 .absolute()
-                .top_2()
-                .right_2()
-                .bg(style.code_background())
-                .rounded(cx.theme().tokens.radius.md)
+                .top_1()
+                .right_1()
                 .child(actions(&self, window, cx))
         });
         // The id scopes the caller's action ids per code block, so plain ids
@@ -2754,6 +2767,7 @@ impl CodeBlock {
             // pinned to the viewport instead of moving with the code.
             div()
                 .id(id.clone())
+                .group(CODE_BLOCK_GROUP)
                 .w_full()
                 .min_w_0()
                 .relative()
@@ -2771,7 +2785,12 @@ impl CodeBlock {
         } else {
             // Without actions nothing under the block needs element state.
             match actions {
-                Some(actions) => block.id(id).child(actions).into_any_element(),
+                Some(actions) => block
+                    .id(id)
+                    .group(CODE_BLOCK_GROUP)
+                    .children(lang_label)
+                    .child(actions)
+                    .into_any_element(),
                 None => block.children(lang_label).into_any_element(),
             }
         };
@@ -3100,7 +3119,7 @@ impl Paragraph {
         &self,
         fade_key: Option<TextLeafKey>,
         node_cx: &NodeContext,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
         let children = &self.children;
@@ -3198,6 +3217,13 @@ impl Paragraph {
                         .object_fit(ObjectFit::Contain)
                         .max_w(relative(1.))
                         .when_some(image.width, |this, width| this.w(width))
+                        .when_some(image.words().filter(|_| is_heard(window)), |this, words| {
+                            let role = match image.link {
+                                Some(_) => Role::Link,
+                                None => Role::Image,
+                            };
+                            this.role(role).aria_label(words.clone())
+                        })
                         .when_some(image.link.clone(), |this, link| {
                             let link_click_handler = link_click_handler.clone();
                             let aux_link = link.clone();
@@ -3226,6 +3252,7 @@ impl Paragraph {
                                     );
                                 })
                         })
+                        .test_support()
                         .into_any_element(),
                 );
 
@@ -4132,7 +4159,7 @@ impl BlockNode {
                     )),
                     _ => None,
                 };
-                div()
+                let drawn = div()
                     .w_full()
                     .min_w_0()
                     // Items breathe a little apart, less than paragraphs do.
@@ -4152,6 +4179,7 @@ impl BlockNode {
 
                                     let text = child.render_block(
                                         NodeRenderOptions {
+                                            ix: child_ix,
                                             depth: options.depth + 1,
                                             todo: checked.is_some(),
                                             is_last: true,
@@ -4200,6 +4228,7 @@ impl BlockNode {
                                             .when(rtl, |this| this.mr(indent))
                                             .child(child.render_block(
                                                 NodeRenderOptions {
+                                                    ix: child_ix,
                                                     depth: options.depth + 1,
                                                     todo: checked.is_some(),
                                                     is_last: true,
@@ -4221,6 +4250,7 @@ impl BlockNode {
                                 | BlockNode::HorizontalRule { .. } => {
                                     let block = child.render_block(
                                         NodeRenderOptions {
+                                            ix: child_ix,
                                             depth: options.depth + 1,
                                             todo: checked.is_some(),
                                             is_last: true,
@@ -4265,8 +4295,11 @@ impl BlockNode {
                             }
                         }
                         items
-                    })
-                    .into_any_element()
+                    });
+                heard(drawn, options.ix, window, |node| {
+                    node.role(Role::ListItem)
+                        .when_some(*checked, |node, checked| node.aria_toggled(checked.into()))
+                })
             }
             _ => div().into_any_element(),
         }
@@ -4419,23 +4452,31 @@ impl BlockNode {
                 .into_any_element()
         };
 
-        div()
-            .pb(block_gap(options, style))
-            .w_full()
-            .child(body)
-            // Custom actions row (e.g. copy / download) rendered below the
-            // table. The hook's element spans full width; alignment is up to
-            // the caller (e.g. `h_flex().justify_end()`). The gap keeps hover
-            // backgrounds of the action buttons off the table border, and the
-            // id scopes the caller's element ids per table, so plain ids like
-            // `"copy"` don't collide across tables (same as code blocks).
-            .children(node_cx.table_actions.clone().map(|f| {
-                div()
-                    .id(block_element_id("table-actions", table.span, options.ix))
-                    .mt_1()
-                    .child(f(&table.cached_table_data(), window, cx))
-            }))
-            .into_any_element()
+        // Custom actions (e.g. copy / download), over the corner that the
+        // first line ends in. The id scopes the caller's element ids per
+        // table, so plain ids like `"copy"` don't collide across tables (same
+        // as code blocks).
+        let actions = node_cx.table_actions.clone().map(|actions| {
+            div()
+                .id(block_element_id("table-actions", table.span, options.ix))
+                .absolute()
+                .top_1()
+                .map(|this| match node_cx.base_rtl {
+                    Some(true) => this.left_1(),
+                    _ => this.right_1(),
+                })
+                .child(actions(&table.cached_table_data(), window, cx))
+        });
+        gapped(
+            div()
+                .relative()
+                .group(TABLE_GROUP)
+                .w_full()
+                .child(body)
+                .children(actions)
+                .into_any_element(),
+            block_gap(options, style),
+        )
     }
 
     /// Corner radii for the first and last table rows, derived from the
@@ -4525,13 +4566,21 @@ impl BlockNode {
                     cell_ordinal += 1;
                     // A column the author aligned keeps that alignment; the
                     // others follow their cell's own direction.
-                    cell.children.render_aligned(
+                    let text = cell.children.render_aligned(
                         fade_key,
                         node_cx,
                         align == ColumnumnAlign::None,
                         window,
                         cx,
-                    )
+                    );
+                    heard_alone(text, ix, window, |node| {
+                        let role = if row_ix == 0 {
+                            Role::ColumnHeader
+                        } else {
+                            Role::Cell
+                        };
+                        node.role(role).aria_label(cell.children.spoken())
+                    })
                 });
 
                 let grow = SLACK_GROW * column.max / total_w;
@@ -4583,6 +4632,7 @@ impl BlockNode {
                     // GPUI keys hover state by element id, so each row needs
                     // its own for its hover highlight to follow the pointer.
                     .id(("row", row_ix))
+                    .when(is_heard(window), |this| this.role(Role::Row))
                     .w_full()
                     .when(row_ix < row_count - 1, |this| this.border_b_1())
                     .border_color(style.border())
@@ -4608,10 +4658,31 @@ impl BlockNode {
                         |this, color| this.hover(|this| this.bg(color)),
                     )
                     .children(cells)
+                    .test_support()
                     .into_any_element(),
             );
         }
         rows
+    }
+
+    /// Works out the colors of the code in the block, for the frames that
+    /// draw it with the same `highlighter` to find them.
+    pub(super) fn highlight_code(&self, highlighter: &Arc<CodeBlockHighlighterFn>) {
+        match self {
+            Self::CodeBlock(code) => {
+                code.highlighted_styles(highlighter);
+            }
+            Self::Root { children, .. }
+            | Self::Blockquote { children, .. }
+            | Self::Surface { children, .. }
+            | Self::List { children, .. }
+            | Self::ListItem { children, .. } => {
+                for child in children {
+                    child.highlight_code(highlighter);
+                }
+            }
+            _ => {}
+        }
     }
 
     /// Draws the block.
@@ -4634,8 +4705,14 @@ impl BlockNode {
                 let rtl = node_cx.block_rtl(self.first_strong_rtl()) == Some(true);
                 Self::render_blockquote(children, rtl, options, node_cx, window, cx)
             }
-            BlockNode::Surface { name, children, .. } => {
-                Self::render_surface(name, children, options, node_cx, window, cx)
+            BlockNode::Surface {
+                name,
+                children,
+                span,
+            } => {
+                let rtl = node_cx.block_rtl(self.first_strong_rtl());
+                let id = block_element_id("surface", *span, options.ix);
+                Self::render_surface(name, children, id, rtl, options, node_cx, window, cx)
             }
             BlockNode::List {
                 children,
@@ -4643,7 +4720,10 @@ impl BlockNode {
                 start,
                 ..
             } => Self::render_list(children, *ordered, *start, options, node_cx, window, cx),
-            _ => self.render_leaf(options, node_cx, window, cx),
+            _ => {
+                let block = self.render_leaf(options, node_cx, window, cx);
+                heard_alone(block, options.ix, window, |node| self.describe(node))
+            }
         }
     }
 
@@ -4655,29 +4735,28 @@ impl BlockNode {
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
-        div()
-            .children(children.into_iter().enumerate().map(move |(ix, node)| {
-                // A nested root (an HTML block container) continues the
-                // flow around it: until it shows a block of its own, it
-                // stands where the container stands.
-                let (is_first, prev) = match flow_position(children, ix) {
-                    (true, _) => (options.is_first, options.prev),
-                    (false, prev) => (false, prev),
-                };
-                node.render_block(
-                    NodeRenderOptions {
-                        ix,
-                        is_first,
-                        prev,
-                        is_last: options.is_last && ix + 1 == children.len(),
-                        ..options
-                    },
-                    node_cx,
-                    window,
-                    cx,
-                )
-            }))
-            .into_any_element()
+        let blocks = div().children(children.into_iter().enumerate().map(|(ix, node)| {
+            // A nested root (an HTML block container) continues the
+            // flow around it: until it shows a block of its own, it
+            // stands where the container stands.
+            let (is_first, prev) = match flow_position(children, ix) {
+                (true, _) => (options.is_first, options.prev),
+                (false, prev) => (false, prev),
+            };
+            node.render_block(
+                NodeRenderOptions {
+                    ix,
+                    is_first,
+                    prev,
+                    is_last: options.is_last && ix + 1 == children.len(),
+                    ..options
+                },
+                node_cx,
+                window,
+                cx,
+            )
+        }));
+        heard(blocks, options.ix, window, |node| node)
     }
 
     #[inline(never)]
@@ -4691,49 +4770,50 @@ impl BlockNode {
     ) -> AnyElement {
         let mb = block_gap(&options, &node_cx.style);
         let quote_pad = body_font_size(node_cx, window) * 0.9;
-        gapped(
-            div()
-                .w_full()
-                .text_color(node_cx.style.muted_foreground())
-                // The bar and its padding are on the side the quote
-                // starts at: the right for a quote that reads right to
-                // left.
-                .when(!quote_rtl, |this| this.border_l_2().pl(quote_pad))
-                .when(quote_rtl, |this| this.border_r_2().pr(quote_pad))
-                .border_color(node_cx.style.border())
-                .refine_style(node_cx.style.blockquote_style())
-                // Nested tables measure while rendering, before this div applies its text style.
-                .children({
-                    let children_len = children.len();
-                    children.into_iter().enumerate().map(move |(index, c)| {
-                        let is_last = index == children_len - 1;
-                        let (is_first, prev) = flow_position(children, index);
-                        window.with_text_style(
-                            Some(node_cx.style.blockquote_style().text.clone()),
-                            |window| {
-                                c.render_block(
-                                    NodeRenderOptions {
-                                        is_first,
-                                        prev,
-                                        ..options.is_last(is_last)
-                                    },
-                                    node_cx,
-                                    window,
-                                    cx,
-                                )
+        let quote = div()
+            .w_full()
+            .text_color(node_cx.style.muted_foreground())
+            // The bar and its padding are on the side the quote
+            // starts at: the right for a quote that reads right to
+            // left.
+            .when(!quote_rtl, |this| this.border_l_2().pl(quote_pad))
+            .when(quote_rtl, |this| this.border_r_2().pr(quote_pad))
+            .border_color(node_cx.style.border())
+            .refine_style(node_cx.style.blockquote_style())
+            // Nested tables measure while rendering, before this div applies its text style.
+            .children(children.into_iter().enumerate().map(|(index, c)| {
+                let is_last = index + 1 == children.len();
+                let (is_first, prev) = flow_position(children, index);
+                window.with_text_style(
+                    Some(node_cx.style.blockquote_style().text.clone()),
+                    |window| {
+                        c.render_block(
+                            NodeRenderOptions {
+                                ix: index,
+                                is_first,
+                                prev,
+                                ..options.is_last(is_last)
                             },
+                            node_cx,
+                            window,
+                            cx,
                         )
-                    })
-                })
-                .into_any_element(),
-            mb,
-        )
+                    },
+                )
+            }));
+        let quote = heard(quote, options.ix, window, |node| {
+            node.role(Role::Blockquote)
+        });
+        gapped(quote, mb)
     }
 
     #[inline(never)]
+    #[allow(clippy::too_many_arguments)]
     fn render_surface(
         name: &SharedString,
         children: &[BlockNode],
+        id: ElementId,
+        rtl: Option<bool>,
         options: NodeRenderOptions,
         node_cx: &NodeContext,
         window: &mut Window,
@@ -4745,12 +4825,25 @@ impl BlockNode {
             // Nothing to hold, as when a stream has only sent the marker.
             return div().into_any_element();
         }
+        // The container is told by the text's alignment which side its blocks
+        // start at, where a bar or an icon of its own belongs.
+        let start = rtl.map(|rtl| TextStyleRefinement {
+            text_align: Some(if rtl {
+                TextAlign::Right
+            } else {
+                TextAlign::Left
+            }),
+            ..Default::default()
+        });
         // Unless the container sets its own width, it takes the row's,
         // as a blockquote does, so lists and tables in it wrap to the
         // view instead of measuring at their unwrapped width.
-        let mut container = node_cx
-            .markdown_extensions
-            .render_block_surface(name, window, cx)
+        let mut container = window
+            .with_text_style(start, |window| {
+                node_cx
+                    .markdown_extensions
+                    .render_block_surface(name, window, cx)
+            })
             .unwrap_or_else(div)
             .map(|mut this| {
                 let style = this.style();
@@ -4770,6 +4863,7 @@ impl BlockNode {
                     let (is_first, prev) = flow_position(children, ix);
                     child.render_block(
                         NodeRenderOptions {
+                            ix,
                             is_first,
                             prev,
                             ..options.is_last(children[ix + 1..].iter().all(Self::draws_nothing))
@@ -4781,7 +4875,13 @@ impl BlockNode {
                 })
                 .collect::<Vec<_>>()
         });
-        gapped(container.children(blocks).into_any_element(), mb)
+        // The id scopes those of what the container shows itself.
+        let container = container
+            .id(id)
+            .when(is_heard(window), |this| this.role(Role::Group))
+            .children(blocks)
+            .test_support();
+        gapped(container.into_any_element(), mb)
     }
 
     #[inline(never)]
@@ -4796,37 +4896,33 @@ impl BlockNode {
     ) -> AnyElement {
         let mb = block_gap(&options, &node_cx.style);
 
-        div()
-            .w_full()
-            .min_w_0()
-            .pb(mb)
-            .children({
-                let mut items = Vec::with_capacity(children.len());
-                let mut item_index = 0;
-                for (ix, item) in children.into_iter().enumerate() {
-                    let is_item = item.is_list_item();
+        let list = div().w_full().min_w_0().pb(mb).children({
+            let mut items = Vec::with_capacity(children.len());
+            let mut item_index = 0;
+            for (ix, item) in children.into_iter().enumerate() {
+                let is_item = item.is_list_item();
 
-                    items.push(Self::render_list_item(
-                        item,
-                        item_index,
-                        NodeRenderOptions {
-                            ix,
-                            ordered,
-                            list_start: start,
-                            ..options
-                        },
-                        node_cx,
-                        window,
-                        cx,
-                    ));
+                items.push(Self::render_list_item(
+                    item,
+                    item_index,
+                    NodeRenderOptions {
+                        ix,
+                        ordered,
+                        list_start: start,
+                        ..options
+                    },
+                    node_cx,
+                    window,
+                    cx,
+                ));
 
-                    if is_item {
-                        item_index += 1;
-                    }
+                if is_item {
+                    item_index += 1;
                 }
-                items
-            })
-            .into_any_element()
+            }
+            items
+        });
+        heard(list, options.ix, window, |node| node.role(Role::List))
     }
 
     /// Draws a block that holds no others.

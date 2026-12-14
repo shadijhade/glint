@@ -16,11 +16,11 @@ fn twenty_levels_are_drawn_and_the_next_stays_as_it_is_written(cx: &mut TestAppC
     let _guard = testing::lock();
     testing::set_rtl(false);
     for mark in ["> ", "- ", "1. ", "<b>"] {
-        let nested = |levels: usize| mark.repeat(levels) + "x";
+        let nested = |levels: usize| format!("{}x", mark.repeat(levels));
         assert_eq!(drawn(cx, &nested(20)).trim(), "x", "{mark:?}");
         assert_eq!(drawn(cx, &nested(21)).trim(), nested(1), "{mark:?}");
     }
-    let emphases = |levels: usize| "*a ".repeat(levels) + "x" + &" a*".repeat(levels);
+    let emphases = |levels: usize| format!("{}x{}", "*a ".repeat(levels), " a*".repeat(levels));
     assert!(!drawn(cx, &emphases(20)).contains('*'));
     assert!(drawn(cx, &emphases(21)).contains("*a x a*"));
 }
@@ -30,7 +30,9 @@ fn a_thousand_levels_are_drawn(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
     let around = |open: &str, close: &str| format!("{}word{}", open.repeat(1_000), close.repeat(1_000));
-    let indented = (0..200).fold(String::new(), |text, level| text + &"  ".repeat(level) + "- word\n");
+    let indented = (0..200)
+        .flat_map(|level| ["  ".repeat(level), "- word\n".to_owned()])
+        .collect();
     for text in [
         around(">", ""),
         around("> ", ""),

@@ -24,7 +24,7 @@ fn show(cx: &mut TestAppContext, text: &str, rtl: bool) -> (Entity<MarkdownPrevi
     });
     settle(&mut visual, |cx| view.read_with(cx, Previewer::is_ready));
     view.update(&mut visual, |v, cx| {
-        v.state.update(cx, |state, cx| {
+        v.shown.state().update(cx, |state, cx| {
             let len = state.rendered_text().as_str().len();
             let all = RangeHighlight::new(0..len, red());
             assert!(state.set_range_highlights([all], cx).is_ok());
@@ -296,7 +296,7 @@ fn a_nested_list_indents_from_its_start_side(cx: &mut TestAppContext) {
 }
 
 /// The vertical bars the quotes drew: (left, right) of every quote, top to bottom, each once.
-fn quote_bars(cx: &mut VisualTestContext) -> Vec<(bool, bool)> {
+pub(super) fn quote_bars(cx: &mut VisualTestContext) -> Vec<(bool, bool)> {
     let mut bars: Vec<(f32, bool, bool)> = cx.update(|window, cx| {
         window.render_frame(cx);
         window

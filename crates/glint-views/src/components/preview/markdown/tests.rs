@@ -1,9 +1,13 @@
+mod blocks;
 mod direction;
 mod nesting;
+mod spoken;
+mod trail;
 
 use super::*;
 use crate::components::menus::Node;
 use crate::testing::{self, entry_of, has, read_of};
+use crate::theme;
 use glint_model::i18n::{Language, speaking};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -73,7 +77,8 @@ fn arabic_markdown_renders_in_the_arabic_interface(cx: &mut TestAppContext) {
     settle(&mut visual, |cx| view.read_with(cx, Previewer::is_ready));
     assert!(has(&mut visual, "تقرير.md"));
     let anchors = view.read_with(&visual, |v, _| {
-        v.links.headings.iter().map(|h| h.slug.clone()).collect::<Vec<_>>()
+        let headings = v.shown.links.headings.iter();
+        headings.map(|heading| heading.slug.clone()).collect::<Vec<_>>()
     });
     assert_eq!(anchors, ["تقرير-الربع-الأول"]);
     testing::set_rtl(false);
@@ -105,17 +110,16 @@ fn look(words: &'static str) -> FindCommand {
     FindCommand::Look(words.into())
 }
 
-/// The marks painted, in order: those of the matches, and then that of the one gone to, which is true.
+/// The marks painted, from the top down: those of the matches, and over them that of the one gone to, which is true.
 fn marks(visual: &mut VisualTestContext) -> Vec<bool> {
     visual.update(|window, cx| {
         window.render_frame(cx);
         let t = theme::tokens(cx);
         let (others, found) = (theme::match_tone(t).into(), theme::found_tone(t).into());
-        let quads = window.painted_quads().into_iter();
-        quads
-            .filter(|quad| quad.background == others || quad.background == found)
-            .map(|quad| quad.background == found)
-            .collect()
+        let mut quads = window.painted_quads();
+        quads.retain(|quad| quad.background == others || quad.background == found);
+        quads.sort_by(|a, b| a.bounds.top().0.total_cmp(&b.bounds.top().0));
+        quads.iter().map(|quad| quad.background == found).collect()
     })
 }
 
@@ -191,8 +195,7 @@ fn dot_and_math_blocks_stay_the_text_they_are(cx: &mut TestAppContext) {
 /// The words and the depth of each row of the document's outline.
 fn outline_of(view: &Entity<MarkdownPreview>, visual: &VisualTestContext) -> Vec<(String, Option<usize>)> {
     view.read_with(visual, |v, cx| {
-        let text = v.state.read(cx).rendered_text();
-        let rows = outline::rows(&v.links.headings, &text).into_iter();
+        let rows = v.shown.outline(cx).into_iter();
         rows.map(|row| match row {
             Node::Item(row) => (row.label.to_string(), row.level),
             other => panic!("only headings are in an outline: {other:?}"),
@@ -208,7 +211,7 @@ fn top_block(view: &Entity<MarkdownPreview>, visual: &mut VisualTestContext) -> 
         visual.run_until_parked();
     }
     view.read_with(visual, |v, cx| {
-        v.state.read(cx).list_state().logical_scroll_top().item_ix
+        v.shown.state().read(cx).list_state().logical_scroll_top().item_ix
     })
 }
 
@@ -266,7 +269,10 @@ fn a_heading_chosen_in_the_outline_is_scrolled_to_the_top(cx: &mut TestAppContex
     let last = choose("40");
     assert!((39..79).contains(&last), "{last}");
     // A link to a heading leads to the same place.
-    view.update(&mut visual, |v, cx| v.links.follow(&v.links.action("#section-7"), cx));
+    view.update_in(&mut visual, |v, window, cx| {
+        let section = v.shown.links.action("#section-7");
+        v.follow(&section, window, cx);
+    });
     assert_eq!(top_block(&view, &mut visual), 13);
 }
 

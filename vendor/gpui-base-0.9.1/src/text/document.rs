@@ -237,6 +237,13 @@ impl ParsedDocument {
             .join("\n\n")
     }
 
+    /// Gives the list a row for each block, unless it has them.
+    pub(super) fn give_rows(&self, list_state: &ListState) {
+        if list_state.item_count() != self.blocks.len() {
+            list_state.reset(self.blocks.len());
+        }
+    }
+
     pub(super) fn render_root(
         &self,
         list_state: Option<ListState>,
@@ -269,15 +276,12 @@ impl ParsedDocument {
             ..Default::default()
         };
 
-        let blocks = &self.blocks;
-        if list_state.item_count() != blocks.len() {
-            list_state.reset(blocks.len());
-        }
+        self.give_rows(&list_state);
 
         div().size_full().child(
             gpui::list(list_state, {
                 let node_cx = node_cx.clone();
-                let blocks = blocks.clone();
+                let blocks = self.blocks.clone();
                 move |ix, window, cx| {
                     let is_last = ix + 1 == blocks.len();
                     let (is_first, prev) = flow_position(&blocks, ix);

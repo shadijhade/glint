@@ -24,7 +24,7 @@ use crate::{
     text::{
         CodeBlockActionsFn, CodeBlockHighlighterFn, LinkClickHandlerFn, MarkdownExtensions,
         RangeHighlight, RangeHighlightError, RenderedText, TableActionsFn, TaskToggleHandlerFn,
-        TextViewStyle,
+        TextViewDefaults, TextViewStyle,
         document::ParsedDocument,
         format,
         node::{self, NodeContext},
@@ -154,6 +154,9 @@ pub struct TextViewState {
     /// Content format (markdown / html), used for bounded synchronous parsing
     /// of small full-replace updates.
     format: TextViewFormat,
+    /// Whether nothing is parsed on the UI thread, and the colors of the code
+    /// are worked out with the text ([`Self::markdown_in_background`]).
+    in_background: bool,
     text: String,
     /// The text a `TextView` element last handed over, to recognize the same
     /// string next frame without comparing its bytes.
@@ -188,8 +191,33 @@ impl TextViewState {
         Self::new(TextViewFormat::Html, text, cx)
     }
 
+    /// Create a Markdown TextViewState that leaves to a background thread all
+    /// that its text takes before it can be drawn: parsing it, however short
+    /// it is, and the colors of its code.
+    ///
+    /// Until [`Self::is_parsed`] the view is empty. The `extensions` are those
+    /// its `TextView` is given.
+    pub fn markdown_in_background(
+        text: &str,
+        extensions: MarkdownExtensions,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut this = Self::empty(TextViewFormat::Markdown, text, cx);
+        this.markdown_extensions = Arc::new(extensions);
+        this.in_background = true;
+        this.increment_update(text, false, cx);
+        this
+    }
+
     /// Create a new TextViewState.
     fn new(format: TextViewFormat, text: &str, cx: &mut Context<Self>) -> Self {
+        let mut this = Self::empty(format, text, cx);
+        this.increment_update(text, false, cx);
+        this
+    }
+
+    /// A state whose `text` is still to be parsed.
+    fn empty(format: TextViewFormat, text: &str, cx: &mut Context<Self>) -> Self {
         let focus_handle = cx.focus_handle();
         let selection_adapter = TextViewSelectionAdapter::new(cx.entity().downgrade(), cx);
 
@@ -219,7 +247,7 @@ impl TextViewState {
 
         let _parse_task = cx.background_spawn(UpdateFuture::new(format, rx, tx_result));
 
-        let mut this = Self {
+        Self {
             entity_id: cx.entity_id(),
             focus_handle,
             bounds: Bounds::default(),
@@ -257,6 +285,7 @@ impl TextViewState {
             stream_fade: StreamFadeTracker::default(),
             fade_tick: None,
             format,
+            in_background: false,
             parsed_error: None,
             text: text.to_string(),
             element_text: None,
@@ -272,9 +301,7 @@ impl TextViewState {
             tx,
             _parse_task,
             _receive_task,
-        };
-        this.increment_update(&text, false, cx);
-        this
+        }
     }
 
     /// Get the text content.
@@ -540,7 +567,8 @@ impl TextViewState {
             self.selection_adapter.clear_copy_projections(cx);
             self.parsed_content.document.clear_selection();
         }
-        let parse_synchronously = !append && text.len() <= MAX_SYNC_FULL_REPLACE_BYTES;
+        let parse_synchronously =
+            !append && !self.in_background && text.len() <= MAX_SYNC_FULL_REPLACE_BYTES;
         let update_options = UpdateOptions {
             revision: self.revision,
             append,
@@ -553,6 +581,10 @@ impl TextViewState {
             },
             pending_text: text.to_string(),
             markdown_extensions: self.markdown_extensions.clone(),
+            code_block_highlighter: cx
+                .try_global::<TextViewDefaults>()
+                .filter(|_| self.in_background)
+                .and_then(TextViewDefaults::code_block_highlighter),
         };
 
         // Keep small full replacements synchronous so their first layout has
@@ -768,7 +800,10 @@ impl TextViewState {
         let target = PendingReveal::new(&self.rendered_text(), &range, now)
             .ok_or(RangeHighlightError::InvalidRange(0))?;
         self.pending_reveal = None;
-        if let Some(item_ix) = target.block_ix(&self.parsed_content.document) {
+        let document = &self.parsed_content.document;
+        if let Some(item_ix) = target.block_ix(document) {
+            // A text that hasn't been drawn yet has no rows to scroll to.
+            document.give_rows(&self.list_state);
             self.list_state.scroll_to(ListOffset {
                 item_ix,
                 offset_in_item: px(0.),
@@ -1322,6 +1357,11 @@ impl Future for UpdateFuture {
                     let res = parse_content(self.format, self.content.clone(), &options);
                     if let Ok(content) = &res {
                         self.content = content.clone();
+                        if let Some(highlighter) = &options.code_block_highlighter {
+                            for block in content.document.blocks.iter() {
+                                block.highlight_code(highlighter);
+                            }
+                        }
                     }
                     _ = self.tx_result.try_send(ParsedUpdate {
                         revision: options.revision,
@@ -1350,6 +1390,9 @@ struct UpdateOptions {
     append: bool,
     mode: ParseMode,
     markdown_extensions: Arc<MarkdownExtensions>,
+    /// What works out the colors of the code once the text is parsed, when
+    /// that isn't left to the frame that draws it.
+    code_block_highlighter: Option<Arc<CodeBlockHighlighterFn>>,
 }
 
 impl UpdateOptions {
@@ -1934,6 +1977,7 @@ mod tests {
             append: true,
             mode: ParseMode::Compatible,
             markdown_extensions: Arc::default(),
+            code_block_highlighter: None,
         };
         ParsedUpdate {
             revision,
@@ -2216,6 +2260,7 @@ mod tests {
             append: true,
             mode: ParseMode::Compatible,
             markdown_extensions: Arc::default(),
+            code_block_highlighter: None,
         };
 
         options.merge(UpdateOptions {
@@ -2224,6 +2269,7 @@ mod tests {
             append: false,
             mode: ParseMode::BaselineAck,
             markdown_extensions: Arc::default(),
+            code_block_highlighter: None,
         });
         options.merge(UpdateOptions {
             revision: 3,
@@ -2231,6 +2277,7 @@ mod tests {
             append: true,
             mode: ParseMode::Compatible,
             markdown_extensions: Arc::default(),
+            code_block_highlighter: None,
         });
 
         assert_eq!(options.revision, 3);
@@ -2246,6 +2293,7 @@ mod tests {
             append: false,
             mode: ParseMode::Replace,
             markdown_extensions: Arc::default(),
+            code_block_highlighter: None,
         };
 
         options.merge(UpdateOptions {
@@ -2254,6 +2302,7 @@ mod tests {
             append: true,
             mode: ParseMode::Compatible,
             markdown_extensions: Arc::default(),
+            code_block_highlighter: None,
         });
 
         assert_eq!(options.revision, 2);
@@ -2279,6 +2328,7 @@ mod tests {
                     ParseMode::Compatible
                 },
                 markdown_extensions: Arc::default(),
+                code_block_highlighter: None,
             })
             .unwrap();
         }
@@ -2391,6 +2441,7 @@ mod tests {
             append: false,
             mode: ParseMode::Replace,
             markdown_extensions: Arc::default(),
+            code_block_highlighter: None,
         };
         let content = parse_content(TextViewFormat::Markdown, ParsedContent::default(), &options)
             .expect("initial parse");
@@ -2403,6 +2454,7 @@ mod tests {
                 append: true,
                 mode: ParseMode::Compatible,
                 markdown_extensions: Arc::default(),
+                code_block_highlighter: None,
             },
         )
         .expect("incremental parse");
@@ -2428,6 +2480,7 @@ mod tests {
                 append: false,
                 mode: ParseMode::Replace,
                 markdown_extensions: Arc::default(),
+                code_block_highlighter: None,
             },
         )
         .expect("initial list parse");
@@ -2440,6 +2493,7 @@ mod tests {
                 append: true,
                 mode: ParseMode::Compatible,
                 markdown_extensions: Arc::default(),
+                code_block_highlighter: None,
             },
         )
         .expect("streamed list continuation parse");
@@ -2856,6 +2910,7 @@ mod tests {
                 append: false,
                 mode: ParseMode::Replace,
                 markdown_extensions: Arc::default(),
+                code_block_highlighter: None,
             };
             let new = parse_content(TextViewFormat::Markdown, ParsedContent::default(), &options)
                 .unwrap()

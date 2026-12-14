@@ -1,0 +1,262 @@
+//! A document and the view that draws it.
+
+use super::links::Links;
+use super::outline::{self, Heading};
+use super::pictures::{Pictures, StandIn};
+use super::properties::{Front, Mark};
+use super::{MarkdownPreview, alerts, copy};
+use crate::components::menus::Node;
+use crate::components::preview::find::Matches;
+use crate::kit::prelude::*;
+use crate::kit::{MarkdownExtensions, RangeHighlight, RenderedText, TextView, TextViewState};
+use crate::theme;
+use glint_core::fsx::TextPreview as TextRead;
+use glint_model::entries::FileEntry;
+use glint_model::paths::{into_text, parent_path, volume_of};
+use gpui_kit::{ListOffset, WeakEntity};
+use std::ops::Range;
+use std::sync::Arc;
+
+/// The start of a Markdown file, ready to show.
+#[derive(Clone)]
+pub struct Document {
+    text: SharedString,
+    front: Front,
+    headings: Arc<Vec<Heading>>,
+    /// The file goes on past `text`.
+    more: bool,
+}
+
+impl Document {
+    /// Readies what was read. It goes over the whole text, which isn't work for the UI thread.
+    #[must_use]
+    pub fn of(read: TextRead) -> Self {
+        let mut text = read.text;
+        let (front, mut start) = Front::of(&text);
+        if matches!(front, Front::Nothing) {
+            // Two marks with nothing between them.
+            text.drain(..start);
+            start = 0;
+        }
+        Self {
+            headings: Arc::new(outline::headings(&text, start)),
+            text: text.into(),
+            front,
+            more: read.truncated,
+        }
+    }
+}
+
+/// A document in the view that draws it, with its pictures and its links.
+pub(super) struct Opened {
+    /// Its file's name.
+    pub(super) name: SharedString,
+    pub(super) links: Arc<Links>,
+    /// The file goes on past what is shown.
+    pub(super) more: bool,
+    front: Front,
+    /// How the view draws what isn't plain Markdown.
+    extensions: MarkdownExtensions,
+    state: Entity<TextViewState>,
+    pictures: Entity<Pictures>,
+    /// Draws the document again when one of its pictures has been read.
+    _picture_read: Subscription,
+}
+
+impl Opened {
+    /// Opens `document`, the start of `entry`'s file. `preview` follows its links. There is nothing to draw until it has
+    /// been [`parsed`](Self::parsed), off the UI thread.
+    pub(super) fn new(
+        entry: &FileEntry,
+        document: &Document,
+        preview: WeakEntity<MarkdownPreview>,
+        cx: &mut App,
+    ) -> Self {
+        let extensions = extensions(&document.front, std::iter::empty());
+        let state =
+            cx.new(|cx| TextViewState::markdown_in_background(&document.text, extensions.clone(), cx).selectable(true));
+        // Links are told apart as text.
+        let path = into_text(entry.path.clone());
+        let links = Arc::new(Links {
+            folder: parent_path(&path),
+            root: format!("{}\\", volume_of(&path)),
+            path,
+            headings: document.headings.clone(),
+            preview,
+        });
+        let pictures = cx.new(|cx| Pictures::new(links.clone(), cx));
+        // The document is a view of its own.
+        let view = state.downgrade();
+        let picture_read = cx.observe(&pictures, move |_, cx| {
+            view.update(cx, |_, cx| cx.notify()).ok();
+        });
+        Self {
+            name: entry.name.clone().into(),
+            links,
+            more: document.more,
+            front: document.front.clone(),
+            extensions,
+            state,
+            pictures,
+            _picture_read: picture_read,
+        }
+    }
+
+    pub(super) fn is_parsed(&self, cx: &App) -> bool {
+        self.state.read(cx).is_parsed()
+    }
+
+    /// Ends once the document has been parsed.
+    pub(super) fn parsed(&self, cx: &mut App) -> impl Future<Output = ()> + use<> {
+        let (tell, told) = async_channel::bounded(1);
+        let parsed = self.is_parsed(cx);
+        let watching = cx.observe(&self.state, move |state, cx| {
+            if state.read(cx).is_parsed() {
+                // It is full when it has been told before.
+                tell.try_send(()).ok();
+            }
+        });
+        async move {
+            if !parsed {
+                told.recv().await.ok();
+            }
+            drop(watching);
+        }
+    }
+
+    /// The view that draws it.
+    pub(super) fn view(&self) -> TextView {
+        let (pictures, words, links) = (self.pictures.clone(), self.links.clone(), self.links.clone());
+        TextView::new(&self.state)
+            .selectable(true)
+            .scrollable(true)
+            .markdown_extensions(self.extensions.clone())
+            .code_block_actions(copy::code)
+            .table_actions(copy::table)
+            .image_source(move |address| Pictures::source(&pictures, address))
+            .image_fallback(move |missing| StandIn::new(missing, &words).into_any_element())
+            .on_link_click(move |address, _, window, cx| links.follow(&links.action(address), window, cx))
+    }
+
+    /// The text as the view draws it.
+    pub(super) fn text(&self, cx: &App) -> RenderedText {
+        self.state.read(cx).rendered_text()
+    }
+
+    /// What is selected of it.
+    pub(super) fn selected_text(&self, cx: &App) -> String {
+        self.state.read(cx).selected_text()
+    }
+
+    /// The place of what is selected in its [`text`](Self::text).
+    pub(super) fn selection(&self, cx: &App) -> Option<Range<usize>> {
+        let state = self.state.read(cx);
+        state.rendered_text().range_for_source(state.selected_source_range()?)
+    }
+
+    pub(super) fn select_all(&self, cx: &mut App) {
+        self.state.update(cx, TextViewState::select_all);
+    }
+
+    pub(super) fn focus_handle(&self, cx: &App) -> FocusHandle {
+        self.state.read(cx).focus_handle().clone()
+    }
+
+    /// Scrolls it a page. Returns whether it moved.
+    pub(super) fn page(&self, page: Page, cx: &mut App) -> bool {
+        self.state.update(cx, |state, cx| {
+            let step = state.bounds().size.height * 0.85;
+            let blocks = state.list_state();
+            let before = blocks.logical_scroll_top();
+            blocks.scroll_by(match page {
+                Page::Down => step,
+                Page::Up => -step,
+            });
+            cx.notify();
+            blocks.logical_scroll_top() != before
+        })
+    }
+
+    /// Scrolls to where it begins.
+    pub(super) fn go_to_start(&self, cx: &mut App) {
+        self.state.update(cx, |state, cx| {
+            state.list_state().scroll_to(ListOffset::default());
+            cx.notify();
+        });
+    }
+
+    /// Scrolls to the block that the bytes at `place` of its source are in.
+    pub(super) fn go_to(&self, place: Range<usize>, cx: &mut App) {
+        self.state.update(cx, |state, cx| {
+            if let Some(shown) = state.rendered_text().range_for_source(place)
+                && let Err(e) = state.scroll_to_block(shown, cx)
+            {
+                glint_core::crash::note(format_args!("couldn't scroll to a heading: {e}"));
+            }
+        });
+    }
+
+    /// Marks `matches`, places in its [`text`](Self::text), and over them the one gone to, which is scrolled to if it
+    /// is to be `revealed`.
+    pub(super) fn mark(&mut self, matches: Option<&Matches<usize>>, revealed: bool, cx: &mut App) {
+        let t = theme::tokens(cx);
+        let (others, found) = (theme::match_tone(t), theme::found_tone(t));
+        let current = matches.and_then(Matches::current);
+        let places = || matches.into_iter().flat_map(Matches::places).cloned();
+        // The kit draws no marks in the properties.
+        let each = places().map(|place| {
+            let tone = if current.as_ref() == Some(&place) {
+                found
+            } else {
+                others
+            };
+            (place, tone)
+        });
+        self.extensions = extensions(&self.front, each);
+        let marks = places().map(|place| RangeHighlight::new(place, others));
+        let mark = current.iter().map(|place| RangeHighlight::new(place.clone(), found));
+        let marked = self.state.update(cx, |state, cx| {
+            state.set_range_highlights(marks.chain(mark), cx)?;
+            match &current {
+                Some(place) if revealed => state.reveal_range(place.clone(), cx),
+                _ => Ok(()),
+            }
+        });
+        if let Err(e) = marked {
+            glint_core::crash::note(format_args!("couldn't show what was found in a document: {e}"));
+        }
+    }
+
+    /// Readies it to be kept out of sight, as it is and where it is. Its pictures, the most of it, are read again when
+    /// it is back.
+    pub(super) fn rest(&mut self, cx: &mut App) {
+        self.mark(None, false, cx);
+        self.pictures.update(cx, |pictures, _| pictures.let_go());
+    }
+
+    /// The outline's rows.
+    pub(super) fn outline(&self, cx: &App) -> Vec<Node> {
+        outline::rows(&self.links.headings, &self.text(cx))
+    }
+
+    /// Whether there is more than a title to go to.
+    pub(super) fn has_outline(&self) -> bool {
+        self.links.headings.len() > 1
+    }
+}
+
+/// How the view draws what isn't plain Markdown: what is before the text, with `marks` in it, and the alerts.
+fn extensions(front: &Front, marks: impl Iterator<Item = Mark>) -> MarkdownExtensions {
+    front.drawn(alerts::alerts(MarkdownExtensions::default()), marks)
+}
+
+#[cfg(test)]
+impl Opened {
+    pub(super) fn state(&self) -> &Entity<TextViewState> {
+        &self.state
+    }
+
+    pub(super) fn pictures(&self) -> &Entity<Pictures> {
+        &self.pictures
+    }
+}

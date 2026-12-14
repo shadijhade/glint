@@ -333,7 +333,9 @@ impl MarkdownExtensions {
     /// appended to it and bring the view's paragraph gap, so a `gap` on the
     /// container adds to that. Read theme colors in `render`, so a theme change
     /// needs no new parse. What the container shows itself is not document text.
-    /// Unless the container sets a width, it takes the row's.
+    /// Unless the container sets a width, it takes the row's. In `render`, the
+    /// window's text style is aligned to the side the blocks start at: the
+    /// right, for text that reads right to left.
     ///
     /// The blocks remain the document's: selection, range highlights and
     /// reveals go across and inside the container, and

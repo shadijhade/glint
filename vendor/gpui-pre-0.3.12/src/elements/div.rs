@@ -3673,6 +3673,11 @@ impl Interactivity {
             node.set_author_id(id.to_string());
         }
         if let Some(label) = &self.aria.label {
+            // A plain text goes by its value: AccessKit gives Windows, macOS
+            // and Linux no other name for it.
+            if node.role() == accesskit::Role::Label {
+                node.set_value(label.to_string());
+            }
             node.set_label(label.to_string());
         }
         if let Some(description) = &self.aria.description {

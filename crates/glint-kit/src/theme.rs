@@ -513,15 +513,21 @@ pub fn found_tone(t: &Tokens) -> Hsla {
     t.card.blend(Tailwind::Orange500.hsla().opacity(0.6))
 }
 
-/// The colors of the compare marks, and (amber) of the bars over a closed folder and a search that stopped early.
+/// The colors of the compare marks, of the bars over a closed folder and a search that stopped early, and of the alerts
+/// in a Markdown document.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tone {
-    /// Items that differ between the panes, and the bars over a closed folder and a search that stopped early.
+    /// Items that differ between the panes, the bars over a closed folder and a search that stopped early, and
+    /// warnings.
     Amber,
-    /// Items in only one pane.
+    /// Items in only one pane, and tips.
     Emerald,
-    /// Items newer in one pane.
+    /// Items newer in one pane, and notes.
     Sky,
+    /// What is important to know.
+    Violet,
+    /// What can do harm.
+    Red,
 }
 
 impl Tone {
@@ -531,6 +537,8 @@ impl Tone {
             Tone::Amber => [0x00fc_d34d, 0x00fb_bf24, 0x00f5_9e0b, 0x00b4_5309],
             Tone::Emerald => [0x006e_e7b7, 0x0034_d399, 0x0010_b981, 0x0004_7857],
             Tone::Sky => [0x007d_d3fc, 0x0038_bdf8, 0x000e_a5e9, 0x0003_69a1],
+            Tone::Violet => [0x00c4_b5fd, 0x00a7_8bfa, 0x008b_5cf6, 0x006d_28d9],
+            Tone::Red => [0x00fc_a5a5, 0x00f8_7171, 0x00ef_4444, 0x00b9_1c1c],
         }
     }
 
@@ -548,7 +556,8 @@ impl Tone {
         rgb(if dark { light } else { deep }).into()
     }
 
-    /// Text in a bar over the files (`text-amber-700 dark:text-amber-400`).
+    /// Text on a surface that isn't tinted: in a bar over the files, and the name of an alert
+    /// (`text-amber-700 dark:text-amber-400`).
     #[must_use]
     pub fn bar_text(self, dark: bool) -> Hsla {
         let [_, light, _, deep] = self.shades();

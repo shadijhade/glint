@@ -247,13 +247,12 @@ fn without_comment(line: &str) -> &str {
                 chars.next();
             }
             Some(open) if c == open => quote = None,
-            Some(_) => {}
             None if c == '#' && BLANKS.contains(&before) => return line.cut(..at),
             // Not the apostrophe in a word, but the second of the two that are one in single quotes.
             None if matches!((before, c), (' ' | '\t' | '[' | '{' | ',', '"' | '\'') | ('\'', '\'')) => {
                 quote = Some(c);
             }
-            None => {}
+            Some(_) | None => {}
         }
         before = c;
     }

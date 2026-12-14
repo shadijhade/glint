@@ -4,7 +4,7 @@ use gpui::{
     SharedString, StyleRefinement, Styled, Window,
 };
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use super::{
     MarkdownExtensions, MarkdownNode, MarkdownParseContext, MarkdownPlugin, SelectionFormat,
@@ -184,7 +184,7 @@ impl TextView {
     /// Renders an element in the corner of every table.
     pub fn table_actions<F, E>(mut self, f: F) -> Self
     where
-        F: Fn(&TableData, &mut Window, &mut App) -> E + Send + Sync + 'static,
+        F: Fn(&Arc<TableData>, &mut Window, &mut App) -> E + Send + Sync + 'static,
         E: IntoElement,
     {
         self.inner = self.inner.table_actions(f);

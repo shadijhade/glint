@@ -190,6 +190,9 @@ pub struct Img {
     source: ImageSource,
     style: ImageStyle,
     image_cache: Option<AnyImageCache>,
+    /// Whether something is drawn in the image's place, which says itself what
+    /// it is.
+    replaced: bool,
 }
 
 /// Create a new image element.
@@ -200,6 +203,7 @@ pub fn img(source: impl Into<ImageSource>) -> Img {
         source: source.into(),
         style: ImageStyle::default(),
         image_cache: None,
+        replaced: false,
     }
 }
 
@@ -268,6 +272,18 @@ impl Element for Img {
 
     fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
         self.interactivity.source_location()
+    }
+
+    fn a11y_role(&self) -> Option<accesskit::Role> {
+        self.interactivity
+            .override_role
+            .filter(|role| !self.replaced && *role != accesskit::Role::GenericContainer)
+    }
+
+    fn write_a11y_info(&self, node: &mut accesskit::Node) {
+        if !self.replaced {
+            self.interactivity.write_a11y_info(node);
+        }
     }
 
     fn request_layout(
@@ -423,6 +439,7 @@ impl Element for Img {
             );
 
             layout_state.frame_index = frame_index;
+            self.replaced = layout_state.replacement.is_some();
 
             ((layout_id, layout_state), state)
         })

@@ -3,7 +3,7 @@
 //! Each is read and decoded once, off the UI thread, and let go of with the document. The web's aren't fetched. What
 //! isn't shown has its words in its place ([`StandIn`]).
 
-use super::{LinkAction, Links};
+use super::links::{LinkAction, Links};
 use crate::components::preview::choose::{Body, View, choose};
 use crate::components::preview::picture::{Permits, Whole, open};
 use crate::components::preview::sources::{Fut, Sources, sources};
@@ -158,6 +158,11 @@ impl Pictures {
         }
     }
 
+    /// Lets go of them. They are read again when they are next asked for.
+    pub(super) fn let_go(&mut self) {
+        self.found.clear();
+    }
+
     /// What the document's view draws for `address`.
     pub(super) fn source(pictures: &Entity<Self>, address: &SharedUri) -> ImageSource {
         let (pictures, address) = (pictures.clone(), address.clone());
@@ -283,7 +288,7 @@ impl RenderOnce for StandIn {
                 // The view would follow the picture's link too, and take the press for the start of a selection.
                 TextSelection::end(window, cx);
                 cx.stop_propagation();
-                links.follow(&leads, cx);
+                links.follow(&leads, window, cx);
             })
             .into_any_element()
     }
@@ -292,7 +297,7 @@ impl RenderOnce for StandIn {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::components::preview::markdown::{Document, Heading, MarkdownPreview};
+    use crate::components::preview::markdown::{Document, MarkdownPreview};
     use crate::components::preview::sources;
     use crate::components::preview::tests::{Fake, bmp};
     use crate::kit::{TextView, TextViewState};
@@ -348,7 +353,7 @@ mod tests {
         /// What `read` says of the document's pictures.
         fn pictures<R>(&self, read: impl FnOnce(&Pictures) -> R) -> R {
             let view = self.view.upgrade().expect("the document is on screen");
-            view.read_with(&self.visual, |view, cx| read(view.pictures.read(cx)))
+            view.read_with(&self.visual, |view, cx| read(view.shown.pictures().read(cx)))
         }
 
         /// Draws the document until none of its pictures is being read.
@@ -382,15 +387,6 @@ mod tests {
         fn drop(&mut self) {
             fs::remove_dir_all(&self.dir).ok();
         }
-    }
-
-    fn links() -> Arc<Links> {
-        Arc::new(Links {
-            folder: r"C:\docs".into(),
-            root: r"C:\".into(),
-            headings: Arc::new(Vec::<Heading>::new()),
-            document: WeakEntity::new_invalid(),
-        })
     }
 
     fn missing(url: &str, text: &str, link: Option<&str>) -> MissingImage {
@@ -461,14 +457,19 @@ mod tests {
 
     #[test]
     fn a_stand_in_leads_where_the_picture_would() {
-        let leads = |url, link| StandIn::new(&missing(url, "", link), &links()).leads;
+        let links = Arc::new(Links::of_headings(Vec::new()));
+        let leads = |url, link| StandIn::new(&missing(url, "", link), &links).leads;
         let web = |address: &str| LinkAction::Web(address.into());
         assert_eq!(leads("https://a.example/x.png", None), web("https://a.example/x.png"));
         assert_eq!(
             leads("https://a.example/x.png", Some("https://b.example")),
             web("https://b.example")
         );
-        assert_eq!(leads("x.bin", Some("y.md")), LinkAction::Path(r"C:\docs\y.md".into()));
+        let beside = LinkAction::Path {
+            path: r"C:\docs\notes\y.md".into(),
+            fragment: None,
+        };
+        assert_eq!(leads("x.bin", Some("y.md")), beside);
         // A file here that isn't shown leads nowhere, and neither does a link that goes nowhere.
         assert_eq!(leads("x.bin", None), LinkAction::None);
         assert_eq!(
@@ -563,22 +564,56 @@ mod tests {
         testing::frames(&mut page.visual);
         assert!(Arc::ptr_eq(&first, &image(&page)), "decoded again for the next frame");
         let view = page.view.upgrade().expect("the document is on screen");
-        let pictures = view.read_with(&page.visual, |view, _| view.pictures.downgrade());
+        let pictures = view.read_with(&page.visual, |view, _| view.shown.pictures().downgrade());
         drop(view);
         page.visual.update(|window, _| window.remove_window());
         page.visual.run_until_parked();
         assert!(pictures.upgrade().is_none(), "the pictures outlive their document");
     }
 
-    /// A document whose links are counted, with a stand-in for each of its pictures.
+    #[gpui_kit::test]
+    fn the_pictures_of_a_document_out_of_sight_are_let_go_and_read_again_when_it_is_back(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        testing::set_rtl(false);
+        let mut page = Page::open(cx, "![One](one.bmp)\n", |dir| {
+            fs::write(dir.join("one.bmp"), bmp(40, 30, [0, 0, 255])).expect("the picture is written");
+            fs::write(dir.join("other.md"), "Other").expect("the document is written");
+        });
+        assert_eq!(page.shown("one.bmp"), Some((40, 30)));
+        let other = into_text(page.dir.join("other.md"));
+        page.fake.texts.borrow_mut().insert(other, Ok(read_of("Other\n")));
+        let view = page.view.upgrade().expect("the document is on screen");
+        let pictures = view.read_with(&page.visual, |view, _| view.shown.pictures().clone());
+        view.update_in(&mut page.visual, |view, window, cx| {
+            let link = view.shown.links.action("other.md");
+            view.follow(&link, window, cx);
+        });
+        testing::until(
+            &mut page,
+            "the other document is on screen",
+            |page| testing::frames(&mut page.visual),
+            |page| view.read_with(&page.visual, |view, _| view.shown.name == "other.md"),
+        );
+        assert!(pictures.read_with(&page.visual, |pictures, _| pictures.found.is_empty()));
+        testing::click(&mut page.visual, "markdown-back");
+        page.settle();
+        assert_eq!(page.shown("one.bmp"), Some((40, 30)));
+    }
+
+    /// A document whose links are counted, with a stand-in for each of its pictures, whose links `preview` follows.
     struct Counted {
         state: Entity<TextViewState>,
+        preview: Entity<MarkdownPreview>,
         followed: Arc<AtomicUsize>,
     }
 
     impl Render for Counted {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            let (followed, links) = (self.followed.clone(), links());
+            let links = Arc::new(Links {
+                preview: self.preview.downgrade(),
+                ..Links::of_headings(Vec::new())
+            });
+            let followed = self.followed.clone();
             TextView::new(&self.state)
                 .image_source(|_| {
                     ImageSource::Custom(Arc::new(|_, _| Some(Err(ImageCacheError::Asset("not shown".into())))))
@@ -600,7 +635,13 @@ mod tests {
         let text = "Built: [![Build status](https://example.com/badge.svg)](https://example.com/builds)\n";
         let (mut visual, _) = testing::open_window(cx, move |_, cx| {
             let state = cx.new(|cx| TextViewState::markdown(text, cx));
-            cx.new(|_| Counted { state, followed: count })
+            let document = Document::of(read_of(text));
+            let preview = cx.new(|cx| MarkdownPreview::new(&entry_of(r"C:\docs\a.md"), &document, cx));
+            cx.new(|_| Counted {
+                state,
+                preview,
+                followed: count,
+            })
         });
         testing::click_label(&mut visual, "Build status");
         assert_eq!(visual.opened_url().as_deref(), Some("https://example.com/builds"));
