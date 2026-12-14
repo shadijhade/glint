@@ -146,6 +146,8 @@ struct Shown {
     arrival: u64,
     /// Incremented when async prefetch facts arrive so lines fade in cleanly.
     facts_arrival: u64,
+    /// Escape, taken while it is open ([`PeekHost::take_escape`]).
+    _escape: Subscription,
 }
 
 /// The card, and the wait before it. One for a view; it draws nothing while no card is open.
@@ -193,12 +195,6 @@ impl PeekHost {
                 }
             }),
             cx.observe_global::<state::UiState>(PeekHost::refresh),
-            // Escape closes it, wherever the keyboard is.
-            cx.observe_keystrokes(|this, event, _, cx| {
-                if this.shown.is_some() && event.keystroke.key == "escape" {
-                    this.hide(cx);
-                }
-            }),
         ];
         PeekHost {
             explorer,
@@ -248,7 +244,7 @@ impl PeekHost {
         self.pending = Some(target.key.clone());
         self.wait = Some(cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(DWELL).await;
-            this.update_in(cx, |this, window, cx| this.open(target, window.mouse_position(), cx))
+            this.update_in(cx, |this, window, cx| this.open(target, window, cx))
                 .ok();
         }));
     }
@@ -292,7 +288,7 @@ impl PeekHost {
         self.shown.is_some()
     }
 
-    fn open(&mut self, target: Target, at: Point<Pixels>, cx: &mut Context<Self>) {
+    fn open(&mut self, target: Target, window: &Window, cx: &mut Context<Self>) {
         self.wait = None;
         self.pending = None;
         if suppressed(cx) {
@@ -313,12 +309,28 @@ impl PeekHost {
         self.shown = Some(Shown {
             target,
             known: known_id,
-            at,
+            at: window.mouse_position(),
             facts,
             arrival: self.arrivals,
             facts_arrival,
+            _escape: Self::take_escape(window, cx),
         });
         cx.notify();
+    }
+
+    /// While a card is open in `window`, Escape closes it and does nothing else, wherever the keyboard is. It is taken
+    /// before the key bindings and the views, as the window is minimized by an Escape that none of them uses.
+    fn take_escape(window: &Window, cx: &mut Context<Self>) -> Subscription {
+        let (this, ours) = (cx.weak_entity(), window.window_handle().window_id());
+        cx.intercept_keystrokes(move |event, window, cx| {
+            if event.keystroke.key == "escape" && window.window_handle().window_id() == ours {
+                // What has opened over the card since is closed first, by the same key.
+                if !suppressed(cx) && !window.has_active_dialog(cx) {
+                    cx.stop_propagation();
+                }
+                this.update(cx, PeekHost::hide).ok();
+            }
+        })
     }
 
     /// What is known of the folder changed (a listing arrived): the open card says it, if it is new.

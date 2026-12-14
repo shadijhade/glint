@@ -15,6 +15,8 @@ use gpui_kit::{
     App, Bounds, Entity, FocusHandle, Pixels, Point, Render, TestAppContext, VisualTestContext, Window, WindowBounds,
     WindowOptions, px, size,
 };
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -168,6 +170,16 @@ pub fn element(cx: &mut VisualTestContext, label: &str) -> Option<gpui_kit::test
         window.render_frame(cx);
         window.try_find_by_label(label)
     })
+}
+
+/// [`press`], saying whether nothing used the key: no binding, view, menu or dialog. An Escape that nothing uses
+/// minimizes Glint's window, so whatever closes on Escape has to keep the key.
+pub fn passes_on(cx: &mut VisualTestContext, key: &str) -> bool {
+    let unused = Rc::new(Cell::new(false));
+    let heard = unused.clone();
+    let _listening = cx.update(|_, cx| cx.observe_keystrokes(move |event, _, _| heard.set(event.action.is_none())));
+    press(cx, key);
+    unused.get()
 }
 
 /// Renders three frames, letting the app settle after each.

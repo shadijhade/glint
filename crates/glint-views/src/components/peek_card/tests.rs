@@ -5,6 +5,7 @@ use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, NavOptions};
 use crate::testing;
+use glint_kit::testing::passes_on;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
@@ -207,9 +208,9 @@ fn escape_and_a_press_close_it_and_another_card_replaces_it(cx: &mut TestAppCont
     rig.enter(target("C:\\b", "b", "tab-1"));
     rig.pass(450);
     assert!(rig.open());
-    rig.visual.update(|window, cx| window.press("escape", cx));
-    rig.visual.run_until_parked();
+    assert!(!passes_on(&mut rig.visual, "escape"), "the card used it");
     assert!(!rig.open(), "Escape closed it");
+    assert!(passes_on(&mut rig.visual, "escape"), "with no card up it isn't taken");
 
     rig.enter(target("C:\\b", "b", "tab-1"));
     rig.pass(450);
@@ -226,6 +227,31 @@ fn escape_and_a_press_close_it_and_another_card_replaces_it(cx: &mut TestAppCont
     assert!(!rig.open());
     rig.pass(1_000);
     assert!(!rig.open(), "and nothing is waiting to open it again");
+}
+
+#[gpui_kit::test]
+fn escape_in_another_window_leaves_the_card(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx);
+    rig.enter(target("C:\\b", "b", "tab-1"));
+    rig.pass(450);
+    let (mut other, _) = testing::open_window(cx, |_, cx| cx.new(|_| testing::Host));
+    assert!(passes_on(&mut other, "escape"));
+    assert!(rig.open());
+}
+
+#[gpui_kit::test]
+fn escape_closes_the_dialog_over_a_card(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx);
+    rig.enter(target("C:\\b", "b", "tab-1"));
+    rig.pass(450);
+    rig.visual
+        .update(|window, cx| window.open_dialog(cx, |dialog, _, _| dialog));
+    assert!(!passes_on(&mut rig.visual, "escape"));
+    rig.visual
+        .update(|window, cx| assert!(!window.has_active_dialog(cx), "one press is enough"));
+    assert!(!rig.open());
 }
 
 #[gpui_kit::test]

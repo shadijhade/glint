@@ -9,6 +9,7 @@ use crate::explorer::fake::{FakeDisk, file, folder, hidden};
 use crate::explorer::{self, Drive, DriveKind, Explorer, NavOptions};
 use crate::kit::prelude::*;
 use crate::testing::{self, has, index, role_of};
+use glint_kit::testing::passes_on;
 use glint_model::format::format_duration;
 use glint_model::location::Location;
 use glint_model::store::ViewMode;
@@ -389,8 +390,8 @@ fn escape_closes_the_details_and_one_press_on_the_button_closes_them_once(cx: &m
     go(&mut setup, "C:\\a");
     click(&mut setup, "status-bar-details");
     assert!(has(&mut setup.visual, "What's in this folder"));
-    press(&mut setup, "escape");
-    assert!(!has(&mut setup.visual, "What's in this folder"), "Escape closes it");
+    assert!(!passes_on(&mut setup.visual, "escape"), "Escape closes it, and no more");
+    assert!(!has(&mut setup.visual, "What's in this folder"));
 
     // Open again, then press the button that opened it: the press closes it, and its click doesn't reopen it.
     click(&mut setup, "status-bar-details");

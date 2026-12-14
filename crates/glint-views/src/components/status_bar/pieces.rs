@@ -779,6 +779,7 @@ impl StatusBar {
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
                 if event.keystroke.key == "escape" {
                     this.details_open = false;
+                    cx.stop_propagation();
                     cx.notify();
                 }
             }))
