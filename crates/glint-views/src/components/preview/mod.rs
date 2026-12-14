@@ -30,6 +30,7 @@ pub mod states;
 mod table;
 #[cfg(test)]
 mod tests;
+mod toolbar;
 
 pub use cover::Cover;
 #[cfg(test)]

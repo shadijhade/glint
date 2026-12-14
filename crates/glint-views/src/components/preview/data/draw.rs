@@ -11,7 +11,7 @@ use glint_model::json_tree::PAGE;
 use std::ops::Range;
 
 impl Render for DataTree {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         let mono = theme::mono_font(cx);
         let root = col().id("data-tree").size_full().min_h_0().text_start();
@@ -73,7 +73,6 @@ impl Render for DataTree {
                 .aria_label(t!("Values"))
                 .test_support()
                 .track_focus(&self.focus)
-                .tab_stop(true)
                 .on_key_down(cx.listener(Self::on_key_down))
                 .relative()
                 .flex_1()
@@ -82,6 +81,7 @@ impl Render for DataTree {
                 .py(space(1.))
                 .child(measure)
                 .child(list)
+                .children(focus_ring(&self.focus, window, cx))
                 .vertical_scrollbar(&self.scroll)
                 .into_any_element()
         };

@@ -187,7 +187,15 @@ fn the_keys_seek_change_the_volume_and_mute(cx: &mut TestAppContext) {
     testing::set_rtl(false);
     let mut env = open(cx, "clip.mp4", Kind::Video);
     env.say([Event::Loaded(fake::film(65., 640, 360)), Event::Time(12.)]);
-    env.focus(|v| v.seek_focus.clone());
+    // Tab gets to the picture and to each slider.
+    for pick in [
+        |v: &PlayerView| v.focus.clone(),
+        |v: &PlayerView| v.volume_focus.clone(),
+        |v: &PlayerView| v.seek_focus.clone(),
+    ] {
+        let focus = env.read(pick);
+        assert!(testing::tab_reaches(&mut env.visual, &focus));
+    }
     env.press("right");
     assert_eq!(env.last_seek(), Some(17.));
     env.press("left");

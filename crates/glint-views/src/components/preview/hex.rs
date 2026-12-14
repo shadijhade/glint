@@ -206,7 +206,7 @@ impl HexPreview {
             at: None,
             typed,
             scroll: UniformListScrollHandle::new(),
-            focus: cx.focus_handle(),
+            focus: cx.focus_handle().tab_stop(true),
             measured: Rc::new(Cell::new(Size::default())),
             _typed_events: events,
         };
@@ -706,7 +706,7 @@ impl HexPreview {
 }
 
 impl Render for HexPreview {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         let root = col().id("hex-preview").size_full().min_h_0().text_start();
         match &self.readable {
@@ -754,7 +754,6 @@ impl Render for HexPreview {
                     .aria_label(t!("Bytes"))
                     .test_support()
                     .track_focus(&self.focus)
-                    .tab_stop(true)
                     .on_key_down(cx.listener(Self::on_key_down))
                     .relative()
                     .flex_1()
@@ -764,6 +763,7 @@ impl Render for HexPreview {
                     .py(space(1.))
                     .child(measure)
                     .child(list)
+                    .children(focus_ring(&self.focus, window, cx))
                     .vertical_scrollbar(&self.scroll),
             )
             .child(footer)
@@ -1053,7 +1053,7 @@ mod tests {
         env.look();
         let hex = env.looked_as::<HexPreview>();
         let at = |env: &Env| hex.read_with(&env.visual, |hex, _| hex.selected());
-        env.focus(&hex);
+        env.tab_to(&hex);
         env.press("right");
         let first = at(&env).expect("a byte is chosen");
         env.press("right");

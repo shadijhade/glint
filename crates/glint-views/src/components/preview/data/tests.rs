@@ -663,7 +663,7 @@ fn in_quick_look_the_tree_keeps_its_keys_until_escape(cx: &mut TestAppContext) {
     env.until("the values are there", |env| {
         tree.read_with(&env.visual, |tree, _| !tree.running && !tree.rows.is_empty())
     });
-    env.focus(&tree);
+    env.tab_to(&tree);
     for _ in 0..3 {
         env.press("down");
     }

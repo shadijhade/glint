@@ -13,15 +13,17 @@ use super::dialog::{CompareDialog, View, open_with};
 use super::pictures::{PictureMode, bmp_of, decode, pixel_diff};
 use super::text::{TextModel, TextPane};
 use crate::kit::prelude::*;
+use crate::testing::pictures::{gif, webp};
 use crate::testing::{self, has, role_of, settle, window};
 use glint_core::filediff::{self, CompareOptions, IgnoreWhitespace, TextCompare, TextEngine};
 use glint_model::cut::Cut;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
-use gpui_kit::{TestAppContext, VisualTestContext, point};
+use gpui_kit::{RenderImage, SvgRenderer, TestAppContext, VisualTestContext, point};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::ops::Range;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
+use std::time::Duration;
 
 fn lines(text: &str) -> Vec<String> {
     text.lines().map(str::to_string).collect()
@@ -1317,4 +1319,64 @@ fn the_pixel_diff_picture_is_a_bmp_gpui_can_read() {
     // Height is stored negative: the rows run top to bottom.
     assert_eq!(i32::from_le_bytes(bmp[22..26].try_into().unwrap()), -1);
     assert_eq!(&bmp[bmp.len() - 8..], &[1, 2, 3, 255, 4, 5, 6, 255]);
+}
+
+/// The picture in `bytes` as it is decoded for the comparison, or None when it can't be. The decode runs on a thread of
+/// its own so that one that never ends fails the test instead of hanging it.
+fn decoded(name: &str, bytes: &[u8]) -> Option<Arc<RenderImage>> {
+    let path = std::env::temp_dir().join(format!("glint-compare-{}-{name}", std::process::id()));
+    std::fs::write(&path, bytes).unwrap();
+    let (sender, receiver) = mpsc::channel();
+    let file = path.to_string_lossy().into_owned();
+    std::thread::spawn(move || {
+        sender.send(decode(&file, SvgRenderer::new(Arc::new(()))).ok()).ok();
+    });
+    let image = receiver.recv_timeout(Duration::from_secs(60)).expect("the decode ends");
+    std::fs::remove_file(&path).ok();
+    image
+}
+
+#[test]
+fn an_animation_within_the_cap_keeps_every_frame() {
+    let image = decoded("small.gif", &gif((100, 100), (1, 1), 8, &[])).expect("a small animation decodes");
+    assert_eq!(image.frame_count(), 8);
+    assert_eq!(image.as_bytes(7).map(<[u8]>::len), Some(100 * 100 * 4));
+}
+
+#[test]
+fn an_animation_past_the_cap_is_kept_as_its_first_frame() {
+    // 17 frames of 2048 x 2048 take 272 MiB decoded, past the 256 MiB the frames may take.
+    let image = decoded("long.gif", &gif((2048, 2048), (1, 1), 17, &[])).expect("its first frame decodes");
+    assert_eq!(image.frame_count(), 1);
+}
+
+#[test]
+fn a_canvas_too_big_for_one_frame_is_refused() {
+    // 9000 x 9000 is 309 MiB a frame, past the cap. 65535 x 65535 would be 16 GiB, from a file of a few dozen bytes.
+    assert!(decoded("wide.gif", &gif((9000, 9000), (1, 1), 1, &[])).is_none());
+    assert!(decoded("widest.gif", &gif((65535, 65535), (1, 1), 1, &[])).is_none());
+}
+
+#[test]
+fn a_frame_bigger_than_the_limits_of_a_still_picture_is_refused() {
+    // A frame can say it is bigger than its canvas. 11600 x 11600 is 513 MiB, past the 512 MiB a still picture may take.
+    assert!(decoded("frame.gif", &gif((1, 1), (11600, 11600), 1, &[])).is_none());
+    let image = decoded("smaller.gif", &gif((1, 1), (2000, 2000), 1, &[])).expect("a smaller one decodes");
+    assert_eq!(image.frame_count(), 1);
+}
+
+#[test]
+fn a_broken_block_ends_the_animation_with_the_frames_before_it() {
+    // 0x99 starts no GIF block. The decoder gives the same error each time it is asked again.
+    let image = decoded("broken.gif", &gif((10, 10), (1, 1), 2, &[0x99])).expect("the frames before it decode");
+    assert_eq!(image.frame_count(), 2);
+}
+
+#[test]
+fn an_animated_webp_is_held_to_the_same_cap() {
+    let image = decoded("small.webp", &webp((4, 4), 3)).expect("a small animation decodes");
+    assert_eq!(image.frame_count(), 3);
+    // WebP's decoder sets no limit of its own. 9000 x 9000 is 309 MiB a frame, and 65536 x 65535 would be 16 GiB.
+    assert!(decoded("wide.webp", &webp((9000, 9000), 1)).is_none());
+    assert!(decoded("widest.webp", &webp((65536, 65535), 1)).is_none());
 }

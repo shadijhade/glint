@@ -1,57 +1,55 @@
-//! A picture, drawn here: fit, zoom and pan, what shows through it, the color picker, Copy text, Rotate and
-//! Wallpaper.
+//! A picture, drawn here: fitted, zoomed and moved about, with what shows through it, the colors lens, Copy text,
+//! Rotate and Wallpaper.
 //!
-//! The file is read and decoded on a background thread (GPUI's own decoders: PNG, JPEG with its EXIF turn, GIF and WebP
-//! with their frames, BMP, TIFF, ICO, Netpbm and SVG). A picture those can't read (HEIC, AVIF, RAW, PSD…) is shown from
-//! Windows' own thumbnail of it, large. A picture in an archive is copied out to a temp file first. Only
-//! the picture on screen is held. When the view goes, its image is let go of the GPU's atlas by the next frame
+//! The file is read and decoded on a background thread, one in an archive from a temp copy of it. A picture that can't
+//! be read here (HEIC, AVIF, RAW, PSD…) is shown from Windows' own thumbnail of it, large. Only as many of its pixels
+//! are held as it is drawn on: zoomed in past those it is read again for more, which are let go of when it is zoomed
+//! out ([`PictureView::keep_sharp`]). What isn't shown any more is let go of the GPU's atlas by the next frame
 //! ([`release_retired`]).
 
 mod decode;
 mod draw;
+mod loupe;
+mod moves;
+mod reduce;
 mod tools;
+mod viewport;
 
-use super::more::{self, OpenMore};
+use super::more::OpenMore;
 use super::sources::{Sources, sources};
 use super::states::Waiting;
+#[cfg(test)]
+use crate::components::menus::Node;
 use crate::components::menus::on_disk;
 use crate::explorer;
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{clipboard, t};
+pub use decode::sniff;
+use decode::{Decoded, MAX_BYTES, OwnSize, pixels_of};
+pub(super) use decode::{Permits, Whole, open};
 use glint_model::entries::{FileEntry, is_archived};
 use glint_model::format::plural;
-use gpui_kit::{Bounds, EntityId, RenderImage, ScrollEvent, Size, Task, canvas, point, size};
+use gpui_kit::{AsyncWindowContext, EntityId, IsZero as _, RenderImage, ScrollEvent, Size, Task, WeakEntity, canvas};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
-
-#[cfg(test)]
-pub(super) use decode::has_alpha;
-use decode::{Decoded, MAX_BYTES};
-pub use decode::{read, sniff};
-#[cfg(test)]
-pub(super) use tools::force_inline;
+use tools::InRow;
+use viewport::{Viewport, Zoom};
 
 /// Pictures Windows' imaging component rotates in place (`ROTATE_EXTS`).
 const ROTATE_EXTS: [&str; 7] = ["jpg", "jpeg", "png", "bmp", "tif", "tiff", "jfif"];
 /// Those it can set as the desktop background (`WALLPAPER_EXTS`).
 const WALLPAPER_EXTS: [&str; 10] = ["jpg", "jpeg", "png", "bmp", "gif", "tif", "tiff", "jfif", "webp", "jxr"];
-/// The wheel's step, and the zoom's limits.
-const ZOOM_STEP: f32 = 1.2;
-const MAX_ZOOM: f32 = 8.;
-/// The color picker's lens: pixels either side of the one under the pointer, and the size each is drawn at.
-const RADIUS: i32 = 11;
-const CELL: f32 = 4.;
-/// The checks behind a transparent picture: a cell's size (a 16 px tile is 2 x 2 of these).
-const CHECK: f32 = 8.;
-/// Near black and white: what shows through a picture when the checks are off. (Not theme tokens: the
-/// backdrop is a choice about the picture, not about the app.)
-const DARK_BACKDROP: u32 = 0x09_09_0b;
-const LIGHT_BACKDROP: u32 = 0xff_ff_ff;
+/// How much larger than it is drawn a picture is made when it is zoomed in past the pixels held, not to be read again
+/// at each step of the zoom.
+const HEADROOM: f32 = 2.;
 
 thread_local! {
     /// Pictures whose view has gone, until a frame can let them go of the GPU's atlas.
     static RETIRED: RefCell<Vec<Arc<RenderImage>>> = const { RefCell::new(Vec::new()) };
+    /// What the pictures shown are decoded with, the pane's and Quick Look's.
+    static PERMITS: Permits = Permits::default();
 }
 
 /// Hands over a picture that is no longer shown, which the next frame lets go of the GPU's atlas.
@@ -94,14 +92,66 @@ impl Backdrop {
     }
 }
 
-/// A decoded picture and its size in pixels.
-#[derive(Clone)]
+/// A picture made for one size.
+struct Held {
+    picture: Picture,
+    /// How many pixels it has each way.
+    pixels: Size<f32>,
+    /// The file has no more of them to give.
+    sharpest: bool,
+}
+
+impl Held {
+    fn new(image: Arc<RenderImage>, sharpest: bool) -> Self {
+        Self {
+            pixels: pixels_of(&image),
+            picture: Picture::new(image),
+            sharpest,
+        }
+    }
+
+    /// Whether it is as sharp as can be when `useful` of its pixels are wanted.
+    fn is_enough_for(&self, useful: Size<f32>) -> bool {
+        self.sharpest || (self.pixels.width >= useful.width && self.pixels.height >= useful.height)
+    }
+}
+
+/// A picture that was read.
 struct Ready {
-    image: Arc<RenderImage>,
-    width: u32,
-    height: u32,
+    own: OwnSize,
     /// Some of it is see-through: only then is there a backdrop to choose.
-    alpha: bool,
+    see_through: bool,
+    /// It in its space, as it was drawn last.
+    viewport: Viewport,
+    /// It as it was read first, all of it as large as its space shows it. It stays to go back to.
+    fitted: Held,
+    /// More of its pixels, while it is drawn larger than those of `fitted`.
+    sharper: Option<Held>,
+}
+
+impl Ready {
+    fn new(Reading { own, viewport, decoded }: Reading) -> Self {
+        Self {
+            own,
+            see_through: decoded.see_through,
+            viewport,
+            fitted: Held::new(decoded.image, decoded.sharpest),
+            sharper: None,
+        }
+    }
+
+    /// The sharpest of it there is here.
+    fn held(&self) -> &Held {
+        self.sharper.as_ref().unwrap_or(&self.fitted)
+    }
+}
+
+/// What reading the file gave.
+struct Reading {
+    own: OwnSize,
+    /// The picture in the space it was made for.
+    viewport: Viewport,
+    decoded: Decoded,
 }
 
 enum Load {
@@ -110,44 +160,37 @@ enum Load {
     Ready(Ready),
 }
 
-/// The color picker's reading under the pointer.
-#[derive(Clone)]
-struct Loupe {
-    /// The pointer, in the window.
-    at: Point<Pixels>,
-    /// `#RRGGBB`.
-    hex: SharedString,
-    color: u32,
-    /// The pixels around it, row by row, `0xRRGGBB` (a side of `2 * RADIUS + 1`; outside the picture, 0).
-    cells: Vec<u32>,
-}
-
 /// A picture on screen, with its tools.
 pub struct PictureView {
     entry: FileEntry,
     sources: Sources,
     load: Load,
     waiting: Entity<Waiting>,
-    zoom: f32,
+    zoom: Zoom,
+    /// How far the picture's middle is from its space's.
     pan: Point<Pixels>,
-    /// Where the pointer went down and where the pan was then.
-    drag: Option<(Point<Pixels>, Point<Pixels>)>,
+    /// Where the pointer was last, while it drags the picture.
+    drag: Option<Point<Pixels>>,
     backdrop: Backdrop,
-    loupe_on: bool,
-    loupe: Option<Loupe>,
-    /// The space the picture may take, measured while drawing (a frame later it is used).
-    area: Rc<Cell<Size<Pixels>>>,
-    /// Where the fitted picture was drawn last.
-    frame: Rc<Cell<Bounds<Pixels>>>,
-    reading: bool,
+    /// Whether the colors lens is on, and where the pointer is over the picture then.
+    colors: bool,
+    pointer: Option<Point<Pixels>>,
+    focus: FocusHandle,
+    /// Where the space for the picture is in the window, measured while drawing (a frame later it is used).
+    space: Rc<Cell<Bounds<Pixels>>>,
+    copying: bool,
     rotating: bool,
-    /// The "..." of the tools under the picture, while its menu is open.
+    /// What the row under the picture had room for when it was drawn last.
+    in_row: InRow,
+    /// The menu with the rest, while it is open.
     menu: Option<OpenMore>,
-    task: Option<Task<()>>,
+    loading: Keep<Task<()>>,
+    /// While it is read again for more of its pixels.
+    sharpening: Option<Task<()>>,
 }
 
 impl PictureView {
-    /// The picture of `entry`; its decoding starts at once, off the UI thread.
+    /// The picture of `entry`, which starts being read at once, off the UI thread.
     pub fn new(entry: FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let extracting = is_archived(&entry).then(|| t!("Extracting from the archive…"));
         let waiting = cx.new(|cx| Waiting::new(&entry, extracting, cx));
@@ -156,64 +199,23 @@ impl PictureView {
             sources: sources(cx),
             load: Load::Loading,
             waiting,
-            zoom: 1.,
+            zoom: Zoom::default(),
             pan: Point::default(),
             drag: None,
             backdrop: Backdrop::default(),
-            loupe_on: false,
-            loupe: None,
-            area: Rc::new(Cell::new(Size::default())),
-            frame: Rc::new(Cell::new(Bounds::default())),
-            reading: false,
+            colors: false,
+            pointer: None,
+            focus: cx.focus_handle().tab_stop(true),
+            space: Rc::default(),
+            copying: false,
             rotating: false,
+            in_row: InRow::default(),
             menu: None,
-            task: None,
+            loading: Keep::default(),
+            sharpening: None,
         };
         view.load(window, cx);
         view
-    }
-
-    /// The picture's size in pixels once it has been decoded.
-    #[cfg(test)]
-    #[must_use]
-    pub fn dimensions(&self) -> Option<(u32, u32)> {
-        match &self.load {
-            Load::Ready(ready) => Some((ready.width, ready.height)),
-            _ => None,
-        }
-    }
-
-    /// Whether it failed (or is too big), and the reason.
-    #[cfg(test)]
-    #[must_use]
-    pub fn failure(&self) -> Option<&str> {
-        match &self.load {
-            Load::Failed(note) => Some(note),
-            _ => None,
-        }
-    }
-
-    /// The zoom, 1 to 8.
-    #[cfg(test)]
-    #[must_use]
-    pub fn zoom(&self) -> f32 {
-        self.zoom
-    }
-
-    /// Says the picture is (or is not) see-through, as reading its pixels would.
-    #[cfg(test)]
-    pub fn set_alpha(&mut self, alpha: bool, cx: &mut Context<Self>) {
-        if let Load::Ready(ready) = &mut self.load {
-            ready.alpha = alpha;
-            cx.notify();
-        }
-    }
-
-    /// What shows through it.
-    #[cfg(test)]
-    #[must_use]
-    pub fn backdrop(&self) -> Backdrop {
-        self.backdrop
     }
 
     fn local(&self) -> bool {
@@ -228,189 +230,161 @@ impl PictureView {
         self.local() && WALLPAPER_EXTS.contains(&self.entry.ext())
     }
 
-    /// Reads and decodes the file in the background.
-    fn load(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        self.retire();
-        self.load = Load::Loading;
-        let sources = self.sources.clone();
-        let entry = self.entry.clone();
-        let renderer = cx.svg_renderer();
-        self.task = Some(cx.spawn(async move |this, cx| {
-            // A picture in an archive is shown from a temp copy.
-            let path = if is_archived(&entry) {
-                match (sources.extract)(&entry.path).await {
-                    Ok(path) => path,
-                    Err(error) => {
-                        this.update(cx, |this, cx| this.failed(error.to_string().into(), cx))
-                            .ok();
-                        return;
+    /// Reads the picture, to show all of it in place of what is there now.
+    fn load(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.sharpening = None;
+        self.zoom = Zoom::Fit;
+        self.pan = Point::default();
+        let loading = self.read(1., window, cx, |this, read| {
+            this.load = match read {
+                Ok(reading) => Load::Ready(Ready::new(reading)),
+                Err(note) => Load::Failed(note),
+            };
+        });
+        self.loading.hold(loading);
+    }
+
+    /// Reads the picture again when more of its pixels are wanted than are held, and lets go of those that aren't
+    /// wanted any more. What is there stays on screen meanwhile.
+    fn keep_sharp(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Load::Ready(ready) = &self.load else { return };
+        let useful = self.useful(ready.own, ready.viewport);
+        if ready.fitted.is_enough_for(useful) {
+            self.sharpening = None;
+            if let Load::Ready(ready) = &mut self.load {
+                ready.sharper = None;
+            }
+        } else if !ready.held().is_enough_for(useful) && self.sharpening.is_none() {
+            self.sharpening = Some(self.read(HEADROOM, window, cx, |this, read| {
+                this.sharpening = None;
+                let Load::Ready(ready) = &mut this.load else { return };
+                match read {
+                    Ok(Reading { own, decoded, .. }) if own == ready.own => {
+                        ready.sharper = Some(Held::new(decoded.image, decoded.sharpest));
+                    }
+                    // The file isn't there any more, or is another picture by now, which the folder will tell. Until
+                    // then, what is here is all there is.
+                    _ => {
+                        ready.sharper = None;
+                        ready.fitted.sharpest = true;
                     }
                 }
-            } else {
-                entry.path.clone()
+            }));
+        }
+    }
+
+    /// Reads the picture, makes it `headroom` times as large as it is drawn by then, and hands it to `done`, or why it
+    /// can't be shown. It stops when the task is dropped.
+    fn read(
+        &self,
+        headroom: f32,
+        window: &Window,
+        cx: &mut Context<Self>,
+        done: impl FnOnce(&mut Self, Result<Reading, SharedString>) + 'static,
+    ) -> Task<()> {
+        let whole = self.whole(cx);
+        cx.spawn_in(window, async move |this, cx| {
+            let read = match whole.await {
+                Ok(whole) => {
+                    let made = Self::make(&this, whole, headroom, cx).await;
+                    made.ok_or_else(cannot_be_shown)
+                }
+                Err(note) => Err(note),
             };
-            let decoded = read(&path, &entry, &sources, renderer, cx.background_executor()).await;
-            this.update(cx, |this, cx| match decoded {
-                Some(decoded) => this.decoded(decoded, cx),
-                None if entry.size > MAX_BYTES => this.failed(t!("Too big to preview here: open it to read it."), cx),
-                // Why the file couldn't be read isn't said: the person is told in plain words.
-                None => this.failed(t!("This image can't be shown here"), cx),
+            this.update(cx, |this, cx| {
+                done(this, read);
+                cx.notify();
             })
             .ok();
-        }));
-    }
-
-    fn decoded(&mut self, Decoded { image, alpha }: Decoded, cx: &mut Context<Self>) {
-        let size = image.size(0);
-        self.load = Load::Ready(Ready {
-            alpha,
-            width: u32::try_from(size.width.0).unwrap_or(0),
-            height: u32::try_from(size.height.0).unwrap_or(0),
-            image,
-        });
-        cx.notify();
-    }
-
-    fn failed(&mut self, note: SharedString, cx: &mut Context<Self>) {
-        self.load = Load::Failed(note);
-        cx.notify();
-    }
-
-    /// The picture on screen goes to the retired list, to be let go of the GPU.
-    fn retire(&mut self) {
-        if let Load::Ready(ready) = std::mem::replace(&mut self.load, Load::Loading) {
-            retire(ready.image);
-        }
-    }
-
-    fn set_zoom(&mut self, zoom: f32, cx: &mut Context<Self>) {
-        self.zoom = zoom.clamp(1., MAX_ZOOM);
-        if self.zoom <= 1. {
-            self.pan = Point::default();
-        }
-        self.loupe = None;
-        cx.notify();
-    }
-
-    /// The wheel: up zooms in (a step of 1.2, rounded to two places).
-    fn wheel(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
-        let Some(factor) = wheel_zoom(event, ZOOM_STEP) else {
-            return;
-        };
-        let next = ((self.zoom * factor) * 100.).round() / 100.;
-        self.set_zoom(next, cx);
-    }
-
-    fn reset_zoom(&mut self, cx: &mut Context<Self>) {
-        self.set_zoom(1., cx);
-    }
-
-    /// The picture's rectangle on screen now: the fitted frame, zoomed about its center and panned.
-    fn picture_bounds(&self) -> Bounds<Pixels> {
-        let frame = self.frame.get();
-        let (w, h) = (frame.size.width * self.zoom, frame.size.height * self.zoom);
-        Bounds {
-            origin: point(
-                frame.origin.x + (frame.size.width - w) / 2. + self.pan.x,
-                frame.origin.y + (frame.size.height - h) / 2. + self.pan.y,
-            ),
-            size: size(w, h),
-        }
-    }
-
-    /// The color under the pointer, with the pixels around it; `None` outside the picture.
-    fn read_loupe(&self, at: Point<Pixels>) -> Option<Loupe> {
-        let Load::Ready(ready) = &self.load else { return None };
-        let frame = self.frame.get();
-        let rect = self.picture_bounds();
-        if !frame.contains(&at) || !rect.contains(&at) || rect.size.width <= px(0.) || rect.size.height <= px(0.) {
-            return None;
-        }
-        let rel_x = (at.x - rect.origin.x) / rect.size.width;
-        let rel_y = (at.y - rect.origin.y) / rect.size.height;
-        let bytes = ready.image.as_bytes(0)?;
-        let (width, height) = (i64::from(ready.width), i64::from(ready.height));
-        if width == 0 || height == 0 {
-            return None;
-        }
-        let px_x = glint_model::num::saturating_i64((rel_x * glint_model::num::nearest_f32(ready.width)).floor())
-            .clamp(0, width - 1);
-        let px_y = glint_model::num::saturating_i64((rel_y * glint_model::num::nearest_f32(ready.height)).floor())
-            .clamp(0, height - 1);
-        let at_pixel = |x: i64, y: i64| -> u32 {
-            if x < 0 || y < 0 || x >= width || y >= height {
-                return 0;
-            }
-            let Ok(start) = usize::try_from((y * width + x) * 4) else {
-                return 0;
-            };
-            // GPUI keeps pictures as BGRA.
-            match bytes.get(start..start + 3) {
-                Some([blue, green, red]) => (u32::from(*red) << 16) | (u32::from(*green) << 8) | u32::from(*blue),
-                _ => 0,
-            }
-        };
-        let color = at_pixel(px_x, px_y);
-        let mut cells = Vec::with_capacity(((2 * RADIUS + 1) * (2 * RADIUS + 1)) as usize);
-        for y in -RADIUS..=RADIUS {
-            for x in -RADIUS..=RADIUS {
-                cells.push(at_pixel(px_x + i64::from(x), px_y + i64::from(y)));
-            }
-        }
-        Some(Loupe {
-            at,
-            hex: format!("#{color:06X}").into(),
-            color,
-            cells,
         })
     }
 
-    fn pointer_moved(&mut self, at: Point<Pixels>, pressed: bool, cx: &mut Context<Self>) {
-        if let Some((from, pan)) = self.drag {
-            if pressed {
-                self.pan = point(pan.x + (at.x - from.x), pan.y + (at.y - from.y));
-                cx.notify();
+    /// Makes of the `whole` picture the one to draw, `headroom` times as large as it is drawn now: only once it was read
+    /// is it known how large it is, and so where. None when there is none, or the view has gone.
+    async fn make(
+        this: &WeakEntity<Self>,
+        whole: Whole,
+        headroom: f32,
+        cx: &mut AsyncWindowContext,
+    ) -> Option<Reading> {
+        let own = whole.own_size();
+        let placed = this.update_in(cx, |this, window, _| {
+            let viewport = this.viewport_of(own, window);
+            (viewport, this.useful(own, viewport))
+        });
+        let (viewport, useful) = placed.ok()?;
+        let drawn = useful.map(|side| side * headroom);
+        let decoded = cx.background_spawn(async move { whole.at(drawn) }).await?;
+        Some(Reading { own, viewport, decoded })
+    }
+
+    /// The whole picture, read from its file.
+    ///
+    /// # Errors
+    ///
+    /// Why it can't be shown, as the person is told it.
+    fn whole(&self, cx: &App) -> impl Future<Output = Result<Whole, SharedString>> + use<> {
+        let (entry, sources) = (self.entry.clone(), self.sources.clone());
+        let (renderer, background) = (cx.svg_renderer(), cx.background_executor().clone());
+        let permits = PERMITS.with(Clone::clone);
+        async move {
+            let path = if is_archived(&entry) {
+                let copied = (sources.extract)(&entry.path).await;
+                copied.map_err(|error| SharedString::from(error.to_string()))?
             } else {
-                self.drag = None;
+                entry.path.clone()
+            };
+            match open(&path, &entry, &permits, &sources, renderer, &background).await {
+                Some(whole) => Ok(whole),
+                None if entry.size > MAX_BYTES => Err(t!("Too big to preview here: open it to read it.")),
+                None => Err(cannot_be_shown()),
             }
-        } else if self.loupe_on {
-            self.loupe = self.read_loupe(at);
-            cx.notify();
         }
     }
 
-    fn pointer_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if event.click_count == 2 {
-            let next = if self.zoom > 1. { 1. } else { 2. };
-            self.set_zoom(next, cx);
-            return;
-        }
-        if self.loupe_on {
-            if let Some(loupe) = self.loupe.clone() {
-                let notice = match clipboard::copy_text(cx, loupe.hex.to_string()) {
-                    Ok(()) => Notification::success(t!("Copied {hex}", hex = loupe.hex)),
-                    Err(clipboard::NotCopied) => clipboard::not_copied(t!("Couldn't copy {hex}", hex = loupe.hex)),
-                };
-                window.push_notification(notice, cx);
-            }
-            return;
-        }
-        if self.zoom > 1. {
-            self.drag = Some((event.position, self.pan));
+    /// The room there is for the picture. Until it was measured that is taken to be the window's.
+    fn room(&self, window: &Window) -> Size<Pixels> {
+        let measured = self.space.get().size;
+        if measured.is_zero() {
+            window.viewport_size()
+        } else {
+            measured
         }
     }
 
-    fn stop_dragging(&mut self) {
-        self.drag = None;
+    /// The picture, `own` large, in the room there is for it.
+    fn viewport_of(&self, own: OwnSize, window: &Window) -> Viewport {
+        let density = window.scale_factor();
+        Viewport::new(self.room(window), own.on_screen(density), density)
+    }
+
+    /// Takes in how much room there is by now, which is another once the pane or the window was resized.
+    fn follow_space(&mut self, window: &Window) {
+        let Load::Ready(ready) = &self.load else { return };
+        let viewport = self.viewport_of(ready.own, window);
+        self.pan = viewport.held(self.pan, viewport.times(self.zoom));
+        if let Load::Ready(ready) = &mut self.load {
+            ready.viewport = viewport;
+        }
+    }
+
+    /// How many of the picture's pixels there is a use for: as many as it is drawn on, and all of them while the colors
+    /// lens is on, which shows them one by one.
+    fn useful(&self, own: OwnSize, viewport: Viewport) -> Size<f32> {
+        if self.colors && !own.shapes {
+            own.size
+        } else {
+            viewport.pixels(viewport.times(self.zoom))
+        }
     }
 
     /// Copy text: the text in it, read by Windows' OCR, to the clipboard. The text goes there even if the window
     /// closed meanwhile, as only the notice needs the window.
     fn copy_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.reading {
+        if self.copying {
             return;
         }
-        self.reading = true;
+        self.copying = true;
         cx.notify();
         let running = (self.sources.ocr)(&self.entry.path);
         cx.spawn_in(window, async move |this, cx| {
@@ -432,7 +406,7 @@ impl PictureView {
             });
             // A picture that closed meanwhile has nothing to show, and a window that closed no one to tell.
             this.update(cx, |this, cx| {
-                this.reading = false;
+                this.copying = false;
                 cx.notify();
             })
             .ok();
@@ -495,22 +469,73 @@ impl PictureView {
     }
 }
 
-impl Drop for PictureView {
-    fn drop(&mut self) {
-        self.retire();
+impl Focusable for PictureView {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
     }
 }
 
-/// The size a picture of `natural` pixels is drawn at in `area`: its own size, or smaller to fit, never
-/// enlarged.
-#[must_use]
-pub fn fit(natural: (f32, f32), area: (f32, f32)) -> (f32, f32) {
-    let (w, h) = natural;
-    if w <= 0. || h <= 0. || area.0 <= 0. || area.1 <= 0. {
-        return (0., 0.);
+/// Why the file can't be shown isn't said: the person is told that in plain words.
+fn cannot_be_shown() -> SharedString {
+    t!("This image can't be shown here")
+}
+
+#[cfg(test)]
+impl PictureView {
+    /// The picture's own size, once it was read.
+    #[must_use]
+    pub fn dimensions(&self) -> Option<(f32, f32)> {
+        let Load::Ready(ready) = &self.load else { return None };
+        Some((ready.own.size.width, ready.own.size.height))
     }
-    let scale = (area.0 / w).min(area.1 / h).min(1.);
-    (w * scale, h * scale)
+
+    /// Why it isn't shown.
+    #[must_use]
+    pub fn failure(&self) -> Option<&str> {
+        match &self.load {
+            Load::Failed(note) => Some(note),
+            _ => None,
+        }
+    }
+
+    /// How many of its pixels are held, each way.
+    #[must_use]
+    pub fn held(&self) -> Option<(f32, f32)> {
+        let Load::Ready(ready) = &self.load else { return None };
+        let pixels = ready.held().pixels;
+        Some((pixels.width, pixels.height))
+    }
+
+    /// Where it is drawn, in the window.
+    #[must_use]
+    pub fn placed(&self) -> Option<Bounds<Pixels>> {
+        let Load::Ready(ready) = &self.load else { return None };
+        let mut placed = ready.viewport.placed(ready.viewport.times(self.zoom), self.pan);
+        placed.origin += self.space.get().origin;
+        Some(placed)
+    }
+
+    /// The space it is drawn in, in the window.
+    #[must_use]
+    pub fn space(&self) -> Bounds<Pixels> {
+        self.space.get()
+    }
+
+    /// What shows through it.
+    #[must_use]
+    pub fn backdrop(&self) -> Backdrop {
+        self.backdrop
+    }
+
+    /// The labels of the rows of its menu, while that is open.
+    pub fn menu_labels(&self, cx: &App) -> Vec<String> {
+        let Some(open) = &self.menu else { return Vec::new() };
+        let rows = open.view().read(cx).nodes().iter().filter_map(|node| match node {
+            Node::Item(entry) => Some(entry.label.to_string()),
+            _ => None,
+        });
+        rows.collect()
+    }
 }
 
 /// How a turn of the wheel zooms by `step`: in for up, out for down, and not at all for a scroll with no vertical
@@ -523,13 +548,13 @@ pub(crate) fn wheel_zoom(event: &ScrollEvent, step: f32) -> Option<f32> {
     }
 }
 
-/// A canvas over the space a picture has that keeps `area` at that space's size, and asks the view `id` for a frame
-/// when the size changes.
-pub fn measuring(area: Rc<Cell<Size<Pixels>>>, id: EntityId) -> impl IntoElement {
+/// A canvas over the space a picture has that keeps in `space` where that is in the window, and asks the view `id` for a
+/// frame when it changes.
+pub fn measuring(space: Rc<Cell<Bounds<Pixels>>>, id: EntityId) -> impl IntoElement {
     canvas(
         move |bounds, window, _| {
-            if area.get() != bounds.size {
-                area.set(bounds.size);
+            if space.get() != bounds {
+                space.set(bounds);
                 // Not `cx.notify` here: GPUI drops a redraw asked for during a draw. After this frame, it counts.
                 window.on_next_frame(move |_, cx| cx.notify(id));
             }
@@ -562,15 +587,6 @@ mod tests {
         assert_eq!(sniff(b"anything", "svg"), Some(ImageFormat::Svg));
         // HEIC, AVIF and the rest are not GPUI's: Windows' thumbnail stands in.
         assert_eq!(sniff(b"\0\0\0\x18ftypheic", "heic"), None);
-    }
-
-    #[test]
-    fn a_picture_is_fitted_into_its_space_and_never_enlarged() {
-        assert_eq!(fit((800., 600.), (400., 400.)), (400., 300.));
-        assert_eq!(fit((800., 600.), (1600., 1600.)), (800., 600.));
-        assert_eq!(fit((100., 400.), (300., 200.)), (50., 200.));
-        assert_eq!(fit((0., 0.), (300., 200.)), (0., 0.));
-        assert_eq!(fit((10., 10.), (0., 0.)), (0., 0.));
     }
 
     #[test]

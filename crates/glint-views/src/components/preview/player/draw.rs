@@ -48,9 +48,9 @@ impl Render for PlayerView {
             t!("Video: {name}", name = name)
         };
         let top: AnyElement = if narrow {
-            self.cover_view(&t, window, cx)
+            self.cover_view(cx)
         } else {
-            self.video_view(&t, window, cx)
+            self.video_view(window, cx)
         };
         let controls = self.controls(&t, narrow, window, cx);
         let wave = (narrow && self.local).then(|| self.wave_view(&t, window, cx)).flatten();
@@ -104,10 +104,9 @@ impl Render for PlayerView {
 
 impl PlayerView {
     /// The video: black behind the frame, the frame fitted in the space there is and never enlarged.
-    fn video_view(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn video_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let scale = window.scale_factor();
         let measuring = measuring(self.area.clone(), cx.entity_id());
-        let focused = self.focus.is_focused(window);
         let stage = if let Some(frame) = self.frame.clone() {
             // One image pixel to one device pixel: the engine made it the size it is drawn at.
             let (w, h) = (
@@ -135,7 +134,6 @@ impl PlayerView {
             .test_support()
             .key_context("Player")
             .track_focus(&self.focus)
-            .tab_stop(true)
             .relative()
             .flex_1()
             .min_h_0()
@@ -155,22 +153,12 @@ impl PlayerView {
                     .justify_center()
                     .child(stage),
             )
-            // The ring is its own layer, so the picture doesn't move when the keyboard arrives.
-            .when(focused, |video| {
-                video.child(
-                    div()
-                        .absolute()
-                        .size_full()
-                        .rounded(theme::size::RADIUS_SM)
-                        .border_2()
-                        .border_color(t.ring),
-                )
-            })
+            .children(focus_ring(&self.focus, window, cx))
             .into_any_element()
     }
 
     /// A song's cover, or its kind's icon.
-    fn cover_view(&mut self, _t: &theme::Tokens, _window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn cover_view(&self, cx: &App) -> AnyElement {
         if let Some(cover) = self.cover.clone() {
             return div()
                 .id("player-cover")
@@ -229,7 +217,6 @@ impl PlayerView {
                 .test_support()
                 .key_context("Player")
                 .track_focus(&self.wave_focus)
-                .tab_stop(true)
                 .relative()
                 .h(space(14.))
                 .w_full()
@@ -484,7 +471,6 @@ fn slider(
         .test_support()
         .key_context(context)
         .track_focus(focus)
-        .tab_stop(true)
         .relative()
         .h(space(6.))
         .when_some(width, |slider, width| slider.w(width).flex_none())

@@ -628,6 +628,7 @@ impl Render for MarksBlock {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::components::preview::picture::PictureView;
     use crate::components::preview::quick_look;
     use crate::components::preview::tests::{Env as PaneEnv, setup as pane_setup};
     use crate::explorer::tags::{Backend, Fut};
@@ -1371,7 +1372,7 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn in_quick_look_a_space_typed_in_the_comment_is_a_space_and_quick_look_stays_open(cx: &mut TestAppContext) {
+    fn in_quick_look_what_is_typed_in_the_comment_is_no_key_of_the_box_or_the_picture(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let mut env = pane_setup(cx);
         let rec = Recorder::with(&[], false);
@@ -1380,7 +1381,7 @@ mod tests {
             window.activate_window();
             tags::init_with(cx, backend);
         });
-        select(&mut env, "notes.txt");
+        select(&mut env, "photo.bmp");
         env.visual.update(quick_look::toggle);
         env.visual.run_until_parked();
         assert!(env.dialog_open());
@@ -1392,17 +1393,18 @@ mod tests {
         testing::settle(&mut env.visual, "the block's marks", |visual| {
             block.read_with(visual, |b, _| b.facts.is_some())
         });
+        let picture = env.looked_as::<PictureView>();
+        let placed = picture.read_with(&env.visual, |p, _| p.placed());
         let comment = block.read_with(&env.visual, |b, _| b.comment.clone());
-        env.visual.update(|window, cx| {
-            comment.update(cx, |input, cx| input.focus(window, cx));
-            window.render_frame(cx);
-            window.input("a", cx);
-            window.press("space", cx);
-            window.input("b", cx);
-        });
-        env.visual.run_until_parked();
+        env.focus(&comment);
+        env.type_in("1 + 1");
         assert!(env.dialog_open(), "Space did not close Quick Look");
-        assert_eq!(comment.read_with(&env.visual, |c, _| c.value().to_string()), "a b");
+        assert_eq!(comment.read_with(&env.visual, |c, _| c.value().to_string()), "1 + 1");
+        assert_eq!(
+            picture.read_with(&env.visual, |p, _| p.placed()),
+            placed,
+            "nothing zoomed"
+        );
         // Escape in the box is the box's: it does not close Quick Look either.
         env.press("escape");
         assert!(env.dialog_open(), "Escape in the box leaves Quick Look open");

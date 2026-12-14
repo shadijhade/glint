@@ -502,6 +502,13 @@ impl Env {
         self.visual.run_until_parked();
     }
 
+    /// Gives `view` the keyboard as a person without a mouse does, and checks that it shows.
+    pub(super) fn tab_to(&mut self, view: &impl Focusable) {
+        let focus = self.visual.update(|_, cx| view.focus_handle(cx));
+        assert!(testing::tab_reaches(&mut self.visual, &focus), "Tab gets to it");
+        assert!(self.has_id("focus-ring"));
+    }
+
     /// Types `text` a letter at a time into what has the keyboard, a space with the space bar.
     pub(super) fn type_in(&mut self, text: &str) {
         for letter in text.chars() {
@@ -644,30 +651,62 @@ fn every_icon_the_preview_draws_is_embedded() {
     use gpui_kit::assets::AllAssets;
     // A missing icon draws nothing and says nothing, so each one this module uses is checked here.
     for name in [
-        IconName::Cloud,
+        IconName::Braces,
+        IconName::ChevronDown,
+        IconName::ChevronLeft,
+        IconName::ChevronRight,
+        IconName::ChevronUp,
+        IconName::ClipboardCopy,
         IconName::Clock,
+        IconName::Cloud,
+        IconName::Copy,
+        IconName::Ellipsis,
+        IconName::Expand,
         IconName::ExternalLink,
         IconName::FileArchive,
+        IconName::FileCheck,
+        IconName::FileCode,
         IconName::FileLock,
+        IconName::FingerprintPattern,
         IconName::FolderLock,
         IconName::FolderOpen,
-        IconName::FileArchive,
-        IconName::FingerprintPattern,
         IconName::FolderSearch,
+        IconName::Fullscreen,
+        IconName::Funnel,
         IconName::GitCompareArrows,
         IconName::HardDrive,
+        IconName::Hash,
+        IconName::Image,
         IconName::Images,
+        IconName::KeyRound,
+        IconName::Languages,
+        IconName::Layers,
         IconName::LoaderCircle,
+        IconName::LockOpen,
         IconName::Maximize2,
         IconName::Minimize2,
+        IconName::MoveHorizontal,
+        IconName::Pause,
         IconName::PenLine,
         IconName::Pipette,
+        IconName::Play,
         IconName::RotateCcw,
         IconName::RotateCwSquare,
         IconName::ScanText,
+        IconName::Search,
+        IconName::Square,
+        IconName::Table2,
+        IconName::TextWrap,
+        IconName::ToggleLeft,
         IconName::Trash,
+        IconName::Type,
+        IconName::Volume1,
+        IconName::Volume2,
+        IconName::VolumeX,
         IconName::Wallpaper,
         IconName::X,
+        IconName::ZoomIn,
+        IconName::ZoomOut,
     ] {
         let path = name.path();
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");

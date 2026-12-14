@@ -13,6 +13,7 @@ mod worker;
 use super::previewer::Previewer as _;
 use super::sources::{ArchiveError, Ask, sources};
 use super::states::Waiting;
+use super::toolbar::ZoomCommand;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{clipboard, t};
@@ -286,7 +287,7 @@ impl PdfView {
             failed: HashMap::new(),
             asked: Vec::new(),
             retired: Vec::new(),
-            focus: cx.focus_handle(),
+            focus: cx.focus_handle().tab_stop(true),
             go_to,
             password,
             password_busy: false,
@@ -705,34 +706,25 @@ impl PdfView {
             return;
         }
         let keystroke = &event.keystroke;
-        let key = keystroke.key.as_str();
-        let typed = keystroke.key_char.as_deref().unwrap_or("");
+        if let Some(command) = ZoomCommand::of(keystroke) {
+            self.zoom_with(command, cx);
+            cx.stop_propagation();
+            return;
+        }
         let (_, vh) = self.scroll.viewport();
-        let moved = match (key, typed) {
-            ("=" | "+" | "plus", _) | (_, "+") => {
-                self.zoom_in(cx);
-                true
-            }
-            ("-" | "minus", _) | (_, "-") => {
-                self.zoom_out(cx);
-                true
-            }
-            ("0", _) => {
-                self.fit_width(cx);
-                true
-            }
-            ("pagedown", _) => self.page(Page::Down, cx),
-            ("pageup", _) => self.page(Page::Up, cx),
-            ("down", _) => self.scroll.by(0., LINE),
-            ("up", _) => self.scroll.by(0., -LINE),
-            ("right", _) => self.scroll.by(LINE, 0.),
-            ("left", _) => self.scroll.by(-LINE, 0.),
-            ("home", _) => self.scroll.set(self.scroll.get().x, 0.),
-            ("end", _) => {
+        let moved = match keystroke.key.as_str() {
+            "pagedown" => self.page(Page::Down, cx),
+            "pageup" => self.page(Page::Up, cx),
+            "down" => self.scroll.by(0., LINE),
+            "up" => self.scroll.by(0., -LINE),
+            "right" => self.scroll.by(LINE, 0.),
+            "left" => self.scroll.by(-LINE, 0.),
+            "home" => self.scroll.set(self.scroll.get().x, 0.),
+            "end" => {
                 let (_, my) = self.scroll.max();
                 self.scroll.set(self.scroll.get().x, my.max(vh))
             }
-            ("f", _) if keystroke.modifiers.control || keystroke.modifiers.platform => {
+            "f" if keystroke.modifiers.control || keystroke.modifiers.platform => {
                 self.toggle_find(window, cx);
                 true
             }

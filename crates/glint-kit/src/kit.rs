@@ -23,8 +23,8 @@ pub mod prelude {
     };
     pub use super::{
         CapacityTone, Logical, Page, Picture, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, capacity_bar,
-        clears_on_escape, col, drive_icon, forward_icon, free_of, icon, isolate, keeps_wheel, kind_icon, known_icon,
-        loading_sweep, menu_max_height, release_images, release_returned, row, row_start, space, tooltip,
+        clears_on_escape, col, drive_icon, focus_ring, forward_icon, free_of, icon, isolate, keeps_wheel, kind_icon,
+        known_icon, loading_sweep, menu_max_height, release_images, release_returned, row, row_start, space, tooltip,
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{h_resizable, resizable_panel};
@@ -324,7 +324,8 @@ pub use gpui_kit::component::{h_resizable, resizable_panel};
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Div, ElementId, InteractiveText, IntoElement, Pixels, Rems, SharedString, StyledText, Window, div, px, rems,
+    App, Div, ElementId, FocusHandle, InteractiveText, IntoElement, Pixels, Rems, SharedString, StyledText,
+    TestSupportExt as _, Window, div, px, rems,
 };
 
 /// A horizontal flex row, children centred vertically (`flex items-center`).
@@ -640,12 +641,7 @@ impl<T: 'static> DialogView<T> {
 
 /// After this frame (the focus isn't changed mid-render), gives the keyboard to `view` when nothing has it, or when
 /// what has it is `input`, a box that has gone. Focus the person moved anywhere else stays there.
-pub fn take_focus_back(
-    view: &gpui_kit::FocusHandle,
-    input: &impl gpui_kit::Focusable,
-    window: &mut Window,
-    cx: &mut App,
-) {
+pub fn take_focus_back(view: &FocusHandle, input: &impl gpui_kit::Focusable, window: &mut Window, cx: &mut App) {
     let (view, input) = (view.clone(), input.focus_handle(cx));
     window.defer(cx, move |window, cx| {
         let free = match window.focused(cx) {
@@ -656,6 +652,27 @@ pub fn take_focus_back(
             view.focus(window, cx);
         }
     });
+}
+
+/// The ring of a large element that takes the keyboard (pages, a picture), while `focus` has it: its last child, over the
+/// rest of it. It takes no room, so nothing in the element moves when the keyboard arrives. A press that brought the
+/// keyboard shows none, as [`InteractiveElement::focus_visible`] does.
+///
+/// `focus` has to be a tab stop itself (`cx.focus_handle().tab_stop(true)`): GPUI doesn't look at the element's own
+/// `tab_stop` when that tracks a handle, so Tab would pass it by.
+#[must_use]
+pub fn focus_ring(focus: &FocusHandle, window: &Window, cx: &App) -> Option<impl IntoElement + use<>> {
+    let shown = focus.is_focused(window) && window.last_input_was_keyboard();
+    shown.then(|| {
+        div()
+            .id("focus-ring")
+            .test_support()
+            .absolute()
+            .inset_0()
+            .rounded(theme::size::RADIUS_SM)
+            .border_2()
+            .border_color(theme::tokens(cx).ring)
+    })
 }
 
 /// What Escape does in a text box: clears it, which its view hears as it hears typing, and goes no further. In an empty

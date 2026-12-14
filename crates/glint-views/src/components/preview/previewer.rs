@@ -1,4 +1,4 @@
-//! What the frame asks of any previewer: whether it is ready, whether Windows draws it, and to scroll a page.
+//! What the frame asks of any previewer: whether it is ready, whether Windows draws it, to scroll a page and to zoom.
 //!
 //! [`choose`](super::choose::choose) names the previewer an item gets, and [`AnyPreviewer::new`] builds it.
 
@@ -13,6 +13,7 @@ use super::player::PlayerView;
 use super::probe::{As, TextProbe};
 use super::sheet::SheetPreview;
 use super::shell::ShellHost;
+use super::toolbar::ZoomCommand;
 use crate::kit::prelude::*;
 use glint_model::entries::FileEntry;
 use std::rc::Rc;
@@ -35,6 +36,11 @@ pub trait Previewer: Render {
         false
     }
 
+    /// Zooms it (the zoom keys in Quick Look). Returns whether it is something that zooms.
+    fn zoom_with(&mut self, _command: ZoomCommand, _cx: &mut Context<Self>) -> bool {
+        false
+    }
+
     /// Quick Look opened over it: stops what plays.
     fn suspend(&mut self, _cx: &mut Context<Self>) {}
 }
@@ -45,6 +51,7 @@ trait Erased {
     fn is_ready(&self, cx: &App) -> bool;
     fn is_native(&self, cx: &App) -> bool;
     fn page(&self, page: Page, cx: &mut App) -> bool;
+    fn zoom_with(&self, command: ZoomCommand, cx: &mut App) -> bool;
     fn suspend(&self, cx: &mut App);
     fn observe(&self, changed: Box<dyn Fn(&mut App)>, cx: &mut App) -> Subscription;
 }
@@ -66,8 +73,12 @@ impl<V: Previewer> Erased for Entity<V> {
         self.update(cx, |view, cx| view.page(page, cx))
     }
 
+    fn zoom_with(&self, command: ZoomCommand, cx: &mut App) -> bool {
+        self.update(cx, |view, cx| view.zoom_with(command, cx))
+    }
+
     fn suspend(&self, cx: &mut App) {
-        self.update(cx, |view, cx| view.suspend(cx));
+        self.update(cx, Previewer::suspend);
     }
 
     fn observe(&self, changed: Box<dyn Fn(&mut App)>, cx: &mut App) -> Subscription {
@@ -137,6 +148,11 @@ impl AnyPreviewer {
     /// [`Previewer::page`].
     pub fn page(&self, page: Page, cx: &mut App) -> bool {
         self.0.page(page, cx)
+    }
+
+    /// [`Previewer::zoom_with`].
+    pub fn zoom_with(&self, command: ZoomCommand, cx: &mut App) -> bool {
+        self.0.zoom_with(command, cx)
     }
 
     /// [`Previewer::suspend`].

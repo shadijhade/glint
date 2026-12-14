@@ -122,7 +122,7 @@ fn the_arabic_interface_previews_arabic_names(cx: &mut TestAppContext) {
     env.until("the picture decodes", |env| {
         picture.read_with(&env.visual, |p, _| p.dimensions().is_some())
     });
-    assert_eq!(picture.read_with(&env.visual, |p, _| p.dimensions()), Some((8, 4)));
+    assert_eq!(picture.read_with(&env.visual, |p, _| p.dimensions()), Some((8., 4.)));
     assert!(env.has("Picture: صورة.bmp"));
     // Quick Look names it too.
     env.visual.update(quick_look::toggle);
@@ -308,21 +308,4 @@ fn an_item_in_the_recycle_bin_is_restored_not_opened(cx: &mut TestAppContext) {
     // A folder there comes with its size, as Windows noted it.
     env.select("old");
     assert!(env.has("121 KB in total"));
-}
-
-#[gpui_kit::test]
-fn the_chips_that_fit_the_pane_stay_in_the_row_and_the_rest_go_under_the_dots(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let mut env = setup(cx);
-    env.select("photo.bmp");
-    let picture = env.picture();
-    env.until("the picture decodes", |env| {
-        picture.read_with(&env.visual, |p, _| p.dimensions().is_some())
-    });
-    let fits = |env: &mut Env, width: f32| picture.update(&mut env.visual, |p, _| p.chips_fitting(width));
-    // A 280 px pane (248 inside its padding): the size, one chip and the dots; never a second line.
-    assert_eq!(fits(&mut env, 248.), 1);
-    // Wider: three of the four; very narrow: none, everything under the dots.
-    assert_eq!(fits(&mut env, 400.), 3);
-    assert_eq!(fits(&mut env, 120.), 0);
 }

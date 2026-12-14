@@ -1,0 +1,198 @@
+//! Zooming a picture and moving it about: with the wheel, the fingers, the pointer and the keys.
+
+use super::viewport::{Step, Viewport, Zoom};
+use super::{Load, PictureView};
+use crate::clipboard;
+use crate::components::preview::previewer::Previewer;
+use crate::components::preview::toolbar::ZoomCommand;
+use crate::kit::prelude::*;
+use crate::stage::{NOTCH, Notches};
+use crate::t;
+use gpui_kit::{Keystroke, MouseMoveEvent, PinchEvent, ScrollEvent};
+
+/// How much larger a notch of the wheel makes the picture.
+const WHEEL: f32 = 1.2;
+/// How far an arrow key, or a line of the wheel, moves it.
+const LINE: Pixels = px(48.);
+/// How much of its space a page is.
+const PAGE: f32 = 0.85;
+
+impl Previewer for PictureView {
+    fn is_ready(&self, _: &App) -> bool {
+        !matches!(self.load, Load::Loading)
+    }
+
+    fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
+        let step = self.space.get().size.height * PAGE;
+        self.move_by(point(px(0.), page.moved(px(0.), step)), cx)
+    }
+
+    fn zoom_with(&mut self, command: ZoomCommand, cx: &mut Context<Self>) -> bool {
+        self.zoom_to(
+            |viewport, zoom| match command {
+                ZoomCommand::In => viewport.stepped(zoom, Step::In),
+                ZoomCommand::Out => viewport.stepped(zoom, Step::Out),
+                ZoomCommand::Fit => Zoom::Fit,
+                ZoomCommand::Actual => viewport.actual(),
+            },
+            None,
+            cx,
+        )
+    }
+}
+
+impl PictureView {
+    /// The picture in its space; None until it was read.
+    fn viewport(&self) -> Option<Viewport> {
+        match &self.load {
+            Load::Ready(ready) => Some(ready.viewport),
+            Load::Loading | Load::Failed(_) => None,
+        }
+    }
+
+    /// Zooms to what `next` makes of the zoom there is. What is at `at` in the window stays there, or what is in the
+    /// middle of the space when that isn't said. Returns whether there is a picture to zoom.
+    pub(super) fn zoom_to(
+        &mut self,
+        next: impl FnOnce(Viewport, Zoom) -> Zoom,
+        at: Option<Point<Pixels>>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(viewport) = self.viewport() else {
+            return false;
+        };
+        let next = next(viewport, self.zoom);
+        let middle = self.space.get().center();
+        let at = at.unwrap_or(middle) - middle;
+        self.pan = viewport.about(at, self.pan, viewport.times(self.zoom), viewport.times(next));
+        self.zoom = next;
+        cx.notify();
+        true
+    }
+
+    /// Moves the picture by `by`, as far as its edges go. Returns whether it moved.
+    pub(super) fn move_by(&mut self, by: Point<Pixels>, cx: &mut Context<Self>) -> bool {
+        let Some(viewport) = self.viewport() else {
+            return false;
+        };
+        let pan = viewport.held(self.pan + by, viewport.times(self.zoom));
+        if pan == self.pan {
+            return false;
+        }
+        self.pan = pan;
+        cx.notify();
+        true
+    }
+
+    /// The wheel over the picture: with Ctrl it zooms about the pointer. Without, it moves a picture there is more of
+    /// than its space shows, with Shift sideways. When that moves nothing the wheel is for what the picture is in.
+    pub(super) fn on_wheel(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
+        if event.modifiers.control {
+            let factor = WHEEL.powf(Notches::of_wheel(&event.delta) / NOTCH);
+            self.zoom_to(|viewport, zoom| viewport.scaled(zoom, factor), Some(event.position), cx);
+            cx.stop_propagation();
+            return;
+        }
+        let delta = event.delta.pixel_delta(LINE);
+        let by = if event.modifiers.shift {
+            point(delta.x + delta.y, px(0.))
+        } else {
+            delta
+        };
+        if self.move_by(by, cx) {
+            cx.stop_propagation();
+        }
+    }
+
+    /// Two fingers on a touchpad going apart or together.
+    pub(super) fn on_pinch(&mut self, event: &PinchEvent, cx: &mut Context<Self>) {
+        let factor = (1. + event.delta).max(0.1);
+        self.zoom_to(|viewport, zoom| viewport.scaled(zoom, factor), Some(event.position), cx);
+        cx.stop_propagation();
+    }
+
+    /// A press on the picture. With the colors lens it copies the color under it; else it takes hold of the picture,
+    /// and a second press goes between all of the picture and its own size.
+    pub(super) fn on_pointer_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // The keyboard stays where it is: in the files, whose arrow keys go on to the next picture.
+        window.prevent_default();
+        if self.colors {
+            self.copy_color(event.position, window, cx);
+        } else if event.click_count == 2 {
+            self.zoom_to(Viewport::toggled, Some(event.position), cx);
+        } else {
+            self.drag = Some(event.position);
+            cx.notify();
+        }
+    }
+
+    pub(super) fn on_pointer_move(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
+        if let Some(from) = self.drag {
+            if event.dragging() {
+                self.drag = Some(event.position);
+                self.move_by(event.position - from, cx);
+            } else {
+                self.let_go(cx);
+            }
+        }
+        if self.colors {
+            self.pointer = Some(event.position);
+            cx.notify();
+        }
+    }
+
+    /// The button came up: the picture stays where it is.
+    pub(super) fn let_go(&mut self, cx: &mut Context<Self>) {
+        if self.drag.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    /// The pointer left the picture's space, or came into it.
+    pub(super) fn on_hover(&mut self, over: bool, cx: &mut Context<Self>) {
+        if !over && self.pointer.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    /// Copies the color at `at` in the window, if that is on the picture.
+    fn copy_color(&self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(hex) = self.loupe(at).map(|loupe| loupe.name()) else {
+            return;
+        };
+        let notice = match clipboard::copy_text(cx, hex.to_string()) {
+            Ok(()) => Notification::success(t!("Copied {hex}", hex = hex)),
+            Err(clipboard::NotCopied) => clipboard::not_copied(t!("Couldn't copy {hex}", hex = hex)),
+        };
+        window.push_notification(notice, cx);
+    }
+
+    /// The keys, while the picture or a tool under it has the keyboard.
+    pub(super) fn on_key_down(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+        let taken = match ZoomCommand::of(&event.keystroke) {
+            Some(command) => self.zoom_with(command, cx),
+            None => self.arrow(&event.keystroke).is_some_and(|by| self.move_by(by, cx)),
+        };
+        if taken {
+            cx.stop_propagation();
+        }
+    }
+
+    /// How an arrow key moves the picture: a line, with Shift a page. The picture goes the other way than one looks.
+    fn arrow(&self, keystroke: &Keystroke) -> Option<Point<Pixels>> {
+        let modifiers = keystroke.modifiers;
+        if modifiers.control || modifiers.alt || modifiers.platform {
+            return None;
+        }
+        let space = self.space.get().size;
+        let step = |side: Pixels| if modifiers.shift { side * PAGE } else { LINE };
+        let (across, down) = (step(space.width), step(space.height));
+        Some(match keystroke.key.as_str() {
+            "left" => point(across, px(0.)),
+            "right" => point(-across, px(0.)),
+            "up" => point(px(0.), down),
+            "down" => point(px(0.), -down),
+            _ => return None,
+        })
+    }
+}

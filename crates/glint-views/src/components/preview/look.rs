@@ -8,6 +8,7 @@
 
 use super::frame::{EntryEvent, EntryView, Place};
 use super::handover::Handover;
+use super::toolbar::ZoomCommand;
 use crate::kit::prelude::*;
 use crate::{actions, t, theme};
 use glint_model::entries::FileEntry;
@@ -191,8 +192,18 @@ impl Look {
         view.update(cx, |view, cx| view.page(page, cx));
     }
 
-    /// Page Down and Page Up that nothing inside took, as in a filter box: the preview scrolls.
-    fn on_key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    /// Keys that nothing inside took. The zoom's are typed in a text box, so they are the box's own; Page Down and Page
+    /// Up scroll the preview from a filter box too.
+    fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.focus.is_focused(window)
+            && let Some(command) = ZoomCommand::of(&event.keystroke)
+        {
+            let view = self.view(cx).clone();
+            if view.update(cx, |view, cx| view.zoom_with(command, cx)) {
+                cx.stop_propagation();
+            }
+            return;
+        }
         if event.keystroke.modifiers.modified() {
             return;
         }

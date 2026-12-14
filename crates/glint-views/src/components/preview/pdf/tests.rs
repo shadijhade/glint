@@ -489,12 +489,16 @@ fn zoom_buttons_and_keys_redraw_the_pages_at_the_new_size_and_keep_the_place(cx:
     until(&mut visual, "the pages are drawn at 125%", |_| {
         fake.drawn().contains(&(9, w, h))
     });
-    // The keys, once the pages have the keyboard.
-    focus(&view, &mut visual);
+    // The keys, once the pages have the keyboard, which Tab brings to them.
+    let pages = visual.update(|_, cx| view.focus_handle(cx));
+    assert!(testing::tab_reaches(&mut visual, &pages));
+    assert!(testing::has_id(&mut visual, "focus-ring"));
     press(&mut visual, "-");
     assert_eq!(view.read_with(&visual, |v, _| v.zoom()), 1.1);
     press(&mut visual, "=");
     assert_eq!(view.read_with(&visual, |v, _| v.zoom()), 1.25);
+    press(&mut visual, "1");
+    assert_eq!(view.read_with(&visual, |v, _| v.zoom()), 1.);
     press(&mut visual, "0");
     assert!(view.read_with(&visual, |v, _| v.is_fit()));
     click(&mut visual, "pdf-zoom-in");

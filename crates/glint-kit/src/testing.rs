@@ -12,8 +12,8 @@ use glint_model::store::{Backdrop, Settings};
 use gpui_kit::base::Root;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{
-    App, Bounds, Entity, Pixels, Point, Render, TestAppContext, VisualTestContext, Window, WindowBounds, WindowOptions,
-    px, size,
+    App, Bounds, Entity, FocusHandle, Pixels, Point, Render, TestAppContext, VisualTestContext, Window, WindowBounds,
+    WindowOptions, px, size,
 };
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -143,6 +143,22 @@ pub fn press(cx: &mut VisualTestContext, key: &str) {
         window.press(key, cx);
     });
     cx.run_until_parked();
+}
+
+/// Presses Tab until `focus` has the keyboard, and says whether it ever had.
+pub fn tab_reaches(cx: &mut VisualTestContext, focus: &FocusHandle) -> bool {
+    /// More than there are controls in any window of the tests.
+    const MANY: usize = 200;
+    // In a window just opened nothing has the keyboard, and a key goes nowhere.
+    cx.update(|window, cx| {
+        if window.focused(cx).is_none() {
+            window.focus_next(cx);
+        }
+    });
+    (0..MANY).any(|_| {
+        press(cx, "tab");
+        cx.update(|window, _| focus.is_focused(window))
+    })
 }
 
 /// Renders a frame, then gives the element with this accessible name, if any.

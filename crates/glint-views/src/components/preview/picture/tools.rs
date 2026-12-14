@@ -1,26 +1,21 @@
-//! The tools under a picture: the chips that fit in the row, and the rest in the "..." menu.
+//! The row under a picture: its zoom, its size and its tools, as many as there is room for, and the menu that has the
+//! rest of them.
 
-use super::{Load, PictureView, Ready, more};
+use super::viewport::Zoom;
+use super::{Load, PictureView, Ready};
 use crate::components::menus::{Entry, Node};
+use crate::components::preview::more;
+use crate::components::preview::previewer::Previewer as _;
+use crate::components::preview::toolbar::{ZoomCommand, tool_button, zoom_level};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::entries::is_archived;
-#[cfg(test)]
-use std::cell::Cell;
+use gpui_kit::{AvailableSpace, size};
 
-#[cfg(test)]
-thread_local! {
-    /// A test that is about the menu, not the width, fixes how many chips stay in the row.
-    static FORCE_INLINE: Cell<Option<usize>> = const { Cell::new(None) };
-}
+/// The room between two things in the row, in quarters of a rem.
+const GAP: f32 = 1.5;
 
-/// Fixes how many chips stay in the row (tests).
-#[cfg(test)]
-pub(crate) fn force_inline(count: Option<usize>) {
-    FORCE_INLINE.with(|f| f.set(count));
-}
-
-/// A chip under the picture.
+/// What can be done with the picture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Tool {
     Rotate,
@@ -30,126 +25,92 @@ enum Tool {
     Backdrop,
 }
 
-/// How many chips stay in the row under the picture; the rest are under "...".
-const INLINE_TOOLS: usize = 2;
+/// What a row of the menu does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Choice {
+    Tool(Tool),
+    Zoom(ZoomCommand),
+    /// Zooms the picture until it covers its space.
+    Fill,
+}
 
-impl Tool {
-    /// Its id, icon, words and tooltip (`busy`: it is working, so its icon spins).
-    fn look(self, busy: bool) -> (&'static str, IconName, SharedString, SharedString) {
-        match self {
-            Tool::Rotate => (
-                "preview-rotate",
-                if busy {
-                    IconName::LoaderCircle
-                } else {
-                    IconName::RotateCwSquare
-                },
-                t!("Rotate"),
-                t!("Turn it a quarter clockwise, in place (a photo keeps its quality: only its orientation changes)"),
-            ),
-            Tool::Colors => (
-                "preview-colors",
-                IconName::Pipette,
-                t!("Colors"),
-                t!("A magnifier that shows each pixel's color: click the picture to copy it (#RRGGBB)"),
-            ),
-            Tool::CopyText => (
-                "preview-copy-text",
-                if busy {
-                    IconName::LoaderCircle
-                } else {
-                    IconName::ScanText
-                },
-                t!("Copy text"),
-                t!("Copy the text in this picture, read by Windows' OCR"),
-            ),
-            Tool::Wallpaper => (
-                "preview-wallpaper",
-                IconName::Wallpaper,
-                t!("Wallpaper"),
-                t!("Set as desktop background"),
-            ),
-            Tool::Backdrop => (
-                "preview-backdrop",
-                IconName::Layers,
-                t!("Backdrop"),
-                t!("What shows through a transparent picture: checks, dark or light"),
-            ),
+/// What the row has room for; the menu has the rest.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct InRow {
+    zoom: bool,
+    size: bool,
+    /// How many of the tools, from the first.
+    tools: usize,
+}
+
+/// How wide the things are that the row can have.
+struct Widths {
+    zoom: Pixels,
+    size: Pixels,
+    tools: Vec<Pixels>,
+    /// The menu's button, which is always there.
+    menu: Pixels,
+    gap: Pixels,
+}
+
+impl Widths {
+    /// What there is room for in a row `room` wide, in order of use.
+    fn fit(&self, room: Pixels) -> InRow {
+        let mut left = room - self.menu;
+        let mut takes = |width: Pixels| {
+            let fits = width + self.gap <= left;
+            if fits {
+                left -= width + self.gap;
+            }
+            fits
+        };
+        InRow {
+            zoom: takes(self.zoom),
+            size: takes(self.size),
+            tools: self.tools.iter().take_while(|&&width| takes(width)).count(),
         }
     }
 }
 
+/// How wide `part` is when it has all the room it wants.
+fn width_of(part: impl IntoElement, window: &mut Window, cx: &mut App) -> Pixels {
+    let room = size(AvailableSpace::MaxContent, AvailableSpace::MaxContent);
+    part.into_any_element().layout_as_root(room, window, cx).width
+}
+
 impl PictureView {
-    /// The row under the picture: its size, the zoom, Colors, what shows through, and Windows' tools.
-    pub(super) fn tools(&self, ready: &Ready, t: &theme::Tokens, cx: &mut Context<Self>) -> Div {
-        let small = |id: &'static str, glyph: IconName, label: SharedString, hint: SharedString| {
-            Button::new(id)
-                .ghost()
-                .small()
-                .icon(glyph)
-                .label(label.clone())
-                .accessibility_label(label)
-                .tooltip(hint)
-        };
-        let dimensions = format!("{} × {}", ready.width, ready.height);
-        let dims = t!("{size} px", size = dimensions);
-        let zoom_chip = (self.zoom > 1.).then(|| {
-            Button::new("preview-zoom")
-                .custom(
-                    ButtonCustomVariant::new(cx)
-                        .color(t.primary.opacity(0.15))
-                        .foreground(t.primary)
-                        .hover(t.primary.opacity(0.25))
-                        .active(t.primary.opacity(0.3)),
-                )
-                .compact()
-                .label(format!("{:.1}×", self.zoom))
-                .accessibility_label(t!("Zoom: {zoom}×", zoom = format!("{:.1}", self.zoom)))
-                .tooltip(t!("Click to reset zoom to 1×"))
-                .on_click(cx.listener(|this, _, _, cx| this.reset_zoom(cx)))
-        });
-        let order = self.tool_order(ready.alpha);
-        let inline = self.inline_count(&order, dims.chars().count());
-        let chips: Vec<Button> = order[..inline]
-            .iter()
-            .map(|tool| self.chip(*tool, &small, cx))
-            .collect();
-        let more = (order.len() > inline).then(|| {
-            let label = t!("More picture tools");
-            Button::new("preview-picture-more")
-                .ghost()
-                .small()
-                .icon(IconName::Ellipsis)
-                .accessibility_label(label.clone())
-                .tooltip(label)
-                .selected(self.menu.is_some())
-                .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                    this.open_tools(more::below(event), window, cx);
-                }))
-        });
-        row_start()
-            .flex_none()
-            .overflow_hidden()
+    /// The row under the picture, and what it has room for.
+    pub(super) fn tools(&self, ready: &Ready, window: &mut Window, cx: &mut Context<Self>) -> (AnyElement, InRow) {
+        let tools = self.tools_for(ready);
+        let in_row = Widths {
+            zoom: width_of(self.zoom_buttons(ready, cx), window, cx),
+            size: width_of(size_of(ready), window, cx),
+            tools: tools
+                .iter()
+                .map(|&tool| width_of(self.chip(tool, cx), window, cx))
+                .collect(),
+            menu: width_of(self.menu_button(cx), window, cx),
+            gap: space(GAP).to_pixels(window.rem_size()),
+        }
+        .fit(self.room(window).width);
+        let row = row_start()
+            .id("preview-picture-tools")
+            .role(Role::Toolbar)
+            .aria_label(t!("Picture tools"))
+            .test_support()
+            .size_full()
             .justify_center()
-            .gap(space(1.5))
-            .child(
-                div()
-                    .id("preview-dimensions")
-                    .role(Role::Status)
-                    .aria_label(dims.clone())
-                    .test_support()
-                    .me(1.)
-                    .text_size(theme::size::XS)
-                    .child(dims),
-            )
-            .children(zoom_chip)
-            .children(chips)
-            .children(more)
+            .gap(space(GAP))
+            .when(in_row.size, |row| row.child(size_of(ready)))
+            .when(in_row.zoom, |row| row.child(self.zoom_buttons(ready, cx)))
+            .children(tools[..in_row.tools].iter().map(|&tool| self.chip(tool, cx)))
+            .child(self.menu_button(cx));
+        (row.into_any_element(), in_row)
     }
 
-    /// The tools that apply to this picture, most used first. The Colors lens comes first while it is on, so it
-    /// is where it can be turned off.
-    fn tool_order(&self, alpha: bool) -> Vec<Tool> {
+    /// The tools there are for this picture, most used first. The colors lens is the first while it is on: that is
+    /// where it is turned off.
+    fn tools_for(&self, ready: &Ready) -> Vec<Tool> {
         let mut tools = Vec::new();
         if self.rotatable() {
             tools.push(Tool::Rotate);
@@ -161,86 +122,129 @@ impl PictureView {
         if self.can_be_wallpaper() {
             tools.push(Tool::Wallpaper);
         }
-        if alpha {
+        if ready.see_through {
             tools.push(Tool::Backdrop);
         }
-        if self.loupe_on {
+        if self.colors {
             tools.sort_by_key(|tool| *tool != Tool::Colors);
         }
         tools
     }
 
-    /// How many chips fit in the row beside the size (`dims_chars` long), the zoom chip and the "..." button, by the
-    /// width the picture's area was measured at: the row never wraps, what doesn't fit is under "...". Before the
-    /// first measure it is [`INLINE_TOOLS`].
-    fn inline_count(&self, order: &[Tool], dims_chars: usize) -> usize {
-        #[cfg(test)]
-        if let Some(count) = FORCE_INLINE.with(Cell::get) {
-            return order.len().min(count);
-        }
-        let width = f32::from(self.area.get().width);
-        if width <= 0. {
-            return order.len().min(INLINE_TOOLS);
-        }
-        // Logical pixels, as the small buttons are drawn: a character about 7, an icon and the padding 30, a gap 6.
-        let gap = 6.;
-        let mut left = width - glint_model::num::nearest_f32(dims_chars) * 6.5 - 8.;
-        if self.zoom > 1. {
-            left -= 44. + gap;
-        }
-        let more = 28. + gap;
-        let mut fit = 0;
-        for (i, tool) in order.iter().enumerate() {
-            let cost = glint_model::num::nearest_f32(tool.look(false).2.chars().count()) * 7. + 30. + gap;
-            let rest = if i + 1 < order.len() { more } else { 0. };
-            if left - cost < rest {
-                break;
-            }
-            left -= cost;
-            fit += 1;
-        }
-        fit
+    /// Smaller, how large it is, larger, and all of it.
+    fn zoom_buttons(&self, ready: &Ready, cx: &Context<Self>) -> Div {
+        let zooms = |command| {
+            cx.listener(move |this, _: &ClickEvent, _, cx| {
+                this.zoom_with(command, cx);
+            })
+        };
+        let fits = self.zoom == Zoom::Fit;
+        row_start()
+            .flex_none()
+            .gap(space(GAP))
+            .child(
+                tool_button(
+                    "preview-zoom-out",
+                    IconName::ZoomOut,
+                    t!("Zoom out"),
+                    t!("Zoom out (-)"),
+                )
+                .disabled(fits)
+                .on_click(zooms(ZoomCommand::Out)),
+            )
+            .child(zoom_level("preview-zoom-level", ready.viewport.times(self.zoom)))
+            .child(
+                tool_button("preview-zoom-in", IconName::ZoomIn, t!("Zoom in"), t!("Zoom in (+)"))
+                    .on_click(zooms(ZoomCommand::In)),
+            )
+            .child(
+                tool_button(
+                    "preview-fit",
+                    IconName::Fullscreen,
+                    t!("Fit to pane"),
+                    t!("Fit to the pane (0)"),
+                )
+                .selected(fits)
+                .toggled(fits)
+                .on_click(zooms(ZoomCommand::Fit)),
+            )
     }
 
+    fn menu_button(&self, cx: &Context<Self>) -> Button {
+        let name = t!("More picture tools");
+        tool_button("preview-picture-more", IconName::Ellipsis, name.clone(), name)
+            .selected(self.menu.is_some())
+            .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                this.open_menu(more::below(event), window, cx);
+            }))
+    }
+
+    /// Whether `tool` is at work.
     fn busy(&self, tool: Tool) -> bool {
         match tool {
             Tool::Rotate => self.rotating,
-            Tool::CopyText => self.reading,
-            _ => false,
+            Tool::CopyText => self.copying,
+            Tool::Colors | Tool::Wallpaper | Tool::Backdrop => false,
         }
     }
 
-    /// A chip of the row under the picture.
-    fn chip(
-        &self,
-        tool: Tool,
-        small: &impl Fn(&'static str, IconName, SharedString, SharedString) -> Button,
-        cx: &mut Context<Self>,
-    ) -> Button {
-        let busy = self.busy(tool);
-        let (id, glyph, label, hint) = tool.look(busy);
-        let button = small(id, glyph, label, hint);
-        // The backdrop's own name says which it is on now.
-        let button = if tool == Tool::Backdrop {
-            button
-                .label(self.backdrop.label())
-                .accessibility_label(t!("Backdrop: {name}", name = self.backdrop.label()))
-        } else {
-            button
+    /// The icon of `tool`, which turns while it is at work, and its name.
+    fn look(&self, tool: Tool) -> (IconName, SharedString) {
+        let (glyph, name) = match tool {
+            Tool::Rotate => (IconName::RotateCwSquare, t!("Rotate")),
+            Tool::Colors => (IconName::Pipette, t!("Colors")),
+            Tool::CopyText => (IconName::ScanText, t!("Copy text")),
+            Tool::Wallpaper => (IconName::Wallpaper, t!("Wallpaper")),
+            Tool::Backdrop => (IconName::Layers, t!("Backdrop: {name}", name = self.backdrop.label())),
         };
-        button
-            .selected(tool == Tool::Colors && self.loupe_on)
-            .disabled(busy)
-            .on_click(cx.listener(move |this, _, window, cx| this.run_tool(tool, window, cx)))
+        (if self.busy(tool) { IconName::LoaderCircle } else { glyph }, name)
     }
 
-    /// What a chip does.
-    fn run_tool(&mut self, tool: Tool, window: &mut Window, cx: &mut Context<Self>) {
+    /// `tool` as a button of the row.
+    fn chip(&self, tool: Tool, cx: &Context<Self>) -> Button {
+        let (id, hint) = match tool {
+            Tool::Rotate => (
+                "preview-rotate",
+                t!("Turn it a quarter clockwise, in place (a photo keeps its quality: only its orientation changes)"),
+            ),
+            Tool::Colors => (
+                "preview-colors",
+                t!("A magnifier that shows each pixel's color: click the picture to copy it (#RRGGBB)"),
+            ),
+            Tool::CopyText => (
+                "preview-copy-text",
+                t!("Copy the text in this picture, read by Windows' OCR"),
+            ),
+            Tool::Wallpaper => ("preview-wallpaper", t!("Set as desktop background")),
+            Tool::Backdrop => (
+                "preview-backdrop",
+                t!("What shows through a transparent picture: checks, dark or light"),
+            ),
+        };
+        let (glyph, name) = self.look(tool);
+        // The backdrop's icon says what it is, so its label is only which it is.
+        let label = if tool == Tool::Backdrop {
+            self.backdrop.label()
+        } else {
+            name.clone()
+        };
+        let chip = tool_button(id, glyph, name, hint)
+            .label(label)
+            .disabled(self.busy(tool))
+            .on_click(cx.listener(move |this, _, window, cx| this.run(tool, window, cx)));
+        if tool == Tool::Colors {
+            chip.selected(self.colors).toggled(self.colors)
+        } else {
+            chip
+        }
+    }
+
+    fn run(&mut self, tool: Tool, window: &mut Window, cx: &mut Context<Self>) {
         match tool {
             Tool::Rotate => self.rotate(window, cx),
             Tool::Colors => {
-                self.loupe_on = !self.loupe_on;
-                self.loupe = None;
+                self.colors = !self.colors;
+                self.pointer = None;
                 cx.notify();
             }
             Tool::CopyText => self.copy_text(window, cx),
@@ -252,39 +256,65 @@ impl PictureView {
         }
     }
 
-    /// The tools that did not fit the row, as a menu under the click.
-    fn open_tools(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+    /// The menu's rows: the tools and the zoom that the row under the picture has no room for, and how large the picture
+    /// can be shown.
+    fn menu_rows(&self, ready: &Ready) -> Vec<Node> {
+        let tools = self.tools_for(ready);
+        let spare = tools.get(self.in_row.tools..).unwrap_or_default();
+        let tool_rows = spare.iter().map(|&tool| {
+            let (glyph, name) = self.look(tool);
+            let row = Entry::pick(name, glyph, Choice::Tool(tool)).disabled(self.busy(tool));
+            if tool == Tool::Colors {
+                row.checked(self.colors)
+            } else {
+                row
+            }
+        });
+        let steps = [
+            Entry::pick(t!("Zoom in"), IconName::ZoomIn, Choice::Zoom(ZoomCommand::In)).hinted("+"),
+            Entry::pick(t!("Zoom out"), IconName::ZoomOut, Choice::Zoom(ZoomCommand::Out))
+                .hinted("-")
+                .disabled(self.zoom == Zoom::Fit),
+        ];
+        let step_rows = steps.into_iter().filter(|_| !self.in_row.zoom);
+        let sizes = [
+            Entry::pick(t!("Fit to pane"), IconName::Fullscreen, Choice::Zoom(ZoomCommand::Fit))
+                .hinted("0")
+                .checked(self.zoom == Zoom::Fit),
+            Entry::pick(t!("Actual size"), IconName::Image, Choice::Zoom(ZoomCommand::Actual))
+                .hinted("1")
+                .checked(self.zoom == Zoom::Times(1.)),
+            Entry::pick(t!("Fill the pane"), IconName::Expand, Choice::Fill).checked(self.zoom == Zoom::Fill),
+        ];
+        let mut rows: Vec<Node> = tool_rows.map(Node::Item).collect();
+        if !rows.is_empty() {
+            rows.push(Node::Separator);
+        }
+        rows.extend(step_rows.chain(sizes).map(Node::Item));
+        rows
+    }
+
+    fn open_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let Load::Ready(ready) = &self.load else { return };
-        let order = self.tool_order(ready.alpha);
-        let dims = format!("{} × {} px", ready.width, ready.height);
-        let inline = self.inline_count(&order, dims.chars().count());
-        let spare = order.get(inline..).unwrap_or_default();
-        let nodes: Vec<Node> = spare
-            .iter()
-            .map(|tool| {
-                let busy = self.busy(*tool);
-                let (_, glyph, label, _) = tool.look(busy);
-                let mut row = Entry::pick(label, glyph, *tool).disabled(busy);
-                if *tool == Tool::Backdrop {
-                    row.label = t!("Backdrop: {name}", name = self.backdrop.label());
-                }
-                if *tool == Tool::Colors {
-                    row = row.checked(self.loupe_on);
-                }
-                Node::Item(row)
-            })
-            .collect();
+        let rows = self.menu_rows(ready);
         self.menu = more::open(
-            nodes,
+            rows,
             t!("More picture tools"),
             at,
             window,
             cx,
-            |this, tool, window, cx| {
+            |this, choice, window, cx| {
                 this.menu = None;
                 cx.notify();
-                if let Some(tool) = tool {
-                    this.run_tool(tool, window, cx);
+                match choice {
+                    Some(Choice::Tool(tool)) => this.run(tool, window, cx),
+                    Some(Choice::Zoom(command)) => {
+                        this.zoom_with(command, cx);
+                    }
+                    Some(Choice::Fill) => {
+                        this.zoom_to(|_, _| Zoom::Fill, None, cx);
+                    }
+                    None => {}
                 }
             },
         );
@@ -292,33 +322,54 @@ impl PictureView {
     }
 }
 
-impl PictureView {
-    /// The labels of the rows of the "..." menu while it is open.
-    #[cfg(test)]
-    pub fn menu_labels(&self, cx: &App) -> Vec<String> {
-        self.menu.as_ref().map_or_else(Vec::new, |open| {
-            open.view()
-                .read(cx)
-                .nodes()
-                .iter()
-                .filter_map(|node| match node {
-                    Node::Item(entry) => Some(entry.label.to_string()),
-                    _ => None,
-                })
-                .collect()
-        })
+/// The picture's own size, as the row says it.
+fn size_of(ready: &Ready) -> impl IntoElement {
+    let own = ready.own.size.map(f32::round);
+    let words = t!("{size} px", size = format!("{} × {}", own.width, own.height));
+    div()
+        .id("preview-dimensions")
+        .role(Role::Status)
+        .aria_label(words.clone())
+        .test_support()
+        .flex_none()
+        .whitespace_nowrap()
+        .text_size(theme::size::XS)
+        .child(words)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What a row `room` wide has of a zoom of 140, a size of 90 and tools of 70, 60 and 80, with 24 for the menu.
+    fn fit(room: f32) -> (bool, bool, usize) {
+        let widths = Widths {
+            zoom: px(140.),
+            size: px(90.),
+            tools: vec![px(70.), px(60.), px(80.)],
+            menu: px(24.),
+            gap: px(6.),
+        };
+        let InRow { zoom, size, tools } = widths.fit(px(room));
+        (zoom, size, tools)
     }
 
-    /// How many chips would stay in the row at this width (logical px), for tests.
-    #[cfg(test)]
-    #[must_use]
-    pub fn chips_fitting(&self, width: f32) -> usize {
-        self.area.set(Size {
-            width: px(width),
-            height: px(200.),
-        });
-        force_inline(None);
-        let alpha = matches!(&self.load, Load::Ready(r) if r.alpha);
-        self.inline_count(&self.tool_order(alpha), "640 × 420 px".chars().count())
+    #[test]
+    fn the_row_has_what_there_is_room_for_in_order_of_use() {
+        // All of it and the gaps between: 24 + 146 + 96 + 76 + 66 + 86.
+        assert_eq!(fit(494.), (true, true, 3));
+        assert_eq!(fit(493.9), (true, true, 2));
+        assert_eq!(fit(408.), (true, true, 2));
+        assert_eq!(fit(407.9), (true, true, 1));
+        assert_eq!(fit(266.), (true, true, 0));
+        assert_eq!(fit(170.), (true, false, 0));
+    }
+
+    #[test]
+    fn what_is_too_wide_makes_room_for_what_comes_after_it() {
+        assert_eq!(fit(169.9), (false, true, 0));
+        assert_eq!(fit(110.), (false, false, 1), "the second tool waits for the first");
+        assert_eq!(fit(99.), (false, false, 0));
+        assert_eq!(fit(0.), (false, false, 0), "the menu alone, which has everything");
     }
 }

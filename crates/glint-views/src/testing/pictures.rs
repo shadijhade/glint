@@ -1,0 +1,117 @@
+//! Pictures made byte by byte, for the tests of what reads them.
+
+use image::{Rgba, RgbaImage};
+use std::io::Cursor;
+
+/// A PNG of `width` x `height` whose pixels have the red, green, blue and opacity that `color` gives for their place.
+#[must_use]
+pub fn png(width: u32, height: u32, color: impl Fn(u32, u32) -> [u8; 4]) -> Vec<u8> {
+    let picture = RgbaImage::from_fn(width, height, |x, y| Rgba(color(x, y)));
+    let mut bytes = Cursor::new(Vec::new());
+    picture
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .expect("the picture is encoded");
+    bytes.into_inner()
+}
+
+/// A GIF of `frames` black frames, each `frame` pixels wide and high, on a canvas of `canvas`, with `tail` before
+/// its end.
+#[must_use]
+pub fn gif(canvas: (u16, u16), frame: (u16, u16), frames: usize, tail: &[u8]) -> Vec<u8> {
+    let mut gif = b"GIF89a".to_vec();
+    gif.extend_from_slice(&canvas.0.to_le_bytes());
+    gif.extend_from_slice(&canvas.1.to_le_bytes());
+    // A global color table of two colors, black and white.
+    gif.extend_from_slice(&[0x80, 0, 0, 0, 0, 0, 255, 255, 255]);
+    let data = lzw_of_black(usize::from(frame.0) * usize::from(frame.1));
+    for _ in 0..frames {
+        // A graphic control extension (10 ms), then the image descriptor at the canvas' corner.
+        gif.extend_from_slice(&[0x21, 0xF9, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00, 0x2C, 0, 0, 0, 0]);
+        gif.extend_from_slice(&frame.0.to_le_bytes());
+        gif.extend_from_slice(&frame.1.to_le_bytes());
+        // No local color table, then the LZW data's code size and its sub-blocks.
+        gif.extend_from_slice(&[0x00, 0x02]);
+        for block in data.chunks(255) {
+            gif.push(u8::try_from(block.len()).unwrap());
+            gif.extend_from_slice(block);
+        }
+        gif.push(0);
+    }
+    gif.extend_from_slice(tail);
+    gif.push(0x3B);
+    gif
+}
+
+/// LZW data with a 2-bit code size for `pixels` pixels of color 0. Each code adds one pixel to the last until
+/// the table is full, and the longest is then repeated, so a frame of millions of pixels is a few kilobytes.
+fn lzw_of_black(pixels: usize) -> Vec<u8> {
+    let (mut out, mut held, mut count) = (Vec::new(), 0u64, 0u32);
+    let mut put = |code: usize, width: u32| {
+        held |= u64::try_from(code).unwrap() << count;
+        count += width;
+        while count >= 8 {
+            out.push(held.to_le_bytes()[0]);
+            held >>= 8;
+            count -= 8;
+        }
+    };
+    // Clear (4), then one pixel. From then on code `c` (6 and up) is `c - 4` pixels, and each code read adds the
+    // next to the table.
+    let (mut width, mut next, mut left) = (3, 6, pixels - 1);
+    put(4, width);
+    put(0, width);
+    while left > 0 {
+        let longest = if next < 4096 { next } else { 4095 };
+        let (code, run) = match left {
+            _ if left >= longest - 4 => (longest, longest - 4),
+            1 => (0, 1),
+            _ => (left + 4, left),
+        };
+        put(code, width);
+        left -= run;
+        if next < 4096 {
+            next += 1;
+            if next == 1 << width && width < 12 {
+                width += 1;
+            }
+        }
+    }
+    // End (5), and the last bits.
+    put(5, width);
+    put(0, 7);
+    out
+}
+
+/// An animated WebP of `frames` frames of one lossless pixel each, on a canvas of `canvas`.
+#[must_use]
+pub fn webp(canvas: (u32, u32), frames: usize) -> Vec<u8> {
+    fn chunk(out: &mut Vec<u8>, fourcc: [u8; 4], payload: &[u8]) {
+        out.extend_from_slice(&fourcc);
+        out.extend_from_slice(&u32::try_from(payload.len()).unwrap().to_le_bytes());
+        out.extend_from_slice(payload);
+        if payload.len() % 2 == 1 {
+            out.push(0);
+        }
+    }
+    let three = |n: u32| n.to_le_bytes()[..3].to_vec();
+    let mut body = b"WEBP".to_vec();
+    // The animation flag, then the canvas' width and height less one.
+    let mut header = vec![0x02, 0, 0, 0];
+    header.extend(three(canvas.0 - 1));
+    header.extend(three(canvas.1 - 1));
+    chunk(&mut body, *b"VP8X", &header);
+    chunk(&mut body, *b"ANIM", &[0; 6]);
+    // A 1 x 1 lossless image with no transform, no color cache and five codes of one symbol each.
+    let mut pixel = Vec::new();
+    chunk(&mut pixel, *b"VP8L", &[0x2F, 0, 0, 0, 0, 0x88, 0x88, 0x08]);
+    for _ in 0..frames {
+        // At the canvas' corner, 1 x 1, for 100 ms.
+        let mut frame = vec![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0];
+        frame.extend_from_slice(&pixel);
+        chunk(&mut body, *b"ANMF", &frame);
+    }
+    let mut webp = b"RIFF".to_vec();
+    webp.extend_from_slice(&u32::try_from(body.len()).unwrap().to_le_bytes());
+    webp.extend_from_slice(&body);
+    webp
+}

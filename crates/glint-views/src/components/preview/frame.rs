@@ -13,6 +13,7 @@ use super::more::{self, OpenMore};
 use super::picture::release_retired;
 use super::previewer::AnyPreviewer;
 use super::sources::{Media, Sources, sources};
+use super::toolbar::ZoomCommand;
 use crate::components::command_bar::{Facts, Pair};
 use crate::components::menus::kinds::readable;
 use crate::components::menus::{Entry, Node, on_disk};
@@ -300,6 +301,11 @@ impl EntryView {
     /// else the previewer that scrolls itself does. Returns whether anything moved.
     pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
         self.page_frame(page, cx) || self.built.previewer.page(page, cx)
+    }
+
+    /// The zoom keys in Quick Look. Returns whether the previewer is one that zooms.
+    pub fn zoom_with(&self, command: ZoomCommand, cx: &mut App) -> bool {
+        self.built.previewer.zoom_with(command, cx)
     }
 
     /// Scrolls the body a page (0.85 of its height) when the frame scrolls it. Returns whether it moved.

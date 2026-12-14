@@ -2536,6 +2536,16 @@ fn the_peeks_are_walked_again_only_when_a_folder_was_read_ahead_or_let_go(cx: &m
 #[ignore = "a timing run for release builds, read by hand with --nocapture"]
 fn eight_folders_read_ahead_cost_a_frame_nothing_while_they_stay_as_they_are(cx: &mut TestAppContext) {
     const FRAMES: u32 = 20_000;
+    /// What one frame's asking costs: nanoseconds and allocations.
+    fn a_frame(mut ask: impl FnMut()) -> (f64, f64) {
+        let started = Instant::now();
+        let (allocations, ()) = allocations_of(|| (0..FRAMES).for_each(|_| ask()));
+        let frames = f64::from(FRAMES);
+        (
+            nearest_f64(started.elapsed().as_nanos()) / frames,
+            nearest_f64(allocations) / frames,
+        )
+    }
     let _guard = testing::lock();
     let disk = FakeDisk::new();
     let names: Vec<String> = (0..8).map(|i| format!("folder{i}")).collect();
@@ -2556,16 +2566,6 @@ fn eight_folders_read_ahead_cost_a_frame_nothing_while_they_stay_as_they_are(cx:
     }
     ui.settle();
     let mut peeks = Peeks::default();
-    /// What one frame's asking costs: nanoseconds and allocations.
-    fn a_frame(mut ask: impl FnMut()) -> (f64, f64) {
-        let started = Instant::now();
-        let (allocations, ()) = allocations_of(|| (0..FRAMES).for_each(|_| ask()));
-        let frames = f64::from(FRAMES);
-        (
-            nearest_f64(started.elapsed().as_nanos()) / frames,
-            nearest_f64(allocations) / frames,
-        )
-    }
     let ((walked_ns, walked_allocs), (steady_ns, steady_allocs)) = ui.explorer.read_with(&ui.visual, |e, _| {
         assert_eq!(peeks.read(e).len(), 8);
         let walked = a_frame(|| {

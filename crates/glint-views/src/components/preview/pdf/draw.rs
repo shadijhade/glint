@@ -1,9 +1,10 @@
 //! Drawing the PDF preview: the pages in view, the toolbar, and what shows instead of a document.
 
 use super::layout::Layout;
-use super::{PAGE_INK, PAGE_WHITE, PdfView, State, Texts};
+use super::{PAGE_INK, PAGE_WHITE, PdfView, State, Texts, Zoom};
 use crate::components::preview::previewer::Previewer;
 use crate::components::preview::states::{big_icon, centered, sentence};
+use crate::components::preview::toolbar::{ZoomCommand, tool_button, zoom_level};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::format::plural_sentence;
@@ -12,6 +13,16 @@ use gpui_kit::{MouseButton, ObjectFit, ScrollEvent, canvas, img};
 impl Previewer for PdfView {
     fn is_ready(&self, _: &App) -> bool {
         self.state != State::Opening
+    }
+
+    fn zoom_with(&mut self, command: ZoomCommand, cx: &mut Context<Self>) -> bool {
+        match command {
+            ZoomCommand::In => self.zoom_in(cx),
+            ZoomCommand::Out => self.zoom_out(cx),
+            ZoomCommand::Fit => self.fit_width(cx),
+            ZoomCommand::Actual => self.set_zoom(Zoom::Factor(1.), cx),
+        }
+        true
     }
 
     /// 0.85 of the box's height, as the other previewers move.
@@ -41,8 +52,6 @@ impl Render for PdfView {
             .min_h_0()
             .min_w_0()
             .text_start()
-            .track_focus(&self.focus)
-            .tab_stop(true)
             .on_key_down(cx.listener(Self::on_key_down));
         match self.state.clone() {
             State::Opening => return root.child(self.waiting.clone()),
@@ -66,6 +75,7 @@ impl Render for PdfView {
             .role(Role::List)
             .aria_label(t!("Pages of {name}", name = self.entry.name.clone()))
             .test_support()
+            .track_focus(&self.focus)
             .relative()
             .flex_1()
             .min_h_0()
@@ -86,6 +96,7 @@ impl Render for PdfView {
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, _| this.drag = None))
             .child(measuring)
             .children(pages)
+            .children(focus_ring(&self.focus, window, cx))
             .scrollbar(&self.scroll, base::ScrollbarAxis::Both);
 
         let find = self.finding.then(|| self.find_row(&t, cx));
@@ -288,8 +299,6 @@ impl PdfView {
     fn toolbar(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let count = self.page_count().unwrap_or(0);
         let current = self.current_page().unwrap_or(1);
-        let zoom = self.zoom();
-        let percent = t!("{n}%", n = (zoom * 100.).round());
         let previous = tool_button(
             "pdf-previous",
             IconName::ChevronUp,
@@ -371,7 +380,7 @@ impl PdfView {
             .child(page_status(status))
             .child(next)
             .child(zoom_out)
-            .child(zoom_level(percent))
+            .child(zoom_level("pdf-zoom-level", self.zoom()))
             .child(zoom_in)
             .child(fit)
             .child(find)
@@ -391,16 +400,6 @@ fn centered_number(n: usize) -> impl IntoElement {
         .child(n.to_string())
 }
 
-/// One of the toolbar's icon buttons.
-fn tool_button(id: &'static str, glyph: IconName, label: SharedString, hint: SharedString) -> Button {
-    Button::new(id)
-        .ghost()
-        .small()
-        .icon(glyph)
-        .accessibility_label(label)
-        .tooltip(hint)
-}
-
 /// Which page is in view, as the toolbar says it.
 fn page_status(status: SharedString) -> impl IntoElement {
     div()
@@ -410,17 +409,4 @@ fn page_status(status: SharedString) -> impl IntoElement {
         .test_support()
         .flex_none()
         .child(status)
-}
-
-/// The zoom, as the toolbar says it.
-fn zoom_level(percent: SharedString) -> impl IntoElement {
-    div()
-        .id("pdf-zoom-level")
-        .role(Role::Status)
-        .aria_label(t!("Zoom: {percent}", percent = percent.clone()))
-        .test_support()
-        .flex_none()
-        .min_w(space(9.))
-        .text_center()
-        .child(percent)
 }

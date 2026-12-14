@@ -151,7 +151,7 @@ impl DataTree {
             selected: None,
             rows: Arc::new(Vec::new()),
             scroll: UniformListScrollHandle::new(),
-            focus: cx.focus_handle(),
+            focus: cx.focus_handle().tab_stop(true),
             height: std::rc::Rc::default(),
             task: Keep::default(),
             _typed_events: events,

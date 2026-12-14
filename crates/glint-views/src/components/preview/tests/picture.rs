@@ -1,198 +1,704 @@
-//! Pictures: drawn here or from Windows' thumbnail, their tools, and the ones nobody can draw.
+//! Pictures: how sharp they are held, zooming and moving them, their tools, and the ones nobody can draw.
 
 use super::*;
-use crate::components::preview::picture;
+use crate::testing::pictures::png;
+use gpui_kit::{InputEvent as _, PinchEvent, ScrollEvent};
+use std::sync::LazyLock;
+
+/// A photo, all black, whose own size is more both ways than the tests' windows have.
+static PHOTO: LazyLock<Vec<u8>> = LazyLock::new(|| png(2400, 1800, |_, _| [0, 0, 0, 255]));
+const PHOTO_SIZE: Size<f32> = size(2400., 1800.);
+
+/// A picture in the pane.
+struct Picture {
+    env: Env,
+    view: Entity<PictureView>,
+}
+
+impl Picture {
+    /// Shows `bytes`, the picture file `name`, alone in its folder, in a window so low that a photo in it is drawn on
+    /// a fraction of its pixels.
+    fn open(cx: &mut TestAppContext, name: &str, bytes: &[u8]) -> Self {
+        let mut env = setup(cx);
+        env.visual.simulate_resize(size(px(1000.), px(500.)));
+        env.open_files("pictures", &[(name, bytes)]);
+        env.select(name);
+        let view = env.picture();
+        Self { env, view }
+    }
+
+    /// The photo of the harness's folder, 4 x 2 and of one color.
+    fn small(cx: &mut TestAppContext) -> Self {
+        let mut env = setup(cx);
+        env.select("photo.bmp");
+        let view = env.picture();
+        Self { env, view }
+    }
+
+    fn photo(cx: &mut TestAppContext) -> Self {
+        Self::open(cx, "photo.png", &PHOTO)
+    }
+
+    fn read<R>(&self, read: impl FnOnce(&PictureView) -> R) -> R {
+        self.view.read_with(&self.env.visual, |view, _| read(view))
+    }
+
+    /// Where it is drawn, in the window.
+    fn placed(&self) -> Bounds<Pixels> {
+        self.read(PictureView::placed).expect("it is shown")
+    }
+
+    /// The space it has, in the window.
+    fn space(&self) -> Bounds<Pixels> {
+        self.read(PictureView::space)
+    }
+
+    /// How many pixels are held of it, and on how many of the screen's it is drawn: the test window has two to each
+    /// logical pixel.
+    fn held_and_drawn(&self) -> (Size<f32>, Size<f32>) {
+        let (width, height) = self.read(PictureView::held).expect("it is shown");
+        let drawn = self.placed().size.map(|side| f32::from(side) * 2.);
+        (size(width, height), drawn)
+    }
+
+    /// The zoom, as the row under the picture says it.
+    fn zoom(&mut self) -> String {
+        let level = self.env.visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.find("preview-zoom-level").label().map(str::to_owned)
+        });
+        level.expect("it has a name")
+    }
+
+    /// Turns the wheel `notches` up at `at` in the window.
+    fn wheel(&mut self, at: Point<Pixels>, notches: Point<f32>, modifiers: Modifiers) {
+        self.send(&ScrollEvent {
+            position: at,
+            delta: ScrollDelta::Lines(point(notches.x * 3., notches.y * 3.)),
+            modifiers,
+            ..ScrollEvent::default()
+        });
+    }
+
+    fn send(&mut self, event: &(impl Clone + gpui_kit::InputEvent)) {
+        self.env
+            .visual
+            .update(|window, cx| window.dispatch_event(event.clone().to_platform_input(), cx));
+        self.rest();
+    }
+
+    /// Lets it be read again, if it is, and draws it.
+    fn rest(&mut self) {
+        self.env.visual.run_until_parked();
+        self.env.visual.update(TestWindowExt::render_frame);
+    }
+
+    fn press(&mut self, key: &str) {
+        self.env.press(key);
+        self.rest();
+    }
+
+    fn click(&mut self, id: impl Into<ElementId>) {
+        self.env.click(id);
+        self.rest();
+    }
+
+    /// The rows of its menu, which is left open.
+    fn menu(&mut self) -> Vec<String> {
+        self.click("preview-picture-more");
+        self.view.read_with(&self.env.visual, PictureView::menu_labels)
+    }
+
+    /// Makes the window so large that the picture's space is as wide as `room`, and as high if nothing else in the pane
+    /// takes more lines at that width.
+    fn give_room(&mut self, room: Size<Pixels>) {
+        let window = self.env.visual.update(|window, _| window.viewport_size());
+        self.env.visual.simulate_resize(window - self.space().size + room);
+        // The space is measured by one frame and used by the next.
+        testing::frames(&mut self.env.visual);
+        self.rest();
+        assert_eq!(self.space().size.width, room.width);
+    }
+
+    fn give_width(&mut self, width: f32) {
+        self.give_room(size(px(width), self.space().size.height));
+    }
+}
+
+/// Where one of an area's edges is.
+type Edge = fn(&Bounds<Pixels>) -> Pixels;
+
+/// Where `at` of the window is in `placed`, as parts of its size.
+fn part_of(placed: Bounds<Pixels>, at: Point<Pixels>) -> (f32, f32) {
+    let from = at - placed.origin;
+    (from.x / placed.size.width, from.y / placed.size.height)
+}
+
+fn close(a: f32, b: f32) -> bool {
+    (a - b).abs() < 0.01
+}
 
 #[gpui_kit::test]
 fn a_picture_is_drawn_here_and_says_its_size(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    picture::force_inline(Some(2));
-    let mut env = setup(cx);
-    env.select("photo.bmp");
+    let mut picture = Picture::small(cx);
+    let env = &mut picture.env;
     assert_eq!(env.body(), Some(Body::Picture));
-    let picture = env.picture();
-    env.until("the picture decodes", |env| {
-        picture.read_with(&env.visual, |p, _| p.dimensions().is_some())
-    });
-    assert_eq!(picture.read_with(&env.visual, |p, _| p.dimensions()), Some((4, 2)));
     assert!(env.has("4 × 2 px"));
-    assert!(env.has("Picture: photo.bmp"));
-    // Windows' tools for a picture on disk, most used first, one row: BMPs rotate (and are wallpaper); the row
-    // holds two, the rest are under "…". An opaque picture has no backdrop to choose.
-    assert!(env.has_id("preview-rotate") && env.has_id("preview-colors"));
-    assert!(!env.has_id("preview-copy-text") && !env.has_id("preview-wallpaper"));
-    assert!(!env.has_id("preview-backdrop"), "nothing shows through it");
-    env.click("preview-picture-more");
-    let rows = picture.read_with(&env.visual, PictureView::menu_labels);
-    assert_eq!(rows, ["Copy text", "Wallpaper"]);
+    let drawn = testing::element(&mut env.visual, "Picture: photo.bmp").expect("the picture is there");
+    assert_eq!(drawn.role(), Some(Role::Image));
+    assert_eq!(drawn.description(), Some("Zoom 100%, 4 × 2"));
+    // Windows' tools for a picture on disk, most used first: BMPs rotate, and are wallpaper. Nothing shows through one,
+    // so it has no backdrop to choose.
+    for id in [
+        "preview-rotate",
+        "preview-colors",
+        "preview-copy-text",
+        "preview-wallpaper",
+    ] {
+        assert!(env.has_id(id), "{id}");
+    }
+    assert!(!env.has_id("preview-backdrop"));
 }
 
 #[gpui_kit::test]
-fn a_see_through_picture_has_a_backdrop_and_a_jpeg_never_does(cx: &mut TestAppContext) {
+fn a_photo_is_held_about_as_large_as_it_is_drawn(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    picture::force_inline(Some(2));
-    let mut env = setup(cx);
-    env.select("photo.bmp");
-    let picture = env.picture();
-    env.until("the picture decodes", |env| {
-        picture.read_with(&env.visual, |p, _| p.dimensions().is_some())
-    });
-    picture.update(&mut env.visual, |p, cx| p.set_alpha(true, cx));
-    env.visual.update(TestWindowExt::render_frame);
-    env.click("preview-picture-more");
-    let rows = picture.read_with(&env.visual, PictureView::menu_labels);
-    assert_eq!(rows, ["Copy text", "Wallpaper", "Backdrop: Checks"]);
-    // Choosing it from the menu cycles it.
-    env.click(("menu-row", 2usize));
-    assert_eq!(picture.read_with(&env.visual, |p, _| p.backdrop()), Backdrop::Dark);
-}
-
-#[test]
-fn a_picture_is_see_through_when_any_pixel_is_not_opaque() {
-    assert!(!picture::has_alpha(&[1, 2, 3, 255, 4, 5, 6, 255]));
-    assert!(picture::has_alpha(&[1, 2, 3, 255, 4, 5, 6, 254]));
-    assert!(!picture::has_alpha(&[]));
+    let mut picture = Picture::photo(cx);
+    let (held, drawn) = picture.held_and_drawn();
+    assert!(drawn.width < PHOTO_SIZE.width / 2., "{drawn:?}");
+    assert!(
+        held.width >= drawn.width && held.width < drawn.width * 2.,
+        "{held:?} for {drawn:?}"
+    );
+    assert!(picture.env.has("2400 × 1800 px"), "its own size is said all the same");
 }
 
 #[gpui_kit::test]
-fn zoom_backdrop_and_windows_tools_work_on_a_picture(cx: &mut TestAppContext) {
+fn zooming_in_reads_a_photo_again_and_zooming_out_lets_go_of_that(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    picture::force_inline(Some(2));
+    let mut picture = Picture::photo(cx);
+    let (fitted, _) = picture.held_and_drawn();
+    let middle = picture.space().center();
+    picture.env.focus(&picture.view);
+    picture.press("1");
+    assert_eq!(picture.zoom(), "Zoom: 100%");
+    assert_eq!(picture.held_and_drawn(), (PHOTO_SIZE, PHOTO_SIZE));
+    // There is no more of it to read.
+    picture.wheel(middle, point(0., 8.), Modifiers::control());
+    assert_eq!(picture.held_and_drawn().0, PHOTO_SIZE);
+    picture.press("0");
+    assert_eq!(picture.held_and_drawn().0, fitted);
+}
+
+/// What is drawn while a photo is read again, and when it can't be any more, is what was there.
+#[gpui_kit::test]
+fn a_photo_that_is_gone_when_it_is_zoomed_stays_as_sharp_as_it_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut picture = Picture::photo(cx);
+    let (fitted, _) = picture.held_and_drawn();
+    std::fs::remove_file(picture.env.path("photo.png")).expect("the photo is deleted");
+    picture.env.focus(&picture.view);
+    picture.press("1");
+    let (held, drawn) = picture.held_and_drawn();
+    assert_eq!((held, drawn), (fitted, PHOTO_SIZE));
+    assert_eq!(
+        picture.env.fake.count("thumbnail"),
+        1,
+        "it was asked for once, not at each frame"
+    );
+}
+
+#[gpui_kit::test]
+fn a_picture_wider_than_the_gpu_takes_is_shown(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let panorama = png(20_000, 8, |_, _| [0, 0, 0, 255]);
+    let mut picture = Picture::open(cx, "panorama.png", &panorama);
+    let (held, drawn) = picture.held_and_drawn();
+    assert!(held.width <= 16_384. && held.width >= drawn.width, "{held:?}");
+    assert!(picture.env.has("20000 × 8 px"));
+    assert!(drawn.height >= 1., "a line this long doesn't vanish");
+}
+
+#[gpui_kit::test]
+fn a_drawing_has_its_own_size_and_is_sharp_at_any_other(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let drawing =
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20"/></svg>"#;
+    let mut picture = Picture::open(cx, "drawing.svg", drawing.as_bytes());
+    assert!(picture.env.has("40 × 20 px"));
+    assert_eq!(picture.placed().size, size(px(40.), px(20.)));
+    assert_eq!(picture.held_and_drawn(), (size(80., 40.), size(80., 40.)));
+    picture.env.focus(&picture.view);
+    for _ in 0..4 {
+        picture.press("=");
+    }
+    assert_eq!(picture.zoom(), "Zoom: 400%");
+    let (held, drawn) = picture.held_and_drawn();
+    assert_eq!(drawn, size(320., 160.));
+    assert!(held.width >= drawn.width && held.height >= drawn.height, "{held:?}");
+}
+
+#[gpui_kit::test]
+fn the_keyboard_zooms_a_photo_and_moves_it_to_its_edges(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut picture = Picture::photo(cx);
+    let fitted = picture.placed();
+    picture.env.tab_to(&picture.view);
+    for _ in 0..20 {
+        picture.press("=");
+    }
+    assert_eq!(picture.zoom(), "Zoom: 800%");
+    let drawn = testing::element(&mut picture.env.visual, "Picture: photo.png").expect("the picture is there");
+    assert_eq!(drawn.description(), Some("Zoom 800%, 2400 × 1800"));
+    // An arrow looks further that way: the photo moves the other.
+    let before = picture.placed();
+    picture.press("right");
+    picture.press("shift-down");
+    let (after, space) = (picture.placed(), picture.space());
+    assert_eq!(after.left(), before.left() - px(48.));
+    assert!(
+        after.top() < before.top() - space.size.height / 2.,
+        "Shift moves it further"
+    );
+    // It stops at its edges, at its own size sooner than at eight times that.
+    picture.press("1");
+    let edges: [(_, Edge); 4] = [
+        ("shift-left", Bounds::left),
+        ("shift-up", Bounds::top),
+        ("shift-right", Bounds::right),
+        ("shift-down", Bounds::bottom),
+    ];
+    for (key, edge) in edges {
+        for _ in 0..10 {
+            picture.press(key);
+        }
+        assert_eq!(edge(&picture.placed()), edge(&space), "{key}");
+    }
+    for _ in 0..20 {
+        picture.press("-");
+    }
+    assert_eq!(picture.placed(), fitted, "it is in the middle again");
+    picture.press("-");
+    assert_eq!(picture.placed(), fitted, "and no smaller than its space");
+}
+
+#[gpui_kit::test]
+fn the_wheel_zooms_with_ctrl_and_what_is_under_the_pointer_stays_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut picture = Picture::photo(cx);
+    let middle = picture.space().center();
+    // Larger than its space both ways, so that it can be anywhere in it.
+    picture.env.focus(&picture.view);
+    picture.press("1");
+    picture.press("=");
+    picture.press("=");
+    assert_eq!(picture.zoom(), "Zoom: 200%");
+    let at = middle + point(px(120.), px(-40.));
+    let before = part_of(picture.placed(), at);
+    picture.wheel(at, point(0., 1.), Modifiers::control());
+    assert_eq!(picture.zoom(), "Zoom: 240%");
+    let after = part_of(picture.placed(), at);
+    assert!(
+        close(before.0, after.0) && close(before.1, after.1),
+        "{before:?}, then {after:?}"
+    );
+    // So do two fingers on a touchpad, though a key was the last thing pressed and the pointer hasn't moved since.
+    picture.press("shift");
+    picture.send(&PinchEvent {
+        position: at,
+        delta: 0.25,
+        ..PinchEvent::default()
+    });
+    assert_eq!(picture.zoom(), "Zoom: 300%");
+    let after = part_of(picture.placed(), at);
+    assert!(
+        close(before.0, after.0) && close(before.1, after.1),
+        "{before:?}, then {after:?}"
+    );
+}
+
+#[gpui_kit::test]
+fn the_wheel_without_ctrl_moves_a_zoomed_photo_and_zooms_none(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut picture = Picture::photo(cx);
+    let fitted = picture.placed();
+    let middle = picture.space().center();
+    let plain = Modifiers::default();
+    picture.wheel(middle, point(0., 1.), plain);
+    picture.wheel(middle, point(1., 0.), plain);
+    assert_eq!(picture.placed(), fitted, "all of it shows: there is nowhere to move it");
+    picture.env.focus(&picture.view);
+    picture.press("1");
+    let before = picture.placed();
+    picture.wheel(middle, point(0., -1.), plain);
+    assert_eq!(picture.placed().origin, before.origin - point(px(0.), px(144.)));
+    picture.wheel(middle, point(0., 1.), Modifiers::shift());
+    assert_eq!(picture.zoom(), "Zoom: 100%");
+}
+
+/// What a photo does with the wheel it has no use for: it leaves it to the pane around it.
+#[gpui_kit::test]
+fn the_wheel_goes_on_to_the_pane_once_a_photo_is_at_its_edge(cx: &mut TestAppContext) {
+    struct Pane {
+        picture: Entity<PictureView>,
+        heard: usize,
+    }
+    impl Render for Pane {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .id("around")
+                .size_full()
+                .on_scroll(cx.listener(|this, _: &ScrollEvent, _, _| this.heard += 1))
+                .child(self.picture.clone())
+        }
+    }
+    let _guard = testing::lock();
+    let env = setup(cx);
+    let path = env.dir.join("photo.png");
+    std::fs::write(&path, &*PHOTO).expect("the photo is written");
+    let entry = testing::entry_of(path.to_str().expect("a plain path"));
+    let (mut visual, pane) = testing::open_window(cx, |window, cx| {
+        let picture = cx.new(|cx| PictureView::new(entry, window, cx));
+        cx.new(|_| Pane { picture, heard: 0 })
+    });
+    let view = pane.read_with(&visual, |pane, _| pane.picture.clone());
+    testing::settle(&mut visual, "the photo is read", |visual| {
+        view.read_with(visual, |view, _| view.dimensions().is_some())
+    });
+    let mut wheel = |notches: f32, modifiers: Modifiers| {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            let event = ScrollEvent {
+                position: window.find("preview-picture").bounds().center(),
+                delta: ScrollDelta::Lines(point(0., notches * 3.)),
+                modifiers,
+                ..ScrollEvent::default()
+            };
+            window.dispatch_event(event.to_platform_input(), cx);
+        });
+        pane.read_with(&visual, |pane, _| pane.heard)
+    };
+    assert_eq!(wheel(-1., Modifiers::default()), 1, "all of the photo shows");
+    assert_eq!(wheel(12., Modifiers::control()), 1, "it zooms");
+    assert_eq!(wheel(-1., Modifiers::default()), 1, "it moves");
+    for _ in 0..80 {
+        wheel(-1., Modifiers::default());
+    }
+    let before = wheel(-1., Modifiers::default());
+    assert_eq!(wheel(-1., Modifiers::default()), before + 1, "it is at its end");
+    // Zooming past the largest is no scroll either.
+    assert_eq!(wheel(12., Modifiers::control()), before + 1);
+}
+
+#[gpui_kit::test]
+fn a_press_takes_hold_of_a_photo_and_two_go_to_its_own_size_and_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut picture = Picture::photo(cx);
+    let fitted = picture.placed();
+    let double_click = |picture: &mut Picture| {
+        picture
+            .env
+            .visual
+            .update(|window, cx| window.double_click("preview-picture", cx));
+        picture.rest();
+    };
+    double_click(&mut picture);
+    assert_eq!(picture.zoom(), "Zoom: 100%");
+    let before = picture.placed();
+    let middle = picture.space().center();
+    picture
+        .env
+        .visual
+        .update(|window, cx| window.drag(middle, middle + point(px(-30.), px(20.)), cx));
+    picture.rest();
+    assert_eq!(picture.placed().origin, before.origin + point(px(-30.), px(20.)));
+    // The pointer alone moves nothing once the button is up.
+    picture
+        .env
+        .visual
+        .simulate_mouse_move(middle, None, Modifiers::default());
+    assert_eq!(picture.placed().origin, before.origin + point(px(-30.), px(20.)));
+    double_click(&mut picture);
+    assert_eq!(picture.placed(), fitted);
+    let focused = picture
+        .env
+        .visual
+        .update(|window, cx| picture.view.focus_handle(cx).is_focused(window));
+    assert!(
+        !focused,
+        "the keyboard stays in the files, where an arrow goes to the next"
+    );
+}
+
+#[gpui_kit::test]
+fn a_photo_stays_fitted_as_its_pane_grows_and_a_zoomed_one_fills_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut picture = Picture::photo(cx);
+    let narrow_room = size(px(200.), px(300.));
+    picture.give_room(narrow_room);
+    let narrow = picture.placed();
+    assert_eq!(narrow.size.width, px(200.));
+    picture.env.focus(&picture.view);
+    picture.press("1");
+    for _ in 0..20 {
+        picture.press("shift-right");
+    }
+    assert_eq!(picture.placed().right(), picture.space().right());
+    picture.give_room(size(px(500.), px(400.)));
+    assert_eq!(
+        picture.placed().right(),
+        picture.space().right(),
+        "no gap opens beside it"
+    );
+    picture.press("0");
+    picture.give_room(narrow_room);
+    assert_eq!(picture.placed(), narrow);
+}
+
+#[gpui_kit::test]
+fn the_zoom_keys_work_in_quick_look(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
     let mut env = setup(cx);
     env.select("photo.bmp");
-    let picture = env.picture();
-    env.until("the picture decodes", |env| {
-        picture.read_with(&env.visual, |p, _| p.dimensions().is_some())
-    });
-    env.visual.update(TestWindowExt::render_frame);
-    // The wheel zooms by steps of 1.2; up zooms in.
-    env.visual.update(|window, cx| {
-        window.scroll("preview-picture", ScrollDelta::Pixels(point(px(0.), px(40.))), cx);
-    });
-    assert_eq!(picture.read_with(&env.visual, |p, _| p.zoom()), 1.2);
-    assert!(env.has("Zoom: 1.2×"));
-    // Clicking the zoom chip resets it; a double-click toggles 2×.
-    env.click("preview-zoom");
-    assert_eq!(picture.read_with(&env.visual, |p, _| p.zoom()), 1.);
-    env.visual
-        .update(|window, cx| window.double_click("preview-picture", cx));
-    assert_eq!(picture.read_with(&env.visual, |p, _| p.zoom()), 2.);
-    // The wheel down to 1 and no further.
-    for _ in 0..8 {
-        env.visual.update(|window, cx| {
-            window.scroll("preview-picture", ScrollDelta::Pixels(point(px(0.), px(-40.))), cx);
+    env.look();
+    let picture = env.looked_as::<PictureView>();
+    let width = |env: &Env| picture.read_with(&env.visual, |p, _| p.placed().expect("it is shown").size.width);
+    assert_eq!(width(&env), px(2.));
+    env.press("=");
+    env.press("=");
+    assert_eq!(width(&env), px(4.));
+    env.press("-");
+    assert_eq!(width(&env), px(3.));
+    env.press("0");
+    assert_eq!(width(&env), px(2.));
+}
+
+#[gpui_kit::test]
+fn the_row_has_the_zoom_the_size_and_then_as_many_tools_as_fit(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut picture = Picture::photo(cx);
+    for (width, ids) in [
+        (
+            900.,
+            &[
+                "preview-fit",
+                "preview-dimensions",
+                "preview-rotate",
+                "preview-wallpaper",
+            ][..],
+        ),
+        (400., &["preview-fit", "preview-dimensions", "preview-rotate"]),
+        (224., &["preview-fit"]),
+    ] {
+        picture.give_width(width);
+        for id in ids {
+            assert!(picture.env.has_id(id), "{id} at {width}");
+        }
+    }
+    assert!(!picture.env.has_id("preview-dimensions") && !picture.env.has_id("preview-rotate"));
+    assert_eq!(
+        picture.menu(),
+        [
+            "Rotate",
+            "Colors",
+            "Copy text",
+            "Wallpaper",
+            "Fit to pane",
+            "Actual size",
+            "Fill the pane"
+        ]
+    );
+    testing::click_label(&mut picture.env.visual, "Fill the pane");
+    picture.rest();
+    let (placed, space) = (picture.placed(), picture.space());
+    assert!(placed.size.width >= space.size.width && placed.size.height >= space.size.height);
+    // Narrower still, the zoom is in the menu too.
+    picture.give_width(120.);
+    assert!(!picture.env.has_id("preview-fit"));
+    let rows = picture.menu();
+    let zooms = ["Zoom in", "Zoom out", "Fit to pane", "Actual size", "Fill the pane"];
+    assert!(rows.ends_with(&zooms.map(str::to_owned)), "{rows:?}");
+}
+
+/// The row is measured as it is drawn, so it ends within its space in any language and either direction.
+#[gpui_kit::test]
+fn the_row_never_outgrows_its_space(cx: &mut TestAppContext) {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let mut picture = Picture::photo(cx);
+    for language in [Language::Pseudo, Language::De, Language::ZhHans, Language::Ar] {
+        speaking(language, || {
+            for width in [180., 224., 300., 345., 420., 560., 700., 900.] {
+                picture.env.visual.update(|window, _| window.refresh());
+                picture.give_width(width);
+                let space = picture.space();
+                let (first, last) = picture.env.visual.update(|window, _| {
+                    let row = window.find("preview-picture-tools").bounds();
+                    let more = window.find("preview-picture-more").bounds();
+                    let zoom = window.try_find("preview-zoom-out").map_or(more, |out| out.bounds());
+                    assert_eq!(row.size.width, space.size.width);
+                    (more.left().min(zoom.left()), more.right().max(zoom.right()))
+                });
+                assert!(
+                    first >= space.left() && last <= space.right(),
+                    "{language:?} at {width}: {first:?} to {last:?} in {space:?}"
+                );
+            }
         });
     }
-    assert_eq!(picture.read_with(&env.visual, |p, _| p.zoom()), 1.);
-    // Rotate (in the row) and Wallpaper (under "…") ask Windows.
-    env.click("preview-rotate");
-    env.click("preview-picture-more");
-    env.click(("menu-row", 1usize));
-    assert_eq!(env.fake.count("rotate"), 1);
-    assert_eq!(env.fake.count("wallpaper"), 1);
 }
 
-/// A scroll with no vertical part (a tilt wheel, a touchpad moved sideways) zooms neither in nor out.
 #[gpui_kit::test]
-fn a_sideways_scroll_leaves_a_pictures_zoom_alone(cx: &mut TestAppContext) {
+fn the_buttons_zoom_a_photo(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    picture::force_inline(Some(2));
-    let mut env = setup(cx);
-    env.select("photo.bmp");
-    let picture = env.picture();
-    env.until("the picture decodes", |env| {
-        picture.read_with(&env.visual, |p, _| p.dimensions().is_some())
+    let mut picture = Picture::photo(cx);
+    let fitted = picture.placed();
+    let disabled = |picture: &mut Picture| {
+        let out = testing::element(&mut picture.env.visual, "Zoom out").expect("the button is there");
+        out.disabled() == Some(true)
+    };
+    assert!(disabled(&mut picture), "it is as small as it gets");
+    picture.click("preview-zoom-in");
+    assert!(picture.placed().size.width > fitted.size.width);
+    assert!(!disabled(&mut picture));
+    picture.click("preview-zoom-out");
+    assert_eq!(picture.placed(), fitted);
+    picture.click("preview-zoom-in");
+    picture.click("preview-zoom-in");
+    picture.click("preview-fit");
+    assert_eq!(picture.placed(), fitted);
+}
+
+#[gpui_kit::test]
+fn a_see_through_picture_has_a_backdrop_to_choose(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let half = png(8, 8, |x, _| [10, 20, 30, if x < 4 { 255 } else { 0 }]);
+    let mut picture = Picture::open(cx, "half.png", &half);
+    let backdrop = |picture: &Picture| picture.read(PictureView::backdrop);
+    assert_eq!(backdrop(&picture), Backdrop::Checks);
+    picture.click("preview-backdrop");
+    assert_eq!(backdrop(&picture), Backdrop::Dark);
+    assert!(picture.env.has("Backdrop: Dark"));
+    // From the menu too, where the row has no room for it.
+    picture.give_width(224.);
+    assert!(picture.menu().contains(&"Backdrop: Dark".to_owned()));
+    testing::click_label(&mut picture.env.visual, "Backdrop: Dark");
+    assert_eq!(backdrop(&picture), Backdrop::Light);
+}
+
+#[gpui_kit::test]
+fn rotate_and_wallpaper_ask_windows_and_a_turned_photo_is_read_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut picture = Picture::photo(cx);
+    picture.env.focus(&picture.view);
+    picture.press("1");
+    let turned = png(1200, 1600, |_, _| [0, 0, 0, 255]);
+    std::fs::write(picture.env.path("photo.png"), turned).expect("the photo is turned");
+    picture.click("preview-rotate");
+    picture.env.until("the turned photo is read", {
+        let view = picture.view.clone();
+        move |env| view.read_with(&env.visual, |view, _| view.dimensions()) == Some((1200., 1600.))
     });
-    env.visual.update(TestWindowExt::render_frame);
-    env.visual.update(|window, cx| {
-        window.scroll("preview-picture", ScrollDelta::Pixels(point(px(0.), px(40.))), cx);
-    });
-    assert_eq!(picture.read_with(&env.visual, |p, _| p.zoom()), 1.2);
-    for sideways in [px(40.), px(-40.)] {
-        env.visual.update(|window, cx| {
-            window.scroll("preview-picture", ScrollDelta::Pixels(point(sideways, px(0.))), cx);
-        });
-        assert_eq!(picture.read_with(&env.visual, |p, _| p.zoom()), 1.2);
-    }
+    assert_eq!(picture.env.fake.count("rotate"), 1);
+    let (placed, space) = (picture.placed(), picture.space());
+    assert!(placed.size.height <= space.size.height, "all of it shows");
+    picture.click("preview-wallpaper");
+    assert_eq!(picture.env.fake.count("wallpaper"), 1);
 }
 
 #[gpui_kit::test]
 fn copy_text_puts_the_text_on_the_clipboard(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    picture::force_inline(Some(2));
-    let mut env = setup(cx);
-    *env.fake.lines.borrow_mut() = vec!["Invoice".into(), "2026-10-24".into()];
-    env.select("photo.bmp");
-    let picture = env.picture();
-    env.until("the picture decodes", |env| {
-        picture.read_with(&env.visual, |p, _| p.dimensions().is_some())
-    });
-    env.click("preview-picture-more");
-    env.click(("menu-row", 0usize));
-    env.until("the text is copied", |env| {
-        env.visual.read_from_clipboard().and_then(|item| item.text()).as_deref() == Some("Invoice\n2026-10-24")
+    let mut picture = Picture::small(cx);
+    *picture.env.fake.lines.borrow_mut() = vec!["Invoice".into(), "2026-10-24".into()];
+    picture.click("preview-copy-text");
+    picture.env.until("the text is copied", |env| {
+        testing::clipboard_text(&mut env.visual).as_deref() == Some("Invoice\n2026-10-24")
     });
     // With the clipboard held by another program, nothing is copied and a notice says so.
-    let _held = testing::held_clipboard(&mut env.visual, "before");
-    env.click("preview-picture-more");
-    env.click(("menu-row", 0usize));
-    env.until("a notice", |env| testing::notices(&mut env.visual) > 0);
-    assert!(testing::take_down_not_copied(&mut env.visual));
-    assert_eq!(testing::clipboard_text(&mut env.visual).as_deref(), Some("before"));
+    let _held = testing::held_clipboard(&mut picture.env.visual, "before");
+    picture.click("preview-copy-text");
+    picture
+        .env
+        .until("a notice", |env| testing::notices(&mut env.visual) > 0);
+    assert!(testing::take_down_not_copied(&mut picture.env.visual));
+    assert_eq!(
+        testing::clipboard_text(&mut picture.env.visual).as_deref(),
+        Some("before")
+    );
 }
 
 /// What Windows read in a picture reaches the clipboard even when the window closed while Windows was reading.
 #[gpui_kit::test]
 fn the_text_in_a_picture_reaches_the_clipboard_after_its_window_closes(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    picture::force_inline(Some(2));
-    let mut env = setup(cx);
+    let Picture { mut env, .. } = Picture::small(cx);
     *env.fake.lines.borrow_mut() = vec!["Invoice".into()];
-    env.select("photo.bmp");
-    let picture = env.picture();
-    env.until("the picture decodes", |env| {
-        picture.read_with(&env.visual, |p, _| p.dimensions().is_some())
-    });
     env.visual
         .write_to_clipboard(ClipboardItem::new_string("before".into()));
     let (release, gate) = async_channel::bounded(1);
     *env.fake.ocr_gate.borrow_mut() = Some(gate);
-    env.click("preview-picture-more");
-    env.click(("menu-row", 0usize));
+    env.click("preview-copy-text");
     env.visual.update(|window, _| window.remove_window());
     release.try_send(()).expect("the gate opens");
     env.visual.run_until_parked();
     assert_eq!(testing::clipboard_text(&mut env.visual).as_deref(), Some("Invoice"));
 }
 
+/// A photo drawn smaller than it is has fewer pixels on screen. The lens names its own, not a mix of them.
 #[gpui_kit::test]
-fn the_color_picker_reads_the_pixel_under_the_pointer(cx: &mut TestAppContext) {
+fn the_colors_lens_names_every_pixel_of_a_photo_drawn_smaller(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut env = setup(cx);
-    env.select("photo.bmp");
-    let picture = env.picture();
-    env.until("the picture decodes", |env| {
-        picture.read_with(&env.visual, |p, _| p.dimensions().is_some())
+    let stripes = png(1600, 1200, |x, _| {
+        if x % 2 == 0 {
+            [0x33, 0x66, 0x99, 255]
+        } else {
+            [0xCC, 0xAA, 0x11, 255]
+        }
     });
-    env.visual.update(TestWindowExt::render_frame);
-    env.click("preview-colors");
-    env.visual.update(|window, cx| {
-        window.render_frame(cx);
-        window.hover("preview-picture", cx);
-    });
-    env.visual.update(TestWindowExt::render_frame);
-    assert!(env.has("#336699"), "the BMP is one color");
-    // Clicking the picture copies it.
-    env.click("preview-picture");
+    let mut picture = Picture::open(cx, "stripes.png", &stripes);
+    assert!(picture.held_and_drawn().0.width < 1600.);
+    picture.click("preview-colors");
+    assert_eq!(picture.held_and_drawn().0.width, 1600.);
+    let placed = picture.placed();
+    for (column, color) in [(600., "#336699"), (601., "#CCAA11"), (1200., "#336699")] {
+        let at = placed.origin + point(placed.size.width * ((column + 0.5) / 1600.), placed.size.height / 2.);
+        picture.env.visual.simulate_mouse_move(at, None, Modifiers::default());
+        assert!(picture.env.has(color), "column {column}");
+    }
+    // A press copies it, and zooms nothing however many come after another.
+    picture
+        .env
+        .visual
+        .update(|window, cx| window.double_click("preview-picture", cx));
+    let copied = testing::clipboard_text(&mut picture.env.visual);
+    assert!(["#336699", "#CCAA11"].contains(&copied.as_deref().unwrap_or_default()));
+    assert_eq!(picture.placed(), placed);
+    // Off the picture there is no lens.
+    let outside = picture.space().origin + point(px(1.), px(1.));
+    picture
+        .env
+        .visual
+        .simulate_mouse_move(outside, None, Modifiers::default());
+    assert!(!picture.env.has_id("preview-loupe"));
+    // Without the lens those pixels aren't needed any more.
+    picture.click("preview-colors");
+    assert!(picture.held_and_drawn().0.width < 1600.);
+}
+
+#[gpui_kit::test]
+fn a_color_that_isnt_copied_is_said(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut picture = Picture::small(cx);
+    picture.click("preview-colors");
+    let _held = testing::held_clipboard(&mut picture.env.visual, "before");
+    picture.click("preview-picture");
     assert_eq!(
-        env.visual.read_from_clipboard().and_then(|item| item.text()).as_deref(),
-        Some("#336699")
+        testing::clipboard_text(&mut picture.env.visual).as_deref(),
+        Some("before")
     );
-    // With the clipboard held by another program, nothing is copied and a notice says so.
-    let _held = testing::held_clipboard(&mut env.visual, "before");
-    env.click("preview-picture");
-    assert_eq!(testing::clipboard_text(&mut env.visual).as_deref(), Some("before"));
-    assert!(testing::take_down_not_copied(&mut env.visual));
+    assert!(testing::take_down_not_copied(&mut picture.env.visual));
 }
 
 #[gpui_kit::test]
@@ -209,7 +715,7 @@ fn a_picture_gpui_cannot_decode_is_shown_from_windows_thumbnail(cx: &mut TestApp
     env.until("the thumbnail stands in", |env| {
         view.read_with(&env.visual, |p, _| p.dimensions().is_some())
     });
-    assert_eq!(view.read_with(&env.visual, |p, _| p.dimensions()), Some((6, 3)));
+    assert_eq!(view.read_with(&env.visual, |p, _| p.dimensions()), Some((6., 3.)));
     assert_eq!(env.fake.count("thumbnail"), 1);
 }
 

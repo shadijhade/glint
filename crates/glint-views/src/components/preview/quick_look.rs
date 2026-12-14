@@ -49,9 +49,9 @@ fn neighbour(explorer: &Explorer, step: isize) -> Option<FileEntry> {
 }
 
 impl QuickLook {
-    fn new(entry: FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let explorer = explorer::explorer(cx);
-        let look = cx.new(|cx| Look::new("quick-look", &entry, window, cx));
+        let look = cx.new(|cx| Look::new("quick-look", entry, window, cx));
         let subscriptions = [
             // Quick Look follows the cursor, so arrowing through the list flips through previews.
             cx.observe_in(&explorer, window, |this, explorer, window, cx| {
@@ -185,7 +185,7 @@ pub fn open(window: &mut Window, cx: &mut App) {
     let Some(entry) = entry else {
         return;
     };
-    let view = cx.new(|cx| QuickLook::new(entry, window, cx));
+    let view = cx.new(|cx| QuickLook::new(&entry, window, cx));
     DialogView::set(&view, cx);
     let look = view.read(cx).look.clone();
     // It opens out of the row or tile of what it shows, and goes back into it (the one it shows now: the arrows move

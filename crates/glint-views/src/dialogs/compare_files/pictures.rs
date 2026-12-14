@@ -148,7 +148,7 @@ pub(super) struct PicturesPane {
     diff: Option<PixelDiff>,
     diff_generation: u64,
     /// The space the pictures may take, measured while drawing (a frame later it is used).
-    area: Rc<Cell<Size<Pixels>>>,
+    area: Rc<Cell<Bounds<Pixels>>>,
     focus: FocusHandle,
 }
 
@@ -166,7 +166,7 @@ impl PicturesPane {
             drag: None,
             diff: None,
             diff_generation: 0,
-            area: Rc::new(Cell::new(Size::default())),
+            area: Rc::default(),
             focus,
         };
         for n in 0..2 {
@@ -604,7 +604,7 @@ impl PicturesPane {
                 }
             }
             (mode, Some(a), Some(b)) => {
-                let area = self.area.get();
+                let area = self.area.get().size;
                 let fraction = glint_model::num::nearest_f32(self.amount) / 100.;
                 let second: AnyElement = if mode == PictureMode::Swipe {
                     // Only the part of the second picture right of the line shows; it stays where it would be whole.

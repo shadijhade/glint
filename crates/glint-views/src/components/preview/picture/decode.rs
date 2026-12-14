@@ -1,55 +1,286 @@
-//! Reading a picture: its format from its first bytes, GPUI's decoders, and Windows' thumbnail for the rest.
+//! Reading a picture: its format from its first bytes, then its pixels or its shapes, and Windows' thumbnail of what
+//! can't be read here.
+//!
+//! A picture is read [`Whole`] and then made as large as it is drawn, which is all the GPU has to hold of it.
 
-use crate::components::file_grid::thumbnail::Thumbnail;
+use super::reduce::Reduced;
 use crate::components::preview::sources::Sources;
+use crate::core_bridge;
+use async_channel::{Receiver, Sender};
 use glint_model::entries::FileEntry;
-use gpui_kit::{BackgroundExecutor, Image, ImageFormat, RenderImage, SvgRenderer};
+use glint_model::num::{nearest_f32, saturating_i32, saturating_u32};
+use gpui_kit::{
+    BackgroundExecutor, DevicePixels, ImageFormat, ParsedSvg, Pixels, RenderImage, Size, SvgRenderer, SvgSize, px, size,
+};
+use image::metadata::Orientation;
+use image::{DynamicImage, Frame, ImageDecoder as _, ImageReader};
 use std::fs::File;
-use std::io::Read as _;
+use std::io::{Cursor, Read as _};
 use std::path::Path;
 use std::sync::Arc;
 
-/// The biggest file decoded here; a bigger one is shown from Windows' thumbnail if it has one.
+/// The biggest file read here; a bigger one is shown from Windows' thumbnail if it has one.
 pub(super) const MAX_BYTES: u64 = 64 << 20;
+/// The most memory a picture takes as it is decoded: a file of a few bytes can say it is one of 16 GB.
+const MAX_DECODED: u64 = 512 << 20;
+/// The most a picture on screen is held with, a side (the GPU's own limit) and in memory. A larger one is held smaller.
+const MAX_SIDE: u32 = 16_384;
+const MAX_HELD: u64 = 256 << 20;
+/// The longest side GPUI draws shapes at.
+const MAX_SHAPES_SIDE: f32 = 8192.;
+/// How many pictures are decoded at once ([`Permits`]).
+const AT_ONCE: usize = 2;
 
-/// A picture ready to be drawn.
-pub struct Decoded {
-    pub image: Arc<RenderImage>,
-    /// Some of it is see-through.
-    pub alpha: bool,
+/// Leave to decode pictures, two at a time: each takes hundreds of megabytes for a moment, and an arrow key held down
+/// in a folder of photos asks for dozens. A decoder can't be stopped, so there are two for the picture wanted now not
+/// to wait for the one just passed by.
+#[derive(Clone)]
+pub(crate) struct Permits {
+    /// Has room for as many messages as there are permits. Each permit taken is one, and a full channel makes the
+    /// next sender wait.
+    taken: Sender<()>,
+    returned: Receiver<()>,
 }
 
-impl Decoded {
-    /// Looks at every pixel, of which a big picture has millions: not work for the UI thread.
-    fn of(image: Arc<RenderImage>) -> Self {
-        let alpha = image.as_bytes(0).is_some_and(has_alpha);
-        Self { image, alpha }
+impl Default for Permits {
+    fn default() -> Self {
+        let (taken, returned) = async_channel::bounded(AT_ONCE);
+        Self { taken, returned }
     }
 }
 
-/// Reads and decodes the picture `entry` from `path` (a temp copy for one in an archive), off the UI thread. GPUI's
-/// decoders are asked first. What they can't read (HEIC, AVIF, RAW, PSD…), or is bigger than [`MAX_BYTES`], comes from
+impl Permits {
+    /// Waits for a permit. It is returned when it is dropped.
+    pub(crate) async fn take(&self) -> Permit {
+        // Sending fails only once the channel is closed, and `self` holds both its ends.
+        self.taken.send(()).await.ok();
+        Permit(self.returned.clone())
+    }
+}
+
+/// Leave to decode one picture ([`Permits`]).
+pub(crate) struct Permit(Receiver<()>);
+
+impl Drop for Permit {
+    fn drop(&mut self) {
+        // There is a message to take back: this permit's.
+        self.0.try_recv().ok();
+    }
+}
+
+/// How large a picture is by itself, which is what 100% shows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct OwnSize {
+    pub(super) size: Size<f32>,
+    /// It is drawn from shapes: its size is in logical pixels, and it is sharp at any other. The size of a picture of
+    /// pixels is in those, each of them one of the screen's.
+    pub(super) shapes: bool,
+}
+
+impl OwnSize {
+    /// The size in logical pixels on a screen with `density` of its own to each.
+    pub(super) fn on_screen(self, density: f32) -> Size<Pixels> {
+        let density = if self.shapes { 1. } else { density };
+        self.size.map(|side| px(side / density))
+    }
+}
+
+/// A picture read whole, to be made as large as it is drawn.
+pub(crate) struct Whole {
+    made_of: MadeOf,
+    /// Held for as long as what was decoded is.
+    permit: Option<Permit>,
+}
+
+enum MadeOf {
+    Pixels {
+        picture: DynamicImage,
+        turn: Orientation,
+    },
+    Shapes {
+        shapes: Box<ParsedSvg>,
+        renderer: SvgRenderer,
+    },
+    /// Windows' thumbnail of it, which is all there is.
+    Thumbnail(Arc<RenderImage>),
+}
+
+/// A picture made for one size.
+pub(super) struct Decoded {
+    pub(super) image: Arc<RenderImage>,
+    /// Some of it is see-through.
+    pub(super) see_through: bool,
+    /// It is as sharp as the picture gets.
+    pub(super) sharpest: bool,
+}
+
+/// Reads the picture `entry` whole from `path` (a temp copy for one in an archive), off the UI thread and until the
+/// future is dropped. What can't be read here (HEIC, AVIF, RAW, PSD…), or is bigger than [`MAX_BYTES`], comes from
 /// Windows' own thumbnail of it, large. None when neither shows it.
-pub async fn read(
+pub(crate) async fn open(
     path: &Path,
     entry: &FileEntry,
+    permits: &Permits,
     sources: &Sources,
     renderer: SvgRenderer,
     background: &BackgroundExecutor,
-) -> Option<Decoded> {
+) -> Option<Whole> {
     if entry.size <= MAX_BYTES {
+        let permit = permits.take().await;
+        // It goes with this future, which tells the reading that nobody waits for it any more.
+        let waiting = Arc::new(());
+        let waited_for = Arc::downgrade(&waiting);
         let (path, ext) = (path.to_path_buf(), entry.ext().to_string());
-        let decoded = background
-            .spawn(async move { decode_file(&path, &ext, renderer).map(Decoded::of) })
+        let whole = background
+            .spawn(async move {
+                let bytes = read_file(&path, || waited_for.strong_count() > 0)?;
+                Whole::of(bytes, &ext, renderer, permit)
+            })
             .await;
-        if decoded.is_some() {
-            return decoded;
+        drop(waiting);
+        if whole.is_some() {
+            return whole;
         }
     }
-    let answer = (sources.thumbnail)(path, entry.modified, entry.size).await;
-    background
-        .spawn(async move { decode_thumbnail(&answer.ok()?).map(Decoded::of) })
-        .await
+    let answer = (sources.thumbnail)(path, entry.modified, entry.size).await.ok()?;
+    let thumbnail = background.spawn(async move { core_bridge::picture(answer.pixels.as_deref()?) });
+    Some(Whole {
+        made_of: MadeOf::Thumbnail(thumbnail.await?),
+        permit: None,
+    })
+}
+
+impl Whole {
+    /// The picture whose file is `bytes`, with the extension `ext`. Its pixels are decoded here, which is work for a
+    /// background thread. None when it isn't of a kind read here, is broken, or would take more than [`MAX_DECODED`].
+    pub(crate) fn of(bytes: Vec<u8>, ext: &str, renderer: SvgRenderer, permit: Permit) -> Option<Self> {
+        let made_of = if sniff(&bytes, ext)? == ImageFormat::Svg {
+            MadeOf::Shapes {
+                shapes: Box::new(renderer.parse_svg(&bytes).ok()?),
+                renderer,
+            }
+        } else {
+            let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
+            let mut decoder = reader.into_decoder().ok()?;
+            let (width, height) = decoder.dimensions();
+            // The decoder's own limits leave out the memory for what it hands over. Of an animation that is the first
+            // frame.
+            if width == 0 || height == 0 || decoder.total_bytes() > MAX_DECODED {
+                return None;
+            }
+            MadeOf::Pixels {
+                turn: decoder.orientation().unwrap_or(Orientation::NoTransforms),
+                picture: DynamicImage::from_decoder(decoder).ok()?,
+            }
+        };
+        Some(Self {
+            made_of,
+            permit: Some(permit),
+        })
+    }
+
+    pub(super) fn own_size(&self) -> OwnSize {
+        match &self.made_of {
+            MadeOf::Pixels { picture, turn } => OwnSize {
+                size: turned(size(nearest_f32(picture.width()), nearest_f32(picture.height())), *turn),
+                shapes: false,
+            },
+            MadeOf::Shapes { shapes, .. } => OwnSize {
+                size: shapes.size(),
+                shapes: true,
+            },
+            MadeOf::Thumbnail(image) => OwnSize {
+                size: pixels_of(image),
+                shapes: false,
+            },
+        }
+    }
+
+    /// The picture to draw at `drawn`, in the screen's own pixels. It has at least as many as that, while there are so
+    /// many, and fewer than twice as many each way: the GPU looks at no more of them for each it draws. Work for a
+    /// background thread. None when the picture has no size, or its shapes can't be drawn.
+    pub(super) fn at(self, drawn: Size<f32>) -> Option<Decoded> {
+        let Self {
+            made_of,
+            permit: _until_it_is_made,
+        } = self;
+        match made_of {
+            MadeOf::Pixels { picture, turn } => reduced(picture, turn, drawn),
+            MadeOf::Shapes { shapes, renderer } => {
+                let pixels = drawn.map(|side| DevicePixels(saturating_i32(side.round()).max(1)));
+                let image = renderer.render_parsed(&shapes, SvgSize::ExactSize(pixels)).ok()?;
+                Some(Decoded {
+                    see_through: is_see_through(&image),
+                    image,
+                    sharpest: drawn.width.max(drawn.height) >= MAX_SHAPES_SIDE,
+                })
+            }
+            MadeOf::Thumbnail(image) => Some(Decoded {
+                see_through: is_see_through(&image),
+                image,
+                sharpest: true,
+            }),
+        }
+    }
+
+    /// The picture as a document has it. A document gives a picture the room its size asks for, up to the width of a
+    /// line, so this one is no smaller than it was up to `widest` pixels, which no line is wider than. Work for a
+    /// background thread.
+    pub(crate) fn in_text(self, widest: f32) -> Option<Arc<RenderImage>> {
+        if let MadeOf::Shapes { shapes, renderer } = &self.made_of {
+            return renderer.render_parsed(shapes, SvgSize::ScaleFactor(1.)).ok();
+        }
+        self.at(size(widest, 0.)).map(|decoded| decoded.image)
+    }
+}
+
+/// `picture` made smaller for `drawn` when it has that many more pixels, and turned as its file says.
+fn reduced(picture: DynamicImage, turn: Orientation, drawn: Size<f32>) -> Option<Decoded> {
+    let (width, height) = (picture.width(), picture.height());
+    let drawn = turned(drawn, turn);
+    let spare = (nearest_f32(width) / drawn.width).min(nearest_f32(height) / drawn.height);
+    let least = (1..=width.max(height)).find(|by| can_be_held(width.div_ceil(*by), height.div_ceil(*by)))?;
+    let by = saturating_u32(spare).max(least);
+    let Reduced { bgra, see_through } = Reduced::of(picture, by)?;
+    let mut picture = DynamicImage::from(bgra);
+    picture.apply_orientation(turn);
+    Some(Decoded {
+        image: Arc::new(RenderImage::new([Frame::new(picture.into_rgba8())])),
+        see_through,
+        sharpest: by == least,
+    })
+}
+
+/// Whether a picture of `width` x `height` is within what is held of one.
+fn can_be_held(width: u32, height: u32) -> bool {
+    width.max(height) <= MAX_SIDE && u64::from(width) * u64::from(height) * 4 <= MAX_HELD
+}
+
+/// `size` after `turn`, or before it: a quarter turn makes the width the height.
+fn turned(size: Size<f32>, turn: Orientation) -> Size<f32> {
+    match turn {
+        Orientation::Rotate90 | Orientation::Rotate270 | Orientation::Rotate90FlipH | Orientation::Rotate270FlipH => {
+            Size {
+                width: size.height,
+                height: size.width,
+            }
+        }
+        Orientation::NoTransforms
+        | Orientation::Rotate180
+        | Orientation::FlipHorizontal
+        | Orientation::FlipVertical => size,
+    }
+}
+
+/// How many pixels `image` has each way.
+pub(super) fn pixels_of(image: &RenderImage) -> Size<f32> {
+    image.size(0).map(|side| nearest_f32(side.0))
+}
+
+/// Whether any pixel of `image` is not fully opaque.
+fn is_see_through(image: &RenderImage) -> bool {
+    let pixels = image.as_bytes(0).unwrap_or_default();
+    pixels.as_chunks::<4>().0.iter().any(|[.., opaque]| *opaque != u8::MAX)
 }
 
 /// The format a file's first bytes (or, for SVG, its extension and text) say it is.
@@ -86,212 +317,248 @@ fn looks_like_svg(bytes: &[u8]) -> bool {
     head.windows(4).any(|w| w == b"<svg")
 }
 
-/// Reads and decodes a picture file (on a background thread). None when the file can't be read, its bytes aren't a
-/// format GPUI decodes, or decoding them fails.
-fn decode_file(path: &Path, ext: &str, renderer: SvgRenderer) -> Option<Arc<RenderImage>> {
-    let bytes = read_whole(path)?;
-    Image::from_bytes(sniff(&bytes, ext)?, bytes)
-        .to_image_data(renderer)
-        .ok()
-}
-
-/// The bytes of the file at `path`. None when it can't be read, or is bigger than [`MAX_BYTES`] by now, whatever its
-/// entry said.
-fn read_whole(path: &Path) -> Option<Vec<u8>> {
+/// The bytes of the file at `path`, read for as long as `waited_for` says somebody waits for them. None when nobody
+/// does, when it can't be read, or when it is bigger than [`MAX_BYTES`] by now, whatever its entry said.
+fn read_file(path: &Path, waited_for: impl Fn() -> bool) -> Option<Vec<u8>> {
+    /// How much is read before asking again.
+    const PIECE: u64 = 1 << 20;
     let file = File::open(path).ok()?;
     let size = file.metadata().ok()?.len().min(MAX_BYTES);
     let mut bytes = Vec::with_capacity(usize::try_from(size).ok()?);
-    let read = file.take(MAX_BYTES + 1).read_to_end(&mut bytes).ok()?;
-    (u64::try_from(read).ok()? <= MAX_BYTES).then_some(bytes)
-}
-
-/// Whether any pixel of `bgra` (four bytes each) is not fully opaque.
-pub(crate) fn has_alpha(bgra: &[u8]) -> bool {
-    bgra.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 255)
-}
-
-/// Windows' thumbnail as core answers it (an 8-byte header, then a BMP), decoded.
-fn decode_thumbnail(answer: &Thumbnail) -> Option<Arc<RenderImage>> {
-    answer.pixels.as_deref().and_then(crate::core_bridge::picture)
+    let mut file = file.take(MAX_BYTES + 1);
+    while waited_for() {
+        if file.by_ref().take(PIECE).read_to_end(&mut bytes).ok()? == 0 {
+            // It is read to its end, or to the byte past the most there may be.
+            return (file.limit() > 0).then_some(bytes);
+        }
+    }
+    None
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{MAX_BYTES, read_whole};
-    use gpui_kit::{Image, ImageFormat, RenderImage, SvgRenderer};
-    use std::sync::{Arc, mpsc};
-    use std::time::Duration;
+    use super::*;
+    use crate::testing::pictures::{gif, webp};
+    use image::{ExtendedColorType, ImageEncoder as _, Rgb, RgbImage, Rgba, RgbaImage};
+    use std::cell::Cell;
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
+    /// What `future` has, asked once.
+    fn poll<T>(future: impl Future<Output = T>) -> Poll<T> {
+        pin!(future).poll(&mut Context::from_waker(Waker::noop()))
+    }
+
+    fn whole(bytes: Vec<u8>) -> Option<Whole> {
+        let Poll::Ready(permit) = poll(Permits::default().take()) else {
+            panic!("nobody else has a permit");
+        };
+        Whole::of(bytes, "", SvgRenderer::new(Arc::new(())), permit)
+    }
+
+    /// A PNG of `picture` that says it was taken with the camera held as `turn` puts right.
+    fn png(picture: &RgbImage, turn: Orientation) -> Vec<u8> {
+        // A TIFF with one entry: 0x0112, the orientation, a 16-bit number.
+        let mut exif = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
+        exif.extend_from_slice(&[turn.to_exif(), 0, 0, 0, 0, 0, 0, 0]);
+        let mut bytes = Vec::new();
+        let mut encoder = image::codecs::png::PngEncoder::new(&mut bytes);
+        encoder.set_exif_metadata(exif).expect("a PNG can have EXIF");
+        encoder
+            .write_image(picture, picture.width(), picture.height(), ExtendedColorType::Rgb8)
+            .expect("the picture is encoded");
+        bytes
+    }
+
+    /// A PNG of `width` x `height`.
+    fn photo(width: u32, height: u32) -> Vec<u8> {
+        png(&RgbImage::new(width, height), Orientation::NoTransforms)
+    }
+
+    /// How many pixels are held of a picture drawn at `drawn`, and whether that is the sharpest it gets.
+    fn held(bytes: Vec<u8>, drawn: Size<f32>) -> (Size<f32>, bool) {
+        let decoded = whole(bytes)
+            .and_then(|whole| whole.at(drawn))
+            .expect("the picture is shown");
+        (pixels_of(&decoded.image), decoded.sharpest)
+    }
+
+    const DRAWING: &str =
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="12"><rect width="12" height="12"/></svg>"#;
 
     #[test]
     fn a_file_is_read_up_to_the_cap_and_not_past_it() {
         let path = std::env::temp_dir().join(format!("glint-picture-cap-{}.bmp", std::process::id()));
-        let file = std::fs::File::create(&path).unwrap();
-        file.set_len(MAX_BYTES).unwrap();
-        assert_eq!(read_whole(&path).map(|bytes| bytes.len() as u64), Some(MAX_BYTES));
+        let read = || read_file(&path, || true).map(|bytes| bytes.len() as u64);
+        let file = File::create(&path).unwrap();
+        for size in [MAX_BYTES, MAX_BYTES - 1, 1 << 20, 1, 0] {
+            file.set_len(size).unwrap();
+            assert_eq!(read(), Some(size));
+        }
         file.set_len(MAX_BYTES + 1).unwrap();
-        assert!(read_whole(&path).is_none());
-        file.set_len(0).unwrap();
-        assert_eq!(read_whole(&path), Some(Vec::new()));
+        assert_eq!(read(), None);
         drop(file);
         std::fs::remove_file(&path).unwrap();
-        assert!(read_whole(&path).is_none(), "it is gone");
+        assert_eq!(read(), None, "it is gone");
     }
 
-    /// A GIF of `frames` black frames, each `frame` pixels wide and high, on a canvas of `canvas`, with `tail` before
-    /// its end.
-    fn gif(canvas: (u16, u16), frame: (u16, u16), frames: usize, tail: &[u8]) -> Vec<u8> {
-        let mut gif = b"GIF89a".to_vec();
-        gif.extend_from_slice(&canvas.0.to_le_bytes());
-        gif.extend_from_slice(&canvas.1.to_le_bytes());
-        // A global color table of two colors, black and white.
-        gif.extend_from_slice(&[0x80, 0, 0, 0, 0, 0, 255, 255, 255]);
-        let data = lzw_of_black(usize::from(frame.0) * usize::from(frame.1));
-        for _ in 0..frames {
-            // A graphic control extension (10 ms), then the image descriptor at the canvas' corner.
-            gif.extend_from_slice(&[0x21, 0xF9, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00, 0x2C, 0, 0, 0, 0]);
-            gif.extend_from_slice(&frame.0.to_le_bytes());
-            gif.extend_from_slice(&frame.1.to_le_bytes());
-            // No local color table, then the LZW data's code size and its sub-blocks.
-            gif.extend_from_slice(&[0x00, 0x02]);
-            for block in data.chunks(255) {
-                gif.push(u8::try_from(block.len()).unwrap());
-                gif.extend_from_slice(block);
-            }
-            gif.push(0);
-        }
-        gif.extend_from_slice(tail);
-        gif.push(0x3B);
-        gif
-    }
-
-    /// LZW data with a 2-bit code size for `pixels` pixels of color 0. Each code adds one pixel to the last until
-    /// the table is full, and the longest is then repeated, so a frame of millions of pixels is a few kilobytes.
-    fn lzw_of_black(pixels: usize) -> Vec<u8> {
-        let (mut out, mut held, mut count) = (Vec::new(), 0u64, 0u32);
-        let mut put = |code: usize, width: u32| {
-            held |= u64::try_from(code).unwrap() << count;
-            count += width;
-            while count >= 8 {
-                out.push(held.to_le_bytes()[0]);
-                held >>= 8;
-                count -= 8;
-            }
-        };
-        // Clear (4), then one pixel. From then on code `c` (6 and up) is `c - 4` pixels, and each code read adds the
-        // next to the table.
-        let (mut width, mut next, mut left) = (3, 6, pixels - 1);
-        put(4, width);
-        put(0, width);
-        while left > 0 {
-            let longest = if next < 4096 { next } else { 4095 };
-            let (code, run) = match left {
-                _ if left >= longest - 4 => (longest, longest - 4),
-                1 => (0, 1),
-                _ => (left + 4, left),
-            };
-            put(code, width);
-            left -= run;
-            if next < 4096 {
-                next += 1;
-                if next == 1 << width && width < 12 {
-                    width += 1;
-                }
-            }
-        }
-        // End (5), and the last bits.
-        put(5, width);
-        put(0, 7);
-        out
-    }
-
-    /// An animated WebP of `frames` frames of one lossless pixel each, on a canvas of `canvas`.
-    fn webp(canvas: (u32, u32), frames: usize) -> Vec<u8> {
-        fn chunk(out: &mut Vec<u8>, fourcc: [u8; 4], payload: &[u8]) {
-            out.extend_from_slice(&fourcc);
-            out.extend_from_slice(&u32::try_from(payload.len()).unwrap().to_le_bytes());
-            out.extend_from_slice(payload);
-            if payload.len() % 2 == 1 {
-                out.push(0);
-            }
-        }
-        let three = |n: u32| n.to_le_bytes()[..3].to_vec();
-        let mut body = b"WEBP".to_vec();
-        // The animation flag, then the canvas' width and height less one.
-        let mut header = vec![0x02, 0, 0, 0];
-        header.extend(three(canvas.0 - 1));
-        header.extend(three(canvas.1 - 1));
-        chunk(&mut body, *b"VP8X", &header);
-        chunk(&mut body, *b"ANIM", &[0; 6]);
-        // A 1 x 1 lossless image with no transform, no color cache and five codes of one symbol each.
-        let mut pixel = Vec::new();
-        chunk(&mut pixel, *b"VP8L", &[0x2F, 0, 0, 0, 0, 0x88, 0x88, 0x08]);
-        for _ in 0..frames {
-            // At the canvas' corner, 1 x 1, for 100 ms.
-            let mut frame = vec![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0];
-            frame.extend_from_slice(&pixel);
-            chunk(&mut body, *b"ANMF", &frame);
-        }
-        let mut webp = b"RIFF".to_vec();
-        webp.extend_from_slice(&u32::try_from(body.len()).unwrap().to_le_bytes());
-        webp.extend_from_slice(&body);
-        webp
-    }
-
-    /// The picture as GPUI decodes it for the preview, or None when it can't be. The decode runs on a thread of its
-    /// own so that one that never ends fails the test instead of hanging it.
-    fn decode(format: ImageFormat, bytes: Vec<u8>) -> Option<Arc<RenderImage>> {
-        let (sender, receiver) = mpsc::channel();
-        std::thread::spawn(move || {
-            let decoded = Image::from_bytes(format, bytes).to_image_data(SvgRenderer::new(Arc::new(())));
-            sender.send(decoded.ok()).ok();
+    #[test]
+    fn a_file_nobody_waits_for_any_more_isnt_read_to_its_end() {
+        let path = std::env::temp_dir().join(format!("glint-picture-left-{}.bmp", std::process::id()));
+        File::create(&path).unwrap().set_len(5 << 20).unwrap();
+        let asked = Cell::new(0);
+        let read = read_file(&path, || {
+            asked.set(asked.get() + 1);
+            asked.get() < 3
         });
-        receiver.recv_timeout(Duration::from_secs(60)).expect("the decode ends")
+        assert!(read.is_none());
+        assert_eq!(asked.get(), 3, "two pieces, and no more");
+        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]
-    fn an_animation_within_the_cap_keeps_every_frame() {
-        let image = decode(ImageFormat::Gif, gif((100, 100), (1, 1), 8, &[])).expect("a small animation decodes");
-        assert_eq!(image.frame_count(), 8);
-        assert_eq!(image.as_bytes(7).map(<[u8]>::len), Some(100 * 100 * 4));
+    fn two_pictures_are_decoded_at_once_and_the_next_waits_for_one_of_them() {
+        let permits = Permits::default();
+        let (first, second) = (poll(permits.take()), poll(permits.take()));
+        assert!(first.is_ready() && second.is_ready());
+        let mut third = pin!(permits.take());
+        assert!(poll(third.as_mut()).is_pending());
+        // One that stops waiting keeps no permit from the others.
+        assert!(poll(permits.take()).is_pending());
+        drop(first);
+        let third = poll(third.as_mut());
+        assert!(third.is_ready());
+        assert!(poll(permits.take()).is_pending(), "two are taken again");
+        drop(second);
+        assert!(poll(permits.take()).is_ready());
     }
 
     #[test]
-    fn an_animation_past_the_cap_is_kept_as_its_first_frame() {
-        // 17 frames of 2048 x 2048 take 272 MiB decoded, past the 256 MiB the frames may take.
-        let image = decode(ImageFormat::Gif, gif((2048, 2048), (1, 1), 17, &[])).expect("its first frame decodes");
-        assert_eq!(image.frame_count(), 1);
+    fn a_picture_is_held_at_about_the_size_it_is_drawn() {
+        // 1200 / 250 is 4.8: each four pixels become one.
+        assert_eq!(held(photo(1200, 800), size(250., 167.)), (size(300., 200.), false));
+        assert_eq!(held(photo(1200, 800), size(300., 200.)), (size(300., 200.), false));
+        assert_eq!(held(photo(1200, 800), size(301., 201.)), (size(400., 267.), false));
+        // From half its size up nothing can be left out.
+        for drawn in [size(601., 401.), size(1200., 800.), size(9600., 6400.)] {
+            assert_eq!(held(photo(1200, 800), drawn), (size(1200., 800.), true));
+        }
     }
 
     #[test]
-    fn a_canvas_too_big_for_one_frame_is_refused() {
-        // 9000 x 9000 is 309 MiB a frame, past the cap. 65535 x 65535 would be 16 GiB, from a file of a few dozen
-        // bytes.
-        assert!(decode(ImageFormat::Gif, gif((9000, 9000), (1, 1), 1, &[])).is_none());
-        assert!(decode(ImageFormat::Gif, gif((65535, 65535), (1, 1), 1, &[])).is_none());
+    fn a_picture_larger_than_the_gpu_takes_is_held_smaller() {
+        let (pixels, sharpest) = held(photo(20_000, 10), size(1e6, 500.));
+        assert_eq!(pixels, size(10_000., 5.));
+        assert!(sharpest, "reading it again would give no more of it");
+        assert!(can_be_held(16_384, 4096) && can_be_held(8192, 8192));
+        assert!(!can_be_held(16_384, 4097) && !can_be_held(16_385, 1));
     }
 
     #[test]
-    fn a_frame_bigger_than_the_limits_of_a_still_picture_is_refused() {
-        // A frame can say it is bigger than its canvas. 11600 x 11600 is 513 MiB, past the 512 MiB a still picture
-        // may take.
-        assert!(decode(ImageFormat::Gif, gif((1, 1), (11600, 11600), 1, &[])).is_none());
-        let image = decode(ImageFormat::Gif, gif((1, 1), (2000, 2000), 1, &[])).expect("a smaller one decodes");
-        assert_eq!(image.frame_count(), 1);
+    fn a_photo_is_turned_as_its_file_says() {
+        // Red at the left, blue at the right.
+        let picture = RgbImage::from_fn(40, 20, |x, _| Rgb(if x < 20 { [255, 0, 0] } else { [0, 0, 255] }));
+        let upright = whole(png(&picture, Orientation::Rotate90)).expect("the photo is read");
+        assert_eq!(upright.own_size().size, size(20., 40.));
+        let decoded = upright.at(size(10., 20.)).expect("the photo is shown");
+        assert_eq!(pixels_of(&decoded.image), size(10., 20.));
+        let pixels = decoded.image.as_bytes(0).expect("it has a frame");
+        assert_eq!(pixels[..4], [0, 0, 255, 255], "its left is its top now");
+        assert_eq!(pixels[pixels.len() - 4..], [255, 0, 0, 255]);
     }
 
     #[test]
-    fn a_broken_block_ends_the_animation_with_the_frames_before_it() {
-        // 0x99 starts no GIF block. The decoder gives the same error each time it is asked again.
-        let image = decode(ImageFormat::Gif, gif((10, 10), (1, 1), 2, &[0x99])).expect("the frames before it decode");
-        assert_eq!(image.frame_count(), 2);
+    fn a_picture_of_pixels_is_as_large_as_they_are_on_the_screen() {
+        let own = whole(photo(300, 150)).expect("the picture is read").own_size();
+        assert_eq!((own.size, own.shapes), (size(300., 150.), false));
+        assert_eq!(own.on_screen(1.), size(px(300.), px(150.)));
+        assert_eq!(own.on_screen(1.5), size(px(200.), px(100.)));
     }
 
     #[test]
-    fn an_animated_webp_is_held_to_the_same_cap() {
-        let image = decode(ImageFormat::Webp, webp((4, 4), 3)).expect("a small animation decodes");
-        assert_eq!(image.frame_count(), 3);
-        // WebP's decoder sets no limit of its own. 9000 x 9000 is 309 MiB a frame, and 65536 x 65535 would be 16 GiB.
-        assert!(decode(ImageFormat::Webp, webp((9000, 9000), 1)).is_none());
-        assert!(decode(ImageFormat::Webp, webp((65536, 65535), 1)).is_none());
+    fn a_drawing_has_its_own_size_and_is_made_for_the_one_it_is_drawn_at() {
+        let drawing = whole(DRAWING.into()).expect("the drawing is read");
+        let own = drawing.own_size();
+        assert_eq!((own.size, own.shapes), (size(24., 12.), true));
+        assert_eq!(own.on_screen(1.5), size(px(24.), px(12.)));
+        let decoded = drawing.at(size(360.4, 179.6)).expect("the drawing is drawn");
+        assert_eq!(pixels_of(&decoded.image), size(360., 180.));
+        assert!(decoded.see_through, "its right half is empty");
+        assert!(!decoded.sharpest);
+        assert_eq!(
+            held(DRAWING.into(), size(8192., 4096.)),
+            (size(8192., 4096.), true),
+            "GPUI makes none larger"
+        );
+        // One thinner than a pixel is there all the same.
+        let line =
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="9000" height="1"><rect width="9000" height="1"/></svg>"#;
+        assert_eq!(held(line.into(), size(500., 0.06)), (size(500., 1.), false));
+    }
+
+    #[test]
+    fn a_picture_in_a_document_fills_the_widest_line_if_it_did_before() {
+        let in_text = |bytes, widest| {
+            whole(bytes)
+                .and_then(|whole| whole.in_text(widest))
+                .expect("the document shows it")
+        };
+        assert_eq!(pixels_of(&in_text(photo(3000, 300), 1000.)), size(1000., 100.));
+        assert_eq!(pixels_of(&in_text(photo(2999, 300), 1000.)), size(1500., 150.));
+        assert_eq!(
+            pixels_of(&in_text(photo(90, 3000), 1000.)),
+            size(90., 3000.),
+            "a narrow one has its own size, however tall"
+        );
+        // Of a drawing there are twice as many, for a sharp screen, and GPUI gives it the room of half of them.
+        assert_eq!(pixels_of(&in_text(DRAWING.into(), 1000.)), size(48., 24.));
+    }
+
+    #[test]
+    fn an_animation_is_read_as_its_first_frame() {
+        for (animation, own) in [
+            (gif((100, 80), (100, 80), 8, &[]), size(100., 80.)),
+            // What is broken after its first frame doesn't matter.
+            (gif((10, 10), (1, 1), 1, &[0x99]), size(10., 10.)),
+            (webp((4, 4), 3), size(4., 4.)),
+        ] {
+            let animation = whole(animation).expect("its first frame is read");
+            assert_eq!(animation.own_size().size, own);
+            let decoded = animation.at(own).expect("its first frame is shown");
+            assert_eq!(decoded.image.frame_count(), 1);
+        }
+    }
+
+    #[test]
+    fn a_picture_that_would_take_too_much_memory_is_refused() {
+        // 65535 x 65535 would be 16 GB, from a file of a few dozen bytes, and 11600 x 11600 is 513 MiB.
+        assert!(whole(gif((65535, 65535), (1, 1), 1, &[])).is_none());
+        assert!(whole(gif((11600, 11600), (1, 1), 1, &[])).is_none());
+        assert!(whole(webp((65536, 65535), 1)).is_none());
+        // A frame can say it is larger than its canvas.
+        assert!(whole(gif((1, 1), (11600, 11600), 1, &[])).is_none());
+    }
+
+    #[test]
+    fn what_isnt_a_picture_is_none() {
+        for bytes in [
+            &b""[..],
+            b"\x89PNG and then nothing of one",
+            b"<svg",
+            b"nothing of a picture",
+        ] {
+            assert!(whole(bytes.to_vec()).is_none());
+        }
+    }
+
+    #[test]
+    fn something_shows_through_a_picture_with_one_pixel_that_isnt_opaque() {
+        let see_through = |opaque| {
+            let mut pixels = RgbaImage::from_pixel(3, 2, Rgba([1, 2, 3, 255]));
+            pixels.put_pixel(2, 1, Rgba([1, 2, 3, opaque]));
+            is_see_through(&RenderImage::new([Frame::new(pixels)]))
+        };
+        assert!(!see_through(255));
+        assert!(see_through(254));
     }
 }

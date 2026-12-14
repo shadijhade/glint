@@ -31,7 +31,7 @@ use crate::{i18n, t};
 use engine::{across, next_speed};
 use glint_model::entries::{FileEntry, is_archived};
 use glint_model::paths::into_text;
-use gpui_kit::{KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, RenderImage, Size, Task, actions};
+use gpui_kit::{KeyBinding, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, RenderImage, Task, actions};
 use sources::WithSources;
 use std::cell::Cell;
 use std::path::Path;
@@ -156,7 +156,7 @@ pub struct PlayerView {
     cover: Option<Arc<RenderImage>>,
     peaks: Option<Arc<Vec<f32>>>,
     /// The space the picture may take, measured while drawing.
-    area: Rc<Cell<Size<Pixels>>>,
+    area: Rc<Cell<Bounds<Pixels>>>,
     /// The box last asked of the engine, in device pixels.
     asked: (u32, u32),
     seek_track: Rc<Cell<Bounds<Pixels>>>,
@@ -209,17 +209,17 @@ impl PlayerView {
             frame: None,
             cover: None,
             peaks: None,
-            area: Rc::new(Cell::new(Size::default())),
+            area: Rc::default(),
             asked: (0, 0),
             seek_track: Rc::new(Cell::new(Bounds::default())),
             volume_track: Rc::new(Cell::new(Bounds::default())),
             wave_track: Rc::new(Cell::new(Bounds::default())),
             drag: None,
             dragged_to: 0.,
-            focus: cx.focus_handle(),
-            seek_focus: cx.focus_handle(),
-            volume_focus: cx.focus_handle(),
-            wave_focus: cx.focus_handle(),
+            focus: cx.focus_handle().tab_stop(true),
+            seek_focus: cx.focus_handle().tab_stop(true),
+            volume_focus: cx.focus_handle().tab_stop(true),
+            wave_focus: cx.focus_handle().tab_stop(true),
             waiting_card,
             tasks: Vec::new(),
             events: Keep::default(),
@@ -563,7 +563,7 @@ impl PlayerView {
         if !self.facts.has_video {
             return;
         }
-        let area = self.area.get();
+        let area = self.area.get().size;
         let want = (
             glint_model::num::saturating_u32((f32::from(area.width) * scale).floor().max(0.)),
             glint_model::num::saturating_u32((f32::from(area.height) * scale).floor().max(0.)),

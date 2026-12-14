@@ -5,7 +5,7 @@
 
 use super::{LinkAction, Links};
 use crate::components::preview::choose::{Body, View, choose};
-use crate::components::preview::picture;
+use crate::components::preview::picture::{Permits, Whole, open};
 use crate::components::preview::sources::{Fut, Sources, sources};
 use crate::core_bridge::entry_at;
 use crate::kit::MissingImage;
@@ -13,9 +13,7 @@ use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::paths::{linked_path, url_name, volume_of};
 use gpui_kit::base::TextSelection;
-use gpui_kit::{
-    BackgroundExecutor, Image, ImageCacheError, ImageFormat, ImageSource, RenderImage, SharedUri, SvgRenderer, Task,
-};
+use gpui_kit::{BackgroundExecutor, ImageCacheError, ImageSource, RenderImage, SharedUri, SvgRenderer, Task};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -76,47 +74,66 @@ fn base64_decode(text: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// The picture a `data:image/…;base64,…` address holds.
-fn data_image(address: &str) -> Option<Image> {
+/// The picture file a `data:image/…;base64,…` address holds, and the extension it would have where its first bytes
+/// don't tell what it is.
+fn data_image(address: &str) -> Option<(Vec<u8>, &'static str)> {
     let (head, data) = address.get(5..).filter(|_| is_data(address))?.split_once(',')?;
     let mut parts = head.split(';');
     let mime = parts.next()?.trim().to_ascii_lowercase();
+    let kind = mime.strip_prefix("image/")?;
     if !parts.any(|part| part.trim().eq_ignore_ascii_case("base64")) {
         return None;
     }
-    let format = match mime.as_str() {
-        "image/png" => ImageFormat::Png,
-        "image/jpeg" | "image/jpg" => ImageFormat::Jpeg,
-        "image/gif" => ImageFormat::Gif,
-        "image/webp" => ImageFormat::Webp,
-        "image/svg+xml" => ImageFormat::Svg,
-        "image/bmp" => ImageFormat::Bmp,
-        "image/tiff" => ImageFormat::Tiff,
-        _ => return None,
-    };
-    Some(Image::from_bytes(format, base64_decode(data)?))
+    let ext = if kind == "svg+xml" { "svg" } else { "" };
+    Some((base64_decode(data)?, ext))
 }
 
-/// The picture in the file at `path`. None when it isn't there, or isn't one the preview shows as a picture: nothing
-/// else a document points at is opened, and neither is a file kept online only, which would be downloaded.
-async fn read_file(
-    path: PathBuf,
+/// What reads a picture of a document, off the UI thread.
+struct Reader {
     sources: Sources,
+    permits: Permits,
     renderer: SvgRenderer,
     background: BackgroundExecutor,
-) -> Option<Arc<RenderImage>> {
-    let entry = background.spawn(async move { entry_at(&path) }).await?;
-    if choose(&entry, View::File) != Body::Picture {
-        return None;
+    /// No line is wider than this, in the screen's own pixels.
+    widest: f32,
+}
+
+impl Reader {
+    /// The picture in the file at `path`. None when it isn't there, or isn't one the preview shows as a picture: nothing
+    /// else a document points at is opened, and neither is a file kept online only, which would be downloaded.
+    async fn file(self, path: PathBuf) -> Option<Arc<RenderImage>> {
+        let Self {
+            sources,
+            permits,
+            renderer,
+            background,
+            widest,
+        } = self;
+        let entry = background.spawn(async move { entry_at(&path) }).await?;
+        if choose(&entry, View::File) != Body::Picture {
+            return None;
+        }
+        let whole = open(&entry.path, &entry, &permits, &sources, renderer, &background).await?;
+        background.spawn(async move { whole.in_text(widest) }).await
     }
-    let decoded = picture::read(&entry.path, &entry, &sources, renderer, &background).await?;
-    Some(decoded.image)
+
+    /// The picture written in `address`.
+    async fn written(self, address: SharedUri) -> Option<Arc<RenderImage>> {
+        let permit = self.permits.take().await;
+        let reading = self.background.spawn(async move {
+            let (bytes, ext) = data_image(&address)?;
+            Whole::of(bytes, ext, self.renderer, permit)?.in_text(self.widest)
+        });
+        reading.await
+    }
 }
 
 /// The pictures of one document.
 pub(super) struct Pictures {
     links: Arc<Links>,
     sources: Sources,
+    /// Its own, so that Quick Look doesn't wait for a document of large pictures.
+    permits: Permits,
     found: HashMap<SharedUri, Found>,
 }
 
@@ -134,6 +151,7 @@ impl Pictures {
         Self {
             links,
             sources: sources(cx),
+            permits: Permits::default(),
             found: HashMap::new(),
         }
     }
@@ -141,20 +159,23 @@ impl Pictures {
     /// What the document's view draws for `address`.
     pub(super) fn source(pictures: &Entity<Self>, address: &SharedUri) -> ImageSource {
         let (pictures, address) = (pictures.clone(), address.clone());
-        ImageSource::Custom(Arc::new(move |_, cx| {
-            pictures.update(cx, |pictures, cx| pictures.picture(&address, cx))
+        ImageSource::Custom(Arc::new(move |window, cx| {
+            let screen = window.display(cx).map(|display| display.bounds().size);
+            let widest = f32::from(screen.unwrap_or_else(|| window.viewport_size()).width) * window.scale_factor();
+            pictures.update(cx, |pictures, cx| pictures.picture(&address, widest, cx))
         }))
     }
 
-    /// The picture at `address`, which starts being read when it is first asked for: None until it has been, and an
-    /// error when it isn't shown.
+    /// The picture at `address`, which starts being read when it is first asked for, for lines up to `widest` wide: None
+    /// until it has been, and an error when it isn't shown.
     fn picture(
         &mut self,
         address: &SharedUri,
+        widest: f32,
         cx: &mut Context<Self>,
     ) -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
         if !self.found.contains_key(address) {
-            let found = self.find(address, cx);
+            let found = self.find(address, widest, cx);
             self.found.insert(address.clone(), found);
         }
         match self.found.get(address)? {
@@ -165,14 +186,17 @@ impl Pictures {
     }
 
     /// Starts reading the picture at `address`, off the UI thread.
-    fn find(&self, address: &SharedUri, cx: &mut Context<Self>) -> Found {
-        let (renderer, background) = (cx.svg_renderer(), cx.background_executor().clone());
+    fn find(&self, address: &SharedUri, widest: f32, cx: &mut Context<Self>) -> Found {
+        let reader = Reader {
+            sources: self.sources.clone(),
+            permits: self.permits.clone(),
+            renderer: cx.svg_renderer(),
+            background: cx.background_executor().clone(),
+            widest,
+        };
         let reading: Fut<Option<Arc<RenderImage>>> = match Place::of(address, &self.links.folder, &self.links.root) {
-            Place::File(path) => Box::pin(read_file(path, self.sources.clone(), renderer, background)),
-            Place::Written => {
-                let address = address.clone();
-                Box::pin(background.spawn(async move { data_image(&address)?.to_image_data(renderer).ok() }))
-            }
+            Place::File(path) => Box::pin(reader.file(path)),
+            Place::Written => Box::pin(reader.written(address.clone())),
             Place::Elsewhere => return Found::Missing,
         };
         let address = address.clone();

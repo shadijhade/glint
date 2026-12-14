@@ -35,6 +35,8 @@ fn space_is_a_quarter_rem_a_unit() {
 const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::Activity,
     IconName::AppWindow,
+    // The picture preview's: all of it in the pane.
+    IconName::Fullscreen,
     // Marks: the note mark, Comment… and Clear marks.
     IconName::StickyNote,
     IconName::MessageSquare,
