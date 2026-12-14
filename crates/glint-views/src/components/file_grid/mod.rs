@@ -27,13 +27,13 @@ mod tests;
 
 use crate::actions::{GridLarger, GridReset, GridSmaller, OpenInNewTab, OpenItem, SelectAll, ShowItemMenu};
 use crate::components::autoscroll::{self, Autoscroll, Autoscrolls};
-use crate::components::file_list::calm::Eased;
+use crate::components::file_list::calm::{self, Eased};
 use crate::components::file_list::lego;
 use crate::components::read_ahead::ReadAhead;
 use crate::components::row_facts::{self, RowFacts};
 use crate::components::shown::{Shown, shown_in};
 use crate::components::{disk_usage, time_machine};
-use crate::explorer::{self, Explorer, ExplorerEvent, Rows, Selection, TabId};
+use crate::explorer::{self, Explorer, ExplorerEvent, LoadState, Rows, Selection, TabId};
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
 use glint_model::columns::DESCENDING;
@@ -565,6 +565,41 @@ impl FileGrid {
     fn scroll_to_row(&self, row: usize) {
         self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
     }
+
+    /// The sweep along the top of the tiles while the next folder is read: the bar the list shows.
+    fn loading_bar(cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .id("file-grid-progress")
+            .role(Role::ProgressIndicator)
+            .aria_label(t!("Loading…"))
+            .absolute()
+            .top_0()
+            .left_0()
+            .right_0()
+            .child(loading_sweep("file-grid-progress-sweep", cx))
+            .test_support()
+    }
+
+    /// What a folder not listed yet says: that it is being read, after a beat so a folder that opens at once
+    /// doesn't flash it (as the list's state does).
+    fn loading_state(cx: &mut Context<Self>) -> AnyElement {
+        let tokens = theme::tokens(cx);
+        let message = calm::centered(tokens, "file-grid-loading")
+            .role(Role::Status)
+            .aria_label(t!("Loading…"))
+            .child(
+                row_start()
+                    .gap(space(2.))
+                    .child(Spinner::new().color(tokens.primary))
+                    .child(t!("Loading…")),
+            )
+            .test_support();
+        div()
+            .absolute()
+            .inset_0()
+            .child(calm::after_a_beat("file-grid-loading", message, cx.reduce_motion()))
+            .into_any_element()
+    }
 }
 
 /// A listener that tiles call with their index and the event.
@@ -649,8 +684,31 @@ impl Render for FileGrid {
         // ended (or left the window) lights nothing, whatever was last seen.
         let drop_over = self.drop_over.clone().filter(|_| cx.has_active_drag());
         let (sort, scope, empty) = (pane.sort, pane.scope, pane.empty.take());
+        // As the list has it: a bar along the top of the tiles while the next folder is read over the one on
+        // screen, and the state alone when no folder is listed yet (a search has its own).
+        let (loading, listed, unlisted, finding) =
+            self.explorer
+                .read(cx)
+                .pane_tab(self.pane)
+                .map_or((false, false, false, false), |tab| {
+                    (
+                        tab.loading,
+                        tab.listing.is_some(),
+                        matches!(tab.load, LoadState::Loading),
+                        tab.find.is_some(),
+                    )
+                });
         let frame = self.frame(pane, &measured, drop_over.as_ref(), &tokens, window, cx);
         let body = self.body(&frame, scope, empty, &measured, &tokens, cx);
+        let body = col()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .child(body)
+            .when(loading && listed, |this| this.child(Self::loading_bar(cx)))
+            .when((loading || unlisted) && !listed && !finding, |this| {
+                this.child(Self::loading_state(cx))
+            });
 
         col()
             .id(("file-grid-pane", self.pane))

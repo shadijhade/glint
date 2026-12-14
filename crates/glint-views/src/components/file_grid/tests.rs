@@ -714,6 +714,54 @@ fn empty_folders_say_so_and_a_filter_that_matches_nothing_says_that(cx: &mut Tes
     });
 }
 
+/// As the list has it: a bar along the top of the tiles while the next folder is read over the one on screen,
+/// and the state alone when no folder is listed yet.
+#[gpui_kit::test]
+fn a_folder_being_read_shows_a_bar_over_the_one_on_screen_and_a_state_when_there_is_none(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = disk(0);
+    let gate = disk.hold("C:\\x\\docs");
+    let mut env = env(cx, &disk, plain());
+    assert_eq!(testing::role_of(&mut env.visual, "Loading…"), None);
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.navigate(Location::from_path("C:\\x\\docs"), NavOptions::default(), cx);
+    });
+    env.frame();
+    assert_eq!(
+        testing::role_of(&mut env.visual, "Loading…"),
+        Some(Role::ProgressIndicator)
+    );
+    assert_eq!(env.tile_names().len(), 4, "the folder being left is still there");
+    gate.send_blocking(()).ok();
+    env.settle(|env| {
+        env.path() == "C:\\x\\docs"
+            && !env
+                .explorer
+                .read_with(&env.visual, |e, _| e.pane_tab(0).is_some_and(|t| t.loading))
+    });
+    assert_eq!(testing::role_of(&mut env.visual, "Loading…"), None);
+    assert_eq!(env.tile_names(), ["inner.txt"]);
+
+    // The very first folder, still being read: a state, and no bar.
+    let slow = FakeDisk::new();
+    slow.folder("C:\\slow", vec![file("C:\\slow", "a.txt", 1, 0)]);
+    let gate = slow.hold("C:\\slow");
+    cx.update(|cx| explorer::init_with(cx, slow.source()));
+    let explorer = cx.update(|cx| explorer::explorer(cx));
+    explorer.update(cx, |e, cx| {
+        e.navigate(Location::from_path("C:\\slow"), NavOptions::default(), cx);
+    });
+    let (mut visual, _) = testing::open_window(cx, |window, cx| cx.new(|cx| FileGrid::new(0, window, cx)));
+    visual.run_until_parked();
+    let role = visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find_by_label("Loading…").and_then(|e| e.role())
+    });
+    assert_eq!(role, Some(Role::Status));
+    gate.send_blocking(()).ok();
+    visual.run_until_parked();
+}
+
 #[gpui_kit::test]
 fn right_click_and_the_menu_key_ask_for_the_menu_and_a_drag_starts_after_six_pixels(cx: &mut TestAppContext) {
     let _guard = testing::lock();
