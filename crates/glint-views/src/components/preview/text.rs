@@ -8,6 +8,7 @@ use super::on_core::{self, TaskError};
 use super::previewer::Previewer;
 use super::sources::read_text;
 use super::states::only_the_start;
+use crate::clipboard::CopyButton;
 use crate::components::menus::kinds::on_disk;
 use crate::components::menus::{Entry, Node};
 use crate::dialogs::action_run::{self, CoreError, Fut};
@@ -16,7 +17,7 @@ use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::kit::{Editor, EditorState};
 use crate::theme::Tailwind;
-use crate::{clipboard, core_bridge, i18n, state, t, theme};
+use crate::{core_bridge, i18n, state, t, theme};
 use glint_core::actions::{Output, Report};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::cut::Cut;
@@ -26,12 +27,9 @@ use glint_model::paths::into_text;
 use gpui_kit::Task;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
 /// How many lines of a file are shown.
 pub const TEXT_LINES: usize = 2000;
-/// How long the check mark of a copy stays.
-const COPIED_FOR: Duration = Duration::from_millis(1400);
 
 /// The languages Glint highlights, by Prism's names: anything else previews as plain text.
 #[cfg(test)]
@@ -332,13 +330,11 @@ pub struct TextPreview {
     start: Start,
     editor: Entity<EditorState>,
     wrap: bool,
-    copied: bool,
     /// The encoding menu while it is open.
     menu: Option<OpenMore>,
     /// The file being read again, in another encoding.
     read: Keep<Task<()>>,
     convert: Keep<Task<()>>,
-    copied_reset: Keep<Task<()>>,
     _settings: Subscription,
     /// A search's line pressed in the list is shown here when it is this file's (`preview::Spot`).
     _spot: Subscription,
@@ -367,11 +363,9 @@ impl TextPreview {
             start,
             editor,
             wrap: false,
-            copied: false,
             menu: None,
             read: Keep::default(),
             convert: Keep::default(),
-            copied_reset: Keep::default(),
             _settings: settings,
             _spot: spot,
         };
@@ -482,26 +476,6 @@ impl TextPreview {
         cx.notify();
     }
 
-    /// Copy: all the text that was read, to the clipboard, with a check mark for a moment, or says in `window` that
-    /// it wasn't copied.
-    fn copy_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.copied = clipboard::copy_text(cx, self.start.text.to_string()).is_ok();
-        cx.notify();
-        if !self.copied {
-            // No mark from an earlier copy stays to say otherwise.
-            window.push_notification(clipboard::not_copied(t!("Couldn't copy the text")), cx);
-            return;
-        }
-        self.copied_reset.hold(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(COPIED_FOR).await;
-            this.update(cx, |this, cx| {
-                this.copied = false;
-                cx.notify();
-            })
-            .ok();
-        }));
-    }
-
     /// The encoding menu's rows: Convert to UTF-8 when the file isn't UTF-8, then what it can be read as.
     fn encoding_nodes(&self) -> Vec<Node> {
         let current = self.start.encoding.as_deref().unwrap_or_default();
@@ -589,14 +563,14 @@ impl TextPreview {
                 let wrap = !this.wrap;
                 this.set_wrap(wrap, window, cx);
             }));
-        let copy_tip = t!("Copy text to clipboard");
-        let copy_button = Button::new("text-copy")
-            .ghost()
-            .compact()
-            .icon(if self.copied { IconName::Check } else { IconName::Copy })
-            .tooltip(copy_tip.clone())
-            .accessibility_label(copy_tip)
-            .on_click(cx.listener(|this, _, window, cx| this.copy_text(window, cx)));
+        let this = cx.entity();
+        // All that was read of the text, not only the lines shown.
+        let copy_button = CopyButton::new(
+            "text-copy",
+            t!("Copy text to clipboard"),
+            t!("Couldn't copy the text"),
+            move |cx| this.read(cx).start.text.to_string(),
+        );
         row_start()
             .id("text-toolbar")
             .role(Role::Toolbar)

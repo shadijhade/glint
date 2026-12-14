@@ -3,7 +3,7 @@
 //!
 //! The renderer is a trait ([`PdfEngine`], [`Document`]) so tests use a fake. [`WindowsPdf`] is Windows' own.
 
-use super::{LETTER, SIZE_BATCH};
+use super::{LETTER, MAX_PAGES, MAX_SIDE, SIZE_BATCH};
 use crate::unheard::{Unheard, unheard};
 use gpui_kit::RenderImage;
 use std::collections::VecDeque;
@@ -16,6 +16,25 @@ use std::time::Instant;
 pub struct PageSize {
     pub width: f32,
     pub height: f32,
+}
+
+impl PageSize {
+    /// The size as a page is laid out with: one longer than [`MAX_SIDE`] comes down to it, its proportions kept. None
+    /// for what no page is, which a file can claim all the same: a side that isn't a number, or with no length to it.
+    #[must_use]
+    pub fn sane(self) -> Option<PageSize> {
+        let longest = self.width.max(self.height);
+        if !longest.is_finite() {
+            return None;
+        }
+        let scale = (MAX_SIDE / longest).min(1.);
+        let size = PageSize {
+            width: self.width * scale,
+            height: self.height * scale,
+        };
+        // False for a NaN too.
+        (size.width >= 1. && size.height >= 1.).then_some(size)
+    }
 }
 
 /// A drawn page: premultiplied BGRA, as GPUI draws pictures.
@@ -34,6 +53,8 @@ pub enum OpenError {
     NotPdf,
     /// Windows can't read it.
     Damaged,
+    /// It says it has more than [`MAX_PAGES`].
+    TooManyPages,
     /// The file couldn't be read at all.
     Unreadable(std::io::Error),
 }
@@ -52,7 +73,7 @@ pub enum PageError {
 pub trait Document {
     /// How many pages it has.
     fn page_count(&self) -> usize;
-    /// Page `page`'s size (0 is the first), if it can be told.
+    /// Page `page`'s size (0 is the first) as the file has it, if it can be told.
     fn page_size(&mut self, page: usize) -> Option<PageSize>;
     /// Page `page` drawn `width` by `height` pixels, on white.
     ///
@@ -99,7 +120,7 @@ pub(super) fn pages_of(lines: &[(String, String)]) -> Vec<String> {
         let Some(page) = label
             .strip_prefix("p. ")
             .and_then(|n| n.trim().parse::<usize>().ok())
-            .filter(|&n| n >= 1)
+            .filter(|n| (1..=MAX_PAGES).contains(n))
         else {
             continue;
         };
@@ -172,7 +193,7 @@ impl Document for WindowsDocument {
 
     fn page_size(&mut self, page: usize) -> Option<PageSize> {
         let size = self.document.GetPage(u32::try_from(page).ok()?).ok()?.Size().ok()?;
-        (size.Width > 0. && size.Height > 0.).then_some(PageSize {
+        Some(PageSize {
             width: size.Width,
             height: size.Height,
         })
@@ -309,7 +330,14 @@ fn work(
         }
     };
     let count = document.page_count();
-    let first = if count > 0 { document.page_size(0) } else { None }.unwrap_or(LETTER);
+    if count > MAX_PAGES {
+        unheard(
+            replies.send_blocking(Reply::Failed(OpenError::TooManyPages)),
+            Unheard::Left,
+        );
+        return;
+    }
+    let first = if count > 0 { size_of(document.as_mut(), 0) } else { None }.unwrap_or(LETTER);
     if replies.send_blocking(Reply::Opened { pages: count, first }).is_err() {
         return;
     }
@@ -338,7 +366,7 @@ fn work(
             let from = next_size;
             let mut sizes = Vec::new();
             while next_size < count && sizes.len() < 2048 && started.elapsed() < SIZE_BATCH {
-                sizes.push(document.page_size(next_size).unwrap_or(first));
+                sizes.push(size_of(document.as_mut(), next_size).unwrap_or(first));
                 next_size += 1;
                 // A request waiting goes first; the rest of the sizes follow.
                 if !wanted.is_empty() {
@@ -355,6 +383,11 @@ fn work(
             Err(_) => return,
         }
     }
+}
+
+/// Page `page`'s size as it is laid out with, if it can be told.
+fn size_of(document: &mut dyn Document, page: usize) -> Option<PageSize> {
+    document.page_size(page).and_then(PageSize::sane)
 }
 
 /// A drawn page as GPUI's picture type (no copy: the pixels are the picture's).

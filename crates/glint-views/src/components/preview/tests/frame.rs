@@ -2,7 +2,7 @@
 //! "…" menu, and the details under it.
 
 use super::*;
-use crate::components::preview::{details, quick_look};
+use crate::components::preview::quick_look;
 use glint_model::file_types::DataFormat;
 
 #[gpui_kit::test]
@@ -219,14 +219,64 @@ fn a_photos_details_are_translated_and_its_place_still_opens_the_map(cx: &mut Te
                 window.try_find_by_label(&place).and_then(|element| element.role())
             });
             assert_eq!(role, Some(Role::Link), "{language:?}: {place}");
-            env.click(("preview-place", 1usize));
+            env.click(("preview-detail-link", 1usize));
             assert_eq!(
-                env.visual.opened_url(),
-                Some(details::map_link([51.5, -0.12])),
+                env.visual.opened_url().as_deref(),
+                Some("https://www.openstreetmap.org/?mlat=51.5&mlon=-0.12#map=16/51.5/-0.12"),
                 "{language:?}"
             );
         });
     }
+}
+
+/// The folder the active tab is in, and what is selected there.
+fn at(env: &Env) -> (String, Vec<String>) {
+    env.explorer.read_with(&env.visual, |explorer, _| {
+        let tab = explorer.active_tab().expect("a tab");
+        let selected = tab.selection.iter().map(|path| path.display().to_string());
+        (tab.location.text().into_owned(), selected.collect())
+    })
+}
+
+#[gpui_kit::test]
+fn the_location_goes_to_the_items_folder_with_it_selected(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let (home, notes) = (env.folder.clone(), env.path("notes.txt"));
+    // A listing of items from elsewhere, as a search's is.
+    for look in [false, true] {
+        env.folder.clone_from(&home);
+        env.open_folder("found", |_| vec![file(&home, "notes.txt", 200, 1_700_000_000_000)]);
+        env.explorer
+            .update(&mut env.visual, |e, cx| e.select_only(Some(Path::new(&notes)), cx));
+        env.settle();
+        let location = format!("Location: {home}");
+        assert_eq!(testing::role_of(&mut env.visual, &location), Some(Role::Link));
+        if look {
+            env.look();
+            env.click(("quick-look-detail-link", 3usize));
+        } else {
+            env.click(("preview-detail-link", 3usize));
+        }
+        env.visual.run_until_parked();
+        assert_eq!(at(&env), (home.clone(), vec![notes.clone()]));
+        assert!(!env.dialog_open(), "Quick Look would be over the folder");
+    }
+}
+
+#[gpui_kit::test]
+fn each_detail_is_copied_by_a_button_of_its_own(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select("notes.txt");
+    assert!(env.has("Copy Type") && env.has("Copy Location"));
+    env.click(("preview-detail-copy", 1usize));
+    assert_eq!(
+        testing::clipboard_text(&mut env.visual).as_deref(),
+        Some("200 B (200 bytes)")
+    );
+    env.click(("preview-detail-copy", 3usize));
+    assert_eq!(testing::clipboard_text(&mut env.visual), Some(env.folder.clone()));
 }
 
 #[gpui_kit::test]

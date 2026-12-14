@@ -27,13 +27,11 @@ use std::sync::Arc;
 
 #[cfg(test)]
 pub(super) use decode::has_alpha;
-pub use decode::sniff;
-use decode::{decode_file, decode_thumbnail, with_alpha};
+use decode::{Decoded, MAX_BYTES};
+pub use decode::{read, sniff};
 #[cfg(test)]
 pub(super) use tools::force_inline;
 
-/// The biggest file decoded here; a bigger one is shown from Windows' thumbnail if it has one.
-const MAX_BYTES: u64 = 64 << 20;
 /// Pictures Windows' imaging component rotates in place (`ROTATE_EXTS`).
 const ROTATE_EXTS: [&str; 7] = ["jpg", "jpeg", "png", "bmp", "tif", "tiff", "jfif"];
 /// Those it can set as the desktop background (`WALLPAPER_EXTS`).
@@ -251,30 +249,10 @@ impl PictureView {
             } else {
                 entry.path.clone()
             };
-            let too_big = entry.size > MAX_BYTES;
-            let ext = entry.ext().to_string();
-            let (read_path, read_renderer) = (path.clone(), renderer.clone());
-            let mut decoded = cx
-                .background_executor()
-                .spawn(async move {
-                    if too_big {
-                        None
-                    } else {
-                        decode_file(&read_path, &ext, read_renderer).map(with_alpha)
-                    }
-                })
-                .await;
-            if decoded.is_none() {
-                // HEIC, AVIF, RAW, PSD…: Windows can draw them, as a thumbnail.
-                let answer = (sources.thumbnail)(&path, entry.modified, entry.size).await;
-                decoded = cx
-                    .background_executor()
-                    .spawn(async move { answer.ok().and_then(|thumb| decode_thumbnail(&thumb)).map(with_alpha) })
-                    .await;
-            }
+            let decoded = read(&path, &entry, &sources, renderer, cx.background_executor()).await;
             this.update(cx, |this, cx| match decoded {
-                Some((image, alpha)) => this.decoded(image, alpha, cx),
-                None if too_big => this.failed(t!("Too big to preview here: open it to read it."), cx),
+                Some(decoded) => this.decoded(decoded, cx),
+                None if entry.size > MAX_BYTES => this.failed(t!("Too big to preview here: open it to read it."), cx),
                 // Why the file couldn't be read isn't said: the person is told in plain words.
                 None => this.failed(t!("This image can't be shown here"), cx),
             })
@@ -282,7 +260,7 @@ impl PictureView {
         }));
     }
 
-    fn decoded(&mut self, image: Arc<RenderImage>, alpha: bool, cx: &mut Context<Self>) {
+    fn decoded(&mut self, Decoded { image, alpha }: Decoded, cx: &mut Context<Self>) {
         let size = image.size(0);
         self.load = Load::Ready(Ready {
             alpha,

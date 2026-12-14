@@ -1,7 +1,7 @@
-//! Markdown rendered with the kit's `TextView`.
-//!
-//! - The kit's `TextView` parses CommonMark and GitHub's extensions itself (no HTML is made, so nothing can run).
-//! - `image_source`: pictures beside the file, on its drive, or written in it; the web's are not fetched.
+//! Markdown rendered with the kit's `TextView`, which parses CommonMark and GitHub's extensions itself (no HTML is
+//! made, so nothing can run). [`pictures`] has the document's pictures.
+
+mod pictures;
 
 use super::previewer::Previewer;
 use super::states::only_the_start;
@@ -13,12 +13,11 @@ use glint_model::cut::Cut;
 use glint_model::entries::FileEntry;
 use glint_model::markdown::safe_href;
 use glint_model::paths::{into_text, linked_path, parent_path, percent_decode, volume_of};
-use gpui_kit::{Image, ImageFormat, ImageSource, Resource, SharedUri, WeakEntity};
+use gpui_kit::WeakEntity;
+use pictures::{Pictures, StandIn};
 use std::collections::HashMap;
-use std::hash::BuildHasher;
 use std::ops::Range;
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::Arc;
 
 /// A heading of the document: its anchor, and where its text is in the source.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -198,109 +197,46 @@ pub fn link_action(href: &str, folder: &str, root: &str, headings: &[Heading]) -
     }
 }
 
-/// A transparent 1 x 1 picture: what a picture the preview doesn't load shows as, so nothing is fetched.
-const BLANK_PNG: &str =
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
-
-/// Base64 (standard or URL alphabet, padding optional) as bytes; None when it isn't base64.
-#[must_use]
-pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
-    let mut out = Vec::with_capacity(text.len() / 4 * 3);
-    let (mut bits, mut have) = (0u32, 0u32);
-    for c in text.chars() {
-        let value = match c {
-            'A'..='Z' => c as u32 - 'A' as u32,
-            'a'..='z' => c as u32 - 'a' as u32 + 26,
-            '0'..='9' => c as u32 - '0' as u32 + 52,
-            '+' | '-' => 62,
-            '/' | '_' => 63,
-            '=' => break,
-            c if c.is_whitespace() => continue,
-            _ => return None,
-        };
-        bits = (bits << 6) | value;
-        have += 6;
-        if have >= 8 {
-            have -= 8;
-            out.push(((bits >> have) & 0xFF) as u8);
-        }
-    }
-    Some(out)
-}
-
-/// The picture a `data:image/…;base64,…` address holds.
-fn data_image(uri: &str) -> Option<Image> {
-    let rest = uri
-        .get(5..)
-        .filter(|_| uri.len() > 5 && uri.get(..5).is_some_and(|head| head.eq_ignore_ascii_case("data:")))?;
-    let (head, data) = rest.split_once(',')?;
-    let mut parts = head.split(';');
-    let mime = parts.next()?.trim().to_ascii_lowercase();
-    if !parts.any(|p| p.trim().eq_ignore_ascii_case("base64")) {
-        return None;
-    }
-    let format = match mime.as_str() {
-        "image/png" => ImageFormat::Png,
-        "image/jpeg" | "image/jpg" => ImageFormat::Jpeg,
-        "image/gif" => ImageFormat::Gif,
-        "image/webp" => ImageFormat::Webp,
-        "image/svg+xml" => ImageFormat::Svg,
-        "image/bmp" => ImageFormat::Bmp,
-        "image/tiff" => ImageFormat::Tiff,
-        _ => return None,
-    };
-    Some(Image::from_bytes(format, base64_decode(data)?))
-}
-
-/// The nothing a refused picture shows.
-fn blank() -> Arc<Image> {
-    static BLANK: OnceLock<Arc<Image>> = OnceLock::new();
-    BLANK
-        .get_or_init(|| {
-            Arc::new(Image::from_bytes(
-                ImageFormat::Png,
-                base64_decode(BLANK_PNG).unwrap_or_default(),
-            ))
-        })
-        .clone()
-}
-
-/// What a picture address in the document shows: a file beside the Markdown or elsewhere on its drive or share (one on
-/// another could be a server Windows would sign in to, telling it who you are), or one written in the document
-/// (`data:`). Pictures from the web aren't fetched for a preview.
-pub fn picture_source<S: BuildHasher>(
-    src: &str,
-    folder: &str,
-    root: &str,
-    written: &Mutex<HashMap<String, Arc<Image>, S>>,
-) -> ImageSource {
-    if src.len() > 5 && src.get(..5).is_some_and(|head| head.eq_ignore_ascii_case("data:")) {
-        let Ok(mut cache) = written.lock() else {
-            return ImageSource::Image(blank());
-        };
-        let image = cache
-            .entry(src.to_string())
-            .or_insert_with(|| data_image(src).map_or_else(blank, Arc::new))
-            .clone();
-        return ImageSource::Image(image);
-    }
-    match linked_path(src, folder, root) {
-        Some(path) if volume_of(&path).eq_ignore_ascii_case(volume_of(folder)) => {
-            ImageSource::Resource(Resource::Path(Arc::from(PathBuf::from(path))))
-        }
-        // The web, another drive or share, a script: nothing is loaded.
-        _ => ImageSource::Image(blank()),
-    }
-}
-
-/// The `TextView`'s picture resolver for a document in `folder`, keeping what it decodes in `written` (shared with
-/// the other frames of the same document).
-fn image_source(
+/// What the links of a document are relative to, and what following one does.
+struct Links {
+    /// The folder the document is in, which its links and pictures are relative to.
     folder: String,
+    /// What the links and pictures that start with / are relative to: the drive's root.
     root: String,
-    written: Arc<Mutex<HashMap<String, Arc<Image>>>>,
-) -> impl Fn(&SharedUri) -> ImageSource + Send + Sync + 'static {
-    move |uri| picture_source(uri.as_ref(), &folder, &root, &written)
+    headings: Arc<Vec<Heading>>,
+    /// The document's view, which a link to a heading scrolls.
+    document: WeakEntity<TextViewState>,
+}
+
+impl Links {
+    /// What following `href` does.
+    fn action(&self, href: &str) -> LinkAction {
+        link_action(href, &self.folder, &self.root, &self.headings)
+    }
+
+    fn follow(&self, action: &LinkAction, cx: &mut App) {
+        match action {
+            LinkAction::None => {}
+            LinkAction::Heading(range) => {
+                self.document
+                    .update(cx, |document, cx| {
+                        if let Some(rendered) = document.rendered_text().range_for_source(range.clone())
+                            && let Err(e) = document.reveal_range(rendered, cx)
+                        {
+                            glint_core::crash::note(format_args!("couldn't scroll to a heading: {e}"));
+                        }
+                    })
+                    .ok();
+            }
+            LinkAction::Web(address) => cx.open_url(address),
+            LinkAction::Path(path) => {
+                if let Some(handle) = cx.try_global::<crate::explorer::ExplorerHandle>() {
+                    let explorer = handle.0.clone();
+                    explorer.update(cx, |explorer, cx| explorer.go_to(path, cx).detach());
+                }
+            }
+        }
+    }
 }
 
 /// The start of a Markdown file, ready to show.
@@ -327,15 +263,12 @@ impl Document {
 /// Markdown rendered with the kit's `TextView`.
 pub struct MarkdownPreview {
     name: SharedString,
-    /// The folder it is in, which its links and pictures are relative to.
-    folder: String,
-    /// What the links and pictures that start with / are relative to: the drive's root.
-    root: String,
-    headings: Arc<Vec<Heading>>,
+    links: Arc<Links>,
     more: bool,
     state: Entity<TextViewState>,
-    /// The pictures written in the document, decoded once however many frames draw it.
-    written: Arc<Mutex<HashMap<String, Arc<Image>>>>,
+    pictures: Entity<Pictures>,
+    /// Draws the document again when one of its pictures has been read.
+    _picture_read: Subscription,
     /// Tells when the document has been parsed: a long one is, off the UI thread, a moment after it is given.
     parsed: Keep<Subscription>,
 }
@@ -355,14 +288,22 @@ impl MarkdownPreview {
         }
         // Links are told apart as text.
         let path = into_text(entry.path.clone());
-        Self {
-            name: entry.name.clone().into(),
+        let links = Arc::new(Links {
             folder: parent_path(&path),
             root: format!("{}\\", volume_of(&path)),
             headings: document.headings.clone(),
+            document: state.downgrade(),
+        });
+        let pictures = cx.new(|cx| Pictures::new(links.clone(), cx));
+        // The document is a view of its own, inside this one.
+        let picture_read = cx.observe(&pictures, |this, _, cx| this.state.update(cx, |_, cx| cx.notify()));
+        Self {
+            name: entry.name.clone().into(),
+            links,
             more: document.more,
             state,
-            written: Arc::default(),
+            pictures,
+            _picture_read: picture_read,
             parsed,
         }
     }
@@ -373,41 +314,15 @@ impl MarkdownPreview {
         self.state.read(cx).rendered_text().as_str().to_string()
     }
 
-    /// The document's view: pictures beside it, links that open the web outside and files here, headings that
-    /// scroll.
+    /// The document's view, with its pictures and its links.
     fn document(&self) -> TextView {
-        let state: WeakEntity<TextViewState> = self.state.downgrade();
-        let headings = self.headings.clone();
-        let (folder, root) = (self.folder.clone(), self.root.clone());
+        let (pictures, words, links) = (self.pictures.clone(), self.links.clone(), self.links.clone());
         TextView::new(&self.state)
             .selectable(true)
             .scrollable(true)
-            .image_source(image_source(folder.clone(), root.clone(), self.written.clone()))
-            .on_link_click(
-                move |url, _, _, cx| match link_action(url.as_ref(), &folder, &root, &headings) {
-                    LinkAction::None => {}
-                    LinkAction::Heading(range) => {
-                        state
-                            .update(cx, |state, cx| {
-                                if let Some(rendered) = state.rendered_text().range_for_source(range)
-                                    && let Err(e) = state.reveal_range(rendered, cx)
-                                {
-                                    glint_core::crash::note(format_args!("couldn't scroll to a heading: {e}"));
-                                }
-                            })
-                            .ok();
-                    }
-                    LinkAction::Web(address) => cx.open_url(&address),
-                    LinkAction::Path(path) => {
-                        if let Some(handle) = cx.try_global::<crate::explorer::ExplorerHandle>() {
-                            handle
-                                .0
-                                .clone()
-                                .update(cx, |explorer, cx| explorer.go_to(&path, cx).detach());
-                        }
-                    }
-                },
-            )
+            .image_source(move |address| Pictures::source(&pictures, address))
+            .image_fallback(move |missing| StandIn::new(missing, &words).into_any_element())
+            .on_link_click(move |url, _, _, cx| links.follow(&links.action(url), cx))
     }
 }
 
@@ -550,75 +465,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn base64_decodes_what_pictures_are_written_in() {
-        assert_eq!(base64_decode("aGVsbG8=").as_deref(), Some(&b"hello"[..]));
-        assert_eq!(base64_decode("aGVsbG8").as_deref(), Some(&b"hello"[..]));
-        assert_eq!(base64_decode("aGVs bG8=").as_deref(), Some(&b"hello"[..]));
-        assert_eq!(base64_decode("").as_deref(), Some(&b""[..]));
-        assert_eq!(base64_decode("a*b"), None);
-        // The blank picture is a real PNG.
-        let png = base64_decode(BLANK_PNG).unwrap_or_default();
-        assert_eq!(&png[..8], &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]);
-    }
-
-    #[test]
-    fn pictures_load_from_beside_the_file_and_written_in_it_but_not_from_the_web() {
-        let cache = Mutex::new(HashMap::new());
-        let folder = "C:\\docs";
-        let root = "C:\\";
-        let is_file = |source: ImageSource| matches!(source, ImageSource::Resource(Resource::Path(_)));
-        assert!(is_file(picture_source("images/a.png", folder, root, &cache)));
-        assert!(is_file(picture_source("../other/a.png", folder, root, &cache)));
-        assert!(is_file(picture_source("/shared/a.png", folder, root, &cache)));
-        // The web, another drive and a share are blank (the blank picture, never a fetch).
-        for src in [
-            "https://example.com/a.png",
-            "http://example.com/a.png",
-            "D:\\pics\\a.png",
-            "ftp://example.com/a.png",
-        ] {
-            assert!(
-                matches!(picture_source(src, folder, root, &cache), ImageSource::Image(_)),
-                "{src}"
-            );
-        }
-        // A document on a share loads what is on that share; a picture on a drive is another volume.
-        let share = ("\\\\srv\\share\\docs", "\\\\srv\\share\\");
-        assert!(is_file(picture_source("pic.png", share.0, share.1, &cache)));
-        assert!(matches!(
-            picture_source("C:\\pics\\a.png", share.0, share.1, &cache),
-            ImageSource::Image(_)
-        ));
-        // A picture written in the document decodes once and is kept.
-        let data = format!("data:image/png;base64,{BLANK_PNG}");
-        let (ImageSource::Image(first), ImageSource::Image(second)) = (
-            picture_source(&data, folder, root, &cache),
-            picture_source(&data, folder, root, &cache),
-        ) else {
-            panic!("a data picture is an image");
-        };
-        assert!(Arc::ptr_eq(&first, &second));
-        assert_eq!(cache.lock().map_or(0, |c| c.len()), 1);
-        assert!(data_image("data:text/html;base64,PGI+").is_none());
-        assert!(data_image("data:image/png,not-base64").is_none());
-    }
-
-    #[test]
-    fn a_written_picture_is_decoded_once_across_the_frames_that_draw_it() {
-        let written: Arc<Mutex<HashMap<String, Arc<Image>>>> = Arc::default();
-        let data = format!("data:image/png;base64,{BLANK_PNG}");
-        let uri = SharedUri::from(data.as_str());
-        let resolve = |cache: &Arc<Mutex<HashMap<String, Arc<Image>>>>| {
-            image_source("C:\\docs".into(), "C:\\".into(), cache.clone())(&uri)
-        };
-        let (ImageSource::Image(first), ImageSource::Image(second)) = (resolve(&written), resolve(&written)) else {
-            panic!("a data picture is an image");
-        };
-        assert!(Arc::ptr_eq(&first, &second), "decoded again for the next frame");
-        assert_eq!(written.lock().map_or(0, |cache| cache.len()), 1);
-    }
-
     #[gpui_kit::test]
     fn the_document_renders_and_is_named_for_the_file(cx: &mut TestAppContext) {
         let _guard = testing::lock();
@@ -665,7 +511,7 @@ mod tests {
         settle(&mut visual, |cx| view.read_with(cx, |v, cx| v.is_ready(cx)));
         assert!(has(&mut visual, "تقرير.md"));
         let anchors = view.read_with(&visual, |v, _| {
-            v.headings.iter().map(|h| h.slug.clone()).collect::<Vec<_>>()
+            v.links.headings.iter().map(|h| h.slug.clone()).collect::<Vec<_>>()
         });
         assert_eq!(anchors, ["تقرير-الربع-الأول"]);
         testing::set_rtl(false);

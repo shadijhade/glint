@@ -1,8 +1,14 @@
 //! Text put on the clipboard, and whether it got there. GPUI's write says nothing when the clipboard can't be
 //! opened (another program holds it), so [`copy_text`] reads the clipboard back.
 
+use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::t;
+use gpui_kit::component::Size;
+use std::time::Duration;
+
+/// How long a [`CopyButton`] shows a check after a copy.
+const COPIED_FOR: Duration = Duration::from_millis(1400);
 
 /// The clipboard doesn't hold the text after a copy: another program kept it open, or Windows didn't take the text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -38,6 +44,102 @@ pub fn not_copied(title: SharedString) -> Notification {
     Notification::error(t!("Another program may be using the clipboard. Try again in a moment."))
         .title(title)
         .id::<NotCopied>()
+}
+
+/// A button that puts a text on the clipboard. Its icon is a check for a moment once the text is there; a notice says
+/// when it isn't.
+#[derive(IntoElement)]
+pub struct CopyButton {
+    id: ElementId,
+    name: SharedString,
+    failure: SharedString,
+    text: Box<dyn Fn(&App) -> String>,
+    size: Size,
+}
+
+impl CopyButton {
+    /// The button called `name` ("Copy path"), also its tooltip. `text` is asked for what to copy when it is pressed.
+    /// `failure` ("Couldn't copy the path") heads the notice for a copy that didn't happen.
+    pub fn new(
+        id: impl Into<ElementId>,
+        name: SharedString,
+        failure: SharedString,
+        text: impl Fn(&App) -> String + 'static,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            name,
+            failure,
+            text: Box::new(text),
+            size: Size::default(),
+        }
+    }
+}
+
+impl Sizable for CopyButton {
+    fn with_size(mut self, size: impl Into<Size>) -> Self {
+        self.size = size.into();
+        self
+    }
+}
+
+impl RenderOnce for CopyButton {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let Self {
+            id,
+            name,
+            failure,
+            text,
+            size,
+        } = self;
+        let check = window.use_keyed_state((id.clone(), "check"), cx, |_, _| Check::default());
+        let (icon, tooltip) = if check.read(cx).shown {
+            // For translators: a copy button's tooltip for a moment after it was pressed.
+            (IconName::Check, t!("Copied"))
+        } else {
+            (IconName::Copy, name.clone())
+        };
+        Button::new(id)
+            .ghost()
+            .compact()
+            .with_size(size)
+            .icon(icon)
+            .tooltip(tooltip)
+            .accessibility_label(name)
+            .on_click(move |_, window, cx| {
+                let copied = copy_text(cx, text(cx)).is_ok();
+                check.update(cx, |check, cx| check.show(copied, cx));
+                if !copied {
+                    window.push_notification(not_copied(failure.clone()), cx);
+                }
+            })
+    }
+}
+
+/// The check of a [`CopyButton`].
+#[derive(Default)]
+struct Check {
+    shown: bool,
+    /// Takes it away.
+    over: Keep<Task<()>>,
+}
+
+impl Check {
+    /// Shows the check for a moment after a copy. After one that didn't happen none stays from an earlier one.
+    fn show(&mut self, copied: bool, cx: &mut Context<Self>) {
+        self.shown = copied;
+        self.over.hold(copied.then(|| {
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(COPIED_FOR).await;
+                this.update(cx, |this, cx| {
+                    this.shown = false;
+                    cx.notify();
+                })
+                .ok();
+            })
+        }));
+        cx.notify();
+    }
 }
 
 /// Whether a write reaches the clipboard: always, except on a test's thread that holds the guard `refusing` gives.
@@ -80,7 +182,8 @@ impl Drop for Refusing {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_kit::TestAppContext;
+    use crate::testing;
+    use gpui_kit::{TestAppContext, VisualTestContext};
 
     fn held(cx: &mut TestAppContext) -> Option<String> {
         cx.update(|cx| cx.read_from_clipboard().and_then(|item| item.text()))
@@ -105,5 +208,50 @@ mod tests {
         assert_eq!(cx.update(|cx| copy_text(cx, "before")), Ok(()));
         drop(refused);
         assert_eq!(cx.update(|cx| copy_text(cx, "after")), Ok(()));
+    }
+
+    struct Page;
+
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            CopyButton::new("copy", "Copy path".into(), "Couldn't copy the path".into(), |_| {
+                "C:\\x".into()
+            })
+        }
+    }
+
+    /// What the button's tooltip says.
+    fn says(cx: &mut VisualTestContext) -> Option<String> {
+        let button = testing::element(cx, "Copy path")?;
+        button.description().map(ToOwned::to_owned)
+    }
+
+    #[gpui_kit::test]
+    fn a_copy_button_confirms_for_a_moment_and_only_what_is_on_the_clipboard(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Page));
+        assert_eq!(says(&mut visual).as_deref(), Some("Copy path"));
+        testing::click(&mut visual, "copy");
+        assert_eq!(testing::clipboard_text(&mut visual).as_deref(), Some("C:\\x"));
+        assert_eq!(says(&mut visual).as_deref(), Some("Copied"));
+        visual.executor().advance_clock(COPIED_FOR);
+        visual.run_until_parked();
+        assert_eq!(says(&mut visual).as_deref(), Some("Copy path"));
+        // Another program holds the clipboard: a notice says so, and the check of an earlier copy goes.
+        testing::click(&mut visual, "copy");
+        assert_eq!(says(&mut visual).as_deref(), Some("Copied"));
+        let held = testing::held_clipboard(&mut visual, "before");
+        testing::click(&mut visual, "copy");
+        assert_eq!(says(&mut visual).as_deref(), Some("Copy path"));
+        assert!(testing::take_down_not_copied(&mut visual));
+        drop(held);
+        // A second copy has its own moment, whole.
+        testing::click(&mut visual, "copy");
+        visual.executor().advance_clock(COPIED_FOR / 2);
+        testing::click(&mut visual, "copy");
+        visual.executor().advance_clock(COPIED_FOR / 2);
+        visual.run_until_parked();
+        assert_eq!(says(&mut visual).as_deref(), Some("Copied"));
     }
 }

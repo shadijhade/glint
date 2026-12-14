@@ -106,6 +106,8 @@ pub(crate) type TableActionsFn =
 
 pub(crate) type ImageSourceFn = dyn Fn(&gpui::SharedUri) -> gpui::ImageSource + Send + Sync;
 
+pub(crate) type ImageFallbackFn = dyn Fn(&super::MissingImage) -> AnyElement + Send + Sync;
+
 pub(crate) type LinkClickHandlerFn =
     dyn Fn(&SharedString, &ClickEvent, &mut Window, &mut App) + Send + Sync;
 
@@ -213,6 +215,7 @@ pub struct TextView {
     link_tooltip: Option<Arc<LinkTooltipFn>>,
     task_toggle_handler: Option<Arc<TaskToggleHandlerFn>>,
     image_source: Option<Arc<ImageSourceFn>>,
+    image_fallback: Option<Arc<ImageFallbackFn>>,
     reveal_handler: Option<Rc<RevealHandlerFn>>,
     markdown_extensions: Arc<MarkdownExtensions>,
     motion: Option<TextViewMotion>,
@@ -265,6 +268,7 @@ impl TextView {
             link_tooltip: None,
             task_toggle_handler: None,
             image_source: None,
+            image_fallback: None,
             reveal_handler: None,
             markdown_extensions: Arc::default(),
             motion: None,
@@ -294,6 +298,7 @@ impl TextView {
             link_tooltip: None,
             task_toggle_handler: None,
             image_source: None,
+            image_fallback: None,
             reveal_handler: None,
             markdown_extensions: Arc::default(),
             motion: None,
@@ -323,6 +328,7 @@ impl TextView {
             link_tooltip: None,
             task_toggle_handler: None,
             image_source: None,
+            image_fallback: None,
             reveal_handler: None,
             markdown_extensions: Arc::default(),
             motion: None,
@@ -339,6 +345,20 @@ impl TextView {
         F: Fn(&gpui::SharedUri) -> gpui::ImageSource + Send + Sync + 'static,
     {
         self.image_source = Some(Arc::new(resolver));
+        self
+    }
+
+    /// Draws `fallback` in place of an image whose source fails, where
+    /// nothing is drawn otherwise.
+    ///
+    /// The element takes part in the text at its own size, narrowed to the
+    /// text's width. A click on it follows the link the image is in, unless
+    /// it stops the click.
+    pub fn image_fallback<F>(mut self, fallback: F) -> Self
+    where
+        F: Fn(&super::MissingImage) -> AnyElement + Send + Sync + 'static,
+    {
+        self.image_fallback = Some(Arc::new(fallback));
         self
     }
 
@@ -835,6 +855,7 @@ impl Element for TextView {
             state.link_tooltip = self.link_tooltip.clone();
             state.task_toggle_handler = self.task_toggle_handler.clone();
             state.image_source = self.image_source.clone();
+            state.image_fallback = self.image_fallback.clone();
             state.set_markdown_extensions(self.markdown_extensions.clone(), cx);
             if let Some(motion) = &self.motion {
                 state.set_motion(motion.clone());

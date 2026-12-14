@@ -7,7 +7,7 @@
 //! `pair`): two files selected, or one against the other pane's. It is read when the selection moves.
 
 use super::choose::{Body, View, choose, effective_view, views};
-use super::details::{has_details, map_link, rows};
+use super::details::{DetailsCard, Reading, has_details, rows};
 use super::marks::MarksBlock;
 use super::more::{self, OpenMore};
 use super::picture::release_retired;
@@ -20,19 +20,12 @@ use crate::components::menus::{Entry, Node, on_disk};
 use crate::dialogs::password::{Unlocks, unlocks};
 use crate::dialogs::{compare_files, xray};
 use crate::explorer::{self, Explorer, ExplorerEvent};
-use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
 use glint_model::paths::into_text;
-use gpui_kit::{ScrollHandle, Subscription, Task, canvas};
+use gpui_kit::{ScrollHandle, Subscription, Task};
 use std::path::PathBuf;
-
-thread_local! {
-    /// How tall the details of a photo, video or song were last drawn with everything read: the next one keeps
-    /// that much room while its own rows are still being read, so the preview above doesn't jump when they arrive.
-    static DETAILS_HEIGHT: std::cell::Cell<f32> = const { std::cell::Cell::new(0.) };
-}
 
 /// Where an item's preview is: the pane beside the files, or Quick Look over them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -666,102 +659,35 @@ impl Render for EntryView {
                     .max_h(relative(0.5))
                     .overflow_y_scroll()
                     .children(self.marks.clone())
-                    .child(self.details(&t)),
+                    .child(self.details(cx)),
             )
             .children(menu)
     }
 }
 
 impl EntryView {
-    /// The rows under the preview (type, size, date, place and what a photo says of itself).
-    fn details(&self, t: &theme::Tokens) -> impl IntoElement {
-        let prefix = self.place.prefix();
-        let place = self.media.as_ref().and_then(|media| media.place);
-        let list = rows(&self.entry, self.media.as_ref());
-        // Rows still being read keep the room the last ones took; once read, the height is learnt again.
-        let has_rows = has_details(&self.entry);
-        let pending = has_rows && !self.media_done;
-        let learn = has_rows && self.media_done;
-        let reserve = if pending {
-            DETAILS_HEIGHT.with(std::cell::Cell::get)
+    /// The card under the preview: type, size, date and place, and what a photo says of itself.
+    fn details(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let reading = if !has_details(&self.entry) {
+            Reading::Nothing
+        } else if self.media_done {
+            Reading::Done
         } else {
-            0.
+            Reading::Pending
         };
-        let measure = canvas(
-            move |bounds, _, _| {
-                if learn {
-                    DETAILS_HEIGHT.with(|height| height.set(f32::from(bounds.size.height)));
-                }
-            },
-            |_, (), _, _| {},
+        DetailsCard::new(
+            self.place.prefix(),
+            rows(&self.entry, self.media.as_ref()),
+            reading,
+            cx.listener(|this, _, _, cx| this.open_location(cx)),
         )
-        .absolute()
-        .size_full();
-        col()
-            .id(format!("{prefix}-details"))
-            .relative()
-            .min_h(px(reserve))
-            .role(Role::Group)
-            .aria_label(t!("Details"))
-            .test_support()
-            .flex_none()
-            .gap(space(1.))
-            .border_t_1()
-            .border_color(t.border)
-            .px(space(4.))
-            .py(space(3.))
-            .text_size(theme::size::XS)
-            .child(measure)
-            .children(list.into_iter().enumerate().map(|(i, row_)| {
-                let is_place = row_.is_place() && place.is_some();
-                let label = row_.label.clone();
-                let value = row_.value;
-                let shown = if is_place {
-                    let link = place.map(map_link).unwrap_or_default();
-                    Button::new((SharedString::from(format!("{prefix}-place")), i))
-                        .link()
-                        .compact()
-                        .label(isolate(value.clone()))
-                        .accessibility_label(label_and_value(&label, &value))
-                        .tooltip(t!("Show it on OpenStreetMap"))
-                        .on_click(move |_, _, cx| cx.open_url(&link))
-                        .into_any_element()
-                } else {
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .child(isolate(value.clone()))
-                        .into_any_element()
-                };
-                let group = row_start()
-                    .id((SharedString::from(format!("{prefix}-detail")), i))
-                    .role(Role::Group);
-                // A place is its own button, named for itself.
-                let group = if is_place {
-                    group
-                } else {
-                    group.aria_label(label_and_value(&label, &value))
-                };
-                group
-                    .test_support()
-                    .items_start()
-                    .gap(space(3.))
-                    .child(
-                        div()
-                            .w(space(24.))
-                            .flex_none()
-                            .truncate()
-                            .text_color(t.muted_foreground)
-                            .child(label),
-                    )
-                    // A place's link keeps to its text's width, at the start of the column like the other values (a
-                    // button alone in a block stretches across it and centers its label).
-                    .child(
-                        if is_place { row_start() } else { div() }
-                            .flex_1()
-                            .min_w_0()
-                            .child(shown),
-                    )
-            }))
+    }
+
+    /// Goes to the folder the item is in, with the item selected. Quick Look closes, as it would be over it.
+    fn open_location(&self, cx: &mut Context<Self>) {
+        if let Some(explorer) = explorer::try_explorer(cx) {
+            explorer.update(cx, |explorer, cx| explorer.reveal_in_app(&self.entry.path, cx).detach());
+            cx.emit(EntryEvent::Close);
+        }
     }
 }

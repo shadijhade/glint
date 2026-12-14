@@ -45,6 +45,25 @@ pub fn tooltip(text: SharedString, window: &mut Window, cx: &mut App) -> gpui_ki
     gpui_kit::component::tooltip::Tooltip::new(text).build(window, cx)
 }
 
+/// `text` on one line. Where it doesn't fit, it ends in "…" and a tooltip has all of it.
+pub fn one_line(id: impl Into<ElementId>, text: SharedString) -> impl IntoElement {
+    one_line_with(id, text, tooltip)
+}
+
+/// [`one_line`], with what `whole` makes of the text in place of the tooltip.
+fn one_line_with(
+    id: impl Into<ElementId>,
+    text: SharedString,
+    whole: impl Fn(SharedString, &mut Window, &mut App) -> gpui_kit::AnyView + 'static,
+) -> impl IntoElement {
+    let line = StyledText::new(text.clone());
+    let drawn = line.layout().clone();
+    div().min_w_0().truncate().child(
+        InteractiveText::new(id, line)
+            .tooltip(move |_, window, cx| (drawn.text() != text.as_ref()).then(|| whole(text.clone(), window, cx))),
+    )
+}
+
 /// Overlay priorities (`deferred(..).with_priority(..)`) rise from this one and stay below tooltips (200). This
 /// one is for panels that hang off a field (the address's suggestions, the find box's options) and the autoscroll
 /// marker.
@@ -153,7 +172,7 @@ pub fn capacity_bar(total: u64, free: u64, height: Rems, tone: CapacityTone, cx:
 
 /// A thin bar that says something is being read: the glint sweeping from the start edge to the end, again and
 /// again, over a faint track. With motion off it is the glint, still. Give it a width where it is used.
-pub fn loading_sweep(id: impl Into<gpui_kit::ElementId>, cx: &App) -> gpui_kit::AnyElement {
+pub fn loading_sweep(id: impl Into<ElementId>, cx: &App) -> gpui_kit::AnyElement {
     use gpui_kit::{Animation, AnimationExt as _, px, relative};
     let track = div()
         .w_full()
@@ -299,12 +318,14 @@ pub use gpui_kit::component::spinner::Spinner;
 pub use gpui_kit::component::switch::Switch;
 pub use gpui_kit::component::table::{Column, DataTable, TableDelegate, TableState};
 /// Rendered Markdown (CommonMark and GitHub's extensions) and plain rich text: the Markdown preview, notes.
-pub use gpui_kit::component::text::{TextView, TextViewState};
+pub use gpui_kit::component::text::{MissingImage, TextView, TextViewState};
 pub use gpui_kit::component::{Disableable, Icon, Selectable, Sizable, TitleBar, WindowExt};
 pub use gpui_kit::component::{h_resizable, resizable_panel};
 
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, IntoElement, Pixels, Rems, SharedString, Window, div, px, rems};
+use gpui_kit::{
+    App, Div, ElementId, InteractiveText, IntoElement, Pixels, Rems, SharedString, StyledText, Window, div, px, rems,
+};
 
 /// A horizontal flex row, children centred vertically (`flex items-center`).
 #[must_use]

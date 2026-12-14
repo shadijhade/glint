@@ -98,6 +98,19 @@ impl TextView {
         self.inner = self.inner.image_source(resolver);
         self
     }
+    /// Draws `fallback` in place of an image whose source fails, where
+    /// nothing is drawn otherwise.
+    ///
+    /// The element takes part in the text at its own size, narrowed to the
+    /// text's width. A click on it follows the link the image is in, unless
+    /// it stops the click.
+    pub fn image_fallback<F>(mut self, fallback: F) -> Self
+    where
+        F: Fn(&gpui_base::text::MissingImage) -> gpui::AnyElement + Send + Sync + 'static,
+    {
+        self.inner = self.inner.image_fallback(fallback);
+        self
+    }
     /// Sets the style, folded onto the one derived from the active theme.
     pub fn style(mut self, style: TextViewStyle) -> Self {
         self.text_style = Some(style);

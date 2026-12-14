@@ -691,3 +691,68 @@ mod scrollbars {
         assert!(page.top() > px(1000.), "{:?}", page.top());
     }
 }
+
+/// A line of text is whole, or has a tooltip with all of it.
+mod lines {
+    use crate::kit::one_line_with;
+    use crate::kit::prelude::*;
+    use crate::testing;
+    use gpui_kit::TestAppContext;
+    use gpui_kit::test::TestWindowExt as _;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    use std::time::Duration;
+
+    /// The same words in a box too narrow for them and in one that takes their width, each with the texts its
+    /// tooltip was asked for.
+    struct Lines {
+        narrow: Rc<RefCell<Vec<SharedString>>>,
+        wide: Rc<RefCell<Vec<SharedString>>>,
+    }
+
+    impl Render for Lines {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let line = |id: &'static str, asked: &Rc<RefCell<Vec<SharedString>>>| {
+                let asked = asked.clone();
+                one_line_with(id, "Some words in a line".into(), move |text, _, cx| {
+                    asked.borrow_mut().push(text);
+                    cx.new(|_| EmptyView).into()
+                })
+            };
+            div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .child(
+                    div()
+                        .id("narrow")
+                        .w(px(60.))
+                        .child(line("a", &self.narrow))
+                        .test_support(),
+                )
+                .child(div().id("wide").child(line("b", &self.wide)).test_support())
+        }
+    }
+
+    #[gpui_kit::test]
+    fn only_a_line_that_is_cut_has_a_tooltip(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let (narrow, wide) = (Rc::default(), Rc::default());
+        let lines = Lines {
+            narrow: Rc::clone(&narrow),
+            wide: Rc::clone(&wide),
+        };
+        let (mut visual, _) = testing::open_window(cx, move |_, cx| cx.new(|_| lines));
+        for id in ["narrow", "wide"] {
+            visual.update(|window, cx| {
+                window.render_frame(cx);
+                window.hover(id, cx);
+            });
+            visual.executor().advance_clock(Duration::from_secs(1));
+            visual.run_until_parked();
+        }
+        assert_eq!(*narrow.borrow(), ["Some words in a line"], "all of it");
+        assert!(wide.borrow().is_empty(), "{:?}", wide.borrow());
+    }
+}

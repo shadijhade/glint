@@ -142,3 +142,87 @@ impl AnyPreviewer {
         self.0.observe(Box::new(changed), cx)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::components::preview::choose::View;
+    use crate::components::preview::player::Kind;
+    use crate::components::preview::tests::setup;
+    use crate::testing;
+    use glint_model::file_types::DataFormat;
+    use gpui_kit::TestAppContext;
+    use std::any::TypeId;
+
+    /// A previewer of type `V`.
+    fn is<V: Previewer>() -> TypeId {
+        TypeId::of::<V>()
+    }
+
+    #[gpui_kit::test]
+    fn each_body_is_drawn_by_a_previewer_of_its_own(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut env = setup(cx);
+        for (body, name, previewer) in [
+            (Body::Folder, "sub", is::<FolderCard>()),
+            (Body::OnlineOnly, "cloud.txt", is::<PlainCard>()),
+            (Body::Closed, "notes.txt", is::<PlainCard>()),
+            (Body::Icon, "notes.txt", is::<PlainCard>()),
+            (Body::Locked, "locked.txt", is::<LockedCard>()),
+            (Body::Archive, "pack.zip", is::<ArchiveCard>()),
+            (Body::Picture, "photo.bmp", is::<PictureView>()),
+            (Body::Text, "notes.txt", is::<TextProbe>()),
+            (Body::Markdown, "readme.md", is::<TextProbe>()),
+            (Body::Tree(DataFormat::Json), "data.json", is::<DataTree>()),
+            (Body::Table, "table.csv", is::<TableViewer>()),
+            (Body::Hex, "blob.zzqq", is::<HexPreview>()),
+            (Body::Sheet, "sheet.xlsx", is::<SheetPreview>()),
+            (Body::Player(Kind::Video), "movie.mp4", is::<PlayerView>()),
+            (Body::Pdf, "paper.pdf", is::<PdfView>()),
+            (Body::Shell, "report.doc", is::<ShellHost>()),
+        ] {
+            let entry = testing::entry_of(&env.path(name));
+            let drawn = env.visual.update(|window, cx| {
+                AnyPreviewer::new(body, &entry, Place::Pane, window, cx)
+                    .view()
+                    .entity_type()
+            });
+            assert_eq!(drawn, previewer, "{body:?}");
+        }
+    }
+
+    #[gpui_kit::test]
+    fn page_down_scrolls_every_previewer_taller_than_its_box(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut env = setup(cx);
+        let rows = "a,b,c\n".repeat(300);
+        let lines = "line\n\n".repeat(300);
+        env.open_files(
+            "long",
+            &[
+                ("rows.csv", rows.as_bytes()),
+                ("lines.txt", lines.as_bytes()),
+                ("lines.md", lines.as_bytes()),
+            ],
+        );
+        for name in ["lines.txt", "lines.md"] {
+            let path = env.path(name);
+            env.fake.texts.borrow_mut().insert(path, Ok(testing::read_of(&lines)));
+        }
+        for (name, view) in [
+            ("rows.csv", View::File),
+            ("lines.txt", View::File),
+            ("lines.md", View::File),
+            ("lines.txt", View::Hex),
+        ] {
+            env.select(name);
+            env.show_as(view);
+            env.look();
+            let looked = env.looked();
+            let paged = looked.update(&mut env.visual, |look, cx| look.page(Page::Down, cx));
+            assert!(paged, "{name} as {view:?}");
+            env.press("escape");
+            env.show_as(View::File);
+        }
+    }
+}

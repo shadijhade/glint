@@ -8,16 +8,16 @@ use unicode_segmentation::UnicodeSegmentation as _;
 
 use gpui::{
     AbsoluteLength, AnyElement, App, AvailableSpace, Bounds, DefiniteLength, Element, ElementId,
-    GlobalElementId, Hsla, ImageSource, InspectorElementId, InteractiveElement as _, IntoElement,
-    LayoutId, LineFragment as WrapLineFragment, ObjectFit, Pixels, Refineable as _, ShapedLine,
-    SharedString, Size, StatefulInteractiveElement as _, StyleRefinement, Styled, StyledImage as _,
-    TextAlign, TextRun, TextStyle, WhiteSpace, Window, img, point, prelude::FluentBuilder as _, px,
-    relative, size,
+    GlobalElementId, Hsla, InspectorElementId, InteractiveElement as _, IntoElement, LayoutId,
+    LineFragment as WrapLineFragment, ObjectFit, Pixels, Refineable as _, ShapedLine, SharedString,
+    Size, StatefulInteractiveElement as _, StyleRefinement, Styled, StyledImage as _, TextAlign,
+    TextRun, TextStyle, WhiteSpace, Window, point, prelude::FluentBuilder as _, px, relative, size,
 };
 
 use crate::text::text_view::{LinkClickHandlerFn, handle_link_click};
 
 use super::{
+    image_content::ImageContent,
     inline::{Inline, InlineHighlight, InlineState, code_insets, text_runs, text_size_ranges},
     inline_object::{InlineObject, MeasuredInlineObject},
     node::LinkMark,
@@ -66,7 +66,7 @@ pub(super) enum InlineFlowItem {
         reveal: Option<RevealAt>,
     },
     Image {
-        source: ImageSource,
+        source: ImageContent,
         link: Option<LinkMark>,
         title: String,
         width: Option<DefiniteLength>,
@@ -223,7 +223,7 @@ enum MeasureItem {
         highlights: Vec<(Range<usize>, InlineHighlight)>,
     },
     Image {
-        source: ImageSource,
+        source: ImageContent,
         width: Option<DefiniteLength>,
         height: Option<DefiniteLength>,
     },
@@ -297,13 +297,14 @@ impl InlineFlow {
 
     fn image_element(
         ix: usize,
-        source: &ImageSource,
+        source: &ImageContent,
         link: &Option<LinkMark>,
         _title: &str,
         size: Size<Pixels>,
         link_click_handler: Option<Arc<LinkClickHandlerFn>>,
     ) -> AnyElement {
-        img(source.clone())
+        source
+            .element()
             .id(ix)
             .object_fit(ObjectFit::Contain)
             .max_w(relative(1.))
@@ -1047,8 +1048,10 @@ fn layout_measured_flow(
         .collect::<Vec<_>>();
     // An image wider than the wrap is narrowed to it, in its ratio, the way
     // the image-alone path narrows with `max_w(relative(1.))`; text objects
-    // already fit above. The measured sizes stay cached: this makes a
-    // per-layout copy, as `fit_text` does for objects.
+    // already fit above. It keeps the height of a line, which what stands in
+    // for an image needs: words, which its own width cuts short. The measured
+    // sizes stay cached: this makes a per-layout copy, as `fit_text` does for
+    // objects.
     let image_sizes = image_sizes
         .iter()
         .map(|image_size| {
@@ -1056,7 +1059,8 @@ fn layout_measured_flow(
                 if let Some(wrap_width) = wrap_width
                     && size.width > wrap_width
                 {
-                    size.height *= wrap_width / size.width;
+                    let narrowed = size.height * (wrap_width / size.width);
+                    size.height = narrowed.max(size.height.min(line_height));
                     size.width = wrap_width;
                 }
                 size
@@ -1724,7 +1728,7 @@ fn push_text_wrap_fragments<'a>(
 #[allow(clippy::too_many_arguments)]
 fn measure_image_size(
     ix: usize,
-    source: &ImageSource,
+    source: &ImageContent,
     width: Option<DefiniteLength>,
     height: Option<DefiniteLength>,
     line_height: Pixels,
@@ -1742,13 +1746,14 @@ fn measure_image_size(
 
 fn intrinsic_image_size(
     ix: usize,
-    source: &ImageSource,
+    source: &ImageContent,
     width: Option<DefiniteLength>,
     height: Option<DefiniteLength>,
     window: &mut Window,
     cx: &mut App,
 ) -> Option<Size<Pixels>> {
-    let mut element = img(source.clone())
+    let mut element = source
+        .element()
         .id(ix)
         .object_fit(ObjectFit::Contain)
         .max_w(relative(1.))

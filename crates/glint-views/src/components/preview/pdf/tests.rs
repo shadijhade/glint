@@ -14,6 +14,8 @@ use std::sync::{Mutex, PoisonError};
 #[derive(Clone)]
 struct Fake {
     pages: Vec<PageSize>,
+    /// How many pages it says it has, when not as many as there are.
+    says: Option<usize>,
     password: Option<&'static str>,
     refuse: Option<fn() -> OpenError>,
     broken: Vec<usize>,
@@ -31,6 +33,7 @@ impl Fake {
     fn letter(pages: usize) -> Self {
         Fake {
             pages: vec![LETTER; pages],
+            says: None,
             password: None,
             refuse: None,
             broken: Vec::new(),
@@ -70,7 +73,7 @@ impl PdfEngine for Fake {
 
 impl Document for FakeDocument {
     fn page_count(&self) -> usize {
-        self.fake.pages.len()
+        self.fake.says.unwrap_or(self.fake.pages.len())
     }
 
     fn page_size(&mut self, page: usize) -> Option<PageSize> {
@@ -294,6 +297,7 @@ fn text_comes_back_a_string_a_page() {
         ("p. 1".to_string(), "second".to_string()),
         ("p. 3".to_string(), "تقرير".to_string()),
         ("line 4".to_string(), "not a page".to_string()),
+        (format!("p. {}", usize::MAX), "no PDF has this many".to_string()),
     ];
     assert_eq!(pages_of(&lines), ["first\nsecond", "", "تقرير"]);
     assert_eq!(pages_of(&[]), Vec::<String>::new());
@@ -656,6 +660,89 @@ fn what_cannot_be_shown_says_why(cx: &mut TestAppContext) {
     ));
     assert!(has(&mut visual, "Too big to preview here: open it to read it."));
     assert_eq!(big.tried(), Vec::new());
+}
+
+/// How many pages a PDF has is only what it says: a number no memory holds is refused before a place is made for each.
+#[gpui_kit::test]
+fn a_pdf_that_says_it_has_too_many_pages_is_not_laid_out(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let says = |pages| Fake {
+        says: Some(pages),
+        ..Fake::letter(1)
+    };
+    for pages in [usize::MAX, MAX_PAGES + 1] {
+        let (view, mut visual) = open(cx, says(pages));
+        until(&mut visual, "it fails", |cx| {
+            view.read_with(cx, |v, _| matches!(v.state(), State::Failed(_)))
+        });
+        assert!(has(&mut visual, "Too big to preview here: open it to read it."));
+        assert!(view.read_with(&visual, |v, _| v.layout.is_none()), "{pages} pages");
+    }
+    let (view, mut visual) = open(cx, says(MAX_PAGES));
+    ready(&view, &mut visual);
+    assert_eq!(view.read_with(&visual, |v, _| v.page_count()), Some(MAX_PAGES));
+}
+
+#[test]
+fn a_page_size_no_page_has_is_none_and_a_long_page_comes_down_to_the_most() {
+    let sane = |width, height| PageSize { width, height }.sane();
+    assert_eq!(sane(816., 1056.), Some(LETTER), "a page as it is");
+    assert_eq!(
+        sane(MAX_SIDE, 100.),
+        Some(sheet(MAX_SIDE, 100.)),
+        "the longest there is"
+    );
+    assert_eq!(
+        sane(MAX_SIDE * 10., MAX_SIDE * 5.),
+        Some(sheet(MAX_SIDE, MAX_SIDE / 2.))
+    );
+    for (width, height) in [
+        (f32::NAN, 100.),
+        (100., f32::NAN),
+        (f32::INFINITY, 100.),
+        (100., f32::NEG_INFINITY),
+        (0., 100.),
+        (100., -100.),
+        (0.5, 100.),
+        (f32::MAX, 1.),
+    ] {
+        assert_eq!(sane(width, height), None, "{width} by {height}");
+    }
+}
+
+/// Pages whose sizes make no sense are as big as the first; the ones after them are where they should be.
+#[gpui_kit::test]
+fn pages_with_impossible_sizes_are_laid_out_like_the_first(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut fake = Fake::letter(1);
+    fake.pages = vec![
+        sheet(400., 300.),
+        sheet(f32::NAN, 100.),
+        sheet(-1., f32::INFINITY),
+        sheet(MAX_SIDE * 2., MAX_SIDE),
+        sheet(500., 600.),
+    ];
+    let (view, mut visual) = open(cx, fake);
+    ready(&view, &mut visual);
+    let sizes = |view: &PdfView| -> Vec<PageSize> {
+        let layout = view.layout.as_ref().expect("the PDF is open");
+        (0..layout.len()).map(|page| layout.size_of(page)).collect()
+    };
+    let last = sheet(500., 600.);
+    until(&mut visual, "the sizes arrive", |cx| {
+        view.read_with(cx, |v, _| sizes(v).last() == Some(&last))
+    });
+    let first = sheet(400., 300.);
+    let wide = sheet(MAX_SIDE, MAX_SIDE / 2.);
+    assert_eq!(
+        view.read_with(&visual, |v, _| sizes(v)),
+        [first, first, first, wide, last]
+    );
+    assert!(view.read_with(&visual, |v, _| {
+        v.layout.as_ref().is_some_and(|l| l.height().is_finite())
+    }));
 }
 
 #[gpui_kit::test]

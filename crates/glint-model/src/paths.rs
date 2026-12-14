@@ -385,6 +385,16 @@ fn without_query(url: &str) -> &str {
     }
 }
 
+/// The name a URL's path ends in, decoded: `my logo.png` of `https://example.com/my%20logo.png?raw=true`. None when it
+/// ends in none.
+#[must_use]
+pub fn url_name(url: &str) -> Option<String> {
+    let name = without_query(url).rsplit(is_separator).next()?;
+    // Bytes that are not UTF-8 leave the name as it was.
+    let name = String::from_utf8(percent_decode(name)).unwrap_or_else(|_| name.to_string());
+    (!name.is_empty()).then_some(name)
+}
+
 fn hex_value(b: u8) -> Option<u8> {
     char::from(b).to_digit(16).and_then(|d| u8::try_from(d).ok())
 }
@@ -755,6 +765,20 @@ mod tests {
         assert_eq!(link("a%FF%20b.md").as_deref(), Some("C:\\d\\a%FF%20b.md"));
         assert_eq!(link(""), None);
         assert_eq!(link("C:foo"), None);
+    }
+
+    #[test]
+    fn the_name_at_the_end_of_a_url() {
+        let name = |url: &str| url_name(url);
+        assert_eq!(
+            name("https://example.com/a/my%20logo.png?raw=true#top").as_deref(),
+            Some("my logo.png")
+        );
+        assert_eq!(name("images\\b.png").as_deref(), Some("b.png"));
+        assert_eq!(name("a%FF.png").as_deref(), Some("a%FF.png"));
+        assert_eq!(name("https://example.com/"), None);
+        assert_eq!(name("?x"), None);
+        assert_eq!(name(""), None);
     }
 
     #[test]

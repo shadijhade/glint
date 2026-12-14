@@ -1,0 +1,582 @@
+//! A document's pictures: files beside it or elsewhere on its drive, and ones written in it (`data:`).
+//!
+//! Each is read and decoded once, off the UI thread, and let go of with the document. The web's aren't fetched. What
+//! isn't shown has its words in its place ([`StandIn`]).
+
+use super::{LinkAction, Links};
+use crate::components::preview::choose::{Body, View, choose};
+use crate::components::preview::picture;
+use crate::components::preview::sources::{Fut, Sources, sources};
+use crate::core_bridge::entry_at;
+use crate::kit::MissingImage;
+use crate::kit::prelude::*;
+use crate::{t, theme};
+use glint_model::paths::{linked_path, url_name, volume_of};
+use gpui_kit::base::TextSelection;
+use gpui_kit::{
+    BackgroundExecutor, Image, ImageCacheError, ImageFormat, ImageSource, RenderImage, SharedUri, SvgRenderer, Task,
+};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+/// Where a picture's address in a document leads.
+#[derive(Debug, PartialEq, Eq)]
+enum Place {
+    /// A file on the document's own drive or share.
+    File(PathBuf),
+    /// Into the document: the address holds the picture.
+    Written,
+    /// Where a preview doesn't go: the web, a script, another drive or share. A share could be a server Windows would
+    /// sign in to, telling it who you are.
+    Elsewhere,
+}
+
+impl Place {
+    fn of(address: &str, folder: &str, root: &str) -> Self {
+        if is_data(address) {
+            return Self::Written;
+        }
+        match linked_path(address, folder, root) {
+            Some(path) if volume_of(&path).eq_ignore_ascii_case(volume_of(folder)) => Self::File(path.into()),
+            _ => Self::Elsewhere,
+        }
+    }
+}
+
+/// Whether an address holds what it names (`data:`).
+fn is_data(address: &str) -> bool {
+    address
+        .get(..5)
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("data:"))
+}
+
+/// Base64 (standard or URL alphabet, padding optional) as bytes; None when it isn't base64.
+fn base64_decode(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(text.len() / 4 * 3);
+    let (mut bits, mut have) = (0u32, 0u32);
+    for c in text.chars() {
+        let value = match c {
+            'A'..='Z' => c as u32 - 'A' as u32,
+            'a'..='z' => c as u32 - 'a' as u32 + 26,
+            '0'..='9' => c as u32 - '0' as u32 + 52,
+            '+' | '-' => 62,
+            '/' | '_' => 63,
+            '=' => break,
+            c if c.is_whitespace() => continue,
+            _ => return None,
+        };
+        bits = (bits << 6) | value;
+        have += 6;
+        if have >= 8 {
+            have -= 8;
+            out.push(((bits >> have) & 0xFF) as u8);
+        }
+    }
+    Some(out)
+}
+
+/// The picture a `data:image/…;base64,…` address holds.
+fn data_image(address: &str) -> Option<Image> {
+    let (head, data) = address.get(5..).filter(|_| is_data(address))?.split_once(',')?;
+    let mut parts = head.split(';');
+    let mime = parts.next()?.trim().to_ascii_lowercase();
+    if !parts.any(|part| part.trim().eq_ignore_ascii_case("base64")) {
+        return None;
+    }
+    let format = match mime.as_str() {
+        "image/png" => ImageFormat::Png,
+        "image/jpeg" | "image/jpg" => ImageFormat::Jpeg,
+        "image/gif" => ImageFormat::Gif,
+        "image/webp" => ImageFormat::Webp,
+        "image/svg+xml" => ImageFormat::Svg,
+        "image/bmp" => ImageFormat::Bmp,
+        "image/tiff" => ImageFormat::Tiff,
+        _ => return None,
+    };
+    Some(Image::from_bytes(format, base64_decode(data)?))
+}
+
+/// The picture in the file at `path`. None when it isn't there, or isn't one the preview shows as a picture: nothing
+/// else a document points at is opened, and neither is a file kept online only, which would be downloaded.
+async fn read_file(
+    path: PathBuf,
+    sources: Sources,
+    renderer: SvgRenderer,
+    background: BackgroundExecutor,
+) -> Option<Arc<RenderImage>> {
+    let entry = background.spawn(async move { entry_at(&path) }).await?;
+    if choose(&entry, View::File) != Body::Picture {
+        return None;
+    }
+    let decoded = picture::read(&entry.path, &entry, &sources, renderer, &background).await?;
+    Some(decoded.image)
+}
+
+/// The pictures of one document.
+pub(super) struct Pictures {
+    links: Arc<Links>,
+    sources: Sources,
+    found: HashMap<SharedUri, Found>,
+}
+
+/// What became of a picture.
+enum Found {
+    /// It is being read, until the task is dropped.
+    Reading(#[expect(dead_code, reason = "held for its drop, which stops the reading")] Task<()>),
+    Here(Picture),
+    /// It isn't shown.
+    Missing,
+}
+
+impl Pictures {
+    pub(super) fn new(links: Arc<Links>, cx: &mut Context<Self>) -> Self {
+        Self {
+            links,
+            sources: sources(cx),
+            found: HashMap::new(),
+        }
+    }
+
+    /// What the document's view draws for `address`.
+    pub(super) fn source(pictures: &Entity<Self>, address: &SharedUri) -> ImageSource {
+        let (pictures, address) = (pictures.clone(), address.clone());
+        ImageSource::Custom(Arc::new(move |_, cx| {
+            pictures.update(cx, |pictures, cx| pictures.picture(&address, cx))
+        }))
+    }
+
+    /// The picture at `address`, which starts being read when it is first asked for: None until it has been, and an
+    /// error when it isn't shown.
+    fn picture(
+        &mut self,
+        address: &SharedUri,
+        cx: &mut Context<Self>,
+    ) -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
+        if !self.found.contains_key(address) {
+            let found = self.find(address, cx);
+            self.found.insert(address.clone(), found);
+        }
+        match self.found.get(address)? {
+            Found::Reading(_) => None,
+            Found::Here(picture) => picture.get().cloned().map(Ok),
+            Found::Missing => Some(Err(ImageCacheError::Asset("the document doesn't show it".into()))),
+        }
+    }
+
+    /// Starts reading the picture at `address`, off the UI thread.
+    fn find(&self, address: &SharedUri, cx: &mut Context<Self>) -> Found {
+        let (renderer, background) = (cx.svg_renderer(), cx.background_executor().clone());
+        let reading: Fut<Option<Arc<RenderImage>>> = match Place::of(address, &self.links.folder, &self.links.root) {
+            Place::File(path) => Box::pin(read_file(path, self.sources.clone(), renderer, background)),
+            Place::Written => {
+                let address = address.clone();
+                Box::pin(background.spawn(async move { data_image(&address)?.to_image_data(renderer).ok() }))
+            }
+            Place::Elsewhere => return Found::Missing,
+        };
+        let address = address.clone();
+        Found::Reading(cx.spawn(async move |this, cx| {
+            let found = reading
+                .await
+                .map_or(Found::Missing, |image| Found::Here(Picture::new(image)));
+            this.update(cx, |this, cx| {
+                this.found.insert(address, found);
+                cx.notify();
+            })
+            .ok();
+        }))
+    }
+}
+
+/// What a document has in place of a picture it doesn't show: the picture's words, on one line. They lead where the
+/// picture would: along the link it is in, or to the picture itself on the web.
+#[derive(IntoElement)]
+pub(super) struct StandIn {
+    words: SharedString,
+    leads: LinkAction,
+    links: Arc<Links>,
+}
+
+impl StandIn {
+    pub(super) fn new(missing: &MissingImage, links: &Arc<Links>) -> Self {
+        let leads = match &missing.link {
+            Some(link) => links.action(link),
+            None => match links.action(&missing.url) {
+                web @ LinkAction::Web(_) => web,
+                _ => LinkAction::None,
+            },
+        };
+        Self {
+            words: words_of(missing),
+            leads,
+            links: links.clone(),
+        }
+    }
+}
+
+/// The words for a picture: those the document gives it, else its file's name.
+fn words_of(missing: &MissingImage) -> SharedString {
+    // They are drawn on one line, and the document may have broken them over several.
+    let words = missing.text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if !words.is_empty() {
+        return words.into();
+    }
+    url_name(&missing.url)
+        .filter(|_| !is_data(&missing.url))
+        .map_or_else(|| t!("Picture"), Into::into)
+}
+
+impl RenderOnce for StandIn {
+    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let Self { words, leads, links } = self;
+        if leads == LinkAction::None {
+            let t = theme::tokens(cx);
+            return align_row(1.)
+                .id("stand-in")
+                .role(Role::Image)
+                .aria_label(words.clone())
+                .test_support()
+                .max_w_full()
+                .text_color(t.muted_foreground)
+                .child(icon(IconName::Image).flex_none())
+                .child(div().min_w_0().truncate().child(isolate(words)))
+                .into_any_element();
+        }
+        Button::new("stand-in")
+            .link()
+            .compact()
+            .max_w_full()
+            .icon(IconName::Image)
+            .label(isolate(words.clone()))
+            .accessibility_label(words)
+            .when(matches!(leads, LinkAction::Web(_)), |button| {
+                button.tooltip(t!("Open in browser"))
+            })
+            .on_click(move |_, window, cx| {
+                // The view would follow the picture's link too, and take the press for the start of a selection.
+                TextSelection::end(window, cx);
+                cx.stop_propagation();
+                links.follow(&leads, cx);
+            })
+            .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::components::preview::markdown::{Document, Heading, MarkdownPreview};
+    use crate::components::preview::sources;
+    use crate::components::preview::tests::{Fake, bmp};
+    use crate::kit::{TextView, TextViewState};
+    use crate::testing::{self, entry_of, has, read_of};
+    use gpui_kit::{TestAppContext, VisualTestContext, WeakEntity};
+    use std::fs;
+    use std::path::Path;
+    use std::rc::Rc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// A transparent PNG of one pixel.
+    const DOT: &str =
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+    /// A document on the disk, in a folder of its own, on screen: its window is all that holds the view.
+    struct Page {
+        dir: PathBuf,
+        fake: Rc<Fake>,
+        view: WeakEntity<MarkdownPreview>,
+        visual: VisualTestContext,
+    }
+
+    impl Page {
+        /// Shows `text`, with what `files` puts in its folder beside it, once each of its pictures was read.
+        fn open(cx: &mut TestAppContext, text: &str, files: impl FnOnce(&Path)) -> Self {
+            static MADE: AtomicUsize = AtomicUsize::new(0);
+            let made = MADE.fetch_add(1, Ordering::Relaxed);
+            let dir = std::env::temp_dir().join(format!("glint-markdown-{}-{made}", std::process::id()));
+            fs::create_dir_all(&dir).expect("the folder is made");
+            files(&dir);
+            let fake = Rc::new(Fake::default());
+            cx.update(|cx| {
+                testing::init(cx);
+                sources::init_with(cx, fake.sources());
+            });
+            let entry = entry_of(&dir.join("page.md").to_string_lossy());
+            let document = Document::of(read_of(text));
+            let (visual, view) = testing::open_window(cx, move |_, cx| {
+                cx.new(|cx| MarkdownPreview::new(&entry, &document, cx))
+            });
+            let mut page = Self {
+                dir,
+                fake,
+                view: view.downgrade(),
+                visual,
+            };
+            drop(view);
+            page.settle();
+            page
+        }
+
+        /// What `read` says of the document's pictures.
+        fn pictures<R>(&self, read: impl FnOnce(&Pictures) -> R) -> R {
+            let view = self.view.upgrade().expect("the document is on screen");
+            view.read_with(&self.visual, |view, cx| read(view.pictures.read(cx)))
+        }
+
+        /// Draws the document until none of its pictures is being read.
+        fn settle(&mut self) {
+            testing::until(
+                self,
+                "the document's pictures are read",
+                |page| testing::frames(&mut page.visual),
+                |page| {
+                    page.pictures(|pictures| {
+                        let mut found = pictures.found.values();
+                        found.len() > 0 && !found.any(|found| matches!(found, Found::Reading(_)))
+                    })
+                },
+            );
+        }
+
+        /// The size of the picture at `address`; None when it isn't shown.
+        fn shown(&self, address: &str) -> Option<(i32, i32)> {
+            self.pictures(|pictures| {
+                let Some(Found::Here(picture)) = pictures.found.get(&SharedUri::from(address.to_string())) else {
+                    return None;
+                };
+                let size = picture.get()?.size(0);
+                Some((size.width.0, size.height.0))
+            })
+        }
+    }
+
+    impl Drop for Page {
+        fn drop(&mut self) {
+            fs::remove_dir_all(&self.dir).ok();
+        }
+    }
+
+    fn links() -> Arc<Links> {
+        Arc::new(Links {
+            folder: r"C:\docs".into(),
+            root: r"C:\".into(),
+            headings: Arc::new(Vec::<Heading>::new()),
+            document: WeakEntity::new_invalid(),
+        })
+    }
+
+    fn missing(url: &str, text: &str, link: Option<&str>) -> MissingImage {
+        MissingImage {
+            url: SharedUri::from(url.to_string()),
+            text: text.to_string().into(),
+            link: link.map(|link| link.to_string().into()),
+        }
+    }
+
+    #[test]
+    fn a_picture_is_looked_for_beside_the_document_and_on_its_drive_only() {
+        let drive = |address: &str| Place::of(address, r"C:\docs", r"C:\");
+        assert_eq!(drive("images/a.png"), Place::File(r"C:\docs\images\a.png".into()));
+        assert_eq!(drive("../other/a%20b.png"), Place::File(r"C:\other\a b.png".into()));
+        assert_eq!(drive("/shared/a.png"), Place::File(r"C:\shared\a.png".into()));
+        // What looks like a share's address is a path from the drive's root, as a browser reads it: no server is asked.
+        assert_eq!(
+            drive(r"\\server\share\a.png"),
+            Place::File(r"C:\server\share\a.png".into())
+        );
+        assert_eq!(drive("data:image/png;base64,AA"), Place::Written);
+        assert_eq!(drive("DATA:image/png;base64,AA"), Place::Written);
+        for elsewhere in [
+            "https://example.com/a.png",
+            "http://example.com/a.png",
+            "ftp://example.com/a.png",
+            "javascript:alert(1)",
+            r"D:\pics\a.png",
+            "",
+        ] {
+            assert_eq!(drive(elsewhere), Place::Elsewhere, "{elsewhere}");
+        }
+        // A document on a share has what is on that share, and nothing of a drive or of another share.
+        let share = |address: &str| Place::of(address, r"\\srv\share\docs", r"\\srv\share\");
+        assert_eq!(share("pic.png"), Place::File(r"\\srv\share\docs\pic.png".into()));
+        assert_eq!(share(r"C:\pics\a.png"), Place::Elsewhere);
+    }
+
+    #[test]
+    fn base64_decodes_what_pictures_are_written_in() {
+        assert_eq!(base64_decode("aGVsbG8=").as_deref(), Some(&b"hello"[..]));
+        assert_eq!(base64_decode("aGVsbG8").as_deref(), Some(&b"hello"[..]));
+        assert_eq!(base64_decode("aGVs bG8=").as_deref(), Some(&b"hello"[..]));
+        assert_eq!(base64_decode("").as_deref(), Some(&b""[..]));
+        assert_eq!(base64_decode("a*b"), None);
+    }
+
+    #[test]
+    fn only_an_address_that_holds_a_picture_in_base64_is_one() {
+        assert!(data_image(&format!("data:image/png;base64,{DOT}")).is_some());
+        assert!(data_image(&format!("Data:IMAGE/PNG;charset=x;Base64,{DOT}")).is_some());
+        assert!(data_image("data:text/html;base64,PGI+").is_none());
+        assert!(data_image("data:image/png,not-base64").is_none());
+        assert!(data_image("data:image/png;base64").is_none());
+        assert!(data_image("a.png").is_none());
+        assert!(data_image("é").is_none());
+    }
+
+    #[test]
+    fn a_picture_is_called_what_the_document_calls_it_or_by_its_file() {
+        let words = |url, text| words_of(&missing(url, text, None)).to_string();
+        assert_eq!(words("a.png", "A  chart\nof sales"), "A chart of sales");
+        assert_eq!(words("https://example.com/my%20logo.svg?raw=true", " "), "my logo.svg");
+        assert_eq!(words("https://example.com/", ""), "Picture");
+        assert_eq!(words("data:image/png;base64,AA/BB", ""), "Picture");
+    }
+
+    #[test]
+    fn a_stand_in_leads_where_the_picture_would() {
+        let leads = |url, link| StandIn::new(&missing(url, "", link), &links()).leads;
+        let web = |address: &str| LinkAction::Web(address.into());
+        assert_eq!(leads("https://a.example/x.png", None), web("https://a.example/x.png"));
+        assert_eq!(
+            leads("https://a.example/x.png", Some("https://b.example")),
+            web("https://b.example")
+        );
+        assert_eq!(leads("x.bin", Some("y.md")), LinkAction::Path(r"C:\docs\y.md".into()));
+        // A file here that isn't shown leads nowhere, and neither does a link that goes nowhere.
+        assert_eq!(leads("x.bin", None), LinkAction::None);
+        assert_eq!(
+            leads("https://a.example/x.png", Some("javascript:alert(1)")),
+            LinkAction::None
+        );
+    }
+
+    #[gpui_kit::test]
+    fn a_picture_beside_the_document_is_shown(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        testing::set_rtl(false);
+        let mut page = Page::open(cx, "Before ![A blue square](blue.bmp) after.\n", |dir| {
+            fs::write(dir.join("blue.bmp"), bmp(40, 30, [0, 0, 255])).expect("the picture is written");
+        });
+        assert_eq!(page.shown("blue.bmp"), Some((40, 30)));
+        assert!(!has(&mut page.visual, "A blue square"), "nothing stands in for it");
+    }
+
+    #[gpui_kit::test]
+    fn what_isnt_a_picture_is_never_read_and_its_words_are_shown(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        testing::set_rtl(false);
+        // Both hold a picture: had either been read, it would be shown.
+        let mut page = Page::open(
+            cx,
+            "![Data](big.bin)\n\n![Settings](notes.txt)\n\n![Gone](gone.png)\n",
+            |dir| {
+                let picture = bmp(40, 30, [0, 0, 255]);
+                fs::write(dir.join("big.bin"), &picture).expect("the file is written");
+                fs::write(dir.join("notes.txt"), &picture).expect("the file is written");
+            },
+        );
+        for (address, words) in [("big.bin", "Data"), ("notes.txt", "Settings"), ("gone.png", "Gone")] {
+            assert_eq!(page.shown(address), None, "{address}");
+            assert_eq!(testing::role_of(&mut page.visual, words), Some(Role::Image), "{words}");
+        }
+        assert_eq!(page.fake.count("thumbnail"), 0, "Windows wasn't asked for them either");
+    }
+
+    #[gpui_kit::test]
+    fn a_picture_too_big_to_decode_is_shown_as_windows_draws_it_or_by_its_words(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        testing::set_rtl(false);
+        let mut page = Page::open(cx, "![Poster](poster.bmp)\n", |dir| {
+            let path = dir.join("poster.bmp");
+            fs::write(&path, bmp(40, 30, [0, 0, 255])).expect("the picture is written");
+            // A decoder stops where the picture ends, so it would be decoded but for the file's size.
+            let file = fs::OpenOptions::new()
+                .write(true)
+                .open(&path)
+                .expect("the picture opens");
+            file.set_len(65 << 20).expect("the picture grows");
+        });
+        assert_eq!(page.fake.count("thumbnail"), 1);
+        assert_eq!(page.shown("poster.bmp"), None);
+        assert!(has(&mut page.visual, "Poster"));
+    }
+
+    #[gpui_kit::test]
+    fn a_picture_on_the_web_isnt_fetched_and_opens_in_the_browser(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        testing::set_rtl(false);
+        let mut page = Page::open(cx, "![Build status](https://example.com/badge.svg)\n", |_| {});
+        assert_eq!(page.shown("https://example.com/badge.svg"), None);
+        assert_eq!(testing::role_of(&mut page.visual, "Build status"), Some(Role::Link));
+        assert_eq!(page.visual.opened_url(), None);
+        testing::click_label(&mut page.visual, "Build status");
+        assert_eq!(
+            page.visual.opened_url().as_deref(),
+            Some("https://example.com/badge.svg")
+        );
+    }
+
+    #[gpui_kit::test]
+    fn a_picture_written_in_the_document_is_decoded_once_and_let_go_with_it(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        testing::set_rtl(false);
+        let address = format!("data:image/png;base64,{DOT}");
+        let mut page = Page::open(cx, &format!("![One]({address})\n\n![Two]({address})\n"), |_| {});
+        assert_eq!(page.shown(&address), Some((1, 1)));
+        let image = |page: &Page| {
+            page.pictures(|pictures| {
+                assert_eq!(pictures.found.len(), 1, "one picture, drawn twice");
+                let Some(Found::Here(picture)) = pictures.found.values().next() else {
+                    panic!("it is shown");
+                };
+                picture.get().cloned().expect("it is drawn")
+            })
+        };
+        let first = image(&page);
+        testing::frames(&mut page.visual);
+        assert!(Arc::ptr_eq(&first, &image(&page)), "decoded again for the next frame");
+        let view = page.view.upgrade().expect("the document is on screen");
+        let pictures = view.read_with(&page.visual, |view, _| view.pictures.downgrade());
+        drop(view);
+        page.visual.update(|window, _| window.remove_window());
+        page.visual.run_until_parked();
+        assert!(pictures.upgrade().is_none(), "the pictures outlive their document");
+    }
+
+    /// A document whose links are counted, with a stand-in for each of its pictures.
+    struct Counted {
+        state: Entity<TextViewState>,
+        followed: Arc<AtomicUsize>,
+    }
+
+    impl Render for Counted {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let (followed, links) = (self.followed.clone(), links());
+            TextView::new(&self.state)
+                .image_source(|_| {
+                    ImageSource::Custom(Arc::new(|_, _| Some(Err(ImageCacheError::Asset("not shown".into())))))
+                })
+                .image_fallback(move |missing| StandIn::new(missing, &links).into_any_element())
+                .on_link_click(move |_, _, _, _| {
+                    followed.fetch_add(1, Ordering::Relaxed);
+                })
+        }
+    }
+
+    #[gpui_kit::test]
+    fn a_picture_in_a_link_follows_it_once(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        testing::set_rtl(false);
+        cx.update(testing::init);
+        let followed = Arc::new(AtomicUsize::new(0));
+        let count = followed.clone();
+        let text = "Built: [![Build status](https://example.com/badge.svg)](https://example.com/builds)\n";
+        let (mut visual, _) = testing::open_window(cx, move |_, cx| {
+            let state = cx.new(|cx| TextViewState::markdown(text, cx));
+            cx.new(|_| Counted { state, followed: count })
+        });
+        testing::click_label(&mut visual, "Build status");
+        assert_eq!(visual.opened_url().as_deref(), Some("https://example.com/builds"));
+        assert_eq!(followed.load(Ordering::Relaxed), 0, "the document follows the link too");
+    }
+}

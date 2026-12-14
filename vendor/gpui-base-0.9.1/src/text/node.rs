@@ -35,7 +35,8 @@ use crate::{
 };
 
 use super::{
-    SelectionFormat, TextViewStyle,
+    MissingImage, SelectionFormat, TextViewStyle,
+    image_content::ImageContent,
     utils::{
         data_url_image, first_strong_rtl, has_rtl_text, list_item_prefix, ordered_list_ordinal,
     },
@@ -954,6 +955,19 @@ impl ImageNode {
             .clone()
             .unwrap_or_else(|| self.alt.clone().unwrap_or_default())
             .to_string()
+    }
+
+    /// What stands in for this image knows of it.
+    fn missing(&self) -> MissingImage {
+        let text = [&self.alt, &self.title]
+            .into_iter()
+            .flatten()
+            .find(|text| !text.is_empty());
+        MissingImage {
+            url: self.url.clone(),
+            text: text.cloned().unwrap_or_default(),
+            link: self.link.as_ref().map(|link| link.url.clone()),
+        }
     }
 
     /// The [`ImageSource`] to render, without granting implicit filesystem
@@ -2785,6 +2799,7 @@ pub(crate) struct NodeContext {
     pub(crate) code_block_highlighter: Option<Arc<CodeBlockHighlighterFn>>,
     pub(crate) table_actions: Option<Arc<TableActionsFn>>,
     pub(crate) image_source: Option<Arc<super::text_view::ImageSourceFn>>,
+    pub(crate) image_fallback: Option<Arc<super::text_view::ImageFallbackFn>>,
     pub(crate) link_click_handler: Option<Arc<LinkClickHandlerFn>>,
     pub(crate) task_toggle_handler: Option<Arc<TaskToggleHandlerFn>>,
     pub(crate) markdown_extensions: Arc<MarkdownExtensions>,
@@ -2822,11 +2837,16 @@ impl NodeContext {
             .map_or(&[], Vec::as_slice)
     }
 
-    fn image_source(&self, image: &ImageNode) -> ImageSource {
-        match &self.image_source {
+    fn image_content(&self, image: &ImageNode) -> ImageContent {
+        let source = match &self.image_source {
             Some(resolve) => resolve(&image.url),
             None => image.source(),
-        }
+        };
+        let fallback = self
+            .image_fallback
+            .clone()
+            .map(|fallback| (fallback, image.missing()));
+        ImageContent::new(source, fallback)
     }
 
     pub(super) fn add_ref(&mut self, identifier: SharedString, link: LinkMark) {
@@ -3171,7 +3191,9 @@ impl Paragraph {
                 }
                 let link_click_handler = node_cx.link_click_handler.clone();
                 child_nodes.push(
-                    img(node_cx.image_source(image))
+                    node_cx
+                        .image_content(image)
+                        .element()
                         .id(ix)
                         .object_fit(ObjectFit::Contain)
                         .max_w(relative(1.))
@@ -3410,7 +3432,7 @@ impl Paragraph {
                 }
 
                 items.push(InlineFlowItem::Image {
-                    source: node_cx.image_source(image),
+                    source: node_cx.image_content(image),
                     link: image.link.clone(),
                     title: image.title(),
                     width: image.width,

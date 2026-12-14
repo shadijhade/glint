@@ -1,5 +1,9 @@
 //! The details under a preview: type, size, date and place, and what a photo, video or song says of itself.
 
+mod card;
+
+pub use card::{DetailsCard, Reading};
+
 use super::choose::readable;
 use super::sources::Media;
 use crate::{i18n, t};
@@ -19,6 +23,15 @@ pub fn has_details(entry: &FileEntry) -> bool {
     readable(entry) && !is_archived(entry) && medium_of(entry.ext()).is_some()
 }
 
+/// Where a row's value leads.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Link {
+    /// Where a photo or video was taken, to this address on a map.
+    Map(String),
+    /// The folder the item is in.
+    Folder,
+}
+
 /// One row: what it is, its label, and its value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
@@ -28,21 +41,17 @@ pub struct Row {
     /// The label as shown: the key in the interface's language.
     pub label: SharedString,
     pub value: String,
+    pub link: Option<Link>,
 }
 
 impl Row {
-    fn new(key: &'static str, value: String) -> Self {
+    fn new(key: &'static str, value: String, link: Option<Link>) -> Self {
         Row {
             key,
             label: i18n::translate(key),
             value,
+            link,
         }
-    }
-
-    /// Where a photo or video was taken: a link to the map.
-    #[must_use]
-    pub fn is_place(&self) -> bool {
-        self.key == glint_core::media::PLACE
     }
 }
 
@@ -56,41 +65,42 @@ pub(super) fn size_and_bytes(size: u64) -> SharedString {
 }
 
 /// The rows under the preview: what the file says of itself, then Type, Size (not for a folder, except in the
-/// Recycle Bin), Modified (Deleted there) and Location (Deleted from there).
+/// Recycle Bin), Modified (Deleted there) and Location (Deleted from there). What isn't known has no row, but for the
+/// date, which says so.
 pub fn rows(entry: &FileEntry, media: Option<&Media>) -> Vec<Row> {
     let recycled = is_recycled(entry);
-    let mut rows: Vec<Row> = media
-        .map(|media| {
-            media
-                .rows
-                .iter()
-                .map(|&(key, ref value)| Row::new(key, value.clone()))
-                .collect()
-        })
-        .unwrap_or_default();
-    rows.push(Row::new(english!("Type"), type_label(entry)));
-    if !entry.dir || recycled {
-        rows.push(Row::new(english!("Size"), size_and_bytes(entry.size).to_string()));
+    let mut rows = Vec::new();
+    if let Some(media) = media {
+        rows.extend(media.rows.iter().map(|&(key, ref value)| {
+            let place = media.place.filter(|_| key == glint_core::media::PLACE);
+            Row::new(key, value.clone(), place.map(|place| Link::Map(map_link(place))))
+        }));
     }
-    let (when, from) = if recycled {
-        (english!("Deleted"), english!("Deleted from"))
+    rows.push(Row::new(english!("Type"), type_label(entry), None));
+    if !entry.dir || recycled {
+        rows.push(Row::new(english!("Size"), size_and_bytes(entry.size).to_string(), None));
+    }
+    let date = if entry.modified == 0 {
+        t!("Unknown").to_string()
     } else {
-        (english!("Modified"), english!("Location"))
+        format_full_date(entry.modified)
     };
-    rows.push(Row::new(when, format_full_date(entry.modified)));
-    // Where it is, as text to show.
-    let place = if recycled {
-        entry.origin.as_deref().map(into_text).unwrap_or_default()
+    if recycled {
+        let origin = entry.origin.as_deref().map(into_text).unwrap_or_default();
+        rows.push(Row::new(english!("Deleted"), date, None));
+        // The folder may be gone too, so it isn't a link.
+        rows.push(Row::new(english!("Deleted from"), origin, None));
     } else {
-        parent_path(&into_text(entry.path.clone()))
-    };
-    rows.push(Row::new(from, place));
+        let folder = parent_path(&into_text(entry.path.clone()));
+        rows.push(Row::new(english!("Modified"), date, None));
+        rows.push(Row::new(english!("Location"), folder, Some(Link::Folder)));
+    }
+    rows.retain(|row| !row.value.is_empty());
     rows
 }
 
 /// A place on OpenStreetMap.
-#[must_use]
-pub fn map_link([lat, lon]: [f64; 2]) -> String {
+fn map_link([lat, lon]: [f64; 2]) -> String {
     format!("https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=16/{lat}/{lon}")
 }
 
@@ -118,6 +128,34 @@ mod tests {
         assert_eq!(labels, ["Type", "Size", "Modified", "Location"]);
         assert_eq!(rows[1].value, "1.5 KB (1,536 bytes)");
         assert_eq!(rows[3].value, "C:\\Users\\a");
+        let links: Vec<_> = rows.iter().map(|row| row.link.clone()).collect();
+        assert_eq!(links, [None, None, None, Some(Link::Folder)]);
+    }
+
+    #[test]
+    fn what_isnt_known_is_said_or_left_out_and_never_an_empty_row() {
+        let value = |entry: &FileEntry, key| {
+            rows(entry, None)
+                .into_iter()
+                .find(|row| row.key == key)
+                .map(|row| row.value)
+        };
+        let undated = file("C:\\x", "a.txt", 1, 0);
+        assert_eq!(value(&undated, "Modified").as_deref(), Some("Unknown"));
+        let dated = file("C:\\x", "a.txt", 1, 1_700_000_000_000);
+        assert!(value(&dated, "Modified").is_some_and(|date| date.contains("2023")));
+        // An item in the Recycle Bin whose own record couldn't be read.
+        let mut binned = undated;
+        binned.attrs |= attr::RECYCLED;
+        assert_eq!(value(&binned, "Deleted").as_deref(), Some("Unknown"));
+        assert_eq!(value(&binned, "Deleted from"), None);
+        // A drive is in no folder.
+        let drive = FileEntry {
+            path: "C:\\".into(),
+            ..folder("", "C:")
+        };
+        assert_eq!(value(&drive, "Location"), None);
+        assert!(rows(&drive, None).iter().all(|row| !row.value.is_empty()));
     }
 
     #[test]
@@ -134,6 +172,7 @@ mod tests {
         binned.origin = Some("C:\\Users\\a".into());
         assert_eq!(labels(&binned), ["Type", "Size", "Deleted", "Deleted from"]);
         assert_eq!(rows(&binned, None)[3].value, "C:\\Users\\a");
+        assert_eq!(rows(&binned, None)[3].link, None, "that folder may be gone");
     }
 
     #[test]
@@ -201,8 +240,11 @@ mod tests {
                 assert_ne!(label, row.key, "{language:?} has no translation of {:?}", row.key);
                 assert_eq!(row.label, label);
             }
-            let places: Vec<_> = rows.iter().filter(|row| row.is_place()).map(|row| row.key).collect();
-            assert_eq!(places, ["Place"], "{language:?}: the place is found by its key");
+            let link = rows
+                .iter()
+                .find(|row| row.key == "Place")
+                .and_then(|row| row.link.clone());
+            assert_eq!(link, Some(Link::Map(map_link([51.5, -0.12]))), "{language:?}");
         }
     }
 

@@ -31,6 +31,12 @@ use worker::{Reply, Session};
 
 /// A PDF bigger than this isn't previewed.
 pub const MAX_BYTES: u64 = 256 * 1024 * 1024;
+/// Nor is one that says it has more pages than this: each takes a place in the column, and the number is only what the
+/// file claims.
+pub const MAX_PAGES: usize = 100_000;
+/// The longest side a page is laid out with, in device-independent pixels: 200 inches, the format's own limit without
+/// the scale a page can ask for. A longer page is shown smaller.
+const MAX_SIDE: f32 = 19_200.;
 /// The space around the pages, and between them, in pixels.
 pub const PAD: f32 = 16.;
 pub const GAP: f32 = 12.;
@@ -448,6 +454,7 @@ impl PdfView {
                     OpenError::Password { wrong } => self.state = State::Password { wrong },
                     OpenError::NotPdf => self.fail(t!("This file isn't a PDF inside, so it isn't shown."), cx),
                     OpenError::Damaged => self.fail(t!("This PDF is damaged, so it can't be shown."), cx),
+                    OpenError::TooManyPages => self.fail(t!("Too big to preview here: open it to read it."), cx),
                     OpenError::Unreadable(error) => {
                         self.fail(t!("Couldn't read the PDF: {reason}", reason = error.to_string()), cx);
                     }

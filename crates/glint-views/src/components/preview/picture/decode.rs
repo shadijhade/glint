@@ -1,9 +1,56 @@
 //! Reading a picture: its format from its first bytes, GPUI's decoders, and Windows' thumbnail for the rest.
 
 use crate::components::file_grid::thumbnail::Thumbnail;
-use gpui_kit::{Image, ImageFormat, RenderImage};
+use crate::components::preview::sources::Sources;
+use glint_model::entries::FileEntry;
+use gpui_kit::{BackgroundExecutor, Image, ImageFormat, RenderImage, SvgRenderer};
+use std::fs::File;
+use std::io::Read as _;
 use std::path::Path;
 use std::sync::Arc;
+
+/// The biggest file decoded here; a bigger one is shown from Windows' thumbnail if it has one.
+pub(super) const MAX_BYTES: u64 = 64 << 20;
+
+/// A picture ready to be drawn.
+pub struct Decoded {
+    pub image: Arc<RenderImage>,
+    /// Some of it is see-through.
+    pub alpha: bool,
+}
+
+impl Decoded {
+    /// Looks at every pixel, of which a big picture has millions: not work for the UI thread.
+    fn of(image: Arc<RenderImage>) -> Self {
+        let alpha = image.as_bytes(0).is_some_and(has_alpha);
+        Self { image, alpha }
+    }
+}
+
+/// Reads and decodes the picture `entry` from `path` (a temp copy for one in an archive), off the UI thread. GPUI's
+/// decoders are asked first. What they can't read (HEIC, AVIF, RAW, PSD…), or is bigger than [`MAX_BYTES`], comes from
+/// Windows' own thumbnail of it, large. None when neither shows it.
+pub async fn read(
+    path: &Path,
+    entry: &FileEntry,
+    sources: &Sources,
+    renderer: SvgRenderer,
+    background: &BackgroundExecutor,
+) -> Option<Decoded> {
+    if entry.size <= MAX_BYTES {
+        let (path, ext) = (path.to_path_buf(), entry.ext().to_string());
+        let decoded = background
+            .spawn(async move { decode_file(&path, &ext, renderer).map(Decoded::of) })
+            .await;
+        if decoded.is_some() {
+            return decoded;
+        }
+    }
+    let answer = (sources.thumbnail)(path, entry.modified, entry.size).await;
+    background
+        .spawn(async move { decode_thumbnail(&answer.ok()?).map(Decoded::of) })
+        .await
+}
 
 /// The format a file's first bytes (or, for SVG, its extension and text) say it is.
 #[must_use]
@@ -41,18 +88,21 @@ fn looks_like_svg(bytes: &[u8]) -> bool {
 
 /// Reads and decodes a picture file (on a background thread). None when the file can't be read, its bytes aren't a
 /// format GPUI decodes, or decoding them fails.
-pub(super) fn decode_file(path: &Path, ext: &str, renderer: gpui_kit::SvgRenderer) -> Option<Arc<RenderImage>> {
-    let bytes = std::fs::read(path).ok()?;
+fn decode_file(path: &Path, ext: &str, renderer: SvgRenderer) -> Option<Arc<RenderImage>> {
+    let bytes = read_whole(path)?;
     Image::from_bytes(sniff(&bytes, ext)?, bytes)
         .to_image_data(renderer)
         .ok()
 }
 
-/// The decoded picture, and whether any of it is see-through (read on the background thread: a big picture has
-/// millions of pixels).
-pub(super) fn with_alpha(image: Arc<RenderImage>) -> (Arc<RenderImage>, bool) {
-    let alpha = image.as_bytes(0).is_some_and(has_alpha);
-    (image, alpha)
+/// The bytes of the file at `path`. None when it can't be read, or is bigger than [`MAX_BYTES`] by now, whatever its
+/// entry said.
+fn read_whole(path: &Path) -> Option<Vec<u8>> {
+    let file = File::open(path).ok()?;
+    let size = file.metadata().ok()?.len().min(MAX_BYTES);
+    let mut bytes = Vec::with_capacity(usize::try_from(size).ok()?);
+    let read = file.take(MAX_BYTES + 1).read_to_end(&mut bytes).ok()?;
+    (u64::try_from(read).ok()? <= MAX_BYTES).then_some(bytes)
 }
 
 /// Whether any pixel of `bgra` (four bytes each) is not fully opaque.
@@ -61,15 +111,31 @@ pub(crate) fn has_alpha(bgra: &[u8]) -> bool {
 }
 
 /// Windows' thumbnail as core answers it (an 8-byte header, then a BMP), decoded.
-pub(super) fn decode_thumbnail(answer: &Thumbnail) -> Option<Arc<RenderImage>> {
+fn decode_thumbnail(answer: &Thumbnail) -> Option<Arc<RenderImage>> {
     answer.pixels.as_deref().and_then(crate::core_bridge::picture)
 }
 
 #[cfg(test)]
 mod tests {
+    use super::{MAX_BYTES, read_whole};
     use gpui_kit::{Image, ImageFormat, RenderImage, SvgRenderer};
     use std::sync::{Arc, mpsc};
     use std::time::Duration;
+
+    #[test]
+    fn a_file_is_read_up_to_the_cap_and_not_past_it() {
+        let path = std::env::temp_dir().join(format!("glint-picture-cap-{}.bmp", std::process::id()));
+        let file = std::fs::File::create(&path).unwrap();
+        file.set_len(MAX_BYTES).unwrap();
+        assert_eq!(read_whole(&path).map(|bytes| bytes.len() as u64), Some(MAX_BYTES));
+        file.set_len(MAX_BYTES + 1).unwrap();
+        assert!(read_whole(&path).is_none());
+        file.set_len(0).unwrap();
+        assert_eq!(read_whole(&path), Some(Vec::new()));
+        drop(file);
+        std::fs::remove_file(&path).unwrap();
+        assert!(read_whole(&path).is_none(), "it is gone");
+    }
 
     /// A GIF of `frames` black frames, each `frame` pixels wide and high, on a canvas of `canvas`, with `tail` before
     /// its end.

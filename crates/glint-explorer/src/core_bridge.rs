@@ -379,6 +379,19 @@ pub fn file_entry(
     )
 }
 
+/// The item at `path` as a row, or `None` when nothing is there. The item itself isn't opened, so one kept online only
+/// isn't downloaded. The disk or the share is asked, which isn't work for the UI thread.
+#[must_use]
+pub fn entry_at(path: &std::path::Path) -> Option<glint_model::entries::FileEntry> {
+    let found = glint_core::fsx::stat(path)?;
+    let named = glint_core::fsx::Entry {
+        name: path.file_name()?.to_owned(),
+        path: Some(path.to_path_buf()),
+        ..found
+    };
+    Some(file_entry(named, "", None))
+}
+
 /// Pixels core read (straight-alpha BGRA rows, what GPUI draws) as a picture, copied once. `None` when they don't
 /// fill the size they say.
 #[must_use]
