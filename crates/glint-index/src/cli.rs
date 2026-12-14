@@ -705,6 +705,7 @@ fn bench_folder_sizes(letter: char, tree: &mut Tree) {
 
 /// Times a fixed set of name searches over a scanned drive, with the app's defaults.
 fn bench_queries(letter: char, tree: &Tree, excludes: &Excludes) {
+    const MAX: usize = 50_000;
     println!("    query (app defaults: no hidden, skip node_modules/.git, max 50k)   matches   median    p95");
     let queries = [
         "kernel32.dll",
@@ -733,12 +734,13 @@ fn bench_queries(letter: char, tree: &Tree, excludes: &Excludes) {
         let mut found = 0;
         for round in 0..24 {
             let started = Instant::now();
-            let (hits, count) = engine::collect_hits(tree, letter, &search, 50_000);
+            let (hits, count) = engine::collect_hits(tree, letter, &search, MAX);
             std::hint::black_box(hits);
             if round >= 3 {
                 times.push(ms(started));
             }
-            found = count;
+            // A scan ends once it has more than it may send, so any number above that says only "more".
+            found = count.min(MAX);
         }
         let (median, p95) = median_p95(times);
         println!("    {query:<66} {found:>9} {median:>7.1}ms {p95:>6.1}ms");

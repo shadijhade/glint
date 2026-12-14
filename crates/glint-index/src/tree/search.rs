@@ -9,6 +9,7 @@ use glint_query::{Item, Kind, TimeUnit, age_secs};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::hash::BuildHasherDefault;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// How many names one task of a search looks at.
 const CHUNK: usize = 1 << 14;
@@ -271,26 +272,30 @@ impl Tree {
     /// come closest first.
     #[must_use]
     pub fn search(&self, search: &Search) -> Vec<u32> {
-        self.search_until(search, &|| false)
+        self.search_until(search, usize::MAX, &|| false)
     }
 
-    /// [`Tree::search`], abandoned once `gone` reports that nobody waits for the answer, for example after a
-    /// newer key press. Each chunk of names checks `gone` first, so a scan of millions of names ends within one
-    /// chunk's time. The partial result is incomplete and must be discarded.
-    pub fn search_until(&self, search: &Search, gone: &(dyn Fn() -> bool + Sync)) -> Vec<u32> {
+    /// [`Tree::search`], ended once more than `enough` names match. The answer is then the start of the whole one, and
+    /// longer than `enough`.
+    ///
+    /// Abandoned once `gone` reports that nobody waits for the answer, for example after a newer key press. Each
+    /// chunk of names checks `gone` first, so a scan of millions of names ends within one chunk's time. The partial
+    /// result is incomplete and must be discarded.
+    pub fn search_until(&self, search: &Search, enough: usize, gone: &(dyn Fn() -> bool + Sync)) -> Vec<u32> {
         if search.matcher.is_near() {
-            // Equally close names stay in index order.
-            let mut found = self.matches(search, gone, |m| (m.edits, m.id));
+            // The closest may be the last the scan comes to. Equally close names stay in index order.
+            let mut found = self.matches(search, usize::MAX, gone, |m| (m.edits, m.id));
             found.sort_unstable();
             return found.into_iter().map(|(_, id)| id).collect();
         }
-        self.matches(search, gone, |m| m.id)
+        self.matches(search, enough, gone, |m| m.id)
     }
 
-    /// What `of` makes of each match, in index order.
+    /// What `of` makes of each match, in index order. The scan ends once there are more than `enough`.
     fn matches<T: Ord + Send>(
         &self,
         search: &Search,
+        enough: usize,
         gone: &(dyn Fn() -> bool + Sync),
         of: impl Fn(&Match) -> T + Sync,
     ) -> Vec<T> {
@@ -300,20 +305,30 @@ impl Tree {
             found.sort_unstable();
             return found;
         }
-        let chunks: Vec<Vec<T>> = self
+        let matched = AtomicUsize::new(0);
+        // `par_bridge` takes the chunks in index order, so the ones it never took come after all the others.
+        let mut chunks: Vec<(usize, Vec<T>)> = self
             .links
-            .par_chunks(CHUNK)
+            .chunks(CHUNK)
             .enumerate()
+            .take_while(|_| matched.load(Ordering::Relaxed) <= enough)
+            .par_bridge()
             .map_init(
                 || FolderScan::new(search.matcher.has_paths()),
                 |folders, (chunk, links)| {
                     let mut found = Vec::new();
                     self.scan_chunk(search, gone, chunk * CHUNK, links, folders, |m| found.push(of(m)));
-                    found
+                    matched.fetch_add(found.len(), Ordering::Relaxed);
+                    (chunk, found)
                 },
             )
             .collect();
-        chunks.into_iter().flatten().collect()
+        chunks.sort_unstable_by_key(|&(chunk, _)| chunk);
+        let mut all = Vec::with_capacity(matched.into_inner());
+        for (_, found) in chunks {
+            all.extend(found);
+        }
+        all
     }
 
     /// The best `max` of the names that match, best first, and how many match. They are ranked as quick search ranks

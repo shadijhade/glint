@@ -645,6 +645,45 @@ fn a_count_only_search_says_how_many_and_sends_no_hit() {
 }
 
 #[test]
+fn a_search_past_its_limit_says_so_whether_it_sends_or_only_counts() {
+    // More names than one task of a search looks at, so a search can end before it has seen them all.
+    const FILES: u32 = 40_000;
+    let mut tree = Tree::default();
+    tree.set_record(
+        ROOT,
+        &RecordState {
+            seq: 5,
+            dir: true,
+            names: vec![(make_ref(ROOT, 5), ".".into())],
+            ..Default::default()
+        },
+    );
+    for n in 0..FILES {
+        tree.set_record(
+            100 + n,
+            &RecordState {
+                seq: 1,
+                names: vec![(make_ref(ROOT, 5), format!("x{n}.txt").into())],
+                ..Default::default()
+            },
+        );
+    }
+    let engine = Engine::with_tree('T', tree);
+    let mut request = search("x", false);
+    let (all, done) = ask(&engine, &request);
+    assert_eq!((all.len(), done), (FILES as usize, (u64::from(FILES), false, false)));
+    for max in [1, 20_000, FILES - 1, FILES] {
+        request.max_results = Some(max as usize);
+        request.answer.count_only = false;
+        let (hits, done) = ask(&engine, &request);
+        assert_eq!(done, (u64::from(max), max < FILES, false));
+        assert!(hits == all[..max as usize], "the first {max}, in the same order");
+        request.answer.count_only = true;
+        assert_eq!(ask(&engine, &request), (Vec::new(), done), "counted up to {max}");
+    }
+}
+
+#[test]
 fn a_folder_named_twice_is_searched_once_and_a_search_scans_at_most_max_targets() {
     let entry = |dir: bool, parent: u64, name: String| RecordState {
         seq: 1,

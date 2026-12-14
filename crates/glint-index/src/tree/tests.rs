@@ -504,7 +504,7 @@ fn ranks_the_best_matches_first() {
     // The best two of them all, whatever the index order.
     assert_eq!(best(2), [r"Users\me\Report.docx", r"Users\me\docs\Report.pdf"]);
     // No one waits for the answer any more: the scan gives up.
-    assert_eq!(tree.search_until(&search, &|| true), Vec::<u32>::new());
+    assert_eq!(tree.search_until(&search, usize::MAX, &|| true), Vec::<u32>::new());
     assert_eq!(tree.search_ranked(&search, b"report", 10, &|| true), (Vec::new(), 0));
 }
 
@@ -551,6 +551,55 @@ fn many_files(names: impl Iterator<Item = String>) -> Tree {
         n += 1;
     }
     builder.finish()
+}
+
+/// What `run` returns on a pool of one thread, where a search's tasks run one after another.
+fn on_one_thread<T: Send>(run: impl FnOnce() -> T + Send) -> T {
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+    pool.install(run)
+}
+
+#[test]
+fn a_search_that_needs_only_so_many_ends_early_with_the_first_ones() {
+    let tree = many_files((0..40_000).map(|n| format!("report {n}.txt")));
+    let matcher = NameMatcher::new("report").unwrap();
+    let search = Search {
+        matcher: &matcher,
+        filters: &Filters::default(),
+        now: 0,
+        scope: ROOT,
+        hidden: false,
+        excludes: &Excludes::default(),
+    };
+    let all = tree.search(&search);
+    assert_eq!((all.len(), all.is_sorted()), (40_000, true));
+    for enough in [0, 10, 20_000, 39_999, 40_000] {
+        let found = tree.search_until(&search, enough, &|| false);
+        assert!(found.len() > enough.min(39_999), "{enough}: {} found", found.len());
+        assert_eq!(found, all[..found.len()], "{enough}: the same ones, in the same order");
+    }
+    let found = on_one_thread(|| tree.search_until(&search, 10, &|| false));
+    assert!(
+        found.len() < all.len(),
+        "the names after the first task's were not looked at"
+    );
+}
+
+#[test]
+fn the_closest_match_comes_first_however_late_the_scan_comes_to_it() {
+    let names = (0..20_000).map(|n| format!("Phtograhps {n}.zip"));
+    let tree = many_files(names.chain(["Photographs.zip".into()]));
+    let matcher = NameMatcher::near(vec!["photgraphs".into()]).unwrap();
+    let search = Search {
+        matcher: &matcher,
+        filters: &Filters::default(),
+        now: 0,
+        scope: ROOT,
+        hidden: false,
+        excludes: &Excludes::default(),
+    };
+    let found = on_one_thread(|| tree.search_until(&search, 1, &|| false));
+    assert_eq!((found.len(), tree.name(found[0]).as_ref()), (20_001, "Photographs.zip"));
 }
 
 #[test]

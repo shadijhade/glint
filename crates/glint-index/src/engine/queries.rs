@@ -635,7 +635,10 @@ impl SearchRun<'_> {
                 let search = self.search(matcher, filters, *scope);
                 if self.request.answer.count_only {
                     // Counting only. No path is built or sent.
-                    (Vec::new(), tree.search_until(&search, self.gone).len())
+                    (
+                        Vec::new(),
+                        tree.search_until(&search, self.max - count, self.gone).len(),
+                    )
                 } else {
                     collect_hits_until(&tree, slot.letter, &search, self.max - count, self.wtf8, self.gone)
                 }
@@ -998,8 +1001,8 @@ impl<'t> HitEncoder<'t> {
     }
 }
 
-/// The frames of the first `max` hits of `search` in `tree`, the index of drive `letter`, and how many hits there are
-/// in all.
+/// The frames of the first `max` hits of `search` in `tree`, the index of drive `letter`, and how many hits there are:
+/// past `max`, only that there are more.
 pub(crate) fn collect_hits(tree: &Tree, letter: char, search: &Search, max: usize) -> (Vec<HitFrame>, usize) {
     collect_hits_until(tree, letter, search, max, false, &|| false)
 }
@@ -1014,7 +1017,7 @@ fn collect_hits_until(
     wtf8: bool,
     gone: &(dyn Fn() -> bool + Sync),
 ) -> (Vec<HitFrame>, usize) {
-    let found = tree.search_until(search, gone);
+    let found = tree.search_until(search, max, gone);
     if gone() {
         return (Vec::new(), 0);
     }
