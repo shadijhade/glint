@@ -103,6 +103,24 @@ fn two_files_selected_can_be_compared_from_the_pane_and_from_quick_look(cx: &mut
     assert!(env.dialog_open(), "the comparison opened");
 }
 
+/// Another selection is seen as one even where it is as long as the last and starts with the same item.
+#[gpui_kit::test]
+fn a_selection_of_as_many_other_items_is_shown_in_place_of_the_last(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    for (other, total) in [("readme.md", 500), ("data.json", 600)] {
+        let paths = [env.path("notes.txt"), env.path(other)];
+        env.explorer.update(&mut env.visual, |e, cx| {
+            e.set_selection(paths.iter().map(String::as_str), None, None, cx);
+        });
+        env.settle();
+        assert!(
+            matches!(env.shown(), Shown::Many(ref many) if many.bytes == total),
+            "{other}"
+        );
+    }
+}
+
 #[gpui_kit::test]
 fn a_folder_in_the_selection_leaves_compare_out_and_zip_packs_the_items(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -205,6 +223,119 @@ fn resolve_tells_one_item_from_several_and_ignores_what_is_gone() {
     assert!(matches!(left, Shown::One(ref e) if e.name == "b.txt"));
 }
 
+/// While a selection is dragged over a list the pane says what it comes to: each is worked out after the one before it,
+/// and of those that come meanwhile only the newest.
+#[gpui_kit::test]
+fn a_growing_selection_shows_its_totals_as_it_goes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let names: Vec<String> = (0..20).map(|n| format!("{n:02}.txt")).collect();
+    env.open_folder("many", |dir| names.iter().map(|name| file(dir, name, 10, 1)).collect());
+    let counts = Rc::new(RefCell::new(Vec::new()));
+    let seen = counts.clone();
+    env.visual.update(|_, cx| {
+        cx.observe(&env.pane, move |pane, cx| {
+            if let Shown::Many(many) = pane.read(cx).shown() {
+                seen.borrow_mut().push(many.count);
+            }
+        })
+        .detach();
+    });
+    let paths: Vec<String> = names.iter().map(|name| env.path(name)).collect();
+    for count in 2..=20 {
+        env.explorer.update(&mut env.visual, |e, cx| {
+            e.set_selection(paths[..count].iter().map(String::as_str), None, None, cx);
+        });
+        // One task's turn between two steps of the drag: working a selection out takes longer than that.
+        env.executor.tick();
+    }
+    env.visual.run_until_parked();
+    let counts = counts.take();
+    assert_eq!(counts.last(), Some(&20), "{counts:?}");
+    assert!(counts.len() >= 3, "the totals followed the drag: {counts:?}");
+    assert!(counts.len() < 19, "not each step was worked out: {counts:?}");
+    assert!(
+        counts.is_sorted(),
+        "an older selection never came after a newer one: {counts:?}"
+    );
+}
+
+#[gpui_kit::test]
+fn one_item_selected_after_several_still_rests_before_it_is_shown(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let paths = [env.path("notes.txt"), env.path("readme.md")];
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.set_selection(paths.iter().map(String::as_str), None, None, cx);
+    });
+    // The two are being worked out when one of them is left.
+    env.executor.tick();
+    env.explorer
+        .update(&mut env.visual, |e, cx| e.select_only(Some(Path::new(&paths[0])), cx));
+    env.visual.run_until_parked();
+    assert_eq!(env.shown(), Shown::Nothing, "neither the two nor the one yet");
+    env.settle();
+    assert_eq!(env.shown_name().as_deref(), Some("notes.txt"));
+}
+
+/// The items' Marks block goes on from one selection to the next, with the keyboard where it is.
+#[gpui_kit::test]
+fn a_growing_selection_keeps_its_marks_block(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let paths = ["notes.txt", "readme.md", "data.json"].map(|name| env.path(name));
+    let block = |env: &mut Env, count: usize| {
+        env.explorer.update(&mut env.visual, |e, cx| {
+            e.set_selection(paths[..count].iter().map(String::as_str), None, None, cx);
+        });
+        env.settle();
+        env.pane
+            .read_with(&env.visual, |pane, _| pane.marks().map(Entity::entity_id))
+    };
+    let two = block(&mut env, 2);
+    assert!(two.is_some());
+    assert_eq!(block(&mut env, 3), two);
+    // None for what isn't on disk, and a new one after it.
+    let binned = env.path("gone.txt");
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.set_selection([paths[0].as_str(), binned.as_str()], None, None, cx);
+    });
+    env.settle();
+    assert!(env.pane.read_with(&env.visual, |pane, _| pane.marks().is_none()));
+    assert!(block(&mut env, 2).is_some());
+}
+
+/// A picture on its way is laid out unseen under the preview on screen: what is pressed is the one on screen's.
+#[gpui_kit::test]
+fn a_press_while_the_next_picture_gets_ready_is_the_preview_on_screens_alone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_files(
+        "pictures",
+        &[("a.bmp", &bmp(4, 2, [1, 2, 3])), ("b.bmp", &bmp(4, 2, [4, 5, 6]))],
+    );
+    env.select("a.bmp");
+    let (_release, gate) = async_channel::bounded::<()>(1);
+    *env.fake.media_gate.borrow_mut() = Some(gate);
+    env.select_without_settling("b.bmp");
+    let coming = env
+        .pane
+        .read_with(&env.visual, |pane, cx| pane.incoming(cx).cloned())
+        .expect("the next picture is on its way");
+    let buttons = env.visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.find_all("preview-more")
+    });
+    assert_eq!(buttons.len(), 2, "both are laid out, in one place");
+    env.visual
+        .simulate_click(buttons[0].bounds().center(), Modifiers::default());
+    let open =
+        |env: &mut Env, view: &Entity<EntryView>| !view.read_with(&env.visual, EntryView::more_labels).is_empty();
+    let shown = env.entry_view().expect("a preview is on screen");
+    assert!(open(&mut env, &shown), "the menu of the one on screen opened");
+    assert!(!open(&mut env, &coming), "and not that of the one behind it");
+}
+
 impl Env {
     /// Selects one item and lets only the pane's rest pass: the new preview is made and may still be waiting.
     fn select_without_settling(&mut self, name: &str) {
@@ -216,13 +347,15 @@ impl Env {
         self.visual.update(TestWindowExt::render_frame);
     }
 
-    fn shown_name(&mut self) -> Option<String> {
+    pub(super) fn shown_name(&mut self) -> Option<String> {
         let view = self.entry_view()?;
         Some(view.read_with(&self.visual, |v, _| v.entry().name.clone()))
     }
 
     fn incoming_name(&mut self) -> Option<String> {
-        let view = self.pane.read_with(&self.visual, |pane, _| pane.incoming().cloned())?;
+        let view = self
+            .pane
+            .read_with(&self.visual, |pane, cx| pane.incoming(cx).cloned())?;
         Some(view.read_with(&self.visual, |v, _| v.entry().name.clone()))
     }
 }

@@ -367,12 +367,15 @@ impl Env {
         self.settle();
     }
 
-    /// Lets the pane settle: the clock moves on (the selection rests, the old preview holds for the next) until
-    /// the preview shown is all there, its picture decoded or its text read on core's threads.
+    /// Lets the pane settle, and Quick Look when it is open: the clock moves on (the selection rests, the old preview
+    /// holds for the next) until the preview shown is all there, its picture decoded or its text read on core's
+    /// threads.
     pub(super) fn settle(&mut self) {
         self.until("the preview is all there", |env| {
             let pane = env.pane.clone();
-            env.visual.update(|_, cx| pane.read(cx).at_rest(cx))
+            env.visual.update(|_, cx| {
+                pane.read(cx).at_rest(cx) && open_quick_look(cx).is_none_or(|look| look.read(cx).at_rest(cx))
+            })
         });
     }
 
@@ -428,7 +431,8 @@ impl Env {
     }
 
     pub(super) fn entry_view(&mut self) -> Option<Entity<EntryView>> {
-        self.pane.read_with(&self.visual, |pane, _| pane.entry_view().cloned())
+        self.pane
+            .read_with(&self.visual, |pane, cx| pane.entry_view(cx).cloned())
     }
 
     pub(super) fn body(&mut self) -> Option<Body> {

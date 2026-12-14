@@ -3,8 +3,8 @@
 //!
 //! The box it is in, and its keys, are [`Look`]'s, holding the same previewer the pane would show for the item.
 //!
-//! `Explorer::quick_look` says Quick Look is open; the model clears it when the tab changes.
-//! Opening here sets it, and the view clears it when it goes.
+//! [`Explorer::quick_look`] says whether it is asked for: opening here sets it, the view clears it when it goes, and the
+//! model clears it when another tab comes forward. The workspace calls [`sync`] whenever it changes.
 
 use super::look::{Look, LookEvent};
 use crate::explorer::{self, Explorer};
@@ -51,7 +51,7 @@ fn neighbour(explorer: &Explorer, step: isize) -> Option<FileEntry> {
 impl QuickLook {
     fn new(entry: FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let explorer = explorer::explorer(cx);
-        let look = cx.new(|cx| Look::new("quick-look", entry, window, cx));
+        let look = cx.new(|cx| Look::new("quick-look", &entry, window, cx));
         let subscriptions = [
             // Quick Look follows the cursor, so arrowing through the list flips through previews.
             cx.observe_in(&explorer, window, |this, explorer, window, cx| {
@@ -59,13 +59,15 @@ impl QuickLook {
             }),
             cx.subscribe(&look, |this, _, event: &LookEvent, cx| match event {
                 LookEvent::Step(step) => this.step(*step, cx),
-                LookEvent::Closed => this.explorer.update(cx, |explorer, _| explorer.quick_look = false),
+                LookEvent::Closed => this
+                    .explorer
+                    .update(cx, |explorer, cx| explorer.set_quick_look(false, cx)),
             }),
         ];
         // The model's flag stays set only while this is open.
         cx.on_release(|_, cx| {
             if let Some(explorer) = explorer::try_explorer(cx) {
-                explorer.update(cx, |explorer, _| explorer.quick_look = false);
+                explorer.update(cx, |explorer, cx| explorer.set_quick_look(false, cx));
             }
         })
         .detach();
@@ -87,7 +89,13 @@ impl QuickLook {
     /// The preview in the dialog.
     #[cfg(test)]
     pub fn view(&self, cx: &App) -> Entity<super::frame::EntryView> {
-        self.look.read(cx).view().clone()
+        self.look.read(cx).view(cx).clone()
+    }
+
+    /// Whether its preview is all there.
+    #[cfg(test)]
+    pub fn at_rest(&self, cx: &App) -> bool {
+        self.look.read(cx).at_rest(cx)
     }
 
     /// Whether it is maximized.
@@ -96,16 +104,10 @@ impl QuickLook {
         self.look.read(cx).is_maximized()
     }
 
-    /// Whether `entry` is what it shows now.
-    fn shows(&self, entry: &FileEntry, cx: &App) -> bool {
-        let shown = self.look.read(cx).view().read(cx).entry();
-        shown.path == entry.path && shown.modified == entry.modified
-    }
-
     /// The explorer changed: show the item the keyboard is on now, or close when there is none.
     fn follow(&mut self, explorer: &Entity<Explorer>, window: &mut Window, cx: &mut Context<Self>) {
-        // Anything that changes the tab clears the flag (the model's rule).
-        if !explorer.read(cx).quick_look {
+        // Another tab came forward: its selection isn't Quick Look's.
+        if !explorer.read(cx).quick_look() {
             close(window, cx);
             return;
         }
@@ -113,7 +115,7 @@ impl QuickLook {
             close(window, cx);
             return;
         };
-        if self.shows(&entry, cx) {
+        if self.look.read(cx).is_showing(&entry, cx) {
             self.settling = None;
             return;
         }
@@ -123,7 +125,7 @@ impl QuickLook {
         });
         if wait.is_zero() {
             self.settling = None;
-            self.show(entry, window, cx);
+            self.show(&entry, window, cx);
         } else if self.settling.is_none() {
             // The item the keyboard is on when the wait is over is the one shown.
             self.settling = Some(cx.spawn_in(window, async move |this, cx| {
@@ -131,7 +133,7 @@ impl QuickLook {
                 this.update_in(cx, |this, window, cx| {
                     this.settling = None;
                     if let Some(entry) = looked(this.explorer.read(cx)) {
-                        this.show(entry, window, cx);
+                        this.show(&entry, window, cx);
                     }
                 })
                 .ok();
@@ -139,11 +141,7 @@ impl QuickLook {
         }
     }
 
-    /// Shows `entry`, unless it is already the one shown.
-    fn show(&mut self, entry: FileEntry, window: &mut Window, cx: &mut Context<Self>) {
-        if self.shows(&entry, cx) {
-            return;
-        }
+    fn show(&mut self, entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) {
         self.shown_at = Some(cx.background_executor().now());
         self.look.update(cx, |look, cx| look.show(entry, window, cx));
     }
@@ -182,10 +180,11 @@ pub fn open(window: &mut Window, cx: &mut App) {
         return;
     }
     let explorer = explorer::explorer(cx);
-    let Some(entry) = looked(explorer.read(cx)) else {
+    let entry = looked(explorer.read(cx));
+    explorer.update(cx, |explorer, cx| explorer.set_quick_look(entry.is_some(), cx));
+    let Some(entry) = entry else {
         return;
     };
-    explorer.update(cx, |explorer, _| explorer.quick_look = true);
     let view = cx.new(|cx| QuickLook::new(entry, window, cx));
     DialogView::set(&view, cx);
     let look = view.read(cx).look.clone();
@@ -205,7 +204,7 @@ pub fn close(window: &mut Window, cx: &mut App) {
         window.close_dialog(cx);
     }
     if let Some(explorer) = explorer::try_explorer(cx) {
-        explorer.update(cx, |explorer, _| explorer.quick_look = false);
+        explorer.update(cx, |explorer, cx| explorer.set_quick_look(false, cx));
     }
 }
 
@@ -218,11 +217,10 @@ pub fn toggle(window: &mut Window, cx: &mut App) {
     }
 }
 
-/// Makes Quick Look match the explorer's flag: opens it when the model asked for it (a Recycle Bin item is
-/// looked at rather than opened), closes it when the model cleared it (another tab came forward). The
-/// workspace calls this after the explorer changes.
+/// Makes Quick Look match what the explorer asks for: opens it (a Recycle Bin item is looked at rather than opened), or
+/// closes it (another tab came forward).
 pub fn sync(window: &mut Window, cx: &mut App) {
-    let wanted = explorer::try_explorer(cx).is_some_and(|e| e.read(cx).quick_look);
+    let wanted = explorer::try_explorer(cx).is_some_and(|e| e.read(cx).quick_look());
     let open_now = is_open(window, cx);
     if wanted && !open_now {
         open(window, cx);

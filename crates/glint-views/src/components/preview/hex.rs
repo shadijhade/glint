@@ -8,6 +8,8 @@
 //! rows on screen are kept. A page of rows is [`PAGE_ROWS`] long, because GPUI places rows with 32-bit pixels, which
 //! are exact only up to 16 million of them, so a page can't be a million rows.
 
+mod rows;
+
 use super::details::size_and_bytes;
 use super::on_core::{self, TaskError};
 use super::previewer::Previewer;
@@ -17,9 +19,10 @@ use crate::{t, theme};
 use glint_core::archive::ExtractPurpose;
 use glint_model::entries::{FileEntry, is_archived};
 use glint_model::format::{format_count, format_size};
-use glint_model::hex::{ByteClass, byte_char, byte_class, hex, parse_offset};
+use glint_model::hex::{ByteClass, hex, parse_offset};
 use glint_model::paths::into_text;
 use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, Task, TextLayout, UniformListScrollHandle};
+use rows::{Rows, Run, byte_of_hex_char, hex_at};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::future::Future;
@@ -85,64 +88,6 @@ pub fn core_hex_source() -> HexSource {
     }
 }
 
-/// A row of bytes as the text drawn, and which bytes are which class.
-#[derive(Debug, PartialEq, Eq)]
-pub struct RowText {
-    /// The offset: eight hex digits.
-    pub offset: String,
-    /// The bytes in hex, a space after each, and one more after the eighth; missing bytes as blanks.
-    pub hex: String,
-    /// Each byte's two digits in `hex` (a UTF-8 byte range), by byte.
-    pub hex_spans: Vec<(Range<usize>, ByteClass)>,
-    /// The bytes as characters, one each (`byte_char`).
-    pub chars: String,
-    /// Each byte's character in `chars` (a UTF-8 byte range), by byte.
-    pub char_spans: Vec<(Range<usize>, ByteClass)>,
-}
-
-/// The text of the row starting at `offset`: `cols` bytes wide, `row` holding the bytes there are.
-#[must_use]
-pub fn row_text(offset: u64, row: &[u8], cols: usize) -> RowText {
-    let mut hex_text = String::new();
-    let mut hex_spans = Vec::new();
-    for k in 0..cols {
-        if k == 8 {
-            hex_text.push(' ');
-        }
-        match row.get(k) {
-            Some(&byte) => {
-                let start = hex_text.len();
-                hex_text.push_str(&hex(u64::from(byte), 2));
-                hex_spans.push((start..hex_text.len(), byte_class(byte)));
-            }
-            None => hex_text.push_str("  "),
-        }
-        if k + 1 < cols {
-            hex_text.push(' ');
-        }
-    }
-    let mut chars = String::new();
-    let mut char_spans = Vec::new();
-    for &byte in row.iter().take(cols) {
-        let start = chars.len();
-        chars.push(byte_char(byte));
-        char_spans.push((start..chars.len(), byte_class(byte)));
-    }
-    RowText {
-        offset: hex(offset, 8),
-        hex: hex_text,
-        hex_spans,
-        chars,
-        char_spans,
-    }
-}
-
-/// Which byte of a row a character of its hex text belongs to (the gap before the ninth goes to the eighth).
-fn byte_of_hex_char(index: usize) -> usize {
-    let index = if index >= 24 { index.saturating_sub(1) } else { index };
-    index / 3
-}
-
 /// The color of a class of byte: hexyl's, as the stylesheet had them (`.hx-*`).
 fn class_color(class: ByteClass, t: &theme::Tokens) -> Hsla {
     match class {
@@ -153,27 +98,35 @@ fn class_color(class: ByteClass, t: &theme::Tokens) -> Hsla {
     }
 }
 
-/// The text runs of a row's piece: each byte in its class's color, the selected one on a tinted ground.
+/// How a row's piece is drawn: each run in its class's color, and the selected byte, which parts its run, on a tinted
+/// ground.
 fn highlights(
-    spans: &[(Range<usize>, ByteClass)],
-    selected: Option<usize>,
+    runs: &[Run],
+    selected: Option<Range<usize>>,
     t: &theme::Tokens,
-) -> Vec<(Range<usize>, HighlightStyle)> {
-    spans
-        .iter()
-        .enumerate()
-        .map(|(k, (range, class))| {
-            let mut style = HighlightStyle {
+) -> impl Iterator<Item = (Range<usize>, HighlightStyle)> {
+    let chosen = HighlightStyle {
+        color: Some(t.foreground),
+        background_color: Some(t.primary.opacity(0.22)),
+        ..Default::default()
+    };
+    runs.iter()
+        .flat_map(move |(run, class)| {
+            let plain = HighlightStyle {
                 color: Some(class_color(*class, t)),
                 ..Default::default()
             };
-            if selected == Some(k) {
-                style.background_color = Some(t.primary.opacity(0.22));
-                style.color = Some(t.foreground);
-            }
-            (range.clone(), style)
+            let here = match &selected {
+                Some(byte) if run.contains(&byte.start) => byte.clone(),
+                _ => run.end..run.end,
+            };
+            [
+                (run.start..here.start, plain),
+                (here.clone(), chosen),
+                (here.end..run.end, plain),
+            ]
         })
-        .collect()
+        .filter(|(range, _)| !range.is_empty())
 }
 
 /// A window of bytes: asked for, or read. One still asked for holds its read, which ends with it.
@@ -200,6 +153,7 @@ pub struct HexPreview {
     waiting: Entity<Waiting>,
     size: Option<u64>,
     chunks: HashMap<u64, Chunk>,
+    rows: Rows,
     /// The selected byte (`at`).
     at: Option<u64>,
     /// The "Go to" box.
@@ -248,6 +202,7 @@ impl HexPreview {
             waiting: cx.new(|cx| Waiting::new(entry, extracting, cx)),
             size: None,
             chunks: HashMap::new(),
+            rows: Rows::default(),
             at: None,
             typed,
             scroll: UniformListScrollHandle::new(),
@@ -323,6 +278,7 @@ impl HexPreview {
                             this.at = size.checked_sub(1);
                         }
                         this.chunks.insert(n, Chunk::Loaded(Arc::new(bytes)));
+                        this.rows.forget();
                         this.forget_far(n);
                     }
                     Err(error) => this.readable = Readable::Failed(error),
@@ -605,11 +561,7 @@ impl HexPreview {
     ) -> AnyElement {
         let offset = base + index as u64 * cols;
         let n = offset / WINDOW;
-        let bytes = match self.chunks.get(&n) {
-            Some(Chunk::Loaded(bytes)) => Some(bytes.clone()),
-            _ => None,
-        };
-        let Some(bytes) = bytes else {
+        let Some(Chunk::Loaded(bytes)) = self.chunks.get(&n) else {
             self.load(n, cx);
             return div()
                 .id(("hex-row", index))
@@ -625,23 +577,18 @@ impl HexPreview {
         let from = usize::try_from(offset - n * WINDOW).unwrap_or(0).min(bytes.len());
         let width = glint_model::num::usize_from_u64(cols);
         let slice = bytes.get(from..(from + width).min(bytes.len())).unwrap_or_default();
-        let text = row_text(offset, slice, width);
+        let text = self.rows.row(offset, slice, width);
         let selected = self
             .at
             .filter(|&at| at >= offset && at < offset + slice.len() as u64)
             .map(|at| glint_model::num::usize_from_u64(at - offset));
-        let label = format!(
-            "{}: {}",
-            text.offset,
-            slice
-                .iter()
-                .map(|&b| hex(u64::from(b), 2))
-                .collect::<Vec<_>>()
-                .join(" ")
-        );
-        let hex_styled = StyledText::new(text.hex.clone()).with_highlights(highlights(&text.hex_spans, selected, t));
-        let chars_styled =
-            StyledText::new(text.chars.clone()).with_highlights(highlights(&text.char_spans, selected, t));
+        let hex_styled =
+            StyledText::new(text.hex.clone()).with_highlights(highlights(&text.hex_runs, selected.map(hex_at), t));
+        let chars_styled = StyledText::new(text.chars.clone()).with_highlights(highlights(
+            &text.char_runs,
+            selected.map(|byte| text.char_at(byte)),
+            t,
+        ));
         let (hex_layout, chars_layout): (TextLayout, TextLayout) =
             (hex_styled.layout().clone(), chars_styled.layout().clone());
         let chars_text = text.chars.clone();
@@ -649,7 +596,7 @@ impl HexPreview {
         row()
             .id(("hex-row", index))
             .role(Role::Row)
-            .aria_label(label)
+            .aria_label(text.label.clone())
             .test_support()
             .h(LINE)
             .px(space(3.))
@@ -673,7 +620,7 @@ impl HexPreview {
                 div()
                     .flex_none()
                     .text_color(t.muted_foreground.opacity(0.7))
-                    .child(text.offset),
+                    .child(text.offset.clone()),
             )
             .child(div().flex_none().child(hex_styled))
             .child(div().flex_none().child(chars_styled))
@@ -834,8 +781,8 @@ mod tests {
     use super::*;
     use crate::components::preview::choose::View;
     use crate::components::preview::tests::{Env, setup as preview_setup};
+    use crate::testing::allocations::allocations_of;
     use crate::testing::{self, entry_of, has};
-    use glint_model::cut::Cut;
     use glint_model::entries::attr;
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{TestAppContext, VisualTestContext};
@@ -946,55 +893,6 @@ mod tests {
         view.read_with(visual, |v, _| v.selected())
     }
 
-    #[test]
-    fn a_row_is_offset_hex_and_characters_in_hexyls_classes() {
-        let row = row_text(0x1F00, b"Hi\0\x01 \xFF", 16);
-        assert_eq!(row.offset, "00001F00");
-        // Three characters a byte, one more between the eighth and ninth, none after the last.
-        assert_eq!(row.hex.len(), 48);
-        assert!(row.hex.starts_with("48 69 00 01 20 FF "));
-        assert_eq!(row.hex_spans.len(), 6);
-        assert_eq!(row.hex.cut(row.hex_spans[1].0.clone()), "69");
-        assert_eq!(row.chars, "Hi⋄• ×");
-        assert_eq!(
-            row.char_spans.iter().map(|(_, class)| *class).collect::<Vec<_>>(),
-            [
-                ByteClass::Text,
-                ByteClass::Text,
-                ByteClass::Null,
-                ByteClass::Control,
-                ByteClass::Space,
-                ByteClass::High
-            ]
-        );
-        // The spans are byte ranges of the text: ⋄ is three bytes.
-        assert_eq!(row.chars.cut(row.char_spans[2].0.clone()), "⋄");
-        assert_eq!(row.chars.cut(row.char_spans[5].0.clone()), "×");
-        // Eight to a row, when the pane is narrow: no gap in the middle.
-        let narrow = row_text(0, &[1, 2, 3, 4, 5, 6, 7, 8], 8);
-        assert_eq!(narrow.hex, "01 02 03 04 05 06 07 08");
-        // A whitespace byte other than the space shows as an underscore, as hexyl draws it.
-        assert_eq!(row_text(0, b"\n", 8).chars, "_");
-    }
-
-    #[test]
-    fn a_click_on_the_hex_text_finds_its_byte() {
-        for (character, byte) in [
-            (0, 0),
-            (1, 0),
-            (2, 0),
-            (3, 1),
-            (23, 7),
-            (24, 7),
-            (25, 8),
-            (26, 8),
-            (28, 9),
-            (46, 15),
-        ] {
-            assert_eq!(byte_of_hex_char(character), byte, "character {character}");
-        }
-    }
-
     #[gpui_kit::test]
     fn the_two_and_four_byte_readings_say_they_are_little_endian(cx: &mut TestAppContext) {
         let _guard = testing::lock();
@@ -1094,6 +992,24 @@ mod tests {
             99_999 % 256
         );
         assert!(has(&mut visual, &last), "{last}");
+    }
+
+    /// A row's text is made once, and not at every frame the row is on screen.
+    #[gpui_kit::test]
+    fn a_row_drawn_again_is_not_made_again(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (source, _, _) = fake(100_000, counting);
+        let (view, mut visual) = open(cx, "C:\\data\\blob.bin", source);
+        ready(&view, &mut visual);
+        let mut drawn = || {
+            view.update(&mut visual, |v, cx| {
+                let (t, mono) = (theme::tokens(cx).clone(), theme::mono_font(cx));
+                allocations_of(|| v.data_row(2000, 0, 16, &t, &mono, cx)).0
+            })
+        };
+        let (first, again) = (drawn(), drawn());
+        // What is left is what the row's elements take themselves.
+        assert!(again <= 16 && again < first, "{first} allocations, then {again}");
     }
 
     #[gpui_kit::test]

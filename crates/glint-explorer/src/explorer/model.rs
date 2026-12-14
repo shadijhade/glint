@@ -186,8 +186,7 @@ pub struct Explorer {
     pub(super) gallery_sent: Option<Vec<String>>,
     /// The address bar is being typed in (reset by anything that changes the folder shown).
     pub editing_address: bool,
-    /// The Space-bar preview is open (closed by anything that changes the focused item's tab).
-    pub quick_look: bool,
+    quick_look: bool,
     pub(super) flashed: Arc<HashSet<PathBuf>>,
     pub(super) flash_task: Option<Task<()>>,
     pub(super) closed_tabs: Vec<ClosedTab>,
@@ -352,6 +351,20 @@ impl Explorer {
     #[must_use]
     pub fn active_pane(&self) -> usize {
         self.active_pane
+    }
+
+    /// Whether Quick Look, the preview Space opens, is asked for. Anything that brings another tab forward closes it.
+    #[must_use]
+    pub fn quick_look(&self) -> bool {
+        self.quick_look
+    }
+
+    /// Asks for Quick Look to be open, or closed.
+    pub fn set_quick_look(&mut self, open: bool, cx: &mut Context<Self>) {
+        if self.quick_look != open {
+            self.quick_look = open;
+            cx.emit(ExplorerEvent::QuickLookChanged);
+        }
     }
 
     /// Dual-pane view is on.

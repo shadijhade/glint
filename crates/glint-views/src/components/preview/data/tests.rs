@@ -2,7 +2,6 @@ use super::rows::{key_text, row_label};
 use super::source::{AnswerError, JqAnswer, parse_answer};
 use super::table_viewer::TableLoad;
 use super::*;
-use crate::components::preview::table::shown_rows;
 use crate::components::preview::tests::{Env, setup as preview_setup};
 use crate::components::settings::{Backend, tests::Fake};
 use crate::testing::{self, entry_of, frames, has};
@@ -132,6 +131,13 @@ fn table_of(columns: &[(&str, ColumnKind)], rows: &[&[&str]]) -> TablePreview {
 
 fn settle(cx: &mut VisualTestContext, done: impl FnMut(&mut VisualTestContext) -> bool) {
     testing::settle(cx, "the data", done);
+}
+
+/// The id of the row selected, if it is among the rows.
+fn selected(view: &Entity<DataTree>, visual: &VisualTestContext) -> Option<String> {
+    view.read_with(visual, |tree, _| {
+        Some(tree.rows.get(tree.selected_index()?)?.id.clone())
+    })
 }
 
 fn open_tree(
@@ -294,69 +300,6 @@ fn alt_click_opens_what_is_under_a_container_within_its_budget() {
     assert_eq!(open.len(), 2);
 }
 
-#[test]
-fn rows_are_filtered_by_any_cell_and_sorted_by_value_or_by_language() {
-    let table = table_of(
-        &[("name", ColumnKind::Text), ("size", ColumnKind::Number)],
-        &[
-            &["b10", "100"],
-            &["a2", "9"],
-            &["B1", "1000"],
-            &["ملف", ""],
-            &["a10", "x"],
-        ],
-    );
-    assert_eq!(shown_rows(&table, "", None), [0, 1, 2, 3, 4]);
-    assert_eq!(shown_rows(&table, "  B1 ", None), [0, 2], "b10 has b1 in it too");
-    assert_eq!(shown_rows(&table, "1000", None), [2]);
-    assert_eq!(shown_rows(&table, "ملف", None), [3]);
-    assert_eq!(shown_rows(&table, "zzz", None), Vec::<usize>::new());
-    // Text: case ignored, digits as numbers (a2 before a10).
-    let by_name = shown_rows(&table, "", Some((0, false)));
-    let names: Vec<_> = by_name.iter().map(|&i| table.rows[i][0].as_str()).collect();
-    assert_eq!(&names[..4], ["a2", "a10", "B1", "b10"]);
-    // Numbers by value (9 before 100), an empty cell counting as zero.
-    let by_size = shown_rows(&table, "", Some((1, false)));
-    assert_eq!(by_size[0], 3, "the empty cell is 0");
-    assert_eq!(&by_size[1..3], &[1, 0]);
-    assert_eq!(
-        shown_rows(&table, "", Some((1, true)))[0],
-        4,
-        "text after numbers when descending"
-    );
-}
-
-/// In a column of numbers, every number comes before any text. Text that starts with a digit ("5x") can be there past
-/// the first hundred rows, which are all core reads to call a column one of numbers, and the order stays total.
-#[test]
-fn a_column_of_numbers_with_text_in_it_sorts_its_numbers_first() {
-    let table = table_of(&[("size", ColumnKind::Number)], &[&["5x"], &["999"], &["1e3"]]);
-    assert_eq!(shown_rows(&table, "", Some((0, false))), [1, 2, 0]);
-    assert_eq!(shown_rows(&table, "", Some((0, true))), [0, 2, 1]);
-    let cells: Vec<String> = (0..400)
-        .map(|i| match i % 3 {
-            0 => format!("{}x", i % 10),
-            1 => format!("{}", 900 + i),
-            _ => format!("{}e3", i % 7),
-        })
-        .collect();
-    let rows: Vec<Vec<&str>> = cells.iter().map(|cell| vec![cell.as_str()]).collect();
-    let rows: Vec<&[&str]> = rows.iter().map(Vec::as_slice).collect();
-    let big = table_of(&[("size", ColumnKind::Number)], &rows);
-    let sorted: Vec<&str> = shown_rows(&big, "", Some((0, false)))
-        .into_iter()
-        .map(|i| cells[i].as_str())
-        .collect();
-    let numbers = sorted.iter().take_while(|cell| cell.parse::<f64>().is_ok()).count();
-    assert_eq!(numbers, 400 - 134, "every number before any text");
-    let values: Vec<f64> = sorted[..numbers].iter().filter_map(|cell| cell.parse().ok()).collect();
-    assert!(values.is_sorted(), "the numbers by value");
-    assert!(
-        sorted[numbers..].is_sorted_by(|a, b| glint_model::collate::compare_base_numeric(a, b).is_le()),
-        "then the text in the language's order"
-    );
-}
-
 #[gpui_kit::test]
 fn the_tree_shows_the_values_and_opens_and_closes_by_click_and_key(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -412,14 +355,11 @@ fn the_tree_shows_the_values_and_opens_and_closes_by_click_and_key(cx: &mut Test
     assert_eq!(rows_of(&view, &visual).len(), 8, "right opens a closed one");
     visual.update(|window, cx| window.press("right", cx));
     visual.run_until_parked();
-    assert_eq!(
-        view.read_with(&visual, |v, _| v.selected.clone()).as_deref(),
-        Some("0:.tags[0]")
-    );
+    assert_eq!(selected(&view, &visual).as_deref(), Some("0:.tags[0]"));
     visual.update(|window, cx| window.press("left", cx));
     visual.run_until_parked();
     assert_eq!(
-        view.read_with(&visual, |v, _| v.selected.clone()).as_deref(),
+        selected(&view, &visual).as_deref(),
         Some("0:.tags"),
         "left on a leaf goes to its parent"
     );
@@ -549,6 +489,27 @@ fn a_tree_that_goes_stops_its_query(cx: &mut TestAppContext) {
     visual.update(|window, _| window.remove_window());
     visual.run_until_parked();
     assert_eq!(stopped.load(Ordering::SeqCst), 1);
+}
+
+/// The row selected stays so wherever the rows around it move it, and while its container is closed none is.
+#[gpui_kit::test]
+fn the_selected_row_is_kept_as_rows_open_and_close_around_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (source, _, _) = fake(Ok(sample()), no_table());
+    let (view, mut visual) = open_tree(cx, "C:\\data\\project.json", DataFormat::Json, source);
+    ready_tree(&view, &mut visual);
+    let toggle = |visual: &mut VisualTestContext, id: &str| view.update(visual, |tree, cx| tree.toggle(id, cx));
+    let at = |visual: &VisualTestContext| view.read_with(visual, |tree, _| tree.selected_index());
+    view.update(&mut visual, |tree, cx| tree.select(7, cx));
+    assert_eq!(selected(&view, &visual).as_deref(), Some("0:.ok"));
+    toggle(&mut visual, "0:.tags");
+    assert_eq!(selected(&view, &visual).as_deref(), Some("0:.ok"));
+    assert_eq!(at(&visual), Some(4), "three rows above it went");
+    toggle(&mut visual, "0:.");
+    assert_eq!(at(&visual), None);
+    assert!(!has(&mut visual, ".ok"), "the footer is how the query went again");
+    toggle(&mut visual, "0:.");
+    assert_eq!(selected(&view, &visual).as_deref(), Some("0:.ok"));
 }
 
 #[gpui_kit::test]

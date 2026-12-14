@@ -131,7 +131,7 @@ impl Explorer {
         self.panes = panes;
         self.dual_view.shown = dual;
         self.active_pane = if dual { workspace.session.active_pane.min(1) } else { 0 };
-        self.quick_look = false;
+        self.set_quick_look(false, cx);
         self.editing_address = false;
 
         // What the layout has no place for is closed, as any tab closes.

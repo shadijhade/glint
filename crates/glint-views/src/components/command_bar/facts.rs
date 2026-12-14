@@ -12,7 +12,9 @@ use glint_model::grid::TileSize;
 use glint_model::location::Location;
 use glint_model::paths::into_text;
 use glint_model::store::{Settings, ViewMode};
+use std::cell::RefCell;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// Two files to compare: the first pane's on the left.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -206,7 +208,7 @@ thread_local! {
     /// The listing last asked whether it holds a folder, and its answer (held weakly: `let_go` frees listings). It is
     /// a per-thread memo, not state of a bar: `Facts::read` is called from the preview and the palette too, with no
     /// owner to hold it.
-    static HAS_FOLDERS: std::cell::RefCell<Option<(SeenListing, bool)>> = const { std::cell::RefCell::new(None) };
+    static HAS_FOLDERS: RefCell<Option<(SeenListing, bool)>> = const { RefCell::new(None) };
 }
 
 /// Whether the tab's listing holds a folder, worked out once for a listing: the facts are read at every change of
@@ -227,6 +229,42 @@ fn has_folders(tab: &crate::explorer::Tab) -> bool {
         *kept = Some((SeenListing::of(entries), has));
         has
     })
+}
+
+/// A file looked for in the other pane's listing by its name in lower case, and where it was.
+struct Sought {
+    listing: SeenListing,
+    lower: String,
+    at: Option<usize>,
+}
+
+thread_local! {
+    /// The file last looked for in the other pane's listing: a memo, as [`HAS_FOLDERS`] is.
+    static SOUGHT: RefCell<Option<Sought>> = const { RefCell::new(None) };
+    /// Tests only: how often a listing was gone through for a file.
+    #[cfg(test)]
+    pub(super) static SEARCHES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The file on disk with this name in a listing, in any case. The listing is gone through once for a name: the bar, the
+/// preview pane and Quick Look all read the facts at each change.
+fn file_named<'a>(entries: &'a Arc<[FileEntry]>, lower: &str) -> Option<&'a FileEntry> {
+    let known = SOUGHT.with_borrow(|sought| {
+        let sought = sought.as_ref()?;
+        (sought.listing.is(entries) && sought.lower == lower).then_some(sought.at)
+    });
+    let at = known.unwrap_or_else(|| {
+        #[cfg(test)]
+        SEARCHES.with(|n| n.set(n.get() + 1));
+        let at = entries.iter().position(|e| !e.dir && e.lower == lower && on_disk(e));
+        SOUGHT.set(Some(Sought {
+            listing: SeenListing::of(entries),
+            lower: lower.to_string(),
+            at,
+        }));
+        at
+    });
+    entries.get(at?)
 }
 
 /// The selected items of the active tab, in the order the rows show them.
@@ -286,10 +324,7 @@ fn compare_pair(explorer: &Explorer) -> Option<Pair> {
     if other.archive().is_some() || tab.location.same(&other.location) {
         return None;
     }
-    let namesake = other
-        .entries()
-        .iter()
-        .find(|e| !e.dir && e.lower == one.lower && on_disk(e))?;
+    let namesake = file_named(&other.listing.as_ref()?.entries, &one.lower)?;
     Some(ordered(one, namesake))
 }
 

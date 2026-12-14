@@ -291,6 +291,11 @@ impl EntryView {
         cx.notify();
     }
 
+    /// Quick Look opened over it: what plays in it stops.
+    pub fn suspend(&self, cx: &mut App) {
+        self.built.previewer.suspend(cx);
+    }
+
     /// Page Down and Page Up in Quick Look: the frame scrolls its body a page when it is taller than the box,
     /// else the previewer that scrolls itself does. Returns whether anything moved.
     pub fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {

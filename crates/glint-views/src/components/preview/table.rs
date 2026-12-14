@@ -1,62 +1,24 @@
 //! A table of cells with a filter and sorting: what the data preview (CSV, TSV, JSON lines) and the workbook
 //! preview show in the kit's `DataTable`.
 
+mod rows;
+
 use crate::kit::prelude::*;
 use crate::theme::Tailwind;
 use crate::{t, theme};
 use glint_core::data_lens::{ColumnKind, TablePreview};
-use std::cmp::Ordering;
 use std::sync::Arc;
-
-/// The number a cell reads as: zero for an empty or blank one, none for text that isn't a number.
-fn cell_number(text: &str) -> Option<f64> {
-    let trimmed = text.trim();
-    if trimmed.is_empty() {
-        return Some(0.);
-    }
-    trimmed.parse::<f64>().ok().filter(|n| !n.is_nan())
-}
-
-/// The rows of a table to show, as indices: the ones with `query` in a cell (any case), sorted by a column when one is
-/// chosen. In a column of numbers, the numbers come first by value and any text after them. Core calls a column one of
-/// numbers from its first hundred rows, so text can follow. Anything else is sorted in the user's language with digits
-/// read as numbers.
-pub(super) fn shown_rows(table: &TablePreview, query: &str, sort: Option<(usize, bool)>) -> Vec<usize> {
-    let q = query.trim().to_lowercase();
-    let mut rows: Vec<usize> = (0..table.rows.len())
-        .filter(|&i| q.is_empty() || table.rows[i].iter().any(|cell| cell.to_lowercase().contains(&q)))
-        .collect();
-    if let Some((column, descending)) = sort {
-        let numeric = table.columns.get(column).is_some_and(|c| c.kind == ColumnKind::Number);
-        let cell = |row: usize| table.rows[row].get(column).map_or("", String::as_str);
-        let text = |a: usize, b: usize| glint_model::collate::compare_base_numeric(cell(a), cell(b));
-        rows.sort_by(|&a, &b| {
-            // Numbers apart from text, as comparing a number with text by the language ("1e3" before "5x" before
-            // "999") would make a cycle with the numbers' own order.
-            let ordering = if numeric {
-                match (cell_number(cell(a)), cell_number(cell(b))) {
-                    (Some(x), Some(y)) => x.total_cmp(&y),
-                    (Some(_), None) => Ordering::Less,
-                    (None, Some(_)) => Ordering::Greater,
-                    (None, None) => text(a, b),
-                }
-            } else {
-                text(a, b)
-            };
-            if descending { ordering.reverse() } else { ordering }
-        });
-    }
-    rows
-}
 
 /// The grid's columns and rows for the kit's `DataTable`.
 pub(super) struct Grid {
-    pub table: Arc<TablePreview>,
-    /// The rows shown, as indices into the table's.
-    pub order: Vec<usize>,
-    pub query: String,
-    /// The sorted column (the table's, without the # column) and whether it is descending.
-    pub sort: Option<(usize, bool)>,
+    table: Arc<TablePreview>,
+    /// All the rows in the order they are sorted in, as indices into the table's, so a key typed in the filter sorts
+    /// nothing again.
+    sorted: Vec<usize>,
+    /// Those of them the filter matches, which are the ones shown.
+    shown: Vec<usize>,
+    /// What the filter box says.
+    query: String,
     widths: Vec<Pixels>,
 }
 
@@ -80,18 +42,34 @@ impl Grid {
                 rem * (glint_model::num::nearest_f32(widest) * 0.42 + 1.75).clamp(3., 16.)
             })
             .collect();
-        let order = shown_rows(&table, "", None);
+        let sorted = rows::sorted(&table, None);
         Self {
             table,
-            order,
+            shown: sorted.clone(),
+            sorted,
             query: String::new(),
-            sort: None,
             widths,
         }
     }
 
+    /// The rows shown, in order, as indices into the table's.
+    pub(super) fn shown(&self) -> &[usize] {
+        &self.shown
+    }
+
+    fn filter(&mut self, query: &str) {
+        query.clone_into(&mut self.query);
+        self.shown = rows::matching(&self.table, &self.sorted, query);
+    }
+
+    /// Sorts by a column (the table's, without the # column) and whether it is descending, or not at all.
+    fn sort(&mut self, by: Option<(usize, bool)>) {
+        self.sorted = rows::sorted(&self.table, by);
+        self.shown = rows::matching(&self.table, &self.sorted, &self.query);
+    }
+
     fn cell(&self, row: usize, column: usize) -> &str {
-        self.order
+        self.shown
             .get(row)
             .and_then(|&i| self.table.rows.get(i))
             .and_then(|cells| cells.get(column))
@@ -102,9 +80,7 @@ impl Grid {
 /// The filter box changed: the grid shows the rows with `query` in a cell, in the sort it had.
 pub(super) fn filter_rows(grid: &Entity<TableState<Grid>>, query: &str, cx: &mut App) {
     grid.update(cx, |grid, cx| {
-        let delegate = grid.delegate_mut();
-        query.clone_into(&mut delegate.query);
-        delegate.order = shown_rows(&delegate.table, query, delegate.sort);
+        grid.delegate_mut().filter(query);
         grid.refresh(cx);
         cx.notify();
     });
@@ -113,7 +89,7 @@ pub(super) fn filter_rows(grid: &Entity<TableState<Grid>>, query: &str, cx: &mut
 /// Scrolls the grid's rows a page (Page Down and Page Up in Quick Look). Returns whether it moved.
 pub(super) fn page_rows(grid: &Entity<TableState<Grid>>, page: Page, cx: &mut App) -> bool {
     grid.update(cx, |grid, cx| {
-        let rows = grid.delegate().order.len();
+        let rows = grid.delegate().shown.len();
         let visible = grid.visible_range().rows().clone();
         let step = visible.len().max(2) - 1;
         let target = match page {
@@ -134,7 +110,7 @@ impl TableDelegate for Grid {
     }
 
     fn rows_count(&self, _: &App) -> usize {
-        self.order.len()
+        self.shown.len()
     }
 
     fn column(&self, ix: usize, _: &App) -> Column {
@@ -161,13 +137,11 @@ impl TableDelegate for Grid {
         _: &mut Context<TableState<Self>>,
     ) {
         use gpui_kit::component::table::ColumnSort;
-        let sort = match sort {
+        self.sort(match sort {
             ColumnSort::Default => None,
             ColumnSort::Ascending => Some((ix - 1, false)),
             ColumnSort::Descending => Some((ix - 1, true)),
-        };
-        self.sort = sort;
-        self.order = shown_rows(&self.table, &self.query, sort);
+        });
     }
 
     fn render_th(&mut self, ix: usize, _: &mut Window, cx: &mut Context<TableState<Self>>) -> impl IntoElement {

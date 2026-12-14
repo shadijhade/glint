@@ -19,6 +19,10 @@ impl Previewer for PlayerView {
     fn is_ready(&self, _: &App) -> bool {
         !matches!(self.phase, Phase::Extracting)
     }
+
+    fn suspend(&mut self, cx: &mut Context<Self>) {
+        self.pause(cx);
+    }
 }
 
 impl Render for PlayerView {

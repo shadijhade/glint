@@ -7,6 +7,7 @@
 //! itself it closes it.
 
 use super::frame::{EntryEvent, EntryView, Place};
+use super::handover::Handover;
 use crate::kit::prelude::*;
 use crate::{actions, t, theme};
 use glint_model::entries::FileEntry;
@@ -35,17 +36,16 @@ impl EventEmitter<LookEvent> for Look {}
 /// One item's preview, large.
 pub struct Look {
     id: &'static str,
-    view: Entity<EntryView>,
+    preview: Entity<Handover>,
     focus: FocusHandle,
     /// Read by the dialog's builder, which runs again whenever the window draws.
     maximized: Rc<Cell<bool>>,
-    header: Subscription,
-    _focus_lost: Subscription,
+    _subscriptions: [Subscription; 2],
 }
 
 impl Look {
     /// The box over `entry`, its element's id `id`.
-    pub fn new(id: &'static str, entry: FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(id: &'static str, entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // What had the keyboard in it is gone (another view of the file was picked, a password opened it): the box has
         // it again, or no key would do anything.
         let focus_lost = cx.on_focus_lost(window, |this, window, cx| {
@@ -54,31 +54,40 @@ impl Look {
                 window.focus(&this.focus, cx);
             }
         });
-        let (view, header) = Self::preview(entry, window, cx);
+        let preview = cx.new(|cx| Handover::new(entry, Place::QuickLook, window, cx));
+        let header = cx.subscribe_in(
+            &preview,
+            window,
+            |this, _, event: &EntryEvent, window, cx| match event {
+                EntryEvent::Close => Self::close(window, cx),
+                EntryEvent::ToggleMaximize => this.toggle_maximize(cx),
+            },
+        );
         Look {
             id,
-            view,
+            preview,
             focus: cx.focus_handle(),
             maximized: Rc::default(),
-            header,
-            _focus_lost: focus_lost,
+            _subscriptions: [focus_lost, header],
         }
     }
 
-    /// The preview of `entry`, and what listens to its header.
-    fn preview(entry: FileEntry, window: &mut Window, cx: &mut Context<Self>) -> (Entity<EntryView>, Subscription) {
-        let view = cx.new(|cx| EntryView::new(entry, Place::QuickLook, window, cx));
-        let header = cx.subscribe_in(&view, window, |this, _, event: &EntryEvent, window, cx| match event {
-            EntryEvent::Close => Self::close(window, cx),
-            EntryEvent::ToggleMaximize => this.toggle_maximize(cx),
-        });
-        (view, header)
+    /// The preview in it.
+    pub fn view<'a>(&self, cx: &'a App) -> &'a Entity<EntryView> {
+        self.preview.read(cx).view()
     }
 
-    /// The preview in it.
+    /// Whether `entry` is the item it was given last.
     #[must_use]
-    pub fn view(&self) -> &Entity<EntryView> {
-        &self.view
+    pub fn is_showing(&self, entry: &FileEntry, cx: &App) -> bool {
+        self.preview.read(cx).is_showing(entry, cx)
+    }
+
+    /// Whether its preview is all there.
+    #[cfg(test)]
+    #[must_use]
+    pub fn at_rest(&self, cx: &App) -> bool {
+        self.preview.read(cx).at_rest(cx)
     }
 
     /// Whether it is maximized.
@@ -88,23 +97,17 @@ impl Look {
         self.maximized.get()
     }
 
-    /// Shows `entry` in place of the item before it.
-    pub fn show(&mut self, entry: FileEntry, window: &mut Window, cx: &mut Context<Self>) {
-        (self.view, self.header) = Self::preview(entry, window, cx);
-        self.tell_size(cx);
-        cx.notify();
+    /// Shows `entry` in place of the item before it, once its preview is ready.
+    pub fn show(&mut self, entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) {
+        self.preview.update(cx, |preview, cx| preview.show(entry, window, cx));
     }
 
     fn toggle_maximize(&mut self, cx: &mut Context<Self>) {
-        self.maximized.set(!self.maximized.get());
-        self.tell_size(cx);
+        let maximized = !self.maximized.get();
+        self.maximized.set(maximized);
+        self.preview
+            .update(cx, |preview, cx| preview.set_maximized(maximized, cx));
         cx.notify();
-    }
-
-    /// The header's button says what it does next: maximize, or restore.
-    fn tell_size(&self, cx: &mut Context<Self>) {
-        let maximized = self.maximized.get();
-        self.view.update(cx, |view, cx| view.set_maximized(maximized, cx));
     }
 
     fn close(window: &mut Window, cx: &mut Context<Self>) {
@@ -184,7 +187,8 @@ impl Look {
     }
 
     fn page(&mut self, page: Page, cx: &mut Context<Self>) {
-        self.view.update(cx, |view, cx| view.page(page, cx));
+        let view = self.view(cx).clone();
+        view.update(cx, |view, cx| view.page(page, cx));
     }
 
     /// Page Down and Page Up that nothing inside took, as in a filter box: the preview scrolls.
@@ -204,7 +208,7 @@ impl Look {
 impl Render for Look {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx);
-        let name = self.view.read(cx).entry().name.clone();
+        let name = self.view(cx).read(cx).entry().name.clone();
         div()
             .id(self.id)
             .role(Role::Dialog)
@@ -239,7 +243,7 @@ impl Render for Look {
                 cx,
             ))
             .on_key_down(cx.listener(Self::on_key_down))
-            .child(self.view.clone())
+            .child(self.preview.clone())
     }
 }
 

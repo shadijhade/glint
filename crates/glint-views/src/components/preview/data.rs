@@ -46,6 +46,13 @@ enum Copied {
     Value,
 }
 
+/// The row selected.
+struct Selected {
+    id: String,
+    /// Its index among the rows. `None` while it has none, in a container that was closed.
+    at: Option<usize>,
+}
+
 /// What the last query gave.
 enum Answer {
     /// Not answered yet.
@@ -74,7 +81,7 @@ pub struct DataTree {
     running: bool,
     /// The open containers, by row id, and how many of their children show.
     open: HashMap<String, usize>,
-    selected: Option<String>,
+    selected: Option<Selected>,
     rows: Arc<Vec<Row>>,
     scroll: UniformListScrollHandle,
     focus: FocusHandle,
@@ -166,8 +173,14 @@ impl DataTree {
 
     /// The selected row's index among the rows.
     fn selected_index(&self) -> Option<usize> {
-        let id = self.selected.as_ref()?;
-        self.rows.iter().position(|row| &row.id == id)
+        self.selected.as_ref()?.at
+    }
+
+    /// The selected row, when it is a value (and not the "more" of a big container).
+    fn selected_value(&self) -> Option<&Row> {
+        self.rows
+            .get(self.selected_index()?)
+            .filter(|row| !matches!(row.body, Body::More { .. }))
     }
 
     /// The rows shown now, as text: key and value (tests read this).
@@ -239,9 +252,12 @@ impl DataTree {
         self.query(cx);
     }
 
-    /// Works the rows out again after the values or the open containers changed.
+    /// Works the rows out again after the values or the open containers changed, and where the selected one is now.
     fn rebuild(&mut self) {
         let rows = build_rows(self.values(), &self.open);
+        if let Some(selected) = &mut self.selected {
+            selected.at = rows.iter().position(|row| row.id == selected.id);
+        }
         self.rows = Arc::new(rows);
     }
 
@@ -255,10 +271,7 @@ impl DataTree {
     }
 
     /// Opens a container and what is under it.
-    pub fn open_all(&mut self, id: &str, cx: &mut Context<Self>) {
-        let Some(row) = self.rows.iter().find(|row| row.id == id).cloned() else {
-            return;
-        };
+    fn open_all(&mut self, row: &Row, cx: &mut Context<Self>) {
         let prefix = row.id.cut(..row.id.find(':').map_or(0, |at| at + 1));
         let mut open = std::mem::take(&mut self.open);
         if let Some(value) = value_at(self.values(), row.root, &row.steps) {
@@ -285,21 +298,29 @@ impl DataTree {
             return;
         };
         let index = index.clamp(0, last.cast_signed()).cast_unsigned();
-        self.selected = Some(self.rows[index].id.clone());
+        self.selected = Some(Selected {
+            id: self.rows[index].id.clone(),
+            at: Some(index),
+        });
         self.scroll.scroll_to_item(index, ScrollStrategy::Nearest);
         cx.notify();
     }
 
-    /// Clicking a row selects it and opens or closes it; Alt opens everything under it.
-    fn click_row(&mut self, id: &str, alt: bool, cx: &mut Context<Self>) {
-        self.selected = Some(id.to_string());
-        let Some(row) = self.rows.iter().find(|row| row.id == id) else {
+    /// Clicking the row drawn at `index` with this id selects it and opens or closes it; Alt opens everything under it.
+    fn click_row(&mut self, index: usize, id: &str, alt: bool, cx: &mut Context<Self>) {
+        let rows = self.rows.clone();
+        // An answer that came since the row was drawn has other rows.
+        let Some(row) = rows.get(index).filter(|row| row.id == id) else {
             return;
         };
+        self.selected = Some(Selected {
+            id: id.to_string(),
+            at: Some(index),
+        });
         match row.body {
             Body::Container { open, .. } => {
                 if alt && !open {
-                    self.open_all(id, cx);
+                    self.open_all(row, cx);
                 } else {
                     self.toggle(id, cx);
                 }
@@ -323,12 +344,9 @@ impl DataTree {
     /// Copies the selected row's value as JSON (Value and Ctrl+C). It is made JSON only here, as a document's root
     /// can be many megabytes of it.
     fn copy_selected(&self, window: &mut Window, cx: &mut App) {
-        let Some(row) = self.rows.iter().find(|row| Some(&row.id) == self.selected.as_ref()) else {
+        let Some(row) = self.selected_value() else {
             return;
         };
-        if matches!(row.body, Body::More { .. }) {
-            return;
-        }
         if let Some(value) = value_at(self.values(), row.root, &row.steps) {
             Self::copy(pretty_json(value), Copied::Value, window, cx);
         }

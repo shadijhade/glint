@@ -278,7 +278,7 @@ fn select(cx: &mut VisualTestContext, workspace: &Entity<Workspace>, files: &Fil
         cx.update(|_, cx| {
             pane_of.read(cx).preview_pane().is_some_and(|pane| {
                 pane.read(cx)
-                    .entry_view()
+                    .entry_view(cx)
                     .map(|view| view.read(cx).entry().path.clone())
                     == one
             })

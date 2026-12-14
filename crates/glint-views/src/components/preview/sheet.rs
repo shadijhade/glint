@@ -135,7 +135,7 @@ impl SheetPreview {
             Load::Ready { sheet, grid } => {
                 let delegate = grid.read(cx).delegate();
                 delegate
-                    .order
+                    .shown()
                     .iter()
                     .filter_map(|&i| sheet.table.rows.get(i).cloned())
                     .collect()
@@ -341,7 +341,7 @@ impl Render for SheetPreview {
             }
             Load::Ready { sheet, grid } => (sheet.clone(), grid.clone()),
         };
-        let shown = grid.read(cx).delegate().order.len();
+        let shown = grid.read(cx).delegate().shown().len();
         let body = if sheet.table.rows.is_empty() {
             empty(cx).into_any_element()
         } else {

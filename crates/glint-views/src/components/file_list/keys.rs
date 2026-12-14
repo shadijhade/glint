@@ -169,7 +169,8 @@ impl FileList {
         // Enter closes the preview that Space opened.
         let many = chosen.len() > 1;
         let files: Vec<FileEntry> = chosen.iter().filter(|e| !e.dir).cloned().collect();
-        self.explorer.update(cx, |explorer, _| explorer.quick_look = false);
+        self.explorer
+            .update(cx, |explorer, cx| explorer.set_quick_look(false, cx));
         if chosen.is_empty() {
             return;
         }

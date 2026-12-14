@@ -77,7 +77,7 @@ impl TableViewer {
         match &self.load {
             TableLoad::Ready { grid, table } => {
                 let delegate = grid.read(cx).delegate();
-                delegate.order.iter().map(|&i| table.rows[i].clone()).collect()
+                delegate.shown().iter().map(|&i| table.rows[i].clone()).collect()
             }
             _ => Vec::new(),
         }
@@ -259,7 +259,7 @@ impl Render for TableViewer {
             }
             TableLoad::Ready { table, grid } => (table.clone(), grid.clone()),
         };
-        let shown = grid.read(cx).delegate().order.len();
+        let shown = grid.read(cx).delegate().shown().len();
         let body = match (&self.raw, self.showing_raw) {
             (Some(raw), true) => div().flex_1().min_h_0().child(raw.clone()).into_any_element(),
             _ if table.rows.is_empty() => empty(cx).into_any_element(),

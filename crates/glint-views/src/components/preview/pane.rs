@@ -6,23 +6,25 @@
 //! file on the way; the other states show at once. What a selection is made of is worked out on a background thread, so
 //! a folder of a million files with everything selected doesn't stop the UI.
 //!
-//! Between two items the old preview stays up until the new one is ready (its picture decoded, its text read,
-//! its details in), at most `HOLD`. The pane never shows the empty frame of a preview still being read.
+//! Quick Look reads the items it goes through, so the pane rests under it: it keeps what it shows, and looks at the
+//! selection again once Quick Look closes.
 
 mod model;
 
 pub use model::{Many, Shown, Summary, resolve};
 
 use super::cards::items;
-use super::choose::Body;
-use super::frame::{EntryView, Place};
+#[cfg(any(test, feature = "test-support"))]
+use super::frame::EntryView;
+use super::frame::Place;
+use super::handover::Handover;
 use super::marks::MarksBlock;
 use super::picture::release_retired;
 use super::states::centered;
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
 use crate::components::seen_listing::SeenListing;
 use crate::dialogs::{batch_rename, compare_files};
-use crate::explorer::{self, CompressFormat, Explorer, ExplorerEvent};
+use crate::explorer::{self, CompressFormat, Explorer, ExplorerEvent, Rows, Selection};
 use crate::i18n::{self, Separator};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
@@ -37,8 +39,6 @@ use std::time::Duration;
 
 /// How long a selection rests before one item is previewed.
 const SETTLE: Duration = Duration::from_millis(70);
-/// The longest the old preview stays up for the next one to be ready; after it the new one shows as it is.
-const HOLD: Duration = Duration::from_millis(150);
 /// A card in the deck, and its thumbnail, in pixels at the usual text size.
 const CARD: f32 = 72.;
 const THUMB: f32 = 56.;
@@ -52,21 +52,20 @@ pub struct PreviewPane {
     thumbs: Entity<Thumbnails>,
     summary: Summary,
     shown: Shown,
-    view: Option<Entity<EntryView>>,
-    /// The next item's preview while it is being made ready: the old one is still on screen.
-    incoming: Option<Entity<EntryView>>,
+    /// The item's preview, when one item is shown.
+    preview: Option<Entity<Handover>>,
     seen: Option<Fingerprint>,
     /// The scan of the listing shown, with the listing and the path it is for.
     scanned: Option<(Option<SeenListing>, String, Scan)>,
-    generation: u64,
+    /// The selection to work out, until it is taken up.
+    wanted: Option<(Rows, Selection)>,
+    /// A selection is being worked out: [`PreviewPane::wanted`] is taken up after it.
+    resolving: bool,
     settling: Keep<Task<()>>,
-    /// The wait for [`PreviewPane::incoming`]: it ends when the new preview is ready or [`HOLD`] is up.
-    hold: Keep<Task<()>>,
-    arrival: Keep<Subscription>,
     deck_watch: Option<Subscription>,
-    /// The Marks block of the several items shown, with the paths it is about.
-    marks: Option<(Vec<String>, Entity<MarksBlock>)>,
-    _subscriptions: Vec<Subscription>,
+    /// The Marks block of the several items shown.
+    marks: Option<Entity<MarksBlock>>,
+    _subscription: Subscription,
 }
 
 impl PreviewPane {
@@ -74,37 +73,37 @@ impl PreviewPane {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let explorer = explorer::explorer(cx);
         let thumbs = thumbnail::thumbnails(cx);
-        let subscriptions =
-            vec![cx.subscribe_in(
-                &explorer,
-                window,
-                |this, _, event: &ExplorerEvent, window, cx| match event {
-                    ExplorerEvent::SelectionChanged(_)
-                    | ExplorerEvent::RowsChanged(_)
-                    | ExplorerEvent::ListingChanged { .. }
-                    | ExplorerEvent::TabsChanged
-                    | ExplorerEvent::PaneFocused
-                    | ExplorerEvent::SizesChanged { .. }
-                    | ExplorerEvent::TabChanged(_) => this.refresh(window, cx),
-                    _ => {}
-                },
-            )];
+        let subscription = cx.subscribe_in(
+            &explorer,
+            window,
+            |this, explorer, event: &ExplorerEvent, window, cx| match event {
+                ExplorerEvent::QuickLookChanged if explorer.read(cx).quick_look() => this.suspend(cx),
+                _ if explorer.read(cx).quick_look() => {}
+                ExplorerEvent::QuickLookChanged
+                | ExplorerEvent::SelectionChanged(_)
+                | ExplorerEvent::RowsChanged(_)
+                | ExplorerEvent::ListingChanged { .. }
+                | ExplorerEvent::TabsChanged
+                | ExplorerEvent::PaneFocused
+                | ExplorerEvent::SizesChanged { .. }
+                | ExplorerEvent::TabChanged(_) => this.refresh(window, cx),
+                _ => {}
+            },
+        );
         let mut pane = PreviewPane {
             explorer,
             thumbs,
             summary: Summary::default(),
             shown: Shown::Nothing,
-            view: None,
-            incoming: None,
+            preview: None,
             seen: None,
             scanned: None,
-            generation: 0,
+            wanted: None,
+            resolving: false,
             settling: Keep::default(),
-            hold: Keep::default(),
-            arrival: Keep::default(),
             deck_watch: None,
             marks: None,
-            _subscriptions: subscriptions,
+            _subscription: subscription,
         };
         pane.refresh(window, cx);
         pane
@@ -120,29 +119,46 @@ impl PreviewPane {
     /// The item's preview, when one item is shown.
     #[cfg(any(test, feature = "test-support"))]
     #[must_use]
-    pub fn entry_view(&self) -> Option<&Entity<EntryView>> {
-        self.view.as_ref()
+    pub fn entry_view<'a>(&self, cx: &'a App) -> Option<&'a Entity<EntryView>> {
+        self.preview.as_ref().map(|preview| preview.read(cx).view())
     }
 
     /// The preview being made ready behind the one on screen.
     #[cfg(test)]
     #[must_use]
-    pub fn incoming(&self) -> Option<&Entity<EntryView>> {
-        self.incoming.as_ref()
+    pub fn incoming<'a>(&self, cx: &'a App) -> Option<&'a Entity<EntryView>> {
+        self.preview.as_ref().and_then(|preview| preview.read(cx).incoming())
     }
 
-    /// The preview is all there: none is being made ready behind it, and the one shown has what it reads (a picture
-    /// decoded, a text read, the details), which core's threads read. Tests wait for it.
+    /// The Marks block of the several items shown.
+    #[cfg(test)]
+    #[must_use]
+    pub fn marks(&self) -> Option<&Entity<MarksBlock>> {
+        self.marks.as_ref()
+    }
+
+    /// Whether the item's preview, when one item is shown, is all there.
     #[cfg(any(test, feature = "test-support"))]
     #[must_use]
     pub fn at_rest(&self, cx: &App) -> bool {
-        self.incoming.is_none() && self.view.as_ref().is_none_or(|view| view.read(cx).ready(cx))
+        self.preview.as_ref().is_none_or(|preview| preview.read(cx).at_rest(cx))
+    }
+
+    /// Quick Look opened over the pane: what plays in the pane stops, and nothing is read for it until Quick Look
+    /// closes.
+    fn suspend(&mut self, cx: &mut Context<Self>) {
+        self.stop_resolving();
+        // The selection is looked at again then, even when it is the same.
+        self.seen = None;
+        if let Some(preview) = &self.preview {
+            preview.update(cx, |preview, cx| preview.suspend(cx));
+        }
     }
 
     /// Looks at the active tab again.
     fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let _span = crate::perf::span("preview refresh");
-        let (fingerprint, scan, rows, selection, summary_of) = {
+        let (fingerprint, scan, summary_of) = {
             let explorer = self.explorer.read(cx);
             let Some(tab) = explorer.active_tab() else {
                 return;
@@ -168,41 +184,65 @@ impl PreviewPane {
             } else {
                 Some(Summary::of(tab, scan, sized))
             };
-            (fingerprint, scan, tab.rows.clone(), tab.selection.clone(), summary_of)
+            (fingerprint, scan, summary_of)
         };
         let Some(summary) = summary_of else {
             return;
         };
         self.scanned = Some((fingerprint.entries.clone(), fingerprint.summary_path.clone(), scan));
+        let (rows, selection) = (fingerprint.rows.clone(), fingerprint.selection.clone());
         self.seen = Some(fingerprint);
         if summary != self.summary {
             self.summary = summary;
             cx.notify();
         }
-        let count = selection.len();
-        self.generation += 1;
-        let generation = self.generation;
-        if count == 0 {
-            self.settling.hold(None);
+        if selection.is_empty() {
+            self.stop_resolving();
             self.set_shown(Shown::Nothing, window, cx);
+        } else {
+            self.resolve(rows, selection, window, cx);
+        }
+    }
+
+    /// Works out what `selection` comes to, off the UI thread, and shows it.
+    ///
+    /// One item is looked at once the selection has rested on it. Several are at once, one selection at a time: while
+    /// one is being worked out the next waits, and a newer one takes its place. So a drag over a long list shows its
+    /// totals as it goes, and no work is done for a selection that is gone.
+    fn resolve(&mut self, rows: Rows, selection: Selection, window: &mut Window, cx: &mut Context<Self>) {
+        let one = selection.len() == 1;
+        self.wanted = Some((rows, selection));
+        if self.resolving && !one {
             return;
         }
+        self.resolving = false;
         self.settling.hold(cx.spawn_in(window, async move |this, cx| {
-            // One item waits for the selection to rest; several are shown at once.
-            if count == 1 {
+            if one {
                 cx.background_executor().timer(SETTLE).await;
             }
-            let shown = cx
-                .background_executor()
-                .spawn(async move { resolve(&rows, &selection) })
-                .await;
-            this.update_in(cx, |this, window, cx| {
-                if this.generation == generation {
-                    this.set_shown(shown, window, cx);
-                }
-            })
-            .ok();
+            while let Ok(Some((rows, selection))) = this.update(cx, |this, _| this.take_wanted()) {
+                let shown = cx
+                    .background_executor()
+                    .spawn(async move { resolve(&rows, &selection) })
+                    .await;
+                this.update_in(cx, |this, window, cx| this.set_shown(shown, window, cx))
+                    .ok();
+            }
         }));
+    }
+
+    /// The selection to work out next, if one waits.
+    fn take_wanted(&mut self) -> Option<(Rows, Selection)> {
+        let wanted = self.wanted.take();
+        self.resolving = wanted.is_some();
+        wanted
+    }
+
+    /// Lets go of the selection being worked out, and of the one that waits.
+    fn stop_resolving(&mut self) {
+        self.settling.hold(None);
+        self.wanted = None;
+        self.resolving = false;
     }
 
     fn set_shown(&mut self, shown: Shown, window: &mut Window, cx: &mut Context<Self>) {
@@ -221,12 +261,12 @@ impl PreviewPane {
                 self.deck_watch = Some(cx.observe(&self.thumbs, |_, _, cx| cx.notify()));
             }
             // The Marks block of all of them, up to `MARKS_FOR`: it reads the marks of every item it is about.
-            let want = (many.readable && many.count <= MARKS_FOR && !many.paths.is_empty()).then(|| many.paths.clone());
-            if self.marks.as_ref().map(|(paths, _)| paths) != want.as_ref() {
-                self.marks = want.map(|paths| {
-                    let block = cx.new(|cx| MarksBlock::new(paths.clone(), "preview-many", window, cx));
-                    (paths, block)
-                });
+            if !many.readable || many.count > MARKS_FOR {
+                self.marks = None;
+            } else if let Some(marks) = &self.marks {
+                marks.update(cx, |marks, cx| marks.set_paths(&many.paths, window, cx));
+            } else {
+                self.marks = Some(cx.new(|cx| MarksBlock::new(many.paths.clone(), "preview-many", window, cx)));
             }
         } else {
             self.marks = None;
@@ -235,69 +275,17 @@ impl PreviewPane {
                 self.thumbs.update(cx, |thumbs, cx| thumbs.release(viewer, cx));
             }
         }
-        if let Shown::One(entry) = &shown {
-            let is = |view: &Entity<EntryView>, cx: &App| {
-                let shown = view.read(cx).entry();
-                shown.path == entry.path && shown.modified == entry.modified
-            };
-            if self.incoming.as_ref().is_some_and(|view| is(view, cx)) {
-                // Already on its way.
-            } else if self.view.as_ref().is_some_and(|view| is(view, cx)) {
-                // Back to what is on screen (or the same again): whatever was coming is not wanted.
-                self.drop_incoming();
-            } else {
-                let entry = entry.clone();
-                let fresh = cx.new(|cx| EntryView::new(entry, Place::Pane, window, cx));
-                // The first preview takes its place at once: there is nothing to hold.
-                if self.view.is_none() || fresh.read(cx).can_show(cx) {
-                    self.drop_incoming();
-                    self.view = Some(fresh);
-                } else {
-                    self.hold(fresh, window, cx);
-                }
+        match (&shown, &self.preview) {
+            (Shown::One(entry), Some(preview)) => preview.update(cx, |preview, cx| preview.show(entry, window, cx)),
+            (Shown::One(entry), None) => {
+                self.preview = Some(cx.new(|cx| Handover::new(entry, Place::Pane, window, cx)));
             }
-        } else {
-            self.drop_incoming();
-            self.view = None;
+            _ => self.preview = None,
         }
         if self.shown != shown {
             self.shown = shown;
+            cx.notify();
         }
-        cx.notify();
-    }
-}
-
-impl PreviewPane {
-    /// Keeps the old preview up while `fresh` gets ready.
-    fn hold(&mut self, fresh: Entity<EntryView>, window: &mut Window, cx: &mut Context<Self>) {
-        self.arrival
-            .hold(cx.observe_in(&fresh, window, |this, fresh, window, cx| {
-                if fresh.read(cx).can_show(cx) {
-                    this.arrive(window, cx);
-                }
-            }));
-        self.hold.hold(cx.spawn_in(window, async move |this, cx| {
-            cx.background_executor().timer(HOLD).await;
-            this.update_in(cx, PreviewPane::arrive).ok();
-        }));
-        self.incoming = Some(fresh);
-    }
-
-    /// The new preview takes the old one's place; the old one, and what it held, is let go.
-    fn arrive(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(fresh) = self.incoming.take() {
-            self.view = Some(fresh);
-        }
-        self.arrival.hold(None);
-        self.hold.hold(None);
-        cx.notify();
-    }
-
-    /// Lets go of a preview that was coming.
-    fn drop_incoming(&mut self) {
-        self.incoming = None;
-        self.arrival.hold(None);
-        self.hold.hold(None);
     }
 }
 
@@ -307,28 +295,19 @@ impl Render for PreviewPane {
         release_retired(window);
         release_images(window, self.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()));
         let t = theme::tokens(cx).clone();
-        let body = match (&self.shown, &self.view) {
-            (Shown::One(_), Some(view)) => view.clone().into_any_element(),
+        let body = match (&self.shown, &self.preview) {
             (Shown::Many(many), _) => self.many(many, &t, window, cx),
+            (_, Some(preview)) => preview.clone().into_any_element(),
             _ => self.folder(&t, cx),
         };
-        // A picture on its way is drawn unseen, under the old preview, so its place is measured and the picture is
-        // there on the frame it takes over. Others wait unseen and unbuilt: Windows' previewers must not draw yet.
-        let unseen = self
-            .incoming
-            .as_ref()
-            .filter(|view| view.read(cx).body() == Body::Picture)
-            .map(|view| div().absolute().size_full().opacity(0.).child(view.clone()));
         col()
             .id("preview-pane")
             .role(Role::Complementary)
             .aria_label(t!("Preview pane"))
             .test_support()
-            .relative()
             .size_full()
             .min_w_0()
             .text_start()
-            .children(unseen)
             .child(body)
     }
 }
@@ -378,11 +357,7 @@ impl PreviewPane {
                     })),
             )
             .children(buttons)
-            .children(
-                self.marks
-                    .as_ref()
-                    .map(|(_, block)| div().w_full().child(block.clone())),
-            )
+            .children(self.marks.as_ref().map(|marks| div().w_full().child(marks.clone())))
             .into_any_element()
     }
 

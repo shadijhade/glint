@@ -31,6 +31,6 @@ pub(super) fn open(entry: &TimeEntry, staged: PathBuf, window: &mut Window, cx: 
         },
         "",
     );
-    let look = cx.new(|cx| Look::new("time-machine-look", file, window, cx));
+    let look = cx.new(|cx| Look::new("time-machine-look", &file, window, cx));
     Look::open(&look, look.clone(), |_, _| None, window, cx);
 }

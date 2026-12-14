@@ -1,0 +1,177 @@
+//! One item's preview after another in one place: the pane's, or Quick Look's.
+//!
+//! The old preview stays up until the next one is all there (its picture decoded, its text read, its details in), at
+//! most [`HOLD`], so that going through a list never shows the empty frame of a preview still being read.
+
+use super::choose::Body;
+use super::frame::{EntryEvent, EntryView, Place};
+use crate::keep::Keep;
+use crate::kit::prelude::*;
+use glint_model::entries::FileEntry;
+use std::time::Duration;
+
+/// The longest a preview stays up for the next one to be ready; after it the next one shows as it is.
+const HOLD: Duration = Duration::from_millis(150);
+
+/// The preview on screen, and the next one while it gets ready.
+pub(super) struct Handover {
+    place: Place,
+    maximized: bool,
+    shown: Preview,
+    incoming: Option<Incoming>,
+    /// The wait for the next preview. It isn't started anew when yet another item is asked for, so a held arrow key
+    /// shows an item each [`HOLD`] even when none of them is ready by then.
+    hold: Keep<Task<()>>,
+}
+
+/// An item's preview, whose header asks through the [`Handover`].
+struct Preview {
+    view: Entity<EntryView>,
+    _header: Subscription,
+}
+
+/// The next item's preview, which takes the place of the one on screen once it is ready.
+struct Incoming {
+    preview: Preview,
+    _ready: Subscription,
+}
+
+impl Preview {
+    fn new(entry: &FileEntry, place: Place, window: &mut Window, cx: &mut Context<Handover>) -> Self {
+        let view = cx.new(|cx| EntryView::new(entry.clone(), place, window, cx));
+        Preview {
+            _header: cx.subscribe(&view, |_, _, event: &EntryEvent, cx| cx.emit(*event)),
+            view,
+        }
+    }
+
+    /// Whether it is of `entry`, as the file is now.
+    fn is_of(&self, entry: &FileEntry, cx: &App) -> bool {
+        let shown = self.view.read(cx).entry();
+        shown.path == entry.path && shown.modified == entry.modified
+    }
+}
+
+impl EventEmitter<EntryEvent> for Handover {}
+
+impl Handover {
+    /// The preview of `entry` in `place`. There is none before it to keep up, so it shows at once.
+    pub(super) fn new(entry: &FileEntry, place: Place, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Handover {
+            place,
+            maximized: false,
+            shown: Preview::new(entry, place, window, cx),
+            incoming: None,
+            hold: Keep::default(),
+        }
+    }
+
+    /// The preview on screen.
+    #[must_use]
+    pub(super) fn view(&self) -> &Entity<EntryView> {
+        &self.shown.view
+    }
+
+    /// Whether the preview is all there: none is on its way, and the one on screen has what it reads (a picture
+    /// decoded, a text read, the details), which core's threads read. Tests wait for it.
+    #[cfg(any(test, feature = "test-support"))]
+    #[must_use]
+    pub(super) fn at_rest(&self, cx: &App) -> bool {
+        self.incoming.is_none() && self.shown.view.read(cx).ready(cx)
+    }
+
+    /// The preview getting ready to take its place.
+    #[cfg(test)]
+    #[must_use]
+    pub(super) fn incoming(&self) -> Option<&Entity<EntryView>> {
+        self.incoming.as_ref().map(|next| &next.preview.view)
+    }
+
+    /// Whether `entry` is the item asked for last: it is on screen, or on its way there.
+    #[must_use]
+    pub(super) fn is_showing(&self, entry: &FileEntry, cx: &App) -> bool {
+        let last = self.incoming.as_ref().map_or(&self.shown, |next| &next.preview);
+        last.is_of(entry, cx)
+    }
+
+    /// Shows `entry` next, once its preview is ready.
+    pub(super) fn show(&mut self, entry: &FileEntry, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_showing(entry, cx) {
+            return;
+        }
+        // Whatever was on its way isn't wanted any more.
+        let holding = self.incoming.take().is_some();
+        cx.notify();
+        if self.shown.is_of(entry, cx) {
+            self.hold.hold(None);
+            return;
+        }
+        let preview = Preview::new(entry, self.place, window, cx);
+        if self.maximized {
+            preview.view.update(cx, |view, cx| view.set_maximized(true, cx));
+        }
+        self.incoming = Some(Incoming {
+            _ready: cx.observe(&preview.view, |this, view, cx| {
+                if view.read(cx).can_show(cx) {
+                    this.hand_over(cx);
+                }
+            }),
+            preview,
+        });
+        if self
+            .incoming
+            .as_ref()
+            .is_some_and(|next| next.preview.view.read(cx).can_show(cx))
+        {
+            self.hand_over(cx);
+        } else if !holding {
+            self.hold.hold(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(HOLD).await;
+                this.update(cx, Self::hand_over).ok();
+            }));
+        }
+    }
+
+    /// The next preview takes the place of the one on screen, which is let go of with all it held.
+    fn hand_over(&mut self, cx: &mut Context<Self>) {
+        self.hold.hold(None);
+        if let Some(next) = self.incoming.take() {
+            self.shown = next.preview;
+            cx.notify();
+        }
+    }
+
+    /// Quick Look opened over it: what plays in it stops.
+    pub(super) fn suspend(&self, cx: &mut App) {
+        let view = self.shown.view.clone();
+        view.update(cx, |view, cx| view.suspend(cx));
+    }
+
+    /// Quick Look was maximized, or put back to its size: the header's button says what it does next.
+    pub(super) fn set_maximized(&mut self, maximized: bool, cx: &mut Context<Self>) {
+        self.maximized = maximized;
+        let next = self.incoming.as_ref().map(|next| &next.preview);
+        for preview in std::iter::once(&self.shown).chain(next) {
+            preview.view.update(cx, |view, cx| view.set_maximized(maximized, cx));
+        }
+    }
+}
+
+impl Render for Handover {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // A picture on its way is drawn unseen, under the preview before it, so its place is measured and the picture is
+        // there on the frame it takes over. The mouse doesn't reach it there. Others wait undrawn: Windows' previewers
+        // would show themselves.
+        let unseen = self
+            .incoming
+            .as_ref()
+            .map(|next| &next.preview.view)
+            .filter(|view| view.read(cx).body() == Body::Picture)
+            .map(|view| div().absolute().size_full().opacity(0.).child(view.clone()));
+        let shown = div()
+            .size_full()
+            .when(unseen.is_some(), InteractiveElement::occlude)
+            .child(self.shown.view.clone());
+        div().relative().size_full().min_w_0().children(unseen).child(shown)
+    }
+}

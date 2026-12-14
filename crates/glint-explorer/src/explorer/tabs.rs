@@ -121,7 +121,7 @@ impl Explorer {
         self.active_pane = pane;
         self.dual_view.shown = self.dual_view.shown || pane > 0;
         if changed {
-            self.quick_look = false;
+            self.set_quick_look(false, cx);
             self.editing_address = false;
         }
         if !was_shown {
@@ -269,7 +269,7 @@ impl Explorer {
         let closed = self.tabs.remove(&id);
         self.remember(closed.as_ref(), pane, at);
         if shown {
-            self.quick_look = false;
+            self.set_quick_look(false, cx);
         }
         self.let_tab_go(id, closed, cx);
         if shown {
@@ -297,7 +297,7 @@ impl Explorer {
         self.panes = vec![kept];
         self.dual_view.shown = false;
         self.active_pane = 0;
-        self.quick_look = false;
+        self.set_quick_look(false, cx);
         self.editing_address = false;
         for (id, tab) in closed {
             self.let_tab_go(id, tab, cx);
@@ -440,7 +440,7 @@ impl Explorer {
             return;
         }
         self.active_pane = pane;
-        self.quick_look = false;
+        self.set_quick_look(false, cx);
         self.editing_address = false;
         self.remember_current_folder(cx);
         cx.emit(ExplorerEvent::PaneFocused);
@@ -527,7 +527,7 @@ impl Explorer {
             self.panes = vec![left, second];
             self.dual_view.shown = true;
             self.active_pane = 1;
-            self.quick_look = false;
+            self.set_quick_look(false, cx);
             self.editing_address = false;
             self.open_tab(copy, cx).detach();
         } else {
@@ -593,7 +593,7 @@ impl Explorer {
             self.dual_view.compare = false;
             self.dual_view.diff_only = false;
             self.active_pane = 0;
-            self.quick_look = false;
+            self.set_quick_look(false, cx);
             self.editing_address = false;
         } else if self.panes.len() < 2 {
             // A new right pane starts on the folder you're in.
@@ -607,13 +607,13 @@ impl Explorer {
             });
             self.dual_view.shown = true;
             self.active_pane = 1;
-            self.quick_look = false;
+            self.set_quick_look(false, cx);
             self.editing_address = false;
             self.open_tab(id, cx).detach();
         } else {
             self.dual_view.shown = true;
             self.active_pane = 1;
-            self.quick_look = false;
+            self.set_quick_look(false, cx);
             self.editing_address = false;
             if let Some(active) = self.panes.get(1).map(|p| p.active) {
                 self.show_tab(active, cx);

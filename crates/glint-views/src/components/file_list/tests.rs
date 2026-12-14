@@ -4,6 +4,7 @@
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, inside_event, inside_match, path_with_unit};
 use crate::explorer::{ClipboardMode, NavOptions, OpenHow, ViewMode};
+use crate::testing::allocations::allocations_of;
 use crate::testing::{self, under};
 use glint_model::columns::ColumnId;
 use glint_model::entries::{RawEntry, SortKey, attr, with_details};
@@ -490,20 +491,20 @@ fn enter_in_the_rename_box_renames_and_does_not_open_the_item(cx: &mut TestAppCo
     let mut ui = open(cx, &disk, "C:\\x");
     ui.click(0);
     // Quick Look is what the list's own Enter closes (`open_selected`): it shows whether that Enter ran.
-    ui.explorer.update(&mut ui.visual, |e, _| e.quick_look = true);
+    ui.explorer.update(&mut ui.visual, |e, cx| e.set_quick_look(true, cx));
     ui.begin_rename("C:\\x\\alpha.txt");
     ui.visual.update(|window, cx| window.input("gamma", cx));
     ui.press("enter");
     ui.wait_for_row("gamma.txt");
     assert!(
-        ui.explorer.read_with(&ui.visual, |e, _| e.quick_look),
+        ui.explorer.read_with(&ui.visual, |e, _| e.quick_look()),
         "Quick Look stays open: the list's Enter did not open the old name"
     );
     // The same for Ctrl+Enter and F2, which the list binds too, each in a box of its own.
     for key in ["ctrl-enter", "f2"] {
         ui.begin_rename("C:\\x\\beta.md");
         ui.press(key);
-        assert!(ui.explorer.read_with(&ui.visual, |e, _| e.quick_look), "{key}");
+        assert!(ui.explorer.read_with(&ui.visual, |e, _| e.quick_look()), "{key}");
         ui.close_rename();
     }
     assert_eq!(renames(&disk), [renamed("C:\\x\\alpha.txt", "gamma.txt")]);
@@ -2528,31 +2529,6 @@ fn the_peeks_are_walked_again_only_when_a_folder_was_read_ahead_or_let_go(cx: &m
     assert_eq!(walks(&ui), read);
 }
 
-/// Counts this thread's heap allocations, so a test can say how many a frame makes.
-struct Counting;
-
-thread_local! {
-    static ALLOCATIONS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-}
-
-// SAFETY: every call goes straight to the system allocator, which upholds the contract; the counter is a plain
-// thread-local cell that never allocates.
-#[expect(unsafe_code, reason = "a global allocator implements GlobalAlloc, an unsafe trait")]
-unsafe impl std::alloc::GlobalAlloc for Counting {
-    unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
-        let _ = ALLOCATIONS.try_with(|n| n.set(n.get() + 1));
-        // SAFETY: as above.
-        unsafe { std::alloc::System.alloc(layout) }
-    }
-    unsafe fn dealloc(&self, ptr: *mut u8, layout: std::alloc::Layout) {
-        // SAFETY: as above.
-        unsafe { std::alloc::System.dealloc(ptr, layout) }
-    }
-}
-
-#[global_allocator]
-static COUNTING: Counting = Counting;
-
 /// What a frame asks of the folders read ahead when eight of them are (the most there are): the explorer's peeks
 /// walked, sorted and rebuilt (what every frame did before, forced here by forgetting the generation) against the
 /// one number a frame asks now. Run with --ignored --nocapture, in release.
@@ -2580,24 +2556,26 @@ fn eight_folders_read_ahead_cost_a_frame_nothing_while_they_stay_as_they_are(cx:
     }
     ui.settle();
     let mut peeks = Peeks::default();
-    let (mut walked_ns, mut walked_allocs, mut steady_ns, mut steady_allocs) = (0.0, 0.0, 0.0, 0.0);
-    ui.explorer.read_with(&ui.visual, |e, _| {
-        assert_eq!(peeks.read(e).len(), 8);
-        let before = ALLOCATIONS.with(Cell::get);
+    /// What one frame's asking costs: nanoseconds and allocations.
+    fn a_frame(mut ask: impl FnMut()) -> (f64, f64) {
         let started = Instant::now();
-        for _ in 0..FRAMES {
+        let (allocations, ()) = allocations_of(|| (0..FRAMES).for_each(|_| ask()));
+        let frames = f64::from(FRAMES);
+        (
+            nearest_f64(started.elapsed().as_nanos()) / frames,
+            nearest_f64(allocations) / frames,
+        )
+    }
+    let ((walked_ns, walked_allocs), (steady_ns, steady_allocs)) = ui.explorer.read_with(&ui.visual, |e, _| {
+        assert_eq!(peeks.read(e).len(), 8);
+        let walked = a_frame(|| {
             peeks.generation = None;
             std::hint::black_box(peeks.read(e));
-        }
-        walked_ns = nearest_f64(started.elapsed().as_nanos()) / f64::from(FRAMES);
-        walked_allocs = nearest_f64(ALLOCATIONS.with(Cell::get) - before) / f64::from(FRAMES);
-        let before = ALLOCATIONS.with(Cell::get);
-        let started = Instant::now();
-        for _ in 0..FRAMES {
+        });
+        let steady = a_frame(|| {
             std::hint::black_box(peeks.read(e));
-        }
-        steady_ns = nearest_f64(started.elapsed().as_nanos()) / f64::from(FRAMES);
-        steady_allocs = nearest_f64(ALLOCATIONS.with(Cell::get) - before) / f64::from(FRAMES);
+        });
+        (walked, steady)
     });
     println!(
         "a frame's peeks: {steady_ns:.0} ns and {steady_allocs:.1} allocations now; {walked_ns:.0} ns and {walked_allocs:.1} before"

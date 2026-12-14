@@ -2,7 +2,7 @@
 //! Bin; what a click does; folding at narrow widths; the menus; and the Arabic interface. A fake disk stands
 //! behind the explorer.
 
-use super::facts::MOST;
+use super::facts::{MOST, SEARCHES};
 use super::*;
 use crate::components::menus::Entry;
 use crate::explorer::fake::{FakeDisk, file, folder};
@@ -583,6 +583,40 @@ fn the_disk_usage_map_unpresses_both_views_and_a_view_button_takes_it_off(cx: &m
     assert!(!rig.facts().shows.mapped, "back to the files");
     assert_eq!(pressed(&mut rig, "Disk usage"), Some(false));
     testing::set_rtl(false);
+}
+
+/// The bar, the preview pane and Quick Look all read the facts at each change. However big the other pane's folder is, it
+/// is gone through once.
+#[gpui_kit::test]
+fn the_other_panes_folder_is_gone_through_once_for_a_files_namesake(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, 1000.);
+    rig.go("C:\\Work");
+    rig.act(Explorer::toggle_dual);
+    rig.go("C:\\Other");
+    rig.act(Explorer::switch_pane);
+    let searches = || SEARCHES.with(Cell::get);
+    let paired = |rig: &mut Rig| {
+        let before = searches();
+        let found = rig.cx.update(|_, cx| {
+            let (explorer, settings) = (explorer::explorer(cx), state::settings(cx).clone());
+            [(); 3].map(|()| Facts::read(explorer.read(cx), false, &settings).pair.is_some())
+        });
+        (found, searches() - before)
+    };
+    let start = searches();
+    rig.select(&["C:\\Work\\notes.txt"]);
+    assert_eq!(paired(&mut rig), ([true; 3], 0), "the bar has looked for it");
+    assert_eq!(searches() - start, 1);
+    rig.select(&["C:\\Work\\todo.txt"]);
+    assert_eq!(paired(&mut rig), ([false; 3], 0), "there is none, which is known too");
+    assert_eq!(searches() - start, 2);
+    // Copied there, it has one: the folder is read again, and so is another listing.
+    rig.click("copy-other");
+    for _ in 0..8 {
+        rig.cx.run_until_parked();
+    }
+    assert_eq!(paired(&mut rig).0, [true; 3]);
 }
 
 #[gpui_kit::test]

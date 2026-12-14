@@ -98,7 +98,7 @@ impl Explorer {
             self.update_tab(id, |t| {
                 t.selection.focus = Some(entry.path.clone());
             });
-            self.quick_look = true;
+            self.set_quick_look(true, cx);
             cx.emit(ExplorerEvent::SelectionChanged(id));
             cx.notify();
             return Task::ready(true);

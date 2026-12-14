@@ -21,6 +21,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
+use std::time::Duration;
 
 actions!(
     glint_marks_block,
@@ -31,6 +32,9 @@ actions!(
         PutBack
     ]
 );
+
+/// How long a selection that changes rests before its marks are read.
+const REST: Duration = Duration::from_millis(70);
 
 /// The key context of the block.
 pub const BOX_CONTEXT: &str = "MarksBox";
@@ -104,6 +108,8 @@ pub struct MarksBlock {
     paths: Vec<String>,
     /// The marks read, by path in lower case.
     known: HashMap<String, Marks>,
+    /// What the items share, as far as it was last known: nothing is drawn before it is.
+    facts: Option<Facts>,
     home: Option<Home>,
     home_of: HomeSource,
     /// What the comment box was given: what Escape puts back and what "unchanged" means.
@@ -150,6 +156,13 @@ impl MarksBlock {
                     this.save_comment(window, cx);
                 }
             }),
+            // A label was renamed, or another color is a tag's.
+            cx.observe_global::<state::UiState>(|this, cx| {
+                if let Some(facts) = this.shared(cx) {
+                    this.facts = Some(facts);
+                    cx.notify();
+                }
+            }),
         ];
         let home_of = cx
             .try_global::<ChosenHome>()
@@ -158,6 +171,7 @@ impl MarksBlock {
             prefix: SharedString::from(prefix.to_string()),
             paths,
             known: HashMap::new(),
+            facts: None,
             home: None,
             home_of,
             baseline: String::new(),
@@ -190,37 +204,60 @@ impl MarksBlock {
         block
     }
 
-    /// Takes the marks the rows hold, and reads the rest (all of them when `force`: something changed).
+    /// Makes the block about `paths` instead. Its boxes stay: a comment typed in one is saved on the items it was
+    /// typed for. What the new ones share is worked out once the selection has rested, and until then the block shows
+    /// what it did, so a drag over a list reads nothing on its way.
+    pub fn set_paths(&mut self, paths: &[String], window: &mut Window, cx: &mut Context<Self>) {
+        if self.paths == paths {
+            return;
+        }
+        self.save_comment(window, cx);
+        // Whatever the boxes hold is the last items': the next ones' comment takes its place.
+        self.baseline = self.comment.read(cx).value().to_string();
+        self.too_big = false;
+        self.tag_box.update(cx, |input, cx| input.set_value("", window, cx));
+        self.paths = paths.to_vec();
+        self.reading.hold(cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(REST).await;
+            this.update_in(cx, |this, window, cx| this.refresh(false, window, cx))
+                .ok();
+        }));
+    }
+
+    /// Takes the marks the rows hold, and reads those not known (all of them when `force`: something changed).
     fn refresh(&mut self, force: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let held = if force {
+        let mut held = if force {
             HashMap::new()
         } else {
             row_facts::try_shared(cx)
                 .map(|facts| facts.read(cx).marks_among(self.paths.iter().map(String::as_str)))
                 .unwrap_or_default()
         };
-        let mut missing = Vec::new();
+        let mut before = std::mem::take(&mut self.known);
+        let mut asked = Vec::new();
         for path in &self.paths {
-            match held.get(&path.to_lowercase()) {
-                Some(marks) => {
-                    self.known.insert(path.to_lowercase(), marks.clone());
-                }
-                None => missing.push(path.clone()),
+            let key = path.to_lowercase();
+            let marks = held.remove(&key).or_else(|| before.remove(&key));
+            if force || marks.is_none() {
+                asked.push(path.clone());
+            }
+            if let Some(marks) = marks {
+                self.known.insert(key, marks);
             }
         }
-        if missing.is_empty() {
+        if asked.is_empty() {
             self.reading.hold(None);
             self.settled(window, cx);
             return;
         }
         let backend = tags::hub(cx).read(cx).backend();
-        let call = backend.read_marks(missing.clone());
+        let call = backend.read_marks(asked.clone());
         self.reading.hold(cx.spawn_in(window, async move |this, cx| {
             let result = core_bridge::call(call).await;
             this.update_in(cx, |this, window, cx| {
                 match result {
                     Ok(list) => {
-                        for (path, marks) in missing.iter().zip(list) {
+                        for (path, marks) in asked.iter().zip(list) {
                             this.known.insert(path.to_lowercase(), marks);
                         }
                     }
@@ -241,7 +278,7 @@ impl MarksBlock {
     }
 
     /// What the items share, once all are known.
-    fn facts(&self, cx: &App) -> Option<Facts> {
+    fn shared(&self, cx: &App) -> Option<Facts> {
         let labels = &state::settings(cx).labels;
         let marks: Vec<&Marks> = self
             .paths
@@ -268,19 +305,22 @@ impl MarksBlock {
 
     /// Marks are in: puts them in the boxes (not into the comment being typed), and asks where they are kept.
     fn settled(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(facts) = self.facts(cx) else { return };
+        cx.notify();
+        self.facts = self.shared(cx);
+        let Some(facts) = &self.facts else { return };
         let placeholder = if facts.mixed {
             t!("Several comments")
         } else {
             t!("Add a comment")
         };
         self.placeholder = placeholder.clone();
-        let text = facts.comment.unwrap_or_default();
-        let typing = self.comment.read(cx).focus_handle(cx).is_focused(window)
-            && self.comment.read(cx).value().as_ref() != self.baseline;
+        let text = facts.comment.clone().unwrap_or_default();
+        let held = self.comment.read(cx).value();
+        let typing = self.comment_has_focus(window, cx) && held.as_ref() != self.baseline;
         self.comment.update(cx, |comment, cx| {
             comment.set_placeholder(placeholder, window, cx);
-            if !typing {
+            // The caret stays where it is in a comment that is the same.
+            if !typing && held.as_ref() != text {
                 comment.set_value(text.clone(), window, cx);
             }
         });
@@ -308,7 +348,6 @@ impl MarksBlock {
                 }));
             }
         }
-        cx.notify();
     }
 
     fn press_label(&mut self, name: &str, on: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -338,7 +377,7 @@ impl MarksBlock {
     fn add_typed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let typed = parse_typed(self.tag_box.read(cx).value().as_ref());
         self.tag_box.update(cx, |input, cx| input.set_value("", window, cx));
-        let have = self.facts(cx).map(|facts| facts.tags).unwrap_or_default();
+        let have = self.facts.as_ref().map_or(&[][..], |facts| &facts.tags);
         let mut add: Vec<String> = Vec::new();
         for tag in typed {
             let lower = tag.to_lowercase();
@@ -373,7 +412,7 @@ impl MarksBlock {
 
     /// The comment typed, when it isn't what is saved and isn't over 64 KB: it counts as saved from here on.
     fn comment_to_save(&mut self, cx: &App) -> Option<Change> {
-        self.facts(cx)?;
+        self.facts.as_ref()?;
         let text = self.comment.read(cx).value().to_string();
         if text == self.baseline {
             return None;
@@ -543,7 +582,7 @@ fn marks_id(prefix: &str, part: &str) -> SharedString {
 
 impl Render for MarksBlock {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some(facts) = self.facts(cx) else {
+        let Some(facts) = &self.facts else {
             return div().into_any_element();
         };
         let t = theme::tokens(cx).clone();
@@ -573,15 +612,15 @@ impl Render for MarksBlock {
                 // In Quick Look, the box it is in takes the keyboard back too.
                 cx.propagate();
             }))
-            .child(self.label_dots(&facts, &t, cx))
-            .child(self.tag_row(&facts, &t, cx))
+            .child(self.label_dots(facts, &t, cx))
+            .child(self.tag_row(facts, &t, cx))
             .child(
                 div()
                     .w_full()
                     .child(Textarea::new(&self.comment).aria_label(t!("Comment"))),
             )
             .children(self.too_big_note(&t))
-            .children(self.kept_note(&facts, &t))
+            .children(self.kept_note(facts, &t))
             .into_any_element()
     }
 }
@@ -763,13 +802,13 @@ mod tests {
         }
 
         fn known(&mut self) -> bool {
-            self.block.read_with(&self.visual, |b, cx| b.facts(cx).is_some())
+            self.block.read_with(&self.visual, |b, _| b.facts.is_some())
         }
 
         fn facts(&mut self) -> (Option<String>, Vec<String>, bool) {
-            self.block.read_with(&self.visual, |b, cx| {
-                let facts = b.facts(cx).expect("the marks are known");
-                (facts.label, facts.tags, facts.mixed)
+            self.block.read_with(&self.visual, |b, _| {
+                let facts = b.facts.as_ref().expect("the marks are known");
+                (facts.label.clone(), facts.tags.clone(), facts.mixed)
             })
         }
 
@@ -1037,6 +1076,111 @@ mod tests {
         assert_eq!(env.facts().0, None);
     }
 
+    impl Env {
+        /// Gives the block other items, as a selection that changes does.
+        fn give(&mut self, paths: &[&str]) {
+            let paths: Vec<String> = paths.iter().map(ToString::to_string).collect();
+            self.visual.update(|window, cx| {
+                self.block.update(cx, |block, cx| block.set_paths(&paths, window, cx));
+                window.render_frame(cx);
+            });
+        }
+
+        /// The selection rests, and the block comes to `done`: its marks may come from core's threads.
+        fn rest(&mut self, what: &str, mut done: impl FnMut(&mut Self) -> bool) {
+            testing::until(
+                self,
+                what,
+                |env| {
+                    env.visual.executor().advance_clock(REST);
+                    env.visual.run_until_parked();
+                },
+                |env| done(env),
+            );
+        }
+    }
+
+    #[gpui_kit::test]
+    fn a_selection_that_grows_reads_only_the_marks_it_lacks_once_it_rests(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let of = |tags: &[&str]| marked(Some("Red"), tags, None);
+        let items = [(A, of(&["bond", "dns"])), (B, of(&["vlan"])), (C, of(&["bond"]))];
+        let mut env = block(cx, &[A], &items, None, false);
+        let calls = |env: &Env| env.rec.reads.lock().map(|reads| reads.clone()).unwrap_or_default();
+        assert_eq!(calls(&env), [[A]]);
+        env.give(&[A, B]);
+        env.visual.run_until_parked();
+        env.give(&[A, B, C]);
+        env.visual.run_until_parked();
+        env.give(&[A, C]);
+        env.visual.run_until_parked();
+        assert_eq!(calls(&env).len(), 1, "nothing is read while it changes");
+        assert_eq!(env.facts().1, ["bond", "dns"], "what is drawn stays until then");
+        env.rest("the tag both have", |env| env.facts().1 == ["bond"]);
+        assert_eq!(calls(&env), [[A], [C]], "only the one whose marks aren't known");
+        // Back to one it knows: nothing to read.
+        env.give(&[A]);
+        env.rest("its own tags", |env| env.facts().1 == ["bond", "dns"]);
+        assert_eq!(calls(&env).len(), 2);
+        // A change goes to the items it has now.
+        env.give(&[A, B]);
+        env.click(("t-marks-label", 3usize));
+        env.sets_reach(1);
+        let both = vec![A.to_string(), B.to_string()];
+        assert_eq!(env.rec.sets(), [(both, Change::Label(Some("Green".into())))]);
+    }
+
+    #[gpui_kit::test]
+    fn a_comment_being_typed_is_saved_on_its_own_items_when_the_selection_changes(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut env = block(cx, &[A, B], &[(C, marked(None, &[], Some("kept")))], None, false);
+        env.type_comment("typed");
+        env.type_tag("half");
+        env.give(&[C]);
+        env.sets_reach(1);
+        let typed = [(
+            vec![A.to_string(), B.to_string()],
+            Change::Comment(Some("typed".into())),
+        )];
+        assert_eq!(env.rec.sets(), typed);
+        env.rest("the next item's comment", |env| env.comment() == "kept");
+        assert_eq!(env.tag_text(), "");
+        env.leave();
+        assert_eq!(env.rec.sets(), typed, "and nothing of it on the next ones");
+    }
+
+    /// A comment too long to be saved belongs to the items it was typed for: the next ones' isn't it.
+    #[gpui_kit::test]
+    fn a_comment_too_long_to_save_is_not_carried_to_the_next_items(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut env = block(cx, &[A], &[], None, false);
+        env.set_comment(&"x".repeat(COMMENT_CAP + 1));
+        env.give(&[B]);
+        assert!(!env.has("A comment can be 64 KB at most"));
+        env.rest("the next item's comment, which it has none of", |env| {
+            env.comment().is_empty()
+        });
+        env.leave();
+        assert_eq!(env.rec.sets(), Vec::new());
+    }
+
+    /// A label renamed in Settings is the items' by its new name at once.
+    #[gpui_kit::test]
+    fn a_label_renamed_in_settings_stays_on(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut env = block(cx, &[A], &[(A, marked(Some("Red"), &[], None))], None, false);
+        env.visual.update(|_, cx| {
+            state::update(cx, |settings| {
+                let red = settings.labels.iter_mut().find(|label| label.name == "Red");
+                let red = red.expect("there is a Red label");
+                red.was.push(std::mem::replace(&mut red.name, "Urgent".into()));
+            });
+        });
+        env.visual.run_until_parked();
+        assert_eq!(env.facts().0.as_deref(), Some("Urgent"));
+        assert!(env.has("Urgent") && !env.has("Red"));
+    }
+
     #[gpui_kit::test]
     fn where_the_marks_are_kept_is_said_only_for_beside_and_this_pc(cx: &mut TestAppContext) {
         let _guard = testing::lock();
@@ -1177,7 +1321,7 @@ mod tests {
                 .read_with(&env.visual, |v, _| v.marks().cloned())
                 .expect("the block is there");
             testing::settle(&mut env.visual, "the block's marks", |visual| {
-                block.read_with(visual, |b, cx| b.facts(cx).is_some())
+                block.read_with(visual, |b, _| b.facts.is_some())
             });
             let comment = block.read_with(&env.visual, |b, _| b.comment.clone());
             env.visual.update(|window, cx| {
@@ -1246,7 +1390,7 @@ mod tests {
             .read_with(&env.visual, |v, _| v.marks().cloned())
             .expect("the block is there");
         testing::settle(&mut env.visual, "the block's marks", |visual| {
-            block.read_with(visual, |b, cx| b.facts(cx).is_some())
+            block.read_with(visual, |b, _| b.facts.is_some())
         });
         let comment = block.read_with(&env.visual, |b, _| b.comment.clone());
         env.visual.update(|window, cx| {

@@ -34,6 +34,9 @@ pub trait Previewer: Render {
     fn page(&mut self, _page: Page, _cx: &mut Context<Self>) -> bool {
         false
     }
+
+    /// Quick Look opened over it: stops what plays.
+    fn suspend(&mut self, _cx: &mut Context<Self>) {}
 }
 
 /// What [`AnyPreviewer`] holds: an entity, its type forgotten.
@@ -42,6 +45,7 @@ trait Erased {
     fn is_ready(&self, cx: &App) -> bool;
     fn is_native(&self, cx: &App) -> bool;
     fn page(&self, page: Page, cx: &mut App) -> bool;
+    fn suspend(&self, cx: &mut App);
     fn observe(&self, changed: Box<dyn Fn(&mut App)>, cx: &mut App) -> Subscription;
 }
 
@@ -60,6 +64,10 @@ impl<V: Previewer> Erased for Entity<V> {
 
     fn page(&self, page: Page, cx: &mut App) -> bool {
         self.update(cx, |view, cx| view.page(page, cx))
+    }
+
+    fn suspend(&self, cx: &mut App) {
+        self.update(cx, |view, cx| view.suspend(cx));
     }
 
     fn observe(&self, changed: Box<dyn Fn(&mut App)>, cx: &mut App) -> Subscription {
@@ -129,6 +137,11 @@ impl AnyPreviewer {
     /// [`Previewer::page`].
     pub fn page(&self, page: Page, cx: &mut App) -> bool {
         self.0.page(page, cx)
+    }
+
+    /// [`Previewer::suspend`].
+    pub fn suspend(&self, cx: &mut App) {
+        self.0.suspend(cx);
     }
 
     /// Notifies `cx`'s entity whenever the previewer changes, for as long as the subscription is held: its reading is

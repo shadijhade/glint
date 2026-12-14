@@ -6,7 +6,6 @@ use crate::components::seen_listing::SeenListing;
 use crate::explorer::{self, Rows, Selection, Tab};
 use glint_model::entries::FileEntry;
 use glint_model::paths::into_text;
-use std::path::{Path, PathBuf};
 
 /// The deck shows this many items.
 const DECK: usize = 3;
@@ -155,21 +154,29 @@ pub fn resolve(rows: &Rows, selection: &Selection) -> Shown {
     }
 }
 
-/// What makes two refreshes the same, so a notification that changed nothing the pane shows costs nothing.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// What the pane was last worked out from, so a notification that changed none of it costs nothing. The rows and the
+/// selection are held, so no list made later can take the address of theirs and pass for it.
 pub(super) struct Fingerprint {
     tab: explorer::TabId,
     pub(super) entries: Option<SeenListing>,
-    read_ms: u64,
-    rows: usize,
-    selected: usize,
-    first: Option<PathBuf>,
-    focus: Option<PathBuf>,
-    anchor: Option<PathBuf>,
+    pub(super) rows: Rows,
+    pub(super) selection: Selection,
     pub(super) summary_path: String,
     closed: bool,
     /// The folder sizes measured for the folder, once done.
     sized: Option<u64>,
+}
+
+impl PartialEq for Fingerprint {
+    fn eq(&self, other: &Self) -> bool {
+        self.tab == other.tab
+            && self.entries == other.entries
+            && self.rows.same_lists(&other.rows)
+            && self.selection.same_paths(&other.selection)
+            && self.summary_path == other.summary_path
+            && self.closed == other.closed
+            && self.sized == other.sized
+    }
 }
 
 impl Fingerprint {
@@ -177,12 +184,8 @@ impl Fingerprint {
         Fingerprint {
             tab: tab.id,
             entries: tab.listing.as_ref().map(|listing| SeenListing::of(&listing.entries)),
-            read_ms: tab.listing.as_ref().map_or(0, |l| l.elapsed.to_bits()),
-            rows: tab.rows.len(),
-            selected: tab.selection.len(),
-            first: tab.selection.iter().next().map(Path::to_path_buf),
-            focus: tab.selection.focus().map(Path::to_path_buf),
-            anchor: tab.selection.anchor().map(Path::to_path_buf),
+            rows: tab.rows.clone(),
+            selection: tab.selection.clone(),
             // The summary names the folder as text.
             summary_path: tab
                 .find

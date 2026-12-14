@@ -364,10 +364,8 @@ impl Workspace {
             // The menus' other actions say how they went; a few ask the window for something.
             ExplorerEvent::Action(notice) => notices::action(notice, window, cx),
             ExplorerEvent::Request(request) => Self::on_request(request.clone(), window, cx),
-            // Opening an item in the Recycle Bin asks for Quick Look through the explorer's flag.
-            ExplorerEvent::TabChanged(_) | ExplorerEvent::SelectionChanged(_) | ExplorerEvent::TabsChanged => {
-                preview::quick_look::sync(window, cx);
-            }
+            // Opening an item in the Recycle Bin asks for Quick Look, and another tab coming forward closes it.
+            ExplorerEvent::QuickLookChanged => preview::quick_look::sync(window, cx),
             _ => {}
         }
     }

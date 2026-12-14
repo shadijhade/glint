@@ -61,8 +61,7 @@ impl Render for DataTree {
                 count,
                 cx.processor(move |this, range: Range<usize>, _, cx| {
                     range
-                        .filter_map(|i| rows.get(i).map(|row| (i, row.clone())))
-                        .map(|(i, row)| this.tree_row(i, &row, many, &tokens, &mono, cx))
+                        .filter_map(|i| Some(this.tree_row(i, rows.get(i)?, many, &tokens, &mono, cx)))
                         .collect::<Vec<_>>()
                 }),
             )
@@ -170,12 +169,6 @@ impl DataTree {
     /// The footer: the selected value's path and its buttons, or how the query went.
     fn footer(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let many = self.values().len() > 1;
-        let selected = self
-            .rows
-            .iter()
-            .find(|row| Some(&row.id) == self.selected.as_ref())
-            .filter(|row| !matches!(row.body, Body::More { .. }))
-            .cloned();
         let bar = row_start()
             .h(space(8.))
             .flex_none()
@@ -186,8 +179,8 @@ impl DataTree {
             .border_color(t.border)
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground);
-        match selected {
-            Some(row) => Self::selection_footer(bar, &row, many, t, cx),
+        match self.selected_value() {
+            Some(row) => Self::selection_footer(bar, row, many, t, cx),
             None => self.status_footer(bar),
         }
     }
@@ -288,10 +281,9 @@ impl DataTree {
         mono: &SharedString,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let selected = Some(&row.id) == self.selected.as_ref();
+        let selected = self.selected_index() == Some(index);
         let indent = 1.5 + glint_model::num::nearest_f32(row.depth) * 4.;
         let id = row.id.clone();
-        let click_id = id;
         let base = row_start()
             .id(("json-row", index))
             .role(Role::TreeItem)
@@ -314,7 +306,7 @@ impl DataTree {
                 MouseButton::Left,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                     window.focus(&this.focus, cx);
-                    this.click_row(&click_id, event.modifiers.alt, cx);
+                    this.click_row(index, &id, event.modifiers.alt, cx);
                 }),
             );
         if let Body::More { count } = row.body {

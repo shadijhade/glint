@@ -1257,7 +1257,7 @@ fn special_entries_are_looked_at_refused_or_handed_to_their_part(cx: &mut TestAp
     let task = h.explorer.update(cx, |e, cx| e.open_entry(&recycled, cx));
     assert!(cx.foreground_executor().block_test(task));
     h.read(cx, |e| {
-        assert!(e.quick_look);
+        assert!(e.quick_look());
         assert_eq!(
             e.active_tab().and_then(|t| t.selection.focus()),
             Some(Path::new("C:\\a\\old.txt"))
