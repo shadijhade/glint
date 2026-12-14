@@ -11,6 +11,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
+use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_RETURN;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowExW, GetMessageW, HWND_MESSAGE,
@@ -313,6 +314,10 @@ pub enum CopyError {
     /// The window is gone, didn't answer in time, or its thread is hung.
     #[error(transparent)]
     Call(#[from] CallError),
+    /// The window is this process's, on another thread: it could take the message after the wait, and read
+    /// bytes that are gone.
+    #[error("a window of this process on another thread can't be copied to safely")]
+    OtherThread,
 }
 
 /// Copies `data` to `window` as `kind` with `WM_COPYDATA`, and returns the window's answer. It waits up to `timeout`,
@@ -320,9 +325,14 @@ pub enum CopyError {
 ///
 /// # Errors
 ///
-/// [`CopyError::TooLong`] for more than `u32::MAX` bytes, and [`CopyError::Call`] when the window is gone, doesn't
-/// answer in time, or its thread is hung.
+/// [`CopyError::TooLong`] for more than `u32::MAX` bytes, [`CopyError::OtherThread`] for a window of this process on
+/// another thread, and [`CopyError::Call`] when the window is gone, doesn't answer in time, or its thread is hung.
 pub fn send_copied(window: Hwnd, kind: usize, data: &[u8], timeout: Duration) -> Result<isize, CopyError> {
+    // The message would wait in that thread's queue, and be read after `copy` and `data` are gone.
+    // SAFETY: the call takes nothing and gives the calling thread's id.
+    if window.process_id() == std::process::id() && window.thread_id() != unsafe { GetCurrentThreadId() } {
+        return Err(CopyError::OtherThread);
+    }
     let copy = COPYDATASTRUCT {
         dwData: kind,
         cbData: u32::try_from(data.len()).map_err(|_| CopyError::TooLong)?,
@@ -672,6 +682,26 @@ mod tests {
             send_copied(gone, KIND, b"take", Duration::from_secs(1)).is_err(),
             "a destroyed window answers nothing"
         );
+    }
+
+    #[test]
+    fn a_copy_to_a_window_of_this_process_on_another_thread_is_refused() {
+        // That thread would take the message after the wait, reading bytes of this frame that are gone.
+        let (made, window) = std::sync::mpsc::channel();
+        let (held, release) = std::sync::mpsc::channel::<()>();
+        std::thread::scope(|scope| {
+            scope.spawn(move || {
+                let window = Window::hidden::<Mailbox>("GlintWinTestMailbox", "other").expect("a hidden window");
+                made.send(window.handle()).unwrap();
+                let _ = release.recv();
+                drop(window);
+            });
+            let hwnd = window.recv().unwrap();
+            let answer = send_copied(hwnd, KIND, b"take", Duration::from_millis(100));
+            // The other thread is let go before the check, or a failed one would hang the scope.
+            held.send(()).unwrap();
+            assert!(matches!(answer, Err(CopyError::OtherThread)));
+        });
     }
 
     /// Stays when a program asks it to close.

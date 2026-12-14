@@ -354,7 +354,7 @@ impl Hwnd {
     }
 
     /// The id of the thread that made the window. Zero for a handle with no window.
-    fn thread_id(self) -> u32 {
+    pub(crate) fn thread_id(self) -> u32 {
         // SAFETY: Windows checks the handle, and nothing is written.
         unsafe { GetWindowThreadProcessId(self.get(), None) }
     }
