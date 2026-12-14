@@ -24,6 +24,8 @@ use std::sync::Arc;
 pub struct InstantSearch {
     backend: Arc<dyn Backend>,
     info: Option<IndexInfo>,
+    /// Counts the status questions, so an older answer can't replace a newer one.
+    asking: u64,
     /// A turn on or off from this card is under way (a spinner shows and the buttons wait).
     working: bool,
     /// The Microsoft Store's copy: uninstalling it runs nothing of Glint's.
@@ -41,6 +43,7 @@ impl InstantSearch {
         let mut this = Self {
             backend,
             info: None,
+            asking: 0,
             working: false,
             store,
             index,
@@ -62,12 +65,18 @@ impl InstantSearch {
         self.working || self.index.read(cx).turning()
     }
 
-    /// Asks the service how it does. A failed question keeps the last answer.
+    /// Asks the service how it does. A failed question keeps the last answer, and an answer to an older question is
+    /// dropped.
     pub fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.asking += 1;
+        let asking = self.asking;
         let asked = self.backend.index_status();
         cx.spawn_in(window, async move |this, cx| {
             let answer = asked.await;
             this.update(cx, |this, cx| {
+                if this.asking != asking {
+                    return;
+                }
                 if let Ok(info) = answer {
                     this.info = Some(info);
                 }
@@ -382,5 +391,157 @@ impl Render for InstantSearch {
                     .border_color(t.border)
                     .child(widgets::note(note, &t)),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::backend::{Fetch, Fut, RemoveToolError, ToolInfo};
+    use super::super::tests::{Fake, lock as locked};
+    use super::*;
+    use crate::platform::pickers::PickerError;
+    use crate::testing::{self, Host};
+    use glint_core::host::async_runtime::JoinError;
+    use glint_core::{openers, verbs};
+    use glint_win::window::Hwnd;
+    use gpui_kit::TestAppContext;
+    use std::collections::VecDeque;
+    use std::sync::Mutex;
+
+    /// The fake backend, with each index status answer held until the test lets it go, in the order asked.
+    struct Held {
+        inner: Fake,
+        releases: Mutex<VecDeque<async_channel::Sender<()>>>,
+        answers: Mutex<VecDeque<IndexInfo>>,
+    }
+
+    impl Held {
+        fn new(answers: [IndexInfo; 2]) -> Self {
+            Held {
+                inner: Fake::new(),
+                releases: Mutex::new(VecDeque::new()),
+                answers: Mutex::new(answers.into_iter().collect()),
+            }
+        }
+    }
+
+    impl Backend for Held {
+        fn index_status(&self) -> Fut<IndexInfo, IndexError> {
+            let (release, released) = async_channel::bounded(1);
+            locked(&self.releases).push_back(release);
+            let answer = locked(&self.answers).pop_front().expect("an answer for each question");
+            Box::pin(async move {
+                // A release the test dropped answers all the same.
+                released.recv().await.ok();
+                Ok(answer)
+            })
+        }
+
+        fn index_enable(&self) -> Fut<IndexInfo, IndexError> {
+            self.inner.index_enable()
+        }
+
+        fn index_disable(&self) -> Fut<IndexInfo, CallError> {
+            self.inner.index_disable()
+        }
+
+        fn tools_status(&self) -> Fut<Vec<ToolInfo>, JoinError> {
+            self.inner.tools_status()
+        }
+
+        fn tool_install(&self, id: String, progress: async_channel::Sender<Fetch>) -> Fut<(), CallError> {
+            self.inner.tool_install(id, progress)
+        }
+
+        fn tool_remove(&self, id: String) -> Fut<(), RemoveToolError> {
+            self.inner.tool_remove(id)
+        }
+
+        fn cancel_install(&self, id: String) {
+            self.inner.cancel_install(id);
+        }
+
+        fn openers(&self) -> Fut<Vec<openers::Opener>, JoinError> {
+            self.inner.openers()
+        }
+
+        fn explorer_integration(&self) -> Fut<verbs::Integration, JoinError> {
+            self.inner.explorer_integration()
+        }
+
+        fn set_explorer_integration(
+            &self,
+            menu: bool,
+            by_default: bool,
+            win_e: Option<bool>,
+        ) -> Fut<verbs::Integration, verbs::Error> {
+            self.inner.set_explorer_integration(menu, by_default, win_e)
+        }
+
+        fn diagnostics(&self) -> Fut<String, JoinError> {
+            self.inner.diagnostics()
+        }
+
+        fn pick_folder(
+            &self,
+            title: String,
+            start: Option<String>,
+            owner: Option<Hwnd>,
+        ) -> Fut<Option<String>, PickerError> {
+            self.inner.pick_folder(title, start, owner)
+        }
+
+        fn pick_settings_file(&self, owner: Option<Hwnd>) -> Fut<Option<String>, PickerError> {
+            self.inner.pick_settings_file(owner)
+        }
+
+        fn save_settings_file(&self, file_name: String, owner: Option<Hwnd>) -> Fut<Option<String>, PickerError> {
+            self.inner.save_settings_file(file_name, owner)
+        }
+    }
+
+    fn info(state: IndexState) -> IndexInfo {
+        IndexInfo {
+            state,
+            version: None,
+            app_version: "0.10.0".into(),
+            volumes: Vec::new(),
+            error: None,
+        }
+    }
+
+    /// An answer to an older question can't replace the answer to a newer one.
+    #[gpui_kit::test]
+    fn an_older_status_answer_does_not_replace_a_newer_one(cx: &mut TestAppContext) {
+        use crate::components::status_bar::index::{self, Index};
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Host));
+        // The shared model never answers, so only the card's own questions reach the held backend.
+        let never = || -> index::Fut { Box::pin(std::future::pending::<Result<Index, IndexError>>()) };
+        visual.update(|_, cx| {
+            index::init_with(
+                cx,
+                index::Source {
+                    status: Arc::new(never),
+                    enable: Arc::new(never),
+                },
+            );
+        });
+        let held = Arc::new(Held::new([info(IndexState::Off), info(IndexState::On)]));
+        let backend: Arc<dyn Backend> = held.clone();
+        let instant = visual.update(|window, cx| cx.new(|cx| InstantSearch::new(backend, false, window, cx)));
+        // A second question while the first is unanswered.
+        visual.update(|window, cx| instant.update(cx, |instant, cx| instant.refresh(window, cx)));
+        // The newer answer comes first, the older one after it.
+        locked(&held.releases)[1].try_send(()).unwrap();
+        visual.run_until_parked();
+        locked(&held.releases)[0].try_send(()).unwrap();
+        visual.run_until_parked();
+        assert_eq!(
+            instant.read_with(&visual, |instant, _| instant.info().map(|info| info.state)),
+            Some(IndexState::On),
+            "the older answer is dropped"
+        );
     }
 }
