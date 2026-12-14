@@ -1082,15 +1082,20 @@ impl Inline {
                 .map(|boundary| layout.runs[boundary.run_ix].glyphs[boundary.glyph_ix].index)
                 .chain([line.len()]);
             for row_end in row_ends {
-                let mut width = layout.x_for_index(row_end) - layout.x_for_index(row_start);
                 row_ix += 1;
-                if row_ix < row_count {
-                    width += line_height.half();
-                }
-                let bounds = Bounds::new(point(origin.x, y), size(width, line_height))
-                    .intersect(&mask_bounds);
-                if bounds.size.width > px(0.) && bounds.size.height > px(0.) {
-                    line_bounds.push(bounds);
+                // Where a row ends is found by going through its whole line,
+                // so this is only done for the rows that show. A paragraph of
+                // thousands of rows would take too long for a frame otherwise.
+                if y < mask_bounds.bottom() && y + line_height > mask_bounds.top() {
+                    let mut width = layout.x_for_index(row_end) - layout.x_for_index(row_start);
+                    if row_ix < row_count {
+                        width += line_height.half();
+                    }
+                    let bounds = Bounds::new(point(origin.x, y), size(width, line_height))
+                        .intersect(&mask_bounds);
+                    if bounds.size.width > px(0.) && bounds.size.height > px(0.) {
+                        line_bounds.push(bounds);
+                    }
                 }
                 y += line_height;
                 row_start = row_end;

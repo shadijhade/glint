@@ -4614,7 +4614,224 @@ impl BlockNode {
         rows
     }
 
+    /// Draws the block.
+    ///
+    /// Each block that holds others has a function of its own, and all that
+    /// don't share [`Self::render_leaf`]. A level of nesting then takes only
+    /// what its own container needs of the stack, not what any block could.
     pub(crate) fn render_block(
+        &self,
+        options: NodeRenderOptions,
+        node_cx: &NodeContext,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        match self {
+            BlockNode::Root { children, .. } => {
+                Self::render_root(children, options, node_cx, window, cx)
+            }
+            BlockNode::Blockquote { children, .. } => {
+                let rtl = node_cx.block_rtl(self.first_strong_rtl()) == Some(true);
+                Self::render_blockquote(children, rtl, options, node_cx, window, cx)
+            }
+            BlockNode::Surface { name, children, .. } => {
+                Self::render_surface(name, children, options, node_cx, window, cx)
+            }
+            BlockNode::List {
+                children,
+                ordered,
+                start,
+                ..
+            } => Self::render_list(children, *ordered, *start, options, node_cx, window, cx),
+            _ => self.render_leaf(options, node_cx, window, cx),
+        }
+    }
+
+    #[inline(never)]
+    fn render_root(
+        children: &[BlockNode],
+        options: NodeRenderOptions,
+        node_cx: &NodeContext,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        div()
+            .children(children.into_iter().enumerate().map(move |(ix, node)| {
+                // A nested root (an HTML block container) continues the
+                // flow around it: until it shows a block of its own, it
+                // stands where the container stands.
+                let (is_first, prev) = match flow_position(children, ix) {
+                    (true, _) => (options.is_first, options.prev),
+                    (false, prev) => (false, prev),
+                };
+                node.render_block(
+                    NodeRenderOptions {
+                        ix,
+                        is_first,
+                        prev,
+                        is_last: options.is_last && ix + 1 == children.len(),
+                        ..options
+                    },
+                    node_cx,
+                    window,
+                    cx,
+                )
+            }))
+            .into_any_element()
+    }
+
+    #[inline(never)]
+    fn render_blockquote(
+        children: &[BlockNode],
+        quote_rtl: bool,
+        options: NodeRenderOptions,
+        node_cx: &NodeContext,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let mb = block_gap(&options, &node_cx.style);
+        let quote_pad = body_font_size(node_cx, window) * 0.9;
+        gapped(
+            div()
+                .w_full()
+                .text_color(node_cx.style.muted_foreground())
+                // The bar and its padding are on the side the quote
+                // starts at: the right for a quote that reads right to
+                // left.
+                .when(!quote_rtl, |this| this.border_l_2().pl(quote_pad))
+                .when(quote_rtl, |this| this.border_r_2().pr(quote_pad))
+                .border_color(node_cx.style.border())
+                .refine_style(node_cx.style.blockquote_style())
+                // Nested tables measure while rendering, before this div applies its text style.
+                .children({
+                    let children_len = children.len();
+                    children.into_iter().enumerate().map(move |(index, c)| {
+                        let is_last = index == children_len - 1;
+                        let (is_first, prev) = flow_position(children, index);
+                        window.with_text_style(
+                            Some(node_cx.style.blockquote_style().text.clone()),
+                            |window| {
+                                c.render_block(
+                                    NodeRenderOptions {
+                                        is_first,
+                                        prev,
+                                        ..options.is_last(is_last)
+                                    },
+                                    node_cx,
+                                    window,
+                                    cx,
+                                )
+                            },
+                        )
+                    })
+                })
+                .into_any_element(),
+            mb,
+        )
+    }
+
+    #[inline(never)]
+    fn render_surface(
+        name: &SharedString,
+        children: &[BlockNode],
+        options: NodeRenderOptions,
+        node_cx: &NodeContext,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let mb = block_gap(&options, &node_cx.style);
+
+        if children.iter().all(Self::draws_nothing) {
+            // Nothing to hold, as when a stream has only sent the marker.
+            return div().into_any_element();
+        }
+        // Unless the container sets its own width, it takes the row's,
+        // as a blockquote does, so lists and tables in it wrap to the
+        // view instead of measuring at their unwrapped width.
+        let mut container = node_cx
+            .markdown_extensions
+            .render_block_surface(name, window, cx)
+            .unwrap_or_else(div)
+            .map(|mut this| {
+                let style = this.style();
+                let unset_width = style.size.width.is_none();
+                let unset_min_width = style.min_size.width.is_none();
+                this.when(unset_width, |this| this.w_full())
+                    .when(unset_min_width, |this| this.min_w_0())
+            });
+        // Nested tables measure while rendering, before the container
+        // applies its text style.
+        let text_style = container.style().text.clone();
+        let blocks = window.with_text_style(Some(text_style), |window| {
+            children
+                .iter()
+                .enumerate()
+                .map(|(ix, child)| {
+                    let (is_first, prev) = flow_position(children, ix);
+                    child.render_block(
+                        NodeRenderOptions {
+                            is_first,
+                            prev,
+                            ..options.is_last(children[ix + 1..].iter().all(Self::draws_nothing))
+                        },
+                        node_cx,
+                        window,
+                        cx,
+                    )
+                })
+                .collect::<Vec<_>>()
+        });
+        gapped(container.children(blocks).into_any_element(), mb)
+    }
+
+    #[inline(never)]
+    fn render_list(
+        children: &[BlockNode],
+        ordered: bool,
+        start: Option<u32>,
+        options: NodeRenderOptions,
+        node_cx: &NodeContext,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let mb = block_gap(&options, &node_cx.style);
+
+        div()
+            .w_full()
+            .min_w_0()
+            .pb(mb)
+            .children({
+                let mut items = Vec::with_capacity(children.len());
+                let mut item_index = 0;
+                for (ix, item) in children.into_iter().enumerate() {
+                    let is_item = item.is_list_item();
+
+                    items.push(Self::render_list_item(
+                        item,
+                        item_index,
+                        NodeRenderOptions {
+                            ix,
+                            ordered,
+                            list_start: start,
+                            ..options
+                        },
+                        node_cx,
+                        window,
+                        cx,
+                    ));
+
+                    if is_item {
+                        item_index += 1;
+                    }
+                }
+                items
+            })
+            .into_any_element()
+    }
+
+    /// Draws a block that holds no others.
+    #[inline(never)]
+    fn render_leaf(
         &self,
         options: NodeRenderOptions,
         node_cx: &NodeContext,
@@ -4624,29 +4841,6 @@ impl BlockNode {
         let mb = block_gap(&options, &node_cx.style);
 
         match self {
-            BlockNode::Root { children, .. } => div()
-                .children(children.into_iter().enumerate().map(move |(ix, node)| {
-                    // A nested root (an HTML block container) continues the
-                    // flow around it: until it shows a block of its own, it
-                    // stands where the container stands.
-                    let (is_first, prev) = match flow_position(children, ix) {
-                        (true, _) => (options.is_first, options.prev),
-                        (false, prev) => (false, prev),
-                    };
-                    node.render_block(
-                        NodeRenderOptions {
-                            ix,
-                            is_first,
-                            prev,
-                            is_last: options.is_last && ix + 1 == children.len(),
-                            ..options
-                        },
-                        node_cx,
-                        window,
-                        cx,
-                    )
-                }))
-                .into_any_element(),
             BlockNode::Paragraph(paragraph) => gapped(
                 paragraph.render(
                     paragraph.span.map(|span| TextLeafKey::block(span.start)),
@@ -4707,127 +4901,6 @@ impl BlockNode {
                     ))
                     .into_any_element()
             }
-            BlockNode::Blockquote { children, .. } => {
-                let quote_rtl = node_cx.block_rtl(self.first_strong_rtl()) == Some(true);
-                let quote_pad = body_font_size(node_cx, window) * 0.9;
-                gapped(
-                    div()
-                        .w_full()
-                        .text_color(node_cx.style.muted_foreground())
-                        // The bar and its padding are on the side the quote
-                        // starts at: the right for a quote that reads right to
-                        // left.
-                        .when(!quote_rtl, |this| this.border_l_2().pl(quote_pad))
-                        .when(quote_rtl, |this| this.border_r_2().pr(quote_pad))
-                        .border_color(node_cx.style.border())
-                        .refine_style(node_cx.style.blockquote_style())
-                        // Nested tables measure while rendering, before this div applies its text style.
-                        .children({
-                            let children_len = children.len();
-                            children.into_iter().enumerate().map(move |(index, c)| {
-                                let is_last = index == children_len - 1;
-                                let (is_first, prev) = flow_position(children, index);
-                                window.with_text_style(
-                                    Some(node_cx.style.blockquote_style().text.clone()),
-                                    |window| {
-                                        c.render_block(
-                                            NodeRenderOptions {
-                                                is_first,
-                                                prev,
-                                                ..options.is_last(is_last)
-                                            },
-                                            node_cx,
-                                            window,
-                                            cx,
-                                        )
-                                    },
-                                )
-                            })
-                        })
-                        .into_any_element(),
-                    mb,
-                )
-            }
-            BlockNode::Surface { name, children, .. } => {
-                if children.iter().all(Self::draws_nothing) {
-                    // Nothing to hold, as when a stream has only sent the marker.
-                    return div().into_any_element();
-                }
-                // Unless the container sets its own width, it takes the row's,
-                // as a blockquote does, so lists and tables in it wrap to the
-                // view instead of measuring at their unwrapped width.
-                let mut container = node_cx
-                    .markdown_extensions
-                    .render_block_surface(name, window, cx)
-                    .unwrap_or_else(div)
-                    .map(|mut this| {
-                        let style = this.style();
-                        let unset_width = style.size.width.is_none();
-                        let unset_min_width = style.min_size.width.is_none();
-                        this.when(unset_width, |this| this.w_full())
-                            .when(unset_min_width, |this| this.min_w_0())
-                    });
-                // Nested tables measure while rendering, before the container
-                // applies its text style.
-                let text_style = container.style().text.clone();
-                let blocks = window.with_text_style(Some(text_style), |window| {
-                    children
-                        .iter()
-                        .enumerate()
-                        .map(|(ix, child)| {
-                            let (is_first, prev) = flow_position(children, ix);
-                            child.render_block(
-                                NodeRenderOptions {
-                                    is_first,
-                                    prev,
-                                    ..options
-                                        .is_last(children[ix + 1..].iter().all(Self::draws_nothing))
-                                },
-                                node_cx,
-                                window,
-                                cx,
-                            )
-                        })
-                        .collect::<Vec<_>>()
-                });
-                gapped(container.children(blocks).into_any_element(), mb)
-            }
-            BlockNode::List {
-                children,
-                ordered,
-                start,
-                ..
-            } => div()
-                .w_full()
-                .min_w_0()
-                .pb(mb)
-                .children({
-                    let mut items = Vec::with_capacity(children.len());
-                    let mut item_index = 0;
-                    for (ix, item) in children.into_iter().enumerate() {
-                        let is_item = item.is_list_item();
-
-                        items.push(Self::render_list_item(
-                            item,
-                            item_index,
-                            NodeRenderOptions {
-                                ix,
-                                ordered: *ordered,
-                                list_start: *start,
-                                ..options
-                            },
-                            node_cx,
-                            window,
-                            cx,
-                        ));
-
-                        if is_item {
-                            item_index += 1;
-                        }
-                    }
-                    items
-                })
-                .into_any_element(),
             BlockNode::CodeBlock(code_block) => {
                 let block = code_block.render(&options, node_cx, window, cx);
                 // Code reads left to right, whatever the window does.

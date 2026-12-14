@@ -106,6 +106,7 @@ pub(crate) fn parse(source: &str, cx: &mut NodeContext) -> Result<ParsedDocument
         .from_utf8()
         .read_from(&mut cursor)
         .map_err(|e| SharedString::from(format!("{:?}", e)))?;
+    super::nesting::limit_html(&dom.document);
 
     let mut paragraph = HtmlParagraph::default();
     // NOTE: The outer paragraph is not used.

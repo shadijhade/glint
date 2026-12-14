@@ -7,6 +7,7 @@ use markdown::{
     unist::Point,
 };
 
+use super::nesting;
 use crate::text::{
     document::ParsedDocument,
     markdown_ext::MarkdownParseContext,
@@ -18,9 +19,13 @@ use crate::text::{
 
 /// Parse Markdown into a tree of nodes.
 pub(crate) fn parse(source: &str, cx: &mut NodeContext) -> Result<ParsedDocument, SharedString> {
+    if nesting::opens_too_many(source) {
+        return Ok(ast_to_document(source, nesting::as_written(source), cx));
+    }
     let options = cx.markdown_extensions.parse_options();
     let mut root =
         markdown::to_mdast(source, &options).map_err(|e| SharedString::from(e.to_string()))?;
+    nesting::limit_markdown(&mut root, source);
     let mut prose = options;
     prose.constructs.math_text = false;
     prose.constructs.math_flow = false;
@@ -75,10 +80,9 @@ fn reparse_as_prose(node: &Node, source: &str, options: &ParseOptions) -> Option
     if !may_hold_inline_markup(literal) {
         return None;
     }
-    let Ok(Node::Root(mut root)) = markdown::to_mdast(literal, options) else {
-        return None;
-    };
-    let [Node::Paragraph(paragraph)] = root.children.as_mut_slice() else {
+    let mut root = markdown::to_mdast(literal, options).ok()?;
+    nesting::limit_markdown(&mut root, literal);
+    let [Node::Paragraph(paragraph)] = root.children_mut()?.as_mut_slice() else {
         return None;
     };
     if paragraph
@@ -154,7 +158,7 @@ fn inline_groups(children: &[Node]) -> Vec<InlineGroup<'_>> {
     groups
 }
 
-fn inline_html_tag(node: &Node) -> Option<(bool, String, &str)> {
+pub(super) fn inline_html_tag(node: &Node) -> Option<(bool, String, &str)> {
     let Node::Html(html) = node else {
         return None;
     };
@@ -213,7 +217,7 @@ fn inline_html_attr<'a>(attrs: &'a str, name: &str) -> Option<&'a str> {
     None
 }
 
-fn inline_html_mark(name: &str, attrs: &str) -> Option<TextMark> {
+pub(super) fn inline_html_mark(name: &str, attrs: &str) -> Option<TextMark> {
     Some(match name {
         "strong" | "b" => TextMark::default().bold(),
         "em" | "i" => TextMark::default().italic(),
