@@ -12593,8 +12593,8 @@ msgid "Take the filters read from plain words"
 msgstr "采用从普通文字读出的筛选器"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Clear the search: back to the folder"
-msgstr "清除搜索：返回文件夹"
+msgid "Clear the search, then minimize the window"
+msgstr "清除搜索，然后最小化窗口"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Quick search, from any app"

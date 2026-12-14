@@ -8,7 +8,7 @@ use crate::testing;
 use glint_model::location::Location;
 
 /// A window on one folder of a fake disk.
-fn open_workspace(cx: &mut TestAppContext) -> (VisualTestContext, Entity<Workspace>) {
+pub(super) fn open_workspace(cx: &mut TestAppContext) -> (VisualTestContext, Entity<Workspace>) {
     let disk = FakeDisk::new();
     disk.folder("C:\\Work", vec![file("C:\\Work", "notes.txt", 120, 0)]);
     cx.update(|cx| {

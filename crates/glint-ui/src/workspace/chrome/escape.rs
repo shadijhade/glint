@@ -1,0 +1,185 @@
+//! Escape, once nothing in the window has used it.
+
+use crate::components::menus;
+use crate::explorer::{self, Explorer};
+use crate::kit::prelude::*;
+use crate::workspace::Workspace;
+
+/// What the window does with an Escape that nothing in it used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Fallback {
+    /// The active tab's search goes, as it does with the list's own Escape.
+    ClearSearch,
+    /// There is nothing left to back out of: the window is minimized, as with its own button.
+    Minimize,
+}
+
+impl Fallback {
+    /// What `event` asks for: nothing, unless it is a plain Escape that is the window's to use.
+    fn of(event: &KeyDownEvent, window: &mut Window, cx: &mut App) -> Option<Self> {
+        // Held down, the key repeats: the press that cleared the search or closed a menu must not minimize as well.
+        if event.keystroke.key != "escape" || event.keystroke.modifiers.modified() || event.is_held {
+            return None;
+        }
+        // A dialog, a menu (or one on its way) and a drag are over the window even when the keyboard is still in it.
+        if window.has_active_dialog(cx) || menus::showing(cx) || cx.has_active_drag() {
+            return None;
+        }
+        let searching = explorer::explorer(cx)
+            .read(cx)
+            .active_tab()
+            .is_some_and(|tab| tab.find.is_some() || !tab.filter.is_empty());
+        if searching {
+            Some(Self::ClearSearch)
+        } else {
+            window.is_minimizable().then_some(Self::Minimize)
+        }
+    }
+}
+
+impl Workspace {
+    /// The window's own Escape, for when every view has passed the key on.
+    ///
+    /// It is a listener on the root, the last place a key comes to, and not a row of `actions::BINDINGS`: a binding runs
+    /// before every listener, so it would take the key from the list, the menus and the panels.
+    pub(super) fn escape_fallback(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root.on_key_down(cx.listener(|_, event: &KeyDownEvent, window, cx| {
+            match Fallback::of(event, window, cx) {
+                Some(Fallback::ClearSearch) => Self::explorer(cx, Explorer::clear_find),
+                // Safe in a listener, where `ShowWindow` is not: GPUI uses `ShowWindowAsync`, which only posts, so
+                // Windows sends the window nothing before this returns.
+                Some(Fallback::Minimize) => window.minimize_window(),
+                None => return,
+            }
+            cx.stop_propagation();
+        }))
+    }
+}
+
+/// GPUI's headless window can't be minimized: trying to ends the test. So a press that a test sends is also known not to
+/// have minimized it, and that one would is asked of [`Fallback`].
+#[cfg(test)]
+mod tests {
+    use super::Fallback;
+    use crate::explorer;
+    use crate::kit::prelude::*;
+    use crate::testing;
+    use crate::workspace::Workspace;
+    use crate::workspace::pane_tests::open_workspace;
+
+    /// A press of `key`, as Windows sends the first one.
+    fn pressed(key: &'static str) -> KeyDownEvent {
+        KeyDownEvent {
+            keystroke: Keystroke::parse(key).expect("a key"),
+            is_held: false,
+            prefer_character_input: false,
+        }
+    }
+
+    /// What the window would do with `event` now, had nothing used it.
+    fn fallback(visual: &mut VisualTestContext, event: &KeyDownEvent) -> Option<Fallback> {
+        visual.update(|window, cx| Fallback::of(event, window, cx))
+    }
+
+    /// The active tab's filter, and whether it has a selection.
+    fn filter_and_selected(visual: &mut VisualTestContext) -> (String, bool) {
+        visual.update(|_, cx| {
+            let explorer = explorer::explorer(cx).read(cx);
+            let tab = explorer.active_tab().expect("a tab");
+            (tab.filter.clone(), !tab.selection.is_empty())
+        })
+    }
+
+    #[gpui_kit::test]
+    fn escape_clears_the_search_with_the_keyboard_outside_the_files(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, workspace) = open_workspace(cx);
+        visual.update(|window, cx| {
+            Workspace::explorer(cx, |e, cx| e.set_filter("notes", None, cx));
+            let keyboard = workspace.read(cx).focus.clone();
+            window.focus(&keyboard, cx);
+        });
+        visual.run_until_parked();
+        let escape = pressed("escape");
+        assert_eq!(fallback(&mut visual, &escape), Some(Fallback::ClearSearch));
+        testing::press(&mut visual, "escape");
+        assert_eq!(filter_and_selected(&mut visual).0, "");
+        assert_eq!(fallback(&mut visual, &escape), Some(Fallback::Minimize));
+    }
+
+    #[gpui_kit::test]
+    fn the_files_use_escape_before_the_window_does(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, workspace) = open_workspace(cx);
+        visual.update(|window, cx| {
+            workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx));
+            Workspace::explorer(cx, |e, cx| {
+                e.set_filter("notes", None, cx);
+                e.select_only(Some("C:\\Work\\notes.txt".as_ref()), cx);
+            });
+        });
+        visual.run_until_parked();
+        assert_eq!(filter_and_selected(&mut visual), ("notes".into(), true));
+        testing::press(&mut visual, "escape");
+        assert_eq!(filter_and_selected(&mut visual), (String::new(), true));
+        testing::press(&mut visual, "escape");
+        assert_eq!(filter_and_selected(&mut visual), (String::new(), false));
+        assert_eq!(fallback(&mut visual, &pressed("escape")), Some(Fallback::Minimize));
+    }
+
+    #[gpui_kit::test]
+    fn only_the_first_plain_press_of_escape_is_the_windows(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, _) = open_workspace(cx);
+        for key in ["a", "enter", "shift-escape", "ctrl-escape", "alt-escape"] {
+            assert_eq!(fallback(&mut visual, &pressed(key)), None, "{key}");
+        }
+        let repeated = KeyDownEvent {
+            is_held: true,
+            ..pressed("escape")
+        };
+        assert_eq!(fallback(&mut visual, &repeated), None);
+    }
+
+    #[gpui_kit::test]
+    fn escape_is_not_the_windows_under_a_dialog_a_menu_or_a_drag(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, workspace) = open_workspace(cx);
+        let escape = pressed("escape");
+
+        visual.update(crate::dialogs::shortcuts::open);
+        visual.run_until_parked();
+        assert_eq!(fallback(&mut visual, &escape), None, "a dialog is up");
+        testing::press(&mut visual, "escape");
+        visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "the press closed it"));
+        assert_eq!(fallback(&mut visual, &escape), Some(Fallback::Minimize));
+
+        visual.update(|window, cx| {
+            workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx));
+            Workspace::explorer(cx, |e, cx| e.select_only(Some("C:\\Work\\notes.txt".as_ref()), cx));
+        });
+        testing::press(&mut visual, "menu");
+        assert_eq!(fallback(&mut visual, &escape), None, "a menu is up, or on its way");
+        testing::settle(&mut visual, "the menu on screen", |visual| testing::has(visual, "Open"));
+        testing::press(&mut visual, "escape");
+        assert_eq!(fallback(&mut visual, &escape), Some(Fallback::Minimize));
+
+        let files = |visual: &mut VisualTestContext, event: FileDropEvent| {
+            visual.update(|window, cx| window.dispatch_event(PlatformInput::FileDrop(event), cx));
+        };
+        files(
+            &mut visual,
+            FileDropEvent::Entered {
+                position: point(px(400.), px(300.)),
+                paths: ExternalPaths::default(),
+            },
+        );
+        assert_eq!(
+            fallback(&mut visual, &escape),
+            None,
+            "files are dragged over the window"
+        );
+        files(&mut visual, FileDropEvent::Exited);
+        assert_eq!(fallback(&mut visual, &escape), Some(Fallback::Minimize));
+    }
+}

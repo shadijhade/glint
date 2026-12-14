@@ -1,5 +1,6 @@
 //! The window's own parts: the bar, the rail, the sheet and its panes, and how the window draws.
 
+mod escape;
 mod handlers;
 mod layout;
 mod staging;
@@ -270,6 +271,7 @@ impl Render for Workspace {
         let root = Self::view_actions(root, cx);
         let root = Self::file_actions(root, cx);
         let root = Self::mark_actions(root, cx);
+        let root = Self::escape_fallback(root, cx);
         root
             // The bar: the mark at the start edge (before the address in English, after it in Arabic), the
             // address, then what the window has to say at the end.

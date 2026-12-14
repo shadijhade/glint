@@ -80,6 +80,7 @@ Glint's window is drawn in-process by Rust on [GPUI](https://www.gpui.rs/). Ther
 - Contexts: Workspace, FileList, AddressFind (the search box), QuickLook, Compare.
 - Never bind Ctrl+A/C/X/V/Z, Backspace, Ctrl+Backspace or Delete outside FileList (a test enforces it).
 - Use `KeyBinding::load` for strings built at runtime; `KeyBinding::new` panics on bad text.
+- An Escape that no view uses clears the search, else minimizes the window (`workspace/chrome/escape.rs`). So a view that closes or cancels something on Escape must stop the key, and its test says so with `testing::passes_on`.
 
 **Tests:**
 - `testing::init(cx)`, then `testing::open_window(cx, |window, cx| ...)` gives a window with the dialog layer.

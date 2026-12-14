@@ -132,7 +132,7 @@ const DOCUMENTED: &[(Group, &str, &str, &str)] = &[
     (
         Group::Text,
         "Esc",
-        glint_model::english!("Clear the search: back to the folder"),
+        glint_model::english!("Clear the search, then minimize the window"),
         "",
     ),
 ];

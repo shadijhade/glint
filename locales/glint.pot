@@ -12562,7 +12562,7 @@ msgid "Take the filters read from plain words"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Clear the search: back to the folder"
+msgid "Clear the search, then minimize the window"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
