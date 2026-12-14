@@ -5,7 +5,6 @@
 
 use super::previewer::Previewer;
 use super::states::only_the_start;
-use crate::actions;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::kit::{TextView, TextViewState};
@@ -437,12 +436,6 @@ impl Render for MarkdownPreview {
             .size_full()
             .min_h_0()
             .text_start()
-            .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| {
-                this.page(Page::Down, cx);
-            }))
-            .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| {
-                this.page(Page::Up, cx);
-            }))
             .child(
                 div()
                     .id("markdown-document")

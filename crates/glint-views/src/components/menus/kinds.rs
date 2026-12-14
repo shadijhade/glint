@@ -34,8 +34,8 @@ pub(crate) fn on_a_drive(path: &Path) -> bool {
     )
 }
 
-/// There to be read: on disk, and not a cloud placeholder.
-fn readable(e: &FileEntry) -> bool {
+/// There to be read: on disk, and not a cloud placeholder, which would be downloaded to be.
+pub(crate) fn readable(e: &FileEntry) -> bool {
     on_disk(e) && !is_online_only(e)
 }
 

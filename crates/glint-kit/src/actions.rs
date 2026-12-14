@@ -90,6 +90,8 @@ mod commands {
             TextRegex,
             // Quick Look
             CloseQuickLook,
+            // Escape: out of a box or a view in it first, then closes it.
+            QuickLookBack,
             QuickLookNext,
             QuickLookPrevious,
             QuickLookScrollUp,
@@ -392,7 +394,12 @@ pub static BINDINGS: &[Binding] = &[
     bind!("f1", "Workspace", ShowShortcuts, "This sheet"),
     bind!("ctrl-/", "Workspace", ShowShortcuts, "This sheet"),
     // Quick Look
-    bind!("escape", "QuickLook", CloseQuickLook, "Close it"),
+    bind!(
+        "escape",
+        "QuickLook",
+        QuickLookBack,
+        "Leave a box or a view in it, then close it"
+    ),
     bind!("space", "QuickLook", CloseQuickLook, "Close it"),
     bind!(
         "left",

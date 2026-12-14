@@ -16,6 +16,7 @@ use super::marks::MarksBlock;
 use super::picture::release_retired;
 use super::states::centered;
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
+use crate::components::menus::kinds::readable;
 use crate::components::menus::on_disk;
 use crate::components::seen_listing::SeenListing;
 use crate::dialogs::{batch_rename, compare_files};
@@ -109,6 +110,8 @@ pub struct Many {
     pub paths: Vec<String>,
     /// None is in an archive, the Recycle Bin or closed: they can be renamed and zipped.
     pub writable: bool,
+    /// They are all here to be read, none online-only: their marks are shown.
+    pub readable: bool,
 }
 
 /// What the selection comes to.
@@ -143,6 +146,7 @@ pub fn resolve(rows: &Rows, selection: &Selection) -> Shown {
                 deck: Vec::new(),
                 paths: Vec::new(),
                 writable: true,
+                readable: true,
             };
             // Rows::chosen: asked on every selection change, and it stops at the last selected row.
             for entry in rows.chosen(selection) {
@@ -165,6 +169,7 @@ pub fn resolve(rows: &Rows, selection: &Selection) -> Shown {
                     many.deck.push(entry.clone());
                 }
                 many.writable &= on_disk(entry);
+                many.readable &= readable(entry);
                 // Paths are only kept for the Marks block (capped at MARKS_FOR) and two-file compare;
                 // large selections (e.g. Ctrl+A on 100k files) read paths from Explorer on click instead.
                 if many.count <= MARKS_FOR {
@@ -400,9 +405,8 @@ impl PreviewPane {
             if self.deck_watch.is_none() {
                 self.deck_watch = Some(cx.observe(&self.thumbs, |_, _, cx| cx.notify()));
             }
-            // The Marks block of all of them (not for items in an archive or the Recycle Bin), up to
-            // `MARKS_FOR`: the block reads the marks of every item it is about.
-            let want = (many.writable && many.count <= MARKS_FOR && !many.paths.is_empty()).then(|| many.paths.clone());
+            // The Marks block of all of them, up to `MARKS_FOR`: it reads the marks of every item it is about.
+            let want = (many.readable && many.count <= MARKS_FOR && !many.paths.is_empty()).then(|| many.paths.clone());
             if self.marks.as_ref().map(|(paths, _)| paths) != want.as_ref() {
                 self.marks = want.map(|paths| {
                     let block = cx.new(|cx| MarksBlock::new(paths.clone(), "preview-many", window, cx));

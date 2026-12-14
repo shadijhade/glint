@@ -15,8 +15,8 @@ use super::previewer::AnyPreviewer;
 use super::shell::{PANE, QUICK_LOOK};
 use super::sources::{Media, Sources, sources};
 use crate::components::command_bar::{Facts, Pair};
+use crate::components::menus::kinds::readable;
 use crate::components::menus::{Entry, Node, on_disk};
-use crate::components::row_facts;
 use crate::dialogs::password::{Unlocks, unlocks};
 use crate::dialogs::{compare_files, xray};
 use crate::explorer::{self, Explorer, ExplorerEvent};
@@ -157,7 +157,7 @@ pub struct EntryView {
     /// The two files Compare would open, when there are two.
     pair: Option<Pair>,
     scroll: ScrollHandle,
-    /// The Marks block above the details (none for an item in an archive or the Recycle Bin).
+    /// The Marks block above the details, for an item whose marks can be read where it is.
     marks: Option<Entity<MarksBlock>>,
     /// The header's "…" menu while it is open.
     more: Option<OpenMore>,
@@ -190,7 +190,7 @@ impl EntryView {
         ];
         let pair = Self::pair_of(cx);
         // A photo's, video's or song's details are read in the background.
-        let media = (!is_archived(&entry) && has_details(&entry)).then(|| {
+        let media = has_details(&entry).then(|| {
             let running = (sources.media)(&entry.path);
             cx.spawn(async move |this, cx| {
                 let media = running.await;
@@ -203,7 +203,7 @@ impl EntryView {
             })
         });
         // Marks are kept by the path as text.
-        let marks = row_facts::on_this_disk(&entry)
+        let marks = readable(&entry)
             .then(|| cx.new(|cx| MarksBlock::new(vec![into_text(entry.path.clone())], place.prefix(), window, cx)));
         let key = Key::of(&entry, &chosen, &unlocks, cx);
         EntryView {
@@ -679,7 +679,7 @@ impl EntryView {
         let place = self.media.as_ref().and_then(|media| media.place);
         let list = rows(&self.entry, self.media.as_ref());
         // Rows still being read keep the room the last ones took; once read, the height is learnt again.
-        let has_rows = has_details(&self.entry) && !is_archived(&self.entry);
+        let has_rows = has_details(&self.entry);
         let pending = has_rows && !self.media_done;
         let learn = has_rows && self.media_done;
         let reserve = if pending {

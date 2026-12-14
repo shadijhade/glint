@@ -5,8 +5,7 @@
 //! comes from a source the block takes (`init_home`; core's [`home_of`](glint_core::marks::home_of) on a blocking
 //! thread in the app), so the UI thread never asks a volume.
 //!
-//! Space is switched off in its inputs (Quick Look closes on Space, and a space typed in a comment is a space).
-//! Escape and Ctrl+Enter are taken in the capture phase, so neither reaches Quick Look.
+//! Escape in one of its boxes puts back what was there, and leaves the box.
 
 use super::on_core::{self, TaskError};
 use crate::components::row_facts;
@@ -72,16 +71,14 @@ struct Bound;
 
 impl Global for Bound {}
 
-/// Binds the block's keys in its inputs, once per app. Their context is deeper than Quick Look's and the inputs' own,
-/// so these win there: Space is switched off (Quick Look closes on it, and a space typed in a comment must stay a
-/// space), and Ctrl+Enter and Escape are the block's (the comment's own Ctrl+Enter would add a line).
+/// Binds the block's keys in its inputs, once per app. Their context is deeper than the inputs' own, so these win there:
+/// the comment's own Ctrl+Enter would add a line.
 fn ensure_bound(cx: &mut App) {
     if cx.has_global::<Bound>() {
         return;
     }
     cx.set_global(Bound);
     cx.bind_keys([
-        KeyBinding::new("space", NoAction, Some("MarksBox > Input")),
         KeyBinding::new("ctrl-enter", SaveComment, Some("MarksBox > Input")),
         KeyBinding::new("escape", PutBack, Some("MarksBox > Input")),
     ]);
@@ -571,7 +568,11 @@ impl Render for MarksBlock {
                     this.save_comment(window, cx);
                 }
             }))
-            .on_action(cx.listener(|this, _: &PutBack, window, cx| this.escape(window, cx)))
+            .on_action(cx.listener(|this, _: &PutBack, window, cx| {
+                this.escape(window, cx);
+                // In Quick Look, the box it is in takes the keyboard back too.
+                cx.propagate();
+            }))
             .child(self.label_dots(&facts, &t, cx))
             .child(self.tag_row(&facts, &t, cx))
             .child(
@@ -1240,7 +1241,7 @@ mod tests {
         env.visual.run_until_parked();
         assert!(env.dialog_open());
         let ql = env.visual.update(|_, cx| quick_look::current(cx)).expect("it is open");
-        let view = ql.read_with(&env.visual, |q, _| q.view().clone());
+        let view = ql.read_with(&env.visual, quick_look::QuickLook::view);
         let block = view
             .read_with(&env.visual, |v, _| v.marks().cloned())
             .expect("the block is there");

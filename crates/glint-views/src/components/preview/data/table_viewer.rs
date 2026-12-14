@@ -9,7 +9,7 @@ use crate::components::preview::states::{Waiting, big_icon, empty};
 use crate::components::preview::table::{Grid, filter_rows, page_rows};
 use crate::kit::prelude::*;
 use crate::theme::Tailwind;
-use crate::{actions, t, theme};
+use crate::{t, theme};
 use glint_core::data_lens::TablePreview;
 use glint_model::entries::FileEntry;
 use glint_model::format::plural;
@@ -153,9 +153,10 @@ impl TableViewer {
             .justify_end()
             .when(!self.showing_raw, |this| {
                 this.child(
-                    div().w(space(40.)).child(
+                    div().w(space(40.)).on_key_down(clears_on_escape(&self.filter)).child(
                         Input::new(&self.filter)
                             .small()
+                            .cleanable(true)
                             .aria_label(t!("Filter rows…"))
                             .prefix(icon(IconName::Search).size_3().text_color(t.muted_foreground)),
                     ),
@@ -250,17 +251,7 @@ fn read_time(ms: f64, t: &theme::Tokens, cx: &App) -> impl IntoElement {
 impl Render for TableViewer {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        let root = col()
-            .id("table-viewer")
-            .size_full()
-            .min_h_0()
-            .text_start()
-            .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| {
-                this.page(Page::Down, cx);
-            }))
-            .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| {
-                this.page(Page::Up, cx);
-            }));
+        let root = col().id("table-viewer").size_full().min_h_0().text_start();
         let (table, grid) = match &self.load {
             TableLoad::Waiting(waiting) => return root.child(waiting.clone()),
             TableLoad::Failed(error) => {

@@ -1,6 +1,7 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::worker::{Bitmap, PageError, pages_of};
 use super::*;
+use crate::components::preview::tests::setup as preview_setup;
 use crate::explorer::fake::file;
 use crate::testing::{self, has};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
@@ -926,6 +927,68 @@ fn no_accessible_name_appears_twice(cx: &mut TestAppContext) {
     let mut deduped = names.clone();
     deduped.dedup();
     assert_eq!(names, deduped, "a name twice");
+}
+
+#[gpui_kit::test]
+fn escape_in_the_find_box_takes_the_row_away_and_gives_the_pages_the_keyboard(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let (view, mut visual) = open_named(
+        cx,
+        "report.pdf",
+        1000,
+        Fake::letter(3),
+        texts(&["one two", "three", "four"]),
+    );
+    ready(&view, &mut visual);
+    visual.update(|window, cx| view.update(cx, |view, cx| view.toggle_find(window, cx)));
+    frames(&mut visual);
+    visual.update(|window, cx| window.input("two", cx));
+    frames(&mut visual);
+    assert_eq!(view.read_with(&visual, |view, _| view.found_on()), [1]);
+    press(&mut visual, "escape");
+    assert!(!has(&mut visual, "Find in this PDF"), "the row is gone");
+    let focus = view.read_with(&visual, |view, _| view.focus.clone());
+    assert!(
+        visual.update(|window, _| focus.is_focused(window)),
+        "the pages have the keyboard"
+    );
+    press(&mut visual, "pagedown");
+    assert!(
+        view.read_with(&visual, |view, _| view.scrolled()) > 0.,
+        "and their keys work"
+    );
+}
+
+/// The find box in Quick Look: what is typed goes to it, spaces and arrows too, and one Escape is the box's.
+#[gpui_kit::test]
+#[ignore = "needs Windows' PDF renderer (Windows.Data.Pdf)"]
+fn in_quick_look_the_find_box_is_typed_in_and_the_file_stays(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = preview_setup(cx);
+    let pdf = written_pdf(3, 200, 100);
+    env.open_files("pages", &[("a.pdf", &pdf), ("b.pdf", &pdf)]);
+    env.select("a.pdf");
+    env.look();
+    let view = env.looked_as::<PdfView>();
+    env.visual
+        .update(|window, cx| view.update(cx, |view, cx| view.toggle_find(window, cx)));
+    env.settle();
+    env.type_in("a b");
+    env.press("left");
+    let find = view.read_with(&env.visual, |view, _| view.find.clone());
+    assert_eq!(find.read_with(&env.visual, |find, _| find.value().to_string()), "a b");
+    assert_eq!(env.looked_at().as_deref(), Some("a.pdf"));
+    env.press("escape");
+    assert_eq!(
+        env.looked_at().as_deref(),
+        Some("a.pdf"),
+        "the first Escape is the find box's"
+    );
+    assert!(!view.read_with(&env.visual, |view, _| view.finding));
+    env.press("escape");
+    assert_eq!(env.looked_at(), None);
 }
 
 /// A PDF written here: `pages` pages, each `width` by `height` points with a blue rectangle in it.

@@ -1,7 +1,7 @@
 //! Quick Look: opening it, its keys and its buttons, and the previewer it takes from the pane.
 
 use super::*;
-use crate::components::preview::quick_look;
+use crate::components::preview::quick_look::{self, QuickLook};
 
 #[gpui_kit::test]
 fn space_opens_quick_look_on_the_focused_item_and_space_or_escape_closes_it(cx: &mut TestAppContext) {
@@ -91,9 +91,9 @@ fn quick_look_can_be_maximized_and_closed_with_its_buttons(cx: &mut TestAppConte
     env.visual.update(quick_look::toggle);
     env.visual.run_until_parked();
     let ql = env.visual.update(|_, cx| quick_look::current(cx)).expect("open");
-    assert!(!ql.read_with(&env.visual, |q, _| q.is_maximized()));
+    assert!(!ql.read_with(&env.visual, QuickLook::is_maximized));
     env.click("quick-look-maximize");
-    assert!(ql.read_with(&env.visual, |q, _| q.is_maximized()));
+    assert!(ql.read_with(&env.visual, QuickLook::is_maximized));
     assert!(env.has("Restore size"));
     env.click("quick-look-close");
     assert!(!env.dialog_open());
@@ -157,4 +157,74 @@ fn quick_look_does_nothing_without_an_item(cx: &mut TestAppContext) {
     env.visual.run_until_parked();
     assert!(!env.dialog_open());
     assert!(!env.explorer.read_with(&env.visual, |e, _| e.quick_look));
+}
+
+/// Another view of the file takes the place of the one that has the keyboard: Quick Look has it then, or no key would
+/// do anything any more, Escape least of all.
+#[gpui_kit::test]
+fn the_keys_still_work_after_the_view_that_had_the_keyboard_is_gone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = setup(cx);
+    env.open_files("data", &[("a.json", br#"{"name": "glint"}"#), ("b.txt", b"text")]);
+    env.select("a.json");
+    env.look();
+    let tree = env.looked_as::<super::super::data::DataTree>();
+    env.focus(&tree);
+    env.show_as(View::Source);
+    assert_eq!(env.looked().read_with(&env.visual, |view, _| view.body()), Body::Text);
+    env.press("down");
+    env.settle();
+    assert_eq!(env.looked_at().as_deref(), Some("b.txt"), "the arrows are Quick Look's");
+    env.press("escape");
+    assert_eq!(env.looked_at(), None);
+}
+
+/// The header's menu has its own keys while it is open.
+#[gpui_kit::test]
+fn the_menu_open_in_quick_look_takes_the_arrows_and_escape(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = setup(cx);
+    env.select("notes.txt");
+    env.look();
+    env.click("quick-look-more");
+    env.press("down");
+    env.settle();
+    assert_eq!(
+        env.looked_at().as_deref(),
+        Some("notes.txt"),
+        "the arrow moved in the menu"
+    );
+    env.press("escape");
+    assert_eq!(env.looked_at().as_deref(), Some("notes.txt"), "Escape closed the menu");
+    env.press("escape");
+    assert_eq!(env.looked_at(), None, "and the next one Quick Look");
+}
+
+/// Enter and Space on a button of the header press it: the dialog layer and Quick Look don't take them.
+#[gpui_kit::test]
+fn the_headers_buttons_are_pressed_with_the_keyboard(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = setup(cx);
+    env.select("notes.txt");
+    env.look();
+    let ql = env.visual.update(|_, cx| quick_look::current(cx)).expect("it is open");
+    let maximized = |env: &Env| ql.read_with(&env.visual, QuickLook::is_maximized);
+    let on_the_button = |env: &mut Env| {
+        testing::element(&mut env.visual, "Maximize preview").and_then(|button| button.focused()) == Some(true)
+    };
+    for _ in 0..10 {
+        if !on_the_button(&mut env) {
+            env.press("tab");
+        }
+    }
+    assert!(on_the_button(&mut env), "Tab comes to it");
+    env.press("space");
+    assert!(maximized(&env), "Space pressed the button");
+    assert!(env.dialog_open(), "and did not close Quick Look");
+    env.press("enter");
+    assert!(!maximized(&env), "Enter pressed it again");
+    assert!(env.dialog_open());
 }

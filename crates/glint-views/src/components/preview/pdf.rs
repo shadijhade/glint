@@ -841,12 +841,21 @@ impl PdfView {
     }
 
     fn toggle_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.finding = !self.finding;
         if self.finding {
-            self.then.find = true;
-            self.read_text(window, cx);
-            self.find.update(cx, |input, cx| input.focus(window, cx));
-        } else {
+            self.close_find(window, cx);
+            return;
+        }
+        self.finding = true;
+        self.then.find = true;
+        self.read_text(window, cx);
+        self.find.update(cx, |input, cx| input.focus(window, cx));
+        cx.notify();
+    }
+
+    /// Takes the find row away. The pages have the keyboard if it had.
+    fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.finding = false;
+        if self.find.focus_handle(cx).is_focused(window) {
             window.focus(&self.focus, cx);
         }
         cx.notify();

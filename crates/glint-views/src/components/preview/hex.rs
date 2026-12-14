@@ -13,7 +13,7 @@ use super::on_core::{self, TaskError};
 use super::previewer::Previewer;
 use super::states::{Waiting, big_icon, empty};
 use crate::kit::prelude::*;
-use crate::{actions, t, theme};
+use crate::{t, theme};
 use glint_core::archive::ExtractPurpose;
 use glint_model::entries::{FileEntry, is_archived};
 use glint_model::format::{format_count, format_size};
@@ -568,12 +568,16 @@ impl HexPreview {
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground)
             .child(
-                div().w(space(40.)).flex_none().child(
-                    Input::new(&self.typed)
-                        .small()
-                        .aria_label(t!("Go to offset"))
-                        .font_family(theme::mono_font(cx)),
-                ),
+                div()
+                    .w(space(40.))
+                    .flex_none()
+                    .on_key_down(clears_on_escape(&self.typed))
+                    .child(
+                        Input::new(&self.typed)
+                            .small()
+                            .aria_label(t!("Go to offset"))
+                            .font_family(theme::mono_font(cx)),
+                    ),
             )
             .child(
                 div()
@@ -757,17 +761,7 @@ impl HexPreview {
 impl Render for HexPreview {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        let root = col()
-            .id("hex-preview")
-            .size_full()
-            .min_h_0()
-            .text_start()
-            .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| {
-                this.page(Page::Down, cx);
-            }))
-            .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| {
-                this.page(Page::Up, cx);
-            }));
+        let root = col().id("hex-preview").size_full().min_h_0().text_start();
         match &self.readable {
             Readable::Pending { .. } => return root.child(self.waiting.clone()),
             Readable::Failed(error) => {
@@ -838,6 +832,8 @@ impl Focusable for HexPreview {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::components::preview::choose::View;
+    use crate::components::preview::tests::{Env, setup as preview_setup};
     use crate::testing::{self, entry_of, has};
     use glint_model::cut::Cut;
     use glint_model::entries::attr;
@@ -1127,6 +1123,43 @@ mod tests {
             &mut visual,
             "00000000: 00 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F"
         ));
+    }
+
+    #[gpui_kit::test]
+    fn in_quick_look_the_arrows_move_the_byte_and_a_space_is_typed_in_the_go_to_box(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        testing::set_rtl(false);
+        let mut env = preview_setup(cx);
+        let bytes: Vec<u8> = (0..=255).cycle().take(4096).collect();
+        env.open_files("data", &[("a.txt", &bytes), ("b.txt", &bytes)]);
+        env.select("a.txt");
+        env.show_as(View::Hex);
+        env.look();
+        let hex = env.looked_as::<HexPreview>();
+        let at = |env: &Env| hex.read_with(&env.visual, |hex, _| hex.selected());
+        env.focus(&hex);
+        env.press("right");
+        let first = at(&env).expect("a byte is chosen");
+        env.press("right");
+        env.press("down");
+        assert_eq!(env.looked_at().as_deref(), Some("a.txt"), "the same file");
+        assert!(
+            at(&env).is_some_and(|now| now > first + 1),
+            "the byte moved: {:?}",
+            at(&env)
+        );
+        let typed = hex.read_with(&env.visual, |hex, _| hex.typed.clone());
+        env.focus(&typed);
+        env.type_in("0x 10");
+        assert_eq!(
+            typed.read_with(&env.visual, |typed, _| typed.value().to_string()),
+            "0x 10"
+        );
+        env.press("escape");
+        assert_eq!(typed.read_with(&env.visual, |typed, _| typed.value().to_string()), "");
+        assert_eq!(env.looked_at().as_deref(), Some("a.txt"));
+        env.press("escape");
+        assert_eq!(env.looked_at(), None);
     }
 
     #[gpui_kit::test]

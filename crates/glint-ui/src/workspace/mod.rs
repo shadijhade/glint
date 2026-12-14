@@ -316,6 +316,13 @@ impl Workspace {
             // The light behind the window dims while another window is in front.
             cx.notify();
         }));
+        // What had the keyboard is gone (the preview was hidden, or shows another view of the file): the files have it,
+        // or no key would do anything. A dialog's own is the dialog's to give back.
+        subscriptions.push(cx.on_focus_lost(window, |this, window, cx| {
+            if !window.has_active_dialog(cx) {
+                this.focus_files(window, cx);
+            }
+        }));
         // The explorer decides what each pane shows; the keyboard follows the active pane when it moves.
         let explorer = explorer::explorer(cx);
         subscriptions.push(cx.observe_in(&explorer, window, |this, _, window, cx| this.follow_panes(window, cx)));

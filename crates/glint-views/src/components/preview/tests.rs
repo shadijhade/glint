@@ -16,6 +16,7 @@ use super::frame::{EntryView, chosen};
 use super::pane::{Many, PreviewPane, Shown, many_totals, resolve};
 use super::picture::{Backdrop, PictureView};
 use super::probe::{Probed, TextProbe};
+use super::quick_look::{QuickLook, current as open_quick_look, toggle as toggle_quick_look};
 use super::sheet::SheetPreview;
 use super::shell::{self, PANE, QUICK_LOOK, ShellHost, State};
 use super::sources::{
@@ -100,7 +101,7 @@ pub(crate) struct Fake {
     /// The next read of a picture's text waits for a message on this (None: answers at once).
     pub ocr_gate: RefCell<Option<async_channel::Receiver<()>>>,
     pub extracted: RefCell<HashMap<String, String>>,
-    /// Everything the pane asked of the sources, in order: "text <path>", "show 1 <path>"…
+    /// Everything the pane asked of the sources, in order: "text <path>", "media <path>", "show 1 <path>"…
     pub log: RefCell<Vec<String>>,
     /// The channels of the previews shown, to send the host's events on.
     pub senders: RefCell<Vec<async_channel::Sender<Event>>>,
@@ -167,7 +168,8 @@ impl Fake {
             },
             media: {
                 let fake = fake.clone();
-                Rc::new(move |_| {
+                Rc::new(move |path| {
+                    fake.note(format!("media {}", path.display()));
                     let answer = fake.media.borrow().clone();
                     let gate = fake.media_gate.borrow_mut().take();
                     Box::pin(async move {
@@ -308,6 +310,29 @@ impl Env {
         format!("{}\\{name}", self.folder)
     }
 
+    /// Goes to a folder in the temp one that holds `entries`, made for its path.
+    pub(super) fn open_folder(&mut self, name: &str, entries: impl FnOnce(&str) -> Vec<FileEntry>) {
+        self.folder = self.path(name);
+        self.disk.folder(&self.folder, entries(&self.folder));
+        let target = Location::from_path(PathBuf::from(&self.folder));
+        self.explorer.update(&mut self.visual, |e, cx| {
+            e.navigate(target, NavOptions::default(), cx);
+        });
+        self.settle();
+    }
+
+    /// [`Env::open_folder`] with files that are on the disk too, for the previewers that read it themselves.
+    pub(super) fn open_files(&mut self, name: &str, files: &[(&str, &[u8])]) {
+        self.open_folder(name, |dir| {
+            std::fs::create_dir_all(dir).expect("the folder is made");
+            let write = |&(name, bytes): &(&str, &[u8])| {
+                std::fs::write(Path::new(dir).join(name), bytes).expect("the file is written");
+                file(dir, name, bytes.len() as u64, 1)
+            };
+            files.iter().map(write).collect()
+        });
+    }
+
     /// Selects one item, as a click would, and lets the pane settle on it.
     pub(super) fn select(&mut self, name: &str) {
         let path = self.path(name);
@@ -316,7 +341,6 @@ impl Env {
         self.settle();
     }
 
-    /// Lets 100 ms pass (the pane's 70 ms rest) and everything that was asked of the background finish.
     /// Lets the pane settle: the clock moves on (the selection rests, the old preview holds for the next) until
     /// the preview shown is all there, its picture decoded or its text read on core's threads.
     pub(super) fn settle(&mut self) {
@@ -395,6 +419,70 @@ impl Env {
         let view = self.entry_view()?;
         let body = view.read_with(&self.visual, |v, _| v.body_view());
         body.downcast::<T>().ok()
+    }
+
+    /// Chooses how files that have more than one view are shown, as the header's switch does.
+    pub(super) fn show_as(&mut self, view: View) {
+        self.visual.update(|_, cx| {
+            chosen(cx).update(cx, |chosen, cx| {
+                chosen.view = view;
+                cx.notify();
+            });
+        });
+        self.settle();
+    }
+
+    /// Opens Quick Look on the item selected, and waits until its preview is all there.
+    pub(super) fn look(&mut self) {
+        self.visual.update(toggle_quick_look);
+        self.visual.run_until_parked();
+        self.until("the preview in Quick Look is all there", |env| {
+            let view = env.looked();
+            view.read_with(&env.visual, EntryView::ready)
+        });
+    }
+
+    /// The preview in the open Quick Look.
+    pub(super) fn looked(&mut self) -> Entity<EntryView> {
+        let ql = self.visual.update(|_, cx| open_quick_look(cx));
+        ql.expect("Quick Look is open").read_with(&self.visual, QuickLook::view)
+    }
+
+    /// The name of the item in Quick Look; none once it is closed.
+    pub(super) fn looked_at(&mut self) -> Option<String> {
+        self.dialog_open().then(|| {
+            self.looked()
+                .read_with(&self.visual, |view, _| view.entry().name.clone())
+        })
+    }
+
+    /// The previewer's view in Quick Look, as a view of type `T`.
+    pub(super) fn looked_as<T: 'static + Render>(&mut self) -> Entity<T> {
+        let body = self.looked().read_with(&self.visual, |view, _| view.body_view());
+        body.downcast::<T>().expect("that previewer is in Quick Look")
+    }
+
+    /// Gives `view` the keyboard, as a click in it does.
+    pub(super) fn focus(&mut self, view: &impl Focusable) {
+        self.visual.update(|window, cx| {
+            let focus = view.focus_handle(cx);
+            window.focus(&focus, cx);
+            window.render_frame(cx);
+        });
+        self.visual.run_until_parked();
+    }
+
+    /// Types `text` a letter at a time into what has the keyboard, a space with the space bar.
+    pub(super) fn type_in(&mut self, text: &str) {
+        for letter in text.chars() {
+            if letter == ' ' {
+                self.press("space");
+            } else {
+                self.visual
+                    .update(|window, cx| window.input(letter.encode_utf8(&mut [0; 4]), cx));
+            }
+        }
+        self.visual.run_until_parked();
     }
 
     pub(super) fn picture(&mut self) -> Entity<PictureView> {

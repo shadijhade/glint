@@ -5,7 +5,7 @@ use super::{PAGE_INK, PAGE_WHITE, PdfView, State, Texts};
 use crate::components::preview::previewer::Previewer;
 use crate::components::preview::states::{big_icon, centered, sentence};
 use crate::kit::prelude::*;
-use crate::{actions, t, theme};
+use crate::{t, theme};
 use glint_model::format::plural_sentence;
 use gpui_kit::{MouseButton, ObjectFit, ScrollEvent, canvas, img};
 
@@ -43,13 +43,7 @@ impl Render for PdfView {
             .text_start()
             .track_focus(&self.focus)
             .tab_stop(true)
-            .on_key_down(cx.listener(Self::on_key_down))
-            .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| {
-                this.page(Page::Down, cx);
-            }))
-            .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| {
-                this.page(Page::Up, cx);
-            }));
+            .on_key_down(cx.listener(Self::on_key_down));
         match self.state.clone() {
             State::Opening => return root.child(self.waiting.clone()),
             State::Failed(note) => return root.child(big_icon(&self.entry, Some(note), None, cx)),
@@ -182,6 +176,7 @@ impl PdfView {
                         div()
                             .flex_1()
                             .min_w_0()
+                            .on_key_down(clears_on_escape(&self.password))
                             .child(Input::new(&self.password).aria_label(t!("Password"))),
                     )
                     .child(
@@ -262,6 +257,12 @@ impl PdfView {
             .border_b_1()
             .border_color(t.border)
             .text_size(theme::size::XS)
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" {
+                    this.close_find(window, cx);
+                    cx.stop_propagation();
+                }
+            }))
             .child(
                 div()
                     .w(space(48.))
@@ -364,6 +365,7 @@ impl PdfView {
                 div()
                     .w(space(14.))
                     .flex_none()
+                    .on_key_down(clears_on_escape(&self.go_to))
                     .child(Input::new(&self.go_to).small().aria_label(t!("Go to page"))),
             )
             .child(page_status(status))

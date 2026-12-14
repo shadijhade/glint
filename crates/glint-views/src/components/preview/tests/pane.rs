@@ -36,6 +36,7 @@ fn one_file_is_shown_once_the_selection_has_rested(cx: &mut TestAppContext) {
     probe.read_with(&env.visual, |probe, _| {
         assert!(matches!(probe.state(), Probed::Text(_)));
     });
+    assert_eq!(env.fake.count("text "), 1, "the file is read once");
 }
 
 #[gpui_kit::test]
@@ -89,7 +90,7 @@ fn two_files_selected_can_be_compared_from_the_pane_and_from_quick_look(cx: &mut
     env.visual.update(quick_look::toggle);
     env.visual.run_until_parked();
     let ql = env.visual.update(|_, cx| quick_look::current(cx)).expect("it is open");
-    let frame = ql.read_with(&env.visual, |q, _| q.view().clone());
+    let frame = ql.read_with(&env.visual, QuickLook::view);
     let pair = frame
         .read_with(&env.visual, |v, _| v.compare_pair().cloned())
         .expect("a pair");
@@ -308,6 +309,7 @@ fn several_items_join_their_count_and_size_as_the_language_does() {
         deck: Vec::new(),
         paths: Vec::new(),
         writable: true,
+        readable: true,
     };
     let (english, span) = speaking(Language::En, || many_totals(&many));
     assert!(english.starts_with("1 folder and 2 files · "), "{english}");
@@ -333,6 +335,7 @@ fn several_items_span_their_dates_as_the_language_words_it() {
         deck: Vec::new(),
         paths: Vec::new(),
         writable: true,
+        readable: true,
     };
     let dates = |language| {
         let (_, span) = speaking(language, || many_totals(&many));

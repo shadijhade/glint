@@ -3,6 +3,7 @@ use super::source::{AnswerError, JqAnswer, parse_answer};
 use super::table_viewer::TableLoad;
 use super::*;
 use crate::components::preview::table::shown_rows;
+use crate::components::preview::tests::{Env, setup as preview_setup};
 use crate::components::settings::{Backend, tests::Fake};
 use crate::testing::{self, entry_of, frames, has};
 use glint_core::data_lens::{ColumnKind, TableColumn, TablePreview};
@@ -679,6 +680,131 @@ fn the_table_shows_its_rows_and_filters_them(cx: &mut TestAppContext) {
     visual.update(|window, cx| window.click("table-raw", cx));
     frames(&mut visual);
     assert!(view.read_with(&visual, |v, _| v.showing_raw && v.raw.is_some()));
+}
+
+/// While the tree has the keyboard its keys are its own: Quick Look doesn't go to another file, page or close on them.
+/// Escape gives the keyboard back to Quick Look, whose keys then do what they always did.
+#[gpui_kit::test]
+fn in_quick_look_the_tree_keeps_its_keys_until_escape(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = preview_setup(cx);
+    env.open_files("data", &[("a.json", b"{}"), ("b.json", b"1")]);
+    env.select("a.json");
+    env.look();
+    let tree = env.looked_as::<DataTree>();
+    // The worker that reads a file is Glint itself, which no test runs in: the values are a fake's.
+    tree.update(&mut env.visual, |tree, cx| {
+        tree.source = fake(Ok(sample()), no_table()).0;
+        tree.query(cx);
+    });
+    env.until("the values are there", |env| {
+        tree.read_with(&env.visual, |tree, _| !tree.running && !tree.rows.is_empty())
+    });
+    env.focus(&tree);
+    for _ in 0..3 {
+        env.press("down");
+    }
+    let selected = |env: &Env| tree.read_with(&env.visual, |tree, _| tree.selected_index());
+    assert_eq!(
+        selected(&env),
+        Some(2),
+        "the arrows move in the tree, to the list of tags"
+    );
+    let rows = |env: &Env| tree.read_with(&env.visual, |tree, _| tree.rows.len());
+    let before = rows(&env);
+    env.press("space");
+    assert_ne!(rows(&env), before, "Space opens or closes the row");
+    env.press("pageup");
+    assert_eq!(selected(&env), Some(0), "Page Up moves the row chosen");
+    // Space does nothing to a value: nothing else takes it either.
+    env.press("end");
+    env.press("space");
+    assert_eq!(
+        env.looked_at().as_deref(),
+        Some("a.json"),
+        "the same file, and still open"
+    );
+
+    env.press("escape");
+    assert_eq!(
+        env.looked_at().as_deref(),
+        Some("a.json"),
+        "the first Escape leaves the tree"
+    );
+    env.press("down");
+    env.settle();
+    assert_eq!(
+        env.looked_at().as_deref(),
+        Some("b.json"),
+        "the arrows are Quick Look's again"
+    );
+    env.press("escape");
+    assert_eq!(env.looked_at(), None, "and Escape closes it");
+}
+
+#[gpui_kit::test]
+fn in_quick_look_escape_clears_the_jq_filter_and_the_next_one_closes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = preview_setup(cx);
+    env.open_files("data", &[("a.json", br#"{"name": "glint"}"#)]);
+    env.select("a.json");
+    env.look();
+    let tree = env.looked_as::<DataTree>();
+    let typed = tree.read_with(&env.visual, |tree, _| tree.typed.clone());
+    env.focus(&typed);
+    env.type_in(". | a");
+    let text = |env: &Env| typed.read_with(&env.visual, |typed, _| typed.value().to_string());
+    assert_eq!(text(&env), ". | a", "a space is a space");
+    env.press("left");
+    env.type_in("b");
+    assert_eq!(text(&env), ". | ba", "the arrows move in the text");
+    env.press("escape");
+    assert_eq!(text(&env), "", "the first Escape clears the box");
+    assert_eq!(env.looked_at().as_deref(), Some("a.json"));
+    env.press("escape");
+    assert_eq!(env.looked_at(), None, "the next one closes Quick Look");
+}
+
+#[gpui_kit::test]
+fn in_quick_look_a_tables_filter_is_typed_in_and_the_page_keys_still_page_the_rows(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = preview_setup(cx);
+    let mut csv = String::from("name,city\n");
+    for row in 0..200 {
+        csv.push_str(&format!("row {row},city {row}\n"));
+    }
+    env.open_files("data", &[("a.csv", csv.as_bytes())]);
+    env.select("a.csv");
+    env.look();
+    let table = env.looked_as::<TableViewer>();
+    let filter = table.read_with(&env.visual, |table, _| table.filter.clone());
+    let first_row = |env: &Env| {
+        table.read_with(&env.visual, |table, cx| match &table.load {
+            TableLoad::Ready { grid, .. } => grid.read(cx).visible_range().rows().start,
+            TableLoad::Waiting(_) | TableLoad::Failed(_) => panic!("the table is shown"),
+        })
+    };
+    env.focus(&filter);
+    env.press("pagedown");
+    env.settle();
+    assert!(first_row(&env) > 0, "Page Down in the filter box pages the rows");
+    env.type_in("row 199");
+    env.settle();
+    let cells = |env: &Env| table.read_with(&env.visual, TableViewer::shown_cells);
+    assert_eq!(cells(&env), [["row 199", "city 199"]]);
+    env.press("escape");
+    env.settle();
+    assert_eq!(
+        cells(&env).len(),
+        200,
+        "Escape clears the filter, and every row is back"
+    );
+    assert_eq!(env.looked_at().as_deref(), Some("a.csv"));
+    env.press("escape");
+    assert_eq!(env.looked_at(), None);
 }
 
 #[gpui_kit::test]

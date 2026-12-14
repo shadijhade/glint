@@ -200,6 +200,7 @@ impl Render for PasswordForm {
                         div()
                             .flex_1()
                             .min_w_0()
+                            .on_key_down(clears_on_escape(&self.input))
                             .child(Input::new(&self.input).aria_label(t!("Password"))),
                     )
                     .child(

@@ -16,7 +16,7 @@ use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::kit::{Editor, EditorState};
 use crate::theme::Tailwind;
-use crate::{actions, clipboard, core_bridge, i18n, state, t, theme};
+use crate::{clipboard, core_bridge, i18n, state, t, theme};
 use glint_core::actions::{Output, Report};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::cut::Cut;
@@ -639,12 +639,6 @@ impl Render for TextPreview {
             .size_full()
             .min_h_0()
             .text_start()
-            .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| {
-                this.page(Page::Down, cx);
-            }))
-            .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| {
-                this.page(Page::Up, cx);
-            }))
             .child(
                 div()
                     .relative()

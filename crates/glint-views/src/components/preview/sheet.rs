@@ -14,7 +14,7 @@ use crate::i18n::{self, Separator};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::theme::Tailwind;
-use crate::{actions, t, theme};
+use crate::{t, theme};
 use glint_core::sheet::SheetPreview as Sheet;
 use glint_model::entries::FileEntry;
 use glint_model::format::{format_count, plural, plural_sentence};
@@ -298,22 +298,13 @@ impl SheetPreview {
             .children(Self::picker(sheet, t, cx))
             .child(
                 align_row(1.).ms(0.).flex_1().justify_end().child(
-                    div()
-                        .w(space(40.))
-                        .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                            // Escape clears the filter before anything else takes it.
-                            if event.keystroke.key == "escape" && !this.filter.read(cx).value().is_empty() {
-                                this.filter.update(cx, |filter, cx| filter.set_value("", window, cx));
-                                cx.stop_propagation();
-                            }
-                        }))
-                        .child(
-                            Input::new(&self.filter)
-                                .small()
-                                .cleanable(true)
-                                .aria_label(t!("Filter rows…"))
-                                .prefix(icon(IconName::Search).size_3().text_color(t.muted_foreground)),
-                        ),
+                    div().w(space(40.)).on_key_down(clears_on_escape(&self.filter)).child(
+                        Input::new(&self.filter)
+                            .small()
+                            .cleanable(true)
+                            .aria_label(t!("Filter rows…"))
+                            .prefix(icon(IconName::Search).size_3().text_color(t.muted_foreground)),
+                    ),
                 ),
             )
     }
@@ -342,13 +333,7 @@ impl Render for SheetPreview {
             .test_support()
             .size_full()
             .min_h_0()
-            .text_start()
-            .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| {
-                this.page(Page::Down, cx);
-            }))
-            .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| {
-                this.page(Page::Up, cx);
-            }));
+            .text_start();
         let (sheet, grid) = match &self.load {
             Load::Waiting(waiting) => return root.child(waiting.clone()),
             Load::Failed(error) => {
@@ -542,6 +527,26 @@ mod tests {
         assert_eq!(view.read_with(&visual, |v, cx| v.shown_cells(cx).len()), 3);
         assert!(has(&mut visual, "قلم"), "Arabic cells show");
         testing::set_rtl(false);
+    }
+
+    #[gpui_kit::test]
+    fn escape_in_the_filter_shows_every_row_again(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        testing::set_rtl(false);
+        let (source, _) = workbook();
+        let (view, mut visual) = open(cx, "C:\\data\\book.xlsx", source);
+        ready(&view, &mut visual, 0);
+        visual.update(|window, cx| {
+            let filter = view.read(cx).filter.clone();
+            filter.update(cx, |f, cx| f.focus(window, cx));
+            window.input("bo", cx);
+        });
+        frames(&mut visual);
+        let rows = |visual: &VisualTestContext| view.read_with(visual, SheetPreview::shown_cells).len();
+        assert_eq!(rows(&visual), 1);
+        testing::press(&mut visual, "escape");
+        frames(&mut visual);
+        assert_eq!(rows(&visual), 3, "the filter is gone, and so is what it hid");
     }
 
     #[gpui_kit::test]

@@ -1,20 +1,22 @@
 //! The details under a preview: type, size, date and place, and what a photo, video or song says of itself.
 
+use super::choose::readable;
 use super::sources::Media;
 use crate::{i18n, t};
 use glint_core::media::medium_of;
 use glint_model::english;
-use glint_model::entries::{FileEntry, is_recycled};
+use glint_model::entries::{FileEntry, is_archived, is_recycled};
 use glint_model::file_types::type_label;
 use glint_model::format::{format_full_date, format_size, plural};
 use glint_model::num::usize_from_u64;
 use glint_model::paths::{into_text, parent_path};
 use gpui_kit::SharedString;
 
-/// Photos, videos and songs: the files with details to read.
+/// Photos, videos and songs whose details can be read: on disk as files of their own, and here already, since reading an
+/// online-only one would download it.
 #[must_use]
 pub fn has_details(entry: &FileEntry) -> bool {
-    !entry.dir && medium_of(entry.ext()).is_some()
+    readable(entry) && !is_archived(entry) && medium_of(entry.ext()).is_some()
 }
 
 /// One row: what it is, its label, and its value.
@@ -144,9 +146,33 @@ mod tests {
         assert_eq!(rows[0].label, "Camera");
         assert_eq!(rows[1].value, "Today");
         assert_eq!(rows[2].label, "Type");
-        assert!(has_details(&file("C:\\x", "a.JPG".to_lowercase().as_str(), 1, 0)));
-        assert!(!has_details(&file("C:\\x", "a.txt", 1, 0)));
         assert!(map_link([51.5, -0.12]).starts_with("https://www.openstreetmap.org/?mlat=51.5&mlon=-0.12#map=16/"));
+    }
+
+    #[test]
+    fn details_are_read_of_files_that_are_here_and_open_to_this_account() {
+        let photo = file("C:\\x", "a.jpg", 1, 0);
+        assert!(has_details(&photo));
+        assert!(!has_details(&file("C:\\x", "a.txt", 1, 0)));
+        assert!(!has_details(&folder("C:\\x", "a.jpg")));
+        let with = |attrs| FileEntry { attrs, ..photo.clone() };
+        // The Recycle Bin keeps the file under another name, which its entry's path has.
+        assert!(has_details(&with(attr::RECYCLED)));
+        assert!(
+            has_details(&with(attr::CLOUD | attr::PINNED)),
+            "a cloud file that is here"
+        );
+        for attrs in [
+            attr::OFFLINE,
+            attr::RECALL_ON_OPEN,
+            attr::RECALL_ON_DATA_ACCESS,
+            attr::CLOSED,
+            attr::IN_ARCHIVE,
+            attr::IN_ARCHIVE | attr::ENCRYPTED,
+            attr::IN_ARCHIVE | attr::UNREADABLE,
+        ] {
+            assert!(!has_details(&with(attrs)), "{attrs:#x}");
+        }
     }
 
     #[test]

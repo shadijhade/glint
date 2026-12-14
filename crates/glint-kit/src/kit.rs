@@ -22,9 +22,9 @@ pub mod prelude {
         Switch, TableDelegate, TableState, TitleBar, WindowExt,
     };
     pub use super::{
-        CapacityTone, Logical, Page, Picture, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, capacity_bar, col,
-        drive_icon, forward_icon, free_of, icon, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep,
-        menu_max_height, release_images, release_returned, row, row_start, space, tooltip,
+        CapacityTone, Logical, Page, Picture, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, capacity_bar,
+        clears_on_escape, col, drive_icon, forward_icon, free_of, icon, isolate, keeps_wheel, kind_icon, known_icon,
+        loading_sweep, menu_max_height, release_images, release_returned, row, row_start, space, tooltip,
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{h_resizable, resizable_panel};
@@ -635,6 +635,21 @@ pub fn take_focus_back(
             view.focus(window, cx);
         }
     });
+}
+
+/// What Escape does in a text box: clears it, which its view hears as it hears typing, and goes no further. In an empty
+/// box the key goes on to what is around it. Put it on the element the box is in: `.on_key_down(clears_on_escape(&box))`.
+pub fn clears_on_escape(
+    input: &gpui_kit::Entity<InputState>,
+) -> impl Fn(&gpui_kit::KeyDownEvent, &mut Window, &mut App) + 'static {
+    let input = input.clone();
+    move |event, window, cx| {
+        let escape = event.keystroke.key == "escape" && !event.keystroke.modifiers.modified();
+        if escape && !input.read(cx).value().is_empty() {
+            input.update(cx, |input, cx| input.clean(window, cx));
+            cx.stop_propagation();
+        }
+    }
 }
 
 /// Takes `images` out of `window`'s GPU atlas: pictures no view draws any more, such as those a cache let go of.

@@ -1961,6 +1961,44 @@ fn real_folder(tag: &str) -> PathBuf {
     dir
 }
 
+/// Hiding the preview takes away the view that had the keyboard. With nothing having it, no key would do anything.
+#[gpui_kit::test]
+fn the_files_have_the_keyboard_once_the_preview_that_had_it_is_hidden(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let dir = real_folder("preview-keyboard");
+    std::fs::write(dir.join("notes.txt"), "text").expect("the file is written");
+    let folder = dir.to_string_lossy().into_owned();
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| {
+        disk.folder(&folder, vec![file(&folder, "notes.txt", 4, 1)]);
+    });
+    visual.update(|_, cx| {
+        preview::frame::chosen(cx).update(cx, |chosen, _| chosen.view = preview::choose::View::Hex);
+        if !state::settings(cx).preview.show_preview_pane {
+            preview::toggle_pane(cx);
+        }
+        explorer::explorer(cx).update(cx, |e, cx| {
+            e.navigate(Location::from_path(folder.clone()), explorer::NavOptions::default(), cx);
+        });
+    });
+    visual.run_until_parked();
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.select_only(Some(&dir.join("notes.txt")), cx)));
+    testing::settle(&mut visual, "the bytes are shown", |visual| {
+        testing::has(visual, "Bytes")
+    });
+    click(&mut visual, "hex-bytes");
+    let on_the_files = |visual: &mut VisualTestContext| {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            workspace.read(cx).view_focused(0, shown_in(0, cx), window, cx)
+        })
+    };
+    assert!(!on_the_files(&mut visual), "the click gave the preview the keyboard");
+    visual.update(|_, cx| preview::toggle_pane(cx));
+    visual.run_until_parked();
+    assert!(on_the_files(&mut visual));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The title of pane 0's README card, once it is read.
 fn readme_title(workspace: &Entity<Workspace>, visual: &VisualTestContext) -> Option<String> {
     workspace.read_with(visual, |workspace, cx| {

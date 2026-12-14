@@ -2,11 +2,10 @@
 
 use super::rows::{Body, KeyText, LeafKind, Row, row_label};
 use super::{Answer, Copied, DataTree, ROW};
-use crate::components::preview::previewer::Previewer as _;
 use crate::components::settings::tools::needed;
 use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
-use crate::{actions, t, theme};
+use crate::{t, theme};
 use glint_model::format::{format_count, plural};
 use glint_model::json_tree::PAGE;
 use std::ops::Range;
@@ -15,17 +14,7 @@ impl Render for DataTree {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         let mono = theme::mono_font(cx);
-        let root = col()
-            .id("data-tree")
-            .size_full()
-            .min_h_0()
-            .text_start()
-            .on_action(cx.listener(|this, _: &actions::QuickLookScrollDown, _, cx| {
-                this.page(Page::Down, cx);
-            }))
-            .on_action(cx.listener(|this, _: &actions::QuickLookScrollUp, _, cx| {
-                this.page(Page::Up, cx);
-            }));
+        let root = col().id("data-tree").size_full().min_h_0().text_start();
         let bar = self.filter_bar(&t, cx);
         let error = match &self.answer {
             Answer::Values {

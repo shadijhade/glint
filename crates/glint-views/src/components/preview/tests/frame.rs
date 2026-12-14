@@ -136,6 +136,51 @@ fn the_arabic_interface_previews_arabic_names(cx: &mut TestAppContext) {
     testing::set_rtl(false);
 }
 
+/// What is online-only would be downloaded to be read, and what is closed or locked can't be: nothing is asked of them.
+#[gpui_kit::test]
+fn nothing_is_read_of_an_item_that_is_not_here_to_be_read(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let states = [
+        ("offline.jpg", attr::OFFLINE, Body::OnlineOnly),
+        ("on open.jpg", attr::RECALL_ON_OPEN, Body::OnlineOnly),
+        ("on data.mp4", attr::RECALL_ON_DATA_ACCESS, Body::OnlineOnly),
+        ("closed.mp3", attr::CLOSED, Body::Closed),
+        ("locked.jpg", attr::IN_ARCHIVE | attr::ENCRYPTED, Body::Locked),
+    ];
+    env.open_folder("states", |dir| {
+        let with = |(name, attrs, _): &(&str, u32, Body)| FileEntry {
+            attrs: *attrs,
+            ..file(dir, name, 100, 1)
+        };
+        let mut entries: Vec<_> = states.iter().map(with).collect();
+        entries.push(file(dir, "here.jpg", 100, 1));
+        entries
+    });
+    let marks = |env: &mut Env| {
+        let view = env.entry_view().expect("a preview");
+        view.read_with(&env.visual, |v, _| v.marks().is_some())
+    };
+    for (name, _, body) in states {
+        env.select(name);
+        assert_eq!(env.body(), Some(body), "{name}");
+        assert_eq!(env.header().as_deref(), Some(name));
+        assert!(!marks(&mut env), "{name}: its marks are read from it");
+    }
+    assert_eq!(env.fake.count("media "), 0, "{:?}", env.fake.logged());
+    // Several at once, one of them online-only.
+    let paths = [env.path("here.jpg"), env.path("offline.jpg")];
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.set_selection(paths.iter().map(String::as_str), None, None, cx);
+    });
+    env.settle();
+    assert!(matches!(env.shown(), Shown::Many(ref many) if many.writable && !many.readable));
+    // One that is here has both.
+    env.select("here.jpg");
+    assert!(marks(&mut env));
+    assert_eq!(env.fake.count("media "), 1);
+}
+
 #[gpui_kit::test]
 fn a_photos_details_and_place_show_under_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
