@@ -135,7 +135,8 @@ impl Source for CoreSource {
     fn stamp(&self, location: &Location) -> Fut<Option<f64>> {
         // glint-core reads a folder's date by its path as text.
         let path = location.text().into_owned();
-        let running = async_runtime::spawn(async move { glint_core::fsx::folder_stamp(&path).ok() });
+        // A share that is slow to answer holds the thread it is asked on: not one of the runtime's few workers.
+        let running = async_runtime::spawn_blocking(move || glint_core::fsx::folder_stamp(&path).ok());
         Box::pin(async move { running.await.ok().flatten() })
     }
 

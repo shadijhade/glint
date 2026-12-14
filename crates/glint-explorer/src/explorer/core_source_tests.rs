@@ -1,8 +1,9 @@
 //! The real [`Source`] on the real disk, through glint-core: names that hold an unpaired surrogate are listed with
-//! every unit, and renamed, copied, moved and deleted by their exact paths.
+//! every unit, and renamed, copied, moved and deleted by their exact paths, and a folder's date holds up nothing else.
 
 use super::*;
 use crate::testing;
+use glint_core::host::async_runtime;
 use glint_model::location::Location;
 use gpui_kit::TestAppContext;
 use std::cell::RefCell;
@@ -10,6 +11,7 @@ use std::ffi::{OsStr, OsString};
 use std::os::windows::ffi::OsStringExt as _;
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
 /// `before`, the UTF-16 unit `unit`, then `after`, as one name. With a lone surrogate for `unit` no `String` can
@@ -139,4 +141,26 @@ fn names_with_an_unpaired_surrogate_are_listed_and_changed_by_their_exact_paths(
 
     app.unregister_window(crate::core_bridge::MAIN);
     std::fs::remove_dir_all(&root).expect("the temporary folder goes");
+}
+
+/// A share that is slow to answer holds the thread it is asked on. Core's runtime has a few workers, and every listing
+/// and thumbnail starts on one, so a folder's date is asked for on a thread that may block: it comes with all the
+/// workers taken.
+#[gpui_kit::test]
+fn a_folders_date_takes_no_worker_of_cores_runtime(cx: &mut TestAppContext) {
+    const MORE_THAN_WORKERS: usize = 16;
+    let _guard = testing::lock();
+    cx.update(testing::init);
+    cx.executor().allow_parking();
+    let source = CoreSource::new(cx.update(|cx| cx.global::<Core>().app.clone()));
+
+    let gate = Arc::new(RwLock::new(()));
+    let closed = gate.write().expect("nobody has it yet");
+    for _ in 0..MORE_THAN_WORKERS {
+        let gate = gate.clone();
+        async_runtime::spawn(async move { drop(gate.read()) });
+    }
+    let date = answer(cx, source.stamp(&Location::from_path(std::env::temp_dir())));
+    drop(closed);
+    assert!(date.is_some_and(|date| date > 0.0), "the folder's date: {date:?}");
 }
