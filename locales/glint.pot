@@ -9070,6 +9070,7 @@ msgid "Alt+P"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Use Windows' previewers"
 msgstr ""
 
@@ -9494,6 +9495,7 @@ msgid "Needs Glint installed with its setup program or Scoop"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Open in Glint from File Explorer"
 msgstr ""
 
@@ -9504,6 +9506,7 @@ msgid ""
 msgstr ""
 
 #: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Open folders in Glint by default"
 msgstr ""
 
@@ -9514,6 +9517,7 @@ msgid ""
 msgstr ""
 
 #: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Win+E opens Glint"
 msgstr ""
 

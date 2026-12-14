@@ -9,7 +9,7 @@ use crate::testing;
 use async_channel::RecvError;
 use glint_model::i18n::{Language, speaking};
 use glint_model::location::Location;
-use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::sync::Arc;
 
@@ -479,6 +479,39 @@ fn search_brings_what_it_found_into_view_in_another_language(cx: &mut TestAppCon
             );
         }
     });
+}
+
+/// A switch with no entry is one search can't find: "Use Windows' previewers" and File Explorer's three had none.
+#[gpui_kit::test]
+fn search_finds_every_switch_that_settings_draws(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, view) = open_settings(cx, &Arc::new(Fake::new()), None);
+    let mut seen = 0;
+    let mut missing = Vec::new();
+    for page in Page::ALL {
+        visual.update(|window, cx| view.update(cx, |view, cx| view.show_page(page, window, cx)));
+        visual.run_until_parked();
+        let switches: Vec<String> = visual.update(|window, cx| {
+            window.render_frame(cx);
+            let switches = window.find_all_by_role(Role::Switch);
+            switches
+                .iter()
+                .filter_map(|switch| switch.label())
+                .map(ToString::to_string)
+                .collect()
+        });
+        seen += switches.len();
+        for label in switches {
+            if !pages::SEARCH
+                .iter()
+                .any(|found| found.page == page && found.label == label)
+            {
+                missing.push(format!("{label} ({page:?})"));
+            }
+        }
+    }
+    assert!(seen > 0, "a sweep that sees no switch proves nothing");
+    assert!(missing.is_empty(), "no entry in SEARCH for {missing:#?}");
 }
 
 /// Settings draws itself again until what search opened is drawn, and went on for good when nothing on the page was.

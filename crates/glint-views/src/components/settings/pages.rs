@@ -183,7 +183,9 @@ const fn entry(page: Page, label: &'static str, words: &'static str) -> Entry {
 }
 
 /// Every setting search finds. The labels are the rows' own (English is the key of the words drawn), so a
-/// row renamed in its page must be renamed here too: `the_search_index_names_rows_that_are_drawn` says so.
+/// row renamed in its page must be renamed here too, and a new switch needs an entry:
+/// `search_brings_what_it_found_into_view_in_another_language` and
+/// `search_finds_every_switch_that_settings_draws` say so.
 pub const SEARCH: &[Entry] = &[
     // Appearance
     entry(
@@ -244,6 +246,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Use Windows' previewers"),
+        "preview handlers office word excel powerpoint fonts explorer",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Folders in the sidebar"),
         "tree navigation pane sidebar",
     ),
@@ -286,6 +293,21 @@ pub const SEARCH: &[Entry] = &[
         Page::Files,
         glint_model::english!("Ask before moving to the Recycle Bin"),
         "delete confirm recycle bin trash",
+    ),
+    entry(
+        Page::Files,
+        glint_model::english!("Open in Glint from File Explorer"),
+        "explorer right-click context menu shell folders drives",
+    ),
+    entry(
+        Page::Files,
+        glint_model::english!("Open folders in Glint by default"),
+        "explorer default file manager replace double-click desktop",
+    ),
+    entry(
+        Page::Files,
+        glint_model::english!("Win+E opens Glint"),
+        "explorer windows key shortcut this pc replace",
     ),
     entry(
         Page::Files,

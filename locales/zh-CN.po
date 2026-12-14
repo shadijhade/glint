@@ -9087,6 +9087,7 @@ msgid "Alt+P"
 msgstr "Alt+P"
 
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Use Windows' previewers"
 msgstr "使用 Windows 的预览器"
 
@@ -9517,6 +9518,7 @@ msgid "Needs Glint installed with its setup program or Scoop"
 msgstr "需要 Glint 通过其安装程序或 Scoop 安装"
 
 #: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Open in Glint from File Explorer"
 msgstr "从文件资源管理器在 Glint 中打开"
 
@@ -9527,6 +9529,7 @@ msgid ""
 msgstr "在文件夹、驱动器和文件夹空白处的右键菜单上（Windows 11 上为“显示更多选项”）"
 
 #: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Open folders in Glint by default"
 msgstr "默认在 Glint 中打开文件夹"
 
@@ -9537,6 +9540,7 @@ msgid ""
 msgstr "在文件资源管理器或桌面双击文件夹会在此打开它。驱动器、此电脑、回收站和库保留在文件资源管理器中。"
 
 #: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Win+E opens Glint"
 msgstr "Win+E 打开 Glint"
 

@@ -9548,6 +9548,7 @@ msgid "Alt+P"
 msgstr "Alt+P"
 
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Use Windows' previewers"
 msgstr "Vorschauhandler von Windows verwenden"
 
@@ -10028,6 +10029,7 @@ msgid "Needs Glint installed with its setup program or Scoop"
 msgstr "Erfordert Glint, installiert mit seinem Setup-Programm oder Scoop"
 
 #: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Open in Glint from File Explorer"
 msgstr "Im Datei-Explorer in Glint öffnen"
 
@@ -10040,6 +10042,7 @@ msgstr ""
 "(unter Windows 11 „Weitere Optionen anzeigen“)"
 
 #: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Open folders in Glint by default"
 msgstr "Ordner standardmäßig in Glint öffnen"
 
@@ -10053,6 +10056,7 @@ msgstr ""
 "bleiben im Datei-Explorer."
 
 #: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Win+E opens Glint"
 msgstr "Win+E öffnet Glint"
 
