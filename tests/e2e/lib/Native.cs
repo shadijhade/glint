@@ -157,6 +157,7 @@ namespace GlintE2E
 
         public static bool Exists(IntPtr h) { return IsWindow(h); }
         public static bool Maximized(IntPtr h) { return IsZoomed(h); }
+        public static bool Minimized(IntPtr h) { return IsIconic(h); }
         public static IntPtr Foreground() { return GetForegroundWindow(); }
 
         public static int[] Rect(IntPtr h)

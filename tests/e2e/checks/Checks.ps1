@@ -252,7 +252,7 @@ function Invoke-ExplorerDrop {
     param([ValidateSet('mouse', 'key')][string]$Prep)
     $source = Join-Path $script:E2E.Scratch 'from-explorer'
     Assert-Eventually { Get-Row 'target' } "Glint lists the 'target' folder"
-    if ($Prep -eq 'key') { Send-Key 'escape'; Start-Sleep -Milliseconds 300 }
+    if ($Prep -eq 'key') { Send-Key 'home'; Start-Sleep -Milliseconds 300 }
     else {
         $p = Get-EmptyListPoint
         [GlintE2E.Win]::MoveTo($p.X, $p.Y); Start-Sleep -Milliseconds 200
@@ -502,6 +502,30 @@ Add-Check 'search-history' 'a folder opened from search results: Backspace bring
     Send-Key 'alt+right'
     Assert-Eventually { (Get-TabTitle) -eq 'inbox' -and -not (Get-SearchBar) } 'Alt+Right goes on to the folder opened from them'
     Assert-Eventually { Test-RowNamesAre 'inner.txt' } 'which lists its file again'
+}
+
+Add-Check 'escape-minimize' 'Escape clears the search and leaves the keyboard in the box; with nothing to clear, in the box or in the list, it minimizes the window' {
+    $main = (Get-MainWindow).Handle
+    Send-Key 'ctrl+f'
+    Assert-Eventually { Find-El -Type Edit -Name 'Search * and its subfolders.' -Like } 'Ctrl+F puts the keyboard in the search box'
+    foreach ($word in 'alpha', 'beta') {
+        Send-Text $word
+        Assert-Eventually { Test-RowGone 'gamma.md' } "'$word' typed in the box filters the list"
+        Send-Key 'escape'
+        Assert-Eventually { Test-RowsShown (Get-ArenaNames) } 'Escape clears it, and the folder is listed'
+        Assert-True (-not [GlintE2E.Win]::Minimized($main)) 'with the window still up'
+    }
+    Send-Key 'escape'
+    Assert-Eventually { [GlintE2E.Win]::Minimized($main) } 'Escape with the box empty minimizes the window'
+    Set-Foreground
+
+    Select-Row 'alpha.txt'
+    Send-Key 'escape'
+    Assert-Eventually { @(Get-SelectedNames).Count -eq 0 } 'Escape in the list clears the selection'
+    Assert-True (-not [GlintE2E.Win]::Minimized($main)) 'with the window still up'
+    Send-Key 'escape'
+    Assert-Eventually { [GlintE2E.Win]::Minimized($main) } 'Escape with nothing selected minimizes the window'
+    Set-Foreground
 }
 
 # ------------------------------------------------------------------------------------------------ marks

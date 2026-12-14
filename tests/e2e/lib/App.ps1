@@ -133,6 +133,8 @@ function Reset-App {
         Send-Key 'escape'
         Start-Sleep -Milliseconds 250
     }
+    # An Escape sent while the last of them was already closing has minimized the window.
+    Set-Foreground $main
     $search = Get-SearchBar
     if ($search) {
         $close = Find-El -Type Button -Name 'Close' -Root $search

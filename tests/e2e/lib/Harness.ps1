@@ -469,7 +469,7 @@ function Set-Foreground {
     param($Window)
     if (-not $Window) { $Window = Get-MainWindow }
     if (-not $Window) { throw 'the Glint window is gone' }
-    if ([GlintE2E.Win]::Foreground() -eq $Window.Handle) { return }
+    if ([GlintE2E.Win]::Foreground() -eq $Window.Handle -and -not [GlintE2E.Win]::Minimized($Window.Handle)) { return }
     if (-not [GlintE2E.Win]::Focus($Window.Handle)) {
         throw 'could not bring the Glint window to the front (Windows refused SetForegroundWindow)'
     }
