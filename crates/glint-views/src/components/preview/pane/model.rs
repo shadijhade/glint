@@ -4,7 +4,7 @@ use crate::components::menus::kinds::readable;
 use crate::components::menus::on_disk;
 use crate::components::seen_listing::SeenListing;
 use crate::explorer::{self, Rows, Selection, Tab};
-use glint_model::entries::FileEntry;
+use glint_model::entries::{FileEntry, is_archived, is_recycled};
 use glint_model::paths::into_text;
 
 /// The deck shows this many items.
@@ -78,6 +78,26 @@ pub struct Many {
     pub writable: bool,
     /// They are all here to be read, none online-only: their marks are shown.
     pub readable: bool,
+}
+
+impl Many {
+    /// Whether they are in an archive. All a listing of one has is in it, so the first item tells.
+    pub(super) fn in_archive(&self) -> bool {
+        self.deck.first().is_some_and(is_archived)
+    }
+
+    /// Whether they are in the Recycle Bin, whose listing has nothing else.
+    pub(super) fn in_recycle_bin(&self) -> bool {
+        self.deck.first().is_some_and(is_recycled)
+    }
+
+    /// The paths of the two files they are, when they are that.
+    pub(super) fn two_files(&self) -> Option<(&str, &str)> {
+        match self.paths.as_slice() {
+            [left, right] if self.files == 2 => Some((left, right)),
+            _ => None,
+        }
+    }
 }
 
 /// What the selection comes to.

@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, inside_event, inside_match, path_with_unit};
-use crate::explorer::{ClipboardMode, NavOptions, OpenHow, ViewMode};
+use crate::explorer::{ClipboardMode, ExplorerEvent, NavOptions, OpenHow, Request, ViewMode};
 use crate::testing::allocations::allocations_of;
 use crate::testing::{self, under};
 use glint_model::columns::ColumnId;
@@ -999,13 +999,18 @@ fn more_than_ten_files_ask_before_they_open(cx: &mut TestAppContext) {
         (0..12).map(|i| file("C:\\m", &format!("f{i:02}.txt"), 1, 0)).collect(),
     );
     let mut ui = open(cx, &disk, "C:\\m");
+    let asked = Rc::new(Cell::new(0));
+    let heard = asked.clone();
+    let _watch = ui.visual.update(|_, cx| {
+        cx.subscribe(&ui.explorer, move |_, event: &ExplorerEvent, _| {
+            if let ExplorerEvent::Request(Request::OpenMany { files }) = event {
+                heard.set(files.len());
+            }
+        })
+    });
     ui.press("ctrl-a");
     ui.press("enter");
-    let events = ui.events();
-    assert!(
-        matches!(events.as_slice(), [FileListEvent::ConfirmOpenMany { paths }] if paths.len() == 12),
-        "{events:?}"
-    );
+    assert_eq!(asked.get(), 12);
 }
 
 #[gpui_kit::test]

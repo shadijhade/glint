@@ -177,7 +177,7 @@ pub use model::Explorer;
 pub use model::{let_go, set_group, zoom_grid};
 pub use nav::Refresh;
 pub use nav::same_item;
-pub use open::is_disk_image;
+pub use open::{OPENED_UNASKED, is_disk_image};
 pub use ops::{droppable, is_bin};
 pub use ops_types::*;
 pub use rows::{HitLine, Line, RowFileMarks, RowFileMedia, Rows};

@@ -122,6 +122,12 @@ impl FileEntry {
     pub fn ext(&self) -> &str {
         self.lower.get(usize::from(self.ext_at)..).unwrap_or("")
     }
+
+    /// In the Recycle Bin: the path the item had, and gets back when it is restored.
+    #[must_use]
+    pub fn original_path(&self) -> Option<PathBuf> {
+        self.origin.as_ref().map(|folder| folder.join(&self.name))
+    }
 }
 
 /// An entry as the backend sends it; listings leave out the path.

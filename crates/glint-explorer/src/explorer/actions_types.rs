@@ -12,6 +12,7 @@
 //! [`Request`](super::ExplorerEvent::Request)).
 
 use super::types::TabId;
+use glint_model::entries::FileEntry;
 use glint_model::location::Location;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -120,6 +121,12 @@ pub enum Request {
     NewWindow {
         /// The folder to open.
         folder: Location,
+    },
+    /// Ask whether to open this many files, and open them on a yes
+    /// ([`Explorer::open_entries`](super::Explorer::open_entries)).
+    OpenMany {
+        /// What to open.
+        files: Vec<FileEntry>,
     },
 }
 

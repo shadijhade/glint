@@ -465,10 +465,11 @@ fn zoom_buttons_and_keys_redraw_the_pages_at_the_new_size_and_keep_the_place(cx:
     frames(&mut visual);
     let page_before = view.read_with(&visual, |v, _| v.current_page());
     assert_eq!(page_before, Some(10));
+    assert_eq!(testing::by_id(&mut visual, "pdf-fit").checked(), Some(true));
     // Zoom in from fit (about 119%) goes to the next step up.
     click(&mut visual, "pdf-zoom-in");
     assert_eq!(view.read_with(&visual, |v, _| v.zoom()), 1.25);
-    assert!(!view.read_with(&visual, |v, _| v.is_fit()));
+    assert_eq!(testing::by_id(&mut visual, "pdf-fit").checked(), Some(false));
     assert!(has(&mut visual, "Zoom: 125%"));
     // The percent goes through the catalog too, so a language writes it its own way.
     {

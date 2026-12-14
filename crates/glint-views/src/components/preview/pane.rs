@@ -1,7 +1,8 @@
 //! The preview pane beside the files.
 //!
-//! It shows what the active tab has selected: one item as its [`EntryView`], several as a deck and their totals,
-//! nothing as a card about the folder (or the Recycle Bin, the Gallery, Recent, a folder Windows keeps closed). A
+//! It shows what the active tab has selected: one item as its [`EntryView`], several as a deck and their totals
+//! ([`several`]), nothing as a card about the folder (or the Recycle Bin, the Gallery, Recent, a folder Windows keeps
+//! closed). A
 //! single item is shown once the selection has rested for 70 ms, so arrowing quickly through a list doesn't load every
 //! file on the way; the other states show at once. What a selection is made of is worked out on a background thread, so
 //! a folder of a million files with everything selected doesn't stop the UI.
@@ -10,8 +11,11 @@
 //! selection again once Quick Look closes.
 
 mod model;
+mod several;
 
 pub use model::{Many, Shown, Summary, resolve};
+#[cfg(test)]
+pub(super) use several::many_totals;
 
 use super::cards::items;
 #[cfg(any(test, feature = "test-support"))]
@@ -22,26 +26,21 @@ use super::marks::MarksBlock;
 use super::picture::release_retired;
 use super::states::centered;
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
+use crate::components::menus::OpenMenu;
 use crate::components::seen_listing::SeenListing;
-use crate::dialogs::{batch_rename, compare_files};
-use crate::explorer::{self, CompressFormat, Explorer, ExplorerEvent, Rows, Selection};
+use crate::explorer::{self, Explorer, ExplorerEvent, Rows, Selection};
 use crate::i18n::{self, Separator};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
-use glint_model::file_types::kind_of;
-use glint_model::format::{format_date, format_size, plural};
-use glint_model::paths::{THIS_PC, base_name, into_text, is_gallery, is_recent, is_recycle_bin};
-use gpui_kit::{Subscription, Task};
+use glint_model::format::format_size;
+use glint_model::paths::{THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin};
+use gpui_kit::{ScrollHandle, Subscription, Task};
 use model::{Fingerprint, MARKS_FOR, Scan};
-use std::path::PathBuf;
 use std::time::Duration;
 
 /// How long a selection rests before one item is previewed.
 const SETTLE: Duration = Duration::from_millis(70);
-/// A card in the deck, and its thumbnail, in pixels at the usual text size.
-const CARD: f32 = 72.;
-const THUMB: f32 = 56.;
 
 /// The preview pane: an entity the workspace places at the end edge of the files.
 ///
@@ -65,6 +64,10 @@ pub struct PreviewPane {
     deck_watch: Option<Subscription>,
     /// The Marks block of the several items shown.
     marks: Option<Entity<MarksBlock>>,
+    /// Their menu while it is open.
+    menu: Option<OpenMenu>,
+    /// How far their card is scrolled, and where it is.
+    card: ScrollHandle,
     _subscription: Subscription,
 }
 
@@ -103,6 +106,8 @@ impl PreviewPane {
             settling: Keep::default(),
             deck_watch: None,
             marks: None,
+            menu: None,
+            card: ScrollHandle::new(),
             _subscription: subscription,
         };
         pane.refresh(window, cx);
@@ -248,11 +253,11 @@ impl PreviewPane {
     fn set_shown(&mut self, shown: Shown, window: &mut Window, cx: &mut Context<Self>) {
         // The deck's thumbnails are asked for only while it shows.
         if let Shown::Many(many) = &shown {
-            let scale = window.scale_factor();
+            let (side, scale) = (several::thumb_side(window), window.scale_factor());
             let wants: Vec<Want> = many
                 .deck
                 .iter()
-                .filter_map(|e| Want::for_entry(e, THUMB, scale))
+                .filter_map(|e| Want::for_entry(e, side, scale))
                 .collect();
             let viewer = cx.entity_id();
             self.thumbs
@@ -270,6 +275,7 @@ impl PreviewPane {
             }
         } else {
             self.marks = None;
+            self.menu = None;
             if self.deck_watch.take().is_some() {
                 let viewer = cx.entity_id();
                 self.thumbs.update(cx, |thumbs, cx| thumbs.release(viewer, cx));
@@ -296,7 +302,7 @@ impl Render for PreviewPane {
         release_images(window, self.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()));
         let t = theme::tokens(cx).clone();
         let body = match (&self.shown, &self.preview) {
-            (Shown::Many(many), _) => self.many(many, &t, window, cx),
+            (Shown::Many(many), _) => self.several(many, &t, window, cx),
             (_, Some(preview)) => preview.clone().into_any_element(),
             _ => self.folder(&t, cx),
         };
@@ -313,153 +319,6 @@ impl Render for PreviewPane {
 }
 
 impl PreviewPane {
-    fn many(&self, many: &Many, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let deck = self.deck(many, t, window.scale_factor(), cx);
-        let (sub, span) = many_totals(many);
-        let title: SharedString = plural(many.count, "selected item").into();
-        let buttons = self.many_buttons(many);
-        centered(cx)
-            .id("preview-many")
-            .role(Role::Group)
-            .aria_label(t!("Selected items"))
-            .test_support()
-            .p(space(4.))
-            .gap(space(3.))
-            .child(deck)
-            .child(
-                col()
-                    .items_center()
-                    .gap(space(0.5))
-                    .child(
-                        div()
-                            .id("preview-many-title")
-                            .role(Role::Status)
-                            .aria_label(title.clone())
-                            .test_support()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(t.foreground)
-                            .child(title),
-                    )
-                    .child(
-                        div()
-                            .id("preview-many-totals")
-                            .role(Role::Status)
-                            .aria_label(sub.clone())
-                            .test_support()
-                            .text_size(theme::size::XS)
-                            .child(sub),
-                    )
-                    .children(span.map(|span| {
-                        div()
-                            .text_size(theme::size::XXS)
-                            .text_color(t.muted_foreground.opacity(0.8))
-                            .child(span)
-                    })),
-            )
-            .children(buttons)
-            .children(self.marks.as_ref().map(|marks| div().w_full().child(marks.clone())))
-            .into_any_element()
-    }
-
-    /// The fanned stack of thumbnails of the first few items.
-    fn deck(&self, many: &Many, t: &theme::Tokens, scale: f32, cx: &mut Context<Self>) -> Div {
-        let thumbs = self.thumbs.read(cx);
-        let looks: Vec<_> = many
-            .deck
-            .iter()
-            .map(|e| (e.clone(), thumbs.look(e, THUMB, scale)))
-            .collect();
-        let offsets: &[f32] = if looks.len() == 2 {
-            &[-14., 14.]
-        } else {
-            &[-20., 0., 20.]
-        };
-        let lift: &[f32] = if looks.len() == 2 { &[2., 2.] } else { &[6., -2., 6.] };
-        div()
-            .relative()
-            .flex_none()
-            .w(px(144.))
-            .h(px(96.))
-            .children(looks.into_iter().enumerate().map(|(i, (entry, look))| {
-                let kind = kind_of(&entry);
-                div()
-                    .absolute()
-                    .left(px(72. - CARD / 2. + offsets.get(i).copied().unwrap_or(0.)))
-                    .top(px(48. - CARD / 2. + lift.get(i).copied().unwrap_or(0.)))
-                    .size(px(CARD))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .overflow_hidden()
-                    .rounded(theme::size::RADIUS_LG)
-                    .border_1()
-                    .border_color(t.border.opacity(0.8))
-                    .bg(t.card)
-                    .shadow_md()
-                    .child(thumbnail::thumbnail_square(&look, kind, THUMB, 36., false, cx))
-            }))
-    }
-
-    /// Compare (for two files), Rename and Zip, when the items can be written.
-    fn many_buttons(&self, many: &Many) -> Option<Div> {
-        // Two files, on disk, can be compared; any items on disk can be renamed and zipped.
-        let pair = (many.count == 2 && many.files == 2 && many.paths.len() == 2)
-            .then(|| (many.paths[0].clone(), many.paths[1].clone()));
-        let explorer = self.explorer.clone();
-        many.writable.then(|| {
-            let rename_explorer = explorer.clone();
-            let zip_explorer = explorer;
-            row()
-                .flex_wrap()
-                .justify_center()
-                .gap(space(1.5))
-                .mt(space(1.))
-                .children(pair.map(|(left, right)| {
-                    Button::new("preview-compare")
-                        .outline()
-                        .small()
-                        .icon(IconName::GitCompareArrows)
-                        .label(t!("Compare"))
-                        .accessibility_label(t!("Compare"))
-                        .on_click(move |_, window, cx| compare_files::open(window, cx, left.clone(), right.clone()))
-                }))
-                .child(
-                    Button::new("preview-rename")
-                        .outline()
-                        .small()
-                        .icon(IconName::PenLine)
-                        .label(t!("Rename"))
-                        .accessibility_label(t!("Rename"))
-                        .on_click(move |_, window, cx| {
-                            // The batch rename takes its paths as text.
-                            let paths: Vec<String> = rename_explorer
-                                .read(cx)
-                                .selected_paths()
-                                .into_iter()
-                                .map(into_text)
-                                .collect();
-                            if !paths.is_empty() {
-                                batch_rename::open(window, cx, &paths);
-                            }
-                        }),
-                )
-                .child(
-                    Button::new("preview-zip")
-                        .outline()
-                        .small()
-                        .icon(IconName::FileArchive)
-                        .label(t!("Zip"))
-                        .accessibility_label(t!("Zip"))
-                        .on_click(move |_, window, cx| {
-                            let paths = zip_explorer.read(cx).selected_paths();
-                            if !paths.is_empty() {
-                                zip(window, cx, paths);
-                            }
-                        }),
-                )
-        })
-    }
-
     /// The card about the folder shown.
     fn folder(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let summary = &self.summary;
@@ -597,45 +456,6 @@ fn folder_hint(t: &theme::Tokens, text: SharedString) -> Div {
         .text_size(theme::size::XXS)
         .text_color(t.muted_foreground.opacity(0.7))
         .child(text)
-}
-
-/// What several items add up to: how many folders and files, their size, and the span of their dates.
-pub(super) fn many_totals(many: &Many) -> (String, Option<String>) {
-    let mut kinds = Vec::new();
-    if many.folders > 0 {
-        kinds.push(plural(many.folders, "folder"));
-    }
-    if many.files > 0 {
-        kinds.push(plural(many.files, "file"));
-    }
-    let listed = i18n::list(&kinds);
-    let sub = if many.files > 0 {
-        i18n::join(&[listed, format_size(many.bytes)], Separator::Dot)
-    } else {
-        listed
-    };
-    let language = i18n::language();
-    let span = (many.oldest > 0 && many.newest > 0).then(|| {
-        let (oldest, newest) = (
-            format_date(many.oldest, None, language),
-            format_date(many.newest, None, language),
-        );
-        if oldest == newest {
-            newest
-        } else {
-            t!("{oldest} – {newest}", oldest = oldest, newest = newest).to_string()
-        }
-    });
-    (sub, span)
-}
-
-/// Zip: a .zip beside the items.
-fn zip(_window: &mut Window, cx: &mut App, paths: Vec<PathBuf>) {
-    // Compressing takes the paths as text.
-    let paths = paths.into_iter().map(into_text).collect();
-    explorer::explorer(cx).update(cx, |explorer, cx| {
-        explorer.compress(paths, CompressFormat::Zip, None, cx).detach();
-    });
 }
 
 /// Whether the pane is on screen: the setting is on, and the tab is a folder (This PC has nothing to preview,

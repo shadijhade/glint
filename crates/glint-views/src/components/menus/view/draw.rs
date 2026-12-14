@@ -103,6 +103,7 @@ impl MenuView {
             .id(id)
             .role(role)
             .aria_label(name)
+            .aria_disabled(entry.disabled)
             .test_support()
             .w_full()
             .gap(space(2.))

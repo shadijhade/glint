@@ -3,7 +3,7 @@
 
 mod pictures;
 
-use super::previewer::Previewer;
+use super::previewer::{Copyable, Previewer};
 use super::states::only_the_start;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
@@ -341,6 +341,16 @@ impl Previewer for MarkdownPreview {
             cx.notify();
         });
         true
+    }
+
+    fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable> {
+        let state = self.state.read(cx);
+        let selected = SharedString::from(state.selected_text().trim().to_owned());
+        (!selected.is_empty() || state.focus_handle().is_focused(window)).then_some(Copyable::Text(selected))
+    }
+
+    fn select_all(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.state.update(cx, |state, cx| state.select_all(cx));
     }
 }
 

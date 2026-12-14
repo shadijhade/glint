@@ -1,11 +1,11 @@
 //! The list's keyboard: the arrows and pages, Enter, Escape, select all, and the menu key.
 
 use super::pointer::layout_rows;
-use super::{FileList, FileListEvent, OPEN_MANY_ASKS_ABOVE, ROW_HEIGHT};
+use super::{FileList, FileListEvent, ROW_HEIGHT};
 use crate::components::cursor::cursor_move;
 use crate::explorer::{NavOptions, Rows, ViewMode};
 use crate::kit::prelude::*;
-use glint_model::entries::{FileEntry, is_archive_file, is_recycled};
+use glint_model::entries::{is_archive_file, is_recycled};
 use glint_model::grid::grid_move;
 use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
@@ -160,35 +160,13 @@ impl FileList {
         });
     }
 
-    /// Enter: opens what is selected. Several files open one by one; more than ten ask first.
+    /// Enter: opens what is selected.
     pub(super) fn open_selected(&mut self, cx: &mut Context<Self>) {
-        let Some(tab) = self.explorer.read(cx).pane_tab(self.pane) else {
-            return;
-        };
-        let chosen: Vec<FileEntry> = tab.rows.chosen(&tab.selection).into_iter().cloned().collect();
-        // Enter closes the preview that Space opened.
-        let many = chosen.len() > 1;
-        let files: Vec<FileEntry> = chosen.iter().filter(|e| !e.dir).cloned().collect();
-        self.explorer
-            .update(cx, |explorer, cx| explorer.set_quick_look(false, cx));
-        if chosen.is_empty() {
-            return;
-        }
-        if !many || files.is_empty() {
-            let first = chosen[0].clone();
-            self.explorer
-                .update(cx, |explorer, cx| explorer.open_entry(&first, cx).detach());
-        } else if files.len() > OPEN_MANY_ASKS_ABOVE {
-            cx.emit(FileListEvent::ConfirmOpenMany {
-                paths: files.into_iter().map(|e| e.path).collect(),
-            });
-        } else {
-            self.explorer.update(cx, |explorer, cx| {
-                for file in &files {
-                    explorer.open_entry(file, cx).detach();
-                }
-            });
-        }
+        self.explorer.update(cx, |explorer, cx| {
+            // Enter closes the preview that Space opened.
+            explorer.set_quick_look(false, cx);
+            explorer.open_selection(self.pane, cx);
+        });
     }
 
     /// Ctrl+Enter: each selected folder (and archive) in a new tab.

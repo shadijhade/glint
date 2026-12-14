@@ -149,6 +149,15 @@ pub fn try_shared(cx: &App) -> Option<Entity<Aware>> {
     cx.try_global::<Shared>().map(|shared| shared.0.clone())
 }
 
+/// Forgets the apps Windows named, once what opens a kind of file may have changed. Each file's app is asked again when
+/// the file is next shown.
+pub fn apps_changed(cx: &mut App) {
+    glint_core::aware::file::forget_apps();
+    if let Some(aware) = try_shared(cx) {
+        aware.update(cx, |aware, _| aware.cache.forget_apps());
+    }
+}
+
 /// `want` with nothing left in it but `only`, when there is an `only`.
 fn keep(want: Want, only: Option<Kind>) -> Want {
     only.map_or(want, |kind| Want::default().set(kind, want.has(kind)))
@@ -264,11 +273,6 @@ impl Aware {
     /// Drops what is stored about `path` (it was unblocked, renamed, written to).
     pub fn forget(&mut self, path: &str) {
         self.cache.forget(path);
-    }
-
-    /// Drops the app every file opens in, after what opens a kind of file may have changed.
-    pub fn forget_apps(&mut self) {
-        self.cache.forget_apps();
     }
 
     /// Whether everything asked about `entry` that can be answered has been: every part a run that is still going

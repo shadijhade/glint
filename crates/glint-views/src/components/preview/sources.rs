@@ -195,8 +195,6 @@ pub struct Sources {
     pub wallpaper: Ask<Result<(), PictureError>>,
     /// The text in a picture, read by Windows' OCR, a line each.
     pub ocr: Ask<Result<Vec<String>, OcrError>>,
-    /// Shows a file in File Explorer, selected.
-    pub reveal: Rc<dyn Fn(&Path)>,
     /// Unblocks a file Windows' previewers refused as downloaded from the internet.
     pub unblock: UnblockFn,
     /// Windows' preview handlers.
@@ -271,7 +269,6 @@ impl Sources {
                 )))
             }),
             ocr: Rc::new(|path| Box::pin(on_core::try_run(glint_core::ocr::ocr_text(path.to_path_buf())))),
-            reveal: Rc::new(reveal_in_file_explorer),
             unblock: Rc::new(|path, cx| {
                 let paths = vec![into_text(path)];
                 menus::run(MenuEvent::Unblock { paths }, cx);
@@ -338,18 +335,6 @@ fn read_media(path: &Path) -> Fut<Option<Media>> {
             place: details.place,
         })
     })
-}
-
-/// Opens File Explorer with `path` selected (`/select,`).
-fn reveal_in_file_explorer(path: &Path) {
-    let mut select = std::ffi::OsString::from("/select,");
-    select.push(path);
-    // Explorer is a separate process; starting it waits for nothing, but still not on the UI thread.
-    glint_core::named_thread("glint-reveal", move || {
-        if let Err(error) = std::process::Command::new("explorer.exe").arg(select).spawn() {
-            glint_core::crash::note(format_args!("couldn't start File Explorer: {error}"));
-        }
-    });
 }
 
 /// The sources in use, in a GPUI global: [`sources`] reads them.

@@ -4,10 +4,13 @@
 //! runs the shell's default action (the file's app, Windows' app picker, a shortcut's target). A shortcut to
 //! a folder comes back as that folder, and a tab opens it.
 
-use super::errors::{AccessError, ResolveError};
+use super::actions_types::Request;
+use super::archive_types::OpenHow;
+use super::errors::{AccessError, OpenWithError, ResolveError};
 use super::model::Explorer;
 use super::source::Resolved;
 use super::types::{ExplorerEvent, Handoff, LoadState, NavOptions, Notice, TabId};
+use crate::aware;
 use glint_core::access::Access;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_recycled};
 use glint_model::location::{Location, Place};
@@ -15,6 +18,9 @@ use glint_model::paths::{into_text, is_gallery, is_recent, is_recycle_bin, is_sh
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::fmt::Display;
 use std::path::Path;
+
+/// The most files that open at once without being asked about first.
+pub const OPENED_UNASKED: usize = 10;
 
 /// Whether `entry` is a disc or virtual-disk image Windows can mount as a drive (.iso, .img, .vhd, .vhdx).
 #[must_use]
@@ -122,6 +128,35 @@ impl Explorer {
             return Task::ready(true);
         }
         self.open_file(&entry.path, None, cx)
+    }
+
+    /// Opens what is selected in `pane`. One item opens as a double-click opens it ([`Explorer::open_entry`]). Of
+    /// several the files do, or the first folder when there are only folders. More than [`OPENED_UNASKED`] files are
+    /// asked about first ([`Request::OpenMany`]).
+    pub fn open_selection(&mut self, pane: usize, cx: &mut Context<Self>) {
+        let Some(tab) = self.pane_tab(pane) else {
+            return;
+        };
+        let mut chosen: Vec<FileEntry> = tab.rows.chosen(&tab.selection).into_iter().cloned().collect();
+        if chosen.len() > 1 {
+            if chosen.iter().all(|entry| entry.dir) {
+                chosen.truncate(1);
+            } else {
+                chosen.retain(|entry| !entry.dir);
+            }
+        }
+        if chosen.len() > OPENED_UNASKED {
+            cx.emit(ExplorerEvent::Request(Request::OpenMany { files: chosen }));
+        } else {
+            self.open_entries(&chosen, cx);
+        }
+    }
+
+    /// Opens each of `entries`, as a double-click on it does ([`Explorer::open_entry`]).
+    pub fn open_entries(&mut self, entries: &[FileEntry], cx: &mut Context<Self>) {
+        for entry in entries {
+            self.open_entry(entry, cx).detach();
+        }
     }
 
     /// Opens what someone typed: "This PC", "Recycle Bin", a folder, or a file (its folder, with it selected). The task
@@ -232,6 +267,28 @@ impl Explorer {
             }
         })
     }
+}
+
+/// Opens the file at `path` the way `how` says. What is picked in Windows' app picker can be made to open every file of
+/// the kind, so the apps named before are forgotten once it closes.
+///
+/// # Errors
+///
+/// Why it didn't open.
+pub(super) async fn open_with(
+    this: &WeakEntity<Explorer>,
+    cx: &mut AsyncApp,
+    path: &Path,
+    how: &OpenHow,
+) -> Result<(), OpenWithError> {
+    let Ok(source) = this.read_with(cx, |this, _| this.source.clone()) else {
+        return Ok(());
+    };
+    let opened = source.open_with(path, how).await;
+    if matches!(how, OpenHow::Picker) {
+        cx.update(aware::apps_changed);
+    }
+    opened
 }
 
 /// Says the file at `path` couldn't be opened, and why in `error`'s words.

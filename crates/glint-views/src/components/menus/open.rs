@@ -1,5 +1,5 @@
-//! A menu that a view opens in its own layer (the command bar's, the compare bar's, the list header's), and what
-//! every menu does with the keyboard when it goes.
+//! A menu that a view opens in its own layer (the command bar's, the compare bar's, the list header's, the preview's),
+//! and what every menu does with the keyboard when it goes.
 
 use super::spec::Node;
 use super::view::{MenuView, MenuViewEvent};
@@ -8,23 +8,34 @@ use crate::i18n;
 use crate::kit::prelude::*;
 use gpui_kit::{Anchor, anchored, deferred};
 
-/// A menu on screen: where it is, and what had the keyboard before it. Dropped, it closes with nothing chosen, and the
-/// keyboard stays where it is.
+/// Which way a menu opens from its point. The end of a line is its left in the Arabic interface.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Opens {
+    /// Down, toward the end of the line: at the pointer, or under a button at the start of its line.
+    Down,
+    /// Down, toward the start of the line: under a button at the end of its line.
+    DownToStart,
+    /// Up, toward the end of the line: over a button at the foot of the window.
+    Up,
+}
+
+/// A menu on screen. Dropped, it closes with nothing chosen, and the keyboard stays where it is.
 pub struct OpenMenu {
     view: Entity<MenuView>,
     at: Point<Pixels>,
-    focus: Option<FocusHandle>,
+    opens: Opens,
     _cover: Cover,
     _subscription: Subscription,
 }
 
 impl OpenMenu {
-    /// Shows `nodes` at `at`, taking the keyboard. `heard` is told what the person does with the menu: it takes
-    /// the menu out of its owner and calls [`Self::ended`].
+    /// Shows `nodes` at `at`, from where the menu `opens`. It takes the keyboard, which goes back as `give_back` says
+    /// when the menu goes. `heard` is then told what the person did with the menu, and takes it out of its owner.
     pub fn open<T: 'static>(
         nodes: Vec<Node>,
         label: SharedString,
         at: Point<Pixels>,
+        opens: Opens,
         window: &mut Window,
         cx: &mut Context<T>,
         heard: impl Fn(&mut T, MenuViewEvent, &mut Window, &mut Context<T>) + 'static,
@@ -32,32 +43,28 @@ impl OpenMenu {
         let focus = window.focused(cx);
         let view = cx.new(|cx| MenuView::new(nodes, label, cx));
         view.update(cx, |view, cx| view.focus(window, cx));
-        let subscription = cx.subscribe_in(&view, window, move |this, _, event: &MenuViewEvent, window, cx| {
+        let subscription = cx.subscribe_in(&view, window, move |this, view, event: &MenuViewEvent, window, cx| {
+            give_back(view, focus.as_ref(), event, window, cx);
             heard(this, event.clone(), window, cx);
         });
         Self {
             view,
             at,
-            focus,
+            opens,
             _cover: Cover::new(cx),
             _subscription: subscription,
         }
     }
 
-    /// The menu said `event` and is gone: the keyboard goes back as `give_back` says.
-    pub fn ended(&self, event: &MenuViewEvent, window: &mut Window, cx: &mut App) {
-        give_back(&self.view, self.focus.as_ref(), event, window, cx);
-    }
-
-    /// The menu in a layer over the window, outside its owner's flow: below its point, or above it when `upward`.
-    /// In the Arabic interface its end edge meets the point, so it opens toward the start.
+    /// The menu in a layer over the window, outside its owner's flow.
     #[must_use]
-    pub fn layer(&self, upward: bool) -> impl IntoElement + use<> {
-        let anchor = match (upward, i18n::is_rtl()) {
-            (false, false) => Anchor::TopLeft,
-            (false, true) => Anchor::TopRight,
-            (true, false) => Anchor::BottomLeft,
-            (true, true) => Anchor::BottomRight,
+    pub fn layer(&self) -> impl IntoElement + use<> {
+        // The menu's corner that is at its point.
+        let anchor = match (self.opens, i18n::is_rtl()) {
+            (Opens::Down, false) | (Opens::DownToStart, true) => Anchor::TopLeft,
+            (Opens::Down, true) | (Opens::DownToStart, false) => Anchor::TopRight,
+            (Opens::Up, false) => Anchor::BottomLeft,
+            (Opens::Up, true) => Anchor::BottomRight,
         };
         deferred(
             anchored()

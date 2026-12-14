@@ -11,7 +11,7 @@ mod tests;
 
 use crate::actions;
 use crate::components::command_bar::keyed;
-use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, on_disk};
+use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Opens, on_disk};
 use crate::components::pane_bars::end_group;
 use crate::explorer::{Comparison, Explorer, explorer, same_item};
 use crate::kit::prelude::*;
@@ -474,7 +474,8 @@ impl CompareBar {
             None => point(px(8.), px(48.)),
         };
         let label = t!("Compare options");
-        self.menu = Some(OpenMenu::open(nodes, label, at, window, cx, Self::on_menu_view));
+        let menu = OpenMenu::open(nodes, label, at, Opens::Down, window, cx, Self::on_menu_view);
+        self.menu = Some(menu);
         cx.notify();
     }
 
@@ -486,8 +487,7 @@ impl CompareBar {
     }
 
     fn on_menu_view(&mut self, event: MenuViewEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(open) = self.menu.take() else { return };
-        open.ended(&event, window, cx);
+        self.menu = None;
         cx.notify();
         match event {
             MenuViewEvent::Chose(run) => {
@@ -802,7 +802,7 @@ impl CompareBar {
             .child(stop);
 
         // The menu is outside the row's flow: it must not push the bar or be cut at its edge.
-        let menu = self.menu.as_ref().map(|open| open.layer(false));
+        let menu = self.menu.as_ref().map(OpenMenu::layer);
         bar.child(end).children(menu).into_any_element()
     }
 }

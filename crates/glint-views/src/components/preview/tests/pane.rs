@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::components::preview::{pane_width, quick_look, should_show, toggle_pane};
+use gpui_kit::{ScrollDelta, size};
 
 #[gpui_kit::test]
 fn nothing_selected_shows_the_folders_card(cx: &mut TestAppContext) {
@@ -140,16 +141,141 @@ fn a_folder_in_the_selection_leaves_compare_out_and_zip_packs_the_items(cx: &mut
 }
 
 #[gpui_kit::test]
-fn items_that_cannot_be_changed_are_not_offered_zip_or_compare(cx: &mut TestAppContext) {
+fn what_cannot_be_done_with_several_items_is_off_and_says_why(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
-    let paths = [env.path("gone.txt"), env.path("notes.txt")];
-    env.explorer.update(&mut env.visual, |e, cx| {
-        e.set_selection(paths.iter().map(String::as_str), None, None, cx);
+    let names = ["Compare", "Rename", "Zip"];
+    let states = |env: &mut Env| {
+        names.map(|name| {
+            let button = env.element(name);
+            (button.disabled() == Some(true), button.description().map(str::to_owned))
+        })
+    };
+    let each = |off: bool, why: Option<&str>| names.map(|_| (off, why.map(str::to_owned)));
+    env.select_all_of(&["notes.txt", "readme.md"]);
+    assert_eq!(states(&mut env), each(false, None));
+    let why = "Not for items in an archive, the Recycle Bin or a closed folder";
+    for other in ["inside.txt", "gone.txt"] {
+        env.select_all_of(&[other, "notes.txt"]);
+        assert_eq!(states(&mut env), each(true, Some(why)), "{other}");
+    }
+}
+
+/// The deck fans out from where its line starts: in Arabic the first item's card is at the right.
+#[gpui_kit::test]
+fn the_deck_is_mirrored_for_arabic(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    for names in [
+        &["notes.txt", "readme.md"][..],
+        &["notes.txt", "readme.md", "data.json"],
+        &["notes.txt", "readme.md", "data.json", "photo.bmp", "pack.zip"],
+    ] {
+        env.select_all_of(names);
+        let mut lefts = |rtl: bool| -> Vec<Pixels> {
+            testing::set_rtl(rtl);
+            env.visual.update(|window, cx| {
+                window.refresh();
+                window.render_frame(cx);
+                let middle = window.viewport_size().width / 2.;
+                let cards = (0..names.len().min(3)).map(|i| window.find(("preview-deck-card", i)).bounds());
+                // How far each card's middle is from the pane's.
+                cards.map(|card| card.center().x - middle).collect()
+            })
+        };
+        let (english, arabic) = (lefts(false), lefts(true));
+        testing::set_rtl(false);
+        assert!(english.is_sorted(), "{english:?}");
+        let mirrored: Vec<Pixels> = english.iter().map(|x| -*x).collect();
+        assert_eq!(arabic, mirrored);
+        // Those that have no card are counted.
+        assert_eq!(env.has_id("preview-deck-more"), names.len() > 3);
+    }
+}
+
+#[gpui_kit::test]
+fn the_menu_of_several_items_opens_copies_and_shows_all_of_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let names = ["notes.txt", "readme.md"];
+    let paths = names.map(|name| env.path(name));
+    env.select_all_of(&names);
+    let rows = ["Open 2 items", "Show in File Explorer", "Copy paths"];
+    env.click("preview-many-more");
+    assert!(rows.iter().all(|row| env.has(row)));
+    let button = testing::by_id(&mut env.visual, "preview-many-more");
+    assert_eq!(button.expanded(), Some(true));
+    env.press("escape");
+    assert!(!env.has(rows[0]), "Escape puts it away");
+    // With the right button anywhere on the card, and by key.
+    env.right_click("preview-many-title");
+    env.choose("Copy paths");
+    assert_eq!(testing::clipboard_text(&mut env.visual), Some(paths.join("\r\n")));
+    env.focus_first();
+    env.press("shift-f10");
+    env.choose("Show in File Explorer");
+    assert_eq!(env.disk.revealed(), [paths.map(PathBuf::from).to_vec()]);
+    // Each file opens with its app: these have none here, and say so.
+    let refused = Rc::new(RefCell::new(Vec::new()));
+    let seen = refused.clone();
+    env.visual.update(|_, cx| {
+        cx.subscribe(&env.explorer, move |_, event: &explorer::ExplorerEvent, _| {
+            if let explorer::ExplorerEvent::Notice(explorer::Notice::CouldNotOpenFile { path, .. }) = event {
+                seen.borrow_mut().push(path.clone());
+            }
+        })
+        .detach();
     });
-    env.settle();
-    assert!(matches!(env.shown(), Shown::Many(_)));
-    assert!(!env.has_id("preview-zip") && !env.has_id("preview-compare") && !env.has_id("preview-rename"));
+    env.click("preview-many-more");
+    env.choose("Open 2 items");
+    let mut refused = refused.take();
+    refused.sort();
+    assert_eq!(refused, names.map(|name| env.path(name)));
+}
+
+#[gpui_kit::test]
+fn several_items_in_the_recycle_bin_go_back_together(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_folder("bin", |dir| {
+        ["a.txt", "b.txt"]
+            .map(|name| FileEntry {
+                attrs: attr::RECYCLED,
+                origin: Some(r"C:\Users\a\Documents".into()),
+                ..file(dir, name, 10, 1)
+            })
+            .to_vec()
+    });
+    env.select_all_of(&["a.txt", "b.txt"]);
+    env.click("preview-many-more");
+    assert!(env.has("Restore") && !env.has("Show in File Explorer"));
+    env.choose("Copy original paths");
+    let original = [r"C:\Users\a\Documents\a.txt", r"C:\Users\a\Documents\b.txt"];
+    assert_eq!(testing::clipboard_text(&mut env.visual), Some(original.join("\r\n")));
+}
+
+/// In a low window the card scrolls: nothing of it is out of reach.
+#[gpui_kit::test]
+fn the_card_of_several_items_scrolls_where_there_is_no_room_for_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select_all_of(&["notes.txt", "readme.md"]);
+    let top = |env: &mut Env| {
+        testing::by_id(&mut env.visual, ("preview-deck-card", 0usize))
+            .bounds()
+            .top()
+    };
+    let roomy = top(&mut env);
+    env.visual.simulate_resize(size(px(300.), px(160.)));
+    env.visual.run_until_parked();
+    let low = top(&mut env);
+    assert!(low > px(0.) && low < roomy, "from the top on: {low:?}");
+    env.visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.scroll("preview-many", ScrollDelta::Pixels(point(px(0.), px(-80.))), cx);
+    });
+    env.visual.run_until_parked();
+    assert!(top(&mut env) < low, "and the rest of it is a scroll away");
 }
 
 #[gpui_kit::test]
@@ -330,13 +456,22 @@ fn a_press_while_the_next_picture_gets_ready_is_the_preview_on_screens_alone(cx:
     env.visual
         .simulate_click(buttons[0].bounds().center(), Modifiers::default());
     let open =
-        |env: &mut Env, view: &Entity<EntryView>| !view.read_with(&env.visual, EntryView::more_labels).is_empty();
+        |env: &mut Env, view: &Entity<EntryView>| !view.read_with(&env.visual, EntryView::menu_labels).is_empty();
     let shown = env.entry_view().expect("a preview is on screen");
     assert!(open(&mut env, &shown), "the menu of the one on screen opened");
     assert!(!open(&mut env, &coming), "and not that of the one behind it");
 }
 
 impl Env {
+    /// Selects all the items with these names, and lets the pane settle on them.
+    fn select_all_of(&mut self, names: &[&str]) {
+        let paths: Vec<String> = names.iter().map(|name| self.path(name)).collect();
+        self.explorer.update(&mut self.visual, |e, cx| {
+            e.set_selection(paths.iter().map(String::as_str), None, None, cx);
+        });
+        self.settle();
+    }
+
     /// Selects one item and lets only the pane's rest pass: the new preview is made and may still be waiting.
     fn select_without_settling(&mut self, name: &str) {
         let path = self.path(name);

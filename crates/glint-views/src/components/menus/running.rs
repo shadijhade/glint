@@ -1,15 +1,14 @@
 //! How the host shows a menu, and carries out what a menu's row chose.
 
 use super::open::give_back;
-use super::{MenuHost, MenuView, MenuViewEvent, Open, Run, Shown, Task, apps_changed};
+use super::{MenuHost, MenuView, MenuViewEvent, Open, Run, Shown, Task};
 use crate::components::preview::Cover;
-use crate::core_bridge::{self, main_window};
-use crate::explorer::{Explorer, NavOptions, try_explorer};
+use crate::core_bridge::main_window;
+use crate::explorer::{Explorer, NavOptions, OpenHow, try_explorer};
 use crate::kit::prelude::*;
 use crate::notices::report;
 use crate::{aware, clipboard, state, t};
 use glint_model::paths::into_text;
-use std::path::PathBuf;
 
 impl MenuHost {
     /// Shows `nodes` at `at`, taking the keyboard.
@@ -129,10 +128,11 @@ impl MenuHost {
                 let work = glint_core::shell::open_terminal(folder.to_path_buf());
                 report(t!("Couldn't open a terminal"), work, window, cx);
             }
-            Task::OpenWith(path) => match main_window(cx) {
-                Some(main) => Self::pick_app(main, path, window, cx),
-                None => unanswered(t!("Couldn't open the app picker"), window, cx),
-            },
+            Task::OpenWith(path) => {
+                if let Some(explorer) = explorer {
+                    explorer.update(cx, |e, cx| e.open_on_disk(&path, &OpenHow::Picker, cx).detach());
+                }
+            }
             Task::RunAsAdmin(path) => match main_window(cx) {
                 Some(main) => {
                     let work = glint_core::shell::run_as_admin(main, path);
@@ -191,26 +191,6 @@ impl MenuHost {
                 e.set_sort(glint_model::entries::Sort { key: current.key, desc }, cx);
             }
         });
-    }
-
-    /// Windows' app picker for the file at `path`, owned by `main`. Its "Always use this app" can change what
-    /// opens every file of the kind, so the apps named before are forgotten once it closes ([`apps_changed`]).
-    fn pick_app(main: glint_core::host::Window, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let work = glint_core::shell::open_with(main, path);
-        cx.spawn_in(window, async move |_, cx| {
-            let picked = core_bridge::call(work).await;
-            cx.update(|window, cx| {
-                apps_changed(cx);
-                if let Err(reason) = picked {
-                    window.push_notification(
-                        Notification::error(reason.to_string()).title(t!("Couldn't open the app picker")),
-                        cx,
-                    );
-                }
-            })
-            .ok();
-        })
-        .detach();
     }
 }
 

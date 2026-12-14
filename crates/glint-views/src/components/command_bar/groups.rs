@@ -18,7 +18,7 @@ use gpui_kit::{Anchor, Stateful, anchored, deferred};
 impl CommandBar {
     /// The open menu, outside the island: it must not be cut at its edge.
     pub(super) fn menu_popup(&self) -> Option<impl IntoElement + use<>> {
-        self.menu.as_ref().map(|(_, open)| open.layer(true))
+        self.menu.as_ref().map(|(_, open)| open.layer())
     }
 
     /// The basket's drawer, when open: it opens upward from its pill, at the pill's start edge.

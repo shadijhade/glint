@@ -3,14 +3,14 @@
 //! The view is given the start of the file, read already ([`Start`]), and shows the first 2,000 lines of it, with a note
 //! that says so. It reads the file again itself only to show it in another encoding.
 
-use super::more::{self, OpenMore};
+use super::more;
 use super::on_core::{self, TaskError};
-use super::previewer::Previewer;
+use super::previewer::{Copyable, Previewer};
 use super::sources::read_text;
 use super::states::only_the_start;
 use crate::clipboard::CopyButton;
 use crate::components::menus::kinds::on_disk;
-use crate::components::menus::{Entry, Node};
+use crate::components::menus::{Entry, Node, OpenMenu, Opens};
 use crate::dialogs::action_run::{self, CoreError, Fut};
 use crate::explorer::UndoWhat;
 use crate::keep::Keep;
@@ -331,7 +331,7 @@ pub struct TextPreview {
     editor: Entity<EditorState>,
     wrap: bool,
     /// The encoding menu while it is open.
-    menu: Option<OpenMore>,
+    menu: Option<OpenMenu>,
     /// The file being read again, in another encoding.
     read: Keep<Task<()>>,
     convert: Keep<Task<()>>,
@@ -351,7 +351,9 @@ impl TextPreview {
                 .line_number(numbers)
                 .soft_wrap(false)
                 .searchable(false)
-                .folding(false);
+                .folding(false)
+                // Its own menu is one for writing code. A right-click opens the item's, which copies from it.
+                .context_menu(false);
             if let Some(language) = editor_language(language_for(entry.ext())) {
                 editor = editor.language(language);
             }
@@ -504,6 +506,7 @@ impl TextPreview {
             self.encoding_nodes(),
             t!("Text encoding"),
             at,
+            Opens::DownToStart,
             window,
             cx,
             move |this, row, window, cx| {
@@ -541,24 +544,25 @@ impl TextPreview {
                 .label(isolate(name))
                 .tooltip(tip.clone())
                 .accessibility_label(tip)
+                .aria_expanded(self.menu.is_some())
                 .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
-                    let at = event.position() + point(px(0.), px(16.));
-                    this.open_encoding_menu(at, window, cx);
+                    this.open_encoding_menu(more::below(event), window, cx);
                 }))
         });
         let wrap = self.wrap;
-        let wrap_tip = if wrap {
-            t!("Unwrap lines (scroll horizontally)")
-        } else {
-            t!("Wrap long lines")
-        };
+        let name = t!("Wrap long lines");
         let wrap_button = Button::new("text-wrap")
             .ghost()
             .compact()
             .icon(IconName::TextWrap)
             .selected(wrap)
-            .tooltip(wrap_tip.clone())
-            .accessibility_label(wrap_tip)
+            .toggled(wrap)
+            .tooltip(if wrap {
+                t!("Unwrap lines (scroll horizontally)")
+            } else {
+                name.clone()
+            })
+            .accessibility_label(name)
             .on_click(cx.listener(|this, _, window, cx| {
                 let wrap = !this.wrap;
                 this.set_wrap(wrap, window, cx);
@@ -602,6 +606,16 @@ impl Previewer for TextPreview {
             true
         })
     }
+
+    fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable> {
+        let editor = self.editor.read(cx);
+        let selected = editor.selected_value();
+        (!selected.is_empty() || editor.focus_handle(cx).is_focused(window)).then_some(Copyable::Text(selected))
+    }
+
+    fn select_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.editor.update(cx, |editor, cx| editor.select_all(window, cx));
+    }
 }
 
 impl Render for TextPreview {
@@ -610,6 +624,7 @@ impl Render for TextPreview {
         let toolbar = at_end(div().absolute().top(space(2.)).child(self.toolbar(&t, cx)), space(3.));
         col()
             .id("text-preview")
+            .test_support()
             .size_full()
             .min_h_0()
             .text_start()
@@ -630,7 +645,7 @@ impl Render for TextPreview {
                     .child(toolbar),
             )
             .children(self.start.more.then(|| only_the_start(cx)))
-            .children(self.menu.as_ref().map(more::element))
+            .children(self.menu.as_ref().map(OpenMenu::layer))
     }
 }
 

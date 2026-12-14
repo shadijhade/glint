@@ -30,9 +30,11 @@ fn markdown_is_rendered_and_can_be_shown_as_written_or_as_bytes(cx: &mut TestApp
     assert_eq!(env.body(), Some(Body::Markdown));
     // The "Show" group, with Rendered chosen.
     assert!(env.has("Show"));
-    assert!(env.has("Rendered") && env.has("Source") && env.has("Hex"));
+    let on = |env: &mut Env| ["Rendered", "Source", "Hex"].map(|view| env.element(view).checked());
+    assert_eq!(on(&mut env), [Some(true), Some(false), Some(false)]);
     env.click(("preview-view", 1usize));
     assert_eq!(env.body(), Some(Body::Text));
+    assert_eq!(on(&mut env), [Some(false), Some(true), Some(false)]);
     env.click(("preview-view", 2usize));
     assert_eq!(env.body(), Some(Body::Hex));
     // The choice is kept from file to file; a file without that view is shown as it is.
@@ -94,17 +96,12 @@ fn x_ray_is_offered_for_files_on_disk_and_opens_its_dialog(cx: &mut TestAppConte
         !env.has_id("preview-compare"),
         "one file alone has nothing to compare with"
     );
-    // File X-Ray is rare: it is under the header's "…", after Show in File Explorer.
-    assert_eq!(env.more_rows(), ["Show in File Explorer", "File X-Ray"]);
+    let open = |env: &mut Env| testing::by_id(&mut env.visual, "preview-more").expanded();
+    assert_eq!(open(&mut env), Some(false));
     env.click("preview-more");
-    env.click(("menu-row", 1usize));
+    assert_eq!(open(&mut env), Some(true));
+    env.choose("File X-Ray");
     assert!(env.dialog_open());
-    // Not for a folder, a file in an archive or the Recycle Bin.
-    env.visual.update(WindowExt::close_dialog);
-    for name in ["sub", "inside.txt", "gone.txt"] {
-        env.select(name);
-        assert!(!env.more_rows().iter().any(|row| row.contains("X-Ray")), "{name}");
-    }
 }
 
 #[gpui_kit::test]
@@ -230,7 +227,7 @@ fn a_photos_details_are_translated_and_its_place_still_opens_the_map(cx: &mut Te
 }
 
 /// The folder the active tab is in, and what is selected there.
-fn at(env: &Env) -> (String, Vec<String>) {
+pub(super) fn at(env: &Env) -> (String, Vec<String>) {
     env.explorer.read_with(&env.visual, |explorer, _| {
         let tab = explorer.active_tab().expect("a tab");
         let selected = tab.selection.iter().map(|path| path.display().to_string());
@@ -280,26 +277,12 @@ fn each_detail_is_copied_by_a_button_of_its_own(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_actions_open_reveal_and_restore(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let mut env = setup(cx);
-    env.select("notes.txt");
-    env.click("preview-more");
-    env.click(("menu-row", 0usize));
-    assert!(
-        env.fake.logged().contains(&format!("reveal {}", env.path("notes.txt"))),
-        "{:?}",
-        env.fake.logged()
-    );
-}
-
-#[gpui_kit::test]
 fn an_item_in_the_recycle_bin_is_restored_not_opened(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);
     env.select("gone.txt");
     assert!(env.has("Restore"));
-    assert!(!env.has_id("preview-open") && !env.has_id("preview-more"));
+    assert!(!env.has_id("preview-open"));
     // It was deleted from somewhere: said under it.
     assert!(
         env.has(r"Deleted from: C:\Users\a\Documents"),

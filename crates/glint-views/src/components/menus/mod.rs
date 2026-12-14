@@ -46,7 +46,7 @@ pub use event::{CloudPin, CompressFormat, MenuEvent};
 pub use folder::{Connection, FolderCtx, FolderView, folder_menu};
 pub use item::{ItemCtx, item_menu, shell_menu_fits};
 pub use kinds::on_disk;
-pub use open::OpenMenu;
+pub use open::{OpenMenu, Opens};
 pub use running::show_properties;
 pub use spec::{Choice, Command, Entry, Head, Node, Picked, Run, Task, Tone, key_text, visible_items};
 pub use view::{MenuView, MenuViewEvent};
@@ -454,15 +454,6 @@ impl MenuHost {
             .ok();
         })
         .detach();
-    }
-}
-
-/// Forgets the apps Windows named, once what opens a kind of file may have changed. Each file's app is asked
-/// again when the file is next shown.
-fn apps_changed(cx: &mut App) {
-    glint_core::aware::file::forget_apps();
-    if let Some(aware) = aware::try_shared(cx) {
-        aware.update(cx, |aware, _| aware.forget_apps());
     }
 }
 

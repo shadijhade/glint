@@ -7,6 +7,7 @@
 mod cards;
 mod frame;
 mod host;
+mod menu;
 mod pane;
 mod picture;
 mod quick_look;
@@ -32,7 +33,7 @@ use crate::testing::{self, read_of};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::{FileEntry, attr};
 use glint_model::location::{Location, Place};
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
+use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{BackgroundExecutor, Entity, TestAppContext, VisualTestContext};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -209,7 +210,6 @@ impl Fake {
                 })
             },
             ocr: self.ocr(),
-            reveal: Rc::new(move |path| fake.note(format!("reveal {}", path.display()))),
             unblock: self.unblock(),
             native: self.native(),
         }
@@ -398,6 +398,11 @@ impl Env {
         testing::has_id(&mut self.visual, id)
     }
 
+    /// The element with this accessible name, which must be there.
+    pub(super) fn element(&mut self, label: &str) -> ElementSnapshot {
+        testing::element(&mut self.visual, label).unwrap_or_else(|| panic!("“{label}” is there"))
+    }
+
     /// What the header calls the item shown.
     pub(super) fn header(&mut self) -> Option<SharedString> {
         self.visual.update(|window, cx| {
@@ -411,16 +416,11 @@ impl Env {
         testing::click(&mut self.visual, id);
     }
 
-    /// The rows of the header's "…" menu for the item shown (opened, read, and closed again).
+    /// The rows of the menu of the item shown, which is opened from its button and closed again.
     pub(super) fn more_rows(&mut self) -> Vec<String> {
-        let Some(view) = self.entry_view() else {
-            return Vec::new();
-        };
-        if !self.has_id("preview-more") {
-            return Vec::new();
-        }
+        let view = self.entry_view().expect("an item is shown");
         self.click("preview-more");
-        let rows = view.read_with(&self.visual, EntryView::more_labels);
+        let rows = view.read_with(&self.visual, EntryView::menu_labels);
         self.visual.update(|window, cx| window.press("escape", cx));
         self.visual.run_until_parked();
         rows

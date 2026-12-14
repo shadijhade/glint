@@ -2,7 +2,7 @@
 
 use super::loupe::Loupe;
 use super::{Backdrop, Load, PictureView, Ready, measuring, release_retired, retire};
-use crate::components::preview::more;
+use crate::components::menus::OpenMenu;
 use crate::components::preview::states::big_icon;
 use crate::components::preview::toolbar::percent_of;
 use crate::kit::prelude::*;
@@ -92,6 +92,8 @@ impl PictureView {
             .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| this.on_wheel(event, cx)))
             .on_pinch(cx.listener(|this, event: &PinchEvent, _, cx| this.on_pinch(event, cx)))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_pointer_down))
+            // As for a press with the left button, the keyboard stays where it is.
+            .on_mouse_down(MouseButton::Right, |_, window, _| window.prevent_default())
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| this.on_pointer_move(event, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| this.let_go(cx)))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, cx| this.let_go(cx)))
@@ -177,7 +179,7 @@ impl Render for PictureView {
             // As tall while the picture is read as with the tools in it, for the space to be measured once.
             .child(div().flex_none().w_full().h(space(6.)).children(tools))
             .children(loupe.map(|loupe| loupe.draw(cx)))
-            .children(self.menu.as_ref().map(more::element))
+            .children(self.menu.as_ref().map(OpenMenu::layer))
             .into_any_element()
     }
 }

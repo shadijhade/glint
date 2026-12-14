@@ -237,14 +237,18 @@ fn another_encoding_reads_the_file_again_and_wrap_toggles(cx: &mut TestAppContex
         view.read_with(&visual, |v, _| v.menu.is_some()),
         "the encoding menu is open"
     );
-    // The wrap button flips, and its name with it.
+    assert_eq!(testing::by_id(&mut visual, "text-encoding").expanded(), Some(true));
+    // The wrap button flips, and says that it is on.
     visual.update(|window, cx| window.press("escape", cx));
     visual.run_until_parked();
-    assert!(has(&mut visual, "Wrap long lines"));
+    let on = |visual: &mut VisualTestContext| {
+        testing::element(visual, "Wrap long lines").and_then(|button| button.checked())
+    };
+    assert_eq!(on(&mut visual), Some(false));
     visual.update(|window, cx| window.click("text-wrap", cx));
     visual.run_until_parked();
     assert!(view.read_with(&visual, |v, _| v.wrapping()));
-    assert!(has(&mut visual, "Unwrap lines (scroll horizontally)"));
+    assert_eq!(on(&mut visual), Some(true));
     // Choosing an encoding reads the file again, asking for it. The text on screen stays until the new one is in.
     let asked = visual.update(|_, cx| {
         fake::texts(cx, || {

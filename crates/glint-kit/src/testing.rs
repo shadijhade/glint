@@ -177,12 +177,18 @@ pub fn frames(cx: &mut VisualTestContext) {
     }
 }
 
-/// Renders a frame, then gives the bounds of the element with this id (it must be there).
-pub fn bounds_of(cx: &mut VisualTestContext, id: &'static str) -> Bounds<Pixels> {
+/// Renders a frame, then gives the element with this id (it must be there).
+pub fn by_id(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> gpui_kit::test::ElementSnapshot {
+    let id = id.into();
     cx.update(|window, cx| {
         window.render_frame(cx);
-        window.find(id).bounds()
+        window.find(id)
     })
+}
+
+/// Renders a frame, then gives the bounds of the element with this id (it must be there).
+pub fn bounds_of(cx: &mut VisualTestContext, id: &'static str) -> Bounds<Pixels> {
+    by_id(cx, id).bounds()
 }
 
 /// How long [`until`] and [`settle`] wait for a test's condition before they give up. A test that passes stops

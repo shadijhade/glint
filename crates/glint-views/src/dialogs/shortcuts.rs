@@ -85,7 +85,7 @@ const NOT_LISTED: &[&str] = &["ctrl-shift-=", "ctrl-+", "ctrl-shift--"];
 pub fn group_of(binding: &Binding) -> Group {
     match binding.context {
         "AddressFind" => Group::Text,
-        "QuickLook" => Group::QuickLook,
+        "QuickLook" | "Preview" => Group::QuickLook,
         "Compare" => Group::Compare,
         "FileList" if binding.keys == "ctrl-enter" => Group::Tabs,
         "FileList" => Group::Files,

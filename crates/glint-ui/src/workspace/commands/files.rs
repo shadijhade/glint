@@ -6,6 +6,7 @@ use crate::explorer::Tab;
 use crate::kit::prelude::*;
 use crate::workspace::Workspace;
 use crate::{clipboard, dialogs, explorer, t};
+use glint_model::entries::FileEntry;
 use glint_model::format::plural;
 use glint_model::paths::into_text;
 use std::path::PathBuf;
@@ -80,7 +81,7 @@ impl Workspace {
         let explorer = explorer::explorer(cx);
         let explorer = explorer.read(cx);
         let tab = explorer.active_tab()?;
-        let rows: Vec<&glint_model::entries::FileEntry> = tab.rows.iter().collect();
+        let rows: Vec<&FileEntry> = tab.rows.iter().collect();
         let last = rows.iter().rposition(|entry| tab.selection.contains(&entry.path))?;
         let first = rows.iter().position(|entry| tab.selection.contains(&entry.path))?;
         rows[last + 1..]
@@ -132,30 +133,7 @@ impl Workspace {
             // The clipboard takes the path as text.
             paths.push(explorer.current_location().text().into_owned());
         }
-        let count = paths.len();
-        let notice = match clipboard::copy_text(cx, paths.join("\r\n")) {
-            Ok(()) => Notification::success(Self::paths_copied(count)),
-            Err(clipboard::NotCopied) => clipboard::not_copied(Self::paths_not_copied(count)),
-        };
-        window.push_notification(notice, cx);
-    }
-
-    /// What the notice says when `count` paths couldn't be put on the clipboard.
-    pub(in crate::workspace) fn paths_not_copied(count: usize) -> SharedString {
-        if count == 1 {
-            t!("Couldn't copy the path")
-        } else {
-            t!("Couldn't copy the paths")
-        }
-    }
-
-    /// What the notice says once `count` paths are on the clipboard.
-    pub(in crate::workspace) fn paths_copied(count: usize) -> SharedString {
-        if count == 1 {
-            t!("Copied the path")
-        } else {
-            t!("Copied {what}", what = plural(count, "path"))
-        }
+        clipboard::copy_paths(&paths, window, cx);
     }
 
     /// Settings, at its top.
@@ -172,23 +150,17 @@ impl Workspace {
         settings::open_at(window, cx, section);
     }
 
-    /// Opening more than ten files at once asks first. The lists emit this only above ten, so it always asks.
-    pub(in crate::workspace) fn open_many(paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
-        let files = plural(paths.len(), "file");
+    /// Asks whether to open `files`, which are many, and opens them on a yes.
+    pub(super) fn open_many(files: Vec<FileEntry>, window: &mut Window, cx: &mut Context<Self>) {
+        let what = plural(files.len(), "file");
         dialogs::confirm(
             window,
             cx,
             t!("Open files"),
-            t!("Open {what}?", what = files),
-            t!("Open {what}", what = files),
+            t!("Open {what}?", what = what),
+            t!("Open {what}", what = what),
             dialogs::Question::Plain,
-            move |_, cx| {
-                Self::explorer(cx, |e, cx| {
-                    for path in &paths {
-                        e.open_file(path, None, cx).detach();
-                    }
-                });
-            },
+            move |_, cx| Self::explorer(cx, |e, cx| e.open_entries(&files, cx)),
         );
     }
 }

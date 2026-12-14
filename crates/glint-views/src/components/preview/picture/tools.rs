@@ -3,7 +3,7 @@
 
 use super::viewport::Zoom;
 use super::{Load, PictureView, Ready};
-use crate::components::menus::{Entry, Node};
+use crate::components::menus::{Entry, Node, Opens};
 use crate::components::preview::more;
 use crate::components::preview::previewer::Previewer as _;
 use crate::components::preview::toolbar::{ZoomCommand, tool_button, zoom_level};
@@ -174,6 +174,7 @@ impl PictureView {
         let name = t!("More picture tools");
         tool_button("preview-picture-more", IconName::Ellipsis, name.clone(), name)
             .selected(self.menu.is_some())
+            .aria_expanded(self.menu.is_some())
             .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
                 this.open_menu(more::below(event), window, cx);
             }))
@@ -301,6 +302,7 @@ impl PictureView {
             rows,
             t!("More picture tools"),
             at,
+            Opens::DownToStart,
             window,
             cx,
             |this, choice, window, cx| {

@@ -96,12 +96,13 @@ impl Workspace {
         }
     }
 
-    /// What the explorer asks of the window: another window.
+    /// What the explorer asks of the window: another window, or a yes to opening many files.
     pub(in crate::workspace) fn on_request(request: explorer::Request, window: &mut Window, cx: &mut Context<Self>) {
         match request {
             // Another Glint.exe in secondary mode on the folder, centred (`open_window`); the tab strip asks for
             // one at a drop point itself. A failure says so in this window.
             explorer::Request::NewWindow { folder } => secondary::open_window(window, cx, &folder, None, |_, _| {}),
+            explorer::Request::OpenMany { files } => Self::open_many(files, window, cx),
         }
     }
 
@@ -189,7 +190,6 @@ impl Workspace {
             FileListEvent::ContextMenu { target, at, shift } => self.menus.update(cx, |menus, cx| {
                 menus.open_list_menu(pane, target.as_deref(), *at, *shift, window, cx);
             }),
-            FileListEvent::ConfirmOpenMany { paths } => Self::open_many(paths.clone(), window, cx),
             FileListEvent::SetColumns { columns } => Self::explorer(cx, |e, cx| e.set_columns(columns.clone(), cx)),
             FileListEvent::ResetFolderView => Self::explorer(cx, |e, cx| {
                 let location = e.tab(tab).map(|t| t.location.clone()).unwrap_or_default();
@@ -254,7 +254,6 @@ impl Workspace {
                     .detach();
                 }
             }
-            FileGridEvent::OpenMany { paths } => Self::open_many(paths.clone(), window, cx),
             FileGridEvent::ZoomOut { anchor } => self.zoom_view(pane, false, anchor.clone(), cx),
             FileGridEvent::Limit { inward } => self.bump(pane, *inward, window, cx),
             FileGridEvent::FileLego(recipe) => Self::run_file_lego(recipe.clone(), window, cx),

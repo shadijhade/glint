@@ -412,6 +412,19 @@ pub static BINDINGS: &[Binding] = &[
     bind!("down", "QuickLook", QuickLookNext, "The next item in the folder"),
     bind!("pageup", "QuickLook", QuickLookScrollUp, "Scroll it up"),
     bind!("pagedown", "QuickLook", QuickLookScrollDown, "Scroll it down"),
+    // A preview, in the pane or in Quick Look
+    bind!(
+        "shift-f10",
+        "Preview",
+        ShowItemMenu,
+        "The menu of what's previewed (or the menu key)"
+    ),
+    bind!(
+        "menu",
+        "Preview",
+        ShowItemMenu,
+        "The menu of what's previewed (or the menu key)"
+    ),
     // Compare two files
     bind!("alt-up", "Compare", ComparePreviousChange, "The previous change"),
     bind!("alt-down", "Compare", CompareNextChange, "The next change"),
@@ -479,7 +492,15 @@ mod tests {
             let action = (binding.action)();
             assert!(action.name().starts_with("glint::"), "{}", action.name());
             assert!(
-                ["Workspace", "FileList", "AddressFind", "QuickLook", "Compare"].contains(&binding.context),
+                [
+                    "Workspace",
+                    "FileList",
+                    "AddressFind",
+                    "QuickLook",
+                    "Preview",
+                    "Compare"
+                ]
+                .contains(&binding.context),
                 "unknown context {:?}",
                 binding.context
             );
@@ -528,6 +549,7 @@ mod tests {
             ("ctrl-+", "Workspace", "glint::GridLarger"),
             ("ctrl-shift--", "Workspace", "glint::GridSmaller"),
             ("menu", "FileList", "glint::ShowItemMenu"),
+            ("menu", "Preview", "glint::ShowItemMenu"),
             // What was bound before stays.
             ("ctrl-p", "Workspace", "glint::CommandPalette"),
             ("ctrl-b", "Workspace", "glint::FlatView"),

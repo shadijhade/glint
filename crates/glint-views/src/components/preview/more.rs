@@ -1,81 +1,63 @@
-//! The "…" menus of the preview: the header's rare actions, the picture's spare chips, the text's encodings.
+//! The preview's own menus: the item's and the selection's, the picture's spare tools, the text's encodings.
 //!
-//! Each is a [`MenuView`] drawn from [`Node`]s, as every other menu of commands is. Each row carries a value of
-//! its owner's own type ([`Entry::pick`](crate::components::menus::Entry::pick)): the owner that opened the menu is
-//! the one that hears the choice, so nothing here goes through the menus' host.
+//! Each row carries a value of its owner's own type ([`Entry::pick`](crate::components::menus::Entry::pick)): the owner
+//! that opened the menu is the one that hears the choice, so nothing here goes through the menus' host.
 
-use crate::components::menus::{Choice, MenuView, MenuViewEvent, Node, visible_items};
-use crate::components::preview::Cover;
+use crate::components::menus::{Choice, MenuViewEvent, Node, OpenMenu, Opens, visible_items};
+use crate::i18n;
 use crate::kit::prelude::*;
-use gpui_kit::{Anchor, Subscription, anchored, deferred};
 
-/// A menu on screen: where it opens, and the listening for what is chosen.
-pub struct OpenMore {
-    view: Entity<MenuView>,
-    at: Point<Pixels>,
-    _cover: Cover,
-    _subscription: Subscription,
-}
-
-impl OpenMore {
-    /// The menu, for tests.
-    #[cfg(test)]
-    #[must_use]
-    pub fn view(&self) -> &Entity<MenuView> {
-        &self.view
-    }
-}
-
-/// Opens a menu of `nodes` at `at`, taking the keyboard. `heard` is told the `P` the row chosen carries, or None
-/// when the menu was closed with nothing chosen; the owner drops its [`OpenMore`] then. None when nothing is left
-/// to show.
+/// Opens a menu of `nodes` at `at`, from where it `opens`. It takes the keyboard, which goes back to what had it.
+/// `heard` is then told the `P` the row chosen carries, or None when the menu was closed with nothing chosen; the owner
+/// drops its [`OpenMenu`]. None when there is nothing to show.
 pub fn open<T: 'static, P: Choice + Clone>(
     nodes: Vec<Node>,
     label: SharedString,
     at: Point<Pixels>,
+    opens: Opens,
     window: &mut Window,
     cx: &mut Context<T>,
     heard: impl Fn(&mut T, Option<P>, &mut Window, &mut Context<T>) + 'static,
-) -> Option<OpenMore> {
+) -> Option<OpenMenu> {
     let nodes = visible_items(nodes);
     if nodes.is_empty() {
         return None;
     }
-    let view = cx.new(|cx| MenuView::new(nodes, label, cx));
-    view.update(cx, |view, cx| view.focus(window, cx));
-    let subscription = cx.subscribe_in(
-        &view,
-        window,
-        move |this, _, event: &MenuViewEvent, window, cx| match event {
-            MenuViewEvent::Chose(run) => heard(this, run.picked::<P>().cloned(), window, cx),
-            MenuViewEvent::Dismissed => heard(this, None, window, cx),
-        },
-    );
-    Some(OpenMore {
-        view,
-        at,
-        _cover: Cover::new(cx),
-        _subscription: subscription,
-    })
+    let heard = move |this: &mut T, event, window: &mut Window, cx: &mut Context<T>| {
+        let choice = match &event {
+            MenuViewEvent::Chose(run) => run.picked::<P>().cloned(),
+            MenuViewEvent::Dismissed => None,
+        };
+        heard(this, choice, window, cx);
+    };
+    Some(OpenMenu::open(nodes, label, at, opens, window, cx, heard))
 }
 
-/// The menu as an element, outside whatever clips its owner. It opens below `at`, toward the start edge (the
-/// end edge in Arabic: these buttons sit at the end of their line), and stays inside the window.
-#[must_use]
-pub fn element(open: &OpenMore) -> impl IntoElement {
-    let rtl = crate::i18n::is_rtl();
-    deferred(
-        anchored()
-            .position(open.at)
-            .anchor(if rtl { Anchor::TopLeft } else { Anchor::TopRight })
-            .snap_to_window_with_margin(px(8.))
-            .child(open.view.clone()),
-    )
-    .with_priority(base::POPUP_PRIORITY)
-}
-
-/// Where a menu opens for a click on a button: just under the click.
+/// Where the menu of a button at the end of its line opens ([`Opens::DownToStart`]): just under the pointer, or under
+/// the button when a key pressed it.
 #[must_use]
 pub fn below(event: &ClickEvent) -> Point<Pixels> {
-    event.position() + point(px(0.), px(16.))
+    match event {
+        ClickEvent::Keyboard(pressed) => {
+            let end = if i18n::is_rtl() {
+                pressed.bounds.bottom_left()
+            } else {
+                pressed.bounds.bottom_right()
+            };
+            end + point(px(0.), px(4.))
+        }
+        ClickEvent::Mouse(_) | ClickEvent::Touch(_) => event.position() + point(px(0.), px(16.)),
+    }
+}
+
+/// Where a menu opens in `area` for a key pressed in it ([`Opens::Down`]): a little inside the corner its first line
+/// starts in.
+#[must_use]
+pub fn inside(area: Bounds<Pixels>) -> Point<Pixels> {
+    const INSET: Pixels = px(16.);
+    if i18n::is_rtl() {
+        area.top_right() + point(-INSET, INSET)
+    } else {
+        area.origin + point(INSET, INSET)
+    }
 }

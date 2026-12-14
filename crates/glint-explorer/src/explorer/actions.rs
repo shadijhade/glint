@@ -11,6 +11,7 @@
 use super::actions_types::{ActionFailure, ActionNotice, PinState, QuarterTurn, Request, SizeRun};
 use super::archive_types::OpenHow;
 use super::model::Explorer;
+use super::open::open_with;
 use super::types::{ExplorerEvent, NavOptions, TabId};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
@@ -56,9 +57,9 @@ impl Explorer {
             OpenHow::Editor(_) | OpenHow::EditorAt { .. } => ActionFailure::OpenFile,
             OpenHow::Picker => ActionFailure::AppPicker,
         };
-        let opening = self.source.open_with(path, how);
+        let (path, how) = (path.to_path_buf(), how.clone());
         cx.spawn(async move |this, cx| {
-            if let Err(error) = opening.await {
+            if let Err(error) = open_with(&this, cx, &path, &how).await {
                 this.update(cx, |_, cx| Self::failed(failure, error, cx)).ok();
             }
         })

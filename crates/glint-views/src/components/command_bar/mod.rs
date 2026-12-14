@@ -22,7 +22,9 @@ pub use menus::{Pick, keyed, keyed_with, keys_of};
 use crate::actions;
 use crate::components::basket_drawer::{BasketDrawer, BasketDrawerEvent};
 use crate::components::disk_usage;
-use crate::components::menus::{MenuEvent, MenuViewEvent, Node, OpenMenu, Run, Task as MenuTask, quick, visible_items};
+use crate::components::menus::{
+    MenuEvent, MenuViewEvent, Node, OpenMenu, Opens, Run, Task as MenuTask, quick, visible_items,
+};
 use crate::dialogs::action_run::CoreError;
 use crate::explorer::{self, Explorer, JobKind};
 use crate::kit::prelude::*;
@@ -469,7 +471,7 @@ impl CommandBar {
             Some(bounds) => point(if rtl { bounds.right() } else { bounds.left() }, bounds.top() - px(6.)),
             None => point(px(8.), window.viewport_size().height - px(56.)),
         };
-        let open = OpenMenu::open(nodes, label, at, window, cx, Self::on_menu_view);
+        let open = OpenMenu::open(nodes, label, at, Opens::Up, window, cx, Self::on_menu_view);
         self.menu = Some((by, open));
         cx.notify();
     }
@@ -482,8 +484,7 @@ impl CommandBar {
     }
 
     fn on_menu_view(&mut self, event: MenuViewEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((by, open)) = self.menu.take() else { return };
-        open.ended(&event, window, cx);
+        let Some((by, _)) = self.menu.take() else { return };
         cx.notify();
         match event {
             MenuViewEvent::Chose(run) => self.run_chosen(run, window, cx),

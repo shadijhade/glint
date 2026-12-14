@@ -13,10 +13,10 @@ use super::archive_types::{
     ArchiveFailure, ArchiveNotice, CompressFormat, Doing, OpenHow, ProgressSink, Skipped, SkippedVerb, StageProgress,
     StagePurpose, Staged, Subject,
 };
-use super::errors::{ArchiveError, OpenWithError};
+use super::errors::ArchiveError;
 use super::model::Explorer;
 use super::nav::same_item;
-use super::open::could_not_open;
+use super::open::{could_not_open, open_with};
 use super::ops_types::ArchiveJob;
 use super::source::{CompressRequest, Fut, Source};
 use super::types::{ExplorerEvent, Handoff, NavOptions, TabId};
@@ -641,7 +641,7 @@ impl Explorer {
             .await;
             match copy {
                 Some(Ok(copy)) => {
-                    if let Err(error) = open_copy(&this, cx, &copy, &how).await {
+                    if let Err(error) = open_with(&this, cx, &copy, &how).await {
                         could_not_open(&this, cx, Path::new(&path), error);
                     }
                 }
@@ -666,7 +666,7 @@ impl Explorer {
             .await;
             match copy {
                 Some(Ok(copy)) => {
-                    if let Err(error) = open_copy(&this, cx, &copy, &OpenHow::Default).await {
+                    if let Err(error) = open_with(&this, cx, &copy, &OpenHow::Default).await {
                         could_not_open(&this, cx, &path, error);
                     }
                 }
@@ -756,21 +756,4 @@ impl Explorer {
             Handoff::ArchivedFile(entry) => Self::open_archived(&entry, cx),
         }
     }
-}
-
-/// Opens the temporary copy the way `how` says.
-///
-/// # Errors
-///
-/// Why `copy` didn't open the way `how` says.
-async fn open_copy(
-    this: &WeakEntity<Explorer>,
-    cx: &mut AsyncApp,
-    copy: &Path,
-    how: &OpenHow,
-) -> Result<(), OpenWithError> {
-    let Ok(source) = this.update(cx, |this, _| this.source.clone()) else {
-        return Ok(());
-    };
-    source.open_with(copy, how).await
 }

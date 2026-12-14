@@ -208,6 +208,8 @@ impl SheetPreview {
                 .children(sheet.sheets.iter().enumerate().map(|(i, name)| {
                     let active = i == sheet.sheet;
                     Button::new(("sheet-tab", i))
+                        .role(Role::Tab)
+                        .aria_selected(active)
                         .custom(
                             ButtonCustomVariant::new(cx)
                                 .color(if active {
@@ -387,7 +389,7 @@ mod tests {
     use super::*;
     use crate::testing::{self, entry_of, frames, has};
     use glint_core::data_lens::{ColumnKind, TableColumn, TablePreview};
-    use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
+    use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
     use std::time::Duration;
@@ -520,10 +522,18 @@ mod tests {
         assert_eq!(asked.lock().map(|a| a.clone()).unwrap_or_default(), vec![None]);
         assert!(has(&mut visual, "XLSX"));
         assert!(has(&mut visual, "3 columns · 3 rows"));
-        assert!(has(&mut visual, "Sales"), "the sheets are tabs");
-        assert!(has(&mut visual, "المبيعات"));
-        let tabs = visual.update(|window, _| window.find_all_by_role(Role::TabList).len());
-        assert_eq!(tabs, 1);
+        let lists = visual.update(|window, _| window.find_all_by_role(Role::TabList).len());
+        assert_eq!(lists, 1);
+        let tabs = |visual: &mut VisualTestContext| {
+            visual.update(|window, cx| {
+                window.render_frame(cx);
+                let tabs = window.find_all_by_role(Role::Tab);
+                let named = |tab: &ElementSnapshot| (tab.label().map(str::to_string), tab.selected());
+                tabs.iter().map(named).collect::<Vec<_>>()
+            })
+        };
+        let named = |name: &str, shown| (Some(name.to_string()), Some(shown));
+        assert_eq!(tabs(&mut visual), [named("Sales", true), named("المبيعات", false)]);
         assert_eq!(view.read_with(&visual, |v, cx| v.shown_cells(cx).len()), 3);
         assert!(has(&mut visual, "قلم"), "Arabic cells show");
         testing::set_rtl(false);

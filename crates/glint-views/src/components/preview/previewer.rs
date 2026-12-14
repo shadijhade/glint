@@ -1,4 +1,5 @@
-//! What the frame asks of any previewer: whether it is ready, whether Windows draws it, to scroll a page and to zoom.
+//! What the frame asks of any previewer: whether it is ready, whether Windows draws it, to scroll a page and to zoom,
+//! and what there is to copy in it.
 //!
 //! [`choose`](super::choose::choose) names the previewer an item gets, and [`AnyPreviewer::new`] builds it.
 
@@ -14,9 +15,35 @@ use super::probe::{As, TextProbe};
 use super::sheet::SheetPreview;
 use super::shell::ShellHost;
 use super::toolbar::ZoomCommand;
+use crate::clipboard::{self, NotCopied};
 use crate::kit::prelude::*;
+use crate::t;
 use glint_model::entries::FileEntry;
 use std::rc::Rc;
+
+/// What can be copied out of a previewer, as the item's menu offers it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Copyable {
+    /// The text selected in it: none, when it is text with nothing selected yet.
+    Text(SharedString),
+    /// The color under the pointer, as it is written in code.
+    Color(SharedString),
+}
+
+impl Copyable {
+    /// Puts it on the clipboard. A notice says that a color got there; of a text the selection shows what did.
+    pub fn copy(self, window: &mut Window, cx: &mut App) {
+        let (Copyable::Text(text) | Copyable::Color(text)) = &self;
+        let copied = clipboard::copy_text(cx, text.to_string());
+        let notice = match (self, copied) {
+            (Copyable::Text(_), Ok(())) => return,
+            (Copyable::Text(_), Err(NotCopied)) => clipboard::not_copied(t!("Couldn't copy the text")),
+            (Copyable::Color(hex), Ok(())) => Notification::success(t!("Copied {hex}", hex = hex)),
+            (Copyable::Color(hex), Err(NotCopied)) => clipboard::not_copied(t!("Couldn't copy {hex}", hex = hex)),
+        };
+        window.push_notification(notice, cx);
+    }
+}
 
 /// A view that shows one item. The answers given here are those of a card that is all there at once.
 pub trait Previewer: Render {
@@ -41,6 +68,14 @@ pub trait Previewer: Render {
         false
     }
 
+    /// What there is to copy in it now, if it is something to copy from.
+    fn copyable(&self, _window: &Window, _cx: &App) -> Option<Copyable> {
+        None
+    }
+
+    /// Selects all its text, for one whose [`Previewer::copyable`] is text.
+    fn select_all(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {}
+
     /// Quick Look opened over it: stops what plays.
     fn suspend(&mut self, _cx: &mut Context<Self>) {}
 }
@@ -52,6 +87,8 @@ trait Erased {
     fn is_native(&self, cx: &App) -> bool;
     fn page(&self, page: Page, cx: &mut App) -> bool;
     fn zoom_with(&self, command: ZoomCommand, cx: &mut App) -> bool;
+    fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable>;
+    fn select_all(&self, window: &mut Window, cx: &mut App);
     fn suspend(&self, cx: &mut App);
     fn observe(&self, changed: Box<dyn Fn(&mut App)>, cx: &mut App) -> Subscription;
 }
@@ -75,6 +112,14 @@ impl<V: Previewer> Erased for Entity<V> {
 
     fn zoom_with(&self, command: ZoomCommand, cx: &mut App) -> bool {
         self.update(cx, |view, cx| view.zoom_with(command, cx))
+    }
+
+    fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable> {
+        self.read(cx).copyable(window, cx)
+    }
+
+    fn select_all(&self, window: &mut Window, cx: &mut App) {
+        self.update(cx, |view, cx| view.select_all(window, cx));
     }
 
     fn suspend(&self, cx: &mut App) {
@@ -153,6 +198,17 @@ impl AnyPreviewer {
     /// [`Previewer::zoom_with`].
     pub fn zoom_with(&self, command: ZoomCommand, cx: &mut App) -> bool {
         self.0.zoom_with(command, cx)
+    }
+
+    /// [`Previewer::copyable`].
+    #[must_use]
+    pub fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable> {
+        self.0.copyable(window, cx)
+    }
+
+    /// [`Previewer::select_all`].
+    pub fn select_all(&self, window: &mut Window, cx: &mut App) {
+        self.0.select_all(window, cx);
     }
 
     /// [`Previewer::suspend`].

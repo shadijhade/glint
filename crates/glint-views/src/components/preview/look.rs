@@ -225,7 +225,8 @@ impl Render for Look {
             .role(Role::Dialog)
             .aria_label(t!("Quick Look: {name}", name = name))
             .test_support()
-            .key_context("QuickLook")
+            // It is a preview too: the key for a preview's menu works from the box as well as from inside the view.
+            .key_context("QuickLook Preview")
             .track_focus(&self.focus)
             .size_full()
             .overflow_hidden()
@@ -245,6 +246,10 @@ impl Render for Look {
                 |_, _, cx| cx.emit(LookEvent::Step(-1)),
                 cx,
             ))
+            .on_action(cx.listener(|this, _: &actions::ShowItemMenu, window, cx| {
+                let view = this.view(cx).clone();
+                view.update(cx, |view, cx| view.open_menu_by_key(window, cx));
+            }))
             .on_action(Self::own::<actions::QuickLookScrollDown>(
                 |this, _, cx| this.page(Page::Down, cx),
                 cx,

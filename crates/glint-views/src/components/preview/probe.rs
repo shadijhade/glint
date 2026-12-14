@@ -7,7 +7,7 @@
 use super::frame::Place;
 use super::hex::HexPreview;
 use super::markdown::{Document, MarkdownPreview};
-use super::previewer::{AnyPreviewer, Previewer};
+use super::previewer::{AnyPreviewer, Copyable, Previewer};
 use super::shell::ShellHost;
 use super::sources::{Unread, read_text};
 use super::states::{Waiting, big_icon, empty};
@@ -158,6 +158,16 @@ impl Previewer for TextProbe {
 
     fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
         self.previewer().is_some_and(|previewer| previewer.page(page, cx))
+    }
+
+    fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable> {
+        self.previewer().and_then(|previewer| previewer.copyable(window, cx))
+    }
+
+    fn select_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(previewer) = self.previewer() {
+            previewer.select_all(window, cx);
+        }
     }
 }
 

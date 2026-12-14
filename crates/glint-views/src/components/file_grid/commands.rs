@@ -1,8 +1,8 @@
 //! What the keyboard does on the grid: a key no binding took, Enter, Ctrl+Enter and the menu key.
 
 use super::{
-    Context, FileEntry, FileGrid, FileGridEvent, Instant, KeyDownEvent, OPEN_AT_MOST, Path, Window, grid_move, i18n,
-    is_archive_file, is_recycled, nearest_f32, point, px, saturating_usize,
+    Context, FileGrid, FileGridEvent, Instant, KeyDownEvent, Path, Window, grid_move, i18n, is_archive_file,
+    is_recycled, nearest_f32, point, px, saturating_usize,
 };
 use crate::components::cursor::cursor_move;
 use glint_model::location::Location;
@@ -98,51 +98,10 @@ impl FileGrid {
         }
     }
 
-    /// Enter: open what is selected. One item opens as a click would; several open the files among them (or the first
-    /// folder, if there are none), and many ask first.
+    /// Enter: opens what is selected.
     pub(super) fn open_selected(&mut self, cx: &mut Context<Self>) {
-        let Some((rows, selection)) = self.snapshot(cx) else {
-            return;
-        };
-        let chosen: Vec<FileEntry> = if selection.len() == 1 {
-            selection
-                .iter()
-                .next()
-                .and_then(|path| rows.position_of(path))
-                .and_then(|i| rows.get(i).cloned())
-                .into_iter()
-                .collect()
-        } else {
-            rows.iter()
-                .filter(|entry| selection.contains(&entry.path))
-                .cloned()
-                .collect()
-        };
-        if chosen.len() == 1 {
-            self.open(&chosen[0], cx);
-            return;
-        }
-        let files: Vec<&FileEntry> = chosen.iter().filter(|entry| !entry.dir).collect();
-        if files.is_empty() {
-            if let Some(first) = chosen.first() {
-                self.open(first, cx);
-            }
-            return;
-        }
-        if files.len() > OPEN_AT_MOST {
-            cx.emit(FileGridEvent::OpenMany {
-                paths: files.iter().map(|entry| entry.path.clone()).collect(),
-            });
-            return;
-        }
-        for entry in files {
-            self.open(entry, cx);
-        }
-    }
-
-    fn open(&mut self, entry: &FileEntry, cx: &mut Context<Self>) {
         self.explorer
-            .update(cx, |explorer, cx| explorer.open_entry(entry, cx).detach());
+            .update(cx, |explorer, cx| explorer.open_selection(self.pane, cx));
     }
 
     /// Ctrl+Enter: each selected folder (and archive) in a new tab.

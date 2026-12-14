@@ -65,8 +65,6 @@ use std::sync::Arc;
 use std::time::Instant;
 use typeahead::TypeAhead;
 
-/// More files than this asked to open at once need the person's say-so; this many open without asking.
-const OPEN_MANY_ASKS_ABOVE: usize = 10;
 /// Selections up to this many items have their tags read (the Tags submenu's checks need them, and the rows may be
 /// off screen); a bigger one reads only what is shown.
 const MOST_SELECTION_READS: usize = 200;
@@ -88,8 +86,6 @@ pub enum FileListEvent {
         at: Option<Point<Pixels>>,
         shift: bool,
     },
-    /// Enter on more than ten files: ask "Open N files?" and, if yes, `Explorer::open_entry` each.
-    ConfirmOpenMany { paths: Vec<PathBuf> },
     /// The header's menu chose these columns for the folder (the folder's own view if folders keep their own, else
     /// the settings' `list_columns`).
     SetColumns { columns: Vec<ColumnId> },

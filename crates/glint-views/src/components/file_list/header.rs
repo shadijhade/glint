@@ -2,7 +2,7 @@
 //! right-click.
 
 use super::{FileList, FileListEvent, Frame, Resize, Source, TabView, Track, layout};
-use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, visible_items};
+use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Opens, visible_items};
 use crate::explorer;
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
@@ -293,7 +293,7 @@ impl FileList {
         self.close_header_menu(cx);
         let data = Self::header_menu_data(&view);
         let nodes = visible_items(data.nodes());
-        let menu = OpenMenu::open(nodes, t!("Columns"), at, window, cx, Self::on_header_menu);
+        let menu = OpenMenu::open(nodes, t!("Columns"), at, Opens::Down, window, cx, Self::on_header_menu);
         self.header_menu = Some(HeaderOpen { menu, data });
         cx.notify();
     }
@@ -307,7 +307,6 @@ impl FileList {
 
     fn on_header_menu(&mut self, event: MenuViewEvent, window: &mut Window, cx: &mut Context<Self>) {
         let Some(open) = self.header_menu.take() else { return };
-        open.menu.ended(&event, window, cx);
         cx.notify();
         match event {
             MenuViewEvent::Chose(run) => {
@@ -359,7 +358,7 @@ impl FileList {
     /// The header's menu, drawn in a layer over the window at the pointer, outside the list's flow.
     pub(super) fn header_menu_layer(&self) -> Option<AnyElement> {
         let open = self.header_menu.as_ref()?;
-        Some(open.menu.layer(false).into_any_element())
+        Some(open.menu.layer().into_any_element())
     }
 
     /// The header's menu, for tests.

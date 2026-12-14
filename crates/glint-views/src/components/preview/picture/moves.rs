@@ -2,12 +2,10 @@
 
 use super::viewport::{Step, Viewport, Zoom};
 use super::{Load, PictureView};
-use crate::clipboard;
-use crate::components::preview::previewer::Previewer;
+use crate::components::preview::previewer::{Copyable, Previewer};
 use crate::components::preview::toolbar::ZoomCommand;
 use crate::kit::prelude::*;
 use crate::stage::{NOTCH, Notches};
-use crate::t;
 use gpui_kit::{Keystroke, MouseMoveEvent, PinchEvent, ScrollEvent};
 
 /// How much larger a notch of the wheel makes the picture.
@@ -38,6 +36,10 @@ impl Previewer for PictureView {
             None,
             cx,
         )
+    }
+
+    fn copyable(&self, _: &Window, _: &App) -> Option<Copyable> {
+        self.pointer.and_then(|at| self.color_at(at))
     }
 }
 
@@ -117,7 +119,9 @@ impl PictureView {
         // The keyboard stays where it is: in the files, whose arrow keys go on to the next picture.
         window.prevent_default();
         if self.colors {
-            self.copy_color(event.position, window, cx);
+            if let Some(color) = self.color_at(event.position) {
+                color.copy(window, cx);
+            }
         } else if event.click_count == 2 {
             self.zoom_to(Viewport::toggled, Some(event.position), cx);
         } else {
@@ -155,16 +159,9 @@ impl PictureView {
         }
     }
 
-    /// Copies the color at `at` in the window, if that is on the picture.
-    fn copy_color(&self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(hex) = self.loupe(at).map(|loupe| loupe.name()) else {
-            return;
-        };
-        let notice = match clipboard::copy_text(cx, hex.to_string()) {
-            Ok(()) => Notification::success(t!("Copied {hex}", hex = hex)),
-            Err(clipboard::NotCopied) => clipboard::not_copied(t!("Couldn't copy {hex}", hex = hex)),
-        };
-        window.push_notification(notice, cx);
+    /// The color at `at` in the window, if that is on the picture.
+    fn color_at(&self, at: Point<Pixels>) -> Option<Copyable> {
+        self.loupe(at).map(|loupe| Copyable::Color(loupe.name()))
     }
 
     /// The keys, while the picture or a tool under it has the keyboard.

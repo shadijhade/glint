@@ -4,6 +4,7 @@
 use crate::keep::Keep;
 use crate::kit::prelude::*;
 use crate::t;
+use glint_model::format::plural;
 use gpui_kit::component::Size;
 use std::time::Duration;
 
@@ -44,6 +45,25 @@ pub fn not_copied(title: SharedString) -> Notification {
     Notification::error(t!("Another program may be using the clipboard. Try again in a moment."))
         .title(title)
         .id::<NotCopied>()
+}
+
+/// Puts `paths` on the clipboard, one to a line, and says in a notice whether they got there.
+pub fn copy_paths(paths: &[String], window: &mut Window, cx: &mut App) {
+    let notice = match copy_text(cx, paths.join("\r\n")) {
+        Ok(()) => Notification::success(paths_copied(paths.len())),
+        Err(NotCopied) if paths.len() == 1 => not_copied(t!("Couldn't copy the path")),
+        Err(NotCopied) => not_copied(t!("Couldn't copy the paths")),
+    };
+    window.push_notification(notice, cx);
+}
+
+/// What the notice says once `count` paths are on the clipboard.
+fn paths_copied(count: usize) -> SharedString {
+    if count == 1 {
+        t!("Copied the path")
+    } else {
+        t!("Copied {what}", what = plural(count, "path"))
+    }
 }
 
 /// A button that puts a text on the clipboard. Its icon is a check for a moment once the text is there; a notice says
@@ -210,6 +230,19 @@ mod tests {
         assert_eq!(cx.update(|cx| copy_text(cx, "after")), Ok(()));
     }
 
+    #[test]
+    fn copied_paths_are_counted_in_the_interfaces_language() {
+        use glint_model::i18n::{Language, speaking};
+        assert_eq!(
+            speaking(Language::En, || [paths_copied(1), paths_copied(3)]),
+            ["Copied the path", "Copied 3 paths"]
+        );
+        // The pseudo-language brackets every text it translates, so a count worded by the catalog's count texts has
+        // brackets of its own inside the sentence.
+        let pseudo = speaking(Language::Pseudo, || paths_copied(3));
+        assert!(pseudo.contains("[3 "), "{pseudo}");
+    }
+
     struct Page;
 
     impl Render for Page {
@@ -224,6 +257,24 @@ mod tests {
     fn says(cx: &mut VisualTestContext) -> Option<String> {
         let button = testing::element(cx, "Copy path")?;
         button.description().map(ToOwned::to_owned)
+    }
+
+    #[gpui_kit::test]
+    fn paths_are_copied_a_line_each_and_a_notice_says_whether_they_were(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Page));
+        let paths = ["C:\\a.txt".to_string(), "C:\\b.txt".to_string()];
+        visual.update(|window, cx| copy_paths(&paths, window, cx));
+        assert_eq!(
+            testing::clipboard_text(&mut visual).as_deref(),
+            Some("C:\\a.txt\r\nC:\\b.txt")
+        );
+        assert_eq!(testing::notices(&mut visual), 1);
+        let held = testing::held_clipboard(&mut visual, "before");
+        visual.update(|window, cx| copy_paths(&paths, window, cx));
+        assert!(testing::take_down_not_copied(&mut visual));
+        drop(held);
     }
 
     #[gpui_kit::test]

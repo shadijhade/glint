@@ -15,12 +15,11 @@ mod reduce;
 mod tools;
 mod viewport;
 
-use super::more::OpenMore;
 use super::sources::{Sources, sources};
 use super::states::Waiting;
 #[cfg(test)]
 use crate::components::menus::Node;
-use crate::components::menus::on_disk;
+use crate::components::menus::{OpenMenu, on_disk};
 use crate::explorer;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
@@ -183,7 +182,7 @@ pub struct PictureView {
     /// What the row under the picture had room for when it was drawn last.
     in_row: InRow,
     /// The menu with the rest, while it is open.
-    menu: Option<OpenMore>,
+    menu: Option<OpenMenu>,
     loading: Keep<Task<()>>,
     /// While it is read again for more of its pixels.
     sharpening: Option<Task<()>>,

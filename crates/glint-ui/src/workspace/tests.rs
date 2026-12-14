@@ -20,7 +20,9 @@ use crate::platform::dragdrop::{DragEnd, DropEffect};
 use crate::platform::pickers::{self, PickerError};
 use crate::platform::secondary;
 use crate::{actions, state, t, theme};
+use glint_model::entries::FileEntry;
 use glint_model::location::{Location, Place};
+use glint_model::paths::into_text;
 use glint_model::store::{SavedSearch, ViewMode};
 
 use crate::explorer::fake::{FakeDisk, file, file_at, folder, path_with_unit};
@@ -638,8 +640,10 @@ fn opening_many_files_asks_first_and_opens_them_on_yes(cx: &mut TestAppContext) 
             }
         })
     });
-    let paths: Vec<PathBuf> = (0..12).map(|i| PathBuf::from(format!("C:\\Work\\f{i}.txt"))).collect();
-    visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::open_many(paths.clone(), window, cx)));
+    let files: Vec<FileEntry> = (0..12).map(|i| file("C:\\Work", &format!("f{i}.txt"), 1, 0)).collect();
+    let paths: Vec<String> = files.iter().map(|file| into_text(file.path.clone())).collect();
+    let request = explorer::Request::OpenMany { files };
+    visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::on_request(request, window, cx)));
     visual.run_until_parked();
     // Asked, nothing opened yet.
     visual.update(|window, cx| {
@@ -654,10 +658,7 @@ fn opening_many_files_asks_first_and_opens_them_on_yes(cx: &mut TestAppContext) 
         window.click("confirm-ok", cx);
     });
     visual.run_until_parked();
-    assert_eq!(
-        *opened.borrow(),
-        paths.iter().map(|p| p.to_str().unwrap()).collect::<Vec<_>>()
-    );
+    assert_eq!(*opened.borrow(), paths);
 }
 
 /// The grid of the first pane, with the folder shown as tiles.
@@ -788,22 +789,6 @@ fn a_file_checked_against_its_sums_file_is_said_in_the_interfaces_language() {
             "setup.exe doesn't match its SHA-256 checksum"
         ]
     );
-}
-
-#[test]
-fn copied_paths_are_counted_in_the_interfaces_language() {
-    use glint_model::i18n::{Language, speaking};
-    assert_eq!(
-        speaking(Language::En, || [
-            Workspace::paths_copied(1),
-            Workspace::paths_copied(3)
-        ]),
-        ["Copied the path", "Copied 3 paths"]
-    );
-    // The pseudo-language brackets every text it translates, so a count worded by the catalog's count texts has
-    // brackets of its own inside the sentence.
-    let pseudo = speaking(Language::Pseudo, || Workspace::paths_copied(3));
-    assert!(pseudo.contains("[3 "), "{pseudo}");
 }
 
 #[gpui_kit::test]

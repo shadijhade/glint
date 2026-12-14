@@ -6,26 +6,29 @@
 //! Compare works on the pair the explorer would compare (Ctrl+M: [`crate::components::command_bar::Facts`]'s
 //! `pair`): two files selected, or one against the other pane's. It is read when the selection moves.
 
+mod menu;
+
 use super::choose::{Body, View, choose, effective_view, views};
 use super::details::{DetailsCard, Reading, has_details, rows};
 use super::marks::MarksBlock;
-use super::more::{self, OpenMore};
+use super::more;
 use super::picture::release_retired;
 use super::previewer::AnyPreviewer;
-use super::sources::{Media, Sources, sources};
+use super::sources::{Media, sources};
 use super::toolbar::ZoomCommand;
 use crate::components::command_bar::{Facts, Pair};
+#[cfg(test)]
+use crate::components::menus::Node;
 use crate::components::menus::kinds::readable;
-use crate::components::menus::{Entry, Node, on_disk};
+use crate::components::menus::{OpenMenu, Opens, on_disk};
+use crate::dialogs::compare_files;
 use crate::dialogs::password::{Unlocks, unlocks};
-use crate::dialogs::{compare_files, xray};
-use crate::explorer::{self, Explorer, ExplorerEvent};
+use crate::explorer::{self, ExplorerEvent};
 use crate::kit::prelude::*;
-use crate::{state, t, theme};
-use glint_model::entries::{FileEntry, is_archived, is_closed, is_recycled};
+use crate::{actions, state, t, theme};
+use glint_model::entries::{FileEntry, is_recycled};
 use glint_model::paths::into_text;
 use gpui_kit::{ScrollHandle, Subscription, Task};
-use std::path::PathBuf;
 
 /// Where an item's preview is: the pane beside the files, or Quick Look over them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,15 +58,6 @@ pub enum EntryEvent {
 }
 
 impl EventEmitter<EntryEvent> for EntryView {}
-
-/// A row of the header's "…" menu.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum RareAction {
-    /// Shows the item (or the archive it is in) in File Explorer.
-    Reveal,
-    /// Opens File X-Ray on it.
-    XRay,
-}
 
 /// The view chosen for files that have it.
 pub struct Chosen {
@@ -130,7 +124,6 @@ impl Built {
 pub struct EntryView {
     entry: FileEntry,
     place: Place,
-    sources: Sources,
     chosen: Entity<Chosen>,
     unlocks: Entity<Unlocks>,
     built: Built,
@@ -143,8 +136,8 @@ pub struct EntryView {
     scroll: ScrollHandle,
     /// The Marks block above the details, for an item whose marks can be read where it is.
     marks: Option<Entity<MarksBlock>>,
-    /// The header's "…" menu while it is open.
-    more: Option<OpenMore>,
+    /// The item's menu while it is open.
+    menu: Option<OpenMenu>,
     _media: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
@@ -194,7 +187,6 @@ impl EntryView {
             built: Built::new(key, &entry, place, window, cx),
             entry,
             place,
-            sources,
             chosen,
             unlocks,
             media: None,
@@ -203,7 +195,7 @@ impl EntryView {
             pair,
             scroll: ScrollHandle::new(),
             marks,
-            more: None,
+            menu: None,
             _media: media,
             _subscriptions: subscriptions,
         }
@@ -223,10 +215,10 @@ impl EntryView {
         }
     }
 
-    /// The labels of the rows of the "…" menu while it is open, for tests.
+    /// The labels of the rows of the item's menu while it is open, for tests.
     #[cfg(test)]
-    pub fn more_labels(&self, cx: &App) -> Vec<String> {
-        self.more.as_ref().map_or_else(Vec::new, |open| {
+    pub fn menu_labels(&self, cx: &App) -> Vec<String> {
+        self.menu.as_ref().map_or_else(Vec::new, |open| {
             open.view()
                 .read(cx)
                 .nodes()
@@ -334,84 +326,6 @@ impl EntryView {
             cx.notify();
         }
     }
-
-    fn open(&mut self, cx: &mut App) {
-        let entry = self.entry.clone();
-        explorer::explorer(cx).update(cx, |explorer, cx| {
-            if is_archived(&entry) || entry.dir || is_closed(&entry) {
-                explorer.open_entry(&entry, cx).detach();
-            } else {
-                explorer.open_file(&entry.path, None, cx).detach();
-            }
-        });
-    }
-
-    /// File X-Ray reads the file itself: not a folder, nothing in an archive or a closed folder or the bin.
-    fn reads(&self) -> bool {
-        let entry = &self.entry;
-        !entry.dir && on_disk(entry)
-    }
-
-    /// Whether File Explorer can be asked to show the item.
-    fn can_reveal(&self) -> bool {
-        !is_recycled(&self.entry)
-    }
-
-    /// The rare actions the header's "…" holds, most used first. Empty when none applies here.
-    fn rare_actions(&self) -> Vec<Node> {
-        let mut rows = Vec::new();
-        if self.can_reveal() {
-            let label = if is_archived(&self.entry) {
-                t!("Show the archive in File Explorer")
-            } else {
-                t!("Show in File Explorer")
-            };
-            rows.push(Node::Item(Entry::pick(
-                label,
-                IconName::FolderSearch,
-                RareAction::Reveal,
-            )));
-        }
-        if self.reads() {
-            rows.push(Node::Item(Entry::pick(
-                t!("File X-Ray"),
-                IconName::FingerprintPattern,
-                RareAction::XRay,
-            )));
-        }
-        rows
-    }
-
-    /// The "…" menu, under the click.
-    fn open_more(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        self.more = more::open(
-            self.rare_actions(),
-            t!("More actions"),
-            at,
-            window,
-            cx,
-            |this, chose, window, cx| {
-                this.more = None;
-                cx.notify();
-                match chose {
-                    Some(RareAction::Reveal) => {
-                        let target = this.reveal_target(cx);
-                        (this.sources.reveal)(&target);
-                    }
-                    // The X-ray reads the file by its path as text.
-                    Some(RareAction::XRay) => xray::open(window, cx, into_text(this.entry.path.clone())),
-                    None => {}
-                }
-            },
-        );
-        cx.notify();
-    }
-
-    /// What File Explorer is asked to show: the archive, for an item inside one.
-    fn reveal_target(&self, cx: &App) -> PathBuf {
-        let archive = explorer::try_explorer(cx).and_then(|e| e.read(cx).archive_of(None).map(|a| a.outer.clone()));
-        archive.unwrap_or_else(|| self.entry.path.clone())
-    }
 }
 
 impl EntryView {
@@ -461,6 +375,7 @@ impl EntryView {
                         .font_weight(FontWeight::MEDIUM)
                         .label(choice.label.clone())
                         .selected(active)
+                        .toggled(active)
                         .accessibility_label(choice.label.clone())
                         .tooltip(choice.title)
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -473,12 +388,12 @@ impl EntryView {
         })
     }
 
-    /// The header's buttons: compare, restore, open, the "…" menu, maximize and close, as far as each applies.
+    /// The header's buttons: compare, restore, open, the item's menu, maximize and close, as far as each applies.
     fn header_buttons(&self, prefix: &'static str, t: &theme::Tokens, cx: &mut Context<Self>) -> Div {
         let entry = &self.entry;
         let recycled = is_recycled(entry);
         // Compare reads the file itself: not a folder, nothing in an archive or a closed folder or the bin.
-        let compare = self.pair.clone().filter(|_| self.reads()).map(|pair| {
+        let compare = self.pair.clone().filter(|_| !entry.dir && on_disk(entry)).map(|pair| {
             header_action(
                 prefix,
                 "compare",
@@ -506,29 +421,16 @@ impl EntryView {
                     .as_deref()
                     .map_or_else(|| t!("the folder it was deleted from").to_string(), into_text)
             );
-            header_action(prefix, "restore", IconName::RotateCcw, t!("Restore"), hint).on_click({
-                let entry = entry.clone();
-                move |_, _, cx| {
-                    let entry = entry.clone();
-                    explorer::explorer(cx).update(cx, |_, cx| Explorer::restore_recycled(&[entry], cx).detach());
-                }
-            })
+            header_action(prefix, "restore", IconName::RotateCcw, t!("Restore"), hint)
+                .on_click(cx.listener(|this, _, _, cx| this.restore(cx)))
         });
-        // Show in File Explorer and File X-Ray are rare: they live in the "…" menu, which is there only when
-        // one of them applies.
-        let more = (!self.rare_actions().is_empty()).then(|| {
-            header_action(
-                prefix,
-                "more",
-                IconName::Ellipsis,
-                t!("More actions"),
-                t!("More: Show in File Explorer, File X-Ray…"),
-            )
-            .selected(self.more.is_some())
-            .on_click(
-                cx.listener(|this, event: &ClickEvent, window, cx| this.open_more(more::below(event), window, cx)),
-            )
-        });
+        let more = t!("More actions");
+        let more = header_action(prefix, "more", IconName::Ellipsis, more.clone(), more)
+            .selected(self.menu.is_some())
+            .aria_expanded(self.menu.is_some())
+            .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                this.open_menu(more::below(event), Opens::DownToStart, window, cx);
+            }));
         let open = (!recycled).then(|| {
             header_action(prefix, "open", IconName::ExternalLink, t!("Open"), t!("Open (Enter)"))
                 .on_click(cx.listener(|this, _, _, cx| this.open(cx)))
@@ -562,7 +464,7 @@ impl EntryView {
             .children(compare)
             .children(restore)
             .children(open)
-            .children(more)
+            .child(more)
             .children(maximize)
             .children(close)
     }
@@ -630,13 +532,19 @@ impl Render for EntryView {
         let t = theme::tokens(cx).clone();
         let prefix = self.place.prefix();
         let header = self.header(prefix, &t, cx);
-        let menu = self.more.as_ref().map(more::element);
 
         col()
             .id(format!("{prefix}-entry"))
             .role(Role::Group)
             .aria_label(t!("Preview of {name}", name = self.entry.name.clone()))
             .test_support()
+            .key_context("Preview")
+            .on_action(cx.listener(|this, _: &actions::ShowItemMenu, window, cx| this.open_menu_by_key(window, cx)))
+            .on_aux_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                if event.is_secondary() {
+                    this.open_menu(event.position(), Opens::Down, window, cx);
+                }
+            }))
             .size_full()
             .min_h_0()
             .min_w_0()
@@ -662,7 +570,7 @@ impl Render for EntryView {
                     .children(self.marks.clone())
                     .child(self.details(cx)),
             )
-            .children(menu)
+            .children(self.menu_layer())
     }
 }
 

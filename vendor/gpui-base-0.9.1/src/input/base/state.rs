@@ -2875,6 +2875,8 @@ impl<M: InputModeKind> InputBaseState<M> {
     ) {
         if event.button == MouseButton::Right {
             if let Some((position, offset)) = self.pending_context_menu.take() {
+                // The click has its menu: what is around the box opens none of its own.
+                cx.stop_propagation();
                 self.handle_right_click_menu(position, offset, window, cx);
             }
         }

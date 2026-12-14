@@ -708,7 +708,7 @@ fn after_the_app_picker_closes_a_files_open_row_names_the_app_asked_for_again(cx
     assert!(find(&nodes, "Open in Notepad").is_some(), "{:?}", labels(&nodes));
     rig.ui.press("escape");
     // The picker made another app the default for text files, and closed.
-    rig.ui.visual.update(|_, cx| apps_changed(cx));
+    rig.ui.visual.update(|_, cx| aware::apps_changed(cx));
     let call = rig.fake.calls.borrow().len();
     let menus = rig.ui.menus.clone();
     rig.ui.visual.update(|window, cx| {

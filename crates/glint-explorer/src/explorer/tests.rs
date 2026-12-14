@@ -1235,6 +1235,71 @@ fn opening_entries_follows_what_they_are(cx: &mut TestAppContext) {
     assert!(matches!(h.notices().last(), Some(Notice::CouldNotOpenFile { path, .. }) if path == "C:\\b\\mystery.bin"));
 }
 
+/// The files that something tried to open: the fake disk has an app for none of them, so each is named in a notice.
+fn tried_to_open(h: &Harness) -> Vec<String> {
+    h.notices()
+        .into_iter()
+        .filter_map(|notice| match notice {
+            Notice::CouldNotOpenFile { path, .. } => Some(path),
+            _ => None,
+        })
+        .collect()
+}
+
+#[gpui_kit::test]
+fn a_selection_opens_its_one_item_or_the_files_among_several(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    let open = |cx: &mut TestAppContext, folder: &str, chosen: &[&str]| {
+        assert!(h.go(cx, folder));
+        h.run(cx, |e, cx| {
+            e.set_selection(chosen, None, None, cx);
+            e.open_selection(0, cx);
+        });
+        (h.path(cx), tried_to_open(&h).len())
+    };
+    // Nothing is selected: nothing opens.
+    assert_eq!(open(cx, "C:\\a", &[]), ("C:\\a".into(), 0));
+    // One folder opens; of several folders the first does.
+    assert_eq!(open(cx, "C:\\a", &["C:\\a\\sub"]), ("C:\\a\\sub".into(), 0));
+    assert_eq!(open(cx, "C:\\", &["C:\\c", "C:\\b"]), ("C:\\b".into(), 0));
+    // Files and a folder: the files, and the folder stays as it is.
+    let mixed = ["C:\\a\\sub", "C:\\a\\notes.md", "C:\\a\\file2.txt"];
+    assert_eq!(open(cx, "C:\\a", &mixed), ("C:\\a".into(), 2));
+    assert_eq!(
+        tried_to_open(&h),
+        ["C:\\a\\file2.txt", "C:\\a\\notes.md"],
+        "in the rows' order"
+    );
+}
+
+#[gpui_kit::test]
+fn more_files_than_open_unasked_are_asked_about(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let files: Vec<_> = (0..=OPENED_UNASKED)
+        .map(|i| file("C:\\m", &format!("f{i:02}.txt"), 1, 0))
+        .collect();
+    h.disk.folder("C:\\m", files.clone());
+    assert!(h.go(cx, "C:\\m"));
+    let open = |cx: &mut TestAppContext, count: usize| {
+        h.run(cx, |e, cx| {
+            e.set_selection(files.iter().take(count).map(|file| &file.path), None, None, cx);
+            e.open_selection(0, cx);
+        });
+    };
+    open(cx, OPENED_UNASKED + 1);
+    assert_eq!(tried_to_open(&h), [""; 0], "asked first");
+    let asked = h.events.borrow().iter().find_map(|event| match event {
+        ExplorerEvent::Request(Request::OpenMany { files }) => Some(files.clone()),
+        _ => None,
+    });
+    assert_eq!(asked.map(|files| files.len()), Some(OPENED_UNASKED + 1));
+    open(cx, OPENED_UNASKED);
+    assert_eq!(tried_to_open(&h).len(), OPENED_UNASKED);
+}
+
 #[gpui_kit::test]
 fn special_entries_are_looked_at_refused_or_handed_to_their_part(cx: &mut TestAppContext) {
     use glint_model::entries::{RawEntry, attr, with_details};

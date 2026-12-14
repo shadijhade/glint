@@ -333,6 +333,7 @@ impl PdfView {
             t!("Fit the page to the width of the pane (0)"),
         )
         .selected(self.is_fit())
+        .toggled(self.is_fit())
         .on_click(cx.listener(|this, _, _, cx| this.fit_width(cx)));
         let find = tool_button(
             "pdf-find-toggle",
@@ -341,6 +342,7 @@ impl PdfView {
             t!("Find words: which pages have them (a page is a picture, so they aren't marked on it)"),
         )
         .selected(self.finding)
+        .toggled(self.finding)
         .on_click(cx.listener(|this, _, window, cx| this.toggle_find(window, cx)));
         let copy = tool_button(
             "pdf-copy-text",
