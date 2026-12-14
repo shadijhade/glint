@@ -12,7 +12,9 @@ use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::format::format_size;
+use std::cell::Cell;
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::sync::Arc;
 
 /// "Downloading · 2.1 MB of 7.4 MB", or what the install is doing ("Unpacking…").
@@ -122,6 +124,8 @@ pub struct Tools {
     /// Installs and removals running now, by tool id.
     busy: HashMap<String, Fetch>,
     checking: bool,
+    /// A refresh was asked while checking, so it runs once the answer is in.
+    checking_again: bool,
 }
 
 impl Tools {
@@ -132,6 +136,7 @@ impl Tools {
             known: Vec::new(),
             busy: HashMap::new(),
             checking: false,
+            checking_again: false,
         };
         this.refresh(cx);
         this
@@ -155,12 +160,15 @@ impl Tools {
         self.busy.get(id)
     }
 
-    /// Asks where each tool is and its version (`check`).
+    /// Asks where each tool is and its version (`check`). Asked while a check runs, it is asked again once that one
+    /// is answered.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         if self.checking {
+            self.checking_again = true;
             return;
         }
         self.checking = true;
+        self.checking_again = false;
         cx.notify();
         let tools = self.backend.tools_status();
         cx.spawn(async move |this, cx| {
@@ -171,6 +179,9 @@ impl Tools {
                     this.known = tools;
                 }
                 cx.notify();
+                if std::mem::take(&mut this.checking_again) {
+                    this.refresh(cx);
+                }
             })
             .ok();
         })
@@ -195,8 +206,14 @@ impl Tools {
         let (progress, heard) = async_channel::unbounded();
         let asked = self.backend.tool_install(id.clone(), progress);
         let watching = id.clone();
+        // A progress message can come after the install's answer: it must not put the bar back.
+        let finished = Rc::new(Cell::new(false));
+        let done = finished.clone();
         cx.spawn_in(window, async move |this, cx| {
             while let Ok(fetch) = heard.recv().await {
+                if done.get() {
+                    return;
+                }
                 let watching = watching.clone();
                 if this
                     .update(cx, |this, cx| {
@@ -212,6 +229,7 @@ impl Tools {
         .detach();
         cx.spawn_in(window, async move |this, cx| {
             let answer = asked.await;
+            finished.set(true);
             this.update_in(cx, |this, window, cx| {
                 this.busy.remove(&id);
                 match answer {
@@ -652,12 +670,19 @@ fn row_hint(tool: &ToolInfo) -> SharedString {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::Fake;
+    use super::super::backend::{Fut, IndexInfo, RemoveToolError};
+    use super::super::tests::{Fake, lock};
     use super::*;
     use crate::components::preview::MIN_WIDTH;
+    use crate::components::status_bar::index::IndexError;
+    use crate::platform::pickers::PickerError;
     use crate::testing;
+    use glint_core::host::async_runtime::JoinError;
+    use glint_core::{openers, verbs};
+    use glint_win::window::Hwnd;
     use gpui_kit::TestAppContext;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+    use std::sync::Mutex;
 
     /// A program's line says what Glint uses it for in the interface's language, set apart by the separator the
     /// language words, not by a " · " written in the code.
@@ -738,5 +763,148 @@ mod tests {
             }
         }
         testing::set_rtl(false);
+    }
+
+    /// The fake backend, with an install the test drives by hand: its progress channel stays open, and its answer
+    /// waits for a release.
+    struct SlowInstall {
+        inner: Fake,
+        progress: Mutex<Option<async_channel::Sender<Fetch>>>,
+        release: Mutex<Option<async_channel::Receiver<()>>>,
+    }
+
+    impl Backend for SlowInstall {
+        fn tools_status(&self) -> Fut<Vec<ToolInfo>, JoinError> {
+            self.inner.tools_status()
+        }
+
+        fn tool_install(&self, _: String, progress: async_channel::Sender<Fetch>) -> Fut<(), CallError> {
+            *lock(&self.progress) = Some(progress);
+            let release = lock(&self.release).take().expect("one install");
+            Box::pin(async move {
+                // A release the test dropped ends the install all the same.
+                release.recv().await.ok();
+                Ok(())
+            })
+        }
+
+        fn index_status(&self) -> Fut<IndexInfo, IndexError> {
+            self.inner.index_status()
+        }
+
+        fn index_enable(&self) -> Fut<IndexInfo, IndexError> {
+            self.inner.index_enable()
+        }
+
+        fn index_disable(&self) -> Fut<IndexInfo, CallError> {
+            self.inner.index_disable()
+        }
+
+        fn tool_remove(&self, id: String) -> Fut<(), RemoveToolError> {
+            self.inner.tool_remove(id)
+        }
+
+        fn cancel_install(&self, id: String) {
+            self.inner.cancel_install(id);
+        }
+
+        fn openers(&self) -> Fut<Vec<openers::Opener>, JoinError> {
+            self.inner.openers()
+        }
+
+        fn explorer_integration(&self) -> Fut<verbs::Integration, JoinError> {
+            self.inner.explorer_integration()
+        }
+
+        fn set_explorer_integration(
+            &self,
+            menu: bool,
+            by_default: bool,
+            win_e: Option<bool>,
+        ) -> Fut<verbs::Integration, verbs::Error> {
+            self.inner.set_explorer_integration(menu, by_default, win_e)
+        }
+
+        fn diagnostics(&self) -> Fut<String, JoinError> {
+            self.inner.diagnostics()
+        }
+
+        fn pick_folder(
+            &self,
+            title: String,
+            start: Option<String>,
+            owner: Option<Hwnd>,
+        ) -> Fut<Option<String>, PickerError> {
+            self.inner.pick_folder(title, start, owner)
+        }
+
+        fn pick_settings_file(&self, owner: Option<Hwnd>) -> Fut<Option<String>, PickerError> {
+            self.inner.pick_settings_file(owner)
+        }
+
+        fn save_settings_file(&self, file_name: String, owner: Option<Hwnd>) -> Fut<Option<String>, PickerError> {
+            self.inner.save_settings_file(file_name, owner)
+        }
+    }
+
+    /// A progress message that comes after an install ended can't put its bar back.
+    #[gpui_kit::test]
+    fn a_finished_installs_progress_cannot_put_its_bar_back(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let (release, released) = async_channel::bounded(1);
+        let slow = Arc::new(SlowInstall {
+            inner: Fake::new(),
+            progress: Mutex::new(None),
+            release: Mutex::new(Some(released)),
+        });
+        let backend: Arc<dyn Backend> = slow.clone();
+        let (mut visual, tools) = testing::open_window(cx, |_, cx| cx.new(|cx| Tools::new(backend, cx)));
+        visual.update(|window, cx| tools.update(cx, |tools, cx| tools.install("jaq".into(), window, cx)));
+        visual.run_until_parked();
+        let progress = lock(&slow.progress).clone().expect("the install's channel");
+        let fetch = |done| Fetch {
+            stage: "Downloading".into(),
+            done,
+            total: 2,
+        };
+        progress.try_send(fetch(1)).unwrap();
+        visual.run_until_parked();
+        assert!(tools.read_with(&visual, |tools, _| tools.busy("jaq").is_some()));
+        release.try_send(()).unwrap();
+        visual.run_until_parked();
+        assert!(
+            tools.read_with(&visual, |tools, _| tools.busy("jaq").is_none()),
+            "the install ended"
+        );
+        // The install's channel is still open: its last message must not put the bar back.
+        progress.try_send(fetch(2)).unwrap();
+        visual.run_until_parked();
+        assert!(
+            tools.read_with(&visual, |tools, _| tools.busy("jaq").is_none()),
+            "a finished install's progress can't come back"
+        );
+    }
+
+    /// A refresh asked while the tools are being checked runs once that check is answered.
+    #[gpui_kit::test]
+    fn a_refresh_asked_while_checking_runs_after(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let fake = Arc::new(Fake::new());
+        let backend: Arc<dyn Backend> = fake.clone();
+        let tools = cx.new(|cx| {
+            let mut tools = Tools::new(backend, cx);
+            // The first answer is already on its way; the next question gets another list.
+            *lock(&fake.tools) = vec![super::super::tests::tool("special", "Special", None)];
+            tools.refresh(cx);
+            tools.refresh(cx);
+            tools
+        });
+        cx.run_until_parked();
+        assert!(
+            tools.read_with(cx, |tools, _| tools.tool("special").is_some()),
+            "the refresh asked while checking ran after it"
+        );
     }
 }
