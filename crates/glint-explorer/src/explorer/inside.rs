@@ -14,10 +14,10 @@
 //! Which engine answers follows the search box's switches (`persistence::app(cx).options`): the documents' reader when
 //! Documents is on, else ripgrep.
 //!
-//! What core finds comes as `search-event`s ([`Explorer::inside_heard`]). One pump reads them in order: each is
-//! parsed on a background thread, the files not seen yet are read for their size and date through the
-//! [`Source`](super::Source), then the lot is added to the run ([`Explorer::inside_apply`]). It takes in no more while a
-//! long list's rows are being put in order ([`Explorer::rows_built`]).
+//! What core finds comes as `search-event`s ([`Explorer::inside_heard`]). One pump reads them in order: the files not
+//! seen yet are read for their size and date through the [`Source`](super::Source) and added to a copy of the results
+//! on a background thread ([`BatchFiles`]), then the lot is the run's ([`Explorer::inside_apply`]). It takes in no more
+//! while a long list's rows are being put in order ([`Explorer::rows_built`]).
 //!
 //! # What a run holds
 //!
@@ -34,8 +34,9 @@ use glint_model::entries::{FileEntry, is_filter_term, is_marks_term, is_path_ter
 use glint_model::location::Location;
 use glint_model::store::SearchOptions;
 use glint_model::text::{self, RgMatch, Submatch};
-use gpui_kit::{Context, Task};
+use gpui_kit::{AppContext as _, Context, Task};
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -182,6 +183,58 @@ pub(super) struct InsideJob {
 struct Heard {
     id: String,
     said: Vec<Said>,
+}
+
+/// The files a batch is the first to name, and the search's results with them.
+#[derive(Default)]
+struct BatchFiles {
+    /// The ones the filters of the search refuse.
+    refused: Vec<String>,
+    /// The others.
+    files: Vec<FileEntry>,
+    /// The results as they were when these files were added to them.
+    listed: Arc<[FileEntry]>,
+    /// `listed` with `files` added ([`with_files`]).
+    entries: Arc<[FileEntry]>,
+}
+
+impl BatchFiles {
+    /// Sorts out the `files` of a search that has `listed` these results and narrows by `filters`. It goes through
+    /// all of the results and copies them, so it is for a background thread.
+    fn new(files: Vec<FileEntry>, listed: Arc<[FileEntry]>, filters: &str) -> Self {
+        // The filters narrow these files as they narrow the names (`ext:pdf budget`).
+        let test = matcher(filters, None);
+        let (files, refused): (Vec<_>, Vec<_>) = files
+            .into_iter()
+            .partition(|file| test.as_ref().is_none_or(|test| test(file)));
+        Self {
+            // The search names files by their paths as text.
+            refused: refused
+                .into_iter()
+                .map(|file| glint_model::paths::into_text(file.path))
+                .collect(),
+            entries: with_files(&listed, &files),
+            files,
+            listed,
+        }
+    }
+}
+
+/// `listed` and, after it, those of `files` that aren't in it: the files the name search listed already keep their
+/// rows, and their lines go under them.
+fn with_files(listed: &Arc<[FileEntry]>, files: &[FileEntry]) -> Arc<[FileEntry]> {
+    let mut new: HashSet<&OsStr> = files.iter().map(|file| file.path.as_os_str()).collect();
+    for entry in listed.iter() {
+        new.remove(entry.path.as_os_str());
+    }
+    if new.is_empty() {
+        return listed.clone();
+    }
+    let added: Vec<&FileEntry> = files
+        .iter()
+        .filter(|file| new.contains(file.path.as_os_str()))
+        .collect();
+    listed.iter().chain(added).cloned().collect()
 }
 
 impl Explorer {
@@ -388,14 +441,17 @@ impl Explorer {
                     // The files of this batch that have no row yet.
                     let unread = this.update(cx, |this, _| this.inside_unread(&read));
                     let Ok(unread) = unread else { return };
-                    let entries = if unread.is_empty() {
-                        Vec::new()
+                    let batch = if unread.is_empty() {
+                        BatchFiles::default()
                     } else {
-                        source.entries_of(unread).await
+                        let files = source.entries_of(unread).await;
+                        let sorting = this.update(cx, |this, cx| this.inside_files(&read.id, files, cx));
+                        let Ok(sorting) = sorting else { return };
+                        sorting.await
                     };
                     let applied = this.update(cx, |this, cx| {
                         this.searching.inside_waiting = this.searching.inside_waiting.saturating_sub(count);
-                        this.inside_apply(read, entries, cx);
+                        this.inside_apply(read, batch, cx);
                     });
                     if applied.is_err() {
                         return;
@@ -424,6 +480,18 @@ impl Explorer {
         unread
     }
 
+    /// Sorts out the files a batch was the first to name, on a background thread ([`BatchFiles`]). None of them when
+    /// the batch is another search's.
+    fn inside_files(&self, id: &str, files: Vec<FileEntry>, cx: &Context<Self>) -> Task<BatchFiles> {
+        let job = self.searching.inside.as_ref().filter(|job| job.id == id);
+        let run = job.and_then(|job| self.tabs.get(&job.tab)?.find.as_ref().filter(|run| run.id == job.find));
+        let Some(run) = run else {
+            return Task::ready(BatchFiles::default());
+        };
+        let (listed, filters) = (run.entries.clone(), inside_filters(&run.query));
+        cx.background_spawn(async move { BatchFiles::new(files, listed, &filters) })
+    }
+
     /// Takes the tab's hit map and inside-only set into `run`: the rows keep their own lines and the row spec is
     /// only a cache, so the batch that follows changes the sets in place instead of copying everything found.
     fn take_inside_maps(&mut self, tab: TabId, find: u64, run: &mut FindRun) {
@@ -437,16 +505,14 @@ impl Explorer {
     }
 
     /// Adds what a batch found to its run, if the run is still the tab's.
-    fn inside_apply(&mut self, heard: Heard, entries: Vec<FileEntry>, cx: &mut Context<Self>) {
-        let Some((tab, find_id, started)) = self
-            .searching
-            .inside
-            .as_ref()
-            .filter(|job| job.id == heard.id)
-            .map(|job| (job.tab, job.find, job.started))
-        else {
+    fn inside_apply(&mut self, heard: Heard, batch: BatchFiles, cx: &mut Context<Self>) {
+        let Some(job) = self.searching.inside.as_mut().filter(|job| job.id == heard.id) else {
             return;
         };
+        let (tab, find_id, started) = (job.tab, job.find, job.started);
+        // A file is read once, in the batch that first names it, so the job keeps those refused for the batches after.
+        job.refused.extend(batch.refused);
+        let refused = std::mem::take(&mut job.refused);
         let Some(mut run) = self
             .tabs
             .get(&tab)
@@ -458,25 +524,6 @@ impl Explorer {
             return;
         };
         self.take_inside_maps(tab, find_id, &mut run);
-        // The filters of the search narrow these files as they narrow the names (`ext:pdf budget`). A file is read
-        // once, in the batch that first names it, so the job keeps those refused for the batches after.
-        let filters = inside_filters(&run.query);
-        let test = matcher(&filters, None);
-        let mut refused = self
-            .searching
-            .inside
-            .as_mut()
-            .map(|job| std::mem::take(&mut job.refused))
-            .unwrap_or_default();
-        let mut fresh: Vec<FileEntry> = Vec::new();
-        for entry in entries {
-            if test.as_ref().is_some_and(|test| !test(&entry)) {
-                // The search names files by their paths as text.
-                refused.insert(glint_model::paths::into_text(entry.path));
-            } else {
-                fresh.push(entry);
-            }
-        }
         let mut ended: Option<Option<InsideFailure>> = None;
         let mut core_took = None;
         let hits = Arc::make_mut(&mut run.inside.hits);
@@ -493,30 +540,19 @@ impl Explorer {
                 Said::Finished => ended = ended.or(Some(None)),
             }
         }
-        // A file refused by the filters has no row and no lines.
-        hits.retain(|path, _| !refused.contains(path));
         if let Some(job) = self.searching.inside.as_mut() {
             job.refused = refused;
         }
-        if !fresh.is_empty() {
-            // The files the name search listed already keep their rows: their lines go under them.
-            let listed: HashSet<&str> = run.entries.iter().filter_map(|e| e.path.to_str()).collect();
-            let added: Vec<FileEntry> = fresh
-                .into_iter()
-                .filter(|e| {
-                    e.path
-                        .to_str()
-                        .is_some_and(|path| hits.contains_key(path) && !listed.contains(path))
-                })
-                .collect();
-            if !added.is_empty() {
-                let only = Arc::make_mut(&mut run.inside.only);
-                only.extend(added.iter().filter_map(|e| e.path.to_str()).map(str::to_string));
-                let mut all = Vec::with_capacity(run.entries.len() + added.len());
-                all.extend(run.entries.iter().cloned());
-                all.extend(added);
-                run.entries = all.into();
-            }
+        if !batch.files.is_empty() {
+            // The name search may have listed more since.
+            let entries = if Arc::ptr_eq(&batch.listed, &run.entries) {
+                batch.entries
+            } else {
+                with_files(&run.entries, &batch.files)
+            };
+            let added = entries.iter().skip(run.entries.len()).filter_map(|e| e.path.to_str());
+            Arc::make_mut(&mut run.inside.only).extend(added.map(str::to_string));
+            run.entries = entries;
         }
         run.inside.matches = matches;
         if core_took.is_some() {
@@ -651,6 +687,22 @@ mod tests {
             !inside_unasked(&Location::parse("D:\\")),
             "a whole drive waits to be asked"
         );
+    }
+
+    #[test]
+    fn a_batchs_files_go_after_what_is_listed_and_the_ones_listed_already_are_left_out() {
+        let files = |names: &[&str]| -> Vec<FileEntry> {
+            names
+                .iter()
+                .map(|name| crate::explorer::fake::file("C:\\x", name, 1, 1))
+                .collect()
+        };
+        let listed: Arc<[FileEntry]> = files(&["b.txt", "a.txt"]).into();
+        let all = with_files(&listed, &files(&["d.txt", "a.txt", "c.txt"]));
+        let names: Vec<&str> = all.iter().map(|file| file.name.as_str()).collect();
+        assert_eq!(names, ["b.txt", "a.txt", "d.txt", "c.txt"]);
+        let same = with_files(&listed, &files(&["a.txt"]));
+        assert!(Arc::ptr_eq(&same, &listed), "nothing new, so nothing is copied");
     }
 
     #[test]

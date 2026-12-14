@@ -252,6 +252,47 @@ fn a_long_list_stays_in_order_while_more_is_found_inside_files(cx: &mut TestAppC
     );
 }
 
+/// A file that both halves of a search find at the same moment has one row, whichever is first with it.
+#[gpui_kit::test(iterations = 40)]
+fn a_file_found_by_its_name_and_by_its_contents_at_once_is_listed_once(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, "C:\\proj");
+    let live = r.disk.live_find("needle");
+    let finding = r
+        .explorer
+        .update(cx, |e, cx| e.run_find("needle", &Wider::default(), cx));
+    let notes = file("C:\\proj", "needle-notes.txt", 10, 1);
+    live.try_send(Found::Entries(vec![notes])).expect("open");
+    cx.run_until_parked();
+    let both = inside_event(
+        &r.inside_id(),
+        glint_core::TextSaid::Matches(vec![
+            inside_match("C:\\proj\\src\\needle.rs", "a needle\n", 1, 2, 8),
+            inside_match("C:\\proj\\src\\main.rs", "a needle\n", 1, 2, 8),
+        ]),
+    );
+    r.explorer.update(cx, |e, cx| e.inside_heard(&both, cx));
+    let named = ["needle.rs", "needle.toml"].map(|name| file("C:\\proj\\src", name, 10, 1));
+    live.try_send(Found::Entries(named.to_vec())).expect("open");
+    drop(live);
+    cx.foreground_executor().block_test(finding);
+    cx.run_until_parked();
+    assert_eq!(
+        r.lines(cx),
+        [
+            "# Names (3)",
+            "needle-notes.txt",
+            "needle.rs",
+            "  1: a needle",
+            "needle.toml",
+            "# Inside files (1)",
+            "main.rs",
+            "  1: a needle",
+        ]
+    );
+}
+
 /// How long a content search took is read on the executor's clock, as the name search's is: a test's time, which
 /// moves only when the test moves it. A search that ends before it moves still ran, and took no time. It was read on
 /// the wall clock, and zero meant it never ran.
