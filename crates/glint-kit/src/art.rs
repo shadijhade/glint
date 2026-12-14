@@ -44,16 +44,32 @@ enum Held {
     Picture(Arc<RenderImage>),
 }
 
-struct MadeCache {
-    entries: HashMap<Key, (u64, Option<Arc<RenderImage>>)>,
+/// A kept picture, and when it was last used.
+struct Kept {
+    /// Orders use across frames: the lowest goes first.
     tick: u64,
+    /// The frame that last used it. What this frame or the one before used may still be drawn.
+    frame: u64,
+    /// The picture's BGRA bytes; nothing for one that couldn't be drawn.
+    bytes: usize,
+    image: Option<Arc<RenderImage>>,
+}
+
+struct MadeCache {
+    entries: HashMap<Key, Kept>,
+    /// The sum of the entries' bytes.
+    bytes: usize,
+    tick: u64,
+    frame: u64,
 }
 
 impl MadeCache {
     fn new() -> Self {
         Self {
             entries: HashMap::new(),
+            bytes: 0,
             tick: 0,
+            frame: 0,
         }
     }
 
@@ -62,30 +78,63 @@ impl MadeCache {
             return Held::Nothing;
         };
         self.tick += 1;
-        entry.0 = self.tick;
-        entry.1.clone().map_or(Held::Undrawable, Held::Picture)
+        entry.tick = self.tick;
+        entry.frame = self.frame;
+        entry.image.clone().map_or(Held::Undrawable, Held::Picture)
     }
 
     fn insert(&mut self, key: Key, image: Option<Arc<RenderImage>>, evicted: &mut Vec<Arc<RenderImage>>) {
-        if self.entries.len() >= MOST_KEPT && !self.entries.contains_key(&key) {
-            // Evict the oldest 1/8th of entries so LRU stays warm and GPU atlas tiles are returned via `take_evicted`.
-            let drop_count = (MOST_KEPT / 8).max(1);
-            let mut order: Vec<(u64, Key)> = self.entries.iter().map(|(&k, &(t, _))| (t, k)).collect();
-            if drop_count < order.len() {
-                order.select_nth_unstable_by_key(drop_count, |&(t, _)| t);
-                order.truncate(drop_count);
+        self.tick += 1;
+        let bytes = if image.is_some() { picture_bytes(key.device) } else { 0 };
+        let kept = Kept {
+            tick: self.tick,
+            frame: self.frame,
+            bytes,
+            image,
+        };
+        if let Some(old) = self.entries.insert(key, kept) {
+            self.bytes -= old.bytes;
+            if let Some(image) = old.image {
+                evicted.push(image);
             }
-            for (_, old_key) in order {
-                if let Some((_, Some(img))) = self.entries.remove(&old_key) {
-                    evicted.push(img);
+        }
+        self.bytes += bytes;
+    }
+
+    /// Starts a frame: lets go of the pictures neither it nor the one before it used, least recently used
+    /// first, until the store is within its byte and entry budgets.
+    fn begin_frame(&mut self, evicted: &mut Vec<Arc<RenderImage>>) {
+        self.frame += 1;
+        if self.bytes <= BYTES_KEPT && self.entries.len() <= MOST_KEPT {
+            return;
+        }
+        // A picture used in the frame that just ended, or the one before, may still be on screen.
+        let pinned = self.frame - 1;
+        let mut order: Vec<(u64, Key)> = self
+            .entries
+            .iter()
+            .filter(|(_, kept)| kept.frame < pinned)
+            .map(|(&key, kept)| (kept.tick, key))
+            .collect();
+        order.sort_unstable_by_key(|&(tick, _)| tick);
+        for (_, key) in order {
+            if self.bytes <= BYTES_KEPT && self.entries.len() <= MOST_KEPT {
+                break;
+            }
+            if let Some(kept) = self.entries.remove(&key) {
+                self.bytes -= kept.bytes;
+                if let Some(image) = kept.image {
+                    evicted.push(image);
                 }
             }
         }
-        self.tick += 1;
-        if let Some((_, Some(old))) = self.entries.insert(key, (self.tick, image)) {
-            evicted.push(old);
-        }
     }
+}
+
+/// The BGRA bytes a square picture at `device` pixels takes.
+fn picture_bytes(device: u16) -> usize {
+    let side = usize::from(device);
+    side.saturating_mul(side).saturating_mul(4)
 }
 
 thread_local! {
@@ -102,14 +151,22 @@ thread_local! {
 }
 
 /// Returns evicted `RenderImage`s so the window can release their GPU atlas tiles with
-/// [`release_images`](crate::kit::release_images).
+/// [`release_images`](crate::kit::release_images). The window calls it once a frame, before drawing: that call
+/// starts the frame, which is when pictures nothing draws any more may go.
 #[must_use]
 pub fn take_evicted() -> Vec<Arc<RenderImage>> {
-    EVICTED.with(|evicted| std::mem::take(&mut *evicted.borrow_mut()))
+    EVICTED.with(|evicted| {
+        let mut evicted = evicted.borrow_mut();
+        MADE.with(|made| made.borrow_mut().begin_frame(&mut evicted));
+        std::mem::take(&mut *evicted)
+    })
 }
 
 /// More pictures than any session draws; past it the store starts over rather than grow without end.
 const MOST_KEPT: usize = 2000;
+
+/// The most bytes of pictures to keep. The count alone bounds nothing, since one picture can be megabytes.
+const BYTES_KEPT: usize = 64 << 20;
 
 /// The window says how many device pixels a logical one is, so pictures are drawn at the size they are shown.
 pub fn set_scale(scale: f32) {
@@ -416,6 +473,132 @@ pub fn aurora(hue: f32, dark: bool, rtl: bool) -> Arc<RenderImage> {
 mod tests {
     use super::*;
     use gpui_kit::hsla;
+
+    fn key(device: u16, n: u32) -> Key {
+        let [r, g, b, _] = n.to_le_bytes();
+        Key {
+            shape: Shape::Folder,
+            device,
+            rgb: [r, g, b],
+            mark: None,
+        }
+    }
+
+    fn drawn() -> Arc<RenderImage> {
+        Arc::new(RenderImage::new(vec![image::Frame::new(image::RgbaImage::new(1, 1))]))
+    }
+
+    #[test]
+    fn a_frame_lets_go_of_pictures_over_the_budget() {
+        MADE.with(|cache| *cache.borrow_mut() = MadeCache::new());
+        EVICTED.with(|evicted| evicted.borrow_mut().clear());
+        for i in 0..100 {
+            EVICTED.with(|evicted| {
+                MADE.with(|cache| {
+                    cache
+                        .borrow_mut()
+                        .insert(key(1024, i), Some(drawn()), &mut evicted.borrow_mut());
+                });
+            });
+            // Each picture is drawn in a frame of its own, so the ones two frames back may go.
+            let _released = take_evicted();
+        }
+        let kept = MADE.with(|cache| cache.borrow().entries.len());
+        assert!(kept <= 16, "{kept} pictures kept");
+    }
+
+    #[test]
+    fn the_pictures_kept_fit_their_byte_budget() {
+        let mut cache = MadeCache::new();
+        let mut evicted = Vec::new();
+        // A hundred 1 MiB pictures across ten frames: the two frames that may still be drawn fit, the rest go.
+        for round in 0u32..10 {
+            for i in 0..10u32 {
+                cache.insert(key(512, round * 10 + i), Some(drawn()), &mut evicted);
+            }
+            cache.begin_frame(&mut evicted);
+            assert!(cache.bytes <= BYTES_KEPT, "round {round}: {} bytes", cache.bytes);
+            let kept: usize = cache.entries.values().map(|kept| kept.bytes).sum();
+            assert_eq!(kept, cache.bytes, "round {round}");
+        }
+        assert_ne!(evicted.len(), 0);
+    }
+
+    #[test]
+    fn a_picture_a_frame_may_still_draw_is_kept() {
+        let mut cache = MadeCache::new();
+        let mut evicted = Vec::new();
+        // 80 MiB drawn in one frame is over budget, but all of it may be on screen.
+        for i in 0..20u32 {
+            cache.insert(key(1024, i), Some(drawn()), &mut evicted);
+        }
+        cache.begin_frame(&mut evicted);
+        assert_eq!(cache.entries.len(), 20);
+        assert_eq!(evicted.len(), 0);
+        // The frame after still keeps them: they were drawn in the frame before it.
+        cache.begin_frame(&mut evicted);
+        assert!(cache.bytes <= BYTES_KEPT);
+        assert_ne!(evicted.len(), 0);
+    }
+
+    #[test]
+    fn nothing_goes_while_the_pictures_fit() {
+        let mut cache = MadeCache::new();
+        let mut evicted = Vec::new();
+        // Exactly the budget: sixteen pictures of 4 MiB.
+        for i in 0..16u32 {
+            cache.insert(key(1024, i), Some(drawn()), &mut evicted);
+        }
+        for _ in 0..3 {
+            cache.begin_frame(&mut evicted);
+        }
+        assert_eq!(evicted.len(), 0);
+        assert_eq!(cache.entries.len(), 16);
+        // One more is over, and only the excess goes.
+        let newest = key(1024, 16);
+        cache.insert(newest, Some(drawn()), &mut evicted);
+        cache.begin_frame(&mut evicted);
+        assert_eq!(evicted.len(), 1);
+        assert_eq!(cache.bytes, BYTES_KEPT);
+        assert_eq!(cache.entries.len(), 16);
+        assert!(matches!(cache.get(newest), Held::Picture(_)));
+    }
+
+    /// Prints what the cache keeps for many big pictures, before the byte budget and after it:
+    /// `cargo test --release -p glint-kit --locked -- --ignored --nocapture bench_art_budget`.
+    #[test]
+    #[ignore = "prints the art cache's retained size for the commit's numbers"]
+    fn bench_art_budget() {
+        let mut cache = MadeCache::new();
+        let mut evicted = Vec::new();
+        // The old cache had no byte budget: fill it the same way, with no frame boundary between the pictures.
+        // Each picture counts as 1024 px square of BGRA, the size the budget is charged.
+        for i in 0..500u32 {
+            cache.insert(key(1024, i), Some(drawn()), &mut evicted);
+        }
+        let (entries_before, bytes_before) = (cache.entries.len(), cache.bytes);
+        // The new cache lets go at a frame boundary, of what neither the frame nor the one before it used.
+        cache.begin_frame(&mut evicted);
+        cache.begin_frame(&mut evicted);
+        println!(
+            "art cache: {entries_before} entries, {bytes_before} bytes -> {} entries, {} bytes",
+            cache.entries.len(),
+            cache.bytes
+        );
+    }
+
+    #[test]
+    fn more_pictures_than_any_session_draws_start_over() {
+        let mut cache = MadeCache::new();
+        let mut evicted = Vec::new();
+        let most = u32::try_from(MOST_KEPT).expect("a count");
+        for i in 0..=most {
+            cache.insert(key(8, i), Some(drawn()), &mut evicted);
+        }
+        cache.begin_frame(&mut evicted);
+        cache.begin_frame(&mut evicted);
+        assert_eq!(cache.entries.len(), MOST_KEPT);
+    }
 
     #[test]
     fn a_fill_is_one_white_reads_on() {
