@@ -1,0 +1,351 @@
+//! The pane: what it shows for nothing, one item and several, how long the old preview stays, and its width.
+
+use super::*;
+use crate::components::preview::{pane_width, quick_look, should_show, toggle_pane};
+
+#[gpui_kit::test]
+fn nothing_selected_shows_the_folders_card(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    assert_eq!(env.shown(), Shown::Nothing);
+    assert!(env.has("Select a file to preview it"));
+    assert!(env.has("25 items"), "the folder's item count is said");
+    assert!(env.entry_view().is_none());
+    // The pane is a named region.
+    assert!(env.has("Preview pane"));
+}
+
+#[gpui_kit::test]
+fn one_file_is_shown_once_the_selection_has_rested(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let path = env.path("notes.txt");
+    env.explorer
+        .update(&mut env.visual, |e, cx| e.select_only(Some(Path::new(&path)), cx));
+    env.visual.run_until_parked();
+    assert_eq!(env.shown(), Shown::Nothing, "arrowing past a file doesn't load it");
+    env.settle();
+    assert!(matches!(env.shown(), Shown::One(ref entry) if entry.name == "notes.txt"));
+    assert_eq!(env.body(), Some(Body::Text));
+    assert!(env.has("notes.txt"), "the header names the file");
+    // The details under it: type, size, date, place.
+    assert!(env.has(&format!("Location: {}", env.folder)));
+    assert!(env.has("Size: 200 B (200 bytes)"));
+    // The start of the file is text, so the text previewer is up behind the probe.
+    let probe = env.body_as::<TextProbe>().expect("text goes through the probe");
+    probe.read_with(&env.visual, |probe, _| {
+        assert!(matches!(probe.state(), Probed::Text(_)));
+    });
+}
+
+#[gpui_kit::test]
+fn clearing_the_selection_brings_the_folders_card_back_at_once(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select("notes.txt");
+    assert!(env.entry_view().is_some());
+    env.explorer.update(&mut env.visual, |e, cx| e.select_only(None, cx));
+    env.visual.run_until_parked();
+    assert_eq!(env.shown(), Shown::Nothing);
+    assert!(env.entry_view().is_none());
+    assert!(env.has("Select a file to preview it"));
+}
+
+#[gpui_kit::test]
+fn several_items_show_a_deck_and_their_totals(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let paths = [env.path("sub"), env.path("notes.txt"), env.path("readme.md")];
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.set_selection(paths.iter().map(String::as_str), None, None, cx);
+    });
+    env.settle();
+    let Shown::Many(many) = env.shown() else {
+        panic!("several items are selected");
+    };
+    assert_eq!((many.count, many.folders, many.files, many.bytes), (3, 1, 2, 500));
+    assert!(many.writable);
+    assert_eq!(many.deck.len(), 3);
+    assert!(env.has("3 selected items"));
+    assert!(env.has("1 folder and 2 files · 500 B"));
+    // The count takes the language's forms, so the pseudo-language words the whole of it.
+    pseudo_has(&mut env, || glint_model::format::plural(3, "selected item"));
+    // Rename is offered for items on disk.
+    assert!(env.has_id("preview-rename"));
+}
+
+#[gpui_kit::test]
+fn two_files_selected_can_be_compared_from_the_pane_and_from_quick_look(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let (a, b) = (env.path("notes.txt"), env.path("readme.md"));
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.set_selection([a.as_str(), b.as_str()], Some(Path::new(&a)), Some(Path::new(&a)), cx);
+    });
+    env.settle();
+    assert!(matches!(env.shown(), Shown::Many(_)));
+    assert!(env.has_id("preview-compare") && env.has_id("preview-zip") && env.has_id("preview-rename"));
+    // Quick Look shows the focused one, with the pair to compare in its header.
+    env.visual.update(quick_look::toggle);
+    env.visual.run_until_parked();
+    let ql = env.visual.update(|_, cx| quick_look::current(cx)).expect("it is open");
+    let frame = ql.read_with(&env.visual, |q, _| q.view().clone());
+    let pair = frame
+        .read_with(&env.visual, |v, _| v.compare_pair().cloned())
+        .expect("a pair");
+    assert_eq!((pair.left.as_str(), pair.right.as_str()), (a.as_str(), b.as_str()));
+    assert!(env.has("Compare “notes.txt” and “readme.md”"));
+    env.visual.update(quick_look::toggle);
+    env.visual.run_until_parked();
+    // The pane's Compare opens the two files side by side.
+    env.click("preview-compare");
+    assert!(env.dialog_open(), "the comparison opened");
+}
+
+#[gpui_kit::test]
+fn a_folder_in_the_selection_leaves_compare_out_and_zip_packs_the_items(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let paths = [env.path("sub"), env.path("notes.txt")];
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.set_selection(paths.iter().map(String::as_str), None, None, cx);
+    });
+    env.settle();
+    assert!(env.has_id("preview-zip"));
+    assert!(!env.has_id("preview-compare"), "a folder can't be compared");
+    env.click("preview-zip");
+    env.until("the zip was asked for", |env| !env.disk.compressions().is_empty());
+    let (request, _) = env.disk.compressions().remove(0);
+    assert_eq!(request.format, CompressFormat::Zip);
+    assert_eq!(request.paths.len(), 2);
+}
+
+#[gpui_kit::test]
+fn items_that_cannot_be_changed_are_not_offered_zip_or_compare(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let paths = [env.path("gone.txt"), env.path("notes.txt")];
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.set_selection(paths.iter().map(String::as_str), None, None, cx);
+    });
+    env.settle();
+    assert!(matches!(env.shown(), Shown::Many(_)));
+    assert!(!env.has_id("preview-zip") && !env.has_id("preview-compare") && !env.has_id("preview-rename"));
+}
+
+#[gpui_kit::test]
+fn the_pane_shows_for_folders_and_searches_but_not_a_bare_this_pc(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    assert!(env.visual.update(|_, cx| should_show(cx)));
+    // The setting off.
+    env.visual.update(|_, cx| toggle_pane(cx));
+    assert!(!env.visual.update(|_, cx| should_show(cx)));
+    env.visual.update(|_, cx| toggle_pane(cx));
+    assert!(env.visual.update(|_, cx| should_show(cx)));
+    // This PC has nothing to preview.
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.navigate(Location::Place(Place::ThisPc), NavOptions::default(), cx);
+    });
+    env.visual.run_until_parked();
+    assert!(!env.visual.update(|_, cx| should_show(cx)));
+}
+
+#[test]
+fn the_panes_width_follows_the_saved_width_inside_its_limits() {
+    let rem = 16.;
+    let near = |got: f32, want: f32| assert!((got - want).abs() < 0.01, "{got} is not {want}");
+    // Unsaved: 28% of the container, at most 28 rem.
+    near(pane_width(None, 1000., rem, false), 280.);
+    near(pane_width(None, 3000., rem, false), 448.);
+    // Saved: kept, unless it leaves the list less than its share (19 rem here) or goes past 60%.
+    near(pane_width(Some(400.), 1200., rem, false), 400.);
+    near(pane_width(Some(2000.), 1200., rem, false), 720.);
+    near(pane_width(Some(2000.), 800., rem, false), 480.);
+    near(pane_width(Some(2000.), 600., rem, false), 296.);
+    // A narrow container: the minimum, 16 rem, or what is left, wins.
+    near(pane_width(Some(100.), 1200., rem, false), 256.);
+    near(pane_width(Some(100.), 400., rem, false), 96.);
+    // From md the list keeps 30 rem.
+    near(pane_width(Some(2000.), 1000., rem, true), 520.);
+}
+
+#[test]
+fn resolve_tells_one_item_from_several_and_ignores_what_is_gone() {
+    use crate::explorer::{Rows, Selection};
+    use std::sync::Arc;
+    let rows = Rows::identity(Arc::from(vec![
+        folder(r"C:\x", "a"),
+        file(r"C:\x", "b.txt", 100, 20),
+        file(r"C:\x", "c.txt", 50, 10),
+        file(r"C:\x", "d.txt", 1, 0),
+    ]));
+    assert_eq!(resolve(&rows, &Selection::default()), Shown::Nothing);
+    let one = resolve(&rows, &Selection::of([r"C:\x\b.txt"].map(Path::new)));
+    assert!(matches!(one, Shown::One(ref e) if e.name == "b.txt"));
+    // A path the rows don't have (a filter hides it) is nothing.
+    assert_eq!(
+        resolve(&rows, &Selection::of([r"C:\x\gone.txt"].map(Path::new))),
+        Shown::Nothing
+    );
+    let Shown::Many(many) = resolve(
+        &rows,
+        &Selection::of([r"C:\x\a", r"C:\x\b.txt", r"C:\x\c.txt", r"C:\x\d.txt"].map(Path::new)),
+    ) else {
+        panic!("four items");
+    };
+    assert_eq!((many.count, many.folders, many.files, many.bytes), (4, 1, 3, 151));
+    // Dates: those with one only.
+    assert_eq!((many.oldest, many.newest), (10, 20));
+    assert_eq!(many.deck.len(), 3);
+    assert_eq!(many.paths.len(), 4);
+    // Two selected but one of them hidden: the one left.
+    let left = resolve(&rows, &Selection::of([r"C:\x\b.txt", r"C:\x\gone.txt"].map(Path::new)));
+    assert!(matches!(left, Shown::One(ref e) if e.name == "b.txt"));
+}
+
+impl Env {
+    /// Selects one item and lets only the pane's rest pass: the new preview is made and may still be waiting.
+    fn select_without_settling(&mut self, name: &str) {
+        let path = self.path(name);
+        self.explorer
+            .update(&mut self.visual, |e, cx| e.select_only(Some(Path::new(&path)), cx));
+        self.executor.advance_clock(Duration::from_millis(80));
+        self.visual.run_until_parked();
+        self.visual.update(TestWindowExt::render_frame);
+    }
+
+    fn shown_name(&mut self) -> Option<String> {
+        let view = self.entry_view()?;
+        Some(view.read_with(&self.visual, |v, _| v.entry().name.clone()))
+    }
+
+    fn incoming_name(&mut self) -> Option<String> {
+        let view = self.pane.read_with(&self.visual, |pane, _| pane.incoming().cloned())?;
+        Some(view.read_with(&self.visual, |v, _| v.entry().name.clone()))
+    }
+}
+
+#[gpui_kit::test]
+fn the_old_preview_stays_until_the_next_one_has_its_details(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select("notes.txt");
+    assert_eq!(env.shown_name().as_deref(), Some("notes.txt"));
+    *env.fake.media.borrow_mut() = Some(Media {
+        rows: vec![("Camera", "Canon EOS".into())],
+        place: None,
+    });
+    let (release, gate) = async_channel::bounded(1);
+    *env.fake.media_gate.borrow_mut() = Some(gate);
+    env.select_without_settling("photo.bmp");
+    // The picture is decoded, but its details are not in: the text is still what the pane shows, whole.
+    assert_eq!(
+        env.shown_name().as_deref(),
+        Some("notes.txt"),
+        "no empty frame between two files"
+    );
+    assert_eq!(env.incoming_name().as_deref(), Some("photo.bmp"));
+    assert!(env.has("Preview of notes.txt"));
+    // The details arrive: the picture takes its place at once, with them.
+    release.try_send(()).expect("the gate opens");
+    env.visual.run_until_parked();
+    assert_eq!(env.shown_name().as_deref(), Some("photo.bmp"));
+    assert_eq!(env.incoming_name(), None, "nothing is held any more");
+    env.visual.update(TestWindowExt::render_frame);
+    assert!(env.has("Camera: Canon EOS"), "the rows are there on the first frame");
+}
+
+#[gpui_kit::test]
+fn the_old_preview_is_held_for_a_moment_only(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select("notes.txt");
+    let (_release, gate) = async_channel::bounded::<()>(1);
+    *env.fake.media_gate.borrow_mut() = Some(gate);
+    env.select_without_settling("photo.bmp");
+    assert_eq!(env.shown_name().as_deref(), Some("notes.txt"));
+    // Never ready: after the hold the new preview shows as it is.
+    env.executor.advance_clock(Duration::from_millis(160));
+    env.visual.run_until_parked();
+    assert_eq!(env.shown_name().as_deref(), Some("photo.bmp"));
+    assert_eq!(env.incoming_name(), None);
+}
+
+#[gpui_kit::test]
+fn going_back_to_the_item_on_screen_drops_the_one_that_was_coming(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select("notes.txt");
+    let (_release, gate) = async_channel::bounded::<()>(1);
+    *env.fake.media_gate.borrow_mut() = Some(gate);
+    env.select_without_settling("photo.bmp");
+    assert_eq!(env.incoming_name().as_deref(), Some("photo.bmp"));
+    env.select_without_settling("notes.txt");
+    assert_eq!(env.incoming_name(), None);
+    assert_eq!(env.shown_name().as_deref(), Some("notes.txt"));
+    // Clearing the selection brings the folder's card at once, nothing held.
+    env.select_without_settling("photo.bmp");
+    env.explorer.update(&mut env.visual, |e, cx| e.select_only(None, cx));
+    env.visual.run_until_parked();
+    assert_eq!(env.incoming_name(), None);
+    assert!(env.entry_view().is_none());
+}
+
+/// The line under several items joins how many there are and their size as the language joins facts on one line:
+/// the pseudo-language marks the joint, which a hard-coded " · " left out. A size isn't translated, so the line
+/// ends with it unless the joint is the language's.
+#[test]
+fn several_items_join_their_count_and_size_as_the_language_does() {
+    use glint_model::i18n::{Language, speaking};
+    let many = Many {
+        count: 3,
+        folders: 1,
+        files: 2,
+        bytes: 2048,
+        oldest: 0,
+        newest: 0,
+        deck: Vec::new(),
+        paths: Vec::new(),
+        writable: true,
+    };
+    let (english, span) = speaking(Language::En, || many_totals(&many));
+    assert!(english.starts_with("1 folder and 2 files · "), "{english}");
+    assert_eq!(span, None);
+    let (pseudo, _) = speaking(Language::Pseudo, || many_totals(&many));
+    assert!(pseudo.ends_with(']'), "{pseudo}");
+}
+
+/// The span of several items' dates is worded by the language: the pseudo-language marks it, which a hard-coded
+/// "{oldest} – {newest}" left out.
+#[test]
+fn several_items_span_their_dates_as_the_language_words_it() {
+    use glint_model::format::format_date;
+    use glint_model::i18n::{Language, speaking};
+    let many = Many {
+        count: 2,
+        folders: 0,
+        files: 2,
+        bytes: 2048,
+        // September 2020 and November 2023: far enough back to be dates, not "Today".
+        oldest: 1_600_000_000_000,
+        newest: 1_700_000_000_000,
+        deck: Vec::new(),
+        paths: Vec::new(),
+        writable: true,
+    };
+    let dates = |language| {
+        let (_, span) = speaking(language, || many_totals(&many));
+        let ends = [many.oldest, many.newest].map(|ms| format_date(ms, None, language));
+        (span.expect("two dates"), ends)
+    };
+    let (english, [oldest, newest]) = dates(Language::En);
+    assert_eq!(english, format!("{oldest} – {newest}"));
+    let (pseudo, ends) = dates(Language::Pseudo);
+    let brackets = |text: &str| text.matches('[').count();
+    assert_eq!(
+        brackets(&pseudo),
+        ends.iter().map(|end| brackets(end)).sum::<usize>() + 1,
+        "{pseudo}"
+    );
+}
