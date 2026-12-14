@@ -6,6 +6,7 @@ use super::thumbnail::Origin;
 use super::thumbnail::tests::{Fake, answer};
 use super::thumbnail::{self, Ask, Fut, ThumbSource, Thumbnail, Thumbnails};
 use super::*;
+use crate::actions::QuickLook;
 use crate::core_bridge::CallError;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{FileOp, NavOptions, ViewMode};
@@ -1496,6 +1497,52 @@ fn every_icon_the_grid_draws_is_in_the_embedded_assets() {
         let path = name.path();
         assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
     }
+}
+
+/// Space in the grid's rename box types a space. Space is Quick Look in the grid's context, and the box is
+/// inside it, so the box's context switches it off (as the list's does).
+#[gpui_kit::test]
+fn space_in_the_rename_box_types_a_space_not_quick_look(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    // What the keymap runs for `key` where the keyboard is now.
+    let bound = |env: &mut Env, key: &'static str| -> Vec<KeyBinding> {
+        env.visual.update(|window, cx| {
+            let stack = window.context_stack();
+            let keystroke = Keystroke::parse(key).expect("a keystroke written in the test");
+            cx.key_bindings()
+                .borrow()
+                .bindings_for_input(&[keystroke], &stack)
+                .0
+                .into_vec()
+        })
+    };
+    let quick_look = |bindings: &[KeyBinding]| {
+        bindings
+            .iter()
+            .any(|binding| binding.action().as_any().is::<QuickLook>())
+    };
+    env.click(2);
+    assert!(
+        quick_look(&bound(&mut env, "space")),
+        "in the grid, Space is Quick Look"
+    );
+    // F2 as the workspace answers it: the explorer starts renaming the focused item. Two frames, because one
+    // makes the box and the next focuses it.
+    env.explorer.update(&mut env.visual, |e, cx| e.begin_rename(None, cx));
+    env.frame();
+    env.frame();
+    assert!(
+        !quick_look(&bound(&mut env, "space")),
+        "in the rename box, Space is typing"
+    );
+    // "b" is selected: typing replaces it, with a space in the middle.
+    env.visual.update(|window, cx| window.input("my", cx));
+    env.press("space");
+    env.visual.update(|window, cx| window.input("file", cx));
+    env.press("enter");
+    env.settle(|env| env.tile_names().iter().any(|name| name == "my file.txt"));
+    assert_eq!(env.selected(), ["my file.txt"]);
 }
 
 mod scrubbing {
