@@ -1415,15 +1415,17 @@ fn ctrl_backspace_on_the_map_goes_up_to_the_map_of_the_folder_above(cx: &mut Tes
     assert_eq!((path.as_str(), drawn), ("C:\\Work", Some(Shown::DiskUsage)));
 }
 
+/// What the text box named `name` holds, when it is on screen.
+fn typed(visual: &mut VisualTestContext, name: &str) -> Option<String> {
+    testing::element(visual, name).and_then(|field| field.value().map(str::to_string))
+}
+
 /// Ctrl+Backspace deletes a word wherever text is typed, and goes nowhere from there: not even with nothing left to
 /// delete.
 #[gpui_kit::test]
 fn ctrl_backspace_in_a_text_box_deletes_a_word_and_never_goes_up(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, workspace) = open_workspace(cx, false);
-    let typed = |visual: &mut VisualTestContext, name: &str| -> Option<String> {
-        testing::element(visual, name).and_then(|field| field.value().map(str::to_string))
-    };
     // The rename box, in the list and in the grid.
     for view in [ViewMode::List, ViewMode::Grid] {
         visual.update(|window, cx| {
@@ -1474,6 +1476,24 @@ fn ctrl_backspace_in_a_text_box_deletes_a_word_and_never_goes_up(cx: &mut TestAp
         assert_eq!(filter.as_deref(), Some(left));
     }
     assert_eq!(place_shown(&mut visual).0, "C:\\Work");
+}
+
+/// With nothing left to delete a text box passes Backspace on, and in the files that key goes back a folder, or up.
+#[gpui_kit::test]
+fn backspace_in_an_emptied_rename_box_leaves_the_box_open(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for (view, shown) in [(ViewMode::List, Shown::List), (ViewMode::Grid, Shown::Grid)] {
+        let (mut visual, _workspace, disk) = window_on_notes(cx, view, shown);
+        // The folder above, for a Backspace that goes up.
+        disk.folder("C:\\", vec![folder("C:\\", "Work")]);
+        testing::press(&mut visual, "f2");
+        wait_for_the_rename_box(&mut visual);
+        for key in ["ctrl-a", "backspace", "backspace"] {
+            testing::press(&mut visual, key);
+        }
+        assert_eq!(typed(&mut visual, "New name").as_deref(), Some(""), "{view:?}");
+        assert_eq!(place_shown(&mut visual).0, "C:\\Work", "{view:?}");
+    }
 }
 
 #[gpui_kit::test]

@@ -186,11 +186,13 @@ impl FileList {
             // The row under it takes presses and double-clicks; the box keeps its own.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             // Enter in a single-line input is also passed on, and would run the list's own Enter (open the
-            // item under the old name); the box takes these keys and nothing above it does.
+            // item under the old name); so is Backspace with nothing to delete, which would go back a folder.
+            // The box takes these keys and nothing above it does.
             .on_action(cx.listener(|this, _: &actions::OpenItem, _, cx| this.finish_rename(Finish::Commit, cx)))
             .on_action(cx.listener(|_, _: &actions::OpenInNewTab, _, _| {}))
             .on_action(cx.listener(|_, _: &actions::Rename, _, _| {}))
             .on_action(cx.listener(|_, _: &actions::Properties, _, _| {}))
+            .on_action(cx.listener(|_, _: &actions::BackOrUp, _, _| {}))
             .on_action(cx.listener(|this, _: &RenameNext, _, cx| this.step_rename(Step::Next, cx)))
             .on_action(cx.listener(|this, _: &RenamePrevious, _, cx| this.step_rename(Step::Previous, cx)))
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {

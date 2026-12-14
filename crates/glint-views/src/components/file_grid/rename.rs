@@ -12,7 +12,7 @@
 
 use super::tile::Handler;
 use super::{FileGrid, keys};
-use crate::actions::{OpenInNewTab, OpenItem, Properties, Rename};
+use crate::actions::{BackOrUp, OpenInNewTab, OpenItem, Properties, Rename};
 use crate::components::file_list::{
     Finish, RENAME_CONTEXT, RenameNext, RenamePrevious, Step, ensure_rename_keys_bound, finish_rename_in,
     selection_end, step_rename_in, without_line_breaks,
@@ -198,12 +198,14 @@ pub(super) fn box_element(view: &RenameView, t: &theme::Tokens) -> AnyElement {
         .on_mouse_down(MouseButton::Middle, |_, _, cx| cx.stop_propagation())
         .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
         .on_mouse_up(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-        // Enter is also passed on, and would run the grid's own Enter (open the item under the old name); the
-        // box takes these keys and nothing above it does.
+        // Enter is also passed on, and would run the grid's own Enter (open the item under the old name); so is
+        // Backspace with nothing to delete, which would go back a folder. The box takes these keys and nothing
+        // above it does.
         .on_action(move |_: &OpenItem, window, cx| commit(&Finish::Commit, window, cx))
         .on_action(|_: &OpenInNewTab, _, _| {})
         .on_action(|_: &Rename, _, _| {})
         .on_action(|_: &Properties, _, _| {})
+        .on_action(|_: &BackOrUp, _, _| {})
         .on_action(move |_: &RenameNext, window, cx| next(&Step::Next, window, cx))
         .on_action(move |_: &RenamePrevious, window, cx| previous(&Step::Previous, window, cx))
         .capture_key_down(move |event: &KeyDownEvent, window, cx| {
