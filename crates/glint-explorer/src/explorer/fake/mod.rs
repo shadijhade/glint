@@ -129,6 +129,8 @@ struct State {
     /// Reads of a path as a row (`entries_of`) held back the same way.
     row_gates: HashMap<String, async_channel::Receiver<()>>,
     drives: Vec<Drive>,
+    /// Reading the drives waits here until released.
+    drives_gate: Option<async_channel::Receiver<()>>,
     known: Vec<KnownFolder>,
     resolves: HashMap<String, Resolved>,
     opens: HashMap<PathBuf, Option<PathBuf>>,

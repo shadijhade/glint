@@ -90,8 +90,14 @@ impl Source for FakeDisk {
     }
 
     fn drives(&self) -> Fut<Result<Vec<Drive>, JoinError>> {
-        let drives = self.state.borrow().drives.clone();
-        Box::pin(async move { Ok(drives) })
+        let state = self.state.clone();
+        Box::pin(async move {
+            let gate = state.borrow().drives_gate.clone();
+            if let Some(gate) = gate {
+                let _ = gate.recv().await;
+            }
+            Ok(state.borrow().drives.clone())
+        })
     }
 
     fn known_folders(&self) -> Fut<Vec<KnownFolder>> {

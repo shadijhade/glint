@@ -159,6 +159,14 @@ impl FakeDisk {
         self.state.borrow_mut().drives = drives;
     }
 
+    /// Holds reading the drives back until the returned sender sends (or is dropped).
+    #[must_use]
+    pub fn hold_drives(&self) -> async_channel::Sender<()> {
+        let (gate, wait) = async_channel::bounded(1);
+        self.state.borrow_mut().drives_gate = Some(wait);
+        gate
+    }
+
     /// Sets the known folders that reading them answers.
     pub fn set_known(&self, known: Vec<KnownFolder>) {
         self.state.borrow_mut().known = known;

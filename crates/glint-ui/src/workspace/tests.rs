@@ -2129,6 +2129,28 @@ fn the_files_have_the_keyboard_once_the_preview_that_had_it_is_hidden(cx: &mut T
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The window gives its files the keyboard before the folder it starts on is there, while it is still on This PC. That
+/// folder is the first change it hears of: a PC's drives answer later, so here they are held back.
+#[gpui_kit::test]
+fn the_files_have_the_keyboard_once_the_folder_the_window_starts_on_is_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut gate = None;
+    let (mut visual, _workspace) = open_workspace_on(cx, false, |disk| gate = Some(disk.hold_drives()));
+    testing::press(&mut visual, "down");
+    assert_eq!(place_shown(&mut visual).2, Some(PathBuf::from("C:\\Work\\src")));
+}
+
+/// Dual view moves the keyboard to the second pane before that pane's views are made.
+#[gpui_kit::test]
+fn the_second_panes_files_have_the_keyboard_once_dual_view_opens(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = open(cx, false);
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
+    settle(&mut visual);
+    testing::press(&mut visual, "down");
+    assert_eq!(place_shown(&mut visual).2, Some(PathBuf::from("C:\\Work\\src")));
+}
+
 /// The title of pane 0's README card, once it is read.
 fn readme_title(workspace: &Entity<Workspace>, visual: &VisualTestContext) -> Option<String> {
     workspace.read_with(visual, |workspace, cx| {

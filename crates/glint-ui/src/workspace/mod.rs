@@ -556,7 +556,8 @@ impl Workspace {
         }
     }
 
-    /// Whether pane `pane`'s view `shown` has the keyboard (This PC's: the window keeps it, see `focus_files`).
+    /// Whether pane `pane`'s view `shown` has the keyboard. The window keeps it for This PC, and for a pane that has
+    /// shown nothing yet (see `focus_files`).
     fn view_focused(&self, pane: usize, shown: Option<Shown>, window: &Window, cx: &App) -> bool {
         let Some(views) = &self.panes[pane] else {
             return false;
@@ -566,8 +567,7 @@ impl Workspace {
             Some(Shown::Grid) => views.grid.read(cx).focus_handle().contains_focused(window, cx),
             Some(Shown::DiskUsage) => views.usage.read(cx).focus_handle().contains_focused(window, cx),
             Some(Shown::TimeMachine) => views.time_machine.read(cx).focus_handle().contains_focused(window, cx),
-            Some(Shown::ThisPc) => self.focus.is_focused(window) || views.this_pc.read(cx).has_focus(window),
-            None => false,
+            Some(Shown::ThisPc) | None => self.focus.is_focused(window) || views.this_pc.read(cx).has_focus(window),
         }
     }
 
