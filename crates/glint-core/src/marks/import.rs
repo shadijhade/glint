@@ -442,6 +442,8 @@ fn whole(raw: &str, c: &Ctx) -> Made {
                 if let Some(d) = drive {
                     return Made::Path(format!("{d}:\\{rest}"));
                 }
+                // Probing a drive with no disk in it must not raise Windows' "insert a disk" box.
+                let _no_dialogs = NoDiskDialogs::on_this_thread();
                 let there: Vec<&char> = c
                     .drives
                     .iter()
