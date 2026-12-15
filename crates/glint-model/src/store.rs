@@ -33,8 +33,9 @@ pub use session::{
     WorkspaceNotSaved, clean_pin_name, clean_workspace_name,
 };
 pub use settings::{
-    Accent, AppSettings, Backdrop, Column, ColumnWidths, CompareSettings, FileOpSettings, FolderSettings, FontSize,
-    PreviewSettings, Settings, SidebarSettings, StartFolder, StartupSettings, StripSettings, TextSearchSettings, Theme,
+    Accent, AppSettings, Backdrop, CleanupSettings, Column, ColumnWidths, CompareSettings, FileOpSettings,
+    FolderSettings, FontSize, PreviewSettings, Settings, SidebarSettings, StartFolder, StartupSettings, StripSettings,
+    TextSearchSettings, Theme,
 };
 
 /// The saved wrapper's version, always 0. A file of another version is not read.

@@ -136,7 +136,8 @@ pub struct ColumnWidths {
 }
 
 /// Glint's settings. They are saved flat, in the order of the `lenient_deserialize!` list below, whichever group a
-/// switch is kept in here (`Serialize` is written out for that).
+/// switch is kept in here (`Serialize` is written out for that). Clean up's group is the one object, `cleanup`,
+/// written only once it differs from the default.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
     /// The interface theme, `System` by default.
@@ -215,6 +216,8 @@ pub struct Settings {
     pub sidebar: SidebarSettings,
     /// Copying and deleting.
     pub file_ops: FileOpSettings,
+    /// Cleaning up a folder.
+    pub cleanup: CleanupSettings,
     /// Comparing the two panes.
     pub compare: CompareSettings,
     /// The app itself.
@@ -294,6 +297,35 @@ pub struct FileOpSettings {
     pub verify_copies: bool,
     /// Ask before moving to the Recycle Bin (permanent deletes always ask).
     pub confirm_delete: bool,
+}
+
+/// Cleaning up a folder: what the Clean up dialog keeps between runs. Saved as one object, `cleanup`, and only once
+/// something differs from the default, so a file from before it stays as it was.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanupSettings {
+    /// The kind the dialog picked last, by its name ("Big", "Junk"...). `None` before one was picked.
+    pub last_kind: Option<String>,
+    /// Paths or names the person never wants listed.
+    pub keep: Vec<String>,
+    /// Whether recycling what is chosen asks first, on by default.
+    pub confirm_before_recycle: bool,
+    /// The size in bytes at or above which a file counts as big. `None` uses the dialog's own threshold.
+    pub big_at_least: Option<u64>,
+    /// Whether the dialog looks ahead at what it will show, on by default.
+    pub prefetch: bool,
+}
+
+impl Default for CleanupSettings {
+    fn default() -> Self {
+        CleanupSettings {
+            last_kind: None,
+            keep: Vec::new(),
+            confirm_before_recycle: true,
+            big_at_least: None,
+            prefetch: true,
+        }
+    }
 }
 
 /// Comparing the two panes.
@@ -449,6 +481,7 @@ impl Default for Settings {
                 verify_copies: true,
                 confirm_delete: false,
             },
+            cleanup: CleanupSettings::default(),
             compare: CompareSettings {
                 subfolders: false,
                 contents: false,
@@ -465,7 +498,11 @@ impl Default for Settings {
 impl Serialize for Settings {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct as _;
-        let mut out = serializer.serialize_struct("Settings", 52 + usize::from(!self.custom_commands.is_empty()))?;
+        let mut out = serializer.serialize_struct(
+            "Settings",
+            52 + usize::from(self.cleanup != CleanupSettings::default())
+                + usize::from(!self.custom_commands.is_empty()),
+        )?;
         out.serialize_field("theme", &self.theme)?;
         out.serialize_field("backdrop", &self.backdrop)?;
         out.serialize_field("accent", &self.accent)?;
@@ -492,6 +529,9 @@ impl Serialize for Settings {
         out.serialize_field("listThumbnails", &self.preview.list_thumbnails)?;
         out.serialize_field("tileSize", &self.tile_size)?;
         out.serialize_field("confirmDelete", &self.file_ops.confirm_delete)?;
+        if self.cleanup != CleanupSettings::default() {
+            out.serialize_field("cleanup", &self.cleanup)?;
+        }
         out.serialize_field("sort", &self.sort)?;
         out.serialize_field("findRespectIgnore", &self.find_respect_ignore)?;
         out.serialize_field("findMaxResults", &self.find_max_results)?;
@@ -538,6 +578,13 @@ lenient_deserialize!(ColumnWidths {
     "tags" => tags,
     "comment" => comment,
 });
+lenient_deserialize!(CleanupSettings {
+    "lastKind" => last_kind,
+    "keep" => keep,
+    "confirmBeforeRecycle" => confirm_before_recycle,
+    "bigAtLeast" => big_at_least,
+    "prefetch" => prefetch,
+});
 lenient_deserialize!(Settings {
     "theme" => theme,
     "backdrop" => backdrop,
@@ -565,6 +612,7 @@ lenient_deserialize!(Settings {
     "listThumbnails" => preview.list_thumbnails,
     "tileSize" => tile_size,
     "confirmDelete" => file_ops.confirm_delete,
+    "cleanup" => cleanup,
     "sort" => sort,
     "findRespectIgnore" => find_respect_ignore,
     "findMaxResults" => find_max_results,

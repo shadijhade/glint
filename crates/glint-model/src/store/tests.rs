@@ -233,6 +233,75 @@ fn optional_fields_round_trip_and_stay_out_when_unset() {
     assert_eq!(load_persisted(&json), state);
 }
 
+/// Clean up's settings came after the file format: a file from before them loads with their defaults, and they are
+/// written only once something differs, so that file stays as it was.
+#[test]
+fn clean_up_settings_load_as_defaults_and_stay_out_of_the_file_while_default() {
+    let old = r#"{"state":{"settings":{"theme":"dark","showHidden":true},"pinned":["C:\\Work"]},"version":0}"#;
+    let s = load_persisted(old);
+    assert_eq!(s.settings.theme, Theme::Dark);
+    assert!(s.settings.show_hidden);
+    let cleanup = &s.settings.cleanup;
+    assert_eq!(*cleanup, CleanupSettings::default());
+    assert_eq!(cleanup.last_kind, None);
+    assert_eq!(cleanup.keep, Vec::<String>::new());
+    assert!(cleanup.confirm_before_recycle);
+    assert_eq!(cleanup.big_at_least, None);
+    assert!(cleanup.prefetch);
+    assert!(
+        !persisted_json(&AppState::default()).unwrap().contains("cleanup"),
+        "nothing is written for the defaults"
+    );
+}
+
+#[test]
+fn clean_up_settings_round_trip() {
+    let mut state = AppState::default();
+    state.settings.cleanup = CleanupSettings {
+        last_kind: Some("Big".into()),
+        keep: vec![r"D:\Windows".into(), "node_modules".into()],
+        confirm_before_recycle: false,
+        big_at_least: Some(50 << 20),
+        prefetch: false,
+    };
+    let json = persisted_json(&state).unwrap();
+    assert!(
+        json.contains(
+            r#""cleanup":{"lastKind":"Big","keep":["D:\\Windows","node_modules"],"confirmBeforeRecycle":false,"bigAtLeast":52428800,"prefetch":false}"#
+        ),
+        "{json}"
+    );
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
+fn clean_up_settings_that_do_not_read_fall_back_safely() {
+    // The whole section of another shape: the defaults.
+    for value in ["5", "\"big\"", "[]", "null"] {
+        let text = format!(r#"{{"state":{{"settings":{{"cleanup":{value}}}}},"version":0}}"#);
+        assert_eq!(
+            load_persisted(&text).settings.cleanup,
+            CleanupSettings::default(),
+            "{value}"
+        );
+    }
+    // Each field on its own: what reads is taken, what doesn't keeps its default.
+    let s = load_persisted(
+        r#"{"state":{"settings":{"cleanup":{"lastKind":7,"keep":["D:\\x",5],"confirmBeforeRecycle":"no",
+                "bigAtLeast":-1,"prefetch":false}}},"version":0}"#,
+    );
+    assert_eq!(s.settings.cleanup.last_kind, None);
+    assert!(s.settings.cleanup.keep.is_empty(), "one bad name costs the list");
+    assert!(s.settings.cleanup.confirm_before_recycle);
+    assert_eq!(s.settings.cleanup.big_at_least, None);
+    assert!(!s.settings.cleanup.prefetch, "what reads is taken");
+    let s = load_persisted(
+        r#"{"state":{"settings":{"cleanup":{"lastKind":"Empty","bigAtLeast":18446744073709551615}}},"version":0}"#,
+    );
+    assert_eq!(s.settings.cleanup.last_kind.as_deref(), Some("Empty"));
+    assert_eq!(s.settings.cleanup.big_at_least, Some(u64::MAX));
+}
+
 #[test]
 fn history_moves_repeats_up_and_keeps_at_least_ten() {
     let mut s = AppState::default();

@@ -9,7 +9,8 @@ use glint_model::location::Location;
 use glint_model::marks::{Label, MAX_LABELS};
 use glint_model::rank::Visit;
 use glint_model::store::{
-    FolderViewPatch, HistoryItem, RemoteConnection, SavedSearch, Settings, Theme, ViewMode, parse_persisted,
+    CleanupSettings, FolderViewPatch, HistoryItem, RemoteConnection, SavedSearch, Settings, Theme, ViewMode,
+    parse_persisted,
 };
 use serde_json::{Map, Value};
 use std::ffi::OsString;
@@ -670,6 +671,35 @@ fn the_right_click_commands_of_a_file_join_the_pcs_or_replace_them() {
         import_settings(&mut pc, &file, &[Part::Settings], false);
         assert_eq!(pc.settings.custom_commands, mine, "{text}");
     }
+}
+
+/// Clean up's settings are settings like the rest: they go out with the Settings part and come in field by field.
+#[test]
+fn clean_up_settings_go_with_the_settings_part() {
+    let mut state = sample();
+    state.settings.cleanup = CleanupSettings {
+        last_kind: Some("Big".into()),
+        keep: vec![r"D:\Windows".into()],
+        confirm_before_recycle: false,
+        big_at_least: Some(1 << 30),
+        prefetch: false,
+    };
+    let text = export_settings(&state, &[Part::Settings], 0).expect("exports");
+    let value: Value = serde_json::from_str(&text).expect("json");
+    assert_eq!(value["settings"]["cleanup"]["lastKind"], "Big", "{text}");
+    assert_eq!(value["settings"]["cleanup"]["bigAtLeast"], 1u64 << 30);
+    let mut target = AppState::default();
+    import_settings(&mut target, &file_of(&text), &[Part::Settings], true);
+    assert_eq!(target.settings.cleanup, state.settings.cleanup);
+
+    // A field this Glint can't read keeps its default, and the rest of the section and of the PC's settings are taken.
+    let damaged =
+        file_of(r#"{"glint":"settings","version":1,"settings":{"cleanup":{"lastKind":"Empty","prefetch":"soon"}}}"#);
+    let mut pc = sample();
+    import_settings(&mut pc, &damaged, &[Part::Settings], false);
+    assert_eq!(pc.settings.cleanup.last_kind.as_deref(), Some("Empty"));
+    assert!(pc.settings.cleanup.prefetch, "its default");
+    assert_eq!(pc.settings.theme, Theme::Dark, "the rest stays");
 }
 
 #[test]
