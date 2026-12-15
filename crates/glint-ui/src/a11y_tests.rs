@@ -9,10 +9,12 @@ use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, Drive, DriveKind, Explorer, KnownFolder, KnownId, NavOptions, Wider};
 use crate::testing::{self, Scratch};
 use crate::workspace::Workspace;
+use glint_model::format::{format_count, format_date, format_duration, format_size, plural};
+use glint_model::i18n::{Language, speaking};
 use glint_model::location::Location;
 use glint_model::paths::THIS_PC;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
-use gpui_kit::{AppContext as _, Bounds, Entity, Pixels, Role, TestAppContext, VisualTestContext};
+use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt};
+use gpui_kit::{AppContext as _, Bounds, ElementId, Entity, Pixels, Role, TestAppContext, VisualTestContext};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -666,43 +668,284 @@ fn the_history_dialog_has_every_control_named(cx: &mut TestAppContext) {
     }
 }
 
+/// The element with this id, drawn in the last frame.
+fn element(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Option<ElementSnapshot> {
+    let id = id.into();
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find(id)
+    })
+}
+
+/// The one element named `label`, drawn in the last frame.
+#[track_caller]
+fn named(cx: &mut VisualTestContext, label: &str) -> ElementSnapshot {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find_by_label(label)
+    })
+    .unwrap_or_else(|| panic!("no element is named {label:?}"))
+}
+
+/// The elements with this role, drawn in the last frame.
+fn with_role(cx: &mut VisualTestContext, role: Role) -> Vec<ElementSnapshot> {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.find_all_by_role(role)
+    })
+}
+
+/// Which results line an element is (`("cleanup-line", n)`), for a heading or a row.
+fn line_of(element: &ElementSnapshot) -> Option<usize> {
+    match element.path().last()? {
+        ElementId::NamedInteger(name, n) if name.as_str() == "cleanup-line" => usize::try_from(*n).ok(),
+        _ => None,
+    }
+}
+
+/// The first checkbox whose name starts with `start`: a group's heading or one item's row.
+fn checkbox_starting(cx: &mut VisualTestContext, start: &str) -> Option<ElementSnapshot> {
+    with_role(cx, Role::CheckBox)
+        .into_iter()
+        .find(|element| element.label().is_some_and(|label| label.starts_with(start)))
+}
+
+/// What the Clean up sweep finds: three items in two groups, each with a size and a date of its own.
+fn cleanup_scan() -> cleanup::Scan {
+    let found = |path: &str, size: u64, date: i64, kind: &str| glint_core::cleanup::Found {
+        path: path.to_string(),
+        size,
+        date,
+        kind: kind.to_string(),
+    };
+    let items = vec![
+        found("C:\\Work\\app\\target", 5 << 30, 1_700_000_000_000, "Rust builds"),
+        found(
+            "C:\\Work\\web\\node_modules",
+            2 << 30,
+            1_600_000_000_000,
+            "Node.js packages and builds",
+        ),
+        found("C:\\Work\\تقرير\\target", 1 << 20, 1_500_000_000_000, "Rust builds"),
+    ];
+    let total: u64 = items.iter().map(|item| item.size).sum();
+    cleanup::Scan {
+        items,
+        total,
+        engine: "fd + pdu".into(),
+        elapsed: 12.0,
+        more: 0,
+        held: 0,
+    }
+}
+
+/// The dialog's frame: the kind list, the badge, the summary, the group headings and the footer's controls.
+fn assert_cleanup_chrome(cx: &mut VisualTestContext, name: &str, items: &[glint_core::cleanup::Found], total: u64) {
+    use cleanup::Kind;
+    // The kind list: a tab list per section, every kind a tab, and the kind shown the selected one.
+    assert_eq!(
+        with_role(cx, Role::Tab).len(),
+        Kind::ALL.len(),
+        "{name}: every kind is one tab"
+    );
+    for (section, (title, kinds)) in Kind::section_list().into_iter().enumerate() {
+        let list =
+            element(cx, ("cleanup-section", section)).unwrap_or_else(|| panic!("{name}: no tab list for {title:?}"));
+        assert_eq!(list.role(), Some(Role::TabList), "{name}: {title:?} is a tab list");
+        assert_eq!(
+            list.label(),
+            Some(title.as_str()),
+            "{name}: the tab list is named after its section"
+        );
+        for kind in kinds {
+            let label = kind.label();
+            let tab = named(cx, &label);
+            assert_eq!(tab.role(), Some(Role::Tab), "{name}: {label:?} is a tab");
+            assert_eq!(tab.selected(), Some(kind == Kind::Junk), "{name}: {label:?} selected?");
+        }
+    }
+    // The badge says what was found, as a status.
+    let badge = element(cx, "cleanup-badge").unwrap_or_else(|| panic!("{name}: no badge"));
+    assert_eq!(badge.role(), Some(Role::Status), "{name}: the badge is a status");
+    let said = crate::t!("{size} of developer junk", size = format_size(total)).to_string();
+    assert_eq!(
+        badge.label(),
+        Some(said.as_str()),
+        "{name}: the badge says what was found"
+    );
+    // The footer's line says how many, how much, and how long it took.
+    let summary = element(cx, "cleanup-summary").unwrap_or_else(|| panic!("{name}: no summary line"));
+    assert_eq!(summary.role(), Some(Role::Status), "{name}: the summary is a status");
+    let said = summary.label().unwrap_or_default();
+    assert!(
+        said.contains(&plural(items.len(), "folder")),
+        "{name}: the summary counts what was found: {said}"
+    );
+    assert!(
+        said.contains(&format_size(total)),
+        "{name}: the summary says how much: {said}"
+    );
+    assert!(
+        said.contains(&format_duration(12.0)),
+        "{name}: the summary says how long it took: {said}"
+    );
+    // Each heading says how many it holds and what they take up.
+    let groups = [
+        (crate::t!("Rust builds").to_string(), 2usize, (5 << 30) + (1 << 20)),
+        (crate::t!("Node.js packages and builds").to_string(), 1usize, 2 << 30),
+    ];
+    for (title, count, size) in &groups {
+        let heading = checkbox_starting(cx, title).unwrap_or_else(|| panic!("{name}: no heading {title:?}"));
+        let label = heading.label().unwrap_or_default();
+        assert!(
+            label.contains(&plural(*count, "folder")),
+            "{name}: {title:?} doesn't count its {count}: {label}"
+        );
+        assert!(
+            label.contains(&format_size(*size)),
+            "{name}: {title:?} doesn't say its size: {label}"
+        );
+    }
+    // The quick choices, None, the big button and Refresh are all named buttons.
+    let mut controls = Kind::Junk
+        .helpers()
+        .iter()
+        .map(|helper| helper.label())
+        .collect::<Vec<_>>();
+    controls.extend([crate::t!("Select none"), crate::t!("Recycle"), crate::t!("Refresh")]);
+    for control in controls {
+        let button = named(cx, &control);
+        assert_eq!(button.role(), Some(Role::Button), "{name}: {control:?} is a button");
+    }
+}
+
+/// Every result row, and what choosing one does: a row says its path, size and date; a partly chosen heading is
+/// mixed; the footer follows the choice.
+fn assert_cleanup_rows(
+    cx: &mut VisualTestContext,
+    name: &str,
+    language: Language,
+    items: &[glint_core::cleanup::Found],
+    total: u64,
+) {
+    let rows = with_role(cx, Role::CheckBox);
+    let mut lines = HashSet::new();
+    for item in items {
+        let shown = item.path.strip_prefix("C:\\Work\\").unwrap_or(item.path.as_str());
+        let row = rows
+            .iter()
+            .find(|element| element.label().is_some_and(|label| label.starts_with(shown)))
+            .unwrap_or_else(|| panic!("{name}: no row for {shown:?}"));
+        let label = row.label().unwrap_or_default();
+        assert!(
+            label.contains(&format_size(item.size)),
+            "{name}: {shown:?}'s row doesn't say its size: {label}"
+        );
+        let date = format_date(item.date, None, language);
+        assert!(
+            label.contains(&date),
+            "{name}: {shown:?}'s row doesn't say its date ({date}): {label}"
+        );
+        assert!(
+            row.checked().is_some(),
+            "{name}: {shown:?}'s row says whether it is chosen"
+        );
+        let line = line_of(row).unwrap_or_else(|| panic!("{name}: {shown:?}'s row isn't a results line"));
+        assert!(lines.insert(line), "{name}: two items are line {line}");
+    }
+    assert_eq!(lines.len(), items.len(), "{name}: every item has a row of its own");
+
+    // One of the two Rust builds chosen: the heading is part-way (mixed), and the footer says what is chosen.
+    let heading_line = checkbox_starting(cx, &crate::t!("Rust builds"))
+        .and_then(|heading| line_of(&heading))
+        .unwrap_or_else(|| panic!("{name}: the Rust builds heading isn't a line"));
+    let row_line = rows
+        .iter()
+        .find(|element| element.label().is_some_and(|label| label.starts_with("app\\target")))
+        .and_then(line_of)
+        .unwrap_or_else(|| panic!("{name}: the row of the app folder isn't a line"));
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.click(("cleanup-line", row_line), cx);
+    });
+    cx.run_until_parked();
+    let heading = element(cx, ("cleanup-line", heading_line)).unwrap_or_else(|| panic!("{name}: the heading stays"));
+    assert_eq!(
+        heading.indeterminate(),
+        Some(true),
+        "{name}: a heading with some of its rows chosen is mixed"
+    );
+    let chosen = crate::t!("{n} chosen", n = format_count(1)).to_string();
+    assert!(
+        heading.label().is_some_and(|label| label.contains(&chosen)),
+        "{name}: the heading says one is chosen"
+    );
+    let summary = element(cx, "cleanup-summary").unwrap_or_else(|| panic!("{name}: no summary line"));
+    let said = summary.label().unwrap_or_default();
+    assert!(
+        said.contains(&format_size(5 << 30)),
+        "{name}: the summary says what is chosen: {said}"
+    );
+    assert!(
+        said.contains(&format_size(total)),
+        "{name}: the summary says it against the whole: {said}"
+    );
+    let recycle = crate::t!(
+        "Recycle {count} · {size}",
+        count = format_count(1),
+        size = format_size(5 << 30)
+    )
+    .to_string();
+    let button = named(cx, &recycle);
+    assert_eq!(
+        button.role(),
+        Some(Role::Button),
+        "{name}: the big button names what it will recycle"
+    );
+    assert_all_named(cx, &format!("{name} after choosing"));
+}
+
+/// One language's Clean up: opened over an empty window, swept, and each part of it read.
+fn cleanup_sweep(cx: &mut TestAppContext, language: Language, rtl: bool) {
+    use cleanup::{Kind, Source};
+    let name = match language {
+        Language::En => "Clean up".to_string(),
+        Language::Ar => "Clean up (Arabic)".to_string(),
+        Language::De => "Clean up (German)".to_string(),
+        Language::ZhHans => "Clean up (Chinese)".to_string(),
+        Language::Pseudo => "Clean up (pseudo)".to_string(),
+    };
+    let mut visual = dialog_window(cx, rtl);
+    let scan = cleanup_scan();
+    let (items, total) = (scan.items.clone(), scan.total);
+    let source = Source {
+        scan: Arc::new(move |_, _, _| {
+            let scan = scan.clone();
+            Box::pin(async move { Ok(scan) })
+        }),
+        cancel: Arc::new(|_| {}),
+        missing: Arc::new(|_| Box::pin(async { Ok(Vec::new()) })),
+    };
+    visual.update(|window, cx| {
+        cleanup::open_with(window, cx, &Location::parse("C:\\Work"), Some(Kind::Junk), source);
+    });
+    let recycle = crate::t!("Recycle").to_string();
+    testing::settle(&mut visual, &format!("{name} shows its Recycle button"), |cx| {
+        testing::has(cx, &recycle)
+    });
+    // The sweep sees a full dialog, and every control it draws has a name.
+    sweep(&mut visual, &name, 3);
+    assert_cleanup_chrome(&mut visual, &name, &items, total);
+    assert_cleanup_rows(&mut visual, &name, language, &items, total);
+    testing::set_rtl(false);
+}
+
 #[gpui_kit::test]
 fn the_cleanup_dialog_has_every_control_named(cx: &mut TestAppContext) {
-    use cleanup::{Kind, Scan, Source};
     let _guard = testing::lock();
-    for rtl in [false, true] {
-        let mut visual = dialog_window(cx, rtl);
-        let found = |path: &str, size: u64, kind: &str| glint_core::cleanup::Found {
-            path: path.to_string(),
-            size,
-            date: 1_700_000_000_000,
-            kind: kind.to_string(),
-        };
-        let scan = Scan {
-            items: vec![
-                found("C:\\Work\\app\\target", 5 << 30, "Rust builds"),
-                found("C:\\Work\\web\\node_modules", 2 << 30, "Node modules"),
-                found("C:\\Work\\تقرير\\target", 1 << 20, "Rust builds"),
-            ],
-            total: (7 << 30) + (1 << 20),
-            engine: "fd + pdu".to_string(),
-            elapsed: 12.0,
-            more: 0,
-            held: 0,
-        };
-        let source = Source {
-            scan: Arc::new(move |_, _, _| {
-                let scan = scan.clone();
-                Box::pin(async move { Ok(scan) })
-            }),
-            cancel: Arc::new(|_| {}),
-            missing: Arc::new(|_| Box::pin(async { Ok(Vec::new()) })),
-        };
-        visual.update(|window, cx| {
-            cleanup::open_with(window, cx, &Location::parse("C:\\Work"), Some(Kind::Junk), source);
-        });
-        sweep_dialog(&mut visual, "Clean up", rtl, &crate::t!("Recycle"));
-        testing::set_rtl(false);
+    // English, Arabic (mirrored), and German: not only English's labels are drawn, and every one is named.
+    for (language, rtl) in [(Language::En, false), (Language::Ar, true), (Language::De, false)] {
+        speaking(language, || cleanup_sweep(cx, language, rtl));
     }
 }
 
