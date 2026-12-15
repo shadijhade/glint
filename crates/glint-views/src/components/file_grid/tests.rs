@@ -11,7 +11,7 @@ use crate::core_bridge::CallError;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{FileOp, NavOptions, ViewMode};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
-use crate::testing::under;
+use crate::testing::{Scratch, under};
 use crate::{drops, testing};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
@@ -1380,9 +1380,8 @@ fn the_menu_key_opens_the_menu_at_the_focused_tiles_bottom_start_corner(cx: &mut
 }
 
 /// A folder of real SVG files, for the grid to draw itself.
-fn svg_folder(name: &str, files: &[(&str, &str)]) -> (PathBuf, Vec<FileEntry>) {
-    let dir = std::env::temp_dir().join(format!("glint-grid-{name}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a temp folder");
+fn svg_folder(name: &str, files: &[(&str, &str)]) -> (Scratch, Vec<FileEntry>) {
+    let dir = Scratch::new(&format!("grid-{name}"));
     let mut entries = Vec::new();
     for (file_name, text) in files {
         std::fs::write(dir.join(file_name), text).expect("a temp file");
@@ -1454,7 +1453,6 @@ fn svg_files_are_drawn_by_the_grid_crisp_in_their_own_shape_and_never_asked_of_w
     assert!((wide.width - 96.0).abs() < 2.0 && (tall.height - 96.0).abs() < 2.0);
     // What is not a drawing keeps its icon.
     assert!(matches!(look("broken.svg"), thumbnail::Look::Icon));
-    std::fs::remove_dir_all(&dir).ok();
 }
 
 #[test]
