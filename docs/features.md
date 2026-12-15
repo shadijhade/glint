@@ -18,7 +18,7 @@ Everything Glint does, in detail. The [README](../README.md) has the short tour,
 
 ## Browsing
 
-<img src="../screenshots/folder-sizes.png" alt="C:\Windows sorted by size, with the size of every folder" width="100%">
+<img src="../screenshots/folder-sizes.png" alt="A studio's archive sorted by size, with the size of every folder" width="100%">
 
 -   **Instant folders.** Each folder is read in one Win32 enumeration pass and sorted in Rust in natural order (`img9` before `img10`), then drawn as a virtual list. The status bar says how long it took: *read in 0.3 ms · shown in 6.3 ms*.
 -   **A window that shows where you are.** Each pane starts with the folder's name and picture, what is in it (*6 folders · 15 files · 13 MB*) and a chip for every kind of thing there: press **Images** and only the images show, press it again for everything. Folders, files and places have pictures of their own, each kind of file a page in its color, and Documents, Downloads, Pictures and the others their own colored folder. **History** joins the chips only when a shadow copy has the folder. A soft wash of light from the top of the window takes the color of the place you're in (Documents blue, Downloads green, Pictures rose), so you can tell where you are without reading; the files are part of the window, edge to edge, and what's selected is one plain fill.
@@ -134,7 +134,7 @@ Up to version 0.10, searching inside files was a mode of its own (Text), with it
 
 ### Instant search (NTFS index)
 
-<img src="../screenshots/instant-search.png" alt="5,176 DLLs found under System32 and its subfolders in 18 ms, from the index" width="100%">
+<img src="../screenshots/instant-search.png" alt="485 sound files found in a studio's folders and their subfolders in 6 ms, from the index" width="100%">
 
 It's off until you turn it on: on This PC, with the status bar's **Turn on instant search**, or in **Settings → Instant search**. Windows asks for administrator approval once, and a small service indexes your fixed NTFS drives. When Glint updates, the service updates itself too, without asking again: it takes only a build signed with Glint's update key, and only a newer one. The service is *GlintIndex* (*Glint instant search* in Services); up to 0.21 it was *ShadUIRipgrepIndex*, and it moves to its new name by itself. It reads each drive's Master File Table in one sequential pass (2.3–2.5 s for C: with 2.9 million records here), then follows the USN journal, so a file created, renamed or deleted anywhere is in the index within about 0.3 s. Name searches, folder sizes and disk-usage maps then answer from memory. fd and pdu take over wherever the index can't answer: network shares, FAT and exFAT drives, and searches that read `.gitignore`.
 
@@ -147,7 +147,7 @@ The service only runs once you opt in, with every privilege removed except the t
 
 ### Disk usage map
 
-<img src="../screenshots/disk-usage.png" alt="The disk usage map of C:\Windows, 69 GB: every folder and file as a block sized by how much space it takes, colored by its kind" width="100%">
+<img src="../screenshots/disk-usage.png" alt="The disk usage map of a studio's archive, 437 GB: every folder and file as a block sized by how much space it takes, colored by its kind" width="100%">
 
 **Disk usage** (in the command bar, or `Ctrl+K`) draws the open folder as a squarified treemap, the way WizTree and WinDirStat do: folders nest six levels deep, files are colored by type, and the 20,000 biggest items are drawn, with everything smaller grouped in its folder. Hover for the name, path and size, click a folder to go into it (or a file to go to its folder), `Backspace`, `Ctrl+Backspace` or `Alt+Up` to go back out, `Enter` to open, and right-click for the usual menu.
 

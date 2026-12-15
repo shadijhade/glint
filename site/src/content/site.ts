@@ -1,7 +1,7 @@
 /*
   Everything the page says, in one place. Every time and count is the README's (benchmarks measured on an
   Intel Core Ultra 7 265K with an NVMe SSD, files in Windows' cache, the median of 5 runs, from pressing
-  Enter until everything is on screen); folder sizes are the ones in screenshots/folder-sizes.png.
+  Enter until everything is on screen); folder sizes are C:\Windows's on the developer's PC.
 */
 
 const REPO = "https://github.com/shadijhade/glint";
@@ -118,10 +118,10 @@ export const MORE = {
     caption: "Nineteen seconds of Glint: into a folder, from the list to tiles on the wheel, Quick Look on Space, and two panes from Ctrl+K.",
   },
   cards: [
-    { shot: "disk-usage", title: "A map of your drive", text: "Every folder and file as a block the size of the space it takes, like WizTree.", alt: "The disk usage map of C:\\Windows: every folder and file as a block sized by how much space it takes" },
+    { shot: "disk-usage", title: "A map of your drive", text: "Every folder and file as a block the size of the space it takes, like WizTree.", alt: "The disk usage map of a studio's archive: every folder and file as a block sized by how much space it takes" },
     { shot: "dual-pane", title: "Tabs, and two panes", text: "Copy and move between two folders, or compare them and sync.", alt: "Two panes side by side, each with its own list of tabs in the rail" },
     { shot: "grid-view", title: "Thumbnails that never wait", text: "1,200 photos on screen in 9.3 ms, thumbnails from Windows' own cache.", alt: "A folder of photos as a grid of thumbnails" },
-    { shot: "quick-look", title: "Quick Look on Space", text: "Any file full size without opening it: code, pictures, PDFs, Office files.", alt: "Quick Look showing a photo full size, with when and where it was taken" },
+    { shot: "quick-look", title: "Quick Look on Space", text: "Any file full size without opening it: code, pictures, PDFs, Office files.", alt: "Quick Look showing a photo full size, with its size and when it was taken" },
     { shot: "text-search", title: "One search", text: "Names and what the files hold, in one list: a file found by its contents is a row like any other.", alt: "A search for one word: the files with it in their names, then the files with it inside them, each with the lines that matched" },
     { shot: "marks", title: "Labels, tags and comments", text: "A status color, tags and a note on any file, kept in the file itself, so renames and copies keep them.", alt: "A project folder with Label, Tags and Comment columns: rows washed in their label's color, tags as chips, and each comment's first line" },
     { shot: "smart-menu", title: "A menu that pays attention", text: "Right-click, and it starts with what's true about the item: where a download came from, who signed it.", alt: "The right-click menu of a downloaded program: where it came from and who signed it, and the commands used most in a strip" },

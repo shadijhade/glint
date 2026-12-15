@@ -124,7 +124,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 
 <table>
 <tr>
-<td colspan="2"><img src="screenshots/sizes.gif" alt="C:\Windows: Folder sizes puts every folder's size in the list at once and sorts by it, then the disk usage map draws all 69 GB as blocks sized by the space they take, and the pointer rests on System32's" width="100%"></td>
+<td colspan="2"><img src="screenshots/sizes.gif" alt="A studio's archive of past projects: Folder sizes puts every folder's size in the list at once, then the disk usage map draws all 437 GB as blocks sized by the space they take" width="100%"></td>
 </tr>
 <tr>
 <td colspan="2" align="center">The size of every folder, in the list, then <b>Disk usage</b>: what fills it</td>
@@ -166,7 +166,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 <table>
 <tr>
 <td width="50%"><img src="screenshots/text-search.png" alt="A search for one word: five files with it in their names and the lines that matched under two of them, three with it in their comments or tags, then 25 lines in 12 files with it inside them"></td>
-<td width="50%"><img src="screenshots/instant-search.png" alt="5,176 DLLs found under System32 and its subfolders in 18 ms, from the index"></td>
+<td width="50%"><img src="screenshots/instant-search.png" alt="485 sound files found in a studio's folders and their subfolders in 6 ms, from the index"></td>
 </tr>
 <tr>
 <td align="center">One search: names, and what the files hold</td>
@@ -244,7 +244,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 
 <table>
 <tr>
-<td width="50%"><img src="screenshots/quick-look.png" alt="Quick Look showing a photo of the northern lights full size, with when, with which camera and where it was taken, and its label, tags and comment to set"></td>
+<td width="50%"><img src="screenshots/quick-look.png" alt="Quick Look showing a photo of the northern lights full size, its tools under it, and one slim strip with its label, tags and comment to set, its size and when it was taken"></td>
 <td width="50%"><img src="screenshots/command-palette.png" alt="The command palette with folder typed, and the commands that match"></td>
 </tr>
 <tr>
