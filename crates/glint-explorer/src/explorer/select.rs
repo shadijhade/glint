@@ -75,21 +75,30 @@ impl Explorer {
         let Some(target) = rows.get(to) else {
             return;
         };
-        let at = tab.selection.anchor().and_then(|anchor| rows.position_of(anchor));
+        let was = &tab.selection;
+        // The anchor is an end of the run the press before made, or else it is looked for in the rows.
+        let at = was
+            .anchor()
+            .and_then(|anchor| was.paths.run_end(rows, anchor).or_else(|| rows.position_of(anchor)));
         let from = at.unwrap_or(to);
         let Some(origin) = rows.get(from) else {
             return;
         };
-        let mut paths = if add {
-            PathSet::clone(&tab.selection.paths)
-        } else {
-            PathSet::default()
-        };
-        for i in from.min(to)..=from.max(to) {
-            if let Some(row) = rows.get(i) {
-                paths.insert(&row.path);
+        let (first, last) = (from.min(to), from.max(to));
+        let paths = if add {
+            let mut paths = PathSet::clone(&was.paths);
+            for i in first..=last {
+                if let Some(row) = rows.get(i) {
+                    paths.insert(&row.path);
+                }
             }
-        }
+            paths
+        } else {
+            // A held Shift+Down moves an end of the run the press before made: only the rows at that end change.
+            was.paths
+                .moved(rows, first, last)
+                .unwrap_or_else(|| PathSet::of_rows(rows, first, last))
+        };
         let selection = Selection {
             paths: Arc::new(paths),
             anchor: Some(origin.path.clone()),
@@ -104,8 +113,12 @@ impl Explorer {
         let Some(tab) = self.tabs.get(&id) else {
             return;
         };
+        let paths = match rows.len().checked_sub(1) {
+            Some(last) => PathSet::of_rows(rows, 0, last),
+            None => PathSet::default(),
+        };
         let selection = Selection {
-            paths: Arc::new(rows.iter().map(|r| r.path.as_path()).collect()),
+            paths: Arc::new(paths),
             anchor: tab.selection.anchor.clone(),
             focus: tab.selection.focus.clone(),
         };

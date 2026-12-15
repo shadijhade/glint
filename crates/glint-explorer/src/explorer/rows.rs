@@ -19,7 +19,7 @@ use glint_model::natural::NameKeys;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering as AtomicOrdering};
 
 /// How many of a file's matching lines are shown under its row; the rest are counted on one more line.
 pub(super) const HITS_SHOWN: usize = 3;
@@ -240,6 +240,14 @@ pub struct Rows {
     pub hidden: usize,
     /// The row [`Rows::position_of`] found last.
     found: Hint,
+    /// These rows' own number ([`Rows::id`]).
+    id: u64,
+}
+
+/// A number no other rows have had: each `Rows` is built once and never changed, and its clones keep its number.
+fn new_id() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    NEXT.fetch_add(1, AtomicOrdering::Relaxed)
 }
 
 /// The row a path was last found at. The focus, the anchor and the row a key moves to are each looked up a few
@@ -271,6 +279,7 @@ impl Rows {
             inside: None,
             hidden: 0,
             found: Hint::default(),
+            id: new_id(),
         }
     }
 
@@ -284,7 +293,14 @@ impl Rows {
             inside: None,
             hidden: 0,
             found: Hint::default(),
+            id: new_id(),
         }
+    }
+
+    /// Which rows these are: the same number is the same rows in the same order, and rows built again (sorted,
+    /// filtered, read again) have another one. A selection that is a run of rows says which rows by it.
+    pub(super) fn id(&self) -> u64 {
+        self.id
     }
 
     /// How many lines the list has: its rows, its headers and the lines under rows.
@@ -418,11 +434,16 @@ impl Rows {
 
     /// The rows of a selection, in display order.
     ///
-    /// A few selected items are each looked for by their own path (a compare a row, most settled by the lengths
-    /// alone); many are found in one pass over the rows that ends at the last of them. Neither hashes every row's
-    /// path to ask the selection about it, which cost 2.5 ms for each press of an arrow key in a folder of 100,000.
+    /// A selection that is a run of these rows (Shift, Select all) is those rows, taken as they are. Otherwise a few
+    /// selected items are each looked for by their own path (a compare a row, most settled by the lengths alone); many
+    /// are found in one pass over the rows that ends at the last of them. None of them hashes every row's path to ask
+    /// the selection about it, which cost 2.5 ms for each press of an arrow key in a folder of 100,000, and 4 ms for
+    /// Select all.
     pub fn chosen<'a>(&'a self, selection: &super::tab::Selection) -> Vec<&'a FileEntry> {
         const FEW: usize = 4;
+        if let Some((first, last)) = selection.paths.run_in(self) {
+            return (first..=last).filter_map(|i| self.get(i)).collect();
+        }
         let wanted = selection.len();
         if wanted == 0 {
             return Vec::new();
@@ -550,6 +571,7 @@ pub(super) fn build_rows_while(
         inside: None,
         hidden,
         found: Hint::default(),
+        id: new_id(),
     };
     if spec.group == GroupBy::None {
         return with_lines(sorted, spec);
@@ -604,6 +626,7 @@ fn grouped(sorted: &Rows, spec: &RowSpec, now: i64, mark_reads: Option<MarkReads
         inside: None,
         hidden: sorted.hidden,
         found: Hint::default(),
+        id: new_id(),
     }
 }
 
@@ -726,6 +749,7 @@ fn with_hits(rows: Rows, inside: &RowInside) -> Rows {
         inside: None,
         hidden: rows.hidden,
         found: Hint::default(),
+        id: new_id(),
     };
     let mut lines: Vec<i32> = Vec::with_capacity(slots.len());
     let mut line_of: Vec<i32> = vec![0; count];

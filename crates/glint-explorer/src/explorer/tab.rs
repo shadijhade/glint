@@ -24,6 +24,17 @@ use std::time::Instant;
 pub(super) struct PathSet {
     order: Vec<Arc<OsStr>>,
     set: HashSet<Arc<OsStr>>,
+    /// Which rows the paths are, when they are a run of rows: what Shift and Select all select.
+    run: Option<Run>,
+}
+
+/// A run of rows: rows `first..=last` of the rows numbered `rows` (`Rows::id`), in that order. Rows are never changed
+/// once built, so the paths of a run stay those rows' for as long as the set is not changed a path at a time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Run {
+    rows: u64,
+    first: usize,
+    last: usize,
 }
 
 impl PathSet {
@@ -52,7 +63,102 @@ impl PathSet {
         let path: Arc<OsStr> = Arc::from(path.as_os_str());
         self.order.push(path.clone());
         self.set.insert(path);
+        self.run = None;
         true
+    }
+
+    /// Adds a path last, with one look in the set: what a run is made of (its rows never hold a path twice).
+    fn push(&mut self, path: &Path) -> bool {
+        let path: Arc<OsStr> = Arc::from(path.as_os_str());
+        let new = self.set.insert(path.clone());
+        if new {
+            self.order.push(path);
+        }
+        new
+    }
+
+    /// The paths of rows `first..=last` of `rows`, in that order: what Shift and Select all select.
+    pub(super) fn of_rows(rows: &Rows, first: usize, last: usize) -> PathSet {
+        let count = last.saturating_sub(first) + 1;
+        let mut set = PathSet {
+            order: Vec::with_capacity(count),
+            set: HashSet::with_capacity(count),
+            run: None,
+        };
+        let mut pushed = 0;
+        for at in first..=last {
+            if rows.get(at).is_some_and(|row| set.push(&row.path)) {
+                pushed += 1;
+            }
+        }
+        if pushed == count {
+            set.run = Some(Run {
+                rows: rows.id(),
+                first,
+                last,
+            });
+        }
+        set
+    }
+
+    /// The run `first..=last` of `rows`, made from this run of the same rows by what changed at its ends: a Shift press
+    /// held down moves one end by a row or a page, and only those rows are added or taken away. The rest are shared
+    /// with this set, not made again. None when this is no run of those rows, or when more changes than stays.
+    pub(super) fn moved(&self, rows: &Rows, first: usize, last: usize) -> Option<PathSet> {
+        let run = self.run.filter(|run| run.rows == rows.id())?;
+        let count = last.checked_sub(first)? + 1;
+        // The rows both runs hold.
+        let (from, to) = (first.max(run.first), last.min(run.last));
+        if from > to {
+            return None;
+        }
+        let changed = (from - first) + (last - to) + (from - run.first) + (run.last - to);
+        if changed * 2 > count {
+            return None;
+        }
+        let kept = self.order.get(from - run.first..=to - run.first)?;
+        let mut moved = PathSet {
+            order: Vec::with_capacity(count),
+            set: self.set.clone(),
+            run: None,
+        };
+        for at in (run.first..from).chain(to + 1..=run.last) {
+            moved.set.remove(rows.get(at)?.path.as_os_str());
+        }
+        for at in first..from {
+            moved.push(&rows.get(at)?.path);
+        }
+        moved.order.extend_from_slice(kept);
+        for at in to + 1..=last {
+            moved.push(&rows.get(at)?.path);
+        }
+        (moved.order.len() == count && moved.set.len() == count).then(|| {
+            moved.run = Some(Run {
+                rows: rows.id(),
+                first,
+                last,
+            });
+            moved
+        })
+    }
+
+    /// The first and last row of `rows` these paths are, when they are a run of those rows.
+    pub(super) fn run_in(&self, rows: &Rows) -> Option<(usize, usize)> {
+        self.run
+            .filter(|run| run.rows == rows.id())
+            .map(|run| (run.first, run.last))
+    }
+
+    /// The row of `rows` that `path` is, when it is an end of this run of them: Shift's anchor, found without a look
+    /// through the rows.
+    pub(super) fn run_end(&self, rows: &Rows, path: &Path) -> Option<usize> {
+        let (first, last) = self.run_in(rows)?;
+        let is_path = |at: usize| rows.get(at).is_some_and(|row| row.path.as_os_str() == path.as_os_str());
+        if is_path(first) {
+            Some(first)
+        } else {
+            is_path(last).then_some(last)
+        }
     }
 
     /// Removes a path. Returns whether it was there.
@@ -60,6 +166,7 @@ impl PathSet {
         let Some(gone) = self.set.take(path.as_os_str()) else {
             return false;
         };
+        self.run = None;
         // Both hold the same allocation: found by its address, from the end (what is taken off is mostly what was
         // just put on), with no path compared.
         if let Some(at) = self.order.iter().rposition(|p| Arc::ptr_eq(p, &gone)) {
@@ -469,6 +576,69 @@ mod tests {
         assert!(!set.remove(b));
         assert_eq!(set.last(), Some(a));
         assert_eq!(set.len(), 1);
+    }
+
+    /// Rows of the files `C:\x\f0` to `f{count - 1}`, in that order.
+    fn numbered(count: usize) -> Rows {
+        let entries: Vec<FileEntry> = (0..count)
+            .map(|i| crate::explorer::fake::file("C:\\x", &format!("f{i}"), 0, 0))
+            .collect();
+        Rows::identity(Arc::from(entries))
+    }
+
+    fn in_order(set: &PathSet) -> Vec<PathBuf> {
+        set.iter().map(Path::to_path_buf).collect()
+    }
+
+    #[test]
+    fn a_run_moved_at_its_ends_is_the_run_made_anew() {
+        let rows = numbered(40);
+        let anchor = 20;
+        let mut run = PathSet::of_rows(&rows, anchor, anchor);
+        // A held Shift+Down and Shift+Up from row 20: past the anchor and back, up past it and back, and a page at a
+        // time.
+        for to in [21, 22, 30, 29, 25, 20, 19, 10, 11, 18, 20, 39, 38, 0, 1, 12] {
+            let (first, last) = (anchor.min(to), anchor.max(to));
+            let anew = PathSet::of_rows(&rows, first, last);
+            let moved = run
+                .moved(&rows, first, last)
+                .unwrap_or_else(|| PathSet::of_rows(&rows, first, last));
+            assert_eq!(in_order(&moved), in_order(&anew), "to row {to}");
+            assert!(anew.iter().all(|path| moved.contains(path)) && moved.len() == anew.len());
+            assert_eq!(moved.run_in(&rows), Some((first, last)));
+            run = moved;
+        }
+        // A row or a page at an end is all that changes; most of a run gone, it is made anew.
+        let run = PathSet::of_rows(&rows, 10, 30);
+        assert!(run.moved(&rows, 10, 31).is_some() && run.moved(&rows, 12, 30).is_some());
+        assert!(run.moved(&rows, 10, 12).is_none() && run.moved(&rows, 31, 39).is_none());
+    }
+
+    #[test]
+    fn a_run_is_of_its_own_rows_and_ends_with_a_change_made_a_path_at_a_time() {
+        let rows = numbered(10);
+        let run = PathSet::of_rows(&rows, 2, 5);
+        assert_eq!(run.run_in(&rows), Some((2, 5)));
+        // The same entries listed again are other rows.
+        let again = Rows::identity(rows.shared().clone());
+        assert_eq!(run.run_in(&again), None);
+        assert!(run.moved(&again, 2, 6).is_none());
+        // Shift's anchor is found at either end, and only there.
+        assert_eq!(run.run_end(&rows, Path::new("C:\\x\\f2")), Some(2));
+        assert_eq!(run.run_end(&rows, Path::new("C:\\x\\f5")), Some(5));
+        assert_eq!(run.run_end(&rows, Path::new("C:\\x\\f3")), None);
+        assert_eq!(run.run_end(&again, Path::new("C:\\x\\f2")), None);
+        // Ctrl-click in it, or Ctrl+Shift beyond it: no longer a run.
+        let mut less = run.clone();
+        assert!(less.remove(Path::new("C:\\x\\f3")));
+        assert_eq!(less.run_in(&rows), None);
+        let mut more = run.clone();
+        assert!(more.insert(Path::new("C:\\x\\f9")));
+        assert_eq!(more.run_in(&rows), None);
+        // A path already there changes nothing.
+        let mut same = run.clone();
+        assert!(!same.insert(Path::new("C:\\x\\f3")));
+        assert_eq!(same.run_in(&rows), Some((2, 5)));
     }
 
     #[test]

@@ -948,6 +948,69 @@ fn selection_select_only_toggle_range_all_and_invert(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_held_shift_selects_what_one_press_from_the_anchor_would(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let files = (0..300)
+        .map(|i| file("C:\\many", &format!("f{i:03}.txt"), i, 1))
+        .collect();
+    h.disk.folder("C:\\many", files);
+    assert!(h.go(cx, "C:\\many"));
+    let rows_now = |cx: &TestAppContext| h.read(cx, |e| e.active_tab().map(|t| t.rows.clone()).unwrap_or_default());
+    // The rows from `from` to `to`, either way round, in the order shown.
+    let between = |rows: &Rows, from: usize, to: usize| -> Vec<PathBuf> {
+        (from.min(to)..=from.max(to))
+            .filter_map(|i| rows.get(i))
+            .map(|e| e.path.clone())
+            .collect()
+    };
+    let rows = rows_now(cx);
+    let anchor = rows.get(150).expect("a row").path.clone();
+    h.run(cx, |e, cx| e.select_only(Some(&anchor), cx));
+    // Down and back past the anchor, up and back, a page at a time, to both ends and back to the anchor.
+    for to in [
+        151, 152, 180, 179, 160, 150, 149, 120, 121, 149, 151, 299, 298, 0, 1, 150,
+    ] {
+        h.run(cx, |e, cx| e.select_range(&rows, to, false, cx));
+        h.read(cx, |e| {
+            let tab = e.active_tab().expect("a tab");
+            let selected: Vec<PathBuf> = tab.selection.iter().map(Path::to_path_buf).collect();
+            assert_eq!(selected, between(&rows, 150, to), "to row {to}");
+            assert_eq!(tab.selection.anchor(), Some(anchor.as_path()), "the anchor stays");
+            assert_eq!(tab.selection.focus(), rows.get(to).map(|e| e.path.as_path()));
+            let chosen: Vec<PathBuf> = tab.rows.chosen(&tab.selection).iter().map(|e| e.path.clone()).collect();
+            assert_eq!(
+                chosen,
+                between(&rows, 150, to),
+                "the rows of the selection, to row {to}"
+            );
+        });
+    }
+    // Select all, then Shift from the anchor: the anchor's range, not all of them.
+    h.run(cx, |e, cx| e.select_all(&rows, cx));
+    assert_eq!(h.selected(cx).len(), 300);
+    h.run(cx, |e, cx| e.select_range(&rows, 160, false, cx));
+    let selected = h.read(cx, |e| e.active_tab().map(|t| t.selection.to_vec()).unwrap_or_default());
+    assert_eq!(selected, between(&rows, 150, 160));
+    // Sorted the other way, the rows are others: the range is of the rows shown now.
+    h.run(cx, |e, cx| {
+        e.set_sort(
+            Sort {
+                key: SortKey::Name,
+                desc: true,
+            },
+            cx,
+        );
+    });
+    let sorted = rows_now(cx);
+    assert_eq!(sorted.get(0).map(|e| e.name.as_str()), Some("f299.txt"));
+    let at = sorted.position_of(&anchor).expect("the anchor's row");
+    h.run(cx, |e, cx| e.select_range(&sorted, at + 3, false, cx));
+    let selected = h.read(cx, |e| e.active_tab().map(|t| t.selection.to_vec()).unwrap_or_default());
+    assert_eq!(selected, between(&sorted, at, at + 3));
+}
+
+#[gpui_kit::test]
 fn selection_changes_raise_events_and_a_view_holding_the_old_one_sees_no_change(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
