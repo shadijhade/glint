@@ -7,14 +7,15 @@
 //! dropped: it changes nothing, and its `Task` resolves `false`.
 
 use super::model::Explorer;
-use super::tab::Step;
+use super::tab::{PathSet, Step};
 use super::types::{
     Engine, ExplorerEvent, FindRun, ListError, ListKind, Listed, LoadState, Loaded, NavOptions, NoAccess, Notice, TabId,
 };
 use glint_model::columns::FolderKind;
 use glint_model::location::Location;
 use gpui_kit::{Context, Task};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 mod archive_reading;
@@ -27,8 +28,8 @@ mod walk;
 use archive_reading::{ArchiveProbe, ArchiveRead, ReadingStops};
 pub(in crate::explorer) use prefetch::PrefetchEntry;
 use prefetch::read_folder;
-pub(in crate::explorer) use selection::match_selection;
 pub use selection::same_item;
+pub(in crate::explorer) use selection::{match_selection, match_text};
 pub(in crate::explorer) use walk::{Walk, Walking, navigate_in};
 
 /// A folder that takes this long to list may be an archive being read whole: the notice looks then.
@@ -141,6 +142,7 @@ struct Arrival {
 
 /// What the tab selects on arrival, as paths and as the selection (anchor and focus included): what was asked for, or
 /// what it had selected, or where it came from, as far as the new listing has it; a place brought back has its own.
+/// Beside it, the paths it looked for and found, as the listing spells them: none when it keeps its own selection.
 fn arrival_selection(
     state: &super::tab::Tab,
     options: &NavOptions,
@@ -149,29 +151,29 @@ fn arrival_selection(
     listing: Option<&Listed>,
     restored_run: Option<&FindRun>,
 ) -> (Vec<PathBuf>, super::tab::Selection) {
-    let wanted = wanted_selection(state, options.select.as_ref(), same, location);
-    let selected: Vec<PathBuf> = match listing {
-        Some(listing) if !wanted.is_empty() => match_selection(&listing.entries, &wanted),
-        _ => Vec::new(),
-    };
-    let focus = match state.selection.focus() {
-        Some(old) if same && selected.iter().any(|p| p.as_os_str() == old.as_os_str()) => Some(old.to_path_buf()),
-        _ => selected.last().cloned(),
-    };
-    let selection = if let Some(visit) = options.restore.as_deref().filter(|v| !v.selection.is_empty()) {
-        let empty: &[glint_model::entries::FileEntry] = &[];
-        let shown = match (restored_run, listing) {
-            (Some(run), _) => &run.entries[..],
-            (None, Some(listing)) => &listing.entries[..],
-            (None, None) => empty,
-        };
-        super::history::restored_selection(&visit.selection, shown)
-    } else {
-        super::tab::Selection {
-            paths: std::sync::Arc::new(selected.iter().map(PathBuf::as_path).collect()),
-            anchor: focus.clone(),
-            focus,
+    let entries = listing.map_or(&[][..], |listing| &listing.entries[..]);
+    if let Some(visit) = options.restore.as_deref().filter(|v| !v.selection.is_empty()) {
+        let shown = restored_run.map_or(entries, |run| &run.entries[..]);
+        return (Vec::new(), super::history::restored_selection(&visit.selection, shown));
+    }
+    let (selected, paths) = match wanted_selection(state, options.select.as_ref(), same, location) {
+        Wanted::Kept => (Vec::new(), PathSet::listed_in(&state.selection.paths, entries)),
+        Wanted::Paths(wanted) => {
+            let selected = match_selection(entries, &wanted);
+            let paths = Arc::new(selected.iter().map(PathBuf::as_path).collect());
+            (selected, paths)
         }
+    };
+    let focus = state
+        .selection
+        .focus()
+        .filter(|old| same && paths.contains(old))
+        .or_else(|| paths.last())
+        .map(Path::to_path_buf);
+    let selection = super::tab::Selection {
+        anchor: focus.clone(),
+        focus,
+        paths,
     };
     (selected, selection)
 }
@@ -208,18 +210,21 @@ fn closed_off(denied: Option<&ListError>, listing: Option<&Listed>) -> Option<No
     }
 }
 
+/// What a tab wants selected once a folder is open.
+enum Wanted {
+    /// What it has selected: the folder read again, or a new tab opened with it.
+    Kept,
+    /// These paths: what was asked for, or the folder it came out of.
+    Paths(Vec<PathBuf>),
+}
+
 /// What to select once the folder at `location` is open: what was asked for; on a refresh the selection kept; a new
 /// tab selects what it was opened with; going up selects the folder we came out of, the last one after several steps.
-fn wanted_selection(
-    state: &super::tab::Tab,
-    select: Option<&Vec<PathBuf>>,
-    same: bool,
-    location: &Location,
-) -> Vec<PathBuf> {
+fn wanted_selection(state: &super::tab::Tab, select: Option<&Vec<PathBuf>>, same: bool, location: &Location) -> Wanted {
     if let Some(select) = select {
-        select.clone()
+        Wanted::Paths(select.clone())
     } else if same || (!state.ready && !state.selection.is_empty()) {
-        state.selection.to_vec()
+        Wanted::Kept
     } else {
         let left = match &state.nav.step {
             Some(Step::Up { from }) => from,
@@ -227,9 +232,9 @@ fn wanted_selection(
         };
         if !left.is_this_pc() && left.parent().same(location) {
             // The folder left is an item of its parent's listing, named by its path.
-            vec![left.to_path_buf()]
+            Wanted::Paths(vec![left.to_path_buf()])
         } else {
-            Vec::new()
+            Wanted::Paths(Vec::new())
         }
     }
 }

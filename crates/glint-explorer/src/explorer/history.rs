@@ -23,8 +23,8 @@
 //! show). A folder that is gone is skipped: Back says so and goes on to the place before it.
 
 use super::model::Explorer;
-use super::nav::{Landed, failure_notice, match_selection, same_item};
-use super::tab::{ScrollMemo, Selection, Step, Tab};
+use super::nav::{Landed, failure_notice, same_item};
+use super::tab::{PathSet, ScrollMemo, Selection, Step, Tab};
 use super::types::{ExplorerEvent, FindRun, NavOptions, Notice, TabId};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
@@ -134,16 +134,18 @@ pub(super) fn restored_selection(was: &Selection, entries: &[FileEntry]) -> Sele
     if was.is_empty() {
         return Selection::default();
     }
-    let selected = match_selection(entries, &was.to_vec());
-    let pick =
-        |wanted: Option<&Path>| wanted.and_then(|wanted| selected.iter().find(|p| same_item(p, wanted)).cloned());
-    let focus = pick(was.focus()).or_else(|| selected.last().cloned());
+    let paths = PathSet::listed_in(&was.paths, entries);
+    // As it was spelled, or as the listing spells it now.
+    let pick = |wanted: Option<&Path>| {
+        let wanted = wanted?;
+        if paths.contains(wanted) {
+            return Some(wanted.to_path_buf());
+        }
+        paths.iter().find(|path| same_item(path, wanted)).map(Path::to_path_buf)
+    };
+    let focus = pick(was.focus()).or_else(|| paths.last().map(Path::to_path_buf));
     let anchor = pick(was.anchor()).or_else(|| focus.clone());
-    Selection {
-        paths: Arc::new(selected.iter().map(PathBuf::as_path).collect()),
-        anchor,
-        focus,
-    }
+    Selection { paths, anchor, focus }
 }
 
 /// The path to ask about on disk when a place fails to open: a folder of a drive or a share, not one in an archive or

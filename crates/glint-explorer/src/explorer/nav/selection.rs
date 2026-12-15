@@ -38,8 +38,8 @@ pub(in crate::explorer) fn match_selection(
 ///
 /// Only entries as long as something asked for are lowercased: a big folder read again (a change on disk)
 /// with a few items selected doesn't lowercase every path in it.
-pub(super) fn match_text<'a>(
-    entries: &'a [glint_model::entries::FileEntry],
+pub(in crate::explorer) fn match_text<'a>(
+    entries: impl IntoIterator<Item = &'a glint_model::entries::FileEntry>,
     asked: &[(usize, &str)],
     found: &mut [Option<&'a Path>],
 ) {
@@ -93,7 +93,7 @@ pub(super) fn match_text<'a>(
     }
     let lengths: HashSet<usize> = asked.iter().map(|(_, p)| utf16_len(OsStr::new(p))).collect();
     let by_lower: HashMap<String, &Path> = entries
-        .iter()
+        .into_iter()
         .filter(|e| lengths.contains(&utf16_len(e.path.as_os_str())))
         .filter_map(|e| Some((e.path.to_str()?.to_lowercase(), e.path.as_path())))
         .collect();

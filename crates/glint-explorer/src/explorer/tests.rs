@@ -1011,6 +1011,61 @@ fn a_held_shift_selects_what_one_press_from_the_anchor_would(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
+fn a_folder_read_again_keeps_what_is_left_of_a_big_selection(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    // The files f000.txt to f299.txt, but for `gone`, and with `upper` spelled in capitals.
+    let listing = |gone: &[usize], upper: Option<usize>| -> Vec<glint_model::entries::FileEntry> {
+        (0..300_usize)
+            .filter(|i| !gone.contains(i))
+            .map(|i| {
+                let name = format!("f{i:03}.txt");
+                let name = if upper == Some(i) { name.to_uppercase() } else { name };
+                file("C:\\many", &name, 1, 1)
+            })
+            .collect()
+    };
+    let read_again = |cx: &mut TestAppContext| {
+        let reload = h.explorer.update(cx, |e, cx| e.reload(None, cx));
+        cx.foreground_executor().block_test(reload);
+    };
+    let selection =
+        |cx: &TestAppContext| h.read(cx, |e| e.active_tab().map(|t| t.selection.clone()).unwrap_or_default());
+    h.disk.folder("C:\\many", listing(&[], None));
+    assert!(h.go(cx, "C:\\many"));
+    let rows = h.read(cx, |e| e.active_tab().map(|t| t.rows.clone()).unwrap_or_default());
+    let on = PathBuf::from("C:\\many\\f150.txt");
+    h.run(cx, |e, cx| e.select_only(Some(&on), cx));
+    h.run(cx, |e, cx| e.select_all(&rows, cx));
+    let was = selection(cx);
+
+    // Read again as it was: the same selection, shared, not made again.
+    read_again(cx);
+    let now = selection(cx);
+    assert!(Arc::ptr_eq(&now.paths, &was.paths));
+    assert_eq!(now.focus(), Some(on.as_path()));
+
+    // f010.txt is deleted and f020.txt is spelled F020.TXT now: the rest stays selected in its order, F020.TXT as it is
+    // spelled now, and the keyboard stays where it was.
+    h.disk.folder("C:\\many", listing(&[10], Some(20)));
+    read_again(cx);
+    let names = h.selected(cx);
+    assert_eq!(names.len(), 299);
+    assert_eq!(names.get(10).map(String::as_str), Some("f011.txt"));
+    assert_eq!(names.get(19).map(String::as_str), Some("F020.TXT"));
+    let now = selection(cx);
+    assert_eq!((now.focus(), now.anchor()), (Some(on.as_path()), Some(on.as_path())));
+
+    // The item the keyboard was on goes too: the keyboard moves to the last one selected.
+    h.disk.folder("C:\\many", listing(&[10, 150], Some(20)));
+    read_again(cx);
+    assert_eq!(h.selected(cx).len(), 298);
+    let now = selection(cx);
+    assert_eq!(now.focus(), Some(Path::new("C:\\many\\f299.txt")));
+    assert_eq!(now.anchor(), now.focus());
+}
+
+#[gpui_kit::test]
 fn selection_changes_raise_events_and_a_view_holding_the_old_one_sees_no_change(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);

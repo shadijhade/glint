@@ -5,6 +5,7 @@
 //! through an `Explorer` method, which keeps the rows, the watches and the events right.
 
 use super::history::Visit;
+use super::nav::match_text;
 use super::rows::{RowFileMarks, RowFileMedia, RowSpec, Rows};
 use super::types::{FindRun, Listed, LoadState, NoAccess, TabId, ViewMode};
 use glint_model::columns::{ColumnId, FolderKind};
@@ -176,9 +177,94 @@ impl PathSet {
     }
 
     /// The last path added.
-    #[cfg(test)]
     pub(super) fn last(&self) -> Option<&Path> {
         self.order.last().map(Path::new)
+    }
+
+    /// What is left of these paths in `entries`, a folder read again or a place brought back, in the order they were
+    /// selected. A path listed as it is spelled stays; one listed only in another case, or without its closing
+    /// separator, takes the listing's spelling; one not listed goes. When every path is listed as spelled, the set
+    /// itself comes back, shared.
+    ///
+    /// Many paths are looked up in the set an entry at a time, and only those not listed as spelled are matched in any
+    /// case, with the entries that are none of the paths. Matching them all in any case lowercased every name and made
+    /// every path anew: 69 ms for a folder of 100,000 with all of it selected, each time a change on disk read it
+    /// again, against 15. A few paths are compared with each entry instead, which most entries fail on their length
+    /// alone.
+    pub(super) fn listed_in(this: &Arc<PathSet>, entries: &[FileEntry]) -> Arc<PathSet> {
+        /// Up to this many paths, `match_text` compares each entry with every path too.
+        const FEW: usize = 32;
+        let mut found: Vec<Option<&Path>> = vec![None; this.len()];
+        if this.len() <= FEW {
+            for entry in entries {
+                for (path, found) in this.order.iter().zip(found.iter_mut()) {
+                    if entry.path.as_os_str() == &**path {
+                        *found = Some(entry.path.as_path());
+                    }
+                }
+            }
+            match_text(entries, &this.asked(&found), &mut found);
+        } else {
+            // The paths listed as spelled, known by the address of their text, which the order and the set share (see
+            // `remove`): a path a listing holds twice counts once. And the entries that are none of the paths.
+            let mut listed: HashSet<*const u8> = HashSet::with_capacity(this.len());
+            let mut others: Vec<&FileEntry> = Vec::new();
+            for entry in entries {
+                match this.set.get(entry.path.as_os_str()) {
+                    Some(path) => {
+                        listed.insert(Arc::as_ptr(path).cast::<u8>());
+                    }
+                    None => others.push(entry),
+                }
+            }
+            if listed.len() == this.len() {
+                return Arc::clone(this);
+            }
+            for (path, found) in this.order.iter().zip(found.iter_mut()) {
+                if listed.contains(&Arc::as_ptr(path).cast::<u8>()) {
+                    *found = Some(Path::new(&**path));
+                }
+            }
+            match_text(others, &this.asked(&found), &mut found);
+        }
+        let as_spelled = this
+            .order
+            .iter()
+            .zip(&found)
+            .all(|(path, found)| found.is_some_and(|found| found.as_os_str() == &**path));
+        if as_spelled {
+            return Arc::clone(this);
+        }
+        let mut kept = PathSet {
+            order: Vec::with_capacity(this.len()),
+            set: HashSet::with_capacity(this.len()),
+            run: None,
+        };
+        for (path, found) in this.order.iter().zip(&found) {
+            match found {
+                // Listed as spelled: the same text, shared.
+                Some(spelled) if spelled.as_os_str() == &**path => {
+                    if kept.set.insert(Arc::clone(path)) {
+                        kept.order.push(Arc::clone(path));
+                    }
+                }
+                Some(spelled) => {
+                    kept.push(spelled);
+                }
+                None => {}
+            }
+        }
+        Arc::new(kept)
+    }
+
+    /// The paths not `found` yet, each with its place and as text without a closing separator, for `match_text`.
+    fn asked(&self, found: &[Option<&Path>]) -> Vec<(usize, &str)> {
+        self.order
+            .iter()
+            .enumerate()
+            .filter(|&(at, _)| found.get(at).is_some_and(Option::is_none))
+            .filter_map(|(at, path)| Some((at, path.to_str()?.trim_end_matches(['\\', '/']))))
+            .collect()
     }
 }
 
@@ -677,5 +763,124 @@ mod tests {
         assert!(tab.back.is_empty() && tab.forward.is_empty());
         assert_eq!(tab.view_key(), "dir:C:\\x");
         assert_eq!(tab.saved_scroll("dir:C:\\x"), 0.0);
+    }
+
+    /// A listing of the files `C:\x\{name}` for each of `names`.
+    fn listing<S: AsRef<str>>(names: &[S]) -> Vec<FileEntry> {
+        names
+            .iter()
+            .map(|name| crate::explorer::fake::file("C:\\x", name.as_ref(), 0, 0))
+            .collect()
+    }
+
+    /// The paths `C:\x\{name}`, selected in the order of `names`.
+    fn chosen<S: AsRef<str>>(names: &[S]) -> Arc<PathSet> {
+        let paths: Vec<PathBuf> = names
+            .iter()
+            .map(|name| Path::new("C:\\x").join(name.as_ref()))
+            .collect();
+        Arc::new(paths.iter().map(PathBuf::as_path).collect())
+    }
+
+    /// A few paths and many: each is matched its own way.
+    const SIZES: [usize; 2] = [5, 100];
+
+    #[test]
+    fn a_selection_listed_as_it_is_spelled_comes_back_as_it_is() {
+        for count in SIZES {
+            let names: Vec<String> = (0..count).map(|i| format!("f{i}")).collect();
+            let was = chosen(&names);
+            // Listed in another order, with an item more.
+            let mut listed: Vec<String> = names.iter().rev().cloned().collect();
+            listed.push("new".to_owned());
+            assert!(
+                Arc::ptr_eq(&PathSet::listed_in(&was, &listing(&listed)), &was),
+                "{count} paths"
+            );
+        }
+    }
+
+    #[test]
+    fn what_is_left_of_a_selection_keeps_its_order_and_takes_the_listings_spelling() {
+        for count in SIZES {
+            // Selected from the last to the first, f4 with a closing separator.
+            let mut names: Vec<String> = (0..count).rev().map(|i| format!("f{i}")).collect();
+            if let Some(f4) = names.iter_mut().find(|name| *name == "f4") {
+                f4.push('\\');
+            }
+            let was = chosen(&names);
+            // f1 is gone and f2 is spelled F2 now.
+            let spelled = |i: usize| if i == 2 { "F2".to_owned() } else { format!("f{i}") };
+            let listed: Vec<String> = (0..count).filter(|&i| i != 1).map(spelled).collect();
+            let kept = PathSet::listed_in(&was, &listing(&listed));
+            let left: Vec<PathBuf> = (0..count)
+                .rev()
+                .filter(|&i| i != 1)
+                .map(|i| Path::new("C:\\x").join(spelled(i)))
+                .collect();
+            assert_eq!(in_order(&kept), left, "{count} paths");
+            assert!(kept.contains(Path::new("C:\\x\\f4")), "{count} paths");
+        }
+    }
+
+    #[test]
+    fn a_path_listed_twice_does_not_stand_for_one_that_is_gone() {
+        for count in SIZES {
+            let names: Vec<String> = (0..count).map(|i| format!("f{i}")).collect();
+            let was = chosen(&names);
+            let mut listed: Vec<&str> = names.iter().map(String::as_str).filter(|&name| name != "f1").collect();
+            listed.push("f3");
+            let kept = PathSet::listed_in(&was, &listing(&listed));
+            assert_eq!(kept.len(), count - 1, "{count} paths");
+            assert!(!kept.contains(Path::new("C:\\x\\f1")), "{count} paths");
+        }
+    }
+
+    #[test]
+    fn names_that_differ_only_in_case_stay_two_items() {
+        for count in SIZES {
+            // A folder that tells case apart can hold both.
+            let mut names: Vec<String> = vec!["Notes".to_owned(), "notes".to_owned()];
+            names.extend((2..count).map(|i| format!("f{i}")));
+            let was = chosen(&names);
+            assert!(
+                Arc::ptr_eq(&PathSet::listed_in(&was, &listing(&names)), &was),
+                "{count} paths"
+            );
+            // Notes is gone: notes stays as it is, once.
+            let kept = PathSet::listed_in(&was, &listing(&names[1..]));
+            assert_eq!(kept.len(), count - 1, "{count} paths");
+            assert!(kept.contains(Path::new("C:\\x\\notes")) && !kept.contains(Path::new("C:\\x\\Notes")));
+        }
+    }
+
+    #[test]
+    fn a_name_that_is_not_unicode_is_kept_only_as_it_is_spelled() {
+        use crate::explorer::fake::{file_at, path_with_unit};
+        for count in SIZES {
+            // A name with an unpaired surrogate in it, and others.
+            let odd = path_with_unit("C:\\x\\a", 0xD800, ".txt");
+            let others: Vec<PathBuf> = (1..count).map(|i| Path::new("C:\\x").join(format!("f{i}"))).collect();
+            let was: Arc<PathSet> = Arc::new(
+                std::iter::once(odd.as_path())
+                    .chain(others.iter().map(PathBuf::as_path))
+                    .collect(),
+            );
+            let listed = |odd: &Path| -> Vec<FileEntry> {
+                std::iter::once(odd)
+                    .chain(others.iter().map(PathBuf::as_path))
+                    .map(|path| file_at(path, 0, 0))
+                    .collect()
+            };
+            assert!(
+                Arc::ptr_eq(&PathSet::listed_in(&was, &listed(&odd)), &was),
+                "{count} paths"
+            );
+            // In capitals it is another name: case is ignored in text only.
+            let upper = path_with_unit("C:\\x\\A", 0xD800, ".txt");
+            let kept = PathSet::listed_in(&was, &listed(&upper));
+            assert_eq!(kept.len(), count - 1, "{count} paths");
+            assert!(!kept.contains(&odd) && !kept.contains(&upper), "{count} paths");
+        }
     }
 }
