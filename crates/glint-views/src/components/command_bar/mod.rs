@@ -126,6 +126,16 @@ struct Measured {
     signature: Cell<u64>,
 }
 
+/// The button for a copied path.
+#[derive(Default)]
+struct Copied {
+    /// The path on the clipboard, when it leads out of the folder on screen: the button is in the island only then.
+    path: Option<String>,
+    /// The last press was on the button. The island changes with the folder, so the second press of a double click
+    /// would land on what came under the pointer: Paste, or Cut for the file just selected.
+    pressed: bool,
+}
+
 /// The command bar for the active tab.
 pub struct CommandBar {
     explorer: Entity<Explorer>,
@@ -153,6 +163,8 @@ pub struct CommandBar {
     menu: Option<(&'static str, OpenMenu)>,
     /// What is on the clipboard, as the Aware entity last said.
     clip: Clip,
+    /// The button for the path in it.
+    copied: Copied,
     /// Counts the times files arrived on the clipboard, so Paste's ring turns once for each.
     clip_turn: u64,
     /// How many items the basket holds: its pill is in the island only while this is more than none.
@@ -221,6 +233,7 @@ impl CommandBar {
             sizing: false,
             menu: None,
             clip: Clip::Empty,
+            copied: Copied::default(),
             clip_turn: 0,
             basket: 0,
             drawer,
@@ -306,6 +319,10 @@ impl CommandBar {
             self.clip_turn += 1;
         }
         self.clip = clip;
+        self.copied.path = match &self.clip {
+            Clip::Path(path) if facts.leads_out(path) => Some(path.clone()),
+            _ => None,
+        };
         self.basket = self.explorer.read(cx).basket().len();
         let here = facts.folder.in_folder && !facts.shows.find && !facts.access.read_only;
         self.drawer.update(cx, |drawer, cx| drawer.set_here(here, cx));
@@ -343,8 +360,8 @@ impl CommandBar {
             f.can_view(),
         )
             .hash(&mut hasher);
-        // Paste's words change how much room the island needs.
-        (paste::paste_words(&self.clip), self.basket).hash(&mut hasher);
+        // Paste's words change how much room the island needs, and so do the two that come and go beside it.
+        (paste::paste_words(&self.clip), self.copied.path.is_some(), self.basket).hash(&mut hasher);
         hasher.finish()
     }
 
@@ -417,6 +434,7 @@ impl CommandBar {
             Pick::MoveToOther => self
                 .explorer
                 .update(cx, |e, cx| e.copy_to_other_pane(JobKind::Move, None, cx).detach()),
+            Pick::GoToCopied => action(Box::new(actions::GoToCopied), self, window, cx),
         }
     }
 
@@ -604,7 +622,7 @@ impl CommandBar {
     }
 
     fn show_edits(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let nodes = menus::edits_menu(&self.facts);
+        let nodes = menus::edits_menu(&self.facts, self.copied.path.is_some());
         self.open_menu("edits", nodes, t!("Cut, copy, paste, rename, delete"), window, cx);
     }
 }
@@ -909,6 +927,13 @@ impl Render for CommandBar {
             .track_focus(&self.focus)
             // Whatever of the status bar is under it is not pressed through it.
             .occlude()
+            // A double click that went to the copied path ends with its first press.
+            .capture_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                this.copied.pressed &= event.click_count > 1;
+                if this.copied.pressed {
+                    cx.stop_propagation();
+                }
+            }))
             .relative()
             .flex_none()
             .h(space(HEIGHT))

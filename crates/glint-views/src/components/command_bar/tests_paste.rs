@@ -1,8 +1,9 @@
-//! Tests of Paste's words.
+//! Tests of what follows the clipboard: Paste's words, and the copied path's button.
 //!
 //! The words are plain functions, tested on their own. The window tests open the bar beside an Aware entity whose
 //! clipboard is a fake the test holds.
 
+use super::facts::MOST;
 use super::tests::settle_bar;
 use super::*;
 use crate::explorer::NavOptions;
@@ -103,12 +104,16 @@ impl Render for Shell {
             .w(self.width)
             .on_action(cx.listener(|_: &mut Shell, _: &actions::Paste, _, _| {}))
             .on_action(cx.listener(|_: &mut Shell, _: &actions::Delete, _, _| {}))
+            .on_action(cx.listener(|_: &mut Shell, _: &actions::GoToCopied, _, cx| {
+                explorer::explorer(cx).update(cx, |_, cx| Explorer::go_to_copied(cx).detach());
+            }))
             .child(self.bar.clone())
     }
 }
 
 struct Rig {
     cx: VisualTestContext,
+    shell: Entity<Shell>,
     bar: Entity<CommandBar>,
     board: Board,
 }
@@ -124,6 +129,7 @@ fn disk() -> FakeDisk {
         ],
     );
     disk.folder("C:\\Other", vec![file("C:\\Other", "x.txt", 7, 0)]);
+    disk.on_resolve("C:\\Other", "C:\\Other", true);
     disk.archive_folder(
         "C:\\Work\\pack.zip",
         "C:\\Work\\pack.zip",
@@ -154,7 +160,12 @@ fn open(cx: &mut TestAppContext, width: f32) -> Rig {
     });
     let bar = shell.read_with(&visual, |shell, _| shell.bar.clone());
     visual.update(|window, _| window.activate_window());
-    let mut rig = Rig { cx: visual, bar, board };
+    let mut rig = Rig {
+        cx: visual,
+        shell,
+        bar,
+        board,
+    };
     rig.settle();
     rig
 }
@@ -163,6 +174,19 @@ impl Rig {
     /// Draws until the bar stops changing (it measures, folds and draws again).
     fn settle(&mut self) {
         settle_bar(&mut self.cx, &self.bar);
+    }
+
+    fn width(&mut self, width: f32) {
+        self.shell.update(&mut self.cx, |shell, cx| {
+            shell.width = px(width);
+            cx.notify();
+        });
+        self.settle();
+    }
+
+    fn click(&mut self, id: &'static str) {
+        testing::click(&mut self.cx, id);
+        self.settle();
     }
 
     fn go(&mut self, path: &str) {
@@ -244,7 +268,7 @@ fn paste_with_words_is_wider_than_without(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_signature_changes_with_files_on_the_clipboard(cx: &mut TestAppContext) {
+fn the_signature_changes_with_files_or_a_path_on_the_clipboard(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = open(cx, WIDE);
     let none = rig.signature();
@@ -253,4 +277,104 @@ fn the_signature_changes_with_files_on_the_clipboard(cx: &mut TestAppContext) {
     assert_ne!(none, with_clip);
     rig.put_on_clipboard(Clip::Empty);
     assert_eq!(rig.signature(), none);
+    rig.put_on_clipboard(Clip::Path("C:\\Other".into()));
+    assert_ne!(rig.signature(), none, "a button more");
+}
+
+const GO: &str = "Go to copied path";
+
+#[gpui_kit::test]
+fn a_copied_path_has_a_button_after_paste_while_it_leads_out_of_the_folder(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, WIDE);
+    assert!(!rig.present(GO), "nothing is copied");
+    rig.put_on_clipboard(Clip::Path("C:\\Other".into()));
+    let (_, go) = rig.find(GO).expect("the button");
+    let (_, paste) = rig.find("Paste (Ctrl+V)").expect("Paste");
+    assert!(go.left() >= paste.right(), "{go:?} after {paste:?}");
+    let said = rig
+        .cx
+        .update(|window, _| window.find("go-to-copied").description().map(str::to_string));
+    assert_eq!(said.as_deref(), Some("Go to copied path (Ctrl+Shift+L): C:\\Other"));
+    rig.click("go-to-copied");
+    let here = rig
+        .cx
+        .update(|_, cx| explorer::explorer(cx).read(cx).current_location().text().into_owned());
+    assert_eq!(here, "C:\\Other");
+    assert!(!rig.present(GO), "it goes once there");
+    // The path of an item here was most likely copied here.
+    rig.put_on_clipboard(Clip::Path("C:\\Other\\x.txt".into()));
+    assert!(!rig.present(GO));
+    rig.go("C:\\Work");
+    assert!(rig.present(GO));
+    rig.put_on_clipboard(Clip::Text(None));
+    assert!(!rig.present(GO), "other text is no path");
+}
+
+/// The second press of a double click on the button lands on whatever the new folder put there, so it presses nothing.
+#[gpui_kit::test]
+fn a_double_click_on_the_copied_paths_button_presses_nothing_else(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, WIDE);
+    rig.put_on_clipboard(Clip::Path("C:\\Other".into()));
+    rig.click("go-to-copied");
+    let (_, tools) = rig.find("Tools").expect("Tools");
+    let opens = |rig: &mut Rig, click_count: usize| {
+        let (position, button) = (tools.center(), MouseButton::Left);
+        rig.cx.simulate_event(MouseDownEvent {
+            position,
+            button,
+            click_count,
+            ..MouseDownEvent::default()
+        });
+        rig.cx.simulate_event(MouseUpEvent {
+            position,
+            button,
+            click_count,
+            ..MouseUpEvent::default()
+        });
+        rig.bar.read_with(&rig.cx, |bar, _| bar.menu_open())
+    };
+    assert!(!opens(&mut rig, 2), "the same double click");
+    assert!(opens(&mut rig, 1), "a press of its own");
+}
+
+/// The button changes nothing in the folder on screen, so it is there where Paste is greyed out or missing. On This PC
+/// it leads to a drive too, though the drives are on screen there.
+#[gpui_kit::test]
+fn the_copied_paths_button_is_in_every_place_but_the_recycle_bin(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, WIDE);
+    rig.put_on_clipboard(Clip::Path("D:\\".into()));
+    rig.go(ZIP);
+    assert!(rig.find("Paste (Ctrl+V)").is_some_and(|(disabled, _)| disabled));
+    assert!(rig.find(GO).is_some_and(|(disabled, _)| !disabled));
+    rig.go(glint_model::paths::THIS_PC);
+    assert!(!rig.present("Paste (Ctrl+V)") && rig.present(GO));
+    rig.go(glint_model::paths::RECYCLE_BIN);
+    assert!(rig.present("Restore") && !rig.present(GO));
+}
+
+#[gpui_kit::test]
+fn the_copied_paths_button_folds_into_the_edits_menu_at_the_last(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, WIDE);
+    rig.put_on_clipboard(Clip::Path("C:\\Other".into()));
+    for width in (200..=1400u16).rev().step_by(50) {
+        rig.width(f32::from(width));
+        let fold = rig.bar.read_with(&rig.cx, |bar, _| bar.fold());
+        assert_eq!(rig.present(GO), fold < MOST, "at {width}, fold {fold}");
+    }
+    rig.click("edits");
+    let rows = rig.bar.read_with(&rig.cx, |bar, cx| {
+        let nodes = bar.menu_view().expect("the menu is open").read(cx).nodes();
+        nodes
+            .iter()
+            .filter_map(|node| match node {
+                Node::Item(row) => Some(row.label.to_string()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(rows, ["Paste", GO]);
 }

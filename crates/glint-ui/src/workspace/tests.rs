@@ -1230,6 +1230,32 @@ fn ctrl_shift_l_goes_to_the_copied_path_from_the_files_and_from_the_address(cx: 
 }
 
 #[gpui_kit::test]
+fn the_docks_button_goes_to_the_copied_path(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace) = open_workspace_on(cx, false, |disk| disk.on_resolve("C:\\Work", "C:\\Work", true));
+    let board = Board::default();
+    board.put(Clip::Path("C:\\Work".into()));
+    visual.update(|_, cx| {
+        aware::init_with(cx, board.sources());
+        aware::shared(cx).update(cx, aware::Aware::look_at_clipboard);
+    });
+    settle(&mut visual);
+    let explorer = visual.update(|_, cx| explorer::explorer(cx));
+    explorer.update(&mut visual, |e, cx| {
+        e.navigate(
+            Location::from_path("C:\\Work\\src"),
+            explorer::NavOptions::default(),
+            cx,
+        );
+    });
+    settle(&mut visual);
+    testing::click_label(&mut visual, "Go to copied path");
+    settle(&mut visual);
+    let path = explorer.read_with(&visual, |e, _| e.current_location().text().into_owned());
+    assert_eq!(path, "C:\\Work");
+}
+
+#[gpui_kit::test]
 fn the_mouses_side_buttons_walk_the_history(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _workspace) = open_workspace(cx, false);

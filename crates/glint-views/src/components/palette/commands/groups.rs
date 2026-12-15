@@ -236,7 +236,7 @@ pub(super) fn places_and_windows(inputs: &Inputs, bin: bool, push: &mut impl FnM
         let mut command = Command::new(
             "go-to-copied",
             t!("Go to copied path"),
-            I::ClipboardPaste,
+            I::FolderInput,
             Kind::Action,
             run,
         );

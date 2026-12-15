@@ -87,6 +87,8 @@ pub enum Pick {
     CopyToOther,
     /// Move it there.
     MoveToOther,
+    /// Go to the copied path.
+    GoToCopied,
 }
 
 /// What New makes in the open folder: a folder, the quick folders (`quick`, the rows of `menus::quick::folder_rows`), a
@@ -269,8 +271,8 @@ fn compare_row(pair: Option<&Pair>) -> Option<Node> {
 }
 
 /// Narrowest: what is done to the selection, in a menu by New folder. What can't apply here is not listed; a read-only
-/// place keeps its rows greyed (the note beside the island says why).
-pub(super) fn edits_menu(f: &Facts) -> Vec<Node> {
+/// place keeps its rows greyed (the note beside the island says why). `copied_path` is whether there is one to go to.
+pub(super) fn edits_menu(f: &Facts, copied_path: bool) -> Vec<Node> {
     let some = f.selected > 0;
     let mut nodes = Vec::new();
     if some {
@@ -283,6 +285,14 @@ pub(super) fn edits_menu(f: &Facts) -> Vec<Node> {
         nodes.push(Node::Item(
             Entry::command(t!("Paste"), IconName::ClipboardPaste, Command::Paste).disabled(f.access.read_only),
         ));
+    }
+    if copied_path {
+        nodes.push(Node::Item(picked(
+            t!("Go to copied path"),
+            IconName::FolderInput,
+            Pick::GoToCopied,
+            Some(&crate::actions::GoToCopied),
+        )));
     }
     if f.panes.dual && f.panes.other && some {
         nodes.push(Node::Item(picked(

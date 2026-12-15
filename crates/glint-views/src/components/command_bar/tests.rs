@@ -935,11 +935,17 @@ fn the_edits_menu_has_what_the_folded_buttons_had_with_their_conditions() {
     testing::set_rtl(false);
     let mut f = folder_facts();
     // Nothing selected: only what needs no selection, and nothing greyed.
-    let nothing = menus::edits_menu(&f);
+    let nothing = menus::edits_menu(&f, false);
     assert_eq!(labels(&nothing), ["Paste"]);
     assert!(!entry(&nothing, "Paste").disabled);
+    let copied = menus::edits_menu(&f, true);
+    assert_eq!(labels(&copied), ["Paste", "Go to copied path"]);
+    assert_eq!(
+        entry(&copied, "Go to copied path").hint.as_deref(),
+        Some("Ctrl+Shift+L")
+    );
     f.selected = 1;
-    let nodes = menus::edits_menu(&f);
+    let nodes = menus::edits_menu(&f, false);
     assert_eq!(labels(&nodes), ["Cut", "Copy", "Paste", "-", "Rename", "Delete"]);
     assert!(!nodes.iter().any(|node| matches!(node, Node::Item(e) if e.disabled)));
     assert_eq!(entry(&nodes, "Cut").hint.as_deref(), Some("Ctrl+X"));
@@ -956,7 +962,7 @@ fn the_edits_menu_has_what_the_folded_buttons_had_with_their_conditions() {
         right: "C:\\b\\x.txt".into(),
         right_name: "x.txt".into(),
     });
-    let nodes = menus::edits_menu(&f);
+    let nodes = menus::edits_menu(&f, false);
     assert_eq!(
         labels(&nodes),
         [
@@ -974,7 +980,7 @@ fn the_edits_menu_has_what_the_folded_buttons_had_with_their_conditions() {
     assert!(!entry(&nodes, "Copy to the other pane").disabled);
     // Read-only: only Copy (extracted) stays.
     f.access.read_only = true;
-    let nodes = menus::edits_menu(&f);
+    let nodes = menus::edits_menu(&f, false);
     assert!(entry(&nodes, "Cut").disabled && entry(&nodes, "Paste").disabled);
     assert!(entry(&nodes, "Delete").disabled && entry(&nodes, "Rename 3 items").disabled);
     assert!(!entry(&nodes, "Copy").disabled);
@@ -990,7 +996,11 @@ fn rename_counts_the_selection_in_the_languages_own_forms() {
     let mut f = folder_facts();
     f.selected = 2;
     let (menu, tip, two) = speaking(Language::Ar, || {
-        (labels(&menus::edits_menu(&f)), groups::rename_tip(2), plural(2, "item"))
+        (
+            labels(&menus::edits_menu(&f, false)),
+            groups::rename_tip(2),
+            plural(2, "item"),
+        )
     });
     assert!(menu.iter().any(|label| label.contains(&two)), "{menu:?}");
     assert!(tip.contains(&two), "{tip}");
@@ -1443,6 +1453,7 @@ fn every_icon_the_bar_draws_is_in_the_embedded_assets() {
         IconName::FileText,
         IconName::Files,
         IconName::FingerprintPattern,
+        IconName::FolderInput,
         IconName::FolderLock,
         IconName::FolderOutput,
         IconName::FolderPlus,
@@ -1918,7 +1929,7 @@ fn no_menu_of_the_dock_has_a_greyed_row_where_nothing_is_selected() {
         assert!(!greyed(&menus::tools_menu(&f, &[], fold, false)), "tools at {fold}");
         assert!(!greyed(&menus::view_menu(&f, fold)), "view at {fold}");
     }
-    assert!(!greyed(&menus::edits_menu(&f)));
+    assert!(!greyed(&menus::edits_menu(&f, false)));
     assert!(!greyed(&menus::new_menu(&[], Vec::new())));
     // The tile sizes at either end offer only the step that exists.
     let smallest = labels(&menus::sizes_menu(TileSize::Small));

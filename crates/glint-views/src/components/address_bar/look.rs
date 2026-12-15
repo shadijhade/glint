@@ -85,7 +85,7 @@ pub(super) fn look_icon(look: Look, across: Pixels, cx: &App) -> AnyElement {
             .flex_none()
             .text_color(t.primary)
             .into_any_element(),
-        Look::Copied => icon(IconName::ClipboardPaste)
+        Look::Copied => icon(IconName::FolderInput)
             .size(across)
             .flex_none()
             .text_color(t.muted_foreground)

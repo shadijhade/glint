@@ -202,6 +202,15 @@ impl Facts {
     pub fn can_view(&self) -> bool {
         self.folder.in_folder || self.shows.find || self.access.bin
     }
+
+    /// Whether `path`, a copied one, leads out of the folder on screen. One of an item in this folder doesn't: it was
+    /// most likely copied here, to be pasted in another app.
+    #[must_use]
+    pub fn leads_out(&self, path: &str) -> bool {
+        let path = Location::parse(path);
+        let item_here = self.folder.in_folder && path.parent().same(&self.location);
+        !item_here && !path.same(&self.location)
+    }
 }
 
 thread_local! {
@@ -334,7 +343,7 @@ pub(super) const MOST: usize = 6;
 /// How far the bar folds to fit. 0 shows every label; 1 hides the labels that go first (icons and tooltips stay); 2
 /// hides them all; 3 also puts the view toggles in a menu; 4 puts Disk usage, Folder sizes and Search text in the Tools
 /// menu too; 5 puts list or grid in the view menu and the palette in Tools; 6, a window half a small screen wide, puts
-/// cut, copy, paste, rename and delete in a "…" menu.
+/// cut, copy, paste, the copied path, rename and delete in a "…" menu.
 ///
 /// The widths are measured, so it holds at any text size: [`Folding::settle`] is told what the bar needed the
 /// last time it was drawn at some fold, remembers it, and picks the first fold whose need fits the bar. A fold

@@ -226,7 +226,7 @@ impl CommandBar {
         clusters.push(new);
         if fold < MOST {
             clusters.push(self.edit_buttons(fold, t, cx));
-        } else if !menus::edits_menu(f).is_empty() {
+        } else if !menus::edits_menu(f, self.copied.path.is_some()).is_empty() {
             clusters.push(vec![
                 self.anchored(
                     "edits",
@@ -350,16 +350,18 @@ impl CommandBar {
     /// Cut, Copy, Paste, the other pane's two, Compare, Rename and Delete. What acts on a selection is there
     /// while there is one: with nothing selected the island holds Paste alone of these (and not even that where
     /// nothing can be pasted), so nothing greyed out stands between New and the tools. What arrives with a
-    /// selection fades in.
+    /// selection fades in. The copied path's button and the basket's pill follow Paste, each while there is one.
     fn edit_buttons(&self, fold: usize, t: &Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let f = &self.facts;
         let paste = f.can_make().then(|| self.paste_button(fold, t, cx));
+        let copied = self.copied_button(t, cx);
         let basket = self.basket_button(fold, t, cx);
         if f.selected == 0 {
-            return paste.into_iter().chain(basket).collect();
+            return paste.into_iter().chain(copied).chain(basket).collect();
         }
         let mut parts = self.cut_copy_buttons(t, cx);
         parts.extend(paste);
+        parts.extend(copied);
         parts.extend(basket);
         parts.extend(self.other_pane_buttons(t, cx));
         // Compare: only while there is a pair to compare.
@@ -473,6 +475,24 @@ impl CommandBar {
                 .on_click(on_click)
                 .into_any_element(),
         }
+    }
+
+    /// Goes to the copied path; there only while it leads out of the folder on screen. A press reads the clipboard
+    /// again, as Paste's does: what another app copied a moment ago may not have been seen yet. The Recycle Bin has no
+    /// such button: one that comes while a press is on its way could put Delete for good under the pointer.
+    fn copied_button(&self, t: &Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let tip = keyed_with(
+            "Go to copied path ({0}): {path}",
+            &[&actions::GoToCopied],
+            &[("path", self.copied.path.as_deref()?)],
+        );
+        let button = tool(cx, t, "go-to-copied", IconName::FolderInput, tip, None)
+            .accessibility_label(t!("Go to copied path"))
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.copied.pressed = true;
+                this.pick(&Pick::GoToCopied, window, cx);
+            }));
+        Some(fade("copied-in", 0, div().flex_none().child(button), cx))
     }
 
     /// "Read-only archive" or "No access": why the rest is greyed out.
