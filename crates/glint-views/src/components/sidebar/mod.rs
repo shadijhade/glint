@@ -110,6 +110,8 @@ struct Seen {
     saved: Vec<SavedSearch>,
     remotes: Vec<RemoteConnection>,
     labels: Vec<MarkLabel>,
+    /// The settings' find exclusions, which a search for a tag skips.
+    exclusions: Vec<String>,
 }
 
 /// The path of the folder shown and the entries in it.
@@ -153,6 +155,9 @@ pub struct Sidebar {
     /// Every label the index and the ledger count, with its count (empty where they count none).
     indexed_labels: Vec<(String, u64)>,
     tags_asked: u64,
+    /// The settings' "show hidden" and find exclusions the counts were last asked with: a search leaves out what
+    /// they do.
+    counted_with: (bool, Vec<String>),
     /// A tag's menu while it is open.
     tag_menu: Option<tab_menu::Popup>,
     // What the last refresh saw, to do each thing once per change.
@@ -236,6 +241,7 @@ impl Sidebar {
             indexed_tags: Vec::new(),
             indexed_labels: Vec::new(),
             tags_asked: 0,
+            counted_with: (false, Vec::new()),
             tag_menu: None,
             last_hidden: state::settings(cx).show_hidden,
             last_reveal: None,
@@ -341,7 +347,7 @@ impl Sidebar {
                 listing,
             )
         };
-        let (switches, tiles, folded, labels) = {
+        let (switches, tiles, folded, labels, exclusions) = {
             let s = state::settings(cx);
             (
                 Switches {
@@ -352,6 +358,7 @@ impl Sidebar {
                 s.sidebar.sidebar_tiles,
                 s.sidebar_folded.clone(),
                 s.labels.clone(),
+                s.find_exclusions.clone(),
             )
         };
         let (pinned, pin_names, saved, remotes) = persistence::app(cx)
@@ -377,6 +384,7 @@ impl Sidebar {
             saved,
             remotes,
             labels,
+            exclusions,
         };
         (seen, listing)
     }
@@ -396,6 +404,10 @@ impl Sidebar {
             for path in self.tree.hidden_changed() {
                 self.load(path, cx);
             }
+        }
+        // What a search leaves out changed, so what it finds with a tag did: the counts are asked again.
+        if show_hidden != self.counted_with.0 || now.exclusions != self.counted_with.1 {
+            self.read_tags(cx);
         }
 
         // The tree opens down to the folder shown, when asked; only when the folder shown (or the settings)
@@ -498,6 +510,7 @@ impl Sidebar {
                 }
             && seen.tiles == s.sidebar.sidebar_tiles
             && seen.folded == s.sidebar_folded
+            && seen.exclusions == s.find_exclusions
     }
 
     /// Replaces the rows, and the part of the list that differs. The keyboard's row stays on the same thing.

@@ -1,6 +1,7 @@
 //! The marks a search asks for, read for what fd finds and for what only the ledger knows of.
 
 use crate::fsx::{Entry, entry_for_path};
+use crate::marks::searched::LedgerReach;
 use glint_index::query::NameMatcher;
 use glint_model::marks::{Beside, Line, Marks, Wanted, tidy};
 use glint_model::paths::path_key;
@@ -91,19 +92,15 @@ impl MarkedBy {
         self.wanted.accepts(&self.marks(path))
     }
 
-    /// The ledger's items under `roots` that the filter wants and whose names hold `names`, which
-    /// `seen` (keyed by `path_key`) doesn't have yet: what fd can't see.
-    pub(super) fn ledger_adds(&self, roots: &[String], names: &[String], seen: &HashSet<String>) -> Vec<Entry> {
+    /// The ledger's items the search reaches (under its roots, nothing hidden or excluded on the way unless it
+    /// shows them) that the filter wants and whose names hold `names`, which `seen` (keyed by `path_key`) doesn't have
+    /// yet: what fd can't see.
+    pub(super) fn ledger_adds(&self, reach: &mut LedgerReach, names: &[String], seen: &HashSet<String>) -> Vec<Entry> {
         let matcher = NameMatcher::from_terms(names.to_vec());
-        let roots: Vec<String> = roots.iter().map(|r| path_key(r)).collect();
         let mut found: Vec<Entry> = Vec::new();
         for (key, line) in &self.ledger {
-            let under = roots
-                .iter()
-                .filter_map(|root| key.strip_prefix(root.as_str()))
-                .any(|below| below.starts_with(['\\', '/']));
             let marks = tidy(&line.marks);
-            if !under || seen.contains(key) || marks.is_empty() || !self.wanted.accepts(&marks) {
+            if seen.contains(key) || marks.is_empty() || !self.wanted.accepts(&marks) || !reach.finds(&line.name) {
                 continue;
             }
             let path = line.name.trim_end_matches(['\\', '/']);

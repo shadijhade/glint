@@ -111,14 +111,28 @@ pub enum Request {
     /// administrator. An older service closes the pipe.
     Snapshots,
     /// Every label and tag on the indexed drives with its item count, and the number of items with a comment
-    /// (Marks). An older service closes the pipe.
-    Marks,
+    /// (Marks): of the items a search of every drive with these `hidden` and `exclude` finds, as for `Search`. An
+    /// older service closes the pipe, and one from 0.23 or before ignores both and counts every item.
+    Marks {
+        /// Count hidden items and what is in hidden folders too. A request without it, from an app of 0.23 or
+        /// before, counts them, as such a service did.
+        #[serde(default = "counts_hidden")]
+        hidden: bool,
+        /// Names or globs whose items, with everything inside them, aren't counted (fd's --exclude).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        exclude: Vec<String>,
+    },
     /// The marked items directly inside a folder, with their names and marks but never a comment's text
     /// (`MarksIn`). An older service closes the pipe.
     MarksIn {
         /// The folder's path as text.
         path: String,
     },
+}
+
+/// What `Request::Marks` means without `hidden`: hidden items are counted.
+const fn counts_hidden() -> bool {
+    true
 }
 
 /// What to list from the history of renames, moves and deletions.

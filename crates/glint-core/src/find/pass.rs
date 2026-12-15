@@ -6,6 +6,7 @@ use super::marks::MarkedBy;
 use super::{Engine, Error, FindEvent, FindOptions, IndexCancel, Out, Run, tell};
 use crate::fsx::Entry;
 use crate::host::ipc::Channel;
+use crate::marks::searched::LedgerReach;
 use crate::media::PropFilters;
 use crate::proc::Slot;
 use glint_model::paths::{into_text, path_key};
@@ -242,12 +243,13 @@ impl Pass<'_> {
     pub(super) fn join_ledger(
         &self,
         marked: &MarkedBy,
+        reach: &mut LedgerReach,
         seen: Mutex<HashSet<String>>,
         mut count: usize,
         mut limited: bool,
     ) -> (usize, bool) {
         let seen = seen.into_inner().unwrap_or_else(PoisonError::into_inner);
-        let mut more: Vec<Entry> = marked.ledger_adds(self.roots, self.terms, &seen);
+        let mut more: Vec<Entry> = marked.ledger_adds(reach, self.terms, &seen);
         more.retain(|e| {
             self.props.is_empty()
                 || e.path

@@ -14,6 +14,7 @@ pub mod carry;
 pub mod export;
 pub mod import;
 pub mod ledger;
+pub mod searched;
 pub mod settle;
 pub mod streams;
 pub mod wake;
@@ -25,11 +26,12 @@ pub use glint_model::marks::{Change, Home, Marks, Outcome, Wanted};
 pub use import::{
     At, ImportOptions, ImportPlan, ImportReport, LabelPlan, Planned, Progress, import_apply, import_plan,
 };
+pub use searched::Searched;
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::marks::{COMMENT_CAP, Label, Line, NotMarked, TAGS_CAP, Why, default_labels, settled, tidy};
 use ledger::Ledger;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -544,7 +546,9 @@ pub fn read(path: &str) -> Marks {
 }
 
 /// The index's counts with the ledger's lines added: labels and tags alike in any case are one, shown as first
-/// met, most used first and then by name.
+/// met, most used first and then by name. A tag counts the items labelled its name too, as `tag:` finds them: the
+/// index's count of a tag has its own, and an item the index has labelled a tag that only the ledger has is in the
+/// index's count of the label (it has no such tag, or the index would have it too).
 fn merge(index: &Counts, lines: impl Iterator<Item = Line>) -> Counts {
     fn add(into: &mut Vec<(String, u64)>, seen: &mut HashMap<String, usize>, name: &str, n: u64) {
         if let Some(&i) = seen.get(&name.to_lowercase()) {
@@ -562,8 +566,8 @@ fn merge(index: &Counts, lines: impl Iterator<Item = Line>) -> Counts {
     for (name, n) in &index.tags {
         add(&mut tags, &mut seen_tags, name, *n);
     }
-    for line in lines {
-        let marks = tidy(&line.marks);
+    let lines: Vec<Marks> = lines.map(|line| tidy(&line.marks)).collect();
+    for marks in &lines {
         if let Some(l) = &marks.label {
             add(&mut labels, &mut seen_labels, l, 1);
         }
@@ -571,6 +575,23 @@ fn merge(index: &Counts, lines: impl Iterator<Item = Line>) -> Counts {
             add(&mut tags, &mut seen_tags, t, 1);
         }
         comments += u64::from(marks.comment.is_some());
+    }
+    let index_tags: HashSet<String> = index.tags.iter().map(|(name, _)| name.to_lowercase()).collect();
+    for (name, n) in &index.labels {
+        let name = name.to_lowercase();
+        if let Some(&i) = seen_tags.get(&name).filter(|_| !index_tags.contains(&name)) {
+            tags[i].1 += n;
+        }
+    }
+    for marks in &lines {
+        let Some(label) = marks.label.as_deref().map(str::to_lowercase) else {
+            continue;
+        };
+        if let Some(&i) = seen_tags.get(&label)
+            && !marks.tags.iter().any(|t| t.to_lowercase() == label)
+        {
+            tags[i].1 += 1;
+        }
     }
     for v in [&mut labels, &mut tags] {
         v.sort_by(|a, b| {
@@ -624,7 +645,7 @@ pub async fn marks_in(folder: String) -> Result<Option<Vec<MarkedIn>>, JoinError
 /// Adds to the index's `items` of `folder` the items it doesn't list whose marks are beside them or in the ledger,
 /// in `find`'s order: a file's own streams (the index's) first, then its line beside it, then the ledger's.
 fn kept_elsewhere(folder: &str, items: &mut Vec<MarkedIn>, w: &World<'_>) {
-    let mut listed: std::collections::HashSet<String> = items.iter().map(|i| i.name.to_lowercase()).collect();
+    let mut listed: HashSet<String> = items.iter().map(|i| i.name.to_lowercase()).collect();
     let mut add = |name: &str, marks: &Marks| {
         let m = tidy(marks);
         if !m.is_empty() && listed.insert(name.to_lowercase()) {
@@ -668,14 +689,18 @@ pub async fn marks_move_in(folder: String) -> Result<u64, beside::Error> {
     spawn_blocking(move || beside::move_in(Path::new(&folder))).await?
 }
 
-/// Every label and tag in use, and how many items have a comment.
+/// Every label and tag in use, and how many items have a comment: of what the search `searched` finds, from instant
+/// search and the ledger alike, or of every item without one.
 ///
 /// # Errors
 ///
 /// When the task panics or is stopped.
-pub async fn marks_all() -> Result<Counts, JoinError> {
-    spawn_blocking(|| {
-        let index = glint_index::client::marks()
+pub async fn marks_all(searched: Option<Searched>) -> Result<Counts, JoinError> {
+    spawn_blocking(move || {
+        let (hidden, exclude) = searched
+            .as_ref()
+            .map_or((true, &[][..]), |s| (s.hidden, &s.exclude[..]));
+        let index = glint_index::client::marks(hidden, exclude)
             .map(|c| Counts {
                 labels: c.labels,
                 tags: c.tags,
@@ -692,9 +717,18 @@ pub async fn marks_all() -> Result<Counts, JoinError> {
                 .cloned()
                 .collect()
         };
-        merge(&index, lines.into_iter())
+        merge(&index, found_lines(lines, searched.as_ref()).into_iter())
     })
     .await
+}
+
+/// The ledger's lines the search `searched` finds (as it adds them to what the index and fd find), or every one.
+fn found_lines(mut lines: Vec<Line>, searched: Option<&Searched>) -> Vec<Line> {
+    if let Some(searched) = searched {
+        let mut reach = searched::LedgerReach::of(searched);
+        lines.retain(|line| reach.finds(&line.name));
+    }
+    lines
 }
 
 /// What the test modules of the marks files share.
@@ -1525,6 +1559,81 @@ mod tests {
         };
         let joined = merge(&index, [line("Blue", &[], false)].into_iter());
         assert_eq!((joined.labels, joined.comments), (vec![("blue".to_string(), 6)], 3));
+    }
+
+    /// `tag:x` finds an item labelled x too, so its count does: the ledger's labels add to a tag the index or the
+    /// ledger has, and the index's items labelled a tag only the ledger has add to it. A label no item has as a tag
+    /// is no tag.
+    #[test]
+    fn a_tag_counts_the_items_labelled_its_name() {
+        let line = |label: &str, tags: &[&str]| Line {
+            name: "x".into(),
+            marks: Marks {
+                label: (!label.is_empty()).then(|| label.into()),
+                tags: tags.iter().map(ToString::to_string).collect(),
+                comment: None,
+            },
+            ..Line::default()
+        };
+        let index = Counts {
+            labels: vec![("Work".into(), 4), ("Home".into(), 2), ("Blue".into(), 1)],
+            // The index's count of work already has its items labelled Work.
+            tags: vec![("work".into(), 5)],
+            comments: 0,
+        };
+        let lines = [
+            line("work", &[]),
+            line("Work", &["work"]),
+            line("", &["home"]),
+            line("home", &[]),
+            line("Red", &[]),
+        ];
+        let counts = merge(&index, lines.into_iter());
+        assert_eq!(
+            counts.tags,
+            [("work".to_string(), 7), ("home".to_string(), 4)],
+            "work: 5 in the index, 2 lines; home: 1 tagged and 1 labelled line, 2 labelled in the index"
+        );
+    }
+
+    /// The ledger's lines are counted by the rules a search adds them by: under a searched drive, and not hidden or
+    /// excluded unless the search shows them.
+    #[test]
+    fn the_ledgers_lines_are_counted_as_a_search_finds_them() {
+        let line = |name: &str| Line {
+            name: name.into(),
+            marks: Marks {
+                tags: vec!["work".into()],
+                ..Marks::default()
+            },
+            ..Line::default()
+        };
+        let lines = vec![
+            line(r"Z:\Data\x.zip\a.txt"),
+            line(r"Z:\Data\.cache\x.zip\b.txt"),
+            line(r"Z:\Data\node_modules\x.zip\c.txt"),
+            line(r"\\server\share\d.txt"),
+        ];
+        let tags = |searched: Option<Searched>| {
+            merge(
+                &Counts::default(),
+                found_lines(lines.clone(), searched.as_ref()).into_iter(),
+            )
+            .tags
+        };
+        let searched = |hidden: bool, exclude: &[&str]| {
+            Some(Searched {
+                roots: vec![r"Z:\".to_string()],
+                hidden,
+                exclude: exclude.iter().map(ToString::to_string).collect(),
+            })
+        };
+        let work = |n: u64| vec![("work".to_string(), n)];
+        assert_eq!(tags(None), work(4));
+        assert_eq!(tags(searched(true, &[])), work(3));
+        assert_eq!(tags(searched(false, &[])), work(2));
+        assert_eq!(tags(searched(false, &["node_modules"])), work(1));
+        assert_eq!(tags(searched(true, &["data"])), Vec::new());
     }
 
     /// What reading marks from the files costs: the marks of 200 rows none marked,

@@ -891,7 +891,9 @@ fn answer_connection(
             Request::History(request) => proto::write_message(&mut io, &Message::History(engine.history(&request))),
             Request::Claim => answer_claim(&mut io, engine),
             Request::Tags => proto::write_message(&mut io, &Message::Tags { tags: engine.tags() }),
-            Request::Marks => proto::write_message(&mut io, &Message::Marks(engine.marks())),
+            Request::Marks { hidden, exclude } => {
+                proto::write_message(&mut io, &Message::Marks(engine.marks(hidden, &exclude)))
+            }
             Request::MarksIn { path } => {
                 let answer = match engine.marks_in(&path) {
                     Ok(items) => Message::MarksIn { items },

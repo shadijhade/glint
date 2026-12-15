@@ -654,7 +654,7 @@ fn the_ledgers_lines_under_a_searched_folder_that_pass_are_added_once_and_one_ou
         line(r"Z:\gone-too\report.txt", "Red"),
     ];
     let marked = MarkedBy::with(wanted, lines);
-    let roots = vec![r"Z:\gone".to_string()];
+    let reach = || LedgerReach::new(&[r"Z:\gone".to_string()], true, &[]);
     let seen: HashSet<String> = [path_key(r"Z:\gone\seen.txt")].into();
     let paths = |found: Vec<Entry>| {
         found
@@ -663,15 +663,39 @@ fn the_ledgers_lines_under_a_searched_folder_that_pass_are_added_once_and_one_ou
             .collect::<Vec<_>>()
     };
     assert_eq!(
-        paths(marked.ledger_adds(&roots, &[], &seen)),
+        paths(marked.ledger_adds(&mut reach(), &[], &seen)),
         [r"Z:\gone\inside.zip\other.txt", r"Z:\gone\inside.zip\report.txt"]
     );
     // With name terms the name must hold them.
     assert_eq!(
-        paths(marked.ledger_adds(&roots, &["report".to_string()], &seen)),
+        paths(marked.ledger_adds(&mut reach(), &["report".to_string()], &seen)),
         [r"Z:\gone\inside.zip\report.txt"]
     );
-    assert!(marked.ledger_adds(&[r"Z:\nowhere".to_string()], &[], &seen).is_empty());
+    let mut nowhere = LedgerReach::new(&[r"Z:\nowhere".to_string()], true, &[]);
+    assert!(marked.ledger_adds(&mut nowhere, &[], &seen).is_empty());
+}
+
+/// A search adds the ledger's items as fd and the index find theirs: one in a hidden or excluded folder stays out
+/// unless the search shows it.
+#[test]
+fn the_ledgers_items_in_hidden_or_excluded_folders_are_added_only_when_the_search_shows_them() {
+    let (wanted, _) = Wanted::parse(&["label:red".to_string()]);
+    let lines = vec![
+        line(r"Z:\gone\inside.zip\report.txt", "Red"),
+        line(r"Z:\gone\.cache\inside.zip\report.txt", "Red"),
+        line(r"Z:\gone\build\inside.zip\report.txt", "Red"),
+    ];
+    let marked = MarkedBy::with(wanted, lines);
+    let roots = [r"Z:\gone".to_string()];
+    let seen = HashSet::new();
+    let found = |hidden: bool, exclude: &[String]| {
+        let mut reach = LedgerReach::new(&roots, hidden, exclude);
+        marked.ledger_adds(&mut reach, &[], &seen).len()
+    };
+    assert_eq!(found(true, &[]), 3);
+    assert_eq!(found(false, &[]), 2);
+    assert_eq!(found(false, &["build".to_string()]), 1);
+    assert_eq!(found(true, &["inside.zip".to_string()]), 0);
 }
 
 /// Why fd didn't start, or why the index stopped, is the failed search's source, so the error chain goes on past

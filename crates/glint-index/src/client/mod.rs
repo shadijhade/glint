@@ -635,15 +635,16 @@ pub fn tags() -> Result<Vec<(String, u64)>, Error> {
 }
 
 /// Every label and tag on the indexed drives with its item count, most used first, and the number of items with
-/// a comment. An older service closes the pipe, giving an `Io` error.
+/// a comment: of the items a search of every drive with `hidden` and `exclude` finds, as `SearchRequest` has them. A
+/// service of 0.23 or before counts every item, and an older one closes the pipe, giving an `Io` error.
 ///
 /// # Errors
 ///
 /// When the service can't be reached (`NotRunning`, `NoAccess` or `Untrusted`), the pipe breaks or its answer can't
 /// be read (`Io`: an older service that doesn't know the request closes the pipe), or the service answers with an
 /// error (`Service`).
-pub fn marks() -> Result<proto::MarkCounts, Error> {
-    call_pooled(marks_ref)
+pub fn marks(hidden: bool, exclude: &[String]) -> Result<proto::MarkCounts, Error> {
+    call_pooled(|pipe| marks_ref(pipe, hidden, exclude))
 }
 
 /// One request and one answer. A pipe closed without an answer gives `UnexpectedEof`, as for the other requests.
@@ -668,8 +669,12 @@ fn answer_ref(pipe: &Handle, request: &Request) -> Result<Message, Error> {
 ///
 /// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
 /// answers isn't the reply to this request.
-pub(crate) fn marks_ref(pipe: &Handle) -> Result<proto::MarkCounts, Error> {
-    match answer_ref(pipe, &Request::Marks)? {
+pub(crate) fn marks_ref(pipe: &Handle, hidden: bool, exclude: &[String]) -> Result<proto::MarkCounts, Error> {
+    let request = Request::Marks {
+        hidden,
+        exclude: exclude.to_vec(),
+    };
+    match answer_ref(pipe, &request)? {
         Message::Marks(counts) => Ok(counts),
         _ => Err(unexpected()),
     }
@@ -682,8 +687,8 @@ pub(crate) fn marks_ref(pipe: &Handle) -> Result<proto::MarkCounts, Error> {
 /// When the pipe breaks or its answer can't be read (`Io`), the service answers with an error (`Service`), or what it
 /// answers isn't the reply to this request.
 #[cfg(test)]
-pub(crate) fn marks_on(pipe: &Handle) -> Result<proto::MarkCounts, Error> {
-    marks_ref(pipe)
+pub(crate) fn marks_on(pipe: &Handle, hidden: bool, exclude: &[String]) -> Result<proto::MarkCounts, Error> {
+    marks_ref(pipe, hidden, exclude)
 }
 
 /// The marked items directly inside the folder `path`, with their names, labels and tags, and whether each has

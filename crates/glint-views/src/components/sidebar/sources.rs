@@ -21,10 +21,14 @@ pub(super) type TagsSource =
     Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Result<Vec<(String, u64)>, CoreError>> + Send>> + Send + Sync>;
 
 /// Every label and every tag in use, each with how many items have it (glint-core's `marks_all`: the index's counts
-/// with the ledger's), most used first: `(labels, tags)`. An error where marks can't be counted; the tags are asked
-/// of [`TagsSource`] then.
+/// with the ledger's), most used first: `(labels, tags)`. Both count what a search of every fixed and removable drive
+/// finds that shows hidden items or not (the `bool`) and skips these exclusions, as the settings have them for a
+/// search. An error where marks can't be counted; the tags are asked of [`TagsSource`] then.
 pub(super) type MarksSource = Arc<
-    dyn Fn() -> Pin<Box<dyn Future<Output = Result<(Vec<(String, u64)>, Vec<(String, u64)>), CoreError>> + Send>>
+    dyn Fn(
+            bool,
+            Vec<String>,
+        ) -> Pin<Box<dyn Future<Output = Result<(Vec<(String, u64)>, Vec<(String, u64)>), CoreError>> + Send>>
         + Send
         + Sync,
 >;
@@ -70,9 +74,14 @@ impl Sources {
                 })
             }),
             tags: Arc::new(|| Box::pin(async { glint_core::tags::tags_all().await.map_err(CoreError::failed) })),
-            marks: Arc::new(|| {
-                Box::pin(async {
-                    glint_core::marks::marks_all()
+            marks: Arc::new(|hidden, exclude| {
+                Box::pin(async move {
+                    let searched = glint_core::marks::Searched {
+                        roots: searched_drives().await?,
+                        hidden,
+                        exclude,
+                    };
+                    glint_core::marks::marks_all(Some(searched))
                         .await
                         .map(|counts| (counts.labels, counts.tags))
                         .map_err(|e| CoreError::Lost(e.to_string()))
@@ -100,18 +109,7 @@ impl Sources {
                 let state = app
                     .try_state::<glint_core::AppState>()
                     .ok_or(CoreError::SearchNotReady)?;
-                let roots: Vec<String> = glint_core::fsx::list_drives()
-                    .await
-                    .map_err(CoreError::failed)?
-                    .into_iter()
-                    .filter(|d| {
-                        matches!(
-                            d.kind,
-                            glint_core::fsx::DriveKind::Fixed | glint_core::fsx::DriveKind::Removable
-                        )
-                    })
-                    .map(|d| d.path)
-                    .collect();
+                let roots = searched_drives().await?;
                 let options = FindOptions {
                     hidden: true,
                     respect_ignore: false,
@@ -142,4 +140,20 @@ impl Sources {
             })
         })
     }
+}
+
+/// The drives a search of This PC covers, as the explorer's: every fixed and removable one.
+///
+/// # Errors
+///
+/// When the drives can't be listed.
+async fn searched_drives() -> Result<Vec<String>, CoreError> {
+    use glint_core::fsx::DriveKind;
+    Ok(glint_core::fsx::list_drives()
+        .await
+        .map_err(CoreError::failed)?
+        .into_iter()
+        .filter(|d| matches!(d.kind, DriveKind::Fixed | DriveKind::Removable))
+        .map(|d| d.path)
+        .collect())
 }

@@ -12,6 +12,7 @@ use crate::AppState;
 use crate::fsx::{Entry, ms_since};
 use crate::host::State;
 use crate::host::ipc::Channel;
+use crate::marks::searched::LedgerReach;
 use crate::media::PropFilters;
 use crate::proc::{self, Slot};
 use crate::said;
@@ -447,6 +448,8 @@ impl Search {
         } else {
             options
         };
+        // The ledger's items are added as fd and the index find theirs: what is hidden or excluded stays out.
+        let mut reach = LedgerReach::new(&roots, options.hidden, &options.exclude);
         let (to_check, checks) = mpsc::sync_channel::<(Entry, bool)>(1024);
         let checks = Mutex::new(checks);
         let held = AtomicUsize::new(0);
@@ -494,7 +497,7 @@ impl Search {
             .as_ref()
             .filter(|_| marks_only && !run.stop.load(Ordering::SeqCst))
         {
-            (count, limited) = pass.join_ledger(marked, seen, count, limited);
+            (count, limited) = pass.join_ledger(marked, &mut reach, seen, count, limited);
         }
         tell(
             on_event,

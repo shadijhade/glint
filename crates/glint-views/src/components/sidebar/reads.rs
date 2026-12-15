@@ -62,13 +62,20 @@ impl Sidebar {
         }
     }
 
-    /// Asks for every label and tag in use, with its count (`marks_all`, asked again whenever the recent tags change).
+    /// Asks for every label and tag in use, with its count (`marks_all`, asked again whenever the recent tags change,
+    /// and when what a search leaves out does): of what a search with the settings' "show hidden" and exclusions finds,
+    /// as a click on a tag runs one.
     /// Where marks can't be counted the tags are asked of instant search as before, and where it can't either (it is
     /// off, or from before tags) the recent tags show instead.
     pub(super) fn read_tags(&mut self, cx: &mut Context<Self>) {
         self.tags_asked += 1;
         let asked = self.tags_asked;
-        let marks = (self.sources.marks)();
+        let counting = {
+            let s = state::settings(cx);
+            (s.show_hidden, s.find_exclusions.clone())
+        };
+        let marks = (self.sources.marks)(counting.0, counting.1.clone());
+        self.counted_with = counting;
         let tags = (self.sources.tags)();
         cx.spawn(async move |this, cx| {
             let found = match core_bridge::call(marks).await {

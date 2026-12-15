@@ -13,7 +13,7 @@ use crate::proto::{
     WRITTEN, unix_ms,
 };
 use crate::query::{Excludes, NameMatcher};
-use crate::tree::{self, Marked, NONE, ROOT, Rank, Rec, Search, Tree};
+use crate::tree::{self, Counting, Marked, NONE, ROOT, Rank, Rec, Search, Tree};
 use crate::wtf8;
 use glint_query::{Filters, Query};
 use rayon::prelude::*;
@@ -34,13 +34,17 @@ impl Engine {
             .cloned()
     }
 
-    /// Every tag on the ready drives, with how many items have it, most used first.
+    /// Every tag on the ready drives, with how many items have it, hidden ones included, most used first.
     pub(crate) fn tags(&self) -> Vec<(String, u64)> {
         let _req = self.begin_request();
+        let every = Counting {
+            hidden: true,
+            excludes: &Excludes::default(),
+        };
         merged(
             self.ready_slots()
                 .iter()
-                .flat_map(|s| s.tree.read().unwrap_or_else(PoisonError::into_inner).tag_counts()),
+                .flat_map(|s| s.tree.read().unwrap_or_else(PoisonError::into_inner).tag_counts(every)),
         )
     }
 
@@ -54,18 +58,23 @@ impl Engine {
     }
 
     /// Every label and tag on the ready drives with how many items have it, most used first, and how many items
-    /// have a comment.
-    pub(crate) fn marks(&self) -> proto::MarkCounts {
+    /// have a comment: of the items a search with `hidden` and `exclude` finds (`Request::Marks`).
+    pub(crate) fn marks(&self, hidden: bool, exclude: &[String]) -> proto::MarkCounts {
         let _req = self.begin_request();
+        let excludes = Excludes::new(exclude);
+        let counting = Counting {
+            hidden,
+            excludes: &excludes,
+        };
         let slots = self.ready_slots();
         let trees: Vec<_> = slots
             .iter()
             .map(|s| s.tree.read().unwrap_or_else(PoisonError::into_inner))
             .collect();
         proto::MarkCounts {
-            labels: merged(trees.iter().flat_map(|t| t.label_counts())),
-            tags: merged(trees.iter().flat_map(|t| t.tag_counts())),
-            comments: trees.iter().map(|t| t.comments()).sum(),
+            labels: merged(trees.iter().flat_map(|t| t.label_counts(counting))),
+            tags: merged(trees.iter().flat_map(|t| t.tag_counts(counting))),
+            comments: trees.iter().map(|t| t.comments(counting)).sum(),
         }
     }
 
@@ -187,8 +196,14 @@ impl Engine {
         let nearer = if count == 0
             && request.matching.fuzzy
             && !filters.marks().is_empty()
-            && let Some(marks) = nearest_marks(&targets, &filters)
-        {
+            && let Some(marks) = nearest_marks(
+                &targets,
+                &filters,
+                Counting {
+                    hidden: request.hidden,
+                    excludes: &excludes,
+                },
+            ) {
             run.check()?;
             let swapped = filters.clone().with_marks(marks);
             (count, limited) = run.send(&matcher, &swapped, words.as_deref(), out)?;
@@ -540,13 +555,14 @@ fn ranking_word(names: &[String]) -> String {
         .unwrap_or_default()
 }
 
-/// The labels and tags that exist on the drives nearest to the ones `filters` asks for, if any are near.
-fn nearest_marks(targets: &[Target], filters: &Filters) -> Option<glint_query::MarksFilter> {
+/// The labels and tags that items the search can find have on the drives (`counting`), nearest to the ones `filters`
+/// asks for, if any are near.
+fn nearest_marks(targets: &[Target], filters: &Filters, counting: Counting) -> Option<glint_query::MarksFilter> {
     let (mut labels, mut tags) = (Vec::new(), Vec::new());
     for target in targets {
         let tree = target.slot.tree.read().unwrap_or_else(PoisonError::into_inner);
-        labels.extend(tree.label_counts().into_iter().map(|(n, _)| n));
-        tags.extend(tree.tag_counts().into_iter().map(|(n, _)| n));
+        labels.extend(tree.label_counts(counting).into_iter().map(|(n, _)| n));
+        tags.extend(tree.tag_counts(counting).into_iter().map(|(n, _)| n));
     }
     let (labels, tags): (Vec<&str>, Vec<&str>) = (
         labels.iter().map(String::as_str).collect(),

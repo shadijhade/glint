@@ -4,8 +4,8 @@ use super::arena::Kids;
 use super::builder::{Builder, parents_first};
 use super::marks_of;
 use super::{
-    ATTRS, FIRST_USER_RECORD, LINK_USED, MAX_SIZE, Marked, NONE, REC_DIR, REC_USED, ROOT, Rec, RecordState, Search,
-    Tree, UsageItem, make_ref,
+    ATTRS, Counting, FIRST_USER_RECORD, LINK_USED, MAX_SIZE, Marked, NONE, REC_DIR, REC_USED, ROOT, Rec, RecordState,
+    Search, Tree, UsageItem, make_ref,
 };
 use crate::num;
 use crate::proto::{HIT_BY_COMMENT, HIT_BY_TAG};

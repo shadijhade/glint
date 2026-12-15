@@ -49,7 +49,7 @@ fn served(tag: &str) -> (String, crate::pipe::Server) {
 fn marks_over_a_real_pipe_answer_counts_that_decode() {
     let (name, server) = served("marks");
     let pipe = connect_to(&name, &|_: &str| true).unwrap();
-    assert!(marks_on(&pipe).is_ok());
+    assert!(marks_on(&pipe, false, &["node_modules".to_string()]).is_ok());
     server.stop();
 }
 

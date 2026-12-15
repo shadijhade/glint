@@ -38,6 +38,8 @@ struct Fakes {
     tags_asked: Mutex<usize>,
     /// The labels and tags the index and the ledger count (an error where marks can't be counted), and what has a tag.
     marks: Mutex<Result<(Counted, Counted), CoreError>>,
+    /// What the counts were asked with each time: "show hidden" and the exclusions.
+    marks_asked: Mutex<Vec<(bool, Vec<String>)>>,
     tagged: Mutex<Result<Vec<String>, CoreError>>,
     /// The tags asked of the `tagged` source, and the tags changes the backend was asked for: (paths, add, remove).
     tagged_asked: Mutex<Vec<String>>,
@@ -55,6 +57,7 @@ impl Default for Fakes {
             tags: Mutex::new(Err(CoreError::failed("Instant search is off"))),
             tags_asked: Mutex::default(),
             marks: Mutex::new(Err(CoreError::failed("Marks can't be counted"))),
+            marks_asked: Mutex::default(),
             tagged: Mutex::new(Err(CoreError::failed("Nothing can be searched"))),
             tagged_asked: Mutex::default(),
             tagged_hold: Mutex::default(),
@@ -108,9 +111,12 @@ impl Fakes {
                     tags.tags.lock().unwrap().clone()
                 })
             }),
-            marks: Arc::new(move || {
+            marks: Arc::new(move |hidden, exclude| {
                 let marks = for_marks.clone();
-                Box::pin(async move { marks.marks.lock().unwrap().clone() })
+                Box::pin(async move {
+                    marks.marks_asked.lock().unwrap().push((hidden, exclude));
+                    marks.marks.lock().unwrap().clone()
+                })
             }),
             tagged: Arc::new(move |tag| {
                 let tagged = for_tagged.clone();
@@ -765,6 +771,29 @@ fn showing_hidden_folders_reads_the_open_ones_again(cx: &mut TestAppContext) {
     w.cx.update(|_, cx| state::update(cx, |s| s.show_hidden = true));
     w.settle(|w| w.fakes.times_asked(HOME) == 2);
     assert_eq!(w.fakes.asked.lock().unwrap().last(), Some(&(HOME.to_string(), true)));
+}
+
+/// A click on a tag searches with the settings' "show hidden" and exclusions, so its count is of what that finds:
+/// asked with them, and again when they change.
+#[gpui_kit::test]
+fn the_tag_counts_are_asked_with_what_a_search_leaves_out(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let last = |w: &World| w.fakes.marks_asked.lock().unwrap().last().cloned();
+    let exclusions = w.cx.update(|_, cx| state::settings(cx).find_exclusions.clone());
+    w.settle(|w| last(w) == Some((false, exclusions.clone())));
+    w.cx.update(|_, cx| state::update(cx, |s| s.show_hidden = true));
+    w.settle(|w| last(w) == Some((true, exclusions.clone())));
+    w.cx.update(|_, cx| state::update(cx, |s| s.find_exclusions = vec!["build".into()]));
+    w.settle(|w| last(w) == Some((true, vec!["build".to_string()])));
+    let asked = w.fakes.marks_asked.lock().unwrap().len();
+    w.cx.update(|_, cx| state::update(cx, |s| s.sidebar.sidebar_tiles = !s.sidebar.sidebar_tiles));
+    w.cx.run_until_parked();
+    assert_eq!(
+        w.fakes.marks_asked.lock().unwrap().len(),
+        asked,
+        "nothing a search leaves out changed"
+    );
 }
 
 #[gpui_kit::test]

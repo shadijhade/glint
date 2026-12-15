@@ -48,6 +48,53 @@ fn requests_round_trip() {
     );
 }
 
+/// The counts the sidebar asks for say what the search leaves out. A service of 0.23 or before read `{"op":"marks"}`
+/// as a unit variant and counted every item; it still answers the request with the new fields, and one without them,
+/// from an app of 0.23 or before, still counts hidden items.
+#[test]
+fn a_marks_request_says_hidden_and_exclusions_and_older_ends_read_it() {
+    // The request as 0.23's service has it.
+    #[derive(serde::Deserialize, Debug, PartialEq)]
+    #[serde(tag = "op", rename_all = "camelCase")]
+    enum Before {
+        Tags,
+        Marks,
+        MarksIn { path: String },
+    }
+    let asked = Request::Marks {
+        hidden: false,
+        exclude: vec!["node_modules".into(), ".git".into()],
+    };
+    let json = serde_json::to_string(&asked).unwrap();
+    assert_eq!(
+        json,
+        r#"{"op":"marks","hidden":false,"exclude":["node_modules",".git"]}"#
+    );
+    let mut wire = Vec::new();
+    write_request(&mut wire, &asked).unwrap();
+    assert_eq!(read_request(&mut wire.as_slice()).unwrap(), asked);
+    assert_eq!(
+        serde_json::from_str::<Request>(r#"{"op":"marks"}"#).unwrap(),
+        Request::Marks {
+            hidden: true,
+            exclude: Vec::new()
+        }
+    );
+    assert_eq!(serde_json::from_str::<Before>(&json).unwrap(), Before::Marks);
+    let every = Request::Marks {
+        hidden: true,
+        exclude: Vec::new(),
+    };
+    assert_eq!(
+        serde_json::to_string(&every).unwrap(),
+        r#"{"op":"marks","hidden":true}"#
+    );
+    assert_eq!(
+        serde_json::from_str::<Before>(&serde_json::to_string(&every).unwrap()).unwrap(),
+        Before::Marks
+    );
+}
+
 /// The request crosses the pipe between an app and a service of any two versions: its JSON is fixed.
 #[test]
 fn a_search_request_is_the_same_json_as_always() {

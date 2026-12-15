@@ -36,24 +36,120 @@ fn tags_and_labels_and_comments_are_counted_from_the_marks() {
     tree.set_record(50, &marked_file("Red", "Work\nhome\nwork", "c"));
     tree.set_record(51, &marked_file("red", "work", ""));
     tree.set_record(52, &marked_file("Blue", "WORK", "d"));
+    // 50 has work twice, and is one item that has it.
     assert_eq!(
-        low(tree.tag_counts()),
-        [("work".to_string(), 4), ("home".to_string(), 1)]
+        low(tree.tag_counts(every())),
+        [("work".to_string(), 3), ("home".to_string(), 1)]
     );
     assert_eq!(
-        low(tree.label_counts()),
+        low(tree.label_counts(every())),
         [("red".to_string(), 2), ("blue".to_string(), 1)]
     );
-    assert_eq!(tree.comments(), 2);
+    assert_eq!(tree.comments(every()), 2);
     // Alike in any case is one, spelled as most items spell it, and of spellings used alike as the first in code
     // point order.
     tree.remove_record(51);
     tree.remove_record(52);
-    assert_eq!(tree.tag_counts(), [("Work".to_string(), 2), ("home".to_string(), 1)]);
-    assert_eq!(tree.label_counts(), [("Red".to_string(), 1)]);
+    assert_eq!(
+        tree.tag_counts(every()),
+        [("home".to_string(), 1), ("Work".to_string(), 1)]
+    );
+    assert_eq!(tree.label_counts(every()), [("Red".to_string(), 1)]);
     tree.remove_record(50);
-    assert!(tree.tag_counts().is_empty() && tree.label_counts().is_empty());
-    assert_eq!(tree.comments(), 0);
+    assert!(tree.tag_counts(every()).is_empty() && tree.label_counts(every()).is_empty());
+    assert_eq!(tree.comments(every()), 0);
+}
+
+/// A record can be in use with no name a search reaches: its folder's record now holds another file, it waits in
+/// `$Extend\$Deleted` for its last handle to close, or its folder went first. The sidebar says how many items a
+/// search for the tag finds, so the counts leave such records out, and an item counts once for a tag it has twice.
+#[test]
+fn the_counts_are_of_what_a_search_finds() {
+    let mut tree = sample();
+    let marked = |state: RecordState| RecordState {
+        label: Some("Red".into()),
+        tags: Some("work".into()),
+        comment: Some("c".into()),
+        ..state
+    };
+    tree.set_record(22, &marked(file(1, &[(21, "a.txt")])));
+    tree.set_record(26, &marked(file(1, &[(25, "c.pdf")])));
+    tree.set_record(
+        60,
+        &marked(RecordState {
+            names: vec![(make_ref(21, 9), "stale.txt".into())],
+            ..file(1, &[])
+        }),
+    );
+    tree.set_record(29, &dir(1, &[(11, "$Deleted")]));
+    tree.set_record(61, &marked(file(1, &[(29, "$DeleteA1B2")])));
+    tree.set_record(40, &dir(1, &[(30, "Shoot")]));
+    tree.set_record(62, &marked(file(1, &[(40, "take.png")])));
+    tree.remove_record(40);
+    tree.set_record(
+        63,
+        &RecordState {
+            label: Some("Work".into()),
+            tags: Some("work\nWork".into()),
+            ..file(1, &[(30, "twice.txt")])
+        },
+    );
+    // `tag:work` finds an item labelled Work too, and one labelled Blue is no tag's.
+    tree.set_record(
+        64,
+        &RecordState {
+            label: Some("work".into()),
+            ..file(1, &[(30, "labelled.txt")])
+        },
+    );
+    tree.set_record(
+        65,
+        &RecordState {
+            label: Some("Blue".into()),
+            ..file(1, &[(30, "blue.txt")])
+        },
+    );
+    // c.pdf is in a hidden folder, below docs; twice.txt, labelled.txt and blue.txt are in Data.
+    for hidden in [true, false] {
+        for excluded in [&[][..], &["docs"], &["Data"], &[r"Users\me\docs"]] {
+            let excludes = Excludes::new(&excluded.iter().map(ToString::to_string).collect::<Vec<_>>());
+            let counting = Counting {
+                hidden,
+                excludes: &excludes,
+            };
+            let found = |query: &str| find(&tree, query, ROOT, hidden, excluded).len() as u64;
+            let case = format!("hidden {hidden}, excluded {excluded:?}");
+            let one = |name: &str, n: u64| if n == 0 { vec![] } else { vec![(name.to_string(), n)] };
+            assert_eq!(tree.tag_counts(counting), one("work", found("tag:work")), "{case}");
+            let mut labels = [
+                one("Red", found("label:red")),
+                one("Work", found("label:work")),
+                one("Blue", found("label:blue")),
+            ]
+            .concat();
+            labels.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.to_lowercase().cmp(&b.0.to_lowercase())));
+            assert_eq!(tree.label_counts(counting), labels, "{case}");
+            assert_eq!(tree.comments(counting), found("has:comment"), "{case}");
+        }
+    }
+    assert_eq!(
+        find(&tree, "tag:work", ROOT, true, &[]),
+        [
+            r"Data\labelled.txt",
+            r"Data\twice.txt",
+            r"Users\me\a.txt",
+            r"Users\me\docs\.hidden\c.pdf"
+        ]
+    );
+}
+
+/// What a search of the whole drive finds: hidden items too, nothing excluded.
+fn every() -> Counting<'static> {
+    static NOTHING: std::sync::LazyLock<Excludes> = std::sync::LazyLock::new(Excludes::default);
+    Counting {
+        hidden: true,
+        excludes: &NOTHING,
+    }
 }
 
 /// Each tree's map of marks meets its records in an order of its own, as the index does each time it starts.
@@ -64,7 +160,7 @@ fn a_name_spelled_two_ways_is_shown_the_same_way_every_time() {
         for (n, tags) in (50..).zip(tags) {
             tree.set_record(n, &marked_file("", tags, ""));
         }
-        tree.tag_counts()
+        tree.tag_counts(every())
     };
     for _ in 0..64 {
         assert_eq!(counts(&["work", "Work"]), [("Work".to_string(), 2)]);

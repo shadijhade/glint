@@ -1,7 +1,19 @@
 //! The marks (label, tags, comment) kept for records, and counting them.
 
-use super::{Marked, Rec, Tree};
-use std::collections::HashMap;
+use super::{FIRST_USER_RECORD, LINK_USED, Marked, ROOT, Rec, Search, Tree};
+use crate::query::{Excludes, NameMatcher, is_hidden};
+use glint_query::Filters;
+use std::collections::{HashMap, HashSet};
+
+/// Which items the counts of marks are of: those a search of every drive with this `hidden` and these `excludes`
+/// finds, whatever their names, as `Search` has them.
+#[derive(Clone, Copy, Debug)]
+pub struct Counting<'a> {
+    /// Hidden items and what is in hidden folders too.
+    pub hidden: bool,
+    /// The names and paths whose items aren't counted, with everything inside them.
+    pub excludes: &'a Excludes,
+}
 
 impl Tree {
     /// Keeps `marked` as record `n`'s, or nothing when it has no marks.
@@ -30,40 +42,111 @@ impl Tree {
         self.far.remove(&n);
     }
 
-    /// Every label in the index with how many items have it, most used first.
+    /// Every label in the index with how many of the items `counting` takes have it, most used first.
     #[must_use]
-    pub fn label_counts(&self) -> Vec<(String, u64)> {
-        self.counted(|m| if m.label.is_empty() { None } else { Some(&*m.label) })
+    pub fn label_counts(&self, counting: Counting) -> Vec<(String, u64)> {
+        self.counted(counting, |m| &m.label)
     }
 
-    /// How many items have a comment.
+    /// How many of the items `counting` takes have a comment.
     #[must_use]
-    pub fn comments(&self) -> u64 {
-        self.marks
-            .iter()
-            .filter(|&(&n, m)| !m.comment.is_empty() && self.in_use(n))
-            .count() as u64
+    pub fn comments(&self, counting: Counting) -> u64 {
+        self.found_marks(counting).filter(|m| !m.comment.is_empty()).count() as u64
     }
 
     pub(super) fn in_use(&self, n: u32) -> bool {
         self.recs.get(n as usize).is_some_and(Rec::used)
     }
 
-    /// Every tag in the index, with how many items have it, most used first.
+    /// Every tag in the index, with how many of the items `counting` takes a search for it finds, most used first:
+    /// the items with the tag, and those whose label is its name (`labels_as_tags`).
     #[must_use]
-    pub fn tag_counts(&self) -> Vec<(String, u64)> {
-        self.counted(|m| Some(&*m.tags))
+    pub fn tag_counts(&self, counting: Counting) -> Vec<(String, u64)> {
+        let found: Vec<&Marked> = self.found_marks(counting).collect();
+        let mut counts = counted_lines(found.iter().map(|m| &*m.tags));
+        labels_as_tags(&mut counts, found.iter().map(|m| (&*m.label, &*m.tags)));
+        counts
     }
 
-    /// Counts the lines `text` picks out of each marked record in use, as [`counted_names`] does.
-    fn counted<'a>(&'a self, text: impl Fn(&'a Marked) -> Option<&'a str>) -> Vec<(String, u64)> {
-        counted_names(
-            self.marks
-                .iter()
-                .filter(|&(&n, _)| self.in_use(n))
-                .flat_map(|(_, marked)| text(marked).unwrap_or("").lines().map(|name| (name, 1))),
-        )
+    /// The marks of each record that a search of the whole drive, hidden and excluding as `counting` says, finds
+    /// under some name: the sidebar says how many items a search for a tag finds. Search can't reach a record whose
+    /// names are all in folders that are gone or now other files', or in `$Extend\$Deleted`, where NTFS keeps a
+    /// deleted file until its last handle closes. The checks are a search's own (`Tree::scan_marked`).
+    fn found_marks(&self, counting: Counting) -> impl Iterator<Item = &Marked> {
+        let (matcher, filters) = (NameMatcher::from_terms(Vec::new()), Filters::default());
+        let whole = Search {
+            matcher: &matcher,
+            filters: &filters,
+            now: 0,
+            scopes: &[ROOT],
+            hidden: counting.hidden,
+            excludes: counting.excludes,
+        };
+        let found_as = |n: u32, id: u32| {
+            let Some(link) = self.links.get(id as usize).filter(|l| l.flags & LINK_USED != 0) else {
+                return false;
+            };
+            let name = &self.names[link.name as usize..link.name as usize + link.len as usize];
+            let folded = Tree::folded_in(&self.names, link);
+            (whole.hidden || !is_hidden(self.recs[n as usize].attrs(), name))
+                && !whole.excludes.name(name, folded)
+                && self.reachable(link.parent, &whole)
+                && !(whole.excludes.has_paths() && self.excluded_path(id, &whole))
+        };
+        let found: Vec<&Marked> = self
+            .marks
+            .iter()
+            .filter(|&(&n, _)| n >= FIRST_USER_RECORD && self.in_use(n) && self.links_of(n).any(|id| found_as(n, id)))
+            .map(|(_, marked)| marked)
+            .collect();
+        found.into_iter()
     }
+
+    /// Counts the names in the lines `text` picks out of each record's marks (`found_marks`), as [`counted_lines`]
+    /// does.
+    fn counted<'a>(&'a self, counting: Counting, text: impl Fn(&'a Marked) -> &'a str) -> Vec<(String, u64)> {
+        counted_lines(self.found_marks(counting).map(text))
+    }
+}
+
+/// Counts the names in each item's lines, as [`counted_names`] does: an item once for each name, however many of its
+/// lines spell it, as a search for the name finds it once.
+fn counted_lines<'a>(items: impl Iterator<Item = &'a str>) -> Vec<(String, u64)> {
+    let mut once = HashSet::new();
+    counted_names(items.flat_map(|lines| {
+        once.clear();
+        lines
+            .lines()
+            .map(str::trim)
+            .filter(|name| !name.is_empty() && once.insert(name.to_lowercase()))
+            .map(|name| (name, 1))
+            .collect::<Vec<_>>()
+    }))
+}
+
+/// Adds to each tag's count the items, given as `(label, tags)`, whose label is the tag's name in any case and that
+/// don't have the tag itself: `tag:x` finds an item labelled x too. A label no item has as a tag is no tag, and the
+/// tags keep their spellings; most used first again.
+fn labels_as_tags<'a>(counts: &mut [(String, u64)], items: impl Iterator<Item = (&'a str, &'a str)>) {
+    let at: HashMap<String, usize> = counts
+        .iter()
+        .enumerate()
+        .map(|(i, (name, _))| (name.to_lowercase(), i))
+        .collect();
+    for (label, tags) in items {
+        let label = label.trim().to_lowercase();
+        if let Some(&i) = at.get(&label)
+            && !tags.lines().any(|tag| tag.trim().to_lowercase() == label)
+        {
+            counts[i].1 += 1;
+        }
+    }
+    most_used_first(counts);
+}
+
+/// Most used first, then by name in any case.
+fn most_used_first(counts: &mut [(String, u64)]) {
+    counts.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.to_lowercase().cmp(&b.0.to_lowercase())));
 }
 
 /// Counts names alike in any case as one, each spelling given with how many items it stands for. A name is spelled
@@ -88,6 +171,6 @@ pub(crate) fn counted_names<'a>(counts: impl IntoIterator<Item = (&'a str, u64)>
             Some((spelling.to_string(), total))
         })
         .collect();
-    out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.to_lowercase().cmp(&b.0.to_lowercase())));
+    most_used_first(&mut out);
     out
 }

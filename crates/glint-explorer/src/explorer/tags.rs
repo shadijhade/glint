@@ -103,7 +103,8 @@ impl Backend for CoreBackend {
     }
 
     fn tags_in_use(&self) -> Fut<Vec<(String, u64)>> {
-        Box::pin(async { Ok(glint_core::marks::marks_all().await?.tags) })
+        // The tags to offer: every one in use, hidden or excluded from searches or not.
+        Box::pin(async { Ok(glint_core::marks::marks_all(None).await?.tags) })
     }
 }
 

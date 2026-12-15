@@ -507,11 +507,80 @@ fn by(hits: &[Hit]) -> Vec<(String, u8)> {
 
 #[test]
 fn marks_merge_cases_show_the_first_spelling_and_count_comments() {
-    let counts = marked_engine().marks();
+    let counts = marked_engine().marks(true, &[]);
     let low: Vec<(String, u64)> = counts.tags.iter().map(|(t, c)| (t.to_lowercase(), *c)).collect();
     assert_eq!(low, [("netplan".to_string(), 2), ("work".to_string(), 2)]);
     assert_eq!(counts.labels, [("Red".to_string(), 1)]);
     assert_eq!(counts.comments, 2);
+}
+
+/// The sidebar shows how many items a search for a tag finds, and the search leaves out hidden items unless asked and
+/// what the settings exclude: the counts are asked for with the same, and count what such a search finds.
+#[test]
+fn the_counts_are_of_what_a_search_with_the_same_hidden_and_exclusions_finds() {
+    let engine = marked_engine();
+    {
+        let slot = engine.slots.read().unwrap()[0].clone();
+        let mut tree = slot.tree.write().unwrap();
+        let hidden = |name: &str| RecordState {
+            seq: 1,
+            attrs: 0x22,
+            tags: Some("netplan".into()),
+            comment: Some("y".into()),
+            names: vec![(make_ref(20, 1), name.into())],
+            ..Default::default()
+        };
+        tree.set_record(30, &hidden("hidden.txt"));
+        tree.set_record(
+            31,
+            &RecordState {
+                attrs: 0x20,
+                ..hidden(".dotted")
+            },
+        );
+    }
+    for hidden in [true, false] {
+        for exclude in [vec![], vec!["src".to_string()], vec![r"docs\plan*".to_string()]] {
+            let counts = engine.marks(hidden, &exclude);
+            let found = |query: &str| {
+                let request = SearchRequest {
+                    hidden,
+                    exclude: exclude.clone(),
+                    ..search(query, false)
+                };
+                ask(&engine, &request).1.0
+            };
+            let count = |of: &[(String, u64)], name: &str| {
+                of.iter()
+                    .find(|(n, _)| n.eq_ignore_ascii_case(name))
+                    .map_or(0, |&(_, c)| c)
+            };
+            let case = format!("hidden {hidden}, exclude {exclude:?}");
+            for tag in ["netplan", "work"] {
+                assert_eq!(
+                    count(&counts.tags, tag),
+                    found(&format!("tag:{tag}")),
+                    "tag {tag}, {case}"
+                );
+            }
+            assert_eq!(count(&counts.labels, "red"), found("label:red"), "{case}");
+            assert_eq!(counts.comments, found("has:comment"), "{case}");
+        }
+    }
+    let netplan = |hidden, exclude: &[String]| {
+        engine
+            .marks(hidden, exclude)
+            .tags
+            .iter()
+            .find(|(n, _)| n.eq_ignore_ascii_case("netplan"))
+            .map(|t| t.1)
+    };
+    assert_eq!(
+        netplan(true, &[]),
+        Some(4),
+        "plan.yaml, net.cfg and the two hidden ones"
+    );
+    assert_eq!(netplan(false, &["src".to_string()]), Some(1), "plan.yaml");
 }
 
 #[test]
@@ -1236,9 +1305,9 @@ fn a_query_that_waits_for_a_reset_sees_the_drive_as_not_ready() {
 #[test]
 fn a_far_round_over_a_tree_with_nothing_far_takes_nothing_and_the_thread_ends_when_stopped() {
     let engine = marked_engine();
-    let before = engine.marks();
+    let before = engine.marks(true, &[]);
     assert_eq!(engine.far_round(), 0);
-    assert_eq!(engine.marks(), before);
+    assert_eq!(engine.marks(true, &[]), before);
     let dir = marks_dir("far-thread");
     let started = Engine::start(dir.clone(), Some(vec![]), false);
     thread::sleep(Duration::from_millis(50));

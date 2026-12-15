@@ -423,7 +423,10 @@ fn requests() -> Vec<Vec<u8>> {
         },
         Request::Tags,
         Request::Snapshots,
-        Request::Marks,
+        Request::Marks {
+            hidden: false,
+            exclude: vec!["node_modules".into()],
+        },
         Request::MarksIn {
             path: r"C:\Users\me".into(),
         },
