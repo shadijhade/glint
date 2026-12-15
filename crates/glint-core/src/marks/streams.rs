@@ -319,11 +319,13 @@ fn names_stream(raw: &[u8], stream: &str) -> bool {
 #[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
+    use crate::fsx::Transient;
     use crate::marks::caps;
     use glint_model::marks::{COMMENT_CAP, LABEL_CAP};
     use std::fs;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{Duration, Instant};
 
     /// Numbers the test folders. Process-wide, as tests run at once on threads of this process.
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -363,13 +365,36 @@ mod tests {
         }
     }
 
+    /// How long the tests' own reads and writes of a stream wait out another program's hold: far past any hold of a
+    /// scan, even on a busy PC.
+    const HOLD_PATIENCE: Duration = Duration::from_secs(30);
+
+    /// Does `io` again while another program holds the stream for a moment, as Glint's whole-file writes wait such a
+    /// hold out. A virus scanner or an indexer reading a stream just written can lock part of it, and a read or write
+    /// of that part fails at once (`ERROR_LOCK_VIOLATION`) rather than waiting.
+    ///
+    /// # Errors
+    ///
+    /// `io`'s error once it is no hold, or once a hold outlasts [`HOLD_PATIENCE`].
+    fn past_holds<T>(mut io: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+        let started = Instant::now();
+        loop {
+            match io() {
+                Err(e) if e.is_transient() && started.elapsed() < HOLD_PATIENCE => {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                done => return done,
+            }
+        }
+    }
+
     /// The text of the stream `name` of `path`.
     ///
     /// # Errors
     ///
     /// When the stream isn't there or can't be read.
     fn stream(path: &str, name: &str) -> std::io::Result<String> {
-        fs::read_to_string(format!("{path}:{name}"))
+        past_holds(|| fs::read_to_string(format!("{path}:{name}")))
     }
 
     #[test]
@@ -388,7 +413,7 @@ mod tests {
         let Some(s) = scratch() else { return };
         let path = make(&s, "a.txt");
         let before = fs::metadata(&path).unwrap().modified().unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::thread::sleep(Duration::from_millis(20));
         write(Path::new(&path), &all()).unwrap();
         assert_eq!(read(Path::new(&path)), Some(all()));
         assert_eq!(
@@ -461,7 +486,7 @@ mod tests {
         assert!(matches!(result, Err(NotMarked::Streams { .. })), "{result:?}");
         assert_eq!(read(Path::new(&path)), Some(before));
         let long = "Old\n".repeat(usize::try_from(HELD_MAX).unwrap() / 4 + 1);
-        fs::write(format!("{path}:glint.label"), long).unwrap();
+        past_holds(|| fs::write(format!("{path}:glint.label"), &long)).unwrap();
         let result = put_all(Path::new(&path), jobs(), full);
         assert!(matches!(result, Err(NotMarked::Partly { .. })), "{result:?}");
         assert_eq!(stream(&path, "glint.tags").unwrap(), "Blue\n");
