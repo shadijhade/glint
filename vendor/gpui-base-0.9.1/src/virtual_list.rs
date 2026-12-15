@@ -381,8 +381,8 @@ impl ItemSizeLayout {
     }
 }
 
-/// The items that intersect `viewport` along the list axis, plus one item of
-/// overdraw past its end, given each item's origin and size (gap included).
+/// The items that intersect `viewport` along the list axis, given each item's
+/// origin and size (gap included).
 ///
 /// Both edges are binary searches.
 fn visible_range(origins: &[Pixels], sizes: &[Pixels], viewport: Range<Pixels>) -> Range<usize> {
@@ -403,12 +403,7 @@ fn visible_range(origins: &[Pixels], sizes: &[Pixels], viewport: Range<Pixels>) 
         low
     };
     let first = ends_before(viewport.start);
-    let past_end = ends_before(viewport.end);
-    let last = if past_end == count {
-        count
-    } else {
-        (past_end + 2).min(count)
-    };
+    let last = origins.partition_point(|origin| *origin < viewport.end);
     first..last.max(first)
 }
 
@@ -689,16 +684,16 @@ impl Element for VirtualList {
                     }
 
                     // The viewport in content space: the scroll offset is
-                    // negative, and the leading padding is admitted at the
-                    // start so an item under it is still drawn.
+                    // negative, and the paddings are admitted so an item under
+                    // one of them is still drawn.
                     let viewport = match self.axis {
                         Axis::Horizontal => {
                             -(scroll_offset.x + paddings.left)
-                                ..-scroll_offset.x + content_bounds.size.width
+                                ..-scroll_offset.x + content_bounds.size.width + paddings.right
                         }
                         Axis::Vertical => {
                             -(scroll_offset.y + paddings.top)
-                                ..-scroll_offset.y + content_bounds.size.height
+                                ..-scroll_offset.y + content_bounds.size.height + paddings.bottom
                         }
                     };
                     let visible_range = visible_range(item_origins, item_sizes, viewport);
@@ -854,12 +849,12 @@ mod tests {
     #[test]
     fn visible_range_starts_at_the_first_item_crossing_the_viewport() {
         let (origins, sizes) = layout(&[20.; 10]);
-        assert_eq!(visible_range(&origins, &sizes, px(0.)..px(60.)), 0..5);
-        assert_eq!(visible_range(&origins, &sizes, px(50.)..px(110.)), 2..7);
+        assert_eq!(visible_range(&origins, &sizes, px(0.)..px(60.)), 0..3);
+        assert_eq!(visible_range(&origins, &sizes, px(50.)..px(110.)), 2..6);
     }
 
     #[test]
-    fn visible_range_overdraws_one_item_past_the_viewport_but_not_past_the_end() {
+    fn visible_range_ends_at_the_last_item_crossing_the_viewport() {
         let (origins, sizes) = layout(&[20.; 10]);
         assert_eq!(visible_range(&origins, &sizes, px(150.)..px(210.)), 7..10);
         assert_eq!(visible_range(&origins, &sizes, px(0.)..px(500.)), 0..10);
@@ -868,7 +863,7 @@ mod tests {
     #[test]
     fn visible_range_handles_uneven_sizes() {
         let (origins, sizes) = layout(&[10., 30., 5., 50.]);
-        assert_eq!(visible_range(&origins, &sizes, px(12.)..px(44.)), 1..4);
+        assert_eq!(visible_range(&origins, &sizes, px(12.)..px(44.)), 1..3);
         assert_eq!(visible_range(&origins, &sizes, px(45.)..px(50.)), 3..4);
     }
 

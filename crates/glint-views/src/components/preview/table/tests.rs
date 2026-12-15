@@ -4,7 +4,7 @@
 use super::*;
 use crate::testing::{self, by_id, clipboard_text, frames, press, table_of};
 use glint_core::data_lens::ColumnKind;
-use gpui_kit::test::{TestQueryExt, TestWindowExt};
+use gpui_kit::test::{ElementSnapshot, TestQueryExt, TestWindowExt};
 use gpui_kit::{Modifiers, MouseButton, TestAppContext, VisualTestContext, point};
 use std::ops::RangeInclusive;
 use std::time::Duration;
@@ -81,6 +81,16 @@ impl Opened {
 
     fn column(&mut self, column: usize) -> Point<Pixels> {
         self.middle(("col-header", column))
+    }
+
+    /// Scrolls so far to the right and down.
+    fn scroll_to(&mut self, at: Point<Pixels>) {
+        self.grid().update(&mut self.visual, |grid, cx| {
+            grid.horizontal_scroll_handle.set_offset(point(-at.x, px(0.)));
+            grid.vertical_scroll_handle.set_offset(point(px(0.), -at.y));
+            cx.notify();
+        });
+        frames(&mut self.visual);
     }
 
     fn click(&mut self, at: Point<Pixels>) {
@@ -441,6 +451,50 @@ fn a_screen_reader_hears_what_is_selected(cx: &mut TestAppContext) {
             .iter()
             .all(|number| numbers.iter().any(|n| n == number))
     );
+}
+
+/// The others would cost time on every frame of a scroll, and nobody sees them.
+#[gpui_kit::test]
+fn the_cells_in_view_are_drawn_and_no_others(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let rows = [&["cell"; 30][..]; 60];
+    let mut table = open(cx, table_of("CSV", &[("name", ColumnKind::Text); 30], &rows));
+    let one = table.cell(1, 1) - table.cell(0, 0);
+    let end = table.grid().read_with(&table.visual, |grid, _| {
+        point(
+            grid.horizontal_scroll_handle.max_offset().x,
+            grid.vertical_scroll_handle.max_offset().y,
+        )
+    });
+    // Where a row ends at the edge of the view, and where the edges cut a row and a column.
+    for cells_before_the_end in [1., 1.5] {
+        table.scroll_to(end - one * cells_before_the_end);
+        let (cells, view) = table.visual.update(|window, _| {
+            let elements = window.elements();
+            let of = |role: Role| {
+                let of_it = elements.iter().filter(move |element| element.role() == Some(role));
+                of_it.map(ElementSnapshot::bounds)
+            };
+            let names = of(Role::ColumnHeader).next().expect("the columns have names");
+            let numbers = of(Role::RowHeader).next().expect("the rows have numbers");
+            let all = Bounds::from_corners(point(numbers.right(), names.bottom()), window.viewport_size().into());
+            (Vec::from_iter(of(Role::GridCell)), all)
+        });
+        assert!(cells.iter().all(|cell| cell.intersects(&view)), "{cells:?} in {view:?}");
+        let drawn = cells.into_iter().reduce(|all, cell| all.union(&cell));
+        let drawn = drawn.expect("there are cells");
+        assert!(
+            drawn.left() <= view.left() && drawn.top() <= view.top(),
+            "{drawn:?} of {view:?}"
+        );
+        // A row ends in a line, and before a strip that is always empty.
+        let end = view.bottom_right() - point(px(12.), px(1.));
+        assert!(
+            drawn.right() >= end.x && drawn.bottom() >= end.y,
+            "{drawn:?} of {view:?}"
+        );
+    }
 }
 
 /// The same text is as wide as its letters are, whatever they are.
