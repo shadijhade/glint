@@ -458,7 +458,12 @@ impl CompareBar {
     /// Shows the options menu under the sliders button, taking the keyboard.
     fn open_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // The press that closed this menu is this click's own: it closes the menu, not opens it again.
-        if self.dismissed.take().is_some_and(|at| at.elapsed() < SAME_PRESS) {
+        let pressed = cx.background_executor().now();
+        if self
+            .dismissed
+            .take()
+            .is_some_and(|at| pressed.saturating_duration_since(at) < SAME_PRESS)
+        {
             return;
         }
         self.close_menu(cx);
@@ -501,7 +506,7 @@ impl CompareBar {
                     .options_at
                     .get()
                     .is_some_and(|bounds| bounds.contains(&window.mouse_position()));
-                self.dismissed = on_its_button.then(Instant::now);
+                self.dismissed = on_its_button.then(|| cx.background_executor().now());
             }
         }
     }
@@ -678,9 +683,10 @@ impl CompareBar {
             ))
             .on_click(cx.listener(|this, _, window, cx| this.open_menu(window, cx)));
         div().relative().flex_none().child(button).children(dot).child(
+            // Without its insets it would be laid out after the button, just below it.
             canvas(move |bounds, _, _| probe.set(Some(bounds)), |_, (), _, _| {})
                 .absolute()
-                .size_full(),
+                .inset_0(),
         )
     }
 

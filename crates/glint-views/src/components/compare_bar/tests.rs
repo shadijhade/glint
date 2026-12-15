@@ -609,6 +609,22 @@ fn choosing_a_row_flips_the_setting_or_shows_only_the_differences(cx: &mut TestA
 }
 
 #[gpui_kit::test]
+fn the_options_menu_opens_just_under_its_button_and_a_second_press_only_closes_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, true);
+    rig.click(("compare-options", 0));
+    let button = rig
+        .visual
+        .update(|window, _| window.find(("compare-options", 0usize)).bounds());
+    let at = rig
+        .view(0)
+        .read_with(&rig.visual, |bar, _| bar.menu.as_ref().map(OpenMenu::at));
+    assert_eq!(at, Some(point(button.left(), button.bottom() + px(4.))));
+    testing::press_at(&mut rig.visual, button.center(), 2);
+    assert!(rig.view(0).read_with(&rig.visual, |bar, _| bar.menu.is_none()));
+}
+
+#[gpui_kit::test]
 fn escape_closes_the_menu_and_changes_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, true);
