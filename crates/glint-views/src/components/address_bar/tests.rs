@@ -4,8 +4,9 @@
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, path_with_unit};
 use crate::explorer::{Drive, DriveKind};
-use crate::testing;
+use crate::testing::{self, Board};
 use glint_kit::testing::passes_on;
+use glint_model::aware::Clip;
 use glint_model::entries::{RawEntry, with_details};
 use glint_model::store::AppState;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
@@ -28,6 +29,7 @@ struct Rig {
     bar: Entity<AddressBar>,
     explorer: Entity<Explorer>,
     disk: FakeDisk,
+    board: Board,
     events: Rc<RefCell<Vec<AddressBarEvent>>>,
 }
 
@@ -96,7 +98,11 @@ fn rig_full(cx: &mut TestAppContext, rtl: bool, width: f32, start: &str, history
     // After init, which starts every test in English.
     testing::set_rtl(rtl);
     let disk = disk();
-    cx.update(|cx| explorer::init_with(cx, disk.source()));
+    let board = Board::default();
+    cx.update(|cx| {
+        explorer::init_with(cx, disk.source());
+        aware::init_with(cx, board.sources());
+    });
     let source = disk.source();
     let width = px(width);
     let (mut visual, host) = testing::open_window(cx, move |window, cx| {
@@ -120,6 +126,7 @@ fn rig_full(cx: &mut TestAppContext, rtl: bool, width: f32, start: &str, history
         bar,
         explorer,
         disk,
+        board,
         events,
     };
     rig.visual.update(|_, cx| {
@@ -601,6 +608,84 @@ fn up_from_nothing_goes_to_the_last_suggestion_and_down_from_the_last_wraps(cx: 
 }
 
 #[gpui_kit::test]
+fn the_copied_path_is_offered_above_the_suggestions_until_something_is_typed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users\\other");
+    rig.disk
+        .on_resolve("C:\\Users\\readme.txt", "C:\\Users\\readme.txt", false);
+    rig.board.put(Clip::Path("C:\\Users\\readme.txt".into()));
+    rig.focus_address();
+    assert_eq!(rig.roles(Role::ListBoxOption), ["Go to copied path", "other"]);
+    let said = rig.visual.update(|window, _| {
+        let row = window.find(("address-suggestion", 0usize));
+        row.description().map(str::to_string)
+    });
+    assert_eq!(said.as_deref(), Some("C:\\Users\\readme.txt"));
+    rig.type_text("C:\\Users\\o");
+    assert_eq!(rig.roles(Role::ListBoxOption), ["other"]);
+    rig.press("escape");
+    // A click opens what the row says, whatever was copied since: a file's folder, with the file selected.
+    rig.focus_address();
+    rig.board.put(Clip::Path("C:\\Windows".into()));
+    rig.click(("address-suggestion", 0usize));
+    assert_eq!(rig.path(), "C:\\Users");
+    let selected = rig.explorer.read_with(&rig.visual, |e, _| e.selected_paths());
+    assert_eq!(selected, [Path::new("C:\\Users\\readme.txt")]);
+    assert!(!rig.bar.read_with(&rig.visual, |bar, _| bar.is_editing()));
+}
+
+#[gpui_kit::test]
+fn tab_completes_the_path_in_the_box_before_the_copied_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users\\me");
+    rig.board.put(Clip::Path("C:\\Users\\other".into()));
+    rig.focus_address();
+    rig.press("tab");
+    assert_eq!(rig.address_text(), "C:\\Users\\me\\");
+    rig.press("escape");
+    // Once the arrows are on the copied path, Tab takes it as it is: it may be a file's.
+    rig.focus_address();
+    rig.press("down");
+    rig.press("tab");
+    assert_eq!(rig.address_text(), "C:\\Users\\other");
+}
+
+#[gpui_kit::test]
+fn the_highlight_stays_on_its_suggestion_when_a_path_is_copied_meanwhile(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users\\other");
+    rig.focus_address();
+    rig.press("down");
+    assert_eq!(rig.roles(Role::ListBoxOption), ["other"]);
+    rig.board.put(Clip::Path("C:\\Windows".into()));
+    rig.visual.executor().advance_clock(Duration::from_secs(1));
+    rig.settle();
+    assert_eq!(rig.roles(Role::ListBoxOption), ["Go to copied path", "other"]);
+    let selected = |rig: &mut Rig, ix: usize| {
+        rig.visual
+            .update(|window, _| window.find(("address-suggestion", ix)).selected())
+    };
+    assert_eq!(selected(&mut rig, 0), Some(false));
+    assert_eq!(selected(&mut rig, 1), Some(true));
+}
+
+#[gpui_kit::test]
+fn the_key_for_the_copied_path_closes_the_box_only_when_there_is_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users\\me");
+    rig.disk.on_resolve("C:\\Windows", "C:\\Windows", true);
+    rig.focus_address();
+    rig.visual.dispatch_action(crate::actions::GoToCopied);
+    rig.settle();
+    assert!(rig.bar.read_with(&rig.visual, |bar, _| bar.is_editing()));
+    rig.board.put(Clip::Path("C:\\Windows".into()));
+    rig.visual.dispatch_action(crate::actions::GoToCopied);
+    rig.settle();
+    assert_eq!(rig.path(), "C:\\Windows");
+    assert!(!rig.bar.read_with(&rig.visual, |bar, _| bar.is_editing()));
+}
+
+#[gpui_kit::test]
 fn a_name_typed_with_a_typo_is_still_offered(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 900., "C:\\Users\\me");
@@ -882,6 +967,7 @@ fn the_icons_the_bar_draws_are_embedded(_cx: &mut TestAppContext) {
         IconName::Check,
         IconName::ChevronLeft,
         IconName::ChevronRight,
+        IconName::ClipboardPaste,
         IconName::Clock,
         IconName::Cloud,
         IconName::Copy,

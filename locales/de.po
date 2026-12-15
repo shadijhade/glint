@@ -2211,6 +2211,12 @@ msgid "Type a path"
 msgstr "Pfad eingeben"
 
 #: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/address_bar/look.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Go to copied path"
+msgstr "Zum kopierten Pfad wechseln"
+
+#: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Back"
 msgstr "Zurück"

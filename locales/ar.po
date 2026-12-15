@@ -2300,6 +2300,12 @@ msgid "Type a path"
 msgstr "كتابة مسار"
 
 #: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/address_bar/look.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Go to copied path"
+msgstr "الانتقال إلى المسار المنسوخ"
+
+#: crates/glint-kit/src/actions.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Back"
 msgstr "رجوع"

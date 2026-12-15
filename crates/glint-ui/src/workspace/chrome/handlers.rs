@@ -73,6 +73,9 @@ impl Workspace {
             .on_action(cx.listener(|this, _: &actions::FocusAddress, window, cx| {
                 this.address.update(cx, |bar, cx| bar.focus(window, cx));
             }))
+            .on_action(cx.listener(|_, _: &actions::GoToCopied, _, cx| {
+                Self::explorer(cx, |_, cx| Explorer::go_to_copied(cx).detach());
+            }))
             .on_action(cx.listener(|this, _: &actions::SearchHere, window, cx| {
                 this.address.update(cx, |bar, cx| bar.focus_search(window, cx));
             }))

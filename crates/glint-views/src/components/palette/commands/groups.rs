@@ -230,6 +230,20 @@ pub(super) fn toggles_and_navigation(inputs: &Inputs, in_folder: bool, push: &mu
 pub(super) fn places_and_windows(inputs: &Inputs, bin: bool, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
     use location::Place as Spot;
+    if let Some(path) = &inputs.copied_path {
+        // Not the action: that reads the clipboard again, and this opens the path it shows.
+        let run = Run::GoTo(path.clone());
+        let mut command = Command::new(
+            "go-to-copied",
+            t!("Go to copied path"),
+            I::ClipboardPaste,
+            Kind::Action,
+            run,
+        );
+        command.detail = Some(path.clone().into());
+        command.shortcut = shortcut_of(|| Box::new(actions::GoToCopied));
+        push(true, command);
+    }
     push(
         true,
         Command::go("this-pc", t!("This PC"), I::Monitor, Location::Place(Spot::ThisPc)),

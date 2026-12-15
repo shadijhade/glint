@@ -15,6 +15,7 @@ mod tests;
 
 use self::commands::{Closed, Command, History, Inputs, Kind, Listing, Look, Panes, Run, Selection, View};
 use self::keys::{PaletteAccept, PaletteCancel, PaletteDown, PaletteKeep, PaletteUp};
+use crate::aware::{self, Aware};
 use crate::components::command_bar::Facts;
 use crate::explorer::{Explorer, NavOptions, explorer};
 use crate::keep::Keep;
@@ -105,18 +106,22 @@ pub struct Palette {
     active: usize,
     scroll: UniformListScrollHandle,
     tools_task: Keep<Task<()>>,
-    _subscription: Subscription,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl Palette {
     /// A palette over `inputs`, its box focused.
     pub fn new(inputs: Inputs, sources: Sources, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Type a folder, a path or a command…")));
-        let subscription = cx.subscribe_in(&input, window, |this, _, event: &InputEvent, _, cx| {
+        let mut subscriptions = vec![cx.subscribe_in(&input, window, |this, _, event: &InputEvent, _, cx| {
             if matches!(event, InputEvent::Change) {
                 this.typed(cx);
             }
-        });
+        })];
+        if let Some(aware) = aware::try_shared(cx) {
+            subscriptions.push(cx.observe(&aware, |this, _, cx| this.copied_changed(cx)));
+            aware.update(cx, Aware::look_at_clipboard);
+        }
         let labels: Vec<String> = state::try_settings(cx)
             .map(|settings| settings.labels.iter().map(|label| label.name.clone()).collect())
             .unwrap_or_default();
@@ -133,7 +138,7 @@ impl Palette {
             active: 0,
             scroll: UniformListScrollHandle::new(),
             tools_task: Keep::default(),
-            _subscription: subscription,
+            _subscriptions: subscriptions,
         };
         palette.remake_results();
         let tools = palette.ask_tools(cx);
@@ -155,12 +160,35 @@ impl Palette {
             };
             this.update(cx, |this, cx| {
                 this.inputs.openers = tools.openers;
-                this.all = commands::all_with(&this.inputs, &this.labels);
-                this.remake_results();
-                cx.notify();
+                this.remake_commands(cx);
             })
             .ok();
         })
+    }
+
+    /// The clipboard may have been read: the copied path's command comes or goes.
+    fn copied_changed(&mut self, cx: &mut Context<Self>) {
+        let copied = copied_path(&self.inputs.path, cx);
+        if self.inputs.copied_path != copied {
+            self.inputs.copied_path = copied;
+            self.remake_commands(cx);
+        }
+    }
+
+    /// The inputs changed: the commands on offer, made again. The highlight stays on its command, so that one which
+    /// comes late never gets the Enter meant for another.
+    fn remake_commands(&mut self, cx: &mut Context<Self>) {
+        let highlighted = self.results.get(self.active).map(|command| command.id.clone());
+        self.all = commands::all_with(&self.inputs, &self.labels);
+        self.remake_results();
+        if let Some(at) = self
+            .results
+            .iter()
+            .position(|command| Some(&command.id) == highlighted.as_ref())
+        {
+            self.active = at;
+        }
+        cx.notify();
     }
 
     /// The text in the box.
@@ -642,8 +670,9 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
             dark: theme::tokens(cx).dark,
         },
         tile_size: Some(settings.tile_size),
-        files_on_clipboard: crate::aware::try_shared(cx)
+        files_on_clipboard: aware::try_shared(cx)
             .is_some_and(|aware| matches!(aware.read(cx).clip(), glint_model::aware::Clip::Files { .. })),
+        copied_path: copied_path(e.current_location(), cx),
         now: glint_model::format::now_ms(),
         openers: Vec::new(),
         ..Inputs::default()
@@ -652,6 +681,12 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
         Some(tab) => with_tab(inputs, e, tab, cx),
         None => inputs,
     }
+}
+
+/// The path on the clipboard, when it leads somewhere else than `shown`.
+fn copied_path(shown: &Location, cx: &App) -> Option<String> {
+    let aware = aware::try_shared(cx)?;
+    aware.read(cx).copied_path(shown).map(str::to_string)
 }
 
 /// `inputs` with what the list reads from the active tab: its place, how it lists and shows its folder, where it

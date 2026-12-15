@@ -40,6 +40,8 @@ mod commands {
             HopMode,
             SearchHere,
             FocusAddress,
+            // Ctrl+Shift+L: the folder or file whose path is on the clipboard.
+            GoToCopied,
             Back,
             // Backspace: Back, or Up with nothing to go back to.
             BackOrUp,
@@ -211,6 +213,8 @@ pub static BINDINGS: &[Binding] = &[
     bind!("ctrl-l", "Workspace", FocusAddress, "Type a path"),
     bind!("alt-d", "Workspace", FocusAddress, "Type a path"),
     bind!("f4", "Workspace", FocusAddress, "Type a path"),
+    // Edge's key for Paste and go.
+    bind!("ctrl-shift-l", "Workspace", GoToCopied, "Go to copied path"),
     bind!("alt-left", "Workspace", Back, "Back"),
     bind!("alt-right", "Workspace", Forward, "Forward"),
     bind!("alt-up", "Workspace", Up, "Up"),

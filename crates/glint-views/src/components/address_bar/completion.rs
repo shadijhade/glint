@@ -118,6 +118,8 @@ pub(super) enum Look {
     ThisPc,
     /// A search's results (a place in Back's and Forward's menus).
     Search,
+    /// The path on the clipboard.
+    Copied,
 }
 
 /// One line of the suggestion list, or of the menu a chevron opens.
@@ -145,6 +147,14 @@ impl Suggestion {
             file: None,
             archive: look == Look::Archive,
             look,
+        }
+    }
+
+    /// The path on the clipboard, a folder's or a file's: which one is found out when it opens.
+    pub(super) fn copied(path: &str) -> Suggestion {
+        Suggestion {
+            detail: Some(path.to_string()),
+            ..Suggestion::opening(String::new(), Location::parse(path), Look::Copied)
         }
     }
 
@@ -263,7 +273,7 @@ pub(super) fn suggest(ctx: &Ask<'_>) -> Vec<Suggestion> {
 }
 
 /// The text Tab (or a click on a suggestion's name) puts in the box: a folder with a separator after it, in
-/// the kind the typed text used; an archive or a file as it is.
+/// the kind the typed text used; an archive, a file or the copied path as it is.
 pub(super) fn complete_with(text: &str, item: &Suggestion) -> String {
     let sep = if text.contains('/') && !text.contains('\\') {
         '/'
@@ -271,7 +281,7 @@ pub(super) fn complete_with(text: &str, item: &Suggestion) -> String {
         '\\'
     };
     let path = item.text();
-    if item.dir() && !item.archive && !path.ends_with(sep) {
+    if item.dir() && !item.archive && item.look != Look::Copied && !path.ends_with(sep) {
         format!("{path}{sep}")
     } else {
         path.into_owned()

@@ -319,6 +319,8 @@ pub struct Inputs {
     pub undo: Option<UndoWhat>,
     /// Files or folders are on the clipboard: Paste as link is offered.
     pub files_on_clipboard: bool,
+    /// The path on the clipboard, when it leads somewhere else than the tab's place.
+    pub copied_path: Option<String>,
     /// The two files Ctrl+M compares: path and name, left then right.
     pub pair: Option<((String, String), (String, String))>,
     /// The archive file on disk the tab is in, when the tab is inside an archive (the outer one when archives nest).

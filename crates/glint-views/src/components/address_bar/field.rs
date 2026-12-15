@@ -5,6 +5,7 @@ use super::{
     keys, look_icon, suggestion_name, tip,
 };
 use super::{ListCancel, ListComplete, ListDown, ListUp};
+use crate::actions::GoToCopied;
 use crate::components::file_list::pointer::start_drag;
 use crate::components::peek_card::{self, PeekHost};
 use crate::explorer::{Explorer, NavOptions, TabId};
@@ -149,6 +150,7 @@ impl AddressBar {
             .on_action(cx.listener(|this, _: &ListDown, _, cx| this.suggestion_down(cx)))
             .on_action(cx.listener(|this, _: &ListUp, _, cx| this.suggestion_up(cx)))
             .on_action(cx.listener(|this, _: &ListComplete, window, cx| this.complete_suggestion(window, cx)))
+            .on_action(cx.listener(|this, _: &GoToCopied, window, cx| this.go_to_copied(window, cx)))
             .on_action(cx.listener(|this, _: &ListCancel, window, cx| {
                 this.close_editing(window, cx);
                 cx.emit(AddressBarEvent::FocusFiles { first: false });
@@ -175,6 +177,7 @@ impl AddressBar {
                     .id(("address-suggestion", ix))
                     .role(Role::ListBoxOption)
                     .aria_label(name.clone())
+                    .when_some(item.detail.clone(), StatefulInteractiveElement::aria_description)
                     .aria_selected(active)
                     .test_support()
                     .w_full()
@@ -203,6 +206,8 @@ impl AddressBar {
                             .flex_1()
                             .min_w_0()
                             .truncate()
+                            // Its name doesn't say which folder it is, so a long path keeps its end too.
+                            .when(item.look == Look::Copied, Styled::text_ellipsis_middle)
                             .text_end()
                             .font_family(theme::mono_font(cx))
                             .text_size(theme::size::XS)

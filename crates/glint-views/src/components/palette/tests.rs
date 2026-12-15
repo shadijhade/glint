@@ -7,7 +7,8 @@ use super::*;
 use crate::actions;
 use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
 use crate::explorer::{Drive, DriveKind, Explorer, KnownFolder, KnownId, init_with};
-use crate::testing;
+use crate::testing::{self, Board};
+use glint_model::aware::Clip;
 use glint_model::location::Place;
 use glint_model::rank::Visit;
 use glint_model::store::AppState;
@@ -370,6 +371,7 @@ fn every_icon_the_palette_draws_is_in_the_embedded_assets() {
         pinned: vec![Location::from_path(HOME), Location::from_path("D:\\x")],
         remotes: vec![glint_model::store::RemoteConnection::default()],
         tab: Some(crate::explorer::TabId(1)),
+        copied_path: Some(DOCUMENTS.into()),
         ..inputs()
     });
     shown.push(commands::go_row("C:\\"));
@@ -645,6 +647,57 @@ fn typed_paths_are_gone_to(cx: &mut TestAppContext) {
     assert_eq!(w.results()[0], format!("Go to {DOCUMENTS}"));
     w.press("enter");
     w.settle(|w| w.path() == DOCUMENTS);
+}
+
+#[gpui_kit::test]
+fn the_copied_path_is_a_command_while_there_is_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let board = Board::default();
+    w.cx.update(|_, cx| aware::init_with(cx, board.sources()));
+    let offered = |w: &mut World| {
+        w.palette().read_with(&w.cx, |palette, _| {
+            let row = palette.all.iter().find(|command| command.id == "go-to-copied")?;
+            row.detail.as_ref().map(ToString::to_string)
+        })
+    };
+    w.open();
+    assert_eq!(offered(&mut w), None);
+    w.press("escape");
+    // Opening the palette reads what was copied since.
+    board.put(Clip::Path(DOCUMENTS.into()));
+    w.open();
+    assert_eq!(offered(&mut w).as_deref(), Some(DOCUMENTS));
+    w.type_text("copied");
+    assert_eq!(w.results()[0], "Go to copied path");
+    w.press("enter");
+    w.settle(|w| w.path() == DOCUMENTS);
+    // The folder shown is nowhere to go.
+    w.open();
+    assert_eq!(offered(&mut w), None);
+}
+
+#[gpui_kit::test]
+fn the_highlight_stays_on_its_command_when_a_path_is_copied_meanwhile(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let board = Board::default();
+    w.cx.update(|window, cx| {
+        aware::init_with(cx, board.sources());
+        window.activate_window();
+    });
+    w.open();
+    w.type_text("go to");
+    let highlighted = |w: &mut World| {
+        w.palette()
+            .read_with(&w.cx, |palette, _| palette.results[palette.active].id.clone())
+    };
+    let before = highlighted(&mut w);
+    board.put(Clip::Path(DOWNLOADS.into()));
+    w.cx.executor().advance_clock(std::time::Duration::from_secs(1));
+    w.cx.run_until_parked();
+    assert_eq!(w.results()[0], "Go to copied path");
+    assert_eq!(highlighted(&mut w), before);
 }
 
 #[gpui_kit::test]

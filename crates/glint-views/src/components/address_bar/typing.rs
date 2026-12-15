@@ -1,8 +1,9 @@
 //! Typing a path: the box's start, its edits, the folder it lists, the suggestions ranked and their keys.
 
-use super::completion::{self, Ask, Suggestion};
+use super::completion::{self, Ask, Look, Suggestion};
 use super::{AddressBar, AddressBarEvent, RANK_IN_BACKGROUND};
-use crate::explorer::NavOptions;
+use crate::aware::{self, Aware};
+use crate::explorer::{Explorer, NavOptions};
 use crate::kit::prelude::*;
 use crate::state;
 use glint_model::location::{Location, Place};
@@ -31,6 +32,9 @@ impl AddressBar {
         });
         self.close_flyout(false, window, cx);
         self.active = None;
+        if let Some(aware) = aware::try_shared(cx) {
+            aware.update(cx, Aware::look_at_clipboard);
+        }
         self.refresh_typed(cx);
         cx.notify();
     }
@@ -101,9 +105,19 @@ impl AddressBar {
         Self::close_once_open(opening, window, cx);
     }
 
+    /// Opens the copied path; the box closes when a folder opened.
+    pub(super) fn go_to_copied(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let opening = self.explorer.update(cx, |_, cx| Explorer::go_to_copied(cx));
+        Self::close_once_open(opening, window, cx);
+    }
+
     /// Opens a suggestion: its folder, archive or place, or the folder of its file with the file selected; the box
     /// closes when it opened.
     pub(super) fn choose(&mut self, item: &Suggestion, window: &mut Window, cx: &mut Context<Self>) {
+        if item.look == Look::Copied {
+            self.go(&item.location.text(), window, cx);
+            return;
+        }
         let options = match &item.file {
             Some(file) => NavOptions::default().selecting(file.clone()),
             None => NavOptions::default(),
@@ -189,14 +203,14 @@ impl AddressBar {
         let big = entries.as_ref().is_some_and(|e| e.len() > RANK_IN_BACKGROUND);
         if !big {
             self.ranking = None;
-            self.suggestions = completion::suggest(&Ask {
+            let found = completion::suggest(&Ask {
                 typed: &self.typed,
                 entries: entries.as_deref(),
                 drives: &self.seen.drives,
                 known: &self.seen.known,
                 show_hidden,
             });
-            self.keep_active_in_range();
+            self.offer(found, cx);
             return;
         }
         let (typed, drives, known) = (self.typed.clone(), self.seen.drives.clone(), self.seen.known.clone());
@@ -214,8 +228,7 @@ impl AddressBar {
                 .await;
             this.update(cx, |this, cx| {
                 if this.rank_seq == seq {
-                    this.suggestions = found;
-                    this.keep_active_in_range();
+                    this.offer(found, cx);
                     this.ranking = None;
                     cx.notify();
                 }
@@ -224,9 +237,28 @@ impl AddressBar {
         }));
     }
 
-    fn keep_active_in_range(&mut self) {
-        if self.active.is_some_and(|i| i >= self.suggestions.len()) {
-            self.active = None;
+    /// Lists `found`, the copied path above it. The highlight stays on its suggestion if that is still there.
+    fn offer(&mut self, found: Vec<Suggestion>, cx: &App) {
+        let highlighted = self.active.and_then(|i| self.suggestions.get(i)).cloned();
+        self.suggestions = self.copied(cx).into_iter().chain(found).collect();
+        self.active = highlighted.and_then(|item| self.suggestions.iter().position(|other| *other == item));
+    }
+
+    /// The copied path, offered until something is typed: then it isn't what is looked for.
+    fn copied(&self, cx: &App) -> Option<Suggestion> {
+        if *self.edit.read(cx).value() != Self::typed_path(&self.seen.location) {
+            return None;
+        }
+        let aware = aware::try_shared(cx)?;
+        aware.read(cx).copied_path(&self.seen.location).map(Suggestion::copied)
+    }
+
+    /// The clipboard may have been read: while the box is open, the copied path comes or goes.
+    pub(super) fn copied_changed(&mut self, cx: &mut Context<Self>) {
+        let offered = self.suggestions.first().filter(|item| item.look == Look::Copied);
+        if self.editing && offered != self.copied(cx).as_ref() {
+            self.rank(cx);
+            cx.notify();
         }
     }
 
@@ -255,9 +287,11 @@ impl AddressBar {
         cx.notify();
     }
 
-    /// Tab: the highlighted suggestion (or the first) goes into the box, a folder with a separator after it.
+    /// Tab: the highlighted suggestion (or the first that completes what the box says) goes into the box, a folder with
+    /// a separator after it.
     pub(super) fn complete_suggestion(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(item) = self.suggestions.get(self.active.unwrap_or(0)).cloned() else {
+        let first = self.suggestions.iter().find(|item| item.look != Look::Copied);
+        let Some(item) = self.active.map_or(first, |i| self.suggestions.get(i)).cloned() else {
             cx.propagate();
             return;
         };

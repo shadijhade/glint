@@ -2,7 +2,7 @@
 
 use super::completion::{Look, Suggestion};
 use crate::kit::prelude::*;
-use crate::{i18n, theme};
+use crate::{i18n, t, theme};
 use glint_model::entries::FileEntry;
 
 /// A navigation button that comes to life when it becomes enabled: it fades up from the dimmed look instead of
@@ -85,13 +85,20 @@ pub(super) fn look_icon(look: Look, across: Pixels, cx: &App) -> AnyElement {
             .flex_none()
             .text_color(t.primary)
             .into_any_element(),
+        Look::Copied => icon(IconName::ClipboardPaste)
+            .size(across)
+            .flex_none()
+            .text_color(t.muted_foreground)
+            .into_any_element(),
     }
 }
 
-/// A name for the screen and for a person: a known folder in the interface's language.
+/// A name for the screen and for a person: a known folder in the interface's language, the copied path as the command
+/// it is.
 pub(super) fn suggestion_name(item: &Suggestion) -> String {
     match item.look {
         Look::Known(id) => i18n::translate(id.name()).to_string(),
+        Look::Copied => t!("Go to copied path").to_string(),
         _ => item.name.clone(),
     }
 }

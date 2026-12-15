@@ -23,7 +23,7 @@ use crate::explorer::{
     self, CoreSource, Drive, DriveKind, Explorer, KnownFolder, NavOptions, Refresh, Source, TabId, Visit,
 };
 use crate::kit::prelude::*;
-use crate::{clipboard, i18n, t, theme};
+use crate::{aware, clipboard, i18n, t, theme};
 use completion::{Look, Suggestion, Typed};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
@@ -344,6 +344,9 @@ impl AddressBar {
             cx.subscribe_in(&search, window, Self::on_search_event),
             cx.observe_global::<theme::GlintTheme>(|_, cx| cx.notify()),
         ];
+        if let Some(aware) = aware::try_shared(cx) {
+            subscriptions.push(cx.observe(&aware, |this, _, cx| this.copied_changed(cx)));
+        }
         subscriptions.shrink_to_fit();
         let mut bar = Self {
             focus: cx.focus_handle(),

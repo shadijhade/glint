@@ -19,14 +19,15 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{DragEnd, DropEffect};
 use crate::platform::pickers::{self, PickerError};
 use crate::platform::secondary;
-use crate::{actions, state, t, theme};
+use crate::{actions, aware, state, t, theme};
+use glint_model::aware::Clip;
 use glint_model::entries::FileEntry;
 use glint_model::location::{Location, Place};
 use glint_model::paths::into_text;
 use glint_model::store::{AppState, FolderViewPatch, SavedSearch, ViewMode};
 
 use crate::explorer::fake::{FakeDisk, file, file_at, folder, path_with_unit};
-use crate::testing::{self, Scratch, bounds_of, role_of};
+use crate::testing::{self, Board, Scratch, bounds_of, role_of};
 use async_channel::RecvError;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -1204,6 +1205,28 @@ fn the_keys_do_what_they_are_bound_to(cx: &mut TestAppContext) {
     visual.update(|window, cx| window.press("f4", cx));
     visual.run_until_parked();
     assert!(editing(&mut visual, &workspace), "F4 types a path");
+}
+
+#[gpui_kit::test]
+fn ctrl_shift_l_goes_to_the_copied_path_from_the_files_and_from_the_address(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| {
+        disk.on_resolve("C:\\Work", "C:\\Work", true);
+        disk.on_resolve("C:\\Work\\src", "C:\\Work\\src", true);
+    });
+    let board = Board::default();
+    visual.update(|_, cx| aware::init_with(cx, board.sources()));
+    let path = |visual: &mut VisualTestContext| {
+        visual.update(|_, cx| explorer::explorer(cx).read(cx).current_location().text().into_owned())
+    };
+    focus_window(&mut visual, &workspace);
+    board.put(Clip::Path("C:\\Work\\src".into()));
+    testing::press(&mut visual, "ctrl-shift-l");
+    assert_eq!(path(&mut visual), "C:\\Work\\src");
+    testing::press(&mut visual, "ctrl-l");
+    board.put(Clip::Path("C:\\Work".into()));
+    testing::press(&mut visual, "ctrl-shift-l");
+    assert_eq!(path(&mut visual), "C:\\Work");
 }
 
 #[gpui_kit::test]
