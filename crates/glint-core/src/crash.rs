@@ -36,13 +36,21 @@ pub fn note(what: std::fmt::Arguments<'_>) {
     let _ = append("+++", &what);
 }
 
-/// Appends an entry to the crash log: `mark`, when, the version and the thread, then `what`.
+/// Appends an entry to the crash log, as [`append_to`] does.
 ///
 /// # Errors
 ///
-/// When no log was set up, or the log can't be opened or written.
+/// When no log was set up, or as [`append_to`].
 fn append(mark: &str, what: &dyn std::fmt::Display) -> std::io::Result<()> {
-    let path = LOG.get().ok_or(std::io::ErrorKind::NotFound)?;
+    append_to(LOG.get().ok_or(std::io::ErrorKind::NotFound)?, mark, what)
+}
+
+/// Appends an entry to the log at `path`: `mark`, when, the version and the thread, then `what`.
+///
+/// # Errors
+///
+/// When the log can't be opened or written.
+fn append_to(path: &Path, mark: &str, what: &dyn std::fmt::Display) -> std::io::Result<()> {
     if std::fs::metadata(path).is_ok_and(|m| m.len() > MAX_LOG) {
         // A log that can't be moved aside only keeps growing; the entry is still written.
         crate::fsx::unreported(
@@ -50,15 +58,17 @@ fn append(mark: &str, what: &dyn std::fmt::Display) -> std::io::Result<()> {
             crate::fsx::Unreported::NowhereToReport,
         );
     }
-    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
     let when = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
     let thread = std::thread::current();
-    writeln!(
-        file,
-        "{mark} {when} · Glint {} · thread {}\n{what}",
+    // One write for the whole entry: the log is opened to append, so Windows puts each write at its end in one piece.
+    // `writeln!` writes each piece of its format by itself, and entries of other threads got in between them.
+    let entry = format!(
+        "{mark} {when} · Glint {} · thread {}\n{what}\n",
         env!("CARGO_PKG_VERSION"),
         thread.name().unwrap_or("unnamed")
-    )
+    );
+    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
+    file.write_all(entry.as_bytes())
 }
 
 /// The last panic written, for diagnostics; None when there's none.
@@ -82,12 +92,32 @@ pub fn last() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
+    use std::sync::Barrier;
+
+    /// A folder for a test's log, deleted when it goes out of scope, pass or fail.
+    struct Scratch(PathBuf);
+
+    impl Scratch {
+        fn new(name: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("glint-panics-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
 
     #[test]
     fn keeps_what_panicked() {
-        let dir = std::env::temp_dir().join(format!("glint-panics-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        install(&dir);
+        let scratch = Scratch::new("kept");
+        let dir = &scratch.0;
+        install(dir);
         let _ = std::thread::Builder::new()
             .name("crasher".into())
             .spawn(|| panic!("on purpose"))
@@ -105,6 +135,48 @@ mod tests {
         let log = std::fs::read_to_string(dir.join("panics.log")).unwrap();
         assert!(log.contains("\n+++ ") && log.contains("couldn't do it"), "{log}");
         assert!(last().is_some_and(|panic| !panic.contains("couldn't do it")));
-        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Written in parts, entries of threads that panicked at the same moment cut into each other.
+    #[test]
+    fn entries_written_at_the_same_moment_are_each_whole() {
+        const THREADS: usize = 16;
+        const ROUNDS: usize = 8;
+        let scratch = Scratch::new("at-once");
+        let log = scratch.0.join("panics.log");
+        for round in 0..ROUNDS {
+            let start = Barrier::new(THREADS);
+            std::thread::scope(|scope| {
+                for i in 0..THREADS {
+                    let (log, start) = (&log, &start);
+                    std::thread::Builder::new()
+                        .name(format!("writer-{round}-{i}"))
+                        .spawn_scoped(scope, move || {
+                            start.wait();
+                            append_to(log, "---", &format_args!("from {round}-{i}")).unwrap();
+                        })
+                        .unwrap();
+                }
+            });
+        }
+        // An entry is two lines: the mark, when, the version and the thread, then what was written.
+        let text = std::fs::read_to_string(&log).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        let mut writers = BTreeSet::new();
+        for entry in lines.chunks(2) {
+            let writer = entry
+                .last()
+                .and_then(|said| said.strip_prefix("from "))
+                .unwrap_or("none");
+            let by = format!(" · Glint {} · thread writer-{writer}", env!("CARGO_PKG_VERSION"));
+            let when = entry[0].strip_prefix("--- ").and_then(|line| line.strip_suffix(&by));
+            assert!(
+                when.is_some_and(|when| when.len() == "2026-12-15 10:00:00".len()),
+                "cut into: {entry:#?}\n\nThe log:\n{text}"
+            );
+            writers.insert(writer);
+        }
+        let entries = THREADS * ROUNDS;
+        assert_eq!((writers.len(), lines.len()), (entries, 2 * entries), "{text}");
     }
 }
