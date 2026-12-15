@@ -4,7 +4,7 @@ use super::{DAY, Item};
 use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
 use crate::{i18n, t};
-use glint_core::cleanup::{Mode, Report};
+use glint_core::cleanup::{Mode, Report, ScanOptions};
 use glint_core::host::async_runtime::JoinError;
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::kind_of;
@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::hash::Hash;
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// A question to the PC, answered later.
 pub(super) type Fut<T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send>>;
@@ -63,12 +63,85 @@ pub struct Source {
     pub missing: Missing,
 }
 
-/// glint-core, as a [`Source`].
-pub(super) fn core_source() -> Source {
+/// The paths kept out of every look, shared between the dialog (which adds and removes them) and the source it looks
+/// through (which hands them to the engine). Compared without case.
+#[derive(Clone, Default)]
+pub struct Ignored(Arc<Mutex<Vec<String>>>);
+
+impl Ignored {
+    /// Keeping `paths` out.
+    pub fn new(paths: Vec<String>) -> Self {
+        Ignored(Arc::new(Mutex::new(paths)))
+    }
+
+    /// The paths kept out, in the order they were added.
+    pub fn paths(&self) -> Vec<String> {
+        self.lock().clone()
+    }
+
+    /// Keeps `path` out too: whether it wasn't there already.
+    pub fn add(&self, path: &str) -> bool {
+        let mut paths = self.lock();
+        if paths.iter().any(|kept| same_path(kept, path)) {
+            return false;
+        }
+        paths.push(path.to_string());
+        true
+    }
+
+    /// Keeps `path` no longer: whether it was there.
+    pub fn remove(&self, path: &str) -> bool {
+        let mut paths = self.lock();
+        let before = paths.len();
+        paths.retain(|kept| !same_path(kept, path));
+        paths.len() != before
+    }
+
+    /// Takes out of `items` what is kept, or below what is kept: whether anything went.
+    pub fn filter(&self, items: &mut Vec<Item>) -> bool {
+        // Readied once for every comparison: lowercase, without a trailing `\`.
+        let keys: Vec<String> = self
+            .lock()
+            .iter()
+            .map(|kept| kept.trim_end_matches(['\\', '/']).to_lowercase())
+            .collect();
+        if keys.is_empty() {
+            return false;
+        }
+        let before = items.len();
+        items.retain(|item| {
+            let path = item.path.to_lowercase();
+            !keys.iter().any(|kept| {
+                path == *kept
+                    || path
+                        .strip_prefix(kept.as_str())
+                        .is_some_and(|rest| rest.starts_with('\\') || rest.starts_with('/'))
+            })
+        });
+        items.len() != before
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Vec<String>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Whether two paths name the same thing: without case, and without a trailing `\`.
+fn same_path(a: &str, b: &str) -> bool {
+    a.trim_end_matches(['\\', '/'])
+        .eq_ignore_ascii_case(b.trim_end_matches(['\\', '/']))
+}
+
+/// glint-core, as a [`Source`]: every look leaves out what is [`Ignored`].
+pub(super) fn core_source(ignored: Ignored) -> Source {
     Source {
-        scan: Arc::new(|root, mode, lane| {
+        scan: Arc::new(move |root, mode, lane| {
+            let options = ScanOptions {
+                keep: ignored.paths(),
+                untouched_for: None,
+            };
             Box::pin(async move {
-                glint_core::cleanup::cleanup_scan(root, mode, lane)
+                glint_core::cleanup::cleanup_scan_with(root, mode, options, lane)
                     .await
                     .map(Scan::from)
                     .map_err(CallError::new)
@@ -105,6 +178,28 @@ pub enum Kind {
 impl Kind {
     /// Every kind, in the list's order.
     pub const ALL: [Kind; 4] = [Kind::Junk, Kind::Empty, Kind::Temporary, Kind::Big];
+
+    /// Its name in Settings ("Junk", "Big"…).
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Junk => "Junk",
+            Kind::Empty => "Empty",
+            Kind::Temporary => "Temporary",
+            Kind::Big => "Big",
+        }
+    }
+
+    /// The kind Settings' saved name is, `Junk` for one it doesn't know or none (compared without case).
+    #[must_use]
+    pub fn from_saved(name: Option<&str>) -> Kind {
+        name.and_then(|name| {
+            Kind::ALL
+                .into_iter()
+                .find(|kind| kind.name().eq_ignore_ascii_case(name))
+        })
+        .unwrap_or(Kind::Junk)
+    }
 
     /// The list's section (`SECTIONS`): "Free up space".
     #[must_use]
@@ -302,6 +397,16 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Options { at_least: SIZES[2] }
+    }
+}
+
+impl Options {
+    /// Options starting at `at_least` (Settings' Big files size), or the dialog's own when none is set.
+    #[must_use]
+    pub fn with_big_at_least(at_least: Option<u64>) -> Self {
+        Options {
+            at_least: at_least.unwrap_or(SIZES[2]),
+        }
     }
 }
 
@@ -506,8 +611,38 @@ impl Ready {
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, Scan, summary};
+    use super::{Ignored, Item, Kind, Scan, summary};
     use glint_model::i18n::{Language, speaking};
+
+    fn item(path: &str) -> Item {
+        Item {
+            path: path.into(),
+            ..Item::default()
+        }
+    }
+
+    /// What is ignored goes with everything below it, compared without case and without a trailing `\`; a folder
+    /// whose name merely starts the same stays.
+    #[test]
+    fn what_is_ignored_is_left_out_with_what_is_below_it() {
+        let ignored = Ignored::new(vec!["C:\\Repos\\app\\".into()]);
+        let mut items = vec![
+            item("C:\\Repos\\app\\target"),
+            item("C:\\Repos\\app2"),
+            item("D:\\other"),
+        ];
+        assert!(ignored.filter(&mut items));
+        let paths: Vec<&str> = items.iter().map(|item| item.path.as_str()).collect();
+        assert_eq!(paths, ["C:\\Repos\\app2", "D:\\other"]);
+        // Without case, anywhere in the item's path's case.
+        let mut items = vec![item("c:\\repos\\APP\\node_modules")];
+        assert!(ignored.filter(&mut items));
+        assert!(items.is_empty());
+        // Nothing ignored: nothing goes.
+        let mut items = vec![item("C:\\x")];
+        assert!(!Ignored::default().filter(&mut items));
+        assert_eq!(items.len(), 1);
+    }
 
     /// The summary's parts are set apart by the separator the language words, not by one written in the code, so the
     /// pseudo-language marks each joint.

@@ -1,10 +1,11 @@
 //! The model entity that scans, keeps the answers and recycles, with its events.
 
-use super::rules::{Helper, Kind, Line, Options, Ready, Scan, Source, request_for};
+use super::rules::{Helper, Ignored, Kind, Line, Options, Ready, Scan, Source, request_for};
 use super::{Item, LANE};
 use crate::core_bridge::{self, CallError};
 use crate::explorer::{self, Confirmation, Deleting, Explorer, FileOp};
 use crate::kit::prelude::*;
+use crate::state;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -29,13 +30,9 @@ pub enum CleanupEvent {
     RecycleFailed { folders: bool, reason: SharedString },
     /// Couldn't check which recycled items are gone, with the reason: the list may still show them.
     MissingFailed { reason: SharedString },
+    /// What went to the Recycle Bin, for the notice: `kind.count(count)` and what it took up.
+    Recycled { kind: Kind, count: usize, size: u64 },
 }
-
-/// The kind last picked, while the app runs.
-#[derive(Clone, Copy)]
-pub(super) struct LastKind(pub Kind);
-
-impl Global for LastKind {}
 
 /// Clean up's state: the folder, the kind shown, what each kind found and what is chosen of it.
 pub struct Cleanup {
@@ -44,6 +41,10 @@ pub struct Cleanup {
     options: Options,
     outcomes: HashMap<Kind, Outcome>,
     chosen: HashMap<Kind, Rc<HashSet<String>>>,
+    /// What is never looked for: the person's ignored paths, shared with the source's scans.
+    ignored: Ignored,
+    /// Whether the person wants what will be shown looked ahead (Settings): read, not used yet.
+    prefetch: bool,
     /// Recycling is under way.
     busy: bool,
     /// The number of the scan asked for last: one stopped for it (another kind, Refresh) mustn't say it stopped.
@@ -55,16 +56,22 @@ pub struct Cleanup {
 impl EventEmitter<CleanupEvent> for Cleanup {}
 
 impl Cleanup {
-    /// Cleaning up `root`, starting on `kind`: it looks right away if it can.
-    pub fn new(root: String, kind: Kind, source: Source, cx: &mut Context<Self>) -> Self {
+    /// Cleaning up `root`, starting on `kind`: it looks right away if it can. What Settings keeps out of the looks is
+    /// `ignored`, and its other Clean up settings shape the options.
+    pub fn new(root: String, kind: Kind, source: Source, ignored: Ignored, cx: &mut Context<Self>) -> Self {
+        let cleanup = state::try_settings(cx)
+            .map(|settings| settings.cleanup.clone())
+            .unwrap_or_default();
         let cancel = source.cancel.clone();
         let release = cx.on_release(move |_, _| cancel(LANE.to_string()));
         let mut this = Cleanup {
             root,
             kind,
-            options: Options::default(),
+            options: Options::with_big_at_least(cleanup.big_at_least),
             outcomes: HashMap::new(),
             chosen: HashMap::new(),
+            ignored,
+            prefetch: cleanup.prefetch,
             busy: false,
             run: 0,
             source,
@@ -92,6 +99,16 @@ impl Cleanup {
     /// Recycling is under way.
     pub fn busy(&self) -> bool {
         self.busy
+    }
+
+    /// Whether the person asked for what will be shown to be looked ahead: read from Settings, not acted on yet.
+    pub fn prefetch(&self) -> bool {
+        self.prefetch
+    }
+
+    /// The paths kept out of the looks, in the order they were ignored.
+    pub fn ignored_paths(&self) -> Vec<String> {
+        self.ignored.paths()
     }
 
     /// Where `kind`'s look stands, once it was started.
@@ -156,7 +173,7 @@ impl Cleanup {
                     return;
                 }
                 let outcome = match answer {
-                    Ok(scan) => Outcome::Ready(Rc::new(Ready::new(kind, scan))),
+                    Ok(scan) => Outcome::Ready(Rc::new(Ready::new(kind, this.without_ignored(scan)))),
                     Err(CallError::Cancelled) => Outcome::Stopped,
                     Err(CallError::Failed(reason)) => Outcome::Failed(reason.into()),
                 };
@@ -182,28 +199,71 @@ impl Cleanup {
         (self.source.cancel)(LANE.to_string());
     }
 
-    /// Shows another kind, looking for it the first time. Not while a recycle runs.
+    /// Shows another kind, looking for it the first time, and remembers it in Settings. Not while a recycle runs.
     pub fn select_kind(&mut self, kind: Kind, cx: &mut Context<Self>) {
         if kind == self.kind || self.busy {
             return;
         }
         self.kind = kind;
-        cx.set_global(LastKind(kind));
+        remember_kind(kind, cx);
         cx.notify();
         self.ensure_scan(cx);
     }
 
-    /// Changes the options and looks again at the current kind. Not while a recycle runs.
+    /// Changes the options and looks again at the current kind, remembering the Big files size in Settings. Not
+    /// while a recycle runs.
     pub fn change_options(&mut self, change: impl FnOnce(&mut Options), cx: &mut Context<Self>) {
         if self.busy {
             return;
         }
+        let before = self.options;
         let mut next = self.options;
         change(&mut next);
         self.options = next;
+        if next.at_least != before.at_least {
+            remember_big_at_least(next.at_least, cx);
+        }
         cx.notify();
         let kind = self.kind;
         self.scan(kind, next, cx);
+    }
+
+    /// Keeps `path` (and what is below it) out of every look from now on, saves it, and looks again (`keep`).
+    pub fn ignore(&mut self, path: &str, cx: &mut Context<Self>) {
+        if self.busy || !self.ignored.add(path) {
+            return;
+        }
+        self.save_ignored(cx);
+        self.rescan_quietly(self.kind, cx);
+        cx.notify();
+    }
+
+    /// Stops keeping `path` out, saves that, and looks again (`keep`).
+    pub fn unignore(&mut self, path: &str, cx: &mut Context<Self>) {
+        if self.busy || !self.ignored.remove(path) {
+            return;
+        }
+        self.save_ignored(cx);
+        self.rescan_quietly(self.kind, cx);
+        cx.notify();
+    }
+
+    /// Writes the ignored paths to Settings, where there are settings (an isolated test may have none).
+    fn save_ignored(&self, cx: &mut Context<Self>) {
+        if cx.try_global::<state::UiState>().is_none() {
+            return;
+        }
+        let paths = self.ignored.paths();
+        state::update(cx, |settings| settings.cleanup.keep = paths);
+    }
+
+    /// The answer without what is ignored: the engine leaves it out too, but a source of a test may not, and a scan
+    /// that began before an ignore was added may still carry it.
+    fn without_ignored(&self, mut scan: Scan) -> Scan {
+        if self.ignored.filter(&mut scan.items) {
+            scan.total = scan.items.iter().map(|item| item.size).sum();
+        }
+        scan
     }
 
     /// Chooses or unchooses these paths of the current kind (`toggle`). Not while a recycle runs.
@@ -282,6 +342,19 @@ impl Cleanup {
         cx.notify();
     }
 
+    /// How many of `kind`'s listed items are in `gone`, and what they took up.
+    fn gone_count(&self, kind: Kind, gone: &HashSet<String>) -> (usize, u64) {
+        let Some(Outcome::Ready(ready)) = self.outcomes.get(&kind) else {
+            return (0, 0);
+        };
+        ready
+            .scan
+            .items
+            .iter()
+            .filter(|item| gone.contains(&item.path))
+            .fold((0, 0), |(count, size), item| (count + 1, size + item.size))
+    }
+
     /// What's gone leaves the list; the rest stays as it was found, and the folder on screen is read again
     /// (`drop`).
     fn drop_items(&mut self, at: Kind, gone: &HashSet<String>, cx: &mut Context<Self>) {
@@ -328,7 +401,7 @@ impl Cleanup {
                 let Ok(scan) = answer else {
                     return;
                 };
-                let ready = Rc::new(Ready::new(kind, scan));
+                let ready = Rc::new(Ready::new(kind, this.without_ignored(scan)));
                 if let Some(chosen) = this.chosen.get_mut(&kind) {
                     let paths: HashSet<&str> = ready.scan.items.iter().map(|item| item.path.as_str()).collect();
                     Rc::make_mut(chosen).retain(|path| paths.contains(path.as_str()));
@@ -341,9 +414,11 @@ impl Cleanup {
         .detach();
     }
 
-    /// Moves what is chosen to the Recycle Bin, Windows asking first where it does (`recycle`). The explorer
-    /// runs the operation, so Undo and the notice are its own. What went leaves the list; what a cancelled
-    /// dialog left stays, and the kind is looked at again quietly so what was below a removed folder goes too.
+    /// Moves what is chosen to the Recycle Bin, Windows asking first where it does (`recycle`); the view asks its
+    /// own question first (`CleanupDialog::recycle`). The explorer runs the operation, so Undo and its notice are
+    /// the explorer's, and `Recycled` says what went for the dialog's notice. What went leaves the list; what a
+    /// cancelled dialog left stays, and the kind is looked at again quietly so what was below a removed folder goes
+    /// too.
     pub fn recycle(&mut self, cx: &mut Context<Self>) {
         let going: Vec<String> = self.chosen_items().into_iter().map(|item| item.path).collect();
         let at = self.kind;
@@ -391,8 +466,12 @@ impl Cleanup {
                 }
             };
             this.update(cx, |this, cx| {
+                let (count, size) = this.gone_count(at, &gone);
                 this.drop_items(at, &gone, cx);
                 this.busy = false;
+                if count > 0 {
+                    cx.emit(CleanupEvent::Recycled { kind: at, count, size });
+                }
                 if !gone.is_empty() {
                     this.rescan_quietly(at, cx);
                 }
@@ -402,4 +481,24 @@ impl Cleanup {
         })
         .detach();
     }
+}
+
+/// Saves the kind picked to Settings, where there are settings, so the dialog opens on it next time.
+pub(super) fn remember_kind(kind: Kind, cx: &mut App) {
+    if cx.try_global::<state::UiState>().is_none()
+        || state::settings(cx).cleanup.last_kind.as_deref() == Some(kind.name())
+    {
+        return;
+    }
+    state::update(cx, |settings| {
+        settings.cleanup.last_kind = Some(kind.name().to_string());
+    });
+}
+
+/// Saves the Big files size picked to Settings, where there are settings.
+pub(super) fn remember_big_at_least(size: u64, cx: &mut App) {
+    if cx.try_global::<state::UiState>().is_none() || state::settings(cx).cleanup.big_at_least == Some(size) {
+        return;
+    }
+    state::update(cx, |settings| settings.cleanup.big_at_least = Some(size));
 }

@@ -1,10 +1,10 @@
 //! Tests of Clean up.
 
 use super::dialog::{CleanupDialog, open_with};
-use super::model::Cleanup;
+use super::model::{Cleanup, CleanupEvent};
 use super::rules::{
-    Helper, Kind, Line, Options, Ready, SIZES, Scan, Source, engine_text, entry_of, groups_of, in_root, request_for,
-    summary,
+    Helper, Ignored, Kind, Line, Options, Ready, SIZES, Scan, Source, engine_text, entry_of, groups_of, in_root,
+    request_for, summary,
 };
 use super::{DAY, Item};
 use crate::components::file_grid::thumbnail::{self, NoThumbs};
@@ -12,7 +12,8 @@ use crate::core_bridge::CallError;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, FileOp};
 use crate::kit::prelude::*;
-use crate::testing::{self, Host, click, has, role_of};
+use crate::state;
+use crate::testing::{self, Host, by_id, click, has, has_id, role_of};
 use glint_core::cleanup::Mode;
 use glint_model::file_types::kind_of;
 use glint_model::format::{format_date, format_size};
@@ -586,6 +587,7 @@ fn recycling_goes_through_the_explorer_and_only_what_went_leaves_the_list(cx: &m
     *lock(&fake.gone) = vec!["C:\\Repos\\app\\target".into(), "C:\\Repos\\app\\node_modules".into()];
     click(&mut visual, ("cleanup-helper", 0usize));
     click(&mut visual, "cleanup-recycle");
+    click(&mut visual, "confirm-ok");
     settle(&mut visual, |cx| !has_check(cx, "app\\target"));
     // What a removed folder held is looked for again: a quiet second scan replaces the local guess.
     settle(&mut visual, |_| fake.scans().len() == 2);
@@ -625,6 +627,7 @@ fn a_failed_recycle_says_so_and_keeps_the_list(cx: &mut TestAppContext) {
     settle(&mut visual, |cx| has_check(cx, "app\\target"));
     click(&mut visual, ("cleanup-line", 1usize));
     click(&mut visual, "cleanup-recycle");
+    click(&mut visual, "confirm-ok");
     // The person is told (a notification is an alert), and the list stays as it was.
     settle(&mut visual, |cx| {
         cx.update(|window, _| !window.find_all_by_role(Role::Alert).is_empty())
@@ -658,6 +661,7 @@ fn a_failed_missing_check_says_so_and_frees_the_button(cx: &mut TestAppContext) 
     settle(&mut visual, |cx| has_check(cx, "app\\target"));
     click(&mut visual, ("cleanup-helper", 0usize));
     click(&mut visual, "cleanup-recycle");
+    click(&mut visual, "confirm-ok");
     // The person is told (a notification is an alert).
     settle(&mut visual, |cx| {
         cx.update(|window, _| !window.find_all_by_role(Role::Alert).is_empty())
@@ -666,6 +670,196 @@ fn a_failed_missing_check_says_so_and_frees_the_button(cx: &mut TestAppContext) 
     assert!(has_check(&mut visual, "app\\target"));
     let again = format!("Recycle 1 · {}", format_size(2 * GB));
     settle(&mut visual, |cx| enabled(cx, &again));
+}
+
+#[gpui_kit::test]
+fn recycling_asks_first_with_what_goes_and_cancel_keeps_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let disk = FakeDisk::new();
+    disk.folder("C:\\Repos\\app", vec![folder("C:\\Repos\\app", "target")]);
+    with_explorer(&mut visual, &disk);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    click(&mut visual, ("cleanup-helper", 0usize));
+    click(&mut visual, "cleanup-recycle");
+    // The question is how many and how much, asked before anything goes.
+    let asked = by_id(&mut visual, "confirm");
+    assert_eq!(asked.label(), Some("Move to the Recycle Bin"));
+    let message = asked.description().unwrap_or_default().to_string();
+    assert!(message.contains("3 folders"), "{message}");
+    assert!(message.contains(&format_size(2 * GB + 400 * MB)), "{message}");
+    assert_eq!(disk.ops().len(), 0, "nothing went before the answer");
+    // Cancel keeps the list, and nothing goes.
+    click(&mut visual, "confirm-cancel");
+    visual.run_until_parked();
+    assert_eq!(disk.ops().len(), 0);
+    assert!(has_check(&mut visual, "app\\target"));
+    // Answered, it goes through the explorer.
+    *lock(&fake.gone) = vec![
+        "C:\\Repos\\app\\target".into(),
+        "C:\\Repos\\app\\node_modules".into(),
+        "C:\\Repos\\app2\\node_modules".into(),
+    ];
+    click(&mut visual, "cleanup-recycle");
+    click(&mut visual, "confirm-ok");
+    settle(&mut visual, |cx| !has_check(cx, "app\\target"));
+    assert_eq!(disk.ops().len(), 1);
+}
+
+#[gpui_kit::test]
+fn recycling_skips_the_question_when_settings_say_so(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let disk = FakeDisk::new();
+    disk.folder("C:\\Repos\\app", vec![folder("C:\\Repos\\app", "target")]);
+    with_explorer(&mut visual, &disk);
+    visual.update(|_, cx| state::update(cx, |settings| settings.cleanup.confirm_before_recycle = false));
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    click(&mut visual, ("cleanup-line", 1usize));
+    click(&mut visual, "cleanup-recycle");
+    // No question: it goes at once.
+    assert!(!has_id(&mut visual, "confirm"));
+    settle(&mut visual, |_| disk.ops().len() == 1);
+}
+
+#[gpui_kit::test]
+fn recycling_says_what_went(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let disk = FakeDisk::new();
+    disk.folder("C:\\Repos\\app", vec![folder("C:\\Repos\\app", "target")]);
+    with_explorer(&mut visual, &disk);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    let said: Rc<std::cell::RefCell<Vec<CleanupEvent>>> = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let heard = said.clone();
+    let model = view.read_with(&visual, |view, _| view.model().clone());
+    let _subscription = visual.update(|_, cx| {
+        cx.subscribe(&model, move |_, event: &CleanupEvent, _| {
+            heard.borrow_mut().push(event.clone());
+        })
+    });
+    *lock(&fake.gone) = vec!["C:\\Repos\\app\\target".into()];
+    click(&mut visual, ("cleanup-line", 1usize));
+    click(&mut visual, "cleanup-recycle");
+    click(&mut visual, "confirm-ok");
+    settle(&mut visual, |cx| !has_check(cx, "app\\target"));
+    assert!(
+        matches!(said.borrow().as_slice(), [CleanupEvent::Recycled { kind: Kind::Junk, count: 1, size }] if *size == 2 * GB),
+        "{:?}",
+        said.borrow()
+    );
+    // And the window says it, once.
+    assert_eq!(testing::notices(&mut visual), 1);
+}
+
+#[gpui_kit::test]
+fn ignoring_a_folder_saves_it_takes_it_out_and_shows_it_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    // Ignore the first row.
+    click(&mut visual, ("cleanup-ignore", 1usize));
+    assert_eq!(
+        visual.update(|_, cx| state::settings(cx).cleanup.keep.clone()),
+        ["C:\\Repos\\app\\target"]
+    );
+    // Looked for again, and out of the list.
+    settle(&mut visual, |cx| !has_check(cx, "app\\target"));
+    assert_eq!(fake.scans().len(), 2);
+    // The strip lists it, with a way to show it again.
+    assert_eq!(role_of(&mut visual, "Ignored (1)"), Some(Role::Group));
+    click(&mut visual, ("cleanup-unignore", 0usize));
+    assert!(visual.update(|_, cx| state::settings(cx).cleanup.keep.is_empty()));
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    assert!(!has(&mut visual, "Ignored (1)"));
+}
+
+#[gpui_kit::test]
+fn a_saved_ignored_folder_is_never_listed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    visual.update(|_, cx| state::update(cx, |settings| settings.cleanup.keep = vec!["C:\\Repos\\app".into()]));
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app2\\node_modules"));
+    // The folder and what is below it are left out.
+    assert!(!has_check(&mut visual, "app\\target"));
+    assert!(!has_check(&mut visual, "app\\node_modules"));
+    assert_eq!(role_of(&mut visual, "Ignored (1)"), Some(Role::Group));
+}
+
+#[gpui_kit::test]
+fn the_kind_picked_last_is_read_from_settings_and_saved(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    visual.update(|_, cx| state::update(cx, |settings| settings.cleanup.last_kind = Some("Empty".into())));
+    let fake = Fake::new();
+    let source = source(&fake);
+    let view = visual
+        .update(|window, cx| open_with(window, cx, &Location::parse("C:\\Repos"), None, source))
+        .expect("the dialog opens");
+    visual.run_until_parked();
+    assert_eq!(
+        view.read_with(&visual, |view, cx| view.model().read(cx).kind()),
+        Kind::Empty
+    );
+    assert_eq!(fake.scans(), [Mode::Empty]);
+    // Picking another saves it for next time.
+    click(&mut visual, ("cleanup-kind", 3usize));
+    assert_eq!(
+        visual.update(|_, cx| state::settings(cx).cleanup.last_kind.clone()),
+        Some("Big".to_string())
+    );
+}
+
+#[test]
+fn a_saved_kind_is_read_by_name_and_unknown_ones_are_junk() {
+    assert_eq!(Kind::from_saved(None), Kind::Junk);
+    assert_eq!(Kind::from_saved(Some("Big")), Kind::Big);
+    assert_eq!(Kind::from_saved(Some("empty")), Kind::Empty, "compared without case");
+    assert_eq!(Kind::from_saved(Some("Nonsense")), Kind::Junk);
+}
+
+#[gpui_kit::test]
+fn the_saved_big_files_size_and_prefetch_are_read_from_settings(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    visual.update(|_, cx| {
+        state::update(cx, |settings| {
+            settings.cleanup.big_at_least = Some(4 * GB);
+            settings.cleanup.prefetch = false;
+        });
+    });
+    let fake = Fake::new();
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Big, &fake);
+    visual.run_until_parked();
+    // The saved size is the smallest size listed, and the one looked for.
+    assert_eq!(fake.scans(), [Mode::Big { at_least: 4 * GB }]);
+    assert!(!view.read_with(&visual, |view, cx| view.model().read(cx).prefetch()));
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        assert_eq!(window.find_by_label("Minimum size").value(), Some("4.0 GB"));
+    });
+    // Picking another saves it.
+    let at_least = view.read_with(&visual, |view, _| view.at_least.clone());
+    confirm(&mut visual, &at_least, "10 GB");
+    assert_eq!(
+        visual.update(|_, cx| state::settings(cx).cleanup.big_at_least),
+        Some(10 * GB)
+    );
 }
 
 #[gpui_kit::test]
@@ -867,7 +1061,8 @@ fn letting_go_of_the_model_stops_the_scan_it_started(cx: &mut TestAppContext) {
     let fake = Fake::new();
     fake.answer(Kind::Junk, Answer::Hold);
     let source = source(&fake);
-    let model = visual.update(|_, cx| cx.new(|cx| Cleanup::new("C:\\Repos".into(), Kind::Junk, source, cx)));
+    let model = visual
+        .update(|_, cx| cx.new(|cx| Cleanup::new("C:\\Repos".into(), Kind::Junk, source, Ignored::default(), cx)));
     visual.run_until_parked();
     assert_eq!(fake.scans(), [Mode::Junk]);
     assert_eq!(fake.cancels.load(Ordering::SeqCst), 0);
@@ -1170,6 +1365,7 @@ fn while_recycling_only_the_progress_stays_live(cx: &mut TestAppContext) {
     click(&mut visual, ("cleanup-helper", 0usize));
     let held = disk.hold_ops();
     click(&mut visual, "cleanup-recycle");
+    click(&mut visual, "confirm-ok");
     // The kinds, the helpers, None, the rows, Refresh and the size box are disabled.
     assert_eq!(disabled(&mut visual, "Big files"), Some(true));
     assert_eq!(disabled(&mut visual, "Select all"), Some(true));

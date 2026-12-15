@@ -4,9 +4,9 @@ use super::CleanupDialog;
 use super::frame::{Group, Pick, Snap, pick_item};
 use crate::dialogs::cleanup::Item;
 use crate::dialogs::cleanup::model::{Cleanup, Outcome};
-use crate::dialogs::cleanup::rules::{Kind, Options, SIZES, size_at, size_titles, summary};
+use crate::dialogs::cleanup::rules::{Kind, Options, SIZES, in_root, size_at, size_titles, summary};
 use crate::kit::prelude::*;
-use crate::{i18n, t, theme};
+use crate::{i18n, state, t, theme};
 use glint_model::format::{format_count, format_size, now_ms};
 use std::rc::Rc;
 
@@ -320,7 +320,7 @@ impl CleanupDialog {
                     ))
                     .loading(snap.busy)
                     .disabled(snap.busy || chosen_count == 0)
-                    .on_click(cx.listener(|this, _, window, cx| { this.park_focus(window, cx); this.model.update(cx, Cleanup::recycle); }));
+                    .on_click(cx.listener(|this, _, window, cx| { this.park_focus(window, cx); this.recycle(window, cx); }));
             align_row(1.5)
                 .flex_none()
                 .children(helpers)
@@ -361,6 +361,106 @@ impl CleanupDialog {
                     .child(crate::kit::rtl_line(shown_text)),
             )
             .children(actions)
+    }
+
+    /// The ignored paths, each with a button that shows it again; nothing when there are none.
+    pub(super) fn ignored_bar(&self, snap: &Snap, t: &theme::Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let ignored = self.model.read(cx).ignored_paths();
+        if ignored.is_empty() {
+            return None;
+        }
+        let title = t!("Ignored ({n})", n = format_count(ignored.len()));
+        Some(
+            row_start()
+                .id("cleanup-ignored")
+                .role(Role::Group)
+                .aria_label(title.clone())
+                .test_support()
+                .flex_wrap()
+                // A long list scrolls rather than making the dialog taller than the window.
+                .max_h(rems(5.5))
+                .overflow_y_scrollbar()
+                .items_center()
+                .gap(space(1.5))
+                .px(space(3.5))
+                .py(space(1.5))
+                .border_b_1()
+                .border_color(t.border)
+                .text_size(theme::size::XXS)
+                .text_color(t.muted_foreground)
+                .child(icon(IconName::EyeOff).size_3p5().flex_none())
+                .child(div().flex_none().child(title))
+                .children(ignored.into_iter().enumerate().map(|(ix, path)| {
+                    let shown = in_root(&snap.root, &path);
+                    let full = SharedString::from(path.clone());
+                    row_start()
+                        .flex_none()
+                        .max_w(rems(34.))
+                        .items_center()
+                        .gap(space(0.5))
+                        .rounded(theme::size::RADIUS_SM)
+                        .bg(t.muted.opacity(0.5))
+                        .ps(1.5)
+                        .child(
+                            div()
+                                .id(("cleanup-ignored-path", ix))
+                                .min_w_0()
+                                .truncate()
+                                .tooltip(move |window, cx| tooltip(full.clone(), window, cx))
+                                .child(isolate(shown)),
+                        )
+                        .child(
+                            Button::new(("cleanup-unignore", ix))
+                                .ghost()
+                                .xsmall()
+                                .icon(IconName::X)
+                                .accessibility_label(t!("Stop ignoring it"))
+                                .tooltip(t!("Show it again"))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    this.model.update(cx, |model, cx| model.unignore(&path, cx));
+                                })),
+                        )
+                }))
+                .into_any_element(),
+        )
+    }
+
+    /// Recycles what is chosen, asking first (with how many and how much) unless Settings says not to.
+    fn recycle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let chosen = self.model.read(cx).chosen_items();
+        if chosen.is_empty() || self.model.read(cx).busy() {
+            return;
+        }
+        let ask = state::try_settings(cx).is_none_or(|settings| settings.cleanup.confirm_before_recycle);
+        if !ask {
+            self.model.update(cx, Cleanup::recycle);
+            return;
+        }
+        let kind = self.model.read(cx).kind();
+        let count = chosen.len();
+        let size: u64 = chosen.iter().map(|item| item.size).sum();
+        let message = if size > 0 {
+            t!(
+                "Move {what} ({size}) to the Recycle Bin?",
+                what = kind.count(count),
+                size = format_size(size)
+            )
+        } else {
+            t!("Move {what} to the Recycle Bin?", what = kind.count(count))
+        };
+        let model = self.model.clone();
+        crate::dialogs::confirm(
+            window,
+            cx,
+            t!("Move to the Recycle Bin"),
+            message,
+            t!("Move"),
+            crate::dialogs::Question::Danger,
+            move |_, cx| {
+                model.update(cx, Cleanup::recycle);
+            },
+        );
     }
 }
 

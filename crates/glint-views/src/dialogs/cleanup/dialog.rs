@@ -1,14 +1,14 @@
 //! The dialog view and the functions that open it.
 
 use super::LANE;
-use super::model::{Cleanup, CleanupEvent, LastKind, Outcome};
-use super::rules::{Helper, Kind, Line, Options, Ready, Source, core_source, entry_of, size_at, size_titles};
+use super::model::{Cleanup, CleanupEvent, Outcome, remember_kind};
+use super::rules::{Helper, Ignored, Kind, Line, Options, Ready, Source, core_source, entry_of, size_at, size_titles};
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
 use crate::explorer::{self, LaunchTarget};
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::{state, t, theme};
 use glint_model::file_types::is_picture_or_video;
-use glint_model::format::now_ms;
+use glint_model::format::{format_size, now_ms};
 use glint_model::location::Location;
 use glint_model::paths::base_name;
 use gpui_kit::UniformListScrollHandle;
@@ -28,6 +28,9 @@ const OVERSCAN: usize = 8;
 /// The share of the window's height the dialog may take, and what the rest of it needs, in rems.
 const OF_WINDOW: f32 = 0.88;
 const OTHER_REMS: f32 = 17.;
+
+/// Identifies the notice that says what was recycled, so a second one replaces the first.
+struct RecycledToast;
 
 /// How many rows a results viewport `height` tall holds: a page for Page Up and Page Down.
 #[expect(
@@ -157,6 +160,20 @@ impl CleanupDialog {
                 Notification::error(reason.clone()).title(t!("Couldn't check what was recycled")),
                 cx,
             ),
+            // The explorer's own notice offers Undo, with the step to take back; this one says what Clean up
+            // recycled and how much space that freed.
+            CleanupEvent::Recycled { kind, count, size } => {
+                let message = if *size > 0 {
+                    t!(
+                        "Recycled {what} · {size}",
+                        what = kind.count(*count),
+                        size = format_size(*size)
+                    )
+                } else {
+                    t!("Recycled {what}", what = kind.count(*count))
+                };
+                window.push_notification(Notification::success(message).id::<RecycledToast>(), cx);
+            }
         }
     }
 
@@ -318,6 +335,7 @@ impl Render for CleanupDialog {
         let nav = self.nav(&snap, &t, cx);
         self.sync_selects(snap.options, window, cx);
         let options = self.options_bar(&snap, &t);
+        let ignored = self.ignored_bar(&snap, &t, cx);
         let results = self.results(&snap, height, &t, window, cx);
         let footer = Self::footer(&snap, &t, cx);
 
@@ -352,7 +370,7 @@ impl Render for CleanupDialog {
                         row_start()
                             .items_stretch()
                             .child(nav)
-                            .child(col().flex_1().min_w_0().child(options).child(results)),
+                            .child(col().flex_1().min_w_0().child(options).children(ignored).child(results)),
                     )
                     .child(footer),
             )
@@ -368,7 +386,8 @@ pub fn open(window: &mut Window, cx: &mut App, root: &Location) {
 
 /// [`open`] on `kind`, or the one picked last.
 pub(super) fn open_kind(window: &mut Window, cx: &mut App, root: &Location, kind: Option<Kind>) {
-    open_with(window, cx, root, kind, core_source());
+    let ignored = ignored_in_settings(cx);
+    open_in(window, cx, root, kind, core_source(ignored.clone()), ignored);
 }
 
 /// [`open`] on `kind`, or the one picked last, with a [`Source`] of your own (tests pass fakes). Returns the dialog's
@@ -380,11 +399,35 @@ pub fn open_with(
     kind: Option<Kind>,
     source: Source,
 ) -> Option<Entity<CleanupDialog>> {
+    let ignored = ignored_in_settings(cx);
+    open_in(window, cx, root, kind, source, ignored)
+}
+
+/// What Settings keeps out of the looks.
+fn ignored_in_settings(cx: &App) -> Ignored {
+    Ignored::new(
+        state::try_settings(cx)
+            .map(|settings| settings.cleanup.keep.clone())
+            .unwrap_or_default(),
+    )
+}
+
+/// [`open`] on `kind`, or the one picked last, looking through `source`, with `ignored` kept out of it.
+fn open_in(
+    window: &mut Window,
+    cx: &mut App,
+    root: &Location,
+    kind: Option<Kind>,
+    source: Source,
+    ignored: Ignored,
+) -> Option<Entity<CleanupDialog>> {
     if !matches!(root, Location::Disk(_)) {
         return None;
     }
-    let kind = kind.unwrap_or_else(|| cx.try_global::<LastKind>().map_or(Kind::Junk, |last| last.0));
-    cx.set_global(LastKind(kind));
+    let kind = kind.unwrap_or_else(|| {
+        Kind::from_saved(state::try_settings(cx).and_then(|settings| settings.cleanup.last_kind.as_deref()))
+    });
+    remember_kind(kind, cx);
     let root = root.text().into_owned();
     let title_folder = base_name(&root).to_string();
     let title_folder = if title_folder.is_empty() {
@@ -392,7 +435,7 @@ pub fn open_with(
     } else {
         title_folder
     };
-    let model = cx.new(|cx| Cleanup::new(root, kind, source, cx));
+    let model = cx.new(|cx| Cleanup::new(root, kind, source, ignored, cx));
     let view = cx.new(|cx| CleanupDialog::new(model, window, cx));
     crate::dialogs::show(
         window,

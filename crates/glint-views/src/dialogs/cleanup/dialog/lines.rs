@@ -110,6 +110,12 @@ impl CleanupDialog {
         };
         let on = frame.chosen.contains(&found.path);
         let shown_path = in_root(&frame.root, &found.path);
+        let ignore_path = found.path.clone();
+        let ignore_label = if frame.kind.folders() {
+            t!("Ignore this folder")
+        } else {
+            t!("Ignore this file")
+        };
         let entry = entry_of(frame.kind, found);
         let kind = kind_of(&entry);
         let mark = self.item_mark(&entry, kind, window, cx);
@@ -182,6 +188,19 @@ impl CleanupDialog {
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         this.reveal(ix, window, cx);
+                    })),
+            )
+            .child(
+                Button::new(("cleanup-ignore", ix))
+                    .ghost()
+                    .small()
+                    .icon(IconName::EyeOff)
+                    .accessibility_label(ignore_label.clone())
+                    .tooltip(ignore_label)
+                    .disabled(frame.busy)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.model.update(cx, |model, cx| model.ignore(&ignore_path, cx));
                     })),
             )
             .into_any_element()
