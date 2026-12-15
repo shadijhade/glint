@@ -64,7 +64,7 @@ Glint needs Windows 10 or 11, 64-bit, and nothing else: it draws its own window,
 
 ## What's new
 
-**0.23.0** (coming soon) turns the preview into a place to work, puts commands of your own in the right-click menus, and takes you to a path you copied.
+**0.23.0** (December 15, 2026) turns the preview into a place to work, puts commands of your own in the right-click menus, and takes you to a path you copied.
 
 -   **Find in any preview** with `Ctrl+F`, and go to a line of text with `Ctrl+G`.
 -   **PDFs:** select and copy text, and read scanned pages with Windows' text recognition.
