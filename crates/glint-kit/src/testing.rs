@@ -12,8 +12,8 @@ use glint_model::store::{Backdrop, Settings};
 use gpui_kit::base::Root;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{
-    App, Bounds, Entity, FocusHandle, Pixels, Point, Render, TestAppContext, VisualTestContext, Window, WindowBounds,
-    WindowOptions, px, size,
+    App, Bounds, Entity, FocusHandle, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point, Render, TestAppContext,
+    VisualTestContext, Window, WindowBounds, WindowOptions, px, size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -137,6 +137,24 @@ pub fn click(cx: &mut VisualTestContext, id: impl Into<ElementId>) {
         window.click(id, cx);
     });
     cx.run_until_parked();
+}
+
+/// Presses and releases the left button at `position` as two events, the way Windows sends them, and runs the app
+/// until it is idle after each. The second press of a double click has a `click_count` of 2.
+pub fn press_at(cx: &mut VisualTestContext, position: Point<Pixels>, click_count: usize) {
+    let button = MouseButton::Left;
+    cx.simulate_event(MouseDownEvent {
+        position,
+        button,
+        click_count,
+        ..MouseDownEvent::default()
+    });
+    cx.simulate_event(MouseUpEvent {
+        position,
+        button,
+        click_count,
+        ..MouseUpEvent::default()
+    });
 }
 
 /// Renders a frame, presses the key, then lets the app settle.

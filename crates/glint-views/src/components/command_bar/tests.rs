@@ -15,8 +15,8 @@ use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::path::PathBuf;
 
-/// The window's content: the bar in a box of a width the test sets, listening for every action the bar
-/// dispatches (the workspace's handlers, here a log) and for the bar's own events.
+/// The window's content: the bar in a box of a width the test sets, near the foot of the window as in the app, listening
+/// for every action the bar dispatches (the workspace's handlers, here a log) and for the bar's own events.
 struct Host {
     bar: Entity<CommandBar>,
     width: Pixels,
@@ -36,7 +36,7 @@ macro_rules! logged {
 impl Render for Host {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         logged!(
-            div().w(self.width),
+            div().pt(px(600.)).w(self.width),
             cx,
             NewFolder,
             Cut,
@@ -1027,6 +1027,29 @@ fn opening_a_menu_and_choosing_a_row_runs_it_and_escape_closes_it(cx: &mut TestA
     testing::set_rtl(false);
 }
 
+/// A menu on its button would take the second press of a double click: on "…" that press chose Delete.
+#[gpui_kit::test]
+fn a_menu_opens_above_its_button_and_the_second_press_of_a_double_click_only_closes_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, 300.);
+    rig.go("C:\\Work");
+    rig.select(&["C:\\Work\\notes.txt"]);
+    assert_eq!(rig.fold(), MOST);
+    for id in ["new-menu", "edits", "tools", "view-menu"] {
+        let button = testing::bounds_of(&mut rig.cx, id);
+        testing::press_at(&mut rig.cx, button.center(), 1);
+        rig.settle();
+        let menu = rig
+            .cx
+            .update(|window, _| window.find_all_by_role(Role::Menu)[0].bounds());
+        assert!(menu.bottom() <= button.top(), "{id}: {menu:?} is on {button:?}");
+        testing::press_at(&mut rig.cx, button.center(), 2);
+        assert!(!rig.bar.read_with(&rig.cx, |bar, _| bar.menu_open()), "{id}");
+        assert!(rig.log().is_empty() && rig.events().is_empty(), "{id}: {:?}", rig.log());
+    }
+    testing::set_rtl(false);
+}
+
 #[gpui_kit::test]
 fn a_tools_row_hands_its_dialog_to_the_window_as_a_menu_event(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1377,18 +1400,14 @@ fn an_arabic_name_is_in_the_compare_tooltip_and_the_menu_opens_toward_the_start(
     assert_eq!(pair.right_name, "تقرير.txt");
     let label = "Compare “notes.txt” and “تقرير.txt” (Ctrl+M)";
     assert!(rig.present(label), "{:?}", rig.buttons());
-    // The New menu opens over its button (the island is at the foot of the window), anchored at the button's
-    // start edge: the right in Arabic.
-    rig.click("new-menu");
-    let (at, button) = rig.bar.read_with(&rig.cx, |bar, _| {
-        (
-            bar.menu.as_ref().map(|(_, open)| open.at()),
-            bar.anchors.borrow().get("new").copied(),
-        )
-    });
-    let (at, button) = (at.expect("open"), button.expect("measured"));
-    assert_eq!(at.x, button.right());
-    assert_eq!(at.y, button.top() - px(6.));
+    // The Tools menu opens over its button (the island is at the foot of the window), at the button's start edge: the
+    // right in Arabic.
+    rig.click("tools");
+    let button = testing::bounds_of(&mut rig.cx, "tools");
+    let at = rig
+        .bar
+        .read_with(&rig.cx, |bar, _| bar.menu.as_ref().map(|(_, open)| open.at()));
+    assert_eq!(at, Some(point(button.right(), button.top() - px(6.))));
     rig.press("escape");
     testing::set_rtl(false);
 }
@@ -1677,10 +1696,8 @@ fn pressing_the_pill_opens_a_drawer_with_a_named_row_for_each_item_and_escape_cl
     // The pill is still there, and pressing it opens the drawer again and closes it again.
     rig.click("basket");
     assert!(rig.drawer_open());
-    // (The test window is too short for the drawer to clear the pill, so the second press is the command.)
-    rig.bar.update_in(&mut rig.cx, CommandBar::toggle_basket);
-    rig.settle();
-    assert!(!rig.drawer_open(), "the command closes it again");
+    rig.click("basket");
+    assert!(!rig.drawer_open(), "a second press closes it again");
 }
 
 #[gpui_kit::test]

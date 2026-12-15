@@ -444,7 +444,7 @@ impl CommandBar {
         crate::notices::report(t!("Couldn't open a terminal"), opening, window, cx);
     }
 
-    /// Shows `nodes` under the button `by`, taking the keyboard.
+    /// Shows `nodes` over the button `by`, taking the keyboard.
     fn open_menu(
         &mut self,
         by: &'static str,
@@ -826,7 +826,8 @@ fn divider(t: &Tokens) -> Div {
     div().mx(space(1.)).h(space(5.)).w(px(1.)).flex_none().bg(t.border)
 }
 
-/// Where a button that opens a menu is, for the menu to open under it.
+/// Where a button that opens a menu is, for the menu to open over it. The probe needs its insets: without them it is
+/// laid out after the button, just below it.
 fn anchor_probe(anchors: &Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>, name: &'static str) -> impl IntoElement {
     let anchors = anchors.clone();
     canvas(
@@ -836,7 +837,7 @@ fn anchor_probe(anchors: &Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>, na
         |_, (), _, _| {},
     )
     .absolute()
-    .size_full()
+    .inset_0()
 }
 
 /// Records the width of a group (or of the whole bar) while painting, and asks for another frame after this

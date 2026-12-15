@@ -153,10 +153,11 @@ impl BasketDrawer {
     }
 
     /// Whether a press outside the drawer closed it a moment ago (taken: it answers once).
-    pub fn take_just_dismissed(&mut self) -> bool {
+    pub fn take_just_dismissed(&mut self, cx: &mut Context<Self>) -> bool {
+        let now = cx.background_executor().now();
         self.dismissed_at
             .take()
-            .is_some_and(|at| at.elapsed() < std::time::Duration::from_millis(300))
+            .is_some_and(|at| now.saturating_duration_since(at) < std::time::Duration::from_millis(300))
     }
 
     /// Whether the drawer is open.
@@ -686,7 +687,7 @@ impl Render for BasketDrawer {
             .text_start()
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                 if this.open.take().is_some() {
-                    this.dismissed_at = Some(std::time::Instant::now());
+                    this.dismissed_at = Some(cx.background_executor().now());
                     this.release(cx);
                     cx.emit(BasketDrawerEvent::Dismissed);
                     cx.notify();

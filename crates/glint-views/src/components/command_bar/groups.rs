@@ -6,6 +6,7 @@ use super::{
     CommandBar, CommandBarEvent, Width, Word, anchor_probe, arrow, divider, fade, menu_word, paste, tool, width_probe,
     word,
 };
+use crate::components::basket_drawer::BasketDrawer;
 use crate::components::menus::MenuEvent;
 use crate::components::viz;
 use crate::kit::prelude::*;
@@ -419,7 +420,7 @@ impl CommandBar {
                     .toggled(open)
                     .on_click(cx.listener(|this, _, window, cx| {
                         // The press that closed the drawer is this click's own: it does not open it again.
-                        if this.drawer.update(cx, |drawer, _| drawer.take_just_dismissed()) {
+                        if this.drawer.update(cx, BasketDrawer::take_just_dismissed) {
                             return;
                         }
                         this.toggle_basket(window, cx);

@@ -320,19 +320,7 @@ fn a_double_click_on_the_copied_paths_button_presses_nothing_else(cx: &mut TestA
     rig.click("go-to-copied");
     let (_, tools) = rig.find("Tools").expect("Tools");
     let opens = |rig: &mut Rig, click_count: usize| {
-        let (position, button) = (tools.center(), MouseButton::Left);
-        rig.cx.simulate_event(MouseDownEvent {
-            position,
-            button,
-            click_count,
-            ..MouseDownEvent::default()
-        });
-        rig.cx.simulate_event(MouseUpEvent {
-            position,
-            button,
-            click_count,
-            ..MouseUpEvent::default()
-        });
+        testing::press_at(&mut rig.cx, tools.center(), click_count);
         rig.bar.read_with(&rig.cx, |bar, _| bar.menu_open())
     };
     assert!(!opens(&mut rig, 2), "the same double click");
