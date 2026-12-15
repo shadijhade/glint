@@ -17,9 +17,11 @@ mod tests;
 use crate::core_bridge::{self, CoreEvent};
 use crate::explorer::{self, DriveKind, ExplorerEvent};
 use crate::kit::prelude::*;
+pub use clip::clip_now;
 use glint_core::aware::{Answer, Ask, Lane};
 use glint_model::aware::{Clip, CopiedHash, HASH_CAP, Kind, Probed, SumsWant, Want};
 use glint_model::entries::FileEntry;
+use glint_model::location::Location;
 use glint_model::paths::into_text;
 use model::{Cache, Roots};
 use pulse::Pulses;
@@ -106,6 +108,8 @@ pub struct Aware {
     clip: Clip,
     /// The last clipboard count read, so the same one is not read twice.
     clip_seen: Option<u32>,
+    /// The clipboard being read; replaced by the next change of it.
+    clip_reading: Option<Task<()>>,
     pulses: Pulses,
     /// The wait before the selection is looked at; replaced by the next change of selection.
     settle: Option<Task<()>>,
@@ -206,6 +210,7 @@ impl Aware {
             now: None,
             clip: Clip::Empty,
             clip_seen: None,
+            clip_reading: None,
             pulses: Pulses::default(),
             settle: None,
             changing_ends: None,
@@ -310,6 +315,15 @@ impl Aware {
     pub fn copied(&self) -> Option<&CopiedHash> {
         match &self.clip {
             Clip::Text(checksum) => checksum.as_ref(),
+            _ => None,
+        }
+    }
+
+    /// The path copied as text, when it leads somewhere else than `shown`, the place on screen.
+    #[must_use]
+    pub fn copied_path(&self, shown: &Location) -> Option<&str> {
+        match &self.clip {
+            Clip::Path(path) if !Location::parse(path).same(shown) => Some(path),
             _ => None,
         }
     }

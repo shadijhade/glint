@@ -29,6 +29,8 @@ struct Fake {
     seq: Rc<Cell<u32>>,
     clip: Rc<RefCell<Clip>>,
     clip_reads: Rc<Cell<u32>>,
+    /// The next reading of the clipboard waits for this.
+    slow: Rc<RefCell<Option<async_channel::Receiver<Clip>>>>,
 }
 
 impl Fake {
@@ -39,12 +41,14 @@ impl Fake {
             seq: Rc::default(),
             clip: Rc::new(RefCell::new(Clip::Empty)),
             clip_reads: Rc::default(),
+            slow: Rc::default(),
         }
     }
 
     fn sources(&self) -> Sources {
         let (calls, senders) = (self.calls.clone(), self.senders.clone());
         let (seq, clip, reads) = (self.seq.clone(), self.clip.clone(), self.clip_reads.clone());
+        let slow = self.slow.clone();
         Sources {
             probe: Rc::new(move |asks, lane, stop| {
                 let wants = asks.iter().map(|a| a.want).collect();
@@ -59,9 +63,12 @@ impl Fake {
                 receiver
             }),
             clip_seq: Rc::new(move || seq.get()),
-            clip: Rc::new(move |_| {
+            clip: Rc::new(move |cx| {
                 reads.set(reads.get() + 1);
-                Task::ready(clip.borrow().clone())
+                match slow.take() {
+                    Some(answer) => cx.background_spawn(async move { answer.recv().await.unwrap_or_default() }),
+                    None => Task::ready(clip.borrow().clone()),
+                }
             }),
         }
     }
@@ -982,6 +989,47 @@ fn the_clipboard_is_read_when_its_count_moves_and_not_otherwise(cx: &mut TestApp
     visual.run_until_parked();
     assert_eq!(fake.clip_reads.get(), 2);
     assert_eq!(heard.get(), 1, "the same clipboard again tells nobody");
+}
+
+#[gpui_kit::test]
+fn a_change_of_the_clipboard_is_read_though_the_reading_before_it_still_waits(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Fake::new();
+    let world = world(cx, &fake, &empty_disk(), "C:\\x");
+    let (asleep, answer) = async_channel::bounded(1);
+    *fake.slow.borrow_mut() = Some(answer);
+    fake.seq.set(1);
+    world.aware.update(cx, Aware::look_at_clipboard);
+    cx.run_until_parked();
+    assert_eq!(world.aware.read_with(cx, |a, _| a.clip().clone()), Clip::Empty);
+
+    *fake.clip.borrow_mut() = Clip::Picture;
+    fake.seq.set(2);
+    world.aware.update(cx, Aware::look_at_clipboard);
+    cx.run_until_parked();
+    assert_eq!(world.aware.read_with(cx, |a, _| a.clip().clone()), Clip::Picture);
+    assert!(asleep.is_closed(), "the first answer would come too late");
+}
+
+#[gpui_kit::test]
+fn a_copied_path_is_offered_unless_it_leads_to_the_place_on_screen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Fake::new();
+    let world = world(cx, &fake, &empty_disk(), "C:\\x");
+    let offered = |cx: &mut TestAppContext, shown: &str| {
+        let shown = Location::parse(shown);
+        world
+            .aware
+            .read_with(cx, |aware, _| aware.copied_path(&shown).map(str::to_owned))
+    };
+    assert_eq!(offered(cx, "C:\\x"), None);
+    *fake.clip.borrow_mut() = Clip::Path("C:\\x\\a.bin".into());
+    fake.seq.set(1);
+    world.aware.update(cx, Aware::look_at_clipboard);
+    cx.run_until_parked();
+    assert_eq!(offered(cx, "C:\\x").as_deref(), Some("C:\\x\\a.bin"));
+    assert_eq!(offered(cx, "").as_deref(), Some("C:\\x\\a.bin"));
+    assert_eq!(offered(cx, "c:\\X\\A.BIN\\"), None);
 }
 
 const SHA256_ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";

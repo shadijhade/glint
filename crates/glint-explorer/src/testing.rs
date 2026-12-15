@@ -5,16 +5,17 @@
 pub use glint_kit::testing::{lock, open_window, set_rtl};
 
 use crate::platform::dragdrop::{Answer as DropAnswer, Under};
-use crate::{core_bridge, state};
+use crate::{aware, core_bridge, state};
 use glint_core::aware::Answer;
-use glint_model::aware::Part;
+use glint_model::aware::{Clip, Part};
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::marks::Marks;
 use glint_model::paths::{base_name, into_text};
 use glint_model::store::{Backdrop, RemoteConnection};
-use gpui_kit::App;
-use std::cell::RefCell;
+use gpui_kit::{App, Task};
+use std::cell::{Cell, RefCell};
 use std::path::Path;
+use std::rc::Rc;
 
 /// The explorer's part of the app's start, minus what needs the real PC: the kit's part
 /// (`glint_kit::testing::init`), the settings without Mica, and core without its housekeeping threads. After this a
@@ -64,6 +65,32 @@ pub fn send_answer(senders: &RefCell<Vec<async_channel::Sender<Answer>>>, call: 
             })
             .is_ok()
     );
+}
+
+/// A clipboard that the test fills, for the [`Aware`](aware::Aware) entity to read.
+#[derive(Clone, Default)]
+pub struct Board {
+    seq: Rc<Cell<u32>>,
+    clip: Rc<RefCell<Clip>>,
+}
+
+impl Board {
+    /// Puts `clip` on it, as a copy in another app would. The entity reads it when it next looks.
+    pub fn put(&self, clip: Clip) {
+        *self.clip.borrow_mut() = clip;
+        self.seq.set(self.seq.get() + 1);
+    }
+
+    /// The entity's sources: this clipboard, and a probe that answers nothing.
+    #[must_use]
+    pub fn sources(&self) -> aware::Sources {
+        let (seq, clip) = (self.seq.clone(), self.clip.clone());
+        aware::Sources {
+            probe: Rc::new(|_, _, _| async_channel::unbounded().1),
+            clip_seq: Rc::new(move || seq.get()),
+            clip: Rc::new(move |_| Task::ready(clip.borrow().clone())),
+        }
+    }
 }
 
 /// A drop answer that accepts, with the copy and move words for a target called `name`.

@@ -4,7 +4,8 @@
 use super::fake::*;
 use super::tab::Rereading;
 use super::*;
-use crate::testing;
+use crate::{aware, testing};
+use glint_model::aware::Clip;
 use glint_model::entries::{Sort, SortKey};
 use glint_model::groups::GroupBy;
 use glint_model::location::Location;
@@ -1545,6 +1546,32 @@ fn typed_locations_open_places_folders_and_files(cx: &mut TestAppContext) {
     // Something that isn't there says so.
     assert!(!go_to(&h, cx, "Z:\\nope"));
     assert!(matches!(h.notices().last(), Some(Notice::Message(m)) if m.contains("Z:\\nope")));
+}
+
+#[gpui_kit::test]
+fn the_copied_path_opens_as_if_it_were_typed_and_anything_else_copied_does_nothing(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    h.disk.on_resolve("C:\\b", "C:\\b", true);
+    h.disk.on_resolve("C:\\a\\notes.md", "C:\\a\\notes.md", false);
+    let board = testing::Board::default();
+    cx.update(|cx| aware::init_with(cx, board.sources()));
+    let go_to_copied = |cx: &mut TestAppContext, clip: Clip| {
+        board.put(clip);
+        let task = h.explorer.update(cx, |_, cx| Explorer::go_to_copied(cx));
+        cx.foreground_executor().block_test(task)
+    };
+    assert!(go_to_copied(cx, Clip::Path("C:\\b".into())));
+    assert_eq!(h.path(cx), "C:\\b");
+    assert!(go_to_copied(cx, Clip::Path("C:\\a\\notes.md".into())));
+    assert_eq!(h.path(cx), "C:\\a");
+    assert_eq!(h.selected(cx), ["notes.md"]);
+    for other in [Clip::Empty, Clip::Picture, Clip::Text(None)] {
+        assert!(!go_to_copied(cx, other));
+    }
+    assert_eq!(h.path(cx), "C:\\a");
+    assert!(h.notices().is_empty(), "{:?}", h.notices());
 }
 
 #[gpui_kit::test]

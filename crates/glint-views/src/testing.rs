@@ -10,7 +10,7 @@ pub mod around;
 #[cfg(test)]
 pub mod pictures;
 
-pub use glint_explorer::testing::{entry_of, marks, name_of, read_of, send_answer, share, under};
+pub use glint_explorer::testing::{Board, entry_of, marks, name_of, read_of, send_answer, share, under};
 pub use glint_kit::testing::{
     Host, bounds_of, by_id, click, click_label, element, frames, has, has_id, lock, open_window, press, role_of,
     set_rtl, settle, settle_notifications, tab_reaches, type_into, until,

@@ -3,7 +3,7 @@
 //! Windows counts clipboard changes; asking for the count is free, reading what is on it is not, so the entity
 //! looks at the count a little under twice a second and reads only when it moved.
 
-use super::Aware;
+use super::{Aware, try_shared};
 use crate::core_bridge;
 use crate::kit::prelude::*;
 use glint_core::shell;
@@ -21,46 +21,56 @@ pub(super) fn watch(cx: &mut Context<Aware>) -> Task<()> {
     cx.spawn(async move |this, cx| {
         loop {
             cx.background_executor().timer(EVERY).await;
-            // Only while a window of the app is in front: nobody sees the answer otherwise.
-            let Ok(Some(reading)) = this.update(cx, |this, cx| {
-                cx.active_window()?;
-                let seq = (this.sources.clip_seq)();
-                if this.clip_seen == Some(seq) {
-                    return None;
+            let looked = this.update(cx, |this, cx| {
+                // Only while a window of the app is in front: nobody sees the answer otherwise.
+                if cx.active_window().is_some() {
+                    this.look_at_clipboard(cx);
                 }
-                this.clip_seen = Some(seq);
-                let read = this.sources.clip.clone();
-                Some(read(cx))
-            }) else {
-                if this_is_gone(&this) {
-                    return;
-                }
-                continue;
-            };
-            let clip = reading.await;
-            let gone = this
-                .update(cx, |this, cx| {
-                    if this.clip == clip {
-                        return;
-                    }
-                    this.clip = clip;
-                    cx.notify();
-                    // Text that is a checksum: whatever is selected is compared with it from now on.
-                    if this.copied().is_some() {
-                        this.look_at_selection(cx);
-                    }
-                })
-                .is_err();
-            if gone {
+            });
+            if looked.is_err() {
                 return;
             }
         }
     })
 }
 
-/// Whether the entity has been dropped.
-fn this_is_gone(this: &WeakEntity<Aware>) -> bool {
-    this.upgrade().is_none()
+impl Aware {
+    /// Reads what is on the clipboard, if it changed since the last reading. A list that offers it asks as it opens: it
+    /// may have been copied in another app a moment ago.
+    pub fn look_at_clipboard(&mut self, cx: &mut Context<Self>) {
+        let seq = (self.sources.clip_seq)();
+        if self.clip_seen == Some(seq) {
+            return;
+        }
+        self.clip_seen = Some(seq);
+        let reading = (self.sources.clip)(cx);
+        // This ends a reading still going, which can take seconds: whether a path is there is asked of a disk that may
+        // be asleep.
+        self.clip_reading = Some(cx.spawn(async move |this, cx| {
+            let clip = reading.await;
+            this.update(cx, |this, cx| {
+                if this.clip == clip {
+                    return;
+                }
+                this.clip = clip;
+                cx.notify();
+                // Text that is a checksum: whatever is selected is compared with it from now on.
+                if this.copied().is_some() {
+                    this.look_at_selection(cx);
+                }
+            })
+            .ok();
+        }));
+    }
+}
+
+/// What is on the clipboard now, for a key or a click that acts on it: [`Aware::clip`] can be a moment behind.
+pub fn clip_now(cx: &mut App) -> Task<Clip> {
+    let Some(aware) = try_shared(cx) else {
+        return Task::ready(Clip::Empty);
+    };
+    let read = aware.read(cx).sources.clip.clone();
+    read(cx)
 }
 
 /// What is on the clipboard now, from Windows: files first, then what a paste would make a file of.

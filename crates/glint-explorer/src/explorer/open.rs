@@ -12,6 +12,7 @@ use super::source::Resolved;
 use super::types::{ExplorerEvent, Handoff, LoadState, NavOptions, NoAccess, Notice, TabId};
 use crate::aware;
 use glint_core::access::Access;
+use glint_model::aware::Clip;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_recycled};
 use glint_model::location::{Location, Place};
 use glint_model::paths::{into_text, is_gallery, is_recent, is_recycle_bin, is_shadow_path};
@@ -201,6 +202,22 @@ impl Explorer {
                 })
                 .ok();
                 false
+            }
+        })
+    }
+
+    /// Goes to the path copied as text, read from the clipboard now, as if it were typed ([`go_to`](Self::go_to)).
+    /// Without one nothing happens. The task resolves whether a folder opened.
+    #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
+    pub fn go_to_copied(cx: &mut Context<Self>) -> Task<bool> {
+        let reading = aware::clip_now(cx);
+        cx.spawn(async move |this, cx| {
+            let Clip::Path(path) = reading.await else {
+                return false;
+            };
+            match this.update(cx, |this, cx| this.go_to(&path, cx)) {
+                Ok(going) => going.await,
+                Err(_) => false,
             }
         })
     }
