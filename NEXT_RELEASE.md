@@ -9,7 +9,101 @@ The notes for 0.12 that were here are in git history (`git show df1245a:NEXT_REL
 before them (`git show 47c33fa:NEXT_RELEASE.md`). What 0.13 itself brought, the menu and the dock that know the
 selection, is described in [docs/architecture/ui.md](docs/architecture/ui.md#what-glint-knows-and-what-it-puts-forward-crateaware).*
 
-## In 0.22.0: adding to a zip or 7z, names that aren't valid Unicode, more in each language, the service renamed to GlintIndex (built 2026-12-12)
+## In 0.23.0: a preview to work in, commands of one's own in the menus, a copied path a press away (built 2026-12-15)
+
+The [release notes](https://github.com/shadijhade/glint/releases/tag/v0.23.0) say what changed for the people who use
+Glint. Behind each:
+
+### New
+
+- **The preview** (Space, and the pane). `Ctrl+F` finds in any preview, and in a table or a tree it goes to the filter
+  (`aa196dc0`). PDFs: text selected and copied, Arabic and Hebrew found, scans read by Windows' OCR, pages at the
+  screen's sharpness (`b9c6ca3a`, `72bddbee`, `72453e82`). Pictures zoom and move; TIFF, PNM and .svgz are read, and
+  HEIC, AVIF, JPEG XL and RAW come through Windows' codecs (`612be50c`, `ae8c8cb4`). Markdown: its pictures, an
+  outline, links that open in the preview with a way back, its properties, GitHub's alerts, a copy button on code and
+  tables (`b7fd7151`, `aa196dc0`, `b9b3a289`, `2e215c2b`). Text: Show more past the first 2,000 lines, the language and
+  the encoding to change, `Ctrl+G` to a line, and the view stays put when the file is saved (`1eabd6dc`). Tables: CSV,
+  TSV and JSON Lines say how they were read, cells are selected and copied, a sheet is saved as CSV (`561060d9`,
+  `ed39773d`), and a cell of several lines shows up to ten (#21: `0362b729`, `9578c84a`). Videos Windows can't play
+  get a copy it can (`ae8c8cb4`). The item's menu, a card for several items, buttons to the item before and after
+  (`41717ee5`, `ae2fd918`). Why a file isn't shown, and what would help (`4a17a3fc`). Label, tags, comment and
+  details in one strip, 36 to 62 px where the block was 221 to 244 (`6c63c3c3`). A setting for Windows' previewers
+  (`bb413c80`).
+- **Commands of one's own** in the right-click menus and Ctrl+K, made in Settings → Right-click menu (#18: `09dcd5b9`
+  to `0ae9a674`).
+- **Go to a copied path:** `Ctrl+Shift+L`, the first row under the address box, Ctrl+K, and a button in the dock while
+  a copied path leads out of the folder on screen (#20: `5300ca71` to `bee3d811`, `9d49718f`).
+- **`Ctrl+Backspace` goes up** a folder a press, as far as This PC (#19: `3f052c56`).
+- **Esc** clears the search and stays in the box; an Esc nothing used minimizes the window (#16: `dd4baad0`,
+  `57f945fd`).
+- **The grid says a folder is loading,** as the list did (`92f6a3b9`).
+
+### Faster
+
+The numbers are the commits' own, measured on the PC of the benchmarks.
+
+| What | Before | Now | Commit |
+| :--- | ---: | ---: | :--- |
+| Instant search: `*.pdf` on a system drive | 15 ms | 2.5 ms | `2c319c09` |
+| Instant search: flat view of a system drive | 14 ms | 3.4 ms | `ef063922` |
+| Instant search: a count up to 1,000 | 9 ms | 1 ms | `ef063922` |
+| First thumbnail of 56 new 12 MP photos | 112 ms | 38 ms | `394d38db` |
+| Wrap long lines, 32,000 lines | 2.8 s | 62 ms | `1eabd6dc` |
+| A PDF page | 100% | about 40% | `72453e82` |
+| `Shift+Down` at row 50,000 of 100,000 | 9.8 ms | 2.9 ms | `455c0eb2` |
+| A folder read again with 100,000 selected | 69 ms | 15 ms | `0199a16b` |
+| The window's thread after a copied 24 MP photo | 50 ms | none | `486d1d79` |
+| Search inside files, the window's thread per batch | 3.7 ms | 0.3 ms | `245054d7` |
+| Picture cache at its largest | 2 GB | 64 MB | `40d26700` |
+
+Also: a search of several folders of a drive scans the drive once (`6f4c7482`), the copy panel no longer works its
+route out for every frame (`4aafc91e`), and a virtual list draws only what is in view (`e72080d3`). The instant search
+numbers need the new service, which updates itself.
+
+### Fixed: bugs 0.22.0 had
+
+Each was checked against the code at v0.22.0. Fixes of what changed after it aren't listed.
+
+- **Files and the clipboard.** The dock's menus and the basket's drawer opened over their button, so a double click on
+  "…" in a narrow window recycled the selected file (`50e3a9ed`); the compare options opened a button's height too low,
+  and a second press opened them again (`6f709132`). Files copied out of an archive could be deleted before they were
+  pasted (`8f000a0a`). Two threads could free each other's clipboard data (`48106924`). A failed 7-Zip extraction read
+  as success (`edfa0209`). Open in Terminal, Windows Terminal and yazi failed on a `;` in a folder's name
+  (`547380ec`). A change of marks made while another Glint wrote its marks file could be dropped (`38136abe`).
+- **Lists and search.** The wheel over the tabs didn't scroll them (#17: `7df95bd8`); a dragged tab landed too high in a
+  scrolled list (`670adeba`), and tabs out of sight took dragged files (`b2878cc6`). Ctrl and the wheel, or a pinch,
+  over Quick Look or another dialog zoomed the list or grid behind it (`3d97347c`). A list of more than 5,000 rows
+  jumped while more came (`35ed1d28`). Running a search again hid files found by their contents (`6be86c27`). Back
+  skipped a place when a folder was clicked while it opened (`6a1a777e`). The grid kept an old thumbnail (`0f4b3677`).
+  The timeline put `C:\foobar` under `C:\foo` (`b0250cf5`).
+- **Keyboard.** A window opened on a folder took no key until a click (`7cf3e2ed`). Backspace in an emptied rename box
+  left the folder (`004cf836`). Quick Look took arrows and Space from the view inside it (`be2bf63c`). The Esc that
+  closed the peek card also cleared the selection (`37ec6bc2`).
+- **The preview.** A Windows previewer that hangs froze the window (`bb413c80`). A comment whose save failed was
+  replaced by the old one, and a text box's right-click menu was in English in every language (`d12647ea`). A quoted
+  line break split a CSV row (`561060d9`). Convert to UTF-8 could write wrong letters (`1eabd6dc`).
+- **The rest.** A sleeping share could hold up every listing and thumbnail (`bda64a75`). Settings' search scrolled to
+  what it found only in English (`5f99b2cc`), and missed four switches (`d728fe89`). Instant search's status could
+  show an older answer (`f9e1eaa6`); a tool's progress bar could stay for good (`d728d0de`). Crash log entries could be
+  cut into each other (`f23d8202`).
+
+### Safer
+
+- **SVG** (`33cd1c1c`, `ad018f39`): only pictures written in the SVG are drawn, none it names, as browsers do; a
+  gzip-packed SVG is unpacked to a limit.
+- **Markdown** nested a few hundred bytes deep no longer ends the app (`268874cb`).
+- **Get access** stops at a junction above the folder and at a `subst` drive (`6be999c2`, `33bda3d6`).
+- **A crafted .msi** is held to its limit before a table is allocated (`957c45e0`).
+
+### Besides
+
+No third-party crate changed: `Cargo.lock` is 0.22.0's, and only features of crates already in the build were turned
+on. Every text is in German, Chinese and Arabic (3,183 of 3,183). The update code is as it was in 0.22.0.
+
+Checked before the release: 5,520 tests, clippy and rustfmt clean, the three translations complete, and the release
+build with the Windows 10 import check on it.
+
+## In 0.22.0: adding to a zip or 7z, names that aren't valid Unicode, more in each language, the service renamed to GlintIndex (released 2026-12-12)
 
 The [release notes](https://github.com/shadijhade/glint/releases/tag/v0.22.0) say what changed for the people who use
 Glint. Behind each:

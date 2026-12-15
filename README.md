@@ -64,22 +64,27 @@ Glint needs Windows 10 or 11, 64-bit, and nothing else: it draws its own window,
 
 ## What's new
 
-**0.22.0** (December 12, 2026) adds files to the zip or 7z you drop them on, opens files whose names aren't valid Unicode, says more in German, Chinese and Arabic, and gives instant search's service Glint's name.
+**0.23.0** (coming soon) turns the preview into a place to work, puts commands of your own in the right-click menus, and takes you to a path you copied.
 
--   **Add to a zip or 7z.** Drop files on one, and Glint adds them to it, with progress and **Stop**. The archive changes only once the new one reads back whole.
--   **Odd names work.** Files whose names aren't valid Unicode, which Windows allows, open, copy and move like any other.
--   **More in your language:** error messages in German, Chinese and Arabic, counts as whole sentences, and each language's own lists and dates.
--   **Searches agree.** Typing in the search box filters the folder the way the search reads the words, and every `size:`, `dm:`, `file:` and `folder:` term counts.
--   **Instant search's service is GlintIndex** now, and moves to its new name by itself.
--   **Safer copies, marks and settings.** A failed replace no longer leaves neither file, a marks file Glint can't read isn't written over, and a hand-edited `state.json` isn't reset.
+-   **Find in any preview** with `Ctrl+F`, and go to a line of text with `Ctrl+G`.
+-   **PDFs:** select and copy text, and read scanned pages with Windows' text recognition.
+-   **Pictures** zoom and move, and HEIC, AVIF, JPEG XL and camera RAW open through Windows' own codecs.
+-   **Markdown** shows its pictures, an outline and GitHub's alerts, and its links open in the preview.
+-   **Tables:** select and copy cells, save a sheet as CSV, and read up to ten lines of a cell ([#21](https://github.com/shadijhade/glint/issues/21)).
+-   **One slim strip** under the preview holds the label, tags, comment and details.
+-   **Commands of your own** in the right-click menus and `Ctrl+K`, such as Windows Terminal ([#18](https://github.com/shadijhade/glint/issues/18)).
+-   **Go to a copied path** with `Ctrl+Shift+L`, or with the button the dock shows while one is copied ([#20](https://github.com/shadijhade/glint/issues/20)).
+-   **`Ctrl+Backspace` goes up** a folder a press ([#19](https://github.com/shadijhade/glint/issues/19)), **`Esc`** clears the search, then minimizes the window ([#16](https://github.com/shadijhade/glint/issues/16)), and the wheel scrolls the tabs ([#17](https://github.com/shadijhade/glint/issues/17)).
 
-**0.21** made the right-click menu tell you more: **Unblock** for downloaded files, *Open in Notepad*, and developer junk in a folder's menu ([release notes](https://github.com/shadijhade/glint/releases/tag/v0.21.0)).
+<p align="center"><img src="screenshots/preview.gif" alt="Quick Look on a Markdown plan with a picture in it, a search inside it with Ctrl+F, then a spreadsheet whose cells show several lines, a PDF and a photo" width="100%"></p>
+
+**0.22** added files to the zip or 7z you drop them on, and opened files whose names aren't valid Unicode ([release notes](https://github.com/shadijhade/glint/releases/tag/v0.22.0)).
 
 **0.18** added **Chinese** (translated by Helius), **German** and **Arabic**. Glint uses your Windows display language, and English for anything that isn't translated yet. Want to add a language or fix a translation? [Here's how](docs/translating.md).
 
 <p align="center"><img src="screenshots/languages.gif" alt="The same folder in English, Chinese, German and Arabic, the Arabic window mirrored from right to left" width="76%"></p>
 
-Release notes: [0.22.0](https://github.com/shadijhade/glint/releases/tag/v0.22.0) · [Every release](https://github.com/shadijhade/glint/releases) · 0.21 made [the right-click menu tell you more](https://github.com/shadijhade/glint/releases/tag/v0.21.0), 0.20 made [everyday moves easier](https://github.com/shadijhade/glint/releases/tag/v0.20.0), 0.19 made Glint [smaller and simpler](https://github.com/shadijhade/glint/releases/tag/v0.19.0), 0.18 [speaks Chinese, German and Arabic](https://github.com/shadijhade/glint/releases/tag/v0.18.0), 0.17 gave files [a label, tags and a comment that stay with them](https://github.com/shadijhade/glint/releases/tag/v0.17.0), 0.16 made Glint [calmer and quicker to get around](https://github.com/shadijhade/glint/releases/tag/v0.16.0), 0.15 gave files [a past, a place on the map and links that follow them](https://github.com/shadijhade/glint/releases/tag/v0.15.0), 0.14 made Glint [quicker, sharper and lighter](https://github.com/shadijhade/glint/releases/tag/v0.14.0), 0.13 made it [pay attention](https://github.com/shadijhade/glint/releases/tag/v0.13.0), 0.12 made it [smaller and quieter](https://github.com/shadijhade/glint/releases/tag/v0.12.0), 0.11 gave it [a window of its own](https://github.com/shadijhade/glint/releases/tag/v0.11.0), and 0.10 made it [a native app](https://github.com/shadijhade/glint/releases/tag/v0.10.0).
+Release notes: [0.23.0](https://github.com/shadijhade/glint/releases/tag/v0.23.0) · [Every release](https://github.com/shadijhade/glint/releases) · 0.22 [added to archives and opened odd names](https://github.com/shadijhade/glint/releases/tag/v0.22.0), 0.21 made [the right-click menu tell you more](https://github.com/shadijhade/glint/releases/tag/v0.21.0), 0.20 made [everyday moves easier](https://github.com/shadijhade/glint/releases/tag/v0.20.0), 0.19 made Glint [smaller and simpler](https://github.com/shadijhade/glint/releases/tag/v0.19.0), 0.18 [speaks Chinese, German and Arabic](https://github.com/shadijhade/glint/releases/tag/v0.18.0), 0.17 gave files [a label, tags and a comment that stay with them](https://github.com/shadijhade/glint/releases/tag/v0.17.0), 0.16 made Glint [calmer and quicker to get around](https://github.com/shadijhade/glint/releases/tag/v0.16.0), 0.15 gave files [a past, a place on the map and links that follow them](https://github.com/shadijhade/glint/releases/tag/v0.15.0), 0.14 made Glint [quicker, sharper and lighter](https://github.com/shadijhade/glint/releases/tag/v0.14.0), 0.13 made it [pay attention](https://github.com/shadijhade/glint/releases/tag/v0.13.0), 0.12 made it [smaller and quieter](https://github.com/shadijhade/glint/releases/tag/v0.12.0), 0.11 gave it [a window of its own](https://github.com/shadijhade/glint/releases/tag/v0.11.0), and 0.10 made it [a native app](https://github.com/shadijhade/glint/releases/tag/v0.10.0).
 
 ## Benchmarks
 
@@ -202,7 +207,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 </table>
 
 -   **Three marks on any file or folder.** A **label** is one named color that says a status (*Important*, *Waiting*, *Done*: the names and colors are yours, in **Settings → Files → Labels**), **tags** are words, and a **comment** is free text.
--   **One key each.** `Alt+1`…`Alt+9` give the selection a label and `Alt+0` takes it off; `Alt+T` edits the tags (suggesting the ones you use) and `Alt+N` the comment. The right-click menu has a row of the labels' dots, and the preview pane and Quick Look have a **Marks** block. Every change is one **Undo**.
+-   **One key each.** `Alt+1`…`Alt+9` give the selection a label and `Alt+0` takes it off; `Alt+T` edits the tags (suggesting the ones you use) and `Alt+N` the comment. The right-click menu has a row of the labels' dots, and the preview pane and Quick Look show them in a slim strip under the preview. Every change is one **Undo**.
 -   **Seen where you work.** **Label**, **Tags** and **Comment** are columns that sort, **Group by → Label** groups, a labeled row is washed in its color, and a row with a comment has a small note whose tooltip is the comment. The sidebar has the labels as a line of dots and the tags as chips: a press finds everything that has one, on every drive.
 -   **Found at once.** `label:important`, `tag:netplan`, `comment:lacp`, `has:comment` and `!` for not, in the open folder as you type and on every drive; with instant search, a plain word finds comments too. A Chinese keyboard's `：` and `；` work as typed, and `label:红色` finds the label called Red.
 -   **Kept in the file.** On NTFS and ReFS the marks are streams of the file itself: renamed in a terminal, moved by another program or copied to another PC, it keeps them, and PowerShell reads and writes them. Other drives keep them in a hidden `.glint-marks` beside the files.
@@ -362,6 +367,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | :--- | :--- |
 | `Enter` | Open the selection (an archive opens like a folder) |
 | `Space` | Quick Look: the focused item full size. Arrows move through the folder, `PageUp`/`PageDown` scroll it; `Space` or `Esc` closes |
+| `Ctrl+F` · `Ctrl+G` in a preview | Find in what's previewed (in a table or a tree, filter its rows) · Go to a line of a text |
 | `Ctrl+K` / `Ctrl+P` | Command palette: folders you use, paths and every command |
 | `Shift`+right-click | Windows' own context menu (also **Show more options** in Glint's) |
 | `Tab` in the search box | Put in the filters the plain words stand for (`pdfs over 5 mb` → `ext:pdf size:>5mb`) |
@@ -376,9 +382,11 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | `Ctrl+Shift+U` | Swap the panes |
 | `Ctrl+M` | Compare two selected files (or one selected in each pane) |
 | `F6` | Switch to the other pane |
-| `Alt+Left` / `Backspace` / mouse button 4 · `Alt+Right` / mouse button 5 · `Alt+Up` | Back · Forward · Up |
+| `Alt+Left` / `Backspace` / mouse button 4 · `Alt+Right` / mouse button 5 · `Alt+Up` / `Ctrl+Backspace` | Back · Forward · Up, a folder a press as far as This PC |
 | `Ctrl+L` / `Alt+D` / `F4` | Type a path in the address bar |
+| `Ctrl+Shift+L` | Go to the path you copied, in File Explorer's address bar or with its **Copy as path** |
 | `Ctrl+F` / `Ctrl+E` / `F3` | Search: typing filters (and searches subfolders, where instant search covers them), `Enter` searches subfolders, `Esc` clears |
+| `Esc` | Back out of one thing a press: a menu, a dialog, a rename, the selection, the search. With nothing left, it minimizes the window |
 | `Ctrl+Shift+F` | Search this folder and below: names, and inside the files |
 | `Ctrl+Shift+2` / `Ctrl+Shift+6` / `Ctrl+Shift+9` | Grid view (thumbnails) / list view / columns view |
 | `Ctrl+=` / `Ctrl+-` · `Ctrl`+wheel | In the grid: bigger / smaller tiles (`Ctrl+0`: medium) |
@@ -427,7 +435,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | `Tab` | Take the filters read from plain words ("pdfs from last week") |
 | `Arrow Down` | On to the results |
 | `Alt+C` / `Alt+W` / `Alt+R` | Match case / whole words / regular expression, inside files |
-| `Esc` | Clear the search and go back to the folder |
+| `Esc` | Clear the search and stay in the box; with nothing to clear, minimize the window |
 
 #### From any app
 

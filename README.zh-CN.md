@@ -17,7 +17,7 @@
 
 > 这是一份简要的中文介绍，完整的说明、基准测试和全部快捷键见 [英文 README](README.md)。从 0.18 起，Glint 的界面跟随 Windows 的显示语言显示中文（由 Helius 翻译），中文文件名、中文搜索和中文输入法也都可以正常使用。
 >
-> **0.22** 把文件拖到 zip 或 7z 文件上，就会加进这个压缩包；文件名不是有效 Unicode 的文件（Windows 允许这种名字）也能打开、复制和移动了；更多提示有了中文，比如搜索失败的原因；即时搜索的服务改名为 GlintIndex，更新时会自己迁移。详见[发行说明](https://github.com/shadijhade/glint/releases/tag/v0.22.0)（英文）。
+> **0.23** 预览更好用了：在任何预览里按 Ctrl+F 查找，Ctrl+G 跳到某一行；PDF 的文字可以选中复制，扫描页由 Windows 的文字识别读出；图片可以缩放和拖动；Markdown 显示图片、大纲和 GitHub 的提示框；表格的单元格可以选中复制，多行的单元格最多显示十行（#21）；颜色标签、标签、注释和详细信息收进预览下方的一条细栏。右键菜单和 Ctrl+K 里可以加自己的命令，比如 Windows Terminal（#18）；Ctrl+Shift+L 转到复制的路径（#20）；Ctrl+Backspace 一级一级向上（#19）；Esc 先清空搜索，再最小化窗口（#16）。详见[发行说明](https://github.com/shadijhade/glint/releases/tag/v0.23.0)（英文）。
 
 ## 为什么用 Glint
 
