@@ -4,14 +4,17 @@
 //! - [`probed`]: what the engine finds out, a part at a time ([`Probed`], [`Part`], [`Want`]).
 //! - [`want`]: what is worth finding out about an item ([`want_for`]).
 //! - [`hash`]: a checksum copied from a download page, and whether a file matches it ([`copied_hash`]).
+//! - [`path`]: a path copied as text ([`copied_path`]).
 
 mod bits;
 pub mod clip;
 pub mod hash;
+pub mod path;
 pub mod probed;
 pub mod want;
 
 pub use clip::{Clip, ClipboardMode};
 pub use hash::{Algo, CopiedHash, HASH_CAP, Sums, SumsWant, Verdict, copied_hash, verdict};
+pub use path::copied_path;
 pub use probed::{Inside, Kind, Media, Origin, Part, Probed, Signer, Text, Want};
 pub use want::want_for;

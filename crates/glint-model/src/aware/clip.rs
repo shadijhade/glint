@@ -30,6 +30,8 @@ pub enum Clip {
     },
     /// A picture (a paste makes a file of it).
     Picture,
-    /// Text (a paste makes a file of it), and the checksum it is, when it is one.
+    /// A path copied as text, to something that is there. A paste makes a file of it, as of any other text.
+    Path(String),
+    /// Any other text (a paste makes a file of it), and the checksum it is, when it is one.
     Text(Option<CopiedHash>),
 }

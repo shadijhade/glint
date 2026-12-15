@@ -41,7 +41,7 @@ pub fn paste_tip(clip: &Clip, keys: &str) -> SharedString {
     else {
         return match clip {
             Clip::Picture => t!("Paste picture as a new PNG file ({keys})", keys = keys),
-            Clip::Text(_) => t!("Paste text as a new .txt file ({keys})", keys = keys),
+            Clip::Path(_) | Clip::Text(_) => t!("Paste text as a new .txt file ({keys})", keys = keys),
             _ => t!("Paste ({keys})", keys = keys),
         };
     };
