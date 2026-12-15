@@ -1,10 +1,12 @@
 //! Typed or pasted locations made absolute paths, with %VARS% and ~ expanded, and checked before a tab goes there.
 
 use super::Error;
+use super::network::on_other_computer;
 use super::win::stat;
 use crate::archive;
 use crate::host::async_runtime::spawn_blocking;
 use glint_model::paths::into_text;
+use glint_win::volumes::NoDiskDialogs;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
@@ -70,6 +72,25 @@ pub async fn resolve_path(path: String) -> Result<Resolved, Error> {
         }
     })
     .await?
+}
+
+/// Whether a copied path is worth offering: `path` as Glint opens it, or None when nothing is there.
+///
+/// One on another computer is offered without a look. Windows signs in to the server a path names, and text that was
+/// only copied must not make it.
+pub async fn peek_path(path: String) -> Option<String> {
+    spawn_blocking(move || {
+        let path = normalize(&path).ok()?;
+        if on_other_computer(&path) {
+            return Some(path);
+        }
+        let _no_dialogs = NoDiskDialogs::on_this_thread();
+        // For an item in an archive it is enough that the archive is there: the archive isn't read.
+        let there = stat(Path::new(&path)).is_some() || archive::locate(&path).is_some();
+        there.then_some(path)
+    })
+    .await
+    .ok()?
 }
 
 /// Turns what someone typed or pasted into an absolute path: quotes trimmed, %VARS% and ~ expanded,

@@ -1,7 +1,7 @@
 //! Files put on the clipboard and read from it as Explorer does, and a picture or text on it to paste as a file.
 
 use super::super::{Clip, ClipboardFiles, ClipboardMode, Error};
-use glint_model::aware::{self, copied_hash};
+use glint_model::aware::{self, copied_hash, copied_path};
 use glint_win::clipboard::{Clipboard, Format, ReadError};
 use std::path::PathBuf;
 use windows::Win32::System::Ole::{DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE};
@@ -115,14 +115,17 @@ pub(crate) fn clipboard_kind() -> Result<aware::Clip, Error> {
 }
 
 /// What a paste makes a file of when the clipboard `has` these formats and this `text`, in the order of [`read_clip`].
-/// Nothing when there are files: it pastes those.
+/// Nothing when there are files: it pastes those. Whether anything is at a path isn't looked at.
 pub(crate) fn kind_of(has: impl Fn(Format) -> bool, text: Option<&str>) -> aware::Clip {
     if has(Format::FILES) {
         aware::Clip::Empty
     } else if Format::registered("PNG").is_ok_and(&has) {
         aware::Clip::Picture
     } else if let Some(text) = text.filter(|text| !text.trim().is_empty()) {
-        aware::Clip::Text(copied_hash(text))
+        match copied_path(text) {
+            Some(path) => aware::Clip::Path(path.to_string()),
+            None => aware::Clip::Text(copied_hash(text)),
+        }
     } else if has(Format::DIBV5) || has(Format::DIB) {
         aware::Clip::Picture
     } else {

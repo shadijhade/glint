@@ -271,13 +271,17 @@ pub(super) fn dib_to_png(dib: &[u8]) -> Option<Vec<u8>> {
 
 /// What [`clipboard_paste_file`] would make a file of, to say so before it does. A picture isn't read to know that it is
 /// there: a screenshot of a 4K display takes 17 ms to copy, and the program that put it there may draw it only once it
-/// is asked for.
+/// is asked for. A path that nothing is at ([`fsx::peek_path`]) is text like any other.
 ///
 /// # Errors
 ///
 /// When the clipboard stays busy.
 pub async fn clipboard_kind(window: Window) -> Result<glint_model::aware::Clip, Error> {
-    on_main_clipboard(&window, imp::clipboard_kind).await
+    use glint_model::aware::Clip;
+    Ok(match on_main_clipboard(&window, imp::clipboard_kind).await? {
+        Clip::Path(path) => fsx::peek_path(path).await.map_or(Clip::Text(None), Clip::Path),
+        kind => kind,
+    })
 }
 
 /// Empties the clipboard.

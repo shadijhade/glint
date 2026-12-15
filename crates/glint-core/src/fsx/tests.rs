@@ -10,6 +10,7 @@ use super::*;
 use crate::testing::{name_with, surrogate_names};
 use glint_model::natural::natural_key_into;
 use glint_model::num::usize_from_u64;
+use glint_win::volumes::{DriveType, drive_type};
 use std::cmp::Ordering;
 use std::ffi::OsStr;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
@@ -455,6 +456,34 @@ fn normalizes_paths() {
         normalize(&format!("{shadow}Users\\")).unwrap(),
         format!("{shadow}Users")
     );
+}
+
+/// A path that leads nowhere is not offered. One on another computer is, and no server is asked about it: this one's
+/// name can't exist.
+#[test]
+fn a_copied_path_is_offered_when_something_is_there() {
+    let peek = |path: &str| crate::host::async_runtime::block_on(peek_path(path.to_owned()));
+    let dir = archive::extract::testing::Scratch::new("peek");
+    std::fs::write(dir.join("a.txt"), "a").unwrap();
+    std::fs::write(dir.join("pack.zip"), "not read").unwrap();
+    let folder = dir.to_string_lossy().into_owned();
+    assert_eq!(peek(&folder), Some(folder.clone()));
+    assert_eq!(peek(&format!("{folder}\\")), Some(folder.clone()), "as Glint opens it");
+    for there in ["a.txt", "pack.zip", "pack.zip\\inner\\b.txt"] {
+        let path = format!("{folder}\\{there}");
+        assert_eq!(peek(&path), Some(path.clone()));
+    }
+    for missing in ["b.txt", "a.txt\\b.txt", "missing.zip\\b.txt"] {
+        assert_eq!(peek(&format!("{folder}\\{missing}")), None, "{missing}");
+    }
+    let unused = ('D'..='Z')
+        .map(|letter| format!("{letter}:\\"))
+        .find(|root| drive_type(Path::new(root)) == DriveType::NoRoot);
+    if let Some(root) = unused {
+        assert_eq!(peek(&root), None);
+    }
+    let share = r"\\no such server.invalid\share";
+    assert_eq!(peek(share).as_deref(), Some(share));
 }
 
 #[test]
