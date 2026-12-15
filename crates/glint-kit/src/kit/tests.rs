@@ -715,16 +715,26 @@ mod scrollbars {
 
 /// A line of text is whole, or has a tooltip with all of it.
 mod lines {
-    use crate::kit::one_line_with;
     use crate::kit::prelude::*;
+    use crate::kit::{first_lines_with, one_line_with};
     use crate::testing;
-    use gpui_kit::TestAppContext;
     use gpui_kit::test::TestWindowExt as _;
+    use gpui_kit::{TestAppContext, VisualTestContext};
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::time::Duration;
 
     type Asked = Rc<RefCell<Vec<SharedString>>>;
+
+    /// The pointer stays on the middle of the box until a tooltip would be there.
+    fn rest_on(visual: &mut VisualTestContext, id: &'static str) {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.hover(id, cx);
+        });
+        visual.executor().advance_clock(Duration::from_secs(1));
+        visual.run_until_parked();
+    }
 
     /// The same words in a box too narrow for them and in one that takes their width, and words in two lines of their
     /// own, each with the texts its tooltip was asked for.
@@ -763,12 +773,7 @@ mod lines {
         let shown = lines.clone();
         let (mut visual, _) = testing::open_window(cx, move |_, cx| cx.new(|_| shown));
         for id in ["narrow", "wide", "broken"] {
-            visual.update(|window, cx| {
-                window.render_frame(cx);
-                window.hover(id, cx);
-            });
-            visual.executor().advance_clock(Duration::from_secs(1));
-            visual.run_until_parked();
+            rest_on(&mut visual, id);
         }
         assert_eq!(*lines.narrow.borrow(), ["Some words in a line"], "all of it");
         assert_eq!(lines.wide.borrow().len(), 0, "{:?}", lines.wide.borrow());
@@ -776,5 +781,54 @@ mod lines {
         let height = |id| visual.update(|window, _| window.find(id).bounds().size.height);
         let [wide, broken] = ["wide", "broken"].map(height);
         assert_eq!(broken, wide, "drawn on one line");
+    }
+
+    const THREE: &str = "Words in\r\nthree lines\r\nthat end at a break\n";
+
+    /// Words in three lines of their own: in a box that takes their width, in one that is too narrow for the third, and
+    /// two of them only. Each has the texts its tooltip was asked for.
+    #[derive(Clone, Default)]
+    struct FirstLines {
+        all: Asked,
+        narrow: Asked,
+        two: Asked,
+    }
+
+    impl Render for FirstLines {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let lines = |id: &'static str, most: usize, asked: &Asked| {
+                let asked = asked.clone();
+                let drawn = first_lines_with("lines", THREE.into(), most, move |text, _, cx| {
+                    asked.borrow_mut().push(text);
+                    cx.new(|_| EmptyView).into()
+                });
+                div().id(id).line_height(px(20.)).child(drawn).test_support()
+            };
+            div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .child(lines("all", 3, &self.all))
+                .child(lines("narrow", 3, &self.narrow).w(px(120.)))
+                .child(lines("two", 2, &self.two))
+        }
+    }
+
+    #[gpui_kit::test]
+    fn lines_have_a_tooltip_when_one_of_them_is_cut_or_not_there(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let lines = FirstLines::default();
+        let shown = lines.clone();
+        let (mut visual, _) = testing::open_window(cx, move |_, cx| cx.new(|_| shown));
+        for (id, height) in [("all", 60.), ("narrow", 60.), ("two", 40.)] {
+            // On the second line, which is whole in each.
+            rest_on(&mut visual, id);
+            let drawn = visual.update(|window, _| window.find(id).bounds().size.height);
+            assert_eq!(drawn, px(height), "{id}");
+        }
+        assert_eq!(lines.all.borrow().len(), 0, "{:?}", lines.all.borrow());
+        assert_eq!(*lines.narrow.borrow(), [THREE]);
+        assert_eq!(*lines.two.borrow(), [THREE]);
     }
 }

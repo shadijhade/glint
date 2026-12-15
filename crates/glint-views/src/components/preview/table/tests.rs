@@ -4,6 +4,7 @@
 use super::*;
 use crate::testing::{self, by_id, clipboard_text, frames, press, table_of};
 use glint_core::data_lens::ColumnKind;
+use glint_model::store::FontSize;
 use gpui_kit::test::{ElementSnapshot, TestQueryExt, TestWindowExt};
 use gpui_kit::{Modifiers, MouseButton, TestAppContext, VisualTestContext, point};
 use std::ops::RangeInclusive;
@@ -60,6 +61,15 @@ fn numbered(rows: usize) -> TablePreview {
     }
 }
 
+/// As many rows as given, with one line, with four, with seven and with ten, and so on.
+fn uneven(rows: usize) -> TablePreview {
+    let lines = |row: usize| ["line"; 10][..=row % 4 * 3].join("\n");
+    TablePreview {
+        rows: (0..rows).map(|row| vec![row.to_string(), lines(row)]).collect(),
+        ..numbered(0)
+    }
+}
+
 impl Opened {
     fn grid(&self) -> Entity<TableState<Grid>> {
         let grid = self.table.read_with(&self.visual, |table, _| table.grid.clone());
@@ -83,6 +93,11 @@ impl Opened {
         self.middle(("col-header", column))
     }
 
+    /// How tall the first rows shown are.
+    fn heights<const N: usize>(&mut self) -> [Pixels; N] {
+        std::array::from_fn(|row| by_id(&mut self.visual, ("row", row)).bounds().size.height)
+    }
+
     /// Scrolls so far to the right and down.
     fn scroll_to(&mut self, at: Point<Pixels>) {
         self.grid().update(&mut self.visual, |grid, cx| {
@@ -91,6 +106,14 @@ impl Opened {
             cx.notify();
         });
         frames(&mut self.visual);
+    }
+
+    /// Whether all of the row is in view.
+    fn shows_whole(&mut self, row: usize) -> bool {
+        let names = by_id(&mut self.visual, ("col-header", 0_usize)).bounds();
+        let row = by_id(&mut self.visual, ("row", row)).bounds();
+        let end = self.visual.update(|window, _| window.viewport_size().height);
+        row.top() >= names.bottom() - px(1.) && row.bottom() <= end + px(1.)
     }
 
     fn click(&mut self, at: Point<Pixels>) {
@@ -453,6 +476,123 @@ fn a_screen_reader_hears_what_is_selected(cx: &mut TestAppContext) {
     );
 }
 
+#[gpui_kit::test]
+fn a_row_has_room_for_ten_lines_at_most(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let [two, ten, page] = [2, 10, 400].map(|lines| vec!["line"; lines].join("\r\n"));
+    let rows: [&[&str]; 4] = [&["line"], &[&two], &[&ten], &[&page]];
+    let mut table = open(cx, table_of("CSV", &[("text", ColumnKind::Text)], &rows));
+    let [one, two, ten, page] = table.heights();
+    assert!(two > one, "{two} for two lines, {one} for one");
+    assert_eq!((ten, page), (one + (two - one) * 9., ten));
+}
+
+#[gpui_kit::test]
+fn a_row_is_as_tall_where_it_is_sorted_to(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut fruit = open(cx, fruit());
+    let [one, two, ..] = fruit.heights::<4>();
+    assert!(two > one, "{two} for two lines, {one} for one");
+    let mark = fruit.middle(("icon-sort", 1_usize));
+    fruit.click(mark);
+    frames(&mut fruit.visual);
+    assert_eq!(fruit.heights(), [one, one, one, two], "by the count, from 300 to 2");
+}
+
+/// The setting can be changed while the table is shown, and the window moved to a display of another scale. A row is
+/// whole pixels of the display tall, or the rows would be drawn elsewhere than the table has them.
+#[gpui_kit::test]
+fn the_lines_of_a_row_are_taller_in_larger_text(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut fruit = open(cx, fruit());
+    for scale in [1., 1.25, 1.5, 1.75] {
+        fruit.visual.simulate_scale_factor_change(scale);
+        let lines = [FontSize::Small, FontSize::Medium, FontSize::Large].map(|size| {
+            fruit.visual.update(|window, cx| {
+                crate::state::update(cx, |settings| settings.font_size = size);
+                window.set_rem_size(theme::rem_size(cx));
+            });
+            frames(&mut fruit.visual);
+            let [one, two] = fruit.heights().map(|height| f32::from(height) * scale);
+            assert!((two - two.round()).abs() < 0.01, "{two} pixels at {scale}");
+            two - one
+        });
+        assert!(
+            lines.is_sorted_by(|smaller, larger| smaller < larger),
+            "{lines:?} at {scale}"
+        );
+    }
+}
+
+/// A page is as many rows as are whole in view together, so none of them is passed over.
+#[gpui_kit::test]
+fn the_page_keys_pass_over_no_row_whatever_their_heights(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut table = open(cx, uneven(100));
+    let first = table.cell(0, 0);
+    table.click(first);
+    let mut at = 0;
+    for (key, end) in [("pagedown", 99), ("pageup", 0)] {
+        while at != end {
+            let before = at;
+            press(&mut table.visual, key);
+            frames(&mut table.visual);
+            at = *table.selected().expect("a cell is selected").0.end();
+            assert_ne!(at, before, "{key} goes on");
+            let next = if at > before { before + 1 } else { before - 1 };
+            for row in [next, at] {
+                assert!(table.shows_whole(row), "{key} from row {before} to {at}: row {row}");
+            }
+        }
+    }
+}
+
+/// What the page keys do in the file list, beside which the preview is.
+#[gpui_kit::test]
+fn rows_of_different_heights_are_paged_to_their_end_and_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut table = open(cx, uneven(100));
+    let mut pages = |page: Page| {
+        let moves = |_: &usize| {
+            let moved = table.table.update(&mut table.visual, |table, cx| table.page(page, cx));
+            frames(&mut table.visual);
+            moved
+        };
+        let pages = (0..100).take_while(moves).count();
+        let first_in_view = table.table.read_with(&table.visual, Table::first_in_view);
+        (
+            pages,
+            first_in_view,
+            table.shows_whole(if page == Page::Down { 99 } else { 0 }),
+        )
+    };
+    let (down, first, at_end) = pages(Page::Down);
+    assert!(down > 5 && first > Some(80) && at_end, "{down} pages to {first:?}");
+    assert_eq!(pages(Page::Up), (down, Some(0), true));
+}
+
+/// A row of ten lines is taller than a small pane.
+#[gpui_kit::test]
+fn a_key_begins_in_the_one_row_in_view(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut table = open(cx, uneven(20));
+    let [before @ .., tall] = table.heights::<4>();
+    let names = by_id(&mut table.visual, ("col-header", 0_usize)).bounds();
+    table.visual.simulate_resize(size(px(600.), names.bottom() + tall / 2.));
+    let above = before.into_iter().fold(tall / 4., |above, height| above + height);
+    table.scroll_to(point(px(0.), above));
+    let column = table.column(1);
+    table.click(column);
+    press(&mut table.visual, "down");
+    assert_eq!(table.selected(), Some((3..=3, 1..=1)));
+}
+
 /// The others would cost time on every frame of a scroll, and nobody sees them.
 #[gpui_kit::test]
 fn the_cells_in_view_are_drawn_and_no_others(cx: &mut TestAppContext) {
@@ -587,4 +727,32 @@ fn a_column_is_fitted_to_its_widest_cell(cx: &mut TestAppContext) {
     });
     let shaped = px(12. * 0.6 * 68.);
     assert!(whole > shaped && whole < shaped + px(40.), "{whole} for {shaped}");
+}
+
+/// The lines of a cell are under one another, so they need no more than the widest of them does alone.
+#[gpui_kit::test]
+fn a_column_is_as_wide_as_the_widest_line_in_its_cells(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let columns = ["a", "b"].map(|name| (name, ColumnKind::Text));
+    let rows: [&[&str]; 2] = [
+        &["a line of this width", "two\na line of this width\nlines"],
+        &["one line", "and one"],
+    ];
+    let mut table = open(cx, table_of("CSV", &columns, &rows));
+    let widths = |table: &Opened| {
+        table.grid().read_with(&table.visual, |grid, _| {
+            [0, 1].map(|column| grid.col_width(column).expect("there are two"))
+        })
+    };
+    let began = widths(&table);
+    assert_eq!(began[0], began[1]);
+    for column in [0, 1] {
+        table.grid().update_in(&mut table.visual, |grid, window, cx| {
+            assert!(grid.fit_col(column, window, cx), "it can be resized");
+        });
+    }
+    let fitted = widths(&table);
+    assert_eq!(fitted[0], fitted[1]);
+    assert!(fitted[0] > px(100.), "{fitted:?}");
 }

@@ -1,24 +1,46 @@
-//! A table's rows and columns as the kit's `DataTable` asks for them: which rows are shown, in which order, how wide
-//! the columns are, and what a cell looks like.
+//! A table's rows and columns as the kit's `DataTable` asks for them: which rows are shown, in which order, how tall
+//! they and how wide the columns are, and what a cell looks like.
 
 use super::rows;
-use crate::kit::one_line;
 use crate::kit::prelude::*;
+use crate::kit::{self, one_line};
 use crate::theme::{Tailwind, Tone};
 use crate::{t, theme};
 use glint_core::data_lens::{ColumnKind, TablePreview};
 use glint_model::num::nearest_f32;
+use glint_model::text;
 use gpui_kit::component::table::ColumnSort;
+use std::rc::Rc;
+
+/// The most lines of a cell that are shown.
+const MOST_LINES: usize = 10;
+
+/// The height of a line in a cell.
+const LINE: Rems = rems(1.2);
+
+/// The most characters that a column begins with room for.
+const MOST_LETTERS: usize = 40;
+
+/// How tall the rows shown are.
+struct Heights {
+    /// The height of a row with one line, and of each line more, which the others are made from.
+    of: (Pixels, Pixels),
+    rows: Rc<Vec<Size<Pixels>>>,
+}
 
 /// A table, its rows filtered and sorted.
 pub(super) struct Grid {
     table: TablePreview,
+    /// How many lines each of the table's rows is tall.
+    lines: Vec<usize>,
     /// The column it is sorted by, and whether the largest comes first.
     sort: Option<(usize, bool)>,
     /// All the rows in that order, as indices into the table's, so a key typed in the filter sorts nothing again.
     sorted: Vec<usize>,
     /// Those of them the filter leaves, which are the ones shown.
     shown: Vec<usize>,
+    /// `None` until they are asked for.
+    heights: Option<Heights>,
     /// What the filter box says.
     query: String,
     widths: Vec<Pixels>,
@@ -27,12 +49,15 @@ pub(super) struct Grid {
 impl Grid {
     /// All the rows of `table`, in the file's order.
     pub(super) fn new(table: TablePreview, rem: Pixels) -> Self {
+        let (lines, letters) = extents_of(&table);
         let mut grid = Self {
-            widths: widths_of(&table, rem),
+            widths: widths_of(&table, &letters, rem),
+            lines,
             table,
             sort: None,
             sorted: Vec::new(),
             shown: Vec::new(),
+            heights: None,
             query: String::new(),
         };
         grid.order();
@@ -43,13 +68,15 @@ impl Grid {
     /// the same columns, they stay sorted, and as wide as they are now, which is `widths`.
     pub(super) fn renew(&mut self, table: TablePreview, widths: Option<Vec<Pixels>>, rem: Pixels) {
         let names = |table: &TablePreview| Vec::from_iter(table.columns.iter().map(|column| column.name.clone()));
+        let (lines, letters) = extents_of(&table);
         match widths {
             Some(widths) if names(&table) == names(&self.table) => self.widths = widths,
             _ => {
-                self.widths = widths_of(&table, rem);
+                self.widths = widths_of(&table, &letters, rem);
                 self.sort = None;
             }
         }
+        self.lines = lines;
         self.table = table;
         self.order();
     }
@@ -66,13 +93,19 @@ impl Grid {
     /// Shows the rows with `query` in a cell, in the order they have.
     pub(super) fn filter(&mut self, query: &str) {
         query.clone_into(&mut self.query);
-        self.shown = rows::matching(&self.table, &self.sorted, query);
+        self.show();
     }
 
     /// Sorts the rows, and filters them.
     fn order(&mut self) {
         self.sorted = rows::sorted(&self.table, self.sort);
+        self.show();
+    }
+
+    /// Filters the rows.
+    fn show(&mut self) {
         self.shown = rows::matching(&self.table, &self.sorted, &self.query);
+        self.heights = None;
     }
 
     /// The number of a row shown in the table, from 1.
@@ -89,17 +122,30 @@ impl Grid {
     }
 }
 
-/// How wide each column begins: as wide as its widest cell, and as its name with the icons before and after it,
-/// between 3 and 16 rems. Nothing is measured for it, since a table is laid out before it has a window.
-fn widths_of(table: &TablePreview, rem: Pixels) -> Vec<Pixels> {
-    /// The most characters there is room for.
-    const MOST: usize = 40;
-    let columns = table.columns.iter().enumerate().map(|(at, column)| {
-        let cells = table.rows.iter().filter_map(|row| row.get(at));
-        let widest = cells.map(|cell| letters(cell, MOST)).max().unwrap_or(0);
+/// How many lines tall each row is, up to [`MOST_LINES`], and how many letters wide the widest line of each column is,
+/// up to [`MOST_LETTERS`].
+fn extents_of(table: &TablePreview) -> (Vec<usize>, Vec<usize>) {
+    let mut tall = vec![1; table.rows.len()];
+    let mut wide = vec![0; table.columns.len()];
+    for (row, tall) in table.rows.iter().zip(&mut tall) {
+        for (cell, wide) in row.iter().zip(&mut wide) {
+            for (at, line) in text::lines(cell).take(MOST_LINES).enumerate() {
+                *tall = (at + 1).max(*tall);
+                *wide = letters(line, MOST_LETTERS).max(*wide);
+            }
+        }
+    }
+    (tall, wide)
+}
+
+/// How wide each column begins: as wide as its widest line, which is so many `letters`, and as its name with the icons
+/// before and after it, between 3 and 16 rems. Nothing is measured for it, since a table is laid out before it has a
+/// window.
+fn widths_of(table: &TablePreview, letters: &[usize], rem: Pixels) -> Vec<Pixels> {
+    let columns = table.columns.iter().zip(letters).map(|(column, &letters)| {
         // A letter of the cells' font is 0.42 rem wide.
-        let cell = nearest_f32(widest) * 0.42 + 1.75;
-        let name = name_rems(&column.name, MOST) + 3.5;
+        let cell = nearest_f32(letters) * 0.42 + 1.75;
+        let name = name_rems(&column.name, MOST_LETTERS) + 3.5;
         rem * cell.max(name).clamp(3., 16.)
     });
     columns.collect()
@@ -152,6 +198,24 @@ impl TableDelegate for Grid {
         self.shown.len()
     }
 
+    /// Each row has room for the lines of its cells.
+    fn row_sizes(
+        &mut self,
+        one_line: Pixels,
+        window: &mut Window,
+        cx: &mut Context<TableState<Self>>,
+    ) -> Rc<Vec<Size<Pixels>>> {
+        let line = window.pixel_snap(LINE.to_pixels(theme::rem_size(cx)));
+        let of = (one_line, line);
+        if let Some(heights) = self.heights.as_ref().filter(|heights| heights.of == of) {
+            return heights.rows.clone();
+        }
+        let more = self.shown.iter().map(|&row| nearest_f32(self.lines[row] - 1));
+        let rows = Rc::new(Vec::from_iter(more.map(|more| size(px(0.), one_line + line * more))));
+        self.heights = Some(Heights { of, rows: rows.clone() });
+        rows
+    }
+
     fn column(&self, ix: usize, _: &App) -> Column {
         let column = &self.table.columns[ix];
         let sort = match self.sort {
@@ -175,9 +239,15 @@ impl TableDelegate for Grid {
     fn fit_column(&mut self, ix: usize, window: &mut Window, cx: &mut Context<TableState<Self>>) -> Option<Pixels> {
         let rem = theme::rem_size(cx);
         let cells = self.shown.iter().filter_map(|&row| self.table.rows[row].get(ix));
-        let widest = cells.max_by_key(|cell| letters(cell, usize::MAX));
-        let cell = widest.map_or(Pixels::ZERO, |cell| {
-            width_of(cell, font(theme::mono_font(cx)), theme::size::XS.to_pixels(rem), window)
+        let lines = cells.flat_map(|cell| text::first_lines(cell, MOST_LINES));
+        let widest = lines.max_by_key(|line| letters(line, usize::MAX));
+        let cell = widest.map_or(Pixels::ZERO, |line| {
+            width_of(
+                &line,
+                font(theme::mono_font(cx)),
+                theme::size::XS.to_pixels(rem),
+                window,
+            )
         });
         let heavy = Font {
             weight: FontWeight::SEMIBOLD,
@@ -271,8 +341,9 @@ impl TableDelegate for Grid {
             .w_full()
             .font_family(theme::mono_font(cx))
             .text_size(theme::size::XS)
+            .line_height(LINE)
             .when_some(tone, |cell, tone| cell.text_color(tone.bar_text(is_dark)))
-            .child(one_line("text", self.cell(row, ix).to_owned().into()))
+            .child(kit::first_lines("text", self.cell(row, ix).into(), MOST_LINES))
     }
 
     fn cell_label(&self, row: usize, ix: usize, _: &App) -> Option<SharedString> {

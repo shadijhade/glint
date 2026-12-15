@@ -142,6 +142,13 @@ impl Opened {
         cells.into_iter().filter_map(|row| row.into_iter().next()).collect()
     }
 
+    /// How tall each row that is shown is.
+    fn heights(&mut self) -> Vec<Pixels> {
+        let rows = 0..self.items().len();
+        let height = |row| testing::by_id(&mut self.visual, ("row", row)).bounds().size.height;
+        rows.map(height).collect()
+    }
+
     /// The sheets there are to pick from, from left to right, and which of them is shown.
     fn tabs(&mut self) -> Vec<(String, bool)> {
         self.visual.update(|window, cx| {
@@ -257,6 +264,33 @@ fn picking_a_sheet_reads_it_and_starts_the_filter_over(cx: &mut TestAppContext) 
     // The sheet that is showing isn't read for a press on its tab.
     book.pick(1);
     assert_eq!(book.asked().len(), 2);
+}
+
+/// A cell has the lines that were typed in it with Alt+Enter, and each row has room for those of its own.
+#[gpui_kit::test]
+fn a_row_is_as_tall_as_the_lines_in_its_cells(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut book = open(cx, |_| {
+        let columns = ["编号", "名称", "变动"].map(|name| (name, ColumnKind::Text));
+        let rows: [&[&str]; 4] = [
+            &["A-1", "笔记本电脑", ""],
+            &["A-2", "激光打印机\n（二楼）", "报废"],
+            &["A-3", "会议桌", "原部门：行政部\r\n新部门：财务部\r\n\r\n十二月一日\n"],
+            &["A-4", "", "无"],
+        ];
+        Ok(Sheet {
+            table: table_of("XLSX", &columns, &rows),
+            sheets: vec!["变动登记表".to_owned()],
+            sheet: 0,
+        })
+    });
+    let heights = book.heights();
+    let (one, line) = (heights[0], heights[1] - heights[0]);
+    assert!(line > px(12.), "a line has room for its letters: {line}");
+    assert_eq!(heights, [one, one + line, one + line * 3., one]);
+    book.filter("A-3");
+    assert_eq!(book.heights(), [one + line * 3.], "the first row now");
 }
 
 /// The same sheet of a workbook that was written since is as it was looked at. Another one in its place isn't.

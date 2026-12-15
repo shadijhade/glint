@@ -8,6 +8,7 @@ use crate::cut::Cut;
 use regex::{NoExpand, Regex, RegexBuilder};
 
 use crate::store::SearchOptions;
+use std::borrow::Cow;
 
 /// Whether `c` is white space as [`char::is_whitespace`] defines it, except that the byte order mark (U+FEFF)
 /// counts and the next line character (U+0085) doesn't.
@@ -34,6 +35,34 @@ pub fn is_rtl_letter(c: char) -> bool {
 #[must_use]
 pub fn is_line_break(c: char) -> bool {
     matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}')
+}
+
+/// The lines of `text`, of which there is at least one, without the breaks between them. Windows' carriage return and
+/// line feed are one break, and the breaks at the ends of `text` don't count.
+pub fn lines(text: &str) -> impl Iterator<Item = &str> {
+    let mut rest = Some(text.trim_matches(is_line_break));
+    std::iter::from_fn(move || {
+        let text = rest?;
+        let Some((line, after)) = text.split_once(is_line_break) else {
+            return rest.take();
+        };
+        rest = text.cut(line.len()..).strip_prefix("\r\n").or(Some(after));
+        Some(line)
+    })
+}
+
+/// The first `most` [`lines`] of `text`. The last of them ends in "…" when `text` has more.
+pub fn first_lines(text: &str, most: usize) -> impl Iterator<Item = Cow<'_, str>> {
+    let mut lines = lines(text).peekable();
+    (1..=most).map_while(move |at| {
+        let line = lines.next()?;
+        let goes_on = at == most && lines.peek().is_some();
+        Some(if goes_on {
+            format!("{line}…").into()
+        } else {
+            line.into()
+        })
+    })
 }
 
 /// The number somebody typed, in European, Arabic, Persian or full-width digits, with or without signs and blanks that
@@ -425,6 +454,36 @@ mod tests {
         assert!(is_space('\u{a0}') && is_space('\u{3000}') && is_space('\u{feff}'));
         assert!(!is_space('\u{85}') && !is_space('\u{200b}') && !is_space('x'));
         assert_eq!(trim("\u{a0} hi \u{2028}"), "hi");
+    }
+
+    #[test]
+    fn a_text_has_the_lines_between_its_breaks() {
+        for (text, between) in [
+            ("one", &["one"][..]),
+            ("one\ntwo", &["one", "two"]),
+            (
+                "公司\r\n名称\r地址\u{2028}电话\u{2029}",
+                &["公司", "名称", "地址", "电话"],
+            ),
+            ("one\n\ntwo", &["one", "", "two"]),
+            ("one\r\n\r\ntwo", &["one", "", "two"]),
+            ("one\n\rtwo", &["one", "", "two"]),
+            ("\r\none\n\n", &["one"]),
+            ("", &[""]),
+            ("\r\n", &[""]),
+        ] {
+            assert_eq!(Vec::from_iter(lines(text)), between, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn the_last_of_the_first_lines_says_that_there_are_more() {
+        let first = |text, most| Vec::from_iter(first_lines(text, most));
+        assert_eq!(first("one\ntwo\nthree", 2), ["one", "two…"]);
+        assert_eq!(first("one\ntwo\n", 2), ["one", "two"]);
+        assert_eq!(first("one\n\nthree", 2), ["one", "…"]);
+        assert_eq!(first("one", 2), ["one"]);
+        assert_eq!(first("", 2), [""]);
     }
 
     #[test]

@@ -10,9 +10,10 @@
 
 use crate::{i18n, theme};
 use glint_model::num::nearest_f64;
-use glint_model::text::{is_line_break, is_rtl_letter};
+use glint_model::text::{self, is_line_break, is_rtl_letter};
 use gpui_kit::component::{h_flex, v_flex};
 use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 mod edit_menu;
@@ -66,12 +67,52 @@ fn one_line_with(
     text: SharedString,
     whole: impl Fn(SharedString, &mut Window, &mut App) -> gpui_kit::AnyView + 'static,
 ) -> impl IntoElement {
-    let line = StyledText::new(without_breaks(&text));
-    let drawn = line.layout().clone();
-    div().min_w_0().truncate().child(
-        InteractiveText::new(id, line)
-            .tooltip(move |_, window, cx| (drawn.text() != text.as_ref()).then(|| whole(text.clone(), window, cx))),
-    )
+    let line = without_breaks(&text);
+    stacked(id, text, [line], whole).overflow_hidden()
+}
+
+/// The first `most` lines of `text` under one another. Each ends in "…" where it doesn't fit, and the last one also when
+/// there are more. A tooltip has all of a text that isn't drawn whole. Letters taller than their line are drawn whole,
+/// where [`one_line`] cuts them.
+pub fn first_lines(id: impl Into<ElementId>, text: SharedString, most: usize) -> impl IntoElement {
+    first_lines_with(id, text, most, tooltip)
+}
+
+/// [`first_lines`], with what `whole` makes of the text in place of the tooltip.
+fn first_lines_with(
+    id: impl Into<ElementId>,
+    text: SharedString,
+    most: usize,
+    whole: impl Fn(SharedString, &mut Window, &mut App) -> gpui_kit::AnyView + 'static,
+) -> impl IntoElement {
+    let lines = Vec::from_iter(text::first_lines(&text, most).map(SharedString::from));
+    stacked(id, text, lines, whole)
+}
+
+/// `lines` under one another, each cut with "…" where it doesn't fit. Over them is what `whole` makes of `text`, unless
+/// all the lines of `text` are drawn as they are.
+fn stacked(
+    id: impl Into<ElementId>,
+    text: SharedString,
+    lines: impl IntoIterator<Item = SharedString>,
+    whole: impl Fn(SharedString, &mut Window, &mut App) -> gpui_kit::AnyView + 'static,
+) -> Div {
+    let id = id.into();
+    let lines = Vec::from_iter(lines.into_iter().map(StyledText::new));
+    let drawn = Vec::from_iter(lines.iter().map(|line| line.layout().clone()));
+    let tooltip = Rc::new(move |window: &mut Window, cx: &mut App| {
+        let is_whole = drawn.iter().map(TextLayout::text).eq(text::lines(&text));
+        (!is_whole).then(|| whole(text.clone(), window, cx))
+    });
+    let lines = lines.into_iter().enumerate().map(|(at, line)| {
+        let id = match at {
+            0 => id.clone(),
+            _ => (id.clone(), at.to_string()).into(),
+        };
+        let tooltip = tooltip.clone();
+        InteractiveText::new(id, line).tooltip(move |_, window, cx| tooltip(window, cx))
+    });
+    div().min_w_0().whitespace_nowrap().text_ellipsis().children(lines)
 }
 
 /// `text` with a blank between its lines.
@@ -309,7 +350,7 @@ pub fn keeps_wheel<H: gpui_kit::base::ScrollbarHandle + Clone>(handle: &H) -> im
     canvas(
         |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
         move |_, hitbox, window, _| {
-            let (list, kept) = (hitbox.id, std::rc::Rc::new(std::cell::Cell::new(false)));
+            let (list, kept) = (hitbox.id, Rc::new(std::cell::Cell::new(false)));
             window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
                 if !list.should_handle_scroll(window) {
                     return;
@@ -353,7 +394,7 @@ pub use gpui_kit::component::{h_resizable, resizable_panel};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Div, ElementId, FocusHandle, InteractiveText, IntoElement, Pixels, Rems, SharedString, StyledText,
-    TestSupportExt as _, Window, div, px, rems,
+    TestSupportExt as _, TextLayout, Window, div, px, rems,
 };
 
 /// A horizontal flex row, children centred vertically (`flex items-center`).
