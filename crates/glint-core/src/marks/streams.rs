@@ -8,6 +8,7 @@
 use glint_model::marks::{Marks, NotMarked};
 use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 /// Why a stream couldn't be read or written, when the item's marks are left as they were.
 fn refused(error: &std::io::Error) -> NotMarked {
@@ -20,19 +21,28 @@ fn refused(error: &std::io::Error) -> NotMarked {
 /// The marks in `path`'s streams; None when it has no `glint.*` stream, or they can't be read.
 #[must_use]
 pub fn read(path: &Path) -> Option<Marks> {
+    read_within(path, HOLD_WAIT)
+}
+
+/// [`read()`], waiting out another program's hold on a stream for up to `patience`.
+fn read_within(path: &Path, patience: Duration) -> Option<Marks> {
     use glint_model::marks::{COMMENT_CAP, LABEL_CAP};
     if is_root(path) {
         return None;
     }
     let found = listing(path)?;
-    let tags = if found[0] { crate::tags::read(path) } else { Vec::new() };
+    let tags = if found[0] {
+        crate::tags::read_within(path, patience)
+    } else {
+        Vec::new()
+    };
     let label = if found[1] {
-        read_stream(path, STREAM_LABEL, LABEL_CAP).and_then(|b| label_of(&b))
+        read_stream(path, STREAM_LABEL, LABEL_CAP, patience).and_then(|b| label_of(&b))
     } else {
         None
     };
     let comment = if found[2] {
-        read_stream(path, STREAM_COMMENT, COMMENT_CAP).and_then(|b| comment_of(&b))
+        read_stream(path, STREAM_COMMENT, COMMENT_CAP, patience).and_then(|b| comment_of(&b))
     } else {
         None
     };
@@ -48,6 +58,15 @@ pub fn read(path: &Path) -> Option<Marks> {
 /// `NotMarked::LongLabel`, `TooManyTags` or `LongComment` when a mark is over its limit, `Drive` for a drive's root,
 /// `Streams` when a stream can't be written, and `Partly` when the streams written before it can't all be put back.
 pub fn write(path: &Path, marks: &Marks) -> Result<(), NotMarked> {
+    write_within(path, marks, HOLD_WAIT)
+}
+
+/// [`write()`], waiting out another program's hold on a stream for up to `patience`.
+///
+/// # Errors
+///
+/// As [`write()`].
+fn write_within(path: &Path, marks: &Marks, patience: Duration) -> Result<(), NotMarked> {
     use glint_model::marks::{COMMENT_CAP, LABEL_CAP, TAGS_CAP};
     if marks.label.as_ref().is_some_and(|l| l.len() > LABEL_CAP) {
         return Err(NotMarked::LongLabel);
@@ -86,7 +105,7 @@ pub fn write(path: &Path, marks: &Marks) -> Result<(), NotMarked> {
         .filter(|c| !c.trim().is_empty())
         .map(|c| format!("{c}\n"));
 
-    let now = read(path).unwrap_or_default();
+    let now = read_within(path, patience).unwrap_or_default();
     let now_tags: Vec<String> = now.tags.clone();
     let mut jobs: Vec<(&str, Option<String>)> = Vec::new();
     if tags != now_tags {
@@ -109,7 +128,7 @@ pub fn write(path: &Path, marks: &Marks) -> Result<(), NotMarked> {
     }
     // The file's dates are taken once before the first stream is written and put back once after the last.
     let restore = crate::tags::keep_times(path);
-    let result = put_all(path, jobs, put);
+    let result = put_all(path, jobs, patience, |target, bytes| put(target, bytes, patience));
     if let Some(restore) = restore {
         restore();
     }
@@ -131,7 +150,8 @@ enum Was {
 }
 
 /// Writes each of `jobs`' streams of `path` (`None`: the stream goes) with `put_new`, one after the other. When one
-/// can't be written, it and those written before it are put back as they were.
+/// can't be written, it and those written before it are put back as they were. Another program's hold on a stream is
+/// waited out for up to `patience`.
 ///
 /// # Errors
 ///
@@ -140,12 +160,13 @@ enum Was {
 fn put_all(
     path: &Path,
     jobs: Vec<(&str, Option<String>)>,
+    patience: Duration,
     put_new: impl Fn(&Path, Option<&[u8]>) -> Result<(), Unwritten>,
 ) -> Result<(), NotMarked> {
     let mut changed: Vec<(PathBuf, Was)> = Vec::new();
     for (stream, text) in jobs {
         let target = stream_of(path, stream);
-        let error = match held(&target) {
+        let error = match held(&target, patience) {
             Err(error) => error,
             Ok(was) => match put_new(&target, text.as_deref().map(str::as_bytes)) {
                 Ok(()) => {
@@ -163,8 +184,8 @@ fn put_all(
         let mut all_back = true;
         for (target, was) in changed.iter().rev() {
             all_back &= match was {
-                Was::Nothing => put(target, None).is_ok(),
-                Was::Bytes(bytes) => put(target, Some(bytes)).is_ok(),
+                Was::Nothing => put(target, None, patience).is_ok(),
+                Was::Bytes(bytes) => put(target, Some(bytes), patience).is_ok(),
                 Was::TooLong => false,
             };
         }
@@ -188,44 +209,83 @@ struct Unwritten {
     emptied: bool,
 }
 
-/// What the stream `target` holds now, to put it back.
+/// What the stream `target` holds now, to put it back, once another program's hold on it is waited out for up to
+/// `patience`.
 ///
 /// # Errors
 ///
 /// When the stream is there but can't be read.
-fn held(target: &Path) -> std::io::Result<Was> {
+fn held(target: &Path, patience: Duration) -> std::io::Result<Was> {
     use std::io::Read;
-    let file = match std::fs::File::open(target) {
-        Ok(file) => file,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Was::Nothing),
-        Err(e) => return Err(e),
-    };
-    let mut bytes = Vec::new();
-    file.take(HELD_MAX + 1).read_to_end(&mut bytes)?;
-    Ok(if bytes.len() as u64 > HELD_MAX {
-        Was::TooLong
-    } else {
-        Was::Bytes(bytes)
+    past_holds(patience, || {
+        let file = match std::fs::File::open(target) {
+            Ok(file) => file,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Was::Nothing),
+            Err(e) => return Err(e),
+        };
+        let mut bytes = Vec::new();
+        file.take(HELD_MAX + 1).read_to_end(&mut bytes)?;
+        Ok(if bytes.len() as u64 > HELD_MAX {
+            Was::TooLong
+        } else {
+            Was::Bytes(bytes)
+        })
     })
 }
 
-/// Makes the stream `target` hold `bytes`, or removes it for `None`.
+/// Makes the stream `target` hold `bytes`, or removes it for `None`, once another program's hold on it is waited out
+/// for up to `patience`.
 ///
 /// # Errors
 ///
 /// When the stream can't be written or removed.
-fn put(target: &Path, bytes: Option<&[u8]>) -> Result<(), Unwritten> {
+fn put(target: &Path, bytes: Option<&[u8]>, patience: Duration) -> Result<(), Unwritten> {
     use std::io::Write;
-    let unopened = |error| Unwritten { error, emptied: false };
-    match bytes {
+    let mut emptied = false;
+    past_holds(patience, || match bytes {
         None => match std::fs::remove_file(target) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(unopened(e)),
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
             _ => Ok(()),
         },
-        Some(bytes) => std::fs::File::create(target)
-            .map_err(unopened)?
-            .write_all(bytes)
-            .map_err(|error| Unwritten { error, emptied: true }),
+        Some(bytes) => {
+            let mut file = std::fs::File::create(target)?;
+            emptied = true;
+            file.write_all(bytes)
+        }
+    })
+    .map_err(|error| Unwritten { error, emptied })
+}
+
+/// How long a read or write of a stream waits out another program's hold on it. A virus scanner or an indexer that
+/// reads a stream just written holds it for far less, and a hold that outlasts it fails the read or write.
+pub(crate) const HOLD_WAIT: Duration = Duration::from_millis(200);
+
+/// Whether `error` is another program holding the stream for a moment: a lock on the part read or written, which
+/// fails the read or write at once rather than waiting (`ERROR_LOCK_VIOLATION`), or an open that shares nothing
+/// (`ERROR_SHARING_VIOLATION`). Unlike [`crate::fsx::Transient`] it leaves out a refused access, which trying again
+/// doesn't get past for a stream: a read-only file, or one whose permissions refuse its contents.
+fn is_hold(error: &std::io::Error) -> bool {
+    use windows::Win32::Foundation::{ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION};
+    error.raw_os_error().is_some_and(|code| {
+        [ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION]
+            .iter()
+            .any(|held| held.0.cast_signed() == code)
+    })
+}
+
+/// Does `io` again while another program holds the stream ([`is_hold`]), for up to `patience`, as Glint's whole-file
+/// writes wait such a hold out.
+///
+/// # Errors
+///
+/// `io`'s error once it is no hold, or once a hold outlasts `patience`.
+fn past_holds<T>(patience: Duration, mut io: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    let started = Instant::now();
+    loop {
+        match io() {
+            Err(e) if is_hold(&e) && started.elapsed() < patience => std::thread::sleep(Duration::from_millis(20)),
+            done => return done,
+        }
     }
 }
 
@@ -267,16 +327,17 @@ fn comment_of(bytes: &[u8]) -> Option<String> {
     (!text.is_empty()).then(|| text.to_string())
 }
 
-/// At most `cap` bytes of one of the item's streams.
-fn read_stream(path: &Path, stream: &str, cap: usize) -> Option<Vec<u8>> {
+/// At most `cap` bytes of one of the item's streams, once another program's hold on it is waited out for up to
+/// `patience`. None when it isn't there or can't be read.
+pub(crate) fn read_stream(path: &Path, stream: &str, cap: usize, patience: Duration) -> Option<Vec<u8>> {
     use std::io::Read;
-    let mut bytes = Vec::new();
-    std::fs::File::open(stream_of(path, stream))
-        .ok()?
-        .take(cap as u64)
-        .read_to_end(&mut bytes)
-        .ok()?;
-    Some(bytes)
+    let target = stream_of(path, stream);
+    past_holds(patience, || {
+        let mut bytes = Vec::new();
+        std::fs::File::open(&target)?.take(cap as u64).read_to_end(&mut bytes)?;
+        Ok(bytes)
+    })
+    .ok()
 }
 
 /// Which of [tags, label, comment] the item has a stream for: one query of its stream listing.
@@ -319,13 +380,12 @@ fn names_stream(raw: &[u8], stream: &str) -> bool {
 #[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
-    use crate::fsx::Transient;
     use crate::marks::caps;
     use glint_model::marks::{COMMENT_CAP, LABEL_CAP};
     use std::fs;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     /// Numbers the test folders. Process-wide, as tests run at once on threads of this process.
     static COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -365,28 +425,9 @@ mod tests {
         }
     }
 
-    /// How long the tests' own reads and writes of a stream wait out another program's hold: far past any hold of a
-    /// scan, even on a busy PC.
+    /// How long the tests' own reads and writes of a stream, which check its bytes past `read` and `write`, wait out
+    /// another program's hold: far past any hold of a scan, even on a busy PC.
     const HOLD_PATIENCE: Duration = Duration::from_secs(30);
-
-    /// Does `io` again while another program holds the stream for a moment, as Glint's whole-file writes wait such a
-    /// hold out. A virus scanner or an indexer reading a stream just written can lock part of it, and a read or write
-    /// of that part fails at once (`ERROR_LOCK_VIOLATION`) rather than waiting.
-    ///
-    /// # Errors
-    ///
-    /// `io`'s error once it is no hold, or once a hold outlasts [`HOLD_PATIENCE`].
-    fn past_holds<T>(mut io: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
-        let started = Instant::now();
-        loop {
-            match io() {
-                Err(e) if e.is_transient() && started.elapsed() < HOLD_PATIENCE => {
-                    std::thread::sleep(Duration::from_millis(20));
-                }
-                done => return done,
-            }
-        }
-    }
 
     /// The text of the stream `name` of `path`.
     ///
@@ -394,7 +435,61 @@ mod tests {
     ///
     /// When the stream isn't there or can't be read.
     fn stream(path: &str, name: &str) -> std::io::Result<String> {
-        past_holds(|| fs::read_to_string(format!("{path}:{name}")))
+        past_holds(HOLD_PATIENCE, || fs::read_to_string(format!("{path}:{name}")))
+    }
+
+    /// Another program locks the whole of a stream, as a scanner locks the part it reads, and lets go after a moment:
+    /// a read or write of it fails at once while it is held, and a read or write of the marks waits it out, for each of
+    /// the three streams. They wait with [`HOLD_PATIENCE`] here, so a test thread that lets go late can't fail them. A
+    /// lock held past [`HOLD_WAIT`] fails the write, and the marks are as they were.
+    #[test]
+    fn a_stream_locked_for_a_moment_is_read_and_written_once_it_is_let_go() {
+        use windows::Win32::Foundation::ERROR_LOCK_VIOLATION;
+        let Some(s) = scratch() else { return };
+        let path = make(&s, "a.txt");
+        write_within(Path::new(&path), &all(), HOLD_PATIENCE).unwrap();
+        let lock = |name: &str| {
+            let target = format!("{path}:{name}");
+            let file = fs::OpenOptions::new().read(true).write(true).open(&target).unwrap();
+            file.lock().unwrap();
+            let refused = fs::read(&target).unwrap_err();
+            assert_eq!(
+                refused.raw_os_error(),
+                Some(ERROR_LOCK_VIOLATION.0.cast_signed()),
+                "{refused}"
+            );
+            file
+        };
+        let let_go_soon = |files: Vec<fs::File>| {
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(60));
+                drop(files);
+            })
+        };
+
+        let holder = let_go_soon(["glint.tags", "glint.label", "glint.comment"].map(lock).into());
+        assert_eq!(read_within(Path::new(&path), HOLD_PATIENCE), Some(all()));
+        holder.join().unwrap();
+
+        let pending = Marks {
+            label: Some("Pending".into()),
+            ..all()
+        };
+        let holder = let_go_soon(vec![lock("glint.label")]);
+        write_within(Path::new(&path), &pending, HOLD_PATIENCE).unwrap();
+        holder.join().unwrap();
+        assert_eq!(read_within(Path::new(&path), HOLD_PATIENCE), Some(pending.clone()));
+        assert_eq!(stream(&path, "glint.label").unwrap(), "Pending\n");
+
+        let held = lock("glint.label");
+        let result = write(Path::new(&path), &all());
+        drop(held);
+        let locked = std::io::Error::from_raw_os_error(ERROR_LOCK_VIOLATION.0.cast_signed()).to_string();
+        assert!(
+            matches!(&result, Err(NotMarked::Streams { message, .. }) if *message == locked),
+            "{result:?}"
+        );
+        assert_eq!(read_within(Path::new(&path), HOLD_PATIENCE), Some(pending));
     }
 
     #[test]
@@ -474,7 +569,7 @@ mod tests {
         };
         let full = |target: &Path, bytes: Option<&[u8]>| {
             if !target.to_string_lossy().ends_with(STREAM_LABEL) {
-                return put(target, bytes);
+                return put(target, bytes, HOLD_WAIT);
             }
             fs::File::create(target).unwrap();
             Err(Unwritten {
@@ -482,12 +577,12 @@ mod tests {
                 emptied: true,
             })
         };
-        let result = put_all(Path::new(&path), jobs(), full);
+        let result = put_all(Path::new(&path), jobs(), HOLD_WAIT, full);
         assert!(matches!(result, Err(NotMarked::Streams { .. })), "{result:?}");
         assert_eq!(read(Path::new(&path)), Some(before));
         let long = "Old\n".repeat(usize::try_from(HELD_MAX).unwrap() / 4 + 1);
-        past_holds(|| fs::write(format!("{path}:glint.label"), &long)).unwrap();
-        let result = put_all(Path::new(&path), jobs(), full);
+        past_holds(HOLD_PATIENCE, || fs::write(format!("{path}:glint.label"), &long)).unwrap();
+        let result = put_all(Path::new(&path), jobs(), HOLD_WAIT, full);
         assert!(matches!(result, Err(NotMarked::Partly { .. })), "{result:?}");
         assert_eq!(stream(&path, "glint.tags").unwrap(), "Blue\n");
     }

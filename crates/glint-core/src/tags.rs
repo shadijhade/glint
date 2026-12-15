@@ -5,17 +5,19 @@
 //! file's dates as they were. FAT and exFAT drives have no streams, so nothing there can be tagged.
 
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+#[cfg(test)]
 use crate::marks::streams::stream_of;
+use crate::marks::streams::{HOLD_WAIT, read_stream};
 use glint_index::client;
 use glint_model::marks::NotMarked;
 use std::fs;
-use std::io::Read;
 use std::path::Path;
+use std::time::Duration;
 
 /// The stream's name, after the file's: `C:\notes.txt:glint.tags`.
 const STREAM: &str = "glint.tags";
 /// More is never read from a stream that says it holds tags.
-const MAX_BYTES: u64 = 4096;
+const MAX_BYTES: usize = 4096;
 
 /// Why the tags in use couldn't be listed.
 #[derive(Debug, thiserror::Error)]
@@ -31,13 +33,15 @@ pub enum Error {
 /// A file's tags (none when it has no tags stream, or it can't be read).
 #[must_use]
 pub fn read(path: &Path) -> Vec<String> {
-    let Ok(file) = fs::File::open(stream_of(path, STREAM)) else {
+    read_within(path, HOLD_WAIT)
+}
+
+/// [`read()`], waiting out another program's hold on the stream for up to `patience`, as a virus scanner or an indexer
+/// reading the stream just written holds it.
+pub(crate) fn read_within(path: &Path, patience: Duration) -> Vec<String> {
+    let Some(bytes) = read_stream(path, STREAM, MAX_BYTES, patience) else {
         return Vec::new();
     };
-    let mut bytes = Vec::new();
-    if file.take(MAX_BYTES).read_to_end(&mut bytes).is_err() {
-        return Vec::new();
-    }
     // The cap may cut the last character: what is left of it is dropped and the tags before it kept.
     let text = match std::str::from_utf8(&bytes) {
         Ok(text) => text,
@@ -151,7 +155,7 @@ mod tests {
         let file = dir.join("report.pdf");
         fs::write(&file, b"%PDF").unwrap();
         let before = fs::metadata(&file).unwrap().modified().unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::thread::sleep(Duration::from_millis(20));
         write(&file, &["Work".into(), "Red".into()]).unwrap();
         assert_eq!(read(&file), ["Work", "Red"]);
         assert_eq!(
@@ -178,9 +182,8 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let file = dir.join("long.txt");
         fs::write(&file, "x").unwrap();
-        let cap = usize::try_from(MAX_BYTES).unwrap_or(usize::MAX);
         let mut text = String::new();
-        while text.len() < cap - 2 {
+        while text.len() < MAX_BYTES - 2 {
             text.push_str("work\n");
         }
         // A three-byte character that starts before the cap and ends past it.
