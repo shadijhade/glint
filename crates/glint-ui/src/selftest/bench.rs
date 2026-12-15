@@ -1,8 +1,8 @@
 //! `GLINT_SELFTEST=bench:<folder>`: a measured run of the real window over a big folder, for `npm run bench -- --ui`
 //! (scripts/bench.mjs). Each thing done is a step of what `GLINT_FRAME_STATS` keeps (`perf::step`): the folder opened
-//! and left, scrolled, pointed at, walked through and selected with the keys, filtered, shown as a grid, zoomed, and
-//! searched by name and inside its files, and a copy shown in its panel. Then Glint quits, with 1 as its exit code when
-//! the run couldn't be finished.
+//! and left, scrolled, pointed at, walked through and selected with the keys (from near and from far), read again with
+//! all of it selected, filtered, shown as a grid, zoomed, and searched by name and inside its files, and a copy shown in
+//! its panel. Then Glint quits, with 1 as its exit code when the run couldn't be finished.
 //!
 //! The pointer, the wheel and the keys are made up and given to Glint's own window: the real ones are left alone. The
 //! copy is made up too, and copies nothing. The run only looks: it clicks nothing and presses no key that could change
@@ -75,6 +75,7 @@ async fn run(folder: &Location, cx: &mut AsyncApp) -> Result<(), Stopped> {
     point_around(cx).await;
     check(walk(cx).await, "the files didn't take the keys")?;
     select(cx).await;
+    reread_selected(cx).await;
     check(filter(cx).await, "the search box didn't take the keys")?;
     perf::note_memory("list");
 
@@ -173,6 +174,42 @@ async fn select(cx: &mut AsyncApp) {
             rest(cx).await;
         }
     }
+    // A selection grown far from where it began: Shift+Down from half a folder away, and Shift+Up back from its end.
+    perf::step("select far down");
+    let half = cx.update(|cx| {
+        let explorer = explorer::explorer(cx);
+        let rows = explorer.read(cx).active_tab().map(|tab| tab.rows.clone())?;
+        let half = rows.len() / 2;
+        explorer.update(cx, |e, cx| e.select_range(&rows, half, false, cx));
+        Some(half)
+    });
+    if half.is_some() {
+        rest(cx).await;
+        hold("shift-down", 60, cx).await;
+    }
+    press("home", cx);
+    rest(cx).await;
+    perf::step("select back from the end");
+    press("shift-end", cx);
+    rest(cx).await;
+    hold("shift-up", 60, cx).await;
+    press("home", cx);
+    rest(cx).await;
+}
+
+/// Reads the folder again with all of it selected, as a change on disk would: the selection is found again in what was
+/// read.
+async fn reread_selected(cx: &mut AsyncApp) {
+    press("ctrl-a", cx);
+    rest(cx).await;
+    perf::step("read again, all selected");
+    for _ in 0..TIMES {
+        let reading = cx.update(|cx| explorer::explorer(cx).update(cx, |e, cx| e.reload(None, cx)));
+        reading.await;
+        rest(cx).await;
+    }
+    press("home", cx);
+    rest(cx).await;
 }
 
 /// Types a word into the search box and takes it out again: whether the box took both.
