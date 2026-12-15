@@ -5,37 +5,85 @@ use super::frame::Snap;
 use crate::dialogs::cleanup::model::Cleanup;
 use crate::dialogs::cleanup::rules::Ready;
 use crate::kit::prelude::*;
-use crate::{t, theme};
-use glint_model::format::{format_duration, plural_sentence};
+use crate::{i18n, t, theme};
+use glint_core::cleanup::{Phase, Progress};
+use glint_model::format::{format_duration, format_size, plural, plural_sentence};
 
 impl CleanupDialog {
-    /// The notice while the scan runs, with a button that stops it.
+    /// The notice while the scan runs: the phase in words, what it has found so far, how long it has run, a bar
+    /// (indeterminate, as no total is known), and a button that stops it.
     pub(super) fn loading_notice(
         folder: &str,
         shown_folder: &SharedString,
+        progress: Option<Progress>,
+        elapsed_ms: Option<f64>,
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        Self::notice(
-            "cleanup-loading",
-            Role::Status,
-            t!("Looking below “{folder}”…", folder = folder),
-        )
-        .text_color(t.muted_foreground)
-        .child(Spinner::new())
-        .child(t!("Looking below “{folder}”…", folder = shown_folder))
-        .child(
-            Button::new("cleanup-stop")
-                .outline()
-                .small()
-                .icon(IconName::Square)
-                .label(t!("Stop"))
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.park_focus(window, cx);
-                    this.model.read(cx).stop();
-                })),
-        )
-        .into_any_element()
+        let phase = phase_words(progress.map(|update| update.phase), shown_folder);
+        let label = phase_words(progress.map(|update| update.phase), folder);
+        let mut facts: Vec<AnyElement> = Vec::new();
+        if let Some(counts) = counts_words(progress) {
+            facts.push(
+                div()
+                    .id("cleanup-progress-facts")
+                    .aria_label(counts.clone())
+                    .test_support()
+                    .child(crate::kit::rtl_line(counts))
+                    .into_any_element(),
+            );
+        }
+        if let Some(time) = elapsed_ms.map(format_duration) {
+            let time = SharedString::from(time);
+            facts.push(
+                div()
+                    .id("cleanup-progress-time")
+                    .aria_label(time.clone())
+                    .test_support()
+                    .child(crate::kit::ltr_unit(time))
+                    .into_any_element(),
+            );
+        }
+        Self::notice("cleanup-loading", Role::Status, label)
+            .text_color(t.muted_foreground)
+            .child(Spinner::new())
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(t.foreground)
+                    .child(phase),
+            )
+            .child(
+                div()
+                    .id("cleanup-progress")
+                    .role(Role::ProgressIndicator)
+                    // Named for what it is, not for the phase: the notice above says the phase.
+                    .aria_label(t!("Loading…"))
+                    .test_support()
+                    .w(rems(20.))
+                    .rounded_full()
+                    .overflow_hidden()
+                    .child(loading_sweep("cleanup-progress-sweep", cx)),
+            )
+            .when(!facts.is_empty(), |notice| {
+                notice.child(
+                    row_start()
+                        .gap(space(1.))
+                        .children(crate::kit::set_apart(facts, i18n::Separator::Dot)),
+                )
+            })
+            .child(
+                Button::new("cleanup-stop")
+                    .outline()
+                    .small()
+                    .icon(IconName::Square)
+                    .label(t!("Stop"))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.park_focus(window, cx);
+                        this.model.read(cx).stop();
+                    })),
+            )
+            .into_any_element()
     }
 
     /// The notice for a scan that was stopped, with a button that starts it again.
@@ -126,6 +174,33 @@ impl CleanupDialog {
     }
 }
 
+/// What a scan at `phase` is doing, in the interface's words: looking for what is below `folder`, measuring what
+/// it found, or finishing.
+fn phase_words(phase: Option<Phase>, folder: &str) -> SharedString {
+    match phase {
+        Some(Phase::Sizing) => t!("Measuring sizes…"),
+        Some(Phase::Done) => t!("Finishing…"),
+        None | Some(Phase::Searching) => t!("Looking below “{folder}”…", folder = folder),
+    }
+}
+
+/// What a running scan has found so far, as one line: "2 folders · 3 files · 1.2 GB" (None until it has found
+/// anything). A kind reports what it looks for: files for big files, folders for junk.
+fn counts_words(progress: Option<Progress>) -> Option<SharedString> {
+    let progress = progress?;
+    let mut parts: Vec<String> = Vec::new();
+    if progress.folders > 0 {
+        parts.push(plural(progress.folders, "folder"));
+    }
+    if progress.files > 0 {
+        parts.push(plural(progress.files, "file"));
+    }
+    if progress.bytes > 0 {
+        parts.push(format_size(progress.bytes));
+    }
+    (!parts.is_empty()).then(|| i18n::join(&parts, i18n::Separator::Dot).into())
+}
+
 /// What a scan that found nothing says about its time and the files a program held open.
 fn looked_through(time: &str, held: usize) -> SharedString {
     if held == 0 {
@@ -143,8 +218,49 @@ fn looked_through(time: &str, held: usize) -> SharedString {
 
 #[cfg(test)]
 mod tests {
-    use super::looked_through;
+    use super::{counts_words, looked_through, phase_words};
+    use crate::kit::prelude::*;
+    use crate::testing;
+    use glint_core::cleanup::{Phase, Progress};
+    use glint_model::format::format_size;
     use glint_model::i18n::{Language, speaking};
+
+    /// What a scan says as it goes: the phase in words, and what it found so far.
+    #[test]
+    fn a_running_scan_is_worded_by_its_phase_and_counts() {
+        let _guard = testing::lock();
+        let folder = SharedString::from("Repos");
+        assert_eq!(phase_words(Some(Phase::Searching), &folder), "Looking below “Repos”…");
+        assert_eq!(phase_words(Some(Phase::Sizing), &folder), "Measuring sizes…");
+        assert_eq!(phase_words(Some(Phase::Done), &folder), "Finishing…");
+        // Nothing said yet: it is still looking.
+        assert_eq!(phase_words(None, &folder), "Looking below “Repos”…");
+        // Only what there is of each: a kind reports files or folders.
+        let both = Progress {
+            phase: Phase::Sizing,
+            files: 3,
+            folders: 2,
+            bytes: 5 * 1024 * 1024,
+        };
+        assert_eq!(
+            counts_words(Some(both)).as_deref(),
+            Some(format!("2 folders · 3 files · {}", format_size(5 * 1024 * 1024)).as_str())
+        );
+        let folders_only = Progress {
+            files: 0,
+            bytes: 0,
+            ..both
+        };
+        assert_eq!(counts_words(Some(folders_only)).as_deref(), Some("2 folders"));
+        let nothing = Progress {
+            files: 0,
+            folders: 0,
+            bytes: 0,
+            ..both
+        };
+        assert_eq!(counts_words(Some(nothing)), None);
+        assert_eq!(counts_words(None), None);
+    }
 
     /// A sentence stays whole in the catalog: the pseudo-language brackets each text looked up, so a verb or a
     /// clause picked in code shows as a bracket inside the sentence's own.

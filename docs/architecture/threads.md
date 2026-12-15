@@ -48,6 +48,7 @@ The UI thread draws and takes input, and never waits. Everything that can wait (
 | Name | Does |
 |---|---|
 | `find` | One file search. |
+| `cleanup-progress` | Forwards a Clean up scan's progress from the engine to the dialog, and ends with the scan. |
 | `fd-stderr`, `tool-stdout`, `tool-stderr`, `doc-reader`, `difftastic-out`, `jq-values`, `jq-text`, `jq-stdin` | Read or feed a child process's pipes, so that none fills up and stalls it. |
 | `reap` | Waits for a child that was killed, which can take a minute. |
 | `drive-info` | One per drive letter, with 800 ms for all: a sleeping share doesn't hold the others up. A letter whose thread is still out isn't asked again. |

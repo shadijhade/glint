@@ -14,6 +14,9 @@ use glint_model::paths::base_name;
 use std::ops::Range;
 use std::rc::Rc;
 
+/// What a row's action runs when it is pressed (a click, or Enter or Space with the keyboard).
+type Press = Rc<dyn Fn(&mut Window, &mut App)>;
+
 impl CleanupDialog {
     /// One line of the results.
     pub(super) fn line(
@@ -72,6 +75,11 @@ impl CleanupDialog {
                 Mark::Some => Toggled::Mixed,
                 Mark::All => Toggled::True,
             })
+            .aria_selected(ix == frame.cursor)
+            .when(
+                frame.focused && ix == frame.cursor,
+                StatefulInteractiveElement::aria_active_descendant,
+            )
             .aria_disabled(frame.busy)
             .test_support()
             .h(ROW)
@@ -94,6 +102,13 @@ impl CleanupDialog {
             .into_any_element()
     }
 
+    /// The reveal and ignore buttons' focus handles of line `ix`, made the first time it is drawn.
+    fn row_focus(&self, ix: usize, cx: &mut Context<Self>) -> [FocusHandle; 2] {
+        let mut rows = self.row_focus.borrow_mut();
+        let handles = rows.entry(ix).or_insert_with(|| [cx.focus_handle(), cx.focus_handle()]);
+        [handles[0].clone(), handles[1].clone()]
+    }
+
     /// A found file or folder: its checkbox, picture, path, date and size.
     pub(super) fn item_line(
         &self,
@@ -110,15 +125,10 @@ impl CleanupDialog {
         };
         let on = frame.chosen.contains(&found.path);
         let shown_path = in_root(&frame.root, &found.path);
-        let ignore_path = found.path.clone();
-        let ignore_label = if frame.kind.folders() {
-            t!("Ignore this folder")
-        } else {
-            t!("Ignore this file")
-        };
         let entry = entry_of(frame.kind, found);
         let kind = kind_of(&entry);
         let mark = self.item_mark(&entry, kind, window, cx);
+        let buttons = self.line_buttons(ix, &found.path, frame, cx);
         let date_text = (found.date > 0).then(|| format_date(found.date, None, i18n::language()));
         let date = date_text
             .as_ref()
@@ -133,9 +143,14 @@ impl CleanupDialog {
         let full_path = SharedString::from(found.path.clone());
         row_start()
             .id(("cleanup-line", ix))
-            .role(Role::CheckBox)
+            .role(Role::ListBoxOption)
             .aria_label(named)
             .aria_toggled(if on { Toggled::True } else { Toggled::False })
+            .aria_selected(ix == frame.cursor)
+            .when(
+                frame.focused && ix == frame.cursor,
+                StatefulInteractiveElement::aria_active_descendant,
+            )
             .aria_disabled(frame.busy)
             .test_support()
             .h(ROW)
@@ -177,32 +192,99 @@ impl CleanupDialog {
             .when(size_shown, |line| {
                 line.child(div().w(rems(4.)).flex_none().text_end().child(format_size(found.size)))
             })
-            .child(
-                Button::new(("cleanup-reveal", ix))
-                    .ghost()
-                    .small()
-                    .icon(IconName::FolderInput)
-                    .accessibility_label(t!("Show it in its folder"))
-                    .tooltip(t!("Show it in its folder"))
-                    .disabled(frame.busy)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        cx.stop_propagation();
-                        this.reveal(ix, window, cx);
-                    })),
-            )
-            .child(
-                Button::new(("cleanup-ignore", ix))
-                    .ghost()
-                    .small()
-                    .icon(IconName::EyeOff)
-                    .accessibility_label(ignore_label.clone())
-                    .tooltip(ignore_label)
-                    .disabled(frame.busy)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        cx.stop_propagation();
+            .children(buttons)
+            .into_any_element()
+    }
+
+    /// The buttons a row holds (showing it in its folder, ignoring it), each named. Only the cursor line's are
+    /// tab stops: a virtualized list would otherwise put a pair in the ring for every row on screen.
+    fn line_buttons(&self, ix: usize, path: &str, frame: &Frame, cx: &mut Context<Self>) -> [AnyElement; 2] {
+        let at_cursor = ix == frame.cursor;
+        let [reveal_focus, ignore_focus] = self.row_focus(ix, cx);
+        let [reveal_focus, ignore_focus] = [reveal_focus.tab_stop(at_cursor), ignore_focus.tab_stop(at_cursor)];
+        let ignore_label = if frame.kind.folders() {
+            t!("Ignore this folder")
+        } else {
+            t!("Ignore this file")
+        };
+        let ignore_path = path.to_string();
+        let view = cx.entity();
+        let revealed = view.clone();
+        [
+            Self::row_action(
+                ("cleanup-reveal", ix),
+                IconName::FolderInput,
+                t!("Show it in its folder"),
+                &reveal_focus,
+                !frame.busy,
+                Rc::new(move |window, cx| {
+                    revealed.update(cx, |this, cx| this.reveal(ix, window, cx));
+                }),
+                &frame.t,
+            ),
+            Self::row_action(
+                ("cleanup-ignore", ix),
+                IconName::EyeOff,
+                ignore_label,
+                &ignore_focus,
+                !frame.busy,
+                Rc::new(move |_, cx| {
+                    view.update(cx, |this, cx| {
                         this.model.update(cx, |model, cx| model.ignore(&ignore_path, cx));
-                    })),
-            )
+                    });
+                }),
+                &frame.t,
+            ),
+        ]
+    }
+
+    /// One of a row's buttons, drawn as a control of the dialog's own rather than a kit `Button`: a kit Button is
+    /// always a tab stop (the button under it marks its focus handle so), and a virtualized list would put one in
+    /// the ring for every row on screen. It takes `focus`, which only the cursor row's is a tab stop, and presses
+    /// on a click or on Enter or Space while it has the keyboard.
+    fn row_action(
+        id: impl Into<ElementId>,
+        icon_name: IconName,
+        label: SharedString,
+        focus: &FocusHandle,
+        enabled: bool,
+        press: Press,
+        t: &theme::Tokens,
+    ) -> AnyElement {
+        let tip = label.clone();
+        let ring = t.ring;
+        let clicked = press.clone();
+        div()
+            .id(id)
+            .role(Role::Button)
+            .aria_label(label)
+            .track_focus(focus)
+            .test_support()
+            .when(enabled, Styled::cursor_pointer)
+            .when(!enabled, |this| this.opacity(0.4).aria_disabled(true))
+            .flex_none()
+            .size(rems(1.5))
+            .rounded(theme::size::RADIUS_SM)
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_color(t.muted_foreground)
+            .when(enabled, |this| {
+                this.hover(|this| this.bg(t.accent).text_color(t.foreground))
+                    .focus_visible(move |this| this.border_1().border_color(ring))
+                    .on_click(move |_, window, cx| {
+                        cx.stop_propagation();
+                        clicked(window, cx);
+                    })
+                    .on_key_down(move |event, window, cx| {
+                        if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                            press(window, cx);
+                            cx.stop_propagation();
+                        }
+                    })
+            })
+            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
+            .child(icon(icon_name).size_3p5())
             .into_any_element()
     }
 
@@ -263,7 +345,9 @@ impl CleanupDialog {
         let folder = if folder.is_empty() { snap.root.clone() } else { folder };
         let shown_folder = isolate(folder.clone());
         let body = match &snap.outcome {
-            None | Some(Outcome::Loading) => Self::loading_notice(&folder, &shown_folder, t, cx),
+            None | Some(Outcome::Loading) => {
+                Self::loading_notice(&folder, &shown_folder, snap.progress, snap.elapsed, t, cx)
+            }
             Some(Outcome::Stopped) => Self::stopped_notice(t, cx),
             Some(Outcome::Failed(reason)) => Self::failed_notice(&folder, &shown_folder, reason, t, cx),
             Some(Outcome::Ready(ready)) if ready.scan.items.is_empty() => Self::nothing_found_notice(ready, snap, t),
@@ -299,6 +383,7 @@ impl CleanupDialog {
             chosen: snap.chosen.clone(),
             ready: ready.clone(),
             focused,
+            cursor: self.cursor,
             now,
             busy: snap.busy,
             t: t.clone(),
@@ -321,7 +406,7 @@ impl CleanupDialog {
         .size_full();
         div()
             .id("cleanup-found")
-            .role(Role::Group)
+            .role(Role::ListBox)
             .aria_label(t!("Found"))
             .test_support()
             .track_focus(&self.focus)

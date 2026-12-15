@@ -12,7 +12,8 @@ use glint_model::format::{format_size, now_ms};
 use glint_model::location::Location;
 use glint_model::paths::base_name;
 use gpui_kit::UniformListScrollHandle;
-use std::collections::HashSet;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
 use std::path::PathBuf;
@@ -64,6 +65,9 @@ pub struct CleanupDialog {
     scroll: UniformListScrollHandle,
     /// The line the keyboard is on.
     cursor: usize,
+    /// Each line's reveal and ignore buttons' focus handles, by line, made when it is first drawn. Only
+    /// the cursor line's are tab stops, so the ring holds one pair however many rows are on screen.
+    pub(super) row_focus: RefCell<HashMap<usize, [FocusHandle; 2]>>,
     /// How many rows the results' viewport holds: a page for Page Up and Page Down (set as it lays out).
     page: usize,
     /// What the thumbnail service was last told is on screen.
@@ -115,6 +119,7 @@ impl CleanupDialog {
             at_least,
             scroll: UniformListScrollHandle::new(),
             cursor: 0,
+            row_focus: RefCell::new(HashMap::new()),
             page: 1,
             shown: 0,
             _subscriptions: subscriptions,
@@ -187,6 +192,8 @@ impl CleanupDialog {
             busy: model.busy(),
             outcome: model.outcome(kind).cloned(),
             chosen: model.chosen(),
+            progress: model.progress(),
+            elapsed: model.elapsed_ms(),
         }
     }
 

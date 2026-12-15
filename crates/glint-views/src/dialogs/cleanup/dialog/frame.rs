@@ -5,6 +5,7 @@ use super::{
     Kind, Options, Outcome, ParentElement, Rc, Ready, Role, SharedString, StatefulInteractiveElement, Styled,
     TestSupportExt, Window, div, icon, rems, row_start, space, theme,
 };
+use glint_core::cleanup::Progress;
 
 /// Whether a checkbox's square is empty, dashed or ticked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,6 +44,9 @@ pub(super) struct Snap {
     pub(super) busy: bool,
     pub(super) outcome: Option<Outcome>,
     pub(super) chosen: Rc<HashSet<String>>,
+    /// How far the scan under way has got, and how long it has run (ms): what the Loading notice says.
+    pub(super) progress: Option<Progress>,
+    pub(super) elapsed: Option<f64>,
 }
 
 /// What picking an item does: its place in the group.
@@ -155,6 +159,8 @@ pub(super) struct Frame {
     pub(super) ready: Rc<Ready>,
     /// The results have the keyboard.
     pub(super) focused: bool,
+    /// The line the keyboard is on (the list's cursor), focused or not.
+    pub(super) cursor: usize,
     /// Unix milliseconds.
     pub(super) now: i64,
     /// A recycle is under way: the lines choose nothing until it ends.

@@ -828,7 +828,7 @@ fn assert_cleanup_rows(
     items: &[glint_core::cleanup::Found],
     total: u64,
 ) {
-    let rows = with_role(cx, Role::CheckBox);
+    let rows = with_role(cx, Role::ListBoxOption);
     let mut lines = HashSet::new();
     for item in items {
         let shown = item.path.strip_prefix("C:\\Work\\").unwrap_or(item.path.as_str());
@@ -919,7 +919,7 @@ fn cleanup_sweep(cx: &mut TestAppContext, language: Language, rtl: bool) {
     let scan = cleanup_scan();
     let (items, total) = (scan.items.clone(), scan.total);
     let source = Source {
-        scan: Arc::new(move |_, _, _| {
+        scan: Arc::new(move |_, _, _, _| {
             let scan = scan.clone();
             Box::pin(async move { Ok(scan) })
         }),

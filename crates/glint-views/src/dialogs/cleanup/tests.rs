@@ -14,7 +14,7 @@ use crate::explorer::{self, FileOp};
 use crate::kit::prelude::*;
 use crate::state;
 use crate::testing::{self, Host, by_id, click, has, has_id, role_of};
-use glint_core::cleanup::Mode;
+use glint_core::cleanup::{Mode, Phase, Progress};
 use glint_model::file_types::kind_of;
 use glint_model::format::{format_date, format_size};
 use glint_model::i18n::{Language, speaking};
@@ -87,6 +87,10 @@ struct Fake {
     gone: Mutex<Vec<String>>,
     /// When set, checking what is gone fails with this.
     missing_fails: Mutex<Option<String>>,
+    /// What a scan says of its progress before it answers, in order.
+    says: Mutex<HashMap<Kind, Vec<Progress>>>,
+    /// Where the scans under way report: a test sends more after the fact, as a slow scan would.
+    sinks: Mutex<HashMap<Kind, async_channel::Sender<Progress>>>,
 }
 
 impl Fake {
@@ -101,14 +105,41 @@ impl Fake {
     fn scans(&self) -> Vec<Mode> {
         lock(&self.scans).iter().map(|(_, mode, _)| *mode).collect()
     }
+
+    /// What the next scan of `kind` says of its progress, in order, before it answers.
+    fn says(&self, kind: Kind, updates: impl IntoIterator<Item = Progress>) {
+        lock(&self.says).insert(kind, updates.into_iter().collect());
+    }
+
+    /// Sends a progress message on the scan of `kind`, as if it were still running.
+    fn send(&self, kind: Kind, update: Progress) {
+        if let Some(sink) = lock(&self.sinks).get(&kind) {
+            sink.try_send(update).ok();
+        }
+    }
+}
+
+/// A progress message of a scan at `phase` that has found `files` files and `folders` folders, `bytes` bytes big.
+fn progress(phase: Phase, files: usize, folders: usize, bytes: u64) -> Progress {
+    Progress {
+        phase,
+        files,
+        folders,
+        bytes,
+    }
 }
 
 fn source(fake: &Arc<Fake>) -> Source {
     let (scan, cancel, missing) = (fake.clone(), fake.clone(), fake.clone());
     Source {
-        scan: Arc::new(move |root, mode, lane| {
+        scan: Arc::new(move |root, mode, lane, progress| {
             lock(&scan.scans).push((root, mode, lane));
-            let answer = lock(&scan.answers).get(&kind_of_mode(mode)).cloned();
+            let kind = kind_of_mode(mode);
+            for update in lock(&scan.says).get(&kind).cloned().unwrap_or_default() {
+                progress.try_send(update).ok();
+            }
+            lock(&scan.sinks).insert(kind, progress);
+            let answer = lock(&scan.answers).get(&kind).cloned();
             match answer.unwrap_or_else(|| Answer::Found(Scan::default())) {
                 Answer::Found(found) => {
                     // As a disk does: what was recycled (or was below a recycled folder) isn't found again.
@@ -163,14 +194,14 @@ fn checked(cx: &mut VisualTestContext, start: &str) -> Option<bool> {
     checkbox(cx, start).and_then(|element| element.checked())
 }
 
-/// The checkbox line (a group's heading or an item) whose name starts with `start`: a line is named by its
-/// path, size and date, so a test finds it by the path it shows.
+/// The line (a group's heading or an item) named with `start`: a line is named by its path, size and date (or its
+/// group's), so a test finds it by the path it shows. Headings are checkboxes, items the list's options.
 fn checkbox(cx: &mut VisualTestContext, start: &str) -> Option<ElementSnapshot> {
     cx.update(|window, cx| {
         window.render_frame(cx);
-        window
-            .find_all_by_role(Role::CheckBox)
+        [Role::CheckBox, Role::ListBoxOption]
             .into_iter()
+            .flat_map(|role| window.find_all_by_role(role))
             .find(|element| element.label().is_some_and(|label| label.starts_with(start)))
     })
 }
@@ -501,15 +532,13 @@ fn junk_is_found_in_the_background_and_listed_in_labelled_groups(cx: &mut TestAp
     });
     assert_eq!(role_of(&mut visual, "Free up space"), Some(Role::TabList));
     // Each group has a heading and each item a row, all checkboxes, none chosen yet.
-    assert_eq!(role_of(&mut visual, "Found"), Some(Role::Group));
-    for label in [
-        "Rust builds",
-        "Node packages",
-        "app\\target",
-        "app\\node_modules",
-        "app2\\node_modules",
-    ] {
+    assert_eq!(role_of(&mut visual, "Found"), Some(Role::ListBox));
+    for label in ["Rust builds", "Node packages"] {
         assert_eq!(role_check(&mut visual, label), Some(Role::CheckBox), "{label}");
+        assert_eq!(checked(&mut visual, label), Some(false), "{label}");
+    }
+    for label in ["app\\target", "app\\node_modules", "app2\\node_modules"] {
+        assert_eq!(role_check(&mut visual, label), Some(Role::ListBoxOption), "{label}");
         assert_eq!(checked(&mut visual, label), Some(false), "{label}");
     }
     // A row is named by its path, size and date, not the path alone.
@@ -1113,7 +1142,7 @@ fn arabic_names_and_the_mirrored_layout_render_without_trouble(cx: &mut TestAppC
     let _view = open_dialog(&mut visual, "C:\\مشاريع", Kind::Junk, &fake);
     settle(&mut visual, |cx| has_check(cx, "تطبيق\\target"));
     // Names are exposed as they are, without the layout-only isolates.
-    assert_eq!(role_check(&mut visual, "تطبيق\\target"), Some(Role::CheckBox));
+    assert_eq!(role_check(&mut visual, "تطبيق\\target"), Some(Role::ListBoxOption));
     assert_eq!(role_check(&mut visual, "بناء"), Some(Role::CheckBox));
     assert_eq!(role_of(&mut visual, "Clean up مشاريع"), Some(Role::Group));
     click(&mut visual, ("cleanup-line", 1usize));
@@ -1275,8 +1304,182 @@ fn page_keys_move_by_a_page_and_ctrl_a_chooses_everything(cx: &mut TestAppContex
     );
 }
 
-/// glint-core writes its group labels in English; the ones Glint knows are translated, the rest shown as they
-/// came.
+/// A running scan shows its phase, what it found so far, how long it ran, and a bar: no total is known, so the
+/// bar can only say something is going on.
+#[gpui_kit::test]
+fn a_running_scan_says_its_phase_and_what_it_found(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Big, Answer::Hold);
+    fake.says(Kind::Big, [progress(Phase::Searching, 3, 0, 5 * MB)]);
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Big, &fake);
+    visual.run_until_parked();
+    // What it found so far, and how long it has run, beside a bar that has no total to fill.
+    assert_eq!(role_of(&mut visual, "Looking below “Repos”…"), Some(Role::Status));
+    assert_eq!(
+        label_of(&mut visual, "cleanup-progress-facts"),
+        Some(format!("3 files · {}", format_size(5 * MB)))
+    );
+    assert!(label_of(&mut visual, "cleanup-progress-time").is_some());
+    assert_eq!(
+        by_id(&mut visual, "cleanup-progress").role(),
+        Some(Role::ProgressIndicator)
+    );
+    // The phase changes as it goes, and its words with it.
+    fake.send(Kind::Big, progress(Phase::Sizing, 9, 0, 12 * MB));
+    settle(&mut visual, |cx| has(cx, "Measuring sizes…"));
+    assert_eq!(
+        label_of(&mut visual, "cleanup-progress-facts"),
+        Some(format!("9 files · {}", format_size(12 * MB)))
+    );
+    fake.send(Kind::Big, progress(Phase::Done, 9, 0, 12 * MB));
+    settle(&mut visual, |cx| has(cx, "Finishing…"));
+}
+
+/// What a look that was replaced says later is dropped: another kind's notice mustn't show it.
+#[gpui_kit::test]
+fn a_stale_runs_progress_is_ignored_after_another_kind_is_picked(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Big, Answer::Hold);
+    fake.answer(Kind::Temporary, Answer::Hold);
+    fake.says(Kind::Big, [progress(Phase::Sizing, 5, 0, 5 * MB)]);
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Big, &fake);
+    settle(&mut visual, |cx| has(cx, "Measuring sizes…"));
+    // Another kind is picked: its look starts from nothing.
+    click(&mut visual, ("cleanup-kind", 2usize));
+    assert_eq!(role_of(&mut visual, "Looking below “Repos”…"), Some(Role::Status));
+    assert!(!has_id(&mut visual, "cleanup-progress-facts"));
+    // The old look goes on, but what it says is not shown.
+    fake.send(Kind::Big, progress(Phase::Sizing, 99, 0, 99 * MB));
+    visual.run_until_parked();
+    assert!(!has_id(&mut visual, "cleanup-progress-facts"));
+}
+
+/// Stop works from a scan that has reported progress, and its progress goes with it.
+#[gpui_kit::test]
+fn stop_from_the_progress_state_stops_the_scan(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Hold);
+    fake.says(Kind::Junk, [progress(Phase::Searching, 2, 4, MB)]);
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_id(cx, "cleanup-progress-facts"));
+    click(&mut visual, "cleanup-stop");
+    settle(&mut visual, |cx| has(cx, "Stopped before it finished"));
+    assert_eq!(fake.cancels.load(Ordering::SeqCst), 1);
+    assert!(!has_id(&mut visual, "cleanup-progress-facts"));
+    assert!(!has_id(&mut visual, "cleanup-progress"));
+}
+
+/// The results are one list: its rows are options, its headings toggles, and the keyboard's line says it is the
+/// cursor.
+#[gpui_kit::test]
+fn the_results_are_a_listbox_and_the_cursor_is_shown(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    assert_eq!(role_of(&mut visual, "Found"), Some(Role::ListBox));
+    // Its items are the list's options; a heading is a toggle.
+    assert_eq!(role_check(&mut visual, "app\\target"), Some(Role::ListBoxOption));
+    assert_eq!(role_check(&mut visual, "Rust builds"), Some(Role::CheckBox));
+    // The first line is the cursor at first, and only it says so.
+    let selected = |cx: &mut VisualTestContext, start: &str| checkbox(cx, start).and_then(|line| line.selected());
+    assert_eq!(selected(&mut visual, "Rust builds"), Some(true));
+    assert_eq!(selected(&mut visual, "app\\target"), Some(false));
+    // The keyboard moves it.
+    let focus = view.read_with(&visual, |view, _| view.focus_handle().clone());
+    visual.update(|window, cx| {
+        window.focus(&focus, cx);
+        window.render_frame(cx);
+        window.press("down", cx);
+    });
+    assert_eq!(selected(&mut visual, "Rust builds"), Some(false));
+    assert_eq!(selected(&mut visual, "app\\target"), Some(true));
+}
+
+/// A row is named by what it found (path, size, date), not by the buttons it holds.
+#[gpui_kit::test]
+fn a_rows_name_is_its_path_size_and_date_alone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    let name = checkbox(&mut visual, "app\\target")
+        .and_then(|row| row.label().map(ToString::to_string))
+        .expect("the row is there");
+    let expected = crate::i18n::join(
+        &[
+            "app\\target".to_string(),
+            format_size(2 * GB),
+            format_date(1_000, None, crate::i18n::language()),
+        ],
+        crate::i18n::Separator::Comma,
+    );
+    assert_eq!(name, expected);
+    assert!(!name.contains("Show it in its folder"), "{name}");
+    assert!(!name.contains("Ignore"), "{name}");
+}
+
+/// A virtualized list holds a row for everything on screen, but only the row the keyboard is on offers its
+/// buttons to Tab.
+#[gpui_kit::test]
+fn only_the_cursor_rows_buttons_are_in_the_tab_ring(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    // The lines are: a heading, an item, a heading, an item, an item.
+    let handle = |view: &CleanupDialog, ix: usize| view.row_focus.borrow().get(&ix).map(|handles| handles[0].clone());
+    let first = view
+        .read_with(&visual, |view, _| handle(view, 1))
+        .expect("the first item was drawn");
+    let second = view
+        .read_with(&visual, |view, _| handle(view, 3))
+        .expect("the second item was drawn");
+    // The keyboard starts on the first line: put it on the first item.
+    let focus = view.read_with(&visual, |view, _| view.focus_handle().clone());
+    visual.update(|window, cx| {
+        window.focus(&focus, cx);
+        window.render_frame(cx);
+        window.press("down", cx);
+    });
+    visual.run_until_parked();
+    assert_eq!(view.read_with(&visual, |view, _| view.cursor()), 1);
+    assert!(
+        testing::tab_reaches(&mut visual, &first),
+        "the cursor row's button is reached"
+    );
+    assert!(!testing::tab_reaches(&mut visual, &second), "another row's is not");
+    // The cursor moves: the ring moves with it.
+    visual.update(|window, cx| {
+        window.focus(&focus, cx);
+        window.render_frame(cx);
+        window.press("down", cx);
+        window.press("down", cx);
+    });
+    visual.run_until_parked();
+    assert_eq!(view.read_with(&visual, |view, _| view.cursor()), 3);
+    assert!(
+        testing::tab_reaches(&mut visual, &second),
+        "the new cursor row's is reached"
+    );
+    assert!(
+        !testing::tab_reaches(&mut visual, &first),
+        "the old row's left the ring"
+    );
+}
+
 #[test]
 fn a_group_label_from_core_is_translated_when_glint_knows_it() {
     let _guard = testing::lock();

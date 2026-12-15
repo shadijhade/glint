@@ -6,9 +6,11 @@ use crate::core_bridge::{self, CallError};
 use crate::explorer::{self, Confirmation, Deleting, Explorer, FileOp};
 use crate::kit::prelude::*;
 use crate::state;
+use glint_core::cleanup::Progress;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::time::Instant;
 
 /// Where one kind's look stands (`Outcome`).
 #[derive(Clone, Debug)]
@@ -49,6 +51,11 @@ pub struct Cleanup {
     busy: bool,
     /// The number of the scan asked for last: one stopped for it (another kind, Refresh) mustn't say it stopped.
     run: u64,
+    /// How far the scan under way has got, as it last said (the engine already limits itself to a few a
+    /// second, so each message is shown).
+    progress: Option<Progress>,
+    /// When the scan under way started: for how long it has run.
+    started: Option<Instant>,
     source: Source,
     _release: Subscription,
 }
@@ -74,6 +81,8 @@ impl Cleanup {
             prefetch: cleanup.prefetch,
             busy: false,
             run: 0,
+            progress: None,
+            started: None,
             source,
             _release: release,
         };
@@ -99,6 +108,16 @@ impl Cleanup {
     /// Recycling is under way.
     pub fn busy(&self) -> bool {
         self.busy
+    }
+
+    /// How far the scan under way has got, as it last said (None before its first message).
+    pub fn progress(&self) -> Option<Progress> {
+        self.progress
+    }
+
+    /// How long the scan under way has run, in milliseconds (None when nothing runs).
+    pub fn elapsed_ms(&self) -> Option<f64> {
+        self.started.map(|started| started.elapsed().as_secs_f64() * 1000.0)
     }
 
     /// Whether the person asked for what will be shown to be looked ahead: read from Settings, not acted on yet.
@@ -161,17 +180,30 @@ impl Cleanup {
         }
         self.run += 1;
         let run = self.run;
+        self.progress = None;
+        self.started = Some(Instant::now());
         self.outcomes.retain(|_, outcome| !matches!(outcome, Outcome::Loading));
         self.outcomes.insert(kind, Outcome::Loading);
         self.chosen.insert(kind, Rc::default());
         cx.notify();
-        let asked = (self.source.scan)(self.root.clone(), request_for(kind, options), LANE.to_string());
+        let (progress, updates) = async_channel::unbounded();
+        let asked = (self.source.scan)(
+            self.root.clone(),
+            request_for(kind, options),
+            LANE.to_string(),
+            progress,
+        );
+        let answered = updates.clone();
         cx.spawn(async move |this, cx| {
             let answer = core_bridge::call(asked).await;
+            // It has answered: what it said on the way is no longer wanted.
+            answered.close();
             this.update(cx, |this, cx| {
                 if run != this.run {
                     return;
                 }
+                this.progress = None;
+                this.started = None;
                 let outcome = match answer {
                     Ok(scan) => Outcome::Ready(Rc::new(Ready::new(kind, this.without_ignored(scan)))),
                     Err(CallError::Cancelled) => Outcome::Stopped,
@@ -181,6 +213,26 @@ impl Cleanup {
                 cx.notify();
             })
             .ok();
+        })
+        .detach();
+        // What it reports reaches the view as it comes, one message at a time: the engine sends a few
+        // a second at most. A message of a run since replaced (another kind picked, Refresh) is dropped.
+        cx.spawn(async move |this, cx| {
+            while let Ok(update) = updates.recv().await {
+                let more = this
+                    .update(cx, |this, cx| {
+                        if run != this.run || !matches!(this.outcomes.get(&kind), Some(Outcome::Loading)) {
+                            return false;
+                        }
+                        this.progress = Some(update);
+                        cx.notify();
+                        true
+                    })
+                    .unwrap_or(false);
+                if !more {
+                    break;
+                }
+            }
         })
         .detach();
     }
@@ -391,7 +443,15 @@ impl Cleanup {
         let options = self.options;
         self.run += 1;
         let run = self.run;
-        let asked = (self.source.scan)(self.root.clone(), request_for(kind, options), LANE.to_string());
+        // Nothing shows this one's progress: the list stays as it is while it looks again.
+        let (progress, updates) = async_channel::unbounded();
+        drop(updates);
+        let asked = (self.source.scan)(
+            self.root.clone(),
+            request_for(kind, options),
+            LANE.to_string(),
+            progress,
+        );
         cx.spawn(async move |this, cx| {
             let answer = core_bridge::call(asked).await;
             this.update(cx, |this, cx| {

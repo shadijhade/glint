@@ -4,7 +4,8 @@ use super::{DAY, Item};
 use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
 use crate::{i18n, t};
-use glint_core::cleanup::{Mode, Report, ScanOptions};
+use async_channel::Sender;
+use glint_core::cleanup::{Mode, Progress, Report, ScanOptions};
 use glint_core::host::async_runtime::JoinError;
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::kind_of;
@@ -52,11 +53,19 @@ impl From<Report> for Scan {
     }
 }
 
+/// Where a running scan sends how far it has got: an unbounded channel, so neither the engine's threads
+/// nor the UI thread ever waits on it. The model reads it in a GPUI task.
+pub(crate) type ProgressSink = Sender<Progress>;
+
+/// What a source's scan is: what `mode` finds below a root for a lane, reporting its progress as it goes.
+pub(crate) type ScanFn = dyn Fn(String, Mode, String, ProgressSink) -> Fut<Scan, CallError> + Send + Sync;
+
 /// Where the answers come from: glint-core in the app, a fake in tests.
 #[derive(Clone)]
 pub struct Source {
-    /// What `mode` finds below `root` for `lane` (a newer scan there ends this one with `Err(CallError::Cancelled)`).
-    pub scan: Arc<dyn Fn(String, Mode, String) -> Fut<Scan, CallError> + Send + Sync>,
+    /// What `mode` finds below `root` for `lane` (a newer scan there ends this one with `Err(CallError::Cancelled)`),
+    /// saying how far it has got on `progress` as it goes.
+    pub scan: Arc<ScanFn>,
     /// Stops the scan running in a lane. Never waits.
     pub cancel: Arc<dyn Fn(String) + Send + Sync>,
     /// Which of these paths are gone now.
@@ -135,13 +144,26 @@ fn same_path(a: &str, b: &str) -> bool {
 /// glint-core, as a [`Source`]: every look leaves out what is [`Ignored`].
 pub(super) fn core_source(ignored: Ignored) -> Source {
     Source {
-        scan: Arc::new(move |root, mode, lane| {
+        scan: Arc::new(move |root, mode, lane, progress| {
             let options = ScanOptions {
                 keep: ignored.paths(),
                 untouched_for: None,
             };
+            // The engine reports from its own threads on a standard channel; the dialog reads on
+            // GPUI's. A short-lived thread forwards between them, and ends when either side lets go
+            // (the scan is over, or the dialog closed). If it can't start, there is no progress and
+            // the scan still answers.
+            let (sender, updates) = std::sync::mpsc::channel();
+            glint_core::spawn_named("cleanup-progress", move || {
+                while let Ok(update) = updates.recv() {
+                    if progress.try_send(update).is_err() {
+                        break;
+                    }
+                }
+            })
+            .ok();
             Box::pin(async move {
-                glint_core::cleanup::cleanup_scan_with(root, mode, options, lane)
+                glint_core::cleanup::cleanup_scan_with_progress(root, mode, options, lane, sender)
                     .await
                     .map(Scan::from)
                     .map_err(CallError::new)
