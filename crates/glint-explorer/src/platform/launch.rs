@@ -896,6 +896,9 @@ mod tests {
     use crate::explorer::fake::path_with_unit;
     use glint_model::location::Location;
     use std::fs;
+    use std::io::{self, BufRead, BufReader, Read, Write};
+    use std::process::{Child, Command, Stdio};
+    use std::sync::mpsc;
 
     /// A folder of the test's own: tests run in parallel, and each deletes its folder when done.
     fn scratch(test: &str) -> std::path::PathBuf {
@@ -1102,28 +1105,93 @@ mod tests {
         assert!(!Request::parse(Vec::new(), cwd).tray);
     }
 
-    /// Waits for the next request on an endpoint, for up to five seconds.
-    fn next(endpoint: &Endpoint) -> Option<Request> {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while Instant::now() < deadline {
-            if let Ok(request) = endpoint.incoming.try_recv() {
-                return Some(request);
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        None
-    }
-
     fn unique(test: &str) -> String {
         format!("test-{}-{test}", std::process::id())
+    }
+
+    /// The name `running_copy` starts under, set by the test that starts it.
+    const NAME: &str = "GLINT_TEST_RUNNING_COPY";
+    /// What it prints once its window is there. The test runner prints its own text first, on the same line.
+    const LISTENS: &str = "the copy listens";
+
+    /// A child process that is the first copy under its name until its stdin closes, and prints each request it takes
+    /// as a line of JSON. Does nothing when run as a test.
+    #[test]
+    #[ignore = "the process another test starts"]
+    fn running_copy() {
+        let Ok(name) = std::env::var(NAME) else { return };
+        let request = Request::default();
+        assert_eq!(
+            begin_with(&name, request.clone(), Duration::ZERO, Duration::ZERO),
+            Startup::Run(request)
+        );
+        let endpoint = lock(&INSTANCE).take().expect("the first copy keeps its endpoint");
+        endpoint.wait_ready();
+        // Written directly, because the test runner captures `println!`.
+        writeln!(io::stdout(), "{LISTENS}").unwrap();
+        let incoming = endpoint.incoming.clone();
+        let taking = std::thread::spawn(move || {
+            while let Ok(request) = incoming.recv_blocking() {
+                writeln!(io::stdout(), "{}", serde_json::to_string(&request).unwrap()).unwrap();
+            }
+        });
+        let _ = io::stdin().read_to_end(&mut Vec::new());
+        drop(endpoint);
+        taking.join().unwrap();
+    }
+
+    /// A running copy in a process of its own, as the app's copies are: a launch can't be handed to a window of the
+    /// process it comes from ([`message::send_copied`]).
+    struct RunningCopy {
+        process: Child,
+        taken: mpsc::Receiver<Request>,
+    }
+
+    impl RunningCopy {
+        /// Starts the first copy under `name`, and returns once it listens.
+        fn start(name: &str) -> Self {
+            let mut process = Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "--ignored", "platform::launch::tests::running_copy"])
+                .env(NAME, name)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap();
+            let mut lines = BufReader::new(process.stdout.take().unwrap())
+                .lines()
+                .map_while(Result::ok);
+            // Ends when the copy says it listens, or when its process exits. There is no time limit, because a slow
+            // machine can take many seconds to start a process.
+            let listens = lines.any(|line| line.contains(LISTENS));
+            assert!(listens, "the process is no running copy named {name}");
+            let (take, taken) = mpsc::channel();
+            // What else the test runner prints is no JSON.
+            std::thread::spawn(move || {
+                for request in lines.filter_map(|line| serde_json::from_str(&line).ok()) {
+                    let _ = take.send(request);
+                }
+            });
+            Self { process, taken }
+        }
+
+        /// Waits for the next request it takes, for up to five seconds.
+        fn next(&self) -> Option<Request> {
+            self.taken.recv_timeout(Duration::from_secs(5)).ok()
+        }
+    }
+
+    impl Drop for RunningCopy {
+        fn drop(&mut self) {
+            // `wait` closes the process's stdin, which ends it.
+            let _ = self.process.wait();
+        }
     }
 
     #[test]
     fn a_later_launch_reaches_the_first_one_and_the_name_frees_up() {
         let name = unique("roundtrip");
-        let Some(Claim::First(first)) = claim(&name) else {
-            panic!("the first claim should win")
-        };
+        let first = RunningCopy::start(&name);
         assert!(matches!(claim(&name), Some(Claim::Later)), "a second claim must lose");
 
         let request = Request {
@@ -1149,7 +1217,7 @@ mod tests {
             ..Request::default()
         };
         assert!(forward(&name, &request, Duration::from_secs(2)));
-        assert_eq!(next(&first).as_ref(), Some(&request));
+        assert_eq!(first.next().as_ref(), Some(&request));
         // Requests keep their order.
         for n in 0..3 {
             let numbered = Request {
@@ -1162,7 +1230,7 @@ mod tests {
             assert!(forward(&name, &numbered, Duration::from_secs(2)));
         }
         let got: Vec<_> = (0..3)
-            .filter_map(|_| next(&first))
+            .filter_map(|_| first.next())
             .map(|r| r.open[0].path.clone())
             .collect();
         assert_eq!(got, ["C:\\n0", "C:\\n1", "C:\\n2"]);
@@ -1172,8 +1240,12 @@ mod tests {
         assert!(!forward(&unique("nobody"), &request, Duration::from_millis(150)));
         assert!(started.elapsed() < Duration::from_secs(2));
 
-        // When the first copy ends, the name is free again.
+        // When the first copy ends, the name is free again, and so it is when an endpoint of this process is dropped.
         drop(first);
+        let Some(Claim::First(here)) = claim(&name) else {
+            panic!("the name is still taken")
+        };
+        drop(here);
         assert!(matches!(claim(&name), Some(Claim::First(_))));
     }
 
@@ -1192,11 +1264,8 @@ mod tests {
             }],
             ..Request::default()
         };
-        // The first copy runs and keeps the endpoint.
-        assert_eq!(
-            begin_with(&name, request.clone(), Duration::from_secs(1), Duration::ZERO),
-            Startup::Run(request.clone())
-        );
+        // The first copy runs and keeps the endpoint (`running_copy` checks it).
+        let first = RunningCopy::start(&name);
         // A later one is forwarded (without what it already gave File Explorer) and ends.
         let with_explorer = Request {
             explorer: vec!["shell:Libraries".into()],
@@ -1206,9 +1275,7 @@ mod tests {
             begin_with(&name, with_explorer, Duration::from_secs(2), Duration::ZERO),
             Startup::Exit
         );
-        let arrived = lock(&INSTANCE).as_ref().and_then(next);
-        assert_eq!(arrived, Some(request));
-        *lock(&INSTANCE) = None;
+        assert_eq!(first.next(), Some(request));
     }
 
     /// When the running copy doesn't take a launch's folders, this copy opens them itself, and an item an app asks of
@@ -1267,9 +1334,7 @@ mod tests {
     fn an_item_asked_for_after_the_running_copy_went_opens_here() {
         let _endpoints = lock(&ENDPOINTS);
         let name = unique("went");
-        let Some(Claim::First(running)) = claim(&name) else {
-            panic!("the first claim should win")
-        };
+        let running = RunningCopy::start(&name);
         let folder = Target {
             path: r"C:\Work".into(),
             select: None,
@@ -1279,14 +1344,14 @@ mod tests {
             ..Request::default()
         };
         let (heard_in, heard) = async_channel::unbounded();
-        let (started, startup) = std::sync::mpsc::channel();
+        let (started, startup) = mpsc::channel();
         {
             let (name, request) = (name.clone(), request.clone());
             std::thread::spawn(move || {
                 let _ = started.send(hand_over(&name, request, Duration::from_millis(150), Vec::new(), heard));
             });
         }
-        assert_eq!(next(&running), Some(request), "the running copy takes the folders");
+        assert_eq!(running.next(), Some(request), "the running copy takes the folders");
         drop(running);
         let item = Target {
             path: folder.path,
@@ -1318,18 +1383,15 @@ mod tests {
     #[test]
     fn garbage_sent_to_the_listener_is_refused() {
         let name = unique("garbage");
-        let Some(Claim::First(first)) = claim(&name) else {
-            panic!("the first claim should win")
-        };
-        first.wait_ready();
-        let window = find_listener(&name).expect("the listener window exists once claim returns");
+        let first = RunningCopy::start(&name);
+        let window = find_listener(&name).expect("the window of a copy that listens");
         assert!(!send_copydata(window, COPYDATA_ID, b"not json"));
         assert!(!send_copydata(window, COPYDATA_ID + 1, b"{}"));
         assert!(
             send_copydata(window, COPYDATA_ID, b"{}"),
             "an empty request is a valid plain relaunch"
         );
-        assert_eq!(next(&first), Some(Request::default()));
+        assert_eq!(first.next(), Some(Request::default()));
     }
 
     #[test]
@@ -1357,12 +1419,10 @@ mod tests {
     #[test]
     fn a_secondary_windows_settings_request_reaches_the_main_instance_with_its_section() {
         let name = unique("settings");
-        let Some(Claim::First(main)) = claim(&name) else {
-            panic!("the first claim should win")
-        };
+        let main = RunningCopy::start(&name);
         assert!(ask_main_for_settings_with(&name, Some("about"), Duration::from_secs(2)));
         assert_eq!(
-            next(&main),
+            main.next(),
             Some(Request {
                 settings: Some(SettingsAsk {
                     section: Some("about".into())
@@ -1371,7 +1431,7 @@ mod tests {
             })
         );
         assert!(ask_main_for_settings_with(&name, None, Duration::from_secs(2)));
-        let plain = next(&main).expect("the second request");
+        let plain = main.next().expect("the second request");
         assert_eq!(plain.settings, Some(SettingsAsk { section: None }));
         // It is Settings and nothing else: no folder, no quick search.
         assert!(plain.open.is_empty() && !plain.quick_search && plain.explorer.is_empty());
