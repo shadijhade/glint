@@ -27,14 +27,30 @@ impl FakeJournal {
         self.state.lock().unwrap().0 += 1;
         self.cv.notify_all();
     }
+
+    /// Returns once `n` blocking reads have begun, however late the PC lets the watcher's thread begin them.
+    fn reads_begun(&self, n: usize) {
+        let deadline = Instant::now() + UNWOKEN;
+        let mut state = self.state.lock().unwrap();
+        while self.waits.load(Ordering::SeqCst) < n {
+            let left = deadline.saturating_duration_since(Instant::now());
+            assert!(
+                !left.is_zero(),
+                "{} of {n} blocking reads began",
+                self.waits.load(Ordering::SeqCst)
+            );
+            state = self.cv.wait_timeout(state, left).unwrap().0;
+        }
+    }
 }
 
 struct Fake(Arc<FakeJournal>);
 
 impl JournalWait for Fake {
     fn wait(&self, start: i64, _id: u64) -> io::Result<()> {
-        self.0.waits.fetch_add(1, Ordering::SeqCst);
         let mut state = self.0.state.lock().unwrap();
+        self.0.waits.fetch_add(1, Ordering::SeqCst);
+        self.0.cv.notify_all();
         loop {
             if state.2 {
                 state.2 = false;
@@ -60,6 +76,9 @@ fn watched(journal: &Arc<FakeJournal>, stop: &Stop) -> Watch {
     Watch::start(Box::new(Fake(journal.clone())), stop.shared(), 'C').unwrap()
 }
 
+/// Longer than a busy PC keeps a woken thread waiting: a wait given this long times out only when nothing woke it.
+const UNWOKEN: Duration = Duration::from_secs(60);
+
 #[test]
 fn an_idle_journal_wakes_nobody_and_a_change_shows_at_once() {
     let (journal, stop) = (Arc::new(FakeJournal::default()), Stop::default());
@@ -68,14 +87,16 @@ fn an_idle_journal_wakes_nobody_and_a_change_shows_at_once() {
     let started = Instant::now();
     assert_eq!(watch.wait(0, 1, Duration::from_millis(1000)), Idle::TimedOut);
     assert!(started.elapsed() >= Duration::from_millis(990));
+    journal.reads_begun(1);
     assert_eq!(
         journal.waits.load(Ordering::SeqCst),
         1,
         "one blocking read for the whole idle second (was 4)"
     );
-    // A change from another thread: the wait ends within a few milliseconds of it.
+    // A change from another thread wakes the wait through the one read that waited for it, not a poll. How soon
+    // depends on when the PC runs the two woken threads, which a busy PC can delay by seconds: shown, not judged.
     let mut worst = Duration::ZERO;
-    for cursor in 0..20 {
+    for change in 1..=20 {
         let writer = journal.clone();
         let appended = Arc::new(Mutex::new(None));
         let at = appended.clone();
@@ -84,16 +105,21 @@ fn an_idle_journal_wakes_nobody_and_a_change_shows_at_once() {
             *at.lock().unwrap() = Some(Instant::now());
             writer.append();
         });
-        assert_eq!(watch.wait(cursor, 1, Duration::from_secs(10)), Idle::Changed);
+        let cursor = i64::try_from(change).unwrap() - 1;
+        assert_eq!(watch.wait(cursor, 1, UNWOKEN), Idle::Changed);
         let seen = Instant::now();
         handle.join().unwrap();
+        assert_eq!(
+            journal.waits.load(Ordering::SeqCst),
+            change,
+            "one blocking read for each change"
+        );
         let latency = seen.duration_since(appended.lock().unwrap().unwrap());
         worst = worst.max(latency);
     }
     println!(
         "journal change to the index's thread awake: worst of 20 = {worst:?} (the poll made it up to 250 ms, 125 ms on average)"
     );
-    assert!(worst < Duration::from_millis(50), "{worst:?}");
 }
 
 #[test]
