@@ -1,4 +1,4 @@
-use std::ops::Range;
+use std::{ops::Range, rc::Rc};
 
 use gpui::{
     App, Context, Div, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
@@ -19,6 +19,20 @@ pub trait TableDelegate: Sized + 'static {
 
     /// Return the number of rows in the table.
     fn rows_count(&self, cx: &App) -> usize;
+
+    /// Return the size of each row, of which only the height is used.
+    ///
+    /// By default they are all `row_height` tall, which is the height of a row
+    /// in the table's size. This is called for every frame, so a table of many
+    /// rows keeps what it returns.
+    fn row_sizes(
+        &mut self,
+        row_height: Pixels,
+        window: &mut Window,
+        cx: &mut Context<TableState<Self>>,
+    ) -> Rc<Vec<gpui::Size<Pixels>>> {
+        Rc::new(vec![gpui::size(px(0.), row_height); self.rows_count(cx)])
+    }
 
     /// Returns the table column at the given index.
     ///

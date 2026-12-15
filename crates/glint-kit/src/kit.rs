@@ -619,23 +619,27 @@ impl Page {
     }
 }
 
-/// Scrolls a `uniform_list` a page (0.85 of what shows) the way `page` says. Returns whether it moved.
+/// Scrolls what `handle` is of a page (0.85 of what shows) the way `page` says. Returns whether it moved.
 #[must_use]
-pub fn page_list(handle: &gpui_kit::UniformListScrollHandle, page: Page) -> bool {
-    let base = handle.0.borrow().base_handle.clone();
-    let max = base.max_offset().y;
-    let viewport = base.bounds().size.height;
+pub fn page_scroll(handle: &gpui_kit::ScrollHandle, page: Page) -> bool {
+    let max = handle.max_offset().y;
     if max <= px(0.) {
         return false;
     }
-    let offset = base.offset();
-    let step = viewport * 0.85;
+    let offset = handle.offset();
+    let step = handle.bounds().size.height * 0.85;
     let top = page.moved(offset.y, step).clamp(-max, px(0.));
     if top == offset.y {
         return false;
     }
-    base.set_offset(gpui_kit::point(offset.x, top));
+    handle.set_offset(gpui_kit::point(offset.x, top));
     true
+}
+
+/// [`page_scroll`] for a `uniform_list`.
+#[must_use]
+pub fn page_list(handle: &gpui_kit::UniformListScrollHandle, page: Page) -> bool {
+    page_scroll(&handle.0.borrow().base_handle, page)
 }
 
 /// [`page_list`], then redraws the view `cx` is for when the list moved. Returns whether it moved.

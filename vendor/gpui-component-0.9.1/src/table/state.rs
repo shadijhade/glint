@@ -14,14 +14,14 @@ use crate::{
     h_flex,
     menu::{ContextMenuExt, PopupMenu},
     scroll::{ScrollableMask, Scrollbar},
-    v_flex,
+    v_flex, v_virtual_list,
 };
 use gpui::{
     AppContext, Axis, Bounds, ClickEvent, Context, Div, DragMoveEvent, ElementId, EventEmitter,
     FocusHandle, Focusable, InteractiveElement, IntoElement, ListSizingBehavior, MouseButton,
     MouseDownEvent, MouseMoveEvent, ParentElement, Pixels, Point, Render, ScrollStrategy,
-    SharedString, Stateful, StatefulInteractiveElement as _, Styled, Task, TextAlign,
-    UniformListScrollHandle, Window, div, prelude::FluentBuilder, px, uniform_list,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled, Task, TextAlign, Window, div,
+    prelude::FluentBuilder, px,
 };
 use rust_i18n::t;
 
@@ -314,7 +314,7 @@ pub struct TableState<D: TableDelegate> {
     /// Enable/disable fixed columns feature.
     pub col_fixed: bool,
 
-    pub vertical_scroll_handle: UniformListScrollHandle,
+    pub vertical_scroll_handle: VirtualListScrollHandle,
     pub horizontal_scroll_handle: VirtualListScrollHandle,
 
     selected_row: Option<usize>,
@@ -365,7 +365,7 @@ where
             col_groups: Vec::new(),
             header_layout: Vec::new(),
             horizontal_scroll_handle: VirtualListScrollHandle::new(),
-            vertical_scroll_handle: UniformListScrollHandle::new(),
+            vertical_scroll_handle: VirtualListScrollHandle::new(),
             selection_mode: SelectionMode::Row,
             selected_row: None,
             right_clicked_row: None,
@@ -1012,10 +1012,28 @@ where
         self.header_row_height() * self.header_layout.len().max(1) as f32
     }
 
-    fn page_item_count(&self) -> usize {
+    /// How many rows a page is, down or up from the row at `row_ix`: those next
+    /// to it that fit under the header together.
+    fn page_item_count(
+        &mut self,
+        row_ix: usize,
+        down: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> usize {
         let row_height = self.options.size.table_row_height();
-        let body_height = (self.bounds.size.height - self.header_band_height()).max(px(0.));
-        let count = (body_height / row_height).floor() as usize;
+        let sizes = self.delegate.row_sizes(row_height, window, cx);
+        let (above, from) = sizes.split_at(row_ix.min(sizes.len()));
+        let mut room = self.bounds.size.height - self.header_band_height();
+        let fits = |size: &&gpui::Size<Pixels>| {
+            room -= size.height;
+            room >= Pixels::ZERO
+        };
+        let count = if down {
+            from.iter().skip(1).take_while(fits).count()
+        } else {
+            above.iter().rev().take_while(fits).count()
+        };
         count.max(1)
     }
 
@@ -1202,7 +1220,7 @@ where
             return;
         };
 
-        let rows = self.vertical_scroll_handle.0.borrow().base_handle.bounds();
+        let rows = self.vertical_scroll_handle.bounds();
         let left = rows.left() + self.row_header_width(cx);
         let at = window.mouse_position();
         let past = |at: Pixels, from: Pixels, to: Pixels| {
@@ -1449,14 +1467,13 @@ where
     pub(super) fn action_select_page_up(
         &mut self,
         _: &SelectPageUp,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let step = self.page_item_count();
-
         // Cell selection mode: move up by page within the same column
         if self.selection_mode.is_cell() {
             if let Some((row_ix, col_ix)) = self.selected_cell {
+                let step = self.page_item_count(row_ix, false, window, cx);
                 let target = row_ix.saturating_sub(step);
                 self.set_selected_cell(target, col_ix, cx);
             } else {
@@ -1475,6 +1492,7 @@ where
             return;
         }
         let current = self.selected_row.unwrap_or(0);
+        let step = self.page_item_count(current, false, window, cx);
         let target = current.saturating_sub(step);
         self.set_selected_row(target, cx);
     }
@@ -1482,7 +1500,7 @@ where
     pub(super) fn action_select_page_down(
         &mut self,
         _: &SelectPageDown,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let rows_count = self.delegate.rows_count(cx);
@@ -1490,12 +1508,11 @@ where
             return;
         }
 
-        let step = self.page_item_count();
-
         // Cell selection mode: move down by page within the same column
         if self.selection_mode.is_cell() {
             if let Some((row_ix, col_ix)) = self.selected_cell {
                 let max_row = rows_count.saturating_sub(1);
+                let step = self.page_item_count(row_ix, true, window, cx);
                 let target = (row_ix + step).min(max_row);
                 self.set_selected_cell(target, col_ix, cx);
             } else {
@@ -1515,6 +1532,7 @@ where
         }
         let current = self.selected_row.unwrap_or(0);
         let max_row = rows_count.saturating_sub(1);
+        let step = self.page_item_count(current, true, window, cx);
         let target = (current + step).min(max_row);
         self.set_selected_row(target, cx);
     }
@@ -1894,12 +1912,6 @@ where
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // Skip when visible range is only 1 item, unless there is at most 1 item.
-        // The visual_list will use first item to measure.
-        if visible_range.len() <= 1 && items_count > 1 {
-            return;
-        }
-
         // Stripe filler rows are rendered past the last row; never report them.
         let end = visible_range.end.min(items_count);
         let visible_range = visible_range.start.min(end)..end;
@@ -2769,7 +2781,6 @@ where
         let is_selected = self.is_row_selected(row_ix);
         let is_current = self.selected_row() == Some(row_ix);
         let view = cx.entity().clone();
-        let row_height = self.options.size.table_row_height();
 
         if row_ix < rows_count {
             let is_last_row = row_ix + 1 == rows_count;
@@ -2796,8 +2807,8 @@ where
                     this.aria_active_descendant()
                 })
                 .h_flex()
-                .w_full()
-                .h(row_height)
+                // As tall as the list makes it.
+                .size_full()
                 .when(need_render_border, |this| {
                     this.border_b_1().border_color(cx.theme().table_row_border)
                 })
@@ -2980,8 +2991,7 @@ where
             self.delegate
                 .render_tr(row_ix, window, cx)
                 .h_flex()
-                .w_full()
-                .h(row_height)
+                .size_full()
                 .border_b_1()
                 .border_color(cx.theme().table_row_border)
                 .when(is_stripe_row, |this| this.bg(cx.theme().tokens.table_even))
@@ -3173,22 +3183,15 @@ where
         let loading = self.delegate.loading(cx);
 
         let row_height = self.options.size.table_row_height();
-        let total_height = self
-            .vertical_scroll_handle
-            .0
-            .borrow()
-            .base_handle
-            .bounds()
-            .size
-            .height;
-        let actual_height = row_height * rows_count as f32;
+        let mut row_sizes = self.delegate.row_sizes(row_height, window, cx);
+        let total_height = self.vertical_scroll_handle.bounds().size.height;
+        let actual_height = row_sizes.iter().map(|size| size.height).sum();
         let extra_rows_count =
             self.calculate_extra_rows_needed(total_height, actual_height, row_height);
-        let render_rows_count = if self.options.stripe {
-            rows_count + extra_rows_count
-        } else {
-            rows_count
-        };
+        if self.options.stripe && extra_rows_count > 0 {
+            let extra_rows = vec![gpui::size(px(0.), row_height); extra_rows_count];
+            Rc::make_mut(&mut row_sizes).extend(extra_rows);
+        }
         let has_right_click = self.right_clicked_row.is_some() || self.right_clicked_cell.is_some();
         let is_filled = total_height > Pixels::ZERO && total_height <= actual_height;
 
@@ -3227,73 +3230,72 @@ where
                 } else {
                     this.child(
                         h_flex().id("table-body").flex_grow_1().size_full().child(
-                            uniform_list(
-                                "table-uniform-list",
-                                render_rows_count,
-                                cx.processor(
-                                    move |table, visible_range: Range<usize>, window, cx| {
-                                        // Use `col.width` (always up-to-date) rather than
-                                        // `col.bounds.size.width`, which is only set after
-                                        // prepaint and is therefore zero on the first frame.
-                                        let col_sizes: Rc<Vec<gpui::Size<Pixels>>> = Rc::new(
-                                            table
-                                                .col_groups
-                                                .get(scrollable_cols.clone())
-                                                .unwrap_or_default()
-                                                .iter()
-                                                .map(|col| gpui::Size {
-                                                    width: col.width,
-                                                    height: px(0.),
-                                                })
-                                                .collect(),
-                                        );
+                            v_virtual_list(
+                                cx.entity(),
+                                "table-rows",
+                                row_sizes,
+                                move |table, visible_range: Range<usize>, window, cx| {
+                                    // Use `col.width` (always up-to-date) rather than
+                                    // `col.bounds.size.width`, which is only set after
+                                    // prepaint and is therefore zero on the first frame.
+                                    let col_sizes: Rc<Vec<gpui::Size<Pixels>>> = Rc::new(
+                                        table
+                                            .col_groups
+                                            .get(scrollable_cols.clone())
+                                            .unwrap_or_default()
+                                            .iter()
+                                            .map(|col| gpui::Size {
+                                                width: col.width,
+                                                height: px(0.),
+                                            })
+                                            .collect(),
+                                    );
 
-                                        table.load_more_if_need(
-                                            rows_count,
-                                            visible_range.end,
-                                            window,
+                                    table.load_more_if_need(
+                                        rows_count,
+                                        visible_range.end,
+                                        window,
+                                        cx,
+                                    );
+                                    table.update_visible_range_if_need(
+                                        visible_range.clone(),
+                                        rows_count,
+                                        Axis::Vertical,
+                                        window,
+                                        cx,
+                                    );
+
+                                    if visible_range.end > rows_count {
+                                        table.scroll_to_row(
+                                            std::cmp::min(
+                                                visible_range.start,
+                                                rows_count.saturating_sub(1),
+                                            ),
                                             cx,
                                         );
-                                        table.update_visible_range_if_need(
-                                            visible_range.clone(),
+                                    }
+
+                                    let mut items = Vec::with_capacity(
+                                        visible_range.end.saturating_sub(visible_range.start),
+                                    );
+
+                                    // Render fake rows to fill the table
+                                    visible_range.for_each(|row_ix| {
+                                        // Render real rows for available data
+                                        items.push(table.render_table_row(
+                                            row_ix,
                                             rows_count,
-                                            Axis::Vertical,
+                                            scrollable_cols.clone(),
+                                            col_sizes.clone(),
+                                            columns_count,
+                                            is_filled,
                                             window,
                                             cx,
-                                        );
+                                        ));
+                                    });
 
-                                        if visible_range.end > rows_count {
-                                            table.scroll_to_row(
-                                                std::cmp::min(
-                                                    visible_range.start,
-                                                    rows_count.saturating_sub(1),
-                                                ),
-                                                cx,
-                                            );
-                                        }
-
-                                        let mut items = Vec::with_capacity(
-                                            visible_range.end.saturating_sub(visible_range.start),
-                                        );
-
-                                        // Render fake rows to fill the table
-                                        visible_range.for_each(|row_ix| {
-                                            // Render real rows for available data
-                                            items.push(table.render_table_row(
-                                                row_ix,
-                                                rows_count,
-                                                scrollable_cols.clone(),
-                                                col_sizes.clone(),
-                                                columns_count,
-                                                is_filled,
-                                                window,
-                                                cx,
-                                            ));
-                                        });
-
-                                        items
-                                    },
-                                ),
+                                    items
+                                },
                             )
                             .flex_grow_1()
                             .size_full()
@@ -3352,12 +3354,12 @@ where
                     ))
                     // Keep vertical wheel scrolling from leaking into an
                     // ancestor scroller. Skipped when the table is empty:
-                    // the `uniform_list` is not rendered then, so the
+                    // the list of rows is not rendered then, so the
                     // handle's offset and `max_offset` are stale.
                     .when(rows_count > 0, |this| {
                         this.child(ScrollableMask::new(
                             Axis::Vertical,
-                            &self.vertical_scroll_handle.0.borrow().base_handle,
+                            &self.vertical_scroll_handle,
                         ))
                     })
                     .when(has_right_click, |this| {
@@ -3461,15 +3463,7 @@ mod tests {
             });
         }
         cx.update(|window, cx| window.draw(cx).clear(cx));
-        let end = state.read_with(cx, |state, _| {
-            state
-                .vertical_scroll_handle
-                .0
-                .borrow()
-                .base_handle
-                .offset()
-                .y
-        });
+        let end = state.read_with(cx, |state, _| state.vertical_scroll_handle.offset().y);
         assert!(end < px(0.));
         cx.executor().advance_clock(Duration::from_millis(200));
         cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -3478,16 +3472,7 @@ mod tests {
             header
         );
         wheel(cx, 2.);
-        assert!(
-            state.read_with(cx, |state, _| state
-                .vertical_scroll_handle
-                .0
-                .borrow()
-                .base_handle
-                .offset()
-                .y)
-                > end
-        );
+        assert!(state.read_with(cx, |state, _| state.vertical_scroll_handle.offset().y) > end);
     }
 
     impl TableDelegate for WidthsDelegate {

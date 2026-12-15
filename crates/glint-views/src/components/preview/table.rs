@@ -17,7 +17,7 @@ pub(super) use draw::{bar, bar_end};
 use super::find::Searched;
 use super::previewer::{Copyable, Previewer, copy_text};
 use crate::kit::prelude::*;
-use crate::kit::{TableEvent, TableSelection, page_view};
+use crate::kit::{TableEvent, TableSelection, page_scroll};
 use crate::{t, theme};
 use glint_core::data_lens::TablePreview;
 use grid::Grid;
@@ -173,7 +173,11 @@ fn select_for_the_menu(grid: &Entity<TableState<Grid>>, event: &TableEvent, cx: 
 impl Previewer for Table {
     fn page(&mut self, page: Page, cx: &mut Context<Self>) -> bool {
         let rows = self.grid.as_ref().map(|grid| &grid.read(cx).vertical_scroll_handle);
-        rows.cloned().is_some_and(|rows| page_view(&rows, page, cx))
+        let moved = rows.is_some_and(|rows| page_scroll(rows, page));
+        if moved {
+            cx.notify();
+        }
+        moved
     }
 
     fn copyable(&self, window: &Window, cx: &App) -> Option<Copyable> {
