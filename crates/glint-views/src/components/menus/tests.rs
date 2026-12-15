@@ -782,6 +782,7 @@ fn the_folder_shown_has_paste_undo_new_and_the_folders_tools() {
             "Open in Terminal",
             "Search here",
             "Folder sizes",
+            "Clean up…",
             "-",
             "More>",
             "-",
@@ -800,7 +801,6 @@ fn the_folder_shown_has_paste_undo_new_and_the_folders_tools() {
             "Previous versions of this folder",
             "-",
             "Inspect & check>",
-            "Clean up…",
         ]
     );
     assert_eq!(find(&menu, "Paste").and_then(|e| e.hint.as_deref()), Some("Ctrl+V"));
@@ -1715,7 +1715,6 @@ fn the_folder_shown_dispatches_new_folder_and_select_all_and_tells_the_window_th
     ui.click("More");
     ui.click("Paste with the copy queue");
     ui.open_background(at(100., 10.));
-    ui.click("More");
     ui.click("Clean up…");
     assert_eq!(
         ui.events(),

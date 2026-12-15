@@ -2,12 +2,12 @@
 //! Bin; what a click does; folding at narrow widths; the menus; and the Arabic interface. A fake disk stands
 //! behind the explorer.
 
-use super::facts::{MOST, SEARCHES};
 use super::*;
 use crate::components::menus::Entry;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{NavOptions, TabId};
 use crate::testing;
+use facts::{MOST, SEARCHES};
 use glint_model::location::Location;
 use glint_model::num::saturating_i32;
 use glint_model::paths::into_text;
@@ -860,17 +860,88 @@ fn the_tools_menu_speaks_of_the_selection_and_offers_its_tools_on_one_file() {
 }
 
 #[test]
-fn the_tools_are_greyed_in_a_read_only_place_and_a_remote_has_no_clean_up() {
+fn clean_up_is_greyed_with_its_reason_and_left_out_of_places() {
     let _guard = testing::lock();
     testing::set_rtl(false);
-    let mut f = folder_facts();
-    f.access.read_only = true;
-    let nodes = menus::tools_menu(&f, &[], 0, false);
-    let words = labels(&nodes);
-    assert!(
-        !words.iter().any(|row| row == "Clean up this folder…"),
-        "Clean up is left out of a read-only place"
-    );
+    let windows = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
+    // Each case: what the bar knows, and what Clean up says (None: no row at all).
+    let cases: Vec<(Facts, Option<&str>)> = vec![
+        (
+            Facts {
+                access: facts::Access {
+                    read_only: true,
+                    ..facts::Access::default()
+                },
+                ..folder_facts()
+            },
+            Some("Read-only"),
+        ),
+        (
+            Facts {
+                location: Location::parse("C:\\Work\\bundle.zip\\inner"),
+                access: facts::Access {
+                    read_only: true,
+                    ..facts::Access::default()
+                },
+                ..folder_facts()
+            },
+            Some("Nothing changes inside an archive"),
+        ),
+        (
+            Facts {
+                access: facts::Access {
+                    read_only: true,
+                    closed: true,
+                    ..facts::Access::default()
+                },
+                ..folder_facts()
+            },
+            Some("Windows keeps this folder closed"),
+        ),
+        (
+            Facts {
+                location: Location::from_path(format!("{windows}\\System32")),
+                ..folder_facts()
+            },
+            Some("Clean up doesn't look in Windows' own folder or the Recycle Bin"),
+        ),
+        (
+            Facts {
+                location: Location::parse(glint_model::paths::RECYCLE_BIN),
+                folder: facts::FolderFacts::default(),
+                access: facts::Access {
+                    read_only: true,
+                    bin: true,
+                    ..facts::Access::default()
+                },
+                ..folder_facts()
+            },
+            None,
+        ),
+        (
+            Facts {
+                location: Location::default(),
+                folder: facts::FolderFacts::default(),
+                ..folder_facts()
+            },
+            None,
+        ),
+    ];
+    for (f, why) in cases {
+        let nodes = menus::tools_menu(&f, &[], 0, false);
+        match why {
+            Some(why) => {
+                let row = entry(&nodes, "Clean up this folder…");
+                assert!(row.disabled, "{:?}: not greyed", f.location);
+                assert_eq!(row.why_not.as_deref(), Some(why), "{:?}", f.location);
+            }
+            None => assert!(
+                !labels(&nodes).iter().any(|row| row == "Clean up this folder…"),
+                "{:?} has no folder to clean",
+                f.location
+            ),
+        }
+    }
 }
 
 /// The View menu's row for the flat view.

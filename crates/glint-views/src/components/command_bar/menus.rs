@@ -7,7 +7,7 @@
 
 use super::facts::{Facts, Pair};
 use crate::actions::BINDINGS;
-use crate::components::menus::{Command, Entry, MenuEvent, Node, Run, Task, key_text};
+use crate::components::menus::{Command, Entry, MenuEvent, NoCleanup, Node, Run, Task, key_text, why_not_clean_up};
 use crate::explorer::NewKind;
 use crate::kit::prelude::*;
 use crate::{i18n, t};
@@ -440,13 +440,18 @@ pub(super) fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing:
         MenuEvent::History { folder: String::new() },
         true,
     ));
-    nodes.push(Node::Heading(t!("Clean up")));
-    nodes.extend(ask(
-        t!("Clean up this folder…"),
-        IconName::BrushCleaning,
-        MenuEvent::Cleanup { folder },
-        in_folder && !read_only,
-    ));
+    if in_folder {
+        nodes.push(Node::Heading(t!("Clean up")));
+        let why = why_not_clean_up(&f.location, f.location.in_archive_path(), f.access.closed, read_only);
+        nodes.push(Node::Item(
+            Entry::ask(
+                t!("Clean up this folder…"),
+                IconName::BrushCleaning,
+                MenuEvent::Cleanup { folder },
+            )
+            .disabled_because(why.is_some(), why.map(NoCleanup::reason).as_ref()),
+        ));
+    }
     // Windows' Share takes files, not folders.
     if !f.access.bin && !selected.is_empty() && selected.iter().all(|e| !e.dir) {
         nodes.push(Node::Heading(t!("Share")));

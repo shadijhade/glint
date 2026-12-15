@@ -8,6 +8,7 @@ use super::words::{self, Style};
 use super::{DiskUsage, DiskUsageEvent, Drawn, Hover};
 use crate::actions;
 use crate::components::file_list::calm::centered;
+use crate::components::menus::is_disk_folder;
 use crate::explorer::TabId;
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
@@ -32,6 +33,12 @@ struct LegendEntry {
     swatch: Hsla,
     /// What its tooltip says.
     tip: SharedString,
+}
+
+/// Whether Free up space is offered for what the map shows: the map's folder is a folder on a disk. An archive's
+/// map is not: Clean up opens only on a folder on a disk, and refuses a place or an archive.
+pub(super) fn offers_clean_up(run: &Run) -> bool {
+    run.current().is_some() && is_disk_folder(&run.folder)
 }
 
 /// The row the growth strip is drawn in.
@@ -569,7 +576,7 @@ impl DiskUsage {
                     .children((run.running && current.is_some()).then(|| Spinner::new().xsmall().color(t.primary))),
             )
             .child(self.mode_picker(t, cx));
-        if current.is_some_and(|s| matches!(s.map.engine, UsageEngine::Index | UsageEngine::Pdu)) {
+        if offers_clean_up(run) {
             // Clean up takes its folder as text.
             let folder = run.folder.text().into_owned();
             bar = bar.child(

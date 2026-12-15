@@ -550,9 +550,122 @@ fn the_folder_menu_keeps_the_rows_the_old_one_had_somewhere() {
             "Open in new tab",
             "Open in Terminal",
             "Search here",
+            "Clean up…",
             "More>",
             "Properties"
         ]
+    );
+}
+
+/// The folder menu's facts for the folder shown, with `view` as its view knows it.
+fn shown(view: FolderView) -> FolderCtx {
+    FolderCtx {
+        view: Some(view),
+        ..FolderCtx::default()
+    }
+}
+
+/// Why the menu's Clean up row is greyed, or its own words when it isn't.
+fn clean_up_reason(nodes: &[Node]) -> Option<String> {
+    find(nodes, "Clean up…").map(|e| {
+        assert!(e.why_not.is_none() || e.disabled, "a reason comes with being greyed");
+        e.why_not
+            .as_ref()
+            .map_or_else(|| "offered".to_string(), ToString::to_string)
+    })
+}
+
+#[test]
+fn clean_up_is_a_top_level_row_of_a_folders_menu_and_says_why_it_cant_run() {
+    let _guard = english();
+    let windows = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
+    // A folder on a disk: offered at the top level, once, and not under More.
+    let menu = folder_menu(&Location::from_path("C:\\x"), true, &shown(FolderView::default()));
+    assert_eq!(clean_up_reason(&menu).as_deref(), Some("offered"));
+    assert_eq!(
+        find(&menu, "Clean up…").map(|e| e.run.clone()),
+        Some(Run::Ask(MenuEvent::Cleanup { folder: "C:\\x".into() }))
+    );
+    assert!(find(submenu(&menu, "More"), "Clean up…").is_none(), "not twice");
+    // An archive, a folder Windows keeps closed, Windows' own folder: greyed, saying why.
+    let archive = FolderView {
+        archive: Some(an_archive()),
+        ..FolderView::default()
+    };
+    let menu = folder_menu(&Location::parse("C:\\x\\pack.zip\\inner"), true, &shown(archive));
+    assert_eq!(
+        clean_up_reason(&menu).as_deref(),
+        Some("Nothing changes inside an archive")
+    );
+    let closed = FolderView {
+        no_access: Some(crate::explorer::NoAccess::default()),
+        ..FolderView::default()
+    };
+    let menu = folder_menu(&Location::from_path("C:\\x"), true, &shown(closed));
+    assert_eq!(
+        clean_up_reason(&menu).as_deref(),
+        Some("Windows keeps this folder closed")
+    );
+    let menu = folder_menu(
+        &Location::from_path(format!("{windows}\\System32")),
+        true,
+        &shown(FolderView::default()),
+    );
+    assert_eq!(
+        clean_up_reason(&menu).as_deref(),
+        Some("Clean up doesn't look in Windows' own folder or the Recycle Bin")
+    );
+    // A place is no folder: greyed with its reason (This PC and the Recycle Bin have menus of their own).
+    let menu = folder_menu(
+        &Location::from_path(glint_model::paths::RECENT),
+        false,
+        &FolderCtx::default(),
+    );
+    assert_eq!(
+        clean_up_reason(&menu).as_deref(),
+        Some("Clean up works on folders on a disk")
+    );
+    for place in [Location::default(), Location::parse(glint_model::paths::RECYCLE_BIN)] {
+        assert!(find(&folder_menu(&place, true, &shown(FolderView::default())), "Clean up…").is_none());
+    }
+}
+
+#[test]
+fn an_items_clean_up_is_in_more_for_a_folder_and_says_why_it_cant_run() {
+    let _guard = english();
+    let windows = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
+    let docs = folder("C:\\x", "docs");
+    let menu = item_menu(std::slice::from_ref(&docs), &ctx());
+    assert!(!top(&menu).contains(&"Clean up…".to_string()), "More holds it");
+    let row = find(submenu(&menu, "More"), "Clean up…").expect("a folder's row");
+    assert!(!row.disabled && row.why_not.is_none());
+    assert_eq!(
+        row.run,
+        Run::Ask(MenuEvent::Cleanup {
+            folder: "C:\\x\\docs".into()
+        })
+    );
+    // A file is nothing to clean, and says no row.
+    assert!(find(&item_menu(&[text("a.txt")], &ctx()), "Clean up…").is_none());
+    // A folder in an archive, in a closed folder, or Windows' own: greyed, saying why.
+    let mut c = ctx();
+    c.archive = Some(an_archive());
+    let inside = with_attrs(folder("C:\\x", "docs"), attr::IN_ARCHIVE);
+    let menu = item_menu(&[inside], &c);
+    assert_eq!(
+        find(&menu, "Clean up…").and_then(|e| e.why_not.as_deref()),
+        Some("Nothing changes inside an archive")
+    );
+    let shut = with_attrs(folder("C:\\x", "docs"), attr::CLOSED);
+    let menu = item_menu(&[shut], &ctx());
+    assert_eq!(
+        find(&menu, "Clean up…").and_then(|e| e.why_not.as_deref()),
+        Some("Windows keeps this folder closed")
+    );
+    let menu = item_menu(&[folder(&windows, "System32")], &ctx());
+    assert_eq!(
+        find(&menu, "Clean up…").and_then(|e| e.why_not.as_deref()),
+        Some("Clean up doesn't look in Windows' own folder or the Recycle Bin")
     );
 }
 

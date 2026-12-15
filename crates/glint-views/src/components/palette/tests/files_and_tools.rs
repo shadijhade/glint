@@ -357,6 +357,59 @@ fn paste_as_link_is_listed_only_while_files_are_on_the_clipboard() {
 }
 
 #[test]
+fn clean_up_is_listed_for_a_folder_on_a_disk_only() {
+    let cleanup = |inputs: &Inputs| find(&actions(inputs), "cleanup").is_some();
+    assert!(cleanup(&with_selected(&[])), "a folder on a disk is cleaned");
+    let windows = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
+    let cases: [(&str, Inputs); 5] = [
+        (
+            "an archive",
+            Inputs {
+                listing: Listing {
+                    in_archive: true,
+                    ..Listing::default()
+                },
+                ..with_selected(&[])
+            },
+        ),
+        (
+            "a closed folder",
+            Inputs {
+                closed: super::super::commands::Closed {
+                    shut: true,
+                    ..super::super::commands::Closed::default()
+                },
+                ..with_selected(&[])
+            },
+        ),
+        (
+            "This PC",
+            Inputs {
+                path: Location::default(),
+                ..with_selected(&[])
+            },
+        ),
+        (
+            "the Recycle Bin",
+            Inputs {
+                path: Location::parse(glint_model::paths::RECYCLE_BIN),
+                ..with_selected(&[])
+            },
+        ),
+        (
+            "Windows' own folder",
+            Inputs {
+                path: Location::from_path(format!("{windows}\\System32")),
+                ..with_selected(&[])
+            },
+        ),
+    ];
+    for (what, inputs) in cases {
+        assert!(!cleanup(&inputs), "{what} is not cleaned");
+    }
+}
+
+#[test]
 fn the_folders_own_tools_ask_about_the_folder() {
     let commands = actions(&with_selected(&[]));
     let folder_event = |id: &str| menu_event(find(&commands, id).unwrap_or_else(|| panic!("{id} is listed")));

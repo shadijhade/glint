@@ -4,6 +4,7 @@ use super::{
     Command, Entry, Facts, IconName, MenuEvent, Node, Task, closed_note, is_archive_file, is_browsable, is_recycled,
     marks_menu, on_a_drive, open_in_menu, path_text, quick, read_only_note, separator, shell_menu_fits, t,
 };
+use crate::components::menus::{NoCleanup, why_not_clean_up};
 use glint_model::location::Location;
 
 impl Facts<'_> {
@@ -204,14 +205,21 @@ impl Facts<'_> {
                 }),
             ],
         )));
-        more.push(folder_one.filter(|_| !fixed).map(|e| {
-            Entry::ask(
-                t!("Clean up…"),
-                IconName::BrushCleaning,
-                MenuEvent::Cleanup { folder: path_text(e) },
-            )
-            .node()
-        }));
+        // Clean up… goes for a folder on a disk, and is greyed with the reason for one it doesn't look in (inside
+        // an archive, a folder Windows keeps closed, Windows' own folder).
+        if let Some(e) = folder_one {
+            let place = Location::from_path(&e.path);
+            let why = why_not_clean_up(&place, self.archived.is_some(), self.closed, self.fixed);
+            more.push(Some(
+                Entry::ask(
+                    t!("Clean up…"),
+                    IconName::BrushCleaning,
+                    MenuEvent::Cleanup { folder: path_text(e) },
+                )
+                .disabled_because(why.is_some(), why.map(NoCleanup::reason).as_ref())
+                .node(),
+            ));
+        }
     }
 
     /// The end of the menu: Properties, Windows' own menu and the note on why things are greyed out.

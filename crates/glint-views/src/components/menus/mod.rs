@@ -58,13 +58,14 @@ use crate::components::preview::Cover;
 use crate::core_bridge;
 use crate::explorer::try_explorer;
 use crate::kit::prelude::*;
-use crate::{aware, i18n};
+use crate::{aware, i18n, t};
 use glint_model::aware::Probed;
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
 use glint_model::paths::{base_name, into_text};
 use gpui_kit::{Anchor, anchored, deferred};
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// How long the lists read from glint-core are reused: a menu opened sooner doesn't read them again.
@@ -214,6 +215,90 @@ fn with_head(nodes: Vec<Node>, head: Head, extra: Vec<Node>) -> Vec<Node> {
     }
     dressed.extend(rest);
     dressed
+}
+
+/// Why Clean up isn't offered for a folder: the first cause that holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoCleanup {
+    /// Not a folder on a disk: a place Glint lists itself (This PC, the Recycle Bin, Recent, the Gallery), or a path
+    /// that names no folder.
+    NotAFolder,
+    /// Inside an archive, where nothing changes.
+    Archive,
+    /// Windows keeps this account out of the folder.
+    Closed,
+    /// Nothing in it can be changed.
+    ReadOnly,
+    /// Windows' own folder, or the Recycle Bin's: Clean up never looks there.
+    OffLimits,
+}
+
+impl NoCleanup {
+    /// Why, in the interface's words: the row's tooltip, and what a screen reader adds.
+    #[must_use]
+    pub fn reason(self) -> SharedString {
+        match self {
+            NoCleanup::NotAFolder => t!("Clean up works on folders on a disk"),
+            NoCleanup::Archive => t!("Nothing changes inside an archive"),
+            NoCleanup::Closed => t!("Windows keeps this folder closed"),
+            NoCleanup::ReadOnly => t!("Read-only"),
+            NoCleanup::OffLimits => t!("Clean up doesn't look in Windows' own folder or the Recycle Bin"),
+        }
+    }
+}
+
+/// Windows' own folder, lowercase, without its closing separator: read once, as it doesn't move while the app runs.
+static WINDOWS: LazyLock<String> = LazyLock::new(|| {
+    std::env::var("SystemRoot")
+        .unwrap_or_else(|_| r"C:\Windows".into())
+        .trim_end_matches(['\\', '/'])
+        .to_lowercase()
+});
+
+/// The Recycle Bin's folder, which is a part of any path inside it.
+const RECYCLE_BIN: &str = "$recycle.bin";
+
+/// Whether `place` is a folder on a disk: a location that names a folder by a full path, not a place Glint lists
+/// itself nor somewhere in an archive. Nothing is read from the disk to ask (a menu never waits on it): a folder
+/// deleted a moment ago still passes, and the scan says it is gone.
+#[must_use]
+pub fn is_disk_folder(place: &Location) -> bool {
+    match place {
+        Location::Disk(path) => !path.as_os_str().is_empty() && path.is_absolute(),
+        Location::Archive { .. } | Location::Place(_) => false,
+    }
+}
+
+/// Whether Clean up never looks in the folder whose text (lowercase) is `text`: Windows' own folder, or the
+/// Recycle Bin, where its items are kept until they go back or for good.
+fn off_limits(text: &str) -> bool {
+    text.strip_prefix(WINDOWS.as_str())
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(['\\', '/']))
+        || text.split(['\\', '/']).any(|part| part == RECYCLE_BIN)
+}
+
+/// Why Clean up can't run on `place`, or None when it can: a folder on a disk that isn't Windows' own folder or
+/// the Recycle Bin, that isn't in an archive (`in_archive`, which a surface may know besides the path), that isn't
+/// shut to this account, and, since Clean up moves what it finds to the Recycle Bin, that `read_only` doesn't say
+/// is read-only.
+#[must_use]
+pub fn why_not_clean_up(place: &Location, in_archive: bool, shut: bool, read_only: bool) -> Option<NoCleanup> {
+    if place.is_recycle_bin() || off_limits(&place.text().to_lowercase()) {
+        return Some(NoCleanup::OffLimits);
+    }
+    if in_archive || place.in_archive_path() {
+        return Some(NoCleanup::Archive);
+    }
+    if !is_disk_folder(place) {
+        return Some(NoCleanup::NotAFolder);
+    }
+    if shut {
+        return Some(NoCleanup::Closed);
+    }
+    if read_only {
+        return Some(NoCleanup::ReadOnly);
+    }
+    None
 }
 
 /// Shows the menus of the explorer window and runs what is chosen. One per window, drawn last in its root.

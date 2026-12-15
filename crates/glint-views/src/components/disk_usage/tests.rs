@@ -1124,6 +1124,45 @@ fn free_up_space_and_the_instant_search_buttons_ask_the_window(cx: &mut TestAppC
     );
 }
 
+/// A run on `folder` showing `map`, as the model keeps it.
+fn run_of(map: UsageMap, folder: &str) -> model::Run {
+    let folder = Location::parse(folder);
+    let shown = Shown::new(folder.clone(), map);
+    model::Run {
+        id: 1,
+        folder,
+        shown: Some(Arc::new(shown)),
+        running: false,
+        engine: UsageEngine::Pdu,
+        error: String::new(),
+        started: std::time::Instant::now(),
+        shown_in: None,
+        preview: false,
+    }
+}
+
+#[test]
+fn free_up_space_follows_the_maps_folder_not_who_drew_it() {
+    // A folder on a disk: offered, whoever drew the map (the dialog is what refuses a place).
+    for engine in [UsageEngine::Pdu, UsageEngine::Index, UsageEngine::Archive("zip")] {
+        assert!(view::offers_clean_up(&run_of(data_map(engine), "C:\\data")), "{engine}");
+    }
+    // An archive's map: not offered (Clean up refuses an archive).
+    let archive = build_map(
+        "C:\\data\\x.zip\\inner",
+        UsageEngine::Archive("zip"),
+        &[("inner", true, 10., NO_PARENT, 0.)],
+    );
+    assert!(!view::offers_clean_up(&run_of(archive, "C:\\data\\x.zip\\inner")));
+    // A place is no folder on a disk.
+    let bin = build_map(
+        glint_model::paths::RECYCLE_BIN,
+        UsageEngine::Pdu,
+        &[("bin", true, 10., NO_PARENT, 0.)],
+    );
+    assert!(!view::offers_clean_up(&run_of(bin, glint_model::paths::RECYCLE_BIN)));
+}
+
 #[gpui_kit::test]
 fn the_legend_spotlights_a_kind_on_hover_and_keeps_it_on_click(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -10,7 +10,7 @@ use super::event::MenuEvent;
 use super::item::{closed_note, open_in_menu, read_only_note};
 use super::kinds::on_a_drive;
 use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
-use super::{custom, quick};
+use super::{NoCleanup, custom, quick, why_not_clean_up};
 use crate::explorer::{NoAccess, TabId};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
@@ -448,7 +448,28 @@ impl Facts<'_> {
                     .disabled_because(find || unlisted, why_not(false, unlisted, find).as_ref()),
             )
         }));
+        m.push(Some(self.clean_up_row()));
         m.push(Some(separator()));
+    }
+
+    /// Clean up…, near the folder's other tools: offered for a folder on a disk, and greyed with the reason for one
+    /// it doesn't look in (an archive, a folder Windows keeps closed, a place, Windows' own folder).
+    fn clean_up_row(&self) -> Node {
+        let why = why_not_clean_up(
+            self.place,
+            self.in_archive,
+            self.is_shut(),
+            self.in_archive || self.is_shut(),
+        );
+        Entry::ask(
+            t!("Clean up…"),
+            IconName::BrushCleaning,
+            MenuEvent::Cleanup {
+                folder: self.folder.to_string(),
+            },
+        )
+        .disabled_because(why.is_some(), why.map(NoCleanup::reason).as_ref())
+        .node()
     }
 
     /// What the More submenu holds.
@@ -566,15 +587,6 @@ impl Facts<'_> {
                 ))
             })],
         )));
-        more.push(when(reads, || {
-            Node::Item(Entry::ask(
-                t!("Clean up…"),
-                IconName::BrushCleaning,
-                MenuEvent::Cleanup {
-                    folder: folder.to_string(),
-                },
-            ))
-        }));
     }
 
     /// The end of the menu: Properties and the notes on why things are greyed out.

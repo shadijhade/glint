@@ -4,7 +4,7 @@ use super::groups::{Place, menu};
 use super::{ActionMaker, Command, Inputs, Kind, Run, shortcut_of};
 use crate::actions;
 use crate::components::menus::kinds::{is_marks_file, on_disk};
-use crate::components::menus::{CompressFormat, MenuEvent, custom, key_text};
+use crate::components::menus::{CompressFormat, MenuEvent, custom, key_text, why_not_clean_up};
 use crate::explorer::JobKind;
 use crate::kit::prelude::*;
 use crate::t;
@@ -389,7 +389,7 @@ pub(super) fn inspect_and_clean(inputs: &Inputs, place: &Place) -> Vec<Command> 
         ),
     );
     add(
-        here,
+        why_not_clean_up(&inputs.path, inputs.listing.in_archive, place.shut(), !place.writable()).is_none(),
         menu(
             "cleanup",
             t!("Clean up this folder: build output and package caches"),
