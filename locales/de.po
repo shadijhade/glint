@@ -2269,6 +2269,7 @@ msgstr "Rückgängig"
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Select all"
 msgstr "Alles auswählen"
 
@@ -3470,7 +3471,7 @@ msgstr "{name} wird gelesen… {percent} %"
 #: crates/glint-views/src/dialogs/media_tools.rs
 #: crates/glint-views/src/notices.rs
 msgid "Stop"
-msgstr "Beenden"
+msgstr "Stoppen"
 
 #: crates/glint-ui/src/startup/tray_settings.rs
 msgid "Couldn't show Glint in the tray"
@@ -9737,7 +9738,6 @@ msgid "Stops after this many files and folders"
 msgstr "Stoppt nach so vielen Dateien und Ordnern"
 
 #: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "None"
 msgstr "Keine"
 
@@ -11587,6 +11587,7 @@ msgid "{volume} couldn't be indexed"
 msgstr "{volume} konnte nicht indiziert werden"
 
 #: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Retry"
 msgstr "Erneut versuchen"
 
@@ -11670,7 +11671,6 @@ msgid "Still looking for more…"
 msgstr "Die Suche nach weiteren läuft noch…"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
-#: crates/glint-views/src/dialogs/cleanup/rules.rs
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "All"
 msgstr "Alle"
@@ -12257,8 +12257,8 @@ msgid "What to look for"
 msgstr "Wonach gesucht wird"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "At least"
-msgstr "Mindestens"
+msgid "Minimum size"
+msgstr "Mindestgröße"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Recycle"
@@ -12279,6 +12279,22 @@ msgid ""
 msgstr ""
 "In den Papierkorb verschieben: Ctrl+Z macht es rückgängig. Bei einer für den "
 "Papierkorb zu großen Datei fragt Windows zuerst nach."
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Select none"
+msgstr "Nichts auswählen"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "{chosen} of {total} chosen · {chosen_size} of {total_size}"
+msgstr "{chosen} von {total} ausgewählt · {chosen_size} von {total_size}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "{chosen} of {total} chosen"
+msgstr "{chosen} von {total} ausgewählt"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+msgid "{n} chosen"
+msgstr "{n} ausgewählt"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Looking below “{folder}”…"
@@ -12428,16 +12444,16 @@ msgid "No files of {size} or more here"
 msgstr "Hier keine Dateien ab {size}"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
-msgid "Projects untouched for 30 days"
-msgstr "Projekte seit 30 Tagen unberührt"
+msgid "Select untouched for 30 days"
+msgstr "Seit 30 Tagen unberührt auswählen"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
-msgid "Older than a week"
-msgstr "Älter als eine Woche"
+msgid "Select older than a week"
+msgstr "Älter als eine Woche auswählen"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
-msgid "Unchanged for a year"
-msgstr "Ein Jahr unverändert"
+msgid "Select unchanged for a year"
+msgstr "Seit einem Jahr unverändert auswählen"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Choose everything listed"
@@ -12478,6 +12494,130 @@ msgstr "die {n} größten aufgelistet"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "{files} in use left out"
 msgstr "{files} in Verwendung ausgelassen"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Node.js packages and builds"
+msgstr "Node.js-Pakete und -Builds"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Rust builds"
+msgstr "Rust-Builds"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Maven and sbt builds"
+msgstr "Maven- und sbt-Builds"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Gradle builds"
+msgstr "Gradle-Builds"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Android native builds"
+msgstr "Android-Native-Builds"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Unity caches"
+msgstr "Unity-Caches"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid ".NET builds"
+msgstr ".NET-Builds"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Python virtual environments"
+msgstr "Virtuelle Python-Umgebungen"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Python and Jupyter caches"
+msgstr "Python- und Jupyter-Caches"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Unreal Engine caches"
+msgstr "Unreal-Engine-Caches"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "CMake builds"
+msgstr "CMake-Builds"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Terraform providers"
+msgstr "Terraform-Provider"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Dart and Flutter builds"
+msgstr "Dart- und Flutter-Builds"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Swift builds"
+msgstr "Swift-Builds"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Elixir builds"
+msgstr "Elixir-Builds"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Haskell Stack builds"
+msgstr "Haskell-Stack-Builds"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Zig caches and builds"
+msgstr "Zig-Caches und -Builds"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Godot caches"
+msgstr "Godot-Caches"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Elm packages"
+msgstr "Elm-Pakete"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Office owner files"
+msgstr "Office-Besitzerdateien"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "LibreOffice lock files"
+msgstr "LibreOffice-Sperrdateien"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Thumbnail caches"
+msgstr "Miniaturansichten-Caches"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "macOS folder settings"
+msgstr "macOS-Ordner-Einstellungen"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "macOS resource forks"
+msgstr "macOS-Ressourcenzweige"
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "MSVC builds"
+msgstr "MSVC-Builds"
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "Python coverage reports"
+msgstr "Python-Coverage-Berichte"
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "Python packages"
+msgstr "Python-Pakete"
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "CocoaPods packages"
+msgstr "CocoaPods-Pakete"
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "Composer packages"
+msgstr "Composer-Pakete"
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "Ruby gems"
+msgstr "Ruby-Gems"
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "Cabal builds"
+msgstr "Cabal-Builds"
 
 #: crates/glint-views/src/dialogs/comment.rs
 msgid "{used} of 64 KB"
@@ -15112,6 +15252,18 @@ msgstr "„{name}“ aus „Zuletzt verwendet“ entfernt"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "{what} aus „Zuletzt verwendet“ entfernt"
+
+#~ msgid "At least"
+#~ msgstr "Mindestens"
+
+#~ msgid "Projects untouched for 30 days"
+#~ msgstr "Projekte seit 30 Tagen unberührt"
+
+#~ msgid "Older than a week"
+#~ msgstr "Älter als eine Woche"
+
+#~ msgid "Unchanged for a year"
+#~ msgstr "Ein Jahr unverändert"
 
 #~ msgid "No valid JSON objects found"
 #~ msgstr "Keine gültigen JSON-Objekte gefunden"

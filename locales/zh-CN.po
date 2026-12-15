@@ -2088,6 +2088,7 @@ msgstr "撤销"
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Select all"
 msgstr "全选"
 
@@ -9257,7 +9258,6 @@ msgid "Stops after this many files and folders"
 msgstr "达到这么多文件和文件夹后停止"
 
 #: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "None"
 msgstr "无"
 
@@ -11019,6 +11019,7 @@ msgid "{volume} couldn't be indexed"
 msgstr "无法索引 {volume}"
 
 #: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Retry"
 msgstr "重试"
 
@@ -11102,7 +11103,6 @@ msgid "Still looking for more…"
 msgstr "仍在查找更多…"
 
 #: crates/glint-views/src/components/time_machine/draw.rs
-#: crates/glint-views/src/dialogs/cleanup/rules.rs
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "All"
 msgstr "全部"
@@ -11671,8 +11671,8 @@ msgid "What to look for"
 msgstr "查找什么"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "At least"
-msgstr "至少"
+msgid "Minimum size"
+msgstr "最小大小"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Recycle"
@@ -11692,35 +11692,51 @@ msgid ""
 "one too big for the Recycle Bin."
 msgstr "移到回收站：Ctrl+Z 可恢复。对回收站容纳不下的，Windows 会先询问。"
 
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Select none"
+msgstr "全不选"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "{chosen} of {total} chosen · {chosen_size} of {total_size}"
+msgstr "已选 {chosen}/{total} · {chosen_size}/{total_size}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "{chosen} of {total} chosen"
+msgstr "已选 {chosen}/{total}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+msgid "{n} chosen"
+msgstr "已选 {n} 项"
+
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Looking below “{folder}”…"
-msgstr "正在查看“{folder}”下方…"
+msgstr "正在查找“{folder}”下方…"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Look again"
-msgstr "再次查看"
+msgstr "重新查找"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Couldn't look below “{folder}”: {reason}"
-msgstr "无法查看“{folder}”下方：{reason}"
+msgstr "无法查找“{folder}”下方：{reason}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Couldn't look below “{folder}”"
-msgstr "无法查看“{folder}”下方"
+msgstr "无法查找“{folder}”下方"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Looked through in {time}."
-msgstr "用时 {time} 查看完毕。"
+msgstr "用时 {time} 查找完毕。"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Looked through in {time}; {n} file a program has open was left out."
-msgstr "用时 {time} 查看完毕；应用打开着的 {n} 个文件被排除。"
+msgstr "用时 {time} 查找完毕；应用打开着的 {n} 个文件被排除。"
 
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Looked through in {time}; {n} files a program has open were left out."
-msgstr "用时 {time} 查看完毕；应用打开着的 {n} 个文件被排除。"
+msgstr "用时 {time} 查找完毕；应用打开着的 {n} 个文件被排除。"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't recycle the folders"
@@ -11825,16 +11841,16 @@ msgid "No files of {size} or more here"
 msgstr "此处无大小为 {size} 或更大的文件"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
-msgid "Projects untouched for 30 days"
-msgstr "30 天未改动的项目"
+msgid "Select untouched for 30 days"
+msgstr "选择 30 天未改动的"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
-msgid "Older than a week"
-msgstr "超过一周"
+msgid "Select older than a week"
+msgstr "选择超过一周的"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
-msgid "Unchanged for a year"
-msgstr "一年未改动"
+msgid "Select unchanged for a year"
+msgstr "选择一年未改动的"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Choose everything listed"
@@ -11873,6 +11889,130 @@ msgstr "列出的 {n} 个最大的"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "{files} in use left out"
 msgstr "排除使用中的 {files}"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Node.js packages and builds"
+msgstr "Node.js 包和构建"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Rust builds"
+msgstr "Rust 构建"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Maven and sbt builds"
+msgstr "Maven 和 sbt 构建"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Gradle builds"
+msgstr "Gradle 构建"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Android native builds"
+msgstr "Android 原生构建"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Unity caches"
+msgstr "Unity 缓存"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid ".NET builds"
+msgstr ".NET 构建"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Python virtual environments"
+msgstr "Python 虚拟环境"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Python and Jupyter caches"
+msgstr "Python 和 Jupyter 缓存"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Unreal Engine caches"
+msgstr "Unreal Engine 缓存"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "CMake builds"
+msgstr "CMake 构建"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Terraform providers"
+msgstr "Terraform 提供程序"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Dart and Flutter builds"
+msgstr "Dart 和 Flutter 构建"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Swift builds"
+msgstr "Swift 构建"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Elixir builds"
+msgstr "Elixir 构建"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Haskell Stack builds"
+msgstr "Haskell Stack 构建"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Zig caches and builds"
+msgstr "Zig 缓存和构建"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Godot caches"
+msgstr "Godot 缓存"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Elm packages"
+msgstr "Elm 包"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Office owner files"
+msgstr "Office 所有者文件"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "LibreOffice lock files"
+msgstr "LibreOffice 锁定文件"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Thumbnail caches"
+msgstr "缩略图缓存"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "macOS folder settings"
+msgstr "macOS 文件夹设置"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "macOS resource forks"
+msgstr "macOS 资源分支"
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "MSVC builds"
+msgstr "MSVC 构建"
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "Python coverage reports"
+msgstr "Python 覆盖率报告"
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "Python packages"
+msgstr "Python 包"
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "CocoaPods packages"
+msgstr "CocoaPods 包"
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "Composer packages"
+msgstr "Composer 包"
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "Ruby gems"
+msgstr "Ruby Gem"
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "Cabal builds"
+msgstr "Cabal 构建"
 
 #: crates/glint-views/src/dialogs/comment.rs
 msgid "{used} of 64 KB"
@@ -14419,6 +14559,18 @@ msgstr "已将“{name}”从“最近”移除"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "已将 {what} 从“最近”移除"
+
+#~ msgid "At least"
+#~ msgstr "至少"
+
+#~ msgid "Projects untouched for 30 days"
+#~ msgstr "30 天未改动的项目"
+
+#~ msgid "Older than a week"
+#~ msgstr "超过一周"
+
+#~ msgid "Unchanged for a year"
+#~ msgstr "一年未改动"
 
 #~ msgid "No valid JSON objects found"
 #~ msgstr "未找到有效的 JSON 对象"

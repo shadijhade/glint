@@ -2083,6 +2083,7 @@ msgstr ""
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Select all"
 msgstr ""
 
@@ -9238,7 +9239,6 @@ msgid "Stops after this many files and folders"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "None"
 msgstr ""
 
@@ -10988,6 +10988,7 @@ msgid "{volume} couldn't be indexed"
 msgstr ""
 
 #: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Retry"
 msgstr ""
 
@@ -11071,7 +11072,6 @@ msgid "Still looking for more…"
 msgstr ""
 
 #: crates/glint-views/src/components/time_machine/draw.rs
-#: crates/glint-views/src/dialogs/cleanup/rules.rs
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "All"
 msgstr ""
@@ -11640,7 +11640,7 @@ msgid "What to look for"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "At least"
+msgid "Minimum size"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
@@ -11659,6 +11659,22 @@ msgstr ""
 msgid ""
 "Move them to the Recycle Bin: Ctrl+Z takes it back. Windows asks first about "
 "one too big for the Recycle Bin."
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Select none"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "{chosen} of {total} chosen · {chosen_size} of {total_size}"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "{chosen} of {total} chosen"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+msgid "{n} chosen"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
@@ -11794,15 +11810,15 @@ msgid "No files of {size} or more here"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
-msgid "Projects untouched for 30 days"
+msgid "Select untouched for 30 days"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
-msgid "Older than a week"
+msgid "Select older than a week"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
-msgid "Unchanged for a year"
+msgid "Select unchanged for a year"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
@@ -11841,6 +11857,130 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "{files} in use left out"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Node.js packages and builds"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Rust builds"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Maven and sbt builds"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Gradle builds"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Android native builds"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Unity caches"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid ".NET builds"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Python virtual environments"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Python and Jupyter caches"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Unreal Engine caches"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "CMake builds"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Terraform providers"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Dart and Flutter builds"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Swift builds"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Elixir builds"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Haskell Stack builds"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Zig caches and builds"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Godot caches"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Elm packages"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Office owner files"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "LibreOffice lock files"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Thumbnail caches"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "macOS folder settings"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "macOS resource forks"
+msgstr ""
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "MSVC builds"
+msgstr ""
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "Python coverage reports"
+msgstr ""
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "Python packages"
+msgstr ""
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "CocoaPods packages"
+msgstr ""
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "Composer packages"
+msgstr ""
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "Ruby gems"
+msgstr ""
+
+#: crates/glint-core/src/cleanup/junk.rs
+msgid "Cabal builds"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/comment.rs
