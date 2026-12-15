@@ -9,15 +9,16 @@ use super::rules::{
 use super::{DAY, Item};
 use crate::components::file_grid::thumbnail::{self, NoThumbs};
 use crate::core_bridge::CallError;
-use crate::explorer::fake::{FakeDisk, folder};
+use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, FileOp};
 use crate::kit::prelude::*;
 use crate::testing::{self, Host, click, has, role_of};
 use glint_core::cleanup::Mode;
 use glint_model::file_types::kind_of;
-use glint_model::format::format_size;
+use glint_model::format::{format_date, format_size};
+use glint_model::i18n::{Language, speaking};
 use glint_model::location::Location;
-use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -108,7 +109,21 @@ fn source(fake: &Arc<Fake>) -> Source {
             lock(&scan.scans).push((root, mode, lane));
             let answer = lock(&scan.answers).get(&kind_of_mode(mode)).cloned();
             match answer.unwrap_or_else(|| Answer::Found(Scan::default())) {
-                Answer::Found(found) => Box::pin(async move { Ok(found) }),
+                Answer::Found(found) => {
+                    // As a disk does: what was recycled (or was below a recycled folder) isn't found again.
+                    let gone = lock(&scan.gone).clone();
+                    let mut found = found;
+                    let is_gone = |path: &str| {
+                        gone.iter().any(|g| {
+                            path.eq_ignore_ascii_case(g)
+                                || (path.get(..g.len()).is_some_and(|head| head.eq_ignore_ascii_case(g))
+                                    && path.get(g.len()..).is_some_and(|rest| rest.starts_with('\\')))
+                        })
+                    };
+                    found.items.retain(|item| !is_gone(&item.path));
+                    found.total = found.items.iter().map(|item| item.size).sum();
+                    Box::pin(async move { Ok(found) })
+                }
                 Answer::Fail(reason) => Box::pin(async move { Err(CallError::Failed(reason)) }),
                 Answer::Hold => {
                     let (sender, receiver) = async_channel::bounded(1);
@@ -143,10 +158,49 @@ fn source(fake: &Arc<Fake>) -> Source {
     }
 }
 
-fn checked(cx: &mut VisualTestContext, label: &str) -> Option<bool> {
+fn checked(cx: &mut VisualTestContext, start: &str) -> Option<bool> {
+    checkbox(cx, start).and_then(|element| element.checked())
+}
+
+/// The checkbox line (a group's heading or an item) whose name starts with `start`: a line is named by its
+/// path, size and date, so a test finds it by the path it shows.
+fn checkbox(cx: &mut VisualTestContext, start: &str) -> Option<ElementSnapshot> {
     cx.update(|window, cx| {
         window.render_frame(cx);
-        window.try_find_by_label(label).and_then(|element| element.checked())
+        window
+            .find_all_by_role(Role::CheckBox)
+            .into_iter()
+            .find(|element| element.label().is_some_and(|label| label.starts_with(start)))
+    })
+}
+
+/// There is a checkbox line whose name starts with `start`.
+fn has_check(cx: &mut VisualTestContext, start: &str) -> bool {
+    checkbox(cx, start).is_some()
+}
+
+/// The role of the checkbox line whose name starts with `start`.
+fn role_check(cx: &mut VisualTestContext, start: &str) -> Option<Role> {
+    checkbox(cx, start).and_then(|element| element.role())
+}
+
+/// The accessible name of the element with this id.
+fn label_of(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Option<String> {
+    let id = id.into();
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window
+            .try_find(id)
+            .and_then(|element| element.label().map(ToString::to_string))
+    })
+}
+
+/// Whether the element with this id says it is disabled.
+fn disabled_id(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Option<bool> {
+    let id = id.into();
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.try_find(id).and_then(|element| element.disabled())
     })
 }
 
@@ -222,7 +276,28 @@ fn kinds_know_what_they_find() {
         Kind::Junk.helpers(),
         [Helper::All, Helper::ProjectsUntouched30].as_slice()
     );
-    assert_eq!(Kind::Big.helpers(), [Helper::UnchangedForAYear].as_slice());
+    assert_eq!(Kind::Big.helpers(), [Helper::All, Helper::UnchangedForAYear].as_slice());
+}
+
+/// Each quick choice is named as what it does to the selection (it replaces it), and its tooltip keeps the
+/// explanation.
+#[test]
+fn helpers_are_named_for_what_they_do_to_the_selection() {
+    let _guard = testing::lock();
+    assert_eq!(Helper::All.label(), "Select all");
+    assert_eq!(Helper::ProjectsUntouched30.label(), "Select untouched for 30 days");
+    assert_eq!(Helper::OlderThanWeek.label(), "Select older than a week");
+    assert_eq!(Helper::UnchangedForAYear.label(), "Select unchanged for a year");
+    assert_eq!(Helper::All.title(), "Choose everything listed");
+    assert_eq!(Helper::OlderThanWeek.title(), "Only what hasn't changed in a week");
+    assert_eq!(
+        Helper::ProjectsUntouched30.title(),
+        "Only junk of projects nothing has changed in for 30 days (their build output and caches aside)"
+    );
+    assert_eq!(
+        Helper::UnchangedForAYear.title(),
+        "Only files that haven't changed in a year"
+    );
 }
 
 #[test]
@@ -407,7 +482,7 @@ fn junk_is_found_in_the_background_and_listed_in_labelled_groups(cx: &mut TestAp
         assert!(!window.find_all_by_role(Role::Dialog).is_empty(), "no Dialog role");
     });
     assert_eq!(role_of(&mut visual, "Clean up Repos"), Some(Role::Group));
-    settle(&mut visual, |cx| has(cx, "app\\node_modules"));
+    settle(&mut visual, |cx| has_check(cx, "app\\node_modules"));
     // The scan was asked of the lane, for the folder.
     assert_eq!(
         lock(&fake.scans).as_slice(),
@@ -433,9 +508,17 @@ fn junk_is_found_in_the_background_and_listed_in_labelled_groups(cx: &mut TestAp
         "app\\node_modules",
         "app2\\node_modules",
     ] {
-        assert_eq!(role_of(&mut visual, label), Some(Role::CheckBox), "{label}");
+        assert_eq!(role_check(&mut visual, label), Some(Role::CheckBox), "{label}");
         assert_eq!(checked(&mut visual, label), Some(false), "{label}");
     }
+    // A row is named by its path, size and date, not the path alone.
+    let row = checkbox(&mut visual, "app\\target").expect("the row is there");
+    let name = row.label().expect("a row has a name").to_string();
+    assert!(name.contains(&format_size(2 * GB)), "{name}");
+    assert!(
+        name.contains(&format_date(1_000, None, crate::i18n::language())),
+        "{name}"
+    );
     // What was found is the badge, and the big button waits for a choice.
     let badge = format!("{} of developer junk", format_size(2 * GB + 400 * MB));
     assert_eq!(role_of(&mut visual, &badge), Some(Role::Status));
@@ -449,7 +532,7 @@ fn choosing_rows_groups_and_helpers_updates_the_big_button(cx: &mut TestAppConte
     let fake = Fake::new();
     fake.answer(Kind::Junk, Answer::Found(junk_scan()));
     let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
-    settle(&mut visual, |cx| has(cx, "app\\target"));
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
     let all = format!("Recycle 3 · {}", format_size(2 * GB + 400 * MB));
 
     // A row: the button says how many and how much.
@@ -458,10 +541,10 @@ fn choosing_rows_groups_and_helpers_updates_the_big_button(cx: &mut TestAppConte
     assert!(enabled(&mut visual, &format!("Recycle 1 · {}", format_size(2 * GB))));
     // A heading is part-way when only some of its rows are chosen, and a click on it chooses the rest.
     click(&mut visual, ("cleanup-line", 3usize));
-    visual.update(|window, cx| {
-        window.render_frame(cx);
-        assert_eq!(window.find_by_label("Node packages").indeterminate(), Some(true));
-    });
+    assert_eq!(
+        checkbox(&mut visual, "Node packages").and_then(|heading| heading.indeterminate()),
+        Some(true)
+    );
     click(&mut visual, ("cleanup-line", 2usize));
     assert_eq!(checked(&mut visual, "app2\\node_modules"), Some(true));
     assert!(has(&mut visual, &all));
@@ -477,7 +560,7 @@ fn choosing_rows_groups_and_helpers_updates_the_big_button(cx: &mut TestAppConte
     click(&mut visual, "cleanup-none");
     click(&mut visual, ("cleanup-helper", 1usize));
     assert!(has(&mut visual, &all));
-    assert!(enabled(&mut visual, "None"));
+    assert!(enabled(&mut visual, "Select none"));
 }
 
 #[gpui_kit::test]
@@ -496,14 +579,16 @@ fn recycling_goes_through_the_explorer_and_only_what_went_leaves_the_list(cx: &m
     with_explorer(&mut visual, &disk);
     let fake = Fake::new();
     fake.answer(Kind::Junk, Answer::Found(junk_scan()));
-    // Windows' own dialog was cancelled partway: the last one is still there.
-    *lock(&fake.gone) = vec!["C:\\Repos\\app\\target".into(), "C:\\Repos\\app\\node_modules".into()];
     let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
-    settle(&mut visual, |cx| has(cx, "app\\target"));
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
 
+    // Windows' own dialog was cancelled partway: the last one is still there, and no scan finds it again.
+    *lock(&fake.gone) = vec!["C:\\Repos\\app\\target".into(), "C:\\Repos\\app\\node_modules".into()];
     click(&mut visual, ("cleanup-helper", 0usize));
     click(&mut visual, "cleanup-recycle");
-    settle(&mut visual, |cx| !has(cx, "app\\target"));
+    settle(&mut visual, |cx| !has_check(cx, "app\\target"));
+    // What a removed folder held is looked for again: a quiet second scan replaces the local guess.
+    settle(&mut visual, |_| fake.scans().len() == 2);
     // Asked of Windows' file engine to recycle, with its own confirmation, all three in the list's order.
     assert_eq!(
         disk.ops(),
@@ -517,7 +602,7 @@ fn recycling_goes_through_the_explorer_and_only_what_went_leaves_the_list(cx: &m
             confirm: explorer::Confirmation::Ask,
         }]
     );
-    assert!(!has(&mut visual, "app\\node_modules"));
+    assert!(!has_check(&mut visual, "app\\node_modules"));
     // What stayed is still listed and still chosen; the badge follows the list.
     assert_eq!(checked(&mut visual, "app2\\node_modules"), Some(true));
     assert!(has(
@@ -537,14 +622,14 @@ fn a_failed_recycle_says_so_and_keeps_the_list(cx: &mut TestAppContext) {
     let fake = Fake::new();
     fake.answer(Kind::Junk, Answer::Found(junk_scan()));
     let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
-    settle(&mut visual, |cx| has(cx, "app\\target"));
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
     click(&mut visual, ("cleanup-line", 1usize));
     click(&mut visual, "cleanup-recycle");
     // The person is told (a notification is an alert), and the list stays as it was.
     settle(&mut visual, |cx| {
         cx.update(|window, _| !window.find_all_by_role(Role::Alert).is_empty())
     });
-    assert!(has(&mut visual, "app\\target"));
+    assert!(has_check(&mut visual, "app\\target"));
     // The button is usable again.
     let again = format!("Recycle 1 · {}", format_size(2 * GB));
     settle(&mut visual, |cx| enabled(cx, &again));
@@ -570,7 +655,7 @@ fn a_failed_missing_check_says_so_and_frees_the_button(cx: &mut TestAppContext) 
     );
     *lock(&fake.missing_fails) = Some("the task stopped".into());
     let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
-    settle(&mut visual, |cx| has(cx, "app\\target"));
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
     click(&mut visual, ("cleanup-helper", 0usize));
     click(&mut visual, "cleanup-recycle");
     // The person is told (a notification is an alert).
@@ -578,7 +663,7 @@ fn a_failed_missing_check_says_so_and_frees_the_button(cx: &mut TestAppContext) 
         cx.update(|window, _| !window.find_all_by_role(Role::Alert).is_empty())
     });
     // Nothing was checked, so nothing leaves the list, and the button is usable again.
-    assert!(has(&mut visual, "app\\target"));
+    assert!(has_check(&mut visual, "app\\target"));
     let again = format!("Recycle 1 · {}", format_size(2 * GB));
     settle(&mut visual, |cx| enabled(cx, &again));
 }
@@ -593,7 +678,7 @@ fn a_scan_can_be_stopped_and_looked_for_again(cx: &mut TestAppContext) {
     visual.run_until_parked();
     // Looking: a status line and a Stop button, and the options of the kind.
     assert_eq!(role_of(&mut visual, "Looking below “Repos”…"), Some(Role::Status));
-    assert_eq!(role_of(&mut visual, "At least"), Some(Role::ComboBox));
+    assert_eq!(role_of(&mut visual, "Minimum size"), Some(Role::ComboBox));
     let before = fake.cancels.load(Ordering::SeqCst);
     click(&mut visual, "cleanup-stop");
     settle(&mut visual, |cx| has(cx, "Stopped before it finished"));
@@ -605,7 +690,7 @@ fn a_scan_can_be_stopped_and_looked_for_again(cx: &mut TestAppContext) {
         Answer::Found(scan_of(vec![item("C:\\Repos\\big.iso", 5 * GB, 7, "")])),
     );
     click(&mut visual, "cleanup-look-again");
-    settle(&mut visual, |cx| has(cx, "big.iso"));
+    settle(&mut visual, |cx| has_check(cx, "big.iso"));
     assert_eq!(fake.scans().len(), 2);
 }
 
@@ -622,7 +707,7 @@ fn another_kind_stops_the_one_looking_and_it_looks_again_when_picked(cx: &mut Te
     let view = open_dialog(&mut visual, "C:\\Repos", Kind::Big, &fake);
     visual.run_until_parked();
     click(&mut visual, ("cleanup-kind", 2usize));
-    settle(&mut visual, |cx| has(cx, "x.tmp"));
+    settle(&mut visual, |cx| has_check(cx, "x.tmp"));
     // Big files was cut short by it and must not claim it stopped: it looks again when picked.
     visual.update(|_, cx| {
         let model = view.read(cx).model().clone();
@@ -666,6 +751,13 @@ fn failures_and_empty_results_have_their_own_messages(cx: &mut TestAppContext) {
         role_of(&mut visual, "Couldn't look below “Repos”: access denied"),
         Some(Role::Alert)
     );
+    // Retry looks again, and what it finds is listed.
+    fake.answer(
+        Kind::Junk,
+        Answer::Found(scan_of(vec![item("C:\\Repos\\left.tmp", 5, 9, "Temporary files")])),
+    );
+    click(&mut visual, "cleanup-retry");
+    settle(&mut visual, |cx| has_check(cx, "left.tmp"));
     click(&mut visual, ("cleanup-kind", 1usize));
     settle(&mut visual, |cx| has(cx, "No empty folders here"));
     assert_eq!(role_of(&mut visual, "No empty folders here"), Some(Role::Status));
@@ -685,18 +777,18 @@ fn the_options_look_again_with_the_new_choice(cx: &mut TestAppContext) {
         Answer::Found(scan_of(vec![item("C:\\Repos\\a.iso", 5 * GB, 7, "")])),
     );
     let view = open_dialog(&mut visual, "C:\\Repos", Kind::Big, &fake);
-    settle(&mut visual, |cx| has(cx, "a.iso"));
+    settle(&mut visual, |cx| has_check(cx, "a.iso"));
     // The box shows the size in force; picking another from its list looks again.
     visual.update(|window, cx| {
         window.render_frame(cx);
-        assert!(window.try_find_by_label("At least").is_some());
+        assert!(window.try_find_by_label("Minimum size").is_some());
     });
     let at_least = view.read_with(&visual, |v, _| v.at_least.clone());
     confirm(&mut visual, &at_least, "4.0 GB");
     visual.update(|window, cx| {
         window.render_frame(cx);
         assert_eq!(
-            window.find_by_label("At least").value(),
+            window.find_by_label("Minimum size").value(),
             Some("4.0 GB"),
             "the box shows it"
         );
@@ -712,7 +804,7 @@ fn the_keyboard_walks_the_results_and_chooses(cx: &mut TestAppContext) {
     let fake = Fake::new();
     fake.answer(Kind::Junk, Answer::Found(junk_scan()));
     let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
-    settle(&mut visual, |cx| has(cx, "app\\target"));
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
     let focus = view.read_with(&visual, |view, _| view.focus_handle().clone());
     visual.update(|window, cx| {
         window.focus(&focus, cx);
@@ -787,7 +879,7 @@ fn letting_go_of_the_model_stops_the_scan_it_started(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn showing_an_item_closes_the_dialog_and_opens_its_folder(cx: &mut TestAppContext) {
+fn showing_an_item_opens_its_folder_and_leaves_the_dialog_open(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut visual = window(cx);
     let disk = FakeDisk::new();
@@ -797,9 +889,9 @@ fn showing_an_item_closes_the_dialog_and_opens_its_folder(cx: &mut TestAppContex
     let fake = Fake::new();
     fake.answer(Kind::Junk, Answer::Found(junk_scan()));
     let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
-    settle(&mut visual, |cx| has(cx, "app\\target"));
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
     click(&mut visual, ("cleanup-reveal", 1usize));
-    visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+    visual.update(|window, cx| assert!(window.has_active_dialog(cx), "revealing must not close the dialog"));
     settle(&mut visual, |cx| {
         cx.update(|_, cx| {
             explorer::explorer(cx)
@@ -824,10 +916,10 @@ fn arabic_names_and_the_mirrored_layout_render_without_trouble(cx: &mut TestAppC
         ])),
     );
     let _view = open_dialog(&mut visual, "C:\\مشاريع", Kind::Junk, &fake);
-    settle(&mut visual, |cx| has(cx, "تطبيق\\target"));
+    settle(&mut visual, |cx| has_check(cx, "تطبيق\\target"));
     // Names are exposed as they are, without the layout-only isolates.
-    assert_eq!(role_of(&mut visual, "تطبيق\\target"), Some(Role::CheckBox));
-    assert_eq!(role_of(&mut visual, "بناء"), Some(Role::CheckBox));
+    assert_eq!(role_check(&mut visual, "تطبيق\\target"), Some(Role::CheckBox));
+    assert_eq!(role_check(&mut visual, "بناء"), Some(Role::CheckBox));
     assert_eq!(role_of(&mut visual, "Clean up مشاريع"), Some(Role::Group));
     click(&mut visual, ("cleanup-line", 1usize));
     assert_eq!(checked(&mut visual, "تطبيق\\target"), Some(true));
@@ -853,7 +945,7 @@ fn kinds_are_tabs_the_arrows_walk_and_options_are_boxes(cx: &mut TestAppContext)
         Answer::Found(scan_of(vec![item("C:\\Repos\\a.iso", 5 * GB, 7, "")])),
     );
     let view = open_dialog(&mut visual, "C:\\Repos", Kind::Temporary, &fake);
-    settle(&mut visual, |cx| has(cx, "~$report.docx"));
+    settle(&mut visual, |cx| has_check(cx, "~$report.docx"));
     // The picked kind is the selected one.
     visual.update(|window, _| {
         assert_eq!(window.find_by_label("Temporary files").selected(), Some(true));
@@ -872,12 +964,12 @@ fn kinds_are_tabs_the_arrows_walk_and_options_are_boxes(cx: &mut TestAppContext)
     // size in force.
     focus(&mut visual, &tabs[2]);
     visual.update(|window, cx| window.press("down", cx));
-    settle(&mut visual, |cx| has(cx, "a.iso"));
+    settle(&mut visual, |cx| has_check(cx, "a.iso"));
     assert_eq!(fake.scans()[1], Mode::Big { at_least: GB });
     visual.update(|window, _| {
         assert_eq!(window.find_by_label("Big files").selected(), Some(true));
         assert_eq!(window.find_by_label("Temporary files").selected(), Some(false));
-        assert_eq!(window.find_by_label("At least").value(), Some("1.0 GB"));
+        assert_eq!(window.find_by_label("Minimum size").value(), Some("1.0 GB"));
     });
     // Only the picked tab is a tab stop; Up goes back to the kind before.
     visual.update(|window, cx| window.press("up", cx));
@@ -923,7 +1015,7 @@ fn pictures_and_videos_ask_for_thumbnails_in_the_dialogs_lane_and_folders_do_not
     );
     fake.answer(Kind::Junk, Answer::Found(junk_scan()));
     let _view = open_dialog(&mut visual, "C:\\Pics", Kind::Big, &fake);
-    settle(&mut visual, |cx| has(cx, "a.jpg"));
+    settle(&mut visual, |cx| has_check(cx, "a.jpg"));
     settle(&mut visual, |_| asked.borrow().len() == 4);
     let mut paths: Vec<String> = asked.borrow().iter().map(|ask| ask.path.clone()).collect();
     paths.sort();
@@ -941,8 +1033,169 @@ fn pictures_and_videos_ask_for_thumbnails_in_the_dialogs_lane_and_folders_do_not
     let before = asked.borrow().len();
     click(&mut visual, ("cleanup-kind", 0usize));
     // (Outside the folder scanned, a path is shown whole.)
-    settle(&mut visual, |cx| has(cx, "C:\\Repos\\app\\target"));
+    settle(&mut visual, |cx| has_check(cx, "C:\\Repos\\app\\target"));
     assert_eq!(asked.borrow().len(), before);
+}
+
+/// A page is the rows the viewport holds, whatever their number (it was eight, always).
+#[test]
+fn a_page_is_the_rows_the_viewport_holds() {
+    use super::dialog::page_rows;
+    assert_eq!(page_rows(px(480.), px(16.)), 10);
+    assert_eq!(page_rows(px(960.), px(16.)), 20);
+    assert_eq!(page_rows(px(10.), px(16.)), 1);
+}
+
+#[gpui_kit::test]
+fn page_keys_move_by_a_page_and_ctrl_a_chooses_everything(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    let items: Vec<Item> = (0..40)
+        .map(|i| item(&format!("C:\\Repos\\f{i:02}.bin"), 10, 0, "Rust builds"))
+        .collect();
+    fake.answer(Kind::Junk, Answer::Found(scan_of(items)));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "f00.bin"));
+    let focus = view.read_with(&visual, |view, _| view.focus_handle().clone());
+    visual.update(|window, cx| {
+        window.focus(&focus, cx);
+        window.render_frame(cx);
+    });
+    let page = view.read_with(&visual, |view, _| view.page());
+    assert!(page > 1);
+    visual.update(|window, cx| window.press("pagedown", cx));
+    assert_eq!(view.read_with(&visual, |view, _| view.cursor()), page);
+    visual.update(|window, cx| window.press("pageup", cx));
+    assert_eq!(view.read_with(&visual, |view, _| view.cursor()), 0);
+    // Ctrl+A chooses everything listed, as Select all does.
+    visual.update(|window, cx| window.press("ctrl-a", cx));
+    visual.run_until_parked();
+    assert_eq!(checked(&mut visual, "f00.bin"), Some(true));
+    assert_eq!(checked(&mut visual, "Rust builds"), Some(true));
+    // Every item is chosen, the ones the virtualized list isn't drawing too.
+    assert_eq!(
+        view.read_with(&visual, |view, cx| view.model().read(cx).chosen().len()),
+        40
+    );
+}
+
+/// glint-core writes its group labels in English; the ones Glint knows are translated, the rest shown as they
+/// came.
+#[test]
+fn a_group_label_from_core_is_translated_when_glint_knows_it() {
+    let _guard = testing::lock();
+    let known = vec![item("C:\\a\\build", 10, 0, "Rust builds")];
+    let unknown = vec![item("C:\\a\\x", 10, 0, "Some new tool's cache")];
+    let (known, unknown) = speaking(Language::Pseudo, || {
+        (groups_of(Kind::Junk, &known), groups_of(Kind::Junk, &unknown))
+    });
+    assert!(known[0].title.starts_with('['), "{}", known[0].title);
+    assert_eq!(unknown[0].title, "Some new tool's cache");
+}
+
+#[gpui_kit::test]
+fn headings_and_the_footer_say_what_is_chosen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    fake.answer(
+        Kind::Empty,
+        Answer::Found(scan_of(vec![
+            item("C:\\Repos\\a\\x", 0, 0, ""),
+            item("C:\\Repos\\a\\y", 0, 0, ""),
+        ])),
+    );
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    let total = 2 * GB + 400 * MB;
+    // Nothing chosen: the footer says what was found.
+    let summary = label_of(&mut visual, "cleanup-summary").expect("the footer has a name");
+    assert!(summary.starts_with("3 folders"), "{summary}");
+    // A heading says how many it holds and their size.
+    let heading = checkbox(&mut visual, "Rust builds")
+        .and_then(|heading| heading.label().map(ToString::to_string))
+        .expect("the heading is there");
+    assert!(heading.contains("1 folder"), "{heading}");
+    assert!(heading.contains(&format_size(2 * GB)), "{heading}");
+    // Chosen, it says what of them is chosen, and the footer says it against the whole.
+    click(&mut visual, ("cleanup-line", 0usize));
+    let heading = checkbox(&mut visual, "Rust builds")
+        .and_then(|heading| heading.label().map(ToString::to_string))
+        .expect("the heading is there");
+    assert!(heading.contains("1 chosen"), "{heading}");
+    assert_eq!(
+        label_of(&mut visual, "cleanup-summary"),
+        Some(format!(
+            "1 of 3 chosen · {} of {}",
+            format_size(2 * GB),
+            format_size(total)
+        ))
+    );
+    click(&mut visual, ("cleanup-helper", 0usize));
+    assert_eq!(
+        label_of(&mut visual, "cleanup-summary"),
+        Some(format!(
+            "3 of 3 chosen · {} of {}",
+            format_size(total),
+            format_size(total)
+        ))
+    );
+    // Empty folders have no size: the count alone.
+    click(&mut visual, ("cleanup-kind", 1usize));
+    settle(&mut visual, |cx| has_check(cx, "a\\x"));
+    click(&mut visual, ("cleanup-helper", 0usize));
+    assert_eq!(
+        label_of(&mut visual, "cleanup-summary"),
+        Some("2 of 2 chosen".to_string())
+    );
+}
+
+/// While a recycle runs, everything but its progress is disabled, and nothing changes underneath it.
+#[gpui_kit::test]
+fn while_recycling_only_the_progress_stays_live(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let disk = FakeDisk::new();
+    disk.folder("C:\\Repos", vec![file("C:\\Repos", "a.iso", 5 * GB, 7)]);
+    with_explorer(&mut visual, &disk);
+    let fake = Fake::new();
+    fake.answer(
+        Kind::Big,
+        Answer::Found(scan_of(vec![item("C:\\Repos\\a.iso", 5 * GB, 7, "")])),
+    );
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Big, &fake);
+    settle(&mut visual, |cx| has_check(cx, "a.iso"));
+    click(&mut visual, ("cleanup-helper", 0usize));
+    let held = disk.hold_ops();
+    click(&mut visual, "cleanup-recycle");
+    // The kinds, the helpers, None, the rows, Refresh and the size box are disabled.
+    assert_eq!(disabled(&mut visual, "Big files"), Some(true));
+    assert_eq!(disabled(&mut visual, "Select all"), Some(true));
+    assert_eq!(disabled(&mut visual, "Select none"), Some(true));
+    assert_eq!(disabled(&mut visual, "Refresh"), Some(true));
+    assert_eq!(disabled_id(&mut visual, "cleanup-at-least"), Some(true));
+    assert_eq!(
+        checkbox(&mut visual, "a.iso").and_then(|row| row.disabled()),
+        Some(true)
+    );
+    // Clicks and keys change nothing: the kind, the choice and the size stay.
+    click(&mut visual, ("cleanup-kind", 0usize));
+    click(&mut visual, "cleanup-none");
+    click(&mut visual, ("cleanup-helper", 1usize));
+    let focus = view.read_with(&visual, |view, _| view.focus_handle().clone());
+    visual.update(|window, cx| {
+        window.focus(&focus, cx);
+        window.render_frame(cx);
+        window.press("space", cx);
+    });
+    assert_eq!(checked(&mut visual, "a.iso"), Some(true));
+    let at_least = view.read_with(&visual, |view, _| view.at_least.clone());
+    confirm(&mut visual, &at_least, "4.0 GB");
+    assert_eq!(fake.scans(), [Mode::Big { at_least: GB }]);
+    held.try_send(()).ok();
+    settle(&mut visual, |cx| disabled(cx, "Big files") != Some(true));
 }
 
 #[test]

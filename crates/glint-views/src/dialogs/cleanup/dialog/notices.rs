@@ -62,12 +62,13 @@ impl CleanupDialog {
             .into_any_element()
     }
 
-    /// The notice for a scan that failed.
+    /// The notice for a scan that failed, with a button that tries again.
     pub(super) fn failed_notice(
         folder: &str,
         shown_folder: &SharedString,
         reason: &str,
         t: &theme::Tokens,
+        cx: &mut Context<Self>,
     ) -> AnyElement {
         Self::notice(
             "cleanup-error",
@@ -91,6 +92,17 @@ impl CleanupDialog {
                 .text_size(theme::size::XS)
                 .text_color(t.muted_foreground)
                 .child(reason.to_string()),
+        )
+        .child(
+            Button::new("cleanup-retry")
+                .outline()
+                .small()
+                .icon(IconName::RotateCw)
+                .label(t!("Retry"))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.park_focus(window, cx);
+                    this.model.update(cx, Cleanup::refresh);
+                })),
         )
         .into_any_element()
     }

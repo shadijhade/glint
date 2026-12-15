@@ -66,6 +66,7 @@ impl CleanupDialog {
                     .accessibility_label(t!("Refresh"))
                     .tooltip(t!("Refresh (F5)"))
                     .loading(refreshing)
+                    .disabled(snap.busy)
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.park_focus(window, cx);
                         this.model.update(cx, Cleanup::refresh);
@@ -130,6 +131,7 @@ impl CleanupDialog {
                                     model.update(cx, |model, cx| model.select_kind(kind, cx));
                                 }
                             }),
+                            enabled: !snap.busy,
                         },
                         t,
                     )
@@ -155,9 +157,11 @@ impl CleanupDialog {
         label: SharedString,
         state: &Entity<SelectState<Vec<SharedString>>>,
         t: &theme::Tokens,
+        disabled: bool,
     ) -> impl IntoElement {
         row_start()
             .id(id)
+            .aria_disabled(disabled)
             .test_support()
             .flex_none()
             .items_center()
@@ -165,9 +169,13 @@ impl CleanupDialog {
             .text_size(theme::size::XS)
             .child(div().text_color(t.muted_foreground).child(label.clone()))
             .child(
-                div()
-                    .w(space(44.))
-                    .child(Select::new(state).id((id, 0usize)).small().accessibility_label(label)),
+                div().w(space(44.)).child(
+                    Select::new(state)
+                        .id((id, 0usize))
+                        .small()
+                        .accessibility_label(label)
+                        .disabled(disabled),
+                ),
             )
     }
 
@@ -211,8 +219,9 @@ impl CleanupDialog {
 
     /// What the kind looks for, and the options that shape it.
     pub(super) fn options_bar(&self, snap: &Snap, t: &theme::Tokens) -> impl IntoElement + use<> {
-        let picker = (snap.kind == Kind::Big)
-            .then(|| Self::select_row("cleanup-at-least", t!("At least"), &self.at_least, t).into_any_element());
+        let picker = (snap.kind == Kind::Big).then(|| {
+            Self::select_row("cleanup-at-least", t!("Minimum size"), &self.at_least, t, snap.busy).into_any_element()
+        });
         row_start()
             .gap(space(3.))
             .px(space(3.5))
@@ -274,6 +283,9 @@ impl CleanupDialog {
             .unwrap_or_default();
         let chosen_count = chosen.len();
         let chosen_bytes: u64 = chosen.iter().map(|item| item.size).sum();
+        let total_count = ready.as_ref().map_or(0, |ready| ready.scan.items.len());
+        let total_bytes = ready.as_ref().map_or(0, |ready| ready.scan.total);
+        let shown_text = footer_words(&summary_text, chosen_count, chosen_bytes, total_count, total_bytes);
         let actions = ready.is_some().then(|| {
             let helpers = snap.kind.helpers().iter().enumerate().map(|(i, &helper)| {
                 Button::new(("cleanup-helper", i))
@@ -281,6 +293,7 @@ impl CleanupDialog {
                     .small()
                     .label(helper.label())
                     .tooltip(helper.title())
+                    .disabled(snap.busy)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.model
                             .update(cx, |model, cx| model.apply_helper(helper, now_ms(), cx));
@@ -315,8 +328,8 @@ impl CleanupDialog {
                     Button::new("cleanup-none")
                         .ghost()
                         .small()
-                        .label(t!("None"))
-                        .disabled(snap.chosen.is_empty())
+                        .label(t!("Select none"))
+                        .disabled(snap.busy || snap.chosen.is_empty())
                         .on_click(cx.listener(|this, _, window, cx| { this.park_focus(window, cx); this.model.update(cx, Cleanup::choose_none); })),
                 )
                 .child(main)
@@ -334,6 +347,9 @@ impl CleanupDialog {
             .child(
                 div()
                     .id("cleanup-summary")
+                    .role(Role::Status)
+                    .aria_label(shown_text.clone())
+                    .test_support()
                     .flex_1()
                     .min_w_0()
                     .truncate()
@@ -342,8 +358,31 @@ impl CleanupDialog {
                         let full = SharedString::from(summary_text.clone());
                         line.tooltip(move |window, cx| tooltip(full.clone(), window, cx))
                     })
-                    .child(summary_text),
+                    .child(crate::kit::rtl_line(shown_text)),
             )
             .children(actions)
+    }
+}
+
+/// The footer's line: what was found, or, once something is chosen, what is chosen of it ("3 of 51 chosen ·
+/// 40 of 251 GB").
+fn footer_words(summary_text: &str, chosen: usize, chosen_bytes: u64, total: usize, total_bytes: u64) -> SharedString {
+    if chosen == 0 {
+        return summary_text.to_owned().into();
+    }
+    if total_bytes > 0 {
+        t!(
+            "{chosen} of {total} chosen · {chosen_size} of {total_size}",
+            chosen = format_count(chosen),
+            total = format_count(total),
+            chosen_size = format_size(chosen_bytes),
+            total_size = format_size(total_bytes)
+        )
+    } else {
+        t!(
+            "{chosen} of {total} chosen",
+            chosen = format_count(chosen),
+            total = format_count(total)
+        )
     }
 }

@@ -137,8 +137,11 @@ impl Cleanup {
     }
 
     /// Looks for `kind` (`scan`). One still looking is stopped by this one: it looks again when it is picked
-    /// again. Nothing is chosen until it's looked at.
+    /// again. Nothing is chosen until it's looked at. While a recycle runs nothing looks again.
     pub fn scan(&mut self, kind: Kind, options: Options, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
         self.run += 1;
         let run = self.run;
         self.outcomes.retain(|_, outcome| !matches!(outcome, Outcome::Loading));
@@ -167,6 +170,9 @@ impl Cleanup {
 
     /// Looks again at the current kind (Refresh, Look again).
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
         let (kind, options) = (self.kind, self.options);
         self.scan(kind, options, cx);
     }
@@ -176,9 +182,9 @@ impl Cleanup {
         (self.source.cancel)(LANE.to_string());
     }
 
-    /// Shows another kind, looking for it the first time.
+    /// Shows another kind, looking for it the first time. Not while a recycle runs.
     pub fn select_kind(&mut self, kind: Kind, cx: &mut Context<Self>) {
-        if kind == self.kind {
+        if kind == self.kind || self.busy {
             return;
         }
         self.kind = kind;
@@ -187,8 +193,11 @@ impl Cleanup {
         self.ensure_scan(cx);
     }
 
-    /// Changes the options and looks again at the current kind.
+    /// Changes the options and looks again at the current kind. Not while a recycle runs.
     pub fn change_options(&mut self, change: impl FnOnce(&mut Options), cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
         let mut next = self.options;
         change(&mut next);
         self.options = next;
@@ -197,8 +206,11 @@ impl Cleanup {
         self.scan(kind, next, cx);
     }
 
-    /// Chooses or unchooses these paths of the current kind (`toggle`).
+    /// Chooses or unchooses these paths of the current kind (`toggle`). Not while a recycle runs.
     pub fn toggle(&mut self, paths: &[String], on: bool, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
         let chosen = Rc::make_mut(self.chosen.entry(self.kind).or_default());
         for path in paths {
             if on {
@@ -243,8 +255,11 @@ impl Cleanup {
         }
     }
 
-    /// Chooses what a helper picks, instead of what was chosen (`helper.pick`).
+    /// Chooses what a helper picks, instead of what was chosen (`helper.pick`). Not while a recycle runs.
     pub fn apply_helper(&mut self, helper: Helper, now: i64, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
         let Some(Outcome::Ready(ready)) = self.outcomes.get(&self.kind) else {
             return;
         };
@@ -258,8 +273,11 @@ impl Cleanup {
         cx.notify();
     }
 
-    /// Chooses nothing (`None`).
+    /// Chooses nothing (`None`). Not while a recycle runs.
     pub fn choose_none(&mut self, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
         self.chosen.insert(self.kind, Rc::default());
         cx.notify();
     }
@@ -294,9 +312,38 @@ impl Cleanup {
         cx.notify();
     }
 
+    /// Looks again at `kind` without blanking the list: what a recycle changed (the descendants of removed
+    /// folders, `more`, the totals) replaces the old answer when it comes, and a failure keeps it.
+    fn rescan_quietly(&mut self, kind: Kind, cx: &mut Context<Self>) {
+        let options = self.options;
+        self.run += 1;
+        let run = self.run;
+        let asked = (self.source.scan)(self.root.clone(), request_for(kind, options), LANE.to_string());
+        cx.spawn(async move |this, cx| {
+            let answer = core_bridge::call(asked).await;
+            this.update(cx, |this, cx| {
+                if run != this.run {
+                    return;
+                }
+                let Ok(scan) = answer else {
+                    return;
+                };
+                let ready = Rc::new(Ready::new(kind, scan));
+                if let Some(chosen) = this.chosen.get_mut(&kind) {
+                    let paths: HashSet<&str> = ready.scan.items.iter().map(|item| item.path.as_str()).collect();
+                    Rc::make_mut(chosen).retain(|path| paths.contains(path.as_str()));
+                }
+                this.outcomes.insert(kind, Outcome::Ready(ready));
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// Moves what is chosen to the Recycle Bin, Windows asking first where it does (`recycle`). The explorer
     /// runs the operation, so Undo and the notice are its own. What went leaves the list; what a cancelled
-    /// dialog left stays.
+    /// dialog left stays, and the kind is looked at again quietly so what was below a removed folder goes too.
     pub fn recycle(&mut self, cx: &mut Context<Self>) {
         let going: Vec<String> = self.chosen_items().into_iter().map(|item| item.path).collect();
         let at = self.kind;
@@ -346,6 +393,9 @@ impl Cleanup {
             this.update(cx, |this, cx| {
                 this.drop_items(at, &gone, cx);
                 this.busy = false;
+                if !gone.is_empty() {
+                    this.rescan_quietly(at, cx);
+                }
                 cx.notify();
             })
             .ok();

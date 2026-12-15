@@ -5,11 +5,11 @@ use super::{CleanupDialog, ROW, THUMB};
 use crate::components::file_grid::thumbnail::{self, Look};
 use crate::dialogs::cleanup::DAY;
 use crate::dialogs::cleanup::model::Outcome;
-use crate::dialogs::cleanup::rules::{Kind, Line, Ready, entry_of, in_root};
+use crate::dialogs::cleanup::rules::{Group, Kind, Line, Ready, entry_of, in_root};
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::file_types::{is_picture_or_video, kind_of};
-use glint_model::format::{format_date, format_size, now_ms, plural};
+use glint_model::format::{format_count, format_date, format_size, now_ms, plural};
 use glint_model::paths::base_name;
 use std::ops::Range;
 use std::rc::Rc;
@@ -31,7 +31,8 @@ impl CleanupDialog {
         }
     }
 
-    /// The heading of a group of results: its checkbox, its title, how many it holds and their size.
+    /// The heading of a group of results: its checkbox, its title, how many it holds and their size, and what is
+    /// chosen of them.
     pub(super) fn group_line(
         ix: usize,
         g: usize,
@@ -43,12 +44,17 @@ impl CleanupDialog {
         let Some(group) = ready.groups.get(g) else {
             return div().into_any_element();
         };
-        let chosen = group
+        let mut chosen = 0usize;
+        let mut chosen_size = 0u64;
+        for item in group
             .items
             .iter()
             .filter_map(|&item| ready.scan.items.get(item))
             .filter(|item| frame.chosen.contains(&item.path))
-            .count();
+        {
+            chosen += 1;
+            chosen_size += item.size;
+        }
         let mark = if chosen == 0 {
             Mark::Off
         } else if chosen == group.items.len() {
@@ -56,60 +62,35 @@ impl CleanupDialog {
         } else {
             Mark::Some
         };
-        let title = group.title.clone();
+        let (named, parts) = group_facts(group, chosen, chosen_size, frame.kind.folders(), t);
         row_start()
             .id(("cleanup-line", ix))
             .role(Role::CheckBox)
-            .aria_label(title.clone())
+            .aria_label(named)
             .aria_toggled(match mark {
                 Mark::Off => Toggled::False,
                 Mark::Some => Toggled::Mixed,
                 Mark::All => Toggled::True,
             })
+            .aria_disabled(frame.busy)
             .test_support()
             .h(ROW)
             .px(space(3.))
             .gap(space(2.))
-            .cursor_pointer()
+            .when(!frame.busy, Styled::cursor_pointer)
             .border_b_1()
             .border_color(t.border)
             .bg(if on_cursor { t.accent } else { t.muted.opacity(0.4) })
             .text_size(theme::size::XS)
-            .on_click(cx.listener(move |this, _, window, cx| {
-                window.focus(&this.focus, cx);
-                this.cursor = ix;
-                this.model.update(cx, |model, cx| model.toggle_line(ix, cx));
-            }))
-            .child(box_mark(mark, t))
-            .children(crate::kit::set_apart(
-                [
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(isolate(title))
-                        .into_any_element(),
-                    div()
-                        .flex_none()
-                        .text_color(t.muted_foreground)
-                        .child(plural(
-                            group.items.len(),
-                            if frame.kind.folders() { "folder" } else { "file" },
-                        ))
-                        .into_any_element(),
-                ],
-                i18n::Separator::Dot,
-            ))
-            .when(group.size > 0, |line| {
-                line.child(
-                    div()
-                        .flex_1()
-                        .text_end()
-                        .text_color(t.warning)
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(format_size(group.size)),
-                )
+            .when(!frame.busy, |row| {
+                row.on_click(cx.listener(move |this, _, window, cx| {
+                    window.focus(&this.focus, cx);
+                    this.cursor = ix;
+                    this.model.update(cx, |model, cx| model.toggle_line(ix, cx));
+                }))
             })
+            .child(box_mark(mark, t))
+            .children(crate::kit::set_apart(parts, i18n::Separator::Dot))
             .into_any_element()
     }
 
@@ -132,18 +113,29 @@ impl CleanupDialog {
         let entry = entry_of(frame.kind, found);
         let kind = kind_of(&entry);
         let mark = self.item_mark(&entry, kind, window, cx);
-        let date = (found.date > 0).then(|| Self::item_date(ix, found.date, frame));
+        let date_text = (found.date > 0).then(|| format_date(found.date, None, i18n::language()));
+        let date = date_text
+            .as_ref()
+            .map(|text| Self::item_date(ix, found.date, text.clone(), frame));
+        let size_shown = found.size > 0 || !frame.kind.folders();
+        let mut facts: Vec<String> = vec![shown_path.clone()];
+        if size_shown {
+            facts.push(format_size(found.size));
+        }
+        facts.extend(date_text.clone());
+        let named = i18n::join(&facts, i18n::Separator::Comma);
         let full_path = SharedString::from(found.path.clone());
         row_start()
             .id(("cleanup-line", ix))
             .role(Role::CheckBox)
-            .aria_label(shown_path.clone())
+            .aria_label(named)
             .aria_toggled(if on { Toggled::True } else { Toggled::False })
+            .aria_disabled(frame.busy)
             .test_support()
             .h(ROW)
             .px(space(3.))
             .gap(space(2.))
-            .cursor_pointer()
+            .when(!frame.busy, Styled::cursor_pointer)
             .border_b_1()
             .border_color(t.border)
             .bg(if on_cursor {
@@ -153,13 +145,15 @@ impl CleanupDialog {
             } else {
                 t.background.opacity(0.)
             })
-            .hover(|row| row.bg(t.accent.opacity(0.4)))
+            .when(!frame.busy, |row| row.hover(|row| row.bg(t.accent.opacity(0.4))))
             .text_size(theme::size::XS)
-            .on_click(cx.listener(move |this, _, window, cx| {
-                window.focus(&this.focus, cx);
-                this.cursor = ix;
-                this.model.update(cx, |model, cx| model.toggle_line(ix, cx));
-            }))
+            .when(!frame.busy, |row| {
+                row.on_click(cx.listener(move |this, _, window, cx| {
+                    window.focus(&this.focus, cx);
+                    this.cursor = ix;
+                    this.model.update(cx, |model, cx| model.toggle_line(ix, cx));
+                }))
+            })
             .child(box_mark(if on { Mark::All } else { Mark::Off }, t))
             .child(mark)
             .child(
@@ -174,7 +168,7 @@ impl CleanupDialog {
                 ),
             )
             .children(date)
-            .when(found.size > 0 || !frame.kind.folders(), |line| {
+            .when(size_shown, |line| {
                 line.child(div().w(rems(4.)).flex_none().text_end().child(format_size(found.size)))
             })
             .child(
@@ -184,6 +178,7 @@ impl CleanupDialog {
                     .icon(IconName::FolderInput)
                     .accessibility_label(t!("Show it in its folder"))
                     .tooltip(t!("Show it in its folder"))
+                    .disabled(frame.busy)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         this.reveal(ix, window, cx);
@@ -221,7 +216,7 @@ impl CleanupDialog {
     }
 
     /// An item's date, with what the date is of in a tooltip.
-    fn item_date(ix: usize, date: i64, frame: &Frame) -> impl IntoElement {
+    fn item_date(ix: usize, date: i64, text: String, frame: &Frame) -> impl IntoElement {
         let t = &frame.t;
         // Developer junk of a project untouched for a month is quieter: it is the safer to clear.
         let old = frame.kind == Kind::Junk && date < frame.now - 30 * DAY;
@@ -232,7 +227,7 @@ impl CleanupDialog {
             .text_size(theme::size::XXS)
             .text_color(if old { t.muted_foreground } else { t.foreground })
             .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
-            .child(format_date(date, None, i18n::language()))
+            .child(text)
     }
 
     /// The results area: a message for each state that isn't a list, else the list.
@@ -244,13 +239,14 @@ impl CleanupDialog {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        self.page = super::page_rows(height, window.rem_size());
         let folder = base_name(&snap.root).to_string();
         let folder = if folder.is_empty() { snap.root.clone() } else { folder };
         let shown_folder = isolate(folder.clone());
         let body = match &snap.outcome {
             None | Some(Outcome::Loading) => Self::loading_notice(&folder, &shown_folder, t, cx),
             Some(Outcome::Stopped) => Self::stopped_notice(t, cx),
-            Some(Outcome::Failed(reason)) => Self::failed_notice(&folder, &shown_folder, reason, t),
+            Some(Outcome::Failed(reason)) => Self::failed_notice(&folder, &shown_folder, reason, t, cx),
             Some(Outcome::Ready(ready)) if ready.scan.items.is_empty() => Self::nothing_found_notice(ready, snap, t),
             Some(Outcome::Ready(ready)) => self.list(ready, snap, t, window, cx),
         };
@@ -285,6 +281,7 @@ impl CleanupDialog {
             ready: ready.clone(),
             focused,
             now,
+            busy: snap.busy,
             t: t.clone(),
             mono,
         });
@@ -317,4 +314,70 @@ impl CleanupDialog {
             .vertical_scrollbar(&self.scroll)
             .into_any_element()
     }
+}
+
+/// A group's counts as its line's name and as its drawn parts: how many it holds, their size, and what is chosen
+/// of them.
+fn group_facts(
+    group: &Group,
+    chosen: usize,
+    chosen_size: u64,
+    folders: bool,
+    t: &theme::Tokens,
+) -> (SharedString, Vec<AnyElement>) {
+    let title = group.title.clone();
+    let count = plural(group.items.len(), if folders { "folder" } else { "file" });
+    let mut words: Vec<SharedString> = vec![title.clone(), count.clone().into()];
+    if group.size > 0 {
+        words.push(format_size(group.size).into());
+    }
+    if chosen > 0 {
+        words.push(t!("{n} chosen", n = format_count(chosen)));
+        if chosen_size > 0 {
+            words.push(format_size(chosen_size).into());
+        }
+    }
+    let named = i18n::join(&words, i18n::Separator::Dot);
+    let mut parts: Vec<AnyElement> = vec![
+        div()
+            .min_w_0()
+            .truncate()
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(isolate(title))
+            .into_any_element(),
+        div()
+            .flex_none()
+            .text_color(t.muted_foreground)
+            .child(count)
+            .into_any_element(),
+    ];
+    if group.size > 0 {
+        parts.push(
+            div()
+                .flex_none()
+                .text_color(t.warning)
+                .font_weight(FontWeight::MEDIUM)
+                .child(format_size(group.size))
+                .into_any_element(),
+        );
+    }
+    if chosen > 0 {
+        parts.push(
+            div()
+                .flex_none()
+                .text_color(t.muted_foreground)
+                .child(t!("{n} chosen", n = format_count(chosen)))
+                .into_any_element(),
+        );
+        if chosen_size > 0 {
+            parts.push(
+                div()
+                    .flex_none()
+                    .text_color(t.warning)
+                    .child(format_size(chosen_size))
+                    .into_any_element(),
+            );
+        }
+    }
+    (named.into(), parts)
 }

@@ -59,6 +59,8 @@ pub(super) enum Pick {
 pub(super) struct Group {
     pub(super) handles: Rc<Vec<FocusHandle>>,
     pub(super) on_pick: Rc<PickFn>,
+    /// Whether picking does anything now (a recycle disables the kinds).
+    pub(super) enabled: bool,
 }
 
 /// One item of a group where one is picked: the item is the control (focusable, with its role, name and state),
@@ -74,7 +76,11 @@ pub(super) fn pick_item(
     group: Group,
     t: &theme::Tokens,
 ) -> impl ParentElement + Styled + IntoElement {
-    let Group { handles, on_pick } = group;
+    let Group {
+        handles,
+        on_pick,
+        enabled,
+    } = group;
     // A group has a handle for each of its items; without one the item is simply not focusable.
     let focus = handles.get(at).cloned();
     let click_pick = on_pick.clone();
@@ -86,40 +92,44 @@ pub(super) fn pick_item(
         .role(Role::Tab)
         .aria_label(label)
         .aria_selected(on)
+        .aria_disabled(!enabled)
         .test_support()
-        .cursor_pointer()
+        .when(enabled, Styled::cursor_pointer)
+        .when(!enabled, |item| item.opacity(0.5))
         .gap(space(2.))
         .px(space(2.))
         .rounded(theme::size::RADIUS)
         .border_1()
         .focus_visible(move |style| style.border_color(ring))
-        .on_click(move |_, window, cx| {
-            if let Some(focus) = &click_focus {
-                window.focus(focus, cx);
-            }
-            if !on {
-                click_pick(at, window, cx);
-            }
-        })
-        .on_key_down(move |event, window, cx| {
-            let to = match (pick, event.keystroke.key.as_str()) {
-                (_, "enter" | "space") => Some(at),
-                (Pick::Tab, "down") => at.checked_add(1),
-                (Pick::Tab, "up") => at.checked_sub(1),
-                _ => None,
-            };
-            let Some(to) = to.filter(|&to| to < handles.len()) else {
-                return;
-            };
-            if to != at
-                && let Some(next) = handles.get(to)
-            {
-                window.focus(next, cx);
-            }
-            if to != at || !on {
-                on_pick(to, window, cx);
-            }
-            cx.stop_propagation();
+        .when(enabled, |item| {
+            item.on_click(move |_, window, cx| {
+                if let Some(focus) = &click_focus {
+                    window.focus(focus, cx);
+                }
+                if !on {
+                    click_pick(at, window, cx);
+                }
+            })
+            .on_key_down(move |event, window, cx| {
+                let to = match (pick, event.keystroke.key.as_str()) {
+                    (_, "enter" | "space") => Some(at),
+                    (Pick::Tab, "down") => at.checked_add(1),
+                    (Pick::Tab, "up") => at.checked_sub(1),
+                    _ => None,
+                };
+                let Some(to) = to.filter(|&to| to < handles.len()) else {
+                    return;
+                };
+                if to != at
+                    && let Some(next) = handles.get(to)
+                {
+                    window.focus(next, cx);
+                }
+                if to != at || !on {
+                    on_pick(to, window, cx);
+                }
+                cx.stop_propagation();
+            })
         });
     match pick {
         Pick::Tab => item
@@ -130,8 +140,9 @@ pub(super) fn pick_item(
             .font_weight(FontWeight::MEDIUM)
             .when(on, |item| item.bg(t.background).text_color(t.primary))
             .when(!on, |item| {
-                item.text_color(t.muted_foreground)
-                    .hover(|item| item.bg(t.foreground.opacity(0.05)).text_color(t.foreground))
+                item.text_color(t.muted_foreground).when(enabled, |item| {
+                    item.hover(|item| item.bg(t.foreground.opacity(0.05)).text_color(t.foreground))
+                })
             }),
     }
 }
@@ -146,6 +157,8 @@ pub(super) struct Frame {
     pub(super) focused: bool,
     /// Unix milliseconds.
     pub(super) now: i64,
+    /// A recycle is under way: the lines choose nothing until it ends.
+    pub(super) busy: bool,
     pub(super) t: theme::Tokens,
     pub(super) mono: SharedString,
 }

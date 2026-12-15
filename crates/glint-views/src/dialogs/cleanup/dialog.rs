@@ -2,12 +2,13 @@
 
 use super::LANE;
 use super::model::{Cleanup, CleanupEvent, LastKind, Outcome};
-use super::rules::{Kind, Line, Options, Ready, Source, core_source, entry_of, size_at, size_titles};
+use super::rules::{Helper, Kind, Line, Options, Ready, Source, core_source, entry_of, size_at, size_titles};
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
 use crate::explorer::{self, LaunchTarget};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::file_types::is_picture_or_video;
+use glint_model::format::now_ms;
 use glint_model::location::Location;
 use glint_model::paths::base_name;
 use gpui_kit::UniformListScrollHandle;
@@ -27,6 +28,16 @@ const OVERSCAN: usize = 8;
 /// The share of the window's height the dialog may take, and what the rest of it needs, in rems.
 const OF_WINDOW: f32 = 0.88;
 const OTHER_REMS: f32 = 17.;
+
+/// How many rows a results viewport `height` tall holds: a page for Page Up and Page Down.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a viewport's height is a positive, bounded number of pixels; a page is its whole rows"
+)]
+pub(super) fn page_rows(height: Pixels, rem: Pixels) -> usize {
+    ((height / ROW.to_pixels(rem)).floor().max(1.)) as usize
+}
 
 mod chrome;
 mod frame;
@@ -50,6 +61,8 @@ pub struct CleanupDialog {
     scroll: UniformListScrollHandle,
     /// The line the keyboard is on.
     cursor: usize,
+    /// How many rows the results' viewport holds: a page for Page Up and Page Down (set as it lays out).
+    page: usize,
     /// What the thumbnail service was last told is on screen.
     shown: u64,
     _subscriptions: Vec<Subscription>,
@@ -99,6 +112,7 @@ impl CleanupDialog {
             at_least,
             scroll: UniformListScrollHandle::new(),
             cursor: 0,
+            page: 1,
             shown: 0,
             _subscriptions: subscriptions,
         }
@@ -120,6 +134,12 @@ impl CleanupDialog {
     #[cfg(test)]
     pub fn cursor(&self) -> usize {
         self.cursor
+    }
+
+    /// How many rows the last frame's viewport held.
+    #[cfg(test)]
+    pub fn page(&self) -> usize {
+        self.page
     }
 
     /// What the notifications say.
@@ -153,8 +173,8 @@ impl CleanupDialog {
         }
     }
 
-    /// Shows the item at line `ix` in its folder, closing the dialog first.
-    fn reveal(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+    /// Shows the item at line `ix` in its folder, in a tab, leaving the dialog open.
+    fn reveal(&mut self, ix: usize, _window: &mut Window, cx: &mut Context<Self>) {
         let path = {
             let model = self.model.read(cx);
             match model.outcome(model.kind()) {
@@ -168,7 +188,6 @@ impl CleanupDialog {
         let Some(path) = path else {
             return;
         };
-        window.close_dialog(cx);
         if let Some(explorer) = explorer::try_explorer(cx) {
             explorer.update(cx, |explorer, cx| {
                 // The scan gives each item's path as text.
@@ -204,19 +223,31 @@ impl CleanupDialog {
         }
     }
 
-    /// The results are one tab stop: Up and Down move, Page Up and Page Down jump eight lines, Home and End go to the
-    /// ends, and Space chooses the line as Enter does (`Confirm`), or a whole group on its heading.
+    /// The results are one tab stop: Up and Down move, Page Up and Page Down jump a page (the rows the viewport
+    /// holds), Home and End go to the ends, Ctrl+A chooses everything listed, and Space chooses the line as Enter
+    /// does (`Confirm`), or a whole group on its heading.
     fn on_key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         let lines = self.line_count(cx);
-        if lines == 0 || event.keystroke.modifiers.modified() {
+        if lines == 0 {
+            return;
+        }
+        let modifiers = event.keystroke.modifiers;
+        if event.keystroke.key == "a" && modifiers.control && !modifiers.alt && !modifiers.shift {
+            self.model
+                .update(cx, |model, cx| model.apply_helper(Helper::All, now_ms(), cx));
+            cx.stop_propagation();
+            return;
+        }
+        if event.keystroke.modifiers.modified() {
             return;
         }
         let at = self.cursor.min(lines - 1);
+        let page = self.page.max(1);
         let to = match event.keystroke.key.as_str() {
             "down" => at + 1,
             "up" => at.saturating_sub(1),
-            "pagedown" => at + 8,
-            "pageup" => at.saturating_sub(8),
+            "pagedown" => at + page,
+            "pageup" => at.saturating_sub(page),
             "home" => 0,
             "end" => lines - 1,
             "space" => {

@@ -189,7 +189,7 @@ impl Kind {
             Kind::Junk => &[Helper::All, Helper::ProjectsUntouched30],
             Kind::Empty => &[Helper::All],
             Kind::Temporary => &[Helper::All, Helper::OlderThanWeek],
-            Kind::Big => &[Helper::UnchangedForAYear],
+            Kind::Big => &[Helper::All, Helper::UnchangedForAYear],
         }
     }
 
@@ -230,13 +230,13 @@ pub enum Helper {
 }
 
 impl Helper {
-    /// The button's word.
+    /// The button's word: each chooses, replacing what was chosen.
     pub fn label(self) -> SharedString {
         match self {
-            Helper::All => t!("All"),
-            Helper::ProjectsUntouched30 => t!("Projects untouched for 30 days"),
-            Helper::OlderThanWeek => t!("Older than a week"),
-            Helper::UnchangedForAYear => t!("Unchanged for a year"),
+            Helper::All => t!("Select all"),
+            Helper::ProjectsUntouched30 => t!("Select untouched for 30 days"),
+            Helper::OlderThanWeek => t!("Select older than a week"),
+            Helper::UnchangedForAYear => t!("Select unchanged for a year"),
         }
     }
 
@@ -396,6 +396,39 @@ pub struct Group {
     pub size: u64,
 }
 
+/// A heading glint-core gave a group, in the interface's language: the engine writes its labels in English, and
+/// the ones Glint knows are translated here. One it doesn't know is shown as core wrote it.
+fn core_group_title(label: &str) -> SharedString {
+    match label {
+        "Node.js packages and builds" => t!("Node.js packages and builds"),
+        "Rust builds" => t!("Rust builds"),
+        "Maven and sbt builds" => t!("Maven and sbt builds"),
+        "Gradle builds" => t!("Gradle builds"),
+        "Android native builds" => t!("Android native builds"),
+        "Unity caches" => t!("Unity caches"),
+        ".NET builds" => t!(".NET builds"),
+        "Python virtual environments" => t!("Python virtual environments"),
+        "Python and Jupyter caches" => t!("Python and Jupyter caches"),
+        "Unreal Engine caches" => t!("Unreal Engine caches"),
+        "CMake builds" => t!("CMake builds"),
+        "Terraform providers" => t!("Terraform providers"),
+        "Dart and Flutter builds" => t!("Dart and Flutter builds"),
+        "Swift builds" => t!("Swift builds"),
+        "Elixir builds" => t!("Elixir builds"),
+        "Haskell Stack builds" => t!("Haskell Stack builds"),
+        "Zig caches and builds" => t!("Zig caches and builds"),
+        "Godot caches" => t!("Godot caches"),
+        "Elm packages" => t!("Elm packages"),
+        "Temporary files" => t!("Temporary files"),
+        "Office owner files" => t!("Office owner files"),
+        "LibreOffice lock files" => t!("LibreOffice lock files"),
+        "Thumbnail caches" => t!("Thumbnail caches"),
+        "macOS folder settings" => t!("macOS folder settings"),
+        "macOS resource forks" => t!("macOS resource forks"),
+        other => SharedString::from(other.to_owned()),
+    }
+}
+
 /// Grouped by what it is (big files by type), biggest group first (empty folders in one).
 pub(super) fn groups_of(kind: Kind, items: &[Item]) -> Vec<Group> {
     // Groups in the order they first appear. A group's heading is core's own word for it (`kind`), or one of ours
@@ -425,7 +458,7 @@ pub(super) fn groups_of(kind: Kind, items: &[Item]) -> Vec<Group> {
         .map(|(key, ours, members)| {
             let title = match ours {
                 Some(ours) => i18n::translate(ours),
-                None => SharedString::from(key),
+                None => core_group_title(&key),
             };
             let size = members
                 .iter()
