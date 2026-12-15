@@ -25,12 +25,13 @@ pub(crate) use junk::is_junk_folder;
 use leftovers::find_leftovers;
 use serde::Serialize;
 use std::cmp::Reverse;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::Metadata;
 use std::io;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
-use std::time::{Instant, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 /// Why a scan ended without a report.
 #[derive(Debug, thiserror::Error)]
@@ -69,6 +70,17 @@ pub enum Mode {
         /// The smallest size in bytes that counts as big.
         at_least: u64,
     },
+}
+
+/// What a scan is asked besides its root and mode.
+#[derive(Debug, Clone, Default)]
+pub struct ScanOptions {
+    /// Only items dated older than this many milliseconds, and only ones whose date is known (developer
+    /// junk is dated by its project, see [`Found::date`]). None keeps every item, however new.
+    pub untouched_for: Option<u64>,
+    /// Paths to keep, each with what is below it: left out of the report. Compared without case and
+    /// without a trailing `\`. Empty keeps everything.
+    pub keep: Vec<String>,
 }
 
 /// One item that Clean up found.
@@ -113,6 +125,13 @@ pub struct Report {
     pub more: usize,
     /// Temporary files left out because a program has them open (or this account can't delete them).
     pub held: usize,
+    /// The paths of what `held` counts, so they can be shown or tried again.
+    #[serde(default)]
+    pub held_paths: Vec<String>,
+    /// Items listed with size 0 because their size couldn't be measured (a folder pdu couldn't read):
+    /// the 0 there is unknown, not empty.
+    #[serde(default)]
+    pub unsized_paths: Vec<String>,
 }
 
 /// The most a report lists.
@@ -137,27 +156,90 @@ impl Engines {
     }
 }
 
+/// What a scan found besides its items: what it left out, and what it couldn't size.
+#[derive(Default)]
+struct Extras {
+    /// Temporary files left out because a program has them open (or this account can't delete them).
+    held: Vec<String>,
+    /// Items listed with size 0 because their size couldn't be measured.
+    unsized_paths: Vec<String>,
+}
+
+/// Now, in Unix milliseconds (0 when the clock says it is before 1970, which Windows never does).
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
+/// A path as [`ScanOptions::keep`] compares them: lowercase, without a trailing `\` unless it's a drive's.
+fn keep_key(path: &str) -> String {
+    let trimmed = path.trim_end_matches(['\\', '/']).to_lowercase();
+    if trimmed.ends_with(':') {
+        format!("{trimmed}\\")
+    } else {
+        trimmed
+    }
+}
+
+/// Whether `path` is one of `keep` (already [`keep_key`]ed) or below one.
+fn kept(keep: &HashSet<String>, path: &str) -> bool {
+    let lower = path.to_lowercase();
+    Path::new(&lower)
+        .ancestors()
+        .any(|a| a.to_str().is_some_and(|a| keep.contains(a)))
+}
+
 /// A report of `items`, biggest first (or by path: empty folders are all 0 bytes), each path once,
-/// cut to [`MAX_LISTED`].
-fn report(mut items: Vec<Found>, by_path: bool, engines: &Engines, held: usize, started: Instant) -> Report {
+/// cut to [`MAX_LISTED`], after `options` left out what it asked to keep and what is too new.
+fn report(
+    mut items: Vec<Found>,
+    by_path: bool,
+    engines: &Engines,
+    mut extras: Extras,
+    options: &ScanOptions,
+    started: Instant,
+) -> Report {
+    // What to keep out, and how new is too new, goes first: what is listed, and what is counted as
+    // more, is then what was asked for, and the cap cuts only that.
+    if !options.keep.is_empty() {
+        let keep: HashSet<String> = options.keep.iter().map(|path| keep_key(path)).collect();
+        items.retain(|f| !kept(&keep, &f.path));
+    }
+    if let Some(untouched) = options.untouched_for {
+        let cutoff = now_ms().saturating_sub(i64::try_from(untouched).unwrap_or(i64::MAX));
+        // A date of 0 is unknown: nothing says it was left alone.
+        items.retain(|f| f.date > 0 && f.date < cutoff);
+    }
     if by_path {
         items.sort_by_cached_key(|f| f.path.to_lowercase());
     } else {
         items.sort_by_key(|f| Reverse(f.size));
     }
     // The index can hand a hit over and then fail, and fd finds the same file again.
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     items.retain(|f| seen.insert(f.path.to_lowercase()));
     let more = items.len().saturating_sub(MAX_LISTED);
     items.truncate(MAX_LISTED);
     let total = items.iter().map(|f| f.size).sum();
+    // Only what is listed: a path the options left out (or the cap cut) isn't shown as unsized.
+    if !extras.unsized_paths.is_empty() {
+        let listed: HashSet<String> = items.iter().map(|f| f.path.to_lowercase()).collect();
+        extras
+            .unsized_paths
+            .retain(|path| listed.contains(&path.to_lowercase()));
+    }
+    extras.held.sort();
+    extras.unsized_paths.sort();
     Report {
         items,
         total,
         engine: engines.name(),
         elapsed: ms_since(started),
         more,
-        held,
+        held: extras.held.len(),
+        held_paths: extras.held,
+        unsized_paths: extras.unsized_paths,
     }
 }
 
@@ -175,7 +257,11 @@ static WINDOWS: LazyLock<String> = LazyLock::new(|| {
 
 /// Whether `path` is where Clean up never looks: Windows' own folder, or one of [`OFF_LIMITS`].
 fn off_limits(path: &str) -> bool {
-    let lower = path.to_lowercase();
+    off_limits_lower(&path.to_lowercase())
+}
+
+/// [`off_limits`] for a path that is already lowercase (a scan has it so for its own comparisons).
+fn off_limits_lower(lower: &str) -> bool {
     lower
         .strip_prefix(WINDOWS.as_str())
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('\\'))
@@ -245,17 +331,17 @@ pub fn cancel_cleanup(lane: &str) {
     }
 }
 
-/// Runs the search `mode` names below `root`.
+/// Runs the search `mode` names below `root`, with `options`.
 ///
 /// # Errors
 ///
 /// Any error from that search: see [`find_junk`], [`find_empty`], [`find_leftovers`] and [`find_big`].
-fn scan(root: &str, mode: Mode, run: &Run, use_index: bool) -> Result<Report, Error> {
+fn scan(root: &str, mode: Mode, options: &ScanOptions, run: &Run, use_index: bool) -> Result<Report, Error> {
     match mode {
-        Mode::Junk => find_junk(root, run, use_index),
-        Mode::Empty => find_empty(root, run, use_index),
-        Mode::Temporary => find_leftovers(root, run, use_index),
-        Mode::Big { at_least } => find_big(root, at_least.max(1), run, use_index),
+        Mode::Junk => find_junk(root, options, run, use_index),
+        Mode::Empty => find_empty(root, options, run, use_index),
+        Mode::Temporary => find_leftovers(root, options, run, use_index),
+        Mode::Big { at_least } => find_big(root, at_least.max(1), options, run, use_index),
     }
 }
 
@@ -267,9 +353,18 @@ fn scan(root: &str, mode: Mode, run: &Run, use_index: bool) -> Result<Report, Er
 /// Any error from `scan`, such as [`Error::Cancelled`] when a newer scan in the tab or Stop ends it, or from the
 /// task that runs it.
 pub async fn cleanup_scan(root: String, mode: Mode, lane: String) -> Result<Report, Error> {
+    cleanup_scan_with(root, mode, ScanOptions::default(), lane).await
+}
+
+/// [`cleanup_scan`] with `options`: what to keep out of the report, and how new is too new.
+///
+/// # Errors
+///
+/// As [`cleanup_scan`].
+pub async fn cleanup_scan_with(root: String, mode: Mode, options: ScanOptions, lane: String) -> Result<Report, Error> {
     let run = start(&lane);
     spawn_blocking(move || {
-        let report = scan(&root, mode, &run, true);
+        let report = scan(&root, mode, &options, &run, true);
         let mut runs = RUNS.lock().unwrap_or_else(PoisonError::into_inner);
         if runs.get(&lane).is_some_and(|r| Arc::ptr_eq(&r.stop, &run.stop)) {
             runs.remove(&lane);

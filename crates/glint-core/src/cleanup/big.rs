@@ -1,7 +1,7 @@
 //! Files over a size, less Windows' own and what programs keep in hidden folders and `AppData`.
 
 use super::search::{fd_paths, index_search};
-use super::{Engines, Error, Found, Report, Run, off_limits, report, stat_file};
+use super::{Engines, Error, Extras, Found, Report, Run, ScanOptions, off_limits, report, stat_file};
 use std::time::Instant;
 
 /// `FILE_ATTRIBUTE_SYSTEM`: the page file, the hibernation file…
@@ -18,7 +18,13 @@ const NOT_FOR_BIG: &[&str] = &["AppData"];
 /// # Errors
 ///
 /// When the run is stopped.
-pub(super) fn find_big(root: &str, at_least: u64, run: &Run, use_index: bool) -> Result<Report, Error> {
+pub(super) fn find_big(
+    root: &str,
+    at_least: u64,
+    options: &ScanOptions,
+    run: &Run,
+    use_index: bool,
+) -> Result<Report, Error> {
     let started = Instant::now();
     let mut engines = Engines::default();
     let mut items = Vec::new();
@@ -61,5 +67,5 @@ pub(super) fn find_big(root: &str, at_least: u64, run: &Run, use_index: bool) ->
             }
         }
     }
-    Ok(report(items, false, &engines, 0, started))
+    Ok(report(items, false, &engines, Extras::default(), options, started))
 }

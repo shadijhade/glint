@@ -2,18 +2,18 @@
 //! name by the project files beside them, and dated by when their project last changed.
 
 use super::search::{fd_paths, index_search, sizes};
-use super::{Engines, Error, Found, Report, Run, ms_of, report};
+use super::{Engines, Error, Extras, Found, Report, Run, ScanOptions, ms_of, now_ms, off_limits_lower, report};
 use glint_model::paths::into_text;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::num::NonZero;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 
 /// What tells a folder of build output or cache from any folder of that name.
 #[derive(Debug, Clone, Copy)]
-enum Marker {
+pub(super) enum Marker {
     /// One of these files is beside it, in the project's folder.
     Beside(&'static [&'static str]),
     /// A file with one of these extensions is beside it.
@@ -27,13 +27,13 @@ enum Marker {
 }
 
 /// A kind of developer junk: the folders' names, what proves them so, and what to call them.
-struct Rule {
-    names: &'static [&'static str],
-    marker: Marker,
-    what: &'static str,
+pub(super) struct Rule {
+    pub(super) names: &'static [&'static str],
+    pub(super) marker: Marker,
+    pub(super) what: &'static str,
 }
 
-const RULES: &[Rule] = &[
+pub(super) const RULES: &[Rule] = &[
     Rule {
         names: &[
             "node_modules",
@@ -44,6 +44,14 @@ const RULES: &[Rule] = &[
             ".parcel-cache",
             ".angular",
             ".expo",
+            "dist",
+            "out",
+            ".output",
+            "coverage",
+            ".vite",
+            ".cache",
+            "storybook-static",
+            "bower_components",
         ],
         marker: Marker::Beside(&["package.json"]),
         what: "Node.js packages and builds",
@@ -85,6 +93,17 @@ const RULES: &[Rule] = &[
         what: ".NET builds",
     },
     Rule {
+        names: &["TestResults", "publish", "packages", ".vs", "ipch"],
+        marker: Marker::BesideExt(&["csproj", "fsproj", "vbproj", "sln", "slnx"]),
+        what: ".NET builds",
+    },
+    // Only beside a solution, never without: "Debug", "Release" and "x64" are folders many things have.
+    Rule {
+        names: &["Debug", "Release", "x64"],
+        marker: Marker::BesideExt(&["sln", "slnx"]),
+        what: "MSVC builds",
+    },
+    Rule {
         names: &[".venv", "venv"],
         marker: Marker::Inside(&["pyvenv.cfg"]),
         what: "Python virtual environments",
@@ -106,6 +125,16 @@ const RULES: &[Rule] = &[
         names: &[".tox"],
         marker: Marker::Beside(&["tox.ini", "pyproject.toml", "setup.cfg"]),
         what: "Python and Jupyter caches",
+    },
+    Rule {
+        names: &["htmlcov", ".coverage"],
+        marker: Marker::Anywhere,
+        what: "Python coverage reports",
+    },
+    Rule {
+        names: &["__pypackages__"],
+        marker: Marker::Beside(&["pyproject.toml"]),
+        what: "Python packages",
     },
     Rule {
         names: &["Binaries", "Intermediate", "Saved", "DerivedDataCache"],
@@ -133,14 +162,34 @@ const RULES: &[Rule] = &[
         what: "Swift builds",
     },
     Rule {
+        names: &["Pods"],
+        marker: Marker::Beside(&["Podfile"]),
+        what: "CocoaPods packages",
+    },
+    Rule {
         names: &["_build", ".elixir_ls"],
         marker: Marker::Beside(&["mix.exs"]),
         what: "Elixir builds",
     },
     Rule {
+        names: &["vendor"],
+        marker: Marker::Beside(&["composer.json"]),
+        what: "Composer packages",
+    },
+    Rule {
+        names: &["vendor"],
+        marker: Marker::Beside(&["Gemfile"]),
+        what: "Ruby gems",
+    },
+    Rule {
         names: &[".stack-work"],
         marker: Marker::Beside(&["stack.yaml"]),
         what: "Haskell Stack builds",
+    },
+    Rule {
+        names: &["dist-newstyle"],
+        marker: Marker::BesideExt(&["cabal"]),
+        what: "Cabal builds",
     },
     Rule {
         names: &[".zig-cache", "zig-cache", "zig-out"],
@@ -221,9 +270,13 @@ pub(super) fn keep_junk(mut candidates: Vec<Candidate>) -> Vec<(Candidate, &'sta
             .ancestors()
             .skip(1)
             .any(|a| a.to_str().is_some_and(|a| taken.contains(a)));
-        // A link (a worktree's node_modules, a junction to the main checkout's) frees nothing, and
-        // what it points at is found on its own.
-        if inside || std::fs::symlink_metadata(&candidate.path).is_ok_and(|m| m.file_type().is_symlink()) {
+        // Where Clean up never looks (Windows, the Recycle Bin: the index or a root inside one can
+        // still name it), a link (a worktree's node_modules, a junction to the main checkout's) frees
+        // nothing, and what it points at is found on its own.
+        if inside
+            || off_limits_lower(&lower)
+            || std::fs::symlink_metadata(&candidate.path).is_ok_and(|m| m.file_type().is_symlink())
+        {
             continue;
         }
         if let Some(rule) = rule_for(Path::new(&candidate.path)) {
@@ -243,9 +296,7 @@ const WALK_LIMIT: usize = 50_000;
 /// be read, so a big project is never taken for one left alone.
 pub(super) fn last_changed(project: &Path, skip: &HashSet<String>, stop: &AtomicBool) -> i64 {
     let Ok(top) = std::fs::metadata(project) else { return 0 };
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+    let now = now_ms();
     let mut newest = ms_of(&top);
     let mut pending = vec![project.to_path_buf()];
     let mut seen = 0;
@@ -301,12 +352,51 @@ fn projects_changed(projects: &[PathBuf], skip: &HashSet<String>, stop: &AtomicB
     dates.into_iter().map(AtomicI64::into_inner).collect()
 }
 
-/// Developer junk below `root`, biggest first.
+/// The sizes of `paths`, asking `measure` once more for what it left out (a folder locked or
+/// unreadable for a moment can be lost the first time). What is still missing is kept in the report
+/// as unsized: its path is worth cleaning even when its size is unknown.
+///
+/// # Errors
+///
+/// When `measure` fails the first time, or the run is stopped (the retry is dropped with its paths
+/// kept, but a stopped run still stops).
+pub(super) fn resolve_sizes(
+    paths: &[String],
+    mut measure: impl FnMut(&[String]) -> Result<HashMap<String, u64>, Error>,
+) -> Result<(HashMap<String, u64>, Vec<String>), Error> {
+    let mut measured = if paths.is_empty() {
+        HashMap::new()
+    } else {
+        measure(paths)?
+    };
+    let missing: Vec<String> = paths
+        .iter()
+        .filter(|path| !measured.contains_key(&path.to_lowercase()))
+        .cloned()
+        .collect();
+    if !missing.is_empty() {
+        match measure(&missing) {
+            Ok(again) => measured.extend(again),
+            Err(error @ Error::Cancelled) => return Err(error),
+            // The rest stay unknown, listed with size 0 and named as unsized.
+            Err(_) => {}
+        }
+    }
+    let mut unsized_paths: Vec<String> = paths
+        .iter()
+        .filter(|path| !measured.contains_key(&path.to_lowercase()))
+        .cloned()
+        .collect();
+    unsized_paths.sort();
+    Ok((measured, unsized_paths))
+}
+
+/// Developer junk below `root`, biggest first, with `options`.
 ///
 /// # Errors
 ///
 /// When the run is stopped, or the sizes of what was found can't be measured (see [`sizes`]).
-pub(super) fn find_junk(root: &str, run: &Run, use_index: bool) -> Result<Report, Error> {
+pub(super) fn find_junk(root: &str, options: &ScanOptions, run: &Run, use_index: bool) -> Result<Report, Error> {
     let started = Instant::now();
     let mut engines = Engines::default();
     let names = names();
@@ -362,11 +452,7 @@ pub(super) fn find_junk(root: &str, run: &Run, use_index: bool) -> Result<Report
         .map(|(c, _)| c.path.clone())
         .collect();
     engines.pdu = !to_measure.is_empty();
-    let measured = if to_measure.is_empty() {
-        HashMap::new()
-    } else {
-        sizes(&to_measure, run)?
-    };
+    let (measured, unsized_paths) = resolve_sizes(&to_measure, |chunk| sizes(chunk, run))?;
     // Each project once (its node_modules and .next share one), dated by what's in it.
     let skip: HashSet<String> = kept.iter().map(|(c, _)| c.path.to_lowercase()).collect();
     let project_of = |path: &str| Path::new(path).parent().map(Path::to_path_buf);
@@ -393,5 +479,15 @@ pub(super) fn find_junk(root: &str, run: &Run, use_index: bool) -> Result<Report
             Found::new(c.path, size, date, kind)
         })
         .collect();
-    Ok(report(items, false, &engines, 0, started))
+    Ok(report(
+        items,
+        false,
+        &engines,
+        Extras {
+            unsized_paths,
+            ..Default::default()
+        },
+        options,
+        started,
+    ))
 }

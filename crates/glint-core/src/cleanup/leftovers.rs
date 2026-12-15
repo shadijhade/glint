@@ -2,7 +2,7 @@
 //! open.
 
 use super::search::{fd_paths, index_search};
-use super::{Engines, Error, Found, Report, Run, off_limits, report, stat_file};
+use super::{Engines, Error, Extras, Found, Report, Run, ScanOptions, off_limits, report, stat_file};
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -86,7 +86,7 @@ pub(super) fn held(path: &str) -> bool {
 /// # Errors
 ///
 /// When the run is stopped.
-pub(super) fn find_leftovers(root: &str, run: &Run, use_index: bool) -> Result<Report, Error> {
+pub(super) fn find_leftovers(root: &str, options: &ScanOptions, run: &Run, use_index: bool) -> Result<Report, Error> {
     let started = Instant::now();
     let mut engines = Engines::default();
     let mut found: HashMap<String, Found> = HashMap::new();
@@ -135,14 +135,24 @@ pub(super) fn find_leftovers(root: &str, run: &Run, use_index: bool) -> Result<R
         }
     }
     let mut items = Vec::with_capacity(found.len());
-    let mut kept_back = 0;
+    let mut held_paths = Vec::new();
     for item in found.into_values() {
         run.stopped()?;
         if held(&item.path) {
-            kept_back += 1;
+            held_paths.push(item.path);
         } else {
             items.push(item);
         }
     }
-    Ok(report(items, false, &engines, kept_back, started))
+    Ok(report(
+        items,
+        false,
+        &engines,
+        Extras {
+            held: held_paths,
+            ..Default::default()
+        },
+        options,
+        started,
+    ))
 }

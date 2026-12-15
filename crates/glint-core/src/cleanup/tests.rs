@@ -1,11 +1,11 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::big::find_big;
 use super::empty::{below, find_empty};
-use super::junk::{Candidate, keep_junk, last_changed, names};
+use super::junk::{Candidate, Marker, RULES, keep_junk, last_changed, names, resolve_sizes};
 use super::leftovers::{LEFTOVERS, find_leftovers, held, leftover};
 use super::*;
 use glint_model::num::nearest_f64;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::PathBuf;
 use std::time::SystemTime;
@@ -262,7 +262,7 @@ fn a_stopped_scan_is_cancelled() {
     run.stop.store(true, Ordering::Relaxed);
     let dir = Scratch::new("stopped");
     for mode in [Mode::Junk, Mode::Empty, Mode::Temporary, Mode::Big { at_least: 1 }] {
-        let stopped = scan(&dir.root(), mode, &run, false);
+        let stopped = scan(&dir.root(), mode, &ScanOptions::default(), &run, false);
         assert!(matches!(stopped, Err(Error::Cancelled)), "{stopped:?}");
     }
 }
@@ -275,9 +275,228 @@ fn a_file_found_twice_is_listed_and_totalled_once() {
         Found::new(r"C:\dir\big.bin".into(), 10, 1, ""),
         Found::new(r"c:\DIR\BIG.BIN".into(), 10, 1, ""),
     ];
-    let report = report(items, false, &Engines::default(), 0, Instant::now());
+    let report = report(
+        items,
+        false,
+        &Engines::default(),
+        Extras::default(),
+        &ScanOptions::default(),
+        Instant::now(),
+    );
     assert_eq!(report.items.len(), 1);
     assert_eq!(report.total, 10);
+}
+
+/// The cap applies after the keep list: an item to keep doesn't take a place from what is listed.
+#[test]
+fn keeping_comes_before_the_cap() {
+    let mut items: Vec<Found> = (0..MAX_LISTED)
+        .map(|i| Found::new(format!(r"C:\dir\f{i:05}.bin"), 1, 1, ""))
+        .collect();
+    items.push(Found::new(r"C:\dir\keep.bin".into(), u64::MAX, 1, ""));
+    let options = ScanOptions {
+        keep: vec![r"c:\DIR\keep.bin\".into()],
+        ..Default::default()
+    };
+    let report = report(
+        items,
+        false,
+        &Engines::default(),
+        Extras::default(),
+        &options,
+        Instant::now(),
+    );
+    // Were it cut first, the kept item (the biggest) would be listed and another one lost: 4,999 and more = 1.
+    assert_eq!(report.items.len(), MAX_LISTED);
+    assert_eq!(report.more, 0);
+    assert!(report.items.iter().all(|f| !f.path.ends_with("keep.bin")));
+}
+
+#[test]
+fn keeping_a_folder_keeps_what_is_below_it() {
+    let items = vec![
+        Found::new(r"C:\Work\web\node_modules".into(), 10, 1, ""),
+        Found::new(r"C:\Work\rust\target".into(), 20, 1, ""),
+    ];
+    let options = ScanOptions {
+        keep: vec![r"C:\Work\web".into()],
+        ..Default::default()
+    };
+    let report = report(
+        items,
+        false,
+        &Engines::default(),
+        Extras::default(),
+        &options,
+        Instant::now(),
+    );
+    assert_eq!(report.items.len(), 1);
+    assert_eq!(report.items[0].path, r"C:\Work\rust\target");
+}
+
+#[test]
+fn untouched_for_lists_only_dated_items_older_than_it() {
+    let day = 86_400_000i64;
+    let now = now_ms();
+    let items = vec![
+        Found::new(r"C:\a\new".into(), 1, now - day, ""),
+        Found::new(r"C:\a\old".into(), 2, now - 40 * day, ""),
+        // No date: nothing says it was left alone.
+        Found::new(r"C:\a\unknown".into(), 3, 0, ""),
+    ];
+    let untouched = ScanOptions {
+        untouched_for: Some(u64::try_from(30 * day).unwrap()),
+        ..Default::default()
+    };
+    let filtered = report(
+        items.clone(),
+        false,
+        &Engines::default(),
+        Extras::default(),
+        &untouched,
+        Instant::now(),
+    );
+    assert_eq!(filtered.items.len(), 1);
+    assert_eq!(filtered.items[0].path, r"C:\a\old");
+    // None keeps everything, the undated too.
+    let all = report(
+        items,
+        false,
+        &Engines::default(),
+        Extras::default(),
+        &ScanOptions::default(),
+        Instant::now(),
+    );
+    assert_eq!(all.items.len(), 3);
+}
+
+#[test]
+fn an_unsized_path_is_reported_only_while_it_is_listed() {
+    let items = vec![Found::new(r"C:\a\listed".into(), 5, 1, "")];
+    let extras = Extras {
+        unsized_paths: vec![r"C:\a\listed".into(), r"C:\a\cut".into()],
+        ..Default::default()
+    };
+    let report = report(
+        items,
+        false,
+        &Engines::default(),
+        extras,
+        &ScanOptions::default(),
+        Instant::now(),
+    );
+    assert_eq!(report.unsized_paths, [r"C:\a\listed"]);
+}
+
+/// Every rule is exercised: its marker makes the folder junk, and the name alone doesn't (Anywhere,
+/// which takes the name alone by design, has no marker to leave out).
+#[test]
+fn every_junk_rule_needs_its_marker() {
+    for (ix, rule) in RULES.iter().enumerate() {
+        for name in rule.names {
+            let dir = Scratch::new(&format!("rule-{ix}-{name}"));
+            dir.mk(name);
+            let found = || {
+                keep_junk(vec![Candidate {
+                    path: dir.0.join(name).to_string_lossy().into_owned(),
+                    size: None,
+                }])
+                .into_iter()
+                .map(|(_, what)| what)
+                .collect::<Vec<_>>()
+            };
+            if !matches!(rule.marker, Marker::Anywhere) {
+                assert!(found().is_empty(), "{name} alone is not junk");
+            }
+            match rule.marker {
+                Marker::Anywhere => {}
+                Marker::Beside(files) => dir.put(files[0], 1),
+                Marker::BesideExt(exts) => dir.put(&format!("project.{}", exts[0]), 1),
+                Marker::BesideDirs(dirs) => {
+                    for d in dirs {
+                        dir.mk(d);
+                    }
+                }
+                Marker::Inside(files) => dir.put(&format!("{name}/{}", files[0]), 1),
+            }
+            assert_eq!(found(), [rule.what], "{name} with its marker");
+        }
+    }
+}
+
+#[test]
+fn junk_where_clean_up_never_looks_is_left_out() {
+    let dir = Scratch::new("off-limits-junk");
+    dir.mk("$Recycle.Bin/S-1-5-21/web/node_modules");
+    dir.put("$Recycle.Bin/S-1-5-21/web/package.json", 1);
+    dir.mk("web/node_modules");
+    dir.put("web/package.json", 1);
+    let candidate = |path: String| Candidate { path, size: None };
+    let kept = keep_junk(vec![
+        candidate(
+            dir.0
+                .join(r"$Recycle.Bin\S-1-5-21\web\node_modules")
+                .to_string_lossy()
+                .into_owned(),
+        ),
+        // Not made: left out before it is looked at.
+        candidate(format!(r"{}\Temp\node_modules", WINDOWS.clone())),
+        candidate(dir.0.join(r"web\node_modules").to_string_lossy().into_owned()),
+    ]);
+    assert_eq!(kept.len(), 1);
+    assert!(kept[0].0.path.ends_with(r"web\node_modules"));
+}
+
+#[test]
+fn a_missed_size_is_asked_for_once_more_and_then_named() {
+    let paths = vec![r"C:\a".to_string(), r"C:\b".to_string()];
+    let mut calls = 0;
+    let (measured, unsized_paths) = resolve_sizes(&paths, |asked| {
+        calls += 1;
+        let mut sizes = HashMap::new();
+        for path in asked {
+            // The first run loses C:\b; the second has it.
+            if calls > 1 || path.as_str() != r"C:\b" {
+                sizes.insert(path.to_lowercase(), 10);
+            }
+        }
+        Ok(sizes)
+    })
+    .unwrap();
+    assert_eq!(measured.len(), 2);
+    assert_eq!(unsized_paths, Vec::<String>::new());
+    assert_eq!(calls, 2);
+
+    // What it misses both times is kept, and named as unsized.
+    let (measured, unsized_paths) = resolve_sizes(&paths, |_| Ok(HashMap::new())).unwrap();
+    assert!(measured.is_empty());
+    assert_eq!(unsized_paths, paths);
+
+    // A stopped run still stops.
+    let stopped = resolve_sizes(&paths, |_| Err(Error::Cancelled));
+    assert!(matches!(stopped, Err(Error::Cancelled)));
+}
+
+#[test]
+fn a_held_file_is_reported_by_path() {
+    use std::os::windows::fs::OpenOptionsExt;
+    if !have_fd() {
+        return;
+    }
+    let dir = Scratch::new("held-report");
+    dir.put("~$letter.docx", 162);
+    let path = dir.0.join("~$letter.docx").to_string_lossy().into_owned();
+    // As Word holds it: open, sharing reads and writes but not deleting.
+    let open = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0x1 | 0x2)
+        .open(&path)
+        .unwrap();
+    let report = find_leftovers(&dir.root(), &ScanOptions::default(), &Run::default(), false).unwrap();
+    assert_eq!(report.held, 1);
+    assert_eq!(report.held_paths, [path]);
+    assert!(report.items.is_empty());
+    drop(open);
 }
 
 #[test]
@@ -294,7 +513,7 @@ fn finds_empty_folders_and_files_left_behind_with_fd() {
     dir.put("f/notes.txt", 10);
     dir.mk("f/g");
     dir.mk("h/.cache");
-    let report = find_empty(&dir.root(), &Run::default(), false).unwrap();
+    let report = find_empty(&dir.root(), &ScanOptions::default(), &Run::default(), false).unwrap();
     assert_eq!(dir.listed(&report), ["a", "b", "f/g"]);
     assert_eq!(report.engine, "fd");
 
@@ -302,7 +521,7 @@ fn finds_empty_folders_and_files_left_behind_with_fd() {
     dir.put("f/g2/Thumbs.db", 4096);
     dir.put("f/setup.tmp", 1000);
     dir.put("f/keep.tmp.txt", 1000);
-    let report = find_leftovers(&dir.root(), &Run::default(), false).unwrap();
+    let report = find_leftovers(&dir.root(), &ScanOptions::default(), &Run::default(), false).unwrap();
     assert_eq!(
         dir.listed(&report),
         ["f/g2/Thumbs.db", "f/setup.tmp", "f/~$letter.docx"]
@@ -317,7 +536,7 @@ fn finds_empty_folders_and_files_left_behind_with_fd() {
     dir.put("f/bigger.iso", 5 << 20);
     // A program's, even where AppData isn't hidden: WSL's disk is a whole system.
     dir.put("AppData/Local/wsl/ext4.vhdx", 4 << 20);
-    let report = find_big(&dir.root(), 2 << 20, &Run::default(), false).unwrap();
+    let report = find_big(&dir.root(), 2 << 20, &ScanOptions::default(), &Run::default(), false).unwrap();
     assert_eq!(dir.listed(&report), ["f/bigger.iso", "big.bin"]);
     assert!(report.items.iter().all(|f| f.date > 0));
 }
@@ -338,7 +557,14 @@ fn cleans_up_a_real_folder() {
         Ok("big") => Mode::Big { at_least: 1 << 30 },
         _ => Mode::Junk,
     };
-    let report = scan(&root, mode, &Run::default(), std::env::var("GLINT_CLEAN_FD").is_err()).unwrap();
+    let report = scan(
+        &root,
+        mode,
+        &ScanOptions::default(),
+        &Run::default(),
+        std::env::var("GLINT_CLEAN_FD").is_err(),
+    )
+    .unwrap();
     println!(
         "{} items (+{} more, {} held), {:.1} GB, by {} in {:.0} ms",
         report.items.len(),

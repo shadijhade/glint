@@ -1,7 +1,7 @@
 //! Folders that hold nothing but more empty folders, outermost only, each checked on disk.
 
 use super::search::{fd_paths, index_search};
-use super::{Engines, Error, Found, Report, Run, ms_of, off_limits, report};
+use super::{Engines, Error, Extras, Found, Report, Run, ScanOptions, ms_of, off_limits, report};
 use glint_model::paths::into_text;
 use std::collections::HashSet;
 use std::path::Path;
@@ -126,7 +126,7 @@ fn empty_from_fd(roots: &[String], run: &Run) -> Result<Vec<Dated>, Error> {
 /// # Errors
 ///
 /// When fd fails or the run is stopped.
-pub(super) fn find_empty(root: &str, run: &Run, use_index: bool) -> Result<Report, Error> {
+pub(super) fn find_empty(root: &str, options: &ScanOptions, run: &Run, use_index: bool) -> Result<Report, Error> {
     let started = Instant::now();
     let mut engines = Engines::default();
     let mut found = Vec::new();
@@ -172,5 +172,5 @@ pub(super) fn find_empty(root: &str, run: &Run, use_index: bool) -> Result<Repor
         taken.insert(lower);
         items.push(Found::new(path, 0, date, ""));
     }
-    Ok(report(items, true, &engines, 0, started))
+    Ok(report(items, true, &engines, Extras::default(), options, started))
 }
