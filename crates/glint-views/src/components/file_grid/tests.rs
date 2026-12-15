@@ -149,6 +149,23 @@ impl Env {
         });
     }
 
+    /// Two fingers on a touchpad over the middle of the grid, going `delta` further apart (together below zero).
+    fn pinch(&mut self, delta: f32) {
+        self.visual.update(|window, cx| {
+            window.render_frame(cx);
+            let at = window.find("file-grid-body").bounds().center();
+            window.dispatch_event(
+                PinchEvent {
+                    position: at,
+                    delta,
+                    ..Default::default()
+                }
+                .to_platform_input(),
+                cx,
+            );
+        });
+    }
+
     fn tile_size(&self) -> glint_model::grid::TileSize {
         self.visual.read(|cx| state::settings(cx).tile_size)
     }
@@ -472,6 +489,25 @@ fn zoom_actions_and_ctrl_wheel_change_the_tile_size(cx: &mut TestAppContext) {
     let medium = width(&mut env);
     env.act(&GridLarger);
     assert!(width(&mut env) > medium);
+}
+
+#[gpui_kit::test]
+fn a_dialog_in_front_of_the_grid_takes_the_ctrl_wheel_and_the_pinch(cx: &mut TestAppContext) {
+    use glint_model::grid::TileSize;
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    // Quick Look is such a dialog: over its picture they zoom the picture, and the tiles behind stay as they are.
+    env.visual
+        .update(|window, cx| window.open_dialog(cx, |dialog, _, _| dialog));
+    env.frame();
+    env.wheel(3., Modifiers::control());
+    env.pinch(0.5);
+    assert_eq!(env.tile_size(), TileSize::Medium);
+    // Once it is closed, they zoom the tiles again.
+    env.visual.update(WindowExt::close_dialog);
+    env.frame();
+    env.pinch(0.5);
+    assert_eq!(env.tile_size(), TileSize::Large);
 }
 
 #[gpui_kit::test]

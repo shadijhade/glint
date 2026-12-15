@@ -1,10 +1,10 @@
 //! The body of the grid: the tiles in their rows, the pointer listeners over them and the marquee.
 
 use super::{
-    Context, DispatchPhase, FileGrid, FileGridEvent, InteractiveElement, IntoElement, Measured, MouseButton,
-    MouseMoveEvent, MouseUpEvent, ParentElement, PathBuf, PinchEvent, Pixels, Point, Rc, Role, ScrollEvent,
-    ScrollableElement, SortScope, StatefulInteractiveElement, Styled, TestSupportExt, Window, autoscroll, canvas, div,
-    empty, px, t, theme, tile, uniform_list,
+    Context, DispatchPhase, FileGrid, FileGridEvent, HitboxBehavior, InteractiveElement, IntoElement, Measured,
+    MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, PathBuf, PinchEvent, Pixels, Point, Rc, Role,
+    ScrollEvent, ScrollableElement, SortScope, StatefulInteractiveElement, Styled, TestSupportExt, Window, autoscroll,
+    canvas, div, empty, px, t, theme, tile, uniform_list,
 };
 
 impl FileGrid {
@@ -120,15 +120,16 @@ impl FileGrid {
     }
 
     /// An invisible element over the body that measures it and listens to the window's pointer: the width and
-    /// height for the layout, the Ctrl+wheel (which must be taken before the list scrolls with it), and the
-    /// button going up anywhere after a press.
+    /// height for the layout, the Ctrl+wheel (which must be taken before the list scrolls with it) and the pinch
+    /// where nothing drawn in front of the grid takes them, and the button going up anywhere after a press.
     fn taps(&self, drawn_width: f32, drawn_height: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let view = cx.entity().downgrade();
         let body = self.body.clone();
         let busy = self.busy.clone();
         canvas(
-            |bounds, _, _| bounds,
-            move |bounds, _, window, cx| {
+            // Where the zoom is the grid's: not under what is drawn in front of it (Quick Look, a menu).
+            |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+            move |bounds, hitbox, window, cx| {
                 let was = body.replace(bounds);
                 let size_changed = (f32::from(bounds.size.width) - drawn_width).abs() > 0.5
                     || (f32::from(bounds.size.height) - drawn_height).abs() > 0.5;
@@ -153,17 +154,18 @@ impl FileGrid {
                         released.update(cx, |this, cx| this.pointer_released(event, cx)).ok();
                     }
                 });
-                let wheeled = view.clone();
-                window.on_mouse_event(move |event: &ScrollEvent, phase, _, cx| {
+                let (wheeled, grid) = (view.clone(), hitbox.id);
+                window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
                     // Only an active listener can stop the list scrolling too: the capture phase comes first.
-                    if phase == DispatchPhase::Capture && event.modifiers.control && bounds.contains(&event.position) {
+                    if phase == DispatchPhase::Capture && event.modifiers.control && grid.should_handle_scroll(window) {
                         wheeled.update(cx, |this, cx| this.ctrl_wheel(event, cx)).ok();
                         cx.stop_propagation();
                     }
                 });
                 let pinched = view;
-                window.on_mouse_event(move |event: &PinchEvent, phase, _, cx| {
-                    if phase == DispatchPhase::Capture && bounds.contains(&event.position) {
+                // Tested as the wheel is: hover would say no while the keyboard was used last.
+                window.on_mouse_event(move |event: &PinchEvent, phase, window, cx| {
+                    if phase == DispatchPhase::Capture && grid.should_handle_scroll(window) {
                         pinched.update(cx, |this, cx| this.pinched(event, cx)).ok();
                         cx.stop_propagation();
                     }

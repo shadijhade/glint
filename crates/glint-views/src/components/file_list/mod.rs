@@ -1307,9 +1307,11 @@ impl FileList {
                         this.update(cx, |_, cx| cx.notify()).ok();
                     });
                 }
+                // Where the zoom is the list's: not under what is drawn in front of it (Quick Look, a menu).
+                window.insert_hitbox(bounds, HitboxBehavior::Normal)
             },
             // A press or a marquee follows the pointer wherever it goes in the window; the zoom is the list's own.
-            move |bounds, (), window, _| canvas_this.track(bounds, window),
+            move |_, hitbox, window, _| canvas_this.track(hitbox.id, window),
         )
         .absolute()
         .size_full()

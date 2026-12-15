@@ -2613,6 +2613,23 @@ impl Ui {
         });
         self.frame();
     }
+
+    /// Two fingers on a touchpad over `at`, going `delta` further apart (together below zero).
+    fn pinch_at(&mut self, at: Point<Pixels>, delta: f32) {
+        self.visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.dispatch_event(
+                PinchEvent {
+                    position: at,
+                    delta,
+                    ..Default::default()
+                }
+                .to_platform_input(),
+                cx,
+            );
+        });
+        self.frame();
+    }
 }
 
 #[gpui_kit::test]
@@ -2661,26 +2678,11 @@ fn a_touchpads_pinch_asks_for_the_grid_once_the_fingers_are_a_notch_apart(cx: &m
     let _guard = testing::lock();
     let mut ui = open(cx, &small_disk(), "C:\\x");
     let docs = ui.middle_of(0);
-    let pinch = |ui: &mut Ui, delta: f32| {
-        ui.visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.dispatch_event(
-                PinchEvent {
-                    position: docs,
-                    delta,
-                    ..Default::default()
-                }
-                .to_platform_input(),
-                cx,
-            );
-        });
-        ui.frame();
-    };
     // The fingers a little apart: not yet a notch.
-    pinch(&mut ui, 0.1);
+    ui.pinch_at(docs, 0.1);
     assert!(ui.events().is_empty(), "{:?}", ui.events());
     // Half as far again in all: the grid is asked for, on the row under the fingers.
-    pinch(&mut ui, 0.4);
+    ui.pinch_at(docs, 0.4);
     assert!(
         matches!(
             ui.events().as_slice(),
@@ -2690,9 +2692,32 @@ fn a_touchpads_pinch_asks_for_the_grid_once_the_fingers_are_a_notch_apart(cx: &m
         ui.events()
     );
     // Together again: the list has nowhere further out to go.
-    pinch(&mut ui, -0.4);
+    ui.pinch_at(docs, -0.4);
     assert_eq!(ui.events().last(), Some(&FileListEvent::Limit { inward: false }));
     assert_eq!(ui.path(), "C:\\x");
+}
+
+#[gpui_kit::test]
+fn a_dialog_in_front_of_the_list_takes_the_ctrl_wheel_and_the_pinch(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    let docs = ui.middle_of(0);
+    // Quick Look is such a dialog: over its picture they zoom the picture, and the list behind stays as it is.
+    ui.visual
+        .update(|window, cx| window.open_dialog(cx, |dialog, _, _| dialog));
+    ui.frame();
+    ui.zoom_at(docs, 3.);
+    ui.pinch_at(docs, 0.5);
+    assert!(ui.events().is_empty(), "{:?}", ui.events());
+    // Once it is closed, they zoom the list again.
+    ui.visual.update(WindowExt::close_dialog);
+    ui.frame();
+    ui.zoom_at(docs, 3.);
+    assert!(
+        matches!(ui.events().as_slice(), [FileListEvent::ZoomIn { .. }]),
+        "{:?}",
+        ui.events()
+    );
 }
 
 #[gpui_kit::test]

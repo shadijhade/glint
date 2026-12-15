@@ -74,14 +74,16 @@ pub(super) struct Tracker {
 }
 
 impl Tracker {
-    /// Registers the listeners for this frame (call it while painting). `area` is where the list is.
-    pub(super) fn track(&self, area: Bounds<Pixels>, window: &mut Window) {
+    /// Registers the listeners for this frame (call it while painting). `area` is the list's hitbox.
+    pub(super) fn track(&self, area: HitboxId, window: &mut Window) {
         let (this, tracking) = (self.this.clone(), self.tracking.clone());
-        // Ctrl+wheel and a pinch zoom: taken before the list scrolls with the wheel (the capture phase comes first).
+        // Ctrl+wheel and a pinch zoom: taken before the list scrolls with the wheel (the capture phase comes first),
+        // unless the pointer is over something drawn in front of the list, such as Quick Look, which takes them. A
+        // pinch is tested as the wheel is: hover would say no while the keyboard was used last.
         window.on_mouse_event({
             let this = this.clone();
             move |event: &ScrollEvent, phase, window, cx| {
-                if phase == DispatchPhase::Capture && event.modifiers.control && area.contains(&event.position) {
+                if phase == DispatchPhase::Capture && event.modifiers.control && area.should_handle_scroll(window) {
                     let delta = crate::stage::Notches::of_wheel(&event.delta);
                     this.update(cx, |this, cx| this.zoom_by(delta, event.position, window, cx))
                         .ok();
@@ -92,7 +94,7 @@ impl Tracker {
         window.on_mouse_event({
             let this = this.clone();
             move |event: &PinchEvent, phase, window, cx| {
-                if phase == DispatchPhase::Capture && area.contains(&event.position) {
+                if phase == DispatchPhase::Capture && area.should_handle_scroll(window) {
                     let delta = crate::stage::Notches::of_pinch(event.delta);
                     this.update(cx, |this, cx| this.zoom_by(delta, event.position, window, cx))
                         .ok();
