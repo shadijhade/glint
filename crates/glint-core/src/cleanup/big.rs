@@ -1,7 +1,7 @@
 //! Files over a size, less Windows' own and what programs keep in hidden folders and `AppData`.
 
 use super::search::{fd_paths, index_search};
-use super::{Engines, Error, Extras, Found, Report, Run, ScanOptions, off_limits, report, stat_file};
+use super::{Engines, Error, Extras, Found, Phase, Report, Reporter, Run, ScanOptions, off_limits, report, stat_file};
 use std::time::Instant;
 
 /// `FILE_ATTRIBUTE_SYSTEM`: the page file, the hibernation file…
@@ -24,10 +24,13 @@ pub(super) fn find_big(
     options: &ScanOptions,
     run: &Run,
     use_index: bool,
+    progress: &Reporter,
 ) -> Result<Report, Error> {
     let started = Instant::now();
     let mut engines = Engines::default();
     let mut items = Vec::new();
+    let mut bytes = 0u64;
+    progress.phase(Phase::Searching, 0, 0, 0);
     // Below `root` only: looking in a folder that's in AppData itself was asked for.
     let from = root.trim_end_matches('\\').len();
     let mut keep = |path: String, size: u64, date: i64, attrs: u32| {
@@ -37,7 +40,9 @@ pub(super) fn find_big(
             .split('\\')
             .any(|part| NOT_FOR_BIG.iter().any(|n| part.eq_ignore_ascii_case(n)));
         if size >= at_least && attrs & SYSTEM == 0 && !programs && !off_limits(&path) {
+            bytes = bytes.saturating_add(size);
             items.push(Found::new(path, size, date, ""));
+            progress.update(Phase::Searching, items.len(), 0, bytes);
         }
     };
     let query = format!("file: size:>={at_least}");
@@ -67,5 +72,7 @@ pub(super) fn find_big(
             }
         }
     }
-    Ok(report(items, false, &engines, Extras::default(), options, started))
+    let report = report(items, false, &engines, Extras::default(), options, started);
+    progress.phase(Phase::Done, report.items.len(), 0, report.total);
+    Ok(report)
 }

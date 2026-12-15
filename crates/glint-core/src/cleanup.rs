@@ -29,7 +29,8 @@ use std::collections::{HashMap, HashSet};
 use std::fs::Metadata;
 use std::io;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -331,17 +332,134 @@ pub fn cancel_cleanup(lane: &str) {
     }
 }
 
+/// The stage of a scan a [`Progress`] is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    /// Finding what is below the root: with the index, fd, or a walk.
+    Searching,
+    /// Measuring or checking what was found: sizes and dates, empty folders, files a program holds.
+    Sizing,
+    /// The report is ready: the last message of a scan that ends well.
+    Done,
+}
+
+/// How far a scan has got, sent to the channel given to [`cleanup_scan_with_progress`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Progress {
+    /// The stage this is about.
+    pub phase: Phase,
+    /// What the stage has found (in [`Phase::Sizing`], checked) so far.
+    pub files: usize,
+    /// The folders it has found (or measured) so far.
+    pub folders: usize,
+    /// The bytes it knows so far, of what it found or measured.
+    pub bytes: u64,
+}
+
+/// How long between two [`Progress`] messages that aren't a phase's first or last: a quarter second is
+/// often enough for a label, and a scan of 100,000 files sends a few hundred instead of 100,000.
+const PROGRESS_EVERY_MS: u64 = 250;
+
+/// Sends a scan's [`Progress`] to its channel, throttled: a phase's first and last message always go,
+/// and what is found in between at most every [`PROGRESS_EVERY_MS`]. With no channel (the scans that
+/// don't ask for progress) a send is one check of an `Option`, and nothing is made.
+struct Reporter {
+    /// None: this scan reports nothing.
+    sender: Option<Sender<Progress>>,
+    /// Where the throttle's clock starts.
+    started: Instant,
+    /// The milliseconds since `started` at which the last message went.
+    last: AtomicU64,
+}
+
+impl Reporter {
+    /// A reporter that sends nothing.
+    fn none() -> Reporter {
+        Reporter {
+            sender: None,
+            started: Instant::now(),
+            last: AtomicU64::new(0),
+        }
+    }
+
+    /// A reporter that sends to `sender`.
+    fn new(sender: Sender<Progress>) -> Reporter {
+        Reporter {
+            sender: Some(sender),
+            ..Reporter::none()
+        }
+    }
+
+    /// The milliseconds since this reporter started (saturating: a scan never runs for `u64::MAX` of them).
+    fn millis(&self) -> u64 {
+        u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX)
+    }
+
+    /// Sends `progress` now: a phase's first or last message.
+    fn phase(&self, phase: Phase, files: usize, folders: usize, bytes: u64) {
+        if self.sender.is_none() {
+            return;
+        }
+        self.last.store(self.millis(), Ordering::Relaxed);
+        self.send(Progress {
+            phase,
+            files,
+            folders,
+            bytes,
+        });
+    }
+
+    /// Sends what was found in between, at most every [`PROGRESS_EVERY_MS`]. Several threads may report
+    /// at once (the held-file checks): one wins the throttle and the rest pass.
+    fn update(&self, phase: Phase, files: usize, folders: usize, bytes: u64) {
+        if self.sender.is_none() {
+            return;
+        }
+        let now = self.millis();
+        let last = self.last.load(Ordering::Relaxed);
+        if now.saturating_sub(last) < PROGRESS_EVERY_MS
+            || self
+                .last
+                .compare_exchange(last, now, Ordering::Relaxed, Ordering::Relaxed)
+                .is_err()
+        {
+            return;
+        }
+        self.send(Progress {
+            phase,
+            files,
+            folders,
+            bytes,
+        });
+    }
+
+    /// Sends `progress` if there is a channel; one the other end dropped is not an error (the dialog
+    /// closed, and the scan goes on for its report).
+    fn send(&self, progress: Progress) {
+        if let Some(sender) = &self.sender {
+            let _ = sender.send(progress);
+        }
+    }
+}
+
 /// Runs the search `mode` names below `root`, with `options`.
 ///
 /// # Errors
 ///
 /// Any error from that search: see [`find_junk`], [`find_empty`], [`find_leftovers`] and [`find_big`].
-fn scan(root: &str, mode: Mode, options: &ScanOptions, run: &Run, use_index: bool) -> Result<Report, Error> {
+fn scan(
+    root: &str,
+    mode: Mode,
+    options: &ScanOptions,
+    run: &Run,
+    use_index: bool,
+    progress: &Reporter,
+) -> Result<Report, Error> {
     match mode {
-        Mode::Junk => find_junk(root, options, run, use_index),
-        Mode::Empty => find_empty(root, options, run, use_index),
-        Mode::Temporary => find_leftovers(root, options, run, use_index),
-        Mode::Big { at_least } => find_big(root, at_least.max(1), options, run, use_index),
+        Mode::Junk => find_junk(root, options, run, use_index, progress),
+        Mode::Empty => find_empty(root, options, run, use_index, progress),
+        Mode::Temporary => find_leftovers(root, options, run, use_index, progress),
+        Mode::Big { at_least } => find_big(root, at_least.max(1), options, run, use_index, progress),
     }
 }
 
@@ -362,9 +480,41 @@ pub async fn cleanup_scan(root: String, mode: Mode, lane: String) -> Result<Repo
 ///
 /// As [`cleanup_scan`].
 pub async fn cleanup_scan_with(root: String, mode: Mode, options: ScanOptions, lane: String) -> Result<Report, Error> {
+    run_scan(root, mode, options, lane, Reporter::none()).await
+}
+
+/// [`cleanup_scan_with`] reporting how far it has got: a [`Progress`] at each phase and batch, sent to
+/// `progress` (at most every [`PROGRESS_EVERY_MS`] in between phases). The report is the same as without
+/// it; a receiver dropped early (the dialog closed) is not an error, and the scan goes on.
+///
+/// # Errors
+///
+/// As [`cleanup_scan`].
+pub async fn cleanup_scan_with_progress(
+    root: String,
+    mode: Mode,
+    options: ScanOptions,
+    lane: String,
+    progress: Sender<Progress>,
+) -> Result<Report, Error> {
+    run_scan(root, mode, options, lane, Reporter::new(progress)).await
+}
+
+/// The scan both entry points run, reporting to `progress`.
+///
+/// # Errors
+///
+/// As [`cleanup_scan`].
+async fn run_scan(
+    root: String,
+    mode: Mode,
+    options: ScanOptions,
+    lane: String,
+    progress: Reporter,
+) -> Result<Report, Error> {
     let run = start(&lane);
     spawn_blocking(move || {
-        let report = scan(&root, mode, &options, &run, true);
+        let report = scan(&root, mode, &options, &run, true, &progress);
         let mut runs = RUNS.lock().unwrap_or_else(PoisonError::into_inner);
         if runs.get(&lane).is_some_and(|r| Arc::ptr_eq(&r.stop, &run.stop)) {
             runs.remove(&lane);

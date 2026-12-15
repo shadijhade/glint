@@ -2,7 +2,9 @@
 //! name by the project files beside them, and dated by when their project last changed.
 
 use super::search::{fd_paths, index_search, sizes};
-use super::{Engines, Error, Extras, Found, Report, Run, ScanOptions, ms_of, now_ms, off_limits_lower, report};
+use super::{
+    Engines, Error, Extras, Found, Phase, Report, Reporter, Run, ScanOptions, ms_of, now_ms, off_limits_lower, report,
+};
 use glint_model::paths::into_text;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
@@ -391,16 +393,47 @@ pub(super) fn resolve_sizes(
     Ok((measured, unsized_paths))
 }
 
+/// [`resolve_sizes`] for `paths`, reporting each batch sized to `progress` (with `found_bytes` already
+/// known from the search).
+///
+/// # Errors
+///
+/// As [`resolve_sizes`]: when a batch can't be measured, or the run is stopped.
+fn measure_with_progress(
+    paths: &[String],
+    run: &Run,
+    progress: &Reporter,
+    found_bytes: u64,
+) -> Result<(HashMap<String, u64>, Vec<String>), Error> {
+    let mut folders = 0usize;
+    let mut bytes = 0u64;
+    resolve_sizes(paths, |chunk| {
+        let chunk_sizes = sizes(chunk, run)?;
+        folders = folders.saturating_add(chunk_sizes.len());
+        bytes = chunk_sizes.values().fold(bytes, |sum, size| sum.saturating_add(*size));
+        progress.update(Phase::Sizing, 0, folders, found_bytes.saturating_add(bytes));
+        Ok(chunk_sizes)
+    })
+}
+
 /// Developer junk below `root`, biggest first, with `options`.
 ///
 /// # Errors
 ///
 /// When the run is stopped, or the sizes of what was found can't be measured (see [`sizes`]).
-pub(super) fn find_junk(root: &str, options: &ScanOptions, run: &Run, use_index: bool) -> Result<Report, Error> {
+pub(super) fn find_junk(
+    root: &str,
+    options: &ScanOptions,
+    run: &Run,
+    use_index: bool,
+    progress: &Reporter,
+) -> Result<Report, Error> {
     let started = Instant::now();
     let mut engines = Engines::default();
     let names = names();
     let mut candidates = Vec::new();
+    let mut bytes = 0u64;
+    progress.phase(Phase::Searching, 0, 0, 0);
     let queries: Vec<String> = names.iter().map(|name| format!("folder: \"{name}*\"")).collect();
     // A whole-name glob finds "build*" too: the exact name is kept.
     let exact = |hit: &glint_index::proto::Hit| {
@@ -414,10 +447,12 @@ pub(super) fn find_junk(root: &str, options: &ScanOptions, run: &Run, use_index:
     let indexed = if use_index {
         index_search(root, &queries, true, &[], &run.stop, |hit| {
             if exact(&hit) {
+                bytes = bytes.saturating_add(hit.size);
                 candidates.push(Candidate {
                     path: hit.path,
                     size: Some(hit.size),
                 });
+                progress.update(Phase::Searching, 0, candidates.len(), bytes);
             }
         })
     } else {
@@ -444,6 +479,7 @@ pub(super) fn find_junk(root: &str, options: &ScanOptions, run: &Run, use_index:
             .cloned()
             .collect();
         candidates.extend(found.into_iter().map(|path| Candidate { path, size: None }));
+        progress.update(Phase::Searching, 0, candidates.len(), bytes);
     }
     let kept = keep_junk(candidates);
     let to_measure: Vec<String> = kept
@@ -452,7 +488,8 @@ pub(super) fn find_junk(root: &str, options: &ScanOptions, run: &Run, use_index:
         .map(|(c, _)| c.path.clone())
         .collect();
     engines.pdu = !to_measure.is_empty();
-    let (measured, unsized_paths) = resolve_sizes(&to_measure, |chunk| sizes(chunk, run))?;
+    progress.phase(Phase::Sizing, 0, kept.len(), bytes);
+    let (measured, unsized_paths) = measure_with_progress(&to_measure, run, progress, bytes)?;
     // Each project once (its node_modules and .next share one), dated by what's in it.
     let skip: HashSet<String> = kept.iter().map(|(c, _)| c.path.to_lowercase()).collect();
     let project_of = |path: &str| Path::new(path).parent().map(Path::to_path_buf);
@@ -479,7 +516,7 @@ pub(super) fn find_junk(root: &str, options: &ScanOptions, run: &Run, use_index:
             Found::new(c.path, size, date, kind)
         })
         .collect();
-    Ok(report(
+    let report = report(
         items,
         false,
         &engines,
@@ -489,5 +526,7 @@ pub(super) fn find_junk(root: &str, options: &ScanOptions, run: &Run, use_index:
         },
         options,
         started,
-    ))
+    );
+    progress.phase(Phase::Done, 0, report.items.len(), report.total);
+    Ok(report)
 }

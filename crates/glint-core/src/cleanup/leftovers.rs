@@ -2,8 +2,10 @@
 //! open.
 
 use super::search::{fd_paths, index_search};
-use super::{Engines, Error, Extras, Found, Report, Run, ScanOptions, off_limits, report, stat_file};
+use super::{Engines, Error, Extras, Found, Phase, Report, Reporter, Run, ScanOptions, off_limits, report, stat_file};
 use std::collections::HashMap;
+use std::num::NonZero;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Instant;
 
 /// A name programs give what they leave behind.
@@ -81,19 +83,68 @@ pub(super) fn held(path: &str) -> bool {
         .is_err()
 }
 
+/// The most held-file checks at once: each is mostly waiting on the disk (and on Windows' file
+/// system drivers), so a few at a time help even with few cores, and past this Windows only queues them.
+const HELD_WORKERS: usize = 8;
+
+/// [`held`] for each of `items`, a few at a time (at most [`HELD_WORKERS`]), each answer kept in its
+/// item's place so the report is the same whatever order they finish in. A stopped run ends it
+/// between two files, as it did one at a time.
+pub(super) fn held_flags(items: &[Found], run: &Run, progress: &Reporter) -> Vec<bool> {
+    let next = AtomicUsize::new(0);
+    let checked = AtomicUsize::new(0);
+    let flags: Vec<AtomicBool> = items.iter().map(|_| AtomicBool::new(false)).collect();
+    let workers = std::thread::available_parallelism()
+        .map_or(4, NonZero::get)
+        .clamp(2, HELD_WORKERS)
+        .min(items.len());
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| {
+                loop {
+                    if run.stop.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    let at = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(item) = items.get(at) else { break };
+                    flags[at].store(held(&item.path), Ordering::Relaxed);
+                    let done = checked.fetch_add(1, Ordering::Relaxed) + 1;
+                    progress.update(Phase::Sizing, done, 0, 0);
+                }
+            });
+        }
+    });
+    flags.into_iter().map(AtomicBool::into_inner).collect()
+}
+
 /// What programs left behind below `root`, biggest first, less what a program still has open.
 ///
 /// # Errors
 ///
 /// When the run is stopped.
-pub(super) fn find_leftovers(root: &str, options: &ScanOptions, run: &Run, use_index: bool) -> Result<Report, Error> {
+pub(super) fn find_leftovers(
+    root: &str,
+    options: &ScanOptions,
+    run: &Run,
+    use_index: bool,
+    progress: &Reporter,
+) -> Result<Report, Error> {
     let started = Instant::now();
     let mut engines = Engines::default();
     let mut found: HashMap<String, Found> = HashMap::new();
+    let mut bytes = 0u64;
+    progress.phase(Phase::Searching, 0, 0, 0);
     let mut keep = |path: String, size: u64, date: i64| {
         let name = path.rsplit('\\').next().unwrap_or_default();
         if let Some(kind) = leftover(name).filter(|_| !off_limits(&path)) {
-            found.insert(path.to_lowercase(), Found::new(path, size, date, kind));
+            // The index can hand a hit over and then fail, and fd finds the same file again.
+            if found
+                .insert(path.to_lowercase(), Found::new(path, size, date, kind))
+                .is_none()
+            {
+                bytes = bytes.saturating_add(size);
+                progress.update(Phase::Searching, found.len(), 0, bytes);
+            }
         }
     };
     let queries: Vec<String> = LEFTOVERS
@@ -133,18 +184,22 @@ pub(super) fn find_leftovers(root: &str, options: &ScanOptions, run: &Run, use_i
                 keep(path, size, date);
             }
         }
+        progress.update(Phase::Searching, found.len(), 0, bytes);
     }
-    let mut items = Vec::with_capacity(found.len());
+    let all: Vec<Found> = found.into_values().collect();
+    progress.phase(Phase::Sizing, 0, 0, 0);
+    let flags = held_flags(&all, run, progress);
+    run.stopped()?;
+    let mut items = Vec::new();
     let mut held_paths = Vec::new();
-    for item in found.into_values() {
-        run.stopped()?;
-        if held(&item.path) {
+    for (item, is_held) in all.into_iter().zip(flags) {
+        if is_held {
             held_paths.push(item.path);
         } else {
             items.push(item);
         }
     }
-    Ok(report(
+    let report = report(
         items,
         false,
         &engines,
@@ -154,5 +209,7 @@ pub(super) fn find_leftovers(root: &str, options: &ScanOptions, run: &Run, use_i
         },
         options,
         started,
-    ))
+    );
+    progress.phase(Phase::Done, report.items.len(), 0, report.total);
+    Ok(report)
 }

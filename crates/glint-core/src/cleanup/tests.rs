@@ -2,7 +2,7 @@
 use super::big::find_big;
 use super::empty::{below, find_empty};
 use super::junk::{Candidate, Marker, RULES, keep_junk, last_changed, names, resolve_sizes};
-use super::leftovers::{LEFTOVERS, find_leftovers, held, leftover};
+use super::leftovers::{LEFTOVERS, find_leftovers, held, held_flags, leftover};
 use super::*;
 use glint_model::num::nearest_f64;
 use std::collections::{HashMap, HashSet};
@@ -262,7 +262,14 @@ fn a_stopped_scan_is_cancelled() {
     run.stop.store(true, Ordering::Relaxed);
     let dir = Scratch::new("stopped");
     for mode in [Mode::Junk, Mode::Empty, Mode::Temporary, Mode::Big { at_least: 1 }] {
-        let stopped = scan(&dir.root(), mode, &ScanOptions::default(), &run, false);
+        let stopped = scan(
+            &dir.root(),
+            mode,
+            &ScanOptions::default(),
+            &run,
+            false,
+            &Reporter::none(),
+        );
         assert!(matches!(stopped, Err(Error::Cancelled)), "{stopped:?}");
     }
 }
@@ -492,7 +499,14 @@ fn a_held_file_is_reported_by_path() {
         .share_mode(0x1 | 0x2)
         .open(&path)
         .unwrap();
-    let report = find_leftovers(&dir.root(), &ScanOptions::default(), &Run::default(), false).unwrap();
+    let report = find_leftovers(
+        &dir.root(),
+        &ScanOptions::default(),
+        &Run::default(),
+        false,
+        &Reporter::none(),
+    )
+    .unwrap();
     assert_eq!(report.held, 1);
     assert_eq!(report.held_paths, [path]);
     assert!(report.items.is_empty());
@@ -513,7 +527,14 @@ fn finds_empty_folders_and_files_left_behind_with_fd() {
     dir.put("f/notes.txt", 10);
     dir.mk("f/g");
     dir.mk("h/.cache");
-    let report = find_empty(&dir.root(), &ScanOptions::default(), &Run::default(), false).unwrap();
+    let report = find_empty(
+        &dir.root(),
+        &ScanOptions::default(),
+        &Run::default(),
+        false,
+        &Reporter::none(),
+    )
+    .unwrap();
     assert_eq!(dir.listed(&report), ["a", "b", "f/g"]);
     assert_eq!(report.engine, "fd");
 
@@ -521,7 +542,14 @@ fn finds_empty_folders_and_files_left_behind_with_fd() {
     dir.put("f/g2/Thumbs.db", 4096);
     dir.put("f/setup.tmp", 1000);
     dir.put("f/keep.tmp.txt", 1000);
-    let report = find_leftovers(&dir.root(), &ScanOptions::default(), &Run::default(), false).unwrap();
+    let report = find_leftovers(
+        &dir.root(),
+        &ScanOptions::default(),
+        &Run::default(),
+        false,
+        &Reporter::none(),
+    )
+    .unwrap();
     assert_eq!(
         dir.listed(&report),
         ["f/g2/Thumbs.db", "f/setup.tmp", "f/~$letter.docx"]
@@ -536,9 +564,201 @@ fn finds_empty_folders_and_files_left_behind_with_fd() {
     dir.put("f/bigger.iso", 5 << 20);
     // A program's, even where AppData isn't hidden: WSL's disk is a whole system.
     dir.put("AppData/Local/wsl/ext4.vhdx", 4 << 20);
-    let report = find_big(&dir.root(), 2 << 20, &ScanOptions::default(), &Run::default(), false).unwrap();
+    let report = find_big(
+        &dir.root(),
+        2 << 20,
+        &ScanOptions::default(),
+        &Run::default(),
+        false,
+        &Reporter::none(),
+    )
+    .unwrap();
     assert_eq!(dir.listed(&report), ["f/bigger.iso", "big.bin"]);
     assert!(report.items.iter().all(|f| f.date > 0));
+}
+
+#[test]
+fn progress_is_throttled_to_a_message_a_while() {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let reporter = Reporter::new(sender);
+    reporter.phase(Phase::Searching, 0, 0, 0);
+    // A burst far faster than the interval: at most one update gets through, not 10,000.
+    for i in 0..10_000 {
+        reporter.update(Phase::Searching, i, 0, 0);
+    }
+    reporter.phase(Phase::Done, 3, 0, 4);
+    let messages: Vec<Progress> = receiver.try_iter().collect();
+    assert_eq!(
+        messages.first(),
+        Some(&Progress {
+            phase: Phase::Searching,
+            files: 0,
+            folders: 0,
+            bytes: 0
+        })
+    );
+    assert_eq!(
+        messages.last(),
+        Some(&Progress {
+            phase: Phase::Done,
+            files: 3,
+            folders: 0,
+            bytes: 4
+        })
+    );
+    // Both phase messages always go; a slow moment could let one update in between, never a flood.
+    assert!(messages.len() <= 3, "{messages:?}");
+    // A receiver dropped early (the dialog closed) is not an error: nothing panics and the scan goes on.
+    drop(receiver);
+    reporter.phase(Phase::Done, 1, 1, 1);
+}
+
+#[test]
+fn every_mode_reports_its_phases() {
+    if !have_fd() {
+        return;
+    }
+    let dir = Scratch::new("progress");
+    dir.mk("a");
+    dir.mk("b/c");
+    dir.put("f/setup.tmp", 1000);
+    dir.put("f/Thumbs.db", 4096);
+    dir.put("big.bin", 3 << 20);
+    // Junk finds nothing here, so it needs no pdu to size it.
+    for mode in [
+        Mode::Empty,
+        Mode::Temporary,
+        Mode::Big { at_least: 1 << 20 },
+        Mode::Junk,
+    ] {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let report = scan(
+            &dir.root(),
+            mode,
+            &ScanOptions::default(),
+            &Run::default(),
+            false,
+            &Reporter::new(sender),
+        )
+        .unwrap();
+        let messages: Vec<Progress> = receiver.try_iter().collect();
+        assert_eq!(messages.first().map(|p| p.phase), Some(Phase::Searching), "{mode:?}");
+        assert_eq!(messages.last().map(|p| p.phase), Some(Phase::Done), "{mode:?}");
+        // Throttled: a fast scan sends its phases, not a message per file.
+        assert!(messages.len() < 20, "{mode:?}: {}", messages.len());
+        let last = messages.last().unwrap();
+        assert_eq!(last.files + last.folders, report.items.len(), "{mode:?}");
+        assert_eq!(last.bytes, report.total, "{mode:?}");
+    }
+}
+
+#[test]
+fn the_report_is_the_same_with_and_without_progress() {
+    if !have_fd() {
+        return;
+    }
+    let dir = Scratch::new("same");
+    dir.mk("a");
+    dir.mk("b/c");
+    dir.put("f/setup.tmp", 1000);
+    dir.put("f/~$letter.docx", 162);
+    dir.put("big.bin", 3 << 20);
+    for mode in [
+        Mode::Empty,
+        Mode::Temporary,
+        Mode::Big { at_least: 1 << 20 },
+        Mode::Junk,
+    ] {
+        let plain = scan(
+            &dir.root(),
+            mode,
+            &ScanOptions::default(),
+            &Run::default(),
+            false,
+            &Reporter::none(),
+        )
+        .unwrap();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let reported = scan(
+            &dir.root(),
+            mode,
+            &ScanOptions::default(),
+            &Run::default(),
+            false,
+            &Reporter::new(sender),
+        )
+        .unwrap();
+        assert!(receiver.try_iter().count() > 0, "{mode:?}");
+        // Everything but how long each took, which is not a finding.
+        let findings = |r: &Report| {
+            (
+                r.items
+                    .iter()
+                    .map(|f| (f.path.clone(), f.size, f.date, f.kind.clone()))
+                    .collect::<Vec<_>>(),
+                r.total,
+                r.engine.clone(),
+                r.more,
+                r.held,
+                r.held_paths.clone(),
+                r.unsized_paths.clone(),
+            )
+        };
+        assert_eq!(findings(&plain), findings(&reported), "{mode:?}");
+    }
+}
+
+#[test]
+fn a_stopped_scan_with_progress_is_cancelled_and_never_done() {
+    let run = Run::default();
+    run.stop.store(true, Ordering::Relaxed);
+    let dir = Scratch::new("stopped-progress");
+    for mode in [Mode::Junk, Mode::Empty, Mode::Temporary, Mode::Big { at_least: 1 }] {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let stopped = scan(
+            &dir.root(),
+            mode,
+            &ScanOptions::default(),
+            &run,
+            false,
+            &Reporter::new(sender),
+        );
+        assert!(matches!(stopped, Err(Error::Cancelled)), "{mode:?}: {stopped:?}");
+        assert!(receiver.try_iter().all(|p| p.phase != Phase::Done), "{mode:?}");
+    }
+}
+
+#[test]
+fn held_checks_keep_their_order() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = Scratch::new("held-order");
+    let names = ["~$a.docx", "~$b.docx", "~$c.docx", "~$d.docx", "~$e.docx", "~$f.docx"];
+    let items: Vec<Found> = names
+        .iter()
+        .map(|name| {
+            dir.put(name, 10);
+            Found::new(
+                dir.0.join(name).to_string_lossy().into_owned(),
+                10,
+                1,
+                "Office owner files",
+            )
+        })
+        .collect();
+    // As Word holds the third: open, sharing reads and writes but not deleting.
+    let third = items.get(2).unwrap();
+    let open = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0x1 | 0x2)
+        .open(&third.path)
+        .unwrap();
+    // Each answer in its item's place, whatever order the pool checks them in.
+    assert_eq!(
+        held_flags(&items, &Run::default(), &Reporter::none()),
+        [false, false, true, false, false, false]
+    );
+    drop(open);
+    assert_eq!(held_flags(&items, &Run::default(), &Reporter::none()), [false; 6]);
 }
 
 /// `GLINT_CLEAN_ROOT=C:\Repos cargo test --release -- --ignored --nocapture cleans_up_a_real_folder`:
@@ -563,6 +783,7 @@ fn cleans_up_a_real_folder() {
         &ScanOptions::default(),
         &Run::default(),
         std::env::var("GLINT_CLEAN_FD").is_err(),
+        &Reporter::none(),
     )
     .unwrap();
     println!(

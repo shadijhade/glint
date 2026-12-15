@@ -1,7 +1,7 @@
 //! Folders that hold nothing but more empty folders, outermost only, each checked on disk.
 
 use super::search::{fd_paths, index_search};
-use super::{Engines, Error, Extras, Found, Report, Run, ScanOptions, ms_of, off_limits, report};
+use super::{Engines, Error, Extras, Found, Phase, Report, Reporter, Run, ScanOptions, ms_of, off_limits, report};
 use glint_model::paths::into_text;
 use std::collections::HashSet;
 use std::path::Path;
@@ -52,12 +52,13 @@ type Dated = (String, i64);
 
 /// Empty folders from the index: the folders below `root` that add up to 0 bytes, less those with a
 /// 0-byte file somewhere below them. What it can't answer for, for fd.
-fn empty_from_index(root: &str, run: &Run) -> Option<(Vec<Dated>, Vec<String>)> {
+fn empty_from_index(root: &str, run: &Run, progress: &Reporter) -> Option<(Vec<Dated>, Vec<String>)> {
     let mut zero = Vec::new();
     // Hidden folders (AppData, .git) aren't looked into, as fd doesn't.
     let skipped = index_search(root, &["folder:".into()], false, &[], &run.stop, |hit| {
         if hit.dir && hit.size == 0 {
             zero.push((hit.path, hit.modified));
+            progress.update(Phase::Searching, 0, zero.len(), 0);
         }
     })?;
     let mut holding = HashSet::new();
@@ -80,12 +81,13 @@ fn empty_from_index(root: &str, run: &Run) -> Option<(Vec<Dated>, Vec<String>)> 
 /// # Errors
 ///
 /// When fd fails (see [`fd_paths`]) or the run is stopped.
-fn empty_from_fd(roots: &[String], run: &Run) -> Result<Vec<Dated>, Error> {
+fn empty_from_fd(roots: &[String], run: &Run, progress: &Reporter) -> Result<Vec<Dated>, Error> {
     let leaves = fd_paths(&["--type=directory", "--type=empty"], None, roots, &[], run)?;
     let tops: Vec<String> = roots.iter().map(|r| folder_key(r)).collect();
     let mut empty: HashSet<String> = leaves.iter().map(|p| p.to_lowercase()).collect();
     let mut found = leaves.clone();
     let mut level = leaves;
+    progress.update(Phase::Searching, 0, found.len(), 0);
     while !level.is_empty() {
         let mut parents: Vec<String> = level
             .iter()
@@ -117,6 +119,7 @@ fn empty_from_fd(roots: &[String], run: &Run) -> Result<Vec<Dated>, Error> {
             }
         }
         found.extend(level.iter().cloned());
+        progress.update(Phase::Searching, 0, found.len(), 0);
     }
     Ok(found.into_iter().map(|path| (path, 0)).collect())
 }
@@ -126,11 +129,22 @@ fn empty_from_fd(roots: &[String], run: &Run) -> Result<Vec<Dated>, Error> {
 /// # Errors
 ///
 /// When fd fails or the run is stopped.
-pub(super) fn find_empty(root: &str, options: &ScanOptions, run: &Run, use_index: bool) -> Result<Report, Error> {
+pub(super) fn find_empty(
+    root: &str,
+    options: &ScanOptions,
+    run: &Run,
+    use_index: bool,
+    progress: &Reporter,
+) -> Result<Report, Error> {
     let started = Instant::now();
     let mut engines = Engines::default();
     let mut found = Vec::new();
-    let indexed = if use_index { empty_from_index(root, run) } else { None };
+    progress.phase(Phase::Searching, 0, 0, 0);
+    let indexed = if use_index {
+        empty_from_index(root, run, progress)
+    } else {
+        None
+    };
     run.stopped()?;
     engines.index = indexed.is_some();
     let rest = match indexed {
@@ -142,7 +156,7 @@ pub(super) fn find_empty(root: &str, options: &ScanOptions, run: &Run, use_index
     };
     if !rest.is_empty() {
         engines.fd = true;
-        found.extend(empty_from_fd(&rest, run)?);
+        found.extend(empty_from_fd(&rest, run, progress)?);
     }
     let top = folder_key(root);
     found.retain(|(path, _)| !off_limits(path) && folder_key(path) != top);
@@ -153,6 +167,7 @@ pub(super) fn find_empty(root: &str, options: &ScanOptions, run: &Run, use_index
     // over, and what's in it is looked at on its own.
     let mut taken: HashSet<String> = HashSet::new();
     let mut items = Vec::new();
+    progress.phase(Phase::Sizing, 0, found.len(), 0);
     for (path, modified) in found {
         let lower = path.to_lowercase();
         if Path::new(&lower)
@@ -171,6 +186,9 @@ pub(super) fn find_empty(root: &str, options: &ScanOptions, run: &Run, use_index
         };
         taken.insert(lower);
         items.push(Found::new(path, 0, date, ""));
+        progress.update(Phase::Sizing, 0, items.len(), 0);
     }
-    Ok(report(items, true, &engines, Extras::default(), options, started))
+    let report = report(items, true, &engines, Extras::default(), options, started);
+    progress.phase(Phase::Done, 0, report.items.len(), 0);
+    Ok(report)
 }
