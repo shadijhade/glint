@@ -261,8 +261,28 @@ mod tests {
     use std::io::Read;
     use std::net::TcpListener;
 
-    /// A server that sends the headers and then stops must not hold a cancelled download: it ends
-    /// at once, not when the body times out.
+    /// A folder of the test's own, deleted when it goes out of scope, pass or fail.
+    struct Scratch(PathBuf);
+
+    impl Scratch {
+        fn new(name: &str) -> Scratch {
+            let dir = std::env::temp_dir().join(format!("glint-download-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            Scratch(dir)
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// A server that sends the headers and then stops must not hold a cancelled download: the stop
+    /// ends it while it waits for the body. Told by how it ends, not by how fast a busy PC runs it:
+    /// the body never comes and the connection stays open, so only the stop ends it as cancelled. A
+    /// download that didn't watch the stop while waiting ended as broken off when the read timeout came.
     #[test]
     fn a_stalled_download_stops_when_cancelled() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -282,9 +302,8 @@ mod tests {
                 while stream.read(&mut buf).is_ok_and(|n| n > 0) {}
             }
         });
-        let dir = std::env::temp_dir().join(format!("glint-download-stall-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let temp = dir.join("stall.download");
+        let scratch = Scratch::new("stall");
+        let temp = scratch.0.join("stall.download");
         let stop = Arc::new(AtomicBool::new(false));
         // Cancels as soon as the headers are in, while the body never comes.
         let cancelling = Arc::clone(&stop);
@@ -292,19 +311,13 @@ mod tests {
             cancelling.store(true, Ordering::SeqCst);
             Ok(())
         });
-        let started = Instant::now();
+        // Only a download that nothing ends, neither the stop nor the read timeout, waits this long.
         let result = crate::host::async_runtime::block_on(async {
-            tokio::time::timeout(
-                Duration::from_secs(5),
-                fetch_into(&temp, &url, "Test", false, &stop, &progress),
-            )
-            .await
+            tokio::time::timeout(2 * STALL, fetch_into(&temp, &url, "Test", false, &stop, &progress)).await
         });
         assert!(
             matches!(result, Ok(Err(Error::Cancelled))),
             "a cancelled download ended: {result:?}"
         );
-        assert!(started.elapsed() < Duration::from_secs(1), "{:?}", started.elapsed());
-        let _ = fs::remove_dir_all(&dir);
     }
 }
