@@ -89,13 +89,32 @@ impl BadgeTier {
 /// nor the UI thread ever waits on it. The model reads it in a GPUI task.
 pub(crate) type ProgressSink = Sender<Progress>;
 
-/// What a source's scan is: what `mode` finds below a root for a lane, reporting its progress as it goes.
-pub(crate) type ScanFn = dyn Fn(String, Mode, String, ProgressSink) -> Fut<Scan, CallError> + Send + Sync;
+/// What a scan is asked: what to look for, and how many items to list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Request {
+    /// What to look for.
+    pub mode: Mode,
+    /// The most items the answer lists (glint-core's `ScanOptions::limit`): `usize::MAX` lists everything.
+    pub limit: usize,
+}
+
+impl Request {
+    /// A request for `kind` with `options`, listing at most `limit` items.
+    pub(super) fn of(kind: Kind, options: Options, limit: usize) -> Request {
+        Request {
+            mode: request_for(kind, options),
+            limit,
+        }
+    }
+}
+
+/// What a source's scan is: what `request` finds below a root for a lane, reporting its progress as it goes.
+pub(crate) type ScanFn = dyn Fn(String, Request, String, ProgressSink) -> Fut<Scan, CallError> + Send + Sync;
 
 /// Where the answers come from: glint-core in the app, a fake in tests.
 #[derive(Clone)]
 pub struct Source {
-    /// What `mode` finds below `root` for `lane` (a newer scan there ends this one with `Err(CallError::Cancelled)`),
+    /// What `request` finds below `root` for `lane` (a newer scan there ends this one with `Err(CallError::Cancelled)`),
     /// saying how far it has got on `progress` as it goes.
     pub scan: Arc<ScanFn>,
     /// Stops the scan running in a lane. Never waits.
@@ -176,9 +195,10 @@ fn same_path(a: &str, b: &str) -> bool {
 /// glint-core, as a [`Source`]: every look leaves out what is [`Ignored`].
 pub(super) fn core_source(ignored: Ignored) -> Source {
     Source {
-        scan: Arc::new(move |root, mode, lane, progress| {
+        scan: Arc::new(move |root, request, lane, progress| {
             let options = ScanOptions {
                 keep: ignored.paths(),
+                limit: request.limit,
                 ..ScanOptions::default()
             };
             // The engine reports from its own threads on a standard channel; the dialog reads on
@@ -195,7 +215,7 @@ pub(super) fn core_source(ignored: Ignored) -> Source {
             })
             .ok();
             Box::pin(async move {
-                glint_core::cleanup::cleanup_scan_with_progress(root, mode, options, lane, sender)
+                glint_core::cleanup::cleanup_scan_with_progress(root, request.mode, options, lane, sender)
                     .await
                     .map(Scan::from)
                     .map_err(CallError::new)

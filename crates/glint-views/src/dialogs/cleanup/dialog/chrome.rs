@@ -2,7 +2,6 @@
 
 use super::frame::{Group, Pick, Snap, pick_item};
 use super::{CleanupDialog, crumb_names};
-use crate::dialogs::cleanup::Item;
 use crate::dialogs::cleanup::model::{Cleanup, Outcome};
 use crate::dialogs::cleanup::rules::{
     BadgeTier, Kind, Options, SIZES, grouping_at, grouping_titles, in_root, size_at, size_titles, sort_at, sort_titles,
@@ -381,106 +380,157 @@ impl CleanupDialog {
             .text_size(theme::size::SM)
     }
 
-    /// The summary, the quick ways to choose, None, and the big button.
-    pub(super) fn footer(snap: &Snap, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let ready = match &snap.outcome {
-            Some(Outcome::Ready(ready)) if !ready.scan.items.is_empty() => Some(ready.clone()),
-            _ => None,
-        };
-        let summary_text = ready
-            .as_ref()
-            .map(|ready| summary(snap.kind, &ready.scan))
-            .unwrap_or_default();
-        let chosen: Vec<&Item> = ready
-            .as_ref()
-            .map(|ready| {
-                ready
-                    .scan
-                    .items
-                    .iter()
-                    .filter(|item| snap.chosen.contains(&item.path))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let chosen_count = chosen.len();
-        let chosen_bytes: u64 = chosen.iter().map(|item| item.size).sum();
-        let total_count = ready.as_ref().map_or(0, |ready| ready.scan.items.len());
-        let total_bytes = ready.as_ref().map_or(0, |ready| ready.scan.total);
-        let shown_text = footer_words(&summary_text, chosen_count, chosen_bytes, total_count, total_bytes);
-        let actions = ready.is_some().then(|| {
-            let helpers = snap.kind.helpers().iter().enumerate().map(|(i, &helper)| {
-                Button::new(("cleanup-helper", i))
-                    .ghost()
-                    .small()
-                    .label(helper.label())
-                    .tooltip(helper.title())
-                    .disabled(snap.busy)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.apply_shown_helper(helper, cx);
-                    }))
-            });
-                let label = if chosen_count == 0 {
-                    t!("Recycle")
-                } else if chosen_bytes > 0 {
-                    t!(
-                        "Recycle {count} · {size}",
-                        count = format_count(chosen_count),
-                        size = format_size(chosen_bytes)
-                    )
-                } else {
-                    t!("Recycle {what}", what = snap.kind.count(chosen_count))
-                };
-                let main = Button::new("cleanup-recycle")
-                    .danger()
-                    .small()
-                    .icon(IconName::Trash)
-                    .label(label)
-                    .tooltip(t!(
-                        "Move them to the Recycle Bin: Ctrl+Z takes it back. Windows asks first about one too big for the Recycle Bin."
-                    ))
-                    .loading(snap.busy)
-                    .disabled(snap.busy || chosen_count == 0)
-                    .on_click(cx.listener(|this, _, window, cx| { this.park_focus(window, cx); this.recycle(window, cx); }));
-            align_row(1.5)
-                .flex_none()
-                .children(helpers)
-                .child(
-                    Button::new("cleanup-none")
-                        .ghost()
-                        .small()
-                        .label(t!("Select none"))
-                        .disabled(snap.busy || snap.chosen.is_empty())
-                        .on_click(cx.listener(|this, _, window, cx| { this.park_focus(window, cx); this.model.update(cx, Cleanup::choose_none); })),
-                )
-                .child(main)
+    /// The footer's facts to draw: the answer's, or the last one's (kept, greyed) while a fresh look runs.
+    fn footer_shown(&mut self, snap: &Snap) -> Option<(Foot, bool)> {
+        let loading = matches!(snap.outcome, Some(Outcome::Loading));
+        let current = Foot::of(snap);
+        // A fresh look has no answer of its own yet: the last one's line stays, greyed, so the footer doesn't
+        // blank while it runs.
+        if !loading {
+            self.last_footer.clone_from(&current);
+        }
+        if let Some(foot) = current {
+            Some((foot, false))
+        } else if loading {
+            self.last_footer
+                .clone()
+                .filter(|last| last.kind == snap.kind && last.root == snap.root)
+                .map(|last| (last, true))
+        } else {
+            None
+        }
+    }
+
+    /// The action that lists everything found, when the answer says there is more; it waits while a look runs.
+    fn show_everything_button(shown: Option<&(Foot, bool)>, snap: &Snap, cx: &mut Context<Self>) -> Option<Button> {
+        let (foot, greyed) = shown.filter(|(foot, _)| foot.more > 0)?;
+        let more = format_count(foot.more);
+        Some(
+            Button::new("cleanup-show-everything")
+                .ghost()
+                .small()
+                .icon(IconName::List)
+                .label(t!("Show everything"))
+                .tooltip(t!("List everything found: {n} more than is listed", n = more))
+                .disabled(*greyed || snap.busy)
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.park_focus(window, cx);
+                    this.model.update(cx, Cleanup::show_everything);
+                })),
+        )
+    }
+
+    /// The quick ways to choose, None, and Recycle at the end; nothing while a fresh look has no answer to act on.
+    fn footer_actions(shown: Option<&(Foot, bool)>, snap: &Snap, cx: &mut Context<Self>) -> Option<Div> {
+        let (foot, greyed) = shown?;
+        if *greyed {
+            return None;
+        }
+        let chosen_count = foot.chosen;
+        let chosen_bytes = foot.chosen_bytes;
+        let helpers = snap.kind.helpers().iter().enumerate().map(|(i, &helper)| {
+            Button::new(("cleanup-helper", i))
+                .ghost()
+                .small()
+                .label(helper.label())
+                .tooltip(helper.title())
+                .disabled(snap.busy)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.apply_shown_helper(helper, cx);
+                }))
         });
-        row_start()
-            .h(rems(2.5))
+        let label = if chosen_count == 0 {
+            t!("Recycle")
+        } else if chosen_bytes > 0 {
+            t!(
+                "Recycle {count} · {size}",
+                count = format_count(chosen_count),
+                size = format_size(chosen_bytes)
+            )
+        } else {
+            t!("Recycle {what}", what = snap.kind.count(chosen_count))
+        };
+        let main = Button::new("cleanup-recycle")
+            .danger()
+            .small()
+            .icon(IconName::Trash)
+            .label(label)
+            .tooltip(t!(
+                "Move them to the Recycle Bin: Ctrl+Z takes it back. Windows asks first about one too big for the Recycle Bin."
+            ))
+            .loading(snap.busy)
+            .disabled(snap.busy || chosen_count == 0)
+            .on_click(cx.listener(|this, _, window, cx| { this.park_focus(window, cx); this.recycle(window, cx); }));
+        // The quick ways to choose, one compact row, then the one danger button at the end.
+        Some(
+            row_start()
+                .items_center()
+                .gap(space(2.))
+                .child(
+                    align_row(1.5).flex_none().children(helpers).child(
+                        Button::new("cleanup-none")
+                            .ghost()
+                            .small()
+                            .label(t!("Select none"))
+                            .disabled(snap.busy || snap.chosen.is_empty())
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.park_focus(window, cx);
+                                this.model.update(cx, Cleanup::choose_none);
+                            })),
+                    ),
+                )
+                .child(div().flex_1())
+                .child(main),
+        )
+    }
+
+    /// The footer: the line about what was found and what is chosen, then the quick ways to choose and Recycle.
+    pub(super) fn footer(
+        &mut self,
+        snap: &Snap,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let shown = self.footer_shown(snap);
+        let line = shown.as_ref().map(|(foot, _)| foot.words());
+        let greyed = shown.as_ref().is_some_and(|(_, greyed)| *greyed);
+        let show_everything = Self::show_everything_button(shown.as_ref(), snap, cx);
+        // Both rows keep their height with nothing in them, so the dialog doesn't resize as looks come and go.
+        let actions = Self::footer_actions(shown.as_ref(), snap, cx).unwrap_or_else(|| div().h(rems(1.5)));
+        col()
             .flex_none()
-            .gap(space(2.))
+            .gap(space(1.))
             .px(space(3.5))
+            .py(space(1.5))
             .border_t_1()
             .border_color(t.border)
             .bg(t.chrome)
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground)
             .child(
-                div()
-                    .id("cleanup-summary")
-                    .role(Role::Status)
-                    .aria_label(shown_text.clone())
-                    .test_support()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_start()
-                    .when(!summary_text.is_empty(), |line| {
-                        let full = SharedString::from(summary_text.clone());
-                        line.tooltip(move |window, cx| tooltip(full.clone(), window, cx))
-                    })
-                    .child(crate::kit::rtl_line(shown_text)),
+                row_start()
+                    .h(rems(1.5))
+                    .items_center()
+                    .gap(space(2.))
+                    .child(
+                        div()
+                            .id("cleanup-summary")
+                            .role(Role::Status)
+                            .aria_label(line.clone().unwrap_or_default())
+                            .test_support()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_start()
+                            .when(greyed, |line| line.opacity(0.55))
+                            .when_some(line.clone(), |line, text| {
+                                line.tooltip(move |window, cx| tooltip(text.clone(), window, cx))
+                            })
+                            .children(line.map(crate::kit::rtl_line)),
+                    )
+                    .children(show_everything),
             )
-            .children(actions)
+            .child(actions)
     }
 
     /// The ignored paths, each with a button that shows it again; nothing when there are none.
@@ -584,25 +634,73 @@ impl CleanupDialog {
     }
 }
 
-/// The footer's line: what was found, or, once something is chosen, what is chosen of it ("3 of 51 chosen ·
-/// 40 of 251 GB").
-fn footer_words(summary_text: &str, chosen: usize, chosen_bytes: u64, total: usize, total_bytes: u64) -> SharedString {
-    if chosen == 0 {
-        return summary_text.to_owned().into();
+/// The footer's facts from one answer: what was found, and what is chosen of it. Kept so the line can stay,
+/// greyed, while a fresh look runs.
+#[derive(Clone)]
+pub(super) struct Foot {
+    /// The folder and the kind it is of, so a line is not kept into another.
+    root: String,
+    kind: Kind,
+    /// What the look found, as the summary says it.
+    summary: SharedString,
+    chosen: usize,
+    chosen_bytes: u64,
+    total: usize,
+    total_bytes: u64,
+    /// How many were found past what is listed.
+    more: usize,
+}
+
+impl Foot {
+    /// The footer's facts for the answer shown, when it has items.
+    fn of(snap: &Snap) -> Option<Foot> {
+        let Some(Outcome::Ready(ready)) = &snap.outcome else {
+            return None;
+        };
+        if ready.scan.items.is_empty() {
+            return None;
+        }
+        // Summing walks the whole answer, so it is skipped while nothing is chosen (a wide answer can be long).
+        let (chosen, chosen_bytes) = if snap.chosen.is_empty() {
+            (0, 0)
+        } else {
+            ready
+                .scan
+                .items
+                .iter()
+                .filter(|item| snap.chosen.contains(&item.path))
+                .fold((0usize, 0u64), |(count, bytes), item| (count + 1, bytes + item.size))
+        };
+        Some(Foot {
+            root: snap.root.clone(),
+            kind: snap.kind,
+            summary: summary(snap.kind, &ready.scan).into(),
+            chosen,
+            chosen_bytes,
+            total: ready.scan.items.len(),
+            total_bytes: ready.scan.total,
+            more: ready.scan.more,
+        })
     }
-    if total_bytes > 0 {
-        t!(
-            "{chosen} of {total} chosen · {chosen_size} of {total_size}",
-            chosen = format_count(chosen),
-            total = format_count(total),
-            chosen_size = format_size(chosen_bytes),
-            total_size = format_size(total_bytes)
-        )
-    } else {
-        t!(
-            "{chosen} of {total} chosen",
-            chosen = format_count(chosen),
-            total = format_count(total)
-        )
+
+    /// The line: what is chosen of what was found, then what was found ("1 of 51 chosen · 40 of 251 GB · 51
+    /// folders · …"). The choice comes first so a narrow footer cuts the summary, not it.
+    fn words(&self) -> SharedString {
+        let selection = if self.chosen == 0 || self.total_bytes == 0 {
+            t!(
+                "{chosen} of {total} chosen",
+                chosen = format_count(self.chosen),
+                total = format_count(self.total)
+            )
+        } else {
+            t!(
+                "{chosen} of {total} chosen · {chosen_size} of {total_size}",
+                chosen = format_count(self.chosen),
+                total = format_count(self.total),
+                chosen_size = format_size(self.chosen_bytes),
+                total_size = format_size(self.total_bytes)
+            )
+        };
+        i18n::join(&[selection.to_string(), self.summary.to_string()], i18n::Separator::Dot).into()
     }
 }

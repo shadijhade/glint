@@ -1,12 +1,12 @@
 //! The model entity that scans, keeps the answers and recycles, with its events.
 
-use super::rules::{Ignored, Kind, Options, Ready, Scan, Source, request_for};
+use super::rules::{Ignored, Kind, Options, Ready, Request, Scan, Source};
 use super::{Item, LANE};
 use crate::core_bridge::{self, CallError};
 use crate::explorer::{self, Confirmation, Deleting, Explorer, FileOp};
 use crate::kit::prelude::*;
 use crate::state;
-use glint_core::cleanup::Progress;
+use glint_core::cleanup::{Progress, ScanOptions};
 use glint_model::location::Location;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -44,6 +44,9 @@ pub struct Cleanup {
     options: Options,
     outcomes: HashMap<Kind, Outcome>,
     chosen: HashMap<Kind, Rc<HashSet<String>>>,
+    /// The kinds the person asked to see everything of: their looks list everything, and a look again too,
+    /// while the dialog is open.
+    wide: HashSet<Kind>,
     /// What is never looked for: the person's ignored paths, shared with the source's scans.
     ignored: Ignored,
     /// Whether the person wants what will be shown looked ahead (Settings): read, not used yet.
@@ -78,6 +81,7 @@ impl Cleanup {
             options: Options::with_big_at_least(cleanup.big_at_least),
             outcomes: HashMap::new(),
             chosen: HashMap::new(),
+            wide: HashSet::new(),
             ignored,
             prefetch: cleanup.prefetch,
             busy: false,
@@ -173,9 +177,41 @@ impl Cleanup {
         }
     }
 
+    /// The most items a look of `kind` lists: everything once the person asked to see it all, else the cap.
+    fn limit_for(&self, kind: Kind) -> usize {
+        if self.wide.contains(&kind) {
+            usize::MAX
+        } else {
+            ScanOptions::default().limit
+        }
+    }
+
     /// Looks for `kind` (`scan`). One still looking is stopped by this one: it looks again when it is picked
     /// again. Nothing is chosen until it's looked at. While a recycle runs nothing looks again.
     pub fn scan(&mut self, kind: Kind, options: Options, cx: &mut Context<Self>) {
+        self.start_scan(kind, options, false, cx);
+    }
+
+    /// Lists everything the current kind found, past the cap: it looks again asking for everything and keeps what
+    /// is chosen (of the paths that still exist), and the kind stays that way while the dialog is open. Not while
+    /// a look or a recycle runs, and not once everything is listed.
+    pub fn show_everything(&mut self, cx: &mut Context<Self>) {
+        if self.busy || matches!(self.outcomes.get(&self.kind), Some(Outcome::Loading)) {
+            return;
+        }
+        let Some(Outcome::Ready(ready)) = self.outcomes.get(&self.kind) else {
+            return;
+        };
+        if ready.scan.more == 0 {
+            return;
+        }
+        self.wide.insert(self.kind);
+        let (kind, options) = (self.kind, self.options);
+        self.start_scan(kind, options, true, cx);
+    }
+
+    /// Looks for `kind`, keeping what is chosen when `keep_chosen` (the choice is cut to what the answer holds).
+    fn start_scan(&mut self, kind: Kind, options: Options, keep_chosen: bool, cx: &mut Context<Self>) {
         if self.busy {
             return;
         }
@@ -185,12 +221,15 @@ impl Cleanup {
         self.started = Some(Instant::now());
         self.outcomes.retain(|_, outcome| !matches!(outcome, Outcome::Loading));
         self.outcomes.insert(kind, Outcome::Loading);
-        self.chosen.insert(kind, Rc::default());
+        if !keep_chosen {
+            self.chosen.insert(kind, Rc::default());
+        }
         cx.notify();
+        let limit = self.limit_for(kind);
         let (progress, updates) = async_channel::unbounded();
         let asked = (self.source.scan)(
             self.root.clone(),
-            request_for(kind, options),
+            Request::of(kind, options, limit),
             LANE.to_string(),
             progress,
         );
@@ -210,6 +249,15 @@ impl Cleanup {
                     Err(CallError::Cancelled) => Outcome::Stopped,
                     Err(CallError::Failed(reason)) => Outcome::Failed(reason.into()),
                 };
+                // A look that kept the choice keeps it only where the answer still has the path (Windows paths are
+                // without case).
+                if keep_chosen && let Outcome::Ready(ready) = &outcome {
+                    let existing: HashSet<String> =
+                        ready.scan.items.iter().map(|item| item.path.to_lowercase()).collect();
+                    if let Some(chosen) = this.chosen.get_mut(&kind) {
+                        Rc::make_mut(chosen).retain(|path| existing.contains(&path.to_lowercase()));
+                    }
+                }
                 this.outcomes.insert(kind, outcome);
                 cx.notify();
             })
@@ -257,6 +305,7 @@ impl Cleanup {
         self.root = root;
         self.outcomes.clear();
         self.chosen.clear();
+        self.wide.clear();
         self.progress = None;
         self.started = None;
         self.ensure_scan(cx);
@@ -439,7 +488,7 @@ impl Cleanup {
         drop(updates);
         let asked = (self.source.scan)(
             self.root.clone(),
-            request_for(kind, options),
+            Request::of(kind, options, self.limit_for(kind)),
             LANE.to_string(),
             progress,
         );

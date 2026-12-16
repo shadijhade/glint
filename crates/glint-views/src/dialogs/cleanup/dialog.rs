@@ -34,7 +34,7 @@ const THUMB: f32 = 40.;
 const OVERSCAN: usize = 8;
 /// The share of the window's height the dialog may take, and what the rest of it needs, in rems.
 const OF_WINDOW: f32 = 0.88;
-const OTHER_REMS: f32 = 20.;
+const OTHER_REMS: f32 = 22.;
 
 /// The width the dialog reads well at, the share of the window's width it may take, and the narrowest it goes:
 /// under that the kinds and the results can't sit beside each other.
@@ -111,6 +111,7 @@ mod frame;
 mod lines;
 mod notices;
 
+use chrome::Foot;
 use frame::Snap;
 
 /// The dialog: kinds at the start, the results beside them, the helpers and the big button under them.
@@ -141,6 +142,8 @@ pub struct CleanupDialog {
     folded: HashSet<SharedString>,
     /// The results as shown (search, grouping, folds and sort applied).
     shown: Option<Shown>,
+    /// The footer's last line: kept, greyed, while a fresh look runs.
+    last_footer: Option<Foot>,
     /// The row menu that is open, if any, and the line it is for.
     menu: Option<OpenMenu>,
     menu_line: usize,
@@ -231,6 +234,7 @@ impl CleanupDialog {
             group_by,
             folded: HashSet::new(),
             shown: None,
+            last_footer: None,
             menu: None,
             menu_line: 0,
             scroll: UniformListScrollHandle::new(),
@@ -843,7 +847,7 @@ impl Render for CleanupDialog {
         let options = self.options_bar(&snap, &t, cx);
         let ignored = self.ignored_bar(&snap, &t, cx);
         let results = self.results(&snap, height, &t, window, cx);
-        let footer = Self::footer(&snap, &t, cx);
+        let footer = self.footer(&snap, &t, cx);
 
         col()
             .id("cleanup")

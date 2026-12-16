@@ -20,7 +20,7 @@ use glint_model::file_types::kind_of;
 use glint_model::format::{format_date, format_size};
 use glint_model::i18n::{Language, speaking};
 use glint_model::location::Location;
-use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt as _};
+use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -82,7 +82,8 @@ fn kind_of_mode(mode: Mode) -> Kind {
 #[derive(Default)]
 struct Fake {
     answers: Mutex<HashMap<Kind, Answer>>,
-    scans: Mutex<Vec<(String, Mode, String)>>,
+    /// Each look asked for: its root, what to look for, its lane and how many items it lists.
+    scans: Mutex<Vec<(String, Mode, String, usize)>>,
     held: Mutex<Option<async_channel::Sender<Result<Scan, CallError>>>>,
     cancels: AtomicUsize,
     gone: Mutex<Vec<String>>,
@@ -104,7 +105,12 @@ impl Fake {
     }
 
     fn scans(&self) -> Vec<Mode> {
-        lock(&self.scans).iter().map(|(_, mode, _)| *mode).collect()
+        lock(&self.scans).iter().map(|(_, mode, _, _)| *mode).collect()
+    }
+
+    /// How many items each look was asked to list.
+    fn limits(&self) -> Vec<usize> {
+        lock(&self.scans).iter().map(|(_, _, _, limit)| *limit).collect()
     }
 
     /// What the next scan of `kind` says of its progress, in order, before it answers.
@@ -133,9 +139,9 @@ fn progress(phase: Phase, files: usize, folders: usize, bytes: u64) -> Progress 
 fn source(fake: &Arc<Fake>) -> Source {
     let (scan, cancel, missing) = (fake.clone(), fake.clone(), fake.clone());
     Source {
-        scan: Arc::new(move |root, mode, lane, progress| {
-            lock(&scan.scans).push((root, mode, lane));
-            let kind = kind_of_mode(mode);
+        scan: Arc::new(move |root, request, lane, progress| {
+            lock(&scan.scans).push((root, request.mode, lane, request.limit));
+            let kind = kind_of_mode(request.mode);
             for update in lock(&scan.says).get(&kind).cloned().unwrap_or_default() {
                 progress.try_send(update).ok();
             }
@@ -550,10 +556,11 @@ fn junk_is_found_in_the_background_and_listed_in_labelled_groups(cx: &mut TestAp
     assert_eq!(role_of(&mut visual, "Clean up Repos"), Some(Role::Group));
     settle(&mut visual, |cx| has_check(cx, "app\\node_modules"));
     // The scan was asked of the lane, for the folder.
-    assert_eq!(
-        lock(&fake.scans).as_slice(),
-        [("C:\\Repos".to_string(), Mode::Junk, "cleanup".to_string())]
-    );
+    let asked: Vec<(String, Mode, String)> = lock(&fake.scans)
+        .iter()
+        .map(|(root, mode, lane, _)| (root.clone(), *mode, lane.clone()))
+        .collect();
+    assert_eq!(asked, [("C:\\Repos".to_string(), Mode::Junk, "cleanup".to_string())]);
 
     // The kinds are tabs in one list.
     for label in ["Developer junk", "Empty folders", "Temporary files", "Big files"] {
@@ -1361,7 +1368,7 @@ fn changing_the_folder_rescans_it(cx: &mut TestAppContext) {
     pickers::fake::answer_with(vec![Ok(vec!["D:\\Data".to_string()])]);
     click(&mut visual, "cleanup-change-folder");
     settle(&mut visual, |_| {
-        lock(&fake.scans).iter().any(|(root, _, _)| root == "D:\\Data")
+        lock(&fake.scans).iter().any(|(root, ..)| root == "D:\\Data")
     });
     // The dialog now names the new folder everywhere, and the model looks there.
     assert_eq!(label_of(&mut visual, "cleanup-root"), Some("D:\\Data".to_string()));
@@ -1659,46 +1666,120 @@ fn headings_and_the_footer_say_what_is_chosen(cx: &mut TestAppContext) {
     let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
     settle(&mut visual, |cx| has_check(cx, "app\\target"));
     let total = 2 * GB + 400 * MB;
-    // Nothing chosen: the footer says what was found.
+    // Nothing chosen: the choice is still a line, before what was found.
     let summary = label_of(&mut visual, "cleanup-summary").expect("the footer has a name");
-    assert!(summary.starts_with("3 folders"), "{summary}");
+    assert!(summary.starts_with("0 of 3 chosen"), "{summary}");
+    assert!(summary.contains("3 folders"), "{summary}");
     // A heading says how many it holds and their size.
     let heading = checkbox(&mut visual, "Rust builds")
         .and_then(|heading| heading.label().map(ToString::to_string))
         .expect("the heading is there");
     assert!(heading.contains("1 folder"), "{heading}");
     assert!(heading.contains(&format_size(2 * GB)), "{heading}");
-    // Chosen, it says what of them is chosen, and the footer says it against the whole.
+    // Chosen, it says what of them is chosen, against the whole.
     click(&mut visual, ("cleanup-line", 0usize));
     let heading = checkbox(&mut visual, "Rust builds")
         .and_then(|heading| heading.label().map(ToString::to_string))
         .expect("the heading is there");
     assert!(heading.contains("1 chosen"), "{heading}");
-    assert_eq!(
-        label_of(&mut visual, "cleanup-summary"),
-        Some(format!(
+    let said = label_of(&mut visual, "cleanup-summary").expect("the footer has a name");
+    assert!(
+        said.starts_with(&format!(
             "1 of 3 chosen · {} of {}",
             format_size(2 * GB),
             format_size(total)
-        ))
+        )),
+        "{said}"
     );
     click(&mut visual, ("cleanup-helper", 0usize));
-    assert_eq!(
-        label_of(&mut visual, "cleanup-summary"),
-        Some(format!(
+    let said = label_of(&mut visual, "cleanup-summary").expect("the footer has a name");
+    assert!(
+        said.starts_with(&format!(
             "3 of 3 chosen · {} of {}",
             format_size(total),
             format_size(total)
-        ))
+        )),
+        "{said}"
     );
     // Empty folders have no size: the count alone.
     click(&mut visual, ("cleanup-kind", 1usize));
     settle(&mut visual, |cx| has_check(cx, "a\\x"));
     click(&mut visual, ("cleanup-helper", 0usize));
-    assert_eq!(
-        label_of(&mut visual, "cleanup-summary"),
-        Some("2 of 2 chosen".to_string())
+    let said = label_of(&mut visual, "cleanup-summary").expect("the footer has a name");
+    assert!(said.starts_with("2 of 2 chosen"), "{said}");
+}
+
+/// More found than listed: the footer says so and offers to list everything. Asking looks again for the whole
+/// answer with a limit past the cap, keeps what was chosen, and stops offering once it is all there.
+#[gpui_kit::test]
+fn more_offers_a_wide_look_that_keeps_the_choice(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    let mut capped = junk_scan();
+    capped.more = 2;
+    fake.answer(Kind::Junk, Answer::Found(capped));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    // The line says what was left out, and the footer offers it.
+    let line = label_of(&mut visual, "cleanup-summary").expect("the footer has a name");
+    assert!(line.contains("the 3 biggest listed"), "{line}");
+    assert!(has(&mut visual, "Show everything"));
+    click(&mut visual, ("cleanup-line", 1usize));
+    // The next look answers the whole list.
+    let full = scan_of(vec![
+        item("C:\\Repos\\app\\target", 2 * GB, 1_000, "Rust builds"),
+        item("C:\\Repos\\app\\node_modules", 300 * MB, 2_000, "Node packages"),
+        item("C:\\Repos\\app2\\node_modules", 100 * MB, 3_000, "Node packages"),
+        item("C:\\Repos\\big\\target", 50 * MB, 4_000, "Rust builds"),
+        item("C:\\Repos\\big\\node_modules", 5 * MB, 5_000, "Node packages"),
+    ]);
+    fake.answer(Kind::Junk, Answer::Found(full));
+    click(&mut visual, "cleanup-show-everything");
+    settle(&mut visual, |_| fake.scans().len() == 2);
+    // It asked for everything, for the same kind in the same lane; the first look was capped.
+    assert_eq!(fake.scans()[1], Mode::Junk);
+    assert_eq!(fake.limits()[1], usize::MAX);
+    assert!(fake.limits()[0] < usize::MAX);
+    settle(&mut visual, |cx| has_check(cx, "big\\target"));
+    // The chosen path that still exists is still chosen, and everything listed means no second press.
+    assert_eq!(checked(&mut visual, "app\\target"), Some(true));
+    assert!(
+        view.read_with(&visual, |view, cx| view
+            .model()
+            .read(cx)
+            .chosen()
+            .contains("C:\\Repos\\app\\target")),
+        "the choice is kept in the model too"
     );
+    assert!(!has(&mut visual, "Show everything"));
+}
+
+/// While a look runs, the footer keeps the last line (greyed) and what it offered is disabled, not gone.
+#[gpui_kit::test]
+fn a_running_look_keeps_the_footers_line_and_disables_showing_everything(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    let mut capped = junk_scan();
+    capped.more = 2;
+    fake.answer(Kind::Junk, Answer::Found(capped));
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    click(&mut visual, ("cleanup-line", 1usize));
+    // A frame with the choice, as the person would see it before pressing.
+    visual.update(TestWindowExt::render_frame);
+    // The wide look is held: the line is the last answer's, and the action waits.
+    fake.answer(Kind::Junk, Answer::Hold);
+    click(&mut visual, "cleanup-show-everything");
+    let line = label_of(&mut visual, "cleanup-summary").expect("the footer keeps its line");
+    assert!(line.starts_with("1 of 3 chosen"), "{line}");
+    assert_eq!(disabled_id(&mut visual, "cleanup-show-everything"), Some(true));
+    // Let it answer: the choice that still exists stays, and the action goes.
+    let held = lock(&fake.held).take().expect("the look is held");
+    held.try_send(Ok(junk_scan())).ok();
+    settle(&mut visual, |cx| !has_id(cx, "cleanup-show-everything"));
+    assert_eq!(checked(&mut visual, "app\\target"), Some(true));
 }
 
 /// While a recycle runs, everything but its progress is disabled, and nothing changes underneath it.
@@ -2213,6 +2294,7 @@ fn every_icon_the_dialog_draws_is_in_the_embedded_assets() {
         IconName::ChevronDown,
         IconName::ChevronLeft,
         IconName::ChevronRight,
+        IconName::List,
     ]);
     for name in icons {
         let path = name.path();
