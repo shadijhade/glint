@@ -12409,6 +12409,17 @@ msgid "Select none"
 msgstr "Nichts auswählen"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Check for folders that are now empty"
+msgstr "Nach jetzt leeren Ordnern suchen"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid ""
+"Looks below this folder for folders that are empty now, after the recycle"
+msgstr ""
+"Sucht unter diesem Ordner nach Ordnern, die nach dem Verschieben in den "
+"Papierkorb jetzt leer sind"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Stop ignoring it"
 msgstr "Nicht mehr ignorieren"
 
@@ -12451,6 +12462,10 @@ msgid "{n} chosen"
 msgstr "{n} ausgewählt"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Stopping…"
+msgstr "Wird gestoppt…"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Look again"
 msgstr "Erneut suchen"
 
@@ -12469,6 +12484,20 @@ msgstr "Nichts passt"
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "No file or folder has “{query}” in its path."
 msgstr "Keine Datei und kein Ordner hat „{query}“ im Pfad."
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Recycled {what} · {size}"
+msgstr "{what} in den Papierkorb verschoben · {size}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Recycled {what}"
+msgstr "{what} in den Papierkorb verschoben"
+
+#. a count of one: {n} is 1
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "{n} stayed; still chosen"
+msgstr "{n} nicht verschoben; weiterhin ausgewählt"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Measuring sizes…"
@@ -12515,14 +12544,6 @@ msgstr "Die Dateien konnten nicht in den Papierkorb verschoben werden"
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't check what was recycled"
 msgstr "Es konnte nicht geprüft werden, was in den Papierkorb verschoben wurde"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Recycled {what} · {size}"
-msgstr "{what} in den Papierkorb verschoben · {size}"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Recycled {what}"
-msgstr "{what} in den Papierkorb verschoben"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Clean up can only look in a folder on a disk"

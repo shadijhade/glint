@@ -13355,6 +13355,16 @@ msgid "Select none"
 msgstr "إلغاء التحديد"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Check for folders that are now empty"
+msgstr "التحقق من المجلدات الفارغة الآن"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid ""
+"Looks below this folder for folders that are empty now, after the recycle"
+msgstr ""
+"يبحث داخل هذا المجلد عن المجلدات الفارغة الآن بعد النقل إلى سلة المحذوفات"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Stop ignoring it"
 msgstr "إيقاف تجاهله"
 
@@ -13397,6 +13407,10 @@ msgid "{n} chosen"
 msgstr "المحدد: {n}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Stopping…"
+msgstr "جارٍ الإيقاف…"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Look again"
 msgstr "البحث مجددًا"
 
@@ -13415,6 +13429,41 @@ msgstr "لا شيء يطابق"
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "No file or folder has “{query}” in its path."
 msgstr "لا ملف ولا مجلد يحتوي مساره على «{query}»."
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Recycled {what} · {size}"
+msgstr "تم نقل {what} إلى سلة المحذوفات · {size}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Recycled {what}"
+msgstr "تم نقل {what} إلى سلة المحذوفات"
+
+#. a count of one: {n} is 1
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "{n} stayed; still chosen"
+msgstr "{n} عنصر لم يُنقل؛ ما زال محددًا"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "{n} stayed; still chosen"
+msgstr "لم يُنقل شيء؛ ما زال محددًا"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} stayed; still chosen"
+msgstr "لم يُنقل عنصران؛ ما زالا محددين"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "{n} stayed; still chosen"
+msgstr "لم تُنقل {n} عناصر؛ ما زالت محددة"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "{n} stayed; still chosen"
+msgstr "لم يُنقل {n} عنصرًا؛ ما زال محددًا"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Measuring sizes…"
@@ -13478,14 +13527,6 @@ msgstr "تعذّر نقل الملفات إلى سلة المحذوفات"
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't check what was recycled"
 msgstr "تعذر التحقق مما نُقل إلى سلة المحذوفات"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Recycled {what} · {size}"
-msgstr "تم نقل {what} إلى سلة المحذوفات · {size}"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Recycled {what}"
-msgstr "تم نقل {what} إلى سلة المحذوفات"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Clean up can only look in a folder on a disk"

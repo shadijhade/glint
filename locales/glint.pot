@@ -11784,6 +11784,15 @@ msgid "Select none"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Check for folders that are now empty"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid ""
+"Looks below this folder for folders that are empty now, after the recycle"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Stop ignoring it"
 msgstr ""
 
@@ -11826,6 +11835,10 @@ msgid "{n} chosen"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Stopping…"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Look again"
 msgstr ""
 
@@ -11843,6 +11856,20 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "No file or folder has “{query}” in its path."
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Recycled {what} · {size}"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Recycled {what}"
+msgstr ""
+
+#. a count of one: {n} is 1
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "{n} stayed; still chosen"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
@@ -11885,14 +11912,6 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't check what was recycled"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Recycled {what} · {size}"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Recycled {what}"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs

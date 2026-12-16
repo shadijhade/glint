@@ -11815,6 +11815,15 @@ msgid "Select none"
 msgstr "全不选"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Check for folders that are now empty"
+msgstr "检查现已为空的文件夹"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid ""
+"Looks below this folder for folders that are empty now, after the recycle"
+msgstr "在此文件夹下查找回收后现已为空的文件夹"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Stop ignoring it"
 msgstr "不再忽略"
 
@@ -11857,6 +11866,10 @@ msgid "{n} chosen"
 msgstr "已选 {n} 项"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Stopping…"
+msgstr "正在停止…"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Look again"
 msgstr "重新查找"
 
@@ -11875,6 +11888,20 @@ msgstr "没有匹配项"
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "No file or folder has “{query}” in its path."
 msgstr "没有文件或文件夹的路径包含“{query}”。"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Recycled {what} · {size}"
+msgstr "已回收 {what} · {size}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Recycled {what}"
+msgstr "已回收 {what}"
+
+#. a count of one: {n} is 1
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "{n} stayed; still chosen"
+msgstr "{n} 项未移动，仍处于选中状态"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Measuring sizes…"
@@ -11917,14 +11944,6 @@ msgstr "无法回收文件"
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't check what was recycled"
 msgstr "无法检查已移到回收站的内容"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Recycled {what} · {size}"
-msgstr "已回收 {what} · {size}"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Recycled {what}"
-msgstr "已回收 {what}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Clean up can only look in a folder on a disk"
