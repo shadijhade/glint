@@ -5960,6 +5960,7 @@ msgstr "Sortieren nach"
 msgid "Sort by {name}"
 msgstr "Nach {name} sortieren"
 
+#: crates/glint-views/src/components/file_grid/mod.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
@@ -6175,6 +6176,7 @@ msgstr "Wieder wie andere Ordner vom Typ „{kind}“"
 
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Group by"
 msgstr "Gruppieren nach"
 
@@ -9127,6 +9129,7 @@ msgid "Something went wrong while reading it."
 msgstr "Beim Lesen ist etwas schiefgegangen."
 
 #: crates/glint-views/src/components/preview/trouble.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Too big to preview here: open it to read it."
 msgstr "Zu groß für die Vorschau hier: Öffnen Sie es zum Lesen."
 
@@ -10900,10 +10903,12 @@ msgid "Show Quick access as tiles"
 msgstr "Schnellzugriff als Kacheln anzeigen"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "Show {section}"
 msgstr "{section} ausklappen"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "Fold {section}"
 msgstr "{section} einklappen"
 
@@ -12372,6 +12377,14 @@ msgid "Search the results by path"
 msgstr "Die Ergebnisse nach Pfad durchsuchen"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Show everything"
+msgstr "Alles anzeigen"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "List everything found: {n} more than is listed"
+msgstr "Alles Gefundene auflisten: {n} mehr als aufgelistet"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Recycle"
 msgstr "In den Papierkorb"
 
@@ -12416,12 +12429,12 @@ msgid "Move"
 msgstr "Verschieben"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "{chosen} of {total} chosen · {chosen_size} of {total_size}"
-msgstr "{chosen} von {total} ausgewählt · {chosen_size} von {total_size}"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "{chosen} of {total} chosen"
 msgstr "{chosen} von {total} ausgewählt"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "{chosen} of {total} chosen · {chosen_size} of {total_size}"
+msgstr "{chosen} von {total} ausgewählt · {chosen_size} von {total_size}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
@@ -12679,6 +12692,14 @@ msgstr "die {n} größten aufgelistet"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "{files} in use left out"
 msgstr "{files} in Verwendung ausgelassen"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Ecosystem"
+msgstr "Ökosystem"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Project"
+msgstr "Projekt"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Node.js packages and builds"

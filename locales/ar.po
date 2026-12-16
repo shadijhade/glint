@@ -6101,6 +6101,7 @@ msgstr "فرز حسب"
 msgid "Sort by {name}"
 msgstr "فرز حسب {name}"
 
+#: crates/glint-views/src/components/file_grid/mod.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
@@ -6358,6 +6359,7 @@ msgstr "مثل مجلدات {kind} الأخرى مجددًا"
 
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Group by"
 msgstr "تجميع حسب"
 
@@ -9620,6 +9622,7 @@ msgid "Something went wrong while reading it."
 msgstr "حدث خطأ ما أثناء قراءته."
 
 #: crates/glint-views/src/components/preview/trouble.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Too big to preview here: open it to read it."
 msgstr "أكبر من أن تتم معاينته هنا: افتحه لقراءته."
 
@@ -11544,10 +11547,12 @@ msgid "Show Quick access as tiles"
 msgstr "إظهار الوصول السريع كمربعات"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "Show {section}"
 msgstr "إظهار {section}"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "Fold {section}"
 msgstr "طي {section}"
 
@@ -13318,6 +13323,14 @@ msgid "Search the results by path"
 msgstr "البحث في النتائج حسب المسار"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Show everything"
+msgstr "إظهار كل شيء"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "List everything found: {n} more than is listed"
+msgstr "سرد كل ما عُثر عليه: {n} أكثر مما هو مدرج"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Recycle"
 msgstr "نقل إلى سلة المحذوفات"
 
@@ -13362,12 +13375,12 @@ msgid "Move"
 msgstr "نقل"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "{chosen} of {total} chosen · {chosen_size} of {total_size}"
-msgstr "{chosen} من {total} محدد · {chosen_size} من {total_size}"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "{chosen} of {total} chosen"
 msgstr "{chosen} من {total} محدد"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "{chosen} of {total} chosen · {chosen_size} of {total_size}"
+msgstr "{chosen} من {total} محدد · {chosen_size} من {total_size}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
@@ -13659,6 +13672,14 @@ msgstr "عُرض أكبر {n}"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "{files} in use left out"
 msgstr "استُبعد ما هو قيد الاستخدام: {files}"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Ecosystem"
+msgstr "النظام البيئي"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Project"
+msgstr "مشروع"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Node.js packages and builds"

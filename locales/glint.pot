@@ -5613,6 +5613,7 @@ msgstr ""
 msgid "Sort by {name}"
 msgstr ""
 
+#: crates/glint-views/src/components/file_grid/mod.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
@@ -5826,6 +5827,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Group by"
 msgstr ""
 
@@ -8677,6 +8679,7 @@ msgid "Something went wrong while reading it."
 msgstr ""
 
 #: crates/glint-views/src/components/preview/trouble.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Too big to preview here: open it to read it."
 msgstr ""
 
@@ -10330,10 +10333,12 @@ msgid "Show Quick access as tiles"
 msgstr ""
 
 #: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "Show {section}"
 msgstr ""
 
 #: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "Fold {section}"
 msgstr ""
 
@@ -11749,6 +11754,14 @@ msgid "Search the results by path"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Show everything"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "List everything found: {n} more than is listed"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Recycle"
 msgstr ""
 
@@ -11791,11 +11804,11 @@ msgid "Move"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "{chosen} of {total} chosen · {chosen_size} of {total_size}"
+msgid "{chosen} of {total} chosen"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "{chosen} of {total} chosen"
+msgid "{chosen} of {total} chosen · {chosen_size} of {total_size}"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
@@ -12036,6 +12049,14 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "{files} in use left out"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Ecosystem"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Project"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs

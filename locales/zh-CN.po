@@ -5621,6 +5621,7 @@ msgstr "排序方式"
 msgid "Sort by {name}"
 msgstr "按 {name} 排序"
 
+#: crates/glint-views/src/components/file_grid/mod.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
@@ -5834,6 +5835,7 @@ msgstr "再次与其他 {kind} 文件夹一样"
 
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Group by"
 msgstr "分组方式"
 
@@ -8689,6 +8691,7 @@ msgid "Something went wrong while reading it."
 msgstr "读取时出了问题。"
 
 #: crates/glint-views/src/components/preview/trouble.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Too big to preview here: open it to read it."
 msgstr "过大，无法在此预览：打开它来阅读。"
 
@@ -10355,10 +10358,12 @@ msgid "Show Quick access as tiles"
 msgstr "将快速访问显示为磁贴"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "Show {section}"
 msgstr "显示 {section}"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "Fold {section}"
 msgstr "折叠 {section}"
 
@@ -11780,6 +11785,14 @@ msgid "Search the results by path"
 msgstr "在结果中按路径搜索"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Show everything"
+msgstr "显示全部"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "List everything found: {n} more than is listed"
+msgstr "列出找到的全部内容：比已列出的多 {n} 个"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Recycle"
 msgstr "回收"
 
@@ -11822,12 +11835,12 @@ msgid "Move"
 msgstr "移动"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "{chosen} of {total} chosen · {chosen_size} of {total_size}"
-msgstr "已选 {chosen}/{total} · {chosen_size}/{total_size}"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "{chosen} of {total} chosen"
 msgstr "已选 {chosen}/{total}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "{chosen} of {total} chosen · {chosen_size} of {total_size}"
+msgstr "已选 {chosen}/{total} · {chosen_size}/{total_size}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
@@ -12068,6 +12081,14 @@ msgstr "列出的 {n} 个最大的"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "{files} in use left out"
 msgstr "排除使用中的 {files}"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Ecosystem"
+msgstr "生态系统"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Project"
+msgstr "项目"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Node.js packages and builds"
