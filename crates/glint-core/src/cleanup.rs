@@ -484,7 +484,7 @@ pub async fn cleanup_scan_with(root: String, mode: Mode, options: ScanOptions, l
 }
 
 /// [`cleanup_scan_with`] reporting how far it has got: a [`Progress`] at each phase and batch, sent to
-/// `progress` (at most every [`PROGRESS_EVERY_MS`] in between phases). The report is the same as without
+/// `progress` (throttled in between phases, with every phase change sent). The report is the same as without
 /// it; a receiver dropped early (the dialog closed) is not an error, and the scan goes on.
 ///
 /// # Errors
