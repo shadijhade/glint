@@ -1010,6 +1010,7 @@ msgstr "无法读取 {what}（其中包括“{path}”），因此未导出任�
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "{n} folder"
 msgstr "{n} 个文件夹"
@@ -1021,6 +1022,7 @@ msgstr "{n} 个文件夹"
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "{n} folders"
 msgstr "{n} 个文件夹"
@@ -3612,6 +3614,7 @@ msgstr "{name} 与其 {algo} 校验和不匹配"
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 #: crates/glint-views/src/dialogs/timeline/cards.rs
@@ -3634,6 +3637,7 @@ msgstr "{n} 个文件"
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 #: crates/glint-views/src/dialogs/timeline/cards.rs
@@ -5825,6 +5829,7 @@ msgstr "正在准备合并"
 
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Loading…"
 msgstr "正在加载…"
@@ -6720,6 +6725,14 @@ msgstr "只读：在压缩包内"
 #: crates/glint-views/src/components/menus/item.rs
 msgid "Read-only: Windows keeps this folder closed"
 msgstr "只读：Windows 关闭了此文件夹"
+
+#: crates/glint-views/src/components/menus/mod.rs
+msgid "Clean up works on folders on a disk"
+msgstr "清理仅适用于磁盘上的文件夹"
+
+#: crates/glint-views/src/components/menus/mod.rs
+msgid "Clean up doesn't look in Windows' own folder or the Recycle Bin"
+msgstr "清理不会查看 Windows 自己的文件夹或回收站"
 
 #: crates/glint-views/src/components/menus/opening.rs
 msgid "Item menu"
@@ -11697,12 +11710,48 @@ msgid "Select none"
 msgstr "全不选"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Ignored ({n})"
+msgstr "已忽略（{n}）"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Stop ignoring it"
+msgstr "不再忽略"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Show it again"
+msgstr "重新显示"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Move {what} ({size}) to the Recycle Bin?"
+msgstr "要将 {what}（{size}）移到回收站吗？"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Move {what} to the Recycle Bin?"
+msgstr "要将 {what} 移到回收站吗？"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Move to the Recycle Bin"
+msgstr "移到回收站"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Move"
+msgstr "移动"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "{chosen} of {total} chosen · {chosen_size} of {total_size}"
 msgstr "已选 {chosen}/{total} · {chosen_size}/{total_size}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "{chosen} of {total} chosen"
 msgstr "已选 {chosen}/{total}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+msgid "Ignore this folder"
+msgstr "忽略此文件夹"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+msgid "Ignore this file"
+msgstr "忽略此文件"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "{n} chosen"
@@ -11723,6 +11772,14 @@ msgstr "无法查找“{folder}”下方：{reason}"
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Couldn't look below “{folder}”"
 msgstr "无法查找“{folder}”下方"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Measuring sizes…"
+msgstr "正在测量大小…"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Finishing…"
+msgstr "正在完成…"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Looked through in {time}."
@@ -11749,6 +11806,14 @@ msgstr "无法回收文件"
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't check what was recycled"
 msgstr "无法检查已移到回收站的内容"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Recycled {what} · {size}"
+msgstr "已回收 {what} · {size}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Recycled {what}"
+msgstr "已回收 {what}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Clean up {folder}"
@@ -11985,34 +12050,6 @@ msgstr "macOS 文件夹设置"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "macOS resource forks"
 msgstr "macOS 资源分支"
-
-#: crates/glint-core/src/cleanup/junk.rs
-msgid "MSVC builds"
-msgstr "MSVC 构建"
-
-#: crates/glint-core/src/cleanup/junk.rs
-msgid "Python coverage reports"
-msgstr "Python 覆盖率报告"
-
-#: crates/glint-core/src/cleanup/junk.rs
-msgid "Python packages"
-msgstr "Python 包"
-
-#: crates/glint-core/src/cleanup/junk.rs
-msgid "CocoaPods packages"
-msgstr "CocoaPods 包"
-
-#: crates/glint-core/src/cleanup/junk.rs
-msgid "Composer packages"
-msgstr "Composer 包"
-
-#: crates/glint-core/src/cleanup/junk.rs
-msgid "Ruby gems"
-msgstr "Ruby Gem"
-
-#: crates/glint-core/src/cleanup/junk.rs
-msgid "Cabal builds"
-msgstr "Cabal 构建"
 
 #: crates/glint-views/src/dialogs/comment.rs
 msgid "{used} of 64 KB"
@@ -14559,6 +14596,27 @@ msgstr "已将“{name}”从“最近”移除"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "已将 {what} 从“最近”移除"
+
+#~ msgid "MSVC builds"
+#~ msgstr "MSVC 构建"
+
+#~ msgid "Python coverage reports"
+#~ msgstr "Python 覆盖率报告"
+
+#~ msgid "Python packages"
+#~ msgstr "Python 包"
+
+#~ msgid "CocoaPods packages"
+#~ msgstr "CocoaPods 包"
+
+#~ msgid "Composer packages"
+#~ msgstr "Composer 包"
+
+#~ msgid "Ruby gems"
+#~ msgstr "Ruby Gem"
+
+#~ msgid "Cabal builds"
+#~ msgstr "Cabal 构建"
 
 #~ msgid "At least"
 #~ msgstr "至少"

@@ -1101,6 +1101,7 @@ msgstr ""
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "{n} folder"
 msgstr "{n} Ordner"
@@ -1112,6 +1113,7 @@ msgstr "{n} Ordner"
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "{n} folders"
 msgstr "{n} Ordner"
@@ -3876,6 +3878,7 @@ msgstr "{name} stimmt nicht mit seiner {algo}-Prüfsumme überein"
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 #: crates/glint-views/src/dialogs/timeline/cards.rs
@@ -3898,6 +3901,7 @@ msgstr "{n} Datei"
 #: crates/glint-views/src/components/status_bar/sentence.rs
 #: crates/glint-views/src/dialogs/check_sums.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 #: crates/glint-views/src/dialogs/timeline/bodies.rs
 #: crates/glint-views/src/dialogs/timeline/cards.rs
@@ -6166,6 +6170,7 @@ msgstr "Kombinieren wird vorbereitet"
 
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Loading…"
 msgstr "Wird geladen…"
@@ -7105,6 +7110,15 @@ msgstr "Schreibgeschützt: in einem Archiv"
 #: crates/glint-views/src/components/menus/item.rs
 msgid "Read-only: Windows keeps this folder closed"
 msgstr "Schreibgeschützt: Windows hält diesen Ordner geschlossen"
+
+#: crates/glint-views/src/components/menus/mod.rs
+msgid "Clean up works on folders on a disk"
+msgstr "Aufräumen funktioniert nur bei Ordnern auf einem Laufwerk"
+
+#: crates/glint-views/src/components/menus/mod.rs
+msgid "Clean up doesn't look in Windows' own folder or the Recycle Bin"
+msgstr ""
+"Aufräumen durchsucht weder den Windows-eigenen Ordner noch den Papierkorb"
 
 #: crates/glint-views/src/components/menus/opening.rs
 msgid "Item menu"
@@ -12285,12 +12299,48 @@ msgid "Select none"
 msgstr "Nichts auswählen"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Ignored ({n})"
+msgstr "Ignoriert ({n})"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Stop ignoring it"
+msgstr "Nicht mehr ignorieren"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Show it again"
+msgstr "Wieder anzeigen"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Move {what} ({size}) to the Recycle Bin?"
+msgstr "{what} ({size}) in den Papierkorb verschieben?"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Move {what} to the Recycle Bin?"
+msgstr "{what} in den Papierkorb verschieben?"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Move to the Recycle Bin"
+msgstr "In den Papierkorb verschieben"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Move"
+msgstr "Verschieben"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "{chosen} of {total} chosen · {chosen_size} of {total_size}"
 msgstr "{chosen} von {total} ausgewählt · {chosen_size} von {total_size}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "{chosen} of {total} chosen"
 msgstr "{chosen} von {total} ausgewählt"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+msgid "Ignore this folder"
+msgstr "Diesen Ordner ignorieren"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+msgid "Ignore this file"
+msgstr "Diese Datei ignorieren"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "{n} chosen"
@@ -12311,6 +12361,14 @@ msgstr "„{folder}“ konnte nicht durchsucht werden: {reason}"
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Couldn't look below “{folder}”"
 msgstr "„{folder}“ konnte nicht durchsucht werden"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Measuring sizes…"
+msgstr "Größen werden gemessen…"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Finishing…"
+msgstr "Wird abgeschlossen…"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Looked through in {time}."
@@ -12341,6 +12399,14 @@ msgstr "Die Dateien konnten nicht in den Papierkorb verschoben werden"
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't check what was recycled"
 msgstr "Es konnte nicht geprüft werden, was in den Papierkorb verschoben wurde"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Recycled {what} · {size}"
+msgstr "{what} in den Papierkorb verschoben · {size}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Recycled {what}"
+msgstr "{what} in den Papierkorb verschoben"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Clean up {folder}"
@@ -12590,34 +12656,6 @@ msgstr "macOS-Ordner-Einstellungen"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "macOS resource forks"
 msgstr "macOS-Ressourcenzweige"
-
-#: crates/glint-core/src/cleanup/junk.rs
-msgid "MSVC builds"
-msgstr "MSVC-Builds"
-
-#: crates/glint-core/src/cleanup/junk.rs
-msgid "Python coverage reports"
-msgstr "Python-Coverage-Berichte"
-
-#: crates/glint-core/src/cleanup/junk.rs
-msgid "Python packages"
-msgstr "Python-Pakete"
-
-#: crates/glint-core/src/cleanup/junk.rs
-msgid "CocoaPods packages"
-msgstr "CocoaPods-Pakete"
-
-#: crates/glint-core/src/cleanup/junk.rs
-msgid "Composer packages"
-msgstr "Composer-Pakete"
-
-#: crates/glint-core/src/cleanup/junk.rs
-msgid "Ruby gems"
-msgstr "Ruby-Gems"
-
-#: crates/glint-core/src/cleanup/junk.rs
-msgid "Cabal builds"
-msgstr "Cabal-Builds"
 
 #: crates/glint-views/src/dialogs/comment.rs
 msgid "{used} of 64 KB"
@@ -15252,6 +15290,27 @@ msgstr "„{name}“ aus „Zuletzt verwendet“ entfernt"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "{what} aus „Zuletzt verwendet“ entfernt"
+
+#~ msgid "MSVC builds"
+#~ msgstr "MSVC-Builds"
+
+#~ msgid "Python coverage reports"
+#~ msgstr "Python-Coverage-Berichte"
+
+#~ msgid "Python packages"
+#~ msgstr "Python-Pakete"
+
+#~ msgid "CocoaPods packages"
+#~ msgstr "CocoaPods-Pakete"
+
+#~ msgid "Composer packages"
+#~ msgstr "Composer-Pakete"
+
+#~ msgid "Ruby gems"
+#~ msgstr "Ruby-Gems"
+
+#~ msgid "Cabal builds"
+#~ msgstr "Cabal-Builds"
 
 #~ msgid "At least"
 #~ msgstr "Mindestens"
