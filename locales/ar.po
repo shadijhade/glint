@@ -13289,6 +13289,15 @@ msgid "Checksums don't all match"
 msgstr "المجاميع الاختبارية ليست كلها متطابقة"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Change folder…"
+msgstr "تغيير المجلد…"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Clean up another folder"
+msgstr "تنظيف مجلد آخر"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "What to look for"
 msgstr "ما يُبحث عنه"
 
@@ -13466,6 +13475,14 @@ msgid "Recycled {what}"
 msgstr "تم نقل {what} إلى سلة المحذوفات"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Clean up can only look in a folder on a disk"
+msgstr "التنظيف يبحث في مجلد على قرص فقط"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Clean up “{folder}”"
+msgstr "تنظيف «{folder}»"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Deselect"
 msgstr "إلغاء التحديد"
 
@@ -13480,10 +13497,6 @@ msgstr "الإجراءات"
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Clean up {folder}"
 msgstr "تنظيف {folder}"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Clean up “{folder}”"
-msgstr "تنظيف «{folder}»"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Developer junk"

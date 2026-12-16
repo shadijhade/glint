@@ -11751,6 +11751,15 @@ msgid "Checksums don't all match"
 msgstr "校验和不全匹配"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Change folder…"
+msgstr "更改文件夹…"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Clean up another folder"
+msgstr "清理另一个文件夹"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "What to look for"
 msgstr "查找什么"
 
@@ -11905,6 +11914,14 @@ msgid "Recycled {what}"
 msgstr "已回收 {what}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Clean up can only look in a folder on a disk"
+msgstr "清理只能查看磁盘上的文件夹"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Clean up “{folder}”"
+msgstr "清理“{folder}”"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Deselect"
 msgstr "取消选择"
 
@@ -11919,10 +11936,6 @@ msgstr "操作"
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Clean up {folder}"
 msgstr "清理 {folder}"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Clean up “{folder}”"
-msgstr "清理“{folder}”"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Developer junk"

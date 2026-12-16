@@ -12343,6 +12343,15 @@ msgid "Checksums don't all match"
 msgstr "Prüfsummen stimmen nicht alle überein"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Change folder…"
+msgstr "Ordner ändern…"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Clean up another folder"
+msgstr "Einen anderen Ordner aufräumen"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "What to look for"
 msgstr "Wonach gesucht wird"
 
@@ -12503,6 +12512,14 @@ msgid "Recycled {what}"
 msgstr "{what} in den Papierkorb verschoben"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Clean up can only look in a folder on a disk"
+msgstr "Aufräumen kann nur in einem Ordner auf einem Laufwerk suchen"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Clean up “{folder}”"
+msgstr "„{folder}“ aufräumen"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Deselect"
 msgstr "Abwählen"
 
@@ -12517,10 +12534,6 @@ msgstr "Aktionen"
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Clean up {folder}"
 msgstr "{folder} aufräumen"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Clean up “{folder}”"
-msgstr "„{folder}“ aufräumen"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Developer junk"

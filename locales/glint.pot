@@ -11720,6 +11720,15 @@ msgid "Checksums don't all match"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Change folder…"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Clean up another folder"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "What to look for"
 msgstr ""
 
@@ -11874,6 +11883,14 @@ msgid "Recycled {what}"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Clean up can only look in a folder on a disk"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Clean up “{folder}”"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Deselect"
 msgstr ""
 
@@ -11887,10 +11904,6 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Clean up {folder}"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/cleanup/dialog.rs
-msgid "Clean up “{folder}”"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
