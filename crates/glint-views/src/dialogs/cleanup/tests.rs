@@ -3,8 +3,8 @@
 use super::dialog::{CleanupDialog, open_with};
 use super::model::{Cleanup, CleanupEvent};
 use super::rules::{
-    Helper, Ignored, Kind, Line, Options, Ready, SIZES, Scan, Source, engine_text, entry_of, groups_of, in_root,
-    request_for, summary,
+    BadgeTier, Helper, Ignored, Kind, Line, Options, Ready, SIZES, Scan, Source, engine_text, entry_of, groups_of,
+    in_root, request_for, summary,
 };
 use super::{DAY, Item};
 use crate::components::file_grid::thumbnail::{self, NoThumbs};
@@ -12,8 +12,9 @@ use crate::core_bridge::CallError;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, FileOp};
 use crate::kit::prelude::*;
+use crate::platform::pickers;
 use crate::state;
-use crate::testing::{self, Host, by_id, click, has, has_id, role_of};
+use crate::testing::{self, Host, bounds_of, by_id, click, has, has_id, role_of};
 use glint_core::cleanup::{Mode, Phase, Progress};
 use glint_model::file_types::kind_of;
 use glint_model::format::{format_date, format_size};
@@ -477,6 +478,39 @@ fn the_badge_says_it_the_way_each_kind_does() {
     assert_eq!(
         Kind::Big.nothing_found(Options::default()),
         format!("No files of {} or more here", format_size(GB))
+    );
+}
+
+/// The badge is quiet when there is nothing to free, amber for something, and red from 100 GB on.
+#[test]
+fn the_badge_is_quiet_amber_or_red_by_what_was_found() {
+    assert_eq!(BadgeTier::of(&Scan::default()), BadgeTier::Neutral, "nothing found");
+    assert_eq!(
+        BadgeTier::of(&scan_of(vec![item("C:\\a\\x", 0, 0, "")])),
+        BadgeTier::Neutral,
+        "nothing to free"
+    );
+    assert_eq!(
+        BadgeTier::of(&scan_of(vec![item("C:\\a\\x", GB, 0, "")])),
+        BadgeTier::Amber
+    );
+    assert_eq!(
+        BadgeTier::of(&scan_of(vec![item("C:\\a\\x", 99 * GB, 0, "")])),
+        BadgeTier::Amber,
+        "just under"
+    );
+    assert_eq!(
+        BadgeTier::of(&scan_of(vec![item("C:\\a\\x", 100 * GB, 0, "")])),
+        BadgeTier::Red,
+        "a hundred gigabytes is very large"
+    );
+    assert_eq!(
+        BadgeTier::of(&scan_of(vec![
+            item("C:\\a\\x", 5 * GB, 0, ""),
+            item("C:\\a\\y", 96 * GB, 0, "")
+        ])),
+        BadgeTier::Red,
+        "the whole counts, not one item"
     );
 }
 
@@ -1270,6 +1304,123 @@ fn a_page_is_the_rows_the_viewport_holds() {
     assert_eq!(page_rows(px(10.), px(16.)), 1);
 }
 
+/// The dialog takes most of the window's width, up to what it reads well at, and never less than its floor.
+#[test]
+fn the_dialogs_width_follows_the_window() {
+    use super::dialog::dialog_width;
+    assert_eq!(dialog_width(px(1000.)), px(920.), "92% of the window");
+    assert_eq!(dialog_width(px(2000.)), px(960.), "no wider than it reads well at");
+    assert_eq!(dialog_width(px(400.)), px(520.), "never under the floor");
+}
+
+/// Opened in the tests' 1000 px window, the dialog is 920 px wide.
+#[gpui_kit::test]
+fn the_dialog_opens_at_the_width_the_window_allows(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    visual.run_until_parked();
+    assert_eq!(bounds_of(&mut visual, "surface").size.width, px(920.));
+}
+
+/// The root reads as a breadcrumb: its drive, then each folder below it (Arabic names too), each a step of its own.
+#[test]
+fn a_root_reads_as_its_drive_then_its_folders() {
+    use super::dialog::crumb_names;
+    assert_eq!(crumb_names("C:\\Repos\\app"), ["C:", "Repos", "app"]);
+    assert_eq!(crumb_names("C:\\"), ["C:"], "the drive alone");
+    assert_eq!(crumb_names("C:\\مشاريع\\تطبيق"), ["C:", "مشاريع", "تطبيق"]);
+    assert_eq!(crumb_names("\\\\server\\share\\x"), ["\\\\server", "share", "x"]);
+}
+
+/// The header's breadcrumb is named with the whole root, which is also its tooltip.
+#[gpui_kit::test]
+fn the_header_names_the_root(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    let _view = open_dialog(&mut visual, "C:\\Repos\\app", Kind::Junk, &fake);
+    visual.run_until_parked();
+    assert_eq!(
+        label_of(&mut visual, "cleanup-root"),
+        Some("C:\\Repos\\app".to_string())
+    );
+    assert_eq!(role_of(&mut visual, "C:\\Repos\\app"), Some(Role::Group));
+}
+
+/// Changing the folder asks for one (starting at the root), then looks in the new one.
+#[gpui_kit::test]
+fn changing_the_folder_rescans_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    pickers::fake::answer_with(vec![Ok(vec!["D:\\Data".to_string()])]);
+    click(&mut visual, "cleanup-change-folder");
+    settle(&mut visual, |_| {
+        lock(&fake.scans).iter().any(|(root, _, _)| root == "D:\\Data")
+    });
+    // The dialog now names the new folder everywhere, and the model looks there.
+    assert_eq!(label_of(&mut visual, "cleanup-root"), Some("D:\\Data".to_string()));
+    assert_eq!(
+        view.read_with(&visual, |view, cx| view.model().read(cx).root().to_string()),
+        "D:\\Data"
+    );
+    // The picker was asked for one folder, starting where the dialog was.
+    let asked = pickers::fake::asked();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].kind, pickers::Kind::Folders { multiple: false });
+    assert_eq!(asked[0].options.start.as_deref(), Some("C:\\Repos"));
+}
+
+/// A picked name that reads as something else than a folder on a disk (a folder inside an archive, say) is
+/// refused, and the dialog says why and stays where it was.
+#[gpui_kit::test]
+fn changing_to_something_that_is_no_disk_folder_is_refused(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    visual.run_until_parked();
+    let before = lock(&fake.scans).len();
+    pickers::fake::answer_with(vec![Ok(vec!["C:\\Work\\photos.zip\\2024".to_string()])]);
+    click(&mut visual, "cleanup-change-folder");
+    visual.run_until_parked();
+    assert_eq!(lock(&fake.scans).len(), before, "nothing looked there");
+    assert_eq!(label_of(&mut visual, "cleanup-root"), Some("C:\\Repos".to_string()));
+    // It says why (a notice is an alert).
+    assert_eq!(testing::notices(&mut visual), 1);
+}
+
+/// Until the scan has said anything, the results are drawn as rows still coming; once it reports progress the
+/// notice says the phase and what it found, and the skeleton gives way to it.
+#[gpui_kit::test]
+fn a_scan_with_nothing_to_show_yet_draws_skeleton_rows(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Big, Answer::Hold);
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Big, &fake);
+    visual.run_until_parked();
+    assert!(
+        has_id(&mut visual, "cleanup-skeleton"),
+        "the results are drawn as loading"
+    );
+    assert_eq!(role_of(&mut visual, "Looking below “Repos”…"), Some(Role::Status));
+    fake.send(Kind::Big, progress(Phase::Searching, 2, 0, MB));
+    settle(&mut visual, |cx| has_id(cx, "cleanup-progress-facts"));
+    assert!(
+        !has_id(&mut visual, "cleanup-skeleton"),
+        "the notice has something to say"
+    );
+    click(&mut visual, "cleanup-stop");
+    settle(&mut visual, |cx| has(cx, "Stopped before it finished"));
+    assert!(!has_id(&mut visual, "cleanup-skeleton"));
+}
+
 #[gpui_kit::test]
 fn page_keys_move_by_a_page_and_ctrl_a_chooses_everything(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1905,6 +2056,9 @@ fn every_icon_the_dialog_draws_is_in_the_embedded_assets() {
         IconName::X,
         IconName::Copy,
         IconName::EyeOff,
+        IconName::FolderOpen,
+        IconName::ChevronLeft,
+        IconName::ChevronRight,
     ]);
     for name in icons {
         let path = name.path();

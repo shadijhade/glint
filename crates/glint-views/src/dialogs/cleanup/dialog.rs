@@ -8,8 +8,10 @@ use super::rules::{
 use super::{Item, LANE};
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
 use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Opens, visible_items};
+use crate::core_bridge;
 use crate::explorer::{self, LaunchTarget};
 use crate::kit::prelude::*;
+use crate::platform::pickers;
 use crate::{state, t, theme};
 use glint_model::file_types::is_picture_or_video;
 use glint_model::format::{format_size, now_ms};
@@ -33,6 +35,12 @@ const OVERSCAN: usize = 8;
 /// The share of the window's height the dialog may take, and what the rest of it needs, in rems.
 const OF_WINDOW: f32 = 0.88;
 const OTHER_REMS: f32 = 20.;
+
+/// The width the dialog reads well at, the share of the window's width it may take, and the narrowest it goes:
+/// under that the kinds and the results can't sit beside each other.
+const WIDTH: f32 = 960.;
+const OF_WINDOW_WIDTH: f32 = 0.92;
+const MIN_WIDTH: f32 = 520.;
 
 /// Identifies the notice that says what was recycled, so a second one replaces the first.
 struct RecycledToast;
@@ -69,6 +77,29 @@ enum LinePick {
 )]
 pub(super) fn page_rows(height: Pixels, rem: Pixels) -> usize {
     ((height / ROW.to_pixels(rem)).floor().max(1.)) as usize
+}
+
+/// The dialog's width in a window `viewport` wide: most of it, but no wider than it reads well at, and never so
+/// narrow that the kinds and the results can't sit beside each other.
+pub(super) fn dialog_width(viewport: Pixels) -> Pixels {
+    (viewport * OF_WINDOW_WIDTH).clamp(px(MIN_WIDTH), px(WIDTH))
+}
+
+/// The names a folder's breadcrumb shows: its drive (or server), then each folder below it. A drive's root is
+/// "C:\", and the crumb shows the drive itself, "C:".
+pub(super) fn crumb_names(root: &str) -> Vec<String> {
+    Location::parse(root)
+        .crumbs()
+        .into_iter()
+        .map(|crumb| {
+            let trimmed = crumb.name.trim_end_matches(['\\', '/']);
+            if trimmed.is_empty() {
+                crumb.name
+            } else {
+                trimmed.to_string()
+            }
+        })
+        .collect()
 }
 
 mod chrome;
@@ -430,6 +461,58 @@ impl CleanupDialog {
         cx.notify();
     }
 
+    /// Asks for another folder to clean and shows it. The picker runs on the window's message pump, and its
+    /// answer comes back to this view.
+    pub(super) fn change_folder(&self, window: &Window, cx: &mut Context<Self>) {
+        let start = self.model.read(cx).root().to_string();
+        let picked = pickers::open_folder(
+            pickers::Options::new()
+                .title(t!("Change folder…").to_string())
+                .start(start)
+                .owner(core_bridge::hwnd_of(window)),
+        );
+        cx.spawn_in(window, async move |this, cx| {
+            let Some(folder) = pickers::chosen(picked, cx).await else {
+                return;
+            };
+            cx.update(|window, cx| {
+                let Some(this) = this.upgrade() else {
+                    return;
+                };
+                this.update(cx, |this, cx| this.show_folder(&folder, window, cx));
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Looks in `folder` from now on. Only a folder on a disk is taken (a picked name may read as an archive), and
+    /// nothing changes while a recycle runs. The dialog is shown again on it, because its title names the folder.
+    fn show_folder(&mut self, folder: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if !self
+            .model
+            .update(cx, |model, cx| model.change_root(folder.to_string(), cx))
+        {
+            window.push_notification(
+                Notification::warning(t!("Clean up can only look in a folder on a disk")),
+                cx,
+            );
+            return;
+        }
+        let name = base_name(folder).to_string();
+        let name = if name.is_empty() { folder.to_string() } else { name };
+        let width = dialog_width(window.viewport_size().width);
+        let view = cx.entity();
+        window.close_dialog(cx);
+        crate::dialogs::show(
+            window,
+            cx,
+            t!("Clean up “{folder}”", folder = isolate(name)),
+            width,
+            view,
+        );
+    }
+
     /// The path of line `ix`, when it is a row.
     fn line_path(&self, ix: usize) -> Option<String> {
         let shown = self.shown.as_ref()?;
@@ -769,7 +852,7 @@ fn open_in(
         window,
         cx,
         t!("Clean up “{folder}”", folder = isolate(title_folder)),
-        px(960.),
+        dialog_width(window.viewport_size().width),
         view.clone(),
     );
     Some(view)

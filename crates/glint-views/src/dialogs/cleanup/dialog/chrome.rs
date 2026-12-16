@@ -1,11 +1,11 @@
 //! The dialog's frame: the header, the kind list, the options bar and the footer.
 
-use super::CleanupDialog;
 use super::frame::{Group, Pick, Snap, pick_item};
+use super::{CleanupDialog, crumb_names};
 use crate::dialogs::cleanup::Item;
 use crate::dialogs::cleanup::model::{Cleanup, Outcome};
 use crate::dialogs::cleanup::rules::{
-    Kind, Options, SIZES, in_root, size_at, size_titles, sort_at, sort_titles, summary,
+    BadgeTier, Kind, Options, SIZES, in_root, size_at, size_titles, sort_at, sort_titles, summary,
 };
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
@@ -13,13 +13,14 @@ use glint_model::format::{format_count, format_size};
 use std::rc::Rc;
 
 impl CleanupDialog {
-    /// The path, the badge for what was found, and Refresh (the dialog layer draws the title).
+    /// The folder as a breadcrumb, the badge for what was found, another folder, and Refresh (the dialog layer
+    /// draws the title).
     pub(super) fn header(snap: &Snap, t: &theme::Tokens, mono: &SharedString, cx: &mut Context<Self>) -> Div {
         let badge = match &snap.outcome {
             Some(Outcome::Ready(ready))
                 if !ready.scan.items.is_empty() && (snap.kind == Kind::Empty || ready.scan.total > 0) =>
             {
-                Some(snap.kind.badge(&ready.scan))
+                Some((snap.kind.badge(&ready.scan), BadgeTier::of(&ready.scan)))
             }
             _ => None,
         };
@@ -32,19 +33,15 @@ impl CleanupDialog {
                     .flex_none()
                     .text_color(t.muted_foreground),
             )
-            .child(
-                div()
-                    .id("cleanup-root")
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_start()
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    .font_family(mono.clone())
-                    .child(snap.root.clone()),
-            )
-            .children(badge.map(|badge| {
+            .child(Self::root_crumb(snap, t, mono))
+            .children(badge.map(|(badge, tier)| {
+                // The badge's words are the kind's; only how loud it is changes: quiet when there is nothing to
+                // free, amber for something, red for a very large amount (`HUGE`).
+                let (words, fill) = match tier {
+                    BadgeTier::Neutral => (t.muted_foreground, t.muted),
+                    BadgeTier::Amber => (t.warning, t.warning.opacity(0.15)),
+                    BadgeTier::Red => (t.destructive, t.destructive.opacity(0.15)),
+                };
                 div()
                     .id("cleanup-badge")
                     .role(Role::Status)
@@ -52,14 +49,26 @@ impl CleanupDialog {
                     .test_support()
                     .flex_none()
                     .rounded(theme::size::RADIUS)
-                    .bg(t.warning.opacity(0.15))
+                    .bg(fill)
                     .px(space(2.))
                     .py(space(0.5))
                     .text_size(theme::size::XS)
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(t.warning)
+                    .text_color(words)
                     .child(badge)
             }))
+            .child(
+                Button::new("cleanup-change-folder")
+                    .ghost()
+                    .small()
+                    .icon(IconName::FolderOpen)
+                    .accessibility_label(t!("Change folder…"))
+                    .tooltip(t!("Clean up another folder"))
+                    .disabled(snap.busy)
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.change_folder(window, cx);
+                    })),
+            )
             .child(
                 Button::new("cleanup-refresh")
                     .ghost()
@@ -74,6 +83,43 @@ impl CleanupDialog {
                         this.model.update(cx, Cleanup::refresh);
                     })),
             )
+    }
+
+    /// The folder being cleaned, as its drive and each folder below it, a chevron between them; the whole path is
+    /// the tooltip and the group's name.
+    fn root_crumb(snap: &Snap, t: &theme::Tokens, mono: &SharedString) -> impl IntoElement {
+        let full = SharedString::from(snap.root.clone());
+        let chevron = if i18n::is_rtl() {
+            IconName::ChevronLeft
+        } else {
+            IconName::ChevronRight
+        };
+        let mut trail = row_start()
+            .id("cleanup-root")
+            .role(Role::Group)
+            .aria_label(full.clone())
+            .test_support()
+            .flex_1()
+            .min_w_0()
+            .items_center()
+            .gap(space(1.))
+            .text_size(theme::size::XS)
+            .text_start()
+            .text_color(t.muted_foreground)
+            .font_family(mono.clone())
+            .tooltip(move |window, cx| tooltip(full.clone(), window, cx));
+        for (ix, name) in crumb_names(&snap.root).into_iter().enumerate() {
+            if ix > 0 {
+                trail = trail.child(
+                    icon(chevron)
+                        .size_3()
+                        .flex_none()
+                        .text_color(t.muted_foreground.opacity(0.6)),
+                );
+            }
+            trail = trail.child(div().min_w_0().truncate().child(isolate(name)));
+        }
+        trail
     }
 
     /// The kinds, under their section's title.

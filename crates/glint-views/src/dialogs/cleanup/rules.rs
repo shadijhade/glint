@@ -55,6 +55,36 @@ impl From<Report> for Scan {
     }
 }
 
+/// The size from which the header's badge is red rather than amber: 100 GB, as much as a whole drive's worth of
+/// junk would be on most PCs.
+pub(super) const HUGE: u64 = 100 * 1024 * 1024 * 1024;
+
+/// How loud the header's badge is, by what was found: the badge's words are the kind's (`Kind::badge`), only
+/// their color changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum BadgeTier {
+    /// Nothing to free: nothing was found, or nothing the found items take up (empty folders take up no bytes).
+    Neutral,
+    /// Something worth a look.
+    Amber,
+    /// A very large amount: [`HUGE`] or more.
+    Red,
+}
+
+impl BadgeTier {
+    /// The tier of what `scan` found.
+    #[must_use]
+    pub(super) fn of(scan: &Scan) -> BadgeTier {
+        if scan.items.is_empty() || scan.total == 0 {
+            BadgeTier::Neutral
+        } else if scan.total >= HUGE {
+            BadgeTier::Red
+        } else {
+            BadgeTier::Amber
+        }
+    }
+}
+
 /// Where a running scan sends how far it has got: an unbounded channel, so neither the engine's threads
 /// nor the UI thread ever waits on it. The model reads it in a GPUI task.
 pub(crate) type ProgressSink = Sender<Progress>;

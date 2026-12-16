@@ -1,6 +1,7 @@
 //! What stands in the results' place: loading, stopped, failed, and nothing found.
 
 use super::CleanupDialog;
+use super::ROW;
 use super::frame::Snap;
 use crate::dialogs::cleanup::model::Cleanup;
 use crate::dialogs::cleanup::rules::Ready;
@@ -11,7 +12,8 @@ use glint_model::format::{format_duration, format_size, plural, plural_sentence}
 
 impl CleanupDialog {
     /// The notice while the scan runs: the phase in words, what it has found so far, how long it has run, a bar
-    /// (indeterminate, as no total is known), and a button that stops it.
+    /// (indeterminate, as no total is known), and a button that stops it. Until it has said anything, rows still
+    /// to come are drawn under it.
     pub(super) fn loading_notice(
         folder: &str,
         shown_folder: &SharedString,
@@ -22,6 +24,8 @@ impl CleanupDialog {
     ) -> AnyElement {
         let phase = phase_words(progress.map(|update| update.phase), shown_folder);
         let label = phase_words(progress.map(|update| update.phase), folder);
+        // Nothing said yet: the results are drawn as rows still coming.
+        let waiting = progress.is_none();
         let mut facts: Vec<AnyElement> = Vec::new();
         if let Some(counts) = counts_words(progress) {
             facts.push(
@@ -46,6 +50,7 @@ impl CleanupDialog {
         }
         Self::notice("cleanup-loading", Role::Status, label)
             .text_color(t.muted_foreground)
+            .when(waiting, |notice| notice.h_full().py(space(3.)))
             .child(Spinner::new())
             .child(
                 div()
@@ -83,6 +88,7 @@ impl CleanupDialog {
                         this.model.read(cx).stop();
                     })),
             )
+            .when(waiting, |notice| notice.child(skeleton_rows(t)))
             .into_any_element()
     }
 
@@ -200,6 +206,46 @@ impl CleanupDialog {
             .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(detail))
             .into_any_element()
     }
+}
+
+/// The rows standing in for the results before the scan has anything to show: quiet lines shaped like the list's
+/// (a mark, a path), so the dialog reads as filling rather than empty. They take what room is left and are cut
+/// there, never pushing the notice out.
+fn skeleton_rows(t: &theme::Tokens) -> impl IntoElement {
+    // Each row's path is a different share of the width, as paths are of different lengths.
+    const SHARES: [f32; 4] = [0.5, 0.3, 0.42, 0.24];
+    col()
+        .id("cleanup-skeleton")
+        .test_support()
+        .flex_1()
+        .min_h_0()
+        .overflow_hidden()
+        .w_full()
+        .gap(space(1.))
+        .children(SHARES.iter().enumerate().map(|(ix, share)| {
+            row_start()
+                .id(("cleanup-skeleton-row", ix))
+                .h(ROW)
+                .px(space(3.))
+                .gap(space(2.))
+                .items_center()
+                .border_b_1()
+                .border_color(t.border)
+                .child(
+                    div()
+                        .flex_none()
+                        .size(rems(0.875))
+                        .rounded(theme::size::RADIUS_SM)
+                        .bg(t.muted),
+                )
+                .child(
+                    div()
+                        .h(rems(0.625))
+                        .w(relative(*share))
+                        .rounded(theme::size::RADIUS_SM)
+                        .bg(t.muted),
+                )
+        }))
 }
 
 /// What a scan at `phase` is doing, in the interface's words: looking for what is below `folder`, measuring what

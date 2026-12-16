@@ -7,6 +7,7 @@ use crate::explorer::{self, Confirmation, Deleting, Explorer, FileOp};
 use crate::kit::prelude::*;
 use crate::state;
 use glint_core::cleanup::Progress;
+use glint_model::location::Location;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -244,6 +245,23 @@ impl Cleanup {
         }
         let (kind, options) = (self.kind, self.options);
         self.scan(kind, options, cx);
+    }
+
+    /// Looks in `root` from now on: what was found and chosen is let go, and the current kind is looked for there.
+    /// Only a folder on a disk is taken (not a place or an archive), and nothing changes while a recycle runs.
+    /// Whether it changed.
+    pub fn change_root(&mut self, root: String, cx: &mut Context<Self>) -> bool {
+        if self.busy || !matches!(Location::parse(&root), Location::Disk(_)) {
+            return false;
+        }
+        self.root = root;
+        self.outcomes.clear();
+        self.chosen.clear();
+        self.progress = None;
+        self.started = None;
+        self.ensure_scan(cx);
+        cx.notify();
+        true
     }
 
     /// Stops the scan that is running.
