@@ -10,6 +10,7 @@
 //! core and Windows' dialogs (a fake in the tests). The app makes About, through [`AboutSlot`].
 
 mod backend;
+mod cleanup;
 mod custom_menu;
 mod general;
 pub mod instant;
@@ -28,6 +29,8 @@ pub mod widgets;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod tests;
+#[cfg(test)]
+mod tests_cleanup;
 #[cfg(test)]
 mod tests_custom_menu;
 #[cfg(test)]

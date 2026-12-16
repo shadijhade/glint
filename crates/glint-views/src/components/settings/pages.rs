@@ -18,6 +18,7 @@ pub enum Page {
     Appearance,
     Files,
     History,
+    Cleanup,
     Instant,
     Find,
     Quick,
@@ -52,11 +53,12 @@ impl Group {
 
 impl Page {
     /// Every page, in the list's order.
-    pub const ALL: [Page; 10] = [
+    pub const ALL: [Page; 11] = [
         Page::Overview,
         Page::Appearance,
         Page::Files,
         Page::History,
+        Page::Cleanup,
         Page::Instant,
         Page::Find,
         Page::Quick,
@@ -73,6 +75,7 @@ impl Page {
             Page::Appearance => "appearance",
             Page::Files => "files",
             Page::History => "history",
+            Page::Cleanup => "cleanup",
             Page::Instant => "instant-search",
             Page::Find => "find-files-by-name",
             Page::Quick => "quick-search",
@@ -90,6 +93,7 @@ impl Page {
             Page::Appearance => t!("Appearance"),
             Page::Files => t!("Files"),
             Page::History => t!("History"),
+            Page::Cleanup => t!("Clean up"),
             Page::Instant => t!("Instant search"),
             Page::Find => t!("Find files"),
             Page::Quick => t!("Quick search"),
@@ -107,6 +111,7 @@ impl Page {
             Page::Appearance => IconName::Palette,
             Page::Files => IconName::Files,
             Page::History => IconName::ClockArrowLeft,
+            Page::Cleanup => IconName::BrushCleaning,
             Page::Instant => IconName::Zap,
             Page::Find => IconName::FileSearch,
             Page::Quick => IconName::Search,
@@ -124,6 +129,7 @@ impl Page {
             Page::Appearance => t!("Theme, backdrop, accent color and text size"),
             Page::Files => t!("What folders show, how they open, and copying"),
             Page::History => t!("Where you've been, and what Glint remembers of it"),
+            Page::Cleanup => t!("What Clean up asks, looks ahead at and leaves out"),
             Page::Instant => t!("Every drive's files found as you type, kept up to date as they change"),
             Page::Find => t!("Finding files by name where instant search doesn't reach"),
             Page::Quick => t!("A search box from anywhere, on a shortcut of yours"),
@@ -138,7 +144,7 @@ impl Page {
         match self {
             Page::Overview => Group::Start,
             Page::Appearance => Group::Look,
-            Page::Files | Page::History => Group::Browse,
+            Page::Files | Page::History | Page::Cleanup => Group::Browse,
             Page::Instant | Page::Find | Page::Quick | Page::Inside => Group::Search,
             Page::Tools | Page::About => Group::Glint,
         }
@@ -152,6 +158,7 @@ impl Page {
             Page::Appearance => &["appearance"],
             Page::Files => &["files", "context-menu", "labels", "marks", "quick-names"],
             Page::History => &["history"],
+            Page::Cleanup => &["cleanup"],
             Page::Instant => &["instant-search"],
             Page::Find => &["find-files-by-name"],
             Page::Quick => &["quick-search"],
@@ -355,6 +362,27 @@ pub const SEARCH: &[Entry] = &[
         Page::History,
         glint_model::english!("Keep up to"),
         "history length limit",
+    ),
+    // Clean up
+    entry(
+        Page::Cleanup,
+        glint_model::english!("Clean up"),
+        "free space junk big files empty folders temporary recycle bin delete",
+    ),
+    entry(
+        Page::Cleanup,
+        glint_model::english!("Ask before moving to the Recycle Bin"),
+        "delete confirm recycle bin trash cleanup",
+    ),
+    entry(
+        Page::Cleanup,
+        glint_model::english!("Look at the other kinds ahead"),
+        "prefetch background scan ahead get ready",
+    ),
+    entry(
+        Page::Cleanup,
+        glint_model::english!("At least"),
+        "big files size minimum smallest",
     ),
     // Find files
     entry(

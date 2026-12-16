@@ -528,6 +528,7 @@ fn settings_opens_as_a_named_dialog_with_every_section_listed(cx: &mut TestAppCo
         ("appearance", "Appearance"),
         ("files", "Files"),
         ("history", "History"),
+        ("cleanup", "Clean up"),
         ("instant-search", "Instant search"),
         ("find-files-by-name", "Find files"),
         ("quick-search", "Quick search"),

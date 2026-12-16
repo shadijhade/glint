@@ -166,7 +166,7 @@ pub(super) fn restore(
 
 impl SettingsView {
     /// A switch row writing a flag of the settings.
-    fn flag(
+    pub(super) fn flag(
         slot: &str,
         label: SharedString,
         hint: Option<SharedString>,
@@ -187,7 +187,7 @@ impl SettingsView {
     }
 
     /// A row of segmented choices writing a setting.
-    fn choice<T: PartialEq + Clone + 'static>(
+    pub(super) fn choice<T: PartialEq + Clone + 'static>(
         name: Named,
         current: &T,
         options: Vec<(T, SharedString)>,
@@ -231,6 +231,7 @@ impl SettingsView {
             "text-search-skips" => self.text_skips(&s, t, cx),
             "tools" => self.tools.clone().into_any_element(),
             "history" => Self::history(&s, t, cx),
+            "cleanup" => Self::cleanup(&s, t, cx),
             "about" => self.about.clone()?.into_any_element(),
             _ => return None,
         })
