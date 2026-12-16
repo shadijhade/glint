@@ -42,6 +42,10 @@ pub(super) struct Snap {
     pub(super) root: String,
     pub(super) options: Options,
     pub(super) busy: bool,
+    /// Stop was pressed and the look hasn't answered: the loading notice says it is stopping.
+    pub(super) stopping: bool,
+    /// A recycle's rescan listed fewer items: the footer offers to look for folders that are now empty.
+    pub(super) empties_hint: bool,
     pub(super) outcome: Option<Outcome>,
     /// The results as shown: the answer narrowed by the search and in the sort's order.
     pub(super) shown: Option<Rc<Ready>>,

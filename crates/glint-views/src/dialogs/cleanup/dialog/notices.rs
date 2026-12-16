@@ -4,7 +4,7 @@ use super::CleanupDialog;
 use super::ROW;
 use super::frame::Snap;
 use crate::dialogs::cleanup::model::Cleanup;
-use crate::dialogs::cleanup::rules::Ready;
+use crate::dialogs::cleanup::rules::{Kind, Ready};
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_core::cleanup::{Phase, Progress};
@@ -13,41 +13,66 @@ use glint_model::format::{format_duration, format_size, plural, plural_sentence}
 impl CleanupDialog {
     /// The notice while the scan runs: the phase in words, what it has found so far, how long it has run, a bar
     /// (indeterminate, as no total is known), and a button that stops it. Until it has said anything, rows still
-    /// to come are drawn under it.
+    /// to come are drawn under it. Once Stop is pressed it says it is stopping, with Stop out of use, until the
+    /// cancelled answer comes.
     pub(super) fn loading_notice(
         folder: &str,
         shown_folder: &SharedString,
         progress: Option<Progress>,
         elapsed_ms: Option<f64>,
+        stopping: bool,
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let phase = phase_words(progress.map(|update| update.phase), shown_folder);
-        let label = phase_words(progress.map(|update| update.phase), folder);
+        let phase = if stopping {
+            t!("Stopping…")
+        } else {
+            phase_words(progress.map(|update| update.phase), shown_folder)
+        };
+        let label = if stopping {
+            t!("Stopping…")
+        } else {
+            phase_words(progress.map(|update| update.phase), folder)
+        };
         // Nothing said yet: the results are drawn as rows still coming.
-        let waiting = progress.is_none();
+        let waiting = progress.is_none() && !stopping;
         let mut facts: Vec<AnyElement> = Vec::new();
-        if let Some(counts) = counts_words(progress) {
-            facts.push(
-                div()
-                    .id("cleanup-progress-facts")
-                    .aria_label(counts.clone())
-                    .test_support()
-                    .child(crate::kit::rtl_line(counts))
-                    .into_any_element(),
-            );
+        if !stopping {
+            if let Some(counts) = counts_words(progress) {
+                facts.push(
+                    div()
+                        .id("cleanup-progress-facts")
+                        .aria_label(counts.clone())
+                        .test_support()
+                        .child(crate::kit::rtl_line(counts))
+                        .into_any_element(),
+                );
+            }
+            if let Some(time) = elapsed_ms.map(format_duration) {
+                let time = SharedString::from(time);
+                facts.push(
+                    div()
+                        .id("cleanup-progress-time")
+                        .aria_label(time.clone())
+                        .test_support()
+                        .child(crate::kit::ltr_unit(time))
+                        .into_any_element(),
+                );
+            }
         }
-        if let Some(time) = elapsed_ms.map(format_duration) {
-            let time = SharedString::from(time);
-            facts.push(
-                div()
-                    .id("cleanup-progress-time")
-                    .aria_label(time.clone())
-                    .test_support()
-                    .child(crate::kit::ltr_unit(time))
-                    .into_any_element(),
-            );
-        }
+        let bar = (!stopping).then(|| {
+            div()
+                .id("cleanup-progress")
+                .role(Role::ProgressIndicator)
+                // Named for what it is, not for the phase: the notice above says the phase.
+                .aria_label(t!("Loading…"))
+                .test_support()
+                .w(rems(20.))
+                .rounded_full()
+                .overflow_hidden()
+                .child(loading_sweep("cleanup-progress-sweep", cx))
+                .into_any_element()
+        });
         Self::notice("cleanup-loading", Role::Status, label)
             .text_color(t.muted_foreground)
             .when(waiting, |notice| notice.h_full().py(space(3.)))
@@ -58,18 +83,7 @@ impl CleanupDialog {
                     .text_color(t.foreground)
                     .child(phase),
             )
-            .child(
-                div()
-                    .id("cleanup-progress")
-                    .role(Role::ProgressIndicator)
-                    // Named for what it is, not for the phase: the notice above says the phase.
-                    .aria_label(t!("Loading…"))
-                    .test_support()
-                    .w(rems(20.))
-                    .rounded_full()
-                    .overflow_hidden()
-                    .child(loading_sweep("cleanup-progress-sweep", cx)),
-            )
+            .children(bar)
             .when(!facts.is_empty(), |notice| {
                 notice.child(
                     row_start()
@@ -83,9 +97,11 @@ impl CleanupDialog {
                     .small()
                     .icon(IconName::Square)
                     .label(t!("Stop"))
+                    .loading(stopping)
+                    .disabled(stopping)
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.park_focus(window, cx);
-                        this.model.read(cx).stop();
+                        this.model.update(cx, Cleanup::stop);
                     })),
             )
             .when(waiting, |notice| notice.child(skeleton_rows(t)))
@@ -208,6 +224,25 @@ impl CleanupDialog {
     }
 }
 
+/// What the notice says a recycle did: what went and what it freed, and, when Windows' own question was
+/// cancelled partway, how many stayed (still listed, still chosen).
+pub(super) fn recycled_message(kind: Kind, count: usize, size: u64, stayed: usize) -> SharedString {
+    let recycled = if size > 0 {
+        t!(
+            "Recycled {what} · {size}",
+            what = kind.count(count),
+            size = format_size(size)
+        )
+    } else {
+        t!("Recycled {what}", what = kind.count(count))
+    };
+    if stayed == 0 {
+        return recycled;
+    }
+    let stayed = plural_sentence(stayed, "{n} stayed; still chosen", "{n} stayed; still chosen", &[]);
+    i18n::join(&[recycled.to_string(), stayed], i18n::Separator::Dot).into()
+}
+
 /// The rows standing in for the results before the scan has anything to show: quiet lines shaped like the list's
 /// (a mark, a path), so the dialog reads as filling rather than empty. They take what room is left and are cut
 /// there, never pushing the notice out.
@@ -292,11 +327,12 @@ fn looked_through(time: &str, held: usize) -> SharedString {
 
 #[cfg(test)]
 mod tests {
-    use super::{counts_words, looked_through, phase_words};
+    use super::{counts_words, looked_through, phase_words, recycled_message};
+    use crate::dialogs::cleanup::rules::Kind;
     use crate::kit::prelude::*;
     use crate::testing;
     use glint_core::cleanup::{Phase, Progress};
-    use glint_model::format::format_size;
+    use glint_model::format::{format_size, plural_sentence};
     use glint_model::i18n::{Language, speaking};
 
     /// What a scan says as it goes: the phase in words, and what it found so far.
@@ -346,5 +382,25 @@ mod tests {
         // One whole sentence, the count inside it: no noun or verb looked up on its own.
         assert_eq!(many.matches('[').count(), 1, "{many}");
         assert!(!many.contains("[was") && !many.contains("[were"), "{many}");
+    }
+
+    /// The recycle notice says what went and what it freed, and adds what stayed only when something did.
+    #[test]
+    fn a_recycle_notice_says_what_stayed_only_when_something_did() {
+        let _guard = testing::lock();
+        let size = 2 * 1024 * 1024 * 1024;
+        let all = recycled_message(Kind::Junk, 3, size, 0);
+        assert_eq!(all, format!("Recycled 3 folders · {}", format_size(size)));
+        let some = recycled_message(Kind::Junk, 2, size, 1);
+        assert_eq!(
+            some,
+            format!(
+                "Recycled 2 folders · {} · {}",
+                format_size(size),
+                plural_sentence(1, "{n} stayed; still chosen", "{n} stayed; still chosen", &[])
+            )
+        );
+        // Nothing took up no space: no size is said.
+        assert_eq!(recycled_message(Kind::Empty, 2, 0, 0), "Recycled 2 empty folders");
     }
 }

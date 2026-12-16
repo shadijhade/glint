@@ -449,9 +449,15 @@ impl CleanupDialog {
         let folder = if folder.is_empty() { snap.root.clone() } else { folder };
         let shown_folder = isolate(folder.clone());
         let body = match &snap.outcome {
-            None | Some(Outcome::Loading) => {
-                Self::loading_notice(&folder, &shown_folder, snap.progress, snap.elapsed, t, cx)
-            }
+            None | Some(Outcome::Loading) => Self::loading_notice(
+                &folder,
+                &shown_folder,
+                snap.progress,
+                snap.elapsed,
+                snap.stopping,
+                t,
+                cx,
+            ),
             Some(Outcome::Stopped) => Self::stopped_notice(t, cx),
             Some(Outcome::Failed(reason)) => Self::failed_notice(&folder, &shown_folder, reason, t, cx),
             Some(Outcome::Ready(ready)) if ready.scan.items.is_empty() => Self::nothing_found_notice(ready, snap, t),

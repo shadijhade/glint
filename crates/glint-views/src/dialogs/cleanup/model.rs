@@ -33,8 +33,14 @@ pub enum CleanupEvent {
     RecycleFailed { folders: bool, reason: SharedString },
     /// Couldn't check which recycled items are gone, with the reason: the list may still show them.
     MissingFailed { reason: SharedString },
-    /// What went to the Recycle Bin, for the notice: `kind.count(count)` and what it took up.
-    Recycled { kind: Kind, count: usize, size: u64 },
+    /// What went to the Recycle Bin, for the notice: `kind.count(count)` and what it took up, and how many of
+    /// what was asked stayed (Windows' own question cancelled partway: they are still listed and still chosen).
+    Recycled {
+        kind: Kind,
+        count: usize,
+        size: u64,
+        stayed: usize,
+    },
 }
 
 /// Clean up's state: the folder, the kind shown, what each kind found and what is chosen of it.
@@ -53,6 +59,11 @@ pub struct Cleanup {
     prefetch: bool,
     /// Recycling is under way.
     busy: bool,
+    /// The run the person asked to stop: while it is still the run shown, and looking, its notice says it is
+    /// stopping.
+    stopping: Option<u64>,
+    /// A recycle's quiet rescan listed fewer items: the footer offers to look for folders that are now empty.
+    empties_hint: bool,
     /// The number of the scan asked for last: one stopped for it (another kind, Refresh) mustn't say it stopped.
     run: u64,
     /// How far the scan under way has got, as it last said (the engine already limits itself to a few a
@@ -85,6 +96,8 @@ impl Cleanup {
             ignored,
             prefetch: cleanup.prefetch,
             busy: false,
+            stopping: None,
+            empties_hint: false,
             run: 0,
             progress: None,
             started: None,
@@ -113,6 +126,17 @@ impl Cleanup {
     /// Recycling is under way.
     pub fn busy(&self) -> bool {
         self.busy
+    }
+
+    /// Whether the look shown was asked to stop and hasn't answered yet: its notice says it is stopping.
+    pub fn stopping(&self) -> bool {
+        self.stopping == Some(self.run) && matches!(self.outcomes.get(&self.kind), Some(Outcome::Loading))
+    }
+
+    /// Whether a recycle's quiet rescan listed fewer items: folders may be empty now, and the footer offers to
+    /// check for them.
+    pub fn empties_hint(&self) -> bool {
+        self.empties_hint
     }
 
     /// How far the scan under way has got, as it last said (None before its first message).
@@ -306,6 +330,7 @@ impl Cleanup {
         self.outcomes.clear();
         self.chosen.clear();
         self.wide.clear();
+        self.empties_hint = false;
         self.progress = None;
         self.started = None;
         self.ensure_scan(cx);
@@ -313,9 +338,14 @@ impl Cleanup {
         true
     }
 
-    /// Stops the scan that is running.
-    pub fn stop(&self) {
+    /// Stops the scan that is running: its notice says it is stopping until its answer comes.
+    pub fn stop(&mut self, cx: &mut Context<Self>) {
+        if self.stopping() {
+            return;
+        }
+        self.stopping = Some(self.run);
         (self.source.cancel)(LANE.to_string());
+        cx.notify();
     }
 
     /// Shows another kind, looking for it the first time, and remembers it in Settings. Not while a recycle runs.
@@ -324,9 +354,26 @@ impl Cleanup {
             return;
         }
         self.kind = kind;
+        self.empties_hint = false;
         remember_kind(kind, cx);
         cx.notify();
         self.ensure_scan(cx);
+    }
+
+    /// Shows Empty folders, looking for them again: a recycle may have left folders empty. It never recycles
+    /// anything itself; what it finds is listed to choose from. Not while a recycle runs.
+    pub fn check_empties(&mut self, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
+        self.empties_hint = false;
+        if self.kind != Kind::Empty {
+            self.kind = Kind::Empty;
+            remember_kind(Kind::Empty, cx);
+        }
+        cx.notify();
+        let options = self.options;
+        self.scan(Kind::Empty, options, cx);
     }
 
     /// Changes the options and looks again at the current kind, remembering the Big files size in Settings. Not
@@ -353,7 +400,7 @@ impl Cleanup {
             return;
         }
         self.save_ignored(cx);
-        self.rescan_quietly(self.kind, cx);
+        self.rescan_quietly(self.kind, None, cx);
         cx.notify();
     }
 
@@ -363,7 +410,7 @@ impl Cleanup {
             return;
         }
         self.save_ignored(cx);
-        self.rescan_quietly(self.kind, cx);
+        self.rescan_quietly(self.kind, None, cx);
         cx.notify();
     }
 
@@ -478,8 +525,10 @@ impl Cleanup {
     }
 
     /// Looks again at `kind` without blanking the list: what a recycle changed (the descendants of removed
-    /// folders, `more`, the totals) replaces the old answer when it comes, and a failure keeps it.
-    fn rescan_quietly(&mut self, kind: Kind, cx: &mut Context<Self>) {
+    /// folders, `more`, the totals) replaces the old answer when it comes, and a failure keeps it. `listed_before`
+    /// is what the kind listed before a recycle, when this is one's rescan: an answer listing fewer offers to look
+    /// for folders that are now empty.
+    fn rescan_quietly(&mut self, kind: Kind, listed_before: Option<usize>, cx: &mut Context<Self>) {
         let options = self.options;
         self.run += 1;
         let run = self.run;
@@ -502,6 +551,12 @@ impl Cleanup {
                     return;
                 };
                 let ready = Rc::new(Ready::new(kind, this.without_ignored(scan)));
+                if let Some(before) = listed_before
+                    && kind != Kind::Empty
+                    && ready.scan.items.len() < before
+                {
+                    this.empties_hint = true;
+                }
                 if let Some(chosen) = this.chosen.get_mut(&kind) {
                     let paths: HashSet<&str> = ready.scan.items.iter().map(|item| item.path.as_str()).collect();
                     Rc::make_mut(chosen).retain(|path| paths.contains(path.as_str()));
@@ -528,6 +583,11 @@ impl Cleanup {
         let Some(explorer) = explorer::try_explorer(cx) else {
             return;
         };
+        // What the list had before this recycle: the quiet rescan after it listing fewer offers to look for what
+        // is empty now.
+        let listed_before = self.found_count(at);
+        let asked = going.len();
+        self.empties_hint = false;
         self.busy = true;
         cx.notify();
         // The scan names its items as text.
@@ -567,13 +627,20 @@ impl Cleanup {
             };
             this.update(cx, |this, cx| {
                 let (count, size) = this.gone_count(at, &gone);
+                // What was asked for and isn't gone is still there, and still chosen.
+                let stayed = asked.saturating_sub(gone.len());
                 this.drop_items(at, &gone, cx);
                 this.busy = false;
                 if count > 0 {
-                    cx.emit(CleanupEvent::Recycled { kind: at, count, size });
+                    cx.emit(CleanupEvent::Recycled {
+                        kind: at,
+                        count,
+                        size,
+                        stayed,
+                    });
                 }
                 if !gone.is_empty() {
-                    this.rescan_quietly(at, cx);
+                    this.rescan_quietly(at, listed_before, cx);
                 }
                 cx.notify();
             })

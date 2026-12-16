@@ -495,6 +495,22 @@ impl CleanupDialog {
         let line = shown.as_ref().map(|(foot, _)| foot.words());
         let greyed = shown.as_ref().is_some_and(|(_, greyed)| *greyed);
         let show_everything = Self::show_everything_button(shown.as_ref(), snap, cx);
+        // A recycle's rescan listed fewer: folders may be empty now. It only offers to look; it never recycles.
+        let check_empties = snap.empties_hint.then(|| {
+            Button::new("cleanup-check-empties")
+                .ghost()
+                .small()
+                .icon(IconName::FolderX)
+                .label(t!("Check for folders that are now empty"))
+                .tooltip(t!(
+                    "Looks below this folder for folders that are empty now, after the recycle"
+                ))
+                .disabled(snap.busy)
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.park_focus(window, cx);
+                    this.model.update(cx, Cleanup::check_empties);
+                }))
+        });
         // Both rows keep their height with nothing in them, so the dialog doesn't resize as looks come and go.
         let actions = Self::footer_actions(shown.as_ref(), snap, cx).unwrap_or_else(|| div().h(rems(1.5)));
         col()
@@ -528,6 +544,7 @@ impl CleanupDialog {
                             })
                             .children(line.map(crate::kit::rtl_line)),
                     )
+                    .children(check_empties)
                     .children(show_everything),
             )
             .child(actions)

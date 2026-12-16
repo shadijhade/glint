@@ -24,7 +24,7 @@ use gpui_kit::test::{ElementSnapshot, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -86,6 +86,8 @@ struct Fake {
     scans: Mutex<Vec<(String, Mode, String, usize)>>,
     held: Mutex<Option<async_channel::Sender<Result<Scan, CallError>>>>,
     cancels: AtomicUsize,
+    /// When set, a cancel leaves the held scan held (the test answers it), as a slow engine takes a moment to stop.
+    holds_cancel: AtomicBool,
     gone: Mutex<Vec<String>>,
     /// When set, checking what is gone fails with this.
     missing_fails: Mutex<Option<String>>,
@@ -179,6 +181,9 @@ fn source(fake: &Arc<Fake>) -> Source {
         }),
         cancel: Arc::new(move |_| {
             cancel.cancels.fetch_add(1, Ordering::SeqCst);
+            if cancel.holds_cancel.load(Ordering::SeqCst) {
+                return;
+            }
             let held = lock(&cancel.held).take();
             if let Some(held) = held {
                 held.try_send(Err(CallError::Cancelled)).ok();
@@ -823,12 +828,110 @@ fn recycling_says_what_went(cx: &mut TestAppContext) {
     click(&mut visual, "confirm-ok");
     settle(&mut visual, |cx| !has_check(cx, "app\\target"));
     assert!(
-        matches!(said.borrow().as_slice(), [CleanupEvent::Recycled { kind: Kind::Junk, count: 1, size }] if *size == 2 * GB),
+        matches!(said.borrow().as_slice(), [CleanupEvent::Recycled { kind: Kind::Junk, count: 1, size, stayed: 0 }] if *size == 2 * GB),
         "{:?}",
         said.borrow()
     );
     // And the window says it, once.
     assert_eq!(testing::notices(&mut visual), 1);
+}
+
+/// A recycle Windows' own question was cancelled partway through says how many stayed: they are still listed
+/// and still chosen.
+#[gpui_kit::test]
+fn a_partly_cancelled_recycle_says_what_stayed(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let disk = FakeDisk::new();
+    disk.folder(
+        "C:\\Repos\\app",
+        vec![
+            folder("C:\\Repos\\app", "target"),
+            folder("C:\\Repos\\app", "node_modules"),
+        ],
+    );
+    disk.folder("C:\\Repos\\app2", vec![folder("C:\\Repos\\app2", "node_modules")]);
+    with_explorer(&mut visual, &disk);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    let said: Rc<std::cell::RefCell<Vec<CleanupEvent>>> = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let heard = said.clone();
+    let model = view.read_with(&visual, |view, _| view.model().clone());
+    let _subscription = visual.update(|_, cx| {
+        cx.subscribe(&model, move |_, event: &CleanupEvent, _| {
+            heard.borrow_mut().push(event.clone());
+        })
+    });
+    // All three were asked for; only the first went (Windows' question was cancelled after it).
+    *lock(&fake.gone) = vec!["C:\\Repos\\app\\target".into()];
+    click(&mut visual, ("cleanup-helper", 0usize));
+    click(&mut visual, "cleanup-recycle");
+    click(&mut visual, "confirm-ok");
+    settle(&mut visual, |cx| !has_check(cx, "app\\target"));
+    assert!(
+        matches!(
+            said.borrow().as_slice(),
+            [CleanupEvent::Recycled {
+                kind: Kind::Junk,
+                count: 1,
+                stayed: 2,
+                ..
+            }]
+        ),
+        "{:?}",
+        said.borrow()
+    );
+    // What stayed is still there to choose (and still chosen).
+    assert_eq!(checked(&mut visual, "app\\node_modules"), Some(true));
+    assert_eq!(checked(&mut visual, "app2\\node_modules"), Some(true));
+}
+
+/// After a recycle and its quiet rescan, a shorter list offers to look for folders that are now empty: pressing
+/// the offer shows Empty folders and looks, and recycles nothing by itself.
+#[gpui_kit::test]
+fn a_recycle_that_shortens_the_list_offers_to_check_for_empty_folders(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let disk = FakeDisk::new();
+    disk.folder(
+        "C:\\Repos\\app",
+        vec![
+            folder("C:\\Repos\\app", "target"),
+            folder("C:\\Repos\\app", "node_modules"),
+        ],
+    );
+    disk.folder("C:\\Repos\\app2", vec![folder("C:\\Repos\\app2", "node_modules")]);
+    with_explorer(&mut visual, &disk);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    fake.answer(
+        Kind::Empty,
+        Answer::Found(scan_of(vec![item("C:\\Repos\\app\\cache", 0, 0, "")])),
+    );
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    *lock(&fake.gone) = vec!["C:\\Repos\\app\\target".into()];
+    click(&mut visual, ("cleanup-helper", 0usize));
+    click(&mut visual, "cleanup-recycle");
+    click(&mut visual, "confirm-ok");
+    // The quiet rescan lists two where three were: the footer offers to look for what is empty now.
+    settle(&mut visual, |cx| has(cx, "Check for folders that are now empty"));
+    assert_eq!(
+        view.read_with(&visual, |view, cx| view.model().read(cx).kind()),
+        Kind::Junk
+    );
+    click(&mut visual, "cleanup-check-empties");
+    settle(&mut visual, |cx| has_check(cx, "app\\cache"));
+    assert_eq!(
+        view.read_with(&visual, |view, cx| view.model().read(cx).kind()),
+        Kind::Empty
+    );
+    assert_eq!(fake.scans().last(), Some(&Mode::Empty));
+    assert!(!has(&mut visual, "Check for folders that are now empty"));
+    // Only what the person asks for is recycled: the offer did nothing by itself.
+    assert_eq!(disk.ops().len(), 1);
 }
 
 #[gpui_kit::test]
@@ -848,6 +951,8 @@ fn ignoring_a_folder_saves_it_takes_it_out_and_shows_it_again(cx: &mut TestAppCo
     // Looked for again, and out of the list.
     settle(&mut visual, |cx| !has_check(cx, "app\\target"));
     assert_eq!(fake.scans().len(), 2);
+    // A shorter list after an ignore is no recycle: it doesn't offer to look for empty folders.
+    assert!(!has(&mut visual, "Check for folders that are now empty"));
     // The strip lists it, with a way to show it again.
     assert_eq!(role_of(&mut visual, "Ignored (1)"), Some(Role::Group));
     click(&mut visual, ("cleanup-unignore", 0usize));
@@ -956,6 +1061,33 @@ fn a_scan_can_be_stopped_and_looked_for_again(cx: &mut TestAppContext) {
     click(&mut visual, "cleanup-look-again");
     settle(&mut visual, |cx| has_check(cx, "big.iso"));
     assert_eq!(fake.scans().len(), 2);
+}
+
+/// Stop is one press: between it and the cancelled answer the notice says it is stopping, with Stop out of use,
+/// and then the stopped notice takes its place.
+#[gpui_kit::test]
+fn stopping_says_so_until_the_cancelled_answer_comes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Big, Answer::Hold);
+    // The engine takes a moment to stop: the answer is held until the test sends it.
+    fake.holds_cancel.store(true, Ordering::SeqCst);
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Big, &fake);
+    visual.run_until_parked();
+    assert_eq!(role_of(&mut visual, "Looking below “Repos”…"), Some(Role::Status));
+    click(&mut visual, "cleanup-stop");
+    assert_eq!(fake.cancels.load(Ordering::SeqCst), 1);
+    // It says it is stopping, and Stop can't be pressed again.
+    assert_eq!(role_of(&mut visual, "Stopping…"), Some(Role::Status));
+    assert_eq!(disabled(&mut visual, "Stop"), Some(true));
+    // The engine answers that it was cancelled: the stopped notice, with Look again, takes its place.
+    let held = lock(&fake.held).take().expect("the scan is held");
+    held.try_send(Err(CallError::Cancelled)).ok();
+    settle(&mut visual, |cx| has(cx, "Stopped before it finished"));
+    assert!(!has(&mut visual, "Stopping…"));
+    assert_eq!(role_of(&mut visual, "Stopped before it finished"), Some(Role::Status));
+    assert!(enabled(&mut visual, "Look again"));
 }
 
 #[gpui_kit::test]

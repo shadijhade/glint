@@ -14,7 +14,7 @@ use crate::kit::prelude::*;
 use crate::platform::pickers;
 use crate::{i18n, state, t, theme};
 use glint_model::file_types::is_picture_or_video;
-use glint_model::format::{format_size, now_ms};
+use glint_model::format::now_ms;
 use glint_model::location::Location;
 use glint_model::paths::base_name;
 use gpui_kit::UniformListScrollHandle;
@@ -113,6 +113,7 @@ mod notices;
 
 use chrome::Foot;
 use frame::Snap;
+use notices::recycled_message;
 
 /// The dialog: kinds at the start, the results beside them, the helpers and the big button under them.
 pub struct CleanupDialog {
@@ -286,17 +287,14 @@ impl CleanupDialog {
                 cx,
             ),
             // The explorer's own notice offers Undo, with the step to take back; this one says what Clean up
-            // recycled and how much space that freed.
-            CleanupEvent::Recycled { kind, count, size } => {
-                let message = if *size > 0 {
-                    t!(
-                        "Recycled {what} · {size}",
-                        what = kind.count(*count),
-                        size = format_size(*size)
-                    )
-                } else {
-                    t!("Recycled {what}", what = kind.count(*count))
-                };
+            // recycled and how much space that freed, and what stayed when Windows' question was cancelled partway.
+            CleanupEvent::Recycled {
+                kind,
+                count,
+                size,
+                stayed,
+            } => {
+                let message = recycled_message(*kind, *count, *size, *stayed);
                 window.push_notification(Notification::success(message).id::<RecycledToast>(), cx);
             }
         }
@@ -310,6 +308,8 @@ impl CleanupDialog {
             root: model.root().to_string(),
             options: model.options(),
             busy: model.busy(),
+            stopping: model.stopping(),
+            empties_hint: model.empties_hint(),
             outcome: model.outcome(kind).cloned(),
             shown: self.shown.as_ref().map(|shown| shown.ready.clone()),
             query: self.query_text.clone(),
