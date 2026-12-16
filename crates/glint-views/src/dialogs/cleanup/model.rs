@@ -1,6 +1,6 @@
 //! The model entity that scans, keeps the answers and recycles, with its events.
 
-use super::rules::{Helper, Ignored, Kind, Line, Options, Ready, Scan, Source, request_for};
+use super::rules::{Ignored, Kind, Options, Ready, Scan, Source, request_for};
 use super::{Item, LANE};
 use crate::core_bridge::{self, CallError};
 use crate::explorer::{self, Confirmation, Deleting, Explorer, FileOp};
@@ -334,54 +334,27 @@ impl Cleanup {
         cx.notify();
     }
 
-    /// What clicking line `ix` does: a row toggles, a heading chooses all of its group or none if all are.
-    pub fn toggle_line(&mut self, ix: usize, cx: &mut Context<Self>) {
-        let Some(Outcome::Ready(ready)) = self.outcomes.get(&self.kind).cloned() else {
-            return;
-        };
-        let chosen = self.chosen();
-        match ready.lines.get(ix).copied() {
-            Some(Line::Row { item, .. }) => {
-                if let Some(found) = ready.scan.items.get(item) {
-                    let on = !chosen.contains(&found.path);
-                    self.toggle(std::slice::from_ref(&found.path), on, cx);
-                }
-            }
-            Some(Line::Group(g)) => {
-                let paths: Vec<String> = ready
-                    .groups
-                    .get(g)
-                    .map(|group| {
-                        group
-                            .items
-                            .iter()
-                            .filter_map(|&item| ready.scan.items.get(item))
-                            .map(|item| item.path.clone())
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                let all = !paths.is_empty() && paths.iter().all(|path| chosen.contains(path));
-                self.toggle(&paths, !all, cx);
-            }
-            None => {}
-        }
-    }
-
-    /// Chooses what a helper picks, instead of what was chosen (`helper.pick`). Not while a recycle runs.
-    pub fn apply_helper(&mut self, helper: Helper, now: i64, cx: &mut Context<Self>) {
+    /// Chooses exactly `paths` of the current kind, instead of what was chosen (a helper, Ctrl+A over what is
+    /// listed). Not while a recycle runs.
+    pub fn choose(&mut self, paths: Vec<String>, cx: &mut Context<Self>) {
         if self.busy {
             return;
         }
-        let Some(Outcome::Ready(ready)) = self.outcomes.get(&self.kind) else {
+        self.chosen.insert(self.kind, Rc::new(paths.into_iter().collect()));
+        cx.notify();
+    }
+
+    /// Keeps chosen only what is in `paths`: what a search hides is not chosen, so the big button never takes
+    /// what isn't shown.
+    pub fn retain_chosen(&mut self, paths: &HashSet<String>, cx: &mut Context<Self>) {
+        let kind = self.kind;
+        let Some(chosen) = self.chosen.get_mut(&kind) else {
             return;
         };
-        let picked: HashSet<String> = helper
-            .pick(&ready.scan.items, now)
-            .into_iter()
-            .filter_map(|ix| ready.scan.items.get(ix))
-            .map(|item| item.path.clone())
-            .collect();
-        self.chosen.insert(self.kind, Rc::new(picked));
+        if chosen.iter().all(|path| paths.contains(path)) {
+            return;
+        }
+        Rc::make_mut(chosen).retain(|path| paths.contains(path));
         cx.notify();
     }
 
@@ -424,7 +397,7 @@ impl Cleanup {
             let scan = Scan {
                 total: left.iter().map(|item| item.size).sum(),
                 items: left,
-                ..was.scan.clone()
+                ..(*was.scan).clone()
             };
             self.outcomes.insert(at, Outcome::Ready(Rc::new(Ready::new(at, scan))));
         }

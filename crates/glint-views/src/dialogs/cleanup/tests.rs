@@ -1597,6 +1597,291 @@ fn while_recycling_only_the_progress_stays_live(cx: &mut TestAppContext) {
     settle(&mut visual, |cx| disabled(cx, "Big files") != Some(true));
 }
 
+#[gpui_kit::test]
+fn typing_in_the_search_narrows_the_list_and_clearing_restores_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    let query = view.read_with(&visual, |view, _| view.query.clone());
+    testing::type_into(&mut visual, &query, "node");
+    // Only the rows whose path holds it, and only the heading they are under.
+    assert!(has_check(&mut visual, "app\\node_modules"));
+    assert!(has_check(&mut visual, "app2\\node_modules"));
+    assert!(!has_check(&mut visual, "app\\target"));
+    assert!(!has_check(&mut visual, "Rust builds"));
+    let heading = checkbox(&mut visual, "Node packages").expect("the heading is there");
+    let name = heading.label().expect("a heading has a name").to_string();
+    assert!(name.contains("2 folders"), "the heading counts what is left: {name}");
+    // The box's clear button empties it, and the list comes back whole.
+    click(&mut visual, "clean");
+    assert!(has_check(&mut visual, "app\\target"));
+    assert!(has_check(&mut visual, "Rust builds"));
+}
+
+#[gpui_kit::test]
+fn a_search_that_matches_nothing_says_so_and_can_be_cleared(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    let query = view.read_with(&visual, |view, _| view.query.clone());
+    testing::type_into(&mut visual, &query, "nothing like this");
+    assert!(has(&mut visual, "Nothing matches"));
+    assert!(!has_check(&mut visual, "app\\target"));
+    click(&mut visual, "cleanup-clear-search");
+    assert!(has_check(&mut visual, "app\\target"));
+    assert_eq!(
+        query.read_with(&visual, |input, _| input.value().to_string()),
+        "",
+        "the box is empty again"
+    );
+}
+
+/// The lines of a role, in the order they are drawn.
+fn labels(cx: &mut VisualTestContext, role: Role) -> Vec<String> {
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window
+            .find_all_by_role(role)
+            .into_iter()
+            .filter_map(|element| element.label().map(ToString::to_string))
+            .collect()
+    })
+}
+
+#[gpui_kit::test]
+fn the_sort_control_orders_the_list_and_the_toggle_turns_it_round(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    let first_heading = |cx: &mut VisualTestContext| labels(cx, Role::CheckBox).first().cloned().unwrap_or_default();
+    // By size (the default), the biggest group and row first.
+    assert!(first_heading(&mut visual).starts_with("Rust builds"));
+    assert!(labels(&mut visual, Role::ListBoxOption)[0].starts_with("app\\target"));
+    // By path, A to Z: Node packages' first path is before Rust builds'.
+    let sort = view.read_with(&visual, |view, _| view.sort_key.clone());
+    confirm(&mut visual, &sort, "Path");
+    assert!(first_heading(&mut visual).starts_with("Node packages"));
+    // Windows orders "app2" before "app\": the rows are in that order too.
+    assert!(labels(&mut visual, Role::ListBoxOption)[0].starts_with("app2\\node_modules"));
+    // The toggle turns it round: Z to A.
+    click(&mut visual, ("cleanup-sort-direction", 0usize));
+    assert!(first_heading(&mut visual).starts_with("Rust builds"));
+    assert!(labels(&mut visual, Role::ListBoxOption)[0].starts_with("app\\target"));
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        assert_eq!(window.find_by_label("Sort by").value(), Some("Path"));
+    });
+}
+
+#[gpui_kit::test]
+fn ctrl_a_chooses_only_what_the_search_lists(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    let query = view.read_with(&visual, |view, _| view.query.clone());
+    testing::type_into(&mut visual, &query, "node_modules");
+    let focus = view.read_with(&visual, |view, _| view.focus_handle().clone());
+    visual.update(|window, cx| {
+        window.focus(&focus, cx);
+        window.render_frame(cx);
+        window.press("ctrl-a", cx);
+    });
+    visual.run_until_parked();
+    // The two rows listed, not the third the search hides.
+    assert_eq!(
+        view.read_with(&visual, |view, cx| view.model().read(cx).chosen().len()),
+        2
+    );
+    assert!(!has_check(&mut visual, "app\\target"));
+    assert_eq!(checked(&mut visual, "app\\node_modules"), Some(true));
+}
+
+/// The cursor is kept on a line that is still listed when the search leaves fewer.
+#[gpui_kit::test]
+fn the_cursor_stays_on_the_list_the_search_leaves(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    let focus = view.read_with(&visual, |view, _| view.focus_handle().clone());
+    visual.update(|window, cx| {
+        window.focus(&focus, cx);
+        window.render_frame(cx);
+        window.press("end", cx);
+    });
+    assert_eq!(view.read_with(&visual, |view, _| view.cursor()), 4, "the last line");
+    let query = view.read_with(&visual, |view, _| view.query.clone());
+    testing::type_into(&mut visual, &query, "node");
+    // Three lines are left (a heading and two rows): the cursor is on the last of them.
+    assert_eq!(view.read_with(&visual, |view, _| view.cursor()), 2);
+}
+
+/// What a search hides is no longer chosen, so the big button never takes what isn't listed.
+#[gpui_kit::test]
+fn what_the_search_hides_is_no_longer_chosen(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    click(&mut visual, ("cleanup-line", 1usize));
+    assert_eq!(
+        view.read_with(&visual, |view, cx| view.model().read(cx).chosen().len()),
+        1
+    );
+    let query = view.read_with(&visual, |view, _| view.query.clone());
+    testing::type_into(&mut visual, &query, "node");
+    assert_eq!(
+        view.read_with(&visual, |view, cx| view.model().read(cx).chosen().len()),
+        0,
+        "the chosen row is hidden, so it is not chosen"
+    );
+}
+
+/// The menu key opens the cursor line's menu where the row is, as a right click does.
+#[gpui_kit::test]
+fn the_menu_key_opens_the_cursor_lines_menu(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    let focus = view.read_with(&visual, |view, _| view.focus_handle().clone());
+    visual.update(|window, cx| {
+        window.focus(&focus, cx);
+        window.render_frame(cx);
+        // Down to the first row, then the key a keyboard has for a right click.
+        window.press("down", cx);
+        window.press("shift-f10", cx);
+    });
+    visual.run_until_parked();
+    let rows = view
+        .read_with(&visual, CleanupDialog::menu_rows)
+        .expect("the menu is open");
+    assert_eq!(
+        rows.first().map(|(label, _)| label.as_str()),
+        Some("Show it in its folder")
+    );
+}
+
+/// A right click on a row opens its menu: show it, copy its path, ignore it, select it.
+#[gpui_kit::test]
+fn a_rows_menu_shows_copies_selects_and_ignores(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let disk = FakeDisk::new();
+    disk.folder("C:\\Repos\\app", vec![folder("C:\\Repos\\app", "target")]);
+    disk.folder("C:\\Repos", vec![folder("C:\\Repos", "app")]);
+    with_explorer(&mut visual, &disk);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    let right_click = |visual: &mut VisualTestContext, ix: usize| {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.right_click(("cleanup-line", ix), cx);
+        });
+        visual.run_until_parked();
+    };
+    let menu = |visual: &mut VisualTestContext| -> Vec<String> {
+        view.read_with(visual, CleanupDialog::menu_rows)
+            .expect("the menu is open")
+            .into_iter()
+            .map(|(label, _)| label)
+            .collect()
+    };
+    right_click(&mut visual, 1);
+    assert_eq!(
+        menu(&mut visual),
+        ["Show it in its folder", "Copy path", "Ignore this folder", "Select"]
+    );
+    click(&mut visual, ("menu-row", 0usize));
+    settle(&mut visual, |cx| {
+        cx.update(|_, cx| {
+            explorer::explorer(cx)
+                .read(cx)
+                .active_tab()
+                .is_some_and(|tab| tab.location == Location::parse("C:\\Repos\\app"))
+        })
+    });
+    right_click(&mut visual, 1);
+    click(&mut visual, ("menu-row", 1usize));
+    assert_eq!(
+        testing::clipboard_text(&mut visual).as_deref(),
+        Some("C:\\Repos\\app\\target")
+    );
+    right_click(&mut visual, 1);
+    click(&mut visual, ("menu-row", 3usize));
+    assert_eq!(checked(&mut visual, "app\\target"), Some(true));
+    right_click(&mut visual, 1);
+    assert_eq!(
+        menu(&mut visual).last().map(String::as_str),
+        Some("Deselect"),
+        "a chosen row offers to unchoose it"
+    );
+    click(&mut visual, ("menu-row", 3usize));
+    assert_eq!(checked(&mut visual, "app\\target"), Some(false));
+    right_click(&mut visual, 1);
+    click(&mut visual, ("menu-row", 2usize));
+    settle(&mut visual, |cx| !has_check(cx, "app\\target"));
+    assert_eq!(
+        visual.update(|_, cx| state::settings(cx).cleanup.keep.clone()),
+        ["C:\\Repos\\app\\target"]
+    );
+}
+
+/// A right click on a heading selects its whole group, and again unchooses it.
+#[gpui_kit::test]
+fn a_headings_menu_selects_its_group_and_then_deselects_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    let right_click = |visual: &mut VisualTestContext, ix: usize| {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.right_click(("cleanup-line", ix), cx);
+        });
+        visual.run_until_parked();
+    };
+    right_click(&mut visual, 0);
+    assert_eq!(
+        view.read_with(&visual, CleanupDialog::menu_rows)
+            .expect("the menu is open"),
+        [("Select".to_string(), None)]
+    );
+    click(&mut visual, ("menu-row", 0usize));
+    assert_eq!(checked(&mut visual, "Rust builds"), Some(true));
+    assert_eq!(checked(&mut visual, "app\\target"), Some(true));
+    right_click(&mut visual, 0);
+    assert_eq!(
+        view.read_with(&visual, CleanupDialog::menu_rows)
+            .expect("the menu is open"),
+        [("Deselect".to_string(), None)]
+    );
+    click(&mut visual, ("menu-row", 0usize));
+    assert_eq!(checked(&mut visual, "app\\target"), Some(false));
+}
+
 #[test]
 fn every_icon_the_dialog_draws_is_in_the_embedded_assets() {
     use gpui_kit::AssetSource as _;
@@ -1614,6 +1899,12 @@ fn every_icon_the_dialog_draws_is_in_the_embedded_assets() {
         IconName::Trash,
         IconName::Check,
         IconName::Minus,
+        IconName::ArrowDown,
+        IconName::ArrowUp,
+        IconName::SearchX,
+        IconName::X,
+        IconName::Copy,
+        IconName::EyeOff,
     ]);
     for name in icons {
         let path = name.path();

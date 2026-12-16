@@ -4,10 +4,12 @@ use super::CleanupDialog;
 use super::frame::{Group, Pick, Snap, pick_item};
 use crate::dialogs::cleanup::Item;
 use crate::dialogs::cleanup::model::{Cleanup, Outcome};
-use crate::dialogs::cleanup::rules::{Kind, Options, SIZES, in_root, size_at, size_titles, summary};
+use crate::dialogs::cleanup::rules::{
+    Kind, Options, SIZES, in_root, size_at, size_titles, sort_at, sort_titles, summary,
+};
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
-use glint_model::format::{format_count, format_size, now_ms};
+use glint_model::format::{format_count, format_size};
 use std::rc::Rc;
 
 impl CleanupDialog {
@@ -215,29 +217,89 @@ impl CleanupDialog {
             }
         }
         show(&self.at_least, size_titles(), size_at(options.at_least), window, cx);
+        show(&self.sort_key, sort_titles(), sort_at(self.sort.key), window, cx);
     }
 
-    /// What the kind looks for, and the options that shape it.
-    pub(super) fn options_bar(&self, snap: &Snap, t: &theme::Tokens) -> impl IntoElement + use<> {
+    /// What the kind looks for, and the options that shape it: the search box and the sort over the results too.
+    pub(super) fn options_bar(
+        &self,
+        snap: &Snap,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let picker = (snap.kind == Kind::Big).then(|| {
             Self::select_row("cleanup-at-least", t!("Minimum size"), &self.at_least, t, snap.busy).into_any_element()
         });
-        row_start()
-            .gap(space(3.))
+        let direction = if self.sort.desc {
+            IconName::ArrowDown
+        } else {
+            IconName::ArrowUp
+        };
+        let direction_tip = if self.sort.desc {
+            t!("Descending: press for ascending")
+        } else {
+            t!("Ascending: press for descending")
+        };
+        col()
+            .gap(space(2.))
             .px(space(3.5))
             .py(space(2.))
             .border_b_1()
             .border_color(t.border)
             .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .text_start()
-                    .text_size(theme::size::XXS)
-                    .text_color(t.muted_foreground)
-                    .child(snap.kind.about()),
+                row_start()
+                    .gap(space(3.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_start()
+                            .text_size(theme::size::XXS)
+                            .text_color(t.muted_foreground)
+                            .child(snap.kind.about()),
+                    )
+                    .children(picker),
             )
-            .children(picker)
+            .child(
+                row_start()
+                    .gap(space(2.))
+                    .items_center()
+                    .child(
+                        div()
+                            .id("cleanup-search")
+                            .flex_1()
+                            .min_w_0()
+                            .max_w(rems(30.))
+                            .on_key_down(clears_on_escape(&self.query))
+                            .child(
+                                Input::new(&self.query)
+                                    .small()
+                                    .cleanable(true)
+                                    .aria_label(t!("Search the results by path")),
+                            ),
+                    )
+                    .child(Self::select_row(
+                        "cleanup-sort",
+                        t!("Sort by"),
+                        &self.sort_key,
+                        t,
+                        snap.busy,
+                    ))
+                    .child(
+                        Button::new(("cleanup-sort-direction", 0usize))
+                            .ghost()
+                            .small()
+                            .icon(direction)
+                            .accessibility_label(direction_tip.clone())
+                            .tooltip(direction_tip)
+                            .disabled(snap.busy)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.sort = this.sort.toggled();
+                                this.refilter(cx);
+                                cx.notify();
+                            })),
+                    ),
+            )
     }
 
     /// A centred message with an icon, for the states that are not a list.
@@ -295,8 +357,7 @@ impl CleanupDialog {
                     .tooltip(helper.title())
                     .disabled(snap.busy)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.model
-                            .update(cx, |model, cx| model.apply_helper(helper, now_ms(), cx));
+                        this.apply_shown_helper(helper, cx);
                     }))
             });
                 let label = if chosen_count == 0 {

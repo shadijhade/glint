@@ -11,10 +11,12 @@ use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::kind_of;
 use glint_model::format::{format_count, format_duration, format_size, plural};
 use glint_model::paths::base_name;
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::future::Future;
 use std::hash::Hash;
 use std::pin::Pin;
+use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// A question to the PC, answered later.
@@ -512,6 +514,132 @@ pub(super) fn entry_of(kind: Kind, item: &Item) -> FileEntry {
     )
 }
 
+/// How the results are ordered (`Sort`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum SortKey {
+    /// Biggest first.
+    #[default]
+    Size,
+    /// Newest first.
+    Date,
+    /// A to Z.
+    Path,
+}
+
+impl SortKey {
+    /// Every key, in the sort box's order.
+    pub(super) const ALL: [SortKey; 3] = [SortKey::Size, SortKey::Date, SortKey::Path];
+
+    /// Its name in the sort box.
+    pub(super) fn label(self) -> SharedString {
+        match self {
+            SortKey::Size => t!("Size"),
+            SortKey::Date => t!("Date"),
+            SortKey::Path => t!("Path"),
+        }
+    }
+
+    /// Whether it reads best biggest, newest or last first when it is picked.
+    pub(super) fn descending_first(self) -> bool {
+        match self {
+            SortKey::Size | SortKey::Date => true,
+            SortKey::Path => false,
+        }
+    }
+
+    /// The key a sort box's title names, if it is one of them.
+    pub(super) fn from_title(title: &str) -> Option<SortKey> {
+        SortKey::ALL.into_iter().find(|key| key.label().as_ref() == title)
+    }
+}
+
+/// The order the results are in: by what, and which way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Sort {
+    pub key: SortKey,
+    /// Biggest, newest or last first (the other way round for a path).
+    pub desc: bool,
+}
+
+impl Default for Sort {
+    fn default() -> Self {
+        Sort {
+            key: SortKey::Size,
+            desc: SortKey::Size.descending_first(),
+        }
+    }
+}
+
+impl Sort {
+    /// This order after picking `key`: a new key starts the way it reads best, the one already picked keeps its
+    /// direction.
+    pub(super) fn with_key(self, key: SortKey) -> Sort {
+        if key == self.key {
+            self
+        } else {
+            Sort {
+                key,
+                desc: key.descending_first(),
+            }
+        }
+    }
+
+    /// The order turned round.
+    pub(super) fn toggled(self) -> Sort {
+        Sort {
+            desc: !self.desc,
+            ..self
+        }
+    }
+
+    /// `a` before `b` by the key, the other way round when descending.
+    fn items(self, a: Option<&Item>, b: Option<&Item>) -> Ordering {
+        let (Some(a), Some(b)) = (a, b) else {
+            return Ordering::Equal;
+        };
+        let order = match self.key {
+            SortKey::Size => a.size.cmp(&b.size),
+            SortKey::Date => a.date.cmp(&b.date),
+            SortKey::Path => compare_paths(&a.path, &b.path),
+        };
+        if self.desc { order.reverse() } else { order }
+    }
+
+    /// `a`'s heading before `b`'s: by their size, their first row's date or its path (the rows are in this order
+    /// already, so the first is the one the key reads first).
+    fn groups(self, a: &Group, b: &Group, items: &[Item]) -> Ordering {
+        let first = |group: &Group| group.items.first().and_then(|&ix| items.get(ix));
+        let order = match self.key {
+            SortKey::Size => a.size.cmp(&b.size),
+            SortKey::Date => first(a).map(|item| item.date).cmp(&first(b).map(|item| item.date)),
+            SortKey::Path => match (first(a), first(b)) {
+                (Some(a), Some(b)) => compare_paths(&a.path, &b.path),
+                (None, None) => Ordering::Equal,
+                (None, Some(_)) => Ordering::Less,
+                (Some(_), None) => Ordering::Greater,
+            },
+        };
+        if self.desc { order.reverse() } else { order }
+    }
+}
+
+/// Two paths in the order a person reads them: without case, letter by letter.
+fn compare_paths(a: &str, b: &str) -> Ordering {
+    a.chars()
+        .flat_map(char::to_lowercase)
+        .cmp(b.chars().flat_map(char::to_lowercase))
+}
+
+/// The sort box's titles, in [`SortKey::ALL`] order.
+pub(super) fn sort_titles() -> Vec<SharedString> {
+    SortKey::ALL.into_iter().map(SortKey::label).collect()
+}
+
+/// Where `key` is in the sort box.
+pub(super) fn sort_at(key: SortKey) -> Option<IndexPath> {
+    SortKey::ALL.iter().position(|&k| k == key).map(IndexPath::new)
+}
+
 /// A heading and what is under it.
 #[derive(Clone, Debug)]
 pub struct Group {
@@ -536,6 +664,13 @@ fn core_group_title(label: &str) -> SharedString {
         ".NET builds" => t!(".NET builds"),
         "Python virtual environments" => t!("Python virtual environments"),
         "Python and Jupyter caches" => t!("Python and Jupyter caches"),
+        "Python coverage reports" => t!("Python coverage reports"),
+        "Python packages" => t!("Python packages"),
+        "CocoaPods packages" => t!("CocoaPods packages"),
+        "Composer packages" => t!("Composer packages"),
+        "Ruby gems" => t!("Ruby gems"),
+        "Cabal builds" => t!("Cabal builds"),
+        "MSVC builds" => t!("MSVC builds"),
         "Unreal Engine caches" => t!("Unreal Engine caches"),
         "CMake builds" => t!("CMake builds"),
         "Terraform providers" => t!("Terraform providers"),
@@ -613,7 +748,8 @@ pub enum Line {
 /// What a finished scan holds, ready to draw.
 #[derive(Debug)]
 pub struct Ready {
-    pub scan: Scan,
+    /// The whole answer (the scan's items, which a projection shares rather than copies).
+    pub scan: Rc<Scan>,
     pub groups: Vec<Group>,
     /// Headings and rows, flattened for a virtualized list.
     pub lines: Vec<Line>,
@@ -627,13 +763,65 @@ impl Ready {
             lines.push(Line::Group(g));
             lines.extend(group.items.iter().map(|&item| Line::Row { group: g, item }));
         }
-        Ready { scan, groups, lines }
+        Ready {
+            scan: Rc::new(scan),
+            groups,
+            lines,
+        }
+    }
+
+    /// The same answer narrowed to the paths that hold `query` (without case) and put in `sort`'s order. Groups are
+    /// made again from what is left, so a heading counts only the rows shown, and one with none goes.
+    pub(super) fn projected(&self, query: &str, sort: Sort) -> Ready {
+        let needle = query.to_lowercase();
+        let items = &self.scan.items;
+        let mut groups: Vec<Group> = self
+            .groups
+            .iter()
+            .filter_map(|group| {
+                let mut members: Vec<usize> = group
+                    .items
+                    .iter()
+                    .copied()
+                    .filter(|&ix| {
+                        items
+                            .get(ix)
+                            .is_some_and(|item| needle.is_empty() || item.path.to_lowercase().contains(&needle))
+                    })
+                    .collect();
+                if members.is_empty() {
+                    return None;
+                }
+                members.sort_by(|&a, &b| sort.items(items.get(a), items.get(b)));
+                let size = members
+                    .iter()
+                    .filter_map(|&ix| items.get(ix))
+                    .map(|item| item.size)
+                    .sum();
+                Some(Group {
+                    title: group.title.clone(),
+                    items: members,
+                    size,
+                })
+            })
+            .collect();
+        groups.sort_by(|a, b| sort.groups(a, b, items));
+        let mut lines = Vec::with_capacity(groups.iter().map(|group| group.items.len() + 1).sum());
+        for (g, group) in groups.iter().enumerate() {
+            lines.push(Line::Group(g));
+            lines.extend(group.items.iter().map(|&item| Line::Row { group: g, item }));
+        }
+        Ready {
+            scan: self.scan.clone(),
+            groups,
+            lines,
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Ignored, Item, Kind, Scan, summary};
+    use super::{Ignored, Item, Kind, Line, Ready, Scan, Sort, SortKey, core_group_title, summary};
     use glint_model::i18n::{Language, speaking};
 
     fn item(path: &str) -> Item {
@@ -641,6 +829,187 @@ mod tests {
             path: path.into(),
             ..Item::default()
         }
+    }
+
+    fn found(path: &str, size: u64, date: i64, kind: &str) -> Item {
+        Item {
+            path: path.into(),
+            size,
+            date,
+            kind: kind.into(),
+        }
+    }
+
+    /// The rows shown, in order.
+    fn paths(ready: &Ready) -> Vec<String> {
+        ready
+            .lines
+            .iter()
+            .filter_map(|line| match *line {
+                Line::Row { item, .. } => ready.scan.items.get(item).map(|item| item.path.clone()),
+                Line::Group(_) => None,
+            })
+            .collect()
+    }
+
+    /// The headings shown, in order.
+    fn titles(ready: &Ready) -> Vec<String> {
+        ready.groups.iter().map(|group| group.title.to_string()).collect()
+    }
+
+    /// Two groups of two rows, one where each key puts a different group first each way.
+    fn sorting_scan() -> Scan {
+        Scan {
+            items: vec![
+                found("C:\\a\\node_modules", 500, 20, "Node packages"),
+                found("C:\\m\\node_modules", 50, 40, "Node packages"),
+                found("C:\\b\\target", 100, 10, "Rust builds"),
+                found("C:\\y\\target", 300, 30, "Rust builds"),
+            ],
+            ..Scan::default()
+        }
+    }
+
+    fn shown(key: SortKey, desc: bool) -> Ready {
+        Ready::new(Kind::Junk, sorting_scan()).projected("", Sort { key, desc })
+    }
+
+    /// Each key orders the headings and the rows under them, both ways.
+    #[test]
+    fn every_sort_orders_groups_and_their_rows_both_ways() {
+        let ready = shown(SortKey::Size, true);
+        assert_eq!(titles(&ready), ["Node packages", "Rust builds"]);
+        assert_eq!(
+            paths(&ready),
+            [
+                "C:\\a\\node_modules",
+                "C:\\m\\node_modules",
+                "C:\\y\\target",
+                "C:\\b\\target"
+            ]
+        );
+        let ready = shown(SortKey::Size, false);
+        assert_eq!(titles(&ready), ["Rust builds", "Node packages"]);
+        assert_eq!(
+            paths(&ready),
+            [
+                "C:\\b\\target",
+                "C:\\y\\target",
+                "C:\\m\\node_modules",
+                "C:\\a\\node_modules"
+            ]
+        );
+
+        let ready = shown(SortKey::Date, true);
+        assert_eq!(titles(&ready), ["Node packages", "Rust builds"]);
+        assert_eq!(
+            paths(&ready),
+            [
+                "C:\\m\\node_modules",
+                "C:\\a\\node_modules",
+                "C:\\y\\target",
+                "C:\\b\\target"
+            ]
+        );
+        let ready = shown(SortKey::Date, false);
+        assert_eq!(titles(&ready), ["Rust builds", "Node packages"]);
+        assert_eq!(
+            paths(&ready),
+            [
+                "C:\\b\\target",
+                "C:\\y\\target",
+                "C:\\a\\node_modules",
+                "C:\\m\\node_modules"
+            ]
+        );
+
+        let ready = shown(SortKey::Path, false);
+        assert_eq!(titles(&ready), ["Node packages", "Rust builds"]);
+        assert_eq!(
+            paths(&ready),
+            [
+                "C:\\a\\node_modules",
+                "C:\\m\\node_modules",
+                "C:\\b\\target",
+                "C:\\y\\target"
+            ]
+        );
+        let ready = shown(SortKey::Path, true);
+        assert_eq!(titles(&ready), ["Rust builds", "Node packages"]);
+        assert_eq!(
+            paths(&ready),
+            [
+                "C:\\y\\target",
+                "C:\\b\\target",
+                "C:\\m\\node_modules",
+                "C:\\a\\node_modules"
+            ]
+        );
+    }
+
+    /// Picking the key already picked keeps its direction; another starts the way it reads best; the toggle turns it.
+    #[test]
+    fn the_sort_keeps_its_direction_for_the_same_key_and_toggles() {
+        let sort = Sort::default();
+        assert_eq!((sort.key, sort.desc), (SortKey::Size, true), "biggest first");
+        let turned = sort.toggled();
+        assert_eq!((turned.key, turned.desc), (SortKey::Size, false));
+        assert!(!turned.with_key(SortKey::Size).desc, "the same key keeps it");
+        let by_path = turned.with_key(SortKey::Path);
+        assert_eq!(
+            (by_path.key, by_path.desc),
+            (SortKey::Path, false),
+            "a path reads A to Z"
+        );
+        let by_date = by_path.with_key(SortKey::Date);
+        assert_eq!((by_date.key, by_date.desc), (SortKey::Date, true), "the newest first");
+        for key in SortKey::ALL {
+            assert_eq!(SortKey::from_title(&key.label()), Some(key));
+        }
+        assert_eq!(SortKey::from_title("Nonsense"), None);
+    }
+
+    /// The search keeps only the rows whose path holds the text, without case; a heading counts what is left and
+    /// goes when nothing is, and the answer's items are shared, not copied.
+    #[test]
+    fn the_search_narrows_rows_and_recounts_groups() {
+        let ready = Ready::new(Kind::Junk, sorting_scan());
+        let all = ready.projected("", Sort::default());
+        assert_eq!(all.lines.len(), ready.lines.len());
+        assert!(std::rc::Rc::ptr_eq(&all.scan, &ready.scan), "the items are shared");
+
+        let targets = ready.projected("tArGeT", Sort::default());
+        assert_eq!(titles(&targets), ["Rust builds"]);
+        assert_eq!(targets.groups[0].items.len(), 2);
+        assert_eq!(targets.groups[0].size, 400);
+        assert_eq!(paths(&targets), ["C:\\y\\target", "C:\\b\\target"]);
+
+        let nodes = ready.projected("node_modules", Sort::default());
+        assert_eq!(titles(&nodes), ["Node packages"]);
+        assert_eq!(nodes.groups[0].items.len(), 2);
+
+        let none = ready.projected("no such thing", Sort::default());
+        assert!(none.lines.is_empty() && none.groups.is_empty());
+    }
+
+    /// Every label glint-core sends that Glint has words for is translated; one it doesn't know is shown as sent.
+    #[test]
+    fn core_group_labels_glint_knows_are_translated() {
+        let known = [
+            "MSVC builds",
+            "Python coverage reports",
+            "Python packages",
+            "CocoaPods packages",
+            "Composer packages",
+            "Ruby gems",
+            "Cabal builds",
+        ];
+        speaking(Language::Pseudo, || {
+            for label in known {
+                assert!(core_group_title(label).starts_with('['), "{label} is not translated");
+            }
+            assert_eq!(core_group_title("Some new tool's cache"), "Some new tool's cache");
+        });
     }
 
     /// What is ignored goes with everything below it, compared without case and without a trailing `\`; a folder

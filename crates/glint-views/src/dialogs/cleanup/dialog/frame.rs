@@ -43,6 +43,10 @@ pub(super) struct Snap {
     pub(super) options: Options,
     pub(super) busy: bool,
     pub(super) outcome: Option<Outcome>,
+    /// The results as shown: the answer narrowed by the search and in the sort's order.
+    pub(super) shown: Option<Rc<Ready>>,
+    /// What the search box holds.
+    pub(super) query: String,
     pub(super) chosen: Rc<HashSet<String>>,
     /// How far the scan under way has got, and how long it has run (ms): what the Loading notice says.
     pub(super) progress: Option<Progress>,

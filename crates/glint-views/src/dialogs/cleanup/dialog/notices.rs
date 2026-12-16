@@ -155,6 +155,34 @@ impl CleanupDialog {
         .into_any_element()
     }
 
+    /// The notice for a search that matches nothing, with a button that clears it.
+    pub(super) fn nothing_matches_notice(snap: &Snap, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        Self::notice("cleanup-no-matches", Role::Status, t!("Nothing matches"))
+            .text_color(t.muted_foreground)
+            .child(icon(IconName::SearchX).size_8())
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(t.foreground)
+                    .child(t!("Nothing matches")),
+            )
+            .child(
+                div()
+                    .max_w(rems(24.))
+                    .text_size(theme::size::XS)
+                    .child(t!("No file or folder has “{query}” in its path.", query = snap.query)),
+            )
+            .child(
+                Button::new("cleanup-clear-search")
+                    .outline()
+                    .small()
+                    .icon(IconName::X)
+                    .label(t!("Clear search"))
+                    .on_click(cx.listener(|this, _, window, cx| this.clear_query(window, cx))),
+            )
+            .into_any_element()
+    }
+
     /// The notice for a scan that found nothing, with how long it took and how many files were left out.
     pub(super) fn nothing_found_notice(ready: &Ready, snap: &Snap, t: &theme::Tokens) -> AnyElement {
         let what = snap.kind.nothing_found(snap.options);

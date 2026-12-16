@@ -1,9 +1,13 @@
 //! The dialog view and the functions that open it.
 
-use super::LANE;
 use super::model::{Cleanup, CleanupEvent, Outcome, remember_kind};
-use super::rules::{Helper, Ignored, Kind, Line, Options, Ready, Source, core_source, entry_of, size_at, size_titles};
+use super::rules::{
+    Helper, Ignored, Kind, Line, Options, Ready, Sort, SortKey, Source, core_source, entry_of, size_at, size_titles,
+    sort_at, sort_titles,
+};
+use super::{Item, LANE};
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
+use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Opens, visible_items};
 use crate::explorer::{self, LaunchTarget};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
@@ -28,10 +32,34 @@ const THUMB: f32 = 40.;
 const OVERSCAN: usize = 8;
 /// The share of the window's height the dialog may take, and what the rest of it needs, in rems.
 const OF_WINDOW: f32 = 0.88;
-const OTHER_REMS: f32 = 17.;
+const OTHER_REMS: f32 = 20.;
 
 /// Identifies the notice that says what was recycled, so a second one replaces the first.
 struct RecycledToast;
+
+/// The answer as the results show it: narrowed by the search box, in the sort's order. Made again only when the
+/// answer, the text or the order changes, never per frame.
+struct Shown {
+    /// What it was made from, to know when it is out of date.
+    source: Rc<Ready>,
+    query: String,
+    sort: Sort,
+    /// The lines and groups drawn: groups hold only the rows shown.
+    ready: Rc<Ready>,
+}
+
+/// What a row of the results' menu does (the menu hands it back as its choice).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LinePick {
+    /// Show it in its folder.
+    Reveal,
+    /// Put its path on the clipboard.
+    CopyPath,
+    /// Never look for it again.
+    Ignore,
+    /// Choose it, or unchoose it.
+    Toggle,
+}
 
 /// How many rows a results viewport `height` tall holds: a page for Page Up and Page Down.
 #[expect(
@@ -62,6 +90,19 @@ pub struct CleanupDialog {
     pub(super) tab_focus: Rc<Vec<FocusHandle>>,
     /// The "At least" box (Big files).
     pub(super) at_least: Entity<SelectState<Vec<SharedString>>>,
+    /// The search box: what of the results is listed.
+    pub(super) query: Entity<InputState>,
+    /// What the search box holds, kept as it changes (the projection is keyed by it).
+    query_text: String,
+    /// The order the results are in (kept for the dialog's life: Settings has no field for it).
+    sort: Sort,
+    /// The sort box.
+    pub(super) sort_key: Entity<SelectState<Vec<SharedString>>>,
+    /// The results as shown (search and sort applied).
+    shown: Option<Shown>,
+    /// The row menu that is open, if any, and the line it is for.
+    menu: Option<OpenMenu>,
+    menu_line: usize,
     scroll: UniformListScrollHandle,
     /// The line the keyboard is on.
     cursor: usize,
@@ -71,7 +112,7 @@ pub struct CleanupDialog {
     /// How many rows the results' viewport holds: a page for Page Up and Page Down (set as it lays out).
     page: usize,
     /// What the thumbnail service was last told is on screen.
-    shown: u64,
+    thumb_shown: u64,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -90,13 +131,31 @@ impl CleanupDialog {
         let service = thumbs.clone();
         let options = model.read(cx).options();
         let at_least = cx.new(|cx| SelectState::new(size_titles(), size_at(options.at_least), window, cx));
+        let query = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Search by path…")));
+        let sort_key = cx.new(|cx| SelectState::new(sort_titles(), sort_at(Sort::default().key), window, cx));
         let subscriptions = vec![
             cx.subscribe(&at_least, |this, _, event: &SelectEvent<Vec<SharedString>>, cx| {
                 if let SelectEvent::Confirm(Some(title)) = event {
                     this.pick_size(title, cx);
                 }
             }),
-            cx.observe(&model, |_, _, cx| cx.notify()),
+            // Typing narrows the list as it comes: the projection is made here, once, not in the frame.
+            cx.subscribe_in(&query, window, |this, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.query_text = this.query.read(cx).value().to_string();
+                    this.refilter(cx);
+                    cx.notify();
+                }
+            }),
+            cx.subscribe(&sort_key, |this, _, event: &SelectEvent<Vec<SharedString>>, cx| {
+                if let SelectEvent::Confirm(Some(title)) = event {
+                    this.pick_sort(title, cx);
+                }
+            }),
+            cx.observe(&model, |this, _, cx| {
+                this.refilter(cx);
+                cx.notify();
+            }),
             cx.observe(&thumbs, |_, _, cx| cx.notify()),
             cx.subscribe_in(&model, window, |_, _, event: &CleanupEvent, window, cx| {
                 Self::say(event, window, cx);
@@ -117,11 +176,18 @@ impl CleanupDialog {
             root_focus: cx.focus_handle(),
             tab_focus: Rc::new(Kind::ALL.iter().map(|_| cx.focus_handle()).collect()),
             at_least,
+            query,
+            query_text: String::new(),
+            sort: Sort::default(),
+            sort_key,
+            shown: None,
+            menu: None,
+            menu_line: 0,
             scroll: UniformListScrollHandle::new(),
             cursor: 0,
             row_focus: RefCell::new(HashMap::new()),
             page: 1,
-            shown: 0,
+            thumb_shown: 0,
             _subscriptions: subscriptions,
         }
     }
@@ -191,6 +257,8 @@ impl CleanupDialog {
             options: model.options(),
             busy: model.busy(),
             outcome: model.outcome(kind).cloned(),
+            shown: self.shown.as_ref().map(|shown| shown.ready.clone()),
+            query: self.query_text.clone(),
             chosen: model.chosen(),
             progress: model.progress(),
             elapsed: model.elapsed_ms(),
@@ -199,17 +267,7 @@ impl CleanupDialog {
 
     /// Shows the item at line `ix` in its folder, in a tab, leaving the dialog open.
     fn reveal(&mut self, ix: usize, _window: &mut Window, cx: &mut Context<Self>) {
-        let path = {
-            let model = self.model.read(cx);
-            match model.outcome(model.kind()) {
-                Some(Outcome::Ready(ready)) => match ready.lines.get(ix) {
-                    Some(Line::Row { item, .. }) => ready.scan.items.get(*item).map(|found| found.path.clone()),
-                    _ => None,
-                },
-                _ => None,
-            }
-        };
-        let Some(path) = path else {
+        let Some(path) = self.line_path(ix) else {
             return;
         };
         if let Some(explorer) = explorer::try_explorer(cx) {
@@ -239,26 +297,287 @@ impl CleanupDialog {
         cx.notify();
     }
 
-    fn line_count(&self, cx: &App) -> usize {
-        let model = self.model.read(cx);
-        match model.outcome(model.kind()) {
-            Some(Outcome::Ready(ready)) => ready.lines.len(),
-            _ => 0,
+    /// How many lines the list shows now (after the search and the sort).
+    fn line_count(&self) -> usize {
+        self.shown.as_ref().map_or(0, |shown| shown.ready.lines.len())
+    }
+
+    /// Makes the list shown again if the answer, the search or the sort changed: the projection is done here, once,
+    /// and never in a frame. What the search hides is unchoosen, so the big button never takes what isn't shown.
+    fn refilter(&mut self, cx: &mut Context<Self>) {
+        let ready = {
+            let model = self.model.read(cx);
+            match model.outcome(model.kind()) {
+                Some(Outcome::Ready(ready)) => Some(ready.clone()),
+                _ => None,
+            }
+        };
+        let unchanged = match (&ready, &self.shown) {
+            (Some(source), Some(shown)) => {
+                Rc::ptr_eq(source, &shown.source) && shown.query == self.query_text && shown.sort == self.sort
+            }
+            (None, None) => true,
+            _ => false,
+        };
+        if unchanged {
+            return;
+        }
+        // What a menu was opened on may be gone from the list now.
+        self.menu = None;
+        let Some(source) = ready else {
+            self.shown = None;
+            self.cursor = 0;
+            return;
+        };
+        let ready = Rc::new(source.projected(&self.query_text, self.sort));
+        let listed: HashSet<String> = ready
+            .lines
+            .iter()
+            .filter_map(|line| match line {
+                Line::Row { item, .. } => ready.scan.items.get(*item).map(|item| item.path.clone()),
+                Line::Group(_) => None,
+            })
+            .collect();
+        self.shown = Some(Shown {
+            source,
+            query: self.query_text.clone(),
+            sort: self.sort,
+            ready,
+        });
+        let lines = self.line_count();
+        self.cursor = self.cursor.min(lines.saturating_sub(1));
+        self.model.update(cx, |model, cx| model.retain_chosen(&listed, cx));
+    }
+
+    /// The sort box picked a key: the list is ordered by it (a new key starts the way it reads best, the same one
+    /// keeps its direction).
+    fn pick_sort(&mut self, title: &SharedString, cx: &mut Context<Self>) {
+        let Some(key) = SortKey::from_title(title) else {
+            return;
+        };
+        let sort = self.sort.with_key(key);
+        if sort != self.sort {
+            self.sort = sort;
+            self.refilter(cx);
+            cx.notify();
         }
     }
 
+    /// Chooses or unchooses line `ix` of what is shown: a row on its own, a heading all of its rows (or none when all
+    /// of them are chosen).
+    fn toggle_shown(&mut self, ix: usize, cx: &mut Context<Self>) {
+        let Some(shown) = self.shown.as_ref().map(|shown| shown.ready.clone()) else {
+            return;
+        };
+        let chosen = self.model.read(cx).chosen();
+        match shown.lines.get(ix).copied() {
+            Some(Line::Row { item, .. }) => {
+                if let Some(found) = shown.scan.items.get(item) {
+                    let on = !chosen.contains(&found.path);
+                    self.model
+                        .update(cx, |model, cx| model.toggle(std::slice::from_ref(&found.path), on, cx));
+                }
+            }
+            Some(Line::Group(g)) => {
+                let paths: Vec<String> = shown
+                    .groups
+                    .get(g)
+                    .map(|group| {
+                        group
+                            .items
+                            .iter()
+                            .filter_map(|&item| shown.scan.items.get(item))
+                            .map(|item| item.path.clone())
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let all = !paths.is_empty() && paths.iter().all(|path| chosen.contains(path));
+                self.model.update(cx, |model, cx| model.toggle(&paths, !all, cx));
+            }
+            None => {}
+        }
+    }
+
+    /// Chooses what a helper picks of what is shown, instead of what was chosen (`helper.pick`): Ctrl+A and the
+    /// helpers never choose what a search hides.
+    fn apply_shown_helper(&mut self, helper: Helper, cx: &mut Context<Self>) {
+        let Some(shown) = self.shown.as_ref().map(|shown| shown.ready.clone()) else {
+            return;
+        };
+        let items: Vec<Item> = shown
+            .groups
+            .iter()
+            .flat_map(|group| group.items.iter().filter_map(|&ix| shown.scan.items.get(ix)))
+            .cloned()
+            .collect();
+        let paths: Vec<String> = helper
+            .pick(&items, now_ms())
+            .into_iter()
+            .filter_map(|ix| items.get(ix))
+            .map(|item| item.path.clone())
+            .collect();
+        self.model.update(cx, |model, cx| model.choose(paths, cx));
+    }
+
+    /// Empties the search box, and the list with it.
+    fn clear_query(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.query.update(cx, |input, cx| {
+            input.set_value("", window, cx);
+            input.focus(window, cx);
+        });
+        self.query_text.clear();
+        self.refilter(cx);
+        cx.notify();
+    }
+
+    /// The path of line `ix`, when it is a row.
+    fn line_path(&self, ix: usize) -> Option<String> {
+        let shown = self.shown.as_ref()?;
+        match shown.ready.lines.get(ix)? {
+            Line::Row { item, .. } => shown.ready.scan.items.get(*item).map(|found| found.path.clone()),
+            Line::Group(_) => None,
+        }
+    }
+
+    /// The menu a right-click on line `ix` opens, made of what that line can do.
+    fn line_menu_nodes(&self, ix: usize, cx: &App) -> Vec<Node> {
+        let Some(shown) = self.shown.as_ref() else {
+            return Vec::new();
+        };
+        let model = self.model.read(cx);
+        let busy = model.busy();
+        let chosen = model.chosen();
+        match shown.ready.lines.get(ix).copied() {
+            Some(Line::Row { item, .. }) => {
+                let Some(found) = shown.ready.scan.items.get(item) else {
+                    return Vec::new();
+                };
+                let on = chosen.contains(&found.path);
+                let ignore = if model.kind().folders() {
+                    t!("Ignore this folder")
+                } else {
+                    t!("Ignore this file")
+                };
+                vec![
+                    Entry::pick(t!("Show it in its folder"), IconName::FolderInput, LinePick::Reveal)
+                        .disabled(busy)
+                        .node(),
+                    Entry::pick(t!("Copy path"), IconName::Copy, LinePick::CopyPath).node(),
+                    Entry::pick(ignore, IconName::EyeOff, LinePick::Ignore)
+                        .disabled(busy)
+                        .node(),
+                    Entry::pick(
+                        if on { t!("Deselect") } else { t!("Select") },
+                        IconName::Check,
+                        LinePick::Toggle,
+                    )
+                    .disabled(busy)
+                    .node(),
+                ]
+            }
+            Some(Line::Group(g)) => {
+                let all = shown.ready.groups.get(g).is_some_and(|group| {
+                    !group.items.is_empty()
+                        && group
+                            .items
+                            .iter()
+                            .filter_map(|&item| shown.ready.scan.items.get(item))
+                            .all(|item| chosen.contains(&item.path))
+                });
+                vec![
+                    Entry::pick(
+                        if all { t!("Deselect") } else { t!("Select") },
+                        IconName::Check,
+                        LinePick::Toggle,
+                    )
+                    .disabled(busy)
+                    .node(),
+                ]
+            }
+            None => Vec::new(),
+        }
+    }
+
+    /// Opens the menu of line `ix` at `at` (a right click), taking the keyboard. A press that dismisses an open one
+    /// only dismisses it.
+    fn open_line_menu(&mut self, ix: usize, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.menu.is_some() {
+            self.menu = None;
+            cx.notify();
+            return;
+        }
+        let nodes = visible_items(self.line_menu_nodes(ix, cx));
+        if nodes.is_empty() {
+            return;
+        }
+        self.menu_line = ix;
+        self.menu = Some(OpenMenu::open(
+            nodes,
+            t!("Actions"),
+            at,
+            Opens::Down,
+            window,
+            cx,
+            Self::on_line_menu,
+        ));
+        cx.notify();
+    }
+
+    /// What the row menu does with what was chosen.
+    fn on_line_menu(&mut self, event: MenuViewEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu.take();
+        cx.notify();
+        let MenuViewEvent::Chose(run) = event else {
+            return;
+        };
+        let Some(&pick) = run.picked::<LinePick>() else {
+            return;
+        };
+        let ix = self.menu_line;
+        match pick {
+            LinePick::Reveal => self.reveal(ix, window, cx),
+            LinePick::CopyPath => {
+                if let Some(path) = self.line_path(ix) {
+                    crate::clipboard::copy_paths(&[path], window, cx);
+                }
+            }
+            LinePick::Ignore => {
+                if let Some(path) = self.line_path(ix) {
+                    self.model.update(cx, |model, cx| model.ignore(&path, cx));
+                }
+            }
+            LinePick::Toggle => self.toggle_shown(ix, cx),
+        }
+    }
+
+    /// The row menu, in a layer over the dialog at its point.
+    fn line_menu_layer(&self) -> Option<AnyElement> {
+        self.menu.as_ref().map(|menu| menu.layer().into_any_element())
+    }
+
+    /// What the row menu lists, for tests.
+    #[cfg(test)]
+    pub fn menu_rows(&self, cx: &App) -> Option<Vec<(String, Option<bool>)>> {
+        self.menu.as_ref().map(|menu| menu.rows(cx))
+    }
+
     /// The results are one tab stop: Up and Down move, Page Up and Page Down jump a page (the rows the viewport
-    /// holds), Home and End go to the ends, Ctrl+A chooses everything listed, and Space chooses the line as Enter
-    /// does (`Confirm`), or a whole group on its heading.
-    fn on_key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let lines = self.line_count(cx);
+    /// holds), Home and End go to the ends, Ctrl+A chooses everything listed, Space chooses the line as Enter does
+    /// (`Confirm`), or a whole group on its heading, and the menu key (or Shift+F10) opens the line's menu.
+    fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let lines = self.line_count();
         if lines == 0 {
             return;
         }
         let modifiers = event.keystroke.modifiers;
+        // The menu key and Shift+F10 open the cursor line's menu, as a right click does.
+        if event.keystroke.key == "menu" || (event.keystroke.key == "f10" && modifiers.shift) {
+            self.open_cursor_menu(window, cx);
+            cx.stop_propagation();
+            return;
+        }
         if event.keystroke.key == "a" && modifiers.control && !modifiers.alt && !modifiers.shift {
-            self.model
-                .update(cx, |model, cx| model.apply_helper(Helper::All, now_ms(), cx));
+            self.apply_shown_helper(Helper::All, cx);
             cx.stop_propagation();
             return;
         }
@@ -275,7 +594,7 @@ impl CleanupDialog {
             "home" => 0,
             "end" => lines - 1,
             "space" => {
-                self.model.update(cx, |model, cx| model.toggle_line(at, cx));
+                self.toggle_shown(at, cx);
                 cx.stop_propagation();
                 return;
             }
@@ -317,8 +636,8 @@ impl CleanupDialog {
             }
         }
         let fingerprint = hasher.finish();
-        if self.shown != fingerprint {
-            self.shown = fingerprint;
+        if self.thumb_shown != fingerprint {
+            self.thumb_shown = fingerprint;
             let viewer = self.viewer;
             self.thumbs
                 .update(cx, |thumbs, cx| thumbs.show(viewer, LANE, wants, cx));
@@ -341,7 +660,7 @@ impl Render for CleanupDialog {
         let header = Self::header(&snap, &t, &mono, cx);
         let nav = self.nav(&snap, &t, cx);
         self.sync_selects(snap.options, window, cx);
-        let options = self.options_bar(&snap, &t);
+        let options = self.options_bar(&snap, &t, cx);
         let ignored = self.ignored_bar(&snap, &t, cx);
         let results = self.results(&snap, height, &t, window, cx);
         let footer = Self::footer(&snap, &t, cx);
@@ -356,7 +675,7 @@ impl Render for CleanupDialog {
             .on_action(cx.listener(|this, _: &Confirm, window, cx| {
                 if this.focus.is_focused(window) {
                     let at = this.cursor;
-                    this.model.update(cx, |model, cx| model.toggle_line(at, cx));
+                    this.toggle_shown(at, cx);
                 } else {
                     cx.propagate();
                 }
@@ -381,6 +700,8 @@ impl Render for CleanupDialog {
                     )
                     .child(footer),
             )
+            // The row menu draws over everything, at its point.
+            .children(self.line_menu_layer())
     }
 }
 

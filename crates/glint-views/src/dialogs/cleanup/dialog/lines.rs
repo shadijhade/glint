@@ -10,6 +10,7 @@ use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::file_types::{is_picture_or_video, kind_of};
 use glint_model::format::{format_count, format_date, format_size, now_ms, plural};
+use glint_model::num::nearest_f32;
 use glint_model::paths::base_name;
 use std::ops::Range;
 use std::rc::Rc;
@@ -94,9 +95,15 @@ impl CleanupDialog {
                 row.on_click(cx.listener(move |this, _, window, cx| {
                     window.focus(&this.focus, cx);
                     this.cursor = ix;
-                    this.model.update(cx, |model, cx| model.toggle_line(ix, cx));
+                    this.toggle_shown(ix, cx);
                 }))
             })
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    this.open_line_menu(ix, event.position, window, cx);
+                }),
+            )
             .child(box_mark(mark, t))
             .children(crate::kit::set_apart(parts, i18n::Separator::Dot))
             .into_any_element()
@@ -172,22 +179,23 @@ impl CleanupDialog {
                 row.on_click(cx.listener(move |this, _, window, cx| {
                     window.focus(&this.focus, cx);
                     this.cursor = ix;
-                    this.model.update(cx, |model, cx| model.toggle_line(ix, cx));
+                    this.toggle_shown(ix, cx);
                 }))
             })
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    this.open_line_menu(ix, event.position, window, cx);
+                }),
+            )
             .child(box_mark(if on { Mark::All } else { Mark::Off }, t))
             .child(mark)
-            .child(
-                col().flex_1().min_w_0().align_start().child(
-                    div()
-                        .id(("cleanup-path", ix))
-                        .max_w_full()
-                        .truncate()
-                        .font_family(mono.clone())
-                        .tooltip(move |window, cx| tooltip(full_path.clone(), window, cx))
-                        .child(isolate(shown_path)),
-                ),
-            )
+            .child(col().flex_1().min_w_0().align_start().child(Self::path_line(
+                ix,
+                &shown_path,
+                full_path,
+                mono.clone(),
+            )))
             .children(date)
             .when(size_shown, |line| {
                 line.child(div().w(rems(4.)).flex_none().text_end().child(format_size(found.size)))
@@ -331,6 +339,57 @@ impl CleanupDialog {
             .child(text)
     }
 
+    /// An item's path, kept legible when it is cut: the folder part gives way first, so the leaf stays in sight.
+    /// The whole path is the tooltip.
+    fn path_line(ix: usize, shown: &str, full: SharedString, mono: SharedString) -> impl IntoElement {
+        let (head, leaf) = split_path(shown);
+        div()
+            .id(("cleanup-path", ix))
+            .flex()
+            .items_center()
+            .min_w_0()
+            .w_full()
+            .font_family(mono)
+            .tooltip(move |window, cx| tooltip(full.clone(), window, cx))
+            // A path reads left to right in every language: its pieces keep that order, and in the mirrored
+            // layout the line sits at the start edge.
+            .when(i18n::is_rtl(), Styled::justify_end)
+            .when(!head.is_empty(), |line| {
+                line.child(
+                    div()
+                        .flex_shrink(100.)
+                        .min_w_0()
+                        .truncate()
+                        .child(isolate(head.to_string())),
+                )
+            })
+            .child(
+                div()
+                    .flex_shrink(1.)
+                    .min_w_0()
+                    .truncate()
+                    .child(isolate(leaf.to_string())),
+            )
+    }
+
+    /// Opens the cursor line's menu at its row's start corner: the menu key and Shift+F10.
+    pub(super) fn open_cursor_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let row = ROW.to_pixels(window.rem_size());
+        let (bounds, offset) = {
+            let scroll = self.scroll.0.borrow();
+            (scroll.base_handle.bounds(), scroll.base_handle.offset())
+        };
+        let top = bounds.origin.y + row * nearest_f32(self.cursor) - offset.y;
+        let y = top.clamp(bounds.origin.y, (bounds.bottom() - row).max(bounds.origin.y)) + row;
+        let inset = space(6.).to_pixels(window.rem_size());
+        let x = if i18n::is_rtl() {
+            bounds.right() - inset
+        } else {
+            bounds.origin.x + inset
+        };
+        self.open_line_menu(self.cursor, point(x, y), window, cx);
+    }
+
     /// The results area: a message for each state that isn't a list, else the list.
     pub(super) fn results(
         &mut self,
@@ -351,7 +410,12 @@ impl CleanupDialog {
             Some(Outcome::Stopped) => Self::stopped_notice(t, cx),
             Some(Outcome::Failed(reason)) => Self::failed_notice(&folder, &shown_folder, reason, t, cx),
             Some(Outcome::Ready(ready)) if ready.scan.items.is_empty() => Self::nothing_found_notice(ready, snap, t),
-            Some(Outcome::Ready(ready)) => self.list(ready, snap, t, window, cx),
+            Some(Outcome::Ready(_)) => match &snap.shown {
+                // The answer has items, but the search hides them all.
+                Some(shown) if shown.lines.is_empty() => Self::nothing_matches_notice(snap, t, cx),
+                Some(shown) => self.list(shown, snap, t, window, cx),
+                None => div().into_any_element(),
+            },
         };
         div()
             .id("cleanup-results")
@@ -420,6 +484,15 @@ impl CleanupDialog {
     }
 }
 
+/// A path cut into the folder part (with its separator) and the leaf: what stays in sight when the line is too
+/// narrow. A path with no separator is all leaf.
+fn split_path(path: &str) -> (&str, &str) {
+    match path.rfind(['\\', '/']) {
+        Some(at) => path.split_at(at + 1),
+        None => ("", path),
+    }
+}
+
 /// A group's counts as its line's name and as its drawn parts: how many it holds, their size, and what is chosen
 /// of them.
 fn group_facts(
@@ -484,4 +557,19 @@ fn group_facts(
         }
     }
     (named.into(), parts)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::split_path;
+
+    /// The line is cut before the leaf, at either separator, and a name with no folder is all leaf.
+    #[test]
+    fn a_path_is_cut_before_its_leaf() {
+        assert_eq!(split_path("app\\node_modules"), ("app\\", "node_modules"));
+        assert_eq!(split_path("C:\\مشاريع\\تطبيق"), ("C:\\مشاريع\\", "تطبيق"));
+        assert_eq!(split_path("a/b"), ("a/", "b"));
+        assert_eq!(split_path("just_a_name"), ("", "just_a_name"));
+        assert_eq!(split_path(""), ("", ""));
+    }
 }
