@@ -2190,6 +2190,10 @@ msgid ""
 msgstr "时光机：通过卷影副本和更改日志回溯此文件夹"
 
 #: crates/glint-kit/src/actions.rs
+msgid "Clean up: what can go to free space below this folder"
+msgstr "清理：可清除以释放此文件夹下方空间的内容"
+
+#: crates/glint-kit/src/actions.rs
 msgid ""
 "Freeze order: keep this folder's list where it is while files change (again: "
 "sort once)"
@@ -2404,6 +2408,7 @@ msgstr "类型"
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/preview/details.rs
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Size"
 msgstr "大小"
 
@@ -3580,6 +3585,13 @@ msgstr "命令面板"
 msgid "New window"
 msgstr "新建窗口"
 
+#: crates/glint-ui/src/workspace/commands/cleanup.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/settings/cleanup.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Clean up"
+msgstr "清理"
+
 #: crates/glint-ui/src/workspace/commands/events.rs
 msgid "Restored {name}"
 msgstr "已恢复 {name}"
@@ -3849,6 +3861,7 @@ msgid "Filter this folder, or press Enter to search subfolders (Ctrl+F)"
 msgstr "筛选此文件夹，或按 Enter 搜索子文件夹（Ctrl+F）"
 
 #: crates/glint-views/src/components/address_bar/find.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Clear search"
 msgstr "清除搜索"
 
@@ -4304,6 +4317,11 @@ msgstr "收集篮：已从任意文件夹收集 {n} 项：打开其抽屉（{0}�
 msgid "Paste ({0})"
 msgstr "粘贴（{0}）"
 
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/command_bar/groups.rs
+msgid "Go to copied path ({0}): {path}"
+msgstr "转到复制的路径（{0}）：{path}"
+
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/pane.rs
@@ -4432,11 +4450,6 @@ msgstr "命令面板（{0}）"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
-msgid "Go to copied path ({0}): {path}"
-msgstr "转到复制的路径（{0}）：{path}"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Rename {items} ({0})"
 msgstr "重命名 {items}（{0}）"
 
@@ -4561,10 +4574,6 @@ msgstr "此文件夹的最近更改"
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Moved and deleted: where did a file go?"
 msgstr "已移动和已删除：文件去了哪里？"
-
-#: crates/glint-views/src/components/command_bar/menus.rs
-msgid "Clean up"
-msgstr "清理"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
 msgid "Clean up this folder…"
@@ -5588,6 +5597,7 @@ msgstr "删除日期"
 
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Date"
 msgstr "日期"
 
@@ -5602,6 +5612,7 @@ msgstr "名称"
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Sort by"
 msgstr "排序方式"
 
@@ -5609,6 +5620,13 @@ msgstr "排序方式"
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "Sort by {name}"
 msgstr "按 {name} 排序"
+
+#: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
+msgid "Loading…"
+msgstr "正在加载…"
 
 #: crates/glint-views/src/components/file_grid/rename.rs
 #: crates/glint-views/src/components/file_list/rename.rs
@@ -5826,13 +5844,6 @@ msgstr "{verb} → {name}"
 #: crates/glint-views/src/components/file_list/lego.rs
 msgid "Getting ready to combine"
 msgstr "正在准备合并"
-
-#: crates/glint-views/src/components/file_list/mod.rs
-#: crates/glint-views/src/components/file_list/states.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-msgid "Loading…"
-msgstr "正在加载…"
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid "No name and no line matches “{query}”"
@@ -6210,6 +6221,7 @@ msgstr "在侧边栏中重命名…"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Copy path"
 msgstr "复制路径"
 
@@ -6235,6 +6247,11 @@ msgstr "移除连接…"
 #: crates/glint-views/src/components/menus/item/more.rs
 msgid "Search here"
 msgstr "在此搜索"
+
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Clean up…"
+msgstr "清理…"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
@@ -6279,11 +6296,6 @@ msgid "Recent changes"
 msgstr "最近更改"
 
 #: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Clean up…"
-msgstr "清理…"
-
-#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Archive properties"
 msgstr "压缩包属性"
@@ -6302,11 +6314,13 @@ msgstr "降序"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item.rs
+#: crates/glint-views/src/components/menus/mod.rs
 msgid "Nothing changes inside an archive"
 msgstr "压缩包内无任何更改"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item.rs
+#: crates/glint-views/src/components/menus/mod.rs
 msgid "Windows keeps this folder closed"
 msgstr "Windows 关闭了此文件夹"
 
@@ -6422,6 +6436,7 @@ msgid "Always on this PC"
 msgstr "始终在此电脑上"
 
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/menus/mod.rs
 msgid "Read-only"
 msgstr "只读"
 
@@ -7466,6 +7481,7 @@ msgid "jq filter"
 msgstr "jq 筛选器"
 
 #: crates/glint-views/src/components/preview/data/draw.rs
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Path"
 msgstr "路径"
 
@@ -7950,6 +7966,7 @@ msgstr "返回 {name}"
 
 #: crates/glint-views/src/components/preview/markdown/trail.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Show it in its folder"
 msgstr "在其文件夹中显示"
 
@@ -8811,6 +8828,65 @@ msgstr "导出设置"
 msgid "Glint settings"
 msgstr "Glint 设置"
 
+#: crates/glint-views/src/components/settings/cleanup.rs
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Remove all"
+msgstr "全部移除"
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Ask before moving to the Recycle Bin"
+msgstr "移入回收站前询问"
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+msgid ""
+"Clean up asks, with how many and how much, before what is chosen goes to the "
+"Recycle Bin"
+msgstr "在所选内容移入回收站前，清理会询问数量和大小"
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Look at the other kinds ahead"
+msgstr "预先查看其他类型"
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+msgid ""
+"Gets what the other kinds found ready in the background, so switching "
+"between them is quick"
+msgstr "在后台准备好其他类型找到的内容，使切换更快捷"
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "At least"
+msgstr "至少"
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+msgid "Big files: the smallest size listed"
+msgstr "大文件：列出的最小大小"
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+msgid "Nothing is ignored: Clean up looks at everything below the folder."
+msgstr "没有忽略任何内容：清理会查看此文件夹下方的所有内容。"
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Ignored ({n})"
+msgstr "已忽略（{n}）"
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+msgid "Clean up never looks in these, nor in what is below them"
+msgstr "清理绝不会查看这些位置及其下方的任何内容"
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Show it again"
+msgstr "重新显示"
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+msgid "Stop ignoring {path}"
+msgstr "不再忽略 {path}"
+
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "New command"
 msgstr "新建命令"
@@ -9234,11 +9310,6 @@ msgid "Ctrl+wheel, Ctrl+= and Ctrl+- in the grid"
 msgstr "网格中 Ctrl+滚轮、Ctrl+= 和 Ctrl+-"
 
 #: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Ask before moving to the Recycle Bin"
-msgstr "移入回收站前询问"
-
-#: crates/glint-views/src/components/settings/general.rs
 msgid "Deleting permanently (Shift+Del) always asks"
 msgstr "彻底删除（Shift+Del）始终询问"
 
@@ -9349,10 +9420,6 @@ msgstr "程序名称或路径，例如 code 或 notepad++（结果在其行处�
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Search inside files"
 msgstr "在文件内搜索"
-
-#: crates/glint-views/src/components/settings/general.rs
-msgid "Remove all"
-msgstr "全部移除"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "{name}, {active} of {total}"
@@ -9890,6 +9957,10 @@ msgstr "文件夹显示什么、如何打开，以及复制"
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Where you've been, and what Glint remembers of it"
 msgstr "你去过哪里，以及 Glint 记住了什么"
+
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "What Clean up asks, looks ahead at and leaves out"
+msgstr "清理会询问、预先查看和排除的内容"
 
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Every drive's files found as you type, kept up to date as they change"
@@ -11688,6 +11759,18 @@ msgid "Minimum size"
 msgstr "最小大小"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Descending: press for ascending"
+msgstr "降序：按下改为升序"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Ascending: press for descending"
+msgstr "升序：按下改为降序"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Search the results by path"
+msgstr "在结果中按路径搜索"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Recycle"
 msgstr "回收"
 
@@ -11710,16 +11793,8 @@ msgid "Select none"
 msgstr "全不选"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "Ignored ({n})"
-msgstr "已忽略（{n}）"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Stop ignoring it"
 msgstr "不再忽略"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "Show it again"
-msgstr "重新显示"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Move {what} ({size}) to the Recycle Bin?"
@@ -11746,20 +11821,18 @@ msgid "{chosen} of {total} chosen"
 msgstr "已选 {chosen}/{total}"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Ignore this folder"
 msgstr "忽略此文件夹"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Ignore this file"
 msgstr "忽略此文件"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "{n} chosen"
 msgstr "已选 {n} 项"
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "Looking below “{folder}”…"
-msgstr "正在查找“{folder}”下方…"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Look again"
@@ -11774,12 +11847,24 @@ msgid "Couldn't look below “{folder}”"
 msgstr "无法查找“{folder}”下方"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Nothing matches"
+msgstr "没有匹配项"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "No file or folder has “{query}” in its path."
+msgstr "没有文件或文件夹的路径包含“{query}”。"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Measuring sizes…"
 msgstr "正在测量大小…"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Finishing…"
 msgstr "正在完成…"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Looking below “{folder}”…"
+msgstr "正在查找“{folder}”下方…"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Looked through in {time}."
@@ -11794,6 +11879,10 @@ msgstr "用时 {time} 查找完毕；应用打开着的 {n} 个文件被排除�
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Looked through in {time}; {n} files a program has open were left out."
 msgstr "用时 {time} 查找完毕；应用打开着的 {n} 个文件被排除。"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Search by path…"
+msgstr "按路径搜索…"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Couldn't recycle the folders"
@@ -11814,6 +11903,18 @@ msgstr "已回收 {what} · {size}"
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Recycled {what}"
 msgstr "已回收 {what}"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Deselect"
+msgstr "取消选择"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Select"
+msgstr "选择"
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Actions"
+msgstr "操作"
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Clean up {folder}"
@@ -11990,6 +12091,34 @@ msgstr "Python 虚拟环境"
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Python and Jupyter caches"
 msgstr "Python 和 Jupyter 缓存"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Python coverage reports"
+msgstr "Python 覆盖率报告"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Python packages"
+msgstr "Python 包"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "CocoaPods packages"
+msgstr "CocoaPods 包"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Composer packages"
+msgstr "Composer 包"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Ruby gems"
+msgstr "Ruby Gem"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Cabal builds"
+msgstr "Cabal 构建"
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "MSVC builds"
+msgstr "MSVC 构建"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Unreal Engine caches"
@@ -14596,30 +14725,6 @@ msgstr "已将“{name}”从“最近”移除"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "已将 {what} 从“最近”移除"
-
-#~ msgid "MSVC builds"
-#~ msgstr "MSVC 构建"
-
-#~ msgid "Python coverage reports"
-#~ msgstr "Python 覆盖率报告"
-
-#~ msgid "Python packages"
-#~ msgstr "Python 包"
-
-#~ msgid "CocoaPods packages"
-#~ msgstr "CocoaPods 包"
-
-#~ msgid "Composer packages"
-#~ msgstr "Composer 包"
-
-#~ msgid "Ruby gems"
-#~ msgstr "Ruby Gem"
-
-#~ msgid "Cabal builds"
-#~ msgstr "Cabal 构建"
-
-#~ msgid "At least"
-#~ msgstr "至少"
 
 #~ msgid "Projects untouched for 30 days"
 #~ msgstr "30 天未改动的项目"

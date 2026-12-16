@@ -2185,6 +2185,10 @@ msgid ""
 msgstr ""
 
 #: crates/glint-kit/src/actions.rs
+msgid "Clean up: what can go to free space below this folder"
+msgstr ""
+
+#: crates/glint-kit/src/actions.rs
 msgid ""
 "Freeze order: keep this folder's list where it is while files change (again: "
 "sort once)"
@@ -2399,6 +2403,7 @@ msgstr ""
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/preview/details.rs
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Size"
 msgstr ""
 
@@ -3575,6 +3580,13 @@ msgstr ""
 msgid "New window"
 msgstr ""
 
+#: crates/glint-ui/src/workspace/commands/cleanup.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/settings/cleanup.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Clean up"
+msgstr ""
+
 #: crates/glint-ui/src/workspace/commands/events.rs
 msgid "Restored {name}"
 msgstr ""
@@ -3844,6 +3856,7 @@ msgid "Filter this folder, or press Enter to search subfolders (Ctrl+F)"
 msgstr ""
 
 #: crates/glint-views/src/components/address_bar/find.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Clear search"
 msgstr ""
 
@@ -4299,6 +4312,11 @@ msgstr ""
 msgid "Paste ({0})"
 msgstr ""
 
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/command_bar/groups.rs
+msgid "Go to copied path ({0}): {path}"
+msgstr ""
+
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/pane.rs
@@ -4427,11 +4445,6 @@ msgstr ""
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
-msgid "Go to copied path ({0}): {path}"
-msgstr ""
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Rename {items} ({0})"
 msgstr ""
 
@@ -4555,10 +4568,6 @@ msgstr ""
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Moved and deleted: where did a file go?"
-msgstr ""
-
-#: crates/glint-views/src/components/command_bar/menus.rs
-msgid "Clean up"
 msgstr ""
 
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -5580,6 +5589,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Date"
 msgstr ""
 
@@ -5594,12 +5604,20 @@ msgstr ""
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Sort by"
 msgstr ""
 
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 msgid "Sort by {name}"
+msgstr ""
+
+#: crates/glint-views/src/components/file_list/mod.rs
+#: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
+msgid "Loading…"
 msgstr ""
 
 #: crates/glint-views/src/components/file_grid/rename.rs
@@ -5817,13 +5835,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/file_list/lego.rs
 msgid "Getting ready to combine"
-msgstr ""
-
-#: crates/glint-views/src/components/file_list/mod.rs
-#: crates/glint-views/src/components/file_list/states.rs
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-msgid "Loading…"
 msgstr ""
 
 #: crates/glint-views/src/components/file_list/states.rs
@@ -6198,6 +6209,7 @@ msgstr ""
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Copy path"
 msgstr ""
 
@@ -6222,6 +6234,11 @@ msgstr ""
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
 msgid "Search here"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Clean up…"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/folder.rs
@@ -6267,11 +6284,6 @@ msgid "Recent changes"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item/more.rs
-msgid "Clean up…"
-msgstr ""
-
-#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Archive properties"
 msgstr ""
@@ -6290,11 +6302,13 @@ msgstr ""
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item.rs
+#: crates/glint-views/src/components/menus/mod.rs
 msgid "Nothing changes inside an archive"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item.rs
+#: crates/glint-views/src/components/menus/mod.rs
 msgid "Windows keeps this folder closed"
 msgstr ""
 
@@ -6410,6 +6424,7 @@ msgid "Always on this PC"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/menus/mod.rs
 msgid "Read-only"
 msgstr ""
 
@@ -7454,6 +7469,7 @@ msgid "jq filter"
 msgstr ""
 
 #: crates/glint-views/src/components/preview/data/draw.rs
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Path"
 msgstr ""
 
@@ -7938,6 +7954,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/preview/markdown/trail.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Show it in its folder"
 msgstr ""
 
@@ -8799,6 +8816,65 @@ msgstr ""
 msgid "Glint settings"
 msgstr ""
 
+#: crates/glint-views/src/components/settings/cleanup.rs
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Remove all"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Ask before moving to the Recycle Bin"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+msgid ""
+"Clean up asks, with how many and how much, before what is chosen goes to the "
+"Recycle Bin"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Look at the other kinds ahead"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+msgid ""
+"Gets what the other kinds found ready in the background, so switching "
+"between them is quick"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "At least"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+msgid "Big files: the smallest size listed"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+msgid "Nothing is ignored: Clean up looks at everything below the folder."
+msgstr ""
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Ignored ({n})"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+msgid "Clean up never looks in these, nor in what is below them"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Show it again"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/cleanup.rs
+msgid "Stop ignoring {path}"
+msgstr ""
+
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "New command"
 msgstr ""
@@ -9215,11 +9291,6 @@ msgid "Ctrl+wheel, Ctrl+= and Ctrl+- in the grid"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Ask before moving to the Recycle Bin"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/general.rs
 msgid "Deleting permanently (Shift+Del) always asks"
 msgstr ""
 
@@ -9329,10 +9400,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Search inside files"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/general.rs
-msgid "Remove all"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
@@ -9866,6 +9933,10 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Where you've been, and what Glint remembers of it"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "What Clean up asks, looks ahead at and leaves out"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/pages.rs
@@ -11657,6 +11728,18 @@ msgid "Minimum size"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Descending: press for ascending"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Ascending: press for descending"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
+msgid "Search the results by path"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Recycle"
 msgstr ""
 
@@ -11679,15 +11762,7 @@ msgid "Select none"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "Ignored ({n})"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Stop ignoring it"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
-msgid "Show it again"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
@@ -11715,19 +11790,17 @@ msgid "{chosen} of {total} chosen"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Ignore this folder"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Ignore this file"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "{n} chosen"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
-msgid "Looking below “{folder}”…"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
@@ -11743,11 +11816,23 @@ msgid "Couldn't look below “{folder}”"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Nothing matches"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "No file or folder has “{query}” in its path."
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Measuring sizes…"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Finishing…"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
+msgid "Looking below “{folder}”…"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
@@ -11762,6 +11847,10 @@ msgstr ""
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 msgid "Looked through in {time}; {n} files a program has open were left out."
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Search by path…"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
@@ -11782,6 +11871,18 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
 msgid "Recycled {what}"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Deselect"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Select"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/dialog.rs
+msgid "Actions"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/dialog.rs
@@ -11958,6 +12059,34 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Python and Jupyter caches"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Python coverage reports"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Python packages"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "CocoaPods packages"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Composer packages"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Ruby gems"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "Cabal builds"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/cleanup/rules.rs
+msgid "MSVC builds"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
