@@ -5,7 +5,8 @@ use super::{CleanupDialog, crumb_names};
 use crate::dialogs::cleanup::Item;
 use crate::dialogs::cleanup::model::{Cleanup, Outcome};
 use crate::dialogs::cleanup::rules::{
-    BadgeTier, Kind, Options, SIZES, in_root, size_at, size_titles, sort_at, sort_titles, summary,
+    BadgeTier, Kind, Options, SIZES, grouping_at, grouping_titles, in_root, size_at, size_titles, sort_at, sort_titles,
+    summary,
 };
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
@@ -264,6 +265,13 @@ impl CleanupDialog {
         }
         show(&self.at_least, size_titles(), size_at(options.at_least), window, cx);
         show(&self.sort_key, sort_titles(), sort_at(self.sort.key), window, cx);
+        show(
+            &self.group_by,
+            grouping_titles(),
+            grouping_at(self.grouping),
+            window,
+            cx,
+        );
     }
 
     /// What the kind looks for, and the options that shape it: the search box and the sort over the results too.
@@ -275,6 +283,10 @@ impl CleanupDialog {
     ) -> impl IntoElement + use<> {
         let picker = (snap.kind == Kind::Big).then(|| {
             Self::select_row("cleanup-at-least", t!("Minimum size"), &self.at_least, t, snap.busy).into_any_element()
+        });
+        // Projects are junk's own: the other kinds group as they did, so they aren't offered it.
+        let grouping = (snap.kind == Kind::Junk).then(|| {
+            Self::select_row("cleanup-group", t!("Group by"), &self.group_by, t, snap.busy).into_any_element()
         });
         let direction = if self.sort.desc {
             IconName::ArrowDown
@@ -304,7 +316,8 @@ impl CleanupDialog {
                             .text_color(t.muted_foreground)
                             .child(snap.kind.about()),
                     )
-                    .children(picker),
+                    .children(picker)
+                    .children(grouping),
             )
             .child(
                 row_start()

@@ -1833,6 +1833,159 @@ fn the_sort_control_orders_the_list_and_the_toggle_turns_it_round(cx: &mut TestA
     });
 }
 
+/// The grouping toggle is junk's own: ecosystems as before, or one heading per project that names the folder and
+/// lists the ecosystems inside it, with their count and size.
+#[gpui_kit::test]
+fn the_grouping_toggle_switches_between_ecosystems_and_projects(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    let group_by = view.read_with(&visual, |view, _| view.group_by.clone());
+    assert!(has_check(&mut visual, "Rust builds"));
+    assert!(has_check(&mut visual, "Node packages"));
+    confirm(&mut visual, &group_by, "Project");
+    let heading = checkbox(&mut visual, "app")
+        .and_then(|heading| heading.label().map(ToString::to_string))
+        .expect("the project's heading is there");
+    assert!(heading.contains("Rust builds and Node packages"), "{heading}");
+    assert!(heading.contains("2 folders"), "{heading}");
+    assert!(heading.contains(&format_size(2 * GB + 300 * MB)), "{heading}");
+    assert!(!has_check(&mut visual, "Rust builds"), "no ecosystem heading now");
+    assert!(has_check(&mut visual, "app2"));
+    // Back to ecosystems.
+    confirm(&mut visual, &group_by, "Ecosystem");
+    assert!(has_check(&mut visual, "Rust builds"));
+    // The other kinds group as they did, and aren't offered the toggle.
+    click(&mut visual, ("cleanup-kind", 3usize));
+    visual.run_until_parked();
+    assert!(has(&mut visual, "Minimum size"));
+    assert!(!has(&mut visual, "Group by"));
+    // Picking junk again keeps the dialog's choice: projects.
+    confirm(&mut visual, &group_by, "Project");
+    click(&mut visual, ("cleanup-kind", 0usize));
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    assert!(!has_check(&mut visual, "Rust builds"));
+}
+
+/// A heading's chevron folds its rows away: the heading stays, saying how many and how much, and the chevron
+/// offers to show them again.
+#[gpui_kit::test]
+fn a_headings_chevron_folds_its_rows_and_keeps_its_heading(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let _view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    assert_eq!(
+        label_of(&mut visual, ("cleanup-fold", 0usize)),
+        Some("Fold Rust builds".to_string())
+    );
+    click(&mut visual, ("cleanup-fold", 0usize));
+    assert!(
+        !has_check(&mut visual, "app\\target"),
+        "the folded group's rows are gone"
+    );
+    let heading = checkbox(&mut visual, "Rust builds")
+        .and_then(|heading| heading.label().map(ToString::to_string))
+        .expect("the heading is still there");
+    assert!(heading.contains("1 folder"), "{heading}");
+    assert!(heading.contains(&format_size(2 * GB)), "{heading}");
+    assert_eq!(
+        label_of(&mut visual, ("cleanup-fold", 0usize)),
+        Some("Show Rust builds".to_string())
+    );
+    click(&mut visual, ("cleanup-fold", 0usize));
+    assert!(has_check(&mut visual, "app\\target"), "and opens again");
+}
+
+/// The keyboard skips the rows a fold hides: Down from a folded heading goes to the line after them.
+#[gpui_kit::test]
+fn the_cursor_skips_the_rows_a_fold_hides(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    click(&mut visual, ("cleanup-fold", 0usize));
+    let focus = view.read_with(&visual, |view, _| view.focus_handle().clone());
+    visual.update(|window, cx| {
+        window.focus(&focus, cx);
+        window.render_frame(cx);
+        window.press("down", cx);
+    });
+    visual.run_until_parked();
+    assert_eq!(
+        view.read_with(&visual, |view, _| view.cursor()),
+        1,
+        "the next heading, not the row under the fold"
+    );
+    visual.update(|window, cx| window.press("space", cx));
+    visual.run_until_parked();
+    assert!(!has_check(&mut visual, "app\\target"), "the folded row stays hidden");
+    assert_eq!(checked(&mut visual, "app\\node_modules"), Some(true));
+}
+
+/// Left folds the cursor heading and Right opens it; in the mirrored interface the two swap, as in any mirrored
+/// tree.
+#[gpui_kit::test]
+fn left_and_right_fold_and_unfold_the_cursor_heading(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    let focus = view.read_with(&visual, |view, _| view.focus_handle().clone());
+    visual.update(|window, cx| {
+        window.focus(&focus, cx);
+        window.render_frame(cx);
+        window.press("left", cx);
+    });
+    assert!(!has_check(&mut visual, "app\\target"));
+    visual.update(|window, cx| window.press("right", cx));
+    assert!(has_check(&mut visual, "app\\target"));
+    testing::set_rtl(true);
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.press("right", cx);
+    });
+    assert!(!has_check(&mut visual, "app\\target"), "mirrored, Right folds");
+    visual.update(|window, cx| window.press("left", cx));
+    testing::set_rtl(false);
+    assert!(has_check(&mut visual, "app\\target"), "and Left opens");
+}
+
+/// A fold is kept by the group, not by its line: sorting and searching keep it folded, and its rows come back
+/// when it is opened.
+#[gpui_kit::test]
+fn a_fold_survives_sorting_and_searching(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = Fake::new();
+    fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+    let view = open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+    settle(&mut visual, |cx| has_check(cx, "app\\target"));
+    // Node packages is line 2: the Rust builds heading, its row, then it.
+    click(&mut visual, ("cleanup-fold", 2usize));
+    assert!(!has_check(&mut visual, "app\\node_modules"));
+    let sort = view.read_with(&visual, |view, _| view.sort_key.clone());
+    confirm(&mut visual, &sort, "Path");
+    assert!(has_check(&mut visual, "Node packages"), "the heading sorts to the top");
+    assert!(!has_check(&mut visual, "app\\node_modules"), "and stays folded");
+    let query = view.read_with(&visual, |view, _| view.query.clone());
+    testing::type_into(&mut visual, &query, "node");
+    assert!(!has_check(&mut visual, "app\\node_modules"));
+    click(&mut visual, "clean");
+    assert!(!has_check(&mut visual, "app\\node_modules"));
+    click(&mut visual, ("cleanup-fold", 0usize));
+    assert!(has_check(&mut visual, "app\\node_modules"), "opened, its rows are back");
+}
+
 #[gpui_kit::test]
 fn ctrl_a_chooses_only_what_the_search_lists(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -2057,6 +2210,7 @@ fn every_icon_the_dialog_draws_is_in_the_embedded_assets() {
         IconName::Copy,
         IconName::EyeOff,
         IconName::FolderOpen,
+        IconName::ChevronDown,
         IconName::ChevronLeft,
         IconName::ChevronRight,
     ]);

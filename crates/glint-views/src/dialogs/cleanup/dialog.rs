@@ -2,8 +2,8 @@
 
 use super::model::{Cleanup, CleanupEvent, Outcome, remember_kind};
 use super::rules::{
-    Helper, Ignored, Kind, Line, Options, Ready, Sort, SortKey, Source, core_source, entry_of, size_at, size_titles,
-    sort_at, sort_titles,
+    Grouping, Helper, Ignored, Kind, Line, Options, Ready, Sort, SortKey, Source, core_source, entry_of, grouping_at,
+    grouping_titles, size_at, size_titles, sort_at, sort_titles,
 };
 use super::{Item, LANE};
 use crate::components::file_grid::thumbnail::{self, Thumbnails, Want};
@@ -12,7 +12,7 @@ use crate::core_bridge;
 use crate::explorer::{self, LaunchTarget};
 use crate::kit::prelude::*;
 use crate::platform::pickers;
-use crate::{state, t, theme};
+use crate::{i18n, state, t, theme};
 use glint_model::file_types::is_picture_or_video;
 use glint_model::format::{format_size, now_ms};
 use glint_model::location::Location;
@@ -45,13 +45,17 @@ const MIN_WIDTH: f32 = 520.;
 /// Identifies the notice that says what was recycled, so a second one replaces the first.
 struct RecycledToast;
 
-/// The answer as the results show it: narrowed by the search box, in the sort's order. Made again only when the
-/// answer, the text or the order changes, never per frame.
+/// The answer as the results show it: narrowed by the search box, grouped, in the sort's order, and with the
+/// folded groups' rows left out. Made again only when the answer, the text, the order or a fold changes, never per
+/// frame.
 struct Shown {
     /// What it was made from, to know when it is out of date.
     source: Rc<Ready>,
     query: String,
     sort: Sort,
+    grouping: Grouping,
+    /// The folded groups it was made with.
+    folded: HashSet<SharedString>,
     /// The lines and groups drawn: groups hold only the rows shown.
     ready: Rc<Ready>,
 }
@@ -129,7 +133,13 @@ pub struct CleanupDialog {
     sort: Sort,
     /// The sort box.
     pub(super) sort_key: Entity<SelectState<Vec<SharedString>>>,
-    /// The results as shown (search and sort applied).
+    /// How the results are grouped (kept for the dialog's life too).
+    grouping: Grouping,
+    /// The "Group by" box (shown for developer junk only).
+    pub(super) group_by: Entity<SelectState<Vec<SharedString>>>,
+    /// The groups folded, by their key: they keep their rows out of the list across sorts and searches.
+    folded: HashSet<SharedString>,
+    /// The results as shown (search, grouping, folds and sort applied).
     shown: Option<Shown>,
     /// The row menu that is open, if any, and the line it is for.
     menu: Option<OpenMenu>,
@@ -164,6 +174,7 @@ impl CleanupDialog {
         let at_least = cx.new(|cx| SelectState::new(size_titles(), size_at(options.at_least), window, cx));
         let query = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Search by path…")));
         let sort_key = cx.new(|cx| SelectState::new(sort_titles(), sort_at(Sort::default().key), window, cx));
+        let group_by = cx.new(|cx| SelectState::new(grouping_titles(), grouping_at(Grouping::default()), window, cx));
         let subscriptions = vec![
             cx.subscribe(&at_least, |this, _, event: &SelectEvent<Vec<SharedString>>, cx| {
                 if let SelectEvent::Confirm(Some(title)) = event {
@@ -181,6 +192,11 @@ impl CleanupDialog {
             cx.subscribe(&sort_key, |this, _, event: &SelectEvent<Vec<SharedString>>, cx| {
                 if let SelectEvent::Confirm(Some(title)) = event {
                     this.pick_sort(title, cx);
+                }
+            }),
+            cx.subscribe(&group_by, |this, _, event: &SelectEvent<Vec<SharedString>>, cx| {
+                if let SelectEvent::Confirm(Some(title)) = event {
+                    this.pick_grouping(title, cx);
                 }
             }),
             cx.observe(&model, |this, _, cx| {
@@ -211,6 +227,9 @@ impl CleanupDialog {
             query_text: String::new(),
             sort: Sort::default(),
             sort_key,
+            grouping: Grouping::default(),
+            group_by,
+            folded: HashSet::new(),
             shown: None,
             menu: None,
             menu_line: 0,
@@ -345,7 +364,11 @@ impl CleanupDialog {
         };
         let unchanged = match (&ready, &self.shown) {
             (Some(source), Some(shown)) => {
-                Rc::ptr_eq(source, &shown.source) && shown.query == self.query_text && shown.sort == self.sort
+                Rc::ptr_eq(source, &shown.source)
+                    && shown.query == self.query_text
+                    && shown.sort == self.sort
+                    && shown.grouping == self.grouping
+                    && shown.folded == self.folded
             }
             (None, None) => true,
             _ => false,
@@ -360,19 +383,21 @@ impl CleanupDialog {
             self.cursor = 0;
             return;
         };
-        let ready = Rc::new(source.projected(&self.query_text, self.sort));
+        let ready = Rc::new(source.projected(&self.query_text, self.sort, self.grouping, &self.folded));
+        // Every row the list holds, a folded group's too: folding must not unchoose what it hides.
         let listed: HashSet<String> = ready
-            .lines
+            .groups
             .iter()
-            .filter_map(|line| match line {
-                Line::Row { item, .. } => ready.scan.items.get(*item).map(|item| item.path.clone()),
-                Line::Group(_) => None,
-            })
+            .flat_map(|group| group.items.iter())
+            .filter_map(|&item| ready.scan.items.get(item))
+            .map(|item| item.path.clone())
             .collect();
         self.shown = Some(Shown {
             source,
             query: self.query_text.clone(),
             sort: self.sort,
+            grouping: self.grouping,
+            folded: self.folded.clone(),
             ready,
         });
         let lines = self.line_count();
@@ -392,6 +417,71 @@ impl CleanupDialog {
             self.refilter(cx);
             cx.notify();
         }
+    }
+
+    /// The grouping box picked one: the list is grouped that way. Project grouping is only offered for developer
+    /// junk, and the other kinds group as they did whatever it says.
+    fn pick_grouping(&mut self, title: &SharedString, cx: &mut Context<Self>) {
+        let Some(grouping) = Grouping::from_title(title) else {
+            return;
+        };
+        if grouping != self.grouping {
+            self.grouping = grouping;
+            self.refilter(cx);
+            cx.notify();
+        }
+    }
+
+    /// Folds or unfolds the group whose heading is line `ix`, keeping the keyboard on its line: one inside the
+    /// group goes to its heading, one after it moves with the group's rows.
+    fn toggle_fold(&mut self, ix: usize, cx: &mut Context<Self>) {
+        let Some((key, rows)) = self.shown.as_ref().and_then(|shown| match shown.ready.lines.get(ix) {
+            Some(Line::Group(g)) => shown
+                .ready
+                .groups
+                .get(*g)
+                .map(|group| (group.key.clone(), group.items.len())),
+            _ => None,
+        }) else {
+            return;
+        };
+        if self.folded.remove(&key) {
+            // Unfolded: its rows come back after the heading.
+            if self.cursor > ix {
+                self.cursor += rows;
+            }
+        } else {
+            self.folded.insert(key);
+            let after = ix + rows + 1;
+            if self.cursor > ix && self.cursor < after {
+                self.cursor = ix;
+            } else if self.cursor >= after {
+                self.cursor -= rows;
+            }
+        }
+        self.refilter(cx);
+        cx.notify();
+    }
+
+    /// Folds or unfolds the heading the keyboard is on: the key toward the end of the line opens it, toward the
+    /// start folds it (swapped in the mirrored interface, as in any mirrored tree). Whether the line was a heading.
+    fn fold_at_cursor(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
+        let at = self.cursor;
+        let Some(shown) = self.shown.as_ref() else {
+            return false;
+        };
+        let Some(Line::Group(g)) = shown.ready.lines.get(at).copied() else {
+            return false;
+        };
+        let Some(group) = shown.ready.groups.get(g) else {
+            return false;
+        };
+        let folded = self.folded.contains(&group.key);
+        let toward_end = (key == "right") != i18n::is_rtl();
+        if folded == toward_end {
+            self.toggle_fold(at, cx);
+        }
+        true
     }
 
     /// Chooses or unchooses line `ix` of what is shown: a row on its own, a heading all of its rows (or none when all
@@ -665,6 +755,13 @@ impl CleanupDialog {
             return;
         }
         if event.keystroke.modifiers.modified() {
+            return;
+        }
+        // Left and Right on a heading fold and unfold it.
+        if matches!(event.keystroke.key.as_str(), "left" | "right") {
+            if self.fold_at_cursor(&event.keystroke.key, cx) {
+                cx.stop_propagation();
+            }
             return;
         }
         let at = self.cursor.min(lines - 1);

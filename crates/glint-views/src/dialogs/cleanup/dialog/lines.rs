@@ -30,14 +30,15 @@ impl CleanupDialog {
     ) -> AnyElement {
         let on_cursor = frame.focused && ix == self.cursor;
         match line {
-            Line::Group(g) => Self::group_line(ix, g, on_cursor, frame, cx),
+            Line::Group(g) => self.group_line(ix, g, on_cursor, frame, cx),
             Line::Row { item, .. } => self.item_line(ix, item, on_cursor, frame, window, cx),
         }
     }
 
-    /// The heading of a group of results: its checkbox, its title, how many it holds and their size, and what is
-    /// chosen of them.
+    /// The heading of a group of results: its fold arrow, its checkbox, its title (and the ecosystems inside a
+    /// project), how many it holds and their size, and what is chosen of them.
     pub(super) fn group_line(
+        &self,
         ix: usize,
         g: usize,
         on_cursor: bool,
@@ -48,6 +49,7 @@ impl CleanupDialog {
         let Some(group) = ready.groups.get(g) else {
             return div().into_any_element();
         };
+        let folded = self.folded.contains(&group.key);
         let mut chosen = 0usize;
         let mut chosen_size = 0u64;
         for item in group
@@ -104,8 +106,51 @@ impl CleanupDialog {
                     this.open_line_menu(ix, event.position, window, cx);
                 }),
             )
+            .child(Self::fold_arrow(ix, group, folded, t, cx))
             .child(box_mark(mark, t))
             .children(crate::kit::set_apart(parts, i18n::Separator::Dot))
+            .into_any_element()
+    }
+
+    /// The chevron before a heading's checkbox: a control of its own that folds the group's rows away (Left and
+    /// Right on the heading do the same).
+    fn fold_arrow(ix: usize, group: &Group, folded: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let say = if folded {
+            t!("Show {section}", section = group.title.clone())
+        } else {
+            t!("Fold {section}", section = group.title.clone())
+        };
+        let sign = if !folded {
+            IconName::ChevronDown
+        } else if i18n::is_rtl() {
+            IconName::ChevronLeft
+        } else {
+            IconName::ChevronRight
+        };
+        let (hover, strong) = (t.accent, t.foreground);
+        let tip = say.clone();
+        div()
+            .id(("cleanup-fold", ix))
+            .role(Role::Button)
+            .aria_label(say)
+            .aria_expanded(!folded)
+            .test_support()
+            .flex_none()
+            .size(rems(1.5))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(theme::size::RADIUS_SM)
+            .cursor_pointer()
+            .text_color(t.muted_foreground)
+            .hover(move |style| style.bg(hover).text_color(strong))
+            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                window.focus(&this.focus, cx);
+                this.toggle_fold(ix, cx);
+            }))
+            .child(icon(sign).size_3())
             .into_any_element()
     }
 
@@ -504,7 +549,11 @@ fn group_facts(
 ) -> (SharedString, Vec<AnyElement>) {
     let title = group.title.clone();
     let count = plural(group.items.len(), if folders { "folder" } else { "file" });
-    let mut words: Vec<SharedString> = vec![title.clone(), count.clone().into()];
+    let mut words: Vec<SharedString> = vec![title.clone()];
+    if let Some(subtitle) = &group.subtitle {
+        words.push(subtitle.clone());
+    }
+    words.push(count.clone().into());
     if group.size > 0 {
         words.push(format_size(group.size).into());
     }
@@ -522,12 +571,24 @@ fn group_facts(
             .font_weight(FontWeight::SEMIBOLD)
             .child(isolate(title))
             .into_any_element(),
+    ];
+    if let Some(subtitle) = &group.subtitle {
+        parts.push(
+            div()
+                .min_w_0()
+                .truncate()
+                .text_color(t.muted_foreground)
+                .child(isolate(subtitle.clone()))
+                .into_any_element(),
+        );
+    }
+    parts.push(
         div()
             .flex_none()
             .text_color(t.muted_foreground)
             .child(count)
             .into_any_element(),
-    ];
+    );
     if group.size > 0 {
         parts.push(
             div()

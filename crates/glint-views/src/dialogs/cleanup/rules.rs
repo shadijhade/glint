@@ -10,9 +10,9 @@ use glint_core::host::async_runtime::JoinError;
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::kind_of;
 use glint_model::format::{format_count, format_duration, format_size, plural};
-use glint_model::paths::base_name;
+use glint_model::paths::{base_name, parent_path, path_key};
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::hash::Hash;
 use std::pin::Pin;
@@ -179,7 +179,7 @@ pub(super) fn core_source(ignored: Ignored) -> Source {
         scan: Arc::new(move |root, mode, lane, progress| {
             let options = ScanOptions {
                 keep: ignored.paths(),
-                untouched_for: None,
+                ..ScanOptions::default()
             };
             // The engine reports from its own threads on a standard channel; the dialog reads on
             // GPUI's. A short-lived thread forwards between them, and ends when either side lets go
@@ -670,15 +670,65 @@ pub(super) fn sort_at(key: SortKey) -> Option<IndexPath> {
     SortKey::ALL.iter().position(|&k| k == key).map(IndexPath::new)
 }
 
+/// How the results are grouped: by what each thing is (its ecosystem), or by the project it belongs to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(super) enum Grouping {
+    /// A heading per ecosystem ("Rust builds", "Node packages"); the other kinds by what they are.
+    #[default]
+    Ecosystem,
+    /// A heading per project folder, with the ecosystems inside it (developer junk only).
+    Project,
+}
+
+impl Grouping {
+    /// Every grouping, in the box's order.
+    pub(super) const ALL: [Grouping; 2] = [Grouping::Ecosystem, Grouping::Project];
+
+    /// Its name in the grouping box.
+    pub(super) fn label(self) -> SharedString {
+        match self {
+            Grouping::Ecosystem => t!("Ecosystem"),
+            Grouping::Project => t!("Project"),
+        }
+    }
+
+    /// The grouping a box's title names, if it is one of them.
+    pub(super) fn from_title(title: &str) -> Option<Grouping> {
+        Grouping::ALL
+            .into_iter()
+            .find(|grouping| grouping.label().as_ref() == title)
+    }
+}
+
+/// The grouping box's titles, in [`Grouping::ALL`] order.
+pub(super) fn grouping_titles() -> Vec<SharedString> {
+    Grouping::ALL.into_iter().map(Grouping::label).collect()
+}
+
+/// Where `grouping` is in the grouping box.
+pub(super) fn grouping_at(grouping: Grouping) -> Option<IndexPath> {
+    Grouping::ALL.iter().position(|&g| g == grouping).map(IndexPath::new)
+}
+
 /// A heading and what is under it.
 #[derive(Clone, Debug)]
 pub struct Group {
-    /// "Rust builds" or "Pictures".
+    /// What the group is, to keep it folded across sorts and searches: its kind and its ecosystem label or
+    /// project path (English, so a language change is still the same group).
+    pub key: SharedString,
+    /// "Rust builds", "Pictures", or a project folder's name.
     pub title: SharedString,
+    /// Under the title: the ecosystems inside a project (none for the other groupings).
+    pub subtitle: Option<SharedString>,
     /// Indices into the scan's items.
     pub items: Vec<usize>,
     /// What they take up.
     pub size: u64,
+}
+
+/// A group's key: the kind and what the group is within it, so the same label in another kind is another group.
+fn fold_key(kind: Kind, key: &str) -> SharedString {
+    SharedString::from(format!("{}:{key}", kind.name()))
 }
 
 /// A heading glint-core gave a group, in the interface's language: the engine writes its labels in English, and
@@ -723,6 +773,21 @@ fn core_group_title(label: &str) -> SharedString {
 
 /// Grouped by what it is (big files by type), biggest group first (empty folders in one).
 pub(super) fn groups_of(kind: Kind, items: &[Item]) -> Vec<Group> {
+    groups_of_with(kind, items, Grouping::Ecosystem)
+}
+
+/// Grouped as `grouping` says: by ecosystem, or by project for developer junk (the other kinds group the same
+/// either way). Biggest group first.
+pub(super) fn groups_of_with(kind: Kind, items: &[Item], grouping: Grouping) -> Vec<Group> {
+    if grouping == Grouping::Project && kind == Kind::Junk {
+        project_groups(items)
+    } else {
+        ecosystem_groups(kind, items)
+    }
+}
+
+/// Grouped by what it is (big files by type), biggest group first (empty folders in one).
+fn ecosystem_groups(kind: Kind, items: &[Item]) -> Vec<Group> {
     // Groups in the order they first appear. A group's heading is core's own word for it (`kind`), or one of ours
     // (translated).
     let mut order: Vec<(String, Option<&'static str>, Vec<usize>)> = Vec::new();
@@ -758,7 +823,9 @@ pub(super) fn groups_of(kind: Kind, items: &[Item]) -> Vec<Group> {
                 .map(|item| item.size)
                 .sum();
             Group {
+                key: fold_key(kind, &key),
                 title,
+                subtitle: None,
                 items: members,
                 size,
             }
@@ -766,6 +833,66 @@ pub(super) fn groups_of(kind: Kind, items: &[Item]) -> Vec<Group> {
         .collect();
     groups.sort_by_key(|group| std::cmp::Reverse(group.size));
     groups
+}
+
+/// Junk grouped by the project it belongs to: the folder that holds it, since a build or a cache sits beside
+/// the file that says what its project is (`target` beside `Cargo.toml`, `node_modules` beside
+/// `package.json`). A project's heading names its folder and lists the ecosystems found in it.
+fn project_groups(items: &[Item]) -> Vec<Group> {
+    // In the order they first appear, by path without case; the first spelling is the one shown.
+    let mut order: Vec<(String, String, Vec<usize>)> = Vec::new();
+    let mut at: HashMap<String, usize> = HashMap::new();
+    for (ix, item) in items.iter().enumerate() {
+        let project = parent_path(&item.path);
+        let key = path_key(&project);
+        let slot = *at.entry(key.clone()).or_insert_with(|| {
+            order.push((key, project, Vec::new()));
+            order.len() - 1
+        });
+        if let Some((_, _, members)) = order.get_mut(slot) {
+            members.push(ix);
+        }
+    }
+    let mut groups: Vec<Group> = order
+        .into_iter()
+        .map(|(key, project, members)| {
+            let name = base_name(&project);
+            let title: SharedString = if name.is_empty() {
+                SharedString::from(project.clone())
+            } else {
+                SharedString::from(name.to_owned())
+            };
+            let size = members
+                .iter()
+                .filter_map(|&ix| items.get(ix))
+                .map(|item| item.size)
+                .sum();
+            Group {
+                key: fold_key(Kind::Junk, &format!("project:{key}")),
+                title,
+                subtitle: ecosystems_of(items, &members),
+                items: members,
+                size,
+            }
+        })
+        .collect();
+    groups.sort_by_key(|group| std::cmp::Reverse(group.size));
+    groups
+}
+
+/// The ecosystems inside a project as one phrase ("Rust builds, Node packages and builds"), biggest first:
+/// one for each distinct label glint-core gave its items. None when it gave none.
+fn ecosystems_of(items: &[Item], members: &[usize]) -> Option<SharedString> {
+    let mut sizes: HashMap<&str, u64> = HashMap::new();
+    for item in members.iter().filter_map(|&ix| items.get(ix)) {
+        if !item.kind.is_empty() {
+            *sizes.entry(item.kind.as_str()).or_default() += item.size;
+        }
+    }
+    let mut kinds: Vec<(&str, u64)> = sizes.into_iter().collect();
+    kinds.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+    let labels: Vec<SharedString> = kinds.iter().map(|&(kind, _)| core_group_title(kind)).collect();
+    (!labels.is_empty()).then(|| i18n::list(&labels).into())
 }
 
 /// A line of the results: a group's heading, or one of its items.
@@ -780,6 +907,8 @@ pub enum Line {
 pub struct Ready {
     /// The whole answer (the scan's items, which a projection shares rather than copies).
     pub scan: Rc<Scan>,
+    /// What the answer is of: its grouping and its lines are for it.
+    pub kind: Kind,
     pub groups: Vec<Group>,
     /// Headings and rows, flattened for a virtualized list.
     pub lines: Vec<Line>,
@@ -795,18 +924,31 @@ impl Ready {
         }
         Ready {
             scan: Rc::new(scan),
+            kind,
             groups,
             lines,
         }
     }
 
-    /// The same answer narrowed to the paths that hold `query` (without case) and put in `sort`'s order. Groups are
-    /// made again from what is left, so a heading counts only the rows shown, and one with none goes.
-    pub(super) fn projected(&self, query: &str, sort: Sort) -> Ready {
+    /// The same answer narrowed to the paths that hold `query` (without case), grouped as `grouping` says, put in
+    /// `sort`'s order, and with the rows of the groups in `folded` left out (their headings stay). Groups are made
+    /// again from what is left, so a heading counts only the rows shown, and one with none goes.
+    pub(super) fn projected(
+        &self,
+        query: &str,
+        sort: Sort,
+        grouping: Grouping,
+        folded: &HashSet<SharedString>,
+    ) -> Ready {
         let needle = query.to_lowercase();
         let items = &self.scan.items;
-        let mut groups: Vec<Group> = self
-            .groups
+        // The answer was grouped once when it came; only a project grouping is made again (it is junk's own).
+        let base = if grouping == Grouping::Project && self.kind == Kind::Junk {
+            std::borrow::Cow::Owned(project_groups(items))
+        } else {
+            std::borrow::Cow::Borrowed(self.groups.as_slice())
+        };
+        let mut groups: Vec<Group> = base
             .iter()
             .filter_map(|group| {
                 let mut members: Vec<usize> = group
@@ -829,7 +971,14 @@ impl Ready {
                     .map(|item| item.size)
                     .sum();
                 Some(Group {
+                    key: group.key.clone(),
                     title: group.title.clone(),
+                    // What the search left: a project lists only the ecosystems of its rows shown.
+                    subtitle: if grouping == Grouping::Project && self.kind == Kind::Junk {
+                        ecosystems_of(items, &members)
+                    } else {
+                        group.subtitle.clone()
+                    },
                     items: members,
                     size,
                 })
@@ -839,10 +988,14 @@ impl Ready {
         let mut lines = Vec::with_capacity(groups.iter().map(|group| group.items.len() + 1).sum());
         for (g, group) in groups.iter().enumerate() {
             lines.push(Line::Group(g));
+            if folded.contains(&group.key) {
+                continue;
+            }
             lines.extend(group.items.iter().map(|&item| Line::Row { group: g, item }));
         }
         Ready {
             scan: self.scan.clone(),
+            kind: self.kind,
             groups,
             lines,
         }
@@ -851,8 +1004,12 @@ impl Ready {
 
 #[cfg(test)]
 mod tests {
-    use super::{Ignored, Item, Kind, Line, Ready, Scan, Sort, SortKey, core_group_title, summary};
+    use super::{
+        Grouping, Ignored, Item, Kind, Line, Ready, Scan, Sort, SortKey, core_group_title, groups_of_with, summary,
+    };
+    use crate::testing;
     use glint_model::i18n::{Language, speaking};
+    use std::collections::HashSet;
 
     fn item(path: &str) -> Item {
         Item {
@@ -901,7 +1058,7 @@ mod tests {
     }
 
     fn shown(key: SortKey, desc: bool) -> Ready {
-        Ready::new(Kind::Junk, sorting_scan()).projected("", Sort { key, desc })
+        Ready::new(Kind::Junk, sorting_scan()).projected("", Sort { key, desc }, Grouping::Ecosystem, &HashSet::new())
     }
 
     /// Each key orders the headings and the rows under them, both ways.
@@ -1004,22 +1161,133 @@ mod tests {
     #[test]
     fn the_search_narrows_rows_and_recounts_groups() {
         let ready = Ready::new(Kind::Junk, sorting_scan());
-        let all = ready.projected("", Sort::default());
+        let all = ready.projected("", Sort::default(), Grouping::Ecosystem, &HashSet::new());
         assert_eq!(all.lines.len(), ready.lines.len());
         assert!(std::rc::Rc::ptr_eq(&all.scan, &ready.scan), "the items are shared");
 
-        let targets = ready.projected("tArGeT", Sort::default());
+        let targets = ready.projected("tArGeT", Sort::default(), Grouping::Ecosystem, &HashSet::new());
         assert_eq!(titles(&targets), ["Rust builds"]);
         assert_eq!(targets.groups[0].items.len(), 2);
         assert_eq!(targets.groups[0].size, 400);
         assert_eq!(paths(&targets), ["C:\\y\\target", "C:\\b\\target"]);
 
-        let nodes = ready.projected("node_modules", Sort::default());
+        let nodes = ready.projected("node_modules", Sort::default(), Grouping::Ecosystem, &HashSet::new());
         assert_eq!(titles(&nodes), ["Node packages"]);
         assert_eq!(nodes.groups[0].items.len(), 2);
 
-        let none = ready.projected("no such thing", Sort::default());
+        let none = ready.projected("no such thing", Sort::default(), Grouping::Ecosystem, &HashSet::new());
         assert!(none.lines.is_empty() && none.groups.is_empty());
+    }
+
+    /// Junk groups by the project folder that holds it (its parent), without case, and a project's heading lists
+    /// the ecosystems inside it, biggest first.
+    #[test]
+    fn projects_group_junk_by_the_folder_that_holds_it() {
+        let _guard = testing::lock();
+        let items = vec![
+            found("C:\\Repos\\app\\target", 2 * 1024 * 1024 * 1024, 0, "Rust builds"),
+            found("C:\\Repos\\app\\node_modules", 300 * 1024 * 1024, 0, "Node packages"),
+            found("C:\\Repos\\app2\\node_modules", 100 * 1024 * 1024, 0, "Node packages"),
+            // Windows paths are without case: another spelling is the same project.
+            found(
+                "c:\\repos\\APP\\.venv",
+                5 * 1024 * 1024,
+                0,
+                "Python virtual environments",
+            ),
+        ];
+        let groups = groups_of_with(Kind::Junk, &items, Grouping::Project);
+        let titles: Vec<String> = groups.iter().map(|group| group.title.to_string()).collect();
+        assert_eq!(titles, ["app", "app2"], "biggest project first");
+        assert_eq!(groups[0].items, [0, 1, 3]);
+        assert_eq!(
+            groups[0].subtitle.as_deref(),
+            Some("Rust builds, Node packages and Python virtual environments")
+        );
+        assert_eq!(groups[1].subtitle.as_deref(), Some("Node packages"));
+        // A nested build belongs to the project right above it.
+        let nested = vec![found("C:\\p\\packages\\web\\node_modules", 1, 0, "Node packages")];
+        assert_eq!(groups_of_with(Kind::Junk, &nested, Grouping::Project)[0].title, "web");
+    }
+
+    /// A project's ecosystems are the ones its rows shown are of: a search that hides one takes it out of the
+    /// heading's words, as it takes the row out of the list.
+    #[test]
+    fn a_projects_ecosystems_are_the_ones_the_search_leaves() {
+        let _guard = testing::lock();
+        let scan = Scan {
+            items: vec![
+                found("C:\\Repos\\app\\target", 2 * 1024 * 1024 * 1024, 0, "Rust builds"),
+                found("C:\\Repos\\app\\node_modules", 300 * 1024 * 1024, 0, "Node packages"),
+            ],
+            ..Scan::default()
+        };
+        let ready = Ready::new(Kind::Junk, scan);
+        let all = ready.projected("", Sort::default(), Grouping::Project, &HashSet::new());
+        assert_eq!(all.groups[0].subtitle.as_deref(), Some("Rust builds and Node packages"));
+        let narrowed = ready.projected("target", Sort::default(), Grouping::Project, &HashSet::new());
+        assert_eq!(narrowed.groups[0].subtitle.as_deref(), Some("Rust builds"));
+        assert_eq!(narrowed.groups[0].items.len(), 1);
+    }
+
+    /// The other kinds group as they did whatever the grouping says: only developer junk has projects.
+    #[test]
+    fn other_kinds_group_as_they_did_whatever_the_grouping_says() {
+        let _guard = testing::lock();
+        let big = vec![found("C:\\v\\movie.mp4", 9, 0, ""), found("C:\\v\\song.mp3", 5, 0, "")];
+        let titles =
+            |groups: Vec<super::Group>| -> Vec<String> { groups.iter().map(|group| group.title.to_string()).collect() };
+        let ecosystems = titles(groups_of_with(Kind::Big, &big, Grouping::Ecosystem));
+        assert_eq!(titles(groups_of_with(Kind::Big, &big, Grouping::Project)), ecosystems);
+        let empties = vec![found("C:\\a\\x", 0, 0, ""), found("C:\\a\\y", 0, 0, "")];
+        assert_eq!(groups_of_with(Kind::Empty, &empties, Grouping::Project).len(), 1);
+    }
+
+    /// A folded group keeps its rows out of the lines through a sort and a search, and its heading stays with its
+    /// count and size; unfolding brings them back where they were.
+    #[test]
+    fn a_fold_survives_sorting_and_searching() {
+        let _guard = testing::lock();
+        let ready = Ready::new(Kind::Junk, sorting_scan());
+        let first = ready
+            .projected("", Sort::default(), Grouping::Ecosystem, &HashSet::new())
+            .groups[0]
+            .key
+            .clone();
+        let folded: HashSet<_> = [first.clone()].into_iter().collect();
+        for (sort, query) in [
+            (Sort::default(), ""),
+            (
+                Sort {
+                    key: SortKey::Path,
+                    desc: false,
+                },
+                "",
+            ),
+            (Sort::default(), "node"),
+        ] {
+            let shown = ready.projected(query, sort, Grouping::Ecosystem, &folded);
+            let at = shown
+                .groups
+                .iter()
+                .position(|group| group.key == first)
+                .expect("the folded group is still listed");
+            let group = &shown.groups[at];
+            assert!(
+                !shown.lines.contains(&Line::Row {
+                    group: at,
+                    item: group.items[0],
+                }),
+                "a folded group's rows are not lines"
+            );
+            let heading = shown.lines.iter().filter(|line| matches!(line, Line::Group(_))).count();
+            assert_eq!(heading, shown.groups.len(), "every heading stays");
+        }
+        let open = ready.projected("", Sort::default(), Grouping::Ecosystem, &HashSet::new());
+        assert!(
+            open.lines.iter().any(|line| matches!(line, Line::Row { .. })),
+            "unfolded, rows are back"
+        );
     }
 
     /// Every label glint-core sends that Glint has words for is translated; one it doesn't know is shown as sent.
