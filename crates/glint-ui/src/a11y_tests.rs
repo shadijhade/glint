@@ -828,6 +828,11 @@ fn assert_cleanup_rows(
     items: &[glint_core::cleanup::Found],
     total: u64,
 ) {
+    // The results are one list box, and each item row is one of its options.
+    let list = element(cx, "cleanup-found").unwrap_or_else(|| panic!("{name}: no results list"));
+    assert_eq!(list.role(), Some(Role::ListBox), "{name}: the results are a list box");
+    let found = crate::t!("Found");
+    assert_eq!(list.label(), Some(found.as_ref()), "{name}: the list is named");
     let rows = with_role(cx, Role::ListBoxOption);
     let mut lines = HashSet::new();
     for item in items {
@@ -836,6 +841,11 @@ fn assert_cleanup_rows(
             .iter()
             .find(|element| element.label().is_some_and(|label| label.starts_with(shown)))
             .unwrap_or_else(|| panic!("{name}: no row for {shown:?}"));
+        assert_eq!(
+            row.role(),
+            Some(Role::ListBoxOption),
+            "{name}: {shown:?} is an option of the list"
+        );
         let label = row.label().unwrap_or_default();
         assert!(
             label.contains(&format_size(item.size)),
@@ -947,6 +957,95 @@ fn the_cleanup_dialog_has_every_control_named(cx: &mut TestAppContext) {
     for (language, rtl) in [(Language::En, false), (Language::Ar, true), (Language::De, false)] {
         speaking(language, || cleanup_sweep(cx, language, rtl));
     }
+}
+
+/// A Clean up scan that first says how far it has got and then waits: the test reads what is shown while it runs,
+/// and lets it go with the sender. It answers with `scan` once it is let go.
+fn held_cleanup_source(scan: cleanup::Scan) -> (cleanup::Source, async_channel::Sender<()>) {
+    use cleanup::Source;
+    let (release, held) = async_channel::bounded::<()>(1);
+    let held = Arc::new(std::sync::Mutex::new(Some(held)));
+    let source = Source {
+        scan: Arc::new(move |_, _, _, progress| {
+            progress
+                .try_send(glint_core::cleanup::Progress {
+                    phase: glint_core::cleanup::Phase::Sizing,
+                    files: 3,
+                    folders: 2,
+                    bytes: 5 << 20,
+                })
+                .ok();
+            let held = held.lock().expect("no other thread holds the held scan").take();
+            let scan = scan.clone();
+            Box::pin(async move {
+                if let Some(held) = held {
+                    held.recv().await.ok();
+                }
+                Ok(scan)
+            })
+        }),
+        cancel: Arc::new(|_| {}),
+        missing: Arc::new(|_| Box::pin(async { Ok(Vec::new()) })),
+    };
+    (source, release)
+}
+
+#[gpui_kit::test]
+fn the_cleanup_scan_while_it_looks_and_its_results_are_exposed(cx: &mut TestAppContext) {
+    use cleanup::Kind;
+    let _guard = testing::lock();
+    let mut visual = dialog_window(cx, false);
+    let scan = cleanup_scan();
+    let (source, release) = held_cleanup_source(scan.clone());
+    visual.update(|window, cx| {
+        cleanup::open_with(window, cx, &Location::parse("C:\\Work"), Some(Kind::Junk), source);
+    });
+    visual.run_until_parked();
+    // While it looks, the phase and what was found so far are a named status a screen reader can read.
+    let notice = element(&mut visual, "cleanup-loading").expect("the loading notice is up");
+    assert_eq!(notice.role(), Some(Role::Status), "the progress notice is a status");
+    let phase = crate::t!("Measuring sizes…").to_string();
+    assert_eq!(notice.label(), Some(phase.as_str()), "the notice says the phase");
+    let counts = crate::i18n::join(
+        &[plural(2, "folder"), plural(3, "file"), format_size(5 << 20)],
+        crate::i18n::Separator::Dot,
+    );
+    let facts = element(&mut visual, "cleanup-progress-facts").expect("the counts are up");
+    assert_eq!(
+        facts.label(),
+        Some(counts.as_str()),
+        "the counts say what it found so far"
+    );
+    sweep(&mut visual, "Clean up while it looks", 3);
+    // Let go, it lists what it found.
+    release.try_send(()).ok();
+    testing::settle(&mut visual, "Clean up lists what it found", |cx| {
+        element(cx, ("cleanup-line", 1usize)).is_some()
+    });
+    let rows = with_role(&mut visual, Role::ListBoxOption).len();
+    assert_eq!(rows, scan.items.len(), "each item found is one option of the list");
+    // The keyboard's line is the selected one: a click puts the cursor on a row, and Down moves it.
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.click(("cleanup-line", 1usize), cx);
+    });
+    visual.run_until_parked();
+    let selected = |cx: &mut VisualTestContext, line: usize| {
+        element(cx, ("cleanup-line", line)).and_then(|element| element.selected())
+    };
+    assert_eq!(selected(&mut visual, 1), Some(true), "the row clicked is the cursor's");
+    visual.update(|window, cx| window.press("down", cx));
+    visual.run_until_parked();
+    assert_eq!(selected(&mut visual, 1), Some(false), "the cursor left it");
+    assert_eq!(selected(&mut visual, 2), Some(true), "Down moved the cursor's line");
+    let option_selected = with_role(&mut visual, Role::ListBoxOption)
+        .iter()
+        .filter(|row| row.selected() == Some(true))
+        .count();
+    assert_eq!(option_selected, 1, "the cursor's row is the one selected option");
+    visual.update(|window, cx| window.press("end", cx));
+    visual.run_until_parked();
+    assert_eq!(selected(&mut visual, 4), Some(true), "End went to the last row");
 }
 
 #[gpui_kit::test]

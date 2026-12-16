@@ -103,6 +103,7 @@ impl Workspace {
             )
             .on_action(cx.listener(|_, _: &actions::DiskUsage, _, cx| Self::toggle_disk_usage(cx)))
             .on_action(cx.listener(|_, _: &actions::ToggleTimeMachine, _, cx| Self::toggle_time_machine(cx)))
+            .on_action(cx.listener(|_, _: &actions::CleanUp, window, cx| Self::clean_up(window, cx)))
             .on_action(
                 cx.listener(|_, _: &actions::FreezeOrder, _, cx| Self::explorer(cx, |e, cx| e.toggle_frozen(None, cx))),
             )

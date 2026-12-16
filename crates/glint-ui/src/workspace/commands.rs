@@ -1,5 +1,6 @@
 //! What the window does for the views' events, the menus' commands and the command bar.
 
+mod cleanup;
 mod events;
 mod files;
 mod menu;

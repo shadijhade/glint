@@ -63,6 +63,7 @@ mod commands {
             DiskUsage,
             ToggleTimeMachine,
             FreezeOrder,
+            CleanUp,
             // The file list
             OpenItem,
             QuickLook,
@@ -345,6 +346,12 @@ pub static BINDINGS: &[Binding] = &[
         "Workspace",
         ToggleTimeMachine,
         "Time Machine: scrub this folder back through shadow copies and the change journal"
+    ),
+    bind!(
+        "ctrl-shift-k",
+        "Workspace",
+        CleanUp,
+        "Clean up: what can go to free space below this folder"
     ),
     // Not Ctrl+Alt+F: that is Quick search's shortcut, taken from every app, so it never reached the window.
     bind!(
