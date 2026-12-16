@@ -74,7 +74,7 @@ pub enum Mode {
 }
 
 /// What a scan is asked besides its root and mode.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct ScanOptions {
     /// Only items dated older than this many milliseconds, and only ones whose date is known (developer
     /// junk is dated by its project, see [`Found::date`]). None keeps every item, however new.
@@ -82,6 +82,21 @@ pub struct ScanOptions {
     /// Paths to keep, each with what is below it: left out of the report. Compared without case and
     /// without a trailing `\`. Empty keeps everything.
     pub keep: Vec<String>,
+    /// The most items the report lists: what it cut is counted in [`Report::more`], and [`Report::total`]
+    /// is of what it listed. A caller pages further with a bigger limit, or asks for everything with
+    /// `usize::MAX`. 5,000 by default, what the dialog shows.
+    pub limit: usize,
+}
+
+impl Default for ScanOptions {
+    /// Every item, however new, nothing kept out, and a report of at most 5,000 items.
+    fn default() -> ScanOptions {
+        ScanOptions {
+            untouched_for: None,
+            keep: Vec::new(),
+            limit: MAX_LISTED,
+        }
+    }
 }
 
 /// One item that Clean up found.
@@ -114,7 +129,7 @@ impl Found {
 #[derive(Serialize, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
-    /// The items found, the biggest first, or by path for empty folders. At most `MAX_LISTED`.
+    /// The items found, the biggest first, or by path for empty folders. At most `ScanOptions::limit`.
     pub items: Vec<Found>,
     /// The size in bytes of the listed items.
     pub total: u64,
@@ -122,7 +137,7 @@ pub struct Report {
     pub engine: String,
     /// How long the scan took, in milliseconds.
     pub elapsed: f64,
-    /// How many more were found than `MAX_LISTED` (the biggest are listed).
+    /// How many more were found than `ScanOptions::limit` (the biggest are listed).
     pub more: usize,
     /// Temporary files left out because a program has them open (or this account can't delete them).
     pub held: usize,
@@ -192,7 +207,7 @@ fn kept(keep: &HashSet<String>, path: &str) -> bool {
 }
 
 /// A report of `items`, biggest first (or by path: empty folders are all 0 bytes), each path once,
-/// cut to [`MAX_LISTED`], after `options` left out what it asked to keep and what is too new.
+/// cut to `options.limit`, after `options` left out what it asked to keep and what is too new.
 fn report(
     mut items: Vec<Found>,
     by_path: bool,
@@ -220,8 +235,10 @@ fn report(
     // The index can hand a hit over and then fail, and fd finds the same file again.
     let mut seen = HashSet::new();
     items.retain(|f| seen.insert(f.path.to_lowercase()));
-    let more = items.len().saturating_sub(MAX_LISTED);
-    items.truncate(MAX_LISTED);
+    // Saturating: `usize::MAX` asks for everything, and a plain subtraction would wrap when the
+    // limit is bigger than what was found.
+    let more = items.len().saturating_sub(options.limit);
+    items.truncate(options.limit);
     let total = items.iter().map(|f| f.size).sum();
     // Only what is listed: a path the options left out (or the cap cut) isn't shown as unsized.
     if !extras.unsized_paths.is_empty() {
@@ -474,7 +491,8 @@ pub async fn cleanup_scan(root: String, mode: Mode, lane: String) -> Result<Repo
     cleanup_scan_with(root, mode, ScanOptions::default(), lane).await
 }
 
-/// [`cleanup_scan`] with `options`: what to keep out of the report, and how new is too new.
+/// [`cleanup_scan`] with `options`: what to keep out of the report, how new is too new, and how much it
+/// lists.
 ///
 /// # Errors
 ///

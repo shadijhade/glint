@@ -319,6 +319,98 @@ fn keeping_comes_before_the_cap() {
     assert!(report.items.iter().all(|f| !f.path.ends_with("keep.bin")));
 }
 
+/// The default limit is what the dialog has always listed: 5,000, and the rest counted as more.
+#[test]
+fn the_default_limit_is_five_thousand() {
+    let items: Vec<Found> = (0..MAX_LISTED + 7)
+        .map(|i| Found::new(format!(r"C:\dir\f{i:05}.bin"), 1, 1, ""))
+        .collect();
+    let report = report(
+        items,
+        false,
+        &Engines::default(),
+        Extras::default(),
+        &ScanOptions::default(),
+        Instant::now(),
+    );
+    assert_eq!(report.items.len(), MAX_LISTED);
+    assert_eq!(report.more, 7);
+    assert_eq!(report.total, u64::try_from(MAX_LISTED).unwrap());
+}
+
+/// A smaller limit lists that many, counts the rest, and totals what it listed; the keep list still
+/// comes first, so a kept item neither takes a place nor counts as more.
+#[test]
+fn a_small_limit_lists_that_many_and_counts_the_rest() {
+    let mut items: Vec<Found> = (1..=5)
+        .map(|i| Found::new(format!(r"C:\dir\f{i}.bin"), i, 1, ""))
+        .collect();
+    items.push(Found::new(r"C:\dir\keep.bin".into(), 100, 1, ""));
+    let options = ScanOptions {
+        keep: vec![r"C:\dir\keep.bin".into()],
+        limit: 2,
+        ..Default::default()
+    };
+    let report = report(
+        items,
+        false,
+        &Engines::default(),
+        Extras::default(),
+        &options,
+        Instant::now(),
+    );
+    assert_eq!(report.items.len(), 2);
+    assert_eq!(report.more, 3);
+    // The two biggest of what is left: 5 and 4.
+    assert_eq!(report.total, 9);
+}
+
+/// A limit of 0 lists nothing, but still says how much was found.
+#[test]
+fn a_zero_limit_lists_nothing_and_counts_everything() {
+    let items: Vec<Found> = (0..3)
+        .map(|i| Found::new(format!(r"C:\dir\f{i}.bin"), 10, 1, ""))
+        .collect();
+    let options = ScanOptions {
+        limit: 0,
+        ..Default::default()
+    };
+    let report = report(
+        items,
+        false,
+        &Engines::default(),
+        Extras::default(),
+        &options,
+        Instant::now(),
+    );
+    assert!(report.items.is_empty());
+    assert_eq!(report.more, 3);
+    assert_eq!(report.total, 0);
+}
+
+/// `usize::MAX` asks for everything, past the default cap, and doesn't overflow the more count.
+#[test]
+fn the_widest_limit_lists_everything() {
+    let items: Vec<Found> = (0..=MAX_LISTED)
+        .map(|i| Found::new(format!(r"C:\dir\f{i:05}.bin"), 1, 1, ""))
+        .collect();
+    let options = ScanOptions {
+        limit: usize::MAX,
+        ..Default::default()
+    };
+    let report = report(
+        items,
+        false,
+        &Engines::default(),
+        Extras::default(),
+        &options,
+        Instant::now(),
+    );
+    assert_eq!(report.items.len(), MAX_LISTED + 1);
+    assert_eq!(report.more, 0);
+    assert_eq!(report.total, u64::try_from(MAX_LISTED + 1).unwrap());
+}
+
 #[test]
 fn keeping_a_folder_keeps_what_is_below_it() {
     let items = vec![
