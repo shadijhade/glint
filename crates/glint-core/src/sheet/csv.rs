@@ -110,6 +110,8 @@ struct Lines<W> {
     first: u32,
     /// The fewest fields in a line.
     width: usize,
+    /// The fields that can still be written before the file passes [`MOST_FIELDS`].
+    left: u64,
     /// The row that is being read, and its fields so far.
     row: u32,
     fields: Vec<String>,
@@ -124,6 +126,7 @@ impl<W: Write> Lines<W> {
             out,
             first: filled.start.1,
             width: if filled.len() > MOST_FIELDS { 0 } else { columns },
+            left: MOST_FIELDS,
             row: filled.start.0,
             fields: Vec::new(),
             line: String::new(),
@@ -164,9 +167,13 @@ impl<W: Write> Lines<W> {
     ///
     /// # Errors
     ///
-    /// When it can't be written.
+    /// When it can't be written, or the file would pass [`MOST_FIELDS`].
     fn write_row(&mut self) -> Result<(), Error> {
         self.fields.resize(self.fields.len().max(self.width), String::new());
+        self.left = self
+            .left
+            .checked_sub(self.fields.len() as u64)
+            .ok_or(Error::TooManyFields)?;
         self.line.clear();
         push_record(&mut self.line, self.fields.iter().map(String::as_str), Delimiter::Comma);
         self.line.push_str("\r\n");
@@ -468,6 +475,30 @@ mod tests {
         save(&workbook, "Good", &saved).unwrap();
         assert_eq!(records(&saved), [["1"]]);
         assert_eq!(fs::read_dir(&*dir).unwrap().count(), 2);
+    }
+
+    /// One far cell in every row is not a file of gigabytes: the fields are counted as they are written, and the
+    /// save stops at the cap.
+    #[test]
+    fn a_workbook_whose_lines_pass_the_cap_is_refused_and_leaves_no_file() {
+        let dir = Scratch::new("sheet-csv-cap");
+        let (workbook, saved) = (dir.join("cap.xlsx"), dir.join("cap.csv"));
+        let mut rows = String::new();
+        for row in 1..=6105 {
+            write!(
+                rows,
+                r#"<row r="{row}"><c r="A{row}"><v>1</v></c><c r="XFD{row}"><v>2</v></c></row>"#
+            )
+            .unwrap();
+        }
+        write_workbook(&workbook, &[("All", &rows)]);
+        assert!(matches!(save(&workbook, "All", &saved), Err(Error::TooManyFields)));
+        assert!(!saved.exists());
+        assert_eq!(
+            fs::read_dir(&*dir).unwrap().count(),
+            1,
+            "no file that was begun is left"
+        );
     }
 
     #[test]

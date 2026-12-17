@@ -59,6 +59,9 @@ pub enum Error {
         said(english!("This sheet has a cell farther out than spreadsheets go, so it can't be saved as a CSV file."), &[])
     )]
     OutOfRange,
+    /// The sheet has more fields than a CSV file may hold, counted as its lines are written.
+    #[error("{}", said(english!("This sheet has too many fields, so it can't be saved as a CSV file."), &[]))]
+    TooManyFields,
     /// The `.xlsx` reader failed.
     #[error("{}", unreadable(.0))]
     Xlsx(XlsxError),
