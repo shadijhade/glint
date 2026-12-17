@@ -19,6 +19,7 @@ use glint_win::volumes::{DriveLetters, DriveType, NoDiskDialogs, drive_type, vol
 use std::collections::{HashMap, HashSet};
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
@@ -502,28 +503,44 @@ fn root_of(path: &str) -> Option<String> {
     Some(format!("\\\\{server}\\{share}\\"))
 }
 
-/// Which of `roots` answer (lower case): each is asked once, on a thread of its own, and a root that has not
-/// answered within `wait` of the start is not there. The threads that are still waiting are left to end by
-/// themselves.
-fn roots_up(roots: &[String], check: impl Fn(&str) -> bool + Send + Sync + 'static, wait: Duration) -> HashSet<String> {
+/// The most roots asked at once: each is mostly waiting on a server's answer, so a few at a time help, and a fixed
+/// few keep a source that names thousands of roots from starting a thread for each.
+const ROOT_THREADS: usize = 8;
+
+/// Which of `roots` answer (lower case): each is asked once, by at most [`ROOT_THREADS`] threads that share them, and
+/// a root that has not answered within `wait` of the start is not there. The threads that are still waiting are left
+/// to end by themselves.
+fn roots_up(
+    roots: Vec<String>,
+    check: impl Fn(&str) -> bool + Send + Sync + 'static,
+    wait: Duration,
+) -> HashSet<String> {
     let check = Arc::new(check);
+    let roots = Arc::new(roots);
+    let next = Arc::new(AtomicUsize::new(0));
     let (tx, rx) = mpsc::channel();
-    let mut asked = 0;
-    for root in roots {
-        let (tx, root, check) = (tx.clone(), root.clone(), check.clone());
-        let started = std::thread::Builder::new().name("marks-roots".into()).spawn(move || {
-            let up = check(&root);
-            let _ = tx.send((root, up));
+    let deadline = Instant::now() + wait;
+    for _ in 0..roots.len().min(ROOT_THREADS) {
+        let (tx, check, roots, next) = (tx.clone(), check.clone(), roots.clone(), next.clone());
+        // A worker that can't start leaves its roots unasked, as a root that doesn't answer is.
+        let _ = std::thread::Builder::new().name("marks-roots".into()).spawn(move || {
+            loop {
+                if Instant::now() >= deadline {
+                    break;
+                }
+                let Some(root) = roots.get(next.fetch_add(1, Ordering::Relaxed)) else {
+                    break;
+                };
+                let up = check(root);
+                if tx.send((root.clone(), up)).is_err() {
+                    break;
+                }
+            }
         });
-        asked += usize::from(started.is_ok());
     }
     drop(tx);
-    let deadline = Instant::now() + wait;
     let mut up = HashSet::new();
-    for _ in 0..asked {
-        let Some(left) = deadline.checked_duration_since(Instant::now()) else {
-            break;
-        };
+    while let Some(left) = deadline.checked_duration_since(Instant::now()) {
         match rx.recv_timeout(left) {
             Ok((root, true)) => {
                 up.insert(root.to_lowercase());
@@ -743,12 +760,16 @@ fn plan(source: &Path, options: ImportOptions, env: &Env) -> Result<ImportPlan, 
 
     // 4. Where each is: the roots asked once, then one call an item.
     let mut roots: Vec<String> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
     for m in &made {
-        if let Some(root) = (if let Made::Path(p) = m { root_of(p) } else { None }).filter(|r| !roots.contains(r)) {
+        if let Made::Path(p) = m
+            && let Some(root) = root_of(p)
+            && seen.insert(root.clone())
+        {
             roots.push(root);
         }
     }
-    let up = roots_up(&roots, root_answers, SERVER_WAIT);
+    let up = roots_up(roots, root_answers, SERVER_WAIT);
     let found = locate(made, &up, env);
 
     // 5. What each gets, and what it has now where it is.
@@ -1355,9 +1376,29 @@ mod tests {
             .map(String::from)
             .to_vec();
         let started = Instant::now();
-        let up = roots_up(&roots, check, Duration::from_millis(300));
+        let up = roots_up(roots, check, Duration::from_millis(300));
         assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());
         assert_eq!(up, HashSet::from(["c:\\".to_string(), "d:\\".to_string()]));
+    }
+
+    /// A source naming thousands of servers plans with a bounded number of threads. A thread's id is never reused, so
+    /// the set of the threads the checks ran on is how many there were.
+    #[test]
+    fn thousands_of_roots_are_asked_by_a_bounded_number_of_threads() {
+        let roots: Vec<String> = (0..2048).map(|i| format!("\\\\server{i}\\share\\")).collect();
+        let seen = Arc::new(std::sync::Mutex::new(HashSet::new()));
+        let check = {
+            let seen = Arc::clone(&seen);
+            move |_: &str| {
+                seen.lock().unwrap().insert(std::thread::current().id());
+                true
+            }
+        };
+        let count = roots.len();
+        let up = roots_up(roots, check, SERVER_WAIT);
+        assert_eq!(up.len(), count);
+        let asked = seen.lock().unwrap().len();
+        assert!(asked <= ROOT_THREADS, "{asked} threads");
     }
 
     #[test]
