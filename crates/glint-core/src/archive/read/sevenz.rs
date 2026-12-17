@@ -115,6 +115,34 @@ fn block_infos(archive: &SevenZ) -> Vec<BlockInfo> {
         .collect()
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The steps the placing loop took, for its test.
+    static PLACE_STEPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Where each entry sits in its block: the block, and how many bytes of it are decompressed before the entry. A
+/// block's entries are one run of the archive's list, in order, so one walk over them fills every block.
+fn places(files: &[ArchiveEntry], file_block: &[Option<usize>]) -> Vec<Option<(usize, u64)>> {
+    let mut place = vec![None; files.len()];
+    let (mut block, mut before) = (None, 0u64);
+    for ((at, file), &in_block) in place.iter_mut().zip(files).zip(file_block) {
+        #[cfg(test)]
+        PLACE_STEPS.with(|steps| steps.set(steps.get() + 1));
+        let Some(b) = in_block else {
+            // No stream of its own: between two blocks, or before the first.
+            continue;
+        };
+        if block != Some(b) {
+            block = Some(b);
+            before = 0;
+        }
+        *at = Some((b, before));
+        before = before.saturating_add(file.size);
+    }
+    place
+}
+
 /// Lists the 7z at `path`, with `password` for an encrypted list of entries.
 ///
 /// # Errors
@@ -138,20 +166,7 @@ pub(super) fn open_7z(path: &Path, password: Option<&str>) -> Result<(Source, Ve
     }
     let blocks = block_infos(&archive);
     // Where each entry sits in its block: everything before it there is decompressed to reach it.
-    let mut place = vec![None; archive.files.len()];
-    for (b, &first) in archive.stream_map.block_first_file_index.iter().enumerate() {
-        let mut before = 0u64;
-        let in_block = place
-            .iter_mut()
-            .zip(&archive.files)
-            .zip(&archive.stream_map.file_block_index)
-            .skip(first)
-            .take_while(|(_, block)| **block == Some(b));
-        for ((at, file), _) in in_block {
-            *at = Some((b, before));
-            before = before.saturating_add(file.size);
-        }
-    }
+    let place = places(&archive.files, &archive.stream_map.file_block_index);
     // Every entry keeps its index in the archive's list; anti-items (deletions recorded by an update)
     // get no path, so the tree leaves them out.
     let items = archive
@@ -741,6 +756,34 @@ mod tests {
         }
         // A count bigger than what's left can't be.
         assert!(encoded_header_info(&[0x07, 0x0B, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F]).is_none());
+    }
+
+    /// The steps the placing loop took since the last call.
+    fn taken_steps() -> u64 {
+        PLACE_STEPS.with(std::cell::Cell::take)
+    }
+
+    #[test]
+    fn placing_entries_walks_the_files_once_and_not_once_for_each_block() {
+        // 200,000 files in 2,000 blocks of a hundred: starting each block from the archive's first entry is
+        // 100 * (0 + 1 + … + 1999) + 200,000 steps, about 2e8.
+        let files: Vec<ArchiveEntry> = (0..200_000)
+            .map(|n| {
+                let mut file = ArchiveEntry::new_file(&format!("file-{n}.txt"));
+                file.size = 1;
+                file
+            })
+            .collect();
+        let file_block: Vec<Option<usize>> = (0..files.len()).map(|i| Some(i / 100)).collect();
+        let place = places(&files, &file_block);
+        let steps = taken_steps();
+        assert!(steps < 1_000_000, "{steps} steps");
+        assert_eq!(place.len(), files.len());
+        assert_eq!(place[0], Some((0, 0)));
+        assert_eq!(place[99], Some((0, 99)));
+        assert_eq!(place[100], Some((1, 0)));
+        assert_eq!(place[150], Some((1, 50)));
+        assert_eq!(place[199_999], Some((1999, 99)));
     }
 
     /// Bytes as a 7z header has them: its property ids, small numbers, the first bytes of long ones, AES's and LZMA's
