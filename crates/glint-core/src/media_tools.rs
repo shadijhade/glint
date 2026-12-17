@@ -400,6 +400,11 @@ const COPIES_KEEP: std::time::Duration = std::time::Duration::from_hours(7 * 24)
 /// whole files directly in it that end as a copy or a partial does are copies: a folder, a link or anything else is
 /// left. A copy open in the player stays, as Windows refuses to delete it.
 fn prune(dir: &Path) {
+    prune_with(dir, COPIES_BUDGET, COPIES_KEEP);
+}
+
+/// [`prune`] with the limits given, which the test sets small so it writes no gigabytes.
+fn prune_with(dir: &Path, budget: u64, keep: std::time::Duration) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
@@ -431,8 +436,8 @@ fn prune(dir: &Path) {
     copies.sort_by_key(|(modified, size, _)| (*modified, *size));
     let now = std::time::SystemTime::now();
     for (modified, size, path) in copies {
-        let past = now.duration_since(modified).is_ok_and(|age| age > COPIES_KEEP);
-        if !past && total <= COPIES_BUDGET {
+        let past = now.duration_since(modified).is_ok_and(|age| age > keep);
+        if !past && total <= budget {
             break;
         }
         // A copy open in the player can't be deleted; it stays.
@@ -520,7 +525,6 @@ mod tests {
         let write = |name: &str, bytes: u64, secs: u64| {
             let path = dir.join(name);
             let file = fs::File::create(&path).unwrap();
-            // A sparse file: its size counts without the disk it would take.
             file.set_len(bytes).unwrap();
             file.set_modified(ago(secs)).unwrap();
             path
@@ -533,12 +537,13 @@ mod tests {
         prune(&dir);
         assert!(fresh.exists() && text.exists() && dir.join("folder.mp4").is_dir());
         assert!(!old.exists() && !partial.exists(), "an old copy and an old partial go");
-        // Over the budget: the oldest go until what is left fits.
-        let older = write("big-old.mp4", COPIES_BUDGET, 60);
-        let newer = write("big-new.mp4", COPIES_BUDGET, 30);
-        prune(&dir);
-        assert!(!older.exists() && !newer.exists(), "the budget holds only the newest");
-        assert!(fresh.exists(), "the newest copy stays");
+        // Over the budget: the oldest go until what is left fits. Ten bytes each, and a budget of 25: the real one is
+        // 2 GiB, which no test may write.
+        let older = write("big-old.mp4", 10, 60);
+        let newer = write("big-new.mp4", 10, 30);
+        prune_with(&dir, 25, COPIES_KEEP);
+        assert!(!older.exists(), "the oldest goes");
+        assert!(newer.exists() && fresh.exists(), "the budget holds the newest");
         let _ = fs::remove_dir_all(&dir);
     }
 
