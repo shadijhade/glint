@@ -463,6 +463,7 @@ fn run_on(command: &CustomCommand, targets: &[Target]) -> Option<Run> {
         OsStr::to_owned
     };
     let (templates, prompt_line) = command.parted();
+    let delayed = line::delayed_expansion(templates) == Some(true);
     let mut args = Vec::new();
     for template in templates {
         match *pieces(template) {
@@ -482,7 +483,7 @@ fn run_on(command: &CustomCommand, targets: &[Target]) -> Option<Run> {
     }
     Some(Run {
         args,
-        prompt_line: line::prompt_line(&prompt_line, texts),
+        prompt_line: line::prompt_line(&prompt_line, texts, delayed),
         folder: folder.to_path_buf(),
     })
 }
@@ -599,6 +600,20 @@ mod tests {
 
     fn strings(words: &[&str]) -> Vec<String> {
         words.iter().map(ToString::to_string).collect()
+    }
+
+    #[test]
+    fn a_name_with_a_bang_is_escaped_only_where_delayed_expansion_reads_it() {
+        let item = [file(r"D:\!temp!\a!.txt")];
+        let line = |switches: &str| run(&format!("cmd.exe {switches} /C echo {{name}}"), &item).prompt_line;
+        assert_eq!(line(""), r#"echo "a!.txt""#);
+        assert_eq!(line("/V:OFF"), r#"echo "a!.txt""#);
+        assert_eq!(line("/V:ON"), r#"echo "a^!.txt""#);
+        // After the /C a /V:ON is what is echoed, not a switch.
+        assert_eq!(
+            run("cmd.exe /C echo /V:ON {name}", &item).prompt_line,
+            r#"echo /V:ON "a!.txt""#
+        );
     }
 
     #[test]

@@ -176,8 +176,8 @@ pub(super) fn check_prompt_line(template: &str) -> Result<(), Problem> {
 }
 
 /// What Command Prompt is started with after its `/C`: `template` as it is typed, with each of the `texts` of its
-/// tokens in quotes.
-pub(super) fn prompt_line<'a>(template: &str, texts: impl Fn(&str) -> Vec<&'a OsStr>) -> OsString {
+/// tokens in quotes. `delayed` is whether Command Prompt reads `!` in the line again, as `/V:ON` makes it.
+pub(super) fn prompt_line<'a>(template: &str, texts: impl Fn(&str) -> Vec<&'a OsStr>, delayed: bool) -> OsString {
     let inside = in_quotes(template);
     let mut line = OsString::new();
     let mut quotes = Quotes::default();
@@ -188,7 +188,7 @@ pub(super) fn prompt_line<'a>(template: &str, texts: impl Fn(&str) -> Vec<&'a Os
                 quotes.read(own);
             }
             Piece::Token(token) => {
-                let names: Vec<OsString> = texts(token).into_iter().map(in_prompt).collect();
+                let names: Vec<OsString> = texts(token).into_iter().map(|name| in_prompt(name, delayed)).collect();
                 if names.is_empty() || !quotes.keep_a_name() {
                     line.push(as_written(token));
                     continue;
@@ -200,14 +200,24 @@ pub(super) fn prompt_line<'a>(template: &str, texts: impl Fn(&str) -> Vec<&'a Os
             }
         }
     }
-    // It takes the first quote and the last off a line that starts with one.
-    if inside.is_some() || line.as_encoded_bytes().starts_with(b"\"") {
+    // It takes the first quote and the last off a line that starts with one, after any spaces.
+    if inside.is_some() || starts_with_quote(&line) {
         let mut whole = OsString::from("\"");
         whole.push(line);
         whole.push("\"");
         line = whole;
     }
     line
+}
+
+/// Whether the first thing in `line` that isn't a space or a tab is a quote: Command Prompt skips them and then takes
+/// that quote and the last one off.
+fn starts_with_quote(line: &OsStr) -> bool {
+    line.as_encoded_bytes()
+        .iter()
+        .copied()
+        .find(|byte| !matches!(*byte, b' ' | b'\t'))
+        .is_some_and(|byte| byte == b'"')
 }
 
 /// What is in the quotes around all of `line`. None when it has none, or when the first two are around the program that
@@ -221,15 +231,34 @@ fn in_quotes(line: &str) -> Option<&str> {
 }
 
 /// `name` as Command Prompt takes it in quotes, where it still fills in variables: a folder can be named "%TEMP%".
-fn in_prompt(name: &OsStr) -> OsString {
+/// `delayed` is whether it reads `!` again too, as delayed expansion makes it.
+fn in_prompt(name: &OsStr, delayed: bool) -> OsString {
     // With an empty piece of `%cd%` after it, a `%` starts no variable.
     let mut name = replaced(name, b'%', "%%cd:~,%");
+    // A `!` starts one under delayed expansion; a `^` before it makes it plain text.
+    if delayed {
+        name = replaced(&name, b'!', "^!");
+    }
     // The program that gets it would take the quote after a drive's backslash for one of the text. With a second
     // backslash it wouldn't, but `dir` finds no such folder.
     if name.as_encoded_bytes().ends_with(b"\\") {
         name.push(".");
     }
     name
+}
+
+/// Whether Command Prompt's delayed expansion is on for `args`, the words before its `/C`: `/V:ON` turns it on and
+/// `/V:OFF` off, the last one given winning. None when neither is given, as the registry may set it either way.
+pub(super) fn delayed_expansion(args: &[String]) -> Option<bool> {
+    let mut delayed = None;
+    for arg in args {
+        if arg.eq_ignore_ascii_case("/V:ON") {
+            delayed = Some(true);
+        } else if arg.eq_ignore_ascii_case("/V:OFF") {
+            delayed = Some(false);
+        }
+    }
+    delayed
 }
 
 /// `name` as Windows Terminal takes it in an argument: a `;` in any of them ends a command, unless there is a backslash
@@ -344,6 +373,8 @@ mod tests {
             ),
             // One more pair, for the two quotes that are taken off a line that starts with one.
             ("{path} /s", r#"""D:\R&D\a b.txt" /s""#),
+            // A quote after spaces is still the first Command Prompt sees, so the line is wrapped for it.
+            (" {name}", r#"" "a b.txt"""#),
             (
                 r#""C:\my tools\x.bat" {path}"#,
                 r#"""C:\my tools\x.bat" "D:\R&D\a b.txt"""#,
@@ -359,7 +390,7 @@ mod tests {
             (r#""{path}""#, r#"""D:\R&D\a b.txt"""#),
             (r#""C:\my tools\x.bat""#, r#""C:\my tools\x.bat""#),
         ] {
-            assert_eq!(prompt_line(template, texts), line, "{template}");
+            assert_eq!(prompt_line(template, texts, false), line, "{template}");
         }
     }
 
@@ -389,7 +420,7 @@ mod tests {
             let longer = |line: &String| ["\"", "^", " ", "x", "{name}"].map(|part| format!("{line}{part}"));
             lines = lines.iter().flat_map(longer).collect();
             for template in lines.iter().filter(|line| check_prompt_line(line).is_ok()) {
-                let line = prompt_line(template, |_| vec![OsStr::new("a&b")])
+                let line = prompt_line(template, |_| vec![OsStr::new("a&b")], false)
                     .into_string()
                     .unwrap();
                 // The quotes around all of a line go first.
@@ -403,6 +434,22 @@ mod tests {
             }
         }
         assert!(tried > 1_000, "{tried}");
+    }
+
+    #[test]
+    fn a_bang_is_escaped_only_where_delayed_expansion_reads_it() {
+        let texts = |_: &str| vec![OsStr::new("a!b")];
+        assert_eq!(prompt_line("echo {name}", texts, false), r#"echo "a!b""#);
+        assert_eq!(prompt_line("echo {name}", texts, true), r#"echo "a^!b""#);
+    }
+
+    #[test]
+    fn the_last_v_switch_decides_delayed_expansion() {
+        let args = |words: &[&str]| words.iter().map(ToString::to_string).collect::<Vec<_>>();
+        assert_eq!(delayed_expansion(&args(&["/C"])), None);
+        assert_eq!(delayed_expansion(&args(&["/V:ON", "/C"])), Some(true));
+        assert_eq!(delayed_expansion(&args(&["/V:ON", "/V:OFF", "/C"])), Some(false));
+        assert_eq!(delayed_expansion(&args(&["/v:on", "/C"])), Some(true));
     }
 
     #[test]
