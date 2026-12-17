@@ -133,9 +133,18 @@ fn steps(matched: impl FnOnce() -> bool) -> (bool, usize) {
 }
 
 #[test]
+fn a_pattern_longer_than_a_name_still_matches_a_folded_one() {
+    // Folding turns İ into i and a combining dot, so a name of 255 characters folds to 510, and a
+    // pattern with more tokens than a name has characters can still match it.
+    let name = "İ".repeat(255);
+    let pattern = format!("*{}*", "i?".repeat(255));
+    assert!(matches(&pattern, &name));
+}
+
+#[test]
 fn a_pattern_asking_for_more_than_a_name_holds_is_never_walked() {
-    // More letters than the longest name has: no name can match it.
-    let pattern = format!("a*{}", "a".repeat(300));
+    // More letters than the longest folded name has: no name can match it.
+    let pattern = format!("a*{}", "a".repeat(4 * MAX_NAME + 1));
     assert!(matches!(Glob::for_name(&pattern).0, Pattern::Never));
     let (matched, steps) = steps(|| matches(&pattern, &"a".repeat(255)));
     assert!(!matched);

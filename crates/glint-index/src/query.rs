@@ -35,7 +35,7 @@ enum Pattern {
     Ending(String),
     /// `*draft*`: any part of the name.
     Holding(String),
-    /// Any other, for `glob`, and the fewest bytes it can match.
+    /// Any other, for `glob`, and the fewest characters it can match.
     Other { tokens: Vec<Token<char>>, fewest: usize },
     /// It asks for more than the longest text it is matched against holds, so it never matches.
     Never,
@@ -48,10 +48,10 @@ impl Glob {
         Self::bounded(pattern, usize::MAX)
     }
 
-    /// [`Glob::new`] for a pattern matched against a name, which is at most [`MAX_NAME`] characters: one asking for
-    /// more than that can never match, and is not walked for every name.
+    /// [`Glob::new`] for a pattern matched against a name, which is at most [`MAX_NAME`] characters, folded to at
+    /// most four times as many: one asking for more can never match, and is not walked for every name.
     fn for_name(pattern: &str) -> Self {
-        Self::bounded(pattern, MAX_NAME)
+        Self::bounded(pattern, 4 * MAX_NAME)
     }
 
     /// Compiles `pattern`, matched against text of at most `most` characters.
