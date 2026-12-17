@@ -99,6 +99,12 @@ fn open_failure(kind: std::io::ErrorKind, was_there: bool, waited: Duration) -> 
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Run on each retry of a read in the test that swaps a ledger in, so the rename lands at a known moment.
+    static ON_RETRY: std::cell::RefCell<Option<Box<dyn FnMut()>>> = const { std::cell::RefCell::new(None) };
+}
+
 /// The file's lines, from at most `max` bytes of it (`read_ledger`: a line cut short is left out), the stamp of the
 /// file they come from, and whether it holds more. A file that isn't there holds none, after up to [`SWAP_GAP`] of
 /// looking again when it `was_there` at the last read.
@@ -112,7 +118,13 @@ fn read_file(path: &Path, was_there: bool, max: usize) -> std::io::Result<FileRe
         match std::fs::File::open(path) {
             Ok(f) => break f,
             Err(e) => match open_failure(e.kind(), was_there, start.elapsed()) {
-                OpenFailure::Again => std::thread::sleep(Duration::from_millis(1)),
+                OpenFailure::Again => {
+                    #[cfg(test)]
+                    if let Some(mut hook) = ON_RETRY.with(|hook| hook.borrow_mut().take()) {
+                        hook();
+                    }
+                    std::thread::sleep(Duration::from_millis(1));
+                }
                 OpenFailure::Gone => {
                     return Ok(FileRead {
                         stamp: None,
@@ -821,16 +833,15 @@ mod tests {
         put_and_save(&file, &mut writer, "C:\\two");
         let new = std::fs::read(&file).unwrap();
         std::fs::remove_file(&file).unwrap();
-        let swap = std::thread::spawn({
-            let (file, staged) = (file.clone(), d.join("marks.jsonl.new"));
-            move || {
-                std::thread::sleep(Duration::from_millis(5));
-                std::fs::write(&staged, new).unwrap();
+        let staged = d.join("marks.jsonl.new");
+        std::fs::write(&staged, new).unwrap();
+        // The rename lands as the read looks again, not on a sleep's luck.
+        ON_RETRY.with(|hook| {
+            *hook.borrow_mut() = Some(Box::new(move || {
                 std::fs::rename(&staged, &file).unwrap();
-            }
+            }));
         });
         assert!(reader.refresh());
-        swap.join().unwrap();
         assert_eq!(names(&reader), ["C:\\one", "C:\\two"]);
         assert!(!reader.refresh(), "its stamp is the swapped-in file's");
         let _ = std::fs::remove_dir_all(&d);
