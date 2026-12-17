@@ -230,11 +230,15 @@ fn in_quotes(line: &str) -> Option<&str> {
     (!starts_a_program).then_some(inside)
 }
 
+/// What keeps a name's `%` whole in Command Prompt: a `%` that starts no variable, as `%cd:~,%` is empty. With command
+/// extensions off, `%cd:~,%` fills nothing in.
+const PERCENT_ESCAPE: &str = "%%cd:~,%";
+
 /// `name` as Command Prompt takes it in quotes, where it still fills in variables: a folder can be named "%TEMP%".
 /// `delayed` is whether it reads `!` again too, as delayed expansion makes it.
 fn in_prompt(name: &OsStr, delayed: bool) -> OsString {
     // With an empty piece of `%cd%` after it, a `%` starts no variable.
-    let mut name = replaced(name, b'%', "%%cd:~,%");
+    let mut name = replaced(name, b'%', PERCENT_ESCAPE);
     // A `!` starts one under delayed expansion; a `^` before it makes it plain text.
     if delayed {
         name = replaced(&name, b'!', "^!");
@@ -245,6 +249,13 @@ fn in_prompt(name: &OsStr, delayed: bool) -> OsString {
         name.push(".");
     }
     name
+}
+
+/// Whether `line` has a name's `%` in it, kept whole by [`PERCENT_ESCAPE`]: that needs command extensions on.
+pub(super) fn needs_extensions(line: &OsStr) -> bool {
+    line.as_encoded_bytes()
+        .windows(PERCENT_ESCAPE.len())
+        .any(|part| part == PERCENT_ESCAPE.as_bytes())
 }
 
 /// Whether Command Prompt's delayed expansion is on for `args`, the words before its `/C`: `/V:ON` turns it on and
@@ -441,6 +452,13 @@ mod tests {
         let texts = |_: &str| vec![OsStr::new("a!b")];
         assert_eq!(prompt_line("echo {name}", texts, false), r#"echo "a!b""#);
         assert_eq!(prompt_line("echo {name}", texts, true), r#"echo "a^!b""#);
+    }
+
+    #[test]
+    fn a_percent_that_was_kept_whole_is_told_from_one_that_is_just_text() {
+        assert!(needs_extensions(OsStr::new("%100%%cd:~,%.txt")));
+        assert!(!needs_extensions(OsStr::new(r"D:\plain.txt")));
+        assert!(!needs_extensions(OsStr::new("%PATH%")));
     }
 
     #[test]

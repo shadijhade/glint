@@ -299,6 +299,7 @@ fn what_the_shell_couldnt_do_is_said_in_the_interfaces_language() {
             Error::TooManyRuns,
             Error::LongCommandLine,
             Error::PromptInNetworkFolder,
+            Error::PromptNeedsExtensions,
             Error::NoProgram("wt.exe".into()),
             Error::Program {
                 name: "wt.exe".into(),

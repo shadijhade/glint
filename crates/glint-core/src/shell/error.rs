@@ -93,6 +93,10 @@ pub enum Error {
     /// start, and has nothing in it that says where its items are.
     #[error("{}", said(english!("Command Prompt can't start in a network folder. Put {token} in the command, as in “{example}”."), &[("token", "{folder}"), ("example", "cmd.exe /K pushd {folder}")]))]
     PromptInNetworkFolder,
+    /// A command from the right-click menu would run in Command Prompt with command extensions off, where a name's
+    /// `%` can't be kept from starting a variable.
+    #[error("{}", said(english!("Command Prompt with /E:OFF can't keep a name with a % in it whole. Take /E:OFF out of the command."), &[]))]
+    PromptNeedsExtensions,
     /// The program of a command from the right-click menu isn't there. Holds it as the command names it.
     #[error("{}", said(english!("Windows can't find the program {name}"), &[("name", .0.as_str())]))]
     NoProgram(String),

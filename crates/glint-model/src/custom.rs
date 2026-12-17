@@ -407,6 +407,14 @@ pub struct Run {
     pub folder: PathBuf,
 }
 
+impl Run {
+    /// Whether its Command Prompt line has a name with a `%`, kept whole by an escape that needs command extensions on.
+    #[must_use]
+    pub fn needs_extensions(&self) -> bool {
+        line::needs_extensions(&self.prompt_line)
+    }
+}
+
 /// A command that runs once for each item was chosen on over [`MOST_RUNS`] of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TooManyRuns;
@@ -614,6 +622,12 @@ mod tests {
             run("cmd.exe /C echo /V:ON {name}", &item).prompt_line,
             r#"echo /V:ON "a!.txt""#
         );
+    }
+
+    #[test]
+    fn a_percent_in_a_name_is_told_as_kept_whole() {
+        assert!(run("cmd.exe /C echo {name}", &[file(r"D:\100%.txt")]).needs_extensions());
+        assert!(!run("cmd.exe /C echo {name}", &[file(r"D:\plain.txt")]).needs_extensions());
     }
 
     #[test]

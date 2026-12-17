@@ -86,6 +86,11 @@ fn command_for(program: &Path, command: &CustomCommand, run: &Run) -> Result<Com
     if starts_elsewhere && !command.has_paths() {
         return Err(Error::PromptInNetworkFolder);
     }
+    // With command extensions off, the `%` of a name can't be kept from starting a variable, so it would run as one.
+    let extensions_off = is_prompt && run.args.iter().any(|arg| arg.eq_ignore_ascii_case("/E:OFF"));
+    if extensions_off && run.needs_extensions() {
+        return Err(Error::PromptNeedsExtensions);
+    }
     // Each word has a space before it and can have quotes around it. A script's `%` is passed on as `%%cd:~,%`.
     let length_of = |word: &OsStr| {
         let percents = word.encode_wide().filter(|unit| *unit == u16::from(b'%')).count();
@@ -434,5 +439,32 @@ mod tests {
         assert!(most > 50, "{most}");
         run(&script, &["{names}"], &named(most));
         assert_eq!(read(&dir, "first.txt").trim(), "000%%%%%%%%%%.txt");
+    }
+
+    /// The escape that keeps a `%` in a name whole starts a variable with command extensions off, so the command is
+    /// refused rather than run as something else.
+    #[test]
+    fn a_percent_name_is_refused_where_command_extensions_are_off() {
+        let prompt = Path::new("cmd.exe");
+        let named = Target {
+            path: r"D:\100% done.txt".into(),
+            is_folder: false,
+        };
+        let check = |switches: &[&str], target: &Target| {
+            let command = custom("cmd.exe", &[switches, &["/C", "echo {name}"]].concat());
+            let run = custom::runs(&command, std::slice::from_ref(target))
+                .expect("one run")
+                .remove(0);
+            command_for(prompt, &command, &run)
+        };
+        assert!(matches!(check(&["/E:OFF"], &named), Err(Error::PromptNeedsExtensions)));
+        // With extensions on, or a name with no `%`, it runs.
+        assert!(check(&["/E:ON"], &named).is_ok());
+        assert!(check(&[], &named).is_ok());
+        let plain = Target {
+            path: r"D:\plain.txt".into(),
+            is_folder: false,
+        };
+        assert!(check(&["/E:OFF"], &plain).is_ok());
     }
 }
