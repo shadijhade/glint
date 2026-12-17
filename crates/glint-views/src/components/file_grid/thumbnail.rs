@@ -29,7 +29,7 @@ mod source;
 
 use look::ARRIVE;
 pub use look::{Drawn, Look, fit, kind_icon_filled, thumbnail_square};
-use lru::Lru;
+pub(crate) use lru::Lru;
 #[cfg(test)]
 pub(crate) use source::Fut;
 pub use source::{Ask, CoreThumbs, NoThumbs, Origin, ThumbSource, Thumbnail};

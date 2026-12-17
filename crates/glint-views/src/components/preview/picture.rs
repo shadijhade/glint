@@ -5,7 +5,7 @@
 //! be read here (HEIC, AVIF, RAW, PSD…) is shown from Windows' own thumbnail of it, large. Only as many of its pixels
 //! are held as it is drawn on: zoomed in past those it is read again for more, which are let go of when it is zoomed
 //! out (`PictureView::keep_sharp`). What isn't shown any more is let go of the GPU's atlas by the next frame
-//! ([`release_retired`]).
+//! ([`release_retired`]). A picture read before is kept (up to a budget) so going back to it is not read again.
 
 mod decode;
 mod draw;
@@ -18,6 +18,7 @@ mod viewport;
 use super::sources::{Sources, sources};
 use super::states::Waiting;
 use super::trouble::Trouble;
+use crate::components::file_grid::thumbnail::Lru;
 #[cfg(test)]
 use crate::components::menus::Node;
 use crate::components::menus::{OpenMenu, on_disk};
@@ -30,8 +31,10 @@ pub(crate) use decode::{MAX_BYTES, drawing, sniff, svg_text};
 pub(super) use decode::{Permits, Whole, open};
 use glint_model::entries::{FileEntry, is_archived};
 use glint_model::format::plural;
+use glint_model::num::saturating_u64;
 use gpui_kit::{AsyncWindowContext, EntityId, IsZero as _, RenderImage, ScrollEvent, Size, Task, WeakEntity, canvas};
 use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use tools::InRow;
@@ -45,11 +48,19 @@ const WALLPAPER_EXTS: [&str; 10] = ["jpg", "jpeg", "png", "bmp", "gif", "tif", "
 /// at each step of the zoom.
 const HEADROOM: f32 = 2.;
 
+/// The most memory the pictures kept for going back take: ten frames of a 1600 x 1000 photo, or a folder of small
+/// ones. A picture a view draws is held beyond it until that view lets it go.
+const KEPT_BUDGET: u64 = 64 << 20;
+/// The most pictures kept, however small they are.
+const KEPT_COUNT: usize = 32;
+
 thread_local! {
     /// Pictures whose view has gone, until a frame can let them go of the GPU's atlas.
     static RETIRED: RefCell<Vec<Arc<RenderImage>>> = const { RefCell::new(Vec::new()) };
     /// What the pictures shown are decoded with, the pane's and Quick Look's.
     static PERMITS: Permits = Permits::default();
+    /// The pictures read before, for going back to one: the most recently used kept.
+    static KEPT: RefCell<KeptPictures> = RefCell::new(KeptPictures::new());
 }
 
 /// Hands over a picture that is no longer shown, which the next frame lets go of the GPU's atlas.
@@ -112,7 +123,7 @@ impl Held {
 
     /// Whether it is as sharp as can be when `useful` of its pixels are wanted.
     fn is_enough_for(&self, useful: Size<f32>) -> bool {
-        self.sharpest || (self.pixels.width >= useful.width && self.pixels.height >= useful.height)
+        enough_for(self.pixels, self.sharpest, useful)
     }
 }
 
@@ -152,6 +163,117 @@ struct Reading {
     /// The picture in the space it was made for.
     viewport: Viewport,
     decoded: Decoded,
+}
+
+/// What a kept picture is kept for: its file, and the date and size it had. A file written since is another
+/// picture.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct KeptKey {
+    path: PathBuf,
+    modified: i64,
+    size: u64,
+}
+
+impl KeptKey {
+    fn of(entry: &FileEntry) -> Self {
+        Self {
+            path: entry.path.clone(),
+            modified: entry.modified,
+            size: entry.size,
+        }
+    }
+}
+
+/// A picture read before, kept for going back to it.
+struct Kept {
+    image: Arc<RenderImage>,
+    /// Its own size, and whether it is drawn from shapes.
+    own: OwnSize,
+    /// How many pixels it has each way.
+    pixels: Size<f32>,
+    /// The file has no more of them to give.
+    sharpest: bool,
+    /// Some of it is see-through.
+    see_through: bool,
+}
+
+impl Kept {
+    /// `reading`'s picture, as it was made.
+    fn of(reading: &Reading) -> Self {
+        Self {
+            image: reading.decoded.image.clone(),
+            own: reading.own,
+            pixels: pixels_of(&reading.decoded.image),
+            sharpest: reading.decoded.sharpest,
+            see_through: reading.decoded.see_through,
+        }
+    }
+
+    /// How many bytes its pixels take.
+    fn bytes(&self) -> u64 {
+        4 * saturating_u64(self.pixels.width) * saturating_u64(self.pixels.height)
+    }
+
+    /// Whether it is as sharp as can be when `useful` of its pixels are wanted.
+    fn is_enough_for(&self, useful: Size<f32>) -> bool {
+        enough_for(self.pixels, self.sharpest, useful)
+    }
+}
+
+/// Whether `pixels` of a picture, `sharpest` or not, are enough when `useful` of them are wanted.
+fn enough_for(pixels: Size<f32>, sharpest: bool, useful: Size<f32>) -> bool {
+    sharpest || (pixels.width >= useful.width && pixels.height >= useful.height)
+}
+
+/// The pictures read before, for going back to one: the least recently used let go of first, and only one no view
+/// draws any more.
+struct KeptPictures {
+    pictures: Lru<KeptKey, Kept>,
+    /// What the pictures take, in bytes.
+    bytes: u64,
+    budget: u64,
+    count: usize,
+}
+
+impl KeptPictures {
+    fn new() -> Self {
+        Self {
+            pictures: Lru::new(),
+            bytes: 0,
+            budget: KEPT_BUDGET,
+            count: KEPT_COUNT,
+        }
+    }
+
+    /// The picture kept for `key`, now the most recently used.
+    fn get(&mut self, key: &KeptKey) -> Option<&Kept> {
+        self.pictures.touch(key);
+        self.pictures.get(key)
+    }
+
+    /// Keeps `kept` for `key` in place of what was kept for it, and lets go of what no longer fits.
+    fn remember(&mut self, key: KeptKey, kept: Kept) {
+        self.bytes += kept.bytes();
+        if let Some(old) = self.pictures.insert(key, kept) {
+            self.bytes -= old.bytes();
+        }
+        while self.bytes > self.budget || self.pictures.len() > self.count {
+            // A picture a view draws stays until that view lets it go.
+            let Some((_, let_go)) = self.pictures.pop_oldest(|_, kept| Arc::strong_count(&kept.image) > 1) else {
+                break;
+            };
+            self.bytes -= let_go.bytes();
+            retire(let_go.image);
+        }
+    }
+
+    /// Forgets `key`'s picture: its file changed under it.
+    fn forget(&mut self, key: &KeptKey) {
+        if let Some(let_go) = self.pictures.remove(key) {
+            self.bytes -= let_go.bytes();
+            retire(let_go.image);
+        }
+    }
 }
 
 enum Load {
@@ -245,13 +367,38 @@ impl PictureView {
         self.sharpening = None;
         self.zoom = Zoom::Fit;
         self.pan = Point::default();
+        if let Some(ready) = self.kept(window) {
+            self.load = Load::Ready(ready);
+            self.loading.hold(None);
+            return;
+        }
         let loading = self.read(1., window, cx, |this, read| {
             this.load = match read {
-                Ok(reading) => Load::Ready(Ready::new(reading)),
+                Ok(reading) => {
+                    KEPT.with_borrow_mut(|kept| kept.remember(KeptKey::of(&this.entry), Kept::of(&reading)));
+                    Load::Ready(Ready::new(reading))
+                }
                 Err(trouble) => Load::Failed(trouble),
             };
         });
         self.loading.hold(loading);
+    }
+
+    /// The picture of this file kept from before, ready to draw at the size it has now, if it is enough for that.
+    fn kept(&self, window: &Window) -> Option<Ready> {
+        let key = KeptKey::of(&self.entry);
+        KEPT.with_borrow_mut(|kept| {
+            let picture = kept.get(&key)?;
+            let viewport = self.viewport_of(picture.own, window);
+            let useful = self.useful(picture.own, viewport);
+            picture.is_enough_for(useful).then(|| Ready {
+                own: picture.own,
+                see_through: picture.see_through,
+                viewport,
+                fitted: Held::new(picture.image.clone(), picture.sharpest),
+                sharper: None,
+            })
+        })
     }
 
     /// Reads the picture anew, after it couldn't be shown.
@@ -439,6 +586,8 @@ impl PictureView {
                 this.rotating = false;
                 match done {
                     Ok(()) => {
+                        // The file is another picture now, whatever its entry still says.
+                        KEPT.with_borrow_mut(|kept| kept.forget(&KeptKey::of(&this.entry)));
                         this.load(window, cx);
                         if let Some(explorer) = explorer::try_explorer(cx) {
                             explorer.update(cx, |explorer, cx| explorer.reload(None, cx).detach());
@@ -605,5 +754,49 @@ mod tests {
             seen,
             [Backdrop::Checks, Backdrop::Dark, Backdrop::Light, Backdrop::Checks]
         );
+    }
+
+    /// A kept picture of 4 x 4 pixels, taking [`ONE_FRAME`] bytes.
+    fn kept_frame() -> Kept {
+        Kept {
+            image: Arc::new(RenderImage::new([image::Frame::new(image::RgbaImage::new(4, 4))])),
+            own: OwnSize {
+                size: size(4., 4.),
+                shapes: false,
+            },
+            pixels: size(4., 4.),
+            sharpest: true,
+            see_through: false,
+        }
+    }
+
+    /// The bytes one [`kept_frame`] takes.
+    const ONE_FRAME: u64 = 4 * 4 * 4;
+
+    fn key(name: &str) -> KeptKey {
+        KeptKey {
+            path: name.into(),
+            modified: 0,
+            size: 0,
+        }
+    }
+
+    #[test]
+    fn a_picture_past_the_budget_lets_go_of_the_oldest_one_nobody_draws() {
+        let mut kept = KeptPictures {
+            budget: 2 * ONE_FRAME,
+            ..KeptPictures::new()
+        };
+        for name in ["a", "b", "c"] {
+            kept.remember(key(name), kept_frame());
+        }
+        assert!(kept.get(&key("a")).is_none(), "the oldest went");
+        assert!(kept.get(&key("b")).is_some() && kept.get(&key("c")).is_some());
+        // One a view draws stays, and the next oldest goes in its place.
+        let drawn = kept.get(&key("b")).expect("b is kept").image.clone();
+        kept.remember(key("d"), kept_frame());
+        assert!(kept.get(&key("c")).is_none(), "c went in b's place");
+        assert!(kept.get(&key("b")).is_some(), "b is drawn");
+        drop(drawn);
     }
 }

@@ -735,6 +735,55 @@ fn a_picture_too_big_to_decode_says_so(cx: &mut TestAppContext) {
     );
 }
 
+/// Reads a.png, then b.png, then a.png again after a.png was deleted: the picture is still there, from what was kept,
+/// so the file is neither read nor Windows asked for a thumbnail.
+#[gpui_kit::test]
+fn going_back_to_a_photo_doesnt_read_it_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let red = png(40, 20, |_, _| [200, 10, 10, 255]);
+    let blue = png(40, 20, |_, _| [10, 10, 200, 255]);
+    env.open_files("pictures", &[("a.png", &red), ("b.png", &blue)]);
+    env.select("a.png");
+    env.select("b.png");
+    std::fs::remove_file(env.path("a.png")).expect("a.png is deleted");
+    env.select("a.png");
+    let picture = env.picture();
+    assert!(
+        picture.read_with(&env.visual, |picture, _| picture.failure().is_none()),
+        "a picture read before is shown again from what was kept"
+    );
+    assert_eq!(env.fake.count("thumbnail"), 0, "it is not asked of Windows again");
+}
+
+/// The same file listed with a newer date is another picture: what was kept of the old one is not shown.
+#[gpui_kit::test]
+fn a_photo_written_since_is_read_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let photo = png(40, 20, |_, _| [10, 20, 30, 255]);
+    env.open_files("pictures", &[("a.png", &photo), ("b.png", &photo)]);
+    env.select("a.png");
+    env.select("b.png");
+    // The listing says a.png was written since, though the disk has no a.png any more.
+    std::fs::remove_file(env.path("a.png")).expect("a.png is deleted");
+    let (folder, size) = (env.folder.clone(), photo.len() as u64);
+    env.disk.folder(
+        &folder,
+        vec![file(&folder, "a.png", size, 2), file(&folder, "b.png", size, 1)],
+    );
+    env.explorer
+        .update(&mut env.visual, |explorer, cx| explorer.reload(None, cx).detach());
+    env.visual.run_until_parked();
+    env.select("a.png");
+    let picture = env.picture();
+    assert!(
+        picture.read_with(&env.visual, |picture, _| picture.failure().is_some()),
+        "the picture kept for the old date is not shown for the new one"
+    );
+    assert_eq!(env.fake.count("thumbnail"), 1, "it was read again, and Windows asked");
+}
+
 #[gpui_kit::test]
 fn a_picture_another_app_holds_is_shown_by_another_try(cx: &mut TestAppContext) {
     use std::os::windows::fs::OpenOptionsExt as _;
