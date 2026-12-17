@@ -288,14 +288,20 @@ pub(crate) fn local_ms(naive: &NaiveDateTime) -> Option<i64> {
         .map(|t| t.timestamp_millis())
 }
 
-fn when(value: &ExifDateTime) -> (String, Option<f64>) {
+/// A date's milliseconds: an aware one as it stands, a naive one as this PC's local time.
+pub(crate) fn taken_ms(value: &ExifDateTime) -> Option<i64> {
     match value {
-        ExifDateTime::Aware(t) => (
-            format!("{} {}", t.format("%Y-%m-%d %H:%M:%S"), t.offset()),
-            Some(nearest_f64(t.timestamp_millis())),
-        ),
-        ExifDateTime::Naive(t) => (t.format("%Y-%m-%d %H:%M:%S").to_string(), local_ms(t).map(nearest_f64)),
+        ExifDateTime::Aware(t) => Some(t.timestamp_millis()),
+        ExifDateTime::Naive(t) => local_ms(t),
     }
+}
+
+fn when(value: &ExifDateTime) -> (String, Option<f64>) {
+    let shown = match value {
+        ExifDateTime::Aware(t) => format!("{} {}", t.format("%Y-%m-%d %H:%M:%S"), t.offset()),
+        ExifDateTime::Naive(t) => t.format("%Y-%m-%d %H:%M:%S").to_string(),
+    };
+    (shown, taken_ms(value).map(nearest_f64))
 }
 
 fn date_of(value: &EntryValue) -> Option<(String, Option<f64>)> {

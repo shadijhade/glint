@@ -370,10 +370,7 @@ pub struct Parsed {
 }
 
 fn when(value: &ExifDateTime) -> Option<i64> {
-    match value {
-        ExifDateTime::Aware(t) => Some(t.timestamp_millis()),
-        ExifDateTime::Naive(t) => crate::media::local_ms(t),
-    }
+    crate::media::taken_ms(value)
 }
 
 fn date_of(value: &EntryValue) -> Option<i64> {
@@ -765,6 +762,29 @@ pub(crate) mod tests {
         let plain = parse_header(vec![0xFF, 0xD8, 0xFF, 0xD9], true).expect("whole");
         assert_eq!((plain.taken, plain.place), (None, None));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The gallery reads a date's milliseconds as the preview does, for a naive date and an aware one.
+    #[test]
+    fn a_date_is_read_as_the_preview_reads_it() {
+        use chrono::{FixedOffset, NaiveDate, TimeZone};
+        let naive = NaiveDate::from_ymd_opt(2026, 1, 2)
+            .unwrap()
+            .and_hms_opt(8, 30, 15)
+            .unwrap();
+        let aware = FixedOffset::east_opt(7200)
+            .unwrap()
+            .with_ymd_and_hms(2026, 1, 2, 8, 30, 15)
+            .unwrap();
+        let naive_date = ExifDateTime::Naive(naive);
+        let aware_date = ExifDateTime::Aware(aware);
+        assert_eq!(when(&naive_date), crate::media::taken_ms(&naive_date), "a naive date");
+        assert_eq!(when(&aware_date), crate::media::taken_ms(&aware_date), "an aware date");
+        assert_eq!(
+            date_of(&EntryValue::NaiveDateTime(naive)),
+            crate::media::local_ms(&naive)
+        );
+        assert_eq!(date_of(&EntryValue::DateTime(aware)), Some(aware.timestamp_millis()));
     }
 
     #[test]
