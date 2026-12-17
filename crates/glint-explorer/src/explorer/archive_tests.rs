@@ -171,7 +171,7 @@ fn compress_makes_a_zip_next_to_the_item_named_after_it_selects_it_and_starts_re
     assert_eq!(request.name, "one.zip", "named after the item, without its extension");
     assert_eq!(request.format, CompressFormat::Zip);
     assert_eq!(request.password, None);
-    assert_eq!(lane, "tab1", "each tab works in its own lane");
+    assert_eq!(lane, "tab1.1", "a job works in a lane of its own beside the tab's");
 
     assert!(h.disk.exists("C:\\a\\one.zip"));
     assert!(
@@ -383,7 +383,7 @@ fn a_failed_compression_is_told_with_its_reason_and_a_stopped_one_is_silent(cx: 
 }
 
 #[gpui_kit::test]
-fn pack_archive_adds_to_the_archive_in_the_tabs_lane_and_selects_it_with_no_undo(cx: &mut TestAppContext) {
+fn pack_archive_adds_to_the_archive_in_a_lane_of_its_own_and_selects_it_with_no_undo(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
@@ -393,7 +393,7 @@ fn pack_archive_adds_to_the_archive_in_the_tabs_lane_and_selects_it_with_no_undo
 
     assert_eq!(
         h.disk.additions(),
-        [(paths, PathBuf::from(ARCHIVE), "tab1".to_string())]
+        [(paths, PathBuf::from(ARCHIVE), "tab1.1".to_string())]
     );
     assert_eq!(h.disk.archive_names(ARCHIVE), ["readme.txt", "one.txt", "sub"]);
     assert_eq!(h.disk.compressions(), []);
@@ -512,9 +512,9 @@ fn slow_archive_work_shows_a_notice_with_its_progress_and_stop_ends_it(cx: &mut 
             if name == "one.txt"
     )));
 
-    // Stop asks core to stop this tab's lane; the job ends and says nothing of it.
+    // Stop asks core to stop this job's lane; the job ends and says nothing of it.
     h.run(cx, |e, _| e.stop_archive_work(id));
-    assert_eq!(h.disk.stopped(), ["tab1"]);
+    assert_eq!(h.disk.stopped(), ["tab1.1"]);
     gate.close();
     cx.foreground_executor().block_test(compressing);
     cx.run_until_parked();
@@ -535,13 +535,65 @@ fn slow_archive_work_shows_a_notice_with_its_progress_and_stop_ends_it(cx: &mut 
 }
 
 #[gpui_kit::test]
+fn stopping_one_archive_job_stops_only_that_job(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    let gate = h.disk.hold_stages();
+    let first = h.explorer.update(cx, |e, cx| {
+        e.compress(vec!["C:\\a\\one.txt".into()], CompressFormat::Zip, None, cx)
+    });
+    let second = h.explorer.update(cx, |e, cx| {
+        e.compress(vec!["C:\\a\\two.txt".into()], CompressFormat::Zip, None, cx)
+    });
+    cx.run_until_parked();
+    let lanes = h.read(cx, |e| e.archives.lanes());
+    assert_eq!(lanes.len(), 2, "both jobs run");
+    let (first_id, first_lane) = lanes[0].clone();
+    let (_, second_lane) = lanes[1].clone();
+    assert_ne!(first_lane, second_lane, "each job has a lane of its own");
+
+    h.run(cx, |e, _| e.stop_archive_work(first_id));
+    assert_eq!(
+        h.disk.stopped(),
+        [first_lane],
+        "only the stopped job's lane is asked to stop"
+    );
+    gate.close();
+    cx.foreground_executor().block_test(first);
+    cx.foreground_executor().block_test(second);
+    cx.run_until_parked();
+    let calls = h.disk.compressions();
+    assert_eq!(calls.len(), 1, "the stopped job made no archive");
+    assert_eq!(calls[0].0.paths, ["C:\\a\\two.txt"], "the other job went on");
+}
+
+#[gpui_kit::test]
+fn what_goes_out_of_an_archive_keeps_the_tabs_lane(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, ARCHIVE_DIR));
+    let paths = [format!("{ARCHIVE_DIR}\\inner.txt")];
+    h.task(cx, |e, cx| {
+        e.copy_to_clipboard(paths.iter().map(PathBuf::from).collect(), ClipboardMode::Copy, cx)
+    });
+    let job = h.archive_job().expect("the job");
+    h.task(cx, |_, cx| Explorer::run_archive_job(job, cx));
+    assert_eq!(
+        h.disk.stages()[0].lane,
+        "tab1",
+        "the tab's lane, where the newest takes over"
+    );
+}
+
+#[gpui_kit::test]
 fn extract_here_makes_a_folder_next_to_the_archive_selects_it_and_undo_recycles_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     assert!(h.go(cx, "C:\\a"));
     h.disk.archive_contents(ARCHIVE, &[("ملف.txt", 20), ("b.txt", 5)]);
     h.task(cx, |e, cx| e.extract_here(Path::new(ARCHIVE), cx));
-    assert_eq!(h.disk.extractions(), [(PathBuf::from(ARCHIVE), "tab1".to_string())]);
+    assert_eq!(h.disk.extractions(), [(PathBuf::from(ARCHIVE), "tab1.1".to_string())]);
     assert!(h.disk.exists("C:\\a\\أرشيف"), "named after the archive");
     assert!(h.disk.exists("C:\\a\\أرشيف\\ملف.txt"));
     assert_eq!(h.selected(cx), ["C:\\a\\أرشيف"]);
@@ -646,7 +698,7 @@ fn copying_out_of_an_archive_to_the_other_pane_extracts_copies_shows_them_and_re
     assert_eq!(stages.len(), 1);
     assert_eq!(stages[0].purpose, StagePurpose::Copy);
     assert_eq!(stages[0].paths, paths);
-    assert_eq!(stages[0].lane, "tab1");
+    assert_eq!(stages[0].lane, "tab1.1");
 
     // Copied by Windows' file engine from the staged copies, into the other pane's folder, and shown there.
     assert!(matches!(

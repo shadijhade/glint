@@ -1,8 +1,9 @@
 //! Archives, disk images and previous versions: Compress to, Pack archive, Extract here, copying out of an archive
 //! (the other pane, the clipboard, a drag), opening a file from an archive, mounting a disc image and opening a
-//! previous version. Each operation is a task that asks the [`Source`]. The heavy part is glint-core's, one job per tab
-//! (its *lane*), and the UI thread only awaits. Only Compress refuses items in an archive or a closed folder before it
-//! starts, with the matching [`Notice`](super::types::Notice), and the others leave that refusal to glint-core. Slow
+//! previous version. Each operation is a task that asks the [`Source`]. The heavy part is glint-core's, in a lane per
+//! job (the tab's for what goes out of an archive, one of its own otherwise), and the UI thread only awaits. Only
+//! Compress refuses items in an archive or a closed folder before it starts, with the matching
+//! [`Notice`](super::types::Notice), and the others leave that refusal to glint-core. Slow
 //! work tells the person through [`ExplorerEvent::Archive`]: a notice after 400 ms (500 ms for small jobs) with the
 //! percent and a Stop button ([`Explorer::stop_archive_work`]), the files core had to leave out, and a failure with its
 //! reason. The caller asks for Compress's password, starts the drag of extracted copies
@@ -30,7 +31,7 @@ use std::path::{Path, PathBuf};
 
 /// One archive job in progress.
 struct Run {
-    /// The tab that started it: core cancels by tab.
+    /// Its lane in core: the tab's for what goes out of an archive, its own otherwise (core cancels a lane whole).
     lane: String,
     doing: Doing,
     /// Its notice is on screen.
@@ -41,6 +42,15 @@ struct Run {
     _timer: Task<()>,
     /// Carries core's progress to the model; dropped when the work ends.
     _progress: Task<()>,
+}
+
+/// Which lane a job runs in: core cancels a lane whole, so a Stop must reach only its own job.
+#[derive(Clone, Copy)]
+enum Lane {
+    /// The tab's lane, for what goes out of an archive: the newest job in it takes over.
+    Tab,
+    /// A lane of its own, numbered beside the tab's.
+    Own,
 }
 
 /// What the archive actions keep in the [`Explorer`]: the jobs running and the drag that is ready.
@@ -57,6 +67,14 @@ impl ArchiveState {
     pub(super) fn running(&self) -> usize {
         self.runs.len()
     }
+
+    /// Every running job's id and lane, by id, for a test that checks each job has its own.
+    #[cfg(test)]
+    pub(super) fn lanes(&self) -> Vec<(u64, String)> {
+        let mut lanes: Vec<(u64, String)> = self.runs.iter().map(|(&id, run)| (id, run.lane.clone())).collect();
+        lanes.sort();
+        lanes
+    }
 }
 
 /// The items of a drag as one key: their paths in lower case, a line each.
@@ -66,12 +84,15 @@ fn drag_key(paths: &[String]) -> String {
 
 impl Explorer {
     /// A job starts: its notice shows if it is still running after [`Doing::shows_after`]. Pair with
-    /// [`Explorer::end_archive_work`]. Returns its id (shared with the busy toasts' numbering), the tab's lane and
-    /// where core reports progress to.
-    fn begin_archive_work(&mut self, doing: Doing, cx: &mut Context<Self>) -> (u64, String, ProgressSink) {
+    /// [`Explorer::end_archive_work`]. Returns its id (shared with the busy toasts' numbering), its lane and where
+    /// core reports progress to.
+    fn begin_archive_work(&mut self, doing: Doing, lane: Lane, cx: &mut Context<Self>) -> (u64, String, ProgressSink) {
         self.ops.busy_seq += 1;
         let id = self.ops.busy_seq;
-        let lane = self.active_tab_id().to_string();
+        let lane = match lane {
+            Lane::Tab => self.active_tab_id().to_string(),
+            Lane::Own => self.archive_lane(),
+        };
         let (sink, stream) = async_channel::unbounded::<StageProgress>();
         let delay = doing.shows_after();
         let timer = cx.spawn(async move |this, cx| {
@@ -100,6 +121,20 @@ impl Explorer {
             },
         );
         (id, lane, sink)
+    }
+
+    /// The lane a job of its own takes: numbered, since the tab's lane is where what goes out of an archive runs and
+    /// a newer job there takes over. Core cancels a lane whole, so no other job may hold this one.
+    fn archive_lane(&self) -> String {
+        let tab = self.active_tab_id();
+        let mut n = 1;
+        loop {
+            let lane = format!("{tab}.{n}");
+            if !self.archives.runs.values().any(|run| run.lane == lane) {
+                return lane;
+            }
+            n += 1;
+        }
     }
 
     fn show_archive_work(&mut self, id: u64, cx: &mut Context<Self>) {
@@ -165,12 +200,13 @@ async fn staging(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
     doing: Doing,
+    lane: Lane,
     verb: SkippedVerb,
     failure: ArchiveFailure,
     work: impl FnOnce(&dyn Source, &str, ProgressSink) -> Fut<Result<Staged, ArchiveError>>,
 ) -> Result<Staged, ArchiveError> {
     let begun = this.update(cx, |this, cx| {
-        let (id, lane, sink) = this.begin_archive_work(doing, cx);
+        let (id, lane, sink) = this.begin_archive_work(doing, lane, cx);
         (this.source.clone(), id, lane, sink)
     });
     let Ok((source, id, lane, sink)) = begun else {
@@ -203,7 +239,7 @@ async fn busy_work<T, E>(
     work: impl FnOnce(&dyn Source) -> Fut<Result<T, E>>,
 ) -> Option<Result<T, E>> {
     let begun = this.update(cx, |this, cx| {
-        let (id, _, _) = this.begin_archive_work(doing, cx);
+        let (id, _, _) = this.begin_archive_work(doing, Lane::Tab, cx);
         (this.source.clone(), id)
     });
     let (source, id) = begun.ok()?;
@@ -241,7 +277,13 @@ async fn extracting(
         SkippedVerb::Extracted,
         ArchiveFailure::Extract(subject),
     );
-    staging(this, cx, doing, verb, failure, move |source, lane, sink| {
+    // What goes out of an archive shares the tab's lane, where a newer one takes over; a copy into the other pane
+    // is a job of its own, so its Stop ends only it.
+    let lane = match purpose {
+        StagePurpose::Out => Lane::Tab,
+        StagePurpose::Copy => Lane::Own,
+    };
+    staging(this, cx, doing, lane, verb, failure, move |source, lane, sink| {
         source.stage(paths, purpose, lane, sink)
     })
     .await
@@ -335,6 +377,7 @@ impl Explorer {
                 &this,
                 cx,
                 Doing::Compressing(subject.clone()),
+                Lane::Own,
                 SkippedVerb::Added,
                 ArchiveFailure::Compress(subject.clone()),
                 move |source, lane, sink| source.compress(request, lane, sink),
@@ -404,6 +447,7 @@ impl Explorer {
                     what: what.clone(),
                     archive: archive_name.clone(),
                 },
+                Lane::Own,
                 SkippedVerb::Added,
                 ArchiveFailure::AddTo {
                     what: what.clone(),
@@ -451,6 +495,7 @@ impl Explorer {
                 &this,
                 cx,
                 Doing::Extracting(subject.clone()),
+                Lane::Own,
                 SkippedVerb::Extracted,
                 ArchiveFailure::Extract(subject),
                 move |source, lane, sink| source.extract_here(&archive, lane, sink),
