@@ -18,6 +18,10 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+/// The most bytes of a document's pictures to keep: as much as the most one picture on screen is held in
+/// (`picture::decode`'s cap), so the largest one is kept and many ordinary ones are. The least recently asked go.
+const BUDGET: usize = 256 << 20;
+
 /// Where a picture's address in a document leads.
 #[derive(Debug, PartialEq, Eq)]
 enum Place {
@@ -38,6 +42,25 @@ impl Place {
         match linked_path(address, folder, root) {
             Some(path) if volume_of(&path).eq_ignore_ascii_case(volume_of(folder)) => Self::File(path.into()),
             _ => Self::Elsewhere,
+        }
+    }
+}
+
+/// What a picture is kept by: the file its address resolves to, so that two spellings of one file share a read, or
+/// the address itself for one written in the document or one that isn't read.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(super) enum Key {
+    File(PathBuf),
+    Written(SharedUri),
+    Elsewhere(SharedUri),
+}
+
+impl Key {
+    fn of(address: &SharedUri, links: &Links) -> Self {
+        match Place::of(address, &links.folder, &links.root) {
+            Place::File(path) => Self::File(path),
+            Place::Written => Self::Written(address.clone()),
+            Place::Elsewhere => Self::Elsewhere(address.clone()),
         }
     }
 }
@@ -136,18 +159,58 @@ pub(super) struct Pictures {
     sources: Sources,
     /// Its own, so that Quick Look doesn't wait for a document of large pictures.
     permits: Permits,
-    found: HashMap<SharedUri, Found>,
+    found: HashMap<Key, Found>,
     /// Those of the document before it was written again, each shown until it has been read again too.
-    before: HashMap<SharedUri, Picture>,
+    before: HashMap<Key, Kept>,
+    /// The bytes held in `found` and `before`.
+    held: usize,
+    /// The bytes to keep them within.
+    budget: usize,
+    /// Counts the asks, so that the least recently asked picture is let go of first.
+    asks: u64,
 }
 
 /// What became of a picture.
 enum Found {
     /// It is being read, until the task is dropped.
     Reading(#[expect(dead_code, reason = "held for its drop, which stops the reading")] Task<()>),
-    Here(Picture),
+    Here(Kept),
     /// It isn't shown.
     Missing,
+}
+
+impl Found {
+    /// The bytes it holds.
+    fn bytes(&self) -> usize {
+        match self {
+            Self::Here(kept) => kept.bytes,
+            Self::Reading(_) | Self::Missing => 0,
+        }
+    }
+}
+
+/// A picture kept, with what letting it go again needs to know.
+pub(super) struct Kept {
+    picture: Picture,
+    /// The bytes it holds.
+    bytes: usize,
+    /// The ask that wanted it last: the smallest is let go of first.
+    asked: u64,
+}
+
+impl Kept {
+    /// `picture`, weighed by the bytes of its first frame.
+    fn new(picture: Picture) -> Self {
+        let bytes = picture
+            .get()
+            .and_then(|image| image.as_bytes(0))
+            .map_or(0, <[u8]>::len);
+        Self {
+            picture,
+            bytes,
+            asked: 0,
+        }
+    }
 }
 
 impl Pictures {
@@ -158,6 +221,9 @@ impl Pictures {
             permits: Permits::default(),
             found: HashMap::new(),
             before: HashMap::new(),
+            held: 0,
+            budget: BUDGET,
+            asks: 0,
         }
     }
 
@@ -165,22 +231,27 @@ impl Pictures {
     pub(super) fn let_go(&mut self) {
         self.found.clear();
         self.before.clear();
+        self.held = 0;
     }
 
     /// Gives away those it shows, for [`show_before`](Self::show_before).
-    pub(super) fn hand_over(&mut self) -> HashMap<SharedUri, Picture> {
+    pub(super) fn hand_over(&mut self) -> HashMap<Key, Kept> {
         let mut shown = std::mem::take(&mut self.before);
         let found = std::mem::take(&mut self.found).into_iter();
-        shown.extend(found.filter_map(|(address, found)| match found {
-            Found::Here(picture) => Some((address, picture)),
+        shown.extend(found.filter_map(|(key, found)| match found {
+            Found::Here(kept) => Some((key, kept)),
             Found::Reading(_) | Found::Missing => None,
         }));
+        self.held = 0;
         shown
     }
 
     /// Shows the pictures of the document as it was before it was written, until its own have been read.
-    pub(super) fn show_before(&mut self, before: HashMap<SharedUri, Picture>) {
+    pub(super) fn show_before(&mut self, before: HashMap<Key, Kept>) {
         self.before = before;
+        self.held = self.before.values().map(|kept| kept.bytes).sum::<usize>()
+            + self.found.values().map(Found::bytes).sum::<usize>();
+        self.evict(None);
     }
 
     /// What the document's view draws for `address`.
@@ -194,26 +265,41 @@ impl Pictures {
     }
 
     /// The picture at `address`, which starts being read when it is first asked for, for lines up to `widest` wide: None
-    /// until it has been, and an error when it isn't shown.
+    /// until it has been, and an error when it isn't shown. Two addresses that resolve to one file are one picture.
     fn picture(
         &mut self,
         address: &SharedUri,
         widest: f32,
         cx: &mut Context<Self>,
     ) -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
-        if !self.found.contains_key(address) {
-            let found = self.find(address, widest, cx);
-            self.found.insert(address.clone(), found);
+        let key = Key::of(address, &self.links);
+        let asked = self.take_ask();
+        if !self.found.contains_key(&key) {
+            let found = self.find(key.clone(), widest, cx);
+            self.found.insert(key.clone(), found);
         }
-        match self.found.get(address)? {
-            Found::Reading(_) => self.before.get(address)?.get().cloned().map(Ok),
-            Found::Here(picture) => picture.get().cloned().map(Ok),
+        match self.found.get_mut(&key)? {
+            Found::Reading(_) => {
+                let kept = self.before.get_mut(&key)?;
+                kept.asked = asked;
+                kept.picture.get().cloned().map(Ok)
+            }
+            Found::Here(kept) => {
+                kept.asked = asked;
+                kept.picture.get().cloned().map(Ok)
+            }
             Found::Missing => Some(Err(ImageCacheError::Asset("the document doesn't show it".into()))),
         }
     }
 
-    /// Starts reading the picture at `address`, off the UI thread.
-    fn find(&self, address: &SharedUri, widest: f32, cx: &mut Context<Self>) -> Found {
+    /// The next ask's number.
+    fn take_ask(&mut self) -> u64 {
+        self.asks += 1;
+        self.asks
+    }
+
+    /// Starts reading the picture at `key`, off the UI thread.
+    fn find(&self, key: Key, widest: f32, cx: &mut Context<Self>) -> Found {
         let reader = Reader {
             sources: self.sources.clone(),
             permits: self.permits.clone(),
@@ -221,23 +307,75 @@ impl Pictures {
             background: cx.background_executor().clone(),
             widest,
         };
-        let reading: Fut<Option<Arc<RenderImage>>> = match Place::of(address, &self.links.folder, &self.links.root) {
-            Place::File(path) => Box::pin(reader.file(path)),
-            Place::Written => Box::pin(reader.written(address.clone())),
-            Place::Elsewhere => return Found::Missing,
+        let reading: Fut<Option<Arc<RenderImage>>> = match &key {
+            Key::File(path) => Box::pin(reader.file(path.clone())),
+            Key::Written(address) => Box::pin(reader.written(address.clone())),
+            Key::Elsewhere(_) => return Found::Missing,
         };
-        let address = address.clone();
         Found::Reading(cx.spawn(async move |this, cx| {
             let found = reading
                 .await
-                .map_or(Found::Missing, |image| Found::Here(Picture::new(image)));
+                .map_or(Found::Missing, |image| Found::Here(Kept::new(Picture::new(image))));
             this.update(cx, |this, cx| {
-                this.before.remove(&address);
-                this.found.insert(address, found);
+                this.take_before(&key);
+                this.keep(&key, found);
                 cx.notify();
             })
             .ok();
         }))
+    }
+
+    /// Lets go of the picture kept from the document before at `key`, if there is one.
+    fn take_before(&mut self, key: &Key) {
+        if let Some(kept) = self.before.remove(key) {
+            self.held = self.held.saturating_sub(kept.bytes);
+        }
+    }
+
+    /// Holds `found` under `key`, and lets go of the least recently asked pictures until the rest is within the
+    /// budget, never this one.
+    fn keep(&mut self, key: &Key, found: Found) {
+        let asked = self.take_ask();
+        let found = match found {
+            Found::Here(mut kept) => {
+                kept.asked = asked;
+                Found::Here(kept)
+            }
+            other => other,
+        };
+        let bytes = found.bytes();
+        if let Some(old) = self.found.insert(key.clone(), found) {
+            self.held = self.held.saturating_sub(old.bytes());
+        }
+        self.held = self.held.saturating_add(bytes);
+        self.evict(Some(key));
+    }
+
+    /// Lets go of the pictures asked for least recently until those held are within the budget, never `now`.
+    fn evict(&mut self, now: Option<&Key>) {
+        while self.held > self.budget {
+            let before = self.before.iter().map(|(key, kept)| (kept.asked, key));
+            let here = self.found.iter().filter_map(|(key, found)| match found {
+                Found::Here(kept) => Some((kept.asked, key)),
+                Found::Reading(_) | Found::Missing => None,
+            });
+            let Some(key) = before
+                .chain(here)
+                .filter(|(_, key)| Some(*key) != now)
+                .min_by_key(|(asked, _)| *asked)
+                .map(|(_, key)| key.clone())
+            else {
+                break;
+            };
+            let bytes = match self.before.remove(&key) {
+                Some(kept) => kept.bytes,
+                None => match self.found.remove(&key) {
+                    Some(Found::Here(kept)) => kept.bytes,
+                    _ => 0,
+                },
+            };
+            self.held = self.held.saturating_sub(bytes);
+        }
     }
 }
 
@@ -392,10 +530,11 @@ mod tests {
         /// The size of the picture at `address`; None when it isn't shown.
         fn shown(&self, address: &str) -> Option<(i32, i32)> {
             self.pictures(|pictures| {
-                let Some(Found::Here(picture)) = pictures.found.get(&SharedUri::from(address.to_string())) else {
+                let key = Key::of(&SharedUri::from(address.to_string()), &pictures.links);
+                let Some(Found::Here(kept)) = pictures.found.get(&key) else {
                     return None;
                 };
-                let size = picture.get()?.size(0);
+                let size = kept.picture.get()?.size(0);
                 Some((size.width.0, size.height.0))
             })
         }
@@ -566,10 +705,10 @@ mod tests {
         let image = |page: &Page| {
             page.pictures(|pictures| {
                 assert_eq!(pictures.found.len(), 1, "one picture, drawn twice");
-                let Some(Found::Here(picture)) = pictures.found.values().next() else {
+                let Some(Found::Here(kept)) = pictures.found.values().next() else {
                     panic!("it is shown");
                 };
-                picture.get().cloned().expect("it is drawn")
+                kept.picture.get().cloned().expect("it is drawn")
             })
         };
         let first = image(&page);
@@ -698,5 +837,71 @@ mod tests {
         testing::click_label(&mut visual, "Build status");
         assert_eq!(visual.opened_url().as_deref(), Some("https://example.com/builds"));
         assert_eq!(followed.load(Ordering::Relaxed), 0, "the document follows the link too");
+    }
+
+    /// Two spellings of one file are one picture: one read, one decode, one entry.
+    #[gpui_kit::test]
+    fn two_spellings_of_a_file_are_one_picture(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        testing::set_rtl(false);
+        let page = Page::open(cx, "![A](blue.bmp) ![Again](./blue.bmp)\n", |dir| {
+            fs::write(dir.join("blue.bmp"), bmp(40, 30, [0, 0, 255])).expect("the picture is written");
+        });
+        assert_eq!(page.shown("blue.bmp"), Some((40, 30)));
+        assert_eq!(page.shown("./blue.bmp"), Some((40, 30)), "one read answers both");
+        page.pictures(|pictures| assert_eq!(pictures.found.len(), 1, "one file, read once"));
+    }
+
+    /// What a document keeps is a few pictures' bytes, not every picture it ever showed: the least recently asked go.
+    #[gpui_kit::test]
+    fn the_pictures_of_a_document_are_kept_within_its_budget(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        testing::set_rtl(false);
+        let mut page = Page::open(cx, "![A](a.bmp)\n", |dir| {
+            for name in ["a.bmp", "b.bmp", "c.bmp"] {
+                fs::write(dir.join(name), bmp(40, 30, [0, 0, 255])).expect("the picture is written");
+            }
+        });
+        let view = page.view.upgrade().expect("the document is on screen");
+        let pictures = view.read_with(&page.visual, |view, _| view.shown.pictures().clone());
+        let one = page.pictures(|pictures| pictures.found.values().map(Found::bytes).max().unwrap_or(0));
+        assert!(one > 0, "a picture is weighed");
+        // Room for two pictures.
+        pictures.update(&mut page.visual, |pictures, _| pictures.budget = 2 * one);
+        // A picture is None while it is read; the maps are what this test looks at.
+        let ask = |pictures: &Entity<Pictures>, page: &mut Page, address: &str| {
+            pictures.update(&mut page.visual, |pictures, cx| {
+                let _ = pictures.picture(&SharedUri::from(address.to_string()), 1000., cx);
+            });
+            testing::settle(&mut page.visual, "the picture is read", |visual| {
+                pictures.read_with(visual, |pictures, _| {
+                    !pictures.found.values().any(|found| matches!(found, Found::Reading(_)))
+                })
+            });
+        };
+        ask(&pictures, &mut page, "b.bmp");
+        ask(&pictures, &mut page, "c.bmp");
+        page.pictures(|pictures| {
+            assert!(
+                pictures.held <= pictures.budget,
+                "held {} over {}",
+                pictures.held,
+                pictures.budget
+            );
+            assert_eq!(pictures.found.len(), 2, "two fit");
+            let key = |address: &str| Key::of(&SharedUri::from(address.to_string()), &pictures.links);
+            assert!(
+                pictures.found.contains_key(&key("c.bmp")),
+                "the one asked for now stays"
+            );
+        });
+        // What the document before held is pruned by the same budget.
+        pictures.update(&mut page.visual, |pictures, _| pictures.budget = one);
+        let before = pictures.update(&mut page.visual, |pictures, _| pictures.hand_over());
+        pictures.update(&mut page.visual, |pictures, _| pictures.show_before(before));
+        page.pictures(|pictures| {
+            assert_eq!(pictures.before.len(), 1, "one fits");
+            assert!(pictures.held <= pictures.budget);
+        });
     }
 }
