@@ -272,32 +272,61 @@ fn read_files(r: &mut (impl Read + Seek), header: &Header, len: u64) -> Result<V
 /// The folders with their packed and unpacked sizes, worked out from where the data starts and
 /// what the files say.
 fn sized_folders(spans: &[(u64, u16, Method)], files: &[CabFile], len: u64) -> Vec<Folder> {
+    // A folder's data ends where the next folder's begins: the starts, sorted once, answer that
+    // for every folder.
+    let mut starts: Vec<u64> = spans.iter().map(|span| span.0).collect();
+    starts.sort_unstable();
+    // And one pass over the files gives each folder the end of what it holds unpacked.
+    let mut unpacked = vec![0u64; spans.len()];
+    for file in files {
+        compared();
+        if let Some(most) = unpacked.get_mut(file.folder) {
+            *most = (*most).max(file.offset.saturating_add(file.item.size));
+        }
+    }
     spans
         .iter()
         .enumerate()
         .map(|(i, &(data_at, blocks, method))| {
-            // Up to the next folder's data (they're in order, as a rule), or the end of the cabinet.
-            let end = spans
-                .iter()
-                .map(|s| s.0)
-                .filter(|&at| at > data_at)
-                .min()
-                .unwrap_or(len);
-            let unpacked = files
-                .iter()
-                .filter(|f| f.folder == i)
-                .map(|f| f.offset.saturating_add(f.item.size))
-                .max()
-                .unwrap_or(0);
+            let end = starts.get(next_start(&starts, data_at)).copied().unwrap_or(len);
             Folder {
                 data_at,
                 blocks,
                 method,
                 packed: end.saturating_sub(data_at),
-                unpacked,
+                unpacked: unpacked.get(i).copied().unwrap_or(0),
             }
         })
         .collect()
+}
+
+/// Where the least start after `at` is in `starts`, which is sorted: how many of them are at or
+/// before it.
+fn next_start(starts: &[u64], at: u64) -> usize {
+    let (mut low, mut high) = (0, starts.len());
+    while low < high {
+        let middle = low + (high - low) / 2;
+        compared();
+        if starts.get(middle).is_some_and(|&start| start <= at) {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    low
+}
+
+/// Counts one look at a span or a file in [`sized_folders`], for the test that holds it to one
+/// pass.
+fn compared() {
+    #[cfg(test)]
+    COMPARED.with(|looks| looks.set(looks.get() + 1));
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many spans and files [`sized_folders`] looked at.
+    static COMPARED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Reads a cabinet's header, folders and files (nothing is decompressed).
@@ -556,5 +585,59 @@ mod tests {
             "a 22-bit LZX window is past what cabinets use"
         );
         assert!(Method::of(0x0F03).problem().is_none());
+    }
+
+    /// A file of `size` bytes at `offset` in `folder`.
+    fn file_in(folder: usize, offset: u64, size: u64) -> CabFile {
+        CabFile {
+            item: Item {
+                path: format!("f{folder}.txt"),
+                dir: false,
+                size,
+                modified: 0,
+                attrs: 0,
+            },
+            folder,
+            offset,
+            problem: None,
+        }
+    }
+
+    /// How many spans and files one `sized_folders` looked at.
+    fn looks(spans: &[(u64, u16, Method)], files: &[CabFile]) -> usize {
+        COMPARED.with(|looks| looks.set(0));
+        let _ = sized_folders(spans, files, 1 << 30);
+        COMPARED.with(std::cell::Cell::get)
+    }
+
+    #[test]
+    fn a_cabinets_folder_sizes_look_at_each_span_and_file_once() {
+        let folders = 1_000;
+        let files = 10_000;
+        let spans: Vec<(u64, u16, Method)> = (0..folders)
+            .map(|i| ((i as u64 + 1) * 1_000, 1, Method::Stored))
+            .collect();
+        let files: Vec<CabFile> = (0..files).map(|i| file_in(i % folders, i as u64 * 8, 4)).collect();
+        let taken = looks(&spans, &files);
+        assert!(taken < 100_000, "{taken} looks at them");
+        // The numbers are right too: a folder ends where the next starts (the last at the cabinet's
+        // end), and holds the furthest of its files.
+        let sized = sized_folders(&spans, &files, 1 << 30);
+        assert_eq!(sized.len(), folders);
+        for (i, folder) in sized.iter().enumerate() {
+            let end = if i + 1 < folders {
+                (i as u64 + 2) * 1_000
+            } else {
+                1 << 30
+            };
+            assert_eq!(folder.packed, end - folder.data_at, "folder {i}");
+            let most = files
+                .iter()
+                .filter(|file| file.folder == i)
+                .map(|file| file.offset + file.item.size)
+                .max()
+                .unwrap_or(0);
+            assert_eq!(folder.unpacked, most, "folder {i}");
+        }
     }
 }
