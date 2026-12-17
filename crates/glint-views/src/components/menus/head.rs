@@ -219,6 +219,24 @@ fn trust_badges(path: &Path, probed: &Probed, extras: &Extras, all: &mut Vec<Bad
                 x_ray(),
             ));
         }
+        Some(Signer::Broken) => {
+            all.push(badge(
+                t!("Signature is broken"),
+                IconName::ShieldAlert,
+                Tone::Warn,
+                None,
+                x_ray(),
+            ));
+        }
+        Some(Signer::Revoked) => {
+            all.push(badge(
+                t!("Signature was revoked"),
+                IconName::ShieldAlert,
+                Tone::Warn,
+                None,
+                x_ray(),
+            ));
+        }
         Some(Signer::Signed(name)) => {
             all.push(badge(
                 t!("Signed by {name}", name = name),

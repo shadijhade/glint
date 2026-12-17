@@ -74,13 +74,17 @@ pub struct Origin {
     pub blocked: bool,
 }
 
-/// Who vouches for a program.
+/// What is known of a program's signature.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Signer {
     /// Signed, and the signature holds: the signer's name.
     Signed(String),
     /// Not signed at all.
     Unsigned,
+    /// Signed, but the signature is broken: the file changed after it was signed, or it is damaged.
+    Broken,
+    /// Signed, but its certificate was revoked.
+    Revoked,
 }
 
 /// A picture's or a video's size in pixels, and a video's or a song's length. Zero for what isn't known.

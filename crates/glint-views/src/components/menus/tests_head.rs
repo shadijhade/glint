@@ -199,7 +199,18 @@ fn each_badge_alone_has_its_label_tone_and_run() {
         (b[0].label.as_ref(), b[0].icon, b[0].tone),
         ("Not signed", IconName::ShieldAlert, Tone::Warn)
     );
-    assert_eq!(b[0].run, Run::Ask(MenuEvent::XRay { path }));
+    assert_eq!(b[0].run, Run::Ask(MenuEvent::XRay { path: path.clone() }));
+    for (signer, label) in [
+        (Signer::Broken, "Signature is broken"),
+        (Signer::Revoked, "Signature was revoked"),
+    ] {
+        let b = badge_of(&entry, signed(signer));
+        assert_eq!(
+            (b[0].label.as_ref(), b[0].icon, b[0].tone),
+            (label, IconName::ShieldAlert, Tone::Warn)
+        );
+        assert_eq!(b[0].run, Run::Ask(MenuEvent::XRay { path: path.clone() }));
+    }
     let b = badge_of(&entry, signed(Signer::Signed("Acme Ltd".into())));
     assert_eq!(
         (b[0].label.as_ref(), b[0].icon, b[0].tone),

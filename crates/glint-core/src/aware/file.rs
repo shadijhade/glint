@@ -61,14 +61,24 @@ fn host_of(address: &str) -> Option<String> {
     (!host.is_empty()).then(|| host.to_string())
 }
 
-/// Who signed it: `Signed(name)` when Windows says the signature holds, `Unsigned` when there is none. Anything
+/// Who signed it: `Signed(name)` when Windows says the signature holds, `Unsigned` when there is none, and
+/// `Broken` or `Revoked` for the two answers Windows is certain of that matter before a program runs. Anything
 /// else (expired, untrusted, not sure) is `None`: Glint doesn't say what it isn't sure of.
+#[must_use]
 pub fn signer(path: &Path) -> Option<Signer> {
     let signature = crate::sign::verify(path);
-    match signature.state {
-        State::Valid => signature.signer.filter(|name| !name.is_empty()).map(Signer::Signed),
+    shown(signature.state, signature.signer)
+}
+
+/// What is said of a signature in `state`, with the signer's name when Windows gave one.
+fn shown(state: State, signer: Option<String>) -> Option<Signer> {
+    match state {
+        State::Valid => signer.filter(|name| !name.is_empty()).map(Signer::Signed),
         State::Unsigned => Some(Signer::Unsigned),
-        _ => None,
+        State::Invalid => Some(Signer::Broken),
+        State::Revoked => Some(Signer::Revoked),
+        // An expired certificate may belong to an old program that is fine; untrusted and unknown are not judged.
+        State::Untrusted | State::Expired | State::Unknown => None,
     }
 }
 
@@ -576,6 +586,19 @@ startxref
         assert_eq!(signer(&path), Some(Signer::Unsigned));
         let notepad = r"C:\Windows\System32\notepad.exe";
         assert_ne!(signer(Path::new(notepad)), Some(Signer::Unsigned));
+    }
+
+    #[test]
+    fn a_broken_or_revoked_signature_has_its_own_line_and_the_uncertain_ones_have_none() {
+        let named = || Some("Acme Ltd".to_string());
+        assert_eq!(shown(State::Valid, named()), Some(Signer::Signed("Acme Ltd".into())));
+        assert_eq!(shown(State::Valid, None), None, "a name is all a valid one says");
+        assert_eq!(shown(State::Unsigned, None), Some(Signer::Unsigned));
+        assert_eq!(shown(State::Invalid, named()), Some(Signer::Broken));
+        assert_eq!(shown(State::Revoked, named()), Some(Signer::Revoked));
+        for state in [State::Untrusted, State::Expired, State::Unknown] {
+            assert_eq!(shown(state, named()), None, "{state:?}");
+        }
     }
 
     #[test]
