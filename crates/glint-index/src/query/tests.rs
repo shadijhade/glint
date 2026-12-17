@@ -118,10 +118,64 @@ fn a_glob_that_only_compares_text_matches_what_the_walk_over_characters_does() {
             let folded = folded.as_deref().map(str::as_bytes);
             assert_eq!(
                 Glob::new(pattern).matches(name.as_bytes(), folded),
-                glob(&walked, folded.unwrap_or(name.as_bytes())),
+                glob_walk(&walked, folded.unwrap_or(name.as_bytes())),
                 "{pattern} on {name}"
             );
         }
+    }
+}
+
+/// Whether it matches, and how many comparisons the glob matcher made.
+fn steps(matched: impl FnOnce() -> bool) -> (bool, usize) {
+    STEPS.with(|steps| steps.set(0));
+    let answer = matched();
+    (answer, STEPS.with(std::cell::Cell::get))
+}
+
+#[test]
+fn a_pattern_asking_for_more_than_a_name_holds_is_never_walked() {
+    // More letters than the longest name has: no name can match it.
+    let pattern = format!("a*{}", "a".repeat(300));
+    assert!(matches!(Glob::for_name(&pattern).0, Pattern::Never));
+    let (matched, steps) = steps(|| matches(&pattern, &"a".repeat(255)));
+    assert!(!matched);
+    assert!(steps < 10_000, "{steps} steps to rule it out");
+}
+
+#[test]
+fn a_mib_of_stars_is_walked_once() {
+    // A MiB of stars between two letters is one token, not a million.
+    let pattern = format!("a{}b", "*".repeat(1 << 20));
+    assert_eq!(tokens(&fold(&pattern)), [Token::Lit('a'), Token::Star, Token::Lit('b')]);
+}
+
+#[test]
+fn a_long_tail_is_matched_once_not_at_every_place() {
+    // The last segment is matched at the end of the name, so the one before it is searched only up to there.
+    let pattern = format!("*{}*{}b", "a".repeat(100), "a".repeat(100));
+    let (matched, steps) = steps(|| matches(&pattern, &"a".repeat(255)));
+    assert!(!matched);
+    assert!(steps < 10_000, "{steps} steps to rule it out");
+}
+
+#[test]
+fn the_segmented_glob_matches_what_the_walk_does() {
+    let mut seed = 0x1234_5678_9ABC_DEF1u64;
+    let mut next = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    let alphabet = ['a', 'A', 'b', '*', '?', 'é'];
+    let name_alphabet = ['a', 'A', 'b', 'é'];
+    for _ in 0..20_000 {
+        let pattern: String = (0..next() % 10).map(|_| alphabet[(next() % 6) as usize]).collect();
+        let tokens = tokens(&fold(&pattern));
+        let name: String = (0..next() % 12).map(|_| name_alphabet[(next() % 4) as usize]).collect();
+        let folded = (!name.is_ascii()).then(|| fold(&name));
+        let text = folded.as_deref().unwrap_or(&name).as_bytes();
+        assert_eq!(glob(&tokens, text), glob_walk(&tokens, text), "{pattern} on {name}");
     }
 }
 

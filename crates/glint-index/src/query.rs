@@ -35,14 +35,27 @@ enum Pattern {
     Ending(String),
     /// `*draft*`: any part of the name.
     Holding(String),
-    /// Any other, for `glob`.
-    Other(Vec<Token<char>>),
+    /// Any other, for `glob`, and the fewest bytes it can match.
+    Other { tokens: Vec<Token<char>>, fewest: usize },
+    /// It asks for more than the longest text it is matched against holds, so it never matches.
+    Never,
 }
 
 impl Glob {
     /// Compiles `pattern`, matching case-insensitively.
     #[must_use]
     pub fn new(pattern: &str) -> Self {
+        Self::bounded(pattern, usize::MAX)
+    }
+
+    /// [`Glob::new`] for a pattern matched against a name, which is at most [`MAX_NAME`] characters: one asking for
+    /// more than that can never match, and is not walked for every name.
+    fn for_name(pattern: &str) -> Self {
+        Self::bounded(pattern, MAX_NAME)
+    }
+
+    /// Compiles `pattern`, matched against text of at most `most` characters.
+    fn bounded(pattern: &str, most: usize) -> Self {
         let pattern = fold(pattern);
         let plain = |text: &&str| !text.contains(['*', '?']);
         let after_star = pattern.strip_prefix('*');
@@ -54,7 +67,15 @@ impl Glob {
         } else if let Some(text) = between_stars.filter(plain) {
             Pattern::Holding(text.into())
         } else {
-            Pattern::Other(tokens(&pattern))
+            let fewest = pattern.chars().filter(|&c| c != '*').count();
+            if fewest > most {
+                Pattern::Never
+            } else {
+                Pattern::Other {
+                    tokens: tokens(&pattern),
+                    fewest,
+                }
+            }
         })
     }
 
@@ -69,7 +90,8 @@ impl Glob {
                 .checked_sub(text.len())
                 .is_some_and(|start| lower[start..].eq_ignore_ascii_case(text.as_bytes())),
             Pattern::Holding(text) => contains_ascii(lower, text.as_bytes()),
-            Pattern::Other(tokens) => glob(tokens, lower),
+            Pattern::Other { tokens, fewest } => lower.len() >= *fewest && glob(tokens, lower),
+            Pattern::Never => false,
         }
     }
 }
@@ -84,35 +106,156 @@ fn char_width(lead: u8) -> usize {
     }
 }
 
-/// The tokens of `pattern`, a folded glob.
+/// The tokens of `pattern`, a folded glob, with each run of stars as one: a star takes as many characters as the
+/// text has left, so a second one after it asks for nothing more.
 fn tokens(pattern: &str) -> Vec<Token<char>> {
-    pattern
-        .chars()
-        .map(|c| match c {
-            '*' => Token::Star,
-            '?' => Token::One,
-            c => Token::Lit(c),
-        })
-        .collect()
+    let mut tokens = Vec::new();
+    for c in pattern.chars() {
+        match c {
+            '*' if matches!(tokens.last(), Some(Token::Star)) => {}
+            '*' => tokens.push(Token::Star),
+            '?' => tokens.push(Token::One),
+            c => tokens.push(Token::Lit(c)),
+        }
+    }
+    tokens
 }
 
-/// Classic wildcard matching over UTF-8 that backtracks only to the last star. It is linear for one star and
-/// never worse than the product of the lengths. ASCII letters in `text` compare case-insensitively, because the
+/// Counts one comparison of the glob matchers, for the tests that hold them to a bound.
+fn step() {
+    #[cfg(test)]
+    STEPS.with(|steps| steps.set(steps.get() + 1));
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The comparisons the glob matchers made.
+    static STEPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Bytes `c` takes at the start of `rest`, if it's there.
+fn literal(c: char, rest: &[u8]) -> Option<usize> {
+    step();
+    if c.is_ascii() {
+        (rest.first()?.to_ascii_lowercase() == c as u8).then_some(1)
+    } else {
+        let mut buf = [0; 4];
+        let encoded = c.encode_utf8(&mut buf).as_bytes();
+        rest.starts_with(encoded).then_some(encoded.len())
+    }
+}
+
+/// Bytes `c` takes at the end of `text`, if it's there.
+fn literal_back(c: char, text: &[u8]) -> Option<usize> {
+    step();
+    if c.is_ascii() {
+        (text.last()?.to_ascii_lowercase() == c as u8).then_some(1)
+    } else {
+        let mut buf = [0; 4];
+        let encoded = c.encode_utf8(&mut buf).as_bytes();
+        text.ends_with(encoded).then_some(encoded.len())
+    }
+}
+
+/// Bytes the last character of `text` takes, if there is one.
+fn last_char_len(text: &[u8]) -> Option<usize> {
+    let mut start = text.len().checked_sub(1)?;
+    while start > 0 && text[start] & 0xC0 == 0x80 {
+        start -= 1;
+    }
+    Some(text.len() - start)
+}
+
+/// Bytes the segment `tokens` takes at the start of `text`, if it's there.
+fn segment_at(tokens: &[Token<char>], text: &[u8]) -> Option<usize> {
+    let mut at = 0;
+    for token in tokens {
+        at += match token {
+            Token::Lit(c) => literal(*c, text.get(at..)?)?,
+            Token::One => char_width(*text.get(at)?),
+            Token::Star => return None,
+        };
+    }
+    Some(at)
+}
+
+/// Where the segment `tokens` starts when it ends at the end of `text`, if it's there.
+fn segment_ending(tokens: &[Token<char>], text: &[u8]) -> Option<usize> {
+    let mut end = text.len();
+    for token in tokens.iter().rev() {
+        end -= match token {
+            Token::Lit(c) => literal_back(*c, &text[..end])?,
+            Token::One => last_char_len(&text[..end])?,
+            Token::Star => return None,
+        };
+    }
+    Some(end)
+}
+
+/// The end of the earliest match of the segment `tokens` in `text[from..to]`. The earliest leaves the most room
+/// for the segments after it, so it is the one to take.
+fn find_segment(tokens: &[Token<char>], text: &[u8], from: usize, to: usize) -> Option<usize> {
+    let mut at = from;
+    while at < to {
+        if let Some(taken) = segment_at(tokens, &text[at..to]) {
+            return Some(at + taken);
+        }
+        at += char_width(text[at]);
+    }
+    None
+}
+
+/// Matches `pattern`, a folded glob whose runs of stars are one token, against `text`.
+///
+/// The stars split it into segments, matched in order: the first at the start when the pattern starts with a
+/// literal, the last at the end when it ends with one, and the rest each as early as it can be. However long the
+/// name and the pattern, no byte is walked back over, where backtracking to the last star compares them again and
+/// again, up to the product of the two lengths. ASCII letters in `text` compare case-insensitively, because the
 /// pattern is lowercase, so ASCII names need no folded copy.
 fn glob(pattern: &[Token<char>], text: &[u8]) -> bool {
-    // Bytes `c` takes at the start of `rest`, if it's there.
-    let literal = |c: char, rest: &[u8]| -> Option<usize> {
-        if c.is_ascii() {
-            (rest.first()?.to_ascii_lowercase() == c as u8).then_some(1)
-        } else {
-            let mut buf = [0; 4];
-            let encoded = c.encode_utf8(&mut buf).as_bytes();
-            rest.starts_with(encoded).then_some(encoded.len())
-        }
+    let star = |token: &Token<char>| matches!(token, Token::Star);
+    let Some(first) = pattern.iter().position(star) else {
+        return segment_at(pattern, text) == Some(text.len());
     };
+    let last = pattern.iter().rposition(star).unwrap_or(first);
+    let (mut from, mut to) = (0, text.len());
+    if first > 0 {
+        let Some(taken) = segment_at(&pattern[..first], text) else {
+            return false;
+        };
+        from = taken;
+    }
+    if last + 1 < pattern.len() {
+        let Some(start) = segment_ending(&pattern[last + 1..], &text[from..]) else {
+            return false;
+        };
+        to = from + start;
+    }
+    // The first and the last segments must not share text: what is between them is the stars' to match.
+    if from > to {
+        return false;
+    }
+    let mut at = from;
+    for segment in pattern[first..=last].split(star) {
+        if segment.is_empty() {
+            continue;
+        }
+        let Some(end) = find_segment(segment, text, at, to) else {
+            return false;
+        };
+        at = end;
+    }
+    true
+}
+
+/// The classic wildcard walk, kept as what [`glob`] is checked against: it backtracks only to the last star, and
+/// is never worse than the product of the lengths.
+#[cfg(test)]
+fn glob_walk(pattern: &[Token<char>], text: &[u8]) -> bool {
     let (mut p, mut t) = (0, 0);
     let mut star: Option<(usize, usize)> = None;
     while t < text.len() {
+        step();
         match pattern.get(p) {
             Some(Token::Star) => {
                 star = Some((p, t));
@@ -515,7 +658,7 @@ impl NameMatcher {
                 };
                 paths.push(PathTerm { drive, term });
             } else if raw.contains(['*', '?']) {
-                terms.push(Term::Glob(Glob::new(&raw)));
+                terms.push(Term::Glob(Glob::for_name(&raw)));
             } else {
                 let folded = fold(&raw);
                 terms.push(Term::Contains {
@@ -685,7 +828,7 @@ impl Excludes {
             if path.contains('\\') {
                 excludes.paths.push(Glob::new(path));
             } else if !path.is_empty() {
-                excludes.names.push(Glob::new(path));
+                excludes.names.push(Glob::for_name(path));
             }
         }
         excludes

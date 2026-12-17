@@ -14,6 +14,7 @@ use crate::wtf8::Wtf8Buf;
 use glint_query::{Filters, fold};
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 mod costs;
 mod marks;
@@ -582,6 +583,32 @@ fn a_search_that_needs_only_so_many_ends_early_with_the_first_ones() {
     assert!(
         found.len() < all.len(),
         "the names after the first task's were not looked at"
+    );
+}
+
+#[test]
+fn a_search_gives_up_inside_a_chunk_not_only_between_them() {
+    let tree = many_files((0..600).map(|n| format!("file {n}.txt")));
+    let matcher = NameMatcher::new("file").unwrap();
+    let search = Search {
+        matcher: &matcher,
+        filters: &Filters::default(),
+        now: 0,
+        scopes: &[ROOT],
+        hidden: false,
+        excludes: &Excludes::default(),
+    };
+    let asked = AtomicUsize::new(0);
+    let found = on_one_thread(|| {
+        tree.search_until(&search, usize::MAX, &|| {
+            asked.fetch_add(1, Ordering::Relaxed);
+            false
+        })
+    });
+    assert_eq!(found.len(), 600);
+    assert!(
+        asked.load(Ordering::Relaxed) > 1,
+        "gone is asked again inside one chunk of names"
     );
 }
 

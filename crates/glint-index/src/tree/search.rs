@@ -13,6 +13,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// How many names one task of a search looks at.
 const CHUNK: usize = 1 << 14;
+/// How many names a scan looks at between asking whether anyone still waits for it: one name can be slow to
+/// match, and a chunk is 16,384 of them.
+const GONE_EVERY: usize = 256;
 
 /// Whether the search's marks filter rejects unmarked records, so only records in `Tree::marks` can match.
 fn only_marked(search: &Search) -> bool {
@@ -278,9 +281,9 @@ impl Tree {
     /// [`Tree::search`], ended once more than `enough` names match. The answer is then the start of the whole one, and
     /// longer than `enough`.
     ///
-    /// Abandoned once `gone` reports that nobody waits for the answer, for example after a newer key press. Each
-    /// chunk of names checks `gone` first, so a scan of millions of names ends within one chunk's time. The partial
-    /// result is incomplete and must be discarded.
+    /// Abandoned once `gone` reports that nobody waits for the answer, for example after a newer key press. A chunk of
+    /// names asks `gone` every few hundred of them, so a scan of millions of names ends within one name's time of a few
+    /// hundred. The partial result is incomplete and must be discarded.
     pub fn search_until(&self, search: &Search, enough: usize, gone: &(dyn Fn() -> bool + Sync)) -> Vec<u32> {
         if search.matcher.is_near() {
             // The closest may be the last the scan comes to. Equally close names stay in index order.
@@ -430,9 +433,6 @@ impl Tree {
         folders: &mut FolderScan,
         mut each: impl FnMut(&Match<'t>),
     ) {
-        if gone() {
-            return;
-        }
         let has_filters = !search.filters.is_empty();
         // label:, tag:, comment: and has: test each record's own marks. Most records have none, and the filter's
         // verdict for those is the same for all of them, so it is computed once.
@@ -440,6 +440,9 @@ impl Tree {
         let has_marks = !marks.is_empty();
         let unmarked = marks.accepts_tags("", "".lines(), "");
         for (i, link) in links.iter().enumerate() {
+            if i % GONE_EVERY == 0 && gone() {
+                return;
+            }
             if link.flags & LINK_USED == 0 || link.rec < FIRST_USER_RECORD {
                 continue;
             }
