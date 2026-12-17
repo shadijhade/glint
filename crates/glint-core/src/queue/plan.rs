@@ -13,17 +13,17 @@ use std::path::{Path, PathBuf};
 /// What's in the items to copy: their files (and the folders to make, each with the one it is a copy of), under
 /// `dest`.
 pub(super) fn plan(
-    sources: &[String],
+    sources: &[PathBuf],
     dest: &Path,
     failures: &mut Vec<Failure>,
 ) -> (Vec<Step>, Vec<(PathBuf, PathBuf)>) {
     let mut steps = Vec::new();
     let mut folders = Vec::new();
     for (item, source) in sources.iter().enumerate() {
-        let from = PathBuf::from(source);
+        let from = source.clone();
         let Some(name) = from.file_name() else {
             failures.push(Failure::not_done(
-                source.clone(),
+                into_text(source),
                 said(
                     english!("A drive itself can't be copied or moved: choose a folder in it"),
                     &[],
@@ -71,7 +71,7 @@ pub(super) fn plan(
                 item,
             }),
             None => failures.push(Failure::not_done(
-                source.clone(),
+                into_text(source),
                 said(english!("It isn't there any more"), &[]),
             )),
         }
@@ -81,14 +81,14 @@ pub(super) fn plan(
 
 /// Renames each item into `dest`, at once. Gives what's left to copy (the items that can't be renamed, or whose name is
 /// taken) and the items whose marks didn't come along, for the job to tell when it has ended.
-pub(super) fn move_within_drive(job: &Job, sources: Vec<String>, dest: &Path) -> (Vec<String>, Vec<Uncarried>) {
+pub(super) fn move_within_drive(job: &Job, sources: Vec<PathBuf>, dest: &Path) -> (Vec<PathBuf>, Vec<Uncarried>) {
     let (mut left, mut uncarried) = (Vec::new(), Vec::new());
     for source in sources {
         if !job.hold() {
             left.push(source);
             continue;
         }
-        let Some(name) = Path::new(&source).file_name() else {
+        let Some(name) = source.file_name() else {
             // A drive root: the plan reports it as the item it can't copy.
             left.push(source);
             continue;
@@ -99,12 +99,20 @@ pub(super) fn move_within_drive(job: &Job, sources: Vec<String>, dest: &Path) ->
             continue;
         }
         // Not MOVEFILE_COPY_ALLOWED: across drives it fails, and the queue copies instead.
-        match glint_win::files::move_no_replace(Path::new(&source), &to) {
+        match glint_win::files::move_no_replace(&source, &to) {
             Ok(()) => {
                 // Undo's list and marks both take a path as text.
-                let to = into_text(to);
-                uncarried.extend(crate::marks::carry::carry_one(&source, &to, Transfer::Move));
-                job.set(|v| v.made.push(Made { from: source, to }));
+                uncarried.extend(crate::marks::carry::carry_one(
+                    &into_text(&source),
+                    &into_text(&to),
+                    Transfer::Move,
+                ));
+                job.set(|v| {
+                    v.made.push(Made {
+                        from: into_text(&source),
+                        to: into_text(to),
+                    });
+                });
             }
             Err(_) => left.push(source),
         }
@@ -113,7 +121,7 @@ pub(super) fn move_within_drive(job: &Job, sources: Vec<String>, dest: &Path) ->
 }
 
 /// Whether `dest` has the room `total` bytes need; when it hasn't, the job says so.
-pub(super) fn enough_room(job: &Job, sources: &[String], dest: &Path, total: u64) -> bool {
+pub(super) fn enough_room(job: &Job, sources: &[PathBuf], dest: &Path, total: u64) -> bool {
     if let Some(free) = crate::archive::extract::free_space(dest) {
         // Where Windows clones blocks (ReFS, a Dev Drive) a copy within the volume takes no room: it isn't
         // refused for the room it would take, and what truly can't be made fails file by file.
@@ -136,7 +144,7 @@ pub(super) fn enough_room(job: &Job, sources: &[String], dest: &Path, total: u64
 /// Whether every source is on `dest`'s volume and that volume clones blocks (ReFS, a Dev Drive). `CopyFileEx`
 /// clones inside Windows itself there on current Windows 11 (the queue passes no flag but `COPY_FILE_COPY_SYMLINK`,
 /// so nothing turns that off), and a clone shares the original's space.
-pub(super) fn clones_blocks(sources: &[String], dest: &Path) -> bool {
+pub(super) fn clones_blocks(sources: &[PathBuf], dest: &Path) -> bool {
     !sources.is_empty()
         && sources.iter().all(|s| {
             reflink_copy::check_reflink_support(s, dest)
@@ -145,6 +153,6 @@ pub(super) fn clones_blocks(sources: &[String], dest: &Path) -> bool {
 }
 
 /// Where an item goes in `dest`: its own name.
-pub(super) fn item_root(dest: &Path, source: &str) -> PathBuf {
-    dest.join(Path::new(source).file_name().unwrap_or_default())
+pub(super) fn item_root(dest: &Path, source: &Path) -> PathBuf {
+    dest.join(source.file_name().unwrap_or_default())
 }

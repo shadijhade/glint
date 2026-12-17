@@ -3,12 +3,15 @@
 use super::{Error, Job, JobKind, JobState, JobView, queue, tell, work};
 use crate::host::AppHandle;
 use crate::host::async_runtime::spawn_blocking;
+use glint_model::paths::into_text;
 use std::io;
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 /// Adds a copy or a move of `sources` into `dest`: its id. It starts when the ones before it are done.
 /// Off the UI thread: a sleeping network share can take seconds to say it's a folder.
+///
+/// The paths are the ones the caller has, not text: a name may hold an unpaired surrogate, which text can't.
 ///
 /// # Errors
 ///
@@ -16,8 +19,8 @@ use std::sync::Arc;
 pub async fn queue_add(
     app: AppHandle,
     kind: JobKind,
-    sources: Vec<String>,
-    dest: String,
+    sources: Vec<PathBuf>,
+    dest: PathBuf,
     verify: bool,
 ) -> Result<u64, Error> {
     spawn_blocking(move || add(app, kind, sources, dest, verify)).await?
@@ -29,18 +32,19 @@ pub async fn queue_add(
 ///
 /// When a source or the destination can't be reached, `dest` isn't a folder, a folder would be copied into itself, or
 /// this account may not change `dest` or what a move takes away.
-fn add(app: AppHandle, kind: JobKind, sources: Vec<String>, dest: String, verify: bool) -> Result<u64, Error> {
-    // A Windows share Glint has a connection for is signed in to first (remote/smb.rs).
-    crate::remote::smb::ensure_all(sources.iter().map(String::as_str).chain([dest.as_str()]))?;
-    if !Path::new(&dest).is_dir() {
-        return Err(Error::NotAFolder(dest));
+fn add(app: AppHandle, kind: JobKind, sources: Vec<PathBuf>, dest: PathBuf, verify: bool) -> Result<u64, Error> {
+    // A Windows share Glint has a connection for is signed in to first (remote/smb.rs). It reads the share from the
+    // path as text, which a name with an unpaired surrogate below the share doesn't change.
+    let texts: Vec<String> = sources.iter().map(into_text).chain([into_text(&dest)]).collect();
+    crate::remote::smb::ensure_all(texts.iter().map(String::as_str))?;
+    if !dest.is_dir() {
+        return Err(Error::NotAFolder(into_text(dest)));
     }
     // The destination is resolved once for every source, not once per source.
-    let dest_path = Path::new(&dest);
-    let resolved_dest = std::fs::canonicalize(dest_path).ok();
+    let resolved_dest = std::fs::canonicalize(&dest).ok();
     for source in &sources {
-        if under(dest_path, Path::new(source), resolved_dest.as_deref()) {
-            return Err(Error::IntoItself(source.clone()));
+        if under(&dest, source, resolved_dest.as_deref()) {
+            return Err(Error::IntoItself(into_text(source)));
         }
     }
     if let Some(kept) = protected(kind, &sources, &dest) {
@@ -54,13 +58,13 @@ fn add(app: AppHandle, kind: JobKind, sources: Vec<String>, dest: String, verify
         let view = JobView {
             id,
             kind,
-            sources,
-            dest,
+            sources: sources.iter().map(into_text).collect(),
+            dest: into_text(&dest),
             verify,
             state: JobState::Waiting,
             ..Default::default()
         };
-        q.jobs.push(Arc::new(Job::new(view)));
+        q.jobs.push(Arc::new(Job::new(view, sources, dest)));
         q.waiting.push_back(id);
         let start = !q.worker;
         q.worker = true;
@@ -80,12 +84,12 @@ const FOLDERS_ASKED: usize = 16;
 /// What this account may not change, which a job would fail on file by file: `dest`, where it can't make files and
 /// folders, or for a move an item it can't take away. File Explorer asks for an administrator's rights there, so
 /// such a copy is Windows' own to do.
-pub(super) fn protected(kind: JobKind, sources: &[String], dest: &str) -> Option<String> {
+pub(super) fn protected(kind: JobKind, sources: &[PathBuf], dest: &Path) -> Option<String> {
     use windows::Win32::Storage::FileSystem::{
         DELETE, FILE_ADD_FILE, FILE_ADD_SUBDIRECTORY, FILE_FLAG_OPEN_REPARSE_POINT,
     };
-    if refused(Path::new(dest), (FILE_ADD_FILE | FILE_ADD_SUBDIRECTORY).0, 0) {
-        return Some(dest.to_string());
+    if refused(dest, (FILE_ADD_FILE | FILE_ADD_SUBDIRECTORY).0, 0) {
+        return Some(into_text(dest));
     }
     if kind != JobKind::Move {
         return None;
@@ -95,10 +99,10 @@ pub(super) fn protected(kind: JobKind, sources: &[String], dest: &str) -> Option
     let mut folders = std::collections::HashSet::new();
     sources
         .iter()
-        .filter(|&source| folders.insert(Path::new(source).parent()))
+        .filter(|&source| folders.insert(source.parent()))
         .take(FOLDERS_ASKED)
-        .find(|source| refused(Path::new(source), DELETE.0, FILE_FLAG_OPEN_REPARSE_POINT.0))
-        .cloned()
+        .find(|source| refused(source, DELETE.0, FILE_FLAG_OPEN_REPARSE_POINT.0))
+        .map(into_text)
 }
 
 /// Whether Windows refuses this account `access` to `path`, asked by opening it for that alone (nothing is read or

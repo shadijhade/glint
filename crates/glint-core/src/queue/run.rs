@@ -22,10 +22,11 @@ use std::time::Instant;
 
 pub(super) fn run(job: &Job) {
     type Todo = Vec<(usize, PathBuf)>;
-    let (kind, sources, dest, verify) = {
+    let (kind, verify) = {
         let v = job.view();
-        (v.kind, v.sources.clone(), PathBuf::from(&v.dest), v.verify)
+        (v.kind, v.verify)
     };
+    let (sources, dest) = (job.sources.clone(), job.dest.clone());
     if !job.hold() {
         return finish(job, JobState::Cancelled);
     }
@@ -57,7 +58,8 @@ pub(super) fn run(job: &Job) {
     // what went into a folder that was there already, is taken back file by file (never what was there).
     let fresh: Vec<bool> = sources.iter().map(|s| !item_root(&dest, s).exists()).collect();
     // Skip per-file `to.exists()` checks for items going into a newly created destination root when all roots are
-    // distinct. The roots are made of the job's sources and destination, which are text (`JobView`).
+    // distinct. They are compared as text without case, as Windows compares names; two names that differ only in
+    // an unpaired surrogate read alike, which only costs the checks.
     let distinct_roots = {
         let mut seen = HashSet::with_capacity(sources.len());
         sources
@@ -111,7 +113,7 @@ struct Work<'a> {
     kind: JobKind,
     verify: bool,
     dest: PathBuf,
-    sources: Vec<String>,
+    sources: Vec<PathBuf>,
     steps: Vec<Step>,
     folders: Vec<(PathBuf, PathBuf)>,
     fresh: Vec<bool>,
@@ -399,9 +401,9 @@ impl Work<'_> {
         // Undo's list: a new folder whole, else each file made (with where it came from).
         for (i, source) in self.sources.iter().enumerate() {
             let root = item_root(dest, source);
-            let made: Vec<Made> = if self.fresh[i] && Path::new(source).is_dir() && root.exists() {
+            let made: Vec<Made> = if self.fresh[i] && source.is_dir() && root.exists() {
                 vec![Made {
-                    from: source.clone(),
+                    from: into_text(source),
                     to: into_text(&root),
                 }]
             } else {
@@ -437,8 +439,8 @@ impl Work<'_> {
                     }
                 }
                 copies.keep_left(crate::marks::carry::carry_files(&gone, Transfer::Move));
-                if Path::new(source).is_dir() {
-                    remove_empty(Path::new(source));
+                if source.is_dir() {
+                    remove_empty(source);
                 }
             }
         }

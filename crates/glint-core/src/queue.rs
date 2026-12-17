@@ -198,9 +198,9 @@ pub struct JobView {
     pub id: u64,
     /// Whether the job copies or moves.
     pub kind: JobKind,
-    /// The paths of the items to copy or move.
+    /// The paths of the items to copy or move, as text for the window: U+FFFD stands for an unpaired surrogate.
     pub sources: Vec<String>,
-    /// The folder they go into.
+    /// The folder they go into, as text.
     pub dest: String,
     /// Whether the copies are read back and compared with the originals.
     pub verify: bool,
@@ -260,6 +260,10 @@ struct Control {
 
 struct Job {
     view: Mutex<JobView>,
+    /// The items and the folder as the file system holds them. The view's text has U+FFFD where a name has an
+    /// unpaired surrogate, which also reads as a different name, so what the job works on is kept as paths.
+    sources: Vec<PathBuf>,
+    dest: PathBuf,
     /// Its `made` has been told: the first event that says it finished carries it, and only that one.
     made_told: AtomicBool,
     control: Mutex<Control>,
@@ -273,9 +277,11 @@ struct Job {
 }
 
 impl Job {
-    fn new(view: JobView) -> Self {
+    fn new(view: JobView, sources: Vec<PathBuf>, dest: PathBuf) -> Self {
         Job {
             view: Mutex::new(view),
+            sources,
+            dest,
             made_told: AtomicBool::new(false),
             control: Mutex::default(),
             interrupted: AtomicBool::new(false),

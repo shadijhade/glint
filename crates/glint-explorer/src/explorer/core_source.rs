@@ -232,12 +232,12 @@ impl Source for CoreSource {
         dest: PathBuf,
         verify: bool,
     ) -> Fut<Result<u64, QueueError>> {
-        // The copy queue takes its paths as text.
+        // The queue takes the paths themselves: a name can hold an unpaired surrogate, which text can't.
         let running = async_runtime::spawn(glint_core::queue::queue_add(
             self.app.clone(),
             kind,
-            sources.into_iter().map(into_text).collect(),
-            into_text(dest),
+            sources,
+            dest,
             verify,
         ));
         Box::pin(async move { Ok(running.await??) })

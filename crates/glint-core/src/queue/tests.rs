@@ -8,12 +8,28 @@ use super::verify::same;
 use super::*;
 use crate::testing::icacls;
 use glint_model::num::{nearest_f64, usize_from_u64};
+use glint_model::paths::into_text;
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicU64;
 
 fn quiet() -> Job {
-    Job::new(JobView::default())
+    Job::new(JobView::default(), Vec::new(), PathBuf::new())
+}
+
+/// A job on `sources` into `dest`, as `queue_add` makes one: the paths themselves, and the text the queue shows.
+fn job_on(kind: JobKind, sources: &[&Path], dest: &Path) -> Job {
+    let view = JobView {
+        kind,
+        sources: sources.iter().map(into_text).collect(),
+        dest: into_text(dest),
+        ..JobView::default()
+    };
+    Job::new(
+        view,
+        sources.iter().map(|source| source.to_path_buf()).collect(),
+        dest.to_path_buf(),
+    )
 }
 
 /// Runs `wait` with `job` on a thread of its own: what it returns, once it does.
@@ -164,12 +180,7 @@ fn a_folder_moved_within_its_drive_whose_marks_didnt_come_along_is_named_by_a_do
     std::fs::write(&sidecar, "{}\n").unwrap();
     icacls(&sidecar, &["/deny", "*S-1-1-0:(RD)"]);
     let text = |path: &Path| path.to_string_lossy().into_owned();
-    let job = quiet();
-    job.set(|v| {
-        v.kind = JobKind::Move;
-        v.sources = vec![text(&from.join("held"))];
-        v.dest = text(&to);
-    });
+    let job = job_on(JobKind::Move, &[&from.join("held")], &to);
     run(&job);
     icacls(&sidecar, &["/remove:d", "*S-1-1-0"]);
 
@@ -207,11 +218,7 @@ fn what_this_account_may_not_change_isnt_the_queues() {
     std::fs::write(open.join("a.txt"), "a").unwrap();
     std::fs::write(kept.join("b.txt"), "b").unwrap();
     let text = |path: &Path| path.to_string_lossy().into_owned();
-    let (free, held, gone) = (
-        text(&open.join("a.txt")),
-        text(&kept.join("b.txt")),
-        text(&open.join("gone.txt")),
-    );
+    let (free, held, gone) = (open.join("a.txt"), kept.join("b.txt"), open.join("gone.txt"));
     // Everyone (S-1-1-0) is refused making files and folders in one folder, and taking the file out of another
     // (deleting it, and deleting from its folder: either would allow it).
     let everyone = "*S-1-1-0";
@@ -219,21 +226,22 @@ fn what_this_account_may_not_change_isnt_the_queues() {
     icacls(&kept, &["/deny", &format!("{everyone}:(DC)")]);
     icacls(&kept.join("b.txt"), &["/deny", &format!("{everyone}:(DE)")]);
     let found = [
-        protected(JobKind::Copy, std::slice::from_ref(&free), &text(&kept)),
-        protected(JobKind::Copy, std::slice::from_ref(&free), &text(&shut)),
-        protected(JobKind::Move, std::slice::from_ref(&free), &text(&kept)),
+        protected(JobKind::Copy, std::slice::from_ref(&free), &kept),
+        protected(JobKind::Copy, std::slice::from_ref(&free), &shut),
+        protected(JobKind::Move, std::slice::from_ref(&free), &kept),
         // A copy takes nothing away.
-        protected(JobKind::Copy, std::slice::from_ref(&held), &text(&open)),
-        protected(JobKind::Move, std::slice::from_ref(&held), &text(&open)),
-        protected(JobKind::Move, &[free.clone(), held.clone()], &text(&dir)),
+        protected(JobKind::Copy, std::slice::from_ref(&held), &open),
+        protected(JobKind::Move, std::slice::from_ref(&held), &open),
+        protected(JobKind::Move, &[free.clone(), held.clone()], &dir),
         // One that's gone isn't refused: the job says so itself.
-        protected(JobKind::Move, std::slice::from_ref(&gone), &text(&kept)),
+        protected(JobKind::Move, std::slice::from_ref(&gone), &kept),
     ];
     // Allowed again before anything is checked, so a failure leaves nothing that can't be deleted.
     icacls(&kept.join("b.txt"), &["/remove:d", everyone]);
     icacls(&kept, &["/remove:d", everyone]);
     icacls(&shut, &["/remove:d", everyone]);
     std::fs::remove_dir_all(&dir).unwrap();
+    let held = text(&held);
     assert_eq!(
         found,
         [
@@ -258,10 +266,7 @@ fn plans_copies_and_checks_them() {
     std::fs::write(dir.join("from").join("sub").join("b.bin"), vec![7u8; 300_000]).unwrap();
     std::fs::write(dir.join("one.txt"), "one").unwrap();
     let mut failures = Vec::new();
-    let sources = [
-        dir.join("from").to_string_lossy().into_owned(),
-        dir.join("one.txt").to_string_lossy().into_owned(),
-    ];
+    let sources = [dir.join("from"), dir.join("one.txt")];
     let (steps, folders) = plan(&sources, &dir.join("to"), &mut failures);
     assert_eq!(failures, Vec::<Failure>::new());
     assert_eq!(steps.len(), 3);
@@ -304,6 +309,100 @@ fn keep_both_numbers_a_name_with_every_unit_kept() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A copy of a file whose name holds an unpaired surrogate copies that file, never the one whose name reads the
+/// same as text (U+FFFD in place of the surrogate).
+#[test]
+fn a_copy_of_a_surrogate_name_acts_on_that_file() {
+    let dir = std::env::temp_dir().join(format!("glint-queue-surrogate-copy-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (from, to) = (dir.join("from"), dir.join("to"));
+    std::fs::create_dir_all(&from).unwrap();
+    std::fs::create_dir_all(&to).unwrap();
+    let real = from.join(crate::testing::name_with("a", 0xD800, "b.txt"));
+    let lookalike = from.join(crate::testing::name_with("a", 0xFFFD, "b.txt"));
+    std::fs::write(&real, "kept").unwrap();
+    std::fs::write(&lookalike, "other").unwrap();
+    let job = job_on(JobKind::Copy, &[&real], &to);
+    run(&job);
+    let copied = std::fs::read_to_string(to.join(crate::testing::name_with("a", 0xD800, "b.txt")));
+    let wrong = std::fs::read_to_string(to.join(crate::testing::name_with("a", 0xFFFD, "b.txt")));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        copied.ok().as_deref(),
+        Some("kept"),
+        "the copy is the file that was chosen"
+    );
+    assert_eq!(
+        wrong.ok(),
+        None,
+        "the file whose name only reads the same is not copied"
+    );
+}
+
+/// A copy into a folder whose name holds an unpaired surrogate goes into that folder, never into the one whose
+/// name reads the same as text.
+#[test]
+fn a_copy_into_a_surrogate_folder_goes_there() {
+    let dir = std::env::temp_dir().join(format!("glint-queue-surrogate-dest-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (from, to) = (dir.join("from"), dir.join("to"));
+    std::fs::create_dir_all(&from).unwrap();
+    std::fs::create_dir_all(&to).unwrap();
+    let real_dest = to.join(crate::testing::name_with("d", 0xDC00, "x"));
+    let lookalike_dest = to.join(crate::testing::name_with("d", 0xFFFD, "x"));
+    std::fs::create_dir(&real_dest).unwrap();
+    std::fs::create_dir(&lookalike_dest).unwrap();
+    let file = from.join("a.txt");
+    std::fs::write(&file, "kept").unwrap();
+    let job = job_on(JobKind::Copy, &[&file], &real_dest);
+    run(&job);
+    let here = std::fs::read_to_string(real_dest.join("a.txt"));
+    let there = std::fs::read_to_string(lookalike_dest.join("a.txt"));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        here.ok().as_deref(),
+        Some("kept"),
+        "the copy is in the folder that was chosen"
+    );
+    assert_eq!(
+        there.ok(),
+        None,
+        "the folder whose name only reads the same got nothing"
+    );
+}
+
+/// A move of a file whose name holds an unpaired surrogate moves that file, and leaves the one whose name reads
+/// the same as text where it was.
+#[test]
+fn a_move_of_a_surrogate_name_acts_on_that_file() {
+    let dir = std::env::temp_dir().join(format!("glint-queue-surrogate-move-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (from, to) = (dir.join("from"), dir.join("to"));
+    std::fs::create_dir_all(&from).unwrap();
+    std::fs::create_dir_all(&to).unwrap();
+    let real = from.join(crate::testing::name_with("a", 0xD800, "b.txt"));
+    let lookalike = from.join(crate::testing::name_with("a", 0xFFFD, "b.txt"));
+    std::fs::write(&real, "kept").unwrap();
+    std::fs::write(&lookalike, "other").unwrap();
+    let job = job_on(JobKind::Move, &[&real], &to);
+    run(&job);
+    let moved = std::fs::read_to_string(to.join(crate::testing::name_with("a", 0xD800, "b.txt")));
+    let lookalike_kept = std::fs::read_to_string(&lookalike);
+    let real_gone = !real.exists();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        moved.ok().as_deref(),
+        Some("kept"),
+        "the move is of the file that was chosen"
+    );
+    assert_eq!(
+        lookalike_kept.ok().as_deref(),
+        Some("other"),
+        "the file whose name only reads the same stays"
+    );
+    assert!(real_gone, "the file that was chosen is gone from where it was");
+}
+
 #[test]
 fn a_cancelled_job_stops_a_copy_and_its_check() {
     let dir = std::env::temp_dir().join(format!("glint-queue-cancelled-{}", std::process::id()));
@@ -342,12 +441,7 @@ fn a_file_in_use_is_reported_and_the_others_are_copied() {
     let in_use = [open_alone(&small, 5), open_alone(&big, SMALL_FILE)];
 
     let text = |path: &Path| path.to_string_lossy().into_owned();
-    let job = quiet();
-    job.set(|v| {
-        v.kind = JobKind::Copy;
-        v.sources = vec![text(&small), text(&big), text(&free)];
-        v.dest = text(&to);
-    });
+    let job = job_on(JobKind::Copy, &[&small, &big, &free], &to);
     run(&job);
     drop(in_use);
 
@@ -383,13 +477,8 @@ fn timed_copy(count: usize, workers: usize, verify: bool) -> (f64, JobView) {
         )
         .unwrap();
     }
-    let job = quiet();
-    job.set(|v| {
-        v.kind = JobKind::Copy;
-        v.sources = vec![from.to_string_lossy().into_owned()];
-        v.dest = to.to_string_lossy().into_owned();
-        v.verify = verify;
-    });
+    let job = job_on(JobKind::Copy, &[&from], &to);
+    job.set(|v| v.verify = verify);
     FORCE_WORKERS.store(workers, Ordering::Relaxed);
     let start = Instant::now();
     run(&job);
@@ -454,17 +543,17 @@ fn only_a_volume_that_clones_blocks_skips_the_room_check() {
     let dir = std::env::temp_dir().join(format!("glint-queue-clone-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("a.txt"), "a").unwrap();
-    let source = dir.join("a.txt").to_string_lossy().into_owned();
+    let source = dir.join("a.txt");
     assert!(!clones_blocks(&[], &dir), "nothing to copy");
     assert!(
-        !clones_blocks(&[r"Z:\no\such\file".into()], &dir),
+        !clones_blocks(&[PathBuf::from(r"Z:\no\such\file")], &dir),
         "a source that isn't there"
     );
     // The temp folder is NTFS on this PC: no block cloning, so a copy that doesn't fit is still refused.
     if reflink_copy::check_reflink_support(&source, &dir).is_ok_and(|s| s == reflink_copy::ReflinkSupport::Supported) {
-        assert!(clones_blocks(&[source], &dir));
+        assert!(clones_blocks(std::slice::from_ref(&source), &dir));
     } else {
-        assert!(!clones_blocks(&[source], &dir));
+        assert!(!clones_blocks(std::slice::from_ref(&source), &dir));
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -479,12 +568,7 @@ fn a_folder_that_cant_be_made_is_reported() {
     // A file where the copy of the folder belongs.
     std::fs::write(to.join("from"), "in the way").unwrap();
 
-    let job = quiet();
-    job.set(|v| {
-        v.kind = JobKind::Copy;
-        v.sources = vec![from.to_string_lossy().into_owned()];
-        v.dest = to.to_string_lossy().into_owned();
-    });
+    let job = job_on(JobKind::Copy, &[&from], &to);
     run(&job);
 
     let view = job.view().clone();
@@ -524,11 +608,7 @@ fn what_the_queue_couldnt_do_is_said_in_the_interfaces_language() {
     let gone = std::env::temp_dir().join(format!("glint-queue-said-{}", std::process::id()));
     let mut failures = Vec::new();
     let said = speaking(Language::Pseudo, || {
-        plan(
-            &[gone.join("a.txt").to_string_lossy().into_owned()],
-            &gone,
-            &mut failures,
-        );
+        plan(&[gone.join("a.txt")], &gone, &mut failures);
         let errors = [
             Error::NotAFolder(r"C:\a.txt".into()),
             Error::IntoItself(r"C:\a".into()),
@@ -570,13 +650,7 @@ fn a_moved_junction_is_removed_without_emptying_its_target() {
         .output()
         .is_ok_and(|out| out.status.success());
     assert!(made, "the junction couldn't be made");
-    let text = |path: &Path| path.to_string_lossy().into_owned();
-    let job = quiet();
-    job.set(|v| {
-        v.kind = JobKind::Move;
-        v.sources = vec![text(&link)];
-        v.dest = text(&to);
-    });
+    let job = job_on(JobKind::Move, &[&link], &to);
     run(&job);
     let deep_kept = outside.join("deep").exists();
     let link_gone = !link.exists();
@@ -601,13 +675,7 @@ fn a_panicking_small_copy_worker_is_reported() {
     for i in 0..31 {
         std::fs::write(from.join(format!("f{i}.bin")), vec![3u8; 1024]).unwrap();
     }
-    let text = |path: &Path| path.to_string_lossy().into_owned();
-    let job = quiet();
-    job.set(|v| {
-        v.kind = JobKind::Copy;
-        v.sources = vec![text(&from)];
-        v.dest = text(&to);
-    });
+    let job = job_on(JobKind::Copy, &[&from], &to);
     FORCE_WORKERS.store(2, Ordering::Relaxed);
     run(&job);
     FORCE_WORKERS.store(0, Ordering::Relaxed);
@@ -644,7 +712,7 @@ fn a_link_to_another_folder_is_left_out_in_the_interfaces_language() {
     let mut failures = Vec::new();
     if made {
         speaking(Language::Pseudo, || {
-            plan(&[text(&item)], &dir.join("to"), &mut failures)
+            plan(std::slice::from_ref(&item), &dir.join("to"), &mut failures)
         });
         let _ = std::fs::remove_dir(&link);
     }
@@ -668,10 +736,9 @@ fn a_cancelled_move_leaves_the_rest() {
     std::fs::create_dir_all(&from).unwrap();
     std::fs::create_dir_all(&to).unwrap();
     std::fs::write(from.join("a.txt"), "a").unwrap();
-    let text = |path: &Path| path.to_string_lossy().into_owned();
     let job = quiet();
     job.steer(|control| control.cancelled = true);
-    let (left, _) = plan::move_within_drive(&job, vec![text(&from.join("a.txt"))], &to);
+    let (left, _) = plan::move_within_drive(&job, vec![from.join("a.txt")], &to);
     let renamed = to.join("a.txt").exists();
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(left.len(), 1, "the item is left to copy");
@@ -682,7 +749,7 @@ fn a_cancelled_move_leaves_the_rest() {
 #[test]
 fn a_drive_root_source_is_reported() {
     let mut failures = Vec::new();
-    let (steps, folders) = plan(&[r"C:\".to_string()], Path::new(r"D:\not-there"), &mut failures);
+    let (steps, folders) = plan(&[PathBuf::from(r"C:\")], Path::new(r"D:\not-there"), &mut failures);
     assert!(steps.is_empty() && folders.is_empty());
     assert!(
         matches!(&failures[..], [failure] if failure.path == r"C:\" && failure.kind == FailureKind::NotDone),
@@ -696,12 +763,7 @@ fn a_job_of_a_drive_root_fails_instead_of_saying_done() {
     let dir = std::env::temp_dir().join(format!("glint-queue-drive-root-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let job = quiet();
-    job.set(|v| {
-        v.kind = JobKind::Copy;
-        v.sources = vec![r"C:\".into()];
-        v.dest = dir.to_string_lossy().into_owned();
-    });
+    let job = job_on(JobKind::Copy, &[Path::new(r"C:\")], &dir);
     run(&job);
     let view = job.view().clone();
     let _ = std::fs::remove_dir_all(&dir);
@@ -721,13 +783,7 @@ fn keeping_both_never_numbers_two_copies_onto_one_name() {
     std::fs::write(from.join("a.txt"), "one").unwrap();
     std::fs::write(from.join("a (2).txt"), "two").unwrap();
     std::fs::write(to.join("from").join("a.txt"), "old").unwrap();
-    let text = |path: &Path| path.to_string_lossy().into_owned();
-    let job = quiet();
-    job.set(|v| {
-        v.kind = JobKind::Copy;
-        v.sources = vec![text(&from)];
-        v.dest = text(&to);
-    });
+    let job = job_on(JobKind::Copy, &[&from], &to);
     *job.always.lock().unwrap() = Some(Answer::Both);
     run(&job);
     let view = job.view().clone();
@@ -759,13 +815,7 @@ fn two_sources_of_one_name_kept_both_go_to_two_names() {
     std::fs::write(first.join("a.txt"), "one").unwrap();
     std::fs::write(second.join("a.txt"), "two").unwrap();
     std::fs::write(to.join("a.txt"), "old").unwrap();
-    let text = |path: &Path| path.to_string_lossy().into_owned();
-    let job = quiet();
-    job.set(|v| {
-        v.kind = JobKind::Copy;
-        v.sources = vec![text(&first.join("a.txt")), text(&second.join("a.txt"))];
-        v.dest = text(&to);
-    });
+    let job = job_on(JobKind::Copy, &[&first.join("a.txt"), &second.join("a.txt")], &to);
     *job.always.lock().unwrap() = Some(Answer::Both);
     run(&job);
     let view = job.view().clone();
