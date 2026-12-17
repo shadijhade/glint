@@ -35,6 +35,79 @@ fn stamp(m: &std::fs::Metadata) -> Option<Stamp> {
 /// without the other process's lines.
 const SWAP_GAP: Duration = Duration::from_millis(200);
 
+/// The longest a save waits for another Glint to finish its own save: it holds the lock for one read and one
+/// write of the ledger, well under this on any disk.
+const LOCK_WAIT: Duration = Duration::from_secs(5);
+
+/// Held while a ledger is read and written: an exclusive open of `marks.jsonl.lock` beside it, so no other Glint
+/// can be mid-swap, or write between this one's read and its write. Windows lets go of it when the process ends,
+/// so a holder that died leaves no stale lock.
+struct Locked {
+    /// Kept open while it is held: closing it lets go of the lock.
+    _file: std::fs::File,
+}
+
+impl Locked {
+    /// The lock beside `path`, waited for up to [`LOCK_WAIT`].
+    ///
+    /// # Errors
+    ///
+    /// When the lock file can't be made or opened, or stays taken.
+    fn take(path: &Path) -> Result<Locked, std::io::Error> {
+        let start = Instant::now();
+        loop {
+            if let Some(locked) = Locked::take_now(path)? {
+                return Ok(locked);
+            }
+            if start.elapsed() >= LOCK_WAIT {
+                return Err(std::io::Error::from(std::io::ErrorKind::WouldBlock));
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    /// The lock, or None while another Glint holds it.
+    ///
+    /// # Errors
+    ///
+    /// When the lock file can't be made or opened.
+    fn take_now(path: &Path) -> Result<Option<Locked>, std::io::Error> {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        let lock = lock_path(path);
+        if let Some(folder) = lock.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        // No share: another open of it, in this process or another, is refused while it is held.
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .share_mode(0)
+            .open(&lock)
+        {
+            Ok(file) => Ok(Some(Locked { _file: file })),
+            Err(error) if held(&error) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+}
+
+/// `path`'s lock file: its name with `.lock` after it.
+fn lock_path(path: &Path) -> PathBuf {
+    let mut lock = path.as_os_str().to_owned();
+    lock.push(".lock");
+    PathBuf::from(lock)
+}
+
+/// Whether `error` is Windows refusing an open of a file that another holds without sharing.
+fn held(error: &std::io::Error) -> bool {
+    use windows::Win32::Foundation::{ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION};
+    let held = [ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION];
+    error
+        .raw_os_error()
+        .is_some_and(|code| held.iter().any(|held| held.0.cast_signed() == code))
+}
+
 /// Why the ledger couldn't be saved.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -157,6 +230,17 @@ static SHARED_AWAY: AtomicUsize = AtomicUsize::new(0);
 /// through.
 static SHARED: OnceLock<Mutex<Ledger>> = OnceLock::new();
 
+/// A test's pause inside a save, after it read and before it writes: what to do while it holds the lock.
+#[cfg(test)]
+struct Hold(Box<dyn FnOnce() + Send>);
+
+#[cfg(test)]
+impl std::fmt::Debug for Hold {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Hold")
+    }
+}
+
 /// The marks kept on this PC, by path.
 #[derive(Debug)]
 pub struct Ledger {
@@ -190,6 +274,9 @@ pub struct Ledger {
     /// Lines set aside while their marks go to their items ([`set_aside`](Ledger::set_aside)), by key: no read sees
     /// them, but each save still writes them, so one made meanwhile can't lose a line whose item then isn't marked.
     aside: HashMap<String, Aside>,
+    /// A test's pause inside a save, after it read and before it writes.
+    #[cfg(test)]
+    hold: Option<Hold>,
 }
 
 /// A line set aside by a wake, and whether the wake is done with it.
@@ -247,6 +334,8 @@ impl Ledger {
             cut: false,
             unread: None,
             aside: HashMap::new(),
+            #[cfg(test)]
+            hold: None,
         };
         ledger.reload();
         ledger
@@ -564,9 +653,23 @@ impl Ledger {
         if !self.changed {
             return Ok(());
         }
-        // Known limit: a write by another process between this read and our write is lost. A lock file would close the
-        // gap, if it matters.
+        // Another Glint reads and writes the file under the lock too: neither can be mid-swap, or write between the
+        // other's read and write.
+        let _locked = match self.path.clone() {
+            Some(path) => match Locked::take(&path) {
+                Ok(locked) => Some(locked),
+                Err(error) => {
+                    self.forget_changes();
+                    return Err(error.into());
+                }
+            },
+            None => None,
+        };
         self.refresh();
+        #[cfg(test)]
+        if let Some(Hold(hold)) = self.hold.take() {
+            hold();
+        }
         if let Some(path) = self.path.clone()
             && let Err(error) = self.write(&path)
         {
@@ -844,6 +947,43 @@ mod tests {
         assert!(reader.refresh());
         assert_eq!(names(&reader), ["C:\\one", "C:\\two"]);
         assert!(!reader.refresh(), "its stamp is the swapped-in file's");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A save reads and writes under the lock, so another Glint's save cannot slip between them: it waits, reads
+    /// what the other wrote, and keeps both.
+    #[test]
+    fn a_save_holds_the_lock_and_keeps_the_lines_another_glint_wrote() {
+        use std::sync::mpsc;
+        let d = dir("save-lock");
+        let file = d.join("marks.jsonl");
+        let mut seed = Ledger::open(Some(file.clone()));
+        put_and_save(&file, &mut seed, "C:\\other");
+
+        // Another Glint is in the middle of its save: it holds the lock and has read the file.
+        let mut writer = Ledger::open(Some(file.clone()));
+        writer.put("C:\\their", &red(), Why::Shut, 2);
+        let (held, in_the_save) = mpsc::channel();
+        let (let_go, go) = mpsc::channel();
+        writer.hold = Some(Hold(Box::new(move || {
+            held.send(()).unwrap();
+            go.recv().unwrap();
+        })));
+        let writing = std::thread::spawn(move || writer.save());
+
+        in_the_save.recv().unwrap();
+        assert!(
+            Locked::take_now(&file).unwrap().is_none(),
+            "the save holds the lock until it wrote"
+        );
+        // A second Glint saves meanwhile: it waits, and then keeps both lines.
+        let mut reader = Ledger::open(Some(file.clone()));
+        reader.put("C:\\mine", &red(), Why::Shut, 3);
+        let saving = std::thread::spawn(move || reader.save());
+        let_go.send(()).unwrap();
+        writing.join().unwrap().unwrap();
+        saving.join().unwrap().unwrap();
+        assert_eq!(names(&Ledger::open(Some(file))), ["C:\\mine", "C:\\other", "C:\\their"]);
         let _ = std::fs::remove_dir_all(&d);
     }
 
