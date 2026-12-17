@@ -9,7 +9,7 @@
 
 use super::clipboard::link_into;
 use super::errors::FileOpError;
-use super::model::{Explorer, Prefs};
+use super::model::{Explorer, Prefs, Seen};
 use super::nav::same_item;
 use super::ops_types::{
     ArchiveJob, BusyEvent, Confirmation, Deleting, DropAction, Failing, FileOp, ItemResult, JobKind, MoveItem,
@@ -552,6 +552,8 @@ impl Explorer {
             return Task::ready(());
         }
         let tab = self.active_tab_id();
+        // What the tab shows now: a completion that lands after the person moved on isn't shown there.
+        let seen = self.seen(tab);
         if self.archive_of(Some(tab)).is_some() {
             Self::read_only_notice(cx);
             return Task::ready(());
@@ -572,7 +574,9 @@ impl Explorer {
                 Err(error) => notify_failed(&this, cx, Failing::Delete, error),
                 Ok(done) => {
                     let navigation = this
-                        .update(cx, |this, cx| this.after_delete(tab, &paths, done, next.as_deref(), cx))
+                        .update(cx, |this, cx| {
+                            this.after_delete(tab, seen.clone(), &paths, done, next.as_deref(), cx)
+                        })
                         .ok()
                         .flatten();
                     if let Some(navigation) = navigation {
@@ -587,6 +591,7 @@ impl Explorer {
     fn after_delete(
         &mut self,
         tab: TabId,
+        seen: Option<Seen>,
         paths: &[PathBuf],
         done: bool,
         next: Option<&Path>,
@@ -596,6 +601,11 @@ impl Explorer {
         let Some(find) = &t.find else {
             // Cancelled in Windows' dialog: the selection stays; otherwise the next item (or none) is selected.
             let select = done.then(|| next.map(Path::to_path_buf).into_iter().collect());
+            // The person went to another folder (or is on the way to one) while Windows deleted: re-opening the
+            // one left would pull the tab back.
+            if !self.still_shows(tab, seen) {
+                return None;
+            }
             let location = t.location.clone();
             return Some(self.show_in(tab, location, select, cx));
         };

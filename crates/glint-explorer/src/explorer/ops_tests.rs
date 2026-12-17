@@ -958,6 +958,38 @@ fn deleting_recycles_selects_the_next_item_and_undo_restores(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
+fn a_delete_that_ends_while_another_folder_opens_leaves_the_tab_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    assert!(h.go(cx, "C:\\a"));
+    let ops = h.disk.hold_ops();
+    let deleting = h.explorer.update(cx, |e, cx| {
+        e.delete_paths(
+            vec!["C:\\a\\one.txt".into()],
+            Deleting::ToRecycleBin,
+            Some("C:\\a\\two.txt".into()),
+            cx,
+        )
+    });
+    cx.run_until_parked();
+    // The folder the person opens is held, so the delete ends while it is on its way.
+    let listing = h.disk.hold("C:\\b");
+    let going = h.explorer.update(cx, |e, cx| {
+        e.navigate_task(Location::parse("C:\\b"), NavOptions::default(), cx)
+    });
+    cx.run_until_parked();
+    ops.close();
+    cx.foreground_executor().block_test(deleting);
+    listing.close();
+    assert!(
+        cx.foreground_executor().block_test(going),
+        "the person's navigation is not superseded"
+    );
+    cx.run_until_parked();
+    assert_eq!(h.path(cx), "C:\\b", "the tab stays where the person went");
+}
+
+#[gpui_kit::test]
 fn deleting_for_good_asks_windows_when_settings_say_and_offers_no_undo(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
