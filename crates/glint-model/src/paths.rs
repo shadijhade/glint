@@ -331,6 +331,42 @@ pub fn same_path(a: &str, b: &str) -> bool {
     path_key(a) == path_key(b)
 }
 
+/// Where a folder is below the folder that was searched: the base is worked out once, in [`RelativeTo::new`], and
+/// [`RelativeTo::of`] answers every path of a listing against it.
+#[derive(Clone, Debug)]
+pub struct RelativeTo {
+    /// The scope without its trailing separators, lowercased; none when everything was searched.
+    base: Option<String>,
+}
+
+impl RelativeTo {
+    /// Reads the folder that was searched, once for a whole list of results ("" when everything was).
+    #[must_use]
+    pub fn new(scope: &str) -> Self {
+        Self {
+            base: (!scope.is_empty()).then(|| path_key(scope)),
+        }
+    }
+
+    /// Where `path`'s folder is below the scope: "" when right in it, and the folder itself when it isn't below it.
+    #[must_use]
+    pub fn of(&self, path: &str) -> String {
+        let folder = parent_path(path);
+        let Some(base) = self.base.as_deref() else {
+            return folder;
+        };
+        let lower = path_key(&folder);
+        if lower == base {
+            return String::new();
+        }
+        if lower.starts_with(&format!("{base}\\")) || lower.starts_with(&format!("{base}/")) {
+            // Counted in characters, not bytes: lowercasing can change a character's length in bytes.
+            return folder.chars().skip(base.chars().count() + 1).collect();
+        }
+        folder
+    }
+}
+
 /// The drive ("C:") or share ("\\server\share") a path is on ("" for any other path).
 #[must_use]
 pub fn volume_of(path: &str) -> &str {
@@ -677,6 +713,25 @@ mod tests {
         // A share's parent is its server, which lists its shares.
         assert_eq!(parent_path("\\\\server\\share"), "\\\\server");
         assert_eq!(parent_path("\\\\server"), THIS_PC);
+    }
+
+    #[test]
+    fn a_folder_is_shown_below_the_folder_that_was_searched() {
+        let relative = RelativeTo::new("C:\\Users\\me");
+        assert_eq!(relative.of("C:\\Users\\me\\a.txt"), "");
+        assert_eq!(relative.of("C:\\Users\\me\\docs\\a.txt"), "docs");
+        // The folder's own case is kept, the scope's is not.
+        assert_eq!(relative.of("C:\\USERS\\me\\Docs\\b\\a.txt"), "Docs\\b");
+        assert_eq!(relative.of("D:\\other\\a.txt"), "D:\\other");
+        // A trailing separator on the scope doesn't matter.
+        let relative = RelativeTo::new("C:\\Users\\me\\");
+        assert_eq!(relative.of("C:\\USERS\\me\\docs\\old\\a.txt"), "docs\\old");
+        // Searching everything has no scope: the whole folder.
+        let everywhere = RelativeTo::new("");
+        assert_eq!(everywhere.of("D:\\other\\a.txt"), "D:\\other");
+        // Arabic folder names are counted in characters, not bytes.
+        let arabic = RelativeTo::new("C:\\ملفات");
+        assert_eq!(arabic.of("C:\\ملفات\\تقارير\\a.txt"), "تقارير");
     }
 
     #[test]

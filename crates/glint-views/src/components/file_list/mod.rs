@@ -52,6 +52,7 @@ use glint_model::entries::{FileEntry, Sort};
 use glint_model::groups::GroupBy;
 use glint_model::location::Location;
 use glint_model::num::{nearest_f32, saturating_usize};
+use glint_model::paths::RelativeTo;
 use glint_model::store::Column;
 use incoming::DropAt;
 use pointer::{Marquee, layout_rows};
@@ -276,7 +277,7 @@ pub(crate) struct Diffs {
 }
 
 /// Says where an item is, in a list of items from many folders.
-pub(crate) type WhereOf = Box<dyn Fn(&str) -> String>;
+pub(crate) type WhereOf = RelativeTo;
 
 /// What `uniform_list` draws a frame from, kept in an `Rc` because its callback outlives `render`.
 pub(crate) struct Frame {
@@ -1182,10 +1183,7 @@ impl FileList {
             facts_key: view.facts_key.clone(),
             inactive: view.inactive,
             source: view.source,
-            where_of: view
-                .source
-                .located()
-                .then(|| -> WhereOf { Box::new(layout::relative_to(&view.scope)) }),
+            where_of: view.source.located().then(|| RelativeTo::new(&view.scope)),
             max_size: self.shown.max_size,
             sizes: view.sizes.clone(),
             diffs: view.diffs.as_ref().map(|diffs| diffs.comparison.clone()),

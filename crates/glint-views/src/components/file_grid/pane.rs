@@ -6,6 +6,7 @@ use super::{
     PaneView, Path, Rc, SortPlace, SortScope, Window, ahead, empty, grid_columns, handler, keep_place, lego,
     nearest_f32, place_of, state, theme, tile, tile_layout, top_of,
 };
+use glint_model::paths::RelativeTo;
 
 impl FileGrid {
     /// What the pane's active tab holds, or `None` when the pane has no tab.
@@ -302,7 +303,7 @@ impl FileGrid {
             sizes: pane.sizes,
             measuring: pane.measuring,
             diffs: pane.diffs,
-            scope: pane.searched,
+            scope: RelativeTo::new(&pane.searched),
             lane: pane.lane,
             scale: m.scale,
             tokens: tokens.clone(),

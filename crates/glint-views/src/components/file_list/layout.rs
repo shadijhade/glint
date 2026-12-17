@@ -4,7 +4,6 @@
 //! easy to test.
 
 use glint_model::columns::{ColumnId, GridTrack, grid_tracks};
-use glint_model::paths::parent_path;
 use glint_model::store::{Column, ColumnWidths};
 
 /// The narrowest and widest a column can be dragged.
@@ -117,28 +116,6 @@ pub(super) fn leave_room(tracks: &mut Vec<GridTrack>, width_of: impl Fn(ColumnId
     }
 }
 
-/// Where a search result is, below the folder that was searched ("" when right in it).
-pub(super) fn relative_to(scope: &str) -> impl Fn(&str) -> String + use<> {
-    let scope = scope.to_string();
-    let base = scope.trim_end_matches(['\\', '/']).to_lowercase();
-    move |path: &str| {
-        let folder = parent_path(path);
-        if scope.is_empty() {
-            return folder;
-        }
-        let lower = folder.trim_end_matches(['\\', '/']).to_lowercase();
-        if lower == base {
-            return String::new();
-        }
-        if lower.starts_with(&format!("{base}\\")) || lower.starts_with(&format!("{base}/")) {
-            // Counted in characters, not bytes: `base` is lowercased, and lowercasing can change a character's
-            // length in bytes.
-            return folder.chars().skip(base.chars().count() + 1).collect();
-        }
-        folder
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -233,22 +210,5 @@ mod tests {
         let located = tracks_for(&columns, true, 40.);
         assert_eq!(located.len(), 3, "name, where, size");
         assert!(matches!(located[1], GridTrack::Where));
-    }
-
-    #[test]
-    fn a_result_says_where_it_is_below_the_folder_searched() {
-        let relative = relative_to("C:\\Users\\me");
-        assert_eq!(relative("C:\\Users\\me\\a.txt"), "");
-        assert_eq!(relative("C:\\USERS\\me\\Docs\\b\\a.txt"), "Docs\\b");
-        assert_eq!(relative("D:\\other\\a.txt"), "D:\\other");
-        // A trailing separator on the scope doesn't matter.
-        let relative = relative_to("C:\\Users\\me\\");
-        assert_eq!(relative("C:\\Users\\me\\Docs\\a.txt"), "Docs");
-        // No scope: the whole folder.
-        let everywhere = relative_to("");
-        assert_eq!(everywhere("C:\\x\\a.txt"), "C:\\x");
-        // Arabic folder names are counted in characters, not bytes.
-        let arabic = relative_to("C:\\ملفات");
-        assert_eq!(arabic("C:\\ملفات\\تقارير\\a.txt"), "تقارير");
     }
 }

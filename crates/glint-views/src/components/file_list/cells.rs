@@ -762,7 +762,7 @@ fn track_cells(mut fill: Stateful<Div>, row: &RowCtx, read: &RowRead, text: &Row
                     let place = frame
                         .where_of
                         .as_ref()
-                        .map(|relative| relative(&path))
+                        .map(|relative| relative.of(&path))
                         .unwrap_or_default();
                     (place, parent_path(&path))
                 };

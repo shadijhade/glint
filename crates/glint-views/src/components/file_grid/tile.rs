@@ -14,7 +14,7 @@ use glint_model::file_types::{kind_of, type_label};
 use glint_model::format::{format_full_date, format_size};
 use glint_model::grid::GridTile;
 use glint_model::marks::{Shown, shown};
-use glint_model::paths::{into_text, parent_path};
+use glint_model::paths::{RelativeTo, into_text};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
@@ -68,7 +68,7 @@ pub(super) struct Frame {
     /// How the items differ from the other pane's (compare panes): a pill on the thumbnail, the same ones faded.
     pub diffs: Option<Arc<Comparison>>,
     /// The folder that was searched: a result says where it is below it.
-    pub scope: String,
+    pub scope: RelativeTo,
     pub lane: String,
     pub scale: f32,
     pub tokens: theme::Tokens,
@@ -109,36 +109,14 @@ pub(super) struct Asked {
 /// The name tiles are a hover group under: what shows only while the pointer is on a tile asks it.
 const TILE_GROUP: &str = "file-tile";
 
-/// Where a search result is, below the folder that was searched ("" when right in it).
-pub(super) fn relative_to(scope: &str, path: &str) -> String {
-    let folder = parent_path(path);
-    if scope.is_empty() {
-        return folder;
-    }
-    let base = scope.trim_end_matches(['\\', '/']).to_lowercase();
-    let lower = folder.trim_end_matches(['\\', '/']).to_lowercase();
-    if lower == base {
-        return String::new();
-    }
-    for sep in ['\\', '/'] {
-        let prefix = format!("{base}{sep}");
-        if lower.starts_with(&prefix) {
-            // `base` is lowercase and so is the prefix test, but the slice is from the original: same lengths for
-            // every character that lowercases to one of its own length, which is all that a folder name has.
-            return folder.chars().skip(base.chars().count() + 1).collect();
-        }
-    }
-    folder
-}
-
 /// Where an item is, in a list of items from many folders: a search result's folder (below `scope`), or the folder
 /// a recycled one was deleted from.
-pub(super) fn where_of(scope: &str, entry: &FileEntry) -> String {
+pub(super) fn where_of(relative: &RelativeTo, entry: &FileEntry) -> String {
     // Shown as text.
     if is_recycled(entry) {
         entry.origin.as_deref().map(into_text).unwrap_or_default()
     } else {
-        relative_to(scope, &into_text(entry.path.as_path()))
+        relative.of(&into_text(entry.path.as_path()))
     }
 }
 
@@ -939,19 +917,6 @@ mod tests {
     }
 
     #[test]
-    fn results_say_where_they_are_below_the_folder_searched() {
-        assert_eq!(relative_to("C:\\Users\\me", "C:\\Users\\me\\a.txt"), "");
-        assert_eq!(relative_to("C:\\Users\\me", "C:\\Users\\me\\docs\\a.txt"), "docs");
-        assert_eq!(
-            relative_to("C:\\Users\\me\\", "C:\\USERS\\me\\docs\\old\\a.txt"),
-            "docs\\old"
-        );
-        assert_eq!(relative_to("C:\\Users\\me", "D:\\other\\a.txt"), "D:\\other");
-        // Searching everything has no scope: the whole folder.
-        assert_eq!(relative_to("", "D:\\other\\a.txt"), "D:\\other");
-    }
-
-    #[test]
     fn cut_hidden_and_dragged_tiles_are_dimmed_by_how_much_the_web_app_dimmed_them() {
         let plain = file("C:\\x", "a.txt", 1, 1);
         let hidden = crate::explorer::fake::hidden("C:\\x", "h.txt");
@@ -972,7 +937,7 @@ mod tests {
         let mut entry = file("C:\\bin", "a.txt", 1, 1);
         entry.attrs |= glint_model::entries::attr::RECYCLED;
         entry.origin = Some("C:\\Users\\me\\docs".into());
-        assert_eq!(where_of("", &entry), "C:\\Users\\me\\docs");
+        assert_eq!(where_of(&RelativeTo::new(""), &entry), "C:\\Users\\me\\docs");
     }
 
     #[test]
