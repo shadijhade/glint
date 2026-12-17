@@ -95,16 +95,19 @@ mod tests {
     #[test]
     fn presses_of_this_shortcut_are_heard_until_the_listening_stops() {
         let (registered_in, registered) = std::sync::mpsc::channel();
-        let listener = std::thread::spawn(move || {
-            // Every modifier and F24, which no keyboard has.
-            let hotkey = Hotkey::register(0xF, 0x87).expect("a shortcut no other program has");
-            registered_in
-                .send((hotkey.stopper(), hotkey.id))
-                .expect("the test waits for it");
-            let mut presses = 0;
-            hotkey.listen(|| presses += 1);
-            presses
-        });
+        let listener = std::thread::Builder::new()
+            .name("hotkey-listener".into())
+            .spawn(move || {
+                // Every modifier and F24, which no keyboard has.
+                let hotkey = Hotkey::register(0xF, 0x87).expect("a shortcut no other program has");
+                registered_in
+                    .send((hotkey.stopper(), hotkey.id))
+                    .expect("the test waits for it");
+                let mut presses = 0;
+                hotkey.listen(|| presses += 1);
+                presses
+            })
+            .expect("the listening thread starts");
         let (stopper, id) = registered.recv().expect("the shortcut is registered");
         let this = usize::try_from(id).expect("ids are positive");
         for press in [this, this + 1000] {

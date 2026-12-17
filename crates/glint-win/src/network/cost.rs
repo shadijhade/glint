@@ -148,14 +148,17 @@ mod tests {
 
     #[test]
     fn the_cost_is_asked_on_a_thread_of_its_own() {
-        std::thread::spawn(|| {
-            // Either answer is right on some PC.
-            let _ = connection_cost();
-            // Had this thread joined the multithreaded apartment, it couldn't enter a single-threaded one.
-            let entered = Sta::enter().map(drop);
-            assert!(entered.is_ok(), "{entered:?}");
-        })
-        .join()
-        .expect("the thread finishes");
+        std::thread::Builder::new()
+            .name("connection-cost-test".into())
+            .spawn(|| {
+                // Either answer is right on some PC.
+                let _ = connection_cost();
+                // Had this thread joined the multithreaded apartment, it couldn't enter a single-threaded one.
+                let entered = Sta::enter().map(drop);
+                assert!(entered.is_ok(), "{entered:?}");
+            })
+            .expect("the thread starts")
+            .join()
+            .expect("the thread finishes");
     }
 }
