@@ -332,6 +332,8 @@ fn playable(path: &Path, stop: &AtomicBool, part: &(dyn Fn(f32) + Sync)) -> Resu
     if out.is_file() {
         return Ok(into_text(out));
     }
+    // The folder is a cache: what is past its keep, or past the budget, goes before more is added.
+    prune(&dir);
     let partial = partial_path(&dir, &key, if audio_only { "m4a" } else { "mp4" });
     let video_copies = info.video.is_empty() || PLAYS_VIDEO.contains(&info.video.as_str());
     let audio_copies = info.audio.is_empty() || ["aac", "mp3", "opus", "flac"].contains(&info.audio.as_str());
@@ -387,6 +389,56 @@ fn finish(partial: &Path, out: &Path) -> io::Result<()> {
     match moved {
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
         moved => moved,
+    }
+}
+
+/// The most the playable copies may take together, and how long one is kept without being made again.
+const COPIES_BUDGET: u64 = 2 << 30;
+const COPIES_KEEP: std::time::Duration = std::time::Duration::from_hours(7 * 24);
+
+/// Removes the copies in `dir` that are past their keep, then the oldest until what is left fits the budget. Only
+/// whole files directly in it that end as a copy or a partial does are copies: a folder, a link or anything else is
+/// left. A copy open in the player stays, as Windows refuses to delete it.
+fn prune(dir: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    let mut copies = Vec::new();
+    let mut total = 0u64;
+    for entry in entries.flatten() {
+        // A link is not a file here: its type is the link's own.
+        if !entry.file_type().is_ok_and(|kind| kind.is_file()) {
+            continue;
+        }
+        let path = entry.path();
+        let is_copy = path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("mp4") || ext.eq_ignore_ascii_case("m4a"));
+        if !is_copy {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        // One whose date can't be read is kept: it may be a copy being written.
+        let Ok(modified) = meta.modified() else {
+            continue;
+        };
+        total = total.saturating_add(meta.len());
+        copies.push((modified, meta.len(), path));
+    }
+    // The oldest first: those past a week, then as many as the budget needs.
+    copies.sort_by_key(|(modified, size, _)| (*modified, *size));
+    let now = std::time::SystemTime::now();
+    for (modified, size, path) in copies {
+        let past = now.duration_since(modified).is_ok_and(|age| age > COPIES_KEEP);
+        if !past && total <= COPIES_BUDGET {
+            break;
+        }
+        // A copy open in the player can't be deleted; it stays.
+        if fs::remove_file(&path).is_ok() {
+            total = total.saturating_sub(size);
+        }
     }
 }
 
@@ -456,6 +508,37 @@ mod tests {
         assert_eq!(fs::read_to_string(&out).unwrap(), "first");
         let left: Vec<_> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
         assert_eq!(left, [OsString::from("abc.mp4")]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_copies_are_pruned_by_age_and_budget_and_nothing_else_is() {
+        let dir = std::env::temp_dir().join(format!("glint-media-tools-prune-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("folder.mp4")).unwrap();
+        let ago = |secs: u64| std::time::SystemTime::now() - std::time::Duration::from_secs(secs);
+        let write = |name: &str, bytes: u64, secs: u64| {
+            let path = dir.join(name);
+            let file = fs::File::create(&path).unwrap();
+            // A sparse file: its size counts without the disk it would take.
+            file.set_len(bytes).unwrap();
+            file.set_modified(ago(secs)).unwrap();
+            path
+        };
+        let week: u64 = 7 * 24 * 60 * 60;
+        let fresh = write("fresh.mp4", 10, 0);
+        let old = write("old.mp4", 10, week + 60);
+        let partial = write("gone.mp4.1-2.part.mp4", 10, week + 60);
+        let text = write("notes.txt", 10, week + 60);
+        prune(&dir);
+        assert!(fresh.exists() && text.exists() && dir.join("folder.mp4").is_dir());
+        assert!(!old.exists() && !partial.exists(), "an old copy and an old partial go");
+        // Over the budget: the oldest go until what is left fits.
+        let older = write("big-old.mp4", COPIES_BUDGET, 60);
+        let newer = write("big-new.mp4", COPIES_BUDGET, 30);
+        prune(&dir);
+        assert!(!older.exists() && !newer.exists(), "the budget holds only the newest");
+        assert!(fresh.exists(), "the newest copy stays");
         let _ = fs::remove_dir_all(&dir);
     }
 
