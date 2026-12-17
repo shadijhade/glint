@@ -46,7 +46,7 @@ pub enum Error {
         /// What Windows answered.
         error: WindowsError,
     },
-    /// The video has no picture stream, or none that decodes.
+    /// The video has no picture stream, none that decodes, or a frame too large to show.
     #[error("The video has no picture")]
     NoPicture,
     /// The blocking task panicked or ended without an answer.
@@ -90,6 +90,27 @@ struct Geometry {
     out_h: usize,
 }
 
+/// The most pixels one frame may have: 512 by 2048 at the widest tile, or 4 MiB as BGRA.
+const MAX_FRAME_PIXELS: usize = 1 << 20;
+
+/// The size of each frame: `width` wide, as tall as the video's shape makes it.
+///
+/// # Errors
+///
+/// [`Error::NoPicture`] when the video's size is zero, or the frame would have more than
+/// [`MAX_FRAME_PIXELS`] pixels.
+fn output_size(width: u32, src_w: usize, src_h: usize) -> Result<(usize, usize), Error> {
+    let out_w = width as usize;
+    let out_h = out_w
+        .checked_mul(src_h)
+        .and_then(|scaled| scaled.checked_div(src_w))
+        .map_or(0, |height| height.max(1));
+    match out_w.checked_mul(out_h) {
+        Some(pixels) if pixels > 0 && pixels <= MAX_FRAME_PIXELS => Ok((out_w, out_h)),
+        _ => Err(Error::NoPicture),
+    }
+}
+
 /// The frames of the video at `path`, evenly spaced.
 ///
 /// # Errors
@@ -110,12 +131,13 @@ fn read_video(path: &Path, count: u32, width: u32) -> Result<VideoFrames, Error>
     };
     let stride = media::u32_of(&current, &MF_MT_DEFAULT_STRIDE).map_or(row_bytes, u32::cast_signed);
     let duration: u64 = reader.duration().unwrap_or(0);
+    let (out_w, out_h) = output_size(width, src_w, src_h)?;
     let geometry = Geometry {
         src_w,
         src_h,
         stride,
-        out_w: width as usize,
-        out_h: ((width as usize * src_h) / src_w).max(1),
+        out_w,
+        out_h,
     };
     let mut frames: Vec<Vec<u8>> = Vec::with_capacity(count as usize);
     for i in 0..count {
@@ -283,6 +305,21 @@ mod tests {
             },
         );
         assert_eq!(out, [0, 0, 255, 255, 255, 0, 0, 255], "bottom up: red first");
+    }
+
+    #[test]
+    fn a_frame_too_large_to_show_is_refused() {
+        // 1 wide and 100,000 tall would be 512 by 51,200,000 pixels at the tile's widest.
+        assert!(matches!(output_size(512, 1, 100_000), Err(Error::NoPicture)));
+        assert!(matches!(output_size(512, 0, 1), Err(Error::NoPicture)), "no width");
+    }
+
+    #[test]
+    fn a_portrait_video_keeps_its_shape() {
+        let portrait = output_size(512, 1080, 1920).expect("an ordinary portrait video");
+        assert_eq!(portrait, (512, 910));
+        let landscape = output_size(320, 1920, 1080).expect("an ordinary landscape video");
+        assert_eq!(landscape, (320, 180));
     }
 
     #[test]
