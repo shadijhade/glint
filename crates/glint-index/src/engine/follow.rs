@@ -278,12 +278,7 @@ impl Engine {
         if source == VolumeSource::Scan {
             // A skipped page leaves the index ahead of what was read, so the snapshot keeps the
             // cursor before it and a restart reads the skipped changes again.
-            self.save(
-                slot,
-                &volume,
-                &path,
-                Self::meta(&volume, &journal, save_at(cursor, replayed.skipped)),
-            );
+            self.save_after_scan(slot, &volume, &journal, &path, cursor, &replayed);
         }
         // A snapshot that needed journal catch-up is saved again soon.
         let upkeep = Upkeep {
@@ -511,6 +506,25 @@ impl Engine {
             saved_at: now_ms(),
             lossy_names: false,
         }
+    }
+
+    /// Saves the snapshot after the replay that follows a scan, at the position a restart may read again: the
+    /// cursor, or before a skipped page.
+    fn save_after_scan(
+        &self,
+        slot: &Slot,
+        volume: &Volume,
+        journal: &Journal,
+        path: &Path,
+        cursor: i64,
+        replayed: &Applied,
+    ) {
+        self.save(
+            slot,
+            volume,
+            path,
+            Self::meta(volume, journal, save_at(cursor, replayed.skipped)),
+        );
     }
 
     /// Applies the journal as it grows, saves the snapshot periodically, and recounts folder totals,
@@ -1336,12 +1350,7 @@ mod tests {
 
         // The save `follow` makes after the replay, with the position it chooses.
         let path = dir.join("T.idx");
-        engine.save(
-            &slot,
-            &volume,
-            &path,
-            Engine::meta(&volume, &journal, save_at(cursor, applied.skipped)),
-        );
+        engine.save_after_scan(&slot, &volume, &journal, &path, cursor, &applied);
         let serial = volume.serial;
         drop(volume);
         let (_, meta) = snapshot::load(&path).unwrap();
