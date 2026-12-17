@@ -13,6 +13,19 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+thread_local! {
+    /// The tab and place a server is watched for (Try again lands on the same page again: one watch is enough). Per
+    /// thread because the explorer lives on the UI thread only, and `watch_server` is an associated function with no
+    /// explorer to hold it.
+    static WATCHED: std::cell::RefCell<HashSet<(TabId, String)>> = std::cell::RefCell::default();
+}
+
+/// How many server watches run now, for a test that checks another place of a tab is watched too.
+#[cfg(test)]
+pub(super) fn watched() -> usize {
+    WATCHED.with(|w| w.borrow().len())
+}
+
 impl Explorer {
     /// Re-reads a tab's folder in place (`reload`); the tab is the active one's by default. A folder that is gone
     /// leaves the tab for the nearest folder above it, saying so; any other failure keeps the tab where it is and says
@@ -193,25 +206,20 @@ impl Explorer {
     /// A share whose server doesn't answer: knocked on every few seconds while the tab shows it so, and read again as
     /// soon as it answers (asleep, it may take a minute or two to wake). Gives up after ten minutes.
     pub fn watch_server(id: TabId, location: Location, cx: &mut Context<Self>) {
-        thread_local! {
-            /// The tabs a server is watched for (Try again lands on the same page again: one watch is enough). Per
-            /// thread because the explorer lives on the UI thread only, and `watch_server` is an associated function
-            /// with no explorer to hold it.
-            static WATCHED: std::cell::RefCell<HashSet<TabId>> = std::cell::RefCell::default();
-        }
-        if !WATCHED.with(|w| w.borrow_mut().insert(id)) {
+        let watched = (id, location.fold_key());
+        if !WATCHED.with(|w| w.borrow_mut().insert(watched.clone())) {
             return;
         }
         // glint-core finds a share's server in the share's path as text.
         let server = glint_core::remote::smb::server_of(&location.text()).to_string();
         cx.spawn(async move |this, cx| {
-            struct Done(TabId);
+            struct Done((TabId, String));
             impl Drop for Done {
                 fn drop(&mut self) {
                     WATCHED.with(|w| w.borrow_mut().remove(&self.0));
                 }
             }
-            let _done = Done(id);
+            let _done = Done(watched);
             let clock = cx.background_executor().clone();
             let started = clock.now();
             while clock.now().saturating_duration_since(started) < Duration::from_secs(600) {

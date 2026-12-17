@@ -131,3 +131,23 @@ fn a_superseded_listing_is_let_go_of_a_moment_later(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(Arc::strong_count(&entries), 1);
 }
+
+#[gpui_kit::test]
+fn a_second_watch_for_a_tab_is_kept_for_another_place(cx: &mut TestAppContext) {
+    let _guard = crate::testing::lock();
+    let (explorer, _disk, _events) = crate::explorer::fake::explorer_on_disk(cx);
+    let tab = explorer.read_with(cx, |e, _| e.active_tab_id());
+    let one = Location::parse("\\\\server\\one");
+    let two = Location::parse("\\\\server\\two");
+    let before = reload::watched();
+    explorer.update(cx, |_, cx| {
+        Explorer::watch_server(tab, one.clone(), cx);
+        Explorer::watch_server(tab, one, cx);
+        Explorer::watch_server(tab, two, cx);
+    });
+    assert_eq!(
+        reload::watched() - before,
+        2,
+        "one watch for each place, not one for the tab"
+    );
+}
