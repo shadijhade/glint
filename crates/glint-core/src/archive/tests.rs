@@ -2094,6 +2094,59 @@ fn reads_solid_7z_blocks_once_for_thumbnails() {
     );
 }
 
+/// The nodes of `block`, found the slow way: every node of the tree, in order.
+fn scan_of_block(archive: &Opened, block: usize) -> Vec<u32> {
+    archive
+        .tree
+        .nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, o)| !o.dir && archive.source.block_of(o.item as ItemIndex) == Some(block))
+        .map(|(i, _)| tree::number(i))
+        .collect()
+}
+
+#[test]
+fn a_block_is_indexed_once_and_holds_exactly_the_nodes_the_scan_finds() {
+    let dir = scratch("blocks");
+    // One solid block for all of it, and a block per entry.
+    for solid in [true, false] {
+        let path = dir.join(format!("blocks-{solid}.7z"));
+        write_7z(
+            &path,
+            vec![sevenz_rust2::EncoderMethod::LZMA.into()],
+            &[
+                ("pics/a.jpg", b"aaaa"),
+                ("pics/b.jpg", b"bbbbbb"),
+                ("pics/notes.txt", b"some notes"),
+                ("pics/c.jpg", b"cccccccc"),
+                ("docs/d.jpg", b"dddd"),
+                ("docs/e.png", b"eeeeeeee"),
+            ],
+            solid,
+        );
+        let p = text(&path);
+        let spot = spot(&format!("{p}\\pics\\a.jpg")).unwrap().unwrap();
+        let archive = &spot.archive;
+        assert!(archive.blocks.get().is_none(), "nothing has read a block together yet");
+        archive.block_members(0);
+        let built = std::ptr::from_ref(archive.blocks.get().unwrap());
+        let blocks = archive.blocks.get().unwrap().len();
+        assert_eq!(blocks > 1, !solid, "{blocks} blocks");
+        for block in 0..blocks {
+            assert_eq!(
+                archive.block_members(block),
+                &scan_of_block(archive, block)[..],
+                "block {block} of the {solid} one"
+            );
+        }
+        assert!(
+            std::ptr::eq(built, archive.blocks.get().unwrap()),
+            "every block came from the one index"
+        );
+    }
+}
+
 /// One archive of each kind Glint reads, for tests that damage them.
 pub(super) fn sample_archives(dir: &Path) -> Vec<Vec<u8>> {
     let mut archives = Vec::new();

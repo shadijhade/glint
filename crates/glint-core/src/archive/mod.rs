@@ -61,7 +61,7 @@ use std::fmt;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
 use tree::Tree;
 
 /// An entry expanding more than this many times over what's stored of it...
@@ -541,6 +541,9 @@ pub struct Opened {
     tree: Tree,
     /// How long reading its list of entries took.
     read_ms: f64,
+    /// The file nodes of each solid block, in tree order, made the first time one is read together:
+    /// after that a block is read over its own entries, not the whole archive.
+    blocks: OnceLock<HashMap<usize, Vec<u32>>>,
 }
 
 impl fmt::Debug for Opened {
@@ -551,6 +554,29 @@ impl fmt::Debug for Opened {
             .field("file", &self.file)
             .field("format", &self.format)
             .finish_non_exhaustive()
+    }
+}
+
+impl Opened {
+    /// The file nodes of `block`, in tree order: what the archive-wide scan finds, in the order it
+    /// finds it, worked out once for the whole archive.
+    fn block_members(&self, block: usize) -> &[u32] {
+        self.blocks
+            .get_or_init(|| {
+                let mut blocks: HashMap<usize, Vec<u32>> = HashMap::new();
+                for (i, node) in self.tree.nodes.iter().enumerate() {
+                    // A folder has no bytes of its own, and its item may be no entry at all.
+                    if node.dir {
+                        continue;
+                    }
+                    if let Some(b) = self.source.block_of(node.item as read::ItemIndex) {
+                        blocks.entry(b).or_default().push(tree::number(i));
+                    }
+                }
+                blocks
+            })
+            .get(&block)
+            .map_or(&[], Vec::as_slice)
     }
 }
 

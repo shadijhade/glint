@@ -5,7 +5,6 @@ use super::extract::Extraction;
 use super::locate::is_inside;
 use super::open::spot;
 use super::read::{ItemIndex, Source};
-use super::tree::number;
 use super::{
     Bomb, COPIES_KEPT, Error, Failure, MAX_RATIO, NESTED_MAX, Opened, PREVIEW_BUDGET, RATIO_FLOOR, Refused,
     THUMB_BUDGET, extract, guarded, state,
@@ -59,19 +58,19 @@ fn read_together(archive: &Opened, node: u32, purpose: Purpose, is_copied: &dyn 
     let item = archive.tree.node(node).item as ItemIndex;
     if let (Some(b), Purpose::Thumbnail | Purpose::Preview) = (archive.source.block_of(item), purpose) {
         let before = archive.source.cost(item, 0);
-        for (other, o) in archive.tree.nodes.iter().enumerate() {
-            let other = number(other);
-            // Cheapest tests first: this runs over every entry of the archive.
+        for &other in archive.block_members(b) {
+            let o = archive.tree.node(other);
+            // Cheapest tests first: this runs over every entry of the block.
             if other != node
-                && !o.dir
                 && o.size <= THUMB_BUDGET
-                && archive.source.block_of(o.item as ItemIndex) == Some(b)
                 && archive.source.cost(o.item as ItemIndex, 0) < before
                 && has_thumbnail(&o.name)
-                && wanted.len() < 200
                 && !is_copied(other)
             {
                 wanted.push(other);
+                if wanted.len() >= 200 {
+                    break;
+                }
             }
         }
     }
@@ -321,4 +320,118 @@ pub async fn archive_extract(path: String, purpose: ExtractPurpose) -> Result<St
         Ok(into_text(copy))
     })
     .await?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::hint::black_box;
+    use std::path::Path;
+    use std::time::{Duration, Instant};
+
+    /// A read together as it was before the index: every node of the tree, in order.
+    fn scan(archive: &Opened, node: u32) -> usize {
+        let mut wanted = vec![node];
+        let item = archive.tree.node(node).item as ItemIndex;
+        if let Some(b) = archive.source.block_of(item) {
+            let before = archive.source.cost(item, 0);
+            for (other, o) in archive.tree.nodes.iter().enumerate() {
+                let other = crate::archive::tree::number(other);
+                if other != node
+                    && !o.dir
+                    && o.size <= THUMB_BUDGET
+                    && archive.source.block_of(o.item as ItemIndex) == Some(b)
+                    && archive.source.cost(o.item as ItemIndex, 0) < before
+                    && has_thumbnail(&o.name)
+                    && wanted.len() < 200
+                {
+                    wanted.push(other);
+                }
+            }
+        }
+        wanted.len()
+    }
+
+    /// The middle of five runs, in nanoseconds, and the least and most.
+    fn median_ns(mut runs: Vec<Duration>) -> (f64, f64, f64) {
+        runs.sort();
+        let at = |i: usize| glint_model::num::nearest_f64(runs[i].as_nanos());
+        (at(runs.len() / 2), at(0), at(runs.len() - 1))
+    }
+
+    fn timed(mut work: impl FnMut()) -> (f64, f64, f64) {
+        median_ns(
+            (0..5)
+                .map(|_| {
+                    let started = Instant::now();
+                    work();
+                    started.elapsed()
+                })
+                .collect(),
+        )
+    }
+
+    /// A solid 7z of `entries` small pictures, `block` entries to a block (0: all of them in one).
+    fn archive_of(dir: &Path, entries: u32, block: u32) -> PathBuf {
+        let path = dir.join(format!("many-{entries}-{block}.7z"));
+        let mut writer = sevenz_rust2::ArchiveWriter::create(&path).unwrap();
+        let data = [7u8; 4];
+        let mut left = entries;
+        while left > 0 {
+            let take = if block == 0 { left } else { left.min(block) };
+            let names: Vec<String> = (0..take)
+                .map(|i| format!("pics/{:06}.jpg", entries - left + i))
+                .collect();
+            let headers: Vec<_> = names.iter().map(|n| sevenz_rust2::ArchiveEntry::new_file(n)).collect();
+            let readers: Vec<_> = names
+                .iter()
+                .map(|_| sevenz_rust2::SourceReader::new(&data[..]))
+                .collect();
+            writer.push_archive_entries(headers, readers).unwrap();
+            left -= take;
+        }
+        writer.finish().unwrap();
+        path
+    }
+
+    /// One read together, the scan it did before, and the index build, on a solid 7z of many entries:
+    /// run with --ignored --nocapture, in release.
+    #[test]
+    #[ignore = "a timing run for release builds, read by hand with --nocapture"]
+    fn a_blocks_read_together_is_worth_an_index() {
+        for entries in [10_000u32, 100_000] {
+            for block in [0u32, 1_000] {
+                let dir = std::env::temp_dir().join(format!("glint-blocks-{entries}-{block}-{}", std::process::id()));
+                std::fs::create_dir_all(&dir).unwrap();
+                let path = archive_of(&dir, entries, block);
+                let p = path.to_str().unwrap().to_string();
+                let spot = spot(&format!("{p}\\pics\\{:06}.jpg", entries / 2)).unwrap().unwrap();
+                let archive = &spot.archive;
+                let node = spot.node;
+                let b = archive
+                    .source
+                    .block_of(archive.tree.node(node).item as ItemIndex)
+                    .unwrap();
+                let (scanned, scanned_low, scanned_high) = timed(|| {
+                    black_box(scan(archive, node));
+                });
+                let started = Instant::now();
+                let members = archive.block_members(b).len();
+                let built = glint_model::num::nearest_f64(started.elapsed().as_nanos());
+                let (indexed, indexed_low, indexed_high) = timed(|| {
+                    black_box(read_together(archive, node, Purpose::Thumbnail, &|_| false).len());
+                });
+                // Twenty previews in a row: the first builds the index, the rest only look it up.
+                let before = scanned * 20.;
+                let after = built + indexed * 19.;
+                println!(
+                    "{entries:>6} entries, {block:>4} to a block ({members} here): \
+                     scan {scanned:>9.0} [{scanned_low:.0}..{scanned_high:.0}], build {built:>9.0}, \
+                     a read after it {indexed:>8.0} [{indexed_low:.0}..{indexed_high:.0}], \
+                     20 reads {before:>10.0} -> {after:>9.0} ns"
+                );
+                std::fs::remove_dir_all(&dir).unwrap();
+            }
+        }
+    }
 }

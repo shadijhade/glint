@@ -80,6 +80,7 @@ fn opened(
         source,
         tree,
         read_ms: ms_since(started),
+        blocks: std::sync::OnceLock::new(),
     });
     {
         let mut state = state();
