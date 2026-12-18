@@ -11,7 +11,8 @@ Glint's interface is written in English, and each language's translation is a ge
 
 Glint shows a language when Windows' display language is that language. Any text a catalog hasn't translated yet
 shows in English, so a catalog can be finished a piece at a time. The German and Arabic catalogs are complete
-first drafts: corrections from people who speak them are welcome.
+first drafts: corrections from people who speak them are welcome. The installer, the Microsoft Store page and the
+website are in English only.
 
 ## Translating
 
@@ -65,6 +66,8 @@ first drafts: corrections from people who speak them are welcome.
   label a file can have, and tags are any number of free words. Give each its own word.
 - **Leave the search box's words in English:** `ext:`, `tag:`, `size:`, `label:`… are what people type. Glint
   already reads them typed with a Chinese keyboard's `：` and `，`.
+- **Keys keep their English names.** Glint's menus say "Ctrl" in every language, so write "Ctrl+Enter", not
+  "Strg+Enter".
 - **Fuzzy entries aren't used.** When you've checked one, remove its `fuzzy` mark (Poedit: "Needs work" off).
 - **A few texts are fragments** ("on", "to", "By") that sit between other words. Translate them for their place,
   shown in the source file named in `#:`.
