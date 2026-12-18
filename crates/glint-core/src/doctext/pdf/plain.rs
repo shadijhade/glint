@@ -155,7 +155,7 @@ impl<'a> Writer<'a> {
             if filters.len() > 1 || predicts(stream) {
                 return None;
             }
-            unpacked_zlib(&stream.content, room)?
+            unpacked_zlib(&stream.content, room)
         } else {
             stream.decompressed_content().ok()?
         };
@@ -264,15 +264,21 @@ fn predicts(stream: &Stream) -> bool {
         })
 }
 
-/// The zlib content of `input`, unpacked, at most one byte past `room` (which the caller refuses): None when it
-/// can't be read.
-fn unpacked_zlib(input: &[u8], room: usize) -> Option<Vec<u8>> {
+/// The zlib content of `input`, unpacked, at most one byte past `room` (which the caller refuses). What was read is
+/// kept even when the stream ends badly, as the library kept it: a damaged checksum leaves whole data behind.
+fn unpacked_zlib(input: &[u8], room: usize) -> Vec<u8> {
     use std::io::Read as _;
     let limit = u64::try_from(room).unwrap_or(u64::MAX).saturating_add(1);
     let mut content = Vec::new();
-    flate2::read::ZlibDecoder::new(input)
+    let read = flate2::read::ZlibDecoder::new(input)
         .take(limit)
-        .read_to_end(&mut content)
-        .ok()?;
-    Some(content)
+        .read_to_end(&mut content);
+    // A header that isn't zlib, as a raw deflate stream's: read the rest as deflate, as the library did. Whatever
+    // decodes is kept; an error here only means less text.
+    if read.is_err() && content.is_empty() && input.len() > 2 {
+        let _ = flate2::read::DeflateDecoder::new(&input[2..])
+            .take(limit)
+            .read_to_end(&mut content);
+    }
+    content
 }

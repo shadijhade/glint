@@ -512,6 +512,52 @@ fn a_stream_that_unpacks_past_the_cap_doesnt_take_the_page_with_it() {
 }
 
 #[test]
+fn a_stream_with_a_damaged_checksum_still_shows_its_text() {
+    let mut draft = Draft::new();
+    let text = b"BT /F 10 Tf 50 700 Td (kept) Tj ET";
+    let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+    std::io::Write::write_all(&mut encoder, text).expect("the text compresses");
+    let mut compressed = encoder.finish().expect("the text compresses");
+    // The adler32 at the end damaged, as some PDFs are written: the data is whole, the check fails.
+    let len = compressed.len();
+    for byte in &mut compressed[len - 4..] {
+        *byte ^= 0xFF;
+    }
+    let mut stream = Stream::new(Dictionary::new(), compressed);
+    stream.dict.set("Filter", "FlateDecode");
+    let content = draft.document.add_object(stream);
+    draft.page("", &in_helvetica());
+    let page = draft.pages[0].as_reference().expect("the page is a reference");
+    draft
+        .document
+        .get_dictionary_mut(page)
+        .expect("the page is there")
+        .set("Contents", vec![content.into()]);
+    assert_eq!(draft.only().text.as_str(), "kept");
+}
+
+#[test]
+fn a_stream_behind_a_header_that_isnt_zlib_still_shows_its_text() {
+    let mut draft = Draft::new();
+    let text = b"BT /F 10 Tf 50 700 Td (kept) Tj ET";
+    let mut encoder = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
+    std::io::Write::write_all(&mut encoder, text).expect("the text compresses");
+    let deflated = encoder.finish().expect("the text compresses");
+    // Two bytes that aren't a zlib header before the deflate data, which the library then reads from after them.
+    let mut stream = Stream::new(Dictionary::new(), [&[0xFF, 0xFF][..], &deflated].concat());
+    stream.dict.set("Filter", "FlateDecode");
+    let content = draft.document.add_object(stream);
+    draft.page("", &in_helvetica());
+    let page = draft.pages[0].as_reference().expect("the page is a reference");
+    draft
+        .document
+        .get_dictionary_mut(page)
+        .expect("the page is there")
+        .set("Contents", vec![content.into()]);
+    assert_eq!(draft.only().text.as_str(), "kept");
+}
+
+#[test]
 fn a_page_with_signs_of_unknown_text_is_broken() {
     let mut draft = Draft::new();
     let font = draft.font(&["a", "b"], &dictionary! { "DW" => 500 });
