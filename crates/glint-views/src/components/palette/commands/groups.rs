@@ -21,10 +21,12 @@ use std::path::PathBuf;
 pub(super) enum Shape {
     /// Only as a list: there is no grid to switch to.
     ListOnly,
-    /// As a list now, and it could be a grid.
+    /// As a list now, and it could be a grid or columns.
     List,
     /// As the grid.
     Grid,
+    /// In columns.
+    Columns,
 }
 
 /// Get access, Find, the Recycle Bin's selection, folder sizes, the list or grid, disk usage and Time Machine.
@@ -87,13 +89,13 @@ pub(super) fn find_and_view(
         ),
     );
     push(
-        shape == Shape::Grid,
+        matches!(shape, Shape::Grid | Shape::Columns),
         Command::action("view-list", t!("Show as a list"), I::List, || {
             Box::new(actions::ListView)
         }),
     );
     push(
-        shape == Shape::List,
+        matches!(shape, Shape::List | Shape::Columns),
         Command::action(
             "view-grid",
             t!("Show as a grid, with thumbnails"),
@@ -127,8 +129,8 @@ pub(super) fn find_and_view(
 fn sort_rows(shape: Shape, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
     push(
-        shape != Shape::ListOnly,
-        Command::action("view-columns", t!("Columns"), I::Columns3, || {
+        matches!(shape, Shape::List | Shape::Grid),
+        Command::action("view-columns", t!("Show in columns"), I::Columns3, || {
             Box::new(actions::ColumnsView)
         }),
     );

@@ -726,7 +726,7 @@ fn with_tab(inputs: Inputs, e: &Explorer, tab: &crate::explorer::Tab, cx: &App) 
         },
         view: View {
             can_flat: e.can_flatten(tab.id),
-            grid: tab.view == glint_model::store::ViewMode::Grid,
+            mode: tab.view,
             mapped: crate::components::disk_usage::shows(cx, tab.id),
         },
         closed: Closed {

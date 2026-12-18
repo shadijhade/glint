@@ -20,7 +20,7 @@ use glint_model::groups::GroupBy;
 use glint_model::i18n::Language;
 use glint_model::location::Location;
 use glint_model::rank::{Visit, frecency, fuzzy_indices, fuzzy_score};
-use glint_model::store::{RemoteConnection, SavedSearch, Theme};
+use glint_model::store::{RemoteConnection, SavedSearch, Theme, ViewMode};
 use glint_model::text::trim;
 use groups::{
     Place, Shape, app_commands, basket_and_properties, edit_commands, file_commands, find_and_view, pane_commands,
@@ -213,14 +213,24 @@ pub struct Listing {
 }
 
 /// How the tab's folder can be shown, and how it is shown now.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct View {
     /// The tab's folder can be shown flat.
     pub can_flat: bool,
-    /// The tab shows the grid.
-    pub grid: bool,
+    /// The view the tab shows it in.
+    pub mode: ViewMode,
     /// The tab shows its disk usage map.
     pub mapped: bool,
+}
+
+impl Default for View {
+    fn default() -> Self {
+        Self {
+            can_flat: false,
+            mode: ViewMode::List,
+            mapped: false,
+        }
+    }
 }
 
 /// A folder Windows keeps this account out of.
@@ -497,7 +507,7 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
     let in_folder = inputs.path.is_folder_path();
     let writable = in_folder && !inputs.listing.in_archive;
     let can_grid = in_folder || bin || inputs.listing.finding;
-    let grid = can_grid && inputs.view.grid;
+    let grid = can_grid && inputs.view.mode == ViewMode::Grid;
     let place = Place::of(inputs);
     let mut out: Vec<Command> = Vec::new();
     let mut push = |condition: bool, command: Command| {
@@ -506,10 +516,11 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
         }
     };
 
-    let shape = match (can_grid, grid) {
+    let shape = match (can_grid, inputs.view.mode) {
         (false, _) => Shape::ListOnly,
-        (true, false) => Shape::List,
-        (true, true) => Shape::Grid,
+        (true, ViewMode::List) => Shape::List,
+        (true, ViewMode::Grid) => Shape::Grid,
+        (true, ViewMode::Columns) => Shape::Columns,
     };
     find_and_view(inputs, bin, in_folder, shape, &mut push);
     tile_commands(inputs, can_grid, grid, &mut push);

@@ -248,7 +248,7 @@ fn what_is_offered_follows_the_tab() {
             ..History::default()
         },
         view: View {
-            grid: true,
+            mode: glint_model::store::ViewMode::Grid,
             ..View::default()
         },
         tab: Some(crate::explorer::TabId(1)),
@@ -380,7 +380,7 @@ fn every_icon_the_palette_draws_is_in_the_embedded_assets() {
                 ..Selection::default()
             },
             view: View {
-                grid: true,
+                mode: glint_model::store::ViewMode::Grid,
                 ..View::default()
             },
             pinned: vec![Location::from_path(HOME), Location::from_path("D:\\x")],
@@ -420,6 +420,33 @@ fn a_sort_choice_sorts_the_tab(cx: &mut TestAppContext) {
         palette.update(&mut w.cx, |p, _| p.active = at);
         w.press("enter");
         assert_eq!(sort_now(&mut w), Some(wanted), "{id}");
+    }
+}
+
+/// Each view leads to the other two. From the columns there was no way to the list.
+#[gpui_kit::test]
+fn the_palette_leads_from_each_view_to_the_other_two(cx: &mut TestAppContext) {
+    use glint_model::store::ViewMode;
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    for (view, offered) in [
+        (ViewMode::List, ["view-grid", "view-columns"]),
+        (ViewMode::Grid, ["view-list", "view-columns"]),
+        (ViewMode::Columns, ["view-list", "view-grid"]),
+    ] {
+        let explorer = w.explorer.clone();
+        explorer.update(&mut w.cx, |e, cx| e.set_view(view, None, cx));
+        w.open();
+        let palette = w.palette();
+        let views: Vec<String> = palette.read_with(&w.cx, |p, _| {
+            p.results
+                .iter()
+                .filter(|c| c.id.starts_with("view-"))
+                .map(|c| c.id.clone())
+                .collect()
+        });
+        assert_eq!(views, offered, "from {view:?}");
+        w.press("escape");
     }
 }
 
