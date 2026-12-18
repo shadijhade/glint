@@ -18,7 +18,9 @@ pub mod recycle_bin;
 mod shortcut;
 mod thumbnail_cache;
 
-pub use context_menu::{Chosen, ContextMenu, MenuItems};
+#[cfg(any(test, feature = "test-support"))]
+pub use context_menu::stage as menu_stage;
+pub use context_menu::{Chosen, ContextMenu, FilledMenu, MenuItems};
 pub(crate) use id_list::IdList;
 pub use indirect_string::indirect_string;
 pub(crate) use item::display_name;

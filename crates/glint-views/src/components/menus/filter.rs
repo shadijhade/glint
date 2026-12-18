@@ -40,10 +40,10 @@ pub fn matches(nodes: &[Node], query: &str) -> Vec<Found> {
         .filter_map(|(entry, path)| {
             // Only letters close together count. A menu's rows are short, so letters scattered across one are not
             // what was meant.
-            let by_label = fuzzy_score(query, &entry.label, true).map(|score| score + 2.0);
+            let by_label = fuzzy_score(query, entry.words(), true).map(|score| score + 2.0);
             let by_path = path
                 .as_ref()
-                .and_then(|path| fuzzy_score(query, &format!("{path} {}", entry.label), true));
+                .and_then(|path| fuzzy_score(query, &format!("{path} {}", entry.words()), true));
             let score = match (by_label, by_path) {
                 (Some(a), Some(b)) => a.max(b),
                 (a, b) => a.or(b)?,

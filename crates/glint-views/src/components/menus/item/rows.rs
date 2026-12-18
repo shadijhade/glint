@@ -11,6 +11,8 @@ use glint_model::entries::{FileEntry, is_archive_file, is_online_only, is_recycl
 use glint_model::format::plural_sentence;
 use glint_model::location::Location;
 use glint_model::paths::{is_gallery, is_recent, is_recycle_bin};
+use glint_model::text::shortened;
+use std::borrow::Cow;
 use std::path::PathBuf;
 
 impl Facts<'_> {
@@ -470,34 +472,38 @@ impl Facts<'_> {
             m.push(Some(send_to::menu(&self.target_paths())));
         }
         if c.dual {
-            let name = c.other_folder.clone();
+            let name = c.other_folder.as_deref();
+            let (copy, in_full) = named(name, |name| match name {
+                Some(name) => t!("Copy to “{name}” in the other pane", name = name),
+                None => t!("Copy to the other pane"),
+            });
             m.push(Some(
                 Entry::ask(
-                    match &name {
-                        Some(name) => t!("Copy to “{name}” in the other pane", name = name),
-                        None => t!("Copy to the other pane"),
-                    },
+                    copy,
                     IconName::CopyPlus,
                     MenuEvent::CopyToOtherPane {
                         paths: self.target_paths(),
                         kind: JobKind::Copy,
                     },
                 )
+                .in_full(in_full)
                 .disabled_because(!other, why_no_other.as_ref())
                 .node(),
             ));
+            let (go, in_full) = named(name, |name| match name {
+                Some(name) => t!("Move to “{name}” in the other pane", name = name),
+                None => t!("Move to the other pane"),
+            });
             m.push(Some(
                 Entry::ask(
-                    match &name {
-                        Some(name) => t!("Move to “{name}” in the other pane", name = name),
-                        None => t!("Move to the other pane"),
-                    },
+                    go,
                     IconName::FolderOutput,
                     MenuEvent::CopyToOtherPane {
                         paths: self.target_paths(),
                         kind: JobKind::Move,
                     },
                 )
+                .in_full(in_full)
                 .disabled_because(!other || fixed, if other { why_fixed } else { why_no_other }.as_ref())
                 .node(),
             ));
@@ -521,33 +527,42 @@ impl Facts<'_> {
             m.push(Some(self.compress_menu()));
         }
         if let Some((a, b)) = pair {
+            let compare = |a: &str, b: &str| t!("Compare “{a}” and “{b}”", a = a, b = b);
+            let (short_a, short_b) = both_short(&a.name, &b.name);
             m.push(Some(
                 Entry::ask(
-                    t!("Compare “{a}” and “{b}”", a = a.name, b = b.name),
+                    compare(&short_a, &short_b),
                     IconName::GitCompareArrows,
                     MenuEvent::Compare {
                         left: path_text(a),
                         right: path_text(b),
                     },
                 )
+                .in_full(compare(&a.name, &b.name))
                 .hint_of(Command::CompareFiles)
                 .node(),
             ));
         }
+        let compare_with = |other: &FileEntry| {
+            named(Some(&other.name), |name| {
+                t!(
+                    "Compare with “{name}” in the other pane",
+                    name = name.unwrap_or_default()
+                )
+            })
+        };
         if let (Some(e), Some(chosen)) = (one, other_chosen) {
             let (left, right) = if c.pane == 0 {
                 (path_text(e), path_text(chosen))
             } else {
                 (path_text(chosen), path_text(e))
             };
+            let (label, in_full) = compare_with(chosen);
             m.push(Some(
-                Entry::ask(
-                    t!("Compare with “{name}” in the other pane", name = chosen.name),
-                    IconName::GitCompareArrows,
-                    MenuEvent::Compare { left, right },
-                )
-                .hint_of(Command::CompareFiles)
-                .node(),
+                Entry::ask(label, IconName::GitCompareArrows, MenuEvent::Compare { left, right })
+                    .in_full(in_full)
+                    .hint_of(Command::CompareFiles)
+                    .node(),
             ));
         }
         if let (Some(e), Some(other)) = (one, namesake) {
@@ -556,11 +571,9 @@ impl Facts<'_> {
             } else {
                 (path_text(other), path_text(e))
             };
-            let entry = Entry::ask(
-                t!("Compare with “{name}” in the other pane", name = e.name),
-                IconName::GitCompareArrows,
-                MenuEvent::Compare { left, right },
-            );
+            let (label, in_full) = compare_with(e);
+            let entry =
+                Entry::ask(label, IconName::GitCompareArrows, MenuEvent::Compare { left, right }).in_full(in_full);
             // Ctrl+M compares the pair it can tell; with two ways to compare it is the other one's.
             m.push(Some(
                 if other_chosen.is_some() {
@@ -615,6 +628,23 @@ impl Facts<'_> {
     }
 }
 
+/// How many characters of a file's or a folder's name stand in a row's words, and of two names there together.
+const ONE_NAME: usize = 20;
+const TWO_NAMES: usize = 28;
+
+/// The words that a row has with `name` in them, if there is one: with the name shortened, so that a long one doesn't make
+/// the menu wide, and in full.
+fn named(name: Option<&str>, words: impl Fn(Option<&str>) -> SharedString) -> (SharedString, SharedString) {
+    let short = name.map(|name| shortened(name, ONE_NAME));
+    (words(short.as_deref()), words(name))
+}
+
+/// Two names as they stand together in a row's words. One that is short leaves its room to the other.
+fn both_short<'a>(a: &'a str, b: &'a str) -> (Cow<'a, str>, Cow<'a, str>) {
+    let beside = |other: &str| TWO_NAMES.saturating_sub(other.chars().count()).max(TWO_NAMES / 2);
+    (shortened(a, beside(b)), shortened(b, beside(a)))
+}
+
 /// The row that renames `n` items in one go, in the quick strip and in the menu.
 fn rename_many(n: usize) -> Entry {
     Entry::command(
@@ -623,4 +653,19 @@ fn rename_many(n: usize) -> Entry {
         Command::BatchRename,
     )
     .hinted("F2")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_long_names_share_the_room_and_a_short_one_leaves_it_to_the_other() {
+        let long = "Northern Lights (theme) final mix 3.mp3";
+        assert_eq!(both_short("a.txt", "b.txt"), ("a.txt".into(), "b.txt".into()));
+        let (first, second) = both_short(long, long);
+        assert_eq!((first.chars().count(), &first), (TWO_NAMES / 2, &second));
+        let (first, second) = both_short(long, "b.txt");
+        assert_eq!((first.chars().count(), second.as_ref()), (TWO_NAMES - 5, "b.txt"));
+    }
 }

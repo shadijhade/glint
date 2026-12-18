@@ -4,16 +4,21 @@
 //! draws them with the kit's tokens and keys. A submenu is a flyout: a column of its own in a deferred layer, opened by
 //! the pointer resting on its row for [`OPEN_AFTER`] (moving toward it keeps it open for [`GRACE`]) or by a click.
 //! `levels[0]` is the menu and `active` is the column the keyboard is in. Up, Down, Home, End, Enter, Space and the
-//! arrows work as in the kit. No column is taller than `kit::menu_max_height`; the rows scroll under the head.
+//! arrows work as in the kit. No column is taller than `kit::menu_max_height`; the rows scroll under the head. Its rows
+//! decide how wide a column is (`fit`). Windows' own menu is a flyout too, which Windows draws (`side`).
 //! Typing in an open menu filters every row, flyouts included (`filter::matches`).
 
 mod draw;
+mod fit;
+pub(super) mod side;
 
 use super::filter::{self, Found};
 use super::spec::{Entry, Head, Node, Run};
+use super::windows::WindowsMenus;
 use crate::kit::menu_max_height;
 use crate::kit::prelude::*;
 use crate::{i18n, theme};
+use side::Side;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -21,20 +26,8 @@ use std::time::Duration;
 
 /// The longest the typed filter may grow: nothing is as long as this in a menu.
 const MOST_TYPED: usize = 64;
-/// How many badges a head draws; with more, the last place says how many are not shown.
-const MOST_BADGES: usize = 3;
-/// What a head (name and facts) takes from the room the rows may use, so the whole menu fits its cap.
-const HEAD_ROOM: f32 = 66.;
-/// What the line of badges adds to it.
-const BADGE_LINE_ROOM: f32 = 24.;
-/// What the filter line takes.
-const FILTER_ROOM: f32 = 56.;
-/// What a strip that stays at the top takes.
-const STRIP_ROOM: f32 = 46.;
-/// What the row of the labels' dots takes.
-const SWATCH_ROOM: f32 = 40.;
-/// The frame's own padding and border.
-const FRAME_ROOM: f32 = 10.;
+/// How tall a menu must be let grow for its head to be drawn: below it the rows need the room more.
+const HEAD_WANTS: Pixels = px(240.);
 /// How many ids a column keeps for itself: the rows of column `lv` are `lv * LEVEL_STEP + their place`.
 pub(super) const LEVEL_STEP: usize = 1000;
 /// How long the pointer rests on a submenu's row before the flyout opens.
@@ -140,6 +133,10 @@ struct Level {
     from: usize,
     /// Which flyout it is (counted over the menu's life): what keys its arrival.
     born: usize,
+    /// How wide it is: worked out from its rows when it is first drawn, and the same from then on.
+    width: Option<Pixels>,
+    /// Whether it is Windows' own menu, which has no rows here and isn't drawn here.
+    windows: bool,
 }
 
 impl Level {
@@ -150,9 +147,19 @@ impl Level {
             at: None,
             from,
             born,
+            width: None,
+            windows: false,
         };
         level.at = level.first_row();
         level
+    }
+
+    /// Windows' own menu, beside row `from` of the column before it.
+    fn of_windows(from: usize, born: usize) -> Level {
+        Level {
+            windows: true,
+            ..Level::new(None, Vec::new(), from, born)
+        }
     }
 
     /// The first row past the strip, failing that the first thing there is.
@@ -202,7 +209,7 @@ impl Level {
 struct Geometry {
     /// Each column's frame.
     frames: Vec<Bounds<Pixels>>,
-    /// The submenu rows, by (column, node).
+    /// The rows a flyout hangs from, by (column, node).
     rows: HashMap<(usize, usize), Bounds<Pixels>>,
 }
 
@@ -241,14 +248,31 @@ pub struct MenuView {
     badge_line: bool,
     /// How many flyouts were opened (what keys each one's arrival).
     flights: usize,
-    /// The flyout about to open, after the pointer rested on its row.
-    opening: Option<Task<()>>,
+    /// The flyout about to open once the pointer has rested on its row, which is here by its column and its place there.
+    opening: Option<((usize, usize), Task<()>)>,
     /// The flyout about to close, after the pointer is on its way across the other rows.
     closing: Option<Task<()>>,
-    /// Where the pointer last was on the row that opened the flyout (the apex of the safe triangle).
-    trail: Option<Point<Pixels>>,
+    pointer: Pointer,
     /// What the menu has said and been told, each once.
     told: Told,
+    /// Where Windows' menus come from; none in a menu that has no row for one.
+    windows: Option<WindowsMenus>,
+    /// Windows' menu, once it was asked for.
+    side: Option<Side>,
+}
+
+/// What the menu knows of the pointer.
+#[derive(Clone, Copy, Default)]
+struct Pointer {
+    /// Where it last was over the menu.
+    at: Option<Point<Pixels>>,
+    /// Where it last was on the row that opened the flyout (the apex of the safe triangle).
+    trail: Option<Point<Pixels>>,
+    /// Whether it was over the window when the last frame was drawn.
+    over_window: bool,
+    /// Whether it has left the window since it was last on a row or a button. Neither is told that it left there, nor that
+    /// it is back.
+    was_away: bool,
 }
 
 /// What the menu has said and been told: it is told it is open (tooltips under it are dismissed once), and says it
@@ -284,8 +308,10 @@ impl MenuView {
             flights: 0,
             opening: None,
             closing: None,
-            trail: None,
+            pointer: Pointer::default(),
             told: Told::default(),
+            windows: None,
+            side: None,
         }
     }
 
@@ -307,11 +333,24 @@ impl MenuView {
         cx.notify();
     }
 
-    /// Whether the top menu starts with a head.
-    fn has_head(&self) -> bool {
-        self.levels
-            .first()
-            .is_some_and(|l| l.nodes.iter().any(|n| matches!(n, Node::Head(_))))
+    /// Works out how wide the columns are that haven't been drawn yet. A column keeps its width: facts and badges that
+    /// come late, what is typed and a flyout beside it change nothing about it.
+    fn measure(&mut self, window: &Window) {
+        for level in self.levels.iter_mut().filter(|level| level.width.is_none()) {
+            let headed = level.nodes.iter().any(|node| matches!(node, Node::Head(_)));
+            let narrowest = if headed { fit::NARROWEST } else { fit::NARROWEST_PLAIN };
+            level.width = Some(fit::column_width(&level.nodes, narrowest, window));
+        }
+    }
+
+    /// How wide column `lv` is, once it has been measured.
+    fn width(&self, lv: usize) -> Pixels {
+        self.levels.get(lv).and_then(|level| level.width).unwrap_or_default()
+    }
+
+    /// How wide its rows are, between the frame's paddings.
+    fn room(&self, lv: usize, window: &Window) -> Pixels {
+        fit::inside(self.width(lv), window)
     }
 
     /// Takes the keyboard.
@@ -442,7 +481,7 @@ impl MenuView {
                 }
             }
             Some(Stop::Row(i)) if toward_end => {
-                if matches!(level.nodes.get(i), Some(Node::Menu { disabled: false, .. })) {
+                if self.opens(lv, i) {
                     self.enter(lv, i, cx);
                 }
             }
@@ -475,6 +514,7 @@ impl MenuView {
         if self.levels.len() <= keep {
             return;
         }
+        self.close_windows_past(keep);
         self.levels.truncate(keep);
         self.scrolls.truncate(keep);
         self.active = self.active.min(keep - 1);
@@ -485,12 +525,22 @@ impl MenuView {
         geometry.frames.truncate(keep);
         geometry.rows.retain(|(lv, _), _| *lv < keep);
         drop(geometry);
-        self.trail = None;
+        self.pointer.trail = None;
         cx.notify();
     }
 
-    /// Opens the submenu at node `i` of column `lv` as a flyout, without moving the keyboard into it.
-    fn open_flyout(&mut self, lv: usize, i: usize, cx: &mut Context<Self>) {
+    /// Whether row `i` of column `lv` opens a flyout: a submenu, or Windows' own menu.
+    fn opens(&self, lv: usize, i: usize) -> bool {
+        let node = self.levels.get(lv).and_then(|level| level.nodes.get(i));
+        matches!(node, Some(Node::Menu { disabled: false, .. })) || self.hangs_windows(lv, i)
+    }
+
+    /// Opens what row `i` of column `lv` opens as a flyout, without moving the keyboard into it. `enter` says that it
+    /// will be.
+    fn open_flyout(&mut self, lv: usize, i: usize, enter: bool, cx: &mut Context<Self>) {
+        if self.hangs_windows(lv, i) {
+            return self.open_windows(lv, i, enter, cx);
+        }
         let Some(Node::Menu { label, items, .. }) = self.levels.get(lv).and_then(|l| l.nodes.get(i)).cloned() else {
             return;
         };
@@ -501,8 +551,14 @@ impl MenuView {
         level.at = None;
         self.levels.push(level);
         self.scrolls.push(ScrollHandle::new());
-        self.trail = None;
+        self.pointer.trail = self.pointer.at.filter(|at| self.is_on_row(lv, i, *at));
         cx.notify();
+    }
+
+    /// Whether `position` is on row `ix` of column `lv`, one that opens a flyout, as it was last drawn.
+    fn is_on_row(&self, lv: usize, ix: usize, position: Point<Pixels>) -> bool {
+        let geometry = self.geometry.borrow();
+        geometry.rows.get(&(lv, ix)).is_some_and(|row| row.contains(&position))
     }
 
     /// Opens the submenu at node `i` of column `lv` and moves the keyboard into it (Right, Enter, a click).
@@ -516,8 +572,12 @@ impl MenuView {
         let open = self.levels.get(lv + 1).is_some_and(|l| l.from == i);
         if open {
             self.close_beyond(lv + 2, cx);
+            self.enter_windows(lv + 1);
         } else {
-            self.open_flyout(lv, i, cx);
+            self.open_flyout(lv, i, true, cx);
+        }
+        if self.levels.len() <= lv + 1 {
+            return;
         }
         self.active = lv + 1;
         if let Some(level) = self.levels.get_mut(lv + 1) {
@@ -561,8 +621,8 @@ impl MenuView {
         let Some(level) = self.levels.get(lv) else { return };
         match level.stop() {
             Some(Stop::Row(i)) => match level.nodes.get(i) {
+                _ if self.opens(lv, i) => self.enter(lv, i, cx),
                 Some(Node::Item(entry)) => Self::choose(entry, cx),
-                Some(Node::Menu { .. }) => self.enter(lv, i, cx),
                 _ => {}
             },
             Some(Stop::Button(i, j)) => {
@@ -589,9 +649,18 @@ impl MenuView {
         if mods.control || mods.alt || mods.platform {
             return;
         }
+        if self.hand_to_windows(&event.keystroke) {
+            cx.stop_propagation();
+            return;
+        }
+        let key = event.keystroke.key.as_str();
+        // The keyboard waits for Windows' menu: these take it back to this one, and go on from the row.
+        if self.windows_column() == Some(self.active) && matches!(key, "up" | "down" | "home" | "end") {
+            self.leave(cx);
+        }
         let rtl = i18n::is_rtl();
         let typing = !self.query.is_empty();
-        match event.keystroke.key.as_str() {
+        match key {
             "down" if typing => self.step_found(1, cx),
             "up" if typing => self.step_found(-1, cx),
             "home" if typing => self.jump_found(false, cx),
@@ -667,6 +736,7 @@ impl MenuView {
     /// Looks through the whole menu (the top one, whatever flyouts are open) for what is typed.
     fn refilter(&mut self, cx: &mut Context<Self>) {
         self.cancel_timers();
+        self.close_windows_menu(cx);
         self.found = match self.levels.first() {
             Some(top) if !self.query.is_empty() => filter::matches(&top.nodes, &self.query),
             _ => Vec::new(),
@@ -743,29 +813,30 @@ impl MenuView {
             Spot::Row(lv, ix) => (lv, ix),
         };
         self.cancel_timers();
+        self.pointer.at = Some(position);
         self.set_at(lv, Stop::Row(ix), cx);
         if self.active != lv {
             self.active = lv;
             cx.notify();
         }
-        let opens = matches!(
-            self.levels.get(lv).and_then(|l| l.nodes.get(ix)),
-            Some(Node::Menu { disabled: false, .. })
-        );
+        let opens = self.opens(lv, ix);
         let open_from = self.levels.get(lv + 1).map(|l| l.from);
         if open_from == Some(ix) {
             // The row of the flyout that is up: what is deeper than it goes.
             self.close_beyond(lv + 2, cx);
         } else if opens {
-            self.opening = Some(Self::after(OPEN_AFTER, cx, move |this, cx| {
+            let wait = Self::after(OPEN_AFTER, cx, move |this, cx| {
                 this.opening = None;
-                this.open_flyout(lv, ix, cx);
-            }));
+                this.open_flyout(lv, ix, false, cx);
+            });
+            self.opening = Some(((lv, ix), wait));
         } else if open_from.is_some() {
             if self.on_its_way(lv, position) {
                 self.closing = Some(Self::after(GRACE, cx, move |this, cx| {
                     this.closing = None;
-                    this.close_beyond(lv + 1, cx);
+                    if !this.reached_windows(lv + 1, cx) {
+                        this.close_beyond(lv + 1, cx);
+                    }
                 }));
             } else {
                 self.close_beyond(lv + 1, cx);
@@ -773,31 +844,53 @@ impl MenuView {
         }
     }
 
+    /// The pointer is over button `j` of the strip at `ix` of column `lv`, which opens nothing: what a row had open closes.
+    fn pointed_button(&mut self, lv: usize, ix: usize, j: usize, cx: &mut Context<Self>) {
+        self.cancel_timers();
+        self.set_at(lv, Stop::Button(ix, j), cx);
+        self.active = lv;
+        self.close_beyond(lv + 1, cx);
+    }
+
+    /// Whether the pointer is over the window now. One that has just left it only crossed the row it was on.
+    pub(super) fn heed_window(&mut self, over: bool) {
+        if self.pointer.over_window && !over {
+            self.opening = None;
+            self.pointer.was_away = true;
+        }
+        self.pointer.over_window = over;
+    }
+
+    /// The pointer left `spot`: it only crossed a row whose flyout hasn't opened yet.
+    fn unpointed(&mut self, spot: Spot) {
+        self.opening.take_if(|((lv, ix), _)| spot == Spot::Row(*lv, *ix));
+    }
+
     /// Whether the pointer at `position` is inside the triangle from where it last was on the row that opened
     /// column `lv`'s flyout to the flyout's near edge: it is going there.
     fn on_its_way(&self, lv: usize, position: Point<Pixels>) -> bool {
-        let Some(apex) = self.trail else { return false };
+        let Some(apex) = self.pointer.trail else { return false };
         let geometry = self.geometry.borrow();
         let Some(frame) = geometry.frames.get(lv + 1) else {
             return false;
         };
-        let edge = if i18n::is_rtl() { frame.right() } else { frame.left() };
+        // The side it faces the menu with, wherever it found room.
+        let edge = if geometry.frames[lv].center().x < frame.center().x {
+            frame.left()
+        } else {
+            frame.right()
+        };
         inside_triangle(position, apex, point(edge, frame.top()), point(edge, frame.bottom()))
     }
 
     /// The pointer moved over column `lv`: where it is on the row that opened the flyout is remembered.
     fn moved_over(&mut self, lv: usize, position: Point<Pixels>) {
+        self.pointer.at = Some(position);
         let Some(from) = self.levels.get(lv + 1).map(|l| l.from) else {
             return;
         };
-        let on_the_row = self
-            .geometry
-            .borrow()
-            .rows
-            .get(&(lv, from))
-            .is_some_and(|row| row.contains(&position));
-        if on_the_row {
-            self.trail = Some(position);
+        if self.is_on_row(lv, from, position) {
+            self.pointer.trail = Some(position);
         }
     }
 
@@ -806,6 +899,13 @@ impl MenuView {
         self.cancel_timers();
         self.set_at(lv, Stop::Row(ix), cx);
         self.active = lv;
+        if self.hangs_windows(lv, ix) {
+            // Without the wait, and with nothing selected in it: the pointer is what goes on. One that is open stays.
+            if self.levels.get(lv + 1).is_none_or(|level| level.from != ix) {
+                self.open_windows(lv, ix, false, cx);
+            }
+            return;
+        }
         self.close_beyond(lv + 1, cx);
         self.activate(cx);
     }
@@ -847,6 +947,7 @@ impl Render for MenuView {
                 None => {}
             }
         }
+        self.heed_window(window.is_window_hovered());
         let typing = !self.query.is_empty();
         // Where each column's lit row is: the keyboard's, or in a column with a flyout open, the row it is from.
         self.lit = (0..self.levels.len())
@@ -861,12 +962,13 @@ impl Render for MenuView {
             })
             .collect();
         let cap = menu_max_height(window);
+        self.measure(window);
 
         let flyouts: Vec<AnyElement> = if typing {
             Vec::new()
         } else {
             (1..self.levels.len())
-                .filter_map(|lv| self.render_flyout(lv, cap, &t, cx))
+                .filter_map(|lv| self.render_flyout(lv, cap, &t, window, cx))
                 .collect()
         };
         // It grows from the corner it hangs from: the pointer's, or (for a menu that doesn't know its point, the
@@ -890,6 +992,7 @@ impl Render for MenuView {
                 },
             },
             &t,
+            window,
             cx,
         )
     }

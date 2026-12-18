@@ -1,8 +1,9 @@
 //! How the host opens each kind of menu: for the items, a folder's background, a folder and the windows.
 
 use super::folder;
+use super::windows::own_command;
 use super::{Awaited, FolderHead, LOOK_FIRST, MenuHost, Shown, Waiting, editor_name, folder_entry, kinds};
-use super::{Command, Connection, FolderCtx, FolderView, ItemCtx, folder_menu, shell_menu_fits};
+use super::{Connection, FolderCtx, FolderView, ItemCtx, folder_menu, shell_menu_fits};
 use crate::components::preview::Cover;
 use crate::core_bridge::{self, main_window};
 use crate::explorer::{same_item, try_explorer};
@@ -406,9 +407,9 @@ impl MenuHost {
         );
     }
 
-    /// Windows' own menu for `paths` (all in one folder) at `at` in the window: File Explorer's "Show more
-    /// options". The shell draws and runs it, on the UI thread's message loop, outside every GPUI callback;
-    /// Rename and Delete come back and run as Glint's own commands.
+    /// Windows' own menu alone for `paths` (all in one folder) at `at` in the window: File Explorer's "Show more
+    /// options", for Shift+right-click and for the row found by typing. The shell draws and runs it, on the UI thread's
+    /// message loop, outside every GPUI callback; Rename and Delete come back and run as Glint's own commands.
     pub fn show_windows_menu(
         &mut self,
         paths: Vec<PathBuf>,
@@ -435,22 +436,18 @@ impl MenuHost {
         let many = paths.len() > 1;
         let cover = Cover::new(cx);
         cx.spawn_in(window, async move |_, cx| {
-            let verb = core_bridge::call(glint_core::shellmenu::shell_menu(main, paths, x, y)).await;
+            let chosen = core_bridge::call(glint_core::shellmenu::shell_menu(main, paths, x, y)).await;
             drop(cover);
-            cx.update(|window, cx| match verb {
-                // Rename and Delete are Glint's own, with Undo.
-                Ok(verb) if verb == "rename" || verb == "delete" => {
+            cx.update(|window, cx| match chosen {
+                Ok(choice) => {
+                    let Some(command) = choice.and_then(|choice| own_command(choice, many)) else {
+                        return;
+                    };
                     if let Some(focus) = &focus {
                         focus.focus(window, cx);
                     }
-                    let command = match (verb.as_str(), many) {
-                        ("rename", true) => Command::BatchRename,
-                        ("rename", false) => Command::Rename,
-                        _ => Command::Delete,
-                    };
                     window.dispatch_action(command.action(), cx);
                 }
-                Ok(_) => {}
                 Err(reason) => {
                     window.push_notification(
                         Notification::error(reason.to_string()).title(t!("Couldn't show Windows' menu")),

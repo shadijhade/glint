@@ -4057,6 +4057,7 @@ msgstr "Разблокировано"
 #: crates/glint-ui/src/workspace/commands/menu.rs
 #: crates/glint-views/src/components/menus/opening.rs
 #: crates/glint-views/src/components/menus/running.rs
+#: crates/glint-views/src/components/menus/windows.rs
 msgid "Windows didn't answer"
 msgstr "Windows не ответила"
 
@@ -6106,6 +6107,7 @@ msgstr "Сортировка: {name}"
 #: crates/glint-views/src/components/file_grid/mod.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/file_list/states.rs
+#: crates/glint-views/src/components/menus/view/draw.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Loading…"
@@ -6189,7 +6191,7 @@ msgid "Tags: {tags}"
 msgstr "Теги: {tags}"
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
-#: crates/glint-views/src/components/menus/view/draw.rs
+#: crates/glint-views/src/components/menus/view/fit.rs
 #: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 msgid "+{n}"
@@ -7383,6 +7385,7 @@ msgid "Folder menu"
 msgstr "Меню папки"
 
 #: crates/glint-views/src/components/menus/opening.rs
+#: crates/glint-views/src/components/menus/windows.rs
 msgid "Couldn't show Windows' menu"
 msgstr "Не удалось показать меню Windows"
 

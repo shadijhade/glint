@@ -10,11 +10,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
 pub fn primary_button_down() -> bool {
     // SAFETY: a number only.
     let swapped = unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0;
-    let primary = if swapped { VK_RBUTTON } else { VK_LBUTTON };
-    // SAFETY: a number only.
-    let state = unsafe { GetAsyncKeyState(i32::from(primary.0)) };
-    // The state's top bit is set while the button is down.
-    state < 0
+    key_held(if swapped { VK_RBUTTON } else { VK_LBUTTON })
 }
 
 /// Whether Shift was down as of the latest keyboard message this thread read, rather than now.
@@ -27,6 +23,25 @@ pub fn shift_down() -> bool {
 #[must_use]
 pub fn control_down() -> bool {
     key_down(VK_CONTROL)
+}
+
+/// Whether Shift is down now, for a thread that reads no keyboard messages of its own.
+#[must_use]
+pub fn shift_held() -> bool {
+    key_held(VK_SHIFT)
+}
+
+/// Whether Ctrl is down now, for a thread that reads no keyboard messages of its own.
+#[must_use]
+pub fn control_held() -> bool {
+    key_held(VK_CONTROL)
+}
+
+fn key_held(key: VIRTUAL_KEY) -> bool {
+    // SAFETY: a number only.
+    let state = unsafe { GetAsyncKeyState(i32::from(key.0)) };
+    // The state's top bit is set while the key is down.
+    state < 0
 }
 
 fn key_down(key: VIRTUAL_KEY) -> bool {

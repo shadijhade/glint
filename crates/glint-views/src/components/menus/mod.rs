@@ -4,7 +4,8 @@
 //! return a list of [`Node`]s, and the tests read that list. [`MenuHost`] fills in the facts, shows the list in a
 //! [`MenuView`] at a point in the window, and runs what is chosen. File operations go out as workspace actions to what
 //! had the keyboard, so the workspace's handlers do them with Undo; navigation is done here; Windows' own menu comes
-//! from `glint_core::shellmenu`, posted to the UI thread's message window. What has no handler here is a [`MenuEvent`].
+//! from `glint_core::shellmenu`: beside this one on a thread of its own (`windows`), or alone (Shift+right-click), posted
+//! to the UI thread's message window. What has no handler here is a [`MenuEvent`].
 //! Make the host once per window, draw it as the last child of the root, and subscribe to its events.
 
 pub(crate) mod custom;
@@ -29,6 +30,8 @@ mod tests_content;
 #[cfg(test)]
 mod tests_custom;
 #[cfg(test)]
+mod tests_fit;
+#[cfg(test)]
 mod tests_flyout;
 #[cfg(test)]
 mod tests_head;
@@ -42,7 +45,10 @@ mod tests_quick;
 mod tests_send_to;
 #[cfg(test)]
 mod tests_view;
+#[cfg(test)]
+mod tests_windows;
 mod view;
+mod windows;
 
 pub use data::{MenuData, Sources};
 pub use event::{CloudPin, CompressFormat, MenuEvent};
@@ -53,6 +59,7 @@ pub use open::{OpenMenu, Opens};
 pub use running::show_properties;
 pub use spec::{Choice, Command, Entry, Head, Node, Picked, Run, Task, Tone, key_text, visible_items};
 pub use view::{MenuView, MenuViewEvent};
+pub use windows::{ReadMenu, WindowsMenu};
 
 use crate::components::preview::Cover;
 use crate::core_bridge;
@@ -100,6 +107,8 @@ struct Open {
     _subscription: Subscription,
     /// Hears Aware's answers while the menu is open.
     _aware: Option<Subscription>,
+    /// Hears that the window moved, which Windows' menu beside this one doesn't follow.
+    _moved: Subscription,
 }
 
 /// A menu ready to be shown.
@@ -159,6 +168,15 @@ impl Global for SharedHost {}
 /// Whether a menu is on screen or about to be: what is under it (a row, a tile) opens no tooltip then.
 pub fn showing(cx: &App) -> bool {
     host(cx).is_some_and(|host| host.read(cx).is_showing())
+}
+
+/// Whether Windows' own menu is open beside one of Glint's. A press in it takes the front from the window until the button
+/// is let go, which isn't to be seen.
+pub fn has_windows_menu(cx: &App) -> bool {
+    host(cx).is_some_and(|host| {
+        let open = host.read(cx).open.as_ref();
+        open.is_some_and(|open| open.view.read(cx).has_windows_menu())
+    })
 }
 
 /// The window's menu host, once it has been made.

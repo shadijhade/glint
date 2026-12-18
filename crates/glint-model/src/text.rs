@@ -4,6 +4,7 @@
 //! rg reports hits as UTF-8 byte offsets, so `segments` works on bytes. The text it returns is split on char
 //! boundaries, so the UI can use it directly.
 
+use crate::chardiff::clusters;
 use crate::cut::Cut;
 use regex::{NoExpand, Regex, RegexBuilder};
 
@@ -29,6 +30,23 @@ pub fn is_rtl_letter(c: char) -> bool {
     matches!(c, '\u{590}'..='\u{8FF}' | '\u{FB1D}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}'
         | '\u{10800}'..='\u{10FFF}' | '\u{1E800}'..='\u{1EFFF}')
         && c.is_alphabetic()
+}
+
+/// `name` in at most `most` characters, for a line of words that it stands in. A longer one keeps its beginning and its
+/// end, where a file's extension is, around "…". A character and the marks on it stay together.
+#[must_use]
+pub fn shortened(name: &str, most: usize) -> Cow<'_, str> {
+    let characters = clusters(name);
+    if characters.len() <= most {
+        return name.into();
+    }
+    let kept = most.saturating_sub(1);
+    let end = kept * 2 / 5;
+    let (begins, ends) = (
+        characters[..kept - end].concat(),
+        characters[characters.len() - end..].concat(),
+    );
+    format!("{}…{}", begins.trim_end(), ends.trim_start()).into()
 }
 
 /// Whether `c` ends a line.
@@ -454,6 +472,25 @@ mod tests {
         assert!(is_space('\u{a0}') && is_space('\u{3000}') && is_space('\u{feff}'));
         assert!(!is_space('\u{85}') && !is_space('\u{200b}') && !is_space('x'));
         assert_eq!(trim("\u{a0} hi \u{2028}"), "hi");
+    }
+
+    #[test]
+    fn a_long_name_keeps_its_beginning_and_its_extension() {
+        assert_eq!(shortened("short.txt", 12), "short.txt");
+        assert_eq!(shortened("twelve12.txt", 12), "twelve12.txt");
+        let long = "Northern Lights (theme) final mix 3.mp3";
+        assert_eq!(shortened(long, 20), "Northern Lig…x 3.mp3");
+        assert_eq!(shortened(long, 13), "Northern….mp3", "no blank beside the dots");
+        assert_eq!(shortened(long, 13).chars().count(), 13);
+        // A letter keeps its marks, and they don't count: "é" as two characters.
+        let marked = "e\u{301}".repeat(30);
+        let short = shortened(&marked, 11);
+        assert_eq!(short.matches("e\u{301}").count(), 10);
+        assert!(!short.contains("…\u{301}"));
+        assert_eq!(shortened("تقرير الربع الأول من السنة.pdf", 14), "تقرير ال…ة.pdf");
+        for most in 0..4 {
+            assert!(shortened(long, most).chars().count() <= most.max(1));
+        }
     }
 
     #[test]

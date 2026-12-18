@@ -65,7 +65,7 @@ Eleven crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a 
 | `crates/glint-core/src/thumbs.rs` | Thumbnails from Windows' thumbnail cache (`IShellItemImageFactory`, `IThumbnailCache`) on worker threads, in a queue per tab |
 | `crates/glint-core/src/watch.rs` | Live folders: notify watches the folders on screen |
 | `crates/glint-core/src/verbs.rs`, `crates/glint-core/src/access.rs`, `crates/glint-explorer/src/platform/launch.rs` | Folders from the command line and later launches (one copy runs at a time), File Explorer's *Open in Glint* entries and Win+E ([docs/explorer-integration.md](docs/explorer-integration.md)), and Get access for folders Windows keeps you out of |
-| `crates/glint-core/src/shellmenu.rs` | Windows' own context menu (Show more options): the shell's `IContextMenu`, with the messages its submenus need while it's open |
+| `crates/glint-core/src/shellmenu.rs`, `crates/glint-core/src/shellmenu/side.rs`, `crates/glint-win/src/menu.rs` | Windows' own context menu (Show more options): the shell's `IContextMenu`, with the messages its submenus need while it's open, alone or on a thread of its own beside Glint's menu |
 | `crates/glint-model/src/custom.rs`, `crates/glint-core/src/shell/imp/command.rs`, `crates/glint-views/src/components/settings/custom_menu.rs` | The commands a person adds to the right-click menus: what one can be and how its line is read, starting it, and its boxes in Settings |
 | `crates/glint-kit/src/theme.rs`, `crates/glint-model/src/color.rs` | Windows 11's Mica and the accent color; colors as the theme's tokens |
 | `crates/glint-core/src/openers.rs` | Open in… (the editors and terminals found) |

@@ -83,9 +83,9 @@ impl ColumnsView {
                 div()
                     .id("columns-file-facts")
                     .role(Role::Label)
-                    .aria_label(head.line.clone())
+                    .aria_label(head.line())
                     .test_support()
-                    .child(isolate(head.line.clone())),
+                    .child(isolate(head.line())),
             )
             .child(
                 row_start()

@@ -2,8 +2,10 @@
 //! Explorer's New menu has, the tags on the items, the next Undo, the paired PCs.
 //!
 //! The first two come from glint-core, read in the background ([`Sources`]) when the host is made and again each time
-//! a menu opens, so a menu never waits: it shows what was last read. Tests give [`Sources`] fakes.
+//! a menu opens, so a menu never waits: it shows what was last read. Windows' own menu comes from there too, when it is
+//! asked for ([`windows`](super::windows)). Tests give [`Sources`] fakes.
 
+use super::windows::ReadMenu;
 use crate::components::row_facts;
 use crate::dialogs::action_run::CoreError;
 use crate::explorer::UndoWhat;
@@ -80,13 +82,15 @@ impl MenuData {
 /// A boxed async read.
 pub(super) type Fut<T> = Pin<Box<dyn Future<Output = Result<T, CoreError>> + Send>>;
 
-/// Where the two lists come from: glint-core in the app, fakes in tests.
+/// Where the two lists and Windows' own menu come from: glint-core in the app, fakes in tests.
 #[derive(Clone)]
 pub struct Sources {
     /// `openers::openers`.
     pub openers: Arc<dyn Fn() -> Fut<Vec<Opener>> + Send + Sync>,
     /// `newmenu::new_kinds`.
     pub new_kinds: Arc<dyn Fn() -> Fut<Vec<NewKind>> + Send + Sync>,
+    /// `shellmenu::SideMenu`.
+    pub windows_menu: ReadMenu,
 }
 
 impl Sources {
@@ -104,6 +108,7 @@ impl Sources {
             new_kinds: Arc::new(|| {
                 Box::pin(async { glint_core::newmenu::new_kinds().await.map_err(CoreError::failed) })
             }),
+            windows_menu: Self::core_menu(),
         }
     }
 
@@ -114,6 +119,7 @@ impl Sources {
         Sources {
             openers: Arc::new(|| Box::pin(async { Ok(Vec::new()) })),
             new_kinds: Arc::new(|| Box::pin(async { Ok(Vec::new()) })),
+            windows_menu: Self::core_menu(),
         }
     }
 }

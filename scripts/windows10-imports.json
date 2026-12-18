@@ -628,6 +628,7 @@
             "DrawTextW",
             "EmptyClipboard",
             "EnableWindow",
+            "EndMenu",
             "EnumChildWindows",
             "EnumClipboardFormats",
             "EnumDisplayMonitors",
@@ -655,6 +656,8 @@
             "GetKeyState",
             "GetKeyboardLayoutNameW",
             "GetKeyboardState",
+            "GetMenuItemCount",
+            "GetMenuState",
             "GetMessageW",
             "GetMonitorInfoW",
             "GetPointerType",
@@ -727,7 +730,8 @@
             "UnregisterHotKey",
             "UnregisterPowerSettingNotification",
             "UnregisterSuspendResumeNotification",
-            "ValidateRect"
+            "ValidateRect",
+            "WindowFromPoint"
         ],
         "userenv.dll": [
             "GetUserProfileDirectoryW"

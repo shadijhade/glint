@@ -373,14 +373,23 @@ pub fn pump() {
 
 /// Handles the calling thread's messages, as its message loop, until [`quit`] is called on the thread.
 pub fn run() {
+    while next() {}
+}
+
+/// Waits for the calling thread's next message and handles it, as one turn of its message loop. False, at once, when
+/// [`quit`] was called on the thread.
+#[must_use = "a loop of these ends once it is false"]
+pub fn next() -> bool {
     let mut message = MSG::default();
     // SAFETY: `message` is a local the calls write and read, for the calling thread's own queue.
     unsafe {
         // GetMessageW gives 0 for WM_QUIT, and -1 for an error.
-        while GetMessageW(&raw mut message, None, 0, 0).0 > 0 {
+        let more = GetMessageW(&raw mut message, None, 0, 0).0 > 0;
+        if more {
             let _ = TranslateMessage(&raw const message);
             DispatchMessageW(&raw const message);
         }
+        more
     }
 }
 

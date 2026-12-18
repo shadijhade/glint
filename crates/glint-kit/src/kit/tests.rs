@@ -4,7 +4,7 @@ use super::*;
 fn no_menu_is_as_tall_as_the_window() {
     // A small window: up to 80 %, at most 480.
     assert_eq!(menu_height_cap(px(630.)), px(480.));
-    // A taller one: three quarters (a file's menu, about 550 px, shows whole).
+    // A taller one: three quarters (a picture's menu, about 515 px, shows whole).
     assert_eq!(menu_height_cap(px(780.)), px(585.));
     // A big one: never more than 600.
     assert_eq!(menu_height_cap(px(1400.)), px(600.));

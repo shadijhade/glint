@@ -178,10 +178,10 @@ fn a_file_gets_its_items_in_order() {
         find(&menu, "Properties").and_then(|e| e.hint.as_deref()),
         Some("Alt+Enter")
     );
-    assert_eq!(
-        find(&menu, "Show more options").and_then(|e| e.hint.as_deref()),
-        Some("Shift+right-click")
-    );
+    // This one opens beside the menu, as a submenu does: an arrow ends its row.
+    let more = find(&menu, "Show more options").expect("the row");
+    assert_eq!(more.hint, None);
+    assert_eq!(more.windows_menu(), Some(&[PathBuf::from("C:\\x\\alpha.txt")][..]));
     assert_eq!(find(&menu, "Delete").map(|e| e.danger), Some(true));
     assert_eq!(labels(submenu(&menu, "Inspect & check")), ["File X-Ray"]);
     assert_eq!(
@@ -1753,7 +1753,7 @@ fn the_folder_shown_dispatches_new_folder_and_select_all_and_tells_the_window_th
 }
 
 #[gpui_kit::test]
-fn shift_right_click_shows_windows_own_menu_at_once_and_show_more_options_does_too(cx: &mut TestAppContext) {
+fn shift_right_click_shows_windows_own_menu_alone_at_once(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = open(cx, &disk(), "C:\\x");
     ui.select(&[ALPHA]);
@@ -1761,18 +1761,11 @@ fn shift_right_click_shows_windows_own_menu_at_once_and_show_more_options_does_t
     assert!(!ui.is_open(), "no menu of ours");
     let calls = ui.menus.read_with(&ui.visual, |m, _| m.shell_calls.borrow().clone());
     assert_eq!(calls, [(vec![PathBuf::from(ALPHA)], at(210., 40.))]);
-    // From the menu: the same, at the point the menu was opened.
-    ui.open_menu(Some(ALPHA), Some(at(120., 30.)), false);
-    ui.click("Show more options");
-    assert!(!ui.is_open());
-    let calls = ui.menus.read_with(&ui.visual, |m, _| m.shell_calls.borrow().clone());
-    assert_eq!(calls.len(), 2);
-    assert_eq!(calls[1], (vec![PathBuf::from(ALPHA)], at(120., 30.)));
     // A zip on disk is an ordinary file for Windows.
     ui.select(&["C:\\x\\pack.zip"]);
     ui.open_menu(Some("C:\\x\\pack.zip"), Some(at(10., 10.)), true);
     assert!(!ui.is_open());
-    assert_eq!(ui.menus.read_with(&ui.visual, |m, _| m.shell_calls.borrow().len()), 3);
+    assert_eq!(ui.menus.read_with(&ui.visual, |m, _| m.shell_calls.borrow().len()), 2);
 }
 
 #[gpui_kit::test]

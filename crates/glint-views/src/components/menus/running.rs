@@ -31,8 +31,10 @@ impl MenuHost {
         self.read_lists(false, cx);
         let focus = window.focused(cx);
         let view = cx.new(|cx| MenuView::new(nodes, label, cx));
+        let windows = self.windows_menus(&view, window);
         view.update(cx, |view, cx| {
             view.anchored_at(at);
+            view.windows_from(windows);
             view.focus(window, cx);
         });
         let subscription = cx.subscribe_in(&view, window, |this, _, event: &MenuViewEvent, window, cx| {
@@ -40,6 +42,15 @@ impl MenuHost {
         });
         // What is found out while the menu is open goes into its head, and nowhere else.
         let watch = aware::try_shared(cx).map(|aware| cx.observe(&aware, |this, _, cx| this.follow_answers(cx)));
+        let place = window.bounds();
+        let moved = cx.observe_window_bounds(window, move |this, window, cx| {
+            // Said when the window only comes to the front or leaves it, too, as it does for a press in Windows' menu.
+            if window.bounds() != place
+                && let Some(open) = &this.open
+            {
+                open.view.update(cx, MenuView::close_windows_menu);
+            }
+        });
         self.open = Some(Open {
             view,
             at,
@@ -50,6 +61,7 @@ impl MenuHost {
             _cover: Cover::new(cx),
             _subscription: subscription,
             _aware: watch,
+            _moved: moved,
         });
         cx.notify();
     }

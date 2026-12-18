@@ -10,6 +10,7 @@
 
 use super::event::MenuEvent;
 use crate::actions::{self, BINDINGS};
+use crate::i18n;
 use crate::kit::prelude::*;
 use glint_model::file_types::Kind;
 use glint_model::location::Location;
@@ -65,12 +66,21 @@ pub struct Head {
     /// The item's name, the folder's, or "3 items".
     pub title: SharedString,
     pub picture: HeadPicture,
-    /// What is known, in a line: "PNG image · 2.4 MB · 1920 × 1080".
-    pub line: SharedString,
-    /// What is worth pointing out, most important first (the view draws three).
+    /// What is known, most telling first: "PNG image", "2.4 MB", "1920 × 1080". The view draws as many as it has room
+    /// for, in a line.
+    pub facts: Vec<String>,
+    /// What is worth pointing out, most important first (the view draws three at most).
     pub badges: Vec<Badge>,
-    /// "Changed yesterday": fills the badges' line when there is room.
+    /// "Changed yesterday": ends the line of facts when there is room.
     pub changed: Option<SharedString>,
+}
+
+impl Head {
+    /// The facts in a line, all of them: "PNG image · 2.4 MB · 1920 × 1080".
+    #[must_use]
+    pub fn line(&self) -> SharedString {
+        i18n::join(&self.facts, i18n::Separator::Dot).into()
+    }
 }
 
 /// The picture in a menu's head.
@@ -123,6 +133,8 @@ pub enum Tone {
 pub struct Entry {
     /// The words, already translated.
     pub label: SharedString,
+    /// All of the words, when the label has a name in it that was shortened to keep the menu narrow.
+    pub whole: Option<SharedString>,
     /// Its picture; none for a row that is only a check mark.
     pub icon: Option<IconName>,
     /// A picture of its own (an app's icon, as File Explorer shows it) drawn in the icon's place: the New menu's kinds
@@ -155,6 +167,7 @@ impl Entry {
     pub fn new(label: SharedString, icon: IconName, run: Run) -> Entry {
         Entry {
             label,
+            whole: None,
             icon: Some(icon),
             picture: None,
             hint: None,
@@ -203,6 +216,19 @@ impl Entry {
         entry
     }
 
+    /// Says that `words` are all of the words, for a label with a name in it that may have been shortened.
+    #[must_use]
+    pub fn in_full(mut self, words: SharedString) -> Entry {
+        self.whole = (words != self.label).then_some(words);
+        self
+    }
+
+    /// All of the words: what a screen reader and a tooltip say, and what typing looks in.
+    #[must_use]
+    pub fn words(&self) -> &SharedString {
+        self.whole.as_ref().unwrap_or(&self.label)
+    }
+
     /// Draws `pixels` (an app's icon, as File Explorer shows it) in the icon's place. None, or pixels that don't
     /// make a picture, leave the row with its icon.
     #[must_use]
@@ -211,7 +237,7 @@ impl Entry {
         self
     }
 
-    /// Shows `text` as the key (for a row whose key isn't an action: "Shift+right-click").
+    /// Shows `text` as the key (for a row whose key isn't one of [`Command`]'s: "Ctrl+N").
     #[must_use]
     pub fn hinted(mut self, text: &'static str) -> Entry {
         self.hint = Some(text.into());
@@ -273,6 +299,16 @@ impl Entry {
     pub fn toned(mut self, color: u32) -> Entry {
         self.tone = Some(color);
         self
+    }
+
+    /// The items that Windows' own menu is for, when that is what this row opens: it hangs beside the row as a flyout
+    /// does.
+    #[must_use]
+    pub fn windows_menu(&self) -> Option<&[PathBuf]> {
+        match &self.run {
+            Run::Do(Task::WindowsMenu { paths }) => Some(paths),
+            _ => None,
+        }
     }
 
     /// As a node.

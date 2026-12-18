@@ -5,7 +5,7 @@
 
 use super::event::MenuEvent;
 use super::spec::{Badge, Head, HeadPicture, Run, Task, Tone};
-use crate::i18n::{self, Separator};
+use crate::i18n;
 use crate::kit::prelude::*;
 use crate::t;
 use glint_model::aware::{Inside, Probed, Signer, Verdict};
@@ -65,7 +65,7 @@ pub fn folder_head_with(name: SharedString, items: Option<usize>, probed: Option
     Head {
         title: name,
         picture: HeadPicture::Folder,
-        line: i18n::join(&parts, Separator::Dot).into(),
+        facts: parts,
         badges: Vec::new(),
         changed: None,
     }
@@ -85,11 +85,6 @@ fn changed(entry: &FileEntry, extras: &Extras) -> Option<SharedString> {
 }
 
 fn one(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Head {
-    let line = if entry.dir {
-        folder_line(probed)
-    } else {
-        file_line(entry, probed)
-    };
     Head {
         title: entry.name.clone().into(),
         picture: if entry.dir {
@@ -97,13 +92,17 @@ fn one(entry: &FileEntry, probed: Option<&Probed>, extras: &Extras) -> Head {
         } else {
             HeadPicture::Kind(kind_of(entry))
         },
-        line: line.into(),
+        facts: if entry.dir {
+            folder_facts(probed)
+        } else {
+            file_facts(entry, probed)
+        },
         badges: badges(entry, probed, extras),
         changed: changed(entry, extras),
     }
 }
 
-fn folder_line(probed: Option<&Probed>) -> String {
+fn folder_facts(probed: Option<&Probed>) -> Vec<String> {
     let mut parts: Vec<String> = vec![t!("Folder").to_string()];
     if let Some(inside) = probed.and_then(|p| p.inside).filter(|inside| inside.done) {
         if inside.files > 0 {
@@ -114,7 +113,7 @@ fn folder_line(probed: Option<&Probed>) -> String {
         }
         parts.extend(junk_part(inside));
     }
-    i18n::join(&parts, Separator::Dot)
+    parts
 }
 
 /// How much of a counted folder is developer junk, in the words of Clean up's header ("2.1 GB of developer
@@ -124,7 +123,7 @@ fn junk_part(inside: Inside) -> Option<String> {
         .then(|| t!("{size} of developer junk", size = format_size(inside.junk)).to_string())
 }
 
-fn file_line(entry: &FileEntry, probed: Option<&Probed>) -> String {
+fn file_facts(entry: &FileEntry, probed: Option<&Probed>) -> Vec<String> {
     let mut parts: Vec<String> = vec![type_label(entry), format_size(entry.size)];
     if let Some(probed) = probed {
         if let Some(media) = probed.media {
@@ -143,7 +142,7 @@ fn file_line(entry: &FileEntry, probed: Option<&Probed>) -> String {
             parts.push(plural(usize_from_u64(u64::from(pages)), "page"));
         }
     }
-    i18n::join(&parts, Separator::Dot)
+    parts
 }
 
 fn many(targets: &[FileEntry]) -> Head {
@@ -164,7 +163,7 @@ fn many(targets: &[FileEntry]) -> Head {
     Head {
         title: plural(targets.len(), "item").into(),
         picture: HeadPicture::Several,
-        line: i18n::join(&parts, Separator::Dot).into(),
+        facts: parts,
         badges: Vec::new(),
         changed: None,
     }

@@ -2,13 +2,13 @@
 
 use super::ShellItems;
 use crate::error::{CallError, Named};
-use crate::menu::PopupMenu;
-use crate::subclass::{self, Message, Next, Subclass};
-use crate::window::{Hwnd, Point};
+use crate::menu::{Beside, Filler, Place, PopupMenu};
+use crate::message::Window;
+use crate::window::{Hwnd, Point, Rect};
 use glint_num::size_u32;
-use std::cell::RefCell;
 use std::ffi::CStr;
 use std::ops::BitOr;
+use std::rc::Rc;
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Com::IBindCtx;
 use windows::Win32::UI::Shell::{
@@ -16,22 +16,17 @@ use windows::Win32::UI::Shell::{
     CMIC_MASK_SHIFT_DOWN, CMINVOKECOMMANDINFO, CMINVOKECOMMANDINFOEX, GCS_VERBW, IContextMenu, IContextMenu2,
     IContextMenu3, SEE_MASK_NOASYNC,
 };
-use windows::Win32::UI::WindowsAndMessaging::{
-    SW_SHOWNORMAL, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx, WM_DRAWITEM, WM_INITMENUPOPUP, WM_MEASUREITEM,
-    WM_MENUCHAR,
-};
+use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{Interface, PCSTR, PCWSTR, PSTR};
+
+#[cfg(any(test, feature = "test-support"))]
+pub mod stage;
 
 /// The command ids the shell may give its items.
 const FIRST: u32 = 1;
 const LAST: u32 = 0x7FFF;
 /// Strings in the command info are UTF-16 too (`SEE_MASK_UNICODE`; the crate doesn't name it for menus).
 const CMIC_MASK_UNICODE: u32 = 0x0000_4000;
-
-thread_local! {
-    /// The menu open on this thread, for its submenus that fill themselves in as they open.
-    static OPEN: RefCell<Option<(Option<IContextMenu3>, Option<IContextMenu2>)>> = const { RefCell::new(None) };
-}
 
 /// The shell's right-click menu of items.
 #[derive(Clone, Debug)]
@@ -58,13 +53,26 @@ impl BitOr for MenuItems {
     }
 }
 
-/// An item chosen in a menu that [`ContextMenu::choose`] showed.
+/// The shell's menu with its items in it, each program's included, ready to be shown as often as it takes.
 #[derive(Debug)]
+pub struct FilledMenu {
+    menu: ContextMenu,
+    popup: PopupMenu,
+}
+
+/// An item chosen in a [`FilledMenu`], which has to last until the item has run.
+#[derive(Clone, Copy, Debug)]
 pub struct Chosen {
     offset: usize,
     at: Point,
-    /// The popup menu the item was chosen in, which lasts until the item has run.
-    popup: PopupMenu,
+}
+
+impl Chosen {
+    /// The item whose command is `command`, in the menu shown at `at`.
+    fn of(command: Option<u32>, at: Point) -> Option<Self> {
+        let offset = command?.checked_sub(FIRST)? as usize;
+        Some(Self { offset, at })
+    }
 }
 
 impl ContextMenu {
@@ -105,44 +113,77 @@ impl ContextMenu {
         unsafe { self.0.InvokeCommand(&raw const info) }.named("IContextMenu::InvokeCommand")
     }
 
-    /// Shows the menu, with `items`, at `at` in `owner`'s client area, and waits for a choice: `None` when the menu
-    /// closed without one. While the menu is up, the shell gets `owner`'s messages for the submenus that fill
-    /// themselves in as they open (Send to, Open with, apps' own), which works only for a window of this thread.
+    /// The menu with the usual items in it and `items` besides. Every program that adds items to it is loaded and asked
+    /// for them here, which can take a second.
     ///
     /// # Errors
     ///
     /// When Windows can't make the menu, or the shell can't fill it.
-    pub fn choose(&self, owner: Hwnd, at: Point, items: MenuItems) -> Result<Option<Chosen>, CallError> {
+    pub fn fill(self, items: MenuItems) -> Result<FilledMenu, CallError> {
         let popup = PopupMenu::new()?;
         // SAFETY: a method of the menu, given a live popup menu and numbers.
         unsafe { self.0.QueryContextMenu(popup.handle(), 0, FIRST, LAST, items.0) }
             .ok()
             .named("IContextMenu::QueryContextMenu")?;
+        Ok(FilledMenu { menu: self, popup })
+    }
+}
+
+impl FilledMenu {
+    /// Shows the menu at `at` in `owner`'s client area, and waits for a choice: `None` when the menu closed without
+    /// one. While the menu is up, the shell gets `owner`'s messages for the submenus that fill themselves in as they open
+    /// (Send to, Open with, apps' own), which works only for a window of this thread.
+    #[must_use]
+    pub fn choose(&self, owner: Hwnd, at: Point) -> Option<Chosen> {
         // A point that can't be put on the screen is used as it is.
         let at = owner.client_to_screen(at).unwrap_or(at);
-        OPEN.set(Some((self.0.cast().ok(), self.0.cast().ok())));
-        // Without the subclass the menu still works, less its submenus that fill themselves in.
-        let _ = subclass::add::<Forward>(owner);
-        // SAFETY: a live popup menu and a window handle that Windows checks, with no rectangle to keep clear.
-        let chosen = unsafe {
-            TrackPopupMenuEx(
-                popup.handle(),
-                (TPM_RETURNCMD | TPM_RIGHTBUTTON).0,
-                at.x,
-                at.y,
-                owner.get(),
-                None,
-            )
-        }
-        .0
-        .cast_unsigned();
-        subclass::remove::<Forward>(owner);
-        OPEN.set(None);
-        Ok((chosen >= FIRST).then(|| Chosen {
-            offset: (chosen - FIRST) as usize,
-            at,
-            popup,
-        }))
+        let command = self.popup.track(owner, Place::At(at), Some(self.filler()), None);
+        Chosen::of(command, at)
+    }
+
+    /// Shows the menu beside something that another thread draws, such as a menu of this process's own, and waits for a
+    /// choice, as [`choose`](Self::choose) does. The window in front stays there, with the keyboard:
+    /// [`menu::end`](crate::menu::end) and [`menu::press`](crate::menu::press) reach the menu from what `owner` is
+    /// posted. `shown` is told where the menu is on the screen, once it is there.
+    #[must_use]
+    pub fn choose_beside(&self, owner: &Window, beside: Beside, shown: impl FnOnce(Rect) + 'static) -> Option<Chosen> {
+        let at = Point {
+            x: if beside.right_to_left {
+                beside.of.left
+            } else {
+                beside.of.right
+            },
+            y: beside.level.0,
+        };
+        let command = self.popup.track(
+            owner.handle(),
+            Place::Beside(beside),
+            Some(self.filler()),
+            Some(Box::new(shown)),
+        );
+        Chosen::of(command, at)
+    }
+
+    /// What has the shell fill in the submenus that are empty until they open, and draw the items with a picture of their
+    /// own.
+    fn filler(&self) -> Filler {
+        let third: Option<IContextMenu3> = self.menu.0.cast().ok();
+        let second: Option<IContextMenu2> = self.menu.0.cast().ok();
+        Rc::new(move |message| {
+            let (id, wparam, lparam) = (message.id(), WPARAM(message.wparam()), LPARAM(message.lparam()));
+            if let Some(menu) = &third {
+                let mut result = LRESULT(0);
+                // SAFETY: a live menu of this thread, whose popup is up. The message is the one Windows gave the
+                // subclass, which is still handling it, and `result` is a local the call writes.
+                return unsafe { menu.HandleMenuMsg2(id, wparam, lparam, Some(&raw mut result)) }
+                    .ok()
+                    .map(|()| result.0);
+            }
+            let menu = second.as_ref()?;
+            // SAFETY: a live menu of this thread, whose popup is up, and the message is the one Windows gave the
+            // subclass, which is still handling it.
+            unsafe { menu.HandleMenuMsg(id, wparam, lparam) }.ok().map(|()| 0)
+        })
     }
 
     /// The chosen item's verb in lower case, the same in every language ("rename", "delete", "properties"…), when it
@@ -152,12 +193,12 @@ impl ContextMenu {
         clippy::disallowed_methods,
         reason = "a verb is a name such as `open`, which is text"
     )]
-    pub fn verb(&self, chosen: &Chosen) -> Option<String> {
+    pub fn verb(&self, chosen: Chosen) -> Option<String> {
         let mut name = [0u16; 128];
         // SAFETY: `name` is 128 UTF-16 units long and the call is told so (`GCS_VERBW` counts in those); the `PSTR`
         // cast is the parameter's type.
         unsafe {
-            self.0.GetCommandString(
+            self.menu.0.GetCommandString(
                 chosen.offset,
                 GCS_VERBW,
                 None,
@@ -176,7 +217,7 @@ impl ContextMenu {
     ///
     /// When the item fails.
     pub fn run(&self, owner: Hwnd, chosen: Chosen, shift: bool, control: bool) -> Result<(), CallError> {
-        let Chosen { offset, at, popup } = chosen;
+        let Chosen { offset, at } = chosen;
         let mut mask = CMIC_MASK_UNICODE | CMIC_MASK_PTINVOKE;
         if shift {
             mask |= CMIC_MASK_SHIFT_DOWN;
@@ -198,46 +239,13 @@ impl ContextMenu {
         // SAFETY: a method of the menu, given `info`, a local whose two verb fields hold the item's offset, as the call
         // reads a small number there. It is the `EX` form of the structure the call is declared with, which its size
         // and mask say.
-        let ran = unsafe { self.0.InvokeCommand((&raw const info).cast::<CMINVOKECOMMANDINFO>()) }
-            .named("IContextMenu::InvokeCommand");
-        drop(popup);
-        ran
-    }
-}
-
-/// The subclass on the window a menu is open for, which hands the shell the window's messages for submenus that
-/// fill themselves in (Send to, Open with, an app's own, with icons).
-struct Forward;
-
-impl Subclass for Forward {
-    fn message(_: Hwnd, message: &Message, next: Next<'_>) -> isize {
-        let (msg, wparam, lparam) = (message.id(), WPARAM(message.wparam()), LPARAM(message.lparam()));
-        if matches!(msg, WM_INITMENUPOPUP | WM_DRAWITEM | WM_MEASUREITEM | WM_MENUCHAR) {
-            let handled = OPEN.with_borrow(|open| {
-                let (third, second) = open.as_ref()?;
-                if let Some(menu) = third {
-                    let mut result = LRESULT(0);
-                    // SAFETY: the menu is the live one `choose` keeps in `OPEN`, on this thread, while its popup is
-                    // up. The message is the one Windows gave the subclass, which is still handling it, and `result`
-                    // is a local the call writes.
-                    return unsafe { menu.HandleMenuMsg2(msg, wparam, lparam, Some(&raw mut result)) }
-                        .ok()
-                        .map(|()| result.0);
-                }
-                second.as_ref().and_then(|menu| {
-                    // SAFETY: the menu is the live one `choose` keeps in `OPEN`, on this thread, while its popup is
-                    // up, and the message is the one Windows gave the subclass, which is still handling it.
-                    unsafe { menu.HandleMenuMsg(msg, wparam, lparam) }.ok().map(|()| 0)
-                })
-            });
-            if let Some(result) = handled {
-                return result;
-            }
+        unsafe {
+            self.menu
+                .0
+                .InvokeCommand((&raw const info).cast::<CMINVOKECOMMANDINFO>())
         }
-        next.pass()
+        .named("IContextMenu::InvokeCommand")
     }
-
-    fn destroyed(_: Hwnd) {}
 }
 
 #[cfg(test)]

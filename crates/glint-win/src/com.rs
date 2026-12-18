@@ -14,6 +14,7 @@ use windows::Win32::System::Com::{
     COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCancelCall, CoEnableCallCancellation, CoInitializeEx,
     CoTaskMemFree, CoUninitialize,
 };
+use windows::Win32::System::Ole::OleInitialize;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::core::PWSTR;
 
@@ -37,6 +38,17 @@ pub fn sta() {
     // SAFETY: no pointers. A thread in an apartment already fails or only counts it again, and nothing balances
     // the call, so the thread stays in its apartment until it ends.
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+}
+
+/// Puts the calling thread in a single-threaded apartment with OLE's clipboard and drag and drop, for the rest of its
+/// life. For a thread that runs what other programs add to the shell, which may copy or drag.
+///
+/// # Errors
+///
+/// When the thread is in the multithreaded apartment, or OLE can't start.
+pub fn ole() -> Result<(), CallError> {
+    // SAFETY: no pointer is passed. Nothing balances the call, so the thread stays in its apartment until it ends.
+    unsafe { OleInitialize(None) }.named("OleInitialize")
 }
 
 /// Cancels, from any thread, the COM call that the thread which made it is waiting on.

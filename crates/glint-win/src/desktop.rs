@@ -49,6 +49,42 @@ pub fn animation_effects() -> Result<bool, CallError> {
     Ok(on.as_bool())
 }
 
+/// Moves the calling thread to a desktop of its own, for a test that shows windows or menus: nobody sees them there, and
+/// no pointer is over them. The thread has no window yet, and stays there until it ends.
+///
+/// # Panics
+///
+/// When Windows refuses the desktop or the move.
+#[cfg(any(test, feature = "test-support"))]
+pub fn leave_the_screen() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use windows::Win32::Foundation::GENERIC_ALL;
+    use windows::Win32::System::StationsAndDesktops::{CreateDesktopW, DESKTOP_CONTROL_FLAGS, SetThreadDesktop};
+    use windows::core::HSTRING;
+
+    /// How many there were: a desktop that another thread is just leaving can't be opened, so each has its own name.
+    static DESKTOPS: AtomicUsize = AtomicUsize::new(0);
+    let name = format!(
+        "GlintTest{}-{}",
+        std::process::id(),
+        DESKTOPS.fetch_add(1, Ordering::Relaxed)
+    );
+    // SAFETY: a name that lives until the call returns, and no device, mode or security attributes.
+    let desktop = unsafe {
+        CreateDesktopW(
+            &HSTRING::from(name),
+            None,
+            None,
+            DESKTOP_CONTROL_FLAGS(0),
+            GENERIC_ALL.0,
+            None,
+        )
+    }
+    .expect("a desktop");
+    // SAFETY: a desktop just opened, whose handle is never closed.
+    unsafe { SetThreadDesktop(desktop) }.expect("the thread moves to the desktop");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

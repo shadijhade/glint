@@ -79,7 +79,7 @@ fn sticks(c: char) -> bool {
 }
 
 /// The text as clusters: each character with the marks that follow it.
-fn clusters(text: &str) -> Vec<&str> {
+pub(crate) fn clusters(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut start = 0;
     for (at, c) in text.char_indices() {

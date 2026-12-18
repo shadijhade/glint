@@ -12,7 +12,7 @@ use super::{
 use crate::components::address_bar::AddressBar;
 use crate::components::command_bar::keys_of;
 use crate::components::hop;
-use crate::components::menus::{Entry, MenuHost, Node};
+use crate::components::menus::{self, Entry, MenuHost, Node};
 use crate::components::palette;
 use crate::components::preview;
 use crate::components::tab_strip::menu as tab_menu;
@@ -87,7 +87,7 @@ impl Workspace {
             self.light.from = None;
             self.light.turned_at = None;
         }
-        let active = window.is_window_active();
+        let active = window.is_window_active() || menus::has_windows_menu(cx);
         if matches!(self.light.was_active, Some(prev) if prev != active) {
             self.light.active_turn += 1;
         }

@@ -48,7 +48,7 @@ fn an_extra_row_comes_after_the_rows_the_menu_leads_with() {
 }
 
 fn line(head: &Head) -> String {
-    head.line.to_string()
+    head.line().to_string()
 }
 
 #[test]

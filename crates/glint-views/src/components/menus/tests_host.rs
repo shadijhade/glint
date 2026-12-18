@@ -843,7 +843,7 @@ fn the_folders_own_menu_has_a_head_with_how_many_items_it_shows(cx: &mut TestApp
     let mut rig = rig(cx, "C:\\x");
     rig.ui.open_background(at(100., 10.));
     let head = rig.head();
-    assert_eq!(head.line, "5 items");
+    assert_eq!(head.line(), "5 items");
     assert!(!head.title.is_empty());
     assert_eq!(head.badges, Vec::<spec::Badge>::new());
     assert!(matches!(&rig.ui.nodes()[1], Node::Strip(_)));
@@ -856,7 +856,7 @@ fn a_tiles_menu_has_a_head_with_no_count(cx: &mut TestAppContext) {
     rig.ui.open_folder(DOCS, at(100., 10.));
     let head = rig.head();
     assert_eq!(head.title, "docs");
-    assert!(head.line.is_empty(), "{head:?}");
+    assert!(head.facts.is_empty(), "{head:?}");
 }
 
 const SETUP: &str = "C:\\apps\\setup.exe";
@@ -1052,9 +1052,9 @@ fn the_open_folders_menu_waits_for_its_size_and_says_it_in_its_head(cx: &mut Tes
     );
     let head = rig.head();
     assert!(
-        head.line.contains("3.0 GB"),
+        head.line().contains("3.0 GB"),
         "the folder's size is in its head: {:?}",
-        head.line
+        head.line()
     );
 }
 
@@ -1072,7 +1072,7 @@ fn what_comes_in_after_the_folders_menu_is_open_goes_into_its_head(cx: &mut Test
         .advance_clock(LOOK_FIRST + Duration::from_millis(5));
     rig.ui.frame();
     assert!(rig.ui.is_open(), "the breath is over");
-    assert!(!rig.head().line.contains("MB"));
+    assert!(!rig.head().line().contains("MB"));
     let call = rig.fake.call_of("C:\\x");
     let inside = glint_model::aware::Inside {
         files: 4,
@@ -1084,7 +1084,7 @@ fn what_comes_in_after_the_folders_menu_is_open_goes_into_its_head(cx: &mut Test
     };
     rig.fake.send(call, "C:\\x", Part::Inside(inside));
     rig.ui.frame();
-    assert!(rig.head().line.contains("5.0 MB"), "{:?}", rig.head().line);
+    assert!(rig.head().line().contains("5.0 MB"), "{:?}", rig.head().line());
 }
 
 #[gpui_kit::test]
@@ -1207,9 +1207,9 @@ fn count_works_row(rig: &mut Rig, mb: u64) {
     rig.fake.send(call, WORK, counted(mb));
     rig.ui.frame();
     assert!(
-        rig.head().line.contains(&format!("{mb}.0 MB")),
+        rig.head().line().contains(&format!("{mb}.0 MB")),
         "the row's menu says the count: {:?}",
-        rig.head().line
+        rig.head().line()
     );
     rig.ui.visual.update(|_, cx| menus.update(cx, MenuHost::close));
     rig.ui.frame();
@@ -1249,9 +1249,9 @@ fn a_folders_row_and_its_own_menu_share_one_count(cx: &mut TestAppContext) {
     );
     assert_eq!(rig.fake.calls.borrow().len(), asked, "the folder isn't counted again");
     assert!(
-        rig.head().line.contains("5.0 MB"),
+        rig.head().line().contains("5.0 MB"),
         "the row's count is in the folder's own head: {:?}",
-        rig.head().line
+        rig.head().line()
     );
 }
 
@@ -1284,10 +1284,10 @@ fn a_folder_that_changed_since_its_row_was_counted_is_counted_again_for_its_own_
         .advance_clock(LOOK_FIRST + Duration::from_millis(5));
     rig.ui.frame();
     assert!(rig.ui.is_open());
-    assert!(!rig.head().line.contains("MB"), "{:?}", rig.head().line);
+    assert!(!rig.head().line().contains("MB"), "{:?}", rig.head().line());
     rig.fake.send(call, WORK, counted(7));
     rig.ui.frame();
-    assert!(rig.head().line.contains("7.0 MB"), "{:?}", rig.head().line);
+    assert!(rig.head().line().contains("7.0 MB"), "{:?}", rig.head().line());
 }
 
 #[gpui_kit::test]
@@ -1309,16 +1309,16 @@ fn a_folders_date_read_after_the_breath_still_brings_its_rows_count_into_the_hea
     rig.ui.frame();
     assert!(rig.ui.is_open(), "the breath is over");
     assert!(
-        !rig.head().line.contains("MB"),
+        !rig.head().line().contains("MB"),
         "nothing is known before the date: {:?}",
-        rig.head().line
+        rig.head().line()
     );
     drop(read);
     rig.ui.frame();
     assert!(
-        rig.head().line.contains("5.0 MB"),
+        rig.head().line().contains("5.0 MB"),
         "the row's count comes in with the date: {:?}",
-        rig.head().line
+        rig.head().line()
     );
     assert_eq!(rig.fake.calls.borrow().len(), asked, "and nothing is asked again");
 }

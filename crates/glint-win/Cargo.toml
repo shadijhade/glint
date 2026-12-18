@@ -11,8 +11,9 @@ publish.workspace = true
 workspace = true
 
 [features]
-# For the tests of the crates above: a previewer that they play (`preview::stage`), and a clipboard that isn't the
-# user's (`clipboard::testing`), which takes a window station. The app is built without them.
+# For the tests of the crates above: a previewer and a menu of the shell's that they play (`preview::stage`,
+# `shell::menu_stage`), and a clipboard and a screen that aren't the user's (`clipboard::testing`,
+# `desktop::leave_the_screen`), which take a window station and a desktop. The app is built without them.
 test-support = ["windows/Win32_System_StationsAndDesktops"]
 
 [dependencies]
@@ -95,5 +96,5 @@ windows-core = "0.101"
 windows-registry.workspace = true
 
 [dev-dependencies]
-# The window station of `clipboard::testing`, for this crate's own tests.
+# The window station of `clipboard::testing` and the desktops of `desktop`, for this crate's own tests.
 windows = { workspace = true, features = ["Win32_System_StationsAndDesktops"] }

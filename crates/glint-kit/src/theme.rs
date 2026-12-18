@@ -712,6 +712,8 @@ pub fn apply(cx: &mut App) {
             WindowAppearance::Dark | WindowAppearance::VibrantDark
         ),
     };
+    // The menus that Windows draws for Glint go with it: the tray icon's, and Windows' own for files and folders.
+    glint_win::menu::set_dark(dark);
     let accent = (looks.accent == Accent::Windows)
         .then_some(windows_accent.as_ref())
         .flatten();

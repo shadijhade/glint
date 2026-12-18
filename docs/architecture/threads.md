@@ -25,8 +25,8 @@ The UI thread draws and takes input, and never waits. Everything that can wait (
   - A search (`find`, and the threads that check what it found): the search stops and says it failed.
   - Any other thread of one job: the thread ends, and its job gives no answer.
 - **A lock survives a panic.** Locks are taken with `lock().unwrap_or_else(PoisonError::into_inner)`, so one job's panic doesn't shut every later job out.
-- **A message loop for other processes gets its own thread.** A hot key (`dialog-hotkey`, `glint-shortcut`), the window later launches look for (`glint-launch`) and the stand-in among the shell's windows (`glint-shell-window`) each pump messages on a thread of their own.
-- **COM is set up per thread.** The lanes' threads are in the multithreaded apartment (`com::mta`). A shell call that needs a single-threaded one gets a thread for it (`shell::in_sta`, named `shell-sta`).
+- **A message loop for other processes gets its own thread.** A hot key (`dialog-hotkey`, `glint-shortcut`), the window later launches look for (`glint-launch`) and the stand-in among the shell's windows (`glint-shell-window`) each pump messages on a thread of their own. So does Windows' menu beside Glint's (`glint-windows-menu`), whose own loop would stop the UI thread for as long as it is open.
+- **COM is set up per thread.** The lanes' threads are in the multithreaded apartment (`com::mta`). A shell call that needs a single-threaded one gets a thread for it (`shell::in_sta`, named `shell-sta`). `glint-windows-menu` has OLE besides (`com::ole`), as an app's command may copy or drag.
 
 ## For the whole run
 
@@ -38,6 +38,7 @@ The UI thread draws and takes input, and never waits. Everything that can wait (
 | `glint-shortcut` | When a global shortcut is set | The shortcut's hot key. |
 | `glint-haptics` | At the first cue | Plays haptic cues. |
 | `dialog-hotkey` | Once the first folder is shown, in every window's process | Ctrl+Alt+G and Ctrl+G: hears which window comes to the front (a WinEvent hook) and holds the keys while a file dialog is, when the window used last is this process's; a press puts the dialog in the folder it shows. |
+| `glint-windows-menu` | When Windows' own menu is first opened beside Glint's | Reads it with what every app adds, shows it and runs what is chosen, one menu after another. While a command or an app's extension holds it up, the next menu starts another. |
 | `thumbs-N` | A second after opening | 2 threads that look thumbnails up, and 2 to 8 that make them. |
 | `marks-ledger` | At the ledger's first use | Once a second, reads the ledger again if another process wrote it. |
 | `queue` | With a copy or a move | One job at a time. It ends when none waits, and the next job starts it again. |

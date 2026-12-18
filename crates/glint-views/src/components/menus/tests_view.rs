@@ -49,7 +49,7 @@ pub(super) fn head(badges: Vec<Badge>) -> Head {
     Head {
         title: "setup.exe".into(),
         picture: HeadPicture::Folder,
-        line: "Program · 84.6 MB".into(),
+        facts: vec!["Program".into(), "84.6 MB".into()],
         badges,
         changed: Some("Changed yesterday".into()),
     }
@@ -164,7 +164,10 @@ fn a_menu_with_a_head_draws_it_and_describes_it(cx: &mut TestAppContext) {
     let mut rig = rig(cx, menu_with(head(badges)));
     assert!(rig.drawn("setup.exe"));
     let said = rig.description("setup.exe").expect("the head has a description");
-    assert_eq!(said, "Program · 84.6 MB, From github.com, Not signed");
+    assert_eq!(
+        said,
+        "Program · 84.6 MB, From github.com, Not signed, Changed yesterday"
+    );
     assert!(rig.drawn("From github.com"));
     assert!(rig.drawn("Not signed"));
     // The line and the badges are set apart by the catalog's comma, which the pseudo-language brackets.
@@ -175,7 +178,7 @@ fn a_menu_with_a_head_draws_it_and_describes_it(cx: &mut TestAppContext) {
     });
     assert_eq!(
         said.as_deref(),
-        Some("[[Program · 84.6 MB, From github.com ·], Not signed ·]")
+        Some("[[[[Program · 84.6 MB ·], From github.com ·], Not signed ·], Changed yesterday ·]")
     );
 }
 

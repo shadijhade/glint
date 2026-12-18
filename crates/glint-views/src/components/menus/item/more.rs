@@ -245,7 +245,6 @@ impl Facts<'_> {
                         paths: self.target_paths(),
                     },
                 )
-                .hinted("Shift+right-click")
                 .node(),
             ));
         }
