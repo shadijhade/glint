@@ -16,8 +16,9 @@ use calamine::{
 };
 use glint_model::english;
 use glint_model::num::saturating_i64;
+use quick_xml::events::{BytesStart, Event};
 use std::fs::File;
-use std::io::{self, BufReader};
+use std::io::{self, BufReader, Read as _};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -27,6 +28,12 @@ const MAX_WHOLE: u64 = 64 << 20;
 /// (`doctext::worker`). A few MB of zip can hold gigabytes, so the declared sizes are checked before
 /// the reader loads any of it.
 const MAX_UNPACKED: u64 = 1 << 30;
+/// The most cells one table of an .ods may hold in the area calamine builds for it: a preview shows 1,000 rows
+/// and 200 columns, and each cell of the area takes 32 bytes, its formula 24 more.
+const MOST_CELLS: u64 = 1_000_000;
+/// The most cells all the tables of an .ods may hold together: calamine keeps every table of the workbook, so
+/// many tables each just under [`MOST_CELLS`] would still be gigabytes.
+const MOST_CELLS_ALL: u64 = 4_000_000;
 
 /// Why a spreadsheet couldn't be read, said in the interface's language with the reader's words in it as it gives
 /// them.
@@ -47,6 +54,9 @@ pub enum Error {
         said(english!("This workbook expands to more than {size} MB, too big to preview: open it to read it."), &[("size", &(MAX_UNPACKED >> 20).to_string())])
     )]
     TooLarge,
+    /// The tables of the workbook cover more cells than a preview reads.
+    #[error("{}", said(english!("This workbook has too many cells to preview: open it to read it."), &[]))]
+    TooManyCells,
     /// Every sheet is hidden or there are none.
     #[error("{}", said(english!("This workbook has no sheet to show."), &[]))]
     NoSheet,
@@ -598,12 +608,204 @@ fn within_unpacked(path: &Path) -> Result<(), Error> {
     Ok(())
 }
 
+/// Refuses an .ods whose tables hold more cells than a preview reads ([`MOST_CELLS`], [`MOST_CELLS_ALL`]), before
+/// calamine builds them. A file that isn't a zip, or that has no `content.xml`, is left for the reader to refuse in
+/// its own words.
+///
+/// # Errors
+///
+/// [`Error::TooManyCells`] when the tables' area is over the cap.
+fn within_ods_cells(path: &Path) -> Result<(), Error> {
+    let Ok(file) = File::open(path) else {
+        return Ok(());
+    };
+    let Ok(mut archive) = zip::ZipArchive::new(file) else {
+        return Ok(());
+    };
+    let Ok(content) = archive.by_name("content.xml") else {
+        return Ok(());
+    };
+    // Past what a workbook may expand to, the reader refuses it anyway: no more of it is decompressed here.
+    let mut reader = quick_xml::Reader::from_reader(BufReader::new(content.take(MAX_UNPACKED)));
+    // As calamine reads it: a workbook cut short is refused there, not here.
+    reader.config_mut().check_end_names = false;
+    let mut buf = Vec::new();
+    let mut tables = Tables::default();
+    loop {
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Start(e)) => tables.start(&e),
+            Ok(Event::Empty(e)) => {
+                tables.start(&e);
+                tables.end(e.local_name().into_inner());
+            }
+            Ok(Event::End(e)) => tables.end(e.local_name().into_inner()),
+            Ok(Event::Text(t)) => tables.text(&t.into_inner()),
+            // A reference stands for a character, which is text.
+            Ok(Event::GeneralRef(_)) => tables.holds_text(),
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+        if tables.over {
+            return Err(Error::TooManyCells);
+        }
+        buf.clear();
+    }
+    Ok(())
+}
+
+/// An attribute's value as a number, by its local name: 1 when it's not there or isn't one. A repeat past
+/// [`MOST_CELLS`] is taken as that: it is over the cap whatever it is repeated with.
+fn repeated(e: &BytesStart<'_>, name: &str) -> u64 {
+    e.attributes()
+        .flatten()
+        .find(|a| a.key.local_name().into_inner() == name)
+        .and_then(|a| a.normalized_value(quick_xml::XmlVersion::Implicit1_0).ok())
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(1)
+        .clamp(1, MOST_CELLS)
+}
+
+/// Whether a cell's attributes alone hold something: a value of any kind, a type, or a formula. What is written
+/// inside the cell is taken as it is read (`Tables::text`).
+fn holds_a_value(e: &BytesStart<'_>) -> bool {
+    e.attributes().flatten().any(|a| {
+        matches!(
+            a.key.local_name().into_inner(),
+            "value" | "boolean-value" | "date-value" | "time-value" | "string-value" | "value-type" | "formula"
+        )
+    })
+}
+
+/// The dense area calamine would build for each table of an .ods, counted as its rows and cells are read.
+///
+/// A table's area is the rows from its first to its last row that hold something (the empty rows between them
+/// too) times the columns from its first to its last cell that holds something: what `Ods`'s `get_range` makes
+/// dense. Repeats count expanded, up to [`MOST_CELLS`].
+#[derive(Default)]
+struct Tables {
+    /// How deep in tables the scan is (a table inside a cell).
+    depth: usize,
+    /// The rows before the row being read, and how many rows it repeats.
+    rows: u64,
+    repeat: u64,
+    /// The first and last row that hold something.
+    first: Option<u64>,
+    last: u64,
+    /// The column reached in the row being read.
+    column: u64,
+    /// The first and last column that hold something, in the table.
+    col_min: u64,
+    col_max: u64,
+    /// The first and last column that hold something, in the row being read.
+    row_min: Option<u64>,
+    row_max: u64,
+    /// The cells being read, innermost last: where each starts, how many columns it repeats, and whether it holds
+    /// something.
+    cells: Vec<(u64, u64, bool)>,
+    /// The cells of every table before this one.
+    total: u64,
+    /// A table was found with more cells than a preview reads.
+    over: bool,
+}
+
+impl Tables {
+    /// Takes a start or empty element.
+    fn start(&mut self, e: &BytesStart<'_>) {
+        match e.local_name().into_inner() {
+            "table" => {
+                if self.depth == 0 {
+                    (self.rows, self.first, self.col_min, self.col_max) = (0, None, u64::MAX, 0);
+                }
+                self.depth += 1;
+            }
+            "table-row" if self.depth > 0 => {
+                self.repeat = repeated(e, "number-rows-repeated");
+                (self.row_min, self.row_max, self.column) = (None, 0, 0);
+            }
+            "table-cell" | "covered-table-cell" if self.depth > 0 => {
+                let repeats = repeated(e, "number-columns-repeated");
+                self.cells.push((self.column, repeats, holds_a_value(e)));
+                self.column = self.column.saturating_add(repeats);
+            }
+            _ => {}
+        }
+    }
+
+    /// Takes an end element, by its local name.
+    fn end(&mut self, name: &str) {
+        match name {
+            "table" if self.depth > 0 => {
+                self.depth -= 1;
+                if self.depth == 0 {
+                    self.count_table();
+                }
+            }
+            "table-row" if self.depth > 0 => self.count_row(),
+            "table-cell" | "covered-table-cell" if self.depth > 0 => self.count_cell(),
+            _ => {}
+        }
+    }
+
+    /// Text inside the cell being read: any that isn't only spaces means it holds something.
+    fn text(&mut self, text: &str) {
+        if text.bytes().any(|b| !b.is_ascii_whitespace()) {
+            self.holds_text();
+        }
+    }
+
+    /// The cell being read holds something.
+    fn holds_text(&mut self) {
+        if let Some((_, _, holds)) = self.cells.last_mut() {
+            *holds = true;
+        }
+    }
+
+    /// The row read: its repeats are counted, and so is its place in the table's area.
+    fn count_row(&mut self) {
+        // A row that ends with a cell still open (a file cut short) keeps what it had.
+        while !self.cells.is_empty() {
+            self.count_cell();
+        }
+        if let Some(min) = self.row_min {
+            self.first.get_or_insert(self.rows);
+            self.last = self.rows.saturating_add(self.repeat).saturating_sub(1);
+            self.col_min = self.col_min.min(min);
+            self.col_max = self.col_max.max(self.row_max);
+        }
+        self.rows = self.rows.saturating_add(self.repeat);
+    }
+
+    /// The cell read: one that holds something widens its row.
+    fn count_cell(&mut self) {
+        if let Some((at, repeats, true)) = self.cells.pop() {
+            self.row_min.get_or_insert(at);
+            self.row_max = self.row_max.max(at.saturating_add(repeats).saturating_sub(1));
+        }
+    }
+
+    /// The table read: over the cap when its rows times its columns is, or all the tables' cells are.
+    fn count_table(&mut self) {
+        if let Some(first) = self.first {
+            let rows = self.last - first + 1;
+            let columns = self.col_max - self.col_min + 1;
+            let area = rows.saturating_mul(columns);
+            self.total = self.total.saturating_add(area);
+            self.over |= area > MOST_CELLS || self.total > MOST_CELLS_ALL;
+        }
+    }
+}
+
 /// A sheet's table (the first one not hidden, unless `sheet` says which) and the workbook's sheet names.
 ///
 /// # Errors
 ///
 /// When the workbook can't be opened, has no such sheet, or the sheet can't be read.
 fn workbook_preview(path: &Path, ext: &str, sheet: Option<usize>) -> Result<SheetPreview, Error> {
+    // An .ods is read whole, every table of it, into a dense range: a few KB of repeated rows and columns can
+    // ask for millions of cells. Its area is counted before it is built.
+    if ext == "ods" {
+        within_ods_cells(path)?;
+    }
     let mut book = Book::open(path, ext)?;
     let sheets = book.sheets();
     let at = sheet.unwrap_or(0).min(sheets.len().saturating_sub(1));
@@ -691,6 +893,73 @@ mod tests {
         assert!(matches!(open("missing.xlsx"), Err(Error::Io(_))));
         assert!(matches!(open("notes.txt"), Err(Error::NotASpreadsheet(ext)) if ext == "txt"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Writes a zip file of `parts` to `path`.
+    fn write_zip(path: &Path, parts: &[(&str, &str)]) {
+        use std::io::Write as _;
+        let mut zip = zip::ZipWriter::new(File::create(path).unwrap());
+        for (name, text) in parts {
+            zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(text.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+
+    /// A table repeated past what a preview reads is refused before calamine builds it: a few hundred bytes of
+    /// XML would be more than a million cells.
+    #[test]
+    fn a_workbook_with_more_cells_than_a_preview_reads_is_refused_before_it_is_built() {
+        let dir = std::env::temp_dir().join(format!("glint-sheet-many-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("many.ods");
+        let space = "urn:oasis:names:tc:opendocument:xmlns";
+        // One row of a thousand columns, repeated twelve hundred times: 1.2 million cells of area.
+        let content = format!(
+            r#"<?xml version="1.0"?><office:document-content xmlns:office="{space}:office:1.0"
+            xmlns:table="{space}:table:1.0"><office:body><office:spreadsheet>
+            <table:table table:name="One">
+            <table:table-row table:number-rows-repeated="1200">
+            <table:table-cell office:value="1"/>
+            <table:table-cell office:value="2" table:number-columns-repeated="999"/>
+            </table:table-row></table:table>
+            </office:spreadsheet></office:body></office:document-content>"#
+        );
+        write_zip(
+            &path,
+            &[
+                ("mimetype", "application/vnd.oasis.opendocument.spreadsheet"),
+                ("META-INF/manifest.xml", "<manifest:manifest/>"),
+                ("content.xml", &content),
+            ],
+        );
+        let refused = workbook_preview(&path, "ods", None);
+        let _ = std::fs::remove_dir_all(&dir);
+        let read = refused
+            .as_ref()
+            .map(|preview| (preview.table.total_rows, preview.table.total_columns))
+            .unwrap_or_default();
+        assert!(matches!(refused, Err(Error::TooManyCells)), "it was read: {read:?}");
+    }
+
+    /// Every table of a workbook adds to one budget: calamine keeps them all, so four just under the cap leave
+    /// no room for a fifth.
+    #[test]
+    fn the_tables_of_a_workbook_share_one_cell_budget() {
+        let mut tables = Tables {
+            first: Some(0),
+            last: 999,
+            col_min: 0,
+            col_max: 999,
+            ..Tables::default()
+        };
+        for _ in 0..4 {
+            tables.count_table();
+        }
+        assert!(!tables.over, "four tables of a million cells are the budget");
+        tables.count_table();
+        assert!(tables.over, "a fifth is past it");
     }
 
     /// What the preview takes for a workbook by its extension, this module opens as one.
