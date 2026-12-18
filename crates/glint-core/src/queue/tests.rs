@@ -126,6 +126,87 @@ fn what_a_job_made_is_told_once_when_it_has_finished() {
     assert_eq!(told(&job).state, JobState::Done);
 }
 
+/// Two reports of the queue are said in the order they were taken: the window never applies an older list
+/// after a newer one, which would put a finished job back to running or lose its Undo.
+#[test]
+fn two_reports_of_the_queue_are_said_in_the_order_they_were_taken() {
+    use std::sync::mpsc::{Sender, channel};
+    // Puts the queue back as it was, and lets a held report go, even when an assert fails.
+    struct Clear(Sender<()>);
+    impl Drop for Clear {
+        fn drop(&mut self) {
+            let _ = self.0.send(());
+            let mut q = queue();
+            q.app = None;
+            q.jobs.clear();
+        }
+    }
+    // One job of this test alone in the queue, and a sink that keeps every list it is told, in order.
+    let job = Arc::new(quiet());
+    {
+        let mut view = job.view();
+        view.id = 9_999;
+        view.state = JobState::Copying;
+        view.files_done = 1;
+    }
+    let said: Arc<Mutex<Vec<Vec<JobView>>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&said);
+    let app = AppHandle::new(
+        move |event| {
+            if let Event::CopyQueue(jobs) = event {
+                recorded.lock().unwrap_or_else(PoisonError::into_inner).push(jobs);
+            }
+        },
+        |task| task(),
+        |_| {},
+    );
+    {
+        let mut q = queue();
+        q.app = Some(app);
+        q.jobs = vec![Arc::clone(&job)];
+    }
+    let (release, release_out) = channel();
+    let _clear = Clear(release.clone());
+
+    // The first report stops between its snapshot and its emit.
+    let (reached_in, reached) = channel();
+    let first = std::thread::spawn(move || {
+        *HELD_REPORT.lock().unwrap_or_else(PoisonError::into_inner) = Some(HeldReport {
+            thread: std::thread::current().id(),
+            reached: reached_in,
+            release: release_out,
+        });
+        tell(true);
+    });
+    reached
+        .recv_timeout(AT_ONCE)
+        .expect("the first report reaches the seam");
+
+    // A second report, of the list as it is after the first took it.
+    job.view().files_done = 2;
+    let (done_in, done) = channel();
+    let second = std::thread::spawn(move || {
+        tell(true);
+        let _ = done_in.send(());
+    });
+    // Today the second report is said here; once tells are serialized it waits for the first to be released.
+    let _ = done.recv_timeout(AT_ONCE);
+    release.send(()).unwrap();
+    first.join().unwrap();
+    second.join().unwrap();
+
+    // What the app heard never goes backwards.
+    let steps: Vec<u64> = said
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .flat_map(|jobs| jobs.iter().filter(|job| job.id == 9_999).map(|job| job.files_done))
+        .collect();
+    assert!(steps.len() >= 2, "{steps:?}");
+    assert!(steps.windows(2).all(|pair| pair[0] <= pair[1]), "{steps:?}");
+    assert_eq!(steps.last(), Some(&2), "{steps:?}");
+}
+
 /// An item whose marks didn't come along is among the failures of its job, in words that say the item itself went, and
 /// once though a move names it as its copy is made and again as its original goes.
 #[test]

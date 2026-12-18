@@ -356,29 +356,62 @@ struct Queue {
 
 /// One queue for the whole app, so that copies started from any tab take their turns one at a time.
 static QUEUE: LazyLock<Mutex<Queue>> = LazyLock::new(Default::default);
-/// When the jobs were last told, apart from `QUEUE` so that a throttled call never waits for the queue's lock.
+/// When the jobs were last told, held from the check to the emit so that the app hears reports in the order
+/// they were taken. Apart from `QUEUE` so that a throttled call never waits for the queue's lock.
 static TOLD: Mutex<Option<Instant>> = Mutex::new(None);
 
 fn queue() -> MutexGuard<'static, Queue> {
     QUEUE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Tells the app how the jobs are (every 150 ms at most while bytes flow; at once when `now`).
+/// Tells the app how the jobs are (every 150 ms at most while bytes flow; at once when `now`). One report at a
+/// time, from its snapshot to its emit, so that they are heard in the order they were taken.
 fn tell(now: bool) {
-    {
-        let mut told = TOLD.lock().unwrap_or_else(PoisonError::into_inner);
-        if !now && told.is_some_and(|t| t.elapsed() < Duration::from_millis(150)) {
-            return;
-        }
-        *told = Some(Instant::now());
+    let mut told_at = TOLD.lock().unwrap_or_else(PoisonError::into_inner);
+    if !now && told_at.is_some_and(|t| t.elapsed() < Duration::from_millis(150)) {
+        return;
     }
+    *told_at = Some(Instant::now());
     let (app, views) = {
         let q = queue();
         (q.app.clone(), q.jobs.iter().map(|j| told(j)).collect::<Vec<_>>())
     };
+    #[cfg(test)]
+    hold_report();
     if let Some(app) = app {
         app.emit(Event::CopyQueue(views));
     }
+}
+
+/// A report a test holds between its snapshot and its emit, to show the order two of them are said in.
+#[cfg(test)]
+struct HeldReport {
+    /// The thread whose report is held; any other passes.
+    thread: std::thread::ThreadId,
+    /// Said once the report is held.
+    reached: std::sync::mpsc::Sender<()>,
+    /// Waited on until the test lets the report go.
+    release: std::sync::mpsc::Receiver<()>,
+}
+
+/// The report a test asked to hold ([`HeldReport`]).
+#[cfg(test)]
+static HELD_REPORT: Mutex<Option<HeldReport>> = Mutex::new(None);
+
+/// Waits where a test asked this thread's report to be held, between the snapshot and the emit.
+#[cfg(test)]
+fn hold_report() {
+    let mut slot = HELD_REPORT.lock().unwrap_or_else(PoisonError::into_inner);
+    if !slot
+        .as_ref()
+        .is_some_and(|held| held.thread == std::thread::current().id())
+    {
+        return;
+    }
+    let held = slot.take().expect("it was just seen");
+    drop(slot);
+    held.reached.send(()).expect("the test waits for the report");
+    held.release.recv().expect("the test lets the report go");
 }
 
 /// A job as an event tells it. What it made (an entry for every item copied or moved so far) is what the app
