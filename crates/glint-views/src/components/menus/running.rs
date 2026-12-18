@@ -113,6 +113,7 @@ impl MenuHost {
             }
             Task::TogglePin(place) => crate::components::sidebar::pins::toggle(&place, window, cx),
             Task::NamePin(place) => crate::components::sidebar::pins::ask_name(window, cx, place),
+            Task::HideInSidebar(part) => crate::components::sidebar::hidden::hide(part, window, cx),
             Task::RefreshDrives => {
                 if let Some(explorer) = explorer {
                     explorer.update(cx, |e, cx| e.refresh_drives(cx).detach());

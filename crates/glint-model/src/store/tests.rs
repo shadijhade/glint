@@ -3,6 +3,7 @@ use crate::custom::CustomCommand;
 use crate::entries::SortKey;
 use crate::grid::TileSize;
 use crate::groups::GroupBy;
+use crate::paths::KnownId;
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use std::path::PathBuf;
@@ -116,6 +117,18 @@ fn the_persons_commands_are_kept_and_a_damaged_one_costs_only_itself() {
     assert_eq!(labels, ["Kept"]);
     let no_list = r#"{"state":{"settings":{"theme":"dark","customCommands":"x"}},"version":0}"#;
     assert_eq!(load_persisted(no_list).settings.custom_commands, []);
+}
+
+#[test]
+fn what_is_hidden_from_the_sidebar_is_kept_and_stays_out_of_the_file_while_nothing_is() {
+    use crate::sidebar::SidebarPart;
+    let mut state = AppState::default();
+    assert!(!persisted_json(&state).unwrap().contains("sidebarHidden"));
+    SidebarPart::Known(KnownId::Music).set_hidden(&mut state.settings.sidebar_hidden, true);
+    SidebarPart::Labels.set_hidden(&mut state.settings.sidebar_hidden, true);
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""sidebarHidden":["music","labels"]"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
 }
 
 #[test]

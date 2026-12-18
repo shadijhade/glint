@@ -2,15 +2,16 @@
 
 use super::rows::{Line, Row, label_search, tag_search};
 use super::tag_dialogs::{open_rename_tag, open_take_off_tag};
-use super::{Sidebar, SidebarEvent, SidebarRequest, drop, row_name};
+use super::{Sidebar, SidebarEvent, SidebarRequest, drop, hidden, row_name};
 use crate::components::menus::Entry;
 use crate::components::tab_strip::menu as tab_menu;
 use crate::explorer::{DropAction, Explorer, NavOptions};
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
 use crate::platform::dragdrop::Answer;
-use crate::{core_bridge, drops, t};
+use crate::{core_bridge, drops, state, t};
 use glint_model::paths::RECYCLE_BIN;
+use glint_model::sidebar::SidebarPart;
 use glint_model::store::SavedSearch;
 use std::path::Path;
 
@@ -133,35 +134,52 @@ impl Sidebar {
         .detach();
     }
 
-    /// Asks for the shared folder menu on row `ix` (a place or a tree folder) at `position`.
+    /// Opens row `ix`'s menu at `position`: a tag's and a section title's are the sidebar's own, and for a place or a
+    /// tree folder the shared folder menu is asked for.
     fn open_menu(&mut self, ix: usize, position: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        if self.open_tag_menu(ix, position, window, cx) {
-            return;
-        }
-        if let Some(path) = self
-            .rows
-            .get(ix)
-            .filter(|r| matches!(r, Row::Place(_) | Row::Folder(_)))
-            .and_then(Row::target)
-            .cloned()
-        {
-            cx.emit(SidebarRequest::ContextMenu { path, position });
+        match self.rows.get(ix) {
+            Some(Row::Tag(tag)) => {
+                let name = tag.name.clone();
+                self.open_tag_menu(name, position, window, cx);
+            }
+            Some(Row::Heading { .. }) => self.open_title_menu(position, window, cx),
+            Some(row @ (Row::Place(_) | Row::Folder(_))) => {
+                if let Some(path) = row.target().cloned() {
+                    let part = row.part();
+                    cx.emit(SidebarRequest::ContextMenu { path, part, position });
+                }
+            }
+            _ => {}
         }
     }
 
-    /// Opens row `ix`'s menu at `at`, when it is a tag: *Rename everywhere…* and *Take off every file…*.
-    fn open_tag_menu(&mut self, ix: usize, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(Row::Tag(tag)) = self.rows.get(ix) else {
-            return false;
-        };
-        let name = tag.name.clone();
+    /// Opens the menu of a section's title at `at`: what the sidebar shows, each part checked while it is there. A
+    /// choice hides the part, or shows it again.
+    fn open_title_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        let (nodes, label) = (hidden::menu_rows(cx), t!("Shown in the sidebar"));
+        self.workspace_menu = None;
+        self.row_menu = tab_menu::Popup::show(nodes, label, at, window, cx, |this, chose, window, cx| {
+            this.row_menu = None;
+            window.focus(&this.focus, cx);
+            let part: Option<SidebarPart> = chose;
+            if let Some(part) = part {
+                let hide = !part.is_hidden(&state::settings(cx).sidebar_hidden);
+                hidden::set(part, hide, cx);
+            }
+            cx.notify();
+        });
+        cx.notify();
+    }
+
+    /// Opens the menu of the tag `name` at `at`: *Rename everywhere…* and *Take off every file…*.
+    fn open_tag_menu(&mut self, name: String, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let nodes = vec![
             Entry::pick(t!("Rename everywhere…"), IconName::Tag, TagAction::Rename(name.clone())).node(),
             Entry::pick(t!("Take off every file…"), IconName::Eraser, TagAction::TakeOff(name)).node(),
         ];
         self.workspace_menu = None;
-        self.tag_menu = tab_menu::Popup::show(nodes, t!("Tag"), at, window, cx, |this, chose, window, cx| {
-            this.tag_menu = None;
+        self.row_menu = tab_menu::Popup::show(nodes, t!("Tag"), at, window, cx, |this, chose, window, cx| {
+            this.row_menu = None;
             // The keyboard comes back to the row it was on.
             window.focus(&this.focus, cx);
             if let Some(action) = chose {
@@ -170,7 +188,6 @@ impl Sidebar {
             cx.notify();
         });
         cx.notify();
-        true
     }
 
     /// A row of a tag's menu was chosen: finds what has the tag (off the UI thread), and asks, or says that nothing
@@ -215,7 +232,7 @@ impl Sidebar {
         .detach();
     }
 
-    /// A right-click on row `ix`: the keyboard moves there and the menu is asked for at the pointer.
+    /// A right-click on row `ix`: the keyboard moves there, where it can, and the menu is asked for at the pointer.
     pub(super) fn right_click(
         &mut self,
         ix: usize,
@@ -223,7 +240,9 @@ impl Sidebar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.cursor = Some(ix);
+        if self.rows.get(ix).is_some_and(Row::focusable) {
+            self.cursor = Some(ix);
+        }
         window.focus(&self.focus, cx);
         self.open_menu(ix, position, window, cx);
         cx.notify();

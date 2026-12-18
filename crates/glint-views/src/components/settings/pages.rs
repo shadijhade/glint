@@ -273,6 +273,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Shown in the sidebar"),
+        "hide remove quick access places recent gallery home desktop documents downloads pictures music videos recycle bin labels tags navigation pane",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Copy and move with Glint's queue"),
         "copy queue transfers paste",
     ),

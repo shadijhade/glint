@@ -3,6 +3,7 @@
 
 use super::tree::{Subfolder, key_of};
 use super::*;
+use crate::components::menus::Node;
 use crate::dialogs::action_run::CoreError;
 use crate::dialogs::tags::set_tags;
 use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
@@ -1549,7 +1550,7 @@ fn the_menu_key_and_shift_f10_ask_for_the_menu_at_the_rows_bottom_start_corner(c
     let asked = |w: &World| w.requests.borrow().clone();
     let first = asked(&w);
     assert_eq!(first.len(), 1, "{first:?}");
-    let SidebarRequest::ContextMenu { path, position } = first[0].clone();
+    let SidebarRequest::ContextMenu { path, position, .. } = first[0].clone();
     assert_eq!(path.text(), HOME);
     assert!(
         (f32::from(position.x) - f32::from(row.left())).abs() < 1.5,
@@ -1573,7 +1574,7 @@ fn the_menu_key_and_shift_f10_ask_for_the_menu_at_the_rows_bottom_start_corner(c
     let row = w.bounds_of(("folder", ix));
     w.press("menu");
     let last = asked(&w).pop().expect("a request");
-    let SidebarRequest::ContextMenu { path, position } = last;
+    let SidebarRequest::ContextMenu { path, position, .. } = last;
     assert!(path.text().starts_with(HOME), "{path:?}");
     assert!(
         (f32::from(position.x) - f32::from(row.right())).abs() < 1.5,
@@ -2228,6 +2229,174 @@ fn a_section_folds_to_its_title_from_the_pointer_and_from_the_keyboard_and_stays
     // Enter on This PC's title still opens This PC.
     w.press("enter");
     w.settle(|w| w.path() == THIS_PC);
+}
+
+impl World {
+    fn right_click(&mut self, id: impl Into<ElementId>) {
+        let id = id.into();
+        self.cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.right_click(id, cx);
+        });
+        self.frame();
+    }
+
+    /// What the settings hide from the sidebar.
+    fn hidden(&mut self) -> Vec<String> {
+        self.cx.update(|_, cx| state::settings(cx).sidebar_hidden.clone())
+    }
+
+    /// The rows of the open section title's menu: each one's place in it, its name, and whether it is checked.
+    fn title_rows(&mut self) -> Vec<(usize, String, bool)> {
+        let view = self
+            .sidebar
+            .read_with(&self.cx, |s, _| s.row_menu.as_ref().map(|menu| menu.view().clone()))
+            .expect("a menu is open");
+        view.read_with(&self.cx, |view, _| {
+            view.nodes()
+                .iter()
+                .enumerate()
+                .filter_map(|(ix, node)| match node {
+                    Node::Item(entry) => Some((ix, entry.label.to_string(), entry.check == Some(true))),
+                    _ => None,
+                })
+                .collect()
+        })
+    }
+
+    /// Presses the row called `name` in the open section title's menu.
+    fn choose(&mut self, name: &str) {
+        let rows = self.title_rows();
+        let (ix, ..) = rows.iter().find(|(_, row, _)| row == name).expect("a row of the menu");
+        let id = ElementId::from(("menu-row", *ix));
+        self.cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.click(id, cx);
+        });
+        self.frame();
+    }
+}
+
+#[gpui_kit::test]
+fn a_titles_menu_hides_a_part_of_the_sidebar_and_shows_it_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.set_labels(vec![mark_label("Important", 0x00ef_4444, &[])]);
+    w.tiles(true);
+    // Any section's title has it: the line of one, and the labels' beside their dots.
+    let labels = w.row_of("h:Labels");
+    w.right_click(("heading", labels));
+    // Only the known folders this PC has are listed, every part checked.
+    let rows = w.title_rows();
+    assert!(rows.iter().all(|(_, _, shown)| *shown), "{rows:?}");
+    let names: Vec<&str> = rows.iter().map(|(_, name, _)| name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "Recent",
+            "Gallery",
+            "Home",
+            "Documents",
+            "Recycle Bin",
+            "Labels",
+            "Tags"
+        ]
+    );
+    w.choose("Labels");
+    assert_eq!(w.hidden(), ["labels"]);
+    assert!(!w.names().contains(&"# Labels".to_string()));
+
+    // From the keyboard, on a title: a choice takes a place out, and one that isn't checked brings it back.
+    w.cursor_on("h:This PC");
+    w.press("menu");
+    w.frame();
+    assert!(w.title_rows().iter().any(|(_, name, shown)| name == "Labels" && !shown));
+    w.choose("Recent");
+    assert_eq!(w.hidden(), ["labels", "recent"]);
+    assert!(!w.names().contains(&"Recent".to_string()));
+    w.press("shift-f10");
+    w.frame();
+    w.choose("Labels");
+    assert_eq!(w.hidden(), ["recent"]);
+    assert!(w.names().contains(&"# Labels".to_string()));
+    assert!(w.requests.borrow().is_empty(), "the shared menu was not asked for");
+}
+
+#[gpui_kit::test]
+fn a_place_hidden_from_its_menu_comes_back_with_the_notices_undo(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let before = w.notices();
+    w.cx.update(|window, cx| hidden::hide(SidebarPart::Known(KnownId::Documents), window, cx));
+    w.cx.run_until_parked();
+    assert_eq!(w.hidden(), ["documents"]);
+    assert!(!w.names().contains(&"Documents".to_string()));
+    assert_eq!(w.notices(), before + 1);
+    let undo = w.bounds_of("sidebar-undo-hide").center();
+    testing::press_at(&mut w.cx, undo, 1);
+    assert_eq!(w.hidden(), Vec::<String>::new());
+    assert!(w.names().contains(&"Documents".to_string()));
+}
+
+#[gpui_kit::test]
+fn a_places_menu_is_asked_for_with_what_of_the_sidebar_it_is(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.pin(DOCS);
+    let part_of = |w: &mut World, key: &str| {
+        let ix = w.row_of(key);
+        w.right_click(("place", ix));
+        let Some(SidebarRequest::ContextMenu { part, .. }) = w.requests.borrow().last().cloned() else {
+            panic!("no menu was asked for");
+        };
+        part
+    };
+    assert_eq!(part_of(&mut w, "p:shell:Recent"), Some(SidebarPart::Recent));
+    assert_eq!(
+        part_of(&mut w, &format!("p:{HOME}")),
+        Some(SidebarPart::Known(KnownId::Home))
+    );
+    assert_eq!(part_of(&mut w, "p:C:\\"), None, "a drive is This PC's");
+    // Documents is there twice: pinned, it goes with Unpin.
+    let pinned = w.rows().iter().rposition(|r| r.key() == format!("p:{DOCS}")).unwrap();
+    w.right_click(("place", pinned));
+    assert!(matches!(
+        w.requests.borrow().last(),
+        Some(SidebarRequest::ContextMenu { part: None, .. })
+    ));
+}
+
+#[gpui_kit::test]
+fn the_tree_follows_the_folder_below_its_drive_where_the_closer_places_hang_no_folders(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let reports = format!("{DOCS}\\Reports");
+    w.cx.update(|_, cx| {
+        state::update(cx, |s| {
+            s.sidebar.tree_follows = true;
+            // Hidden, Home and Documents have no row to hang a folder from.
+            for part in [KnownId::Home, KnownId::Documents].map(SidebarPart::Known) {
+                part.set_hidden(&mut s.sidebar_hidden, true);
+            }
+        });
+    });
+    w.explorer.update(&mut w.cx, |e, cx| {
+        e.navigate(Location::from_path(&reports), NavOptions::default(), cx);
+    });
+    w.settle(|w| w.path() == reports && !w.tab_loading());
+    let open = |w: &mut World| {
+        let drive = w.row_of("p:C:\\");
+        w.rows()[drive].is_open()
+    };
+    assert!(open(&mut w), "C: opens down to it");
+    // As tiles they hang none either.
+    w.cx.update(|_, cx| state::update(cx, |s| s.sidebar_hidden.clear()));
+    w.tiles(true);
+    w.explorer.update(&mut w.cx, |e, cx| {
+        e.navigate(Location::from_path(HOME), NavOptions::default(), cx);
+    });
+    w.settle(|w| w.path() == HOME && !w.tab_loading());
+    assert!(open(&mut w), "and for a tile's folder");
 }
 
 #[gpui_kit::test]

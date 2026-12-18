@@ -10,6 +10,8 @@ use crate::{actions, testing};
 use glint_model::entries::{RawEntry, attr, with_details};
 use glint_model::location::Place;
 use glint_model::marks::{Marks, default_labels};
+use glint_model::paths::{KnownId, RECYCLE_BIN};
+use glint_model::sidebar::SidebarPart;
 use glint_model::store::AppState;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
@@ -958,6 +960,30 @@ fn a_pinned_places_menu_renames_it_in_the_sidebar_and_no_other_menu_does() {
 }
 
 #[test]
+fn a_place_glint_put_in_the_sidebar_is_hidden_from_its_own_menu_there() {
+    let _guard = english();
+    let on = |part: SidebarPart| FolderCtx {
+        part: Some(part),
+        ..FolderCtx::default()
+    };
+    let music = SidebarPart::Known(KnownId::Music);
+    for (place, part) in [
+        (Location::from_path("C:\\Users\\me\\Music"), music),
+        (Location::parse(RECYCLE_BIN), SidebarPart::RecycleBin),
+        (Location::parse("shell:Recent"), SidebarPart::Recent),
+    ] {
+        let menu = folder_menu(&place, false, &on(part));
+        assert_eq!(
+            find(&menu, "Hide from sidebar").map(|e| e.run.clone()),
+            Some(Run::Do(Task::HideInSidebar(part))),
+            "{place:?}"
+        );
+        // The same folder anywhere else (a tile of This PC, a pinned folder) has nothing to hide.
+        assert!(find(&folder_menu(&place, false, &FolderCtx::default()), "Hide from sidebar").is_none());
+    }
+}
+
+#[test]
 fn a_folder_whose_path_is_not_valid_unicode_goes_to_the_terminal_and_file_explorer_as_it_is() {
     let _guard = english();
     let odd = Location::from_path(path_with_unit("C:\\x\\a", 0xD800, ""));
@@ -1185,7 +1211,7 @@ fn every_icon_the_menus_draw_is_in_the_embedded_assets() {
         ("C:\\x", true),
         ("C:\\x", false),
         (glint_model::paths::THIS_PC, false),
-        (glint_model::paths::RECYCLE_BIN, true),
+        (RECYCLE_BIN, true),
         ("C:\\x\\pack.zip", true),
     ] {
         icons(&folder_menu(&Location::parse(path), current, &folder_ctx), &mut found);

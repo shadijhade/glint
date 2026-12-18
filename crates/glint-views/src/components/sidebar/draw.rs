@@ -46,11 +46,24 @@ impl Sidebar {
                     .pt(space(3.))
                     .pb(space(0.5))
                     .px(space(2.))
-                    .children(title.map(|title| div().flex_none().pe(1.).child(title)))
+                    .children(title.map(|title| {
+                        div()
+                            .flex_none()
+                            .pe(1.)
+                            .on_mouse_up(MouseButton::Right, Self::menu_at(heading, cx))
+                            .child(title)
+                    }))
                     .children(cells)
                     .into_any_element()
             }
         }
+    }
+
+    /// A right-click's handler on row `ix`: its menu, at the pointer.
+    fn menu_at(ix: usize, cx: &mut Context<Self>) -> impl Fn(&MouseUpEvent, &mut Window, &mut App) + 'static {
+        cx.listener(move |this, event: &MouseUpEvent, window, cx| {
+            this.right_click(ix, event.position, window, cx);
+        })
     }
 
     fn draw_row(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -133,6 +146,7 @@ impl Sidebar {
             .pt(space(if *first { 0.5 } else { 3. }))
             .pb(space(0.5))
             .px(space(2.))
+            .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
             .child(Self::heading_title(ix, row, t, focused, cx))
             .child(div().flex_1())
             .children(switch)
@@ -504,12 +518,7 @@ impl Sidebar {
                 MouseButton::Middle,
                 cx.listener(move |this, _, _, cx| this.open_in_new_tab(ix, cx)),
             )
-            .on_mouse_up(
-                MouseButton::Right,
-                cx.listener(move |this, event: &MouseUpEvent, window, cx| {
-                    this.right_click(ix, event.position, window, cx);
-                }),
-            )
+            .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
             .on_drag_move::<ExternalPaths>(
                 cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| this.drag_over(ix, event, cx)),
             )
@@ -576,12 +585,7 @@ impl Sidebar {
                 MouseButton::Middle,
                 cx.listener(move |this, _, _, cx| this.open_in_new_tab(ix, cx)),
             )
-            .on_mouse_up(
-                MouseButton::Right,
-                cx.listener(move |this, event: &MouseUpEvent, window, cx| {
-                    this.right_click(ix, event.position, window, cx);
-                }),
-            )
+            .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
             .on_drag_move::<ExternalPaths>(
                 cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| this.drag_over(ix, event, cx)),
             )
@@ -809,12 +813,7 @@ impl Sidebar {
             .hover(move |s| s.bg(accent))
             .active(move |s| s.bg(pressed))
             .on_click(cx.listener(move |this, _, window, cx| this.click(ix, window, cx)))
-            .on_mouse_up(
-                MouseButton::Right,
-                cx.listener(move |this, event: &MouseUpEvent, window, cx| {
-                    this.right_click(ix, event.position, window, cx);
-                }),
-            )
+            .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
             .tooltip(tooltip_of(title, ""))
             .child(
                 div()

@@ -196,6 +196,9 @@ pub struct Settings {
     pub labels: Vec<Label>,
     /// The sidebar's sections that are folded to their title, by that title as the code names it ("Tags").
     pub sidebar_folded: Vec<String>,
+    /// The places and sections hidden from the sidebar, each by its code ([`crate::sidebar::SidebarPart::code`]).
+    /// Not written while none is.
+    pub sidebar_hidden: Vec<String>,
     /// The item menu's "Rename as": patterns of the batch renamer, applied in one press (`{now:yyyyMMdd}_{name}`).
     pub quick_renames: Vec<String>,
     /// New's quick folders: the names a folder made in one press gets, dates in them (`{now:yyyy-MM-dd}`).
@@ -441,6 +444,7 @@ impl Default for Settings {
             growth_days: 7,
             labels: default_labels(),
             sidebar_folded: Vec::new(),
+            sidebar_hidden: Vec::new(),
             quick_renames: strings(&[
                 "{now:yyyyMMdd}_{name}",
                 "{now:yyyyMMdd_HHmm}_{name}",
@@ -501,7 +505,8 @@ impl Serialize for Settings {
         let mut out = serializer.serialize_struct(
             "Settings",
             52 + usize::from(self.cleanup != CleanupSettings::default())
-                + usize::from(!self.custom_commands.is_empty()),
+                + usize::from(!self.custom_commands.is_empty())
+                + usize::from(!self.sidebar_hidden.is_empty()),
         )?;
         out.serialize_field("theme", &self.theme)?;
         out.serialize_field("backdrop", &self.backdrop)?;
@@ -553,6 +558,9 @@ impl Serialize for Settings {
         out.serialize_field("followXyplorer", &self.app.follow_xyplorer)?;
         out.serialize_field("sidebarTiles", &self.sidebar.sidebar_tiles)?;
         out.serialize_field("sidebarFolded", &self.sidebar_folded)?;
+        if !self.sidebar_hidden.is_empty() {
+            out.serialize_field("sidebarHidden", &self.sidebar_hidden)?;
+        }
         out.serialize_field("quickRenames", &self.quick_renames)?;
         out.serialize_field("quickFolders", &self.quick_folders)?;
         out.serialize_field("windowsPreviewers", &self.preview.windows_previewers)?;
@@ -634,6 +642,7 @@ lenient_deserialize!(Settings {
     "followXyplorer" => app.follow_xyplorer,
     "sidebarTiles" => sidebar.sidebar_tiles,
     "sidebarFolded" => sidebar_folded,
+    "sidebarHidden" => sidebar_hidden,
     "quickRenames" => quick_renames,
     "quickFolders" => quick_folders,
     "windowsPreviewers" => preview.windows_previewers,

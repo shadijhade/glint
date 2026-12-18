@@ -11,6 +11,7 @@ use crate::{aware, persistence, state, t};
 use glint_model::aware::Kind;
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
+use glint_model::sidebar::SidebarPart;
 use std::path::{Path, PathBuf};
 
 impl MenuHost {
@@ -363,7 +364,7 @@ impl MenuHost {
         );
     }
 
-    /// The menu of a folder that isn't the one shown: a tile of This PC, a place in the sidebar.
+    /// The menu of a folder that isn't the one shown: a tile of This PC, a folder of a path.
     pub fn open_folder_menu(
         &mut self,
         folder: &Location,
@@ -371,8 +372,22 @@ impl MenuHost {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.open_sidebar_menu(folder, None, at, window, cx);
+    }
+
+    /// The menu of a place or a folder in the sidebar. `part` is what of the sidebar it is, when it can be hidden
+    /// there.
+    pub fn open_sidebar_menu(
+        &mut self,
+        folder: &Location,
+        part: Option<SidebarPart>,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let pane = try_explorer(cx).map_or(0, |e| e.read(cx).active_pane());
-        let ctx = self.folder_ctx(folder, cx);
+        let mut ctx = self.folder_ctx(folder, cx);
+        ctx.part = part;
         let nodes = folder_menu(folder, false, &ctx);
         // The title names the folder by its text.
         let nodes = Self::folder_nodes(nodes, Self::folder_title(&folder.text(), cx), None, None, cx);

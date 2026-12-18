@@ -164,6 +164,29 @@ pub fn setting_row(
         .into_any_element()
 }
 
+/// A label and hint over controls that need the row's whole width.
+pub fn stacked_row(
+    label: SharedString,
+    hint: Option<SharedString>,
+    controls: AnyElement,
+    t: &theme::Tokens,
+) -> AnyElement {
+    let row = col()
+        .id(id(&["settings-row", &label]))
+        .role(Role::Group)
+        .aria_label(label.clone())
+        .when_some(hint.clone(), StatefulInteractiveElement::aria_description)
+        .test_support()
+        .relative()
+        .gap(space(3.))
+        .px(space(4.))
+        .py(space(3.));
+    with_mark(row, &label, t)
+        .child(label_block(label, hint, false, t))
+        .child(controls)
+        .into_any_element()
+}
+
 /// A paragraph of fine print inside a card.
 pub fn note(text: impl Into<SharedString>, t: &theme::Tokens) -> Div {
     div()

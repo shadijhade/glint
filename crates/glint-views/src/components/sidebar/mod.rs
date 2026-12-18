@@ -5,10 +5,12 @@
 //! the keyboard's row, the open folders ([`tree::Tree`]), cloud space and saved-search counts. The folder shown, the
 //! drives and the known folders are the explorer's; the pinned folders, saved searches and connections are the
 //! saved state's. `sources.rs` reads them, `reads.rs` has the reads, `interact.rs` the keys, drags and drops. A place's
-//! menu is the window's shared menu ([`SidebarRequest::ContextMenu`]). [`workspaces`] has the Workspaces button.
+//! menu is the window's shared menu ([`SidebarRequest::ContextMenu`]). [`workspaces`] has the Workspaces button, and
+//! [`hidden`] what of it all isn't shown.
 
 mod draw;
 mod drop;
+pub mod hidden;
 mod interact;
 mod keys;
 pub mod pins;
@@ -33,6 +35,7 @@ use glint_model::file_types::kind_of;
 use glint_model::location::Location;
 use glint_model::marks::Label as MarkLabel;
 use glint_model::paths::into_text;
+use glint_model::sidebar::SidebarPart;
 use glint_model::store::{RemoteConnection, SavedSearch};
 use rows::{Inputs, Label, LabelRow, Line, Row, build_rows, is_label, lines as lay_out, shown_labels, shown_tags};
 use std::cell::Cell;
@@ -80,9 +83,14 @@ pub enum SidebarEvent {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SidebarRequest {
     /// The menu of a place or a tree folder, from a right-click or from the menu key or Shift+F10 on the row the
-    /// keyboard is on. `position` is in the window: the pointer, or the row's bottom-start corner. The window opens
-    /// `components::menus::MenuHost::open_folder_menu(&path, position, ..)`.
-    ContextMenu { path: Location, position: Point<Pixels> },
+    /// keyboard is on. `position` is in the window: the pointer, or the row's bottom-start corner. `part` is what of
+    /// the sidebar the place is, where it can be hidden. The window opens
+    /// `components::menus::MenuHost::open_sidebar_menu(&path, part, position, ..)`.
+    ContextMenu {
+        path: Location,
+        part: Option<SidebarPart>,
+        position: Point<Pixels>,
+    },
 }
 
 /// The settings that change what the tree shows.
@@ -102,9 +110,10 @@ struct Seen {
     drives: Arc<[crate::explorer::Drive]>,
     listing: Option<SeenListing>,
     switches: Switches,
-    /// Quick access as tiles, and the sections folded (the settings').
+    /// Quick access as tiles, the sections folded, and the parts hidden (the settings').
     tiles: bool,
     folded: Vec<String>,
+    hidden: Vec<String>,
     pinned: Vec<Location>,
     pin_names: BTreeMap<String, String>,
     saved: Vec<SavedSearch>,
@@ -158,8 +167,8 @@ pub struct Sidebar {
     /// The settings' "show hidden" and find exclusions the counts were last asked with: a search leaves out what
     /// they do.
     counted_with: (bool, Vec<String>),
-    /// A tag's menu while it is open.
-    tag_menu: Option<tab_menu::Popup>,
+    /// A tag's menu, or a section title's, while it is open.
+    row_menu: Option<tab_menu::Popup>,
     // What the last refresh saw, to do each thing once per change.
     last_hidden: bool,
     last_reveal: Option<(bool, bool, Location)>,
@@ -242,7 +251,7 @@ impl Sidebar {
             indexed_labels: Vec::new(),
             tags_asked: 0,
             counted_with: (false, Vec::new()),
-            tag_menu: None,
+            row_menu: None,
             last_hidden: state::settings(cx).show_hidden,
             last_reveal: None,
             last_listing: None,
@@ -347,7 +356,7 @@ impl Sidebar {
                 listing,
             )
         };
-        let (switches, tiles, folded, labels, exclusions) = {
+        let (switches, tiles, folded, hidden, labels, exclusions) = {
             let s = state::settings(cx);
             (
                 Switches {
@@ -357,6 +366,7 @@ impl Sidebar {
                 },
                 s.sidebar.sidebar_tiles,
                 s.sidebar_folded.clone(),
+                s.sidebar_hidden.clone(),
                 s.labels.clone(),
                 s.find_exclusions.clone(),
             )
@@ -379,6 +389,7 @@ impl Sidebar {
             switches,
             tiles,
             folded,
+            hidden,
             pinned,
             pin_names,
             saved,
@@ -417,10 +428,12 @@ impl Sidebar {
             self.last_reveal = Some(reveal);
             self.scroll_to_current = false;
             if folder_tree && tree_follows {
+                // The places whose folders the sidebar draws: a tile hangs none, and a hidden place isn't there.
                 // The tree holds its folders as text.
                 let roots: Vec<String> = now
                     .known
                     .iter()
+                    .filter(|k| !now.tiles && !SidebarPart::Known(k.id).is_hidden(&now.hidden))
                     .map(|k| into_text(&k.path))
                     .chain(now.pinned.iter().map(|p| p.text().into_owned()))
                     .chain(now.drives.iter().map(|d| d.path.clone()))
@@ -459,6 +472,7 @@ impl Sidebar {
             folder_tree: now.switches.folder_tree,
             tiles: now.tiles,
             folded: &now.folded,
+            hidden: &now.hidden,
             tree: &self.tree,
             counts: &self.counts,
         });
@@ -510,6 +524,7 @@ impl Sidebar {
                 }
             && seen.tiles == s.sidebar.sidebar_tiles
             && seen.folded == s.sidebar_folded
+            && seen.hidden == s.sidebar_hidden
             && seen.exclusions == s.find_exclusions
     }
 
@@ -740,7 +755,7 @@ impl Render for Sidebar {
                     .as_ref()
                     .map(crate::components::tab_strip::menu::Popup::element),
             )
-            .children(self.tag_menu.as_ref().map(tab_menu::Popup::element))
+            .children(self.row_menu.as_ref().map(tab_menu::Popup::element))
     }
 }
 

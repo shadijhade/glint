@@ -1096,6 +1096,20 @@ fn a_label_renamed_in_settings_stays_on(cx: &mut TestAppContext) {
     assert!(env.has("Urgent") && !env.has("Red"), "and its dot");
 }
 
+/// Without labels in Settings there is none to choose. A file that has one from before still says so.
+#[gpui_kit::test]
+fn with_no_labels_in_settings_only_an_items_own_is_shown(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = block(cx, &[A, B], &[(A, marked(Some("Red"), &[], None))]);
+    env.visual
+        .update(|_, cx| state::update(cx, |settings| settings.labels.clear()));
+    env.give(&[B]);
+    env.rest("the item without a label", |env| env.has("Add a tag"));
+    assert!(!env.has("No label") && env.has("Add a comment"));
+    env.give(&[A]);
+    env.rest("the item with one", |env| env.has("Label: Red"));
+}
+
 #[gpui_kit::test]
 fn where_the_marks_are_kept_is_said_only_for_beside_and_this_pc(cx: &mut TestAppContext) {
     let _guard = testing::lock();

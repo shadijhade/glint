@@ -473,6 +473,8 @@ pub enum Task {
     TogglePin(Location),
     /// Asks what a pinned place is called in the sidebar ("Rename in sidebar…"), and keeps it.
     NamePin(Location),
+    /// Hides a place Glint put in the sidebar ("Hide from sidebar"), with Undo.
+    HideInSidebar(glint_model::sidebar::SidebarPart),
     /// Reads the drives again: This PC's Refresh.
     RefreshDrives,
     /// Windows' "Continue": asks for access to a folder that is closed.

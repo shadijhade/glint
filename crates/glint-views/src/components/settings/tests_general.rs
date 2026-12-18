@@ -50,6 +50,27 @@ fn a_dependent_switch_is_disabled_until_what_it_needs_is_on(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
+fn a_place_of_the_sidebar_is_hidden_and_shown_again_by_its_box(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "files");
+    reveal(&mut visual, &view, "settings-sidebar-music");
+    let ticked = |visual: &mut VisualTestContext| {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.find("settings-sidebar-music").checked()
+        })
+    };
+    assert_eq!(ticked(&mut visual), Some(true));
+    click(&mut visual, "settings-sidebar-music");
+    assert_eq!(settings(&mut visual).sidebar_hidden, ["music"]);
+    assert_eq!(ticked(&mut visual), Some(false));
+    click(&mut visual, "settings-sidebar-music");
+    assert_eq!(settings(&mut visual).sidebar_hidden, Vec::<String>::new());
+}
+
+#[gpui_kit::test]
 fn the_quick_search_shortcut_is_checked_with_the_trays_own_parser(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Arc::new(Fake::new());

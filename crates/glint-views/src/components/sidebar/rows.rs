@@ -9,6 +9,7 @@ use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
 use glint_model::location::{self, Location};
 use glint_model::marks::{Label as MarkLabel, label_of};
 use glint_model::paths::{is_network_path, share_root};
+use glint_model::sidebar::SidebarPart;
 use glint_model::store::{RemoteConnection, SavedSearch};
 use gpui_kit::SharedString;
 use std::collections::{BTreeMap, HashMap};
@@ -261,6 +262,20 @@ impl Row {
         matches!(self, Row::Folder(f) if f.has == Some(false))
     }
 
+    /// What of the sidebar the row is, when it is a place that can be hidden there.
+    pub(super) fn part(&self) -> Option<SidebarPart> {
+        let Row::Place(place) = self else {
+            return None;
+        };
+        match place.glyph {
+            Glyph::Recent => Some(SidebarPart::Recent),
+            Glyph::Gallery => Some(SidebarPart::Gallery),
+            Glyph::Known(id) => Some(SidebarPart::Known(id)),
+            Glyph::RecycleBin => Some(SidebarPart::RecycleBin),
+            Glyph::Folder | Glyph::Drive(_) => None,
+        }
+    }
+
     /// The place a click on the row opens.
     pub(super) fn target(&self) -> Option<&Location> {
         match self {
@@ -293,6 +308,8 @@ pub(super) struct Inputs<'a> {
     pub tiles: bool,
     /// The sections folded to their titles (`settings.sidebar_folded`).
     pub folded: &'a [String],
+    /// The parts that aren't shown, by their codes (`settings.sidebar_hidden`).
+    pub hidden: &'a [String],
     pub tree: &'a Tree,
     /// Saved searches' counts, by [`count_key`].
     pub counts: &'a HashMap<String, String>,
@@ -365,6 +382,10 @@ pub(super) fn build_rows(i: &Inputs) -> Vec<Row> {
     push_this_pc(&mut rows, i, shares);
     push_finders(&mut rows, i);
 
+    // The first title stands at the rail's top, with less room over it than one between two sections.
+    if let Some(Row::Heading { first, .. }) = rows.first_mut() {
+        *first = true;
+    }
     // The way to add a connection (a Windows share, drawn with the drives) is always the last row.
     rows.push(Row::AddConnection);
     rows
@@ -390,17 +411,28 @@ impl Inputs<'_> {
     fn is_folded(&self, title: &str) -> bool {
         self.folded.iter().any(|f| f == title)
     }
+
+    /// Whether `part` is wanted in the sidebar.
+    fn shows(&self, part: SidebarPart) -> bool {
+        !part.is_hidden(self.hidden)
+    }
 }
 
-/// Quick access: Recent, Gallery, then the known folders. As tiles they are two to a line and have no tree
-/// (a tile has no room to hang folders from); as a list each opens its folders as a drive does.
+/// Quick access: Recent, Gallery, then the known folders, without the hidden ones. As tiles they are two to a line and
+/// have no tree (a tile has no room to hang folders from); as a list each opens its folders as a drive does.
 fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
+    let (recent, gallery) = (i.shows(SidebarPart::Recent), i.shows(SidebarPart::Gallery));
+    let known: Vec<&KnownFolder> = i.known.iter().filter(|k| i.shows(SidebarPart::Known(k.id))).collect();
+    // With every place of it hidden, the section has nothing to title.
+    if !recent && !gallery && known.is_empty() {
+        return;
+    }
     let quick_folded = i.is_folded("Quick access");
     rows.push(Row::Heading {
         title: glint_model::english!("Quick access"),
         link: None,
         active: false,
-        first: true,
+        first: false,
         folded: Some(quick_folded),
         tiles: Some(i.tiles),
     });
@@ -422,21 +454,25 @@ fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
             tile: i.tiles,
         })
     };
-    rows.push(view(
-        Glyph::Recent,
-        glint_model::english!("Recent"),
-        location::Place::Recent,
-        i.location.is_recent(),
-        glint_model::english!("The files you opened lately, here or in any app, newest first"),
-    ));
-    rows.push(view(
-        Glyph::Gallery,
-        glint_model::english!("Gallery"),
-        location::Place::Gallery,
-        i.location.is_gallery(),
-        glint_model::english!("Your photos and videos, newest first by when each was taken"),
-    ));
-    for k in i.known {
+    if recent {
+        rows.push(view(
+            Glyph::Recent,
+            glint_model::english!("Recent"),
+            location::Place::Recent,
+            i.location.is_recent(),
+            glint_model::english!("The files you opened lately, here or in any app, newest first"),
+        ));
+    }
+    if gallery {
+        rows.push(view(
+            Glyph::Gallery,
+            glint_model::english!("Gallery"),
+            location::Place::Gallery,
+            i.location.is_gallery(),
+            glint_model::english!("Your photos and videos, newest first by when each was taken"),
+        ));
+    }
+    for k in known {
         let place = Location::from_path(&k.path);
         let tree = if i.tiles { None } else { i.tree_of(&place) };
         rows.push(Row::Place(Place {
@@ -503,19 +539,21 @@ fn push_this_pc(rows: &mut Vec<Row>, i: &Inputs, shares: Vec<&Location>) {
         return;
     }
     push_drives(rows, i);
-    rows.push(Row::Place(Place {
-        glyph: Glyph::RecycleBin,
-        label: Label::Fixed(glint_model::english!("Recycle Bin")),
-        location: Location::Place(location::Place::RecycleBin),
-        active: i.location.is_recycle_bin(),
-        detail: "What you deleted, to restore or delete for good. Files dropped here are deleted.".into(),
-        tree: None,
-        capacity: None,
-        eject: None,
-        remote: None,
-        gutter: i.folder_tree,
-        tile: false,
-    }));
+    if i.shows(SidebarPart::RecycleBin) {
+        rows.push(Row::Place(Place {
+            glyph: Glyph::RecycleBin,
+            label: Label::Fixed(glint_model::english!("Recycle Bin")),
+            location: Location::Place(location::Place::RecycleBin),
+            active: i.location.is_recycle_bin(),
+            detail: "What you deleted, to restore or delete for good. Files dropped here are deleted.".into(),
+            tree: None,
+            capacity: None,
+            eject: None,
+            remote: None,
+            gutter: i.folder_tree,
+            tile: false,
+        }));
+    }
     push_network_places(rows, i, shares);
 }
 
@@ -600,12 +638,12 @@ fn push_network_places(rows: &mut Vec<Row>, i: &Inputs, shares: Vec<&Location>) 
 /// What finds things: the labels, the tags and the saved searches.
 fn push_finders(rows: &mut Vec<Row>, i: &Inputs) {
     // The labels are one line of dots under their title (the view lays them so), so there is nothing to fold.
-    if !i.labels.is_empty() {
+    if !i.labels.is_empty() && i.shows(SidebarPart::Labels) {
         rows.push(heading(glint_model::english!("Labels"), None));
         rows.extend(i.labels.iter().cloned().map(Row::Label));
     }
 
-    if !i.tags.is_empty() {
+    if !i.tags.is_empty() && i.shows(SidebarPart::Tags) {
         let folded = i.is_folded("Tags");
         rows.push(heading(glint_model::english!("Tags"), Some(folded)));
         if !folded {
@@ -804,6 +842,7 @@ mod tests {
         /// Quick access as tiles (a list unless a test says so: the tree's tests hang folders from its places).
         tiles: bool,
         folded: Vec<String>,
+        hidden: Vec<String>,
     }
 
     impl World {
@@ -831,6 +870,7 @@ mod tests {
                 counts: HashMap::new(),
                 tiles: false,
                 folded: Vec::new(),
+                hidden: Vec::new(),
             }
         }
 
@@ -849,6 +889,7 @@ mod tests {
                 folder_tree,
                 tiles: self.tiles,
                 folded: &self.folded,
+                hidden: &self.hidden,
                 tree: &self.tree,
                 counts: &self.counts,
             })
@@ -903,6 +944,74 @@ mod tests {
         bare.saved.clear();
         let text = describe(&bare.rows("", true));
         assert!(!text.contains(&"# Pinned".to_string()) && !text.contains(&"# Searches".to_string()));
+    }
+
+    #[test]
+    fn a_hidden_part_is_left_out_and_quick_accesss_title_goes_with_its_last_place() {
+        let hide = |world: &mut World, parts: &[SidebarPart]| {
+            for part in parts {
+                part.set_hidden(&mut world.hidden, true);
+            }
+        };
+        let firsts = |rows: &[Row]| -> Vec<usize> {
+            rows.iter()
+                .enumerate()
+                .filter(|(_, row)| matches!(row, Row::Heading { first: true, .. }))
+                .map(|(ix, _)| ix)
+                .collect()
+        };
+        let mut world = World::new();
+        world.labels = vec![LabelRow {
+            name: "Red".into(),
+            color: 0x00ef_4444,
+            count: None,
+        }];
+        world.tags = vec![Tag {
+            name: "work".into(),
+            count: None,
+        }];
+        assert_eq!(
+            firsts(&world.rows("", true)),
+            [0],
+            "only the title at the top is the first"
+        );
+
+        hide(
+            &mut world,
+            &[
+                SidebarPart::Gallery,
+                SidebarPart::Known(KnownId::Documents),
+                SidebarPart::RecycleBin,
+                SidebarPart::Labels,
+                SidebarPart::Tags,
+            ],
+        );
+        // Pinned folders and drives are not Glint's to leave out.
+        assert_eq!(
+            describe(&world.rows("", true)),
+            [
+                "# Quick access",
+                "Recent",
+                "Home",
+                "# Pinned",
+                "تقارير",
+                "# This PC",
+                "Local Disk (C:)",
+                "Photos (E:)",
+                "Ubuntu (WSL)",
+                "# Searches",
+                "? invoice",
+                "+ add",
+            ]
+        );
+        hide(&mut world, &[SidebarPart::Recent, SidebarPart::Known(KnownId::Home)]);
+        let rows = world.rows("", true);
+        assert_eq!(
+            describe(&rows)[0],
+            "# Pinned",
+            "nothing is left for Quick access to title"
+        );
+        assert_eq!(firsts(&rows), [0]);
     }
 
     #[test]
