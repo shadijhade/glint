@@ -100,13 +100,15 @@ impl MarksBlock {
         marks_id(&self.prefix, part)
     }
 
-    /// A quiet button of the row: a glyph, and its word while the items have no marks at all.
+    /// A quiet button of the row: a glyph, and its word while the items have no marks at all. A word too long for a
+    /// narrow pane (Russian's for a comment) ends in an ellipsis rather than stick out of it.
     fn quiet(&self, part: &str, glyph: IconName, word: SharedString, wordy: bool, t: &theme::Tokens) -> Button {
         Button::new(self.id(part))
             .ghost()
             .small()
             .compact()
             .rounded_full()
+            .max_w_full()
             .text_color(t.muted_foreground)
             .icon(glyph)
             .when(wordy, |button| button.label(word))

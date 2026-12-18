@@ -302,6 +302,31 @@ fn the_card_of_several_items_scrolls_where_there_is_no_room_for_it(cx: &mut Test
     assert!(top(&mut env) < low, "and the rest of it is a scroll away");
 }
 
+/// In a narrow pane a word too long for the marks' card ends in an ellipsis: Russian's for a comment stuck out of it.
+#[gpui_kit::test]
+fn the_marks_of_several_items_keep_to_their_card_in_a_narrow_pane(cx: &mut TestAppContext) {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select_all_of(&["notes.txt", "readme.md"]);
+    env.visual.simulate_resize(size(px(140.), px(700.)));
+    env.visual.run_until_parked();
+    for language in [Language::En, Language::De, Language::Ru] {
+        speaking(language, || {
+            env.visual.update(|window, _| window.refresh());
+            let block = testing::bounds_of(&mut env.visual, "preview-many-marks-block");
+            let comment = testing::bounds_of(&mut env.visual, "preview-many-marks-add-comment");
+            assert!(
+                comment.left() >= block.left() && comment.right() <= block.right(),
+                "{language:?}: {comment:?} in {block:?}"
+            );
+            if language == Language::Ru {
+                assert_eq!(comment.size.width, block.size.width, "it takes all the width there is");
+            }
+        });
+    }
+}
+
 #[gpui_kit::test]
 fn the_pane_shows_for_folders_and_searches_but_not_a_bare_this_pc(cx: &mut TestAppContext) {
     let _guard = testing::lock();
