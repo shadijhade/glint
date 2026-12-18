@@ -12,6 +12,7 @@ use crate::workspace::Workspace;
 use crate::{clipboard, core_bridge, dialogs, explorer, notices, state, t};
 use glint_model::custom::Target;
 use glint_model::location::Location;
+use glint_model::paths::into_text;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -223,20 +224,22 @@ impl Workspace {
 
     /// "Unblock": takes Windows' "downloaded" mark off the files, forgets what was known about them, and has the
     /// previews Windows refused for the mark asked for again.
-    fn unblock(paths: Vec<String>, window: &mut Window, cx: &mut Context<Self>) {
+    fn unblock(paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |_, cx| {
+            // The files are paths; the notice and the facts kept about them are named as text.
+            let texts: Vec<String> = paths.iter().map(into_text).collect();
             let mut failed = Vec::new();
-            for path in &paths {
-                let work = glint_core::xray::remove_ntfs_stream(path.into(), "Zone.Identifier".to_string());
+            for (path, text) in paths.iter().zip(&texts) {
+                let work = glint_core::xray::remove_ntfs_stream(path.clone(), "Zone.Identifier".to_string());
                 if let Err(reason) = core_bridge::call(work).await {
-                    failed.push((path.as_str(), reason.to_string()));
+                    failed.push((text.as_str(), reason.to_string()));
                 }
             }
             // The marks are off whatever became of this window, so what was known of them goes too: only the
             // words need the window.
             AsyncApp::update(cx, |cx| {
                 if let Some(aware) = crate::aware::try_shared(cx) {
-                    aware.update(cx, |aware, _| paths.iter().for_each(|path| aware.forget(path)));
+                    aware.update(cx, |aware, _| texts.iter().for_each(|text| aware.forget(text)));
                 }
                 preview::unblocked(&paths, cx);
             });

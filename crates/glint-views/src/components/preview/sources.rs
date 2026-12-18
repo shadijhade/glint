@@ -271,8 +271,12 @@ impl Sources {
             }),
             ocr: Rc::new(|path| Box::pin(on_core::try_run(glint_core::ocr::ocr_text(path.to_path_buf())))),
             unblock: Rc::new(|path, cx| {
-                let paths = vec![into_text(path)];
-                menus::run(MenuEvent::Unblock { paths }, cx);
+                menus::run(
+                    MenuEvent::Unblock {
+                        paths: vec![path.to_path_buf()],
+                    },
+                    cx,
+                );
             }),
             native: Native::host(),
         }

@@ -3,6 +3,7 @@
 use super::*;
 use crate::components::preview::shell::PATIENCE;
 use crate::components::preview::{Cover, MIN_WIDTH, Place};
+use crate::explorer::fake::{file_at, path_with_unit};
 use crate::platform::preview_host::{Lost, Reason};
 use crate::state;
 use glint_model::store::{Settings, Theme};
@@ -325,8 +326,9 @@ fn a_download_windows_wont_preview_can_be_unblocked_and_is_previewed_then(cx: &m
     let refused = env.frame();
     assert_eq!(env.frame(), refused, "there is nothing to place");
     // Another file unblocked changes nothing here.
-    env.visual
-        .update(|_, cx| shell::unblocked(&[format!("{}\\notes.txt", env.folder)], cx));
+    env.visual.update(|_, cx| {
+        shell::unblocked(&[PathBuf::from(&env.folder).join("notes.txt")], cx);
+    });
     assert_eq!(env.frame(), refused);
     assert!(env.has(DOWNLOADED));
 
@@ -392,6 +394,26 @@ fn the_refusal_and_its_unblock_button_fit_a_preview_pane(cx: &mut TestAppContext
         }
     }
     testing::set_rtl(false);
+}
+
+/// A file whose name holds a lone surrogate has no text: unblocking it must be matched by its path, or the
+/// preview never hears of it (the twin's text would be the name it compares).
+#[gpui_kit::test]
+fn a_preview_of_a_surrogate_name_is_asked_for_again_when_that_file_is_unblocked(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let odd = path_with_unit("a", 0xD800, ".doc");
+    env.open_folder("surrogate", |dir| vec![file_at(&Path::new(dir).join(&odd), 4096, 3)]);
+    let real = Path::new(&env.folder).join(&odd);
+    env.explorer
+        .update(&mut env.visual, |e, cx| e.select_only(Some(real.as_path()), cx));
+    env.settle();
+    env.fake.say(Event::Downloaded);
+    env.until("the refusal shows", |env| env.has(DOWNLOADED));
+    // Its own path, as its Unblock button sends it: the preview is asked for again.
+    env.visual
+        .update(|_, cx| shell::unblocked(std::slice::from_ref(&real), cx));
+    env.until("the preview is asked for again", |env| env.fake.count("show 2") == 1);
 }
 
 #[gpui_kit::test]

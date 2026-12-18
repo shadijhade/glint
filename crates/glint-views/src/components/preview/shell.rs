@@ -19,6 +19,7 @@ use crate::{state, t, theme};
 use glint_model::entries::FileEntry;
 use gpui_kit::{Bounds, FutureExt as _, Subscription, Task, canvas};
 use std::cell::Cell;
+use std::path::PathBuf;
 use std::time::Duration;
 
 /// A box smaller than this isn't worth a preview (`r.width < 8`).
@@ -37,7 +38,7 @@ thread_local! {
 /// files.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unblocked {
-    pub paths: Vec<String>,
+    pub paths: Vec<PathBuf>,
 }
 
 /// The emitter of [`Unblocked`]. Every [`ShellHost`] subscribes to it, so a preview refused for the mark is asked
@@ -63,7 +64,7 @@ pub fn unblocks(cx: &mut App) -> Entity<Unblocks> {
 /// Tells every [`ShellHost`] that the workspace tried to take Windows' "downloaded from the internet" mark off
 /// `paths` (`MenuEvent::Unblock`). A preview refused for the mark is asked for again, and a file that still has it
 /// is refused again.
-pub fn unblocked(paths: &[String], cx: &mut App) {
+pub fn unblocked(paths: &[PathBuf], cx: &mut App) {
     let paths = paths.to_vec();
     unblocks(cx).update(cx, |_, cx| cx.emit(Unblocked { paths }));
 }
@@ -206,11 +207,11 @@ impl ShellHost {
     }
 
     /// Asks for the preview again on the next frame when this file was refused for its mark and is in `paths`.
-    fn unblocked(&mut self, paths: &[String], cx: &mut Context<Self>) {
+    fn unblocked(&mut self, paths: &[PathBuf], cx: &mut Context<Self>) {
         if self.state == State::Downloaded
             && paths
                 .iter()
-                .any(|path| self.entry.path.as_os_str().eq_ignore_ascii_case(path))
+                .any(|path| self.entry.path.as_os_str().eq_ignore_ascii_case(path.as_os_str()))
         {
             self.again(cx);
         }

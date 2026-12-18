@@ -887,8 +887,7 @@ fn unblock_takes_the_mark_off_and_has_the_previews_asked_for_again(cx: &mut Test
     mark.push(":Zone.Identifier");
     std::fs::write(&mark, "[ZoneTransfer]\r\nZoneId=3\r\n").expect("the mark is written");
     assert_eq!(glint_core::xray::zone_of(&file).unwrap(), Some(3));
-    let path = file.to_string_lossy().into_owned();
-    let told = std::rc::Rc::new(std::cell::RefCell::new(Vec::<Vec<String>>::new()));
+    let told = std::rc::Rc::new(std::cell::RefCell::new(Vec::<Vec<PathBuf>>::new()));
     let log = told.clone();
     let _watch = visual.update(|_, cx| {
         let unblocks = preview::shell::unblocks(cx);
@@ -897,12 +896,48 @@ fn unblock_takes_the_mark_off_and_has_the_previews_asked_for_again(cx: &mut Test
         })
     });
     let event = MenuEvent::Unblock {
-        paths: vec![path.clone()],
+        paths: vec![file.clone()],
     };
     visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx)));
     testing::settle(&mut visual, "the previews are told", |_| !told.borrow().is_empty());
-    assert_eq!(*told.borrow(), [vec![path]]);
+    assert_eq!(*told.borrow(), [vec![file.clone()]]);
     assert_eq!(glint_core::xray::zone_of(&file).unwrap(), None, "the mark is gone");
+}
+
+/// Two names with one text: the disk's has a lone surrogate, the other a real U+FFFD. Unblock must act
+/// on the file whose path it was given, not on the one its text names.
+#[gpui_kit::test]
+fn unblock_takes_the_mark_off_the_file_with_a_lone_surrogate_and_not_its_twin(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    let dir = Scratch::new("unblock-surrogate");
+    let odd = dir.join(path_with_unit("a", 0xD800, ".doc"));
+    let twin = dir.join("a\u{FFFD}.doc");
+    for file in [&odd, &twin] {
+        std::fs::write(file, b"report").expect("the file is written");
+        let mut mark = file.as_os_str().to_owned();
+        mark.push(":Zone.Identifier");
+        std::fs::write(&mark, "[ZoneTransfer]\r\nZoneId=3\r\n").expect("the mark is written");
+    }
+    assert_eq!(glint_core::xray::zone_of(&odd).unwrap(), Some(3));
+    assert_eq!(glint_core::xray::zone_of(&twin).unwrap(), Some(3));
+    let event = MenuEvent::Unblock {
+        paths: vec![odd.clone()],
+    };
+    visual.update(|window, cx| workspace.update(cx, |_, cx| Workspace::menu_command(&event, window, cx)));
+    testing::settle(&mut visual, "the mark is off the unblocked file", |_| {
+        matches!(glint_core::xray::zone_of(&odd), Ok(None))
+    });
+    assert_eq!(
+        glint_core::xray::zone_of(&odd).unwrap(),
+        None,
+        "the file given lost its mark"
+    );
+    assert_eq!(
+        glint_core::xray::zone_of(&twin).unwrap(),
+        Some(3),
+        "its twin keeps its mark"
+    );
 }
 
 #[gpui_kit::test]
@@ -915,8 +950,7 @@ fn an_unblock_whose_window_closes_before_it_ends_still_has_the_previews_asked_fo
     let mut mark = file.clone().into_os_string();
     mark.push(":Zone.Identifier");
     std::fs::write(&mark, "[ZoneTransfer]\r\nZoneId=3\r\n").expect("the mark is written");
-    let path = file.to_string_lossy().into_owned();
-    let told = std::rc::Rc::new(std::cell::RefCell::new(Vec::<Vec<String>>::new()));
+    let told = std::rc::Rc::new(std::cell::RefCell::new(Vec::<Vec<PathBuf>>::new()));
     let log = told.clone();
     let _watch = visual.update(|_, cx| {
         let unblocks = preview::shell::unblocks(cx);
@@ -925,7 +959,7 @@ fn an_unblock_whose_window_closes_before_it_ends_still_has_the_previews_asked_fo
         })
     });
     let event = MenuEvent::Unblock {
-        paths: vec![path.clone()],
+        paths: vec![file.clone()],
     };
     // The window goes before the unblock's task first runs, so it is gone when the marks are off.
     visual.update(|window, cx| {
@@ -938,7 +972,7 @@ fn an_unblock_whose_window_closes_before_it_ends_still_has_the_previews_asked_fo
         |cx| cx.run_until_parked(),
         |_| !told.borrow().is_empty(),
     );
-    assert_eq!(*told.borrow(), [vec![path]]);
+    assert_eq!(*told.borrow(), [vec![file.clone()]]);
     assert_eq!(glint_core::xray::zone_of(&file).unwrap(), None, "the mark is gone");
 }
 

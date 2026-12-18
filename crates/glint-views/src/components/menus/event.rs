@@ -156,7 +156,7 @@ pub enum MenuEvent {
     RemoveConnection { id: String },
 
     /// "Unblock": takes Windows' "downloaded" mark off these files.
-    Unblock { paths: Vec<String> },
+    Unblock { paths: Vec<PathBuf> },
     /// "Copy the text in it": the text Windows reads in a picture, to the clipboard.
     CopyTextIn { path: String },
     /// "Choose a folder…" under "Move or copy to": asks where these items go.

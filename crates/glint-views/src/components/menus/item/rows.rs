@@ -410,7 +410,7 @@ impl Facts<'_> {
                     },
                     IconName::LockOpen,
                     MenuEvent::Unblock {
-                        paths: blocked.iter().map(|e| path_text(e)).collect(),
+                        paths: blocked.iter().map(|e| e.path.clone()).collect(),
                     },
                 ))
             }),

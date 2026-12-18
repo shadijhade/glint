@@ -253,7 +253,7 @@ impl Fake {
         let fake = self.clone();
         Rc::new(move |path, cx| {
             fake.note(format!("unblock {}", path.display()));
-            shell::unblocked(&[path.display().to_string()], cx);
+            shell::unblocked(&[path.to_path_buf()], cx);
         })
     }
 
