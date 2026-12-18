@@ -6,8 +6,9 @@ Thanks for helping make Glint faster and better! Bug reports, ideas, docs fixes 
 
 -   **Bugs:** open an issue with the bug template. The app version is in **Settings → About**.
 -   **Features:** open an issue first for anything bigger than a small fix, so we can agree on the approach before you spend time on it.
+-   **Questions and loose ideas:** use [Discussions](https://github.com/shadijhade/glint/discussions).
 -   **Translations:** each language is a gettext file in `locales/`; [docs/translating.md](docs/translating.md) says how to translate one and see it in Glint without building it.
--   **Good first issues** are labelled [`good first issue`](https://github.com/shadijhade/glint/labels/good%20first%20issue).
+-   **Good first issues** are labelled [`good first issue`](https://github.com/shadijhade/glint/labels/good%20first%20issue). Things to try on a drive or with a program we don't have are labelled [`help wanted`](https://github.com/shadijhade/glint/labels/help%20wanted).
 
 ## Set up
 

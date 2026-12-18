@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Ask a question or share an idea
+    url: https://github.com/shadijhade/glint/discussions
+    about: Questions about using Glint, and ideas that aren't a clear request yet.
   - name: Report a security problem
     url: https://github.com/shadijhade/glint/security/advisories/new
     about: Please report vulnerabilities privately rather than in a public issue.
