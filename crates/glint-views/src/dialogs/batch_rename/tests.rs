@@ -1113,6 +1113,9 @@ fn a_failure_is_told_and_the_dialog_stays_for_another_try(cx: &mut TestAppContex
     assert!(visual.update(|_, cx| cx.global::<LastBatch>().0.is_none()));
     // Once it works, the next try goes through.
     *fake.fail.lock().unwrap() = None;
+    // The failure's notice covers the button until it goes by itself, as it does in the app.
+    visual.executor().advance_clock(std::time::Duration::from_secs(6));
+    testing::settle_notifications(&mut visual);
     visual.update(|window, cx| window.click("batch-rename-apply", cx));
     settle(&mut visual, "the second try", |_| fake.batches().len() == 2);
     settle(&mut visual, "the dialog closing", |cx| !is_open(cx));

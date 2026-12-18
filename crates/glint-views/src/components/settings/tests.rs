@@ -388,6 +388,15 @@ pub fn click(cx: &mut VisualTestContext, id: &str) {
     cx.run_until_parked();
 }
 
+/// Presses the button with `id` in a notice, which floats over the page and any open dialog.
+pub fn press_notice(cx: &mut VisualTestContext, id: &str) {
+    let at = cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.find(id.to_string()).bounds().center()
+    });
+    testing::press_at(cx, at, 1);
+}
+
 /// Opens the page with a section: by its name on the left, as a click does, or by the section's own id for one
 /// that shares a page (Text search skips is on Inside files).
 pub fn go_to(cx: &mut VisualTestContext, slot: &str) {

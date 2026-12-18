@@ -4,6 +4,7 @@
 use super::tests::*;
 use super::*;
 use crate::explorer::fake::path_with_unit;
+use crate::kit::prelude::{WindowExt as _, point};
 use crate::platform::pickers::PickerError;
 use crate::testing;
 use async_channel::RecvError;
@@ -298,24 +299,12 @@ fn history_counts_clear_and_come_back_with_undo(cx: &mut TestAppContext) {
     );
     // The notice has Undo, which brings it back.
     assert!(has(&mut visual, "Undo"));
-    // Pressing the toast's Undo button never reached its handler under the headless pointer, in this
-    // window's dialog layer, so what it does is driven here: it puts back exactly what was cleared.
-    visual.update(|_, cx| {
-        general::restore(
-            general::Clear::History,
-            vec![HistoryItem {
-                query: "invoice".into(),
-                path: Location::from_path("C:\\"),
-                timestamp: 1,
-            }],
-            glint_model::store::OrderedMap::default(),
-            cx,
-        );
-    });
+    press_notice(&mut visual, "settings-undo-clear");
     assert_eq!(
         visual.update(|_, cx| persistence::app(cx).map(|a| a.history.len())),
         Some(1)
     );
+    visual.update(|window, cx| assert!(window.has_active_dialog(cx), "the dialog is still open"));
     // Max items.
     click(&mut visual, "settings-choice-max-history-items-1");
     assert_eq!(settings(&mut visual).max_history_items, 500);
@@ -534,4 +523,27 @@ fn settings_stops_looking_for_what_search_found_once_the_mark_is_gone(cx: &mut T
     visual.executor().advance_clock(MARKED_FOR);
     visual.run_until_parked();
     assert!(!looks(&mut visual));
+}
+
+/// A notice that came up while the Settings dialog was open was drawn under it, so its Undo could not be
+/// pressed and a press where it was closed the dialog instead.
+#[gpui_kit::test]
+fn a_notices_undo_takes_its_press_over_an_open_dialog(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, _) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "labels");
+    let before = settings(&mut visual).labels;
+    click(&mut visual, "settings-button-label-down-0");
+    assert_ne!(settings(&mut visual).labels, before, "the press moved the label");
+    press_notice(&mut visual, "settings-undo-labels");
+    assert_eq!(settings(&mut visual).labels, before, "Undo put the labels back");
+    visual.update(|window, cx| assert!(window.has_active_dialog(cx), "the dialog is still open"));
+    // Beside the notices the backdrop still takes the press, and closes the dialog.
+    let beside = visual.update(|window, cx| {
+        window.render_frame(cx);
+        point(px(20.), window.find("settings-body").bounds().center().y)
+    });
+    testing::press_at(&mut visual, beside, 1);
+    visual.update(|window, cx| assert!(!window.has_active_dialog(cx), "the backdrop still takes a press"));
 }

@@ -557,8 +557,8 @@ impl CommandRows {
             .into_any_element()
     }
 
-    /// The row in place of a command taken out: what it was called, and Undo. Not in a notice, as Undo is elsewhere:
-    /// those are drawn under Settings.
+    /// The row in place of a command taken out: what it was called, and Undo. Undo is here, where the command was,
+    /// rather than in a notice.
     fn removed_row(command: &CustomCommand, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let words = t!("Removed “{name}”", name = command.label.clone());
         row_start()

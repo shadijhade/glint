@@ -260,9 +260,9 @@ fn move_down_remove_and_undo_change_the_list_and_put_it_back(cx: &mut TestAppCon
     click(&mut visual, "settings-button-label-down-0");
     assert_eq!(names_now(&mut visual)[..2], ["Orange", "Red"]);
     assert!(has(&mut visual, "Undo"));
-    // Pressing the toast's Undo never reaches its handler under the headless pointer (as in Clear history), so
-    // what it does is driven here.
-    visual.update(|_, cx| labels::restore(cx, default_labels()));
+    // Undo in the notice puts the list back, and the notice goes.
+    press_notice(&mut visual, "settings-undo-labels");
+    testing::settle_notifications(&mut visual);
     assert_eq!(labels_now(&mut visual), default_labels());
     click(&mut visual, "settings-button-label-remove-2");
     assert_eq!(

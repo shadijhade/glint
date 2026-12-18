@@ -17,6 +17,12 @@ fn text_of(item: Option<ClipboardItem>) -> Option<String> {
     item.and_then(|item| item.text())
 }
 
+/// Lets the notices go by themselves, as they do in the app, so one doesn't lie over what is pressed next.
+fn notices_go(cx: &mut VisualTestContext) {
+    cx.executor().advance_clock(std::time::Duration::from_secs(6));
+    testing::settle_notifications(cx);
+}
+
 /// The About card of a Settings opened after `testing::init`, which fills its slot.
 fn about_of(view: &Entity<SettingsView>, cx: &App) -> Entity<About> {
     view.read(cx)
@@ -42,6 +48,8 @@ fn the_settings_file_exports_everything_and_imports_the_parts_ticked(cx: &mut Te
     lock(&fake.picks).push_back(Some(path.display().to_string()));
     click(&mut visual, "settings-button-transfer-export");
     settle(&mut visual, |_| path.exists());
+    // The export's notice lies over the row's buttons; it goes by itself, as in the app.
+    notices_go(&mut visual);
     let name = fake
         .calls()
         .into_iter()
@@ -82,6 +90,7 @@ fn the_settings_file_exports_everything_and_imports_the_parts_ticked(cx: &mut Te
     settle(&mut visual, |cx| {
         cx.update(|_, cx| persistence::app(cx).is_some_and(|a| a.pinned == vec![Location::from_path("C:\\Projects")]))
     });
+    notices_go(&mut visual);
     assert!(!settings(&mut visual).show_hidden, "the Settings part wasn't ticked");
     // And a file that isn't one says so.
     let bad = dir.join("bad.json");
@@ -91,6 +100,7 @@ fn the_settings_file_exports_everything_and_imports_the_parts_ticked(cx: &mut Te
     click(&mut visual, "settings-button-transfer-import");
     settle(&mut visual, |_| lock(&fake.picks).is_empty());
     visual.run_until_parked();
+    notices_go(&mut visual);
     // Nothing is offered from a file that isn't one.
     let offering = visual.update(|_, cx| about_of(&view, cx).read(cx).transfer().read(cx).offering());
     assert!(!offering);
