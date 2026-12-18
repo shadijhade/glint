@@ -2232,7 +2232,6 @@ msgstr "列表"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Columns"
 msgstr "分栏"
 
@@ -4104,6 +4103,7 @@ msgid "Clear"
 msgstr "清除"
 
 #: crates/glint-views/src/components/basket_drawer.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Empty the basket: the files stay where they are"
 msgstr "清空收集篮：文件保留在原处"
 
@@ -4125,7 +4125,6 @@ msgstr "请先在此打开一个文件夹：它会接收收集篮中的内容"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Batch rename"
 msgstr "批量重命名"
 
@@ -4138,7 +4137,6 @@ msgstr "比较"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Zip"
@@ -4146,13 +4144,11 @@ msgstr "压缩"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Move here"
 msgstr "移到这里"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Copy here"
 msgstr "复制到这里"
 
@@ -4625,7 +4621,6 @@ msgid "What is in it ({n})"
 msgstr "其中包含的内容（{n}）"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Empty the basket"
 msgstr "清空收集篮"
 
@@ -6339,12 +6334,10 @@ msgid "Show hidden files"
 msgstr "显示隐藏文件"
 
 #: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Ascending"
 msgstr "升序"
 
 #: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Descending"
 msgstr "降序"
 
@@ -6969,6 +6962,18 @@ msgid "Show as a grid, with thumbnails"
 msgstr "以网格（带缩略图）显示"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Show in columns"
+msgstr "以分栏显示"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Sort ascending"
+msgstr "按升序排序"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Sort descending"
+msgstr "按降序排序"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Zoom in: larger tiles"
 msgstr "放大：更大的磁贴"
 
@@ -7142,6 +7147,22 @@ msgstr "收集篮：打开或关闭其抽屉"
 msgid ""
 "Add to basket: gather the selection to move, copy, zip or rename together"
 msgstr "加入收集篮：收集选中项以一起移动、复制、压缩或重命名"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Basket: move everything in it here"
+msgstr "收集篮：将其中所有项目移到这里"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Basket: copy everything in it here"
+msgstr "收集篮：将其中所有项目复制到这里"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Basket: compress everything in it to a zip file"
+msgstr "收集篮：将其中所有项目压缩为 zip 文件"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Basket: rename everything in it together"
+msgstr "收集篮：将其中所有项目一起重命名"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Paste as link: a junction, hardlink or shortcut to what was copied"

@@ -2431,7 +2431,6 @@ msgstr "Liste"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Columns"
 msgstr "Spalten"
 
@@ -4388,6 +4387,7 @@ msgid "Clear"
 msgstr "Leeren"
 
 #: crates/glint-views/src/components/basket_drawer.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Empty the basket: the files stay where they are"
 msgstr "Korb leeren: die Dateien bleiben, wo sie sind"
 
@@ -4409,7 +4409,6 @@ msgstr "Öffnen Sie zuerst einen Ordner: Er nimmt auf, was der Korb enthält"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Batch rename"
 msgstr "Stapelumbenennung"
 
@@ -4422,7 +4421,6 @@ msgstr "Vergleichen"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Zip"
@@ -4430,13 +4428,11 @@ msgstr "Zippen"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Move here"
 msgstr "Hierher verschieben"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Copy here"
 msgstr "Hierher kopieren"
 
@@ -4935,7 +4931,6 @@ msgid "What is in it ({n})"
 msgstr "Was darin ist ({n})"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Empty the basket"
 msgstr "Korb leeren"
 
@@ -6730,12 +6725,10 @@ msgid "Show hidden files"
 msgstr "Ausgeblendete Dateien anzeigen"
 
 #: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Ascending"
 msgstr "Aufsteigend"
 
 #: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Descending"
 msgstr "Absteigend"
 
@@ -7365,6 +7358,18 @@ msgid "Show as a grid, with thumbnails"
 msgstr "Als Raster mit Miniaturansichten anzeigen"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Show in columns"
+msgstr "In Spalten anzeigen"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Sort ascending"
+msgstr "Aufsteigend sortieren"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Sort descending"
+msgstr "Absteigend sortieren"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Zoom in: larger tiles"
 msgstr "Vergrößern: größere Kacheln"
 
@@ -7546,6 +7551,22 @@ msgid ""
 msgstr ""
 "Zum Korb hinzufügen: die Auswahl sammeln, um sie gemeinsam zu verschieben, "
 "zu kopieren, zu zippen oder umzubenennen"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Basket: move everything in it here"
+msgstr "Korb: den ganzen Inhalt hierher verschieben"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Basket: copy everything in it here"
+msgstr "Korb: den ganzen Inhalt hierher kopieren"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Basket: compress everything in it to a zip file"
+msgstr "Korb: den ganzen Inhalt in eine ZIP-Datei komprimieren"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Basket: rename everything in it together"
+msgstr "Korb: den ganzen Inhalt zusammen umbenennen"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Paste as link: a junction, hardlink or shortcut to what was copied"
