@@ -56,6 +56,7 @@ impl Render for WhatHappened {
                                 .role(Role::ListItem)
                                 .aria_label(label_and_value(path, &outcome))
                                 .test_support()
+                                .w_full()
                                 .h(rems(ROW_HEIGHT))
                                 .items_center()
                                 .gap(space(2.))

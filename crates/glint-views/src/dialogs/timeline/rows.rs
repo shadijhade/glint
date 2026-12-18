@@ -29,6 +29,7 @@ impl TimelineDialog {
                 i18n::Separator::Comma,
             ))
             .test_support()
+            .w_full()
             .h(space(ROW_HEIGHT))
             .items_center()
             .gap(space(3.))
@@ -143,6 +144,7 @@ impl TimelineDialog {
                 &i18n::join(&[&event.name, &event.path], i18n::Separator::Comma),
             ))
             .test_support()
+            .w_full()
             .h(space(ROW_HEIGHT))
             .items_center()
             .gap(space(3.))

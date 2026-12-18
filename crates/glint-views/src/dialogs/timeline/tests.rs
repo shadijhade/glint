@@ -14,6 +14,11 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
 
+/// How wide an element is: a row is as wide as its list, so what is at its end stands under the row's before.
+fn width_of(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Pixels {
+    testing::by_id(cx, id).bounds().size.width
+}
+
 fn entry(folder: &str, name: &str, size: u64, modified: i64) -> TimelineEntry {
     TimelineEntry {
         path: format!("{folder}\\{name}"),
@@ -342,6 +347,10 @@ fn live_tab_lists_what_was_seen_and_deleted_files_cannot_be_opened(cx: &mut Test
     click(&mut visual, "timeline-tab-live");
     assert!(has(&mut visual, "2 changes"));
     assert_eq!(
+        width_of(&mut visual, ("timeline-live", 0usize)),
+        width_of(&mut visual, "timeline-live-list")
+    );
+    assert_eq!(
         role_of(&mut visual, "modified: main.rs, C:\\Work\\src\\main.rs"),
         Some(Role::Group)
     );
@@ -372,6 +381,10 @@ fn row_buttons_reveal_in_glint_or_in_file_explorer_and_hot_folders_open(cx: &mut
     let (source, log) = fake(Ok(report()));
     open_dialog(&mut visual, "C:\\Work", source, effects(&log));
     settle(&mut visual, "the list", |cx| has(cx, "3 files"));
+    assert_eq!(
+        width_of(&mut visual, ("timeline-entry", 0usize)),
+        width_of(&mut visual, "timeline-list")
+    );
     // Windows' own Explorer: the dialog stays.
     click(&mut visual, ("timeline-entry-explorer", 1usize));
     assert_eq!(*log.shown.lock().unwrap(), vec!["C:\\Work\\notes.txt".to_string()]);

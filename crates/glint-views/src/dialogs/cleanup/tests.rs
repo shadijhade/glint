@@ -1695,6 +1695,30 @@ fn the_results_are_a_listbox_and_the_cursor_is_shown(cx: &mut TestAppContext) {
 }
 
 /// A row is named by what it found (path, size, date), not by the buttons it holds.
+/// The headings and the rows reach from edge to edge of the list, so the sizes stand under one another.
+#[gpui_kit::test]
+fn every_line_is_as_wide_as_the_list(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let fake = Fake::new();
+        fake.answer(Kind::Junk, Answer::Found(junk_scan()));
+        let mut visual = window(cx);
+        testing::set_rtl(rtl);
+        open_dialog(&mut visual, "C:\\Repos", Kind::Junk, &fake);
+        settle(&mut visual, |cx| has_id(cx, ("cleanup-line", 0usize)));
+        let list = bounds_of(&mut visual, "cleanup-found");
+        for ix in 0..5usize {
+            let line = by_id(&mut visual, ("cleanup-line", ix)).bounds();
+            assert_eq!(
+                (line.left(), line.right()),
+                (list.left(), list.right()),
+                "rtl {rtl}, line {ix}"
+            );
+        }
+        testing::set_rtl(false);
+    }
+}
+
 #[gpui_kit::test]
 fn a_rows_name_is_its_path_size_and_date_alone(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -844,6 +844,9 @@ fn what_happened_lists_every_item_draws_only_what_is_on_screen_and_copy_puts_the
             window.try_find_by_label(last).is_none(),
             "rows out of sight are not drawn"
         );
+        // A row is as wide as the list, so what became of each item stands at the same edge.
+        let row = window.find(("marks-happened-row", 0usize)).bounds();
+        assert_eq!(row.size.width, window.find("marks-happened-list").bounds().size.width);
         window.click("marks-happened-copy", cx);
     });
     visual.run_until_parked();
