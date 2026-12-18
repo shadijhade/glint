@@ -391,7 +391,9 @@ impl PictureView {
             let picture = kept.get(&key)?;
             let viewport = self.viewport_of(picture.own, window);
             let useful = self.useful(picture.own, viewport);
-            picture.is_enough_for(useful).then(|| Ready {
+            // Before the first frame the room is taken to be the window's, which is more than the picture's space:
+            // what was kept for that space is enough then, and the first frame measures it right.
+            (self.space.get().size.is_zero() || picture.is_enough_for(useful)).then(|| Ready {
                 own: picture.own,
                 see_through: picture.see_through,
                 viewport,

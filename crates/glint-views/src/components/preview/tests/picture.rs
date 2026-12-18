@@ -805,3 +805,24 @@ fn a_picture_another_app_holds_is_shown_by_another_try(cx: &mut TestAppContext) 
         picture.read_with(&env.visual, |p, _| p.failure().is_none() && p.dimensions().is_some())
     });
 }
+
+/// A photo larger than the space it is drawn in, read, then another, then it again after it was deleted: what was kept
+/// of it serves the second look, though the pane has not been measured yet when a new view asks.
+#[gpui_kit::test]
+fn going_back_to_a_large_photo_doesnt_read_it_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.visual.simulate_resize(size(px(1000.), px(500.)));
+    env.open_files("pictures", &[("a.png", &PHOTO), ("b.png", &PHOTO)]);
+    env.select("a.png");
+    env.select("b.png");
+    std::fs::remove_file(env.path("a.png")).expect("a.png is deleted");
+    env.select("a.png");
+    let picture = env.picture();
+    assert!(
+        picture.read_with(&env.visual, |picture, _| picture.failure().is_none()),
+        "a large picture read before is shown again from what was kept"
+    );
+    assert_eq!(env.fake.count("thumbnail"), 0, "it is not asked of Windows again");
+}
+
