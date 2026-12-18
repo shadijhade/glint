@@ -165,20 +165,27 @@ fn sweep_list(list: &str, parent: &str) {
     let Some(file) = crate::tools::data_dir().map(|d| d.join(list)) else {
         return;
     };
-    let Ok(bytes) = fs::read(&file) else {
+    let root = std::env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join(parent));
+    sweep_list_at(&file, root, forget_sync_root);
+}
+
+/// [`sweep_list`] of the list at `file`, of the folders under `root` (none for a PC without a USERPROFILE): one that
+/// is a direct child of it is forgotten by `forget` and removed. Then the list goes, and the parent folder once it is
+/// empty.
+fn sweep_list_at(file: &Path, root: Option<PathBuf>, mut forget: impl FnMut(&str)) {
+    let Ok(bytes) = fs::read(file) else {
         return;
     };
-    let root = std::env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join(parent));
     for old in serde_json::from_slice::<Vec<OldRoot>>(&bytes).unwrap_or_default() {
-        forget_sync_root(&old.mount_path);
         if root
             .as_deref()
             .is_some_and(|root| is_sync_root_folder(&old.mount_path, root))
         {
+            forget(&old.mount_path);
             crate::fsx::tidy(fs::remove_dir_all(&old.mount_path));
         }
     }
-    crate::fsx::tidy(fs::remove_file(&file));
+    crate::fsx::tidy(fs::remove_file(file));
     if let Some(root) = root {
         // Only once nothing else is in it.
         crate::fsx::tidy(fs::remove_dir(root));
@@ -335,6 +342,34 @@ mod tests {
             "C:\\Users\\a\u{FFFD}b\\Glint portals\\Repo",
             &root
         ));
+    }
+
+    /// The list anything can edit names the folders to unregister: only the ones in Glint's own portal folder are.
+    #[test]
+    fn only_a_portal_of_glints_own_folder_is_unregistered_and_deleted() {
+        let scratch = std::env::temp_dir().join(format!("glint-retired-portals-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&scratch);
+        let root = scratch.join("Glint portals");
+        let ours = root.join("Repo");
+        let elsewhere = scratch.join("OneDrive");
+        fs::create_dir_all(&ours).unwrap();
+        fs::create_dir_all(&elsewhere).unwrap();
+        let file = scratch.join("portals.json");
+        let listed = serde_json::json!([
+            { "mountPath": glint_model::paths::into_text(ours.as_os_str()) },
+            { "mountPath": glint_model::paths::into_text(elsewhere.as_os_str()) },
+        ]);
+        fs::write(&file, listed.to_string()).unwrap();
+
+        let mut forgotten: Vec<String> = Vec::new();
+        sweep_list_at(&file, Some(root.clone()), |path| forgotten.push(path.to_string()));
+
+        assert_eq!(forgotten, [glint_model::paths::into_text(ours.as_os_str())]);
+        assert!(!ours.exists(), "Glint's own portal is removed");
+        assert!(elsewhere.exists(), "another app's folder stays");
+        assert!(!file.exists(), "the list goes");
+        assert!(!root.exists(), "the empty parent goes");
+        let _ = fs::remove_dir_all(&scratch);
     }
 
     #[test]
