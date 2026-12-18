@@ -2379,6 +2379,7 @@ msgstr "تراجع"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Select all"
@@ -2509,6 +2510,7 @@ msgstr "قائمة"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Columns"
 msgstr "أعمدة"
 
@@ -2683,12 +2685,14 @@ msgstr "{label}: {value}"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Date modified"
 msgstr "تاريخ التعديل"
 
 #: crates/glint-model/src/columns.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Date taken"
 msgstr "تاريخ الالتقاط"
 
@@ -2696,6 +2700,7 @@ msgstr "تاريخ الالتقاط"
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/details.rs
 msgid "Type"
 msgstr "النوع"
@@ -2703,6 +2708,7 @@ msgstr "النوع"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/details.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Size"
@@ -4480,6 +4486,7 @@ msgstr "افتح مجلدًا هنا أولًا ليستقبل ما في الس�
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Batch rename"
 msgstr "إعادة تسمية جماعية"
 
@@ -4492,6 +4499,7 @@ msgstr "مقارنة"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Zip"
@@ -4499,11 +4507,13 @@ msgstr "ضغط"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Move here"
 msgstr "نقل إلى هنا"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Copy here"
 msgstr "نسخ إلى هنا"
 
@@ -4991,6 +5001,7 @@ msgid "What is in it ({n})"
 msgstr "ما فيها ({n})"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Empty the basket"
 msgstr "إفراغ السلة"
 
@@ -6104,6 +6115,7 @@ msgstr "التاريخ"
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Name"
@@ -6118,6 +6130,7 @@ msgstr "فرز حسب"
 
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Sort by {name}"
 msgstr "فرز حسب {name}"
 
@@ -6715,6 +6728,7 @@ msgid "{hint}: {name}"
 msgstr "{hint}: {name}"
 
 #: crates/glint-views/src/components/hop/mod.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Hop mode"
 msgstr "وضع القفز"
 
@@ -6878,10 +6892,12 @@ msgid "Show hidden files"
 msgstr "إظهار الملفات المخفية"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Ascending"
 msgstr "تصاعدي"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Descending"
 msgstr "تنازلي"
 
@@ -6983,6 +6999,14 @@ msgstr "علّمه Windows كملف تم تنزيله"
 #: crates/glint-views/src/components/menus/head.rs
 msgid "Not signed"
 msgstr "غير موقّع"
+
+#: crates/glint-views/src/components/menus/head.rs
+msgid "Signature is broken"
+msgstr "التوقيع تالف"
+
+#: crates/glint-views/src/components/menus/head.rs
+msgid "Signature was revoked"
+msgstr "أُبطل التوقيع"
 
 #: crates/glint-views/src/components/menus/head.rs
 msgid "Signed by {name}"
@@ -7092,6 +7116,7 @@ msgid "Show in File Explorer"
 msgstr "إظهار في مستكشف الملفات"
 
 #: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Previous versions…"
 msgstr "الإصدارات السابقة…"
 
@@ -7100,6 +7125,7 @@ msgid "Rename items in this folder…"
 msgstr "إعادة تسمية العناصر في هذا المجلد…"
 
 #: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Check files in this folder"
 msgstr "تدقيق الملفات في هذا المجلد"
 
@@ -7223,10 +7249,12 @@ msgid "Picture"
 msgstr "صورة"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rotate right"
 msgstr "تدوير لليمين"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rotate left"
 msgstr "تدوير لليسار"
 
@@ -7284,6 +7312,7 @@ msgid "Program"
 msgstr "برنامج"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Mount"
 msgstr "تحميل كمحرك أقراص"
 

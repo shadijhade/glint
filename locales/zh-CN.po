@@ -2107,6 +2107,7 @@ msgstr "撤销"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Select all"
@@ -2231,6 +2232,7 @@ msgstr "列表"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Columns"
 msgstr "分栏"
 
@@ -2405,12 +2407,14 @@ msgstr "{label}: {value}"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Date modified"
 msgstr "修改日期"
 
 #: crates/glint-model/src/columns.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Date taken"
 msgstr "拍摄日期"
 
@@ -2418,6 +2422,7 @@ msgstr "拍摄日期"
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/details.rs
 msgid "Type"
 msgstr "类型"
@@ -2425,6 +2430,7 @@ msgstr "类型"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/details.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Size"
@@ -4119,6 +4125,7 @@ msgstr "请先在此打开一个文件夹：它会接收收集篮中的内容"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Batch rename"
 msgstr "批量重命名"
 
@@ -4131,6 +4138,7 @@ msgstr "比较"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Zip"
@@ -4138,11 +4146,13 @@ msgstr "压缩"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Move here"
 msgstr "移到这里"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Copy here"
 msgstr "复制到这里"
 
@@ -4615,6 +4625,7 @@ msgid "What is in it ({n})"
 msgstr "其中包含的内容（{n}）"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Empty the basket"
 msgstr "清空收集篮"
 
@@ -5622,6 +5633,7 @@ msgstr "日期"
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Name"
@@ -5636,6 +5648,7 @@ msgstr "排序方式"
 
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Sort by {name}"
 msgstr "按 {name} 排序"
 
@@ -6165,6 +6178,7 @@ msgid "{hint}: {name}"
 msgstr "{hint}：{name}"
 
 #: crates/glint-views/src/components/hop/mod.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Hop mode"
 msgstr "跳转模式"
 
@@ -6325,10 +6339,12 @@ msgid "Show hidden files"
 msgstr "显示隐藏文件"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Ascending"
 msgstr "升序"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Descending"
 msgstr "降序"
 
@@ -6409,6 +6425,14 @@ msgstr "Windows 将其标记为已下载"
 #: crates/glint-views/src/components/menus/head.rs
 msgid "Not signed"
 msgstr "未签名"
+
+#: crates/glint-views/src/components/menus/head.rs
+msgid "Signature is broken"
+msgstr "签名已损坏"
+
+#: crates/glint-views/src/components/menus/head.rs
+msgid "Signature was revoked"
+msgstr "签名已被吊销"
 
 #: crates/glint-views/src/components/menus/head.rs
 msgid "Signed by {name}"
@@ -6495,6 +6519,7 @@ msgid "Show in File Explorer"
 msgstr "在文件资源管理器中显示"
 
 #: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Previous versions…"
 msgstr "早期版本…"
 
@@ -6503,6 +6528,7 @@ msgid "Rename items in this folder…"
 msgstr "重命名此文件夹中的项目…"
 
 #: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Check files in this folder"
 msgstr "检查此文件夹中的文件"
 
@@ -6584,10 +6610,12 @@ msgid "Picture"
 msgstr "图片"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rotate right"
 msgstr "向右旋转"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rotate left"
 msgstr "向左旋转"
 
@@ -6624,6 +6652,7 @@ msgid "Program"
 msgstr "程序"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Mount"
 msgstr "挂载"
 

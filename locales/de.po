@@ -2296,6 +2296,7 @@ msgstr "Rückgängig"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Select all"
@@ -2430,6 +2431,7 @@ msgstr "Liste"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Columns"
 msgstr "Spalten"
 
@@ -2604,12 +2606,14 @@ msgstr "{label}: {value}"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Date modified"
 msgstr "Änderungsdatum"
 
 #: crates/glint-model/src/columns.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Date taken"
 msgstr "Aufnahmedatum"
 
@@ -2617,6 +2621,7 @@ msgstr "Aufnahmedatum"
 #: crates/glint-views/src/components/disk_usage/view.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/details.rs
 msgid "Type"
 msgstr "Typ"
@@ -2624,6 +2629,7 @@ msgstr "Typ"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/groups.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/details.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "Size"
@@ -4403,6 +4409,7 @@ msgstr "Öffnen Sie zuerst einen Ordner: Er nimmt auf, was der Korb enthält"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Batch rename"
 msgstr "Stapelumbenennung"
 
@@ -4415,6 +4422,7 @@ msgstr "Vergleichen"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Zip"
@@ -4422,11 +4430,13 @@ msgstr "Zippen"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Move here"
 msgstr "Hierher verschieben"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Copy here"
 msgstr "Hierher kopieren"
 
@@ -4925,6 +4935,7 @@ msgid "What is in it ({n})"
 msgstr "Was darin ist ({n})"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Empty the basket"
 msgstr "Korb leeren"
 
@@ -5969,6 +5980,7 @@ msgstr "Datum"
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Name"
@@ -5983,6 +5995,7 @@ msgstr "Sortieren nach"
 
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/file_list/header.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Sort by {name}"
 msgstr "Nach {name} sortieren"
 
@@ -6552,6 +6565,7 @@ msgid "{hint}: {name}"
 msgstr "{hint}: {name}"
 
 #: crates/glint-views/src/components/hop/mod.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Hop mode"
 msgstr "Hop-Modus"
 
@@ -6716,10 +6730,12 @@ msgid "Show hidden files"
 msgstr "Ausgeblendete Dateien anzeigen"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Ascending"
 msgstr "Aufsteigend"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Descending"
 msgstr "Absteigend"
 
@@ -6800,6 +6816,14 @@ msgstr "Von Windows als heruntergeladen markiert"
 #: crates/glint-views/src/components/menus/head.rs
 msgid "Not signed"
 msgstr "Nicht signiert"
+
+#: crates/glint-views/src/components/menus/head.rs
+msgid "Signature is broken"
+msgstr "Signatur ist beschädigt"
+
+#: crates/glint-views/src/components/menus/head.rs
+msgid "Signature was revoked"
+msgstr "Signatur wurde widerrufen"
 
 #: crates/glint-views/src/components/menus/head.rs
 msgid "Signed by {name}"
@@ -6888,6 +6912,7 @@ msgid "Show in File Explorer"
 msgstr "Im Datei-Explorer anzeigen"
 
 #: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Previous versions…"
 msgstr "Vorgängerversionen…"
 
@@ -6896,6 +6921,7 @@ msgid "Rename items in this folder…"
 msgstr "Elemente in diesem Ordner umbenennen…"
 
 #: crates/glint-views/src/components/menus/item/more.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Check files in this folder"
 msgstr "Dateien in diesem Ordner prüfen"
 
@@ -6977,10 +7003,12 @@ msgid "Picture"
 msgstr "Bild"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rotate right"
 msgstr "Nach rechts drehen"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Rotate left"
 msgstr "Nach links drehen"
 
@@ -7017,6 +7045,7 @@ msgid "Program"
 msgstr "Programm"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Mount"
 msgstr "Einbinden"
 
