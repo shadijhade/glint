@@ -106,7 +106,7 @@ fn ages_are_counted_in_whole_seconds() {
         name: b"x",
         folded: None,
         kind: Kind::File,
-        size: 1,
+        size: Some(1),
         age_secs,
     };
     assert!(!older.accepts(modified(7 * 86_400)));

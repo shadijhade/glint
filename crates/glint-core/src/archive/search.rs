@@ -59,7 +59,7 @@ pub fn search(
                     name: c.name.as_bytes(),
                     folded,
                     kind: Kind::of_dir(c.dir),
-                    size: c.size,
+                    size: Some(c.size),
                     age_secs: age_secs(now, c.modified, TimeUnit::Millis),
                 }) {
                     if found == max {

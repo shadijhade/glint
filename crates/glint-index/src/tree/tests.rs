@@ -841,6 +841,19 @@ fn builder_links_names_once_all_records_are_known() {
 }
 
 #[test]
+fn a_size_filter_finds_a_folder_by_its_total() {
+    let tree = sample();
+    assert_eq!(
+        find(&tree, "folder: size:>=100kb", ROOT, true, &[]),
+        ["Data", "Users", r"Users\me", r"Users\me\docs", r"Users\me\docs\.hidden"]
+    );
+    assert_eq!(
+        find(&tree, "folder: size:<100kb", ROOT, true, &[]),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
 fn a_time_at_either_end_of_a_filetime_is_searched_as_very_old_or_very_new() {
     let mut builder = Builder::new(32);
     builder.record(ROOT, 5, true, 0, 0);

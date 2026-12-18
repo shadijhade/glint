@@ -50,8 +50,8 @@ pub struct Item<'a> {
     pub folded: Option<&'a [u8]>,
     /// A file or a folder.
     pub kind: Kind,
-    /// The size in bytes.
-    pub size: u64,
+    /// The size in bytes: a file's own, or a folder's total where its source knows it.
+    pub size: Option<u64>,
     /// How long ago the item was modified, in whole seconds; negative for a time after now. [`age_secs`] builds it.
     pub age_secs: i64,
 }
@@ -118,6 +118,13 @@ impl Range {
     #[must_use]
     pub fn holds(&self, n: u64) -> bool {
         self.min.is_none_or(|min| n >= min) && self.max.is_none_or(|max| n <= max)
+    }
+
+    /// Whether a size that is known, `n`, is in the range. An item whose size is unknown passes no size
+    /// filter, and every item when there is none.
+    #[must_use]
+    fn holds_known(&self, n: Option<u64>) -> bool {
+        n.map_or_else(|| *self == Range::default(), |n| self.holds(n))
     }
 
     /// The numbers both ranges hold.
@@ -260,13 +267,16 @@ impl Filters {
         self.age
     }
 
-    /// Whether an item of `kind` can pass. `file:` keeps no folder and `folder:` no file, and a size or a
-    /// property keeps no folder either, as only files have them.
+    /// Whether an item of `kind` can pass. `file:` keeps no folder and `folder:` no file, and a property keeps
+    /// no folder either, as only files have them. A size by itself means files, as it always did; with `folder:`
+    /// it keeps the folders whose total is known where they were read.
     #[must_use]
     pub fn keeps(&self, kind: Kind) -> bool {
         match kind {
             Kind::File => !self.only_folders,
-            Kind::Folder => !self.only_files && self.size == Range::default() && self.props.is_empty(),
+            Kind::Folder => {
+                !self.only_files && self.props.is_empty() && (self.only_folders || self.size == Range::default())
+            }
         }
     }
 
@@ -319,7 +329,7 @@ impl Filters {
                 && name[name.len() - ext.len()..].eq_ignore_ascii_case(ext.as_bytes())
         };
         (self.exts.is_empty() || self.exts.iter().any(ext))
-            && self.size.holds(item.size)
+            && self.size.holds_known(item.size)
             && self.age.holds_age(item.age_secs)
     }
 }

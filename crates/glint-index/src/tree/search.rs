@@ -29,7 +29,7 @@ fn item<'n>(rec: &Rec, name: &'n [u8], folded: Option<&'n [u8]>, now: i64) -> It
         name,
         folded,
         kind: Kind::of_dir(rec.dir()),
-        size: rec.size(),
+        size: Some(rec.size()),
         age_secs: age_secs(now, rec.modified, TimeUnit::Ticks),
     }
 }

@@ -7,7 +7,7 @@ fn file(name: &[u8], size: u64, age_secs: i64) -> Item<'_> {
         name,
         folded: None,
         kind: Kind::File,
-        size,
+        size: Some(size),
         age_secs,
     }
 }
@@ -16,6 +16,7 @@ fn file(name: &[u8], size: u64, age_secs: i64) -> Item<'_> {
 fn folder(name: &[u8], age_secs: i64) -> Item<'_> {
     Item {
         kind: Kind::Folder,
+        size: None,
         ..file(name, 0, age_secs)
     }
 }
@@ -45,13 +46,13 @@ fn reads_filters_and_applies_them() {
     assert!(f.accepts(file(b"Q3.PDF", 11 << 20, 3600)));
     assert!(!f.accepts(file(b"Q3.pdf", 10 << 20, 3600)), "not bigger than 10 MB");
     assert!(!f.accepts(file(b"Q3.pdf", 11 << 20, 8 * 86_400)), "too old");
-    assert!(
-        !f.accepts(Item {
-            kind: Kind::Folder,
-            ..file(b"Q3.pdf", 11 << 20, 3600)
-        }),
-        "a size means files"
-    );
+    let folder_of = |size| Item {
+        kind: Kind::Folder,
+        size,
+        ..file(b"Q3.pdf", 0, 3600)
+    };
+    assert!(!f.accepts(folder_of(None)), "a size by itself means files");
+    assert!(!f.accepts(folder_of(Some(11 << 20))), "whatever a folder's total is");
     assert!(!f.accepts(file(b"Q3.pdfx", 11 << 20, 3600)));
     let Query { names, filters: f } = parse("folder: dm:>1y size:<=1.5gb").unwrap();
     assert_eq!(names, Vec::<String>::new());
@@ -66,7 +67,7 @@ fn reads_filters_and_applies_them() {
             }
         )
     );
-    // A size makes it files only, so folder: and size: together match nothing.
+    // A folder whose size isn't known matches no size filter.
     assert!(!f.accepts(folder(b"old", 400 * 86_400)));
     assert_eq!(
         parse("C:x \"a:b\"").unwrap().names,
@@ -245,10 +246,27 @@ fn the_filters_say_which_kinds_of_item_can_pass() {
     };
     assert_eq!(keeps("ext:pdf dm:7d label:red"), (true, true));
     assert_eq!(keeps("file:"), (true, false));
-    assert_eq!(keeps("size:>1kb"), (true, false), "only files have a size");
+    assert_eq!(keeps("size:>1kb"), (true, false), "a size by itself means files");
     assert_eq!(keeps("width:>1"), (true, false), "or a width");
     assert_eq!(keeps("folder:"), (false, true));
-    assert_eq!(keeps("folder: size:>1kb"), (false, false));
+    assert_eq!(keeps("folder: size:>1kb"), (false, true), "a folder's total is a size");
+}
+
+#[test]
+fn a_size_filter_keeps_a_folder_only_by_a_known_size() {
+    let below = parse("folder: size:<1kb").unwrap().filters;
+    let sized_folder = |size| Item {
+        kind: Kind::Folder,
+        size,
+        ..file(b"x", 0, 0)
+    };
+    assert!(below.accepts(sized_folder(Some(512))), "a total under 1 KB");
+    assert!(!below.accepts(sized_folder(Some(2 * 1024))));
+    assert!(!below.accepts(sized_folder(None)), "an unknown size is not 0 bytes");
+    assert!(
+        Filters::default().accepts(sized_folder(None)),
+        "no size filter keeps every folder"
+    );
 }
 
 #[test]

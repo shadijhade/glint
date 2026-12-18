@@ -74,6 +74,32 @@ fn filters_as_the_index_and_fd_read_them() {
 }
 
 #[test]
+fn a_folder_is_sized_only_where_its_source_knows_its_total() {
+    let folder_of = |name: &str, size: u64| {
+        with_details(
+            RawEntry {
+                name: name.into(),
+                dir: true,
+                size,
+                ..RawEntry::default()
+            },
+            "C:\\x",
+        )
+    };
+    // The index (or an archive) sends a folder's total; a listing has only its entry, 0.
+    let list = [
+        folder_of("empty", 0),
+        folder_of("sized", 2048),
+        entry_with("big.txt", 4096, 0),
+    ];
+    assert_eq!(matches_in(&list, "folder: size:>1kb"), "sized");
+    assert_eq!(matches_in(&list, "folder: size:<1kb"), "", "0 is no size known");
+    // A size by itself still means files.
+    assert_eq!(matches_in(&list, "size:>1kb"), "big.txt");
+    assert_eq!(matches_in(&list, "folder:"), "empty,sized");
+}
+
+#[test]
 fn age_filters_use_the_given_time() {
     let day = 86_400_000;
     let now = 100 * day;

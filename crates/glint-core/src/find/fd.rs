@@ -25,6 +25,11 @@ pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> R
     if !filters.keeps(Kind::File) && !filters.keeps(Kind::Folder) {
         return Ok(None);
     }
+    // fd's --size counts files only, so a size filter with folder: finds nothing.
+    let (size, age) = (filters.size(), filters.age());
+    if (size.min.is_some() || size.max.is_some()) && !filters.keeps(Kind::File) {
+        return Ok(None);
+    }
     let full_path = terms.iter().any(|t| glint_query::is_path_term(t));
     // Filters alone search every name.
     let glob = !full_path && (terms.is_empty() || terms.iter().any(|t| t.contains(['*', '?'])));
@@ -61,7 +66,6 @@ pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> R
     }
     // The index's filters as fd's flags: its --size counts files only, as the index does.
     args.extend(filters.exts().iter().map(|ext| format!("--extension={ext}")));
-    let (size, age) = (filters.size(), filters.age());
     args.extend(size.min.map(|min| format!("--size=+{min}b")));
     args.extend(size.max.map(|max| format!("--size=-{max}b")));
     // fd's bounds leave their edge out and count to the nanosecond; an age here is whole seconds, edges in.
@@ -73,7 +77,8 @@ pub(crate) fn fd_args(query: &str, roots: &[String], options: &FindOptions) -> R
         age.min
             .map(|min| format!("--changed-before={}s", min.saturating_sub(1))),
     );
-    if !filters.keeps(Kind::Folder) {
+    // fd's --size keeps files, so a size filter searches files only.
+    if !filters.keeps(Kind::Folder) || size.min.is_some() || size.max.is_some() {
         args.push("--type=file".into());
     } else if !filters.keeps(Kind::File) {
         args.push("--type=directory".into());

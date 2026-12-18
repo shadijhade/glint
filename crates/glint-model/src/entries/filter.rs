@@ -262,7 +262,9 @@ pub fn matcher_marks<'a, 'f: 'a>(
             name: e.name.as_bytes(),
             folded: Some(e.lower.as_bytes()),
             kind: Kind::of_dir(e.dir),
-            size: e.size,
+            // A folder is 0 where only its entry was listed, and its total where it was read (the index,
+            // an archive): 0 can't tell an empty folder from an unsized one, so it is no size.
+            size: if e.dir && e.size == 0 { None } else { Some(e.size) },
             age_secs: age_secs(now, e.modified, TimeUnit::Millis),
         };
         let path = OnceCell::new();

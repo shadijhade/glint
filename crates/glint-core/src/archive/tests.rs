@@ -1977,6 +1977,21 @@ fn reads_what_7zip_made() {
             "{name}"
         );
         assert_eq!(top.items[1].2, 440, "{name}: a folder's total");
+        // A folder is searched by its total too: the folder at items[1] holds 440 bytes.
+        let folder = top.items[1].0.clone();
+        let mut sized = Vec::new();
+        search(
+            &archive,
+            &format!("{folder} folder: size:>=400"),
+            false,
+            &[],
+            None,
+            &AtomicBool::new(false),
+            &mut |e| sized.push(e.name.into_string().unwrap()),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(sized, [folder], "{name}: a folder by its total");
         let ete = format!("{archive}\\photos\\2024\\été");
         assert_eq!(names(&listing(&ete)), ["pic.txt"], "{name}");
         let pic = copy(&format!("{ete}\\pic.txt"), Purpose::Preview).unwrap();
