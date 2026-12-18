@@ -522,6 +522,103 @@ mod tests {
         assert!(!text_current(older));
     }
 
+    const FOLDER: &str = r"C:\Work";
+
+    /// A request with nothing but its query set: the folder it searches, the default switches, no
+    /// exclusions.
+    fn asked(query: &str) -> TextSearch {
+        TextSearch {
+            query: query.into(),
+            path: FOLDER.into(),
+            matching: MatchOptions::default(),
+            exclusions: Vec::new(),
+            everything: false,
+        }
+    }
+
+    /// The arguments `rg_args` makes: the fixed head, `middle`, then `--`, the pattern and the folder.
+    fn expected(middle: &[&str], pattern: &str, folder: &str) -> Vec<String> {
+        ["--json", "--no-messages", "--stats", "--crlf"]
+            .into_iter()
+            .chain(middle.iter().copied())
+            .chain(["--", pattern, folder])
+            .map(String::from)
+            .collect()
+    }
+
+    /// Every argument is the whole vector: the flags the switches choose, the query escaped where it
+    /// must be, the exclusions as globs, and the query and folder last, after `--`.
+    #[test]
+    fn ripgreps_arguments_follow_the_switches_and_the_query_goes_after_a_dash_dash() {
+        // A query that starts with a dash would be a flag without the `--`.
+        assert_eq!(
+            rg_args(&asked("--pre=cmd"), FOLDER),
+            expected(&["--smart-case", "--fixed-strings"], "--pre=cmd", FOLDER)
+        );
+        // Case is smart unless asked for, and a literal is fixed.
+        let mut literal = asked("Q3 report");
+        literal.matching.case_sensitive = true;
+        assert_eq!(
+            rg_args(&literal, FOLDER),
+            expected(&["--case-sensitive", "--fixed-strings"], "Q3 report", FOLDER)
+        );
+        // A regex is passed as written, and a whole word asks ripgrep for it.
+        let mut regex = asked(r"^fn \w+");
+        regex.matching.regex = true;
+        assert_eq!(rg_args(&regex, FOLDER), expected(&["--smart-case"], r"^fn \w+", FOLDER));
+        let mut whole = asked("cat");
+        whole.matching.whole_word = true;
+        assert_eq!(
+            rg_args(&whole, FOLDER),
+            expected(&["--smart-case", "--word-regexp", "--fixed-strings"], "cat", FOLDER)
+        );
+        // A query over lines is multiline, and a literal one has its regex characters escaped,
+        // its newline matching either line end.
+        assert_eq!(
+            rg_args(&asked("a.b*\nc"), FOLDER),
+            expected(
+                &["--smart-case", "--multiline", "--multiline-dotall"],
+                r"a\.b\*\r?\nc",
+                FOLDER
+            )
+        );
+        let mut over_lines = asked("a.*\nb");
+        over_lines.matching.regex = true;
+        assert_eq!(
+            rg_args(&over_lines, FOLDER),
+            expected(&["--smart-case", "--multiline", "--multiline-dotall"], "a.*\nb", FOLDER)
+        );
+        // Exclusions are globs to leave out, unless everything is searched.
+        let mut excluded = asked("needle");
+        excluded.exclusions = vec!["*.log".into(), "build".into()];
+        assert_eq!(
+            rg_args(&excluded, FOLDER),
+            expected(
+                &[
+                    "--smart-case",
+                    "--fixed-strings",
+                    "--glob",
+                    "!*.log",
+                    "--glob",
+                    "!build"
+                ],
+                "needle",
+                FOLDER
+            )
+        );
+        let mut all = asked("needle");
+        all.exclusions = vec!["*.log".into()];
+        all.everything = true;
+        assert_eq!(
+            rg_args(&all, FOLDER),
+            expected(
+                &["--smart-case", "--fixed-strings", "--hidden", "--no-ignore"],
+                "needle",
+                FOLDER
+            )
+        );
+    }
+
     #[test]
     fn ripgreps_matches_and_summary_are_read_and_the_rest_is_skipped() {
         assert_eq!(rg_said(r#"{"type":"begin","data":{}}"#), None);
