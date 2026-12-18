@@ -914,6 +914,62 @@ fn two_sources_of_one_name_kept_both_go_to_two_names() {
     assert_eq!(old, "old");
 }
 
+/// Skip leaves the name that is taken as it is, counts the source as done, and lists nothing for Undo.
+#[test]
+fn skipping_a_taken_name_keeps_the_file_there_and_counts_it_done() {
+    let dir = std::env::temp_dir().join(format!("glint-queue-skip-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (from, to) = (dir.join("from"), dir.join("to"));
+    std::fs::create_dir_all(&from).unwrap();
+    std::fs::create_dir_all(&to).unwrap();
+    std::fs::write(from.join("a.txt"), "source").unwrap();
+    std::fs::write(to.join("a.txt"), "kept").unwrap();
+    let job = job_on(JobKind::Copy, &[&from.join("a.txt")], &to);
+    *job.always.lock().unwrap() = Some(Answer::Skip);
+    run(&job);
+
+    let view = job.view().clone();
+    let kept = std::fs::read_to_string(to.join("a.txt")).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(view.state, JobState::Done, "{:?}", view.errors);
+    assert!(view.errors.is_empty(), "{:?}", view.errors);
+    assert_eq!(kept, "kept", "the file that was there was overwritten");
+    assert!(view.made.is_empty(), "{:?}", view.made);
+    assert_eq!(
+        (view.files_done, view.bytes_done),
+        (1, 6),
+        "the skipped source counts as done"
+    );
+}
+
+/// Replace copies over the name that is taken, after making a read-only file writable.
+#[test]
+fn replacing_a_read_only_file_copies_over_it_and_makes_it_writable() {
+    let dir = std::env::temp_dir().join(format!("glint-queue-replace-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (from, to) = (dir.join("from"), dir.join("to"));
+    std::fs::create_dir_all(&from).unwrap();
+    std::fs::create_dir_all(&to).unwrap();
+    std::fs::write(from.join("a.txt"), "source").unwrap();
+    let target = to.join("a.txt");
+    std::fs::write(&target, "kept").unwrap();
+    let mut permissions = std::fs::metadata(&target).unwrap().permissions();
+    permissions.set_readonly(true);
+    std::fs::set_permissions(&target, permissions).unwrap();
+    let job = job_on(JobKind::Copy, &[&from.join("a.txt")], &to);
+    *job.always.lock().unwrap() = Some(Answer::Replace);
+    run(&job);
+
+    let view = job.view().clone();
+    let replaced = std::fs::read_to_string(&target).unwrap_or_default();
+    let writable = !std::fs::metadata(&target).unwrap().permissions().readonly();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(view.state, JobState::Done, "{:?}", view.errors);
+    assert!(view.errors.is_empty(), "{:?}", view.errors);
+    assert_eq!(replaced, "source", "the file was not replaced");
+    assert!(writable, "the replaced file is still read-only");
+}
+
 /// Once every numbered name is taken, `free_name` hands out nothing rather than a taken name.
 #[test]
 fn free_name_hands_out_no_taken_name_once_every_number_is_taken() {
