@@ -276,4 +276,39 @@ mod tests {
         listed.sort();
         assert_eq!(listed, ["::$DATA", ":glint.test:$DATA"]);
     }
+
+    /// The listing of this file is about 6 KB, past the 4 KB read on the stack first: Windows answers that it didn't
+    /// fit, and it is read again in the larger buffers.
+    #[test]
+    fn a_listing_that_doesnt_fit_the_first_buffer_is_read_whole() {
+        let dir = std::env::temp_dir().join(format!("glint-win-stream-names-grow-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a test folder");
+        let path = dir.join("file.txt");
+        std::fs::write(&path, b"x").expect("a file");
+        // 40 names of 60 UTF-16 units with the ":...:$DATA" around them: 144 bytes an entry.
+        let long = "a".repeat(51);
+        let mut written = Vec::new();
+        for n in 0..40 {
+            let name = format!("{long}{n:02}");
+            let mut stream = path.clone().into_os_string();
+            stream.push(format!(":{name}"));
+            std::fs::write(&stream, b"y").expect("a named stream");
+            written.push(format!(":{name}:$DATA"));
+        }
+        let file = std::fs::File::open(&path).expect("the file opens");
+        let mut listed = Vec::new();
+        let asked = each_stream_name(&file, |name| {
+            let units: Vec<u16> = name.as_chunks::<2>().0.iter().map(|b| u16::from_le_bytes(*b)).collect();
+            listed.push(String::from_utf16_lossy(&units));
+        });
+        drop(file);
+        let _ = std::fs::remove_dir_all(&dir);
+        asked.expect("the streams are listed");
+        listed.sort();
+        written.sort();
+        let mut expected = written;
+        expected.push("::$DATA".to_string());
+        expected.sort();
+        assert_eq!(listed, expected);
+    }
 }
