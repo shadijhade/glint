@@ -6,15 +6,17 @@ use crate::kit::prelude::*;
 use crate::{i18n, t};
 use async_channel::Sender;
 use glint_core::cleanup::{Mode, Progress, Report, ScanOptions};
-use glint_core::host::async_runtime::JoinError;
+use glint_core::host::async_runtime::{JoinError, spawn_blocking};
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::kind_of;
 use glint_model::format::{format_count, format_duration, format_size, plural};
 use glint_model::paths::{base_name, parent_path, path_key};
+use glint_win::volumes::NoDiskDialogs;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::hash::Hash;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -222,18 +224,44 @@ pub(super) fn core_source(ignored: Ignored) -> Source {
             })
         }),
         cancel: Arc::new(|lane| glint_core::cleanup::cancel_cleanup(&lane)),
-        missing: Arc::new(|paths| {
-            Box::pin(async move {
-                let mut gone = Vec::new();
-                for path in paths {
-                    if glint_core::fsx::resolve_path(path.clone()).await.is_err() {
-                        gone.push(path);
-                    }
-                }
-                Ok(gone)
-            })
-        }),
+        // Reading a drive that went away can take long (a share that dropped waits for Windows' timeout): it runs
+        // on a thread that may block, never the runtime's.
+        missing: Arc::new(|paths| Box::pin(spawn_blocking(move || gone_paths(paths)))),
     }
+}
+
+/// Which of `paths` are gone now: those whose root answers and that are then really not there. A root that doesn't
+/// answer (a drive taken out, a share that dropped) says nothing about the paths on it, so they are kept.
+fn gone_paths(paths: Vec<String>) -> Vec<String> {
+    // No "There is no disk in the drive" dialog for a drive that went away (as when drives are listed).
+    let _no_dialogs = NoDiskDialogs::on_this_thread();
+    // Each root is read once: a hundred paths on one drive cost one look at it.
+    let mut roots: HashMap<PathBuf, bool> = HashMap::new();
+    let mut gone = Vec::new();
+    for path in paths {
+        let root = root_of(&path);
+        let answers = *roots
+            .entry(root.to_path_buf())
+            .or_insert_with(|| std::fs::metadata(root).is_ok());
+        if !answers {
+            continue;
+        }
+        // Only a path that is really not there is gone: a permission, or a link into a share that dropped, can't be
+        // told apart from one that is there, so it stays.
+        if std::fs::symlink_metadata(&path).is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound) {
+            gone.push(path);
+        }
+    }
+    gone
+}
+
+/// The shortest ancestor of `path`: its drive ("C:\") or share ("\\server\share").
+fn root_of(path: &str) -> &Path {
+    let mut root = Path::new(path);
+    while let Some(parent) = root.parent() {
+        root = parent;
+    }
+    root
 }
 
 /// What Clean up can look for.
@@ -1025,10 +1053,13 @@ impl Ready {
 #[cfg(test)]
 mod tests {
     use super::{
-        Grouping, Ignored, Item, Kind, Line, Ready, Scan, Sort, SortKey, core_group_title, groups_of_with, summary,
+        Grouping, Ignored, Item, Kind, Line, Ready, Scan, Sort, SortKey, core_group_title, core_source, groups_of_with,
+        summary,
     };
     use crate::testing;
+    use glint_core::host::async_runtime::block_on;
     use glint_model::i18n::{Language, speaking};
+    use glint_model::paths::into_text;
     use std::collections::HashSet;
 
     fn item(path: &str) -> Item {
@@ -1364,5 +1395,32 @@ mod tests {
         };
         let said = speaking(Language::Pseudo, || summary(Kind::Empty, &scan));
         assert!(said.starts_with("[[") && said.ends_with(" ·]"), "{said}");
+    }
+
+    /// A path on a root that doesn't answer (a drive taken out, a share that dropped) is not gone: nothing can be
+    /// said about it, so it is kept. Every failed look used to count as gone.
+    #[test]
+    fn a_path_on_a_root_that_does_not_answer_is_not_gone() {
+        let _no_dialogs = glint_win::volumes::NoDiskDialogs::on_this_thread();
+        let letter = ('A'..='Z')
+            .find(|letter| std::fs::metadata(format!("{letter}:\\")).is_err())
+            .expect("a drive letter that doesn't answer");
+        let path = format!("{letter}:\\nowhere\\target");
+        let missing = core_source(Ignored::default()).missing;
+        let gone = block_on(missing(vec![path.clone()]));
+        assert_eq!(gone.ok(), Some(Vec::new()), "{path} is on a drive that doesn't answer");
+    }
+
+    /// On a root that answers, a path that is really not there is gone, and one that is there is kept: a check that
+    /// never said anything was gone would leave recycled rows in the list for ever.
+    #[test]
+    fn a_path_that_is_really_not_there_is_gone() {
+        let scratch = testing::Scratch::new("cleanup-missing");
+        let there = into_text(scratch.join("there.txt"));
+        std::fs::write(&there, b"x").expect("the test's file is written");
+        let not_there = into_text(scratch.join("not-there.txt"));
+        let missing = core_source(Ignored::default()).missing;
+        let gone = block_on(missing(vec![there, not_there.clone()]));
+        assert_eq!(gone.ok(), Some(vec![not_there]));
     }
 }
