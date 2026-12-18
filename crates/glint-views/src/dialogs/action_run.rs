@@ -250,6 +250,12 @@ fn record_undo(report: &Report, what: explorer::UndoWhat, cx: &mut App) -> Optio
     if report.made.is_empty() {
         return None;
     }
+    // A conversion replaces each original with one made file and recycles the original. Counts that
+    // differ mean an original was deleted for good (a drive with no Recycle Bin) or couldn't be
+    // recycled: the undo could not bring every original back, so it is not offered.
+    if matches!(&what, explorer::UndoWhat::ConvertToUtf8(_)) && report.recycled.len() != report.made.len() {
+        return None;
+    }
     let explorer = explorer::try_explorer(cx)?;
     // The report names its files as text.
     let back: Vec<explorer::MoveItem> = report
@@ -402,11 +408,12 @@ mod undo_tests {
         let _guard = testing::lock();
         let (disk, e) = setup(cx);
         cx.update(|cx| {
-            record_undo(&report(false), explorer::UndoWhat::ConvertToUtf8(1), cx);
+            // A copy has no originals to bring back: its undo is the recycle of what it made.
+            record_undo(&report(false), explorer::UndoWhat::Copy(1), cx);
         });
         assert_eq!(
             e.read_with(cx, |e, _| e.next_undo().map(|(_, what)| what.clone())),
-            Some(explorer::UndoWhat::ConvertToUtf8(1))
+            Some(explorer::UndoWhat::Copy(1))
         );
         let task = e.update(cx, |e, cx| e.undo(None, cx));
         cx.foreground_executor().block_test(task);
@@ -445,6 +452,21 @@ mod undo_tests {
         assert!(
             cx.update(|cx| record_undo(&none, explorer::UndoWhat::ConvertToUtf8(1), cx))
                 .is_none()
+        );
+        assert!(e.read_with(cx, |e, _| e.next_undo().is_none()));
+    }
+
+    /// A conversion replaces each original with one made file, and the original goes to the Recycle Bin. When
+    /// the report has no recycled original (a drive with no Recycle Bin deleted it for good), no undo is
+    /// recorded: it could only recycle the made file, and restore nothing.
+    #[gpui_kit::test]
+    fn a_conversion_that_left_an_original_unrecycled_offers_no_undo(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (_disk, e) = setup(cx);
+        let step = cx.update(|cx| record_undo(&report(false), explorer::UndoWhat::ConvertToUtf8(1), cx));
+        assert!(
+            step.is_none(),
+            "the undo would only recycle the made file, as no original is in the bin"
         );
         assert!(e.read_with(cx, |e, _| e.next_undo().is_none()));
     }
