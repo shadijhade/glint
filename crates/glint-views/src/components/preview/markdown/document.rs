@@ -10,14 +10,16 @@ use crate::components::preview::find::Matches;
 use crate::kit::prelude::*;
 use crate::kit::{MarkdownExtensions, RangeHighlight, RenderedText, TextView, TextViewState};
 use crate::theme;
+use glint_core::doctext::Reading;
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::FileEntry;
 use glint_model::paths::{into_text, parent_path, volume_of};
 use gpui_kit::{ListOffset, WeakEntity};
 use std::ops::Range;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// The start of a Markdown file, ready to show.
+/// The start of a Markdown file, or of a document as Markdown, ready to show.
 #[derive(Clone)]
 pub struct Document {
     text: SharedString,
@@ -25,6 +27,8 @@ pub struct Document {
     headings: Arc<Vec<Heading>>,
     /// The file goes on past `text`.
     more: bool,
+    /// The file that has its pictures in it, if it is a document made into Markdown.
+    holder: Option<Arc<Path>>,
 }
 
 impl Document {
@@ -43,7 +47,20 @@ impl Document {
             text: text.into(),
             front,
             more: read.truncated,
+            holder: None,
         }
+    }
+
+    /// Readies the document in `file`, which was read as Markdown. None when nothing was found in it.
+    #[must_use]
+    pub fn converted(file: PathBuf, reading: Reading) -> Option<Self> {
+        (!reading.text.is_empty()).then(|| Self {
+            headings: Arc::new(outline::headings(&reading.text, 0)),
+            text: reading.text.into(),
+            front: Front::Nothing,
+            more: reading.more,
+            holder: Some(file.into()),
+        })
     }
 }
 
@@ -84,7 +101,7 @@ impl Opened {
             headings: document.headings.clone(),
             preview,
         });
-        let pictures = cx.new(|cx| Pictures::new(links.clone(), cx));
+        let pictures = cx.new(|cx| Pictures::new(links.clone(), document.holder.clone(), cx));
         // The document is a view of its own.
         let view = state.downgrade();
         let picture_read = cx.observe(&pictures, move |_, cx| {

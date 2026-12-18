@@ -5,6 +5,7 @@
 
 use super::player::Kind as PlayerKind;
 use crate::t;
+use glint_core::doctext;
 use glint_model::entries::{FileEntry, is_archive_file, is_archived, is_closed, is_locked, is_online_only};
 use glint_model::file_types::{
     DELIMITED, DataFormat, JSON_LINES, PreviewKind, WORKBOOKS, data_format, is_known_type, is_markdown, kind_of,
@@ -22,7 +23,8 @@ pub enum View {
     File,
     /// The values of JSON Lines as a tree. As they read, they are a table.
     Tree,
-    /// The file as written (Markdown's source, a tree's text, a workbook in Windows' previewer).
+    /// The file as written (Markdown's source, a tree's text), or as Windows' previewer shows it (a workbook, a
+    /// document).
     Source,
     /// Its bytes, in hexadecimal.
     Hex,
@@ -56,6 +58,9 @@ pub enum Body {
     Text,
     /// Markdown, rendered (`preview::markdown`).
     Markdown,
+    /// What is written in a Word document or a presentation, made into Markdown and rendered as that (a copy first for
+    /// one in an archive).
+    Document,
     /// JSON, YAML and TOML: the values as a tree (`preview::data`).
     Tree(DataFormat),
     /// CSV, TSV and JSON Lines: the rows as a table (`preview::delimited`).
@@ -105,6 +110,11 @@ fn is_sheet(entry: &FileEntry) -> bool {
     readable(entry) && one_of(entry, WORKBOOKS)
 }
 
+/// A document whose text Glint reads: Word's, PowerPoint's and OpenDocument's.
+fn is_document(entry: &FileEntry) -> bool {
+    readable(entry) && one_of(entry, doctext::READABLE)
+}
+
 /// The views the header offers (more than one shows the "Show" group): the file as it reads, as written, its bytes
 /// (`views`).
 #[must_use]
@@ -123,16 +133,23 @@ pub fn views(entry: &FileEntry) -> Vec<ViewChoice> {
             views.push(tree(View::File));
         }
         views.push(choice(View::Source, t!("Text"), t!("The file as written")));
-    } else if is_sheet(entry) {
-        views.push(choice(View::File, t!("Table"), t!("Its rows, read by Glint")));
-        // Offered whether or not Windows has a previewer for workbooks: without one, the view says so. None of them
-        // looks inside an archive.
-        if !is_archived(entry) {
-            views.push(choice(
-                View::Source,
-                t!("Previewer"),
+    } else if is_sheet(entry) || is_document(entry) {
+        let (read, of_windows) = if is_sheet(entry) {
+            (
+                choice(View::File, t!("Table"), t!("Its rows, read by Glint")),
                 t!("As Windows' previewer for it shows it (Excel's, with Office installed)"),
-            ));
+            )
+        } else {
+            (
+                choice(View::File, t!("Text"), t!("Its text and pictures, read by Glint")),
+                t!("As Windows' previewer for it shows it (Office's, with Office installed)"),
+            )
+        };
+        views.push(read);
+        // Offered whether or not Windows has a previewer for it: without one, the view says so. None of them looks
+        // inside an archive.
+        if !is_archived(entry) {
+            views.push(choice(View::Source, t!("Previewer"), of_windows));
         }
     } else {
         views.push(choice(View::File, t!("File"), t!("The file as it is")));
@@ -177,8 +194,8 @@ pub fn choose(entry: &FileEntry, view: View) -> Body {
     if is_archive_file(entry) {
         return Body::Archive;
     }
-    // In an archive, pictures, video, sound, PDFs and workbooks are shown from a temp copy; text is read straight out
-    // of it.
+    // In an archive, pictures, video, sound, PDFs, workbooks and documents are shown from a temp copy; text is read
+    // straight out of it.
     match kind_of(entry).preview {
         Some(PreviewKind::Image) => return Body::Picture,
         // The player, with the waveform (VideoPreview, AudioPreview).
@@ -191,6 +208,13 @@ pub fn choose(entry: &FileEntry, view: View) -> Body {
     if is_sheet(entry) {
         // A workbook's Previewer view is Windows' own, over its icon.
         return if source && !archived { Body::Shell } else { Body::Sheet };
+    }
+    if is_document(entry) {
+        return if source && !archived {
+            Body::Shell
+        } else {
+            Body::Document
+        };
     }
     if rendered_markdown(entry) {
         return if source { Body::Text } else { Body::Markdown };
@@ -210,7 +234,7 @@ pub fn choose(entry: &FileEntry, view: View) -> Body {
     if kind_of(entry).preview == Some(PreviewKind::Text) || !is_known_type(entry) {
         return Body::Text;
     }
-    // Word, Excel, PowerPoint, fonts…: Windows' own previewer, where there's one.
+    // Word's old documents, fonts…: Windows' own previewer, where there's one.
     if !archived {
         return Body::Shell;
     }
@@ -258,7 +282,11 @@ mod tests {
         assert_eq!(body("graph.gv"), Body::Text);
         assert_eq!(body("flow.mmd"), Body::Text);
         assert_eq!(body("letter.doc"), Body::Shell);
-        assert_eq!(body("letter.docx"), Body::Shell);
+        assert_eq!(body("letter.docx"), Body::Document);
+        assert_eq!(body("letter.ott"), Body::Document);
+        assert_eq!(body("talk.pptx"), Body::Document);
+        assert_eq!(body("cover.psd"), Body::Picture);
+        assert_eq!(body("logo.ai"), Body::Pdf);
         assert_eq!(body("tool.exe"), Body::Shell);
         // A notebook is JSON inside. Contacts and calendars are text.
         assert_eq!(body("lab.ipynb"), Body::Tree(DataFormat::Json));
@@ -306,14 +334,16 @@ mod tests {
         assert_eq!(choose(&inside("a.png"), View::File), Body::Picture);
         assert_eq!(choose(&inside("a.txt"), View::File), Body::Text);
         assert_eq!(choose(&inside("a.md"), View::File), Body::Markdown);
-        assert_eq!(choose(&inside("a.docx"), View::File), Body::InArchive);
-        // Video, sound, PDFs and workbooks are played, drawn or read from a copy the view extracts itself.
+        assert_eq!(choose(&inside("a.doc"), View::File), Body::InArchive);
+        // Video, sound, PDFs, workbooks and documents are played, drawn or read from a copy the view extracts itself.
         assert_eq!(choose(&inside("a.mp4"), View::File), Body::Player(PlayerKind::Video));
         assert_eq!(choose(&inside("a.pdf"), View::File), Body::Pdf);
         assert_eq!(choose(&inside("a.xlsx"), View::File), Body::Sheet);
         assert_eq!(choose(&inside("a.csv"), View::File), Body::Table);
-        // Excel's previewer isn't offered there, and not given when it was chosen for the file before.
+        assert_eq!(choose(&inside("a.docx"), View::File), Body::Document);
+        // Office's previewers aren't offered there, and not given when one was chosen for the file before.
         assert_eq!(choose(&inside("a.xlsx"), View::Source), Body::Sheet);
+        assert_eq!(choose(&inside("a.docx"), View::Source), Body::Document);
     }
 
     #[test]
@@ -391,6 +421,17 @@ mod tests {
     }
 
     #[test]
+    fn a_document_has_its_text_and_windows_previewer() {
+        let letter = file("C:\\x", "a.docx", 10, 1);
+        assert_eq!(
+            labels(&letter),
+            pairs(&[(View::File, "Text"), (View::Source, "Previewer"), (View::Hex, "Hex")])
+        );
+        assert_eq!(choose(&letter, View::File), Body::Document);
+        assert_eq!(choose(&letter, View::Source), Body::Shell);
+    }
+
+    #[test]
     fn a_terminal_recording_is_text() {
         // Glint has no player for asciinema recordings: a .cast file is highlighted text, with the usual views.
         let cast = file("C:\\x", "c.cast", 10, 1);
@@ -409,7 +450,7 @@ mod tests {
     const ROUTES: &[(&str, &str)] = &[
         (
             "File: Picture, Hex: Hex",
-            "png jpg jpeg jpe jfif gif webp bmp dib ico svg svgz tif tiff pnm ppm pgm pbm",
+            "png jpg jpeg jpe jfif gif webp bmp dib ico svg svgz tif tiff pnm ppm pgm pbm psd psb",
         ),
         (
             "File: Picture, Hex: Hex",
@@ -423,7 +464,7 @@ mod tests {
             "File: Player(Audio), Hex: Hex",
             "mp3 wav ogg oga opus m4a m4b mka aac flac wma aiff aif aifc ape wv mpc spx",
         ),
-        ("File: Pdf, Hex: Hex", "pdf"),
+        ("File: Pdf, Hex: Hex", "pdf ai"),
         (
             "File: Archive, Hex: Hex",
             "zip rar 7z tar gz tgz txz tbz tbz2 tzst bz2 xz zst lz4 cab vmdk dmg",
@@ -431,6 +472,10 @@ mod tests {
         (
             "Table: Sheet, Previewer: Shell, Hex: Hex",
             "xls xlsx xlsm xlsb xltx xltm xlam xla xlt ods",
+        ),
+        (
+            "Text: Document, Previewer: Shell, Hex: Hex",
+            "docx docm dotx dotm odt ott pptx pptm ppsx ppsm potx potm odp otp",
         ),
         ("Table: Table, Text: Text, Hex: Hex", "csv tsv"),
         ("Table: Table, Tree: Tree(Json), Text: Text, Hex: Hex", "jsonl ndjson"),
@@ -447,12 +492,12 @@ mod tests {
         // Text, and the types nobody named, which are tried as text.
         (
             "File: Text, Hex: Hex",
-            "rs ts mts py html xml ini txt log env properties cast jsonc json5 eml msg vcf ics dot stl glb qoi zzqq",
+            "rs ts mts py html xml ini txt log env properties cast jsonc json5 eml msg vcf ics dot pot stl glb qoi zzqq",
         ),
         // Windows' own previewer, or the type's icon.
         (
             "File: Shell, Hex: Hex",
-            "doc docx odt rtf pages numbers ppt pptx odp epub mobi azw3 cbz cbr psd mid midi",
+            "doc rtf pages numbers ppt pps epub mobi azw3 cbz cbr mid midi",
         ),
         (
             "File: Shell, Hex: Hex",
@@ -488,7 +533,8 @@ mod tests {
         for (name, expected) in [
             ("a.png", "File: Picture, Hex: Hex"),
             ("a.zip", "File: Archive, Hex: Hex"),
-            ("a.docx", "File: Shell, Hex: Hex"),
+            ("a.doc", "File: Shell, Hex: Hex"),
+            ("a.docx", "Text: Document, Previewer: Shell, Hex: Hex"),
             ("a.csv", "Table: Table, Text: Text, Hex: Hex"),
         ] {
             assert_eq!(
@@ -507,7 +553,8 @@ mod tests {
             ("a.csv", "Table: Table, Text: Text, Hex: Hex"),
             ("a.jsonl", "Table: Table, Tree: Tree(Json), Text: Text, Hex: Hex"),
             ("a.xlsx", "Table: Sheet, Hex: Hex"),
-            ("a.docx", "File: InArchive, Hex: Hex"),
+            ("a.doc", "File: InArchive, Hex: Hex"),
+            ("a.docx", "Text: Document, Hex: Hex"),
         ] {
             assert_eq!(route(&marked(name, attr::IN_ARCHIVE)), expected, "{name} in an archive");
         }

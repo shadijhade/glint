@@ -767,6 +767,16 @@ fn what_cannot_be_shown_says_why(cx: &mut TestAppContext) {
             assert_eq!(fake.tried(), [None, None], "it is opened again");
         }
     }
+    // An Illustrator drawing is shown by the PDF that is in it, which it may have been saved without.
+    let drawing = refused(|| OpenError::NotPdf);
+    let (view, mut visual) = open_named(cx, "logo.ai", 10, drawing, texts(&[]));
+    until(&mut visual, "it fails", |cx| {
+        view.read_with(cx, |v, _| matches!(v.state(), State::Failed(_)))
+    });
+    assert!(has(
+        &mut visual,
+        "Can't show this file · It has no PDF inside, which is what Glint shows of it. Illustrator saves one with “Create PDF Compatible File” turned on."
+    ));
     // No pages at all.
     let (view, mut visual) = open(cx, Fake::letter(0));
     until(&mut visual, "it fails", |cx| {

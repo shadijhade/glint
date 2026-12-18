@@ -199,13 +199,23 @@ static KINDS: &[(&str, Kind)] = &[
             "text-sky-500",
         ),
     ),
-    // Photoshop's, which only a previewer of its own shows.
     (
-        "psd",
+        PHOTOSHOP,
         kind(
             Icon::FileImage,
             crate::english!("% image"),
-            None,
+            Some(PreviewKind::Image),
+            &G.images,
+            "text-sky-500",
+        ),
+    ),
+    // A PDF inside, unless it was saved without one.
+    (
+        "ai",
+        kind(
+            Icon::FileImage,
+            crate::english!("Illustrator drawing"),
+            Some(PreviewKind::Pdf),
             &G.images,
             "text-sky-500",
         ),
@@ -264,7 +274,7 @@ static KINDS: &[(&str, Kind)] = &[
         ),
     ),
     (
-        "doc docx odt rtf pages",
+        "doc docx docm dotx dotm odt ott rtf pages",
         kind(
             Icon::FileText,
             crate::english!("Word document"),
@@ -294,7 +304,7 @@ static KINDS: &[(&str, Kind)] = &[
         ),
     ),
     (
-        "ppt pptx odp",
+        "ppt pptx pptm pps ppsx ppsm potx potm odp otp",
         kind(
             Icon::Presentation,
             crate::english!("Presentation"),
@@ -554,6 +564,16 @@ pub fn is_codec_picture(entry: &FileEntry) -> bool {
     !entry.dir && CODEC_PICTURES.split(' ').any(|ext| ext == entry.ext())
 }
 
+/// The extensions of Photoshop's documents, the second for large ones.
+const PHOTOSHOP: &str = "psd psb";
+
+/// A document of Photoshop's. The preview shows the picture of all its layers that is saved in it, which what reads a
+/// picture's pixels itself can't read.
+#[must_use]
+pub fn is_photoshop(entry: &FileEntry) -> bool {
+    !entry.dir && PHOTOSHOP.split(' ').any(|ext| ext == entry.ext())
+}
+
 /// The extensions of delimited text, whose rows the preview shows as a table.
 pub const DELIMITED: &[&str] = &["csv", "tsv"];
 
@@ -741,11 +761,12 @@ mod tests {
     #[test]
     fn preview_kind_by_type() {
         for picture in [
-            "a.png", "a.tif", "a.jfif", "a.dib", "a.ppm", "a.svgz", "a.heic", "a.nef",
+            "a.png", "a.tif", "a.jfif", "a.dib", "a.ppm", "a.svgz", "a.heic", "a.nef", "a.psd", "a.PSB",
         ] {
             assert_eq!(preview_kind(&entry(picture)), Some(PreviewKind::Image), "{picture}");
         }
-        assert_eq!(preview_kind(&entry("a.psd")), None);
+        assert!(is_photoshop(&entry("a.psd")) && is_photoshop(&entry("a.PSB")));
+        assert!(!is_photoshop(&entry("a.png")) && !is_photoshop(&entry("a.psd/")));
         let from_codecs = |name| is_codec_picture(&entry(name));
         assert!(from_codecs("a.heic") && from_codecs("a.AVIF") && from_codecs("a.nef"));
         assert!(!from_codecs("a.png") && !from_codecs("a.tif") && !from_codecs("a.psd") && !from_codecs("heic"));
@@ -759,6 +780,7 @@ mod tests {
         }
         assert_eq!(preview_kind(&entry("a.mid")), None);
         assert_eq!(preview_kind(&entry("a.pdf")), Some(PreviewKind::Pdf));
+        assert_eq!(preview_kind(&entry("a.ai")), Some(PreviewKind::Pdf));
         assert_eq!(preview_kind(&entry("a.csv")), Some(PreviewKind::Text));
         assert_eq!(preview_kind(&entry("a.json")), Some(PreviewKind::Text));
         assert_eq!(preview_kind(&entry("a.rs")), Some(PreviewKind::Text));

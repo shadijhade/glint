@@ -3,7 +3,7 @@
 use super::*;
 use crate::components::preview::trouble::Trouble;
 use crate::testing::around::{Around, turn_wheel};
-use crate::testing::pictures::png;
+use crate::testing::pictures::{png, psd};
 use gpui_kit::{PinchEvent, ScrollEvent};
 use std::sync::LazyLock;
 
@@ -694,6 +694,40 @@ fn a_picture_gpui_cannot_decode_is_shown_from_windows_thumbnail(cx: &mut TestApp
     });
     assert_eq!(view.read_with(&env.visual, |p, _| p.dimensions()), Some((6., 3.)));
     assert_eq!(env.fake.count("thumbnail"), 1);
+}
+
+/// The picture of its layers that is in a Photoshop document is read here. Windows has no thumbnail of one.
+#[gpui_kit::test]
+fn a_photoshop_document_is_shown_by_the_picture_in_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_files(
+        "art",
+        &[
+            ("cover.psd", &psd(60, 40, [200, 30, 30], true)),
+            ("layers.psd", &psd(60, 40, [200, 30, 30], false)),
+        ],
+    );
+    env.select("cover.psd");
+    let view = env.body_as::<PictureView>().expect("it is a picture");
+    assert_eq!(view.read_with(&env.visual, |p, _| p.dimensions()), Some((60., 40.)));
+    assert_eq!(env.fake.count("thumbnail"), 0);
+    let mut picture = Picture { env, view };
+    picture.give_width(120.);
+    let tools = picture.menu();
+    for (tool, offered) in [
+        ("Colors", true),
+        ("Copy text", false),
+        ("Rotate", false),
+        ("Wallpaper", false),
+    ] {
+        assert_eq!(tools.iter().any(|name| name == tool), offered, "{tool}: {tools:?}");
+    }
+    let mut env = picture.env;
+    env.select("layers.psd");
+    assert!(env.has(
+        "Can't show this file · It was saved without the picture its layers make. Photoshop saves one with “Maximize compatibility” turned on."
+    ));
 }
 
 #[gpui_kit::test]

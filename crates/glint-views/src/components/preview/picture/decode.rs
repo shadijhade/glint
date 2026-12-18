@@ -9,13 +9,15 @@ use crate::core_bridge;
 use crate::kit::Picture;
 use async_channel::{Receiver, Sender};
 use glint_core::archive::gunzip;
+use glint_core::psd;
 use glint_model::entries::FileEntry;
+use glint_model::file_types::is_photoshop;
 use glint_model::num::{nearest_f32, saturating_i32, saturating_u32, usize_from_u64};
 use gpui_kit::{
     BackgroundExecutor, DevicePixels, ImageFormat, ParsedSvg, Pixels, RenderImage, Size, SvgRenderer, SvgSize, px, size,
 };
 use image::metadata::Orientation;
-use image::{DynamicImage, Frame, ImageDecoder as _, ImageReader};
+use image::{DynamicImage, Frame, ImageDecoder as _, ImageReader, RgbaImage};
 use std::borrow::Cow;
 use std::fs::File;
 use std::io::{self, Cursor, Read as _};
@@ -98,6 +100,8 @@ pub(crate) struct Whole {
 enum MadeOf {
     Pixels {
         picture: DynamicImage,
+        /// How many pixels it has by itself, each way. Those of a large Photoshop document are fewer here.
+        own: (u32, u32),
         turn: Orientation,
     },
     Shapes {
@@ -117,9 +121,22 @@ pub(crate) enum NoPicture {
     /// Its file is bigger than [`MAX_BYTES`].
     #[error("the file is too big to be read for its picture")]
     TooBig,
+    /// It is a Photoshop document that was saved without the picture its layers make.
+    #[error("the document was saved without its flattened picture")]
+    NotFlattened,
     /// It is broken, or of a kind read neither here nor by Windows.
     #[error("the file has no picture that can be read")]
     Unknown,
+}
+
+impl From<psd::Error> for NoPicture {
+    fn from(error: psd::Error) -> Self {
+        match error {
+            psd::Error::Io(error) => Self::Unread(error),
+            psd::Error::NotFlattened => Self::NotFlattened,
+            psd::Error::Broken | psd::Error::Unwanted => Self::Unknown,
+        }
+    }
 }
 
 /// A picture made for one size.
@@ -132,8 +149,9 @@ pub(super) struct Decoded {
 }
 
 /// Reads the picture `entry` whole from `path` (a temp copy for one in an archive), off the UI thread and until the
-/// future is dropped. What can't be read here (HEIC, AVIF, RAW, PSD…), or is bigger than [`MAX_BYTES`], comes from
-/// Windows' own thumbnail of it, large.
+/// future is dropped. What can't be read here (HEIC, AVIF, RAW…), or is bigger than [`MAX_BYTES`], comes from Windows'
+/// own thumbnail of it, large. A Photoshop document is read whatever its size: most of it is its layers, which are
+/// passed over.
 ///
 /// # Errors
 ///
@@ -146,7 +164,8 @@ pub(crate) async fn open(
     renderer: SvgRenderer,
     background: &BackgroundExecutor,
 ) -> Result<Whole, NoPicture> {
-    let why = if entry.size <= MAX_BYTES {
+    let is_photoshop = is_photoshop(entry);
+    let why = if is_photoshop || entry.size <= MAX_BYTES {
         let permit = permits.take().await;
         // It goes with this future, which tells the reading that nobody waits for it any more.
         let waiting = Arc::new(());
@@ -154,7 +173,11 @@ pub(crate) async fn open(
         let (path, ext) = (path.to_path_buf(), entry.ext().to_string());
         let whole = background
             .spawn(async move {
-                let bytes = read_file(&path, || waited_for.strong_count() > 0)?;
+                let waited_for = || waited_for.strong_count() > 0;
+                if is_photoshop {
+                    return Whole::flattened(&path, renderer, permit, waited_for);
+                }
+                let bytes = read_file(&path, waited_for)?;
                 Whole::of(bytes, &ext, renderer, permit).ok_or(NoPicture::Unknown)
             })
             .await;
@@ -195,6 +218,7 @@ impl Whole {
                 return None;
             }
             MadeOf::Pixels {
+                own: (width, height),
                 turn: decoder.orientation().unwrap_or(Orientation::NoTransforms),
                 picture: DynamicImage::from_decoder(decoder).ok()?,
             }
@@ -205,10 +229,43 @@ impl Whole {
         })
     }
 
+    /// The picture that the layers of the Photoshop document at `path` make, read for as long as `waited_for` says
+    /// somebody waits for it. Of one that was saved without it, the small one that is there for a list of files.
+    ///
+    /// # Errors
+    ///
+    /// When the file can't be read, or has neither.
+    fn flattened(
+        path: &Path,
+        renderer: SvgRenderer,
+        permit: Permit,
+        waited_for: impl Fn() -> bool,
+    ) -> Result<Self, NoPicture> {
+        let pixels = match psd::read(File::open(path)?, usize_from_u64(MAX_HELD), waited_for)? {
+            psd::Flattened::Pixels(pixels) => pixels,
+            psd::Flattened::Thumbnail(jpeg) => {
+                return Self::of(jpeg, "", renderer, permit).ok_or(NoPicture::NotFlattened);
+            }
+        };
+        let picture = RgbaImage::from_raw(pixels.width, pixels.height, pixels.rgba).ok_or(NoPicture::Unknown)?;
+        Ok(Self {
+            made_of: MadeOf::Pixels {
+                picture: picture.into(),
+                own: pixels.own,
+                turn: Orientation::NoTransforms,
+            },
+            permit: Some(permit),
+        })
+    }
+
     pub(super) fn own_size(&self) -> OwnSize {
         match &self.made_of {
-            MadeOf::Pixels { picture, turn } => OwnSize {
-                size: turned(size(nearest_f32(picture.width()), nearest_f32(picture.height())), *turn),
+            MadeOf::Pixels {
+                own: (width, height),
+                turn,
+                ..
+            } => OwnSize {
+                size: turned(size(nearest_f32(*width), nearest_f32(*height)), *turn),
                 shapes: false,
             },
             MadeOf::Shapes { shapes, .. } => OwnSize {
@@ -231,7 +288,7 @@ impl Whole {
             permit: _until_it_is_made,
         } = self;
         match made_of {
-            MadeOf::Pixels { picture, turn } => reduced(picture, turn, drawn),
+            MadeOf::Pixels { picture, turn, .. } => reduced(picture, turn, drawn),
             MadeOf::Shapes { shapes, renderer } => {
                 let pixels = drawn.map(|side| DevicePixels(saturating_i32(side.round()).max(1)));
                 let image = renderer.render_parsed(&shapes, SvgSize::ExactSize(pixels)).ok()?;
@@ -390,7 +447,7 @@ mod tests {
     use super::*;
     use crate::testing::Scratch;
     use crate::testing::pictures::{gif, gzip, of_every_kind, webp};
-    use image::{ExtendedColorType, ImageEncoder as _, Rgb, RgbImage, Rgba, RgbaImage};
+    use image::{ExtendedColorType, ImageEncoder as _, Rgb, RgbImage, Rgba};
     use std::cell::Cell;
     use std::fmt::Write as _;
     use std::pin::pin;
@@ -433,6 +490,23 @@ mod tests {
             .and_then(|whole| whole.at(drawn))
             .expect("the picture is shown");
         (pixels_of(&decoded.image), decoded.sharpest)
+    }
+
+    /// A large Photoshop document is read with fewer pixels than it has, and is as large as it says all the same.
+    #[test]
+    fn a_picture_read_smaller_keeps_its_own_size() {
+        let read = Whole {
+            made_of: MadeOf::Pixels {
+                picture: RgbaImage::new(40, 30).into(),
+                own: (4000, 3000),
+                turn: Orientation::Rotate90,
+            },
+            permit: None,
+        };
+        let own = read.own_size().size;
+        assert_eq!(own, size(3000., 4000.));
+        let decoded = read.at(own).expect("it is drawn");
+        assert_eq!((pixels_of(&decoded.image), decoded.sharpest), (size(30., 40.), true));
     }
 
     const DRAWING: &str =

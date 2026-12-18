@@ -257,12 +257,13 @@ fn a_side_is_named_by_its_file() {
     assert_eq!(Side::new("C:\\a\\تقرير.txt").name(), "تقرير.txt");
     assert!(is_picture("C:\\a\\photo.PNG"));
     assert!(!is_picture("C:\\a\\notes.txt"));
-    // What only Windows' codecs read is compared by its bytes.
+    // What only Windows' codecs read is compared by its bytes, and so is what Photoshop writes.
     for (name, read_here) in [
         ("scan.tif", true),
         ("logo.svgz", true),
         ("shot.heic", false),
         ("raw.nef", false),
+        ("art.psd", false),
     ] {
         assert_eq!(is_picture(&format!("C:\\a\\{name}")), read_here, "{name}");
     }

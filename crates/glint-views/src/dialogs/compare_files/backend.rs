@@ -4,7 +4,7 @@ use crate::core_bridge;
 use crate::kit::prelude::*;
 use glint_core::filediff::{self, CompareOptions, TextCompare};
 use glint_core::host::async_runtime::JoinError;
-use glint_model::file_types::{PreviewKind, is_codec_picture, kind_of};
+use glint_model::file_types::{PreviewKind, is_codec_picture, is_photoshop, kind_of};
 use glint_model::paths::base_name;
 use std::future::Future;
 use std::path::PathBuf;
@@ -29,7 +29,7 @@ impl Side {
 }
 
 /// Whether `path` is a picture whose pixels are read here: by its name, as the file kinds say. One that only Windows'
-/// codecs read (HEIC, AVIF, a camera's RAW) is compared as any other file.
+/// codecs read (HEIC, AVIF, a camera's RAW) is compared as any other file, and so is one of Photoshop's.
 pub(super) fn is_picture(path: &str) -> bool {
     let entry = glint_model::entries::with_details(
         glint_model::entries::RawEntry {
@@ -39,7 +39,7 @@ pub(super) fn is_picture(path: &str) -> bool {
         },
         "",
     );
-    kind_of(&entry).preview == Some(PreviewKind::Image) && !is_codec_picture(&entry)
+    kind_of(&entry).preview == Some(PreviewKind::Image) && !is_codec_picture(&entry) && !is_photoshop(&entry)
 }
 
 /// Why two files weren't compared, or their bytes weren't read.

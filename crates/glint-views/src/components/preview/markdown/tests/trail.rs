@@ -7,6 +7,9 @@ use crate::components::preview::probe::{Probed, TextProbe};
 use crate::components::preview::sources::{Unread, fake};
 use crate::components::preview::tests::{Env, setup};
 use crate::explorer::ExplorerEvent;
+use crate::explorer::fake::file;
+use glint_core::doctext::Reading;
+use glint_model::entries::attr;
 use glint_model::location::Location;
 use gpui_kit::accesskit::Live;
 use gpui_kit::{ListOffset, point};
@@ -407,6 +410,41 @@ fn a_document_written_since_is_shown_as_it_is_now_where_it_is(cx: &mut TestAppCo
     // There is nothing left where it was.
     docs.save_guide("# Guide\n\nAll over again.\n");
     assert!(docs.env.has("All over again."));
+}
+
+/// What is made into Markdown is made into it again, from the copy made of the file where it is in an archive.
+#[gpui_kit::test]
+fn a_word_document_written_since_is_read_again_as_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_folder("docs.zip", |dir| {
+        let mut letter = file(dir, "letter.docx", 10, 1);
+        letter.attrs = attr::IN_ARCHIVE;
+        vec![letter]
+    });
+    let path = env.path("letter.docx");
+    let copies = [("C:\\temp\\1.docx", "Dear all"), ("C:\\temp\\2.docx", "Dear nobody")];
+    for (copy, text) in copies {
+        let reading = Reading {
+            text: text.to_owned(),
+            more: false,
+        };
+        env.fake.documents.borrow_mut().insert(copy.to_owned(), Ok(reading));
+    }
+    let copied_to = |env: &Env, copy: &str| env.fake.extracted.borrow_mut().insert(path.clone(), copy.to_owned());
+    copied_to(&env, copies[0].0);
+    env.select("letter.docx");
+    let view = in_pane(&mut env);
+    let drawn = |env: &Env| view.read_with(&env.visual, MarkdownPreview::rendered_text);
+    assert_eq!(drawn(&env).trim_end(), "Dear all");
+    copied_to(&env, copies[1].0);
+    let mut entry = file(&env.folder, "letter.docx", 11, 2);
+    entry.attrs = attr::IN_ARCHIVE;
+    assert!(view.update_in(&mut env.visual, |v, window, cx| v.renew(&entry, window, cx)));
+    env.until("the document is read again", |env| {
+        drawn(env).trim_end() == "Dear nobody"
+    });
+    assert_eq!(env.fake.count("text"), 0, "none of it is read as text");
 }
 
 #[gpui_kit::test]

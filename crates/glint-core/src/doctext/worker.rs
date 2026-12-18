@@ -3,8 +3,10 @@
 //! answers each with a line of JSON.
 
 use super::pdf::Pdf;
+use super::reading::{self, Reading};
 use super::search::current;
 use super::{Error, Lines, MAX_FILE, read};
+use crate::host::async_runtime::spawn_blocking;
 use crate::said;
 use glint_model::english;
 use glint_model::i18n::{self, Language, speaking};
@@ -40,6 +42,9 @@ struct Ask {
     /// Asks for this page of a PDF, the first being 0, in place of the document's lines.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     page: Option<usize>,
+    /// Asks for the document as Markdown, in place of its lines.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    as_markdown: bool,
     /// What opens that PDF. Empty for one that isn't locked.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     password: String,
@@ -55,6 +60,7 @@ impl Ask {
             path: into_text(path),
             path_wide: Some(path.as_os_str().encode_wide().collect()),
             page: None,
+            as_markdown: false,
             password: String::new(),
             language: i18n::current().code().to_string(),
         }
@@ -76,6 +82,8 @@ struct Answer {
     /// What is written on the page asked for, and where.
     #[serde(default, skip_serializing_if = "PageText::is_empty")]
     page: PageText,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reading: Option<Reading>,
     #[serde(default)]
     error: Option<String>,
 }
@@ -121,6 +129,11 @@ fn answer(line: &str, open: &mut Option<(PathBuf, Pdf)>) -> Answer {
         .and_then(|ask| {
             let language = Language::from_code(&ask.language).unwrap_or(Language::En);
             let answer = match ask.page {
+                // Some words of it are Glint's own.
+                None if ask.as_markdown => speaking(language, || reading::read(&ask.path())).map(|reading| Answer {
+                    reading: Some(reading),
+                    ..Answer::default()
+                }),
                 None => read(&ask.path()).map(|lines| Answer {
                     lines,
                     ..Answer::default()
@@ -171,6 +184,29 @@ pub enum WorkerError {
     /// The worker ended, took too long, or its search stopped.
     #[error("{}", said(english!("The document reader couldn't read it"), &[]))]
     Ended,
+}
+
+/// Reads the document at `path` as Markdown, one of those in [`READABLE`](super::READABLE). A worker process reads it,
+/// so a hostile document doesn't put the app at risk. `goes_on` is asked all the while, and the reading ends when it
+/// says no.
+///
+/// # Errors
+///
+/// When the document's file can't be opened, is too big ([`Error::TooBig`]) or locked ([`Error::Locked`]), and with
+/// [`Error::Worker`] when a worker can't be started, can't read it, ended on it, took too long or was told to stop.
+pub async fn read_markdown(path: PathBuf, goes_on: impl Fn() -> bool + Send + 'static) -> Result<Reading, Error> {
+    let reading = spawn_blocking(move || {
+        if !reading::has_something(&path)? {
+            return Ok(Reading::default());
+        }
+        let mut reader = Reader::start().map_err(WorkerError::Start)?;
+        reader.ask(&Ask {
+            as_markdown: true,
+            ..Ask::new(&path)
+        })?;
+        Ok(reader.answer(goes_on)?.reading.unwrap_or_default())
+    });
+    reading.await?
 }
 
 /// The pages of a PDF, each read when it is asked for: what is written on it, and where. A worker process reads them, so
@@ -373,6 +409,8 @@ impl Drop for Reader {
 mod tests {
     use super::*;
     use crate::doctext::pdf::tests::{locked, written};
+    use crate::doctext::tests::zip;
+    use crate::host::async_runtime::block_on;
     use std::cell::Cell;
 
     /// Whether the tests' own program is started as a worker.
@@ -503,6 +541,48 @@ mod tests {
             let refused = read(password);
             assert!(matches!(refused, Err(WorkerError::Unread(_))), "{refused:?}");
         }
+    }
+
+    #[test]
+    fn a_document_is_read_as_markdown_by_a_worker() {
+        let dir = std::env::temp_dir().join(format!("glint-doc-markdown-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let [words, slides] = ["a.docx", "a.pptx"].map(|name| dir.join(name));
+        let body = "<w:body><w:p><w:r><w:t>*Hello*</w:t></w:r></w:p></w:body>";
+        zip(&words, &[("word/document.xml", body)]);
+        let relations = r#"<Relationships><Relationship Id="a" Type="x/slide" Target="slide.xml"/></Relationships>"#;
+        zip(
+            &slides,
+            &[
+                (
+                    "ppt/presentation.xml",
+                    r#"<p:sldIdLst><p:sldId r:id="a"/></p:sldIdLst>"#,
+                ),
+                ("ppt/_rels/presentation.xml.rels", relations),
+                ("ppt/slide.xml", "<p:spTree/>"),
+            ],
+        );
+        let read = block_on(read_markdown(words.clone(), || true));
+        let unwanted = block_on(read_markdown(words.clone(), || false));
+        std::fs::write(&words, [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0]).unwrap();
+        let locked = block_on(read_markdown(words.clone(), || true));
+        std::fs::write(&words, b"").unwrap();
+        let blank = block_on(read_markdown(words, || true));
+        // Some words of it are Glint's own.
+        let slides = answer_to(&Ask {
+            as_markdown: true,
+            ..speaking(Language::Pseudo, || Ask::new(&slides))
+        });
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(read.unwrap().text, r"\*Hello\*");
+        assert!(
+            matches!(unwanted, Err(Error::Worker(WorkerError::Ended))),
+            "{unwanted:?}"
+        );
+        assert!(matches!(locked, Err(Error::Locked)), "{locked:?}");
+        assert_eq!(blank.unwrap(), Reading::default());
+        let text = slides.reading.unwrap().text;
+        assert!(text.starts_with(r"## \["), "{text}");
     }
 
     /// What a worker answers to `ask`, the first it is asked.

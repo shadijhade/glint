@@ -7,7 +7,7 @@ use super::links::LinkAction;
 use super::{MarkdownPreview, TextRead};
 use crate::components::preview::choose::{Body, View, choose};
 use crate::components::preview::probe::{NoText, has_text};
-use crate::components::preview::sources::{TEXT_BYTES, read_text};
+use crate::components::preview::sources::{TEXT_BYTES, read_document, read_text};
 use crate::components::preview::toolbar::tool_button;
 use crate::core_bridge::entry_at;
 use crate::explorer::try_explorer;
@@ -213,13 +213,16 @@ async fn document_at(path: PathBuf, cx: &mut AsyncWindowContext) -> Option<(File
     Some((entry, document))
 }
 
-/// The Markdown document in `entry`'s file. None when there is no text in it, or it can't be read.
+/// The document in `entry`'s file, Markdown or made into it. None when there is no text in it, or it can't be read.
 async fn document_of(entry: &FileEntry, cx: &mut AsyncWindowContext) -> Option<Document> {
-    let ready = |read: TextRead| has_text(&read).then(|| Document::of(read));
-    let reading = cx
-        .update(|_, cx| read_text(&entry.path, TEXT_BYTES, None, ready, cx))
-        .ok()?;
-    reading.await.ok()?
+    let reading = cx.update(|_, cx| {
+        if choose(entry, View::File) == Body::Document {
+            return read_document(entry, Document::converted, cx);
+        }
+        let ready = |read: TextRead| has_text(&read).then(|| Document::of(read));
+        read_text(&entry.path, TEXT_BYTES, None, ready, cx)
+    });
+    reading.ok()?.await.ok()?
 }
 
 /// `document` in a view, once it has been parsed. None when the preview is gone by then.

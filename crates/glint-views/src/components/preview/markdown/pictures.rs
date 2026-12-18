@@ -1,4 +1,5 @@
-//! A document's pictures: files beside it or elsewhere on its drive, and ones written in it (`data:`).
+//! A document's pictures: files beside it or elsewhere on its drive, ones written in it (`data:`), and those in the
+//! file of one that was made into Markdown.
 //!
 //! Each is read and decoded once, off the UI thread, and let go of with the document. The web's aren't fetched. What
 //! isn't shown has its words in its place ([`StandIn`]).
@@ -10,12 +11,13 @@ use crate::components::preview::sources::{Fut, Sources, sources};
 use crate::core_bridge::entry_at;
 use crate::kit::MissingImage;
 use crate::kit::prelude::*;
-use crate::{t, theme};
-use glint_model::paths::{linked_path, url_name, volume_of};
+use crate::{interface_size, t, theme};
+use glint_core::doctext::{self, INSIDE};
+use glint_model::paths::{linked_path, split_extension, url_name, volume_of};
 use gpui_kit::base::TextSelection;
 use gpui_kit::{BackgroundExecutor, ImageCacheError, ImageSource, RenderImage, SharedUri, SvgRenderer, Task};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// The most bytes of a document's pictures to keep: as much as the most one picture on screen is held in
@@ -52,6 +54,8 @@ impl Place {
 pub(super) enum Key {
     File(PathBuf),
     Written(SharedUri),
+    /// The part it is of the document's own file.
+    Part(String),
     Elsewhere(SharedUri),
 }
 
@@ -142,6 +146,17 @@ impl Reader {
         background.spawn(async move { whole.in_text(widest) }).await
     }
 
+    /// The picture that is `part` of the document in `file`.
+    async fn part(self, file: Arc<Path>, part: String) -> Option<Arc<RenderImage>> {
+        let permit = self.permits.take().await;
+        let reading = self.background.spawn(async move {
+            let ext = split_extension(&part, false).1.to_ascii_lowercase();
+            let bytes = doctext::picture(&file, &part).ok()?;
+            Whole::of(bytes, &ext, self.renderer, permit)?.in_text(self.widest)
+        });
+        reading.await
+    }
+
     /// The picture written in `address`.
     async fn written(self, address: SharedUri) -> Option<Arc<RenderImage>> {
         let permit = self.permits.take().await;
@@ -156,6 +171,8 @@ impl Reader {
 /// The pictures of one document.
 pub(super) struct Pictures {
     links: Arc<Links>,
+    /// The document's own file, if it has pictures in it.
+    holder: Option<Arc<Path>>,
     sources: Sources,
     /// Its own, so that Quick Look doesn't wait for a document of large pictures.
     permits: Permits,
@@ -211,9 +228,11 @@ impl Kept {
 }
 
 impl Pictures {
-    pub(super) fn new(links: Arc<Links>, cx: &mut Context<Self>) -> Self {
+    /// Those of the document whose addresses are relative to what `links` are, or are parts of `holder`.
+    pub(super) fn new(links: Arc<Links>, holder: Option<Arc<Path>>, cx: &mut Context<Self>) -> Self {
         Self {
             links,
+            holder,
             sources: sources(cx),
             permits: Permits::default(),
             found: HashMap::new(),
@@ -255,8 +274,12 @@ impl Pictures {
     pub(super) fn source(pictures: &Entity<Self>, address: &SharedUri) -> ImageSource {
         let (pictures, address) = (pictures.clone(), address.clone());
         ImageSource::Custom(Arc::new(move |window, cx| {
-            let screen = window.display(cx).map(|display| display.bounds().size);
-            let widest = f32::from(screen.unwrap_or_else(|| window.viewport_size()).width) * window.scale_factor();
+            let widest = window.scale_factor()
+                * window.display(cx).map_or_else(
+                    || f32::from(window.viewport_size().width),
+                    // The display's own pixels don't have the interface's size in them, as the window's do.
+                    |display| f32::from(display.bounds().size.width) / interface_size::times(),
+                );
             pictures.update(cx, |pictures, cx| pictures.picture(&address, widest, cx))
         }))
     }
@@ -269,7 +292,7 @@ impl Pictures {
         widest: f32,
         cx: &mut Context<Self>,
     ) -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
-        let key = Key::of(address, &self.links);
+        let key = self.key_of(address);
         let asked = self.take_ask();
         if !self.found.contains_key(&key) {
             let found = self.find(key.clone(), widest, cx);
@@ -289,6 +312,14 @@ impl Pictures {
         }
     }
 
+    /// What the picture at `address` is kept by.
+    fn key_of(&self, address: &SharedUri) -> Key {
+        match address.strip_prefix(INSIDE) {
+            Some(part) if self.holder.is_some() => Key::Part(part.to_owned()),
+            _ => Key::of(address, &self.links),
+        }
+    }
+
     /// The next ask's number.
     fn take_ask(&mut self) -> u64 {
         self.asks += 1;
@@ -304,10 +335,11 @@ impl Pictures {
             background: cx.background_executor().clone(),
             widest,
         };
-        let reading: Fut<Option<Arc<RenderImage>>> = match &key {
-            Key::File(path) => Box::pin(reader.file(path.clone())),
-            Key::Written(address) => Box::pin(reader.written(address.clone())),
-            Key::Elsewhere(_) => return Found::Missing,
+        let reading: Fut<Option<Arc<RenderImage>>> = match (&key, &self.holder) {
+            (Key::File(path), _) => Box::pin(reader.file(path.clone())),
+            (Key::Written(address), _) => Box::pin(reader.written(address.clone())),
+            (Key::Part(part), Some(holder)) => Box::pin(reader.part(holder.clone(), part.clone())),
+            (Key::Part(_), None) | (Key::Elsewhere(_), _) => return Found::Missing,
         };
         Found::Reading(cx.spawn(async move |this, cx| {
             let found = reading
@@ -457,7 +489,9 @@ mod tests {
     use crate::components::preview::sources;
     use crate::components::preview::tests::{Fake, bmp};
     use crate::kit::{TextView, TextViewState};
+    use crate::testing::pictures::zip;
     use crate::testing::{self, Scratch, entry_of, has, read_of};
+    use glint_core::doctext::Reading;
     use glint_model::paths::into_text;
     use gpui_kit::{TestAppContext, VisualTestContext, WeakEntity};
     use std::fs;
@@ -480,15 +514,22 @@ mod tests {
     impl Page {
         /// Shows `text`, with what `files` puts in its folder beside it, once each of its pictures was read.
         fn open(cx: &mut TestAppContext, text: &str, files: impl FnOnce(&Path)) -> Self {
+            Self::of(cx, |dir| {
+                files(dir);
+                Document::of(read_of(text))
+            })
+        }
+
+        /// [`Page::open`] with the document that `make` makes, given its folder.
+        fn of(cx: &mut TestAppContext, make: impl FnOnce(&Path) -> Document) -> Self {
             let dir = Scratch::new("markdown");
-            files(&dir);
+            let document = make(&dir);
             let fake = Rc::new(Fake::default());
             cx.update(|cx| {
                 testing::init(cx);
                 sources::init_with(cx, fake.sources());
             });
             let entry = entry_of(&into_text(dir.join("page.md")));
-            let document = Document::of(read_of(text));
             let (visual, view) = testing::open_window(cx, move |_, cx| {
                 cx.new(|cx| MarkdownPreview::new(&entry, &document, cx))
             });
@@ -527,7 +568,7 @@ mod tests {
         /// The size of the picture at `address`; None when it isn't shown.
         fn shown(&self, address: &str) -> Option<(i32, i32)> {
             self.pictures(|pictures| {
-                let key = Key::of(&SharedUri::from(address.to_string()), &pictures.links);
+                let key = pictures.key_of(&SharedUri::from(address.to_string()));
                 let Some(Found::Here(kept)) = pictures.found.get(&key) else {
                     return None;
                 };
@@ -635,6 +676,34 @@ mod tests {
         });
         assert_eq!(page.shown("blue.bmp"), Some((40, 30)));
         assert!(!has(&mut page.visual, "A blue square"), "nothing stands in for it");
+    }
+
+    /// Its file is where the pictures are, whatever is beside it, and only for a document that was made into Markdown.
+    #[gpui_kit::test]
+    fn a_picture_in_a_documents_own_file_is_shown(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        testing::set_rtl(false);
+        let text = "Before ![A blue square](part:media/blue.bmp) and ![Gone](part:media/gone.emf)\n";
+        let file = |dir: &Path| {
+            let file = dir.join("letter.docx");
+            fs::write(&file, zip("media/blue.bmp", &bmp(40, 30, [0, 0, 255]))).expect("the document is written");
+            file
+        };
+        let mut page = Page::of(cx, |dir| {
+            let reading = Reading {
+                text: text.to_owned(),
+                more: false,
+            };
+            Document::converted(file(dir), reading).expect("there is text in it")
+        });
+        assert_eq!(page.shown("part:media/blue.bmp"), Some((40, 30)));
+        assert!(!has(&mut page.visual, "A blue square"), "nothing stands in for it");
+        assert_eq!(page.shown("part:media/gone.emf"), None);
+        assert_eq!(testing::role_of(&mut page.visual, "Gone"), Some(Role::Image));
+
+        let mut page = Page::open(cx, text, |dir| drop(file(dir)));
+        assert_eq!(page.shown("part:media/blue.bmp"), None);
+        assert!(has(&mut page.visual, "A blue square"));
     }
 
     #[gpui_kit::test]

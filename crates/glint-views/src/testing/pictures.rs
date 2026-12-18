@@ -57,14 +57,69 @@ pub fn gzip(bytes: &[u8]) -> Vec<u8> {
         file.extend_from_slice(&(!len).to_le_bytes());
         file.extend_from_slice(block);
     }
-    let sum = !bytes.iter().fold(u32::MAX, |sum, byte| {
+    file.extend_from_slice(&crc32(bytes).to_le_bytes());
+    file.extend_from_slice(&u32::try_from(bytes.len()).unwrap().to_le_bytes());
+    file
+}
+
+/// The checksum that gzip and zip files have of what is in them.
+fn crc32(bytes: &[u8]) -> u32 {
+    !bytes.iter().fold(u32::MAX, |sum, byte| {
         (0..8).fold(sum ^ u32::from(*byte), |sum, _| {
             (sum >> 1) ^ (0xEDB8_8320 & (sum & 1).wrapping_neg())
         })
-    });
-    file.extend_from_slice(&sum.to_le_bytes());
-    file.extend_from_slice(&u32::try_from(bytes.len()).unwrap().to_le_bytes());
-    file
+    })
+}
+
+/// A zip file that holds the one file `name`, none of its `bytes` packed: the pictures of a document are in one.
+#[must_use]
+pub fn zip(name: &str, bytes: &[u8]) -> Vec<u8> {
+    let size = u32::try_from(bytes.len()).unwrap().to_le_bytes();
+    let name_size = u16::try_from(name.len()).unwrap().to_le_bytes();
+    // What both of its headers say: version 2.0, no flags, nothing packed, 1 January 1980.
+    let facts = [
+        &[20, 0, 0, 0, 0, 0, 0, 0, 0x21, 0][..],
+        &crc32(bytes).to_le_bytes(),
+        &size,
+        &size,
+        &name_size,
+        &[0, 0],
+    ]
+    .concat();
+    let local = [&b"PK\x03\x04"[..], &facts, name.as_bytes(), bytes].concat();
+    let central = [&b"PK\x01\x02\x14\0"[..], &facts, &[0; 14], name.as_bytes()].concat();
+    let end = [
+        &b"PK\x05\x06\0\0\0\0\x01\0\x01\0"[..],
+        &u32::try_from(central.len()).unwrap().to_le_bytes(),
+        &u32::try_from(local.len()).unwrap().to_le_bytes(),
+        &[0, 0],
+    ]
+    .concat();
+    [local, central, end].concat()
+}
+
+/// A Photoshop document of `width` x `height` in one color. `flattened` is whether it says that it was saved with the
+/// picture its layers make.
+#[must_use]
+pub fn psd(width: u32, height: u32, color: [u8; 3], flattened: bool) -> Vec<u8> {
+    let version = [0, 0, 0, 1, u8::from(flattened), 0, 0, 0, 0, 0];
+    let resources = [&b"8BIM\x04\x21\0\0\0\0\0\x09"[..], &version].concat();
+    let pixels = (width * height) as usize;
+    [
+        // Version 1 and three channels of 8 bits, which are red, green and blue.
+        &b"8BPS\0\x01\0\0\0\0\0\0\0\x03"[..],
+        &height.to_be_bytes(),
+        &width.to_be_bytes(),
+        &[0, 8, 0, 3],
+        // No palette, the resources and no layers. Then the rows, not packed.
+        &[0; 4],
+        &u32::try_from(resources.len()).unwrap().to_be_bytes(),
+        &resources,
+        &[0; 4],
+        &[0, 0],
+        &color.map(|channel| vec![channel; pixels]).concat(),
+    ]
+    .concat()
 }
 
 /// A GIF of `frames` black frames, each `frame` pixels wide and high, on a canvas of `canvas`, with `tail` before

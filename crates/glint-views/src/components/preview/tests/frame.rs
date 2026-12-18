@@ -89,6 +89,24 @@ fn a_workbook_shows_a_table_or_windows_previewer(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_document_shows_its_text_or_windows_previewer(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.open_files("docs", &[("letter.docx", b"PK")]);
+    env.select("letter.docx");
+    assert_eq!(env.body(), Some(Body::Document));
+    let path = env.path("letter.docx");
+    assert_eq!(env.fake.logged(), [format!("document {path}")], "Windows isn't asked");
+    let shown = ["Text", "Previewer", "Hex"].map(|view| env.element(view).checked());
+    assert_eq!(shown, [Some(true), Some(false), Some(false)]);
+    env.click(("preview-view", 1usize));
+    assert_eq!(env.body(), Some(Body::Shell));
+    assert!(env.fake.logged().contains(&format!("show 1 {path}")));
+    let view = env.visual.update(|_, cx| chosen(cx));
+    view.update(&mut env.visual, |c, _| c.view = View::File);
+}
+
+#[gpui_kit::test]
 fn x_ray_is_offered_for_files_on_disk_and_opens_its_dialog(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = setup(cx);

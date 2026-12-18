@@ -10,7 +10,7 @@ use std::io::Read;
 use std::path::Path;
 
 /// A part of a document (an XML file in its zip) bigger than this isn't read.
-const MAX_PART: u64 = 64 << 20;
+pub(super) const MAX_PART: u64 = 64 << 20;
 /// A sheet's rows past this are left out.
 const MAX_SHEET_ROWS: usize = 100_000;
 
@@ -29,15 +29,33 @@ pub(super) fn pdf(path: &Path) -> Result<Lines, Error> {
 }
 
 /// A zip-based document, opened once for the parts read from it.
-type Zip = zip::ZipArchive<std::fs::File>;
+pub(super) type Zip = zip::ZipArchive<std::fs::File>;
+
+/// Opens the file of a zip-based document.
+///
+/// # Errors
+///
+/// When `path` can't be opened, or is what Office has in place of a zip ([`Error::Locked`]).
+pub(super) fn open_file(path: &Path) -> Result<std::fs::File, Error> {
+    /// What the files begin with that Office locks, and those of before 2007.
+    const COMPOUND: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+    let mut file = std::fs::File::open(path)?;
+    let mut start = Vec::new();
+    (&mut file).take(8).read_to_end(&mut start)?;
+    if start == COMPOUND {
+        Err(Error::Locked)
+    } else {
+        Ok(file)
+    }
+}
 
 /// Opens a zip-based document.
 ///
 /// # Errors
 ///
 /// When `path` can't be opened or isn't a zip.
-fn open_zip(path: &Path) -> Result<Zip, Error> {
-    Ok(zip::ZipArchive::new(std::fs::File::open(path)?)?)
+pub(super) fn open_zip(path: &Path) -> Result<Zip, Error> {
+    Ok(zip::ZipArchive::new(open_file(path)?)?)
 }
 
 /// A file inside a zip-based document, as text.
@@ -55,7 +73,7 @@ pub(super) fn part(path: &Path, member: &str) -> Result<String, Error> {
 /// # Errors
 ///
 /// When the zip has no `member` or it can't be read.
-fn part_in(archive: &mut Zip, member: &str) -> Result<String, Error> {
+pub(super) fn part_in(archive: &mut Zip, member: &str) -> Result<String, Error> {
     let mut entry = archive.by_name(member).map_err(|error| Error::Part {
         member: member.to_string(),
         error,
@@ -67,7 +85,7 @@ fn part_in(archive: &mut Zip, member: &str) -> Result<String, Error> {
 
 /// The text an entity reference stands for: a character's, XML's own five, or a space for HTML's
 /// no-break space (EPUBs use it).
-fn entity(name: &str) -> Option<String> {
+pub(super) fn entity(name: &str) -> Option<String> {
     if let Ok(Some(c)) = quick_xml::events::BytesRef::new(name).resolve_char_ref() {
         return Some(c.to_string());
     }
@@ -238,7 +256,7 @@ pub(super) fn sheets(path: &Path) -> Result<Lines, Error> {
 }
 
 /// An attribute's value, by its local name.
-fn attribute(e: &quick_xml::events::BytesStart<'_>, name: &str) -> Option<String> {
+pub(super) fn attribute(e: &quick_xml::events::BytesStart<'_>, name: &str) -> Option<String> {
     e.attributes()
         .flatten()
         .find(|a| a.key.local_name().into_inner() == name)

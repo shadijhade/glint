@@ -33,6 +33,7 @@ use crate::kit::prelude::*;
 use crate::platform::preview_host::{Event, Options, PreviewError, Token};
 use crate::testing::{self, Scratch, read_of};
 use glint_core::archive::{Failure, Unreadable};
+use glint_core::doctext::Reading;
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::{FileEntry, attr};
 use glint_model::location::{Location, Place};
@@ -95,6 +96,8 @@ type Set<T, E> = Option<Answer<T, E>>;
 pub(crate) struct Fake {
     /// What a file reads as, by its path: "text" for one not in here.
     pub texts: RefCell<HashMap<String, Answer<TextRead, Unread>>>,
+    /// What a document reads as, by its path: one line for one not in here.
+    pub documents: RefCell<HashMap<String, Answer<Reading, Unread>>>,
     pub counts: RefCell<Set<Counts, CountError>>,
     pub archive: RefCell<Set<ArchiveFacts, ArchiveError>>,
     pub media: RefCell<Option<Media>>,
@@ -140,6 +143,7 @@ impl Fake {
         let fake = self.clone();
         Sources {
             text: self.text(),
+            document: self.document(),
             counts: {
                 let fake = fake.clone();
                 Rc::new(move |_| {
@@ -229,6 +233,23 @@ impl Fake {
             fake.note(format!("text {}", path.display()));
             let set = fake.texts.borrow().get(path.to_str().unwrap()).cloned();
             let answer = set.unwrap_or_else(|| Ok(read_of("text"))).map_err(|failure| failure());
+            Box::pin(async move { answer })
+        })
+    }
+
+    /// A document as Markdown: what is set for it, or "document".
+    fn document(self: &Rc<Self>) -> Ask<Result<Reading, Unread>> {
+        let fake = self.clone();
+        Rc::new(move |path| {
+            fake.note(format!("document {}", path.display()));
+            let set = fake.documents.borrow().get(path.to_str().unwrap()).cloned();
+            let plain = || {
+                Ok(Reading {
+                    text: "document".to_string(),
+                    more: false,
+                })
+            };
+            let answer = set.unwrap_or_else(plain).map_err(|failure| failure());
             Box::pin(async move { answer })
         })
     }

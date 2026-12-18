@@ -77,6 +77,43 @@ fn a_failure_is_told_the_same_from_wherever_it_comes() {
     assert_eq!(folder.line(), "Can't open this folder · Access is denied.");
 }
 
+#[test]
+fn a_document_that_cannot_be_read_says_what_is_the_matter_with_it() {
+    let of = |error: doctext::Error| Trouble::from(&Unread::Document(error));
+    let worker = |error| of(doctext::Error::Worker(error));
+    assert_eq!(of(doctext::Error::Io(windows(32))), Trouble::from(&windows(32)));
+    assert_eq!(worker(WorkerError::Ended), Trouble::broken_off());
+    for (trouble, why, raw, passing) in [
+        (
+            of(doctext::Error::TooBig),
+            "The document is over 256 MB, too big to read.",
+            None,
+            false,
+        ),
+        (
+            of(doctext::Error::Locked),
+            "The document is locked with a password, or in an older format of Office.",
+            None,
+            false,
+        ),
+        (
+            worker(WorkerError::Start(windows(5))),
+            "Glint couldn't start the process that reads documents.",
+            Some(windows(5).to_string()),
+            true,
+        ),
+        (
+            worker(WorkerError::Unread("invalid Zip archive".to_owned())),
+            "This document is damaged, or isn't one inside.",
+            Some("invalid Zip archive".to_owned()),
+            false,
+        ),
+    ] {
+        assert_eq!((&*trouble.why, trouble.raw.as_deref()), (why, raw.as_deref()));
+        assert_eq!(trouble.passing, passing, "{why}");
+    }
+}
+
 /// The card of `trouble`, and how often another try was asked for.
 struct Shown {
     trouble: Trouble,

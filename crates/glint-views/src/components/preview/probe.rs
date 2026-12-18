@@ -1,8 +1,9 @@
-//! Text and Markdown: the start of the file is read once, off the UI thread, and what it holds says what is shown.
+//! Text, Markdown and what is made into it: the start of the file is read once, off the UI thread, and what it holds
+//! says what is shown.
 //!
-//! Text goes to an editor ([`TextPreview`]) and Markdown to a document ([`MarkdownPreview`]). A file that isn't text
-//! goes to Windows' previewer for it, or its bytes are shown; one that can't be read says why, and an empty one that
-//! it is empty.
+//! Text goes to an editor ([`TextPreview`]) and Markdown to a document ([`MarkdownPreview`]), as which a Word document
+//! or a presentation is read too. A file that isn't text goes to Windows' previewer for it, or its bytes are shown; one
+//! that can't be read says why, and an empty one that it is empty.
 
 use super::cards::password_card;
 use super::find::{FindCommand, FindStatus, Searched};
@@ -11,13 +12,14 @@ use super::hex::HexPreview;
 use super::markdown::{Document, MarkdownPreview};
 use super::previewer::{AnyPreviewer, Copyable, Previewer};
 use super::shell::ShellHost;
-use super::sources::{TEXT_BYTES, Unread, read_text};
+use super::sources::{Fut, TEXT_BYTES, Unread, read_document, read_text};
 use super::states::{Waiting, empty};
 use super::text::{Extent, Start, TextPreview};
-use super::trouble::{Told, Trouble, cant_show};
+use super::trouble::{Told, Trouble, cant_show, no_preview};
 use crate::dialogs::password::PasswordForm;
 use crate::keep::Keep;
 use crate::kit::prelude::*;
+use crate::t;
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::{FileEntry, is_archived};
 use gpui_kit::Task;
@@ -27,6 +29,8 @@ use gpui_kit::Task;
 pub enum As {
     Text,
     Markdown,
+    /// A document that is made into Markdown.
+    Document,
 }
 
 /// What the previewer of a text says when the file was written since and holds no text any more, or can't be read.
@@ -45,12 +49,25 @@ enum Found {
     Binary,
     /// Nothing, or blanks alone in the whole of the file.
     Empty,
+    /// Nothing of what is read of a document.
+    Nothing,
     Text(Start),
     Markdown(Document),
 }
 
 impl Found {
-    /// Readies what was read to be shown as `kind`. It goes over the whole text, which isn't work for the UI thread.
+    /// Reads `entry`'s file to be shown as `kind`, off the UI thread.
+    fn read(entry: &FileEntry, kind: As, cx: &mut App) -> Fut<Result<Self, Unread>> {
+        if kind != As::Document {
+            return read_text(&entry.path, TEXT_BYTES, None, move |read| Self::of(read, kind), cx);
+        }
+        let nothing = if entry.size == 0 { Self::Empty } else { Self::Nothing };
+        let ready = |file, reading| Document::converted(file, reading).map_or(nothing, Self::Markdown);
+        read_document(entry, ready, cx)
+    }
+
+    /// Readies text that was read to be shown as `kind`. It goes over the whole of it, which isn't work for the UI
+    /// thread.
     fn of(read: TextRead, kind: As) -> Self {
         if read.binary {
             return Found::Binary;
@@ -58,9 +75,10 @@ impl Found {
         if !has_text(&read) {
             return Found::Empty;
         }
-        match kind {
-            As::Text => Found::Text(Start::of(read, Extent::START)),
-            As::Markdown => Found::Markdown(Document::of(read)),
+        if kind == As::Text {
+            Found::Text(Start::of(read, Extent::START))
+        } else {
+            Found::Markdown(Document::of(read))
         }
     }
 }
@@ -75,13 +93,15 @@ pub enum Probed {
     Locked(SharedString, Entity<PasswordForm>),
     /// Nothing in it.
     Empty,
+    /// Nothing that is read of a document.
+    Nothing,
     /// Not text: Windows' previewer for it over its bytes, or its bytes alone.
     Binary(AnyPreviewer),
     /// Text: the previewer.
     Text(AnyPreviewer),
 }
 
-/// A file read to be shown as text or Markdown.
+/// A file read to be shown as text, as Markdown or as a document.
 pub struct TextProbe {
     entry: FileEntry,
     kind: As,
@@ -118,9 +138,7 @@ impl TextProbe {
 
     /// Reads the start of the file. What is shown stays until then.
     fn read(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let kind = self.kind;
-        let ready = move |read| Found::of(read, kind);
-        let reading = read_text(&self.entry.path, TEXT_BYTES, None, ready, cx);
+        let reading = Found::read(&self.entry, self.kind, cx);
         self.reading.hold(cx.spawn_in(window, async move |this, cx| {
             let found = reading.await;
             this.update_in(cx, |this, window, cx| this.found(found, window, cx))
@@ -160,7 +178,7 @@ impl TextProbe {
     fn previewer(&self) -> Option<&AnyPreviewer> {
         match &self.state {
             Probed::Binary(previewer) | Probed::Text(previewer) => Some(previewer),
-            Probed::Reading | Probed::Failed(_) | Probed::Locked(..) | Probed::Empty => None,
+            Probed::Reading | Probed::Failed(_) | Probed::Locked(..) | Probed::Empty | Probed::Nothing => None,
         }
     }
 
@@ -181,6 +199,7 @@ impl TextProbe {
                 })
             }
             Ok(Found::Empty) => Probed::Empty,
+            Ok(Found::Nothing) => Probed::Nothing,
             Ok(Found::Text(start)) => {
                 let view = cx.new(|cx| TextPreview::new(entry, start, window, cx));
                 self.shows(view, window, cx)
@@ -273,6 +292,7 @@ impl Render for TextProbe {
             }
             Probed::Locked(line, form) => password_card(line.clone(), form.clone(), cx).into_any_element(),
             Probed::Empty => empty(cx).into_any_element(),
+            Probed::Nothing => no_preview(&self.entry, t!("There is no text or picture in it."), cx).into_any_element(),
             // A long document is still being laid out from its Markdown.
             Probed::Text(previewer) if !previewer.is_ready(cx) => self.waiting.clone().into_any_element(),
             Probed::Binary(previewer) | Probed::Text(previewer) => previewer.view().into_any_element(),

@@ -42,6 +42,7 @@ pub mod openers;
 pub mod proc;
 #[cfg(test)]
 mod proptests;
+pub mod psd;
 pub mod queue;
 pub mod recent;
 pub mod recycle;

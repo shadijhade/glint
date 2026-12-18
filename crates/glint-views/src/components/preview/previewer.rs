@@ -239,6 +239,9 @@ impl AnyPreviewer {
             Body::Markdown => cx
                 .new(|cx| TextProbe::new(entry, As::Markdown, None, window, cx))
                 .into(),
+            Body::Document => cx
+                .new(|cx| TextProbe::new(entry, As::Document, None, window, cx))
+                .into(),
             Body::Tree(format) => cx.new(|cx| DataTree::new(entry, format, window, cx)).into(),
             Body::Table => cx.new(|cx| DelimitedPreview::new(entry, window, cx)).into(),
             Body::Hex => cx.new(|cx| HexPreview::new(entry, window, cx)).into(),
@@ -377,6 +380,7 @@ mod tests {
             (Body::Picture, "photo.bmp", is::<PictureView>()),
             (Body::Text, "notes.txt", is::<TextProbe>()),
             (Body::Markdown, "readme.md", is::<TextProbe>()),
+            (Body::Document, "letter.docx", is::<TextProbe>()),
             (Body::Tree(DataFormat::Json), "data.json", is::<DataTree>()),
             (Body::Table, "table.csv", is::<DelimitedPreview>()),
             (Body::Hex, "blob.zzqq", is::<HexPreview>()),

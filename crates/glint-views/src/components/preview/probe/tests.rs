@@ -3,14 +3,17 @@
 
 use super::*;
 use crate::components::preview::sources::fake::{self, Asked};
+use crate::components::preview::sources::{self, Ask, Sources};
 use crate::t;
 use crate::testing::{self, Scratch, entry_of, has, read_of};
+use glint_core::doctext::{self, Reading};
 use glint_model::entries::attr;
 use glint_model::i18n::{Language, speaking};
 use glint_model::paths::into_text;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::fmt::Write as _;
+use std::rc::Rc;
 use std::time::Duration;
 
 /// A Markdown document longer than the view parses at once.
@@ -247,6 +250,83 @@ fn the_start_of_the_file_says_what_is_shown(cx: &mut TestAppContext) {
         let hex = shown_as::<HexPreview>(&view, &visual).expect("the bytes are shown");
         hex.read_with(&visual, |hex, _| assert_eq!(hex.entry().path.as_os_str(), path));
     }
+}
+
+/// Opens a document of `size` bytes that reads as `read`, once it is read.
+fn opened_document(
+    cx: &mut TestAppContext,
+    size: u64,
+    read: fn() -> Result<Reading, Unread>,
+) -> (Entity<TextProbe>, VisualTestContext) {
+    cx.update(testing::init);
+    cx.update(|cx| {
+        let document: Ask<Result<Reading, Unread>> = Rc::new(move |_| Box::pin(async move { read() }));
+        let sources = sources::sources(cx);
+        sources::init_with(cx, Sources { document, ..sources });
+    });
+    let mut entry = entry_of("C:\\docs\\letter.docx");
+    entry.size = size;
+    let (mut visual, view) = testing::open_window(cx, move |window, cx| {
+        cx.new(|cx| TextProbe::new(&entry, As::Document, None, window, cx))
+    });
+    testing::settle(&mut visual, "the document is read", |cx| {
+        view.read_with(cx, Previewer::is_ready)
+    });
+    (view, visual)
+}
+
+#[gpui_kit::test]
+fn what_is_read_of_a_document_is_shown_as_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let written = || {
+        Ok(Reading {
+            text: "# A letter\n\nDear **all**".to_owned(),
+            more: true,
+        })
+    };
+    let (view, mut visual) = opened_document(cx, 10, written);
+    let document = shown_as::<MarkdownPreview>(&view, &visual).expect("it is drawn as a document");
+    let drawn = document.read_with(&visual, MarkdownPreview::rendered_text);
+    assert!(drawn.contains("A letter") && drawn.contains("Dear all"), "{drawn}");
+    assert!(has(
+        &mut visual,
+        "Preview shows the beginning of the file. Open it to see the rest."
+    ));
+    // A file without a byte, as Office's New menu makes them, and a page with nothing on it.
+    for (size, words) in [(0, "This file is empty."), (9000, "There is no text or picture in it.")] {
+        let (_view, mut visual) = opened_document(cx, size, || Ok(Reading::default()));
+        assert!(has(&mut visual, words), "{words}");
+        assert!(!testing::has_id(&mut visual, "preview-trouble"), "nothing went wrong");
+    }
+    let (_view, mut visual) = opened_document(cx, 10, || Err(doctext::Error::Locked.into()));
+    assert!(has(
+        &mut visual,
+        "Can't show this file · The document is locked with a password, or in an older format of Office."
+    ));
+}
+
+/// What can be told without a look into a document is told here. The process that looks into one is this program
+/// started again, which a test is not.
+#[gpui_kit::test]
+fn the_real_core_says_that_a_document_is_locked(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let dir = Scratch::new("document-preview");
+    let file = dir.join("رسالة.docx");
+    std::fs::write(&file, [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0]).expect("the temp file");
+    cx.update(testing::init);
+    let entry = entry_of(&into_text(&file));
+    let (mut visual, view) = testing::open_window(cx, move |window, cx| {
+        cx.new(|cx| TextProbe::new(&entry, As::Document, None, window, cx))
+    });
+    testing::settle(&mut visual, "the document is refused", |cx| {
+        view.read_with(cx, Previewer::is_ready)
+    });
+    assert!(has(
+        &mut visual,
+        "Can't show this file · The document is locked with a password, or in an older format of Office."
+    ));
 }
 
 #[gpui_kit::test]

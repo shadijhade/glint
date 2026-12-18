@@ -15,18 +15,21 @@ pub(crate) static SEARCH_TEST: std::sync::Mutex<()> = std::sync::Mutex::new(());
 mod cache;
 mod formats;
 mod pdf;
+mod reading;
 mod search;
 mod walk;
 mod worker;
 
+use crate::host::async_runtime::JoinError;
 use crate::said;
 use crate::sheet::extension;
 use formats::{epub, numbered, odf_slides, paragraphs, part, pdf, sheets, slides};
 use glint_model::english;
+pub use reading::{INSIDE, READABLE, Reading, picture};
 pub use search::{DocSearch, begin, cancel, pattern, search};
 use std::io::{self, Read};
 use std::path::Path;
-pub use worker::{PdfPages, WorkerError, worker};
+pub use worker::{PdfPages, WorkerError, read_markdown, worker};
 use zip::result::ZipError;
 
 /// What the Documents search reads.
@@ -55,6 +58,9 @@ pub enum Error {
         said(english!("The document is over {size} MB, too big to read."), &[("size", &(MAX_FILE >> 20).to_string())])
     )]
     TooBig,
+    /// It is locked with a password, or from an Office of before 2007.
+    #[error("{}", said(english!("The document is locked with a password, or in an older format of Office."), &[]))]
+    Locked,
     /// The extension is none of the document types Glint reads. Holds the extension.
     #[error("not a document Glint reads: .{0}")]
     NotADocument(String),
@@ -78,6 +84,12 @@ pub enum Error {
     /// The spreadsheet couldn't be read.
     #[error(transparent)]
     Sheet(#[from] crate::sheet::Error),
+    /// The process that reads documents wasn't started, ended on it or couldn't read it.
+    #[error(transparent)]
+    Worker(#[from] WorkerError),
+    /// The task that waits for that process panicked or was stopped.
+    #[error(transparent)]
+    Task(#[from] JoinError),
     /// Windows' OCR couldn't read the picture.
     #[error(transparent)]
     Ocr(#[from] crate::ocr::Error),

@@ -9,6 +9,7 @@ use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_core::archive::{self, Failure, Unreadable};
+use glint_core::doctext::{self, WorkerError};
 use glint_core::fsx;
 use glint_core::host::async_runtime::JoinError;
 use glint_model::entries::FileEntry;
@@ -157,6 +158,26 @@ impl From<&Unread> for Trouble {
         match error {
             Unread::Task(error) => error.into(),
             Unread::Read(error) => error.into(),
+            Unread::Copy(error) => error.into(),
+            Unread::Document(error) => error.into(),
+        }
+    }
+}
+
+impl From<&doctext::Error> for Trouble {
+    fn from(error: &doctext::Error) -> Self {
+        match error {
+            doctext::Error::Io(error) => error.into(),
+            doctext::Error::Task(error) => error.into(),
+            doctext::Error::Worker(WorkerError::Start(error)) => {
+                Self::new(t!("Glint couldn't start the process that reads documents."))
+                    .passing()
+                    .with_raw(error)
+            }
+            // It broke off, or took too long.
+            doctext::Error::Worker(WorkerError::Ended) => Self::broken_off(),
+            doctext::Error::TooBig | doctext::Error::Locked => Self::new(error.to_string()),
+            error => Self::new(t!("This document is damaged, or isn't one inside.")).with_raw(error),
         }
     }
 }

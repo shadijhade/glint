@@ -462,6 +462,9 @@ impl PdfView {
                 self.password_busy = false;
                 self.state = match error {
                     OpenError::Password { wrong } => State::Password { wrong },
+                    OpenError::NotPdf if self.entry.ext() == "ai" => State::Failed(Trouble::new(t!(
+                        "It has no PDF inside, which is what Glint shows of it. Illustrator saves one with “Create PDF Compatible File” turned on."
+                    ))),
                     OpenError::NotPdf => {
                         State::Failed(Trouble::new(t!("It isn't a PDF inside, whatever its name says.")))
                     }

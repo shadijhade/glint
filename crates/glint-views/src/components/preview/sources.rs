@@ -10,7 +10,8 @@ use super::on_core::{self, TaskError};
 use crate::components::menus::{self, MenuEvent};
 use crate::core_bridge;
 use crate::platform::preview_host::{self, Event, Options, PreviewError, Token};
-use glint_core::archive::ExtractPurpose;
+use glint_core::archive::{self, ExtractPurpose};
+use glint_core::doctext::{self, Reading};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_core::shell::QuarterTurn;
 use glint_model::entries::{FileEntry, is_archived};
@@ -20,6 +21,7 @@ use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// A future the view awaits on the UI thread (so it needn't be `Send`).
 pub type Fut<T> = Pin<Box<dyn Future<Output = T>>>;
@@ -49,20 +51,31 @@ pub type ShowFn = Rc<
 /// Takes Windows' "downloaded from the internet" mark off a file, as the menus' Unblock does.
 pub type UnblockFn = Rc<dyn Fn(&Path, &mut App)>;
 
-/// Why the start of a file couldn't be read.
+/// Why a file couldn't be read to show what is written in it.
 #[derive(Debug, thiserror::Error)]
 pub enum Unread {
     #[error(transparent)]
     Task(#[from] TaskError),
+    /// Its start couldn't be read as text.
     #[error(transparent)]
     Read(#[from] glint_core::fsx::Error),
+    /// It couldn't be copied out of the archive it is in.
+    #[error(transparent)]
+    Copy(#[from] ArchiveError),
+    /// It couldn't be read as a document.
+    #[error(transparent)]
+    Document(#[from] doctext::Error),
 }
 
 impl Unread {
     /// Its archive wants a password: none yet, or the one given doesn't open it.
     #[must_use]
     pub fn wants_password(&self) -> bool {
-        matches!(self, Unread::Read(error) if error.wants_password())
+        match self {
+            Unread::Read(error) => error.wants_password(),
+            Unread::Copy(ArchiveError::Archive(archive::Error::Failure(failure))) => failure.wants_password(),
+            Unread::Copy(_) | Unread::Document(_) | Unread::Task(_) => false,
+        }
     }
 }
 
@@ -82,7 +95,7 @@ pub enum ArchiveError {
     #[error(transparent)]
     Task(#[from] TaskError),
     #[error(transparent)]
-    Archive(#[from] glint_core::archive::Error),
+    Archive(#[from] archive::Error),
 }
 
 /// Why Windows gave no thumbnail of a picture.
@@ -177,6 +190,8 @@ impl Native {
 pub struct Sources {
     /// The start of a file as text, [`TEXT_BYTES`] of it, or that it isn't text.
     pub text: TextFn,
+    /// A document as Markdown, one of those in [`doctext::READABLE`].
+    pub document: Ask<Result<Reading, Unread>>,
     /// What is directly inside a folder.
     pub counts: Ask<Result<Counts, CountError>>,
     /// A file in an archive (or on a remote), copied out to a temp file to be shown: its path.
@@ -214,9 +229,10 @@ impl Sources {
                     encoding,
                 )))
             }),
+            document: Rc::new(read_converted),
             counts: Rc::new(count_folder),
             extract: Rc::new(|path| {
-                let running = on_core::try_run::<_, _, ArchiveError>(glint_core::archive::archive_extract(
+                let running = on_core::try_run::<_, _, ArchiveError>(archive::archive_extract(
                     into_text(path),
                     ExtractPurpose::Preview,
                 ));
@@ -292,6 +308,21 @@ impl Sources {
     }
 }
 
+/// A document as Markdown, read until the future is dropped.
+fn read_converted(path: &Path) -> Fut<Result<Reading, Unread>> {
+    // It goes with the future, which tells the reading that nobody waits for it any more.
+    let waiting = Arc::new(());
+    let waited_for = Arc::downgrade(&waiting);
+    let running = on_core::try_run(doctext::read_markdown(path.to_path_buf(), move || {
+        waited_for.strong_count() > 0
+    }));
+    Box::pin(async move {
+        let read = running.await;
+        drop(waiting);
+        read
+    })
+}
+
 /// What is directly inside a folder.
 fn count_folder(path: &Path) -> Fut<Result<Counts, CountError>> {
     let path = into_text(path);
@@ -324,7 +355,7 @@ fn count_folder(path: &Path) -> Fut<Result<Counts, CountError>> {
 
 /// What an archive holds, from its list of entries.
 fn peek_archive(path: &Path) -> Fut<Result<ArchiveFacts, ArchiveError>> {
-    let running = on_core::try_run::<_, _, ArchiveError>(glint_core::archive::archive_peek(into_text(path)));
+    let running = on_core::try_run::<_, _, ArchiveError>(archive::archive_peek(into_text(path)));
     Box::pin(async move {
         let peek = running.await?;
         Ok(ArchiveFacts {
@@ -385,6 +416,23 @@ pub fn read_text<T: Send + 'static>(
     Box::pin(async move {
         let read = reading.await?;
         Ok(background.spawn(async move { ready(read) }).await)
+    })
+}
+
+/// The document in `entry`'s file as Markdown, made into what is shown by `ready`, which gets the file it is in too:
+/// the copy made of one in an archive. The UI thread does none of it.
+pub fn read_document<T: Send + 'static>(
+    entry: &FileEntry,
+    ready: impl FnOnce(PathBuf, Reading) -> T + Send + 'static,
+    cx: &mut App,
+) -> Fut<Result<T, Unread>> {
+    let sources = sources(cx);
+    let file = sources.file_of(entry);
+    let background = cx.background_executor().clone();
+    Box::pin(async move {
+        let file = file.await?;
+        let reading = (sources.document)(&file).await?;
+        Ok(background.spawn(async move { ready(file, reading) }).await)
     })
 }
 

@@ -2,7 +2,7 @@
 //! Rotate and Wallpaper.
 //!
 //! The file is read and decoded on a background thread, one in an archive from a temp copy of it. A picture that can't
-//! be read here (HEIC, AVIF, RAW, PSD…) is shown from Windows' own thumbnail of it, large. Only as many of its pixels
+//! be read here (HEIC, AVIF, RAW…) is shown from Windows' own thumbnail of it, large. Only as many of its pixels
 //! are held as it is drawn on: zoomed in past those it is read again for more, which are let go of when it is zoomed
 //! out (`PictureView::keep_sharp`). What isn't shown any more is let go of the GPU's atlas by the next frame
 //! ([`release_retired`]). A picture read before is kept (up to a budget) so going back to it is not read again.
@@ -287,6 +287,9 @@ impl From<&NoPicture> for Trouble {
         match why {
             NoPicture::Unread(error) => error.into(),
             NoPicture::TooBig => Self::too_big(),
+            NoPicture::NotFlattened => Self::new(t!(
+                "It was saved without the picture its layers make. Photoshop saves one with “Maximize compatibility” turned on."
+            )),
             NoPicture::Unknown => Self::new(t!("It's damaged, or Glint doesn't read its kind of picture.")),
         }
     }
