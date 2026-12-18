@@ -557,6 +557,49 @@ fn a_stream_behind_a_header_that_isnt_zlib_still_shows_its_text() {
     assert_eq!(draft.only().text.as_str(), "kept");
 }
 
+/// `bytes` in ASCII85, as a PDF holds them.
+fn ascii85(bytes: &[u8]) -> Vec<u8> {
+    let mut written = Vec::new();
+    for chunk in bytes.chunks(4) {
+        let mut group = [0u8; 4];
+        group[..chunk.len()].copy_from_slice(chunk);
+        let mut number = u32::from_be_bytes(group);
+        let mut digits = [b'!'; 5];
+        for digit in digits.iter_mut().rev() {
+            *digit += u8::try_from(number % 85).expect("under 85");
+            number /= 85;
+        }
+        written.extend_from_slice(&digits[..=chunk.len()]);
+    }
+    written.extend_from_slice(b"~>");
+    written
+}
+
+/// A stream written in ASCII85 over zlib, as programs that keep a PDF to seven bits write it, is unpacked by the
+/// library as it always was: the read that stops at the page's room is for zlib by itself.
+#[test]
+fn a_stream_behind_two_filters_still_shows_its_text() {
+    let mut draft = Draft::new();
+    let text = b"BT /F 10 Tf 50 700 Td (kept) Tj ET";
+    let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+    std::io::Write::write_all(&mut encoder, text).expect("the text compresses");
+    let compressed = encoder.finish().expect("the text compresses");
+    let mut stream = Stream::new(Dictionary::new(), ascii85(&compressed));
+    stream.dict.set(
+        "Filter",
+        vec![Object::from("ASCII85Decode"), Object::from("FlateDecode")],
+    );
+    let content = draft.document.add_object(stream);
+    draft.page("", &in_helvetica());
+    let page = draft.pages[0].as_reference().expect("the page is a reference");
+    draft
+        .document
+        .get_dictionary_mut(page)
+        .expect("the page is there")
+        .set("Contents", vec![content.into()]);
+    assert_eq!(draft.only().text.as_str(), "kept");
+}
+
 #[test]
 fn a_page_with_signs_of_unknown_text_is_broken() {
     let mut draft = Draft::new();

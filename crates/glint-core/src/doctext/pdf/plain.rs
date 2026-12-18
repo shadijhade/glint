@@ -140,21 +140,18 @@ impl<'a> Writer<'a> {
         }
     }
 
-    /// The content of `stream`, unpacked, when it fits in `room`. None past it, or when the stream can't be read:
-    /// zlib is the one filter that expands without bound, so it is read only up to the room.
+    /// The content of `stream`, unpacked, when it fits in `room`. None past it, or when the stream can't be read.
+    /// zlib by itself, the filter a few bytes of which unpack to gigabytes, is read only up to the room. Any other
+    /// arrangement (several filters, a predictor) is the library's to unpack, whole, as it was before the room.
     fn unpacked(stream: &Stream, room: usize) -> Option<Vec<u8>> {
         let filters = stream.filters().unwrap_or_default();
         if filters.is_empty() {
             // Nothing to unpack: it is taken as it is, if it fits.
             return (stream.content.len() <= room).then(|| stream.content.clone());
         }
-        let flate = filters.iter().any(|filter| filter.eq_ignore_ascii_case(b"FlateDecode"));
-        let content = if flate {
-            // zlib alone, with no predictor, is read as it unpacks. Any other arrangement is unpacked whole by
-            // the library first, which the room here is to stop.
-            if filters.len() > 1 || predicts(stream) {
-                return None;
-            }
+        let zlib_alone =
+            matches!(filters.as_slice(), [only] if only.eq_ignore_ascii_case(b"FlateDecode")) && !predicts(stream);
+        let content = if zlib_alone {
             unpacked_zlib(&stream.content, room)
         } else {
             stream.decompressed_content().ok()?
