@@ -201,10 +201,7 @@ pub(super) struct Kept {
 impl Kept {
     /// `picture`, weighed by the bytes of its first frame.
     fn new(picture: Picture) -> Self {
-        let bytes = picture
-            .get()
-            .and_then(|image| image.as_bytes(0))
-            .map_or(0, <[u8]>::len);
+        let bytes = picture.get().and_then(|image| image.as_bytes(0)).map_or(0, <[u8]>::len);
         Self {
             picture,
             bytes,
