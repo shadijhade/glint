@@ -503,18 +503,22 @@ fn root_of(path: &str) -> Option<String> {
     Some(format!("\\\\{server}\\{share}\\"))
 }
 
-/// The most roots asked at once: each is mostly waiting on a server's answer, so a few at a time help, and a fixed
-/// few keep a source that names thousands of roots from starting a thread for each.
-const ROOT_THREADS: usize = 8;
+/// The most roots asked at once. A share whose server is down keeps its thread for as long as Windows waits for it,
+/// so there are enough threads that such shares don't keep the other roots from being asked, and few enough that a
+/// source naming thousands of roots starts no thread for each.
+const ROOT_THREADS: usize = 64;
 
-/// Which of `roots` answer (lower case): each is asked once, by at most [`ROOT_THREADS`] threads that share them, and
-/// a root that has not answered within `wait` of the start is not there. The threads that are still waiting are left
-/// to end by themselves.
+/// Which of `roots` answer (lower case): each is asked once, drives before shares, by at most [`ROOT_THREADS`]
+/// threads that share them, and a root that has not answered within `wait` of the start is not there. The threads
+/// that are still waiting are left to end by themselves.
 fn roots_up(
-    roots: Vec<String>,
+    mut roots: Vec<String>,
     check: impl Fn(&str) -> bool + Send + Sync + 'static,
     wait: Duration,
 ) -> HashSet<String> {
+    // A drive answers at once, where a share on a server that is down takes its thread with it: the drives go
+    // first, so that no number of such shares leaves one unasked.
+    roots.sort_by_key(|root| root.starts_with(r"\\"));
     let check = Arc::new(check);
     let roots = Arc::new(roots);
     let next = Arc::new(AtomicUsize::new(0));
@@ -1379,6 +1383,27 @@ mod tests {
         let up = roots_up(roots, check, Duration::from_millis(300));
         assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());
         assert_eq!(up, HashSet::from(["c:\\".to_string(), "d:\\".to_string()]));
+    }
+
+    /// A share whose server is down keeps its thread for as long as Windows waits for it. A drive named after more
+    /// such shares than a few threads carry is still asked, and so is a share that answers.
+    #[test]
+    fn roots_that_never_answer_do_not_keep_the_others_from_being_asked() {
+        let (release, held) = mpsc::channel::<()>();
+        let held = std::sync::Mutex::new(held);
+        let check = move |root: &str| {
+            if root.starts_with("\\\\down") {
+                // Until the test lets go: the wait is over long before.
+                let _ = held.lock().unwrap_or_else(PoisonError::into_inner).recv();
+                return false;
+            }
+            true
+        };
+        let mut roots: Vec<String> = (0..40).map(|i| format!("\\\\down{i}\\share\\")).collect();
+        roots.extend(["C:\\".to_string(), "\\\\up\\share\\".to_string()]);
+        let up = roots_up(roots, check, Duration::from_millis(300));
+        drop(release);
+        assert_eq!(up, HashSet::from(["c:\\".to_string(), "\\\\up\\share\\".to_string()]));
     }
 
     /// A source naming thousands of servers plans with a bounded number of threads. A thread's id is never reused, so
