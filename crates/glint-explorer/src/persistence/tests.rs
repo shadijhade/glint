@@ -1130,6 +1130,7 @@ fn with_session() -> AppState {
             paths: vec![Location::from_path("C:\\One"), Location::from_path("C:\\Two")],
             active: 1,
             views: None,
+            tiles: None,
         }],
     });
     state

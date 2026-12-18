@@ -338,8 +338,8 @@ fn fly_explorer_step(step: &str, cx: &mut App) {
             "thispc" => e.navigate(Location::Place(Place::ThisPc), NavOptions::default(), cx),
             "grid" => e.set_view(ViewMode::Grid, None, cx),
             "list" => e.set_view(ViewMode::List, None, cx),
-            "bigger" => explorer::zoom_grid(1, cx),
-            "smaller" => explorer::zoom_grid(-1, cx),
+            "bigger" => e.zoom_grid(1, None, cx),
+            "smaller" => e.zoom_grid(-1, None, cx),
             _ => {}
         },
     });

@@ -1,6 +1,6 @@
-//! A workspace's layout, taken from the explorer and put back: its panes, their tabs and folders, each tab's view
-//! and where it was scrolled. Named workspaces are kept in the saved state (`glint_model::store::Workspace`); the
-//! sidebar's Workspaces control and the palette do the asking.
+//! A workspace's layout, taken from the explorer and put back: its panes, their tabs and folders, each tab's view and
+//! tile size, and where it was scrolled. Named workspaces are kept in the saved state
+//! (`glint_model::store::Workspace`); the sidebar's Workspaces control and the palette do the asking.
 //!
 //! Switching is not a restart. A tab that already shows the folder a workspace names keeps its listing, its
 //! selection and its history and just moves to its place in the new layout, so a folder open in both layouts is
@@ -20,28 +20,6 @@ impl Explorer {
     /// order of the session's panes and paths).
     #[must_use]
     pub fn workspace_layout(&self) -> (Session, Vec<Vec<Option<TabScroll>>>) {
-        let session = Session {
-            dual: self.dual_view.shown,
-            active_pane: self.active_pane,
-            panes: self
-                .panes
-                .iter()
-                .map(|pane| SessionPane {
-                    paths: pane
-                        .tabs
-                        .iter()
-                        .map(|id| self.tabs.get(id).map_or_else(Location::default, |t| t.location.clone()))
-                        .collect(),
-                    active: pane.tabs.iter().position(|&t| t == pane.active).unwrap_or(0),
-                    views: Some(
-                        pane.tabs
-                            .iter()
-                            .map(|id| self.tabs.get(id).map_or(ViewMode::List, |t| t.view))
-                            .collect(),
-                    ),
-                })
-                .collect(),
-        };
         let scrolls = self
             .panes
             .iter()
@@ -57,7 +35,7 @@ impl Explorer {
                     .collect()
             })
             .collect();
-        (session, scrolls)
+        (self.session_now(), scrolls)
     }
 
     /// Puts `workspace`'s layout on screen. Returns `false`, changing nothing, when it has no tabs at all.
@@ -88,6 +66,7 @@ impl Explorer {
                     Some(&ViewMode::Columns) => ViewMode::Columns,
                     _ => ViewMode::List,
                 };
+                let tiles = pane.tiles_of(i);
                 let scroll = workspace
                     .scrolls
                     .get(index)
@@ -102,8 +81,9 @@ impl Explorer {
                     .copied()
                     .find(|id| old.get(id).is_some_and(|t| reusable(t, location)));
                 let id = if let Some(mut tab) = kept.and_then(|id| old.remove(&id)) {
-                    if tab.view != view {
+                    if (tab.view, tab.tiles) != (view, tiles) {
                         tab.view = view;
+                        tab.tiles = tiles;
                         changed_view.push(tab.id);
                     }
                     if scroll.is_some() {
@@ -114,7 +94,7 @@ impl Explorer {
                     id
                 } else {
                     let id = self.new_tab_id();
-                    let mut tab = Tab::blank(id, location.clone(), view, None);
+                    let mut tab = Tab::blank(id, location.clone(), view, None).with_tiles(tiles);
                     tab.scroll = scroll;
                     tabs.insert(id, tab);
                     id

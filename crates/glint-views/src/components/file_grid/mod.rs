@@ -623,6 +623,8 @@ struct PaneView {
     searched: String,
     /// In the pane the keyboard isn't acting on.
     inactive: bool,
+    /// How big the tab's tiles are.
+    tile_size: glint_model::grid::TileSize,
     flashed: Arc<HashSet<PathBuf>>,
     cut: Arc<HashSet<PathBuf>>,
     /// Where the tab was scrolled to when it was last left.
@@ -675,7 +677,7 @@ impl Render for FileGrid {
         if let Some(empty::Empty::Recent { off }) = &mut pane.empty {
             *off = crate::components::file_list::asks::recent_is_off(cx);
         }
-        let measured = self.measure(&pane, window, cx);
+        let measured = self.measure(&pane, window);
         self.keep_scroll(&pane, &measured, cx);
         self.follow_focus(&pane, &measured);
         self.track_scroll(&pane, &measured, cx);
@@ -728,9 +730,9 @@ impl Render for FileGrid {
                     this.explorer.update(cx, |explorer, cx| explorer.select_all(&rows, cx));
                 }
             }))
-            .on_action(cx.listener(|_, _: &GridLarger, _, cx| explorer::zoom_grid(1, cx)))
-            .on_action(cx.listener(|_, _: &GridSmaller, _, cx| explorer::zoom_grid(-1, cx)))
-            .on_action(cx.listener(|_, _: &GridReset, _, cx| explorer::zoom_grid(0, cx)))
+            .on_action(cx.listener(|this, _: &GridLarger, _, cx| this.zoom_tiles(1, cx)))
+            .on_action(cx.listener(|this, _: &GridSmaller, _, cx| this.zoom_tiles(-1, cx)))
+            .on_action(cx.listener(|this, _: &GridReset, _, cx| this.zoom_tiles(0, cx)))
             .on_action(cx.listener(|this, _: &ShowItemMenu, _, cx| this.keyboard_menu(cx)))
             // Files dropped in (from File Explorer, the desktop, the other pane): every grid hears every move and
             // answers when the pointer is over it.

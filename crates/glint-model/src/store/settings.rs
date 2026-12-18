@@ -170,7 +170,7 @@ pub struct Settings {
     pub list_columns: Vec<ColumnId>,
     /// Gallery: folders whose photos and videos it shows, besides Pictures and Videos.
     pub gallery_folders: Vec<PathBuf>,
-    /// How big the grid's tiles are, in every tab.
+    /// How big the grid's tiles are, in every tab that wasn't zoomed to a size of its own.
     pub tile_size: TileSize,
     /// The sort of a folder that has no view of its own, by name ascending by default.
     pub sort: Sort,

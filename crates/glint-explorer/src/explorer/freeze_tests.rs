@@ -392,6 +392,7 @@ fn a_workspace_that_closes_a_frozen_tab_ends_its_freeze(cx: &mut TestAppContext)
                 paths: vec![glint_model::location::Location::parse(other)],
                 active: 0,
                 views: None,
+                tiles: None,
             }],
         },
         dual_split: None,

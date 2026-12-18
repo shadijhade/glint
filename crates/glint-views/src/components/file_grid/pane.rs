@@ -74,6 +74,7 @@ impl FileGrid {
                 .map(|find| find.scope.text().into_owned())
                 .unwrap_or_default(),
             inactive: explorer.is_dual() && explorer.active_pane() != self.pane,
+            tile_size: tab.tile_size(state::settings(cx)),
             flashed: explorer.flashed().clone(),
             cut: explorer.cut_paths().clone(),
             saved: explorer.saved_scroll(tab.id, &format!("{view_key}:grid")),
@@ -85,12 +86,11 @@ impl FileGrid {
         })
     }
 
-    /// The layout of this frame: tiles from the tile-size setting and the text size, as many to a row as the width
-    /// holds.
-    pub(super) fn measure(&mut self, pane: &PaneView, window: &Window, cx: &App) -> Measured {
+    /// The layout of this frame: tiles from the tab's tile size and the text size, as many to a row as the width holds.
+    pub(super) fn measure(&mut self, pane: &PaneView, window: &Window) -> Measured {
         let scale = window.scale_factor();
         let rem = f32::from(window.rem_size());
-        let tile_size = state::settings(cx).tile_size;
+        let tile_size = pane.tile_size;
         let tile = tile_layout(rem, tile_size.as_str());
         // Another size than the one drawn last, in the same folder: the tiles zoom to it about the pointer (the old
         // size grows, or shrinks, into the new one) instead of jumping.

@@ -313,7 +313,7 @@ impl MenuHost {
                 group: settings.group_by,
                 hidden: settings.show_hidden,
                 preview: settings.preview.show_preview_pane,
-                tile: settings.tile_size,
+                tile: tab.tile_size(settings),
             };
             let folder = tab.location.clone();
             // The title names the folder by its text.

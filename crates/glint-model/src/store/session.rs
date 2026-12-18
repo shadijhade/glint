@@ -1,5 +1,6 @@
 //! The tabs open when the app closed, and the layouts kept under a name.
 
+use crate::grid::TileSize;
 use crate::location::Location;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -26,6 +27,18 @@ pub struct SessionPane {
     /// Each tab's view. The field was added later, so a missing one means lists.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub views: Option<Vec<ViewMode>>,
+    /// Each tab's own tile size in the grid; none for a tab that follows [`Settings::tile_size`](super::Settings). Left
+    /// out when every tab does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tiles: Option<Vec<Option<TileSize>>>,
+}
+
+impl SessionPane {
+    /// The own tile size of the tab at `index`, if it had one.
+    #[must_use]
+    pub fn tiles_of(&self, index: usize) -> Option<TileSize> {
+        self.tiles.as_ref()?.get(index).copied().flatten()
+    }
 }
 
 /// The tabs open in each pane when the app closed, to reopen them.
@@ -113,7 +126,7 @@ pub(crate) fn clean_name(name: &str, longest: usize) -> String {
     words.chars().take(longest).collect::<String>().trim_end().to_string()
 }
 
-lenient_deserialize!(SessionPane { "paths" => paths, "active" => active, "views" => views });
+lenient_deserialize!(SessionPane { "paths" => paths, "active" => active, "views" => views, "tiles" => tiles });
 lenient_deserialize!(Session { "dual" => dual, "activePane" => active_pane, "panes" => panes });
 lenient_deserialize!(TabScroll { "key" => key, "top" => top });
 lenient_deserialize!(Workspace {

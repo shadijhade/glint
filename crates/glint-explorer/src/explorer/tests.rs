@@ -7,6 +7,7 @@ use super::*;
 use crate::{aware, testing};
 use glint_model::aware::Clip;
 use glint_model::entries::{Sort, SortKey};
+use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
 use glint_model::location::Location;
 use glint_model::store::{Session, SessionPane, StartFolder};
@@ -1349,20 +1350,6 @@ fn a_huge_folder_keeps_its_order_while_a_change_in_it_is_taken_in(cx: &mut TestA
 }
 
 #[gpui_kit::test]
-fn zooming_the_grid_steps_the_tile_size_in_settings(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    let tile = |cx: &mut TestAppContext| cx.update(|cx| crate::state::settings(cx).tile_size);
-    assert_eq!(tile(cx), glint_model::grid::TileSize::Medium);
-    h.run(cx, |_, cx| zoom_grid(1, cx));
-    assert_eq!(tile(cx), glint_model::grid::TileSize::Large);
-    h.run(cx, |_, cx| zoom_grid(10, cx));
-    assert_eq!(tile(cx), glint_model::grid::TileSize::Huge, "clamped at the biggest");
-    h.run(cx, |_, cx| zoom_grid(0, cx));
-    assert_eq!(tile(cx), glint_model::grid::TileSize::Medium, "0 is medium again");
-}
-
-#[gpui_kit::test]
 fn opening_entries_follows_what_they_are(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
@@ -1715,11 +1702,13 @@ fn start_restores_last_times_tabs_and_panes_and_opens_the_shown_ones(cx: &mut Te
                 ],
                 active: 1,
                 views: Some(vec![ViewMode::List, ViewMode::Grid, ViewMode::Columns]),
+                tiles: Some(vec![None, Some(TileSize::Huge)]),
             },
             SessionPane {
                 paths: vec![Location::from_path("C:\\c")],
                 active: 7,
                 views: None,
+                tiles: None,
             },
         ],
     };
@@ -1741,8 +1730,8 @@ fn start_restores_last_times_tabs_and_panes_and_opens_the_shown_ones(cx: &mut Te
         // Only the tabs on screen opened: b (active in the left pane) and c.
         let left = e.pane_tab(0).expect("left");
         assert_eq!(
-            (&left.location, left.view, left.ready),
-            (&Location::parse("C:\\b"), ViewMode::Grid, true)
+            (&left.location, left.view, left.tiles, left.ready),
+            (&Location::parse("C:\\b"), ViewMode::Grid, Some(TileSize::Huge), true)
         );
         let right = e.pane_tab(1).expect("right");
         assert_eq!((&right.location, right.ready), (&Location::parse("C:\\c"), true));

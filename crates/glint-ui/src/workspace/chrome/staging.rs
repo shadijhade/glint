@@ -97,16 +97,15 @@ impl Workspace {
         );
         let tab = explorer::explorer(cx).read(cx).pane_tab_id(pane);
         self.anchors[pane] = anchor;
-        if to_grid {
-            // The grid begins where the list leaves off: a notch back is the list again.
-            if let Some(smallest) = glint_model::grid::TILE_SIZES.first().map(|spec| spec.size)
-                && state::settings(cx).tile_size != smallest
-            {
-                state::update(cx, |settings| settings.tile_size = smallest);
+        Self::explorer(cx, |e, cx| {
+            if to_grid {
+                // The grid begins where the list leaves off: a notch back is the list again.
+                e.set_tile_size(glint_model::grid::TileSize::Small, Some(tab), cx);
+                e.set_view(ViewMode::Grid, Some(tab), cx);
+            } else {
+                e.set_view(ViewMode::List, Some(tab), cx);
             }
-        }
-        let view = if to_grid { ViewMode::Grid } else { ViewMode::List };
-        Self::explorer(cx, |e, cx| e.set_view(view, Some(tab), cx));
+        });
     }
 
     /// Pane `pane`'s stage flies `plan`.

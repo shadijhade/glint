@@ -150,7 +150,8 @@ impl Explorer {
                     Some(&ViewMode::Columns) => ViewMode::Columns,
                     _ => ViewMode::List,
                 };
-                tabs.insert(id, Tab::blank(id, location.clone(), view, None));
+                let tab = Tab::blank(id, location.clone(), view, None).with_tiles(pane.tiles_of(i));
+                tabs.insert(id, tab);
                 ids.push(id);
             }
             let at = pane.active.min(ids.len().saturating_sub(1));
@@ -184,30 +185,29 @@ impl Explorer {
         if !self.startup.restored {
             return;
         }
-        let session = Session {
+        if self.memory.set_session(self.session_now()) {
+            cx.emit(ExplorerEvent::MemoryChanged);
+        }
+    }
+
+    /// The panes and their tabs as they are now, for the next start or a workspace.
+    pub(super) fn session_now(&self) -> Session {
+        let pane = |pane: &Pane| {
+            let tabs = || pane.tabs.iter().map(|id| self.tabs.get(id));
+            let tiles: Vec<_> = tabs().map(|t| t.and_then(|t| t.tiles)).collect();
+            SessionPane {
+                paths: tabs()
+                    .map(|t| t.map_or_else(Location::default, |t| t.location.clone()))
+                    .collect(),
+                active: pane.tabs.iter().position(|&t| t == pane.active).unwrap_or(0),
+                views: Some(tabs().map(|t| t.map_or(ViewMode::List, |t| t.view)).collect()),
+                tiles: tiles.iter().any(Option::is_some).then_some(tiles),
+            }
+        };
+        Session {
             dual: self.dual_view.shown,
             active_pane: self.active_pane,
-            panes: self
-                .panes
-                .iter()
-                .map(|pane| SessionPane {
-                    paths: pane
-                        .tabs
-                        .iter()
-                        .map(|id| self.tabs.get(id).map_or_else(Location::default, |t| t.location.clone()))
-                        .collect(),
-                    active: pane.tabs.iter().position(|&t| t == pane.active).unwrap_or(0),
-                    views: Some(
-                        pane.tabs
-                            .iter()
-                            .map(|id| self.tabs.get(id).map_or(ViewMode::List, |t| t.view))
-                            .collect(),
-                    ),
-                })
-                .collect(),
-        };
-        if self.memory.set_session(session) {
-            cx.emit(ExplorerEvent::MemoryChanged);
+            panes: self.panes.iter().map(pane).collect(),
         }
     }
 

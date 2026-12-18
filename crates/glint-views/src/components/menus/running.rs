@@ -7,7 +7,7 @@ use crate::core_bridge::main_window;
 use crate::explorer::{Explorer, NavOptions, OpenHow, try_explorer};
 use crate::kit::prelude::*;
 use crate::notices::report;
-use crate::{aware, clipboard, state, t};
+use crate::{aware, clipboard, t};
 use glint_model::paths::into_text;
 
 impl MenuHost {
@@ -149,9 +149,11 @@ impl MenuHost {
             Task::SortOrder { desc } => Self::sort_order(explorer, desc, cx),
             Task::GroupBy(by) => crate::explorer::set_group(by, cx),
             Task::TileSize(size) => {
-                state::update(cx, |settings| settings.tile_size = size);
                 if let Some(explorer) = explorer {
-                    explorer.update(cx, |e, cx| e.set_view(glint_model::store::ViewMode::Grid, None, cx));
+                    explorer.update(cx, |e, cx| {
+                        e.set_tile_size(size, None, cx);
+                        e.set_view(glint_model::store::ViewMode::Grid, None, cx);
+                    });
                 }
             }
             Task::OpenInFileExplorer(folder) => {

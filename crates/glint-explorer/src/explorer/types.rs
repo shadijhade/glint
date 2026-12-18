@@ -505,7 +505,7 @@ pub enum ExplorerEvent {
     RowsChanged(TabId),
     /// A tab's selection, focus or anchor changed.
     SelectionChanged(TabId),
-    /// A tab's sort, group, columns or view mode changed.
+    /// A tab's sort, group, columns, view mode or tile size changed.
     ViewChanged(TabId),
     /// Quick Look is to open, or to close ([`Explorer::quick_look`](super::Explorer::quick_look)).
     QuickLookChanged,

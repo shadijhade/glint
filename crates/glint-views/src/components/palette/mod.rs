@@ -626,8 +626,10 @@ fn apply(change: commands::Change, window: &mut Window, cx: &mut App) {
             });
         }
         C::Tiles(size) => {
-            state::update(cx, |settings| settings.tile_size = size);
-            explorer(cx).update(cx, |e, cx| e.set_view(glint_model::store::ViewMode::Grid, None, cx));
+            explorer(cx).update(cx, |e, cx| {
+                e.set_tile_size(size, None, cx);
+                e.set_view(glint_model::store::ViewMode::Grid, None, cx);
+            });
         }
         C::Theme(theme) => state::update(cx, |settings| settings.theme = theme),
         C::EvenPanes => state::update(cx, |settings| settings.dual_split = None),
@@ -690,7 +692,7 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
             show_preview: settings.preview.show_preview_pane,
             dark: theme::tokens(cx).dark,
         },
-        tile_size: Some(settings.tile_size),
+        tile_size: Some(e.tile_size(None, cx)),
         files_on_clipboard: aware::try_shared(cx)
             .is_some_and(|aware| matches!(aware.read(cx).clip(), glint_model::aware::Clip::Files { .. })),
         basket: e.basket().len(),

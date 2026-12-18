@@ -4,8 +4,8 @@
 use super::{
     Arc, ContentPoint, Context, DRAG_AFTER, FileEntry, FileGrid, FileGridEvent, Instant, MARQUEE_AFTER, MARQUEE_EDGE,
     MARQUEE_TICK, Marquee, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Path, PathBuf, PinchEvent,
-    Pixels, Point, Press, ScrollEvent, Window, explorer, i18n, is_archive_file, is_archived, is_recycled, marquee_hits,
-    nearest_f32, scrub, state, zoom_tiles,
+    Pixels, Point, Press, ScrollEvent, Window, i18n, is_archive_file, is_archived, is_recycled, marquee_hits,
+    nearest_f32, scrub, zoom_tiles,
 };
 
 impl FileGrid {
@@ -359,6 +359,15 @@ impl FileGrid {
         self.zoom_by(crate::stage::Notches::of_pinch(event.delta), event.position, cx);
     }
 
+    /// This pane's tiles `steps` sizes bigger (smaller below zero), or medium again for 0. The other pane's stay.
+    pub(super) fn zoom_tiles(&mut self, steps: i64, cx: &mut Context<Self>) {
+        let pane = self.pane;
+        self.explorer.update(cx, |explorer, cx| {
+            let tab = explorer.pane_tab_id(pane);
+            explorer.zoom_grid(steps, Some(tab), cx);
+        });
+    }
+
     /// The zoom, by the wheel or a pinch: `delta` in the wheel's measure (above zero for bigger), the pointer at
     /// `at`. It changes how the folder is laid out, never which folder it is: tiles go a size bigger or smaller
     /// a notch, and a notch out past the smallest is the list ([`FileGridEvent::ZoomOut`]), with the item under
@@ -373,10 +382,11 @@ impl FileGrid {
         if turn.steps == 0 {
             return;
         }
-        let size = state::settings(cx).tile_size;
+        let explorer = self.explorer.read(cx);
+        let size = explorer.tile_size(Some(explorer.pane_tab_id(self.pane)), cx);
         let inward = turn.steps > 0;
         if zoom_tiles(size.as_str(), turn.steps) != size {
-            explorer::zoom_grid(turn.steps, cx);
+            self.zoom_tiles(turn.steps, cx);
         } else if !inward {
             let anchor = self.anchor_at(Some(at));
             cx.emit(FileGridEvent::ZoomOut { anchor });

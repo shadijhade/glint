@@ -91,9 +91,15 @@ impl Workspace {
             .on_action(cx.listener(|_, _: &actions::FlatView, _, cx| {
                 Self::explorer(cx, |e, cx| e.toggle_flat_view(cx).detach());
             }))
-            .on_action(cx.listener(|_, _: &actions::GridLarger, _, cx| explorer::zoom_grid(1, cx)))
-            .on_action(cx.listener(|_, _: &actions::GridSmaller, _, cx| explorer::zoom_grid(-1, cx)))
-            .on_action(cx.listener(|_, _: &actions::GridReset, _, cx| explorer::zoom_grid(0, cx)))
+            .on_action(cx.listener(|_, _: &actions::GridLarger, _, cx| {
+                Self::explorer(cx, |e, cx| e.zoom_grid(1, None, cx));
+            }))
+            .on_action(cx.listener(|_, _: &actions::GridSmaller, _, cx| {
+                Self::explorer(cx, |e, cx| e.zoom_grid(-1, None, cx));
+            }))
+            .on_action(cx.listener(|_, _: &actions::GridReset, _, cx| {
+                Self::explorer(cx, |e, cx| e.zoom_grid(0, None, cx));
+            }))
             .on_action(cx.listener(|_, _: &actions::ToggleHidden, _, cx| {
                 state::update(cx, |settings| settings.show_hidden = !settings.show_hidden);
             }))

@@ -66,6 +66,7 @@
 //! | `nav.rs` | navigate, up, reload, prefetch, drives |
 //! | `history.rs` | Back and Forward: [`Visit`]s (folders and searches, as they were left), walking them, Backspace |
 //! | `tabs.rs` | tabs and panes |
+//! | `tiles.rs` | the size of the grid's tiles, a tab's own or Settings' |
 //! | `select.rs` | selection |
 //! | `open.rs` | opening files and entries, go to, Get access |
 //! | `start.rs` | start-up, session, watches, hints |
@@ -128,6 +129,7 @@ mod start;
 mod tab;
 mod tabs;
 pub mod tags;
+mod tiles;
 mod types;
 mod undo;
 mod undo_types;
@@ -164,6 +166,8 @@ mod stale_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tiles_tests;
+#[cfg(test)]
 mod up_tests;
 
 pub use actions_types::*;
@@ -177,7 +181,7 @@ pub use freeze::FrozenInfo;
 pub use history::Visit;
 pub use memory::Memory;
 pub use model::Explorer;
-pub use model::{let_go, set_group, zoom_grid};
+pub use model::{let_go, set_group};
 pub use nav::Refresh;
 pub use nav::same_item;
 pub use open::{OPENED_UNASKED, is_disk_image};

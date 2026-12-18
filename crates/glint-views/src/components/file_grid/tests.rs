@@ -167,7 +167,7 @@ impl Env {
     }
 
     fn tile_size(&self) -> glint_model::grid::TileSize {
-        self.visual.read(|cx| state::settings(cx).tile_size)
+        self.explorer.read_with(&self.visual, |e, cx| e.tile_size(None, cx))
     }
 
     fn act(&mut self, action: &impl Action) {
@@ -489,6 +489,25 @@ fn zoom_actions_and_ctrl_wheel_change_the_tile_size(cx: &mut TestAppContext) {
     let medium = width(&mut env);
     env.act(&GridLarger);
     assert!(width(&mut env) > medium);
+}
+
+/// Two panes side by side, the right one active: the wheel over the left one zooms the left one (issue 26).
+#[gpui_kit::test]
+fn ctrl_wheel_zooms_the_pane_under_the_pointer_and_not_the_other(cx: &mut TestAppContext) {
+    use glint_model::grid::TileSize;
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    env.explorer.update(&mut env.visual, Explorer::toggle_dual);
+    let sizes = |env: &Env| {
+        env.explorer.read_with(&env.visual, |e, cx| {
+            [0, 1].map(|pane| e.tile_size(Some(e.pane_tab_id(pane)), cx))
+        })
+    };
+    assert_eq!(sizes(&env), [TileSize::Medium, TileSize::Medium]);
+    env.wheel(3., Modifiers::control());
+    assert_eq!(sizes(&env), [TileSize::Large, TileSize::Medium]);
+    env.pinch(0.5);
+    assert_eq!(sizes(&env), [TileSize::XLarge, TileSize::Medium]);
 }
 
 #[gpui_kit::test]

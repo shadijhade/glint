@@ -552,8 +552,9 @@ fn the_zoom_goes_from_the_list_to_the_grids_tiles_and_back_and_the_folder_stays(
         visual.run_until_parked();
         visual.update(|window, cx| {
             window.render_frame(cx);
-            let path = explorer::explorer(cx).read(cx).current_location().text().into_owned();
-            (shown_in(0, cx), state::settings(cx).tile_size, path)
+            let explorer = explorer::explorer(cx).read(cx);
+            let path = explorer.current_location().text().into_owned();
+            (shown_in(0, cx), explorer.tile_size(None, cx), path)
         })
     };
     // The wheel turned with Ctrl held over the middle of what `id` names: three lines is a notch.

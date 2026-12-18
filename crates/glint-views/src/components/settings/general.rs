@@ -544,7 +544,9 @@ impl SettingsView {
                 named(
                     "tile-size",
                     t!("Tile size in the grid"),
-                    Some(t!("Ctrl+wheel, Ctrl+= and Ctrl+- in the grid")),
+                    Some(t!(
+                        "In every tab. Ctrl+wheel, Ctrl+= and Ctrl+- in the grid change it for one tab."
+                    )),
                 ),
                 &s.tile_size,
                 TILE_SIZES

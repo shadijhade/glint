@@ -393,9 +393,9 @@ impl CommandBar {
         explorer.update(cx, |e, cx| e.set_view(view, None, cx));
     }
 
-    /// A tile size for the grid, shown as a grid.
+    /// A tile size for the active tab, shown as a grid.
     fn choose_tiles(&self, size: TileSize, cx: &mut App) {
-        state::update(cx, |settings| settings.tile_size = size);
+        self.explorer.update(cx, |e, cx| e.set_tile_size(size, None, cx));
         self.choose_view(ViewMode::Grid, cx);
     }
 

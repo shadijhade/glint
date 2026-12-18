@@ -20,7 +20,7 @@ use crate::state::UiState;
 use glint_model::columns::{ColumnId, FolderKind, FolderPlace, folder_kind_of, in_order};
 use glint_model::entries::{FileEntry, Sort};
 use glint_model::format::now_ms;
-use glint_model::grid::zoom_tiles;
+use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
 use glint_model::location::{Location, Place};
 use glint_model::paths::{into_text, same_path};
@@ -42,6 +42,7 @@ const FLASH_FOR: Duration = Duration::from_millis(1200);
 pub(super) struct ClosedTab {
     pub location: Location,
     pub view: ViewMode,
+    pub tiles: Option<TileSize>,
     pub pane: usize,
     pub index: usize,
 }
@@ -184,6 +185,8 @@ pub struct Explorer {
     pub(super) known_reading: Option<super::source::Fut<Vec<KnownFolder>>>,
     /// The Gallery's folders last handed to glint-core ([`Explorer::push_gallery_folders`]).
     pub(super) gallery_sent: Option<Vec<String>>,
+    /// Settings' tile size, as the tabs follow it ([`Explorer::follow_tile_setting`]).
+    pub(super) tile_setting: TileSize,
     /// The address bar is being typed in (reset by anything that changes the folder shown).
     pub editing_address: bool,
     quick_look: bool,
@@ -250,6 +253,7 @@ impl Explorer {
             known: Arc::from(Vec::new()),
             known_reading: None,
             gallery_sent: None,
+            tile_setting: Prefs::one(cx, |settings| settings.tile_size),
             editing_address: false,
             quick_look: false,
             flashed: Arc::new(HashSet::new()),
@@ -647,6 +651,7 @@ impl Explorer {
     /// The settings (or the folders' own views) changed: sort, group, columns and rows follow.
     pub(super) fn on_settings_changed(&mut self, cx: &mut Context<Self>) {
         self.push_gallery_folders(cx);
+        self.follow_tile_setting(cx);
         self.refresh_views(cx);
         // Show hidden items changes what is compared.
         self.refresh_comparison(cx);
@@ -991,21 +996,8 @@ impl Explorer {
     }
 }
 
-/// Ctrl+wheel, Ctrl+= and Ctrl+- in a grid: bigger tiles (`steps` up) or smaller ones, in every grid; 0 for medium
-/// again. It changes a setting, which the explorer follows, so it needs no explorer.
-pub fn zoom_grid(steps: i64, cx: &mut App) {
-    let current = Prefs::one(cx, |s| s.tile_size);
-    let wanted = if steps != 0 {
-        zoom_tiles(current.as_str(), steps)
-    } else {
-        Settings::default().tile_size
-    };
-    if wanted != current {
-        crate::state::update(cx, |settings| settings.tile_size = wanted);
-    }
-}
-
-/// Group by in the list (Settings → Files → Group by). It changes a setting, as [`zoom_grid`] does.
+/// Group by in the list (Settings → Files → Group by). It changes a setting, which the explorer follows, so it needs no
+/// explorer.
 pub fn set_group(group: GroupBy, cx: &mut App) {
     // `state::update` notifies `UiState` observers (`on_settings_changed` → `refresh_views`).
     crate::state::update(cx, |settings| settings.group_by = group);

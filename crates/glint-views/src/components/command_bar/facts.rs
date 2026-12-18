@@ -100,7 +100,7 @@ pub struct Facts {
     pub show_hidden: bool,
     /// The preview pane is on.
     pub show_preview: bool,
-    /// The grid's tile size.
+    /// The tab's tile size in the grid.
     pub tile_size: TileSize,
 }
 
@@ -169,7 +169,7 @@ impl Facts {
             },
             show_hidden: settings.show_hidden,
             show_preview: settings.preview.show_preview_pane,
-            tile_size: settings.tile_size,
+            tile_size: tab.tile_size(settings),
         }
     }
 
