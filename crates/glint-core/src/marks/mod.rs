@@ -150,6 +150,18 @@ fn split(path: &str) -> Option<(PathBuf, String)> {
     (!folder.as_os_str().is_empty()).then(|| (folder.to_path_buf(), name))
 }
 
+/// The path on the disk a text stands for: itself, unless a name in it has U+FFFD where the disk may hold a lone
+/// surrogate. Then the one real path it matches, and none when it matches several or none.
+fn real_path(text: &str) -> Option<PathBuf> {
+    if !text.contains(char::REPLACEMENT_CHARACTER) {
+        return Some(PathBuf::from(text));
+    }
+    match crate::fsx::real_paths(Path::new(text)).as_slice() {
+        [one] => Some(one.clone()),
+        _ => None,
+    }
+}
+
 /// An item's marks as [`find`] reads them.
 struct Found {
     /// The marks of the first home that has any.
@@ -178,7 +190,7 @@ impl Found {
 /// An item's marks and the home that gave them: the first with anything. A `.glint-marks` that can't be read is
 /// passed over and named in [`Found::unread`].
 fn find(path: &str, w: &World<'_>, sidecars: &Sidecars) -> Found {
-    if let Some(marks) = streams::read(Path::new(path)) {
+    if let Some(marks) = real_path(path).as_deref().and_then(streams::read) {
         return Found {
             marks: tidy(&marks),
             home: Some(Home::Stream),
@@ -323,8 +335,11 @@ impl Batch {
         let Some((folder, name)) = split(path) else {
             return Err(NotMarked::Drive);
         };
+        let real = real_path(path);
         if let Some(error) = &found.unread
-            && !(matches!(change, Change::Put(_)) && !after.is_empty() && (w.streams)(Path::new(path)))
+            && !(matches!(change, Change::Put(_))
+                && !after.is_empty()
+                && real.as_deref().is_some_and(|p| (w.streams)(p)))
         {
             return Err(beside_failed(error));
         }
@@ -338,8 +353,8 @@ impl Batch {
             let home = found.home.unwrap_or_else(|| home_in(path, w.streams));
             return Ok((after, home));
         }
-        if (w.streams)(Path::new(path)) {
-            match streams::write(Path::new(path), &after) {
+        if let Some(real) = real.as_deref().filter(|p| (w.streams)(p)) {
+            match streams::write(real, &after) {
                 Ok(()) => {
                     // The stream has it now: no line beside it or on this PC may say otherwise.
                     if line_in(&sidecar(&self.sidecars, &folder), &name).is_some() {
@@ -350,7 +365,7 @@ impl Batch {
                 }
                 // A later home would be hidden behind the marks the streams hold, or behind the line of a
                 // `.glint-marks` that can't be read.
-                Err(e) if found.unread.is_some() || streams::read(Path::new(path)).is_some() => {
+                Err(e) if found.unread.is_some() || streams::read(real).is_some() => {
                     return Err(e);
                 }
                 Err(_) => {}
@@ -1009,6 +1024,25 @@ mod tests {
         assert!(!dir.join(".glint-marks").exists());
         assert_eq!(std::fs::metadata(&path).unwrap().modified().unwrap(), modified);
         assert_eq!(std::fs::read(&path).unwrap(), b"hello");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The text of a name with a lone surrogate stands for the file: its marks are read from and written to its
+    /// own streams, not kept in the ledger as they were when the text named nothing.
+    #[test]
+    fn a_surrogate_name_keeps_its_marks_in_its_own_streams() {
+        let dir = folder();
+        if !caps::has_streams(&dir) {
+            return;
+        }
+        let l = ledger_in(&dir);
+        let w = world(&l, &caps::has_streams);
+        let (file, _) = crate::testing::surrogate_names(&dir);
+        let real = dir.join(&file);
+        let text = glint_model::paths::into_text(&real);
+        let out = work(vec![(text, Change::Put(marked("Red")))], &w);
+        assert_eq!(out[0].after, Ok((marked("Red"), Home::Stream)));
+        assert_eq!(streams::read(&real), Some(marked("Red")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
