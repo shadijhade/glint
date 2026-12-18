@@ -9,7 +9,10 @@ name: CI
 #   imports   a release build, then the check that it imports only what Windows 10 1809 has
 #   docs      cargo doc with warnings denied, for every crate
 #   deny      cargo-deny (advisories, licenses, sources) and the third-party notices
+#   scripts   the tests of the scripts in scripts/ (signing, the Microsoft Store, translations, benchmarks)
 #   msrv      cargo check with the Rust version in Cargo.toml's rust-version
+#
+# release.yml makes no release of a commit until this has passed on it.
 #
 # To try another Rust version before writing it into Cargo.toml, start the workflow by hand with the msrv input.
 
@@ -195,7 +198,7 @@ jobs:
         with:
           toolchain: stable
 
-      # The same tools, versions and SHA-256 digests as release.yml. Update both together.
+      # The programs of the tools' own releases, each pinned by its SHA-256 digest.
       - name: Install cargo-deny and cargo-about
         shell: pwsh
         env:
@@ -225,6 +228,31 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           cargo deny check
           node scripts/licenses.mjs --check
+
+  scripts:
+    name: scripts
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: The update signature
+        run: npm run test:signing
+
+      - name: The Microsoft Store submission
+        run: npm run test:store
+
+      - name: The translations
+        run: npm run test:i18n
+
+      - name: The benchmark report
+        run: npm run test:bench
 
   msrv-version:
     name: read rust-version
