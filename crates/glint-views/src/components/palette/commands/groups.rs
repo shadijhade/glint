@@ -5,14 +5,17 @@ use super::files::{custom_commands, inspect_and_clean, marks, marks_files, share
 use super::{Change, Closed, Command, Inputs, Kind, Listing, Run, WorkspaceDo, shortcut_of};
 use crate::actions;
 use crate::components::menus::MenuEvent;
+use crate::components::menus::kinds::{can_rotate, on_a_drive};
+use crate::explorer::{QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
-use glint_model::entries::is_closed;
+use glint_model::entries::{SortKey, is_closed};
 use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::location::{self, Location};
 use glint_model::paths::into_text;
 use glint_model::store::Theme;
+use std::path::PathBuf;
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Shape {
@@ -98,6 +101,7 @@ pub(super) fn find_and_view(
             || Box::new(actions::GridView),
         ),
     );
+    sort_rows(shape, push);
     push(
         in_folder && !inputs.listing.finding && !inputs.listing.in_archive,
         Command::action(
@@ -117,6 +121,43 @@ pub(super) fn find_and_view(
             Box::new(actions::ToggleTimeMachine)
         }),
     );
+}
+
+/// The columns view, the sort keys and the order, where a tab lists something.
+fn sort_rows(shape: Shape, push: &mut impl FnMut(bool, Command)) {
+    use IconName as I;
+    push(
+        shape != Shape::ListOnly,
+        Command::action("view-columns", t!("Columns"), I::Columns3, || {
+            Box::new(actions::ColumnsView)
+        }),
+    );
+    for (id, label, key) in [
+        ("sort-name", t!("Name"), SortKey::Name),
+        ("sort-modified", t!("Date modified"), SortKey::Modified),
+        ("sort-type", t!("Type"), SortKey::Type),
+        ("sort-size", t!("Size"), SortKey::Size),
+        ("sort-taken", t!("Date taken"), SortKey::Taken),
+    ] {
+        push(
+            shape != Shape::ListOnly,
+            Command::change(
+                id,
+                t!("Sort by {name}", name = label),
+                I::ArrowUpDown,
+                Change::Sort(key),
+            ),
+        );
+    }
+    for (id, label, desc, icon) in [
+        ("sort-ascending", t!("Ascending"), false, I::ArrowUp),
+        ("sort-descending", t!("Descending"), true, I::ArrowDown),
+    ] {
+        push(
+            shape != Shape::ListOnly,
+            Command::change(id, label, icon, Change::SortOrder(desc)),
+        );
+    }
 }
 
 /// Zoom, and each tile size (found once something is typed).
@@ -223,6 +264,10 @@ pub(super) fn toggles_and_navigation(inputs: &Inputs, in_folder: bool, push: &mu
     push(
         in_folder,
         Command::action("up", t!("Up one folder"), I::ArrowUp, || Box::new(actions::Up)),
+    );
+    push(
+        true,
+        Command::action("hop", t!("Hop mode"), I::Keyboard, || Box::new(actions::HopMode)),
     );
 }
 
@@ -473,6 +518,7 @@ pub(super) fn file_commands(
     for command in to_the_other_pane(inputs, place) {
         push(true, command);
     }
+    item_commands(inputs, place, push);
     for command in marks(inputs, place, labels) {
         push(true, command);
     }
@@ -490,6 +536,85 @@ pub(super) fn file_commands(
     }
     for command in custom_commands(inputs, place) {
         push(true, command);
+    }
+}
+
+/// The item menu's rows for the selection: the pictures Glint can turn, one disk image, one checksum file, and
+/// previous versions of one item on a drive.
+fn item_commands(inputs: &Inputs, place: &Place, push: &mut impl FnMut(bool, Command)) {
+    use IconName as I;
+    // What is in the Recycle Bin is restored or deleted, and its menu offers none of these either.
+    if place.bin {
+        return;
+    }
+    let turnable: Vec<PathBuf> = inputs
+        .chosen_entries
+        .iter()
+        .filter(|e| can_rotate(e))
+        .map(|e| e.path.clone())
+        .collect();
+    for (id, label, icon, turn) in [
+        (
+            "rotate-right",
+            t!("Rotate right"),
+            I::RotateCwSquare,
+            QuarterTurn::Clockwise,
+        ),
+        (
+            "rotate-left",
+            t!("Rotate left"),
+            I::RotateCcwSquare,
+            QuarterTurn::Counterclockwise,
+        ),
+    ] {
+        push(
+            !turnable.is_empty(),
+            menu(
+                id,
+                label,
+                icon,
+                MenuEvent::Rotate {
+                    paths: turnable.clone(),
+                    turn,
+                },
+            ),
+        );
+    }
+    if let [one] = inputs.chosen_entries.as_slice() {
+        push(
+            is_disk_image(one) && !inputs.listing.in_archive && !place.closed_items,
+            menu(
+                "mount",
+                t!("Mount"),
+                I::Disc3,
+                MenuEvent::Mount { path: one.path.clone() },
+            ),
+        );
+        push(
+            !one.dir
+                && !inputs.listing.in_archive
+                && !place.closed_items
+                && glint_core::checksums::is_sums_file(&one.name),
+            menu(
+                "check-sums",
+                t!("Check files in this folder"),
+                I::FileCheck,
+                MenuEvent::CheckSums {
+                    path: into_text(one.path.clone()),
+                },
+            ),
+        );
+        push(
+            !place.closed_items && !inputs.listing.in_archive && on_a_drive(&one.path),
+            menu(
+                "previous-versions",
+                t!("Previous versions…"),
+                I::ArchiveRestore,
+                MenuEvent::PreviousVersions {
+                    path: into_text(one.path.clone()),
+                },
+            ),
+        );
     }
 }
 
@@ -518,6 +643,12 @@ pub(super) fn edit_commands(inputs: &Inputs, in_folder: bool, writable: bool, pu
             I::ListChecks,
             Change::InvertSelection,
         ),
+    );
+    push(
+        in_folder || inputs.listing.finding,
+        Command::action("select-all", t!("Select all"), I::ListChecks, || {
+            Box::new(actions::SelectAll)
+        }),
     );
     push(
         writable && !inputs.listing.finding && !inputs.closed.shut,
@@ -602,6 +733,25 @@ pub(super) fn basket_and_properties(
                 paths: inputs.selected.iter().map(into_text).collect(),
             }),
         ),
+    );
+    let holds = inputs.basket > 0;
+    let here = holds && writable && !inputs.listing.finding && !place.shut();
+    push(
+        here,
+        menu("basket-move", t!("Move here"), I::FolderInput, MenuEvent::BasketMove),
+    );
+    push(
+        here,
+        menu("basket-copy", t!("Copy here"), I::Copy, MenuEvent::BasketCopy),
+    );
+    push(holds, menu("basket-zip", t!("Zip"), I::Package, MenuEvent::BasketZip));
+    push(
+        holds,
+        menu("basket-rename", t!("Batch rename"), I::PenLine, MenuEvent::BasketRename),
+    );
+    push(
+        holds,
+        menu("basket-empty", t!("Empty the basket"), I::Trash, MenuEvent::BasketEmpty),
     );
     push(
         writable && !inputs.listing.finding && !inputs.closed.shut && inputs.files_on_clipboard,

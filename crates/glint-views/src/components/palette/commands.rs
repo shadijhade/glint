@@ -14,7 +14,7 @@ use crate::theme::Tailwind;
 use crate::{i18n, t};
 use glint_core::openers::Opener;
 use glint_model::custom::CustomCommand;
-use glint_model::entries::FileEntry;
+use glint_model::entries::{FileEntry, SortKey};
 use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
 use glint_model::i18n::Language;
@@ -63,6 +63,10 @@ pub enum Change {
     TogglePin(Location),
     /// Group the list by this.
     Group(GroupBy),
+    /// Sort the tab by this key, in the key's usual order.
+    Sort(SortKey),
+    /// Sort the tab by the key it is sorted by: up (false) or down (true).
+    SortOrder(bool),
     /// Tiles of this size, in the grid.
     Tiles(TileSize),
     /// Dark or light theme.
@@ -319,6 +323,8 @@ pub struct Inputs {
     pub undo: Option<UndoWhat>,
     /// Files or folders are on the clipboard: Paste as link is offered.
     pub files_on_clipboard: bool,
+    /// How many items the basket holds.
+    pub basket: usize,
     /// The path on the clipboard, when it leads somewhere else than the tab's place.
     pub copied_path: Option<String>,
     /// The two files Ctrl+M compares: path and name, left then right.

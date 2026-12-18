@@ -125,6 +125,14 @@ fn the_commands_of_a_normal_folder_keep_their_order() {
         "find",
         "sizes",
         "view-grid",
+        "view-columns",
+        "sort-name",
+        "sort-modified",
+        "sort-type",
+        "sort-size",
+        "sort-taken",
+        "sort-ascending",
+        "sort-descending",
         "disk-usage",
         "time-machine",
         "tiles-small",
@@ -136,6 +144,7 @@ fn the_commands_of_a_normal_folder_keep_their_order() {
         "preview",
         "refresh",
         "up",
+        "hop",
         "this-pc",
         "recent",
         "gallery",
@@ -159,6 +168,7 @@ fn the_commands_of_a_normal_folder_keep_their_order() {
         "explorer",
         "pin",
         "invert-selection",
+        "select-all",
         "batch-rename",
         "new-folder",
         "new-file",
@@ -349,35 +359,67 @@ fn matches_are_highlighted_by_byte_range_in_english_and_arabic() {
 fn every_icon_the_palette_draws_is_in_the_embedded_assets() {
     use gpui_kit::AssetSource as _;
     use gpui_kit::assets::AllAssets;
-    let mut shown = commands::all(&Inputs {
-        tabs: 3,
-        panes: Panes {
-            dual: true,
-            ..Panes::default()
-        },
-        history: History {
-            can_back: true,
-            can_forward: true,
-            can_reopen: true,
-        },
-        selection: Selection {
-            focused: true,
-            ..Selection::default()
-        },
-        view: View {
-            grid: true,
-            ..View::default()
-        },
-        pinned: vec![Location::from_path(HOME), Location::from_path("D:\\x")],
-        remotes: vec![glint_model::store::RemoteConnection::default()],
-        tab: Some(crate::explorer::TabId(1)),
-        copied_path: Some(DOCUMENTS.into()),
-        ..inputs()
-    });
-    shown.push(commands::go_row("C:\\"));
-    for command in shown {
-        let path = command.icon.path();
-        assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
+    for (chosen, basket) in [
+        (vec![file("C:\\work", "a.jpg", 1, 0)], 2usize),
+        (vec![file("C:\\work", "disc.iso", 1, 0)], 0),
+        (vec![file("C:\\work", "sums.sha256", 1, 0)], 0),
+    ] {
+        let mut shown = commands::all(&Inputs {
+            tabs: 3,
+            panes: Panes {
+                dual: true,
+                ..Panes::default()
+            },
+            history: History {
+                can_back: true,
+                can_forward: true,
+                can_reopen: true,
+            },
+            selection: Selection {
+                focused: true,
+                ..Selection::default()
+            },
+            view: View {
+                grid: true,
+                ..View::default()
+            },
+            pinned: vec![Location::from_path(HOME), Location::from_path("D:\\x")],
+            remotes: vec![glint_model::store::RemoteConnection::default()],
+            tab: Some(crate::explorer::TabId(1)),
+            copied_path: Some(DOCUMENTS.into()),
+            selected: chosen.iter().map(|e| e.path.clone()).collect(),
+            chosen_entries: chosen,
+            basket,
+            ..inputs()
+        });
+        shown.push(commands::go_row("C:\\"));
+        for command in shown {
+            let path = command.icon.path();
+            assert!(matches!(AllAssets.load(&path), Ok(Some(_))), "{path} is not embedded");
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn a_sort_choice_sorts_the_tab(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let sort_now = |w: &mut World| {
+        w.explorer
+            .read_with(&w.cx, |e, _| e.active_tab().map(|tab| (tab.sort.key, tab.sort.desc)))
+    };
+    for (id, wanted) in [
+        ("sort-size", (glint_model::entries::SortKey::Size, true)),
+        ("sort-ascending", (glint_model::entries::SortKey::Size, false)),
+    ] {
+        w.open();
+        let palette = w.palette();
+        let at = palette.read_with(&w.cx, |p, _| {
+            p.results.iter().position(|c| c.id == id).expect("the row is listed")
+        });
+        palette.update(&mut w.cx, |p, _| p.active = at);
+        w.press("enter");
+        assert_eq!(sort_now(&mut w), Some(wanted), "{id}");
     }
 }
 

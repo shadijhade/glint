@@ -604,6 +604,27 @@ fn apply(change: commands::Change, window: &mut Window, cx: &mut App) {
         C::Group(by) => {
             state::update(cx, |settings| settings.group_by = by);
         }
+        C::Sort(key) => {
+            explorer(cx).update(cx, |e, cx| {
+                let Some(current) = e.active_tab().map(|tab| tab.sort) else {
+                    return;
+                };
+                if current.key != key {
+                    let desc = glint_model::columns::DESCENDING.contains(&key);
+                    e.set_sort(glint_model::entries::Sort { key, desc }, cx);
+                }
+            });
+        }
+        C::SortOrder(desc) => {
+            explorer(cx).update(cx, |e, cx| {
+                let Some(current) = e.active_tab().map(|tab| tab.sort) else {
+                    return;
+                };
+                if current.desc != desc {
+                    e.set_sort(glint_model::entries::Sort { key: current.key, desc }, cx);
+                }
+            });
+        }
         C::Tiles(size) => {
             state::update(cx, |settings| settings.tile_size = size);
             explorer(cx).update(cx, |e, cx| e.set_view(glint_model::store::ViewMode::Grid, None, cx));
@@ -672,6 +693,7 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
         tile_size: Some(settings.tile_size),
         files_on_clipboard: aware::try_shared(cx)
             .is_some_and(|aware| matches!(aware.read(cx).clip(), glint_model::aware::Clip::Files { .. })),
+        basket: e.basket().len(),
         copied_path: copied_path(e.current_location(), cx),
         now: glint_model::format::now_ms(),
         openers: Vec::new(),

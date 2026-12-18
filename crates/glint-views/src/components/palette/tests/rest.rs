@@ -5,9 +5,12 @@
 use super::super::commands::{ArchiveTop, Change, Command, Inputs, Listing, Run, Selection, actions};
 use crate::actions as keys;
 use crate::components::menus::MenuEvent;
-use crate::explorer::TabId;
+use crate::explorer::fake::file;
+use crate::explorer::{QuarterTurn, TabId};
+use glint_model::entries::{FileEntry, SortKey};
 use glint_model::location::{Location, Place};
 use gpui_kit::Action;
+use std::path::PathBuf;
 
 const HERE: &str = "C:\\work";
 
@@ -51,6 +54,24 @@ fn change(inputs: &Inputs, id: &str) -> Change {
         Some(Run::Change(change)) => change,
         other => panic!("{id} should be a change, not {other:?}"),
     }
+}
+
+/// The inputs of a folder with these items selected.
+fn choosing(entries: Vec<FileEntry>) -> Inputs {
+    Inputs {
+        selection: Selection {
+            chosen: true,
+            focused: true,
+        },
+        selected: entries.iter().map(|e| e.path.clone()).collect(),
+        chosen_entries: entries,
+        ..in_folder()
+    }
+}
+
+/// One file of that name in the folder shown.
+fn named(name: &str) -> Vec<FileEntry> {
+    vec![file(HERE, name, 1, 0)]
 }
 
 #[test]
@@ -229,4 +250,143 @@ fn extract_all_and_archive_properties_are_for_the_archive_shown() {
     // Inside the archive's folders only the properties stay.
     inputs.archive_top = None;
     assert!(!listed(&inputs, "extract-all") && listed(&inputs, "archive-properties"));
+}
+
+#[test]
+fn the_columns_view_and_the_sorts_are_offered_where_a_list_is() {
+    let mut inputs = in_folder();
+    let Some(Run::Action(make)) = run_of(&inputs, "view-columns") else {
+        panic!("the columns view is the ColumnsView action");
+    };
+    assert_eq!(make().name(), keys::ColumnsView.name());
+    assert!(matches!(change(&inputs, "sort-size"), Change::Sort(SortKey::Size)));
+    assert!(matches!(change(&inputs, "sort-taken"), Change::Sort(SortKey::Taken)));
+    assert!(matches!(change(&inputs, "sort-ascending"), Change::SortOrder(false)));
+    assert!(matches!(change(&inputs, "sort-descending"), Change::SortOrder(true)));
+    // This PC lists nothing to sort or to show another way.
+    inputs.path = Location::default();
+    for id in ["view-columns", "sort-name", "sort-ascending"] {
+        assert!(!listed(&inputs, id), "{id} in This PC");
+    }
+}
+
+#[test]
+fn select_all_is_for_folders_and_searches_and_hop_is_anywhere() {
+    let mut inputs = in_folder();
+    let Some(Run::Action(make)) = run_of(&inputs, "select-all") else {
+        panic!("select all is the SelectAll action");
+    };
+    assert_eq!(make().name(), keys::SelectAll.name());
+    let search = Inputs {
+        path: Location::default(),
+        listing: Listing {
+            finding: true,
+            ..Listing::default()
+        },
+        ..in_folder()
+    };
+    assert!(listed(&search, "select-all"));
+    inputs.path = Location::default();
+    assert!(!listed(&inputs, "select-all"), "This PC lists no files");
+    // Hop works even where nothing is listed: it is the window's.
+    let Some(Run::Action(make)) = run_of(&inputs, "hop") else {
+        panic!("hop is the HopMode action");
+    };
+    assert_eq!(make().name(), keys::HopMode.name());
+}
+
+#[test]
+fn turning_pictures_mounting_checking_and_previous_versions_follow_the_selection() {
+    let none = in_folder();
+    for id in [
+        "rotate-right",
+        "rotate-left",
+        "mount",
+        "check-sums",
+        "previous-versions",
+    ] {
+        assert!(!listed(&none, id), "{id} with nothing selected");
+    }
+    let picture = choosing(named("a.jpg"));
+    let turned = vec![PathBuf::from("C:\\work\\a.jpg")];
+    assert_eq!(
+        menu_event(&picture, "rotate-right"),
+        MenuEvent::Rotate {
+            paths: turned.clone(),
+            turn: QuarterTurn::Clockwise
+        }
+    );
+    assert_eq!(
+        menu_event(&picture, "rotate-left"),
+        MenuEvent::Rotate {
+            paths: turned,
+            turn: QuarterTurn::Counterclockwise
+        }
+    );
+    // A text file can't turn, but it can have previous versions where it is on a drive.
+    let text = choosing(named("notes.txt"));
+    assert!(!listed(&text, "rotate-right") && !listed(&text, "rotate-left"));
+    assert_eq!(
+        menu_event(&text, "previous-versions"),
+        MenuEvent::PreviousVersions {
+            path: "C:\\work\\notes.txt".into()
+        }
+    );
+    // Mount takes exactly one disk image, Check files one checksum file.
+    assert_eq!(
+        menu_event(&choosing(named("disc.iso")), "mount"),
+        MenuEvent::Mount {
+            path: "C:\\work\\disc.iso".into()
+        }
+    );
+    let two = choosing(vec![file(HERE, "a.iso", 1, 0), file(HERE, "b.iso", 1, 0)]);
+    assert!(!listed(&two, "mount"), "one at a time");
+    assert_eq!(
+        menu_event(&choosing(named("sums.sha256")), "check-sums"),
+        MenuEvent::CheckSums {
+            path: "C:\\work\\sums.sha256".into()
+        }
+    );
+    assert!(!listed(&choosing(named("notes.txt")), "check-sums"));
+    // What is in the Recycle Bin has none of them, as its menu hasn't.
+    for name in ["a.jpg", "disc.iso", "sums.sha256"] {
+        let binned = Inputs {
+            path: Location::Place(Place::RecycleBin),
+            ..choosing(named(name))
+        };
+        for id in [
+            "rotate-right",
+            "rotate-left",
+            "mount",
+            "check-sums",
+            "previous-versions",
+        ] {
+            assert!(!listed(&binned, id), "{id} of {name} in the Recycle Bin");
+        }
+    }
+}
+
+#[test]
+fn the_baskets_jobs_are_offered_while_it_holds_something() {
+    let mut inputs = in_folder();
+    let jobs = [
+        "basket-move",
+        "basket-copy",
+        "basket-zip",
+        "basket-rename",
+        "basket-empty",
+    ];
+    for id in jobs {
+        assert!(!listed(&inputs, id), "{id} with an empty basket");
+    }
+    inputs.basket = 3;
+    assert_eq!(menu_event(&inputs, "basket-move"), MenuEvent::BasketMove);
+    assert_eq!(menu_event(&inputs, "basket-copy"), MenuEvent::BasketCopy);
+    assert_eq!(menu_event(&inputs, "basket-zip"), MenuEvent::BasketZip);
+    assert_eq!(menu_event(&inputs, "basket-rename"), MenuEvent::BasketRename);
+    assert_eq!(menu_event(&inputs, "basket-empty"), MenuEvent::BasketEmpty);
+    // Nothing goes into a search's results; zipping and emptying stay.
+    inputs.listing.finding = true;
+    assert!(!listed(&inputs, "basket-move") && !listed(&inputs, "basket-copy"));
+    assert!(listed(&inputs, "basket-zip") && listed(&inputs, "basket-empty"));
 }
