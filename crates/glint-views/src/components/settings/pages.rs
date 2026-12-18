@@ -408,8 +408,8 @@ pub const SEARCH: &[Entry] = &[
     // Quick search
     entry(
         Page::Quick,
-        glint_model::english!("Shortcut"),
-        "hotkey keyboard shortcut ctrl alt",
+        glint_model::english!("Keyboard shortcut"),
+        "hotkey ctrl alt",
     ),
     entry(
         Page::Quick,
@@ -506,6 +506,6 @@ mod tests {
         assert_eq!(labels("zzzz"), Vec::<&str>::new());
         // A word that names an entry outranks one that's only among its other words.
         let shortcut = labels("shortcut");
-        assert_eq!(shortcut.first(), Some(&"Shortcut"));
+        assert_eq!(shortcut.first(), Some(&"Keyboard shortcut"));
     }
 }

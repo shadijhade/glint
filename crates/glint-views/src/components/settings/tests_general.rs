@@ -148,7 +148,7 @@ fn the_quick_search_shortcut_is_checked_with_the_trays_own_parser(cx: &mut TestA
             .label()
             .map(str::to_string)
     });
-    assert_eq!(description.as_deref(), Some("Shortcut"));
+    assert_eq!(description.as_deref(), Some("Keyboard shortcut"));
 }
 
 #[gpui_kit::test]

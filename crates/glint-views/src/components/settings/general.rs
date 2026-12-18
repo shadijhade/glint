@@ -765,7 +765,7 @@ impl SettingsView {
         let has_custom = !self.shortcut_box.read(cx).value().trim().is_empty();
         let rows = vec![
             Self::choice(
-                named("quick-shortcut", t!("Shortcut"), Some(hint)),
+                named("quick-shortcut", t!("Keyboard shortcut"), Some(hint)),
                 &s.quick_shortcut,
                 options,
                 |s, v| s.quick_shortcut = v,

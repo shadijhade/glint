@@ -807,6 +807,10 @@ msgstr "Der Inhalt ist keine Tabelle, was auch immer der Name sagt."
 msgid "None of its lines is a JSON object."
 msgstr "Keine seiner Zeilen ist ein JSON-Objekt."
 
+#: crates/glint-core/src/doctext/reading/slides.rs
+msgid "Slide {number}"
+msgstr "Folie {number}"
+
 #: crates/glint-core/src/doctext/worker.rs
 msgid "The document reader couldn't read it"
 msgstr "Der Dokumentleser konnte es nicht lesen"
@@ -814,6 +818,13 @@ msgstr "Der Dokumentleser konnte es nicht lesen"
 #: crates/glint-core/src/doctext.rs
 msgid "The document is over {size} MB, too big to read."
 msgstr "Das Dokument ist größer als {size} MB und damit zu groß zum Lesen."
+
+#: crates/glint-core/src/doctext.rs
+msgid ""
+"The document is locked with a password, or in an older format of Office."
+msgstr ""
+"Das Dokument ist mit einem Kennwort geschützt oder hat ein älteres "
+"Office-Format."
 
 #: crates/glint-core/src/file_lego.rs
 msgid "Only a file has a checksum, and this item isn't one."
@@ -2054,6 +2065,7 @@ msgid "This PC"
 msgstr "Dieser PC"
 
 #: crates/glint-explorer/src/explorer/types.rs
+#: crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/address_bar/flyout.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/file_grid/body.rs
@@ -2067,7 +2079,7 @@ msgid "Recycle Bin"
 msgstr "Papierkorb"
 
 #: crates/glint-explorer/src/explorer/types.rs
-#: crates/glint-model/src/columns.rs
+#: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/address_bar/flyout.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/preview/pane.rs
@@ -2078,7 +2090,7 @@ msgid "Recent"
 msgstr "Zuletzt verwendet"
 
 #: crates/glint-explorer/src/explorer/types.rs
-#: crates/glint-model/src/columns.rs
+#: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/address_bar/flyout.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/preview/pane.rs
@@ -2288,6 +2300,7 @@ msgstr "Endgültig löschen"
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/dialogs/action_run.rs
 #: crates/glint-views/src/dialogs/batch_rename/model.rs
 #: crates/glint-views/src/dialogs/marks_import/run.rs
@@ -2649,7 +2662,7 @@ msgstr "Dauer"
 msgid "Label"
 msgstr "Label"
 
-#: crates/glint-model/src/columns.rs
+#: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/file_grid/header.rs
 #: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/dialogs/tags/dialog.rs
@@ -2751,6 +2764,11 @@ msgstr "%-Bild"
 
 #. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
 #: crates/glint-model/src/file_types.rs
+msgid "Illustrator drawing"
+msgstr "Illustrator-Zeichnung"
+
+#. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
+#: crates/glint-model/src/file_types.rs
 msgid "% video"
 msgstr "%-Video"
 
@@ -2832,8 +2850,6 @@ msgstr "Terminalaufzeichnung"
 
 #. the Type column's words; % is the file's extension in capitals ("% image" reads "PNG image").
 #: crates/glint-model/src/file_types.rs
-#: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/pages.rs
 msgid "Shortcut"
 msgstr "Verknüpfung"
 
@@ -3062,6 +3078,15 @@ msgstr "Benutzerordner"
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Desktop"
 msgstr "Desktop"
+
+#: crates/glint-model/src/sidebar.rs
+#: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/transfer.rs
+#: crates/glint-views/src/components/sidebar/rows.rs
+#: crates/glint-views/src/dialogs/marks_import/sections.rs
+msgid "Labels"
+msgstr "Labels"
 
 #: crates/glint-query/src/parse.rs
 msgid "“label:”: give a label, like label:important or label:red;orange"
@@ -5712,6 +5737,7 @@ msgstr "0 %"
 #: crates/glint-views/src/components/disk_usage/words.rs
 #: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/preview/toolbar.rs
+#: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/components/this_pc/tiles.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
@@ -6647,6 +6673,10 @@ msgstr "An die Seitenleiste anheften"
 #: crates/glint-views/src/components/menus/folder.rs
 msgid "Rename in sidebar…"
 msgstr "In der Seitenleiste umbenennen…"
+
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Hide from sidebar"
+msgstr "Aus der Seitenleiste ausblenden"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -7956,14 +7986,24 @@ msgid "The file as written"
 msgstr "Die Datei wie geschrieben"
 
 #: crates/glint-views/src/components/preview/choose.rs
-msgid "Previewer"
-msgstr "Vorschauprogramm"
-
-#: crates/glint-views/src/components/preview/choose.rs
 msgid "As Windows' previewer for it shows it (Excel's, with Office installed)"
 msgstr ""
 "So, wie es das Windows-Vorschauprogramm dafür zeigt (das von Excel, wenn "
 "Office installiert ist)"
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "Its text and pictures, read by Glint"
+msgstr "Sein Text und seine Bilder, von Glint gelesen"
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "As Windows' previewer for it shows it (Office's, with Office installed)"
+msgstr ""
+"So, wie es das Windows-Vorschauprogramm dafür zeigt (das von Office, wenn "
+"Office installiert ist)"
+
+#: crates/glint-views/src/components/preview/choose.rs
+msgid "Previewer"
+msgstr "Vorschauprogramm"
 
 #: crates/glint-views/src/components/preview/choose.rs
 msgid "The file as it is"
@@ -8745,6 +8785,14 @@ msgid "This PDF has no pages."
 msgstr "Dieses PDF hat keine Seiten."
 
 #: crates/glint-views/src/components/preview/pdf.rs
+msgid ""
+"It has no PDF inside, which is what Glint shows of it. Illustrator saves one "
+"with “Create PDF Compatible File” turned on."
+msgstr ""
+"Es enthält kein PDF, und das ist es, was Glint davon anzeigt. Illustrator "
+"speichert eines mit, wenn „PDF-kompatible Datei erstellen“ aktiviert ist."
+
+#: crates/glint-views/src/components/preview/pdf.rs
 msgid "It isn't a PDF inside, whatever its name says."
 msgstr "Der Inhalt ist kein PDF, was auch immer der Name sagt."
 
@@ -8849,6 +8897,14 @@ msgstr "Dunkel"
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "Light"
 msgstr "Hell"
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid ""
+"It was saved without the picture its layers make. Photoshop saves one with "
+"“Maximize compatibility” turned on."
+msgstr ""
+"Es wurde ohne das Bild gespeichert, das seine Ebenen ergeben. Photoshop "
+"speichert es mit, wenn „Kompatibilität maximieren“ aktiviert ist."
 
 #: crates/glint-views/src/components/preview/picture.rs
 msgid "It's damaged, or Glint doesn't read its kind of picture."
@@ -8964,6 +9020,10 @@ msgstr "{hex} kopiert"
 #: crates/glint-views/src/components/preview/previewer.rs
 msgid "Couldn't copy {hex}"
 msgstr "{hex} konnte nicht kopiert werden"
+
+#: crates/glint-views/src/components/preview/probe.rs
+msgid "There is no text or picture in it."
+msgstr "Es enthält weder Text noch Bilder."
 
 #: crates/glint-views/src/components/preview/sheet/save.rs
 msgid "Save as CSV"
@@ -9239,6 +9299,14 @@ msgstr "Zu groß für die Vorschau hier: Öffnen Sie es zum Lesen."
 #: crates/glint-views/src/components/preview/trouble.rs
 msgid "Glint couldn't start the process that reads RAR archives."
 msgstr "Glint konnte den Prozess, der RAR-Archive liest, nicht starten."
+
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "Glint couldn't start the process that reads documents."
+msgstr "Glint konnte den Prozess, der Dokumente liest, nicht starten."
+
+#: crates/glint-views/src/components/preview/trouble.rs
+msgid "This document is damaged, or isn't one inside."
+msgstr "Dieses Dokument ist beschädigt, oder der Inhalt ist kein Dokument."
 
 #: crates/glint-views/src/components/preview/trouble.rs
 msgid "Error details"
@@ -9670,6 +9738,17 @@ msgstr "Textgröße"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Interface size"
+msgstr "Größe der Oberfläche"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Text, icons and the space around them, on top of the scale set in Windows"
+msgstr ""
+"Text, Symbole und die Abstände um sie, zusätzlich zur Skalierung in Windows"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Line numbers in preview"
 msgstr "Zeilennummern in der Vorschau"
 
@@ -9794,11 +9873,22 @@ msgstr "Vorschauhandler von Windows verwenden"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"For the files Glint doesn't show itself, such as Office documents and fonts, "
-"as File Explorer's preview pane does"
+"For the files Glint doesn't show itself, such as older Office documents and "
+"fonts, as File Explorer's preview pane does"
 msgstr ""
-"Für die Dateien, die Glint nicht selbst anzeigt, etwa Office-Dokumente und "
-"Schriftarten, wie im Vorschaufenster des Datei-Explorers"
+"Für die Dateien, die Glint nicht selbst anzeigt, etwa ältere "
+"Office-Dokumente und Schriftarten, wie im Vorschaufenster des Datei-Explorers"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/sidebar/hidden.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Shown in the sidebar"
+msgstr "In der Seitenleiste angezeigt"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "The folders you pin and the drives are always there"
+msgstr "Ordner, die Sie anheften, und die Laufwerke sind immer da"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -9896,8 +9986,12 @@ msgid "Its README.md, folded to its title until you open it"
 msgstr "Seine README.md, auf den Titel eingeklappt, bis Sie sie öffnen"
 
 #: crates/glint-views/src/components/settings/general.rs
-msgid "Ctrl+wheel, Ctrl+= and Ctrl+- in the grid"
-msgstr "Ctrl+Mausrad, Ctrl+= und Ctrl+- im Raster"
+msgid ""
+"In every tab. Ctrl+wheel, Ctrl+= and Ctrl+- in the grid change it for one "
+"tab."
+msgstr ""
+"In jeder Registerkarte. Ctrl+Mausrad, Ctrl+= und Ctrl+- im Raster ändern sie "
+"für eine Registerkarte."
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Deleting permanently (Shift+Del) always asks"
@@ -9965,6 +10059,11 @@ msgstr "Dateien nach Namen finden"
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Off"
 msgstr "Aus"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Keyboard shortcut"
+msgstr "Tastenkombination"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Another quick search shortcut"
@@ -10401,14 +10500,6 @@ msgstr "Label hinzufügen"
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Back to the seven colors"
 msgstr "Zurück zu den sieben Farben"
-
-#: crates/glint-views/src/components/settings/labels.rs
-#: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/settings/transfer.rs
-#: crates/glint-views/src/components/sidebar/rows.rs
-#: crates/glint-views/src/dialogs/marks_import/sections.rs
-msgid "Labels"
-msgstr "Labels"
 
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "{n} from {name}, {when}"
@@ -11079,6 +11170,16 @@ msgstr ""
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Add a connection"
 msgstr "Verbindung hinzufügen"
+
+#: crates/glint-views/src/components/sidebar/hidden.rs
+msgid "Right-click a section's title in the sidebar to choose what it shows."
+msgstr ""
+"Klicken Sie in der Seitenleiste mit der rechten Maustaste auf den Titel "
+"eines Abschnitts, um zu wählen, was er zeigt."
+
+#: crates/glint-views/src/components/sidebar/hidden.rs
+msgid "{name} is hidden from the sidebar"
+msgstr "{name} ist aus der Seitenleiste ausgeblendet"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -15578,6 +15679,16 @@ msgstr "„{name}“ aus „Zuletzt verwendet“ entfernt"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "{what} aus „Zuletzt verwendet“ entfernt"
+
+#~ msgid ""
+#~ "For the files Glint doesn't show itself, such as Office documents and "
+#~ "fonts, as File Explorer's preview pane does"
+#~ msgstr ""
+#~ "Für die Dateien, die Glint nicht selbst anzeigt, etwa Office-Dokumente "
+#~ "und Schriftarten, wie im Vorschaufenster des Datei-Explorers"
+
+#~ msgid "Ctrl+wheel, Ctrl+= and Ctrl+- in the grid"
+#~ msgstr "Ctrl+Mausrad, Ctrl+= und Ctrl+- im Raster"
 
 #~ msgid "Flat view: every file in this folder and its subfolders"
 #~ msgstr "Flache Ansicht: alle Dateien dieses Ordners und seiner Unterordner"
