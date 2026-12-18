@@ -226,7 +226,7 @@ fn a_photos_details_are_translated_and_its_place_still_opens_the_map(cx: &mut Te
     });
     env.select("photo.bmp");
     env.until("the details arrive", |env| env.has("Camera: Canon EOS"));
-    for language in [Language::ZhHans, Language::De, Language::Ar, Language::Ru] {
+    for language in [Language::ZhHans, Language::De, Language::Ar, Language::Ru, Language::Es] {
         speaking(language, || {
             env.visual.update(|window, _| window.refresh());
             let camera = crate::kit::label_and_value(translate(language, "Camera"), "Canon EOS");

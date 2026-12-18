@@ -195,7 +195,7 @@ fn in_another_language_a_command_is_found_by_its_english_name_too() {
     // In English a command has one name.
     let english = commands::all(&inputs());
     assert!(english.iter().all(|c| c.english.is_none()));
-    for language in [Language::ZhHans, Language::De, Language::Ar, Language::Ru] {
+    for language in [Language::ZhHans, Language::De, Language::Ar, Language::Ru, Language::Es] {
         let all = speaking(language, || commands::all(&inputs()));
         // The same commands in the same order, each name the language changes with its English.
         assert_eq!(ids(&all), ids(&english), "{language:?}");
@@ -235,7 +235,14 @@ fn the_baskets_jobs_name_it_in_every_language() {
     use glint_model::i18n::{Language, speaking, translate};
     let _guard = testing::lock();
     let inputs = Inputs { basket: 3, ..inputs() };
-    for language in [Language::En, Language::ZhHans, Language::De, Language::Ar, Language::Ru] {
+    for language in [
+        Language::En,
+        Language::ZhHans,
+        Language::De,
+        Language::Ar,
+        Language::Ru,
+        Language::Es,
+    ] {
         let name = translate(language, "Basket").to_lowercase();
         let all = speaking(language, || commands::all(&inputs));
         assert_eq!(commands::rank(&all, &name)[0].id, "basket-drawer", "{language:?}");

@@ -414,7 +414,14 @@ fn the_docks_sizes_keep_their_reading_order_in_arabic() {
 fn the_selections_size_is_said_once_in_every_language() {
     use glint_model::i18n::{Language, speaking};
     let s = selected_of(2, 25, 48 * 1024, 2);
-    for language in [Language::En, Language::De, Language::Ar, Language::Ru, Language::Pseudo] {
+    for language in [
+        Language::En,
+        Language::De,
+        Language::Ar,
+        Language::Ru,
+        Language::Es,
+        Language::Pseudo,
+    ] {
         for brief in [false, true] {
             let (line, size) = speaking(language, || {
                 (words(&pieces_in(&s, &Deep::default(), brief)), format_size(48 * 1024))

@@ -97,7 +97,14 @@ fn a_title_quotes_its_one_item_as_it_quotes_where_it_goes() {
         for kind in [JobKind::Copy, JobKind::Move] {
             let mut j = job(1, state);
             (j.kind, j.sources) = (kind, vec!["C:\\Photos\\trip.jpg".into()]);
-            for language in [Language::En, Language::De, Language::Ar, Language::ZhHans, Language::Ru] {
+            for language in [
+                Language::En,
+                Language::De,
+                Language::Ar,
+                Language::ZhHans,
+                Language::Ru,
+                Language::Es,
+            ] {
                 let title = speaking(language, || job_title(&j));
                 assert_eq!(around(&title, "trip.jpg"), around(&title, "Backup"), "{title}");
             }

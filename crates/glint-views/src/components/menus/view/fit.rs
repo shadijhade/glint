@@ -329,7 +329,14 @@ mod tests {
         let _guard = testing::lock();
         window(cx).update(|window, _| {
             let widest = rems(WIDEST).to_pixels(window.rem_size());
-            for language in [Language::En, Language::De, Language::Ru, Language::Ar, Language::ZhHans] {
+            for language in [
+                Language::En,
+                Language::De,
+                Language::Ru,
+                Language::Es,
+                Language::Ar,
+                Language::ZhHans,
+            ] {
                 speaking(language, || {
                     let menus = [
                         item_menu(&[file("C:\\x", "a.txt", 1, 0)], &ItemCtx::default()),
