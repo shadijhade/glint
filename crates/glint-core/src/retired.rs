@@ -159,8 +159,8 @@ fn sweep_sync_roots() {
 }
 
 /// Sync roots of one kind: each was in a folder of its own under `%USERPROFILE%\<parent>`, listed in `list` in the
-/// local data folder. Windows forgets each one, its folder goes when it is a direct child of the parent folder, then
-/// the list goes, and the parent folder once it is empty. What a portal showed stays where it is.
+/// local data folder. One that is a direct child of the parent folder is forgotten by Windows, and its folder goes;
+/// then the list goes, and the parent folder once it is empty. What a portal showed stays where it is.
 fn sweep_list(list: &str, parent: &str) {
     let Some(file) = crate::tools::data_dir().map(|d| d.join(list)) else {
         return;
@@ -369,6 +369,28 @@ mod tests {
         assert!(elsewhere.exists(), "another app's folder stays");
         assert!(!file.exists(), "the list goes");
         assert!(!root.exists(), "the empty parent goes");
+        let _ = fs::remove_dir_all(&scratch);
+    }
+
+    /// A PC with no USERPROFILE has no Glint portal folder to be sure of: nothing is unregistered or removed, and the
+    /// list goes as it always did.
+    #[test]
+    fn without_a_root_folder_nothing_is_unregistered_or_removed() {
+        let scratch = std::env::temp_dir().join(format!("glint-retired-no-root-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&scratch);
+        fs::create_dir_all(&scratch).unwrap();
+        let listed = scratch.join("Somewhere");
+        fs::create_dir_all(&listed).unwrap();
+        let file = scratch.join("ondemand.json");
+        let text = serde_json::json!([{ "mountPath": glint_model::paths::into_text(listed.as_os_str()) }]);
+        fs::write(&file, text.to_string()).unwrap();
+
+        let mut forgotten: Vec<String> = Vec::new();
+        sweep_list_at(&file, None, |path| forgotten.push(path.to_string()));
+
+        assert!(forgotten.is_empty(), "nothing is unregistered: {forgotten:?}");
+        assert!(listed.exists(), "and nothing is removed");
+        assert!(!file.exists(), "the list goes");
         let _ = fs::remove_dir_all(&scratch);
     }
 
