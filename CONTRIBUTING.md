@@ -135,6 +135,12 @@ powershell -STA -File tests\e2e\run.ps1    # the real app, driven by real clicks
 
 Try UI changes in the app with `cargo run -p glint`, and add a screenshot or GIF to the pull request. Release builds run once per app identifier and hand their folders to a Glint that's already running, so try a release build under its own name and identifier ([how](docs/explorer-integration.md#trying-it-without-touching-your-glint)).
 
+## Commits
+
+The release notes are drafted from commit subjects, so word them for the people who use Glint: `feat(archives): …` for something new, `perf(search): …` for something faster, `fix(sidebar): …` for a bug. `cliff.toml` lists the areas. Every other kind (`refactor`, `docs`, `test`, `build`, `ci`, `chore`) stays out of the notes. The message below the subject says why, what you measured and what you couldn't try.
+
+There is no changelog file. What each version changed is on its [release page](https://github.com/shadijhade/glint/releases), what's planned is in the [issues](https://github.com/shadijhade/glint/issues), and how something works is in `docs/` or beside the code.
+
 ## Adding or updating a crate
 
 Prefer crates that are light and pure Rust, and say what one adds to `Glint.exe`'s size. After changing crates, run `npm run licenses` and commit `THIRD_PARTY_CRATES.md` with them, and run `cargo deny check` (both tools: `cargo install --locked cargo-deny cargo-about`). A crate under a license that `deny.toml` doesn't list needs an issue first. So does a new crate in the workspace itself.
