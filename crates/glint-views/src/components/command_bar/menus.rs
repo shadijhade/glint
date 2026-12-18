@@ -5,7 +5,7 @@
 //! what only the bar knows how to do is a [`Pick`], carried as it is ([`Run::pick`]) and read back when the row comes
 //! back. The bar draws these menus itself, not the shared `MenuHost`, which leaves a pick alone.
 
-use super::facts::{Facts, Pair};
+use super::facts::{Facts, Fold, Pair};
 use crate::actions::BINDINGS;
 use crate::components::menus::{Command, Entry, MenuEvent, NoCleanup, Node, Run, Task, key_text, why_not_clean_up};
 use crate::explorer::NewKind;
@@ -172,12 +172,12 @@ fn tile_rows(tile: TileSize) -> Vec<Node> {
         .collect()
 }
 
-/// When even the icons don't fit, the view toggles in a menu (and narrower still, list or grid
-/// too).
-pub(super) fn view_menu(f: &Facts, fold: usize) -> Vec<Node> {
+/// The window's switches, all of them whatever the bar still shows beside the menu's button (and narrower still, list
+/// or grid too).
+pub(super) fn view_menu(f: &Facts, fold: Fold) -> Vec<Node> {
     let mut nodes = Vec::new();
     // Where views can't be chosen (This PC) they are not offered.
-    if fold >= 5 && f.can_view() {
+    if fold >= Fold::Views && f.can_view() {
         for (view, label, maker) in [
             (
                 ViewMode::List,
@@ -220,12 +220,7 @@ fn toggle_rows(f: &Facts) -> Vec<Node> {
     let hidden: &dyn Action = &crate::actions::ToggleHidden;
     let rows = [
         (t!("Show hidden items"), Pick::Hidden, hidden, f.show_hidden),
-        (
-            t!("Flat view: every file in this folder and its subfolders"),
-            Pick::Flat,
-            &crate::actions::FlatView,
-            f.shows.flat,
-        ),
+        (t!("Flat view"), Pick::Flat, &crate::actions::FlatView, f.shows.flat),
         (
             t!("Preview pane"),
             Pick::Preview,
@@ -270,18 +265,28 @@ fn compare_row(pair: Option<&Pair>) -> Option<Node> {
     Some(Node::Item(entry))
 }
 
-/// Narrowest: what is done to the selection, in a menu by New folder. What can't apply here is not listed; a read-only
-/// place keeps its rows greyed (the note beside the island says why). `copied_path` is whether there is one to go to.
-pub(super) fn edits_menu(f: &Facts, copied_path: bool) -> Vec<Node> {
-    let some = f.selected > 0;
+/// What the "…" button and its menu are called at `fold`.
+pub(super) fn edits_name(fold: Fold) -> SharedString {
+    if fold >= Fold::Edits {
+        t!("Cut, copy, paste, rename, delete")
+    } else {
+        t!("More")
+    }
+}
+
+/// What the "…" menu holds at `fold`: the copied path, the other pane's two and Compare, and at the narrowest the other
+/// edits too. What can't apply here is not listed; a read-only place keeps its rows greyed (the note beside the island
+/// says why). `copied_path` is whether there is one to go to.
+pub(super) fn edits_menu(f: &Facts, fold: Fold, copied_path: bool) -> Vec<Node> {
+    let (some, every) = (f.selected > 0, fold >= Fold::Edits);
     let mut nodes = Vec::new();
-    if some {
+    if some && every {
         nodes.push(Node::Item(
             Entry::command(t!("Cut"), IconName::Scissors, Command::Cut).disabled(f.access.read_only),
         ));
         nodes.push(Node::Item(Entry::command(t!("Copy"), IconName::Copy, Command::Copy)));
     }
-    if f.can_make() {
+    if f.can_make() && every {
         nodes.push(Node::Item(
             Entry::command(t!("Paste"), IconName::ClipboardPaste, Command::Paste).disabled(f.access.read_only),
         ));
@@ -313,6 +318,8 @@ pub(super) fn edits_menu(f: &Facts, copied_path: bool) -> Vec<Node> {
     }
     if some {
         nodes.extend(compare_row(f.pair.as_ref()));
+    }
+    if some && every {
         nodes.push(Node::Separator);
         nodes.push(Node::Item(
             Entry::command(
@@ -336,9 +343,9 @@ pub(super) fn edits_menu(f: &Facts, copied_path: bool) -> Vec<Node> {
 }
 
 /// What the bar folds into the tools menu when it is narrow: the command palette, then Disk usage and Folder sizes.
-fn folded_in(f: &Facts, fold: usize, sizing: bool) -> Vec<Node> {
+fn folded_in(f: &Facts, fold: Fold, sizing: bool) -> Vec<Node> {
     let mut nodes = Vec::new();
-    if fold >= 5 {
+    if fold >= Fold::Panes {
         nodes.push(Node::Item(picked(
             t!("Command palette"),
             IconName::Command,
@@ -347,8 +354,7 @@ fn folded_in(f: &Facts, fold: usize, sizing: bool) -> Vec<Node> {
         )));
         nodes.push(Node::Separator);
     }
-    // Folded in from the bar, when it's that narrow.
-    if fold >= 4 {
+    if fold >= Fold::Disk {
         let before = nodes.len();
         if f.can_map() {
             nodes.push(Node::Item(picked(
@@ -395,7 +401,7 @@ fn without_empty_headings(nodes: &[Node]) -> Vec<Node> {
 
 /// The tools for this folder or the selection, in one menu so the bar fits beside the preview pane. `selected` is the
 /// selection in row order; `sizing` says folder sizes are being measured.
-pub(super) fn tools_menu(f: &Facts, selected: &[FileEntry], fold: usize, sizing: bool) -> Vec<Node> {
+pub(super) fn tools_menu(f: &Facts, selected: &[FileEntry], fold: Fold, sizing: bool) -> Vec<Node> {
     // The menus' events carry paths as text.
     let paths: Vec<String> = selected.iter().map(|e| into_text(e.path.clone())).collect();
     let file = match selected {

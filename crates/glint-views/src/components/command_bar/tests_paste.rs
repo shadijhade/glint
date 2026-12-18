@@ -3,8 +3,7 @@
 //! The words are plain functions, tested on their own. The window tests open the bar beside an Aware entity whose
 //! clipboard is a fake the test holds.
 
-use super::facts::MOST;
-use super::tests::settle_bar;
+use super::tests::{WIDE, settle_bar, widen};
 use super::*;
 use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file};
@@ -90,7 +89,6 @@ fn the_paste_tooltip_names_the_files_and_where_they_are_from() {
 }
 
 const ZIP: &str = "C:\\Work\\pack.zip";
-const WIDE: f32 = 1400.;
 
 /// The window's content: the bar in a box of a width the test sets.
 struct Shell {
@@ -159,6 +157,7 @@ fn open(cx: &mut TestAppContext, width: f32) -> Rig {
         cx.new(|_| Shell { bar, width: px(width) })
     });
     let bar = shell.read_with(&visual, |shell, _| shell.bar.clone());
+    widen(&visual);
     visual.update(|window, _| window.activate_window());
     let mut rig = Rig {
         cx: visual,
@@ -212,8 +211,9 @@ impl Rig {
         self.find(label).is_some()
     }
 
-    fn signature(&self) -> u64 {
-        self.bar.read_with(&self.cx, |bar, _| bar.signature(16.))
+    fn signature(&mut self) -> u64 {
+        self.bar
+            .update_in(&mut self.cx, |bar, window, cx| bar.signature(window, cx))
     }
 
     /// Puts `clip` on the fake clipboard and waits for the Aware entity to read it.
@@ -243,14 +243,14 @@ fn files_on_the_clipboard_give_paste_words_and_keep_its_name(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
-fn in_an_archive_paste_has_no_words(cx: &mut TestAppContext) {
+fn in_an_archive_paste_never_says_what_it_would_paste(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = open(cx, WIDE);
     rig.go(ZIP);
     rig.put_on_clipboard(copied(3, None, &["a", "b", "c"]));
     let (disabled, bounds) = rig.find("Paste (Ctrl+V)").expect("Paste");
     assert!(disabled, "an archive is read-only");
-    // As wide as the icon button of today: no words made it wider.
+    // No wider than with nothing copied.
     rig.put_on_clipboard(Clip::Empty);
     let (_, plain) = rig.find("Paste (Ctrl+V)").expect("Paste");
     assert_eq!(bounds.size.width, plain.size.width);
@@ -343,26 +343,37 @@ fn the_copied_paths_button_is_in_every_place_but_the_recycle_bin(cx: &mut TestAp
     assert!(rig.present("Restore") && !rig.present(GO));
 }
 
+/// It has its words wherever it is: on the button, then in the menu of the "…".
 #[gpui_kit::test]
-fn the_copied_paths_button_folds_into_the_edits_menu_at_the_last(cx: &mut TestAppContext) {
+fn the_copied_paths_button_folds_into_the_menu_with_its_words(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = open(cx, WIDE);
     rig.put_on_clipboard(Clip::Path("C:\\Other".into()));
-    for width in (200..=1400u16).rev().step_by(50) {
+    let mut seen = Vec::new();
+    for width in (200..=3200u16).rev().step_by(100) {
         rig.width(f32::from(width));
         let fold = rig.bar.read_with(&rig.cx, |bar, _| bar.fold());
-        assert_eq!(rig.present(GO), fold < MOST, "at {width}, fold {fold}");
+        assert_eq!(rig.present(GO), fold < Fold::More, "at {width}, {fold:?}");
+        if fold < Fold::More || seen.contains(&fold) {
+            continue;
+        }
+        seen.push(fold);
+        rig.click("edits");
+        let rows = rig.bar.read_with(&rig.cx, |bar, cx| {
+            let nodes = bar.menu_view().expect("the menu is open").read(cx).nodes();
+            nodes
+                .iter()
+                .filter_map(|node| match node {
+                    Node::Item(row) => Some(row.label.to_string()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        });
+        let every: &[&str] = if fold < Fold::Edits { &[GO] } else { &["Paste", GO] };
+        assert_eq!(rows, every, "at {fold:?}");
+        rig.cx.update(|window, cx| window.press("escape", cx));
+        // A press on the button right after its menu closed is the one that closed it.
+        rig.cx.executor().advance_clock(SAME_PRESS * 2);
     }
-    rig.click("edits");
-    let rows = rig.bar.read_with(&rig.cx, |bar, cx| {
-        let nodes = bar.menu_view().expect("the menu is open").read(cx).nodes();
-        nodes
-            .iter()
-            .filter_map(|node| match node {
-                Node::Item(row) => Some(row.label.to_string()),
-                _ => None,
-            })
-            .collect::<Vec<_>>()
-    });
-    assert_eq!(rows, ["Paste", GO]);
+    assert!(seen.contains(&Fold::More) && seen.contains(&Fold::Edits), "{seen:?}");
 }

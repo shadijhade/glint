@@ -142,7 +142,8 @@ pub struct Entry {
     pub run: Run,
     /// Why it is greyed out, for its tooltip and for screen readers.
     pub why_not: Option<SharedString>,
-    /// A label's own color (`0xRRGGBB`) for its dot in [`Node::Swatches`]; none draws the hollow ring of "No label".
+    /// A color of its own (`0xRRGGBB`), drawn as a dot: a label's in [`Node::Swatches`], where none is the hollow ring of
+    /// "No label", or a row's, in its icon's place.
     pub tone: Option<u32>,
     /// How deep it is under the rows before it, from 0, in a menu that is an outline: it is indented by that.
     pub level: Option<usize>,
@@ -267,7 +268,7 @@ impl Entry {
         self
     }
 
-    /// Drawn as a dot of this color (`0xRRGGBB`) in the labels' row.
+    /// Drawn with a dot of this color (`0xRRGGBB`).
     #[must_use]
     pub fn toned(mut self, color: u32) -> Entry {
         self.tone = Some(color);

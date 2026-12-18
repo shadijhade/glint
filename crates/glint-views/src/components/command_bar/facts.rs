@@ -337,58 +337,82 @@ fn compare_pair(explorer: &Explorer) -> Option<Pair> {
     Some(ordered(one, namesake))
 }
 
-/// The most the bar folds: see [`Folding`]. Fold 6 (the most) is the last resort and is never measured.
-pub(super) const MOST: usize = 6;
-
-/// How far the bar folds to fit. 0 shows every label; 1 hides the labels that go first (icons and tooltips stay); 2
-/// hides them all; 3 also puts the view toggles in a menu; 4 puts Disk usage, Folder sizes and Search text in the Tools
-/// menu too; 5 puts list or grid in the view menu and the palette in Tools; 6, a window half a small screen wide, puts
-/// cut, copy, paste, the copied path, rename and delete in a "…" menu.
+/// How far the bar is folded, the least first: what one step does holds at every later one too.
 ///
-/// The widths are measured, so it holds at any text size: [`Folding::settle`] is told what the bar needed the
-/// last time it was drawn at some fold, remembers it, and picks the first fold whose need fits the bar. A fold
-/// nobody has drawn yet is taken to fit (as far as anyone knows it does), so the bar tries it and measures.
+/// A button goes into a menu, where it has its word, before any button loses its own. So the pictures that stand alone are
+/// the ones everybody knows: Cut, Copy, Paste, Rename, Delete and the three views wherever they are, New folder and the
+/// menus' own at the narrowest.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Fold {
+    /// Not at all: every button is there, with its word.
+    #[default]
+    Open,
+    /// Hidden items, the flat view and Compare panes are in the View menu.
+    Toggles,
+    /// So are the preview pane and the dual pane, and the command palette is in the Tools menu.
+    Panes,
+    /// Disk usage and Folder sizes are in the Tools menu.
+    Disk,
+    /// List, grid and columns are in the View menu.
+    Views,
+    /// The copied path, the other pane's two and Compare are in a "…" menu.
+    More,
+    /// The buttons that open no menu (New folder, Restore…) are pictures.
+    Words,
+    /// Paste, the basket and the buttons that open a menu are pictures too.
+    Pictures,
+    /// Cut, Copy, Paste, Rename and Delete are in the "…" menu too.
+    Edits,
+}
+
+impl Fold {
+    /// All of them, in order.
+    pub const ALL: [Fold; 9] = [
+        Fold::Open,
+        Fold::Toggles,
+        Fold::Panes,
+        Fold::Disk,
+        Fold::Views,
+        Fold::More,
+        Fold::Words,
+        Fold::Pictures,
+        Fold::Edits,
+    ];
+}
+
+/// How many folds have a need: all but the last, which is for a bar nothing else fits.
+const MEASURED: usize = Fold::ALL.len() - 1;
+
+/// Picks the fold that fits a width. The view measures what the bar needs at a fold, so it holds at any text size and in
+/// any language.
 #[derive(Clone, Debug, Default)]
 pub struct Folding {
-    fold: usize,
-    needs: [f32; MOST],
-    /// What the needs were measured for; another set of buttons, text size or language measures again.
-    signature: Option<u64>,
+    fold: Fold,
+    /// How wide the bar is at each fold but the last, in pixels, as far as it has been asked for.
+    needs: [Option<f32>; MEASURED],
+    /// What the needs were measured for: the buttons and their words, the text size, the language.
+    signature: u64,
 }
 
 impl Folding {
     /// The fold now.
     #[must_use]
-    pub fn fold(&self) -> usize {
+    pub fn fold(&self) -> Fold {
         self.fold
     }
 
-    /// What the bar needed at each fold, in pixels (0 for a fold not drawn yet).
-    #[cfg(test)]
-    #[must_use]
-    pub fn needs(&self) -> [f32; MOST] {
-        self.needs
-    }
-
-    /// Takes a drawing's measurements and decides the fold for `width`. `signature` says which buttons, text
-    /// size and language the drawing had; `measured` is the fold it was drawn at (with its signature) and the
-    /// width its content needed, if a drawing was measured at all. A bar not laid out yet (`width` 0) keeps its
-    /// fold.
-    pub fn settle(&mut self, signature: u64, width: f32, measured: Option<(u64, usize, f32)>) -> usize {
-        if self.signature != Some(signature) {
-            self.signature = Some(signature);
-            self.needs = [0.; MOST];
-        }
-        if let Some((drawn_with, fold, need)) = measured
-            && drawn_with == signature
-            && fold < MOST
-            && need > 0.
-        {
-            self.needs[fold] = need;
+    /// Decides the fold for a bar `width` wide: the first whose need fits. `need` measures a fold, and is asked once for
+    /// each until one fits, and again when `signature` changes. A bar not laid out yet (`width` 0) keeps its fold.
+    pub fn settle(&mut self, signature: u64, width: f32, mut need: impl FnMut(Fold) -> f32) -> Fold {
+        if self.signature != signature {
+            (self.signature, self.needs) = (signature, [None; MEASURED]);
         }
         if width > 0. {
-            // Half a pixel of slack, so a width that is exactly the need fits.
-            self.fold = self.needs.iter().position(|&need| width + 0.5 >= need).unwrap_or(MOST);
+            let fits = Fold::ALL.iter().zip(&mut self.needs).find_map(|(&fold, known)| {
+                // Half a pixel of slack, so a width that is exactly the need fits.
+                (width + 0.5 >= *known.get_or_insert_with(|| need(fold))).then_some(fold)
+            });
+            self.fold = fits.unwrap_or(Fold::Edits);
         }
         self.fold
     }
@@ -398,55 +422,78 @@ impl Folding {
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_bar_that_fits_keeps_every_label() {
-        let mut folding = Folding::default();
-        assert_eq!(folding.settle(1, 1000., Some((1, 0, 800.))), 0);
-        assert_eq!(folding.needs()[0], 800.);
-    }
-
-    #[test]
-    fn a_narrower_bar_tries_the_next_fold_and_measures_it() {
-        let mut folding = Folding::default();
-        folding.settle(1, 600., Some((1, 0, 800.)));
-        // Fold 1 was never drawn: it is taken to fit until it is drawn and measured.
-        assert_eq!(folding.fold(), 1);
-        // Drawn at fold 1 it needed 650: still too wide, so fold 2 is tried.
-        assert_eq!(folding.settle(1, 600., Some((1, 1, 650.))), 2);
-        assert_eq!(folding.settle(1, 600., Some((1, 2, 590.))), 2);
-        // The window grows again: the first fold whose need is known to fit comes back.
-        assert_eq!(folding.settle(1, 700., None), 1);
-        assert_eq!(folding.settle(1, 900., None), 0);
-    }
-
-    #[test]
-    fn nothing_fits_at_the_narrowest_and_the_last_resort_is_the_most() {
-        let mut folding = Folding::default();
-        let mut fold = 0;
-        for _ in 0..MOST {
-            fold = folding.settle(1, 100., Some((1, fold, 500.)));
+    /// A bar that needs 800 px with every button, and 100 px less at each fold down to 200. It has nothing for "…" until
+    /// the edits go there, so that fold takes nothing off it.
+    fn need(fold: Fold) -> f32 {
+        match fold {
+            Fold::Open => 800.,
+            Fold::Toggles => 700.,
+            Fold::Panes => 600.,
+            Fold::Disk => 500.,
+            Fold::Views | Fold::More => 400.,
+            Fold::Words => 300.,
+            Fold::Pictures => 200.,
+            Fold::Edits => panic!("the last fold is never measured"),
         }
-        assert_eq!(fold, MOST);
-        // The last resort is never measured, and still holds when asked again.
-        assert_eq!(folding.settle(1, 100., Some((1, MOST, 500.))), MOST);
     }
 
     #[test]
-    fn other_buttons_or_text_size_measure_again() {
-        let mut folding = Folding::default();
-        folding.settle(1, 600., Some((1, 0, 800.)));
-        assert_eq!(folding.fold(), 1);
-        // Dual pane turned on: the old needs are forgotten, and a drawing from before the change is ignored.
-        assert_eq!(folding.settle(2, 1000., Some((1, 0, 800.))), 0);
-        assert_eq!(folding.needs(), [0.; MOST]);
-        assert_eq!(folding.settle(2, 1000., Some((2, 0, 900.))), 0);
-        assert_eq!(folding.needs()[0], 900.);
+    fn the_folds_are_in_order() {
+        assert!(Fold::ALL.is_sorted());
+        assert_eq!(Fold::ALL[0], Fold::default());
     }
 
     #[test]
-    fn a_bar_not_laid_out_yet_keeps_its_fold() {
+    fn the_first_fold_that_fits_is_the_one() {
         let mut folding = Folding::default();
-        folding.settle(1, 600., Some((1, 0, 800.)));
-        assert_eq!(folding.settle(1, 0., None), 1);
+        assert_eq!(folding.settle(1, 1000., need), Fold::Open);
+        // To the pixel, and one less.
+        assert_eq!(folding.settle(1, 800., need), Fold::Open);
+        assert_eq!(folding.settle(1, 799., need), Fold::Toggles);
+        assert_eq!(folding.settle(1, 450., need), Fold::Views);
+        // A fold that takes nothing off is passed over.
+        assert_eq!(folding.settle(1, 399., need), Fold::Words);
+        assert_eq!(folding.settle(1, 200., need), Fold::Pictures);
+        // Nothing fits: the last, whatever it needs.
+        assert_eq!(folding.settle(1, 199., need), Fold::Edits);
+        // The window grows again.
+        assert_eq!(folding.settle(1, 900., need), Fold::Open);
+        assert_eq!(folding.fold(), Fold::Open);
+    }
+
+    #[test]
+    fn a_fold_is_measured_once_and_only_when_the_ones_before_it_do_not_fit() {
+        let mut folding = Folding::default();
+        let mut asked = Vec::new();
+        folding.settle(1, 650., |fold| {
+            asked.push(fold);
+            need(fold)
+        });
+        assert_eq!(asked, [Fold::Open, Fold::Toggles, Fold::Panes]);
+        asked.clear();
+        for width in [900., 700., 450., 650.] {
+            folding.settle(1, width, |fold| {
+                asked.push(fold);
+                need(fold)
+            });
+        }
+        assert_eq!(asked, [Fold::Disk, Fold::Views], "the others are known");
+    }
+
+    #[test]
+    fn other_buttons_or_text_size_are_measured_again() {
+        let mut folding = Folding::default();
+        assert_eq!(folding.settle(1, 500., need), Fold::Disk);
+        assert_eq!(folding.settle(2, 500., |fold| need(fold) / 2.), Fold::Open);
+        assert_eq!(folding.settle(1, 500., need), Fold::Disk);
+    }
+
+    #[test]
+    fn a_bar_not_laid_out_yet_keeps_its_fold_and_measures_nothing() {
+        let unasked = |_| panic!("there is no width to fit");
+        let mut folding = Folding::default();
+        assert_eq!(folding.settle(1, 0., unasked), Fold::Open);
+        folding.settle(1, 600., need);
+        assert_eq!(folding.settle(2, 0., unasked), Fold::Panes);
     }
 }

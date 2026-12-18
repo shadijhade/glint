@@ -175,8 +175,8 @@ function Reset-App {
     if ($files) {
         $rows = @(Get-Rows)
         if ($rows.Count -ge 2 -and (Get-Rect $rows[0].El).L -ne (Get-Rect $rows[1].El).L) {
-            $list = Find-El -Type Button -Name 'List (Ctrl+Shift+6)'
-            if ($list) { Invoke-Click $list; Start-Sleep -Milliseconds 400 }
+            Send-Key 'ctrl+shift+6'
+            Start-Sleep -Milliseconds 400
         }
     }
     # Nothing selected: a click in the empty part of the list clears the selection.
@@ -239,6 +239,17 @@ function Click-Button {
     $b = Get-Button $Name
     if (-not $b) { throw "no button '$Name' on screen" }
     Invoke-Click $b
+}
+
+# Runs a command of the dock: presses its button, or, where the dock has folded it away, picks its row in the menu
+# that has it then (`$Opens` is the name of that menu's button). How wide the window is, in the screen's scale, decides
+# which of the two it is.
+function Invoke-DockCommand {
+    param([string]$Button, [string]$Opens, [string]$Menu, [string]$Item, [string]$Type = 'MenuItem')
+    Wait-ButtonSettled $Opens -StillMs 250 -Seconds 3
+    if (Get-Button $Button) { Click-Button $Button; return }
+    Click-Button $Opens
+    Select-MenuItem -Menu $Menu -Item $Item -Type $Type
 }
 
 # Waits until a button has stayed where it is for $StillMs (at most $Seconds). The dock's Paste grows into "Paste 1 file"

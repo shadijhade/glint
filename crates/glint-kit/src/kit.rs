@@ -483,6 +483,17 @@ pub trait Logical: Styled + Sized {
         }
     }
 
+    /// Children of a row sit at the end edge (right in English, left in Arabic). `justify_end` is the right edge in
+    /// both, in a mirrored row too.
+    #[must_use]
+    fn pack_end(self) -> Self {
+        if i18n::is_rtl() {
+            self.justify_start()
+        } else {
+            self.justify_end()
+        }
+    }
+
     /// Text starts at the start edge.
     #[must_use]
     fn text_start(self) -> Self {

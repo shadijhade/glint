@@ -2083,6 +2083,7 @@ msgid "To the Recycle Bin (Shift: for good)"
 msgstr ""
 
 #: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/notices.rs
 msgid "Delete for good"
@@ -2125,6 +2126,7 @@ msgid "Cut"
 msgstr ""
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
 msgid "Paste"
@@ -2164,10 +2166,12 @@ msgid "Edit the comment of what's selected"
 msgstr ""
 
 #: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Hidden items"
 msgstr ""
 
 #: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/preview/pane.rs
@@ -3593,6 +3597,7 @@ msgid "Glint: settings and more"
 msgstr ""
 
 #: crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Command palette"
@@ -4124,6 +4129,7 @@ msgid "Batch rename"
 msgstr ""
 
 #: crates/glint-views/src/components/basket_drawer.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
 #: crates/glint-views/src/dialogs/versions.rs
@@ -4226,6 +4232,11 @@ msgid ""
 "(Windows asks first)"
 msgstr ""
 
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/command_bar/groups.rs
+msgid "Delete for good ({0})"
+msgstr ""
+
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
@@ -4234,11 +4245,6 @@ msgstr ""
 #: crates/glint-views/src/components/time_machine/draw.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Restore"
-msgstr ""
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/command_bar/groups.rs
-msgid "Delete for good ({0})"
 msgstr ""
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
@@ -4272,11 +4278,6 @@ msgstr ""
 msgid "Tools: File X-Ray, recent changes"
 msgstr ""
 
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/command_bar/mod.rs
-msgid "Cut, copy, paste, rename, delete"
-msgstr ""
-
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Cut ({0})"
@@ -4307,13 +4308,13 @@ msgstr ""
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
-msgid "Delete ({0}) · {1} deletes permanently"
+#: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "Compare “{a}” and “{b}” ({0})"
 msgstr ""
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/compare_bar/mod.rs
-msgid "Compare “{a}” and “{b}” ({0})"
+msgid "Delete ({0}) · {1} deletes permanently"
 msgstr ""
 
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -4429,7 +4430,17 @@ msgstr ""
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
+msgid "Command palette ({0})"
+msgstr ""
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Show hidden items ({0})"
+msgstr ""
+
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+msgid "Flat view"
 msgstr ""
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
@@ -4443,9 +4454,20 @@ msgstr ""
 msgid "Preview pane ({0})"
 msgstr ""
 
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+msgid "Dual pane"
+msgstr ""
+
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Dual pane: two folders side by side ({0})"
+msgstr ""
+
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "Compare panes"
 msgstr ""
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
@@ -4460,11 +4482,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "View: hidden items, preview pane, dual pane, compare panes"
-msgstr ""
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/command_bar/groups.rs
-msgid "Command palette ({0})"
 msgstr ""
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
@@ -4521,23 +4538,20 @@ msgid "Show hidden items"
 msgstr ""
 
 #: crates/glint-views/src/components/command_bar/menus.rs
-msgid "Flat view: every file in this folder and its subfolders"
-msgstr ""
-
-#: crates/glint-views/src/components/command_bar/menus.rs
-msgid "Dual pane"
-msgstr ""
-
-#: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/compare_bar/mod.rs
-msgid "Compare panes"
-msgstr ""
-
-#: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Compare “{a}” and “{b}”"
+msgstr ""
+
+#: crates/glint-views/src/components/command_bar/menus.rs
+msgid "Cut, copy, paste, rename, delete"
+msgstr ""
+
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item.rs
+msgid "More"
 msgstr ""
 
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -5726,6 +5740,7 @@ msgstr ""
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/components/menus/view/draw.rs
+#: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 msgid "+{n}"
 msgstr ""
@@ -6214,11 +6229,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/menus/custom.rs
 msgid "Star"
-msgstr ""
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item.rs
-msgid "More"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/folder.rs
@@ -7340,12 +7350,29 @@ msgstr ""
 msgid "Closed folder"
 msgstr ""
 
+#: crates/glint-views/src/components/pane_head/band.rs
+#: crates/glint-views/src/components/pane_head/rest.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "What's in this folder"
+msgstr ""
+
 #: crates/glint-views/src/components/pane_head/draw.rs
 msgid "Label {name}: {n}"
 msgstr ""
 
 #: crates/glint-views/src/components/pane_head/draw.rs
+#: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{name}: {count}"
+msgstr ""
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/pane_head/draw.rs
+msgid "{n} kind"
+msgstr ""
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/pane_head/draw.rs
+msgid "{n} kinds"
 msgstr ""
 
 #. a count of one: {n} is 1
@@ -10826,10 +10853,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Show everything again"
-msgstr ""
-
-#: crates/glint-views/src/components/status_bar/pieces.rs
-msgid "What's in this folder"
 msgstr ""
 
 #: crates/glint-views/src/components/status_bar/sentence.rs

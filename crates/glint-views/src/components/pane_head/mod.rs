@@ -1,5 +1,6 @@
 //! The head of a pane: the folder's picture and name, large; what is in it, in a line; and a chip for every kind of
-//! thing in it, which shows only that kind when pressed. Under them a thin band, the folder's make-up by kind.
+//! thing in it, which shows only that kind when pressed. Under them a thin band, the folder's make-up by kind: the
+//! chips are its legend, and a part of it is pressed as its chip is.
 //!
 //! The address field says where you are as a path. This says it as a place, and answers "what is here?" before a row
 //! is read. Pressing "Images" puts the kind's filter in the search box (pressing it again takes it out).
@@ -24,19 +25,21 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
+mod band;
 mod draw;
 mod head;
 pub mod lenses;
 pub(crate) mod pill;
 mod probes;
+mod rest;
 #[cfg(test)]
 mod tests;
 
-pub use draw::shares;
+pub use band::shares;
 pub use head::{Head, LabelChip, holds, label_chips};
 pub use probes::Probes;
 
-/// How many kinds get a chip: the commonest ones; the band shows them all.
+/// How many kinds get a chip of their own: the commonest ones. One more counts the others and lists them (`rest.rs`).
 const CHIPS: usize = 6;
 /// A window shorter than this has the head on one line (the name, then the facts beside it), so a small window
 /// keeps its room for the files.
@@ -44,8 +47,6 @@ const SHORT_WINDOW: Pixels = px(620.);
 /// A folder of more items than this, not in the index's memory, shows no label chips: every row's marks would have
 /// to be read to count them.
 const MARKS_BY_ROWS: usize = 5_000;
-/// How strong the band's colors are: it is a hairline across the whole pane, so it is told quietly.
-const BAND_STRENGTH: f32 = 0.6;
 
 /// Weak pointer to a listing's entries (keeps `let_go` able to free big listings off the UI thread).
 type WeakEntries = std::sync::Weak<[glint_model::entries::FileEntry]>;
@@ -72,6 +73,10 @@ pub struct PaneHead {
     stale: Stale,
     /// How wide the chips' and buttons' place was when last drawn, in pixels (0 until it has been).
     room: Rc<Cell<f32>>,
+    /// The chip or the part of the band that the pointer is on.
+    pointed: Option<band::Pointed>,
+    /// The menu of the kinds with no chip of their own.
+    rest: rest::Rest,
     probes: Probes,
     /// Whether each folder has a history, and when that was learned.
     history: HashMap<Location, (bool, Instant)>,
@@ -149,6 +154,8 @@ impl PaneHead {
                 labels: true,
             },
             room: Rc::default(),
+            pointed: None,
+            rest: rest::Rest::default(),
             probes,
             facts,
             asked: None,
@@ -182,6 +189,9 @@ impl PaneHead {
                 if self.last_place.as_ref() != Some(&place) {
                     self.arrivals += 1;
                     self.fresh.clear();
+                    // What the pointer was on, and the menu, were the last place's.
+                    self.pointed = None;
+                    self.rest.close();
                     self.last_place = Some(place);
                     self.asked = None;
                     self.index = None;
@@ -527,7 +537,8 @@ impl Render for PaneHead {
         let short = window.viewport_size().height < SHORT_WINDOW;
         let name = Self::name_block(&head, short, &t);
         let lenses = self.lenses_now(&head, cx);
-        let end = self.end_block(&head, &lenses, window, &t, cx);
+        let fit = self.fit(&head, &lenses, window);
+        let end = self.end_block(&head, fit, &lenses, &t, cx);
         let name_row = row_start()
             .w_full()
             .items_center()
@@ -535,7 +546,8 @@ impl Render for PaneHead {
             .child(head.glyph.picture((rem * if short { 1.5 } else { 2.5 }).round(), cx))
             .child(name)
             .child(end);
-        let (name_row, band) = self.arrive(name_row, Self::band(&head), cx);
+        let band = self.band(&head, fit, cx);
+        let (name_row, band) = self.arrive(name_row, band, cx);
         let beside = self.beside_note(&head, &t, cx);
         col()
             .id(("pane-head", self.pane))
@@ -550,6 +562,7 @@ impl Render for PaneHead {
             .child(name_row)
             .children(beside)
             .child(band)
+            .children(self.rest.layer())
             .into_any_element()
     }
 }

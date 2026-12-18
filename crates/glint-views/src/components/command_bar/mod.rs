@@ -3,7 +3,7 @@
 //! An island in the middle of the dock under the files. It keeps no copy of what the explorer holds: [`Facts`]
 //! (`facts.rs`) is worked out when the explorer, the settings or the disk usage map change, so a draw scans nothing.
 //! Buttons act through the workspace's actions, through explorer methods, or, for what the window owns, through a
-//! [`CommandBarEvent`]. As its place narrows its labels go, then buttons move into menus (see [`Folding`]).
+//! [`CommandBarEvent`]. As its place narrows buttons move into menus, and then words go (see [`Fold`]).
 //! Make one per window, subscribe to its events, place it over the dock, and tell it the room each side keeps with
 //! [`CommandBar::set_side_room`]. docs/architecture/ui.md says how the widths are measured.
 
@@ -16,7 +16,7 @@ mod tests;
 #[cfg(test)]
 mod tests_paste;
 
-pub use facts::{Facts, Folding, Pair};
+pub use facts::{Facts, Fold, Folding, Pair};
 pub use menus::{Pick, keyed, keyed_with, keys_of};
 
 use crate::actions;
@@ -121,9 +121,6 @@ struct Measured {
     right: Cell<f32>,
     /// The island's own box, inside its border.
     island: Cell<f32>,
-    /// The fold and the signature the painted frame was drawn with.
-    fold: Cell<usize>,
-    signature: Cell<u64>,
 }
 
 /// The button for a copied path.
@@ -250,10 +247,10 @@ impl CommandBar {
         &self.facts
     }
 
-    /// How far the bar is folded now: 0 shows every label, 6 is the narrowest.
+    /// How far the bar is folded now.
     #[cfg(test)]
     #[must_use]
-    pub fn fold(&self) -> usize {
+    pub fn fold(&self) -> Fold {
         self.folding.fold()
     }
 
@@ -329,9 +326,20 @@ impl CommandBar {
         self.facts = facts;
     }
 
-    /// What the measurements depend on: the buttons there are, the text size and the language. When it changes
-    /// the bar measures again.
-    fn signature(&self, rem: f32) -> u64 {
+    /// What the island needs at `fold`: its two groups are laid out and not drawn, so a frame with other buttons or words
+    /// is drawn at the fold that fits them, and none is drawn only to find it.
+    fn need(&self, fold: Fold, t: &Tokens, window: &mut Window, cx: &mut Context<Self>) -> f32 {
+        let all = size(AvailableSpace::MaxContent, AvailableSpace::MaxContent);
+        let groups = [self.left_group(fold, t, cx), self.right_group(fold, t, cx)];
+        let wide = groups.map(|group| group.into_any_element().layout_as_root(all, window, cx).width);
+        // Its own padding and divider, and a little air it keeps from the dock's edges.
+        let own = window.rem_size() * (ISLAND_PAD + 0.5);
+        f32::from(wide[0] + wide[1] + own)
+    }
+
+    /// What the measurements depend on: the buttons there are and their words, the text size, the display's scale and the
+    /// language. When it changes the bar measures again.
+    fn signature(&self, window: &Window, cx: &App) -> u64 {
         let f = &self.facts;
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         (
@@ -344,8 +352,9 @@ impl CommandBar {
             f.access.bin,
             f.whole_archive.is_some(),
             self.sizing,
-            i18n::is_rtl(),
-            saturating_u32(rem * 10.),
+            i18n::language(),
+            saturating_u32(f32::from(window.rem_size()) * 10.),
+            saturating_u32(window.scale_factor() * 100.),
         )
             .hash(&mut hasher);
         // What else comes and goes with the place.
@@ -361,7 +370,8 @@ impl CommandBar {
         )
             .hash(&mut hasher);
         // Paste's words change how much room the island needs, and so do the two that come and go beside it.
-        (paste::paste_words(&self.clip), self.copied.path.is_some(), self.basket).hash(&mut hasher);
+        (paste::paste_words(&self.clip), self.copied.path.is_some()).hash(&mut hasher);
+        (self.basket, self.drawer.read(cx).size_words()).hash(&mut hasher);
         hasher.finish()
     }
 
@@ -622,8 +632,9 @@ impl CommandBar {
     }
 
     fn show_edits(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let nodes = menus::edits_menu(&self.facts, self.copied.path.is_some());
-        self.open_menu("edits", nodes, t!("Cut, copy, paste, rename, delete"), window, cx);
+        let fold = self.folding.fold();
+        let nodes = menus::edits_menu(&self.facts, fold, self.copied.path.is_some());
+        self.open_menu("edits", nodes, menus::edits_name(fold), window, cx);
     }
 }
 
@@ -842,7 +853,7 @@ fn anchor_probe(anchors: &Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>, na
 
 /// Records the width of a group (or of the whole bar) while painting, and asks for another frame after this
 /// one when it changed. Not `cx.notify` here: GPUI drops a redraw asked for during a draw.
-fn width_probe(cell: &Rc<Measured>, which: Width, fold: usize, signature: u64, id: EntityId) -> impl IntoElement {
+fn width_probe(cell: &Rc<Measured>, which: Width, id: EntityId) -> impl IntoElement {
     let measured = cell.clone();
     canvas(
         move |bounds, window, _| {
@@ -853,14 +864,7 @@ fn width_probe(cell: &Rc<Measured>, which: Width, fold: usize, signature: u64, i
                 Width::Right => &measured.right,
                 Width::Island => &measured.island,
             };
-            let mut changed = (seen.get() - width).abs() > 0.5;
-            seen.set(width);
-            if which == Width::Bar {
-                changed |= measured.fold.get() != fold || measured.signature.get() != signature;
-                measured.fold.set(fold);
-                measured.signature.set(signature);
-            }
-            if changed {
+            if (seen.replace(width) - width).abs() > 0.5 {
                 window.on_next_frame(move |_, cx| cx.notify(id));
             }
         },
@@ -886,22 +890,20 @@ impl Render for CommandBar {
         }
         let t = theme::tokens(cx).clone();
         let rem = f32::from(window.rem_size());
-        let signature = self.signature(rem);
-        // What the last paint measured: the dock's width, and what the two groups need at the fold it was drawn at.
-        let m = &self.measured;
-        // The island's own padding and divider, and a little air it keeps from the dock's edges.
-        let pad = rem * (ISLAND_PAD + 0.5);
-        let measured = (m.left.get() > 0. && m.right.get() > 0.)
-            .then(|| (m.signature.get(), m.fold.get(), m.left.get() + m.right.get() + pad));
         // What the island may take of the dock: all but the room the status bar's words keep at each side.
-        let dock = m.bar.get();
+        let dock = self.measured.bar.get();
         let sides = (dock - rem * ISLAND_FIRST).clamp(0., rem * self.side_room * 2.);
         let room = if dock > 0. { (dock - sides).max(1.) } else { 0. };
-        let fold = self.folding.settle(signature, room, measured);
+        let signature = self.signature(window, cx);
+        // Out of the bar while it asks the bar what a fold needs.
+        let mut folding = std::mem::take(&mut self.folding);
+        let fold = folding.settle(signature, room, |fold| self.need(fold, &t, window, cx));
+        self.folding = folding;
 
         // The island's own width for the content last painted: its two groups, its padding, border and divider.
         // Measured while the island sizes itself (its padding and divider are what it is wider than the groups by),
         // so a different text size or theme can't leave the last button clipped.
+        let m = &self.measured;
         if !self.was_pinned && m.island.get() > 0. && m.left.get() > 0. && m.right.get() > 0. {
             self.overhead = (m.island.get() + 2. - m.left.get() - m.right.get()) / rem;
         }
@@ -939,6 +941,9 @@ impl Render for CommandBar {
             .flex_none()
             .h(space(HEIGHT))
             .px(space(1.5))
+            // The first frame only finds out how much room there is: at a fold that doesn't fit, the island would be
+            // seen over what is beside the dock.
+            .when(dock <= 0., Styled::invisible)
             // Held at the width it is easing to (a hair more, for rounding), clipping what hasn't been grown into.
             .when_some(pinned, |island, width| island.w(px(width + 1.)).overflow_hidden())
             .rounded(theme::size::RADIUS_SHEET)
@@ -949,7 +954,7 @@ impl Render for CommandBar {
             .child(left)
             .child(divider(&t))
             .child(right)
-            .child(width_probe(&self.measured, Width::Island, fold, 0, id))
+            .child(width_probe(&self.measured, Width::Island, id))
             .children(menu)
             .children(drawer)
             // Files dragged onto the dock go into the basket (the drag's words say so); nothing moves or copies.
@@ -978,6 +983,6 @@ impl Render for CommandBar {
             .size_full()
             .justify_center()
             .child(island)
-            .child(width_probe(&self.measured, Width::Bar, fold, signature, id))
+            .child(width_probe(&self.measured, Width::Bar, id))
     }
 }

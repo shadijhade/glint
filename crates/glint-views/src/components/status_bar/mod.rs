@@ -612,14 +612,14 @@ impl Render for StatusBar {
                 .overflow_hidden()
                 .occlude()
                 .flex()
-                .justify_end()
+                .pack_end()
                 .child(right);
             let held = if side > 0. {
                 held.flex_none().max_w(px(side))
             } else {
                 held.flex_1()
             };
-            div().flex_1().min_w_0().flex().justify_end().child(held)
+            div().flex_1().min_w_0().flex().pack_end().child(held)
         });
         let popover = (s.has_listing && !s.this_pc && s.find.is_none() && self.details_open)
             .then(|| self.details(s, thumbs.as_ref(), &t, cx));

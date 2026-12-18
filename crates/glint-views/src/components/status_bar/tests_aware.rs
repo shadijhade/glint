@@ -786,6 +786,33 @@ fn bounds(win: &mut Win, id: &'static str) -> Option<Bounds<Pixels>> {
     })
 }
 
+/// The island is over the bar's middle: an end at the wrong edge is under it.
+#[gpui_kit::test]
+fn the_counts_are_at_the_bars_start_and_the_folders_news_at_its_end(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut win = window(cx);
+    go(&mut win, "C:\\a");
+    change(&mut win, "C:\\a");
+    for side in [0., 400., 100., 60.] {
+        beside(&mut win, side);
+        for rtl in [false, true] {
+            testing::set_rtl(rtl);
+            win.visual.update(|window, _| window.refresh());
+            let mut at = |id| bounds(&mut win, id).expect(id);
+            let (bar, counts, news) = (at("status-bar"), at("status-counts"), at("status-insight"));
+            // From the bar's start edge to the counts, and from its end edge to the news.
+            let (start, end) = if rtl {
+                (bar.right() - counts.right(), news.left() - bar.left())
+            } else {
+                (counts.left() - bar.left(), bar.right() - news.right())
+            };
+            testing::set_rtl(false);
+            assert!(start <= px(24.), "rtl {rtl}, side {side}: {counts:?} in {bar:?}");
+            assert!(end <= px(24.), "rtl {rtl}, side {side}: {news:?} in {bar:?}");
+        }
+    }
+}
+
 /// What a screen reader hears of the bar holds no direction controls. The drawn words keep a size's reading order in
 /// an Arabic line with an embedding, which the label carried too, and which a braille display shows as cells.
 #[gpui_kit::test]

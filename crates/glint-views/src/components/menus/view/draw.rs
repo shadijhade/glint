@@ -17,6 +17,16 @@ impl MenuView {
         if let (None, Some(picture)) = (entry.check, entry.picture.clone()) {
             return Some(img(picture).size_4().flex_none().into_any_element());
         }
+        // A row with a color of its own (a kind of file, in a folder's head) shows it as a dot, or as its check mark.
+        if let Some(tone) = entry.tone.map(theme::label_tone) {
+            let place = div().size_4().flex_none().flex().items_center().justify_center();
+            let mark = if entry.check == Some(true) {
+                icon(IconName::Check).size_4().text_color(tone).into_any_element()
+            } else {
+                div().size(px(8.)).rounded_full().bg(tone).into_any_element()
+            };
+            return Some(place.child(mark).into_any_element());
+        }
         // A check mark stands in for the icon of a row that is one of a set; unchecked it keeps the room.
         match (entry.check, entry.icon) {
             (Some(checked), _) => {

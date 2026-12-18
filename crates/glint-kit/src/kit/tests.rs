@@ -365,6 +365,22 @@ fn back_and_forward_arrows_mirror_in_arabic() {
     crate::testing::set_rtl(false);
 }
 
+#[test]
+fn a_rows_end_is_its_left_edge_in_arabic() {
+    use gpui_kit::JustifyContent;
+    let _guard = crate::testing::lock();
+    let packed = || row_start().pack_end().style().justify_content;
+    crate::testing::set_rtl(false);
+    let english = packed();
+    crate::testing::set_rtl(true);
+    let arabic = packed();
+    crate::testing::set_rtl(false);
+    assert_eq!(
+        (english, arabic),
+        (Some(JustifyContent::End), Some(JustifyContent::Start))
+    );
+}
+
 /// A picture that owns its tile gives it back when it is replaced or dropped, and nothing else does: a view that
 /// forgot to release one kept it in the atlas until the window closed.
 #[test]

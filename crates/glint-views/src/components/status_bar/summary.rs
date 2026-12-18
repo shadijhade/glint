@@ -714,7 +714,8 @@ impl Work {
     }
 }
 
-/// The breakdown segment's hover text: its name, count and size ("Folders: 3 (click to filter)").
+/// The breakdown segment's hover text: its name, count and size ("Images: 2 (3.0 KB)"), or what a click does where it
+/// has no size ("Folders: 3 (click to filter)").
 pub(crate) fn segment_title(category: &Category) -> SharedString {
     let name = t!(category.group.name);
     let count = format_count(category.count);
@@ -725,6 +726,8 @@ pub(crate) fn segment_title(category: &Category) -> SharedString {
             count = count,
             size = format_size(category.bytes)
         )
+    } else if category.query.is_empty() {
+        t!("{name}: {count}", name = name, count = count)
     } else {
         t!("{name}: {count} (click to filter)", name = name, count = count)
     }
@@ -1115,6 +1118,12 @@ mod tests {
             query: String::new(),
         };
         assert_eq!(segment_title(&other), "Other files: 2 (2.0 KB)");
+        // Empty files of no kind: there is no size to say, and no click to promise.
+        let empty = Category {
+            bytes: 0,
+            ..other.clone()
+        };
+        assert_eq!(segment_title(&empty), "Other files: 2");
         assert_eq!(chip_title(&other), "Other files");
         assert!(chip_active(&folders, " folder: "));
         assert!(!chip_active(&other, ""));

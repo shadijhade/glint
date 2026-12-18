@@ -348,28 +348,31 @@ Add-Check 'command-bar' 'the command bar buttons work: New folder, Copy and Past
     Assert-True (Test-Path -LiteralPath (Get-ArenaPath 'gamma.md')) 'and the file keeps its name'
     Focus-List   # nothing holds the keyboard now (see rename-cancel-focus), so a person would click into the list
 
-    # Grid and List: the same items, laid out in tiles and then in rows again.
-    Click-Button 'Grid, with thumbnails*'
+    # Grid and List: the same items, laid out in tiles and then in rows again. (A dock with little room has the views
+    # in its View menu.)
+    $view = @{ Opens = 'View: *'; Menu = 'View'; Type = 'CheckBox' }
+    Invoke-DockCommand -Button 'Grid, with thumbnails*' -Item 'Grid, with thumbnails' @view
     Assert-Eventually { Test-GridLayout } 'the Grid button lays the items out in tiles'
     Assert-True (Test-RowsShown @('alpha.txt', 'target')) 'the same items are there'
-    Click-Button 'List (Ctrl+Shift+6)'
+    Invoke-DockCommand -Button 'List (Ctrl+Shift+6)' -Item 'List' @view
     Assert-Eventually { -not (Test-GridLayout) } 'the List button puts them in rows again'
 
-    # The command palette: opened by its button, runs a command by name.
-    Click-Button 'Command palette (Ctrl+K)'
-    Assert-Eventually { Find-El -Type Group -Name 'Command palette' } 'the Command palette button opens the palette'
+    # The command palette: opened from the dock (its button in a wide window, else the Tools menu), runs a command by
+    # name.
+    Invoke-DockCommand -Button 'Command palette (Ctrl+K)' -Opens 'Tools' -Menu 'Tools' -Item 'Command palette'
+    Assert-Eventually { Find-El -Type Group -Name 'Command palette' } 'Command palette in the dock opens the palette'
     Send-Text 'grid'
     Assert-Eventually { Find-El -Type ListItem -Name 'Show as a grid*' -Like } 'typing "grid" finds the grid command'
     Send-Key 'enter'
     Assert-Eventually { (-not (Find-El -Type Group -Name 'Command palette')) -and (Test-GridLayout) } 'Enter runs it: the palette closes and the files are in a grid'
-    Click-Button 'List (Ctrl+Shift+6)'
+    Invoke-DockCommand -Button 'List (Ctrl+Shift+6)' -Item 'List' @view
     Assert-Eventually { -not (Test-GridLayout) } 'back to the list'
 
-    # The View menu. A bar with room shows its four switches as buttons instead (a 1100 px window at 100% scale has
-    # the room; at 125% it folds them into the menu): either way all four are there.
+    # The View menu. A dock with room for every button and its word (a window some 2,000 px wide at 100% scale) shows
+    # the four switches as buttons instead: either way all four are there.
     Clear-Toasts
-    if (Get-Button 'View: hidden items*') {
-        Click-Button 'View: hidden items*'
+    if (Get-Button 'View: *') {
+        Click-Button 'View: *'
         Assert-Eventually { Get-OpenMenu -Name 'View' } 'the View button opens its menu'
         $names = Get-Names (Find-Els -Type CheckBox -Root (Get-OpenMenu -Name 'View'))
         foreach ($want in 'Show hidden items', 'Preview pane', 'Dual pane', 'Compare panes') {

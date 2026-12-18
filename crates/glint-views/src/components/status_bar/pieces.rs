@@ -255,7 +255,7 @@ impl StatusBar {
                 .flex_1()
                 .min_w_0()
                 .overflow_hidden()
-                .justify_end()
+                .pack_end()
                 .items_center()
                 .gap(space(1.5))
                 .whitespace_nowrap()

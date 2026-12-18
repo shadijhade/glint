@@ -1,13 +1,17 @@
 //! The head of a pane: what it says of a folder, and that a chip narrows the list to its kind and back.
 
-use super::draw::{fitting, split_room};
+use super::band::Pointed;
+use super::draw::{Fit, chip_width, split_room};
 use super::*;
+use crate::components::menus::OpenMenu;
 use crate::components::status_bar::summary::{Category, FOLDERS};
 use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::testing;
+use glint_kit::testing::passes_on;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
+use std::time::Duration;
 
 fn disk() -> FakeDisk {
     let disk = FakeDisk::new();
@@ -165,21 +169,27 @@ fn a_chip_shows_only_its_kind_and_pressed_again_everything(cx: &mut TestAppConte
 
 #[test]
 fn only_the_chips_that_fit_are_drawn() {
-    let kind = |name: &'static str, count: usize| Category {
-        group: glint_model::file_types::TypeGroup { name, hue: 0, sat: 0 },
-        count,
-        bytes: 0,
-        query: String::new(),
-    };
-    let kinds = [kind("Folders", 6), kind("Code and text", 6), kind("Images", 2)];
-    // No room, no chips; room for one; room for all.
-    assert_eq!(fitting(&kinds, 0., 16.), 0);
-    assert_eq!(fitting(&kinds, 120., 16.), 1);
-    assert_eq!(fitting(&kinds, 300., 16.), 2);
-    assert_eq!(fitting(&kinds, 2000., 16.), 3);
-    // Never more than the commonest few.
-    let many: Vec<Category> = (0..12).map(|_| kind("Images", 1)).collect();
-    assert_eq!(fitting(&many, 10_000., 16.), CHIPS);
+    // 100 px each, 6 between them; the chip for the rest is 40, or 70 where it stands for them all.
+    let drawn = |kinds: usize, room: f32| split_room(&vec![100.; kinds], 40., 70., &[], 6., room);
+    let fit = |kinds: usize, rest: bool| Fit { kinds, rest, labels: 0 };
+    assert_eq!(drawn(0, 500.), fit(0, false));
+    // Room for all of them, to the pixel: none is left out, so nothing counts the rest.
+    assert_eq!(drawn(3, 312.), fit(3, false));
+    // A pixel less: the last one's room goes to the chip for the rest.
+    assert_eq!(drawn(3, 311.), fit(2, true));
+    // That chip takes its room before the others do.
+    assert_eq!(drawn(3, 251.), fit(1, true));
+    // Too narrow for it beside another: it stands for them all, down to its own width.
+    assert_eq!(drawn(3, 145.), fit(0, true));
+    assert_eq!(drawn(3, 70.), fit(0, true));
+    assert_eq!(drawn(3, 69.), fit(0, false));
+    // A commonest kind with less to say than that has the room instead.
+    assert_eq!(split_room(&[50., 50.], 40., 70., &[], 6., 69.), fit(1, false));
+    // There is nothing else to count where there is one kind.
+    assert_eq!(drawn(1, 99.), fit(0, false));
+    // Never more than the commonest few, and the rest counted.
+    assert_eq!(drawn(12, 10_000.), fit(CHIPS, true));
+    assert_eq!(drawn(CHIPS, 10_000.), fit(CHIPS, false));
 }
 
 #[test]
@@ -195,6 +205,253 @@ fn the_band_is_the_whole_width_and_no_part_is_too_thin_to_see() {
     assert!(parts.iter().all(|share| *share >= 0.014), "{parts:?}");
     assert!(parts[0] > 0.9);
     assert_eq!(shares(&[]), Vec::<f32>::new());
+}
+
+/// What the search box of the active tab holds.
+fn filter_of(visual: &mut VisualTestContext) -> String {
+    visual.update(|_, cx| {
+        let explorer = explorer::explorer(cx).read(cx);
+        explorer.active_tab().map(|tab| tab.filter.clone()).unwrap_or_default()
+    })
+}
+
+/// A window holding the head of pane 0 over a folder of every kind there is: two folders, then one file of each kind.
+fn open_every_kind(cx: &mut TestAppContext) -> (Entity<PaneHead>, VisualTestContext) {
+    let dir = "C:\\Mixed";
+    let disk = FakeDisk::new();
+    let names = [
+        "a.png", "b.mp4", "c.mp3", "d.zip", "e.pdf", "f.rs", "g.exe", "h.dll", "i.iso", "j.sqlite", "k.ttf", "l.nokind",
+    ];
+    let mut entries = vec![folder(dir, "one"), folder(dir, "two")];
+    entries.extend(names.iter().map(|name| file(dir, name, 1000, 0)));
+    disk.folder(dir, entries);
+    disk.folder("C:\\Work", vec![file("C:\\Work", "notes.txt", 24, 0)]);
+    disk.folder("C:\\Empty", Vec::new());
+    cx.update(|cx| {
+        testing::init(cx);
+        // The line grows to its width as a folder opens: here it has it at once.
+        cx.set_reduce_motion(true);
+        explorer::init_with(cx, disk.source());
+    });
+    let (head, visual) = cx.add_window_view(|window, cx| PaneHead::new(0, window, cx));
+    let mut visual = visual.clone();
+    go(&mut visual, dir);
+    testing::frames(&mut visual);
+    (head, visual)
+}
+
+fn kinds_of(head: &Entity<PaneHead>, visual: &mut VisualTestContext) -> Vec<Category> {
+    let said = visual.update(|_, cx| head.update(cx, |head, cx| head.head(cx).cloned()));
+    said.expect("a head").kinds
+}
+
+fn hover(visual: &mut VisualTestContext, id: impl Into<ElementId>) {
+    let id = id.into();
+    visual.update(|window, cx| {
+        window.render_frame(cx);
+        window.hover(id, cx);
+    });
+    visual.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn a_part_of_the_band_shows_its_kind_alone_and_pressed_again_everything(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (head, mut visual) = open_every_kind(cx);
+    let kinds = kinds_of(&head, &mut visual);
+    assert_eq!(kinds.len(), 13, "{kinds:?}");
+    for (i, kind) in kinds.iter().enumerate() {
+        let part = testing::by_id(&mut visual, ("pane-head-part", i));
+        let name = kind.group.name;
+        // What the pointer finds is taller than the line it sees.
+        assert!(part.bounds().size.height >= px(12.), "{name}: {:?}", part.bounds());
+        assert!(
+            part.label().is_some_and(|said| said.starts_with(name)),
+            "{:?}",
+            part.label()
+        );
+        testing::click(&mut visual, ("pane-head-part", i));
+        assert_eq!(filter_of(&mut visual), kind.query, "{name}");
+        if kind.query.is_empty() {
+            // No filter names these: the part says what they are and can't be pressed.
+            assert_eq!((name, part.role()), ("Other files", Some(Role::Label)));
+            continue;
+        }
+        assert_eq!(part.role(), Some(Role::Button), "{name}");
+        testing::click(&mut visual, ("pane-head-part", i));
+        assert_eq!(filter_of(&mut visual), "", "{name}");
+    }
+}
+
+#[gpui_kit::test]
+fn the_band_and_the_chips_answer_the_pointer_together(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (head, mut visual) = open_every_kind(cx);
+    let pointed = |visual: &mut VisualTestContext| head.read_with(visual, |head, _| head.pointed);
+    assert_eq!(pointed(&mut visual), None);
+    hover(&mut visual, ("pane-head-part", 0usize));
+    assert_eq!(pointed(&mut visual), Some(Pointed::Part("Folders")));
+    // Straight onto another: whichever of the two is told first, the one under the pointer is what stays.
+    hover(&mut visual, ("pane-head-part", 1usize));
+    assert_eq!(pointed(&mut visual), Some(Pointed::Part("Images")));
+    hover(&mut visual, ("pane-head-chip", 0usize));
+    assert_eq!(pointed(&mut visual), Some(Pointed::Chip("Folders")));
+    hover(&mut visual, "pane-head-rest");
+    assert_eq!(pointed(&mut visual), Some(Pointed::Rest));
+    hover(&mut visual, "pane-head-title");
+    assert_eq!(pointed(&mut visual), None);
+}
+
+#[gpui_kit::test]
+fn a_still_pointer_is_on_what_the_next_folder_brings_under_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (head, mut visual) = open_every_kind(cx);
+    let pointed = |visual: &mut VisualTestContext| head.read_with(visual, |head, _| head.pointed);
+    // Whether the folder's head comes in with its animations or is there at once.
+    for still in [true, false] {
+        visual.update(|_, cx| cx.set_reduce_motion(still));
+        go(&mut visual, "C:\\Mixed");
+        testing::frames(&mut visual);
+        hover(&mut visual, ("pane-head-part", 0usize));
+        assert_eq!(pointed(&mut visual), Some(Pointed::Part("Folders")), "{still}");
+        go(&mut visual, "C:\\Work");
+        testing::frames(&mut visual);
+        assert_eq!(pointed(&mut visual), Some(Pointed::Part("Code and text")), "{still}");
+        // And on nothing where there is no line.
+        go(&mut visual, "C:\\Empty");
+        testing::frames(&mut visual);
+        assert_eq!(pointed(&mut visual), None, "{still}");
+    }
+}
+
+#[gpui_kit::test]
+fn the_kinds_with_no_chip_are_in_a_menu_of_their_own_chip(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (head, mut visual) = open_every_kind(cx);
+    let kinds = kinds_of(&head, &mut visual);
+    let chips = (0..kinds.len())
+        .filter(|&i| testing::has_id(&mut visual, ("pane-head-chip", i)))
+        .count();
+    assert!(chips > 0 && chips < kinds.len(), "{chips}");
+    let rows =
+        |visual: &mut VisualTestContext| head.read_with(visual, |head, cx| head.rest.menu().map(|menu| menu.rows(cx)));
+    let said = testing::by_id(&mut visual, "pane-head-rest");
+    let more = kinds.len() - chips;
+    assert!(
+        said.label().is_some_and(|said| said.starts_with(&format!("+{more}: "))),
+        "{:?}",
+        said.label()
+    );
+    // Every kind is in the head by name: on a chip, or in the menu.
+    testing::click(&mut visual, "pane-head-rest");
+    let listed = rows(&mut visual).expect("the menu is open");
+    let left: Vec<(String, Option<bool>)> = kinds[chips..]
+        .iter()
+        .map(|kind| (format!("{}: {}", kind.group.name, kind.count), Some(false)))
+        .collect();
+    assert_eq!(listed, left);
+    // It hangs under its chip.
+    let chip = testing::bounds_of(&mut visual, "pane-head-rest");
+    let at = head.read_with(&visual, |head, _| head.rest.menu().map(OpenMenu::at));
+    assert!(
+        at.is_some_and(|at| at.y > chip.bottom() && (at.x - chip.right()).abs() < px(1.)),
+        "{at:?} {chip:?}"
+    );
+    // A press on the chip closes it, and that same press doesn't open it again.
+    testing::press_at(&mut visual, chip.center(), 1);
+    assert_eq!(rows(&mut visual), None);
+    // The first row shows its kind alone, and is then the checked one; chosen again, everything is back.
+    visual.executor().advance_clock(Duration::from_millis(400));
+    for (query, checked) in [(kinds[chips].query.as_str(), false), ("", true)] {
+        testing::click(&mut visual, "pane-head-rest");
+        assert_eq!(rows(&mut visual).expect("open")[0].1, Some(checked));
+        testing::press(&mut visual, "enter");
+        assert_eq!(filter_of(&mut visual), query);
+        assert_eq!(rows(&mut visual), None);
+    }
+    // Escape closes it, and is used up by that: the window is not minimized.
+    testing::click(&mut visual, "pane-head-rest");
+    assert!(!passes_on(&mut visual, "escape"));
+    assert_eq!(rows(&mut visual), None);
+}
+
+/// Two panes side by side leave the chips little room: one is then the legend of the whole line.
+#[gpui_kit::test]
+fn in_a_narrow_pane_one_chip_names_every_kind(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (head, mut visual) = open_every_kind(cx);
+    let kinds = kinds_of(&head, &mut visual);
+    // Narrower and narrower: chips of their own with one for the rest, until that is the only one.
+    let one = (200..=900u16).rev().step_by(40).find(|&width| {
+        visual.simulate_resize(size(px(f32::from(width)), px(600.)));
+        testing::frames(&mut visual);
+        assert!(
+            testing::has_id(&mut visual, "pane-head-rest"),
+            "no chip for the rest at {width}"
+        );
+        !testing::has_id(&mut visual, ("pane-head-chip", 0usize))
+    });
+    assert!(one.is_some(), "the commonest kind had a chip however narrow the pane");
+    let chip = testing::by_id(&mut visual, "pane-head-rest");
+    let said = chip.label().map(str::to_string).unwrap_or_default();
+    assert!(said.starts_with("13 kinds: Folders, Images, "), "{said}");
+    let wide = visual.update(|window, _| chip_width(&["13 kinds".into()], window));
+    let drawn = chip.bounds().size.width;
+    // It has room for the dot it shows while one of them is shown alone.
+    assert!(
+        f32::from(drawn) < wide && f32::from(drawn) > wide - 20.,
+        "{drawn:?}, {wide}"
+    );
+    testing::click(&mut visual, "pane-head-rest");
+    let listed = head.read_with(&visual, |head, cx| head.rest.menu().map(|menu| menu.rows(cx)));
+    let listed: Vec<String> = listed
+        .expect("the menu is open")
+        .into_iter()
+        .map(|(row, _)| row)
+        .collect();
+    let every: Vec<String> = kinds
+        .iter()
+        .map(|kind| format!("{}: {}", kind.group.name, kind.count))
+        .collect();
+    assert_eq!(listed, every);
+}
+
+#[gpui_kit::test]
+fn the_band_is_mirrored_in_arabic(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (_, mut visual) = open_every_kind(cx);
+    let ends = |visual: &mut VisualTestContext| {
+        let first = testing::by_id(visual, ("pane-head-part", 0usize)).bounds();
+        let last = testing::by_id(visual, ("pane-head-part", 12usize)).bounds();
+        (first, last)
+    };
+    let (first, last) = ends(&mut visual);
+    assert!(first.right() < last.left(), "{first:?} {last:?}");
+    testing::set_rtl(true);
+    visual.update(|window, _| window.refresh());
+    let (first, last) = ends(&mut visual);
+    testing::set_rtl(false);
+    assert!(last.right() < first.left(), "{first:?} {last:?}");
+}
+
+/// The chips are the line's legend: they end where it ends, at the left in Arabic.
+#[gpui_kit::test]
+fn the_chips_end_where_the_line_does(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (_, mut visual) = open_every_kind(cx);
+    for rtl in [false, true] {
+        testing::set_rtl(rtl);
+        visual.update(|window, _| window.refresh());
+        let line = testing::by_id(&mut visual, ("pane-head-part", 12usize)).bounds();
+        let rest = testing::bounds_of(&mut visual, "pane-head-rest");
+        testing::set_rtl(false);
+        let apart = if rtl {
+            rest.left() - line.left()
+        } else {
+            line.right() - rest.right()
+        };
+        assert!(apart.abs() <= px(1.), "rtl {rtl}: {rest:?} over {line:?}");
+    }
 }
 
 use super::lenses::Lens;
@@ -541,7 +798,7 @@ fn set_labels(visual: &mut VisualTestContext, labels: Vec<Label>) {
 
 fn quiet_for(visual: &mut VisualTestContext) {
     visual.run_until_parked();
-    std::thread::sleep(std::time::Duration::from_millis(30));
+    std::thread::sleep(Duration::from_millis(30));
     visual.run_until_parked();
 }
 
@@ -710,31 +967,57 @@ fn marks_changed_in_the_folder_ask_again_and_the_count_changes(cx: &mut TestAppC
 
 #[test]
 fn in_a_narrow_pane_the_kinds_keep_their_chips_and_the_labels_take_what_is_left() {
-    let kind = |name: &'static str, count: usize| Category {
-        group: glint_model::file_types::TypeGroup { name, hue: 0, sat: 0 },
-        count,
-        bytes: 0,
-        query: String::new(),
-    };
-    let kinds = [kind("Folders", 6), kind("Images", 2)];
-    let labels: Vec<LabelChip> = ["Important", "Pending", "Red"]
-        .iter()
-        .map(|n| LabelChip {
-            name: n.to_string(),
-            color: theme::label_tone(0x00ff_0000),
-            count: 3,
-        })
-        .collect();
-    assert_eq!(split_room(&kinds, &labels, 5_000., 16.), (2, 3));
-    assert_eq!(split_room(&kinds, &labels, 0., 16.), (0, 0));
+    // Two kinds' chips (206 px with the 6 between them) and three labels', each 56 more with its gap.
+    let drawn = |room: f32| split_room(&[100., 100.], 40., 70., &[50., 50., 50.], 6., room);
+    let fit = |kinds: usize, rest: bool, labels: usize| Fit { kinds, rest, labels };
+    assert_eq!(drawn(374.), fit(2, false, 3));
+    assert_eq!(drawn(373.), fit(2, false, 2));
     // Room for the kinds, not for a label: the kinds are whole.
-    let kinds_only = fitting(&kinds, 5_000., 16.);
-    let (k, l) = split_room(&kinds, &labels, 230., 16.);
-    assert_eq!(k, kinds_only.min(k));
-    assert!(k == 2 && l < 3 || k < 2 && l == 0, "{k} {l}");
-    // Too narrow for every kind: no label.
-    let (k, l) = split_room(&kinds, &labels, 100., 16.);
-    assert!(k < 2 && l == 0);
+    assert_eq!(drawn(206.), fit(2, false, 0));
+    // Too narrow for every kind: no label, though one would fit.
+    assert_eq!(drawn(205.), fit(1, true, 0));
+    assert_eq!(drawn(0.), fit(0, false, 0));
+    // The labels come after the chip for the kinds past the sixth.
+    let many = |room: f32| split_room(&[100.; 8], 40., 70., &[50.], 6., room);
+    assert_eq!(many(630. + 46. + 56.), fit(CHIPS, true, 1));
+    assert_eq!(many(630. + 46.), fit(CHIPS, true, 0));
+    assert_eq!(many(630. + 45.), fit(CHIPS - 1, true, 0));
+}
+
+/// A chip that is wider than it was reckoned to be pushes the last one out of sight.
+#[gpui_kit::test]
+fn a_chip_is_as_wide_as_it_was_reckoned_to_be(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (head, mut visual) = open_every_kind(cx);
+    let kinds = kinds_of(&head, &mut visual);
+    let width =
+        |words: &[SharedString], visual: &mut VisualTestContext| visual.update(|window, _| chip_width(words, window));
+    for id in [0usize, 1] {
+        let words = [t!(kinds[id].group.name), format!("{}", kinds[id].count).into()];
+        let (reckoned, drawn) = (
+            width(&words, &mut visual),
+            testing::by_id(&mut visual, ("pane-head-chip", id)).bounds().size.width,
+        );
+        assert!(
+            (f32::from(drawn) - reckoned).abs() < 0.5,
+            "{words:?}: {drawn:?}, not {reckoned}"
+        );
+    }
+    // The chip for the rest has room for its dot, which is there while one of its kinds is shown alone.
+    let rest = testing::by_id(&mut visual, "pane-head-rest");
+    let words: Vec<SharedString> = rest
+        .label()
+        .and_then(|said| said.split(':').next())
+        .map(SharedString::from)
+        .into_iter()
+        .collect();
+    let (reckoned, still) = (width(&words, &mut visual), rest.bounds().size.width);
+    testing::click(&mut visual, ("pane-head-part", kinds.len() - 2));
+    let lit = testing::bounds_of(&mut visual, "pane-head-rest").size.width;
+    assert!(
+        f32::from(still) < reckoned && (f32::from(lit) - reckoned).abs() < 0.5,
+        "{still:?}, {lit:?}, {reckoned}"
+    );
 }
 
 #[gpui_kit::test]

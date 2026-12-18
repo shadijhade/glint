@@ -1267,6 +1267,8 @@ fn ctrl_shift_l_goes_to_the_copied_path_from_the_files_and_from_the_address(cx: 
 fn the_docks_button_goes_to_the_copied_path(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, _workspace) = open_workspace_on(cx, false, |disk| disk.on_resolve("C:\\Work", "C:\\Work", true));
+    // Wide enough for the button: a narrower dock has it in a menu.
+    visual.simulate_resize(size(px(2400.), px(800.)));
     let board = Board::default();
     board.put(Clip::Path("C:\\Work".into()));
     visual.update(|_, cx| {

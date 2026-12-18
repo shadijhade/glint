@@ -1,12 +1,13 @@
-//! How a pane head is drawn: the name block, the chips, the band and the end block.
+//! How a pane head is drawn: the name block, the chips and the end block. The line under them is `band.rs`.
 
+use super::band::{Pointed, tone};
 use super::head::{Head, LabelChip, label_query};
 use super::lenses::Lens;
-use super::{BAND_STRENGTH, CHIPS, PaneHead};
+use super::{CHIPS, PaneHead};
 use crate::components::status_bar::summary::{Category, chip_active, chip_title};
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_model::format::{format_count, plural_sentence};
+use glint_model::format::{format_count, plural, plural_sentence};
 
 impl PaneHead {
     /// A label's chip: its color is its dot's alone; lit (the box holds its filter) is the kit's own state.
@@ -47,28 +48,29 @@ impl PaneHead {
             .into_any_element()
     }
 
-    fn chip(i: usize, head: &Head, kind: &Category, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+    /// A kind's chip: its dot is the color of its part of the line. With the pointer on either, both answer.
+    fn chip(&self, i: usize, head: &Head, kind: &Category, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let lit = chip_active(kind, &head.filter);
-        let color = theme::hsl(
-            glint_model::num::nearest_f32(kind.group.hue),
-            glint_model::num::nearest_f32(kind.group.sat),
-            54.,
-        );
+        let (name, color) = (kind.group.name, tone(kind));
+        let pointed = matches!(self.pointed, Some(Pointed::Chip(at) | Pointed::Part(at)) if at == name);
+        let (still, over) = if lit {
+            (color.opacity(0.2), color.opacity(0.28))
+        } else {
+            (t.accent.opacity(0.6), t.pressed)
+        };
         let title = chip_title(kind);
-        // Read out as what it is and how many: "Images: 2".
-        let said = t!(
-            "{name}: {count}",
-            name = t!(kind.group.name),
-            count = format_count(kind.count)
-        );
         let (tab, query) = (head.tab, kind.query.clone());
-        Button::new(("pane-head-chip", i))
+        let button = Button::new(("pane-head-chip", i))
             .custom(
                 ButtonCustomVariant::new(cx)
-                    .color(if lit { color.opacity(0.2) } else { t.accent.opacity(0.6) })
-                    .foreground(if lit { t.foreground } else { t.muted_foreground })
-                    .hover(if lit { color.opacity(0.28) } else { t.pressed })
-                    .active(if lit { color.opacity(0.28) } else { t.pressed }),
+                    .color(if pointed { over } else { still })
+                    .foreground(if lit || pointed {
+                        t.foreground
+                    } else {
+                        t.muted_foreground
+                    })
+                    .hover(over)
+                    .active(over),
             )
             .compact()
             .rounded(px(999.))
@@ -76,7 +78,7 @@ impl PaneHead {
             .border_color(if lit { color.opacity(0.55) } else { t.stroke })
             .disabled(kind.query.is_empty())
             .tooltip(title)
-            .accessibility_label(said)
+            .accessibility_label(kind_words(kind))
             .on_click(cx.listener(move |this, _, _, cx| this.toggle(tab, &query, cx)))
             .child(
                 row_start()
@@ -85,68 +87,102 @@ impl PaneHead {
                     .px(space(1.))
                     .text_size(theme::size::XS)
                     .child(div().size(px(8.)).flex_none().rounded_full().bg(color))
-                    .child(t!(kind.group.name))
+                    .child(t!(name))
                     .child(div().opacity(0.7).child(format_count(kind.count))),
-            )
+            );
+        // Around the button: an element has one hover listener, and the button's is its tooltip's.
+        div()
+            .id(("pane-head-chip-place", i))
+            .flex_none()
+            .on_hover(cx.listener(move |this, over: &bool, _, cx| this.point(Pointed::Chip(name), *over, cx)))
+            .child(button)
             .into_any_element()
     }
 }
 
-/// A chip's width, reckoned from its `letters` (name, count and the space between), a little over what it draws at.
-fn chip_width(letters: usize, first: bool, rem: f32) -> f32 {
-    (glint_model::num::nearest_f32(letters) * 0.42 + 3.2) * rem + if first { 0. } else { rem * 0.375 }
+/// What a kind's chip is read out as, and its row in the menu of the kinds with no chip: "Images: 2".
+pub(super) fn kind_words(kind: &Category) -> SharedString {
+    t!(
+        "{name}: {count}",
+        name = t!(kind.group.name),
+        count = format_count(kind.count)
+    )
 }
 
-fn kind_letters(kind: &Category) -> usize {
-    t!(kind.group.name).chars().count() + format_count(kind.count).chars().count() + 1
+/// The words of the chip for the `left` kinds with none of their own, after the `own` kinds that have one: "+3", or
+/// "8 kinds" where it stands for them all.
+pub(super) fn rest_words(own: usize, left: usize) -> SharedString {
+    if own == 0 {
+        plural(left, "kind").into()
+    } else {
+        t!("+{n}", n = left)
+    }
 }
 
-/// How many of the first chips fit `room` pixels. A chip's width is reckoned from its words, a little over what it
-/// draws at, so one that is counted in is whole on screen (and the row hides any that still doesn't fit).
-pub(super) fn fitting(kinds: &[Category], room: f32, rem: f32) -> usize {
-    let mut used = 0.;
-    for (i, kind) in kinds.iter().take(CHIPS).enumerate() {
-        used += chip_width(kind_letters(kind), i == 0, rem);
-        if used > room {
-            return i;
+/// How wide a chip of `words` is, in pixels: the words as they are drawn and what is round them (the button's own padding
+/// and border, the dot, the gaps).
+pub(super) fn chip_width(words: &[SharedString], window: &Window) -> f32 {
+    let rem = window.rem_size();
+    let style = window.text_style();
+    let size = theme::size::XS.to_pixels(rem);
+    let drawn = words.iter().map(|word| {
+        let run = style.to_run(word.len());
+        let line = window.text_system().shape_line(word.clone(), size, &[run], None);
+        line.width.ceil() + space(1.5).to_pixels(rem)
+    });
+    let round = px(10.) + space(6.).to_pixels(rem);
+    f32::from(drawn.fold(round, |sum, word| sum + word))
+}
+
+/// How many of the chips this wide stand in `room`, with `gap` between them.
+fn standing(widths: &[f32], gap: f32, room: f32) -> usize {
+    let mut end = -gap;
+    let whole = widths.iter().take_while(|width| {
+        end += gap + **width;
+        end <= room
+    });
+    whole.count()
+}
+
+/// What has a chip in the room there is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Fit {
+    /// How many of the kinds have one each: the commonest.
+    pub kinds: usize,
+    /// The kinds after those have one for them all ("+3"), which is the only one where not even the commonest fits
+    /// beside it ("8 kinds").
+    pub rest: bool,
+    /// How many of the labels have one each.
+    pub labels: usize,
+}
+
+/// What gets a chip in `room`, given how wide each would be: the kinds first (the commonest few), then one chip for the
+/// kinds left out (`rest`, or `all` where that is every one of them), and the labels only take what is left once every
+/// kind that gets a chip has it.
+pub(super) fn split_room(kinds: &[f32], rest: f32, all: f32, labels: &[f32], gap: f32, room: f32) -> Fit {
+    let most = &kinds[..kinds.len().min(CHIPS)];
+    let mut fit = Fit {
+        kinds: standing(most, gap, room),
+        ..Fit::default()
+    };
+    let mut left = room;
+    if fit.kinds < kinds.len() {
+        // The chip for the rest takes its room before the others do. Alone, it is the whole legend: the commonest kind
+        // has the room only where that doesn't fit.
+        let beside = standing(most, gap, room - rest - gap);
+        if beside == 0 {
+            fit.rest = kinds.len() > 1 && all <= room;
+            fit.kinds = if fit.rest { 0 } else { fit.kinds.min(1) };
+            return fit;
         }
+        (fit.kinds, fit.rest) = (beside, true);
+        left -= rest + gap;
     }
-    kinds.len().min(CHIPS)
-}
-
-/// How many kinds' chips and then how many labels' chips fit `room`: the kinds first, and the labels only take
-/// what is left once every kind that gets a chip has it.
-pub(super) fn split_room(kinds: &[Category], labels: &[LabelChip], room: f32, rem: f32) -> (usize, usize) {
-    let kinds_fit = fitting(kinds, room, rem);
-    if kinds_fit < kinds.len().min(CHIPS) {
-        return (kinds_fit, 0);
+    if fit.kinds == most.len() {
+        left -= most.iter().map(|width| width + gap).sum::<f32>();
+        fit.labels = standing(labels, gap, left);
     }
-    let mut used: f32 = kinds
-        .iter()
-        .take(kinds_fit)
-        .enumerate()
-        .map(|(i, kind)| chip_width(kind_letters(kind), i == 0, rem))
-        .sum();
-    for (i, label) in labels.iter().enumerate() {
-        let letters = label.name.chars().count() + format_count(label.count).chars().count() + 1;
-        used += chip_width(letters, kinds_fit == 0 && i == 0, rem);
-        if used > room {
-            return (kinds_fit, i);
-        }
-    }
-    (kinds_fit, labels.len())
-}
-
-/// The band's parts: each kind's share of the items, none so thin it can't be seen, together the whole width.
-#[must_use]
-pub fn shares(kinds: &[Category]) -> Vec<f32> {
-    let total = glint_model::num::nearest_f32(kinds.iter().map(|kind| kind.count).sum::<usize>().max(1));
-    let raw: Vec<f32> = kinds
-        .iter()
-        .map(|kind| (glint_model::num::nearest_f32(kind.count) / total).max(0.015))
-        .collect();
-    let sum: f32 = raw.iter().sum();
-    raw.into_iter().map(|share| share / sum).collect()
+    fit
 }
 
 impl PaneHead {
@@ -189,30 +225,45 @@ impl PaneHead {
         .min_w_0()
     }
 
-    /// The smart buttons at the very end, then the chips before them. The room for both is the width of one box
-    /// that doesn't depend on what is in it, so a button coming or going changes how many chips fit in the same
-    /// frame; the chips that don't fit go to a second line, which isn't shown: a pane too narrow for all of
-    /// them shows the commonest whole, never half of one.
-    pub(super) fn end_block(
-        &self,
-        head: &Head,
-        lenses: &[(Lens, bool)],
-        window: &Window,
-        t: &theme::Tokens,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let rem = theme::rem_size(cx);
-        let gap = f32::from(rem) * 0.375;
-        let pills_room: f32 = lenses
-            .iter()
-            .map(|(lens, _)| (lens.width_rems() * f32::from(rem)) + gap)
-            .sum();
+    /// What has a chip now: what fits beside the smart buttons in the width the end block was last drawn at.
+    pub(super) fn fit(&self, head: &Head, lenses: &[(Lens, bool)], window: &Window) -> Fit {
+        let rem = f32::from(window.rem_size());
+        let gap = rem * 0.375;
+        let pills_room: f32 = lenses.iter().map(|(lens, _)| lens.width_rems() * rem + gap).sum();
         // Never measured: the whole window is the most there can be (what doesn't fit wraps out of sight).
         let room = match self.room.get() {
             measured if measured > 0. => measured,
             _ => f32::from(window.viewport_size().width),
         };
-        let (fit, label_fit) = split_room(&head.kinds, &head.labels, (room - pills_room).max(0.), f32::from(rem));
+        let width = |name: SharedString, count: usize| chip_width(&[name, format_count(count).into()], window);
+        let kinds: Vec<f32> = head
+            .kinds
+            .iter()
+            .map(|kind| width(t!(kind.group.name), kind.count))
+            .collect();
+        let labels: Vec<f32> = head
+            .labels
+            .iter()
+            .map(|label| width(label.name.clone().into(), label.count))
+            .collect();
+        // Reckoned for every kind, which is as wide as it gets.
+        let rest = chip_width(&[rest_words(1, kinds.len())], window);
+        let all = chip_width(&[rest_words(0, kinds.len())], window);
+        split_room(&kinds, rest, all, &labels, gap, room - pills_room)
+    }
+
+    /// The smart buttons at the very end, then the chips before them. The room for both is the width of one box
+    /// that doesn't depend on what is in it, so a button coming or going changes how many chips fit in the same
+    /// frame; the chips that don't fit go to a second line, which isn't shown: a pane too narrow for all of
+    /// them shows the commonest whole, never half of one, and counts the others in one more.
+    pub(super) fn end_block(
+        &self,
+        head: &Head,
+        fit: Fit,
+        lenses: &[(Lens, bool)],
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let (measure, id) = (self.room.clone(), cx.entity_id());
         let chips = row_start()
             .id("pane-head-kinds")
@@ -220,21 +271,22 @@ impl PaneHead {
             .min_w_0()
             .h(rems(2.))
             .flex_wrap()
-            .justify_end()
+            .pack_end()
             .gap_x(space(1.5))
             .gap_y(space(4.))
             .overflow_hidden()
             .children(
                 head.kinds
                     .iter()
-                    .take(fit)
+                    .take(fit.kinds)
                     .enumerate()
-                    .map(|(i, kind)| Self::chip(i, head, kind, t, cx)),
+                    .map(|(i, kind)| self.chip(i, head, kind, t, cx)),
             )
+            .children(self.rest_chip(head, fit, t, cx))
             .children(
                 head.labels
                     .iter()
-                    .take(label_fit)
+                    .take(fit.labels)
                     .enumerate()
                     .map(|(i, label)| Self::label_chip(i, head, label, t, cx)),
             );
@@ -270,35 +322,16 @@ impl PaneHead {
             .into_any_element()
     }
 
-    /// The folder's make-up, each kind in its color. A hairline of them, quiet enough to be the line under the
-    /// head as well: the chips above it carry the colors and the counts.
-    pub(super) fn band(head: &Head) -> Div {
-        let band = row_start()
-            .id("pane-head-band")
-            .w_full()
-            .h(px(2.))
-            .gap(px(2.))
-            .children(head.kinds.iter().zip(shares(&head.kinds)).map(|(kind, share)| {
-                div()
-                    .h_full()
-                    .flex_shrink(1.)
-                    .w(relative(share))
-                    .rounded_full()
-                    .bg(theme::hsl(
-                        glint_model::num::nearest_f32(kind.group.hue),
-                        glint_model::num::nearest_f32(kind.group.sat),
-                        54.,
-                    )
-                    .opacity(BAND_STRENGTH))
-            }));
-        div().w_full().child(band)
-    }
-
     /// Arriving: the name comes in from the start edge as it clears, and the band grows to its width.
     pub(super) fn arrive(&self, name_row: Div, band: Div, cx: &App) -> (AnyElement, AnyElement) {
         use gpui_kit::{Animation, AnimationExt as _};
         if cx.reduce_motion() {
-            return (name_row.into_any_element(), band.into_any_element());
+            // New for each folder, as the animations are: a chip or a part that comes under a still pointer is told
+            // of it, where one that only changed its kind would not be.
+            return (
+                name_row.id(("pane-head-in", self.arrivals)).into_any_element(),
+                band.id(("pane-head-band", self.arrivals)).into_any_element(),
+            );
         }
         let rtl = crate::i18n::is_rtl();
         let arriving = Animation::new(theme::motion::SLOW).with_easing(theme::motion::enter);

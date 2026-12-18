@@ -2088,6 +2088,7 @@ msgid "To the Recycle Bin (Shift: for good)"
 msgstr "移到回收站（按 Shift：彻底删除）"
 
 #: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/notices.rs
 msgid "Delete for good"
@@ -2130,6 +2131,7 @@ msgid "Cut"
 msgstr "剪切"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
 msgid "Paste"
@@ -2169,10 +2171,12 @@ msgid "Edit the comment of what's selected"
 msgstr "编辑选中项的注释"
 
 #: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Hidden items"
 msgstr "隐藏的项目"
 
 #: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/preview/pane.rs
@@ -3598,6 +3602,7 @@ msgid "Glint: settings and more"
 msgstr "Glint：设置及更多"
 
 #: crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Command palette"
@@ -4129,6 +4134,7 @@ msgid "Batch rename"
 msgstr "批量重命名"
 
 #: crates/glint-views/src/components/basket_drawer.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
 #: crates/glint-views/src/dialogs/versions.rs
@@ -4231,6 +4237,11 @@ msgid ""
 "(Windows asks first)"
 msgstr "清空回收站：彻底删除其中所有驱动器上的所有内容（Windows 会先询问）"
 
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/command_bar/groups.rs
+msgid "Delete for good ({0})"
+msgstr "彻底删除（{0}）"
+
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
@@ -4240,11 +4251,6 @@ msgstr "清空回收站：彻底删除其中所有驱动器上的所有内容（
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Restore"
 msgstr "恢复"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/command_bar/groups.rs
-msgid "Delete for good ({0})"
-msgstr "彻底删除（{0}）"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -4277,11 +4283,6 @@ msgstr "工具"
 msgid "Tools: File X-Ray, recent changes"
 msgstr "工具：文件 X-Ray、最近更改"
 
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/command_bar/mod.rs
-msgid "Cut, copy, paste, rename, delete"
-msgstr "剪切、复制、粘贴、重命名、删除"
-
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Cut ({0})"
@@ -4312,14 +4313,14 @@ msgstr "移动到另一窗格"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
-msgid "Delete ({0}) · {1} deletes permanently"
-msgstr "删除（{0}）· {1} 彻底删除"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "Compare “{a}” and “{b}” ({0})"
 msgstr "比较“{a}”和“{b}”（{0}）"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/command_bar/groups.rs
+msgid "Delete ({0}) · {1} deletes permanently"
+msgstr "删除（{0}）· {1} 彻底删除"
 
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Basket {n} · {size}"
@@ -4434,8 +4435,18 @@ msgstr "测量此处每个文件夹的大小：即时搜索索引有数据时取
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
+msgid "Command palette ({0})"
+msgstr "命令面板（{0}）"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Show hidden items ({0})"
 msgstr "显示隐藏项目（{0}）"
+
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+msgid "Flat view"
+msgstr "平铺视图"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -4448,10 +4459,21 @@ msgstr "平铺视图：此文件夹及其子文件夹中的每个文件合并为
 msgid "Preview pane ({0})"
 msgstr "预览窗格（{0}）"
 
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+msgid "Dual pane"
+msgstr "双窗格"
+
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Dual pane: two folders side by side ({0})"
 msgstr "双窗格：两个文件夹并排（{0}）"
+
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "Compare panes"
+msgstr "比较窗格"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -4466,11 +4488,6 @@ msgstr "查看：列表或网格、隐藏项目、预览窗格、双窗格、比
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "View: hidden items, preview pane, dual pane, compare panes"
 msgstr "查看：隐藏项目、预览窗格、双窗格、比较窗格"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/command_bar/groups.rs
-msgid "Command palette ({0})"
-msgstr "命令面板（{0}）"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -4526,24 +4543,21 @@ msgid "Show hidden items"
 msgstr "显示隐藏项目"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
-msgid "Flat view: every file in this folder and its subfolders"
-msgstr "平铺视图：此文件夹及其子文件夹中的每个文件"
-
-#: crates/glint-views/src/components/command_bar/menus.rs
-msgid "Dual pane"
-msgstr "双窗格"
-
-#: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/compare_bar/mod.rs
-msgid "Compare panes"
-msgstr "比较窗格"
-
-#: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Compare “{a}” and “{b}”"
 msgstr "比较“{a}”和“{b}”"
+
+#: crates/glint-views/src/components/command_bar/menus.rs
+msgid "Cut, copy, paste, rename, delete"
+msgstr "剪切、复制、粘贴、重命名、删除"
+
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item.rs
+msgid "More"
+msgstr "更多"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
 msgid "Rename {items}"
@@ -5734,6 +5748,7 @@ msgstr "标签：{tags}"
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/components/menus/view/draw.rs
+#: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 msgid "+{n}"
 msgstr "+{n}"
@@ -6227,11 +6242,6 @@ msgstr "压缩包"
 #: crates/glint-views/src/components/menus/custom.rs
 msgid "Star"
 msgstr "星形"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item.rs
-msgid "More"
-msgstr "更多"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -7352,13 +7362,30 @@ msgstr "即时搜索以系统身份读取每个驱动器的文件表，因此它
 msgid "Closed folder"
 msgstr "已关闭的文件夹"
 
+#: crates/glint-views/src/components/pane_head/band.rs
+#: crates/glint-views/src/components/pane_head/rest.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "What's in this folder"
+msgstr "此文件夹中的内容"
+
 #: crates/glint-views/src/components/pane_head/draw.rs
 msgid "Label {name}: {n}"
 msgstr "颜色标签 {name}：{n}"
 
 #: crates/glint-views/src/components/pane_head/draw.rs
+#: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{name}: {count}"
 msgstr "{name}：{count}"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/pane_head/draw.rs
+msgid "{n} kind"
+msgstr "{n} 种类型"
+
+#. a count other than one: {n} is the number
+#: crates/glint-views/src/components/pane_head/draw.rs
+msgid "{n} kinds"
+msgstr "{n} 种类型"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/pane_head/draw.rs
@@ -10853,10 +10880,6 @@ msgstr "在毫秒级查找每个驱动器上的文件（Windows 会请求管理�
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Show everything again"
 msgstr "再次显示全部"
-
-#: crates/glint-views/src/components/status_bar/pieces.rs
-msgid "What's in this folder"
-msgstr "此文件夹中的内容"
 
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{h} h"
@@ -14846,6 +14869,9 @@ msgstr "已将“{name}”从“最近”移除"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "已将 {what} 从“最近”移除"
+
+#~ msgid "Flat view: every file in this folder and its subfolders"
+#~ msgstr "平铺视图：此文件夹及其子文件夹中的每个文件"
 
 #~ msgid "Projects untouched for 30 days"
 #~ msgstr "30 天未改动的项目"

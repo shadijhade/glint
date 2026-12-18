@@ -7,13 +7,21 @@ use crate::components::menus::Entry;
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{NavOptions, TabId};
 use crate::testing;
-use facts::{MOST, SEARCHES};
+use facts::SEARCHES;
 use glint_model::location::Location;
 use glint_model::num::saturating_i32;
 use glint_model::paths::into_text;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::path::PathBuf;
+
+/// Room for every button with its word.
+pub(super) const WIDE: f32 = 3200.;
+
+/// Makes the tests' window wide enough for the bar at [`WIDE`]: a button past its edge takes no click.
+pub(super) fn widen(cx: &VisualTestContext) {
+    cx.simulate_resize(size(px(WIDE + 100.), px(700.)));
+}
 
 /// The window's content: the bar in a box of a width the test sets, near the foot of the window as in the app, listening
 /// for every action the bar dispatches (the workspace's handlers, here a log) and for the bar's own events.
@@ -123,6 +131,7 @@ fn open_with(cx: &mut TestAppContext, rtl: bool, width: f32, sources: Sources) -
             }
         })
     });
+    widen(&visual);
     let bar = host.read_with(&visual, |host, _| host.bar.clone());
     let mut rig = Rig {
         cx: visual,
@@ -169,8 +178,66 @@ impl Rig {
         settle_bar(&mut self.cx, &self.bar);
     }
 
-    fn fold(&self) -> usize {
+    fn fold(&self) -> Fold {
         self.bar.read_with(&self.cx, |bar, _| bar.fold())
+    }
+
+    /// Each fold with the least width that is enough for it (the last is for anything narrower), without the one for "…"
+    /// where that has nothing yet. What the bar needs is measured off screen: it is what is then drawn, to the pixel, or
+    /// the bar would fold with room to spare, or be cut.
+    fn widths_of_the_folds(&mut self) -> Vec<(Fold, f32)> {
+        self.width(WIDE);
+        let mut widths = Vec::new();
+        while self.fold() < Fold::Edits {
+            let fold = self.fold();
+            let (_, island) = self.bar.read_with(&self.cx, |bar, _| bar.widths(16.));
+            // With the air the island keeps from the dock's edges.
+            let need = island + 8.;
+            self.width(need);
+            assert_eq!(self.fold(), fold, "{need} px is enough");
+            widths.push((fold, need));
+            self.width(need - 1.5);
+            assert!(self.fold() > fold, "{fold:?} in less than its {need} px");
+        }
+        widths.push((Fold::Edits, 200.));
+        let more = self.bar.read_with(&self.cx, |bar, _| {
+            !menus::edits_menu(&bar.facts, Fold::More, bar.copied.path.is_some()).is_empty()
+        });
+        let every = Fold::ALL.into_iter().filter(|fold| more || *fold != Fold::More);
+        assert!(widths.iter().map(|(fold, _)| *fold).eq(every), "{widths:?}");
+        widths
+    }
+
+    /// How wide a button is.
+    fn wide(&mut self, id: &'static str) -> Pixels {
+        testing::bounds_of(&mut self.cx, id).size.width
+    }
+
+    /// The names of the buttons that are a picture and no word: they are square.
+    fn pictures(&mut self) -> Vec<String> {
+        self.cx.update(|window, cx| {
+            window.render_frame(cx);
+            window
+                .find_all_by_role(Role::Button)
+                .into_iter()
+                .filter(|button| {
+                    let size = button.bounds().size;
+                    size.width <= size.height
+                })
+                .filter_map(|button| button.label().map(str::to_string))
+                .collect()
+        })
+    }
+
+    /// The rows of the menu that the button `id` opens.
+    fn rows_of(&mut self, id: &'static str) -> Vec<String> {
+        self.click(id);
+        let nodes = self
+            .bar
+            .read_with(&self.cx, |bar, cx| bar.menu_view().map(|v| v.read(cx).nodes().to_vec()))
+            .expect("the menu is open");
+        self.press("escape");
+        labels(&nodes)
     }
 
     fn width(&mut self, width: f32) {
@@ -295,9 +362,9 @@ fn entry<'a>(nodes: &'a [Node], label: &str) -> &'a Entry {
 #[gpui_kit::test]
 fn a_folder_with_nothing_selected_offers_new_and_paste_but_not_cut_copy_rename_or_delete(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1400.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
-    assert_eq!(rig.fold(), 0, "everything fits at 1400 px");
+    assert_eq!(rig.fold(), Fold::Open, "everything fits");
     let f = rig.facts();
     assert!(f.folder.in_folder && !f.access.read_only && !f.access.bin && !f.shows.find && f.selected == 0);
 
@@ -355,7 +422,7 @@ fn a_folder_with_nothing_selected_offers_new_and_paste_but_not_cut_copy_rename_o
 #[gpui_kit::test]
 fn a_selection_turns_on_what_acts_on_it_and_names_how_many_rename_takes(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1000.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     rig.select(&["C:\\Work\\notes.txt"]);
     assert_eq!(rig.facts().selected, 1);
@@ -383,7 +450,7 @@ fn a_selection_turns_on_what_acts_on_it_and_names_how_many_rename_takes(cx: &mut
 #[gpui_kit::test]
 fn an_archive_is_read_only_copies_out_and_can_be_extracted_whole_at_its_top(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1000.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work\\pack.zip");
     let f = rig.facts();
     assert!(f.access.read_only && !f.access.closed && !f.access.bin);
@@ -414,7 +481,7 @@ fn an_archive_is_read_only_copies_out_and_can_be_extracted_whole_at_its_top(cx: 
 #[gpui_kit::test]
 fn extract_all_extracts_the_archive_beside_itself(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1000.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work\\pack.zip");
     rig.click("extract-all");
     for _ in 0..8 {
@@ -430,7 +497,7 @@ fn extract_all_extracts_the_archive_beside_itself(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_recycle_bin_has_restore_delete_for_good_and_empty_instead_of_the_edits(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1000.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     rig.select(&["C:\\Work\\notes.txt"]);
     let explorer = rig.cx.update(|_, cx| explorer::explorer(cx));
@@ -472,7 +539,7 @@ fn the_recycle_bin_has_restore_delete_for_good_and_empty_instead_of_the_edits(cx
 #[gpui_kit::test]
 fn a_search_keeps_the_edits_off_what_cant_be_made_and_this_pc_has_no_folder_tools(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1000.);
+    let mut rig = open(cx, false, WIDE);
     // This PC is not a folder: nothing is made or pasted there, no map, no folder sizes.
     assert!(!rig.facts().folder.in_folder);
     for gone in [
@@ -506,7 +573,7 @@ fn a_search_keeps_the_edits_off_what_cant_be_made_and_this_pc_has_no_folder_tool
 #[gpui_kit::test]
 fn the_edit_buttons_run_the_workspaces_actions(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1000.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     rig.select(&["C:\\Work\\notes.txt"]);
     for id in ["new-folder", "cut", "copy", "paste", "rename", "delete"] {
@@ -533,7 +600,7 @@ fn the_edit_buttons_run_the_workspaces_actions(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_disabled_button_does_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1000.);
+    let mut rig = open(cx, false, WIDE);
     // An archive can't be changed: New folder and Paste are there, greyed out, and pressing them does nothing.
     rig.go("C:\\Work\\pack.zip");
     assert!(!rig.enabled("New folder") && !rig.enabled("Paste (Ctrl+V)"));
@@ -546,7 +613,7 @@ fn a_disabled_button_does_nothing(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_view_buttons_choose_the_tabs_view_and_the_pressed_one_follows_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1000.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     let view = |rig: &Rig| rig.facts().view;
     assert_eq!(view(&rig), ViewMode::List);
@@ -566,7 +633,7 @@ fn the_view_buttons_choose_the_tabs_view_and_the_pressed_one_follows_it(cx: &mut
 #[gpui_kit::test]
 fn the_disk_usage_map_unpresses_both_views_and_a_view_button_takes_it_off(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1000.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     let tab = rig.cx.update(|_, cx| explorer::explorer(cx).read(cx).active_tab_id());
     rig.cx.update(|_, cx| disk_usage::set(cx, tab, true));
@@ -590,7 +657,7 @@ fn the_disk_usage_map_unpresses_both_views_and_a_view_button_takes_it_off(cx: &m
 #[gpui_kit::test]
 fn the_other_panes_folder_is_gone_through_once_for_a_files_namesake(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1000.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     rig.act(Explorer::toggle_dual);
     rig.go("C:\\Other");
@@ -622,7 +689,7 @@ fn the_other_panes_folder_is_gone_through_once_for_a_files_namesake(cx: &mut Tes
 #[gpui_kit::test]
 fn in_two_panes_items_go_to_the_other_pane_and_compare_panes_flips(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1000.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     rig.act(Explorer::toggle_dual);
     rig.go("C:\\Other");
@@ -679,7 +746,7 @@ fn in_two_panes_items_go_to_the_other_pane_and_compare_panes_flips(cx: &mut Test
 #[gpui_kit::test]
 fn folder_sizes_say_stop_while_they_run_and_ask_the_window_either_way(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1000.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     rig.click("folder-sizes");
     assert_eq!(rig.events(), [CommandBarEvent::FolderSizes { stop: false }]);
@@ -696,7 +763,7 @@ fn folder_sizes_say_stop_while_they_run_and_ask_the_window_either_way(cx: &mut T
 #[gpui_kit::test]
 fn the_tile_size_menu_sets_the_size_and_shows_the_grid(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1000.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     // The arrow is the grid's: the list has none.
     assert!(!rig.present("Tile size: Medium (Ctrl+wheel, Ctrl+= and Ctrl+- in the grid)"));
@@ -791,8 +858,8 @@ fn the_tools_menu_grows_as_the_bar_folds_and_is_greyed_for_what_cant_be_done() {
     let _guard = testing::lock();
     testing::set_rtl(false);
     let f = folder_facts();
-    let at = |fold: usize| labels(&menus::tools_menu(&f, &[], fold, false));
-    let plain = at(0);
+    let at = |fold: Fold| labels(&menus::tools_menu(&f, &[], fold, false));
+    let plain = at(Fold::Open);
     assert_eq!(
         plain,
         [
@@ -804,12 +871,22 @@ fn the_tools_menu_grows_as_the_bar_folds_and_is_greyed_for_what_cant_be_done() {
             "Clean up this folder…",
         ]
     );
-    // At 4 the map and folder sizes come in; at 5 the palette too.
-    assert_eq!(&at(4)[..3], ["Disk usage", "Folder sizes", "-"]);
-    assert_eq!(&at(5)[..2], ["Command palette", "-"]);
-    assert_eq!(at(3), plain);
+    // The palette comes in first, then the map and folder sizes.
+    assert_eq!(at(Fold::Toggles), plain);
+    assert_eq!(&at(Fold::Panes)[..3], ["Command palette", "-", "Open in Terminal"]);
+    assert_eq!(
+        &at(Fold::Disk)[..6],
+        [
+            "Command palette",
+            "-",
+            "Disk usage",
+            "Folder sizes",
+            "-",
+            "Open in Terminal"
+        ]
+    );
 
-    let nodes = menus::tools_menu(&f, &[], 0, false);
+    let nodes = menus::tools_menu(&f, &[], Fold::Open, false);
     // What can't apply is not there; nothing is greyed with nothing selected.
     for gone in ["Compare two files", "File X-Ray", "Convert the selected pictures…"] {
         assert!(!plain.iter().any(|row| row == gone), "{gone}");
@@ -820,9 +897,9 @@ fn the_tools_menu_grows_as_the_bar_folds_and_is_greyed_for_what_cant_be_done() {
     // A running measure says Stop; the map says how to get back.
     let mut mapped = f.clone();
     mapped.shows.mapped = true;
-    let nodes = menus::tools_menu(&mapped, &[], 4, true);
+    let nodes = menus::tools_menu(&mapped, &[], Fold::Disk, true);
     assert_eq!(
-        &labels(&nodes)[..2],
+        &labels(&nodes)[2..4],
         ["Back to the file list", "Stop calculating folder sizes"]
     );
 }
@@ -833,7 +910,7 @@ fn the_tools_menu_speaks_of_the_selection_and_offers_its_tools_on_one_file() {
     testing::set_rtl(false);
     let f = folder_facts();
     let one = file("C:\\Work", "photo.jpg", 5, 0);
-    let nodes = menus::tools_menu(&f, std::slice::from_ref(&one), 0, false);
+    let nodes = menus::tools_menu(&f, std::slice::from_ref(&one), Fold::Open, false);
     let x_ray = entry(&nodes, "File X-Ray");
     assert!(!x_ray.disabled);
     assert_eq!(
@@ -850,7 +927,7 @@ fn the_tools_menu_speaks_of_the_selection_and_offers_its_tools_on_one_file() {
     );
     // Two items: they are shared together (one path checks are for one thing).
     let two = [one.clone(), file("C:\\Work", "b.txt", 1, 0)];
-    let nodes = menus::tools_menu(&f, &two, 0, false);
+    let nodes = menus::tools_menu(&f, &two, Fold::Open, false);
     assert_eq!(
         entry(&nodes, "Share the selection…").run,
         Run::Ask(MenuEvent::Share {
@@ -928,7 +1005,7 @@ fn clean_up_is_greyed_with_its_reason_and_left_out_of_places() {
         ),
     ];
     for (f, why) in cases {
-        let nodes = menus::tools_menu(&f, &[], 0, false);
+        let nodes = menus::tools_menu(&f, &[], Fold::Open, false);
         match why {
             Some(why) => {
                 let row = entry(&nodes, "Clean up this folder…");
@@ -945,7 +1022,7 @@ fn clean_up_is_greyed_with_its_reason_and_left_out_of_places() {
 }
 
 /// The View menu's row for the flat view.
-const FLAT: &str = "Flat view: every file in this folder and its subfolders";
+const FLAT: &str = "Flat view";
 
 #[test]
 fn the_view_menu_has_the_toggles_and_the_views_only_when_the_bar_is_that_narrow() {
@@ -954,7 +1031,7 @@ fn the_view_menu_has_the_toggles_and_the_views_only_when_the_bar_is_that_narrow(
     let mut f = folder_facts();
     f.show_hidden = true;
     f.panes.dual = true;
-    let narrow = menus::view_menu(&f, 3);
+    let narrow = menus::view_menu(&f, Fold::Toggles);
     assert_eq!(
         labels(&narrow),
         ["Show hidden items", FLAT, "Preview pane", "Dual pane", "Compare panes"]
@@ -965,9 +1042,9 @@ fn the_view_menu_has_the_toggles_and_the_views_only_when_the_bar_is_that_narrow(
     assert!(!entry(&narrow, FLAT).disabled && entry(&narrow, FLAT).check == Some(false));
     let mut shown = f.clone();
     shown.shows.flat = true;
-    assert_eq!(entry(&menus::view_menu(&shown, 3), FLAT).check, Some(true));
+    assert_eq!(entry(&menus::view_menu(&shown, Fold::Toggles), FLAT).check, Some(true));
     assert!(
-        !labels(&menus::view_menu(&Facts::none(), 3))
+        !labels(&menus::view_menu(&Facts::none(), Fold::Toggles))
             .iter()
             .any(|row| row == FLAT)
     );
@@ -976,7 +1053,7 @@ fn the_view_menu_has_the_toggles_and_the_views_only_when_the_bar_is_that_narrow(
     assert_eq!(entry(&narrow, "Preview pane").hint.as_deref(), Some("Alt+P"));
     assert_eq!(entry(&narrow, "Dual pane").check, Some(true));
     assert_eq!(entry(&narrow, "Compare panes").check, Some(false));
-    let narrower = menus::view_menu(&f, 5);
+    let narrower = menus::view_menu(&f, Fold::Views);
     assert_eq!(
         labels(&narrower),
         [
@@ -995,9 +1072,13 @@ fn the_view_menu_has_the_toggles_and_the_views_only_when_the_bar_is_that_narrow(
     assert_eq!(entry(&narrower, "List").hint.as_deref(), Some("Ctrl+Shift+6"));
     // Where views can't be chosen (This PC) they are not offered; a map unchecks them.
     let pc = Facts::none();
-    assert!(!labels(&menus::view_menu(&pc, 5)).iter().any(|row| row == "List"));
+    assert!(
+        !labels(&menus::view_menu(&pc, Fold::Views))
+            .iter()
+            .any(|row| row == "List")
+    );
     f.shows.mapped = true;
-    assert_eq!(entry(&menus::view_menu(&f, 5), "List").check, Some(false));
+    assert_eq!(entry(&menus::view_menu(&f, Fold::Views), "List").check, Some(false));
 }
 
 #[test]
@@ -1006,17 +1087,21 @@ fn the_edits_menu_has_what_the_folded_buttons_had_with_their_conditions() {
     testing::set_rtl(false);
     let mut f = folder_facts();
     // Nothing selected: only what needs no selection, and nothing greyed.
-    let nothing = menus::edits_menu(&f, false);
+    let nothing = menus::edits_menu(&f, Fold::Edits, false);
     assert_eq!(labels(&nothing), ["Paste"]);
     assert!(!entry(&nothing, "Paste").disabled);
-    let copied = menus::edits_menu(&f, true);
+    let copied = menus::edits_menu(&f, Fold::Edits, true);
     assert_eq!(labels(&copied), ["Paste", "Go to copied path"]);
     assert_eq!(
         entry(&copied, "Go to copied path").hint.as_deref(),
         Some("Ctrl+Shift+L")
     );
+    // While the pictures everybody knows are in the bar, they are not in the menu too.
+    assert_eq!(labels(&menus::edits_menu(&f, Fold::More, false)), [""; 0]);
+    assert_eq!(labels(&menus::edits_menu(&f, Fold::More, true)), ["Go to copied path"]);
     f.selected = 1;
-    let nodes = menus::edits_menu(&f, false);
+    assert_eq!(labels(&menus::edits_menu(&f, Fold::Pictures, false)), [""; 0]);
+    let nodes = menus::edits_menu(&f, Fold::Edits, false);
     assert_eq!(labels(&nodes), ["Cut", "Copy", "Paste", "-", "Rename", "Delete"]);
     assert!(!nodes.iter().any(|node| matches!(node, Node::Item(e) if e.disabled)));
     assert_eq!(entry(&nodes, "Cut").hint.as_deref(), Some("Ctrl+X"));
@@ -1033,7 +1118,16 @@ fn the_edits_menu_has_what_the_folded_buttons_had_with_their_conditions() {
         right: "C:\\b\\x.txt".into(),
         right_name: "x.txt".into(),
     });
-    let nodes = menus::edits_menu(&f, false);
+    assert_eq!(
+        labels(&menus::edits_menu(&f, Fold::More, true)),
+        [
+            "Go to copied path",
+            "Copy to the other pane",
+            "Move to the other pane",
+            "Compare “x.txt” and “x.txt”"
+        ]
+    );
+    let nodes = menus::edits_menu(&f, Fold::Edits, false);
     assert_eq!(
         labels(&nodes),
         [
@@ -1051,7 +1145,7 @@ fn the_edits_menu_has_what_the_folded_buttons_had_with_their_conditions() {
     assert!(!entry(&nodes, "Copy to the other pane").disabled);
     // Read-only: only Copy (extracted) stays.
     f.access.read_only = true;
-    let nodes = menus::edits_menu(&f, false);
+    let nodes = menus::edits_menu(&f, Fold::Edits, false);
     assert!(entry(&nodes, "Cut").disabled && entry(&nodes, "Paste").disabled);
     assert!(entry(&nodes, "Delete").disabled && entry(&nodes, "Rename 3 items").disabled);
     assert!(!entry(&nodes, "Copy").disabled);
@@ -1068,7 +1162,7 @@ fn rename_counts_the_selection_in_the_languages_own_forms() {
     f.selected = 2;
     let (menu, tip, two) = speaking(Language::Ar, || {
         (
-            labels(&menus::edits_menu(&f, false)),
+            labels(&menus::edits_menu(&f, Fold::Edits, false)),
             groups::rename_tip(2),
             plural(2, "item"),
         )
@@ -1081,7 +1175,7 @@ fn rename_counts_the_selection_in_the_languages_own_forms() {
 #[gpui_kit::test]
 fn opening_a_menu_and_choosing_a_row_runs_it_and_escape_closes_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1000.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     rig.click("new-menu");
     assert!(rig.bar.read_with(&rig.cx, |bar, _| bar.menu_open()));
@@ -1105,7 +1199,7 @@ fn a_menu_opens_above_its_button_and_the_second_press_of_a_double_click_only_clo
     let mut rig = open(cx, false, 300.);
     rig.go("C:\\Work");
     rig.select(&["C:\\Work\\notes.txt"]);
-    assert_eq!(rig.fold(), MOST);
+    assert_eq!(rig.fold(), Fold::Edits);
     for id in ["new-menu", "edits", "tools", "view-menu"] {
         let button = testing::bounds_of(&mut rig.cx, id);
         testing::press_at(&mut rig.cx, button.center(), 1);
@@ -1124,7 +1218,7 @@ fn a_menu_opens_above_its_button_and_the_second_press_of_a_double_click_only_clo
 #[gpui_kit::test]
 fn a_tools_row_hands_its_dialog_to_the_window_as_a_menu_event(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1000.);
+    let mut rig = open(cx, false, WIDE);
     rig.go(r"C:\Work");
     // Open the Tools menu and walk down to "Recent changes in this folder" with the keyboard.
     rig.click("tools");
@@ -1161,118 +1255,192 @@ fn a_tools_row_hands_its_dialog_to_the_window_as_a_menu_event(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn the_bar_folds_as_it_narrows_and_unfolds_as_it_widens(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1400.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     rig.select(&["C:\\Work\\notes.txt"]);
-    assert_eq!(rig.fold(), 0);
-    let wide_new = rig.find("New folder").expect("New folder").1.size.width;
+    assert_eq!(rig.fold(), Fold::Open);
+    let wide_new = rig.wide("new-folder");
 
     let mut folds = Vec::new();
-    for width in [1400., 900., 700., 600., 500., 400., 300., 200.] {
-        rig.width(width);
+    for width in (200..=3200u16).rev().step_by(100) {
+        rig.width(f32::from(width));
         folds.push(rig.fold());
     }
-    assert!(
-        folds.windows(2).all(|pair| pair[0] <= pair[1]),
-        "narrower never unfolds: {folds:?}"
-    );
-    assert_eq!(folds[0], 0);
-    assert_eq!(*folds.last().expect("folds"), MOST, "{folds:?}");
-    // Every fold between is used on the way (the bar goes through them as the widths shrink).
-    assert!(
-        folds.iter().collect::<std::collections::HashSet<_>>().len() >= 4,
-        "{folds:?}"
-    );
+    assert!(folds.is_sorted(), "narrower never unfolds: {folds:?}");
+    assert_eq!((folds[0], folds[folds.len() - 1]), (Fold::Open, Fold::Edits));
 
-    // Back to wide: every label is back.
-    rig.width(1400.);
-    assert_eq!(rig.fold(), 0);
-    assert_eq!(rig.find("New folder").expect("New folder").1.size.width, wide_new);
+    // Back to wide: every word is back.
+    rig.width(WIDE);
+    assert_eq!(rig.fold(), Fold::Open);
+    assert_eq!(rig.wide("new-folder"), wide_new);
     testing::set_rtl(false);
 }
 
 #[gpui_kit::test]
 fn what_each_fold_hides(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1400.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     // With something selected, so Cut, Copy, Rename and Delete are there to fold.
     rig.select(&["C:\\Work\\notes.txt"]);
-    // Find a width for each fold by narrowing until the bar reaches it.
-    let mut seen = std::collections::BTreeMap::<usize, f32>::default();
-    for width in (151..=1400u16).rev().step_by(20) {
-        let width = f32::from(width);
+    let toggles = ["hidden", "flat", "compare-panes"];
+    let panes = ["preview", "dual", "palette"];
+    let disk = ["disk-usage", "folder-sizes"];
+    let views = ["view-list", "view-grid", "view-columns"];
+    let edits = ["cut", "copy", "paste", "rename", "delete"];
+    let (new, tools) = (rig.wide("new-folder"), rig.wide("tools"));
+    for (fold, width) in rig.widths_of_the_folds() {
         rig.width(width);
-        seen.entry(rig.fold()).or_insert(width);
+        assert_eq!(rig.fold(), fold);
+        let mut there = |ids: &[&'static str], until: Fold| {
+            let drawn = shown(&mut rig, ids);
+            let wanted = if fold < until { ids } else { &[] };
+            assert_eq!(drawn, wanted, "at {fold:?}");
+        };
+        there(&toggles, Fold::Toggles);
+        there(&panes, Fold::Panes);
+        there(&disk, Fold::Disk);
+        there(&views, Fold::Views);
+        there(&edits, Fold::Edits);
+        // What went is in a menu: the switches and the views in View, the rest in Tools, the edits in "…".
+        assert_eq!(shown(&mut rig, &["view-menu"]).is_empty(), fold < Fold::Toggles);
+        assert_eq!(shown(&mut rig, &["edits"]).is_empty(), fold < Fold::Edits);
+        // The words go last, a menu's after a plain button's.
+        assert_eq!(
+            rig.wide("new-folder") == new,
+            fold < Fold::Words,
+            "New folder at {fold:?}"
+        );
+        assert_eq!(rig.wide("tools") == tools, fold < Fold::Pictures, "Tools at {fold:?}");
+        assert!(rig.present("New folder") && rig.present("Tools"), "the names stay");
     }
-    for fold in 0..=MOST {
-        assert!(seen.contains_key(&fold), "fold {fold} never reached: {seen:?}");
-    }
-    let at = |rig: &mut Rig, fold: usize| rig.width(seen[&fold]);
-
-    // Fold 0 shows the words beside the icons: the button is wider than its icon alone.
-    at(&mut rig, 0);
-    let wide = rig.find("New folder").expect("New folder").1.size.width;
-    // Fold 1 and 2 take the labels off but keep the buttons and their names.
-    at(&mut rig, 1);
-    let icon_only = rig.find("New folder").expect("the name stays").1.size.width;
-    assert!(icon_only < wide, "labels go first: {icon_only:?} < {wide:?}");
-    assert!(rig.present("Disk usage") && rig.present("Show hidden items (Ctrl+H)"));
-    // Fold 3: the four toggles are in the View menu.
-    at(&mut rig, 3);
-    assert!(!rig.present("Show hidden items (Ctrl+H)") && !rig.present("Preview pane (Alt+P)"));
-    assert!(rig.present("View: hidden items, preview pane, dual pane, compare panes"));
-    assert!(rig.present("Disk usage"));
-    // Fold 4: Disk usage and Folder sizes are in the Tools menu.
-    at(&mut rig, 4);
-    assert!(!rig.present("Disk usage") && !rig.present("Folder sizes"));
-    assert!(rig.present("List (Ctrl+Shift+6)") && rig.present("Command palette (Ctrl+K)"));
-    // Fold 5: list and grid are in the View menu, the palette in Tools.
-    at(&mut rig, 5);
-    assert!(!rig.present("List (Ctrl+Shift+6)") && !rig.present("Command palette (Ctrl+K)"));
+    // What was folded is still reachable: the Tools menu at the last fold has it.
+    assert_eq!(
+        &rig.rows_of("tools")[..5],
+        ["Command palette", "-", "Disk usage", "Folder sizes", "-"]
+    );
+    assert_eq!(
+        &rig.rows_of("view-menu")[..4],
+        ["List", "Grid, with thumbnails", "Columns", "-"]
+    );
     assert!(rig.present("View: list or grid, hidden items, preview pane, dual pane, compare panes"));
-    assert!(rig.present("Cut (Ctrl+X)"));
-    // Fold 6: the edits are in a "…" menu.
-    at(&mut rig, 6);
-    assert!(!rig.present("Cut (Ctrl+X)") && !rig.present("Delete (Del) · Shift+Del deletes permanently"));
     assert!(rig.present("Cut, copy, paste, rename, delete"));
-    // What was folded is still reachable: the Tools menu at this fold has them.
-    rig.click("tools");
-    let nodes = rig
-        .bar
-        .read_with(&rig.cx, |bar, cx| bar.menu_view().map(|v| v.read(cx).nodes().to_vec()))
-        .expect("the Tools menu is open");
-    let words = labels(&nodes);
-    assert_eq!(&words[..5], ["Command palette", "-", "Disk usage", "Folder sizes", "-"]);
-    rig.press("escape");
+    testing::set_rtl(false);
+}
+
+/// A row of pictures is a riddle: every button says what it does in a word, but for the ones every file manager draws
+/// alike, the "…" and the arrow tucked against New folder. At the narrowest New folder is a picture too, and a menu's
+/// button a picture and an arrow (not counted here); what else has no room for its word is in a menu that has it.
+#[gpui_kit::test]
+fn only_the_pictures_everybody_knows_stand_without_a_word(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, WIDE);
+    rig.go("C:\\Work");
+    rig.act(Explorer::toggle_dual);
+    rig.go("C:\\Other");
+    rig.act(Explorer::switch_pane);
+    rig.act(|e, cx| e.add_to_basket(vec!["C:\\Work\\todo.txt".into()], cx));
+    let known = [
+        "New: a folder, a text document, or a kind of file your apps make (a Word document, a zip…)",
+        "Cut (Ctrl+X)",
+        "Copy (Ctrl+C)",
+        "Paste (Ctrl+V)",
+        "Rename (F2) · Ctrl+Shift+R renames many",
+        "Delete (Del) · Shift+Del deletes permanently",
+        "List (Ctrl+Shift+6)",
+        "Grid, with thumbnails (Ctrl+Shift+2)",
+        "More",
+        "Cut, copy, paste, rename, delete",
+    ];
+    for selected in [&["C:\\Work\\notes.txt"][..], &[]] {
+        rig.select(selected);
+        let widths = rig.widths_of_the_folds();
+        for &(fold, width) in &widths {
+            rig.width(width);
+            let pictures: Vec<String> = rig
+                .pictures()
+                .into_iter()
+                .filter(|name| !known.contains(&name.as_str()) && !name.starts_with("Columns"))
+                .collect();
+            let wordless: &[&str] = if fold < Fold::Words { &[] } else { &["New folder"] };
+            assert_eq!(pictures, wordless, "at {fold:?} with {selected:?}");
+            // Alone between New folder and Tools, Paste's picture says little: it has its word there.
+            let paste = rig.pictures().contains(&"Paste (Ctrl+V)".to_string());
+            if fold < Fold::Words {
+                assert_eq!(paste, !selected.is_empty(), "Paste at {fold:?}");
+            }
+        }
+        // What a picture would say little of has its words in the menu of the "…", as soon as they have no room.
+        let Some(&(_, width)) = widths.iter().find(|(fold, _)| *fold == Fold::More) else {
+            assert!(selected.is_empty(), "nothing to send to the other pane");
+            continue;
+        };
+        rig.width(width);
+        assert_eq!(
+            rig.rows_of("edits"),
+            [
+                "Copy to the other pane",
+                "Move to the other pane",
+                "Compare “notes.txt” and “notes.txt”"
+            ]
+        );
+    }
+    testing::set_rtl(false);
+}
+
+/// A frame at a fold that doesn't fit would be seen: the buttons would jump as a file is selected.
+#[gpui_kit::test]
+fn other_buttons_are_drawn_at_the_fold_that_fits_them_from_the_first_frame(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, WIDE);
+    rig.go("C:\\Work");
+    let explorer = rig.cx.update(|_, cx| explorer::explorer(cx));
+    let mut changed = 0;
+    for width in (300..=2000u16).step_by(100) {
+        rig.width(f32::from(width));
+        let before = rig.fold();
+        explorer.update(&mut rig.cx, |e, cx| {
+            e.set_selection(vec!["C:\\Work\\notes.txt"], None, None, cx);
+        });
+        rig.cx.update(TestWindowExt::render_frame);
+        let first = rig.fold();
+        rig.settle();
+        assert_eq!(first, rig.fold(), "at {width}");
+        changed += usize::from(first != before);
+        rig.select(&[]);
+        assert_eq!(rig.fold(), before, "and back, at {width}");
+    }
+    assert!(changed > 0, "the selection's buttons never asked for another fold");
     testing::set_rtl(false);
 }
 
 #[gpui_kit::test]
 fn what_is_shown_fits_inside_the_bar_at_every_fold_but_the_last(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1400.);
-    rig.go("C:\\Work");
-    for width in (331..=1400u16).rev().step_by(50) {
-        let width = f32::from(width);
-        rig.width(width);
-        let end = rig.cx.update(|window, cx| {
-            window.render_frame(cx);
-            window.find("command-bar").bounds().right()
-        });
-        // The last button at the end edge: the compare panes toggle, or the View menu once they fold into it.
-        let last = rig.cx.update(|window, _| {
-            window
-                .try_find("compare-panes")
-                .or_else(|| window.try_find("view-menu"))
-                .map(|e| e.bounds().right())
-                .expect("the end of the bar")
-        });
-        if rig.fold() < MOST {
+    for rtl in [false, true] {
+        let mut rig = open(cx, rtl, WIDE);
+        rig.go("C:\\Work");
+        // Each at the least width it is used at.
+        for (fold, width) in rig.widths_of_the_folds() {
+            if fold == Fold::Edits {
+                continue;
+            }
+            rig.width(width);
+            let island = testing::bounds_of(&mut rig.cx, "command-bar");
             assert!(
-                last <= end + px(1.),
-                "at {width} (fold {}): {last:?} past {end:?}",
-                rig.fold()
+                island.left() >= px(0.) && island.right() <= px(width),
+                "{fold:?}: {island:?}"
+            );
+            // The last button at the end edge: the compare panes switch, or the View menu once that folds into it.
+            let last = if fold == Fold::Open {
+                "compare-panes"
+            } else {
+                "view-menu"
+            };
+            let last = testing::bounds_of(&mut rig.cx, last);
+            assert!(
+                last.left() >= island.left() && last.right() <= island.right(),
+                "{fold:?}: {last:?}"
             );
         }
     }
@@ -1282,21 +1450,21 @@ fn what_is_shown_fits_inside_the_bar_at_every_fold_but_the_last(cx: &mut TestApp
 #[gpui_kit::test]
 fn text_size_and_the_button_set_are_measured_again(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1000.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     let before = rig.fold();
     // Dual pane adds buttons: the bar needs more, so it never folds less than before.
     rig.act(Explorer::toggle_dual);
     assert!(rig.fold() >= before);
-    rig.width(1400.);
-    assert_eq!(rig.fold(), 0);
+    rig.width(WIDE);
+    assert_eq!(rig.fold(), Fold::Open);
     testing::set_rtl(false);
 }
 
 #[gpui_kit::test]
 fn every_control_has_a_name_and_no_two_share_one(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1400.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     rig.act(Explorer::toggle_dual);
     rig.go("C:\\Other");
@@ -1429,7 +1597,7 @@ fn the_tooltips_name_the_keys_the_bindings_table_gives_each_action() {
 #[gpui_kit::test]
 fn in_arabic_the_bar_mirrors_and_the_tooltips_are_the_catalogs(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, true, 1200.);
+    let mut rig = open(cx, true, WIDE);
     rig.go("C:\\Work");
     rig.select(&["C:\\Work\\تقرير.txt"]);
     // The start edge is the right: New folder is right of the palette, and the view toggles are at the left end.
@@ -1456,14 +1624,14 @@ fn in_arabic_the_bar_mirrors_and_the_tooltips_are_the_catalogs(cx: &mut TestAppC
     assert!(rig.present("Rename (F2) · Ctrl+Shift+R renames many"));
     // Narrow, the fold still works mirrored.
     rig.width(300.);
-    assert!(rig.fold() > 0);
+    assert!(rig.fold() > Fold::Open);
     testing::set_rtl(false);
 }
 
 #[gpui_kit::test]
 fn an_arabic_name_is_in_the_compare_tooltip_and_the_menu_opens_toward_the_start(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, true, 1000.);
+    let mut rig = open(cx, true, WIDE);
     rig.go("C:\\Work");
     rig.select(&["C:\\Work\\تقرير.txt", "C:\\Work\\notes.txt"]);
     let pair = rig.facts().pair.expect("two files");
@@ -1486,7 +1654,7 @@ fn an_arabic_name_is_in_the_compare_tooltip_and_the_menu_opens_toward_the_start(
 #[gpui_kit::test]
 fn the_arabic_bar_in_the_recycle_bin_and_an_archive_names_things_in_arabic_or_english(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, true, 1200.);
+    let mut rig = open(cx, true, WIDE);
     rig.go("C:\\Work\\pack.zip");
     // The catalog has "Restore"; the archive note has no Arabic yet and stays English.
     assert!(rig.present("Read-only archive") && rig.present("Extract all"));
@@ -1498,7 +1666,7 @@ fn the_arabic_bar_in_the_recycle_bin_and_an_archive_names_things_in_arabic_or_en
 #[gpui_kit::test]
 fn the_buttons_are_reached_with_tab_and_pressed_with_enter(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1400.);
+    let mut rig = open(cx, false, WIDE);
     rig.go(r"C:\Work");
     // The bar takes the keyboard (as a click on empty space beside the buttons would), then Tab walks the buttons.
     rig.bar
@@ -1583,7 +1751,7 @@ fn every_icon_the_bar_draws_is_in_the_embedded_assets() {
 #[gpui_kit::test]
 fn the_basket_pill_is_in_the_island_only_while_the_basket_holds_something(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1400.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     assert!(
         !rig.present("Basket 1 · 120 B") && !rig.present("Basket 2 · 129 B"),
@@ -1604,7 +1772,7 @@ fn the_basket_pill_is_in_the_island_only_while_the_basket_holds_something(cx: &m
 #[gpui_kit::test]
 fn a_slow_basket_prune_does_not_reopen_the_menu_the_press_closed(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1400.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     rig.act(|e, cx| e.add_to_basket(vec!["C:\\Work\\notes.txt".into()], cx));
     let press = rig.cx.update(|_, cx| cx.background_executor().now());
@@ -1718,7 +1886,7 @@ impl Rig {
 
     /// The basket holds two files from Work (one with an Arabic name) and the drawer is open over the pill.
     fn with_open_drawer(cx: &mut TestAppContext, rtl: bool) -> Rig {
-        let mut rig = open(cx, rtl, 1400.);
+        let mut rig = open(cx, rtl, WIDE);
         rig.go("C:\\Work");
         rig.act(|e, cx| e.add_to_basket(vec!["C:\\Work\\notes.txt".into(), format!("C:\\Work\\{ARABIC}")], cx));
         rig.click("basket");
@@ -1774,7 +1942,7 @@ fn pressing_the_pill_opens_a_drawer_with_a_named_row_for_each_item_and_escape_cl
 #[gpui_kit::test]
 fn the_command_opens_and_closes_the_drawer_and_an_empty_basket_has_none(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1400.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     rig.bar.update_in(&mut rig.cx, CommandBar::toggle_basket);
     rig.settle();
@@ -1925,7 +2093,7 @@ fn shown(rig: &mut Rig, ids: &[&'static str]) -> Vec<&'static str> {
 #[gpui_kit::test]
 fn a_plain_folder_shows_what_acts_here_and_a_folder_of_only_files_has_no_folder_sizes(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1400.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     assert!(rig.facts().folder.has_folders);
     let all = [
@@ -1953,7 +2121,7 @@ fn a_plain_folder_shows_what_acts_here_and_a_folder_of_only_files_has_no_folder_
 #[gpui_kit::test]
 fn folder_sizes_stays_while_it_runs_so_it_can_be_stopped(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1400.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Other");
     rig.bar
         .update(&mut rig.cx, |bar, cx| bar.set_folder_sizes_running(true, cx));
@@ -1965,7 +2133,7 @@ fn folder_sizes_stays_while_it_runs_so_it_can_be_stopped(cx: &mut TestAppContext
 #[gpui_kit::test]
 fn search_results_drop_what_cant_act_on_them_and_keep_the_views(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1400.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     rig.act(|e, cx| {
         e.run_find("notes", &explorer::Wider::default(), cx).detach();
@@ -1991,7 +2159,7 @@ fn search_results_drop_what_cant_act_on_them_and_keep_the_views(cx: &mut TestApp
 #[gpui_kit::test]
 fn the_other_panes_buttons_and_compare_come_only_when_they_apply(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1400.);
+    let mut rig = open(cx, false, WIDE);
     rig.go("C:\\Work");
     rig.select(&["C:\\Work\\todo.txt"]);
     let ids = ["copy-other", "move-other", "compare"];
@@ -2013,16 +2181,16 @@ fn no_menu_of_the_dock_has_a_greyed_row_where_nothing_is_selected() {
     testing::set_rtl(false);
     let f = folder_facts();
     let greyed = |nodes: &[Node]| nodes.iter().any(|node| matches!(node, Node::Item(e) if e.disabled));
-    for fold in [0, 4, 5] {
-        assert!(!greyed(&menus::tools_menu(&f, &[], fold, false)), "tools at {fold}");
-        assert!(!greyed(&menus::view_menu(&f, fold)), "view at {fold}");
+    for fold in Fold::ALL {
+        assert!(!greyed(&menus::tools_menu(&f, &[], fold, false)), "tools at {fold:?}");
+        assert!(!greyed(&menus::view_menu(&f, fold)), "view at {fold:?}");
+        assert!(!greyed(&menus::edits_menu(&f, fold, true)), "… at {fold:?}");
     }
-    assert!(!greyed(&menus::edits_menu(&f, false)));
     assert!(!greyed(&menus::new_menu(&[], Vec::new())));
     // The tile sizes at either end offer only the step that exists.
     let smallest = labels(&menus::sizes_menu(TileSize::Small));
     assert!(smallest.contains(&"Larger tiles".to_string()) && !smallest.contains(&"Smaller tiles".to_string()));
-    let tools = menus::tools_menu(&f, &[], 0, false);
+    let tools = menus::tools_menu(&f, &[], Fold::Open, false);
     assert!(
         !labels(&tools).iter().any(|row| row.starts_with('#') && row.len() < 3),
         "no empty heading"
@@ -2035,13 +2203,13 @@ fn the_view_menu_holds_the_tile_sizes_once_the_arrow_has_folded_away() {
     testing::set_rtl(false);
     let mut f = folder_facts();
     assert!(
-        !labels(&menus::view_menu(&f, 5)).contains(&"Tile size>".to_string()),
+        !labels(&menus::view_menu(&f, Fold::Views)).contains(&"Tile size>".to_string()),
         "a list has none"
     );
     f.view = ViewMode::Grid;
-    assert!(labels(&menus::view_menu(&f, 5)).contains(&"Tile size>".to_string()));
+    assert!(labels(&menus::view_menu(&f, Fold::Views)).contains(&"Tile size>".to_string()));
     assert!(
-        !labels(&menus::view_menu(&f, 3)).contains(&"Tile size>".to_string()),
+        !labels(&menus::view_menu(&f, Fold::Toggles)).contains(&"Tile size>".to_string()),
         "the arrow is still in the bar"
     );
 }
@@ -2078,7 +2246,7 @@ fn the_island_eases_to_a_new_width_and_snaps_while_the_window_is_resized() {
 #[gpui_kit::test]
 fn the_dock_draws_with_motion_on_while_buttons_come_and_go(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut rig = open(cx, false, 1400.);
+    let mut rig = open(cx, false, WIDE);
     rig.cx.update(|_, cx| cx.set_reduce_motion(false));
     rig.go("C:\\Work");
     rig.select(&["C:\\Work\\notes.txt"]);

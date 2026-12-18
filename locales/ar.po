@@ -2360,6 +2360,7 @@ msgid "To the Recycle Bin (Shift: for good)"
 msgstr "نقل إلى سلة المحذوفات (Shift: حذف نهائي)"
 
 #: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/notices.rs
 msgid "Delete for good"
@@ -2402,6 +2403,7 @@ msgid "Cut"
 msgstr "قص"
 
 #: crates/glint-kit/src/actions.rs crates/glint-kit/src/kit/edit_menu.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
 msgid "Paste"
@@ -2441,10 +2443,12 @@ msgid "Edit the comment of what's selected"
 msgstr "تعديل تعليق المحدد"
 
 #: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Hidden items"
 msgstr "العناصر المخفية"
 
 #: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/preview/pane.rs
@@ -3915,6 +3919,7 @@ msgid "Glint: settings and more"
 msgstr "Glint: الإعدادات والمزيد"
 
 #: crates/glint-ui/src/workspace/chrome.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/palette/mod.rs
 msgid "Command palette"
@@ -4490,6 +4495,7 @@ msgid "Batch rename"
 msgstr "إعادة تسمية جماعية"
 
 #: crates/glint-views/src/components/basket_drawer.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
 #: crates/glint-views/src/dialogs/versions.rs
@@ -4594,6 +4600,11 @@ msgstr ""
 "إفراغ سلة المحذوفات: حذف كل ما فيها نهائيًا، على كل محركات الأقراص (يسأل "
 "Windows أولًا)"
 
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/command_bar/groups.rs
+msgid "Delete for good ({0})"
+msgstr "حذف نهائي ({0})"
+
 #: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/menus/item/submenus.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
@@ -4603,11 +4614,6 @@ msgstr ""
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Restore"
 msgstr "استعادة"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/command_bar/groups.rs
-msgid "Delete for good ({0})"
-msgstr "حذف نهائي ({0})"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -4641,11 +4647,6 @@ msgstr "الأدوات"
 msgid "Tools: File X-Ray, recent changes"
 msgstr "الأدوات: X-Ray للملف، التغييرات الأخيرة"
 
-#: crates/glint-views/src/components/command_bar/groups.rs
-#: crates/glint-views/src/components/command_bar/mod.rs
-msgid "Cut, copy, paste, rename, delete"
-msgstr "قص ونسخ ولصق وإعادة تسمية وحذف"
-
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Cut ({0})"
@@ -4676,14 +4677,14 @@ msgstr "نقل إلى الجزء الآخر"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
-msgid "Delete ({0}) · {1} deletes permanently"
-msgstr "حذف ({0}) · {1} للحذف النهائي"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/command_bar/groups.rs
 #: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "Compare “{a}” and “{b}” ({0})"
 msgstr "مقارنة «{a}» و«{b}» ({0})"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/command_bar/groups.rs
+msgid "Delete ({0}) · {1} deletes permanently"
+msgstr "حذف ({0}) · {1} للحذف النهائي"
 
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Basket {n} · {size}"
@@ -4808,8 +4809,18 @@ msgstr ""
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
+msgid "Command palette ({0})"
+msgstr "لوحة الأوامر ({0})"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Show hidden items ({0})"
 msgstr "إظهار العناصر المخفية ({0})"
+
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+msgid "Flat view"
+msgstr "العرض المسطّح"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -4823,10 +4834,21 @@ msgstr ""
 msgid "Preview pane ({0})"
 msgstr "جزء المعاينة ({0})"
 
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+msgid "Dual pane"
+msgstr "جزءان"
+
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "Dual pane: two folders side by side ({0})"
 msgstr "جزءان: مجلدان جنبًا إلى جنب ({0})"
+
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "Compare panes"
+msgstr "مقارنة الجزأين"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -4842,11 +4864,6 @@ msgstr ""
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid "View: hidden items, preview pane, dual pane, compare panes"
 msgstr "عرض: العناصر المخفية، جزء المعاينة، جزءان، مقارنة الجزأين"
-
-#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
-#: crates/glint-views/src/components/command_bar/groups.rs
-msgid "Command palette ({0})"
-msgstr "لوحة الأوامر ({0})"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -4902,24 +4919,21 @@ msgid "Show hidden items"
 msgstr "إظهار العناصر المخفية"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
-msgid "Flat view: every file in this folder and its subfolders"
-msgstr "العرض المسطّح: كل ملفات هذا المجلد ومجلداته الفرعية"
-
-#: crates/glint-views/src/components/command_bar/menus.rs
-msgid "Dual pane"
-msgstr "جزءان"
-
-#: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/compare_bar/mod.rs
-msgid "Compare panes"
-msgstr "مقارنة الجزأين"
-
-#: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Compare “{a}” and “{b}”"
 msgstr "مقارنة «{a}» و«{b}»"
+
+#: crates/glint-views/src/components/command_bar/menus.rs
+msgid "Cut, copy, paste, rename, delete"
+msgstr "قص ونسخ ولصق وإعادة تسمية وحذف"
+
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item.rs
+msgid "More"
+msgstr "المزيد"
 
 #: crates/glint-views/src/components/command_bar/menus.rs
 msgid "Rename {items}"
@@ -6216,6 +6230,7 @@ msgstr "الوسوم: {tags}"
 
 #: crates/glint-views/src/components/file_list/cells/marks.rs
 #: crates/glint-views/src/components/menus/view/draw.rs
+#: crates/glint-views/src/components/pane_head/draw.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 msgid "+{n}"
 msgstr "+{n}"
@@ -6780,11 +6795,6 @@ msgstr "أرشيف"
 #: crates/glint-views/src/components/menus/custom.rs
 msgid "Star"
 msgstr "نجمة"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item.rs
-msgid "More"
-msgstr "المزيد"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -8043,13 +8053,51 @@ msgstr ""
 msgid "Closed folder"
 msgstr "مجلد مغلق"
 
+#: crates/glint-views/src/components/pane_head/band.rs
+#: crates/glint-views/src/components/pane_head/rest.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "What's in this folder"
+msgstr "محتويات هذا المجلد"
+
 #: crates/glint-views/src/components/pane_head/draw.rs
 msgid "Label {name}: {n}"
 msgstr "التصنيف {name}: {n}"
 
 #: crates/glint-views/src/components/pane_head/draw.rs
+#: crates/glint-views/src/components/status_bar/summary.rs
 msgid "{name}: {count}"
 msgstr "{name}: {count}"
+
+#. a count of one: {n} is 1
+#: crates/glint-views/src/components/pane_head/draw.rs
+msgid "{n} kind"
+msgstr "نوع واحد"
+
+#. a count other than one: {n} is the number
+#. and in this language 100 to 102, 200 to 202…, and any of the next 4 forms left empty
+#: crates/glint-views/src/components/pane_head/draw.rs
+msgid "{n} kinds"
+msgstr "{n} نوع"
+
+#. the count is 0: {n} may be left out
+msgctxt "zero"
+msgid "{n} kinds"
+msgstr "لا أنواع"
+
+#. the count is 2: {n} may be left out
+msgctxt "two"
+msgid "{n} kinds"
+msgstr "نوعان"
+
+#. the count is 3 to 10, or 103 to 110…
+msgctxt "few"
+msgid "{n} kinds"
+msgstr "{n} أنواع"
+
+#. the count is 11 to 99, or 111 to 199…
+msgctxt "many"
+msgid "{n} kinds"
+msgstr "{n} نوعًا"
 
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/pane_head/draw.rs
@@ -12093,10 +12141,6 @@ msgstr ""
 #: crates/glint-views/src/components/status_bar/pieces.rs
 msgid "Show everything again"
 msgstr "إظهار كل شيء مجددًا"
-
-#: crates/glint-views/src/components/status_bar/pieces.rs
-msgid "What's in this folder"
-msgstr "محتويات هذا المجلد"
 
 #: crates/glint-views/src/components/status_bar/sentence.rs
 msgid "{h} h"
@@ -17850,6 +17894,9 @@ msgstr "تمت إزالة «{name}» من الأخيرة"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "تمت إزالة {what} من الأخيرة"
+
+#~ msgid "Flat view: every file in this folder and its subfolders"
+#~ msgstr "العرض المسطّح: كل ملفات هذا المجلد ومجلداته الفرعية"
 
 #~ msgid "Projects untouched for 30 days"
 #~ msgstr "مشاريع لم تُلمس منذ 30 يومًا"
