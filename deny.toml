@@ -1,4 +1,4 @@
-# cargo-deny's checks of the crates Glint is built from (docs/releasing.md):
+# cargo-deny's checks of the crates Glint is built from (CONTRIBUTING.md, "Adding or updating a crate"):
 #   cargo deny check
 # (from the repository root: the workspace of Glint.exe and the instant search service, vendor/ aside)
 # known vulnerabilities and unmaintained crates (RustSec's advisory database), licenses that can ship

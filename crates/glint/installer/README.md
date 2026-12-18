@@ -100,13 +100,13 @@ and the service's (`glint-index.exe.sig`, `shadui-index.exe.sig`) are made by th
 maintainer's key (`scripts/release.mjs`, `scripts/sign-service.mjs`); signing the service after its signatures
 were made invalidates them, so the script then leaves them out.
 
-## What the release pipeline does around it
+## What the release workflow does around it
 
-`npm run release` ([docs/releasing.md](../../../docs/releasing.md)) builds Glint.exe and the service, signs a copy of
-the service for the instant search self-update, runs this script with the service and its signature
-(`--service-signed` when the service was code-signed first), then signs the setup for the in-app updater, writes
-`latest.json` and the winget and Scoop manifests. `npm run msix` packs the Store's package from the same build
-(`crates/glint/msix`). The artwork comes from `npm run installer-art`.
+The release workflow ([CONTRIBUTING.md](../../../CONTRIBUTING.md#releases)) builds Glint.exe and the service, signs the
+service for the instant search self-update, and runs this script with both and that signature. Then
+`scripts/release.mjs` signs the setup for the in-app updater and writes `latest.json`. Once the release is published,
+the packages workflow writes the winget and Scoop manifests and packs the Store's package from the released setup
+([crates/glint/msix](../msix/README.md)). The artwork comes from `npm run installer-art`.
 
 ## What is left
 

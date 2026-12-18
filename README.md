@@ -503,7 +503,7 @@ node scripts/fetch-tools.mjs
 cargo run -p glint
 ```
 
-The first build compiles GPUI and all the other dependencies, which takes several minutes; later ones take seconds. Everything builds into `target\ui` (set in `.cargo/config.toml`). `cargo build --release -p glint -p glint-index` makes `Glint.exe` and the instant search service in `target\ui\release`, and `npm run installer` packs them into `Glint-setup.exe`. `node scripts/fetch-tools.mjs` downloads the official Windows x64 builds of ripgrep and fd into `crates/glint/binaries/` and verifies them against the SHA-256 digests in `pinned.json` there; `crates/glint/build.rs` copies them next to the built `Glint.exe`. `npm run release`, or the release workflow when a version tag is pushed, builds a release on top of that: the update package the app installs, code signing, and the winget and Scoop manifests ([docs/releasing.md](docs/releasing.md)).
+The first build compiles GPUI and all the other dependencies, which takes several minutes; later ones take seconds. Everything builds into `target\ui` (set in `.cargo/config.toml`). `cargo build --release -p glint -p glint-index` makes `Glint.exe` and the instant search service in `target\ui\release`, and `npm run installer` packs them into `Glint-setup.exe`. `node scripts/fetch-tools.mjs` downloads the official Windows x64 builds of ripgrep and fd into `crates/glint/binaries/` and verifies them against the SHA-256 digests in `pinned.json` there; `crates/glint/build.rs` copies them next to the built `Glint.exe`. The release workflow builds a release on top of that: the update package the app installs, code signing, and the winget and Scoop manifests ([CONTRIBUTING.md](CONTRIBUTING.md#releases)).
 
 The checks to run before you commit:
 

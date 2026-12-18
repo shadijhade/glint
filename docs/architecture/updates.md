@@ -1,6 +1,6 @@
 # How Glint updates itself
 
-Glint updates itself the way a browser does, so that nobody has to think about it. The code is `crates/glint-ui/src/updater.rs` and the modules under `crates/glint-ui/src/updater/`. How a release is made and signed is in [releasing.md](../releasing.md).
+Glint updates itself the way a browser does, so that nobody has to think about it. The code is `crates/glint-ui/src/updater.rs` and the modules under `crates/glint-ui/src/updater/`. How a release is made is in [CONTRIBUTING.md](../../CONTRIBUTING.md#releases).
 
 ## Finding a new version
 
@@ -33,6 +33,24 @@ The updates folder is `updates` in Glint's local app data folder. While the inst
 A file the updater couldn't remove, which a later start may find, `updater.json` when it can't be written, and tools that didn't stop before an install are noted in the crash log.
 
 Copies that are already installed rely on the feed, `PUBLIC_KEY`, the installer's command line and these files. A change to any of them must keep those copies updating, and must still handle what an older version left in the updates folder.
+
+## What every release carries
+
+Every installed copy, back to the Tauri builds of 0.9, finds and installs its updates through these. `scripts/release.mjs` makes them, and `scripts/verify-update.mjs` checks them the way the app does.
+
+- **The feed**, at `https://github.com/shadijhade/glint/releases/latest/download/latest.json`. It holds `version`, `notes`, `pub_date` and `platforms."windows-x86_64"`, with a `signature` and a `url`.
+- **The installer under two names.** The feed and the winget and Scoop manifests download `Glint_<version>_x64-setup.exe`. The Download links ask the latest release for `Glint-setup.exe`, the same file.
+- **The update signature**, in minisign's format as Tauri wrote it: the `.sig` file and the feed's `signature` are the base64 of the whole minisign box. The trusted comment ends in `file:Glint_<version>_x64-setup.exe` and `version:<version>`, separated by tabs, and Glint refuses an installer whose signed version isn't the one announced.
+- **The installer's switches**, above all `/P /UPDATE /R /ARGS` and `/S /UPDATE`. The [installer's page](../../crates/glint/installer/README.md#what-it-installs) lists them.
+- **The service's signatures.** The installer carries `glint-index.exe.sig`, and `shadui-index.exe.sig` for services from 0.21 or before, which only take a build signed under that name ([instant-search.md](../instant-search.md#security-model)). `scripts/sign-service.mjs` makes both.
+
+## The update key
+
+One minisign key signs the installer and the service. Its public half is in two places that must hold the same text: `PUBLIC_KEY` in `crates/glint-ui/src/updater.rs`, for the app, and `crates/glint-index/update-pubkey.txt`, for the service. The private half is never in the repository: the release workflow signs with it from an encrypted Actions secret. Nobody can read a secret back from GitHub, so a copy of the key and its password has to be kept elsewhere, in a password manager.
+
+If the key is lost or leaks, the next release needs a new one, and everyone has to download that release by hand, because an installed copy trusts only the key it was built with.
+
+`scripts/lib/minisign.mjs` does the signing with Node's own crypto. `npm run test:signing` compares what it writes with signatures that Tauri's signer made.
 
 ## Notices
 

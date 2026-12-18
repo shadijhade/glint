@@ -70,12 +70,13 @@ Eleven crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a 
 | `crates/glint-core/src/openers.rs` | Open in… (the editors and terminals found) |
 | `crates/glint-index/`, `crates/glint-core/src/index.rs` | The opt-in instant-search service (NTFS MFT + USN journal): names, folder sizes, maps, what grew and what moved ([docs/instant-search.md](docs/instant-search.md)); turning it on and off from the app |
 | `crates/glint/binaries/` | `pinned.json`: the versions and SHA-256 digests of the bundled `rg` and `fd`. `node scripts/fetch-tools.mjs` downloads the programs here; they are not in git |
-| `crates/glint/installer/` | The NSIS installer: its pages, hooks, look and artwork, and the **Extra tools** page ([crates/glint/installer/README.md](crates/glint/installer/README.md), [docs/releasing.md](docs/releasing.md#the-installer)) |
+| `crates/glint/installer/` | The NSIS installer: its pages, hooks, look and artwork, and the **Extra tools** page ([crates/glint/installer/README.md](crates/glint/installer/README.md)) |
+| `crates/glint/msix/` | The Microsoft Store package and the app's page in the Store ([crates/glint/msix/README.md](crates/glint/msix/README.md)) |
 | `crates/glint-core/src/tools.rs`, `crates/glint-core/src/proc.rs`, `crates/glint-views/src/components/settings/tools.rs` | Every program Glint drives: the bundled ones, and optional ones installed on demand with winget or from their GitHub release (pinned by SHA-256) ([docs/tools.md](docs/tools.md)); finding and running them, a lane per tab; Settings → Tools, and the install card a feature shows when its tool is missing |
 | `vendor/` | The patched GPUI crates ([docs/gpui/VENDOR.md](docs/gpui/VENDOR.md)) |
 | `tests/e2e/` | End-to-end checks that drive the real debug `Glint.exe` with clicks and keys ([tests/e2e/README.md](tests/e2e/README.md)) |
-| `scripts/` | `npm run release` and its helpers (update signatures, winget and Scoop manifests), `npm run notes` (a release's notes, by git-cliff from `cliff.toml`) and `npm run licenses` (`THIRD_PARTY_CRATES.md`, by cargo-about) ([docs/releasing.md](docs/releasing.md)) |
-| `site/` | The website, [glint.rafd.tech](https://glint.rafd.tech/): an Astro project of its own (GSAP, a WebGL field), published as a Cloudflare Worker ([docs/releasing.md](docs/releasing.md#the-website)) |
+| `.github/workflows/`, `scripts/` | CI and [releases](#releases), and what they run: the installer, the update's signatures, the Microsoft Store package and the winget and Scoop manifests. Also `npm run notes` (a release's notes, by git-cliff from `cliff.toml`) and `npm run licenses` (`THIRD_PARTY_CRATES.md`, by cargo-about) |
+| `site/` | The website, [glint.rafd.tech](https://glint.rafd.tech/): an Astro project of its own (GSAP, a WebGL field), published as a Cloudflare Worker ([site/README.md](site/README.md)) |
 
 ## Principles
 
@@ -140,11 +141,23 @@ Prefer crates that are light and pure Rust, and say what one adds to `Glint.exe`
 
 ## Updating a bundled tool
 
-In `crates/glint/binaries/pinned.json`, set the tool's `version`, the `url` of the `x86_64-pc-windows-msvc` archive in its official GitHub release, `archiveSha256` (the digest GitHub shows for that asset) and `member` (the program's path inside the archive). Run `node scripts/fetch-tools.mjs --pin`: it downloads the archive, verifies it against `archiveSha256`, and writes the program's own digest to `sha256`. Then update the version in `README.md` and `THIRD_PARTY_LICENSES.md`, and run `npm run check-imports -- crates/glint/binaries/<tool>-x86_64-pc-windows-msvc.exe` to see whether the new build imports anything Windows 10 might not have ([why](docs/releasing.md#windows-10-can-start-it)).
+In `crates/glint/binaries/pinned.json`, set the tool's `version`, the `url` of the `x86_64-pc-windows-msvc` archive in its official GitHub release, `archiveSha256` (the digest GitHub shows for that asset) and `member` (the program's path inside the archive). Run `node scripts/fetch-tools.mjs --pin`: it downloads the archive, verifies it against `archiveSha256`, and writes the program's own digest to `sha256`. Then update the version in `README.md` and `THIRD_PARTY_LICENSES.md`, and run `npm run check-imports -- crates/glint/binaries/<tool>-x86_64-pc-windows-msvc.exe` to see whether the new build imports anything Windows 10 might not have ([why](#calling-a-windows-function)).
 
 ## Calling a Windows function
 
-Windows refuses to start a program that imports a DLL or function it doesn't have, so `Glint.exe` imports only what Windows 10 1809 has in every edition, and the installer and MSIX scripts check it ([why and how](docs/releasing.md#windows-10-can-start-it)). Before using a function from the `windows` crate, check its Microsoft Learn page's Minimum supported client. One from Windows 11 (or later than Windows 10 1809) is looked up at run time with `GetProcAddress`, as `crates/glint-win/src/files/ring.rs` does, and Media Foundation's functions go through `crates/glint-win/src/media.rs` (Windows' N editions have none). A new import that Windows 10 does have goes into `scripts/windows10-imports.json` with `npm run check-imports -- --update`.
+Windows refuses to start a program that imports a DLL or function it doesn't have, so `Glint.exe` imports only what Windows 10 1809 has in every edition, and the installer and MSIX scripts check it (`scripts/lib/windows-imports.mjs`). Before using a function from the `windows` crate, check its Microsoft Learn page's Minimum supported client. One from Windows 11 (or later than Windows 10 1809) is looked up at run time with `GetProcAddress`, as `crates/glint-win/src/files/ring.rs` does, and Media Foundation's functions go through `crates/glint-win/src/media.rs` (Windows' N editions have none). A new import that Windows 10 does have goes into `scripts/windows10-imports.json` with `npm run check-imports -- --update`.
+
+## Releases
+
+Releases are built and signed on GitHub, and only the maintainer makes them.
+
+1.  On `master`, set the new version in `Cargo.toml` and run `cargo update --workspace`. Write what's new in `README.md` and `crates/glint/msix/listing.json`. Commit it as `Release vX.Y.Z` and push.
+2.  Run the [Release](.github/workflows/release.yml) workflow. Once CI has passed on that commit, it leaves a draft release with the signed installer and notes drafted from the commits.
+3.  Edit the notes, try the installer, and publish the draft. That creates the tag and offers the update to installed copies, and the [Packages](.github/workflows/packages.yml) workflow sends the release on to Scoop, winget and the Microsoft Store, each once its secret is set.
+
+The workflow's **dry-run** option builds and signs everything without making a release. A published release's files can't be changed, and the updater never installs an older version, so a broken release is fixed by a newer one.
+
+What installed copies rely on, and so every release has to keep, is in [docs/architecture/updates.md](docs/architecture/updates.md#what-every-release-carries).
 
 ## Licensing
 

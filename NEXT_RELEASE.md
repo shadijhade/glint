@@ -1358,7 +1358,7 @@ A performance change that was not measurably faster or smaller, and was not a fi
 - **C3. An archive that is already extracted says so** (`dfc1efb`). When the folder an archive would extract to (`foo\` beside `foo.zip`) is there, the menu's head shows **Already extracted** (the badge opens the folder) and **Open extracted folder** ranks ahead of **Extract here** (9.2 against 9.0).
 - **C4. Paste as link** (`750c9e9`, `dce6751`). With files on the clipboard, the folder's menu and `Ctrl+K` offer it: a directory junction for a folder (`mklink /J`, no administrator rights), a hard link for a file on the same drive, a `.lnk` shortcut across drives, and a block clone (reflink-copy, as Find duplicates' Clone) on a drive that keeps no hard links but clones blocks. Undo removes a link and nothing it points to (a test undoes a junction to a folder of files and finds every file there); a clone, a file of its own, goes to the Recycle Bin. Untried: a real ReFS clone.
 - **C5. The basket** (`6a18321`). A pill in the dock that gathers files across folders, by `Ctrl+Shift+B`, the palette or a drop on the dock. It exists only while it holds something, so it costs nothing at rest; its menu has Move here, Copy here, Zip, Batch rename, the list and Empty; moved or deleted items drop out when it is used.
-- **C6. The Microsoft Store copy's own data folder** (`40dd0ab`). `host::identifier()` already chose `com.shado.glint.store` when packaged ([docs/releasing.md](docs/releasing.md#as-an-msix-package)); what was missing is filling the Store's folders once from the shared ones (no overwrite, links and anything over 256 MB skipped, the shared folders only read), so Store users keep their settings. Untried inside a real package.
+- **C6. The Microsoft Store copy's own data folder** (`40dd0ab`). `host::identifier()` already chose `com.shado.glint.store` when packaged ([crates/glint/msix/README.md](crates/glint/msix/README.md#how-this-copy-differs-from-the-installers)); what was missing is filling the Store's folders once from the shared ones (no overwrite, links and anything over 256 MB skipped, the shared folders only read), so Store users keep their settings. Untried inside a real package.
 
 #### D. Removed
 
@@ -1420,7 +1420,7 @@ Known when it shipped, none of it holding the release:
   is gone from the import tables, and `npm run check-imports` holds every release to what Windows 10 1809 has, but
   nobody has started 0.13 on Windows 10 yet.
 - **The Store's copy shares its data folder with a setup copy** on the same PC, until `glint_core::host` picks
-  `com.shado.glint.store` when Glint runs as a package ([docs/releasing.md](docs/releasing.md#as-an-msix-package)).
+  `com.shado.glint.store` when Glint runs as a package ([crates/glint/msix/README.md](crates/glint/msix/README.md#how-this-copy-differs-from-the-installers)).
 - **Suggested depends on what is known when the menu opens.** A signer's check can take longer than the 40 ms the
   menu waits, so a program right-clicked the instant the pointer arrives may get one suggestion where a moment
   later it gets two. The head catches up; the rows don't move (a menu's rows never move once it is on screen).
@@ -1432,31 +1432,3 @@ Known when it shipped, none of it holding the release:
   replaces the process's message window).
 - **Never tried for real:** the start-up note that offers to index every drive (instant search is on here), and a
   tool installed through winget's fallback.
-
-## How a release is made now
-
-`npm run ship -- <x.y.z>` ([docs/releasing.md](docs/releasing.md#one-command-npm-run-ship)): the checks, the version,
-the build and its signatures on GitHub, the release, Scoop, winget and the Microsoft Store. 0.13.0 was the first
-made this way, and 0.13.1 the second: built and signed on this PC (`--local`, one password), then the release,
-Scoop and winget by `ship`, and the Store's package put in Partner Center by hand.
-
-**Since 2026-11-16 the build needs nobody.** The update key and its password are the repository's secrets, put
-there by `npm run ship -- --setup` ([docs/releasing.md](docs/releasing.md#a-release-that-needs-nobody)), which
-checked them here first. The **Release check** workflow proved GitHub signs with them, and a try run of the
-Release workflow built and signed 0.13.1 there in 22 minutes: its update signature and its service's signature
-hold here, checked the way the app checks them. So `npm run ship -- <x.y.z>` asks for no password, from any PC
-with `gh` signed in, and `--local` stays for a build on this PC.
-
-One thing is left for a release to need nobody at all, once:
-
-- **The Store's application.** No Microsoft Entra directory is associated with the Partner Center account yet
-  (seen 2026-11-16), so first, in Partner Center: associate one, add a Microsoft Entra application with the
-  Manager role, and make its key. `npm run ship -- --setup` then asks for its tenant ID, client ID and key, tries
-  them against the Store and stores them; from then on `ship` sends the package through the **Store** workflow.
-  Until then the package is uploaded in Partner Center's pages. `npm run store` has only ever run against a
-  stand-in (`npm run test:store`): the first real run should be a look (**Actions → Store → Run workflow**, mode
-  *look*), which sends nothing. The workflow itself was tried without the application: it packed 0.13.1's
-  package from the released setup program, the same programs as the one packed here.
-
-Never tried for real: a submission through the Store's API, and a release made from a build signed on GitHub
-(the try run's files were checked, not released; `ship` checks every build the same way before it publishes).
