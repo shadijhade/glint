@@ -152,8 +152,8 @@ fn sort_rows(shape: Shape, push: &mut impl FnMut(bool, Command)) {
         );
     }
     for (id, label, desc, icon) in [
-        ("sort-ascending", t!("Ascending"), false, I::ArrowUp),
-        ("sort-descending", t!("Descending"), true, I::ArrowDown),
+        ("sort-ascending", t!("Sort ascending"), false, I::ArrowUp),
+        ("sort-descending", t!("Sort descending"), true, I::ArrowDown),
     ] {
         push(
             shape != Shape::ListOnly,
@@ -706,13 +706,8 @@ pub(super) fn edit_commands(inputs: &Inputs, in_folder: bool, writable: bool, pu
     );
 }
 
-/// The basket, Paste as link, inspecting and cleaning, then Properties and the theme.
-pub(super) fn basket_and_properties(
-    inputs: &Inputs,
-    writable: bool,
-    place: &Place,
-    push: &mut impl FnMut(bool, Command),
-) {
+/// The basket's drawer, Add to basket, and the basket's own jobs while it holds something.
+fn basket_rows(inputs: &Inputs, writable: bool, place: &Place, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
     push(
         true,
@@ -736,25 +731,66 @@ pub(super) fn basket_and_properties(
             }),
         ),
     );
+    // Its drawer calls these "Zip" or "Move here". Here they stand among the selection's own commands, so each says that
+    // it is the basket's.
     let holds = inputs.basket > 0;
     let here = holds && writable && !inputs.listing.finding && !place.shut();
     push(
         here,
-        menu("basket-move", t!("Move here"), I::FolderInput, MenuEvent::BasketMove),
+        menu(
+            "basket-move",
+            t!("Basket: move everything in it here"),
+            I::FolderInput,
+            MenuEvent::BasketMove,
+        ),
     );
     push(
         here,
-        menu("basket-copy", t!("Copy here"), I::Copy, MenuEvent::BasketCopy),
+        menu(
+            "basket-copy",
+            t!("Basket: copy everything in it here"),
+            I::Copy,
+            MenuEvent::BasketCopy,
+        ),
     );
-    push(holds, menu("basket-zip", t!("Zip"), I::Package, MenuEvent::BasketZip));
     push(
         holds,
-        menu("basket-rename", t!("Batch rename"), I::PenLine, MenuEvent::BasketRename),
+        menu(
+            "basket-zip",
+            t!("Basket: compress everything in it to a zip file"),
+            I::Package,
+            MenuEvent::BasketZip,
+        ),
     );
     push(
         holds,
-        menu("basket-empty", t!("Empty the basket"), I::Trash, MenuEvent::BasketEmpty),
+        menu(
+            "basket-rename",
+            t!("Basket: rename everything in it together"),
+            I::PenLine,
+            MenuEvent::BasketRename,
+        ),
     );
+    push(
+        holds,
+        menu(
+            "basket-empty",
+            t!("Empty the basket: the files stay where they are"),
+            I::Trash,
+            MenuEvent::BasketEmpty,
+        ),
+    );
+}
+
+/// The basket, Paste as link, inspecting and cleaning, then Properties and the theme.
+pub(super) fn basket_and_properties(
+    inputs: &Inputs,
+    writable: bool,
+    place: &Place,
+    push: &mut impl FnMut(bool, Command),
+) {
+    use IconName as I;
+    basket_rows(inputs, writable, place, push);
     push(
         writable && !inputs.listing.finding && !inputs.closed.shut && inputs.files_on_clipboard,
         Command::new(

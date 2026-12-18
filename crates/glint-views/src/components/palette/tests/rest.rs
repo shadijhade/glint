@@ -2,7 +2,7 @@
 //! folder sizes, New window, the panes and tabs, Invert selection, Extract all, Archive properties, and the Sending /
 //! Shared rows. Each is listed exactly when it applies and yields what its menu item or button does.
 
-use super::super::commands::{ArchiveTop, Change, Command, Inputs, Listing, Run, Selection, actions};
+use super::super::commands::{ArchiveTop, Change, Command, Inputs, Listing, Run, Selection, actions, rank};
 use crate::actions as keys;
 use crate::components::menus::MenuEvent;
 use crate::explorer::fake::file;
@@ -263,6 +263,11 @@ fn the_columns_view_and_the_sorts_are_offered_where_a_list_is() {
     assert!(matches!(change(&inputs, "sort-taken"), Change::Sort(SortKey::Taken)));
     assert!(matches!(change(&inputs, "sort-ascending"), Change::SortOrder(false)));
     assert!(matches!(change(&inputs, "sort-descending"), Change::SortOrder(true)));
+    // Typing "sort" finds the order as well as the keys.
+    let typed = rank(&actions(&inputs), "sort");
+    for id in ["sort-size", "sort-ascending", "sort-descending"] {
+        assert!(find(&typed, id).is_some(), "{id} is found by \"sort\"");
+    }
     // This PC lists nothing to sort or to show another way.
     inputs.path = Location::default();
     for id in ["view-columns", "sort-name", "sort-ascending"] {
@@ -389,4 +394,41 @@ fn the_baskets_jobs_are_offered_while_it_holds_something() {
     inputs.listing.finding = true;
     assert!(!listed(&inputs, "basket-move") && !listed(&inputs, "basket-copy"));
     assert!(listed(&inputs, "basket-zip") && listed(&inputs, "basket-empty"));
+}
+
+/// In the basket's drawer "Zip" is clear. In the palette the basket's jobs stand among those of the selection, so each
+/// says that it is the basket's, and what is typed finds the selection's first.
+#[test]
+fn the_baskets_jobs_name_the_basket_and_come_after_the_selections() {
+    let jobs = [
+        "basket-move",
+        "basket-copy",
+        "basket-zip",
+        "basket-rename",
+        "basket-empty",
+    ];
+    let inputs = Inputs {
+        basket: 3,
+        ..choosing(vec![file(HERE, "a.txt", 1, 0), file(HERE, "b.txt", 1, 0)])
+    };
+    for id in jobs {
+        let name = label(&inputs, id).unwrap_or_default();
+        assert!(name.to_lowercase().contains("basket"), "{id} is called {name:?}");
+    }
+    let all = actions(&inputs);
+    let place = |typed: &str, id: &str| {
+        let found = rank(&all, typed);
+        found.iter().position(|c| c.id == id).unwrap_or_else(|| {
+            let found: Vec<&str> = found.iter().map(|c| c.label.as_ref()).collect();
+            panic!("{typed:?} doesn't find {id}: {found:?}")
+        })
+    };
+    assert!(place("zip", "compress") < place("zip", "basket-zip"));
+    assert!(place("rename", "batch-rename") < place("rename", "basket-rename"));
+    for id in jobs {
+        assert!(
+            place("basket", id) > place("basket", "basket-drawer"),
+            "{id} comes before the drawer"
+        );
+    }
 }
