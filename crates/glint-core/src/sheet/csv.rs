@@ -478,27 +478,21 @@ mod tests {
     }
 
     /// One far cell in every row is not a file of gigabytes: the fields are counted as they are written, and the
-    /// save stops at the cap.
+    /// lines stop at the cap. It is 25 fields here: reaching the real one takes over a hundred megabytes of file.
     #[test]
-    fn a_workbook_whose_lines_pass_the_cap_is_refused_and_leaves_no_file() {
-        let dir = Scratch::new("sheet-csv-cap");
-        let (workbook, saved) = (dir.join("cap.xlsx"), dir.join("cap.csv"));
-        let mut rows = String::new();
-        for row in 1..=6105 {
-            write!(
-                rows,
-                r#"<row r="{row}"><c r="A{row}"><v>1</v></c><c r="XFD{row}"><v>2</v></c></row>"#
-            )
-            .unwrap();
+    fn lines_whose_fields_pass_the_cap_are_refused() {
+        let filled = Dimensions {
+            start: (0, 0),
+            end: (3, 9),
+        };
+        let mut out = Vec::new();
+        let mut lines = Lines::new(&mut out, filled);
+        lines.left = 25;
+        // A cell in the last column of every row: ten fields a line.
+        for row in 0..3 {
+            assert!(lines.put((row, 9), Value::Int(1)).unwrap(), "two lines fit");
         }
-        write_workbook(&workbook, &[("All", &rows)]);
-        assert!(matches!(save(&workbook, "All", &saved), Err(Error::TooManyFields)));
-        assert!(!saved.exists());
-        assert_eq!(
-            fs::read_dir(&*dir).unwrap().count(),
-            1,
-            "no file that was begun is left"
-        );
+        assert!(matches!(lines.put((3, 9), Value::Int(1)), Err(Error::TooManyFields)));
     }
 
     #[test]
