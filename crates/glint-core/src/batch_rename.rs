@@ -5,6 +5,7 @@
 //! (`readme.md -> README.md`). By staging all participating paths through deterministic sibling
 //! temporary names on the same volume, the entire batch succeeds or rolls back cleanly.
 
+use crate::fsx;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use crate::said;
 use glint_model::english;
@@ -51,6 +52,9 @@ pub enum Error {
     /// An item to rename isn't there. Holds its path.
     #[error("{}", said(english!("Can't find “{path}”, so nothing was renamed."), &[("path", .0.as_str())]))]
     NotFound(String),
+    /// An item's text stands for more than one item on the disk, as a name that holds U+FFFD may. Holds its path.
+    #[error("{}", said(english!("Can't tell which item “{path}” is, so nothing was renamed."), &[("path", .0.as_str())]))]
+    Ambiguous(String),
     /// A new path has no file name that is valid text. Holds the path.
     #[error("{}", said(english!("“{path}” isn't a name an item can be renamed to."), &[("path", .0.as_str())]))]
     BadDestination(String),
@@ -284,8 +288,8 @@ fn put_back(staged: &[(PathBuf, PathBuf, PathBuf)], completed: usize) -> Left {
 ///
 /// # Errors
 ///
-/// When a source is missing or named twice, a destination isn't a valid name or is in another folder, a name is
-/// taken, or Windows refuses a rename.
+/// When a source is missing, ambiguous or named twice, a destination isn't a valid name or is in another folder, a
+/// name is taken, or Windows refuses a rename.
 pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, Error> {
     let started = Instant::now();
     // Only a pair that is the same byte for byte is left out: a change of case is still a rename.
@@ -297,17 +301,26 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, E
             elapsed_ms: 0.0,
         });
     }
+    let active = resolve(active)?;
     check(&active)?;
     let staged = stage(&active)?;
     let renamed = rename_staged(&staged)?;
-    let undo_ops = staged
-        .into_iter()
-        // Undo is the window's, and takes the pairs as text.
-        .map(|(orig, _, dst)| RenamePair {
-            from: into_text(dst),
-            to: into_text(orig),
-        })
-        .collect();
+    // Undo is the window's, and takes the pairs as text: undoing a path that isn't text would write a name with
+    // U+FFFD in it, which looks right and isn't the name it had. Such a batch stands, without an undo.
+    let exact = staged
+        .iter()
+        .all(|(orig, _, dst)| orig.to_str().is_some() && dst.to_str().is_some());
+    let undo_ops = if exact {
+        staged
+            .into_iter()
+            .map(|(orig, _, dst)| RenamePair {
+                from: into_text(dst),
+                to: into_text(orig),
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
 
     Ok(BatchRenameResult {
         renamed,
@@ -316,37 +329,71 @@ pub fn execute_batch_rename(ops: Vec<RenamePair>) -> Result<BatchRenameResult, E
     })
 }
 
+/// Each pair as the disk has it: the source found from its text, because a name that holds U+FFFD may stand for an
+/// unpaired surrogate that text can't hold, and the destination in that source's folder.
+///
+/// # Errors
+///
+/// When a source is missing or its text stands for more than one item, or a destination has no file name.
+fn resolve(pairs: Vec<RenamePair>) -> Result<Vec<(PathBuf, PathBuf)>, Error> {
+    let mut resolved = Vec::with_capacity(pairs.len());
+    for RenamePair { from, to } in pairs {
+        let mut found = fsx::all_real_paths(Path::new(&from));
+        let source = match found.len() {
+            0 => return Err(Error::NotFound(from)),
+            1 => found.remove(0),
+            _ => return Err(Error::Ambiguous(from)),
+        };
+        let name = Path::new(&to)
+            .file_name()
+            .ok_or_else(|| Error::BadDestination(to.clone()))?;
+        // The folder's text may have lost a surrogate too, and only the source says what folder it is. A to in
+        // another folder is kept as written, for check to refuse.
+        let destination = match source.parent() {
+            Some(folder)
+                if folder.to_str().is_none()
+                    && Path::new(&to)
+                        .parent()
+                        .is_some_and(|written| into_text(written).eq_ignore_ascii_case(&into_text(folder))) =>
+            {
+                folder.join(name)
+            }
+            _ => PathBuf::from(&to),
+        };
+        resolved.push((source, destination));
+    }
+    Ok(resolved)
+}
+
 /// Checks every pair before anything is renamed.
 ///
 /// # Errors
 ///
 /// When a source is missing or named twice, a destination isn't a valid name or is in another folder, or a name is
 /// taken by an item the batch doesn't move away.
-fn check(active: &[RenamePair]) -> Result<(), Error> {
+fn check(active: &[(PathBuf, PathBuf)]) -> Result<(), Error> {
     let mut source_keys = HashSet::with_capacity(active.len());
     let mut target_keys = HashSet::with_capacity(active.len());
 
-    for pair in active {
-        let from_path = Path::new(&pair.from);
-        let to_path = Path::new(&pair.to);
+    for (from_path, to_path) in active {
         if !from_path.exists() {
-            return Err(Error::NotFound(pair.from.clone()));
+            return Err(Error::NotFound(into_text(from_path.as_os_str())));
         }
         let to_name = to_path
             .file_name()
             .and_then(|n| n.to_str())
-            .ok_or_else(|| Error::BadDestination(pair.to.clone()))?;
+            .ok_or_else(|| Error::BadDestination(into_text(to_path.as_os_str())))?;
         validate_filename(to_name)?;
         // A rename, not a move: every item stays in its folder.
-        let folder = |p: &Path| p.parent().and_then(Path::to_str).map(str::to_lowercase);
+        let folder = |p: &Path| p.parent().map(|parent| into_text(parent).to_lowercase());
         if folder(from_path).is_none() || folder(from_path) != folder(to_path) {
             return Err(Error::OtherFolder(to_name.into()));
         }
 
-        let src_key = pair.from.to_lowercase();
-        let dst_key = pair.to.to_lowercase();
+        let src_key = into_text(from_path.as_os_str()).to_lowercase();
+        let dst_key = into_text(to_path.as_os_str()).to_lowercase();
         if !source_keys.insert(src_key) {
-            return Err(Error::SameSource(pair.from.clone()));
+            return Err(Error::SameSource(into_text(from_path.as_os_str())));
         }
         if !target_keys.insert(dst_key) {
             return Err(Error::SameName(to_name.into()));
@@ -354,13 +401,13 @@ fn check(active: &[RenamePair]) -> Result<(), Error> {
     }
 
     // A name that is taken may only be taken by a file this batch moves away.
-    for pair in active {
-        let dst_key = pair.to.to_lowercase();
-        if !source_keys.contains(&dst_key) && Path::new(&pair.to).exists() {
-            let to_name = Path::new(&pair.to)
+    for (_, to_path) in active {
+        let dst_key = into_text(to_path.as_os_str()).to_lowercase();
+        if !source_keys.contains(&dst_key) && to_path.exists() {
+            let to_name = to_path
                 .file_name()
-                .map_or(pair.to.as_str(), |n| n.to_str().unwrap_or(&pair.to));
-            return Err(Error::NameTaken(to_name.into()));
+                .map_or_else(|| into_text(to_path.as_os_str()), into_text);
+            return Err(Error::NameTaken(to_name));
         }
     }
     Ok(())
@@ -373,15 +420,15 @@ fn check(active: &[RenamePair]) -> Result<(), Error> {
 ///
 /// When an item has no folder, or Windows won't move one ([`Error::InUse`] when a program holds it open); what was
 /// moved is put back.
-fn stage(active: &[RenamePair]) -> Result<Vec<(PathBuf, PathBuf, PathBuf)>, Error> {
+fn stage(active: &[(PathBuf, PathBuf)]) -> Result<Vec<(PathBuf, PathBuf, PathBuf)>, Error> {
     let batch_id = BATCH_COUNTER.fetch_add(1, Ordering::Relaxed);
     let pid = std::process::id();
     let mut staged: Vec<(PathBuf, PathBuf, PathBuf)> = Vec::with_capacity(active.len());
 
-    for (idx, pair) in active.iter().enumerate() {
-        let from_path = PathBuf::from(&pair.from);
-        let to_path = PathBuf::from(&pair.to);
-        let parent = from_path.parent().ok_or_else(|| Error::NoFolder(pair.from.clone()))?;
+    for (idx, (from_path, to_path)) in active.iter().enumerate() {
+        let parent = from_path
+            .parent()
+            .ok_or_else(|| Error::NoFolder(into_text(from_path.as_os_str())))?;
         let mut attempt = 0u32;
         let temp_path = loop {
             let candidate = parent.join(format!(".glint-ren-{pid}-{batch_id}-{idx}-{attempt}.tmp"));
@@ -391,24 +438,24 @@ fn stage(active: &[RenamePair]) -> Result<Vec<(PathBuf, PathBuf, PathBuf)>, Erro
             attempt += 1;
         };
 
-        if let Err(error) = move_no_replace(&from_path, &temp_path) {
+        if let Err(error) = move_no_replace(from_path, &temp_path) {
             // Roll back all Phase 1 moves completed so far.
             let left = put_back(&staged, 0);
             // A program holds it open: Windows is asked which, as File Explorer's "File In Use" says. A program that
             // opened it so that it can still be renamed is never named, because Windows let the rename through.
             let apps = if held_open(&error) {
-                crate::aware::file::locked_by(&from_path).unwrap_or_default()
+                crate::aware::file::locked_by(from_path).unwrap_or_default()
             } else {
                 Vec::new()
             };
-            let path = pair.from.clone();
+            let path = into_text(from_path.as_os_str());
             return Err(if apps.is_empty() {
                 Error::Stage { path, error, left }
             } else {
                 Error::InUse { path, apps, left }
             });
         }
-        staged.push((from_path, temp_path, to_path));
+        staged.push((from_path.clone(), temp_path, to_path.clone()));
     }
     Ok(staged)
 }
@@ -532,6 +579,7 @@ mod tests {
                     error: windows(),
                     left: left(5),
                 },
+                Error::Ambiguous(r"C:\Work\a.txt".into()),
             ]
         };
         let said = speaking(Language::Pseudo, || {
@@ -551,6 +599,7 @@ mod tests {
                  “0.txt” couldn't be put back, and is now “~glint-0.tmp”.",
                 "Couldn't rename to “C:\\Work\\b.txt”: Access is denied. 5 items couldn't be put back: \
                  “0.txt” is now “~glint-0.tmp”, “1.txt” is now “~glint-1.tmp”, “2.txt” is now “~glint-2.tmp” and 2 more.",
+                "Can't tell which item “C:\\Work\\a.txt” is, so nothing was renamed.",
             ]
         );
     }
@@ -617,6 +666,37 @@ mod tests {
         assert_eq!(fs::read_to_string(at("a.txt")).unwrap(), "a");
         assert_eq!(fs::read_to_string(at("b.txt")).unwrap(), "b");
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 2, "nothing else is left behind");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A file whose name holds an unpaired surrogate is named as text with U+FFFD, which a twin that really has
+    /// U+FFFD shares: while both are there nothing is guessed, and once only the surrogate one is, it is renamed,
+    /// without an undo, which is text and can't write its name back.
+    #[test]
+    fn a_lossy_name_is_refused_while_two_items_answer_to_it() {
+        let dir = std::env::temp_dir().join(format!("glint_batch_rename_lossy_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let (file, _) = crate::testing::surrogate_names(&dir);
+        let twin = dir.join("a\u{FFFD}b.txt");
+        fs::write(&twin, "twin").unwrap();
+        let from = into_text(dir.join(&file));
+        let pair = |to: &str| RenamePair {
+            from: from.clone(),
+            to: into_text(dir.join(to)),
+        };
+
+        let err = execute_batch_rename(vec![pair("renamed.txt")]).unwrap_err();
+        assert!(matches!(&err, Error::Ambiguous(text) if text == &from), "{err}");
+        assert_eq!(fs::read_to_string(dir.join(&file)).unwrap(), "kept");
+        assert_eq!(fs::read_to_string(&twin).unwrap(), "twin");
+
+        fs::remove_file(&twin).unwrap();
+        let res = execute_batch_rename(vec![pair("renamed.txt")]).unwrap();
+        assert_eq!((res.renamed, res.undo_ops.len()), (1, 0));
+        assert_eq!(fs::read_to_string(dir.join("renamed.txt")).unwrap(), "kept");
+        assert!(!dir.join(&file).exists());
+
         let _ = fs::remove_dir_all(&dir);
     }
 

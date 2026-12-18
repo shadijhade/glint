@@ -18,6 +18,14 @@ pub fn real_paths(path: &Path) -> Vec<PathBuf> {
     if stat(path).is_some() {
         return vec![path.to_path_buf()];
     }
+    all_real_paths(path)
+}
+
+/// Every path on the disk that `path` can stand for, even when `path` exists as given: each name with U+FFFD is
+/// matched by its text against its folder's listing, so a name that holds a real U+FFFD is told from a lost
+/// surrogate (unlike [`real_paths`], for a caller that must not take the first for the other).
+#[must_use]
+pub(crate) fn all_real_paths(path: &Path) -> Vec<PathBuf> {
     resolve(path, |folder| {
         Ok(read_dir(folder)?.into_iter().map(|entry| entry.name).collect())
     })
