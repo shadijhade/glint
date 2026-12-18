@@ -646,6 +646,12 @@ msgid "Can't find “{path}”, so nothing was renamed."
 msgstr "„{path}“ wurde nicht gefunden, daher wurde nichts umbenannt."
 
 #: crates/glint-core/src/batch_rename.rs
+msgid "Can't tell which item “{path}” is, so nothing was renamed."
+msgstr ""
+"Es ist nicht eindeutig, welches Element „{path}“ ist, daher wurde nichts "
+"umbenannt."
+
+#: crates/glint-core/src/batch_rename.rs
 msgid "“{path}” isn't a name an item can be renamed to."
 msgstr "„{path}“ ist kein Name, in den ein Element umbenannt werden kann."
 
@@ -1506,6 +1512,12 @@ msgstr ""
 "die Vorschau: Öffnen Sie sie, um sie zu lesen."
 
 #: crates/glint-core/src/sheet.rs
+msgid "This workbook has too many cells to preview: open it to read it."
+msgstr ""
+"Diese Arbeitsmappe hat zu viele Zellen für die Vorschau: Öffnen Sie sie, um "
+"sie zu lesen."
+
+#: crates/glint-core/src/sheet.rs
 msgid "This workbook has no sheet to show."
 msgstr "Diese Arbeitsmappe hat kein Blatt, das angezeigt werden kann."
 
@@ -1523,6 +1535,12 @@ msgid ""
 msgstr ""
 "Dieses Blatt hat eine Zelle, die weiter außen liegt, als Tabellen reichen, "
 "daher kann es nicht als CSV-Datei gespeichert werden."
+
+#: crates/glint-core/src/sheet.rs
+msgid "This sheet has too many fields, so it can't be saved as a CSV file."
+msgstr ""
+"Dieses Blatt hat zu viele Felder, daher kann es nicht als CSV-Datei "
+"gespeichert werden."
 
 #: crates/glint-core/src/sheet.rs
 msgid "This workbook can't be read: {error}"
@@ -1576,6 +1594,14 @@ msgid ""
 msgstr ""
 "Die Eingabeaufforderung kann nicht in einem Netzwerkordner starten. Nehmen "
 "Sie {token} in den Befehl auf, wie in „{example}“."
+
+#: crates/glint-core/src/shell/error.rs
+msgid ""
+"Command Prompt with /E:OFF can't keep a name with a % in it whole. Take "
+"/E:OFF out of the command."
+msgstr ""
+"Die Eingabeaufforderung kann mit /E:OFF einen Namen, der ein % enthält, "
+"nicht unverändert lassen. Entfernen Sie /E:OFF aus dem Befehl."
 
 #: crates/glint-core/src/shell/error.rs
 msgid "Windows can't find the program {name}"

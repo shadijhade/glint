@@ -591,6 +591,10 @@ msgid "Can't find “{path}”, so nothing was renamed."
 msgstr ""
 
 #: crates/glint-core/src/batch_rename.rs
+msgid "Can't tell which item “{path}” is, so nothing was renamed."
+msgstr ""
+
+#: crates/glint-core/src/batch_rename.rs
 msgid "“{path}” isn't a name an item can be renamed to."
 msgstr ""
 
@@ -1382,6 +1386,10 @@ msgid ""
 msgstr ""
 
 #: crates/glint-core/src/sheet.rs
+msgid "This workbook has too many cells to preview: open it to read it."
+msgstr ""
+
+#: crates/glint-core/src/sheet.rs
 msgid "This workbook has no sheet to show."
 msgstr ""
 
@@ -1394,6 +1402,10 @@ msgstr ""
 msgid ""
 "This sheet has a cell farther out than spreadsheets go, so it can't be saved "
 "as a CSV file."
+msgstr ""
+
+#: crates/glint-core/src/sheet.rs
+msgid "This sheet has too many fields, so it can't be saved as a CSV file."
 msgstr ""
 
 #: crates/glint-core/src/sheet.rs
@@ -1440,6 +1452,12 @@ msgstr ""
 msgid ""
 "Command Prompt can't start in a network folder. Put {token} in the command, "
 "as in “{example}”."
+msgstr ""
+
+#: crates/glint-core/src/shell/error.rs
+msgid ""
+"Command Prompt with /E:OFF can't keep a name with a % in it whole. Take "
+"/E:OFF out of the command."
 msgstr ""
 
 #: crates/glint-core/src/shell/error.rs

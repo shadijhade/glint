@@ -631,6 +631,10 @@ msgid "Can't find “{path}”, so nothing was renamed."
 msgstr "تعذر العثور على «{path}»، لذا لم تُعَد تسمية أي شيء."
 
 #: crates/glint-core/src/batch_rename.rs
+msgid "Can't tell which item “{path}” is, so nothing was renamed."
+msgstr "تعذر تحديد العنصر المقصود بـ«{path}»، لذا لم تُعَد تسمية أي شيء."
+
+#: crates/glint-core/src/batch_rename.rs
 msgid "“{path}” isn't a name an item can be renamed to."
 msgstr "«{path}» ليس اسمًا يمكن إعادة تسمية عنصر إليه."
 
@@ -1572,6 +1576,10 @@ msgstr ""
 "لقراءته."
 
 #: crates/glint-core/src/sheet.rs
+msgid "This workbook has too many cells to preview: open it to read it."
+msgstr "في هذا المصنف خلايا أكثر من أن تُعاين: افتحه لقراءته."
+
+#: crates/glint-core/src/sheet.rs
 msgid "This workbook has no sheet to show."
 msgstr "لا يحتوي هذا المصنف على ورقة لعرضها."
 
@@ -1587,6 +1595,10 @@ msgid ""
 msgstr ""
 "في هذه الورقة خلية أبعد مما تصل إليه جداول البيانات، لذا لا يمكن حفظها كملف "
 "CSV."
+
+#: crates/glint-core/src/sheet.rs
+msgid "This sheet has too many fields, so it can't be saved as a CSV file."
+msgstr "في هذه الورقة حقول أكثر مما يجب، لذا لا يمكن حفظها كملف CSV."
 
 #: crates/glint-core/src/sheet.rs
 msgid "This workbook can't be read: {error}"
@@ -1637,6 +1649,14 @@ msgid ""
 msgstr ""
 "لا يمكن لموجه الأوامر أن يبدأ في مجلد على الشبكة. ضع {token} في الأمر، كما "
 "في «{example}»."
+
+#: crates/glint-core/src/shell/error.rs
+msgid ""
+"Command Prompt with /E:OFF can't keep a name with a % in it whole. Take "
+"/E:OFF out of the command."
+msgstr ""
+"لا يمكن لموجه الأوامر مع /E:OFF أن يُبقي اسمًا فيه % كما هو. احذف /E:OFF من "
+"الأمر."
 
 #: crates/glint-core/src/shell/error.rs
 msgid "Windows can't find the program {name}"
