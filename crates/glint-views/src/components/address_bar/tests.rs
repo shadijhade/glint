@@ -940,6 +940,27 @@ fn a_narrow_bar_folds_the_first_folders_into_a_menu(cx: &mut TestAppContext) {
     assert_eq!(rig.path(), "C:\\");
 }
 
+/// The name of the folder you are in is cut at its end, where it has no room: its start is what says which one it is.
+#[gpui_kit::test]
+fn the_folder_shown_begins_where_the_crumbs_do_when_it_is_wider_than_they_are(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let mut rig = rig(cx, rtl, 420., "C:\\Users");
+        let name = "a folder whose name is far too long for so narrow a bar";
+        rig.disk.folder("C:\\Users", vec![folder("C:\\Users", name)]);
+        rig.disk.folder(&format!("C:\\Users\\{name}"), vec![]);
+        rig.go(&format!("C:\\Users\\{name}"));
+        rig.settle();
+        let row = testing::bounds_of(&mut rig.visual, "address-crumbs");
+        let shown = testing::by_id(&mut rig.visual, ("address-crumb", 2usize)).bounds();
+        assert!(
+            shown.left() >= row.left() - px(0.5) && shown.right() <= row.right() + px(0.5),
+            "rtl {rtl}: {shown:?} in {row:?}"
+        );
+        testing::set_rtl(false);
+    }
+}
+
 #[gpui_kit::test]
 fn dual_pane_view_shows_which_pane_the_bar_follows(cx: &mut TestAppContext) {
     let _guard = testing::lock();

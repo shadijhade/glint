@@ -480,8 +480,10 @@ impl AddressBar {
             .iter()
             .enumerate()
             .map(|(i, crumb)| {
-                let cell = self.crumb_cell(i, crumb, i + 1 == n, i < folded, t, cx);
-                let moved = div().flex_none().relative().child(cell);
+                let last = i + 1 == n;
+                let cell = self.crumb_cell(i, crumb, last, i < folded, t, cx);
+                // The last one is as wide as the row at most, and its name is cut from there on.
+                let moved = div().flex_none().relative().when(last, Styled::max_w_full).child(cell);
                 if i18n::is_rtl() {
                     moved.right(-shift)
                 } else {
