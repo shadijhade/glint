@@ -187,6 +187,39 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A replacement takes the name and the bytes of the new file, and keeps what the old one had beside them:
+    /// its streams (where Glint keeps marks) and its creation date.
+    #[test]
+    fn a_replacement_keeps_the_streams_and_creation_date_of_the_file_it_replaces() {
+        use std::os::windows::fs::FileTimesExt as _;
+        let dir = folder("keeps");
+        let (kept, fresh) = (dir.join("kept.txt"), dir.join("fresh.txt"));
+        std::fs::write(&kept, b"old").expect("a file");
+        std::fs::write(&fresh, b"new").expect("a file");
+        let stream = dir.join("kept.txt:glint.test");
+        std::fs::write(&stream, b"in the stream").expect("a stream");
+        // A creation date that stands out from either file's own.
+        let stood_out = std::time::UNIX_EPOCH + std::time::Duration::from_hours(24 * 365 * 10);
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&kept)
+            .expect("the kept file")
+            .set_times(std::fs::FileTimes::new().set_created(stood_out))
+            .expect("a creation date");
+        replace(&kept, &fresh).expect("a replacement");
+        assert_eq!(std::fs::read(&kept).expect("the replaced file"), b"new");
+        assert_eq!(std::fs::read(&stream).expect("the stream is kept"), b"in the stream");
+        assert_eq!(
+            std::fs::metadata(&kept)
+                .expect("its metadata")
+                .created()
+                .expect("a creation date"),
+            stood_out,
+            "the creation date is kept"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_replacing_move_is_refused_while_the_file_is_open() {
         let dir = folder("replacing");
