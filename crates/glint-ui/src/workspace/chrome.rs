@@ -5,7 +5,10 @@ mod handlers;
 mod layout;
 mod staging;
 
-use super::{LIGHT_TURNS_IN, Light, MARK_MENU_GAP, MARK_MENU_UNPLACED, MARK_SIZE, TITLE_BAR_HEIGHT, Workspace};
+use super::{
+    ADDRESS_FIRST, BAR_START_LEAST, LIGHT_TURNS_IN, Light, MARK_MENU_GAP, MARK_MENU_UNPLACED, MARK_SIZE,
+    TITLE_BAR_ENDS, TITLE_BAR_HEIGHT, Workspace,
+};
 use crate::components::address_bar::AddressBar;
 use crate::components::command_bar::keys_of;
 use crate::components::hop;
@@ -220,6 +223,24 @@ impl Workspace {
             .child(button)
     }
 
+    /// The start of the bar, over the rail: Glint's mark, and beside it nothing at all. That empty room is the title
+    /// bar's drag area at any size of the window (#24): the address field takes all the room it is given, and it and
+    /// everything else in the bar take the pointer.
+    fn bar_start(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let width = bar_start_width(
+            f32::from(window.viewport_size().width),
+            f32::from(self.sidebar_width),
+            f32::from(theme::rem_size(cx)),
+            crate::i18n::is_rtl(),
+        );
+        row_start()
+            .id("bar-start")
+            .test_support()
+            .flex_none()
+            .w(px(width))
+            .child(self.mark(cx))
+    }
+
     /// The end of the bar, before the window's own buttons: what is being shared, and Update while a newer Glint
     /// is ready. Empty most of the time.
     fn bar_end(cx: &mut Context<Self>) -> impl IntoElement {
@@ -273,8 +294,8 @@ impl Render for Workspace {
         let root = Self::mark_actions(root, cx);
         let root = Self::escape_fallback(root, cx);
         root
-            // The bar: the mark at the start edge (before the address in English, after it in Arabic), the
-            // address, then what the window has to say at the end.
+            // The bar: the mark and the room that moves the window at the start edge (before the address in English,
+            // after it in Arabic), the address, then what the window has to say at the end.
             // They are laid over the title bar's drag area, not in it: the kit's area is as wide as what is in it
             // asks, and a long path asked for more than the window, pushing the window's own buttons out of it.
             .child({
@@ -282,9 +303,9 @@ impl Render for Workspace {
                 Self::title_bar().child(if crate::i18n::is_rtl() {
                     over.child(Self::bar_end(cx))
                         .child(self.address.clone())
-                        .child(self.mark(cx))
+                        .child(self.bar_start(window, cx))
                 } else {
-                    over.child(self.mark(cx))
+                    over.child(self.bar_start(window, cx))
                         .child(self.address.clone())
                         .child(Self::bar_end(cx))
                 })
@@ -307,6 +328,17 @@ impl Render for Workspace {
             // Above all of it: hop mode's badges, while the mode is on.
             .child(self.hop.clone())
     }
+}
+
+/// How wide the bar's start is in a window `window` wide with a rail of `rail`: as far as the rail's edge, so the
+/// address begins where the sheet does. A narrow window's address needs that room more, and the start gives way to it,
+/// down to [`BAR_START_LEAST`].
+pub(super) fn bar_start_width(window: f32, rail: f32, rem: f32, rtl: bool) -> f32 {
+    let (left, right) = TITLE_BAR_ENDS;
+    // The rail is at the window's right in Arabic, where the window's buttons are too.
+    let to_the_rail = rail - if rtl { right } else { left };
+    let spare = window - left - right - ADDRESS_FIRST * rem;
+    to_the_rail.min(spare).max(BAR_START_LEAST)
 }
 
 /// The deepest known folder a folder is, or is in, kept until the folder or the list of known folders changes. The

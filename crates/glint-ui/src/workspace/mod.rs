@@ -56,6 +56,14 @@ const SIDEBAR: Range<Pixels> = px(160.)..px(420.);
 const SIDEBAR_START: Pixels = px(240.);
 /// The bar's height: room for the address field with air above and below.
 const TITLE_BAR_HEIGHT: Pixels = px(48.);
+/// What the kit's title bar keeps beside the bar's own row: its padding at the left, and the window's three buttons at
+/// the right.
+const TITLE_BAR_ENDS: (f32, f32) = (12., 3. * 34.);
+/// The least the bar's start keeps, however narrow the window: Glint's mark (40 px) and 64 px of empty room beside it.
+const BAR_START_LEAST: f32 = 104.;
+/// The room, in rems, the address has before the bar's start gets more than its least: enough for the folder shown and
+/// one or two above it, beside the search box.
+const ADDRESS_FIRST: f32 = 40.;
 /// The dock's height, at the foot of the sheet: the status bar's, with the commands' island over its middle.
 const DOCK_HEIGHT: Pixels = crate::components::status_bar::HEIGHT;
 /// The room, in rems, the dock keeps at each side of the commands' island for the status bar's words.

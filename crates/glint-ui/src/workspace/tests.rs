@@ -1,7 +1,7 @@
 //! Tests of the main window.
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 
-use super::chrome::{KnownPlace, MarkItem, dragged_preview_width};
+use super::chrome::{KnownPlace, MarkItem, bar_start_width, dragged_preview_width};
 use super::commands::unblock_failure;
 use super::{SIDEBAR, SIDEBAR_START, Workspace};
 use crate::components::disk_usage;
@@ -257,6 +257,49 @@ fn a_long_path_gives_way_to_the_window_and_never_pushes_its_buttons_out(cx: &mut
         // And the field still has room to show where you are.
         let field = bounds_of(&mut visual, "address-omni");
         assert!(field.size.width > px(300.), "rtl {rtl}: {field:?}");
+        testing::set_rtl(false);
+    }
+}
+
+#[test]
+fn the_bars_start_reaches_the_rails_edge_and_gives_way_in_a_narrow_window() {
+    // As far as the rail's edge, from the bar's padding at the left, or from the window's buttons in Arabic.
+    assert_eq!(bar_start_width(1240., 240., 16., false).round(), 228.);
+    assert_eq!(bar_start_width(1240., 240., 16., true).round(), 138.);
+    assert_eq!(bar_start_width(1240., 420., 16., false).round(), 408.);
+    // Narrower, the address has its room first, and the start no less than its least.
+    assert_eq!(bar_start_width(900., 240., 16., false).round(), 146.);
+    assert_eq!(bar_start_width(720., 240., 16., false).round(), 104.);
+    assert_eq!(bar_start_width(520., 240., 16., false).round(), 104.);
+    assert_eq!(bar_start_width(1240., 160., 16., true).round(), 104.);
+}
+
+/// Issue 24: in a window of any size there is empty room beside the mark to move it by.
+#[gpui_kit::test]
+fn the_bar_has_room_beside_the_mark_at_every_size_of_the_window(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let (mut visual, _) = open_workspace(cx, rtl);
+        for (width, height) in [(520., 360.), (900., 640.), (1240., 780.), (2400., 1300.)] {
+            visual.simulate_resize(size(px(width), px(height)));
+            settle(&mut visual);
+            let (mark, address) = (
+                bounds_of(&mut visual, "glint-mark"),
+                bounds_of(&mut visual, "address-bar"),
+            );
+            let room = if rtl {
+                mark.left() - address.right()
+            } else {
+                address.left() - mark.right()
+            };
+            assert!(
+                room >= px(60.),
+                "rtl {rtl}, {width} wide: {room:?} between {mark:?} and {address:?}"
+            );
+            // The field still has the greater part of a narrow window's bar.
+            let field = bounds_of(&mut visual, "address-omni");
+            assert!(field.size.width >= px(200.), "rtl {rtl}, {width} wide: {field:?}");
+        }
         testing::set_rtl(false);
     }
 }
