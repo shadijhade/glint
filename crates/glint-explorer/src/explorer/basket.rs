@@ -34,7 +34,9 @@ impl Explorer {
     pub fn add_to_basket(&mut self, paths: Vec<String>, cx: &mut Context<Self>) {
         let mut added = 0;
         for path in paths {
-            if path.is_empty() || in_archive_path(&path) || is_recycle_bin(&path) {
+            // The folder it is in says whether it is inside an archive. Its own name doesn't: a zip, a Word file or a
+            // program is a file like any other.
+            if path.is_empty() || in_archive_path(&parent_path(&path)) || is_recycle_bin(&path) {
                 continue;
             }
             if self.ops.basket.iter().any(|held| same_path(held, &path)) {

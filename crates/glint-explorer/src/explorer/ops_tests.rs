@@ -387,6 +387,26 @@ fn the_basket_gathers_items_from_any_folder_once_and_leaves_out_what_cannot_be_m
     assert!(h.read(cx, |e| e.basket().is_empty()));
 }
 
+/// An archive, a document and a program are files like any other. The basket took each for something inside an archive,
+/// by the extension of its own name, and left it out without a word.
+#[gpui_kit::test]
+fn the_basket_takes_archives_documents_and_programs_but_nothing_inside_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let files = [
+        "C:\\x\\pack.zip",
+        "C:\\x\\Report.docx",
+        "C:\\x\\setup.exe",
+        "C:\\x\\disc.iso",
+    ];
+    let inside = ["C:\\x\\pack.zip\\in.txt", "C:\\x\\Report.docx\\word\\media\\image1.png"];
+    h.run(cx, |e, cx| {
+        e.add_to_basket(files.iter().chain(&inside).map(ToString::to_string).collect(), cx);
+    });
+    assert_eq!(h.read(cx, |e| e.basket().to_vec()), files);
+    assert_eq!(h.said().last(), Some(&OpNotice::Basketed { added: 4, total: 4 }));
+}
+
 #[gpui_kit::test]
 fn the_basket_drops_what_was_moved_or_deleted_meanwhile(cx: &mut TestAppContext) {
     let _guard = testing::lock();
