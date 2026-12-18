@@ -2,7 +2,7 @@
 // made, what's new in it and, with --listing, the Store listing itself (its screenshots and their captions, the
 // description and the features) from crates/glint/msix/listing.json. It talks to the Microsoft Store submission
 // API (scripts/lib/store-submission.mjs) as the Microsoft Entra application Partner Center has been told about
-// (docs/releasing.md, The Microsoft Store: once, in Partner Center's account settings).
+// (crates/glint/msix/README.md says how to make one).
 //
 // Usage: npm run store [-- --draft | --submit | --commit | --status | --discard]
 //                         [--listing] [--keep-packages] [--replace-pending] [--msix <file>] [--out <folder>]
@@ -110,7 +110,7 @@ function credentials() {
         fail(
             "Set PARTNER_CENTER_TENANT_ID and PARTNER_CENTER_CLIENT_ID: the Microsoft Entra application Partner Center knows\n" +
                 "  (Account settings → User management → Microsoft Entra applications, with the Manager role).\n" +
-                "  docs/releasing.md, The Microsoft Store, says how to make it, once.",
+                "  crates/glint/msix/README.md says how to make one.",
         );
     }
     const clientSecret = process.env.PARTNER_CENTER_CLIENT_SECRET?.trim() || askHidden("Key of the Partner Center application (its client secret)");

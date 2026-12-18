@@ -1,6 +1,6 @@
 # git-cliff's draft of a release's notes, from the commits' subjects (`feat(preview): Markdown as it
 # reads`): what's new by area, then what's faster and what's fixed. `npm run notes` writes it for the
-# next release (docs/releasing.md).
+# next release, and the release workflow puts it on the draft (CONTRIBUTING.md, "Releases").
 
 [changelog]
 body = """

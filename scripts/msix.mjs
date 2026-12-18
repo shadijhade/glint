@@ -1,5 +1,5 @@
-// Builds Glint for the Microsoft Store as an MSIX package (docs/releasing.md, The Microsoft Store): the
-// GPUI build (Glint.exe and the instant search service from cargo build --release -p glint -p glint-index),
+// Builds Glint for the Microsoft Store as an MSIX package (crates/glint/msix/README.md): the GPUI build
+// (Glint.exe and the instant search service from cargo build --release -p glint -p glint-index),
 // rg and fd, the notices, the Store's logos at every scale and AppxManifest.xml (crates/glint/msix), laid
 // out in a folder and packed by the Windows SDK's makeappx into release/v<version>/Glint_<version>_x64.msix.
 // Nothing here signs it: the Store does, once Partner Center has it.
@@ -12,9 +12,6 @@
 // Glint.exe, which `package_family()` and `store_copy()` find the package of by asking Windows, so a packaged
 // copy never looks for updates itself; `glint.exe`, the execution alias, is what verbs.rs and the Jump List
 // start it by; the startup task is `GlintTray` with `--tray` (crates/glint-explorer/src/platform/tray.rs).
-// (The Tauri build gave the Store's copy a data folder of its own, com.shado.glint.store, through a config
-// overlay; the GPUI app's folder is glint_core::host::IDENTIFIER whatever the package: docs/releasing.md says
-// what that leaves.)
 //
 // Usage: npm run msix [-- --no-build | --from <folder>] [--try | --untry] [--out <folder>]
 //   --no-build  package what the release build's folder holds (target/ui/release, built already)

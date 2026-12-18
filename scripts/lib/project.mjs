@@ -19,9 +19,6 @@ export function workspaceVersion() {
     return version;
 }
 
-/** package.json's version (kept equal to the workspace's: release.mjs checks). */
-export const packageVersion = () => JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
-
 /** Where Cargo builds go: CARGO_TARGET_DIR, else target/ui (the folder this repository's builds use). */
 export const targetDir = () => resolve(process.env.CARGO_TARGET_DIR ?? join(root, "target", "ui"));
 

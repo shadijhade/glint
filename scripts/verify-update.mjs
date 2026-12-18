@@ -5,7 +5,8 @@
 // Usage: node scripts/verify-update.mjs <latest.json> <installer-setup.exe> [public key]
 // The public key (the minisign box, base64-encoded, or the path to a file holding it) defaults to the one the
 // releases are signed with, crates/glint-index/update-pubkey.txt (GLINT_UPDATE_PUBKEY names another, for a
-// dry run with a throwaway key). `npm run release` runs this on every release, before anything is uploaded.
+// dry run with a throwaway key). scripts/release.mjs runs this on what it signed, and the workflows that send a
+// published release on (packages.yml, store.yml) on what they downloaded.
 
 import { existsSync, readFileSync } from "node:fs";
 import { basename } from "node:path";

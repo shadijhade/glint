@@ -1,0 +1,168 @@
+name: Packages
+run-name: "Packages${{ github.event.release.tag_name && format(' for {0}', github.event.release.tag_name) || '' }}"
+
+# Gives the latest release to Scoop, winget and the Microsoft Store. Publishing a release starts it. Started by hand,
+# it does the same again for the latest release, except that it only packs for the Store (store.yml submits).
+#
+# Secrets. Each is optional: without one, its package is left to a person, and the run says what to do.
+#
+#   SCOOP_BUCKET_KEY   the private half of a deploy key that may write to shadijhade/scoop-bucket
+#   WINGET_TOKEN       a classic token with the public_repo scope, to open the pull request to microsoft/winget-pkgs
+#   PARTNER_CENTER_*   the Microsoft Store's, see store.yml
+
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.latest.outputs.version }}
+      scoop: ${{ steps.latest.outputs.scoop }}
+      winget: ${{ steps.latest.outputs.winget }}
+      store: ${{ steps.latest.outputs.store }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Find the latest release
+        id: latest
+        env:
+          PUBLISHED: ${{ github.event.release.tag_name }}
+          SCOOP: ${{ secrets.SCOOP_BUCKET_KEY != '' }}
+          WINGET: ${{ secrets.WINGET_TOKEN != '' }}
+          STORE: ${{ secrets.PARTNER_CENTER_TENANT_ID != '' && secrets.PARTNER_CENTER_CLIENT_ID != '' && secrets.PARTNER_CENTER_CLIENT_SECRET != '' }}
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          if [ -n "$PUBLISHED" ] && [ "$PUBLISHED" != "$tag" ]; then
+            echo "::error::$PUBLISHED is published, but the latest release is still $tag, which is what installed copies are offered. Mark $PUBLISHED as the latest, then run this again."
+            exit 1
+          fi
+          {
+            echo "tag=$tag"
+            echo "version=${tag#v}"
+            echo "scoop=$SCOOP"
+            echo "winget=$WINGET"
+            echo "store=$STORE"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$SCOOP" != true ]; then
+            echo "::warning title=Scoop::SCOOP_BUCKET_KEY isn't set. Put scoop/glint.json from this run's package-manifests in the bucket by hand."
+          fi
+          if [ "$WINGET" != true ]; then
+            echo "::warning title=winget::WINGET_TOKEN isn't set. Submit the winget folder of this run's package-manifests with wingetcreate by hand."
+          fi
+
+      - name: Check out the release's commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.latest.outputs.tag }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      # The published installer, checked the way the app checks an update before it installs it.
+      - name: Check the installer and write the manifests
+        env:
+          TAG: ${{ steps.latest.outputs.tag }}
+          VERSION: ${{ steps.latest.outputs.version }}
+        run: |
+          installer="Glint_${VERSION}_x64-setup.exe"
+          gh release download "$TAG" --pattern "$installer" --pattern latest.json --dir dist
+          node scripts/verify-update.mjs dist/latest.json "dist/$installer"
+          node scripts/package-manifests.mjs "$VERSION" "dist/$installer" --out manifests
+
+      - name: Upload the manifests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-manifests
+          path: manifests/
+          if-no-files-found: error
+
+  # Copies that Scoop installed update from this bucket as soon as they see the release, so it can't wait.
+  scoop:
+    needs: release
+    if: needs.release.outputs.scoop == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the bucket
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: shadijhade/scoop-bucket
+          ssh-key: ${{ secrets.SCOOP_BUCKET_KEY }}
+
+      - name: Download the manifests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package-manifests
+          path: ${{ runner.temp }}/manifests
+
+      - name: Update the bucket
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          cp "$RUNNER_TEMP/manifests/scoop/glint.json" bucket/glint.json
+          if git diff --quiet; then
+            echo "The bucket has $VERSION already."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --all --message "glint: Update to version $VERSION"
+          git push
+
+  winget:
+    needs: release
+    if: needs.release.outputs.winget == 'true'
+    runs-on: windows-latest # wingetcreate runs only on Windows
+    timeout-minutes: 15
+    steps:
+      - name: Download the manifests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package-manifests
+          path: manifests
+
+      # wingetcreate is Microsoft's own tool for this. It takes the token from WINGET_CREATE_GITHUB_TOKEN.
+      - name: Open the pull request
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          VERSION: ${{ needs.release.outputs.version }}
+          SHA256: 63d980ba79e97042395bd6eb5992c2db9e01e9e7a8a22958a95c288f27310413
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $made = gh api --method GET search/issues --raw-field "q=repo:microsoft/winget-pkgs is:pr in:title shadijhade.Glint $env:VERSION" --jq ".items[].html_url"
+          if ($made) {
+            Write-Host "This version has a pull request already: $made"
+            exit 0
+          }
+          gh release download v1.28.1.0 --repo microsoft/winget-create --pattern wingetcreate.exe --dir $env:RUNNER_TEMP
+          $got = (Get-FileHash "$env:RUNNER_TEMP\wingetcreate.exe" -Algorithm SHA256).Hash
+          if ($got -ne $env:SHA256) { throw "wingetcreate.exe has SHA-256 $got, expected $env:SHA256" }
+          & "$env:RUNNER_TEMP\wingetcreate.exe" submit --no-open "manifests\winget\manifests\s\shadijhade\Glint\$env:VERSION"
+
+  store:
+    needs: release
+    uses: ./.github/workflows/store.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
+      mode: ${{ github.event_name == 'release' && needs.release.outputs.store == 'true' && 'submit' || 'look' }}
+    secrets:
+      PARTNER_CENTER_TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
+      PARTNER_CENTER_CLIENT_ID: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
+      PARTNER_CENTER_CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}

@@ -1,11 +1,11 @@
-// Writes the winget and Scoop manifests for a release, from its installer's SHA-256. scripts/release.mjs
-// runs it; by hand, it can also make them for a published release.
+// Writes the winget and Scoop manifests for a release, from its installer's SHA-256.
+// .github/workflows/packages.yml runs it when a release is published, and submits them.
 //
 // Usage: node scripts/package-manifests.mjs <version> [installer-setup.exe] [--out <dir>]
 // Without an installer it downloads the release's setup.exe from GitHub. The manifests land in
 // <out>/winget/manifests/s/shadijhade/Glint/<version>/ (winget-pkgs' layout, ready for
 // `wingetcreate submit`) and <out>/scoop/glint.json; <out> defaults to
-// release/v<version>/package-manifests. docs/releasing.md says how to submit them.
+// release/v<version>/package-manifests.
 
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";

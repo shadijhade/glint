@@ -1,21 +1,24 @@
-// Builds a release on this machine (docs/releasing.md): the version checked everywhere, the crates checked
-// (cargo-deny, and THIRD_PARTY_CRATES.md current), Glint.exe and the instant search service built, signed
-// where signing is set up, packed into the NSIS installer by makensis (scripts/gpui-installer.mjs), the
-// installer's update signature and latest.json for the app's updater checked the way the app checks them,
-// and the winget and Scoop manifests. Everything lands in release/v<version>/, ready to upload, with the
-// installer also as Glint-setup.exe, the name the Download links ask the latest release for.
+// Makes the files of a release: the installer, its update signature and latest.json for the app's updater,
+// checked the way the app checks them. They land in release/v<version>/, with the installer also as
+// Glint-setup.exe, the name the Download links ask the latest release for.
+//
+// Releases are made by .github/workflows/release.yml (CONTRIBUTING.md, "Releases"), which builds and packs in
+// steps of its own and runs this with --installer. Without it, this does the whole build on this machine, to
+// try one: the version checked everywhere, the crates checked (cargo-deny, and THIRD_PARTY_CRATES.md current),
+// Glint.exe and the instant search service built, signed where signing is set up, and packed into the NSIS
+// installer by makensis (scripts/gpui-installer.mjs).
 //
 // Usage: npm run release [-- --allow-dirty] [--out <folder>] [--sign-command "<command with %1>"]
 //                         [--pubkey <file>] [--installer <setup.exe>] [--no-build]
 //   --allow-dirty    release from a tree with uncommitted changes (a trial; a real release matches a commit)
 //   --out <folder>   where the release goes (default release/v<version>)
-//   --sign-command   code signing: a command line with %1 where a file's path goes (docs/releasing.md); the
-//                    Azure variables below are the other way, and with neither nothing is code-signed
+//   --sign-command   code signing: a command line with %1 where a file's path goes (scripts/lib/codesign.mjs);
+//                    the Azure variables below are the other way, and with neither nothing is code-signed
 //   --pubkey <file>  a trial with a throwaway key: this public key (the .pub that `tauri signer generate`
 //                    writes) in place of crates/glint-index/update-pubkey.txt. The result is signed with a key
 //                    no installed Glint trusts; verify-update.mjs checks it with this key. (GLINT_UPDATE_PUBKEY)
-//   --installer      sign and lay out this setup program in place of building one: the release workflow, after
-//                    SignPath has signed the installer. The checks and the build are then the workflow's.
+//   --installer      sign and lay out this setup program in place of building one. The checks and the build are
+//                    then the release workflow's.
 //   --no-build       use the Glint.exe and glint-index.exe already in <target>/release (a build you made
 //                    yourself, such as one with other cargo options) instead of running cargo
 //
@@ -29,10 +32,10 @@
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { signCommandFor, signFileWith } from "./lib/codesign.mjs";
 import { parsePublicKey } from "./lib/minisign.mjs";
-import { COMMITTED_PUBKEY_FILE, packageVersion, REPO, root, targetDir, updatePubkey, usesCommittedPubkey, workspaceVersion } from "./lib/project.mjs";
+import { COMMITTED_PUBKEY_FILE, REPO, root, targetDir, updatePubkey, usesCommittedPubkey, workspaceVersion } from "./lib/project.mjs";
 import { signService } from "./sign-service.mjs";
 import { hasUpdateKey, signWithUpdateKey, unlockUpdateKey } from "./update-key.mjs";
 
@@ -50,15 +53,12 @@ const run = (cmd, cmdArgs, options = {}) => {
     if (result.error) fail(`${cmd}: ${result.error.message}`);
     return result;
 };
-if (args.includes("--store")) {
-    console.warn("! --store is gone: the installer no longer carries WebView2, so it downloads nothing and the Store's EXE route takes the normal Glint_<version>_x64-setup.exe (docs/releasing.md#the-microsoft-store).");
-}
 if (option("--pubkey")) process.env.GLINT_UPDATE_PUBKEY = resolve(option("--pubkey"));
 
 // 1. One version everywhere, from a committed tree.
 const version = workspaceVersion();
 const cargo = JSON.parse(run("cargo", ["metadata", "--no-deps", "--format-version", "1"], { maxBuffer: 1 << 28 }).stdout || "{}");
-const versions = { "Cargo.toml ([workspace.package])": version, "package.json": packageVersion() };
+const versions = { "Cargo.toml ([workspace.package])": version };
 for (const p of cargo.packages ?? []) versions[`${p.name} (Cargo.toml)`] = p.version;
 const wrong = Object.entries(versions).filter(([, v]) => v !== version);
 if (wrong.length || !cargo.packages?.length) {
@@ -72,8 +72,7 @@ console.log(`Releasing ${version} from ${commit.slice(0, 7)}${changes ? " (with 
 
 // The crates: no known vulnerability and licenses that can ship (cargo-deny, deny.toml), and
 // THIRD_PARTY_CRATES.md, which the installer carries, current (cargo-about). A check whose tool isn't
-// installed is skipped, and says what that leaves unchecked. A build from the release workflow runs them
-// in the workflow's own steps.
+// installed is skipped, and says what that leaves unchecked. The release workflow waits for CI, which runs them.
 if (!prebuilt) {
     const deny = run("cargo", ["deny", "check"]);
     if (/no such (command|subcommand)/.test(deny.stderr)) {
@@ -157,7 +156,7 @@ if (prebuilt) {
     if (pack.status || !existsSync(installer)) fail("The installer wasn't built");
 }
 
-// 5. The update the app downloads, checked the way the app checks it, and the package manifests.
+// 5. The update the app downloads, checked the way the app checks it.
 const out = resolve(option("--out") ?? join(root, "release", `v${version}`));
 mkdirSync(out, { recursive: true });
 const name = `Glint_${version}_x64-setup.exe`;
@@ -177,20 +176,4 @@ writeFileSync(join(out, "latest.json"), `${JSON.stringify(manifest, null, 2)}\n`
 if (run(process.execPath, [join(root, "scripts", "verify-update.mjs"), join(out, "latest.json"), join(out, name)], { stdio: "inherit" }).status) {
     fail("The update doesn't verify with the app's public key: is TAURI_SIGNING_PRIVATE_KEY the key that goes with crates/glint-index/update-pubkey.txt?");
 }
-const manifests = [join(root, "scripts", "package-manifests.mjs"), version, join(out, name), "--out", join(out, "package-manifests")];
-if (run(process.execPath, manifests, { stdio: "inherit" }).status) fail("Couldn't write the winget and Scoop manifests");
-
-const shown = relative(root, out).replaceAll("\\", "/");
-const where = isAbsolute(shown) || shown.startsWith("..") ? out.replaceAll("\\", "/") : shown;
-const files = [latest, name, `${name}.sig`, "latest.json"];
-const assets = files.map((f) => `${where}/${f}`).join(" ");
-// The notes `npm run notes` drafted, or GitHub's list of the changes.
-const drafted = existsSync(join(out, "notes.md"));
-const notes = drafted ? `--notes-file ${where}/notes.md` : "--generate-notes";
-console.log(`
-✓ ${where} is ready. Next (docs/releasing.md):
-  1. Create the draft release:
-       gh release create v${version} ${assets} --draft --target ${commit} --title "Glint v${version}" ${notes}
-  2. Read it on GitHub, ${drafted ? "check the notes" : "write the notes (npm run notes drafts them)"}, try the installer, and publish it.
-  3. Submit ${where}/package-manifests to winget and Scoop.
-  4. The Microsoft Store, when it should have this version: npm run msix, then npm run store (or upload the package in Partner Center).`);
+console.log(`\n✓ ${out} holds ${latest}, ${name} and its .sig, and latest.json.`);

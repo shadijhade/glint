@@ -1,17 +1,33 @@
 name: Store
-# The run's name says what it was asked: npm run ship looks for "Store: submit x.y.z" to know a version was sent.
 run-name: "Store: ${{ inputs.mode }} ${{ inputs.version }}"
 
-# Sends a released version of Glint to the Microsoft Store (docs/releasing.md, "The Microsoft Store"). It takes
-# the release's own setup program, checks it is the one the update key signed, packs the Store's package from the
-# very files it installs (as `npm run ship` does on a PC), and hands it to scripts/store.mjs with the Partner
-# Center application in this repository's secrets. `npm run ship` starts it when the PC it runs on has no
-# application of its own; a person can too, from the Actions page.
+# Packs a released version of Glint for the Microsoft Store and submits it (crates/glint/msix/README.md). It takes the
+# release's own installer, checks that the update key signed it, packs the MSIX from the very files it installs, and
+# hands that to scripts/store.mjs. packages.yml calls it when a release is published, and a person can run it.
 #
-# "look" (the default) packs the package, keeps it as the run's artifact and says what a submission would change:
-# it sends nothing. Without the secrets every mode ends there, with the package for Partner Center's pages.
+# "look" (the default) keeps the package as the run's artifact and says what a submission would change. It sends
+# nothing.
+#
+# Secrets: PARTNER_CENTER_TENANT_ID, PARTNER_CENTER_CLIENT_ID and PARTNER_CENTER_CLIENT_SECRET, a Microsoft Entra
+# application with the Manager role in Partner Center. Without them every mode ends with the package, for a person to
+# upload on Partner Center's Packages page.
 
 on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      mode:
+        required: true
+        type: string
+    secrets:
+      PARTNER_CENTER_TENANT_ID:
+        required: false
+      PARTNER_CENTER_CLIENT_ID:
+        required: false
+      PARTNER_CENTER_CLIENT_SECRET:
+        required: false
   workflow_dispatch:
     inputs:
       version:
@@ -68,6 +84,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: v${{ inputs.version }}
+          persist-credentials: false
 
       # The scripts need Node and nothing from npm.
       - name: Setup Node.js
@@ -110,7 +127,7 @@ jobs:
         if: env.HAS_STORE != 'true'
         shell: pwsh
         run: |
-          Write-Host "::warning title=The Microsoft Store::The Partner Center application isn't in this repository's secrets (npm run ship -- --setup). Nothing was sent: the package is this run's artifact, for Partner Center's Packages page."
+          Write-Host "::warning title=The Microsoft Store::The PARTNER_CENTER_* secrets aren't set, so nothing was sent. Upload this run's store-v$env:VERSION on Partner Center's Packages page."
           # Asked to send, and couldn't.
           if ($env:MODE -ne "look") { exit 1 }
 

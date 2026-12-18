@@ -221,7 +221,7 @@ if (service) {
     copyFileSync(service, join(stage, "glint-index.exe"));
     if (signCommand && !flag("--service-signed")) {
         sign(join(stage, "glint-index.exe"));
-        if (serviceSig) note("The service was code-signed after its update signatures were made, so the signatures are left out (docs/releasing.md).");
+        if (serviceSig) note("The service was code-signed after its update signatures were made, so the signatures are left out (crates/glint/installer/README.md, Signing).");
     } else if (serviceSig) {
         copyFileSync(serviceSig, join(stage, "glint-index.exe.sig"));
         if (formerSig) copyFileSync(formerSig, join(stage, "shadui-index.exe.sig"));
@@ -263,5 +263,5 @@ rmSync(stage, { recursive: true, force: true });
 
 const size = statSync(out).size;
 const sha = createHash("sha256").update(readFileSync(out)).digest("hex");
-console.log(`\n✓ ${out}\n  ${(size / 1048576).toFixed(1)} MB, SHA-256 ${sha}${signCommand ? "" : "\n  Not code-signed. The update signature and latest.json are npm run release's (docs/releasing.md)."}`);
+console.log(`\n✓ ${out}\n  ${(size / 1048576).toFixed(1)} MB, SHA-256 ${sha}${signCommand ? "" : "\n  Not code-signed. The update signature and latest.json are scripts/release.mjs's."}`);
 console.log("  Nothing was installed or run.");
