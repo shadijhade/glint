@@ -12,6 +12,7 @@ use crate::snapshot::{self, Meta};
 use crate::tree::{self, ROOT, Rec, Tree};
 use crate::usn;
 use crate::volume::{Journal, JournalError, Volume};
+use std::collections::HashSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -28,6 +29,12 @@ const SETTLE: Duration = Duration::from_millis(5);
 
 /// Batches smaller than this wait `SETTLE` for the next one.
 const SMALL_BATCH: usize = 64;
+
+/// How many bytes of journal one batch reads at most, so a backlog is applied in pieces of bounded memory.
+const BATCH_BYTES: usize = 4 << 20;
+
+/// How many records one batch touches at most: each keeps its state until the batch is applied.
+const BATCH_RECORDS: usize = 1 << 14;
 
 /// The longest an idle drive sleeps, so a day change or a replaced journal is noticed even when the journal
 /// itself reports nothing.
@@ -151,6 +158,32 @@ trait Pages {
 struct VolumePages<'a> {
     volume: &'a Volume,
     id: u64,
+}
+
+/// What one batch of journal pages reads from, and into.
+struct Taking<'a> {
+    /// The journal position it starts at, moved past the pages once the tree has them.
+    cursor: &'a mut i64,
+    /// Changes before this FILETIME are left out, right after a scan.
+    since: Option<i64>,
+    /// The buffer a page is read into.
+    page: &'a mut [u8],
+}
+
+/// What reading a batch of journal pages gathered, before their states are read.
+struct Gathered {
+    /// How many journal records the pages held.
+    records: usize,
+    /// How many couldn't be read from the journal, and were skipped.
+    lost: usize,
+    /// Each touched record once, in the order first named.
+    touched: Vec<u32>,
+    /// Where the cursor goes, unless a page didn't move on.
+    next: i64,
+    /// The start of the page that didn't move on, if there was one: the cursor stays there.
+    stuck: Option<i64>,
+    /// Why reading stopped early: what was read before it is still applied.
+    failure: Option<Restart>,
 }
 
 impl Pages for VolumePages<'_> {
@@ -865,7 +898,7 @@ impl Engine {
         Ok(())
     }
 
-    /// Reads the next journal page and updates every record it touched. Returns what it read, whose
+    /// Reads the next journal pages and updates every record they touched. Returns what it read, whose
     /// record count is 0 once caught up.
     ///
     /// # Errors
@@ -882,10 +915,16 @@ impl Engine {
         page: &mut [u8],
     ) -> Result<Applied, Restart> {
         let pages = VolumePages { volume, id: journal };
-        self.apply_reading(&pages, volume, slot, cursor, since, page)
+        let mut taking = Taking { cursor, since, page };
+        self.apply_reading(&pages, |number| volume.record_state(number), volume, slot, &mut taking)
     }
 
-    /// [`apply`](Self::apply) with the journal's pages given, so a test can give them.
+    /// [`apply`](Self::apply) with the journal's pages and each record's state given, so a test can give them.
+    ///
+    /// Reads pages as one batch, up to [`BATCH_BYTES`] and [`BATCH_RECORDS`]: the history is fed page by page
+    /// in order, each touched record's state is read once, and the states go into the tree under one write
+    /// lock. A page that fails to read ends the batch, which is applied before the failure returns, since
+    /// the history has taken it already.
     ///
     /// # Errors
     ///
@@ -893,51 +932,27 @@ impl Engine {
     fn apply_reading(
         &self,
         pages: &impl Pages,
+        state: impl Fn(u32) -> io::Result<Option<tree::RecordState>>,
         volume: &Volume,
         slot: &Slot,
-        cursor: &mut i64,
-        since: Option<i64>,
-        page: &mut [u8],
+        taking: &mut Taking<'_>,
     ) -> Result<Applied, Restart> {
-        let len = pages.read(*cursor, page).map_err(|e| match e {
-            JournalError::Lost => Restart::Rescan("the change journal no longer goes back far enough".into()),
-            JournalError::Io(e) => Restart::Retry(format!("can't read the change journal: {e}")),
-        })?;
-        let Some((next, records, lost)) = usn::parse_page_counted(&page[..len]) else {
-            return Ok(Applied::default());
-        };
-        // The page's cursor moves past a record that can't be read, so the loss is said here or nowhere.
-        if lost > 0 && slot.unreadable_due(UNREADABLE_EVERY) {
+        let taken = self.take_pages(pages, slot, taking);
+        // The pages' cursor moves past a record that can't be read, so the loss is said here or nowhere.
+        if taken.lost > 0 && slot.unreadable_due(UNREADABLE_EVERY) {
             self.log.line(&format!(
-                "{}: {lost} change journal records couldn't be read and were skipped",
-                slot.letter
+                "{}: {} change journal records couldn't be read and were skipped",
+                slot.letter, taken.lost
             ));
-        }
-        if records.is_empty() {
-            *cursor = next.max(*cursor);
-            return Ok(Applied::default());
-        }
-        // History is fed before the index applies the changes, while folders still have their old names.
-        {
-            let mut history = slot.history.lock().unwrap_or_else(PoisonError::into_inner);
-            if history.journal == pages.id() {
-                let fresh = records.partition_point(|r| r.usn < history.next_usn);
-                if fresh < records.len() {
-                    let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
-                    let mut paths = Paths::new(&tree, slot.letter);
-                    paths.learn(&records[fresh..]);
-                    history.feed(&records[fresh..], &mut paths);
-                }
-                history.next_usn = history.next_usn.max(next);
-            }
         }
         // Read each record's current state before taking the lock, so searches don't wait on the disk.
         // A record that can't be read now is left unchanged.
         let mut unreadable = None;
         let states = tree::parents_first(
-            usn::touched(&records, since)
+            taken
+                .touched
                 .into_iter()
-                .filter_map(|n| match volume.record_state(n) {
+                .filter_map(|n| match state(n) {
                     Ok(state) => Some((n, state)),
                     Err(e) => {
                         unreadable.get_or_insert((n, e));
@@ -967,28 +982,99 @@ impl Engine {
         }
         // On ReFS, the numbers of the files that went, or that the index never took in, go to the next new ones.
         volume.settle_ids(&states, &slot.tree.read().unwrap_or_else(PoisonError::into_inner));
-        if next > *cursor {
-            *cursor = next;
+        if let Some(failure) = taken.failure {
+            return Err(failure);
+        }
+        if let Some(before) = taken.stuck {
+            let end = after_stuck(before, taking.since.is_some(), pages.id(), &pages.now())?;
+            self.log.line(&format!(
+                "{}: the change journal doesn't move on, so its rest was skipped",
+                slot.letter
+            ));
+            *taking.cursor = end;
             return Ok(Applied {
-                records: records.len(),
-                skipped: None,
+                records: taken.records,
+                skipped: Some(before),
             });
         }
-        // The page doesn't move past the cursor, so reading it again can't help.
-        match after_stuck(*cursor, since.is_some(), pages.id(), &pages.now()) {
-            Ok(at) => {
-                self.log.line(&format!(
-                    "{}: the change journal doesn't move on, so its rest was skipped",
-                    slot.letter
-                ));
-                let skipped = *cursor;
-                *cursor = at;
-                Ok(Applied {
-                    records: records.len(),
-                    skipped: Some(skipped),
-                })
+        *taking.cursor = taken.next.max(*taking.cursor);
+        Ok(Applied {
+            records: taken.records,
+            skipped: None,
+        })
+    }
+
+    /// Reads journal pages from `taking`'s position, up to [`BATCH_BYTES`] and [`BATCH_RECORDS`], feeding the
+    /// history page by page in order while folders still have their old names.
+    fn take_pages(&self, pages: &impl Pages, slot: &Slot, taking: &mut Taking<'_>) -> Gathered {
+        let mut at = *taking.cursor;
+        let mut next = at;
+        let mut records = 0;
+        let mut bytes = 0;
+        let mut lost = 0;
+        let mut touched: Vec<u32> = Vec::new();
+        let mut seen = HashSet::new();
+        let mut stuck = None;
+        let mut failure = None;
+        {
+            let mut history = slot.history.lock().unwrap_or_else(PoisonError::into_inner);
+            let tree = slot.tree.read().unwrap_or_else(PoisonError::into_inner);
+            let mut paths = Paths::new(&tree, slot.letter);
+            loop {
+                let len = match pages.read(at, taking.page) {
+                    Ok(len) => len,
+                    Err(e) => {
+                        failure = Some(match e {
+                            JournalError::Lost => {
+                                Restart::Rescan("the change journal no longer goes back far enough".into())
+                            }
+                            JournalError::Io(e) => Restart::Retry(format!("can't read the change journal: {e}")),
+                        });
+                        break;
+                    }
+                };
+                let Some((page_next, page_records, page_lost)) = usn::parse_page_counted(&taking.page[..len]) else {
+                    break;
+                };
+                lost += page_lost;
+                if page_records.is_empty() {
+                    next = page_next.max(at);
+                    break;
+                }
+                if history.journal == pages.id() {
+                    let fresh = page_records.partition_point(|r| r.usn < history.next_usn);
+                    if fresh < page_records.len() {
+                        paths.learn(&page_records[fresh..]);
+                        history.feed(&page_records[fresh..], &mut paths);
+                    }
+                    history.next_usn = history.next_usn.max(page_next);
+                }
+                // One state a record for the whole batch: a record on several pages is read once.
+                for number in usn::touched(&page_records, taking.since) {
+                    if seen.insert(number) {
+                        touched.push(number);
+                    }
+                }
+                records += page_records.len();
+                bytes += len;
+                if page_next <= at {
+                    stuck = Some(at);
+                    break;
+                }
+                at = page_next;
+                next = at;
+                if bytes >= BATCH_BYTES || touched.len() >= BATCH_RECORDS || self.stop.is_set() {
+                    break;
+                }
             }
-            Err(e) => Err(e),
+        }
+        Gathered {
+            records,
+            lost,
+            touched,
+            next,
+            stuck,
+            failure,
         }
     }
 }
@@ -1289,6 +1375,276 @@ mod tests {
         }
     }
 
+    /// A journal of `pages`, then one empty page that ends at `end`.
+    struct ListedPages<'a> {
+        pages: &'a [Vec<u8>],
+        end: i64,
+        read: std::cell::Cell<usize>,
+    }
+
+    impl Pages for ListedPages<'_> {
+        fn id(&self) -> u64 {
+            7
+        }
+
+        fn read(&self, _start: i64, buf: &mut [u8]) -> Result<usize, JournalError> {
+            let at = self.read.get();
+            self.read.set(at + 1);
+            let Some(page) = self.pages.get(at) else {
+                buf[..8].copy_from_slice(&self.end.to_le_bytes());
+                return Ok(8);
+            };
+            buf[..page.len()].copy_from_slice(page);
+            Ok(page.len())
+        }
+
+        fn now(&self) -> io::Result<Option<Journal>> {
+            Ok(Some(Journal {
+                id: 7,
+                first_usn: 0,
+                next_usn: self.end,
+            }))
+        }
+    }
+
+    /// A page holding one record, continuing at `next`.
+    fn page_with(next: i64, usn: i64, file: u64, parent: u64, reason: u32, name: &str) -> Vec<u8> {
+        let mut page = next.to_le_bytes().to_vec();
+        page.extend(usn::tests::record(usn, file, parent, reason, name));
+        page
+    }
+
+    /// A file for a test volume, in a folder of the test's own.
+    fn test_disk(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("glint-index-follow-{name}-{}", std::process::id()));
+        crate::remove_test_files(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let disk = dir.join("disk");
+        fs::write(&disk, [0u8; 4096]).unwrap();
+        disk
+    }
+
+    #[test]
+    fn two_pages_naming_one_record_read_it_once() {
+        let disk = test_disk("batch");
+        let volume = Volume::for_test(&disk);
+        let engine = Engine::with_tree('T', Tree::default());
+        let slot = engine.slots.read().unwrap()[0].clone();
+        slot.history.lock().unwrap().journal = 7;
+        let root = tree::make_ref(ROOT, tree::ROOT_SEQ);
+        let pages = [
+            page_with(1000, 100, tree::make_ref(42, 1), root, usn::REASON_CLOSE, "a.txt"),
+            page_with(2000, 1000, tree::make_ref(42, 1), root, usn::REASON_CLOSE, "a.txt"),
+        ];
+        let reads = std::cell::Cell::new(0);
+        let mut cursor = 0;
+        let mut buf = vec![0u8; 1 << 20];
+        let taken = engine
+            .apply_reading(
+                &ListedPages {
+                    pages: &pages,
+                    end: 2000,
+                    read: std::cell::Cell::new(0),
+                },
+                |number| {
+                    assert_eq!(number, 42);
+                    reads.set(reads.get() + 1);
+                    Ok(Some(tree::RecordState {
+                        seq: 1,
+                        size: 10,
+                        names: vec![(root, "a.txt".into())],
+                        ..tree::RecordState::default()
+                    }))
+                },
+                &volume,
+                &slot,
+                &mut Taking {
+                    cursor: &mut cursor,
+                    since: None,
+                    page: &mut buf,
+                },
+            )
+            .expect("the pages are read");
+        assert_eq!(reads.get(), 1, "the record both pages name is read once");
+        assert_eq!(taken.records, 2);
+        assert_eq!(cursor, 2000, "the cursor is the second page's next");
+        assert_eq!(slot.history.lock().unwrap().next_usn, 2000);
+        let tree = slot.tree.read().unwrap();
+        assert_eq!(tree.links_of(42).count(), 1);
+        assert!(tree.rec(42).is_some_and(Rec::used));
+        drop(tree);
+        drop(volume);
+        crate::remove_test_files(disk.parent().unwrap());
+    }
+
+    #[test]
+    fn a_rename_on_one_page_names_what_the_next_page_sees() {
+        let disk = test_disk("batch-rename");
+        let volume = Volume::for_test(&disk);
+        let engine = Engine::with_tree('T', Tree::default());
+        let slot = engine.slots.read().unwrap()[0].clone();
+        slot.history.lock().unwrap().journal = 7;
+        let root = tree::make_ref(ROOT, tree::ROOT_SEQ);
+        let folder = tree::make_ref(20, 1);
+        slot.tree.write().unwrap().set_record(
+            20,
+            &tree::RecordState {
+                seq: 1,
+                dir: true,
+                names: vec![(root, "before".into())],
+                ..tree::RecordState::default()
+            },
+        );
+        let pages = [
+            {
+                let mut page = 1000i64.to_le_bytes().to_vec();
+                page.extend(usn::tests::record(
+                    100,
+                    folder,
+                    root,
+                    usn::REASON_RENAME_OLD_NAME,
+                    "before",
+                ));
+                page.extend(usn::tests::record(
+                    110,
+                    folder,
+                    root,
+                    usn::REASON_RENAME_NEW_NAME,
+                    "after",
+                ));
+                page
+            },
+            page_with(
+                2000,
+                1000,
+                tree::make_ref(42, 1),
+                folder,
+                usn::REASON_FILE_DELETE | usn::REASON_CLOSE,
+                "a.txt",
+            ),
+        ];
+        let mut cursor = 0;
+        let mut buf = vec![0u8; 1 << 20];
+        engine
+            .apply_reading(
+                &ListedPages {
+                    pages: &pages,
+                    end: 2000,
+                    read: std::cell::Cell::new(0),
+                },
+                |number| match number {
+                    20 => Ok(Some(tree::RecordState {
+                        seq: 1,
+                        dir: true,
+                        names: vec![(root, "after".into())],
+                        ..tree::RecordState::default()
+                    })),
+                    _ => Ok(None),
+                },
+                &volume,
+                &slot,
+                &mut Taking {
+                    cursor: &mut cursor,
+                    since: None,
+                    page: &mut buf,
+                },
+            )
+            .expect("the pages are read");
+        // The folder is renamed on page 1 and the file is deleted in it on page 2: the history has the
+        // folder as page 1 left it, as reading page by page did (a fresh Paths a page would say T:\before).
+        let history = slot.history.lock().unwrap();
+        let (events, _) = history.find("a.txt", i64::MIN, 10);
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].path, r"T:\after\a.txt");
+        drop(history);
+        drop(volume);
+        crate::remove_test_files(disk.parent().unwrap());
+    }
+
+    /// A backlog of 400 pages, each naming 100 records out of 500, as a pause leaves it: the same records
+    /// come up page after page. Prints the record reads and the time to apply it all, median of 5. Run with
+    /// --ignored --nocapture, in release.
+    #[test]
+    #[ignore = "a timing measurement, not a check"]
+    fn a_backlog_of_pages_naming_one_record_reads_it_once() {
+        const PAGES: usize = 400;
+        const PER_PAGE: usize = 100;
+        const DISTINCT: u32 = 500;
+        let disk = test_disk("backlog");
+        let volume = Volume::for_test(&disk);
+        let root = tree::make_ref(ROOT, tree::ROOT_SEQ);
+        let mut pages = Vec::new();
+        let mut at = 0u32;
+        for page in 0..PAGES {
+            let mut bytes = (1000 * i64::try_from(page + 1).unwrap()).to_le_bytes().to_vec();
+            for _ in 0..PER_PAGE {
+                bytes.extend(usn::tests::record(
+                    i64::from(at),
+                    tree::make_ref(at % DISTINCT + 100, 1),
+                    root,
+                    usn::REASON_CLOSE,
+                    "a.txt",
+                ));
+                at += 1;
+            }
+            pages.push(bytes);
+        }
+        let end = 1000 * i64::try_from(PAGES).unwrap();
+        let mut times = Vec::new();
+        let mut read_counts = Vec::new();
+        for _ in 0..5 {
+            let engine = Engine::with_tree('T', Tree::default());
+            let slot = engine.slots.read().unwrap()[0].clone();
+            slot.history.lock().unwrap().journal = 7;
+            let reads = std::cell::Cell::new(0);
+            let state = |number: u32| {
+                reads.set(reads.get() + 1);
+                Ok(Some(tree::RecordState {
+                    seq: 1,
+                    size: u64::from(number),
+                    names: vec![(root, format!("file-{number}.txt").into())],
+                    ..tree::RecordState::default()
+                }))
+            };
+            let listed = ListedPages {
+                pages: &pages,
+                end,
+                read: std::cell::Cell::new(0),
+            };
+            let mut cursor = 0;
+            let mut buf = vec![0u8; 1 << 20];
+            let started = Instant::now();
+            loop {
+                let taken = engine
+                    .apply_reading(
+                        &listed,
+                        state,
+                        &volume,
+                        &slot,
+                        &mut Taking {
+                            cursor: &mut cursor,
+                            since: None,
+                            page: &mut buf,
+                        },
+                    )
+                    .expect("the pages are read");
+                if taken.records == 0 {
+                    break;
+                }
+            }
+            times.push(started.elapsed().as_secs_f64() * 1000.0);
+            read_counts.push(reads.get());
+        }
+        times.sort_by(f64::total_cmp);
+        assert!(read_counts.iter().all(|&n| n == read_counts[0]));
+        println!(
+            "{PAGES} pages of {PER_PAGE} records, {DISTINCT} named: {} state reads; median {:.2} ms, spread {:.2}..{:.2} ms",
+            read_counts[0], times[2], times[0], times[4]
+        );
+        drop(volume);
+        crate::remove_test_files(disk.parent().unwrap());
+    }
+
     /// A journal of one page: it holds `page` and says it goes on at `next_usn`.
     struct OnePage<'a> {
         page: &'a [u8],
@@ -1343,7 +1699,17 @@ mod tests {
         };
         let mut buf = vec![0u8; 1 << 20];
         let applied = engine
-            .apply_reading(&pages, &volume, &slot, &mut cursor, Some(1), &mut buf)
+            .apply_reading(
+                &pages,
+                |_| Ok(None),
+                &volume,
+                &slot,
+                &mut Taking {
+                    cursor: &mut cursor,
+                    since: Some(1),
+                    page: &mut buf,
+                },
+            )
             .unwrap();
         assert_eq!(applied.records, 1);
         assert_eq!(cursor, 3000, "the read goes on from the journal's end");
