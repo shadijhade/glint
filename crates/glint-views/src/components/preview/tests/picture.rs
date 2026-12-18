@@ -826,3 +826,66 @@ fn going_back_to_a_large_photo_doesnt_read_it_again(cx: &mut TestAppContext) {
     assert_eq!(env.fake.count("thumbnail"), 0, "it is not asked of Windows again");
 }
 
+/// Times a first look at a photo against going back to it: a revisit no longer reads nor decodes it. Run in release,
+/// where the decode isn't dwarfed by the test build:
+/// `cargo test --release -p glint-views --locked -- --ignored --nocapture bench_going_back_to_a_photo`.
+#[gpui_kit::test]
+#[ignore = "a timing benchmark: run in release with --ignored --nocapture"]
+fn bench_going_back_to_a_photo(cx: &mut TestAppContext) {
+    use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
+    use std::io::Cursor;
+
+    fn summary(times: &mut [f64]) -> String {
+        times.sort_by(f64::total_cmp);
+        let median = times[times.len() / 2];
+        format!(
+            "min {:.1}, median {median:.1}, max {:.1} ms of {} runs",
+            times[0],
+            times[times.len() - 1],
+            times.len()
+        )
+    }
+
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.visual.simulate_resize(size(px(1000.), px(500.)));
+    // Eight photos of 3000 x 2000, of every kind read here that can be written: PNG, JPEG and TIFF. HEIC comes
+    // from Windows' thumbnail, which the fake doesn't have. All eight fit in the kept budget, so every revisit hits
+    // it; a folder past it is the budget test's.
+    let pixels = RgbImage::from_fn(3000, 2000, |x, y| Rgb([(x % 251) as u8, (y % 253) as u8, 77]));
+    let photos: Vec<(String, Vec<u8>)> = (0..8)
+        .map(|n| {
+            let (kind, ext) = [
+                (ImageFormat::Png, "png"),
+                (ImageFormat::Jpeg, "jpg"),
+                (ImageFormat::Tiff, "tif"),
+            ][n % 3];
+            let mut bytes = Cursor::new(Vec::new());
+            DynamicImage::ImageRgb8(pixels.clone())
+                .write_to(&mut bytes, kind)
+                .expect("the photo is written");
+            (format!("photo{n}.{ext}"), bytes.into_inner())
+        })
+        .collect();
+    let listed: Vec<(&str, &[u8])> = photos
+        .iter()
+        .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+        .collect();
+    env.open_files("pictures", &listed);
+
+    let time = |env: &mut Env, name: &str| {
+        let started = std::time::Instant::now();
+        env.select(name);
+        started.elapsed().as_secs_f64() * 1000.
+    };
+    let mut firsts: Vec<f64> = photos.iter().map(|(name, _)| time(&mut env, name)).collect();
+    // Going back, again and again: all of them are kept, as a folder of this size is.
+    let mut backs: Vec<f64> = Vec::new();
+    for _ in 0..5 {
+        for (name, _) in photos.iter().rev() {
+            backs.push(time(&mut env, name));
+        }
+    }
+    println!("first look: {}", summary(&mut firsts));
+    println!("revisit: {}", summary(&mut backs));
+}
