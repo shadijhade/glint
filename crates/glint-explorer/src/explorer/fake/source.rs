@@ -231,7 +231,7 @@ impl Source for FakeDisk {
             let kind = state.link_kind.unwrap_or(glint_core::links::Kind::Hardlink);
             let mut report = glint_core::links::Report::default();
             for source in sources {
-                // glint-core's report names the links and their targets as text.
+                // glint-core's report names the targets as text.
                 let target = into_text(source);
                 if let Some(why) = &refused {
                     report.failed.push((target, why.clone()));
@@ -239,11 +239,7 @@ impl Source for FakeDisk {
                 }
                 let name = glint_model::paths::base_name(&target).to_string();
                 match make_numbered(&mut state, &dest, &name, NewItem::File) {
-                    Ok(path) => report.made.push(glint_core::links::Made {
-                        path: into_text(path),
-                        target,
-                        kind,
-                    }),
+                    Ok(path) => report.made.push(glint_core::links::Made { path, target, kind }),
                     Err(why) => report.failed.push((target, why.to_string())),
                 }
             }

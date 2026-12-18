@@ -295,8 +295,7 @@ pub(super) async fn link_into(
         }
     };
     this.update(cx, |this, cx| {
-        // glint-core names the links it made as text.
-        let links: Vec<PathBuf> = report.made.iter().map(|made| PathBuf::from(&made.path)).collect();
+        let links: Vec<PathBuf> = report.made.iter().map(|made| made.path.clone()).collect();
         let mut last = None;
         for (made, link) in report.made.iter().zip(&links) {
             // A clone is a file of its own that may have been changed since: back to the Recycle Bin, as a pasted
@@ -305,7 +304,7 @@ pub(super) async fn link_into(
                 glint_core::links::Kind::Clone => UndoAction::Recycle(vec![link.clone()]),
                 _ => UndoAction::RemoveLinks(vec![link.clone()]),
             };
-            last = Some(this.remember_undo(UndoWhat::Link(base_name(&made.path).to_owned()), undo, cx));
+            last = Some(this.remember_undo(UndoWhat::Link(base_name(&into_text(&made.path)).to_owned()), undo, cx));
         }
         if !report.made.is_empty() {
             cx.emit(ExplorerEvent::Operation(OpNotice::Linked {

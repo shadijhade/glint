@@ -93,8 +93,8 @@ pub enum Kind {
 /// A link that was made.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Made {
-    /// Where the link is.
-    pub path: String,
+    /// Where the link is, every unit of its name kept: Undo acts on it.
+    pub path: PathBuf,
     /// What it points to.
     pub target: String,
     /// What kind it is.
@@ -178,9 +178,9 @@ fn make_link(source: &Path, dest: &Path) -> Result<Made, Error> {
     let name = source.file_name().ok_or(Error::Drive)?;
     let mut shortcut_name = name.to_os_string();
     shortcut_name.push(".lnk");
-    // The report is the window's, and its paths are text.
+    // The target is only shown, so the report names it as text; the path is what Undo acts on.
     let made = |link: &Path, kind| Made {
-        path: into_text(link),
+        path: link.to_path_buf(),
         target: into_text(source),
         kind,
     };
@@ -414,6 +414,25 @@ mod tests {
         assert!(dest.join(&folder).is_dir());
         assert_eq!(std::fs::read_dir(&dest).unwrap().count(), 2);
         remove_links(&[dest.join(&folder)]).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The path in the report is the one on the disk, every unit kept: Undo of a link whose name holds an unpaired
+    /// surrogate takes that link, never the file whose name reads the same as text.
+    #[test]
+    fn undoing_a_link_takes_it_and_not_a_file_whose_name_reads_the_same() {
+        let dir = scratch("undo-names");
+        let (file, _) = crate::testing::surrogate_names(&dir);
+        let dest = dir.join("dest");
+        std::fs::create_dir(&dest).unwrap();
+        // The file the link's path would name as text: its U+FFFD spelling.
+        let twin = dest.join(into_text(&file));
+        std::fs::write(&twin, "innocent").unwrap();
+        let report = make_links(&[dir.join(&file)], &dest);
+        assert_eq!(report.made.len(), 1);
+        remove_links(&[report.made[0].path.clone()]).unwrap();
+        assert!(twin.exists(), "the file the text names is still there");
+        assert!(std::fs::symlink_metadata(dest.join(&file)).is_err(), "the link is gone");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
