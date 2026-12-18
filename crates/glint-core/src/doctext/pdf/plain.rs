@@ -49,7 +49,19 @@ impl Plain {
                 left_out: 0,
             },
         };
-        let content = document.get_page_content(page).unwrap_or_default();
+        // Each stream is read once, and unpacked only as far as the page has room, so one that unpacks past
+        // it costs the text after it, not the whole page.
+        let mut content = Vec::new();
+        for id in document.get_page_contents(page) {
+            let Ok(stream) = document.get_object(id).and_then(Object::as_stream) else {
+                continue;
+            };
+            let room = MAX_CONTENT.saturating_sub(content.len().saturating_add(1));
+            if let Some(unpacked) = Writer::unpacked(stream, room) {
+                content.extend_from_slice(&unpacked);
+                content.push(b'\n');
+            }
+        }
         writer.add(&content, resources.unwrap_or(&nothing), false);
         writer.plain
     }
@@ -128,6 +140,28 @@ impl<'a> Writer<'a> {
         }
     }
 
+    /// The content of `stream`, unpacked, when it fits in `room`. None past it, or when the stream can't be read:
+    /// zlib is the one filter that expands without bound, so it is read only up to the room.
+    fn unpacked(stream: &Stream, room: usize) -> Option<Vec<u8>> {
+        let filters = stream.filters().unwrap_or_default();
+        if filters.is_empty() {
+            // Nothing to unpack: it is taken as it is, if it fits.
+            return (stream.content.len() <= room).then(|| stream.content.clone());
+        }
+        let flate = filters.iter().any(|filter| filter.eq_ignore_ascii_case(b"FlateDecode"));
+        let content = if flate {
+            // zlib alone, with no predictor, is read as it unpacks. Any other arrangement is unpacked whole by
+            // the library first, which the room here is to stop.
+            if filters.len() > 1 || predicts(stream) {
+                return None;
+            }
+            unpacked_zlib(&stream.content, room)?
+        } else {
+            stream.decompressed_content().ok()?
+        };
+        (content.len() <= room).then_some(content)
+    }
+
     /// The operations of `content`, none when it can't be read.
     fn decoded(&mut self, content: &[u8]) -> Vec<Operation> {
         let room = self.room.checked_sub(content.len());
@@ -192,7 +226,9 @@ impl<'a> Writer<'a> {
         if !is_form || draws_itself || self.drawing.len() == DEEPEST {
             return;
         }
-        let Ok(content) = form.get_plain_content() else { return };
+        let Some(content) = Self::unpacked(form, self.room) else {
+            return;
+        };
         self.push("q", Vec::new());
         if let Some(matrix) = entry(b"Matrix").and_then(|matrix| numbers(document, matrix))
             && matrix.len() == 6
@@ -212,4 +248,31 @@ impl<'a> Writer<'a> {
         self.drawing.pop();
         self.push("Q", Vec::new());
     }
+}
+
+/// Whether the stream's decoder parameters ask for a PNG predictor, which the bounded zlib read doesn't undo (the
+/// library's own unpacking applies it, and that is the unbounded one).
+fn predicts(stream: &Stream) -> bool {
+    stream
+        .dict
+        .get(b"DecodeParms")
+        .and_then(Object::as_dict)
+        .is_ok_and(|params| {
+            params
+                .get(b"Predictor")
+                .is_ok_and(|predictor| predictor.as_i64().is_ok_and(|n| (10..=15).contains(&n)))
+        })
+}
+
+/// The zlib content of `input`, unpacked, at most one byte past `room` (which the caller refuses): None when it
+/// can't be read.
+fn unpacked_zlib(input: &[u8], room: usize) -> Option<Vec<u8>> {
+    use std::io::Read as _;
+    let limit = u64::try_from(room).unwrap_or(u64::MAX).saturating_add(1);
+    let mut content = Vec::new();
+    flate2::read::ZlibDecoder::new(input)
+        .take(limit)
+        .read_to_end(&mut content)
+        .ok()?;
+    Some(content)
 }

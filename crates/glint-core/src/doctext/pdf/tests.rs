@@ -487,6 +487,31 @@ fn a_page_that_cant_be_read_costs_only_itself() {
 }
 
 #[test]
+fn a_stream_that_unpacks_past_the_cap_doesnt_take_the_page_with_it() {
+    let mut draft = Draft::new();
+    let kept = draft.document.add_object(Stream::new(
+        Dictionary::new(),
+        "BT /F 10 Tf 50 700 Td (kept) Tj ET".into(),
+    ));
+    // A zlib stream far smaller than what it unpacks to.
+    let mut bomb = Stream::new(Dictionary::new(), vec![0u8; 17 << 20]);
+    bomb.compress().expect("zeros compress");
+    assert!(
+        bomb.content.len() < 17 << 20,
+        "the stream is smaller than what it unpacks to"
+    );
+    let bomb = draft.document.add_object(bomb);
+    draft.page("", &in_helvetica());
+    let page = draft.pages[0].as_reference().expect("the page is a reference");
+    draft
+        .document
+        .get_dictionary_mut(page)
+        .expect("the page is there")
+        .set("Contents", vec![kept.into(), bomb.into()]);
+    assert_eq!(draft.only().text.as_str(), "kept");
+}
+
+#[test]
 fn a_page_with_signs_of_unknown_text_is_broken() {
     let mut draft = Draft::new();
     let font = draft.font(&["a", "b"], &dictionary! { "DW" => 500 });
