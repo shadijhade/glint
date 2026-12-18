@@ -24,9 +24,9 @@ const MAX_FILES: usize = 1_000_000;
 #[derive(Debug, PartialEq, Eq)]
 pub struct Copy {
     /// The item to copy.
-    pub path: String,
+    pub path: PathBuf,
     /// The folder it goes into, on the other side.
-    pub folder: String,
+    pub folder: PathBuf,
 }
 
 /// What differs between two folders.
@@ -179,10 +179,10 @@ fn compare_dirs(
             .filter(|(key, _)| !options.exclude.iter().any(|name| key == name.as_str()))
             .collect())
     };
-    // Sync's copies go to the window, which takes paths as text.
+    // Sync's copies are the walk's own paths, every unpaired surrogate kept.
     let copy = |name: &OsStr, from: &Path, to: &Path| Copy {
-        path: into_text(from.join(name)),
-        folder: into_text(to),
+        path: from.join(name),
+        folder: to.to_path_buf(),
     };
     // The folders still to compare, each with the item at the top it belongs to: a difference anywhere
     // below marks that item "differ". A stack, not a call per folder, so a deep tree can't run the
@@ -358,6 +358,32 @@ fn read_full(file: &mut File, buf: &mut [u8]) -> io::Result<usize> {
 mod tests {
     use super::*;
 
+    /// Sync copies the file whose name holds an unpaired surrogate, never one whose name only reads the same as
+    /// text (U+FFFD in place of the surrogate).
+    #[test]
+    fn a_sync_copy_of_a_surrogate_name_is_that_file() {
+        let root = std::env::temp_dir().join(format!("glint-compare-copy-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (l, r) = (root.join("left"), root.join("right"));
+        std::fs::create_dir_all(&l).unwrap();
+        std::fs::create_dir_all(&r).unwrap();
+        let name = crate::testing::name_with("a", 0xD800, "b.txt");
+        std::fs::write(l.join(&name), "kept").unwrap();
+        let options = Options {
+            subfolders: true,
+            contents: true,
+            hidden: true,
+            exclude: Vec::new(),
+            stop: &|| false,
+        };
+        let diff = compare(&l, &r, &options).unwrap();
+        assert_eq!(diff.to_right.len(), 1);
+        let path = Path::new(&diff.to_right[0].path);
+        assert!(path.exists(), "the copy is a file on the disk: {path:?}");
+        assert_eq!(path.file_name(), Some(name.as_os_str()));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn names_that_differ_only_in_an_unpaired_surrogate_are_compared_apart() {
         let root = std::env::temp_dir().join(format!("glint-compare-surrogates-{}", std::process::id()));
@@ -380,8 +406,13 @@ mod tests {
             stop: &|| false,
         };
         let diff = compare(&l, &r, &options).unwrap();
-        let copied: Vec<&str> = diff.to_right.iter().map(|c| c.path.as_str()).collect();
-        assert_eq!(copied, [into_text(l.join(&second))]);
+        assert_eq!(
+            diff.to_right,
+            [Copy {
+                path: l.join(&second),
+                folder: r.clone(),
+            }]
+        );
         assert_eq!(diff.to_left, []);
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -486,7 +517,7 @@ mod tests {
         let copied: Vec<&str> = diff
             .to_right
             .iter()
-            .map(|c| c.path.rsplit('\\').next().unwrap())
+            .filter_map(|c| c.path.file_name().and_then(OsStr::to_str))
             .collect();
         assert!(copied.contains(&"only-left.txt") && copied.contains(&"new.txt") && !copied.contains(&"sub"));
         let new = diff.to_right.iter().find(|c| c.path.ends_with("new.txt")).unwrap();

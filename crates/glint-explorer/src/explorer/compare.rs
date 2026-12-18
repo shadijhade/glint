@@ -52,7 +52,6 @@ use super::types::TabId;
 use crate::core_bridge::CallError;
 use glint_model::entries::{DiffStatus, FileEntry, compare_entries, is_hidden};
 use glint_model::location::Location;
-use glint_model::paths::base_name;
 use gpui_kit::{AppContext as _, Context, Task};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -618,13 +617,13 @@ impl From<glint_core::compare::FolderDiff> for DeepAnswer {
                     .collect(),
             )
         };
-        // Each copy goes into its folder under the name it has. The comparison names them as text.
+        // Each copy goes into its folder under the name it has.
         let copies = |list: Vec<glint_core::compare::Copy>| -> Arc<[MoveItem]> {
             list.into_iter()
                 .map(|c| MoveItem {
-                    name: base_name(&c.path).into(),
-                    path: c.path.into(),
-                    folder: c.folder.into(),
+                    name: c.path.file_name().unwrap_or_default().to_os_string(),
+                    path: c.path,
+                    folder: c.folder,
                 })
                 .collect()
         };
