@@ -331,6 +331,31 @@ mod tests {
         assert!(ended(&thread), "the engine's thread ends");
     }
 
+    /// A file the engine can open but not read says why, rather than leaving the player waiting.
+    #[test]
+    fn a_file_the_engine_cannot_read_says_why_and_its_thread_ends() {
+        let dir = std::env::temp_dir().join(format!("glint-engine-test-bad-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a temp folder");
+        let bad = dir.join("not really.mp3");
+        std::fs::write(&bad, [0u8; 1024]).expect("a file");
+        let (remote, events, thread) = play(&bad, Kind::Audio);
+        let heard = wait_for(&events, 10, |event| match event {
+            // The engine's own error event, not a call that failed before the engine existed.
+            Event::Failed(EngineError::Stopped { .. }) => Some(true),
+            // A Windows without the media engine fails before it exists: nothing to prove there.
+            Event::Failed(EngineError::Call(_)) => Some(false),
+            _ => None,
+        });
+        drop(remote);
+        let ended = ended(&thread);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(heard.is_some(), "the engine answers");
+        if heard == Some(false) {
+            return;
+        }
+        assert!(ended, "the engine's thread ends");
+    }
+
     /// Windows' own sample sound plays for a second through the real engine, and its time moves.
     #[test]
     #[ignore = "plays a sound through the real media engine (muted); needs Windows' Media folder"]
