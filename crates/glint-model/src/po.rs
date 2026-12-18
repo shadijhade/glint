@@ -2,19 +2,20 @@
 //! it, and `GLINT_LANGUAGE=D:\zh-CN.po` reads a catalog with it at start so a translator can try the latest work
 //! without building Glint. It uses only std, so build.rs can include this file as is (`#[path = "src/po.rs"]`).
 //!
-//! Only the syntax Glint's catalogs use is supported: `msgid`, `msgstr`, strings continued over several lines,
-//! the `fuzzy` flag, comments and obsolete (`#~`) entries. A count has two texts, one for a count of one ("{n}
-//! file", noted [`COUNT_ONE_NOTE`]) and one for any other count ("{n} files"). A language with more forms (Arabic:
-//! zero, two, few, many) gives each as an entry of the "other" text with the form as its `msgctxt`
-//! ([`COUNT_FORMS`]). Any other `msgctxt`, and gettext's own plural forms, are read so they can be reported, but
-//! are not used.
+//! Only the syntax Glint's catalogs use is supported: `msgid`, `msgstr`, strings continued over several lines, the
+//! `fuzzy` flag, comments and obsolete (`#~`) entries. A count has two texts, one for a count of one ("{n} file", noted
+//! [`COUNT_ONE_NOTE`]) and one for any other count ("{n} files"). A language with more forms (Arabic: zero, two, few,
+//! many; Russian: one, few) gives each as an entry of the "other" text with the form as its `msgctxt`
+//! ([`COUNT_FORMS`]). Any other `msgctxt`, and gettext's own plural forms, are read so they can be reported, but are
+//! not used.
 
 use std::fmt;
 
-/// The count forms besides "one" and "other", by CLDR's names. A catalog gives them as entries of the "other"
+/// The count forms besides a count's two texts, by CLDR's names. A catalog gives them as entries of the "other"
 /// text ("{n} files") with the form as the `msgctxt`. Glint requests one when the language's rules call for it
-/// (`i18n::count_form`), and a form the catalog lacks shows the "other" text.
-pub const COUNT_FORMS: &[&str] = &["zero", "two", "few", "many"];
+/// (`i18n::count_form`), and a form the catalog lacks shows the "other" text. "one" is for a language where more
+/// counts than 1 take it (Russian's 21 and 101): 1 itself has its own text.
+pub const COUNT_FORMS: &[&str] = &["zero", "one", "two", "few", "many"];
 
 /// The note (`#.`) that `node scripts/i18n.mjs` writes above a count's text for one, "{n} file" or "{n} day ago".
 /// Its translation may leave `{n}` out, since the number is known. scripts/lib/i18n.mjs has the same words.
@@ -585,7 +586,7 @@ msgstr[0] "{n} 个文件"
             [
                 (
                     29,
-                    "its msgctxt isn't a count's form (zero, two, few, many), and Glint's texts have no other context"
+                    "its msgctxt isn't a count's form (zero, one, two, few, many), and Glint's texts have no other context"
                 ),
                 (
                     32,
@@ -630,6 +631,10 @@ msgstr "منذ يوم"
 
 msgid "{n} item left"
 msgstr "بقي عنصر"
+
+msgctxt "one"
+msgid "{n} files"
+msgstr "один файл"
 "#;
         let catalog = parse(text).unwrap();
         let noted: Vec<&str> = catalog
@@ -659,8 +664,9 @@ msgstr "بقي عنصر"
                 (18, "the translation lacks {n}"),
                 (22, "a count's form, but the English has no {n} to count"),
                 (29, "the translation lacks {n}"),
+                (33, "the translation lacks {n}"),
             ],
-            "many needs its number, a form needs a count, and only a text noted as a count of one is known"
+            "many and one need their number, a form needs a count, and only a text noted as a count of one is known"
         );
     }
 

@@ -8,11 +8,12 @@ Glint's interface is written in English, and each language's translation is a ge
 | `zh-CN.po` | Chinese (Simplified), the first ([#9](https://github.com/shadijhade/glint/issues/9)) |
 | `de.po` | German |
 | `ar.po` | Arabic, written right to left: the window mirrors itself for it |
+| `ru.po` | Russian, begun by macxrus ([#30](https://github.com/shadijhade/glint/issues/30)) |
 
 Glint shows a language when Windows' display language is that language. Any text a catalog hasn't translated yet
-shows in English, so a catalog can be finished a piece at a time. The German and Arabic catalogs are complete
-first drafts: corrections from people who speak them are welcome. The installer, the Microsoft Store page and the
-website are in English only.
+shows in English, so a catalog can be finished a piece at a time. The German, Arabic and Russian catalogs are
+complete first drafts: corrections from people who speak them are welcome. The installer, the Microsoft Store page
+and the website are in English only.
 
 ## Translating
 
@@ -31,7 +32,9 @@ website are in English only.
    ```
 
    That's the setup program's Glint. Glint reads the file at start in place of the catalog built into it, so you
-   see your latest work. Start it again to see later changes.
+   see your latest work. Start it again to see later changes. A `.po` file left beside `Glint.exe` isn't read, and
+   the file's name has to be a language this version of Glint has: a new one
+   [goes into the code first](#adding-a-language).
 4. **Check it**: `node scripts/i18n.mjs status zh-CN` shows how much is translated and lists any translation
    Glint can't use (see the rules below). Glint shows the English for those until they're fixed.
 5. **Send a pull request** with the `.po` file.
@@ -57,11 +60,21 @@ website are in English only.
 
   The entry without a context is "other": 100 to 102, 200 to 202…, and any form left empty. `zero` and `two` may
   leave `{n}` out. Poedit shows the context beside each one. `update` adds these entries to every count.
+- **Russian counts have two more forms,** given the same way in `ru.po`:
+
+  | `msgctxt` | Numbers | Example |
+  | --- | --- | --- |
+  | `one` | 21, 31, 101…, but not 11 or 111 | {n} файл |
+  | `few` | 2 to 4, 22 to 24…, but not 12 to 14 | {n} файла |
+
+  The entry without a context is for the rest: 0, 5 to 20, 25 to 30… ({n} файлов). 1 has the text for 1, so `one`
+  differs from it only where that text speaks of a single thing: "Открыть {n} папку в новой вкладке" for 1, "…в
+  новых вкладках" for 21.
 - **`{0}`, `{1}` in a menu's text are its keys** ("Cut ({0})" shows "Cut (Ctrl+X)"). Put them where your language
   puts them.
 - **Use Windows' own words** where Windows has them: 此电脑, 回收站, 快速访问, 桌面, 文档, 下载, 图片, 音乐, 视频,
-  文件资源管理器 (Dieser PC, Papierkorb, Schnellzugriff; هذا الكمبيوتر، سلة المحذوفات، الوصول السريع). People read
-  Glint next to File Explorer.
+  文件资源管理器 (Dieser PC, Papierkorb, Schnellzugriff; هذا الكمبيوتر، سلة المحذوفات، الوصول السريع; Этот компьютер,
+  Корзина, Быстрый доступ). People read Glint next to File Explorer.
 - **Label, tag and comment are three different things,** and "marks" is all of them. A label is the one colored
   label a file can have, and tags are any number of free words. Give each its own word.
 - **Leave the search box's words in English:** `ext:`, `tag:`, `size:`, `label:`… are what people type. Glint
@@ -76,7 +89,9 @@ website are in English only.
   where the noun would change its case, as after "von" ("von 3 Elementen"): put them after a colon ("Kopieren
   rückgängig gemacht: {what}"), or use "für". Arabic can't put them right after a noun or a preposition, where two
   would need the genitive ("عنصرين"): name what's counted and give the count in brackets ("علامات العناصر
-  ({what})"), or make the count the subject of a passive verb ("نُقل {what} إلى «{dest}»").
+  ({what})"), or make the count the subject of a passive verb ("نُقل {what} إلى «{dest}»"). Russian nouns change
+  their case too, so its sentences put the counted words, and names such as `{folder}`, after a colon
+  ("Перемещено: {what}").
 - **Arabic menu paths step with "←"** ("الإعدادات ← الأدوات"): between Arabic words, "→" points back to where the
   path starts.
 - **The joins are punctuation.** "{line}, {part}", "{line} · {part}", "{line} {part}" and "{line} / {part}" set
@@ -108,7 +123,7 @@ website are in English only.
   where it's written. Run `node scripts/i18n.mjs update` before a release so the catalogs carry the new texts.
 - `GLINT_LANGUAGE=qps-ploc` shows every text accented, a third longer and in brackets: `[Ďéĺéťé ··]`. A text that
   stays plain skips the catalog. A text that lost its `]` is cut off where a longer language would be.
-- `GLINT_LANGUAGE=en` (or `zh-CN`, `de`, `ar`) picks a language whatever Windows speaks. The e2e run pins `en`,
+- `GLINT_LANGUAGE=en` (or `zh-CN`, `de`, `ar`, `ru`) picks a language whatever Windows speaks. The e2e run pins `en`,
   because its checks find controls by their English names.
 - Arabic mirrors the window: views lay out with the kit's start/end helpers and ask `i18n::is_rtl()` where they
   must. The view tests check them mirrored (`testing::set_rtl`).
@@ -126,14 +141,17 @@ takes the first of Windows' display languages that has a catalog, and English co
 (Traditional), `zh-TW` and `zh-HK`, has no catalog yet, so it shows English, not Simplified. A count's other
 forms are keyed `few\u{4}{n} files` in the same table, and `count_form` says which form a number takes.
 
-**Adding a language:** `node scripts/i18n.mjs update fr` starts `locales/fr.po`. Then:
+### Adding a language
+
+`node scripts/i18n.mjs update fr` starts `locales/fr.po`. Then:
 
 1. Give it a `Language` in i18n.rs: its code in `code` and `from_code`, its table in `catalog`, its byte in
    `from_byte`.
 2. Add it to build.rs's `KNOWN`.
 3. If it's written right to left, add it to `is_rtl`.
-4. If its counts have more forms than one and other (Russian, Polish, Czech…), add them:
+4. If its counts have more forms than one and other (Polish, Czech…), add them:
    - its rules in `count_form`;
-   - its forms in `COUNT_FORMS` in scripts/lib/i18n.mjs.
+   - its forms in `COUNT_FORMS` in scripts/lib/i18n.mjs, each with its note for the translators.
 
-   CLDR's names are `zero`, `two`, `few` and `many`.
+   CLDR's names are `zero`, `one`, `two`, `few` and `many`. 1 always has the text for 1, so `one` is only for a
+   language where other numbers take that form too.

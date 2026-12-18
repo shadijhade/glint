@@ -302,7 +302,7 @@ mod tests {
         use glint_model::i18n::{Language, speaking, translate};
         let _guard = crate::testing::lock();
         let entry = file("C:\\Users\\a", "notes.txt", 1536, 0);
-        for language in [Language::ZhHans, Language::De, Language::Ar] {
+        for language in [Language::ZhHans, Language::De, Language::Ar, Language::Ru] {
             let said = speaking(language, || brief(&entry));
             let place = said.place.expect("it is in a folder");
             assert_eq!(place.label, translate(language, "Location"), "{language:?}");
@@ -363,7 +363,7 @@ mod tests {
         let photo = file("C:\\x", "a.jpg", 10, 0);
         let english = rows(&photo, Some(&media));
         assert!(english.iter().all(|row| row.label == row.key));
-        for language in [Language::ZhHans, Language::De, Language::Ar] {
+        for language in [Language::ZhHans, Language::De, Language::Ar, Language::Ru] {
             let rows = speaking(language, || rows(&photo, Some(&media)));
             let keys: Vec<_> = rows.iter().map(|row| row.key).collect();
             assert_eq!(
@@ -403,7 +403,7 @@ mod tests {
             "Genre",
             "Quality",
         ];
-        for language in [Language::ZhHans, Language::De, Language::Ar] {
+        for language in [Language::ZhHans, Language::De, Language::Ar, Language::Ru] {
             for label in labels {
                 // German writes these two as English does.
                 let same = language == Language::De && matches!(label, "Album" | "Genre");

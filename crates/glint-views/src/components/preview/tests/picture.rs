@@ -503,7 +503,13 @@ fn the_row_never_outgrows_its_space(cx: &mut TestAppContext) {
     use glint_model::i18n::{Language, speaking};
     let _guard = testing::lock();
     let mut picture = Picture::photo(cx);
-    for language in [Language::Pseudo, Language::De, Language::ZhHans, Language::Ar] {
+    for language in [
+        Language::Pseudo,
+        Language::De,
+        Language::ZhHans,
+        Language::Ar,
+        Language::Ru,
+    ] {
         speaking(language, || {
             for width in [180., 224., 300., 345., 420., 560., 700., 900.] {
                 picture.env.visual.update(|window, _| window.refresh());

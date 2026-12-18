@@ -448,22 +448,39 @@ export const COUNT_ONE_NOTE = "a count of one: {n} is 1";
 export const COUNT_OTHER_NOTE = "a count other than one: {n} is the number";
 
 /**
- * The forms a count takes besides "one" and "other", by CLDR's names, for the languages that have them: each is
- * an entry of the "other" text with the form as its msgctxt, as src/po.rs's `COUNT_FORMS` reads them, and
- * `update` gives them to every count. Glint picks one by the language's rules (src/i18n.rs's `count_form`).
+ * The forms a count takes besides its two texts, by CLDR's names, for the languages that have them, each with its
+ * note for the translator. A form is an entry of the "other" text with the form as its msgctxt, as src/po.rs's
+ * `COUNT_FORMS` reads them, and `update` gives them to every count. `rest` is the counts the "other" text itself
+ * is for. Glint picks a form by the language's rules (src/i18n.rs's `count_form`).
  */
-export const COUNT_FORMS = { ar: ["zero", "two", "few", "many"] };
-const ANY_FORM = ["zero", "two", "few", "many"];
-const FORM_NOTES = {
-    zero: "the count is 0: {n} may be left out",
-    two: "the count is 2: {n} may be left out",
-    few: "the count is 3 to 10, or 103 to 110…",
-    many: "the count is 11 to 99, or 111 to 199…",
+export const COUNT_FORMS = {
+    ar: {
+        rest: "100 to 102, 200 to 202…",
+        forms: {
+            zero: "the count is 0: {n} may be left out",
+            two: "the count is 2: {n} may be left out",
+            few: "the count is 3 to 10, or 103 to 110…",
+            many: "the count is 11 to 99, or 111 to 199…",
+        },
+    },
+    ru: {
+        rest: "0, 5 to 20, 25 to 30…",
+        forms: {
+            one: "the count is 21, 31, 101…: past 1, it ends in 1, but not in 11",
+            few: "the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14",
+        },
+    },
 };
+const ANY_FORM = ["zero", "one", "two", "few", "many"];
 
-/** The forms besides one and other that `code`'s catalog gives each count ("ar": zero, two, few, many). */
+/** What `COUNT_FORMS` has for `code`'s language ("ar-SA" is Arabic), if it has anything. */
+function formsOf(code) {
+    return COUNT_FORMS[String(code ?? "").split(/[-_]/)[0].toLowerCase()];
+}
+
+/** The forms besides its two texts that `code`'s catalog gives each count ("ar": zero, two, few, many). */
 export function countForms(code) {
-    return COUNT_FORMS[String(code ?? "").split(/[-_]/)[0].toLowerCase()] ?? [];
+    return Object.keys(formsOf(code)?.forms ?? {});
 }
 
 /** The `{name}`, `%1` and `%` placeholders in a text, each once, in order: as src/po.rs's `placeholders`. */
@@ -720,13 +737,13 @@ export function merge(tmpl, catalog, code) {
     };
     const entries = tmpl.entries.flatMap((t) => {
         const count = forms.length > 0 && (t.notes ?? []).includes(COUNT_OTHER_NOTE);
-        const notes = count ? [...t.notes, `and in this language 100 to 102, 200 to 202…, and any of the next ${forms.length} forms left empty`] : (t.notes ?? []);
+        const notes = count ? [...t.notes, `and in this language ${formsOf(code).rest}, and any of the next ${forms.length} forms left empty`] : (t.notes ?? []);
         const live = old.get(t.msgid);
         const back = live?.msgstr ? undefined : dropped.get(t.msgid);
         const base = keep(back ?? live, { msgid: t.msgid, context: null, notes, refs: t.refs ?? [] }, back !== undefined);
         if (!count) return [base];
         // The language's other forms of this count, each an entry of the "other" text with the form as context.
-        return [base, ...forms.map((form) => keep(oldForms.get(`${form}\u0004${t.msgid}`), { msgid: t.msgid, context: form, notes: [FORM_NOTES[form]], refs: [] }))];
+        return [base, ...forms.map((form) => keep(oldForms.get(`${form}\u0004${t.msgid}`), { msgid: t.msgid, context: form, notes: [formsOf(code).forms[form]], refs: [] }))];
     });
     const gone = [...old.values()].filter((e) => !wanted.has(e.msgid) && e.msgstr);
     const before = [...gone, ...(catalog?.obsolete ?? []).filter((e) => e.msgstr && !wanted.has(e.msgid))];

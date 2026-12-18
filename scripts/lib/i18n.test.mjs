@@ -230,7 +230,7 @@ msgstr ""
     const bad = parsePo('msgid "Delete {name}?"\nmsgstr "删除？"\n\nmsgctxt "verb"\nmsgid "Open"\nmsgstr "打开"\n');
     assert.deepEqual(catalogStatus(tmpl, bad).problems.map((p) => [p.line, p.why]), [
         [1, "the translation lacks {name}"],
-        [5, "its msgctxt isn't a count's form (zero, two, few, many), and Glint's texts have no other context"],
+        [5, "its msgctxt isn't a count's form (zero, one, two, few, many), and Glint's texts have no other context"],
     ]);
 }
 
@@ -281,6 +281,7 @@ msgstr "ملفان"
 `);
     assert.deepEqual(countForms("ar"), ["zero", "two", "few", "many"]);
     assert.deepEqual(countForms("ar-SA"), ["zero", "two", "few", "many"]);
+    assert.deepEqual(countForms("ru"), ["one", "few"]);
     assert.deepEqual(countForms("de"), []);
     const merged = merge(tmpl, old, "ar");
     assert.deepEqual(
@@ -301,6 +302,22 @@ msgstr "ملفان"
     assert.deepEqual([s.total, s.translated, s.forms.total, s.forms.translated, s.problems.length], [3, 2, 4, 1, 0], "one and two may leave {n} out");
     // German has no other forms: the same template gives it none.
     assert.equal(merge(tmpl, null, "de").entries.length, 3);
+    // Russian has a form for 21, 101… and one for 2 to 4, 22 to 24…: both need their number, and the notes say which
+    // counts each text is for.
+    const russian = merge(tmpl, parsePo('msgid "{n} files"\nmsgstr "{n} файлов"\n\nmsgctxt "few"\nmsgid "{n} files"\nmsgstr "{n} файла"\n'), "ru");
+    assert.deepEqual(
+        russian.entries.map((e) => [e.context, e.msgid, e.msgstr]),
+        [
+            [null, "{n} file", ""],
+            [null, "{n} files", "{n} файлов"],
+            ["one", "{n} files", ""],
+            ["few", "{n} files", "{n} файла"],
+            [null, "Open", ""],
+        ],
+    );
+    assert.deepEqual(russian.entries[1].notes, [COUNT_OTHER_NOTE, "and in this language 0, 5 to 20, 25 to 30…, and any of the next 2 forms left empty"]);
+    assert.deepEqual(russian.entries[2].notes, ["the count is 21, 31, 101…: past 1, it ends in 1, but not in 11"]);
+    assert.deepEqual(catalogStatus(tmpl, parsePo('msgctxt "one"\nmsgid "{n} files"\nmsgstr "один файл"\n')).problems.map((p) => p.why), ["the translation lacks {n}"]);
     // A form that needs its number, and a context that isn't a form, are problems.
     const bad = parsePo('msgctxt "many"\nmsgid "{n} files"\nmsgstr "ملفات كثيرة"\n\nmsgctxt "few"\nmsgid "Open"\nmsgstr "فتح"\n');
     assert.deepEqual(catalogStatus(tmpl, bad).problems.map((p) => [p.line, p.msgid, p.why]), [

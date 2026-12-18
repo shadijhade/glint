@@ -298,6 +298,38 @@ fn counts_go_through_the_catalog_as_two_texts() {
 }
 
 #[test]
+fn russian_counts_agree_with_their_last_digits() {
+    let files = |n| plural_in(n, "file", Some("en-US"), Language::Ru);
+    assert_eq!(
+        [0, 1, 2, 5, 11, 12, 21, 22, 25].map(files),
+        [
+            "0 файлов",
+            "1 файл",
+            "2 файла",
+            "5 файлов",
+            "11 файлов",
+            "12 файлов",
+            "21 файл",
+            "22 файла",
+            "25 файлов",
+        ]
+    );
+    // The text for 1 opens one folder in one tab, so 21 has a sentence of its own.
+    let open = |n| {
+        plural_sentence_in(
+            n,
+            "Open {n} folder in a new tab",
+            "Open {n} folders in new tabs",
+            &[],
+            Some("en-US"),
+            Language::Ru,
+        )
+    };
+    assert_eq!(open(1), "Открыть 1 папку в новой вкладке");
+    assert_eq!(open(21), "Открыть 21 папку в новых вкладках");
+}
+
+#[test]
 fn a_counts_sentences_are_two_texts_filled_in_one_pass() {
     let ago = |n, language| plural_sentence_in(n, "{n} day ago", "{n} days ago", &[], Some("en-US"), language);
     assert_eq!(ago(1, Language::En), "1 day ago");

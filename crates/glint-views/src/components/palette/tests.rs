@@ -195,7 +195,7 @@ fn in_another_language_a_command_is_found_by_its_english_name_too() {
     // In English a command has one name.
     let english = commands::all(&inputs());
     assert!(english.iter().all(|c| c.english.is_none()));
-    for language in [Language::ZhHans, Language::De, Language::Ar] {
+    for language in [Language::ZhHans, Language::De, Language::Ar, Language::Ru] {
         let all = speaking(language, || commands::all(&inputs()));
         // The same commands in the same order, each name the language changes with its English.
         assert_eq!(ids(&all), ids(&english), "{language:?}");
@@ -235,14 +235,20 @@ fn the_baskets_jobs_name_it_in_every_language() {
     use glint_model::i18n::{Language, speaking, translate};
     let _guard = testing::lock();
     let inputs = Inputs { basket: 3, ..inputs() };
-    for language in [Language::En, Language::ZhHans, Language::De, Language::Ar] {
+    for language in [Language::En, Language::ZhHans, Language::De, Language::Ar, Language::Ru] {
         let name = translate(language, "Basket").to_lowercase();
         let all = speaking(language, || commands::all(&inputs));
         assert_eq!(commands::rank(&all, &name)[0].id, "basket-drawer", "{language:?}");
+        // A Russian noun changes its last letter with its place in the sentence.
+        let name = if language == Language::Ru {
+            name.trim_end_matches('а')
+        } else {
+            &name
+        };
         for id in ["basket-move", "basket-copy", "basket-zip", "basket-rename"] {
             let command = all.iter().find(|c| c.id == id).expect("the basket's job is listed");
             assert!(
-                command.label.to_lowercase().contains(&name),
+                command.label.to_lowercase().contains(name),
                 "{language:?}: {}",
                 command.label
             );

@@ -173,6 +173,7 @@ mod tests {
         assert_eq!(in_(Language::De, &["a", "b", "c"]), "a, b und c");
         assert_eq!(in_(Language::ZhHans, &["a", "b", "c"]), "a、b 和 c");
         assert_eq!(in_(Language::Ar, &["a", "b", "c"]), "a، b وc");
+        assert_eq!(in_(Language::Ru, &["a", "b", "c"]), "a, b и c");
     }
 
     #[test]
@@ -205,6 +206,7 @@ mod tests {
             Language::De,
             Language::Ar,
             Language::ZhHans,
+            Language::Ru,
             Language::Pseudo,
         ] {
             for separator in [Separator::Comma, Separator::Dot, Separator::Sentence, Separator::Slash] {
@@ -258,6 +260,7 @@ mod tests {
         assert_eq!(chosen(None, windows(&["de-DE", "en-US"])), Language::De);
         assert_eq!(chosen(None, windows(&["ar-SA"])), Language::Ar);
         assert_eq!(chosen(Some("ar"), windows(&["en-US"])), Language::Ar);
+        assert_eq!(chosen(None, windows(&["ru-RU", "en-US"])), Language::Ru);
         assert_eq!(chosen(None, windows(&[])), Language::En);
         assert_eq!(chosen(Some("en"), windows(&["zh-CN"])), Language::En);
         assert_eq!(chosen(Some(" zh-CN "), windows(&["en-US"])), Language::ZhHans);
