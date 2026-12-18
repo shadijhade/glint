@@ -56,6 +56,8 @@ pub(crate) struct TestWindowState {
     text_input_state_changes: Vec<TextInputStateChange>,
     is_fullscreen: bool,
     scale_factor: f32,
+    /// Glint: how much of `scale_factor` is the content's zoom (`set_content_zoom`).
+    content_zoom: f32,
     appearance: WindowAppearance,
     external_drag_files: Vec<(PathBuf, bool)>,
     start_external_drag_result: bool,
@@ -132,6 +134,7 @@ impl TestWindow {
             is_fullscreen: false,
             // Preserve the test platform's historical 2x default.
             scale_factor: 2.0,
+            content_zoom: 1.0,
             appearance: WindowAppearance::Light,
             external_drag_files: Vec::new(),
             start_external_drag_result: false,
@@ -365,6 +368,18 @@ impl PlatformWindow for TestWindow {
 
     fn scale_factor(&self) -> f32 {
         self.0.lock().scale_factor
+    }
+
+    fn set_content_zoom(&mut self, zoom: f32) -> bool {
+        let mut lock = self.0.lock();
+        let grown = zoom / lock.content_zoom;
+        if grown == 1.0 {
+            return false;
+        }
+        lock.content_zoom = zoom;
+        lock.scale_factor *= grown;
+        lock.bounds.size = lock.bounds.size.map(|side| side / grown);
+        true
     }
 
     fn appearance(&self) -> WindowAppearance {

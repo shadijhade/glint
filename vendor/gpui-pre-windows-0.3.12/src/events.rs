@@ -177,8 +177,10 @@ impl WindowsWindowInner {
         );
         self.state.origin.set(origin);
         let size = self.state.logical_size.get();
-        let center_x = origin.x.as_f32() + size.width.as_f32() / 2.;
-        let center_y = origin.y.as_f32() + size.height.as_f32() / 2.;
+        // Glint: the content's zoom is in the window's pixels and not in the display's.
+        let zoom = self.state.content_zoom.get();
+        let center_x = (origin.x.as_f32() + size.width.as_f32() / 2.) * zoom;
+        let center_y = (origin.y.as_f32() + size.height.as_f32() / 2.) * zoom;
         let monitor_bounds = self.state.display.get().bounds();
         if center_x < monitor_bounds.left().as_f32()
             || center_x > monitor_bounds.right().as_f32()
@@ -204,16 +206,11 @@ impl WindowsWindowInner {
     }
 
     fn handle_get_min_max_info_msg(&self, lparam: LPARAM) -> Option<isize> {
-        let min_size = self.state.min_size?;
-        let scale_factor = self.state.scale_factor.get();
-        let boarder_offset = &self.state.border_offset;
+        let least = self.least_size()?;
 
         unsafe {
             let minmax_info = &mut *(lparam.0 as *mut MINMAXINFO);
-            minmax_info.ptMinTrackSize.x = min_size.width.scale(scale_factor).as_f32() as i32
-                + boarder_offset.width_offset.get();
-            minmax_info.ptMinTrackSize.y = min_size.height.scale(scale_factor).as_f32() as i32
-                + boarder_offset.height_offset.get();
+            minmax_info.ptMinTrackSize = least;
         }
         Some(0)
     }
@@ -881,7 +878,8 @@ impl WindowsWindowInner {
         let new_dpi = wparam.loword() as f32;
 
         let is_maximized = self.state.is_maximized();
-        let new_scale_factor = new_dpi / USER_DEFAULT_SCREEN_DPI as f32;
+        let new_scale_factor =
+            new_dpi / USER_DEFAULT_SCREEN_DPI as f32 * self.state.content_zoom.get();
         self.state.scale_factor.set(new_scale_factor);
         self.state.border_offset.update(handle).log_err();
 

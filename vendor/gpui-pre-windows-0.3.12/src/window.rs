@@ -51,6 +51,9 @@ pub struct WindowsWindowState {
     pub appearance: Cell<WindowAppearance>,
     pub background_appearance: Cell<WindowBackgroundAppearance>,
     pub scale_factor: Cell<f32>,
+    /// Glint: how much of `scale_factor` is the content's zoom, the rest being the display's scale (see
+    /// `WindowsWindow::set_content_zoom`).
+    pub content_zoom: Cell<f32>,
     pub restore_from_minimized: Cell<Option<Box<dyn FnMut(RequestFrameOptions)>>>,
 
     pub callbacks: Callbacks,
@@ -182,6 +185,7 @@ impl WindowsWindowState {
             appearance: Cell::new(appearance),
             background_appearance: Cell::new(WindowBackgroundAppearance::Opaque),
             scale_factor: Cell::new(scale_factor),
+            content_zoom: Cell::new(1.0),
             restore_from_minimized: Cell::new(restore_from_minimized),
             min_size,
             callbacks,
@@ -288,6 +292,79 @@ impl WindowsWindowInner {
             WindowVisibility::Visible
         } else {
             WindowVisibility::Hidden
+        }
+    }
+
+    /// The least size the window may have, its border included, in device pixels. Glint: no larger than the work
+    /// area of its display, which a large zoom of the content would pass on a small one.
+    pub(crate) fn least_size(&self) -> Option<POINT> {
+        let min_size = self.state.min_size?;
+        let scale_factor = self.state.scale_factor.get();
+        let boarder_offset = &self.state.border_offset;
+        let least = POINT {
+            x: min_size.width.scale(scale_factor).as_f32() as i32
+                + boarder_offset.width_offset.get(),
+            y: min_size.height.scale(scale_factor).as_f32() as i32
+                + boarder_offset.height_offset.get(),
+        };
+        Some(match self.work_area() {
+            Some(area) => POINT {
+                x: least.x.min(area.right - area.left),
+                y: least.y.min(area.bottom - area.top),
+            },
+            None => least,
+        })
+    }
+
+    /// Glint: the work area of the display the window is on, in device pixels.
+    fn work_area(&self) -> Option<RECT> {
+        let monitor = unsafe { MonitorFromWindow(self.hwnd, MONITOR_DEFAULTTONEAREST) };
+        let mut info = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        unsafe { GetMonitorInfoW(monitor, &mut info) }
+            .as_bool()
+            .then_some(info.rcWork)
+    }
+
+    /// Glint: gives a window that is smaller than it may be its least size, inside its display's work area. A zoom
+    /// of the content that grew asks for it: the window had room for its least content, and has no more.
+    fn keep_least_size(&self) {
+        if self.state.is_fullscreen()
+            || self.state.is_maximized()
+            || unsafe { IsIconic(self.hwnd) }.as_bool()
+        {
+            return;
+        }
+        let (Some(least), Some(area)) = (self.least_size(), self.work_area()) else {
+            return;
+        };
+        let mut now = RECT::default();
+        if unsafe { GetWindowRect(self.hwnd, &mut now) }
+            .context("unable to get the window's place")
+            .log_err()
+            .is_none()
+        {
+            return;
+        }
+        let (width, height) = (now.right - now.left, now.bottom - now.top);
+        if width >= least.x && height >= least.y {
+            return;
+        }
+        let (width, height) = (width.max(least.x), height.max(least.y));
+        unsafe {
+            SetWindowPos(
+                self.hwnd,
+                None,
+                now.left.min(area.right - width).max(area.left),
+                now.top.min(area.bottom - height).max(area.top),
+                width,
+                height,
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+            .context("unable to give the window its least size")
+            .log_err();
         }
     }
 
@@ -717,6 +794,36 @@ impl PlatformWindow for WindowsWindow {
 
     fn scale_factor(&self) -> f32 {
         self.state.scale_factor.get()
+    }
+
+    /// Glint: what the window lays out, draws and hears (the pointer, the touchpad, the input method) goes by the
+    /// scale factor, so it follows this zoom as it follows another display's DPI.
+    fn set_content_zoom(&mut self, zoom: f32) -> bool {
+        let state = &self.0.state;
+        let dpi = unsafe { GetDpiForWindow(self.0.hwnd) };
+        if dpi == 0 || state.content_zoom.get() == zoom {
+            return false;
+        }
+        let before = state.scale_factor.get();
+        let after = dpi as f32 / USER_DEFAULT_SCREEN_DPI as f32 * zoom;
+        state.content_zoom.set(zoom);
+        state.scale_factor.set(after);
+        state.direct_manipulation.set_scale_factor(after);
+        // The same place on the screen, in the new pixels.
+        let rescaled = |bounds: Bounds<Pixels>| bounds.to_device_pixels(before).to_pixels(after);
+        let bounds = rescaled(state.bounds());
+        state.origin.set(bounds.origin);
+        state.logical_size.set(bounds.size);
+        state
+            .fullscreen_restore_bounds
+            .set(rescaled(state.fullscreen_restore_bounds.get()));
+        // The messages of a new size call GPUI back, which is updating the window now.
+        let this = self.0.clone();
+        self.0
+            .executor
+            .spawn(async move { this.keep_least_size() })
+            .detach();
+        true
     }
 
     fn appearance(&self) -> WindowAppearance {

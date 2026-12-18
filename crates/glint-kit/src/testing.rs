@@ -7,8 +7,8 @@
 
 use crate::kit::prelude::{Context, ElementId, InputState, IntoElement, Role, Styled as _, div};
 use crate::theme::{self, Looks};
-use crate::{actions, i18n};
-use glint_model::store::{Backdrop, Settings};
+use crate::{actions, i18n, interface_size};
+use glint_model::store::{Backdrop, InterfaceSize, Settings};
 use gpui_kit::base::Root;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{
@@ -49,6 +49,8 @@ pub fn init(cx: &mut App) {
     );
     i18n::set_mirror(false);
     theme::apply(cx);
+    // The process's, like the direction: a test that failed may have left another.
+    interface_size::set(cx, InterfaceSize::default());
     actions::init(cx);
 }
 
@@ -75,7 +77,11 @@ pub fn open_window<V: Render>(
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             ..Default::default()
         };
-        gpui_kit::open_window(options, cx, build).expect("the test window opens")
+        gpui_kit::open_window(options, cx, |window, cx| {
+            interface_size::apply(window, cx);
+            build(window, cx)
+        })
+        .expect("the test window opens")
     });
     debug_assert!(handle.downcast::<Root>().is_some());
     let visual = VisualTestContext::from_window(handle, cx);

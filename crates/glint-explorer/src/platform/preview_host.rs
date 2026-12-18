@@ -24,6 +24,7 @@ pub use glint_win::preview::Lost;
 
 use super::reg_dword;
 use crate::core_bridge;
+use crate::interface_size;
 use crate::t;
 use crate::unheard::{Unheard, unheard};
 use claims::Claims;
@@ -294,14 +295,9 @@ impl Logical {
         }
     }
 
-    /// The rectangle in screen coordinates, at the window's current scale (client logical px times DPI / 96).
+    /// The rectangle in screen coordinates, at the scale the window is drawn at now.
     fn on_screen(self, owner: Hwnd) -> Rect {
-        let dpi = owner.dpi();
-        let scale = if dpi == 0 {
-            1.0
-        } else {
-            glint_model::num::nearest_f32(dpi) / 96.0
-        };
+        let scale = interface_size::scale_at(owner.dpi());
         // Both edges are rounded, not the size, so neighbouring rectangles still meet without a gap.
         let edge = |v: f32| glint_model::num::saturating_i32((v * scale).round());
         let (left, top) = (edge(self.x), edge(self.y));

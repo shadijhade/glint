@@ -20,7 +20,7 @@
 
 use crate::kit::prelude::{Notification, WindowExt as _};
 use crate::unheard::{Unheard, unheard};
-use crate::{core_bridge, t};
+use crate::{core_bridge, interface_size, t};
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::shell::DragOutcome;
 use glint_win::CallError;
@@ -171,12 +171,10 @@ pub fn effect_for(keys: Keys, allowed: Effects, always_move: bool) -> DropEffect
     }
 }
 
-/// A pixel position in logical pixels, for a window at `dpi` (96 is 100%; 0, which Windows answers for a
-/// window it can't find, counts as 96).
+/// A pixel position in logical pixels, for a window at `scale` ([`interface_size::scale_at`]).
 #[must_use]
-pub fn to_logical(physical: i32, dpi: u32) -> f32 {
-    let dpi = if dpi == 0 { 96 } else { dpi };
-    glint_model::num::nearest_f32(physical) * 96.0 / glint_model::num::nearest_f32(dpi)
+pub fn to_logical(physical: i32, scale: f32) -> f32 {
+    glint_model::num::nearest_f32(physical) / scale
 }
 
 /// A registered drop target on one Glint window. Keep it for as long as the window lives: dropping it
@@ -327,8 +325,8 @@ impl Handler {
     fn point(&self, at: Point) -> (f32, f32, (i32, i32)) {
         // A window that has gone leaves the point as it was.
         let p = self.window.screen_to_client(at).unwrap_or(at);
-        let dpi = self.window.dpi();
-        (to_logical(p.x, dpi), to_logical(p.y, dpi), (p.x, p.y))
+        let scale = interface_size::scale_at(self.window.dpi());
+        (to_logical(p.x, scale), to_logical(p.y, scale), (p.x, p.y))
     }
 
     fn done(&self) {
@@ -515,11 +513,10 @@ mod tests {
     }
 
     #[test]
-    fn positions_are_logical_pixels_at_any_dpi() {
-        assert_eq!(to_logical(120, 96), 120.0);
-        assert_eq!(to_logical(150, 144), 100.0);
-        assert_eq!(to_logical(48, 0), 48.0);
-        assert_eq!(to_logical(-30, 192), -15.0);
+    fn positions_are_logical_pixels_at_any_scale() {
+        assert_eq!(to_logical(120, 1.0), 120.0);
+        assert_eq!(to_logical(150, 1.5), 100.0);
+        assert_eq!(to_logical(-30, 2.0), -15.0);
     }
 
     #[test]

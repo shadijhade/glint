@@ -74,6 +74,7 @@ Glint's window is drawn in-process by Rust on [GPUI](https://www.gpui.rs/). Ther
 **Style:**
 - `let t = theme::tokens(cx).clone();` at the top of render; colors come only from `t`.
 - Sizes are rems, so the text-size setting scales them: `theme::size::{XXS, XS, SM, BASE}` and `space(n)` (takes f32: `space(3.)`).
+- The interface size (Settings → Appearance) is a zoom of the whole window, pixels and all: `interface_size::apply` gives it to GPUI (`Window::set_content_zoom`, [VENDOR.md](../gpui/VENDOR.md)), and from then on `window.scale_factor()` has it in it. So what goes between Windows' pixels and the window's (a screen position, a native menu, a pop-up of ours) uses `window.scale_factor()` or `interface_size::scale_at(dpi)`, never the DPI alone.
 - Tinted buttons use `Button::custom(ButtonCustomVariant::new(cx)...)`.
 
 **Keys:**

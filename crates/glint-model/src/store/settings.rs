@@ -55,6 +55,47 @@ pub enum FontSize {
     Large,
 }
 
+/// How large the interface is drawn, in percent of what the scale set in Windows asks for: 100, the default, to 200. A
+/// number outside these, which only an edited file has, is the nearest of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "u16", into = "u16")]
+pub struct InterfaceSize(u16);
+
+impl InterfaceSize {
+    /// The sizes Settings offers.
+    pub const OFFERED: [Self; 5] = [Self(100), Self(125), Self(150), Self(175), Self(200)];
+
+    /// The size in percent.
+    #[must_use]
+    pub const fn percent(self) -> u16 {
+        self.0
+    }
+
+    /// How many times as large as Windows asks for: 1.25 for 125 percent.
+    #[must_use]
+    pub fn times(self) -> f32 {
+        f32::from(self.0) / 100.
+    }
+}
+
+impl Default for InterfaceSize {
+    fn default() -> Self {
+        Self(100)
+    }
+}
+
+impl From<u16> for InterfaceSize {
+    fn from(percent: u16) -> Self {
+        Self(percent.clamp(100, 200))
+    }
+}
+
+impl From<InterfaceSize> for u16 {
+    fn from(size: InterfaceSize) -> Self {
+        size.0
+    }
+}
+
 /// Where Glint opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -148,6 +189,8 @@ pub struct Settings {
     pub accent: Accent,
     /// The text size, `Medium` by default.
     pub font_size: FontSize,
+    /// How large the interface is drawn, text included, 100 percent by default.
+    pub interface_size: InterfaceSize,
     /// The most matching lines a text search returns, 10 000 by default. `None` means no limit.
     pub max_results: Option<u64>,
     /// Program used to open files; empty = system default.
@@ -419,6 +462,7 @@ impl Default for Settings {
             backdrop: Backdrop::Mica,
             accent: Accent::Glint,
             font_size: FontSize::Medium,
+            interface_size: InterfaceSize::default(),
             max_results: Some(10000),
             editor_path: PathBuf::new(),
             exclusions: default_exclusions(),
@@ -505,6 +549,7 @@ impl Serialize for Settings {
         let mut out = serializer.serialize_struct(
             "Settings",
             52 + usize::from(self.cleanup != CleanupSettings::default())
+                + usize::from(self.interface_size != InterfaceSize::default())
                 + usize::from(!self.custom_commands.is_empty())
                 + usize::from(!self.sidebar_hidden.is_empty()),
         )?;
@@ -512,6 +557,9 @@ impl Serialize for Settings {
         out.serialize_field("backdrop", &self.backdrop)?;
         out.serialize_field("accent", &self.accent)?;
         out.serialize_field("fontSize", &self.font_size)?;
+        if self.interface_size != InterfaceSize::default() {
+            out.serialize_field("interfaceSize", &self.interface_size)?;
+        }
         out.serialize_field("showLineNumbers", &self.text_search.show_line_numbers)?;
         out.serialize_field("maxResults", &self.max_results)?;
         out.serialize_field("editorPath", &PathOut(&self.editor_path))?;
@@ -598,6 +646,7 @@ lenient_deserialize!(Settings {
     "backdrop" => backdrop,
     "accent" => accent,
     "fontSize" => font_size,
+    "interfaceSize" => interface_size,
     "showLineNumbers" => text_search.show_line_numbers,
     "maxResults" => max_results,
     "editorPath" => editor_path with path_json::deserialize,

@@ -29,13 +29,13 @@ use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, DestroyWindow, EVENT_SYSTEM_FOREGROUND, EnumChildWindows, EnumWindows, FindWindowExW,
-    GA_PARENT, GWLP_HWNDPARENT, GetAncestor, GetClassNameW, GetDlgItem, GetForegroundWindow, GetWindowPlacement,
-    GetWindowRect, GetWindowThreadProcessId, IDC_ARROW, IsIconic, IsWindow, IsWindowVisible, LoadCursorW,
-    MONITORINFOF_PRIMARY, OBJID_WINDOW, RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD, SMTO_ABORTIFHUNG,
-    SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOSIZE,
-    SWP_NOZORDER, SWP_SHOWWINDOW, SendMessageTimeoutW, SendMessageW, SetForegroundWindow, SetWindowLongPtrW,
-    SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_GETTEXT, WM_GETTEXTLENGTH,
-    WM_NULL, WM_SETTEXT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED,
+    GA_PARENT, GWLP_HWNDPARENT, GetAncestor, GetClassNameW, GetClientRect, GetDlgItem, GetForegroundWindow,
+    GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId, IDC_ARROW, IsIconic, IsWindow, IsWindowVisible,
+    LoadCursorW, MONITORINFOF_PRIMARY, OBJID_WINDOW, RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD,
+    SMTO_ABORTIFHUNG, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE,
+    SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SendMessageTimeoutW, SendMessageW, SetForegroundWindow,
+    SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT,
+    WM_GETTEXT, WM_GETTEXTLENGTH, WM_NULL, WM_SETTEXT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR};
 
@@ -118,6 +118,19 @@ impl Hwnd {
         // SAFETY: Windows checks the handle, and `rect` is a local the call writes.
         unsafe { GetWindowRect(self.get(), &raw mut rect) }.named("GetWindowRect")?;
         Ok(rect.into())
+    }
+
+    /// The width and the height of the window's client area, which its frame isn't part of.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window.
+    pub fn client_size(self) -> Result<(i32, i32), CallError> {
+        let mut rect = RECT::default();
+        // SAFETY: Windows checks the handle, and `rect` is a local the call writes.
+        unsafe { GetClientRect(self.get(), &raw mut rect) }.named("GetClientRect")?;
+        // Its left and top are always 0.
+        Ok((rect.right, rect.bottom))
     }
 
     /// Where `point` of the window's client area is on the screen.
@@ -1189,6 +1202,7 @@ mod tests {
         assert_eq!(nothing.dpi(), 0);
         assert_eq!(nothing.process_id(), 0);
         assert!(nothing.rect().is_err());
+        assert!(nothing.client_size().is_err());
         assert!(nothing.client_to_screen(Point::default()).is_err());
         assert!(nothing.screen_to_client(Point::default()).is_err());
         assert!(nothing.placement().is_err());

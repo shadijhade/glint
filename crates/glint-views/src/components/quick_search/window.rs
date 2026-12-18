@@ -2,15 +2,17 @@
 //!
 //! It is never destroyed while Glint runs, so the shortcut brings it up at once. [`prepare`] makes it once, hidden;
 //! [`warm`] does that a second after the main window; [`toggle`] and [`summon`] show it; [`hide`] puts it away and
-//! [`close`] destroys it when no tray keeps Glint running. It is 640 x 440, without a title bar, on top while open and
-//! centered on its monitor each time. Win32 calls never run inside a GPUI callback (docs/architecture/ui.md): the ones
-//! that send messages are posted with [`core_bridge::post_to_ui`].
+//! [`close`] destroys it when no tray keeps Glint running. It is 640 x 440 in the interface's own pixels, without a
+//! title bar, on top while open, and sized and centered for its monitor each time it is shown. Win32 calls never run
+//! inside a GPUI callback (docs/architecture/ui.md): the ones that send messages are posted with
+//! [`core_bridge::post_to_ui`].
 
 use super::{QuickSearch, QuickSearchEvent};
 use crate::kit::prelude::*;
-use crate::{core_bridge, state};
+use crate::{core_bridge, interface_size, state};
 use glint_core::fsx::{Unreported, unreported};
-use glint_win::window::{Hwnd, Show, foreground};
+use glint_model::num::saturating_i32;
+use glint_win::window::{Hwnd, Rect, Show, foreground};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The label core knows this window by (`window("quick")`), for `open_item`'s owner and drag-out.
@@ -129,6 +131,7 @@ fn make(cx: &mut App) -> Result<QuickWindow, MakeError> {
         ..Default::default()
     };
     let (handle, view) = open_window(options, cx, |window, cx| {
+        interface_size::apply(window, cx);
         core_bridge::register_window(cx, LABEL, window);
         cx.new(|cx| QuickSearch::new(window, cx))
     })
@@ -242,34 +245,60 @@ pub(super) fn centered_on(monitor: (i32, i32, i32, i32), width: i32, height: i32
     (x, y)
 }
 
-/// Centers the window on the monitor it is on (`center()`), keeping its size. A window that has gone stays as it is.
-fn center(hwnd: Hwnd) {
-    let Ok(rect) = hwnd.rect() else {
-        return;
+/// The window's width and height on the screen when one of the interface's pixels takes `scale` of it: room for its
+/// content and a `border` around that, and no more than `most`.
+pub(super) fn size_at(scale: f32, border: (i32, i32), most: (i32, i32)) -> (i32, i32) {
+    let one = |content: f32, border: i32, most: i32| {
+        saturating_i32((content * scale).round())
+            .saturating_add(border)
+            .min(most)
     };
-    let Ok(screen) = hwnd.monitor_area() else {
-        return;
-    };
-    let (x, y) = centered_on(
-        (screen.left, screen.top, screen.right, screen.bottom),
-        rect.right.saturating_sub(rect.left),
-        rect.bottom.saturating_sub(rect.top),
-    );
-    unreported(
-        hwnd.move_corner_to(glint_win::window::Point { x, y }),
-        Unreported::Cosmetic,
-    );
+    (one(WIDTH, border.0, most.0), one(HEIGHT, border.1, most.1))
 }
 
-/// Centered, shown and brought forward (`center`, `show`, `bring_forward`). Runs from the message pump.
+/// Centers the window on the monitor it is on (`center()`), at the size the interface has there now. A window that has
+/// gone stays as it is.
+fn place(hwnd: Hwnd) {
+    let (Ok(rect), Ok(content), Ok(screen), Ok(free)) = (
+        hwnd.rect(),
+        hwnd.client_size(),
+        hwnd.monitor_area(),
+        hwnd.monitor_work_area(),
+    ) else {
+        return;
+    };
+    let size = |r: Rect| (r.right.saturating_sub(r.left), r.bottom.saturating_sub(r.top));
+    let whole = size(rect);
+    let border = (whole.0.saturating_sub(content.0), whole.1.saturating_sub(content.1));
+    let (width, height) = size_at(interface_size::scale_at(hwnd.dpi()), border, size(free));
+    let (left, top) = centered_on((screen.left, screen.top, screen.right, screen.bottom), width, height);
+    let place = Rect {
+        left,
+        top,
+        right: left.saturating_add(width),
+        bottom: top.saturating_add(height),
+    };
+    unreported(hwnd.move_to(place), Unreported::Cosmetic);
+}
+
+/// Placed, shown and brought forward. Runs from the message pump.
 fn show_now(hwnd: Hwnd) {
-    center(hwnd);
+    place(hwnd);
     crate::platform::launch::bring_forward(hwnd);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_window_is_as_large_as_the_interface_and_no_larger_than_its_monitor() {
+        let room = (1920, 1032);
+        assert_eq!(size_at(1., (0, 0), room), (640, 440));
+        assert_eq!(size_at(1.5, (2, 1), room), (962, 661));
+        // Twice as large on a monitor at 125%: as high as it can be.
+        assert_eq!(size_at(2.5, (0, 0), room), (1600, 1032));
+    }
 
     #[test]
     fn the_window_is_centered_on_its_monitor() {

@@ -3460,6 +3460,16 @@ impl Window {
         self.scale_factor
     }
 
+    /// Glint: draws the content `zoom` times as large as the display's scale asks for, the way a display with a
+    /// larger scale does: [`Self::scale_factor`] has the zoom in it, and the viewport holds less. The window keeps
+    /// its size on the screen. The observers of the window's bounds are told at once, so no entity that one of them
+    /// updates may be being updated.
+    pub fn set_content_zoom(&mut self, zoom: f32, cx: &mut App) {
+        if self.platform_window.set_content_zoom(zoom) {
+            self.bounds_changed(cx);
+        }
+    }
+
     /// Overrides the display scale factor for tests.
     #[cfg(any(test, feature = "test-support"))]
     pub fn set_scale_factor(&mut self, scale_factor: f32) {

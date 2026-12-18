@@ -13,7 +13,7 @@ use glint_model::marks::Label;
 use glint_model::rank::Visit;
 use glint_model::store::{
     Accent, AppSettings, AppState, Backdrop, CleanupSettings, ColumnWidths, CompareSettings, FileOpSettings,
-    FolderSettings, FolderView, FontSize, HistoryItem, MatchOptions, Mode, OrderedMap, PreviewSettings,
+    FolderSettings, FolderView, FontSize, HistoryItem, InterfaceSize, MatchOptions, Mode, OrderedMap, PreviewSettings,
     RemoteConnection, SavedSearch, SearchOptions, Session, SessionPane, Settings, SidebarSettings, StartFolder,
     StartupSettings, StripSettings, TabScroll, TextSearchSettings, Theme, ViewMode, Workspace, parse_persisted,
     persisted_json,
@@ -118,6 +118,7 @@ fn expected() -> AppState {
             backdrop: Backdrop::Solid,
             accent: Accent::Windows,
             font_size: FontSize::Large,
+            interface_size: InterfaceSize::default(),
             max_results: Some(2500),
             editor_path: PathBuf::from(r"C:\Program Files\Notepad++\notepad++.exe"),
             exclusions: strings(&["node_modules", "target"]),

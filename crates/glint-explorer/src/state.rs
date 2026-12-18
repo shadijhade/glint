@@ -6,7 +6,7 @@
 //!
 //! Read with [`settings`]. Change with [`update`], never by mutating
 //! the global yourself: `update` re-applies everything that follows from a setting (the theme and its
-//! accent, the language and its direction) and refreshes every window.
+//! accent, the interface's size, the language and its direction) and refreshes every window.
 //!
 //! [`init`] puts the defaults in place; `persistence::init`, right after it, loads the saved settings
 //! through [`update`], and every later [`update`] is saved soon. Code that reacts to a setting
@@ -17,6 +17,7 @@
 //! `persistence::apply_reloaded` hands the new ones to [`update`], so the theme and the language follow. A setting
 //! changed in the window itself stays the window's until the main window changes it too.
 
+use crate::interface_size;
 use crate::theme::{self, Looks};
 use glint_model::store::Settings;
 use gpui_kit::{App, Global};
@@ -77,6 +78,8 @@ pub fn update(cx: &mut App, change: impl FnOnce(&mut Settings)) {
     if theme::set_looks(cx, looks) {
         theme::apply(cx);
     }
+    let size = settings(cx).interface_size;
+    interface_size::set(cx, size);
     // Saved soon (nothing before `persistence::init`, which loads the saved settings through here).
     crate::persistence::sync(cx);
     cx.refresh_windows();

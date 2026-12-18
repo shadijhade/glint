@@ -1270,6 +1270,12 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     }
     fn resize(&mut self, size: Size<Pixels>);
     fn scale_factor(&self) -> f32;
+    /// Glint: draws the content `zoom` times as large as the display's scale asks for, which `scale_factor` has in
+    /// it from then on. The window keeps its size on the screen, so `content_size` shrinks as the zoom grows.
+    /// Returns whether anything changed. GPUI is updating the window: no callback is invoked here.
+    fn set_content_zoom(&mut self, _zoom: f32) -> bool {
+        false
+    }
     fn appearance(&self) -> WindowAppearance;
     fn display(&self) -> Option<Rc<dyn PlatformDisplay>>;
     fn mouse_position(&self) -> Point<Pixels>;

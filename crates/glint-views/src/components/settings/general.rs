@@ -14,7 +14,7 @@ use crate::platform::pickers;
 use crate::{core_bridge, i18n, state, t, theme};
 use glint_model::grid::TILE_SIZES;
 use glint_model::grid::TileSize;
-use glint_model::store::{Accent, Backdrop, FontSize, OrderedMap, Settings, StartFolder, Theme};
+use glint_model::store::{Accent, Backdrop, FontSize, InterfaceSize, OrderedMap, Settings, StartFolder, Theme};
 
 /// The presets of "Text search skips": a name, an icon and the patterns it adds (`PRESETS`).
 struct Preset {
@@ -292,6 +292,23 @@ impl SettingsView {
                     (FontSize::Large, t!("Large")),
                 ],
                 |s, v| s.font_size = v,
+                t,
+                cx,
+            ),
+            Self::choice(
+                named(
+                    "interface-size",
+                    t!("Interface size"),
+                    Some(t!(
+                        "Text, icons and the space around them, on top of the scale set in Windows"
+                    )),
+                ),
+                &s.interface_size,
+                InterfaceSize::OFFERED
+                    .into_iter()
+                    .map(|size| (size, t!("{n}%", n = size.percent())))
+                    .collect(),
+                |s, v| s.interface_size = v,
                 t,
                 cx,
             ),

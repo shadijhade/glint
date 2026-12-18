@@ -71,6 +71,27 @@ fn a_place_of_the_sidebar_is_hidden_and_shown_again_by_its_box(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
+fn the_interfaces_size_is_the_windows_at_once_and_settings_can_still_set_it_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, _) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "appearance");
+    let seen = |visual: &mut VisualTestContext| {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            (window.scale_factor(), window.viewport_size())
+        })
+    };
+    let (scale, room) = seen(&mut visual);
+    click(&mut visual, "settings-choice-interface-size-4");
+    assert_eq!(settings(&mut visual).interface_size.percent(), 200);
+    assert_eq!(seen(&mut visual), (scale * 2., room.map(|side| side / 2.)));
+    click(&mut visual, "settings-choice-interface-size-0");
+    assert_eq!(settings(&mut visual).interface_size.percent(), 100);
+    assert_eq!(seen(&mut visual), (scale, room));
+}
+
+#[gpui_kit::test]
 fn the_quick_search_shortcut_is_checked_with_the_trays_own_parser(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Arc::new(Fake::new());

@@ -6,6 +6,7 @@
 //! on core's own runtime (`async_runtime::spawn`, or [`call`] for one that can fail) and are awaited from a GPUI task,
 //! so the UI thread never waits.
 
+use crate::interface_size;
 use crate::unheard::{Unheard, unheard};
 use glint_core::cancel::Cancellable;
 use glint_core::host::async_runtime::JoinError;
@@ -283,7 +284,7 @@ pub fn register_window(cx: &App, label: &str, window: &Window) {
     // This runs on whichever thread core calls from, and reading a window's DPI works from any thread.
     core.app
         .register_window(host::Window::new(core.app.clone(), label, window.raw(), move || {
-            f64::from(window.dpi()) / 96.0
+            f64::from(interface_size::scale_at(window.dpi()))
         }));
 }
 

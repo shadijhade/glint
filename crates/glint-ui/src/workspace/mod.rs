@@ -42,7 +42,7 @@ use crate::components::time_machine::{self, TimeMachineView};
 use crate::explorer::{self, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop;
-use crate::{core_bridge, dialogs, notices, stage, state, theme};
+use crate::{core_bridge, dialogs, interface_size, notices, stage, state, theme};
 use glint_model::entries::FileEntry;
 use std::cell::Cell;
 use std::ops::Range;
@@ -688,7 +688,9 @@ impl Workspace {
 ///
 /// Any error from GPUI opening the window.
 pub(crate) fn open_main_window(cx: &mut App) -> Result<(AnyWindowHandle, Entity<Workspace>)> {
-    let bounds = Bounds::centered(None, size(px(1240.), px(780.)), cx);
+    // In the display's pixels: the interface's size is the window's once it is there.
+    let grown = interface_size::times();
+    let bounds = Bounds::centered(None, size(px(1240.) * grown, px(780.) * grown), cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(TitlebarOptions {
@@ -709,5 +711,8 @@ pub(crate) fn open_main_window(cx: &mut App) -> Result<(AnyWindowHandle, Entity<
     } else {
         options
     };
-    open_window(options, cx, |window, cx| cx.new(|cx| Workspace::new(window, cx)))
+    open_window(options, cx, |window, cx| {
+        interface_size::apply(window, cx);
+        cx.new(|cx| Workspace::new(window, cx))
+    })
 }

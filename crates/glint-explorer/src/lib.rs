@@ -24,4 +24,4 @@ pub mod state;
 pub mod testing;
 
 // The kit's modules keep their paths here (`crate::kit`, `crate::theme`, `crate::t!`).
-pub(crate) use glint_kit::{i18n, kit, perf, t, theme, unheard};
+pub(crate) use glint_kit::{i18n, interface_size, kit, perf, t, theme, unheard};
