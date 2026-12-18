@@ -7,7 +7,7 @@
 //! What comes from outside is data: every reader is capped, refuses a name that leaves its folder, and
 //! never panics.
 
-use super::{Label, MAX_LABELS, Marks};
+use super::{Label, MAX_LABELS, Marks, TAGS_CAP};
 use crate::cut::Cut;
 use crate::paths::MAX_NAME_UNITS;
 use serde_json::Value;
@@ -119,11 +119,33 @@ fn text_of(v: Option<&Value>) -> Option<String> {
     v.and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string)
 }
 
+/// The tags a line keeps: all of them when they add up to `TAGS_CAP` bytes at most. A `.glint-marks` line is
+/// refused whole (it is written back as it was); a ledger's or an export's line keeps the tags that fit, as it
+/// has no way back.
+///
+/// # Errors
+///
+/// When a `.glint-marks` line's tags add up to more than `TAGS_CAP` bytes.
+fn tags_within(tags: Vec<String>, kind: Kind) -> Result<Vec<String>, ()> {
+    let mut total: usize = 0;
+    for (i, tag) in tags.iter().enumerate() {
+        total = total.saturating_add(tag.len());
+        if total > TAGS_CAP {
+            return match kind {
+                Kind::Beside => Err(()),
+                Kind::Ledger | Kind::Export => Ok(tags.into_iter().take(i).collect()),
+            };
+        }
+    }
+    Ok(tags)
+}
+
 /// One line read: Err when refused, else its name and the line (None when it has no marks and nothing else).
 ///
 /// # Errors
 ///
-/// When `s` isn't a JSON object, or its name is missing or isn't allowed for `kind`.
+/// When `s` isn't a JSON object, its name is missing or isn't allowed for `kind`, or its tags add up to
+/// more than `TAGS_CAP` bytes beside the files.
 fn parse_line(s: &str, kind: Kind) -> Result<(String, Option<Line>), ()> {
     let Ok(Value::Object(mut o)) = serde_json::from_str::<Value>(s) else {
         return Err(());
@@ -135,7 +157,7 @@ fn parse_line(s: &str, kind: Kind) -> Result<(String, Option<Line>), ()> {
     };
     let label = text_of(o.remove("label").as_ref());
     let tags = match o.remove("tags") {
-        Some(Value::Array(a)) => a.iter().filter_map(|t| text_of(Some(t))).collect(),
+        Some(Value::Array(a)) => tags_within(a.iter().filter_map(|t| text_of(Some(t))).collect(), kind)?,
         _ => Vec::new(),
     };
     let comment = text_of(o.remove("comment").as_ref());
@@ -602,6 +624,41 @@ mod tests {
         assert_eq!((b.lines.len(), b.refused, b.past_caps), (0, 1, true));
         let damaged = read_beside("{\"name\":\"a.txt\",\"label\":\"x\"}\n{\"name\":");
         assert_eq!((damaged.lines.len(), damaged.refused, damaged.past_caps), (1, 1, false));
+    }
+
+    /// A line's tags are capped: beside the files a line over it is refused whole and kept as it was,
+    /// a ledger's keeps the tags that fit, and a line at the cap reads all of them.
+    #[test]
+    fn a_lines_tags_are_capped() {
+        let tags = |n: usize| -> String {
+            (0..n)
+                .map(|i| format!("\"{}\"", char::from(b'a' + u8::try_from(i % 26).unwrap_or(0))))
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+        let item_line = |n: usize| format!("{{\"name\":\"a.txt\",\"tags\":[{}]}}", tags(n));
+        let at_cap = read_beside(&item_line(TAGS_CAP));
+        assert_eq!((at_cap.lines.len(), at_cap.refused), (1, 0));
+        assert_eq!(at_cap.lines[0].marks.tags.len(), TAGS_CAP);
+        let over = item_line(TAGS_CAP + 1);
+        let b = read_beside(&over);
+        assert_eq!((b.lines.len(), b.refused), (0, 1));
+        assert_eq!(b.unread, std::slice::from_ref(&over), "kept as it was");
+        assert_eq!(write_beside(&b), format!("{{\"glint-marks\":1}}\n{over}\n"));
+        // The ledger keeps its line, with the tags that fit: a cut is better than a lost line.
+        let ledger = format!(
+            "{{\"path\":\"C:\\\\a.txt\",\"label\":\"Red\",\"tags\":[{}]}}",
+            tags(TAGS_CAP + 1)
+        );
+        let lines = whole(&ledger);
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].marks.tags.len(), TAGS_CAP);
+        assert_eq!(lines[0].marks.label.as_deref(), Some("Red"));
+        let export = format!(
+            "{{\"glint-export\":1}}\n{{\"path\":\"a.txt\",\"tags\":[{}]}}",
+            tags(TAGS_CAP + 1)
+        );
+        assert_eq!(read_export(&export).map(|e| e.lines[0].marks.tags.len()), Ok(TAGS_CAP));
     }
 
     #[test]

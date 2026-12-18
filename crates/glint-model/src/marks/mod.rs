@@ -28,6 +28,7 @@ pub use wanted::{Has, KEYS, Terms, Wanted};
 pub use xyplorer::{XyExtra, XyFile, XyItem, XyKind, XyLabel};
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 
 /// The streams marks live in, after the file's name: `C:\notes.txt:glint.label`. `glint.tags` is 0.16's and keeps
 /// its name and format.
@@ -98,10 +99,11 @@ impl Change {
         match self {
             Change::Label(l) => m.label.clone_from(l),
             Change::Tags { add, remove } => {
-                m.tags
-                    .retain(|t| !remove.iter().any(|r| r.to_lowercase() == t.to_lowercase()));
+                let gone: HashSet<String> = remove.iter().map(|r| r.to_lowercase()).collect();
+                m.tags.retain(|t| !gone.contains(&t.to_lowercase()));
+                let mut seen: HashSet<String> = m.tags.iter().map(|t| t.to_lowercase()).collect();
                 for a in add {
-                    if !m.tags.iter().any(|t| t.to_lowercase() == a.to_lowercase()) {
+                    if seen.insert(a.to_lowercase()) {
                         m.tags.push(a.clone());
                     }
                 }
@@ -166,8 +168,9 @@ pub fn tidy(marks: &Marks) -> Marks {
         l
     });
     let mut tags: Vec<String> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
     for t in marks.tags.iter().map(|t| line(t)).filter(|t| !t.is_empty()) {
-        if !tags.iter().any(|x| x.to_lowercase() == t.to_lowercase()) {
+        if seen.insert(t.to_lowercase()) {
             tags.push(t);
         }
     }
@@ -314,8 +317,9 @@ pub fn meet(has: &Marks, incoming: &Marks, how: Meet) -> (Marks, bool) {
         Meet::Replace => (incoming, false),
         Meet::Fill => {
             let mut tags = has.tags.clone();
+            let mut seen: HashSet<String> = tags.iter().map(|t| t.to_lowercase()).collect();
             for t in &incoming.tags {
-                if !tags.iter().any(|x| x.to_lowercase() == t.to_lowercase()) {
+                if seen.insert(t.to_lowercase()) {
                     tags.push(t.clone());
                 }
             }
