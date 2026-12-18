@@ -28,8 +28,9 @@ const MAX_WHOLE: u64 = 64 << 20;
 /// (`doctext::worker`). A few MB of zip can hold gigabytes, so the declared sizes are checked before
 /// the reader loads any of it.
 const MAX_UNPACKED: u64 = 1 << 30;
-/// The most cells one table of an .ods may hold in the area calamine builds for it: a preview shows 1,000 rows
-/// and 200 columns, and each cell of the area takes 32 bytes, its formula 24 more.
+/// The most cells one table of an .ods may hold: the area calamine builds for it, or the cells it keeps while it
+/// reads (every row up to its last non-empty cell). A preview shows 1,000 rows and 200 columns, and each cell takes
+/// 32 bytes, its formula 24 more.
 const MOST_CELLS: u64 = 1_000_000;
 /// The most cells all the tables of an .ods may hold together: calamine keeps every table of the workbook, so
 /// many tables each just under [`MOST_CELLS`] would still be gigabytes.
@@ -679,8 +680,9 @@ fn holds_a_value(e: &BytesStart<'_>) -> bool {
 /// The dense area calamine would build for each table of an .ods, counted as its rows and cells are read.
 ///
 /// A table's area is the rows from its first to its last row that hold something (the empty rows between them
-/// too) times the columns from its first to its last cell that holds something: what `Ods`'s `get_range` makes
-/// dense. Repeats count expanded, up to [`MOST_CELLS`].
+/// too) times the columns up to its farthest cell that holds something, counted from 0: calamine keeps every
+/// row's cells up to its last non-empty one, the empty cells before it too, before it makes the area dense.
+/// Repeats count expanded, up to [`MOST_CELLS`].
 #[derive(Default)]
 struct Tables {
     /// How deep in tables the scan is (a table inside a cell).
@@ -693,8 +695,7 @@ struct Tables {
     last: u64,
     /// The column reached in the row being read.
     column: u64,
-    /// The first and last column that hold something, in the table.
-    col_min: u64,
+    /// The last column that holds something, in the table.
     col_max: u64,
     /// The first and last column that hold something, in the row being read.
     row_min: Option<u64>,
@@ -714,7 +715,7 @@ impl Tables {
         match e.local_name().into_inner() {
             "table" => {
                 if self.depth == 0 {
-                    (self.rows, self.first, self.col_min, self.col_max) = (0, None, u64::MAX, 0);
+                    (self.rows, self.first, self.col_max) = (0, None, 0);
                 }
                 self.depth += 1;
             }
@@ -766,10 +767,9 @@ impl Tables {
         while !self.cells.is_empty() {
             self.count_cell();
         }
-        if let Some(min) = self.row_min {
+        if self.row_min.is_some() {
             self.first.get_or_insert(self.rows);
             self.last = self.rows.saturating_add(self.repeat).saturating_sub(1);
-            self.col_min = self.col_min.min(min);
             self.col_max = self.col_max.max(self.row_max);
         }
         self.rows = self.rows.saturating_add(self.repeat);
@@ -787,7 +787,9 @@ impl Tables {
     fn count_table(&mut self) {
         if let Some(first) = self.first {
             let rows = self.last - first + 1;
-            let columns = self.col_max - self.col_min + 1;
+            // From 0: calamine keeps a row's empty cells up to its last non-empty one, so a value far to
+            // the right costs the whole width of its row, not only the columns between values.
+            let columns = self.col_max.saturating_add(1);
             let area = rows.saturating_mul(columns);
             self.total = self.total.saturating_add(area);
             self.over |= area > MOST_CELLS || self.total > MOST_CELLS_ALL;
@@ -943,6 +945,42 @@ mod tests {
         assert!(matches!(refused, Err(Error::TooManyCells)), "it was read: {read:?}");
     }
 
+    /// A row that keeps thousands of empty cells before its one value is refused too: calamine keeps every cell
+    /// up to a row's last non-empty one before it makes the area dense, so the columns count from 0.
+    #[test]
+    fn a_row_that_keeps_many_empty_cells_before_one_value_is_refused() {
+        let dir = std::env::temp_dir().join(format!("glint-sheet-far-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("far.ods");
+        let space = "urn:oasis:names:tc:opendocument:xmlns";
+        // A hundred rows of 16,384 cells each, only the last one holding a value: the area between the values
+        // is one column wide, but calamine keeps 1.6 million cells before it builds it.
+        let row = r#"<table:table-row><table:table-cell table:number-columns-repeated="16383"/><table:table-cell office:value="1"/></table:table-row>"#;
+        let content = format!(
+            r#"<?xml version="1.0"?><office:document-content xmlns:office="{space}:office:1.0"
+            xmlns:table="{space}:table:1.0"><office:body><office:spreadsheet>
+            <table:table table:name="One">{rows}</table:table>
+            </office:spreadsheet></office:body></office:document-content>"#,
+            rows = row.repeat(100)
+        );
+        write_zip(
+            &path,
+            &[
+                ("mimetype", "application/vnd.oasis.opendocument.spreadsheet"),
+                ("META-INF/manifest.xml", "<manifest:manifest/>"),
+                ("content.xml", &content),
+            ],
+        );
+        let refused = workbook_preview(&path, "ods", None);
+        let _ = std::fs::remove_dir_all(&dir);
+        let read = refused
+            .as_ref()
+            .map(|preview| (preview.table.total_rows, preview.table.total_columns))
+            .unwrap_or_default();
+        assert!(matches!(refused, Err(Error::TooManyCells)), "it was read: {read:?}");
+    }
+
     /// Every table of a workbook adds to one budget: calamine keeps them all, so four just under the cap leave
     /// no room for a fifth.
     #[test]
@@ -950,7 +988,6 @@ mod tests {
         let mut tables = Tables {
             first: Some(0),
             last: 999,
-            col_min: 0,
             col_max: 999,
             ..Tables::default()
         };
