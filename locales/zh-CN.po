@@ -1504,6 +1504,15 @@ msgstr "{path} 没有名称"
 msgid "Couldn't copy {name}: {error}"
 msgstr "无法复制 {name}：{error}"
 
+#: crates/glint-core/src/shell/error.rs crates/glint-views/src/notices.rs
+msgid "Too big for the Recycle Bin"
+msgstr "太大，无法放入回收站"
+
+#: crates/glint-core/src/shell/error.rs
+#: crates/glint-views/src/components/copy_queue/mod.rs
+msgid "“{name}” is there already."
+msgstr "“{name}”已存在。"
+
 #: crates/glint-core/src/sizes.rs
 msgid "Glint can't find its own program to measure with: {error}"
 msgstr "Glint 找不到用于测量的自身程序：{error}"
@@ -1887,8 +1896,8 @@ msgid "This PC"
 msgstr "此电脑"
 
 #: crates/glint-explorer/src/explorer/types.rs
-#: crates/glint-views/src/components/address_bar/flyout.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
+#: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/file_grid/body.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
@@ -1902,8 +1911,8 @@ msgstr "回收站"
 
 #: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-model/src/columns.rs
-#: crates/glint-views/src/components/address_bar/flyout.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
+#: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/preview/pane.rs
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
@@ -1914,8 +1923,8 @@ msgstr "最近"
 
 #: crates/glint-explorer/src/explorer/types.rs
 #: crates/glint-model/src/columns.rs
-#: crates/glint-views/src/components/address_bar/flyout.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
+#: crates/glint-views/src/components/address_bar/roots.rs
 #: crates/glint-views/src/components/preview/pane.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/rows.rs
@@ -3898,11 +3907,14 @@ msgstr "按 Tab 补全 · 按 Enter 打开"
 
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/address_bar/flyout.rs
+#: crates/glint-views/src/components/pane_head/draw.rs
+#: crates/glint-views/src/components/pane_path/mod.rs
 msgid "Drives and places"
 msgstr "驱动器和位置"
 
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/address_bar/flyout.rs
+#: crates/glint-views/src/components/pane_path/mod.rs
 msgid "Folders above"
 msgstr "上级文件夹"
 
@@ -4300,7 +4312,7 @@ msgstr "彻底删除（{0}）"
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
 #: crates/glint-views/src/components/time_machine/draw.rs
-#: crates/glint-views/src/dialogs/versions.rs
+#: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
 msgid "Restore"
 msgstr "恢复"
 
@@ -5057,10 +5069,6 @@ msgid "Couldn't copy {what} to “{dest}”"
 msgstr "无法将 {what} 复制到“{dest}”"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
-msgid "“{name}” is there already."
-msgstr "“{name}”已存在。"
-
-#: crates/glint-views/src/components/copy_queue/mod.rs
 msgid "From {from} to {to}"
 msgstr "从 {from} 到 {to}"
 
@@ -5143,14 +5151,17 @@ msgid "Jobs"
 msgstr "任务"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/notices.rs
 msgid "Replace it"
 msgstr "替换它"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/notices.rs
 msgid "Skip it"
 msgstr "跳过它"
 
 #: crates/glint-views/src/components/copy_queue/mod.rs
+#: crates/glint-views/src/notices.rs
 msgid "Keep both"
 msgstr "两者都保留"
 
@@ -7519,6 +7530,10 @@ msgstr "已将 {n} 项的标记移入文件"
 msgid "About this folder"
 msgstr "关于此文件夹"
 
+#: crates/glint-views/src/components/pane_path/mod.rs
+msgid "Path of this pane"
+msgstr "此窗格的路径"
+
 #: crates/glint-views/src/components/panel_header.rs
 msgid "Close {title} (Esc)"
 msgstr "关闭 {title}（Esc）"
@@ -7526,6 +7541,11 @@ msgstr "关闭 {title}（Esc）"
 #: crates/glint-views/src/components/panel_header.rs
 msgid "Close {title}"
 msgstr "关闭 {title}"
+
+#: crates/glint-views/src/components/places.rs
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "{size} free"
+msgstr "剩余 {size}"
 
 #: crates/glint-views/src/components/preview/cards.rs
 msgid "This file is online-only. Opening it downloads it."
@@ -8525,6 +8545,12 @@ msgid ""
 msgstr "保存时没有包含各图层合成的图片。在 Photoshop 中启用“最大兼容”后保存，即可包含它。"
 
 #: crates/glint-views/src/components/preview/picture.rs
+msgid ""
+"Glint shows the small picture saved in an EPS file, and this one has none. "
+"Illustrator and Photoshop save one with “Preview” set to TIFF."
+msgstr "Glint 显示保存在 EPS 文件中的小图，而此文件没有。在 Illustrator 和 Photoshop 中将“预览”设为 TIFF 即可保存小图。"
+
+#: crates/glint-views/src/components/preview/picture.rs
 msgid "It's damaged, or Glint doesn't read its kind of picture."
 msgstr "它已损坏，或者 Glint 不读取这种图片。"
 
@@ -9436,6 +9462,17 @@ msgid ""
 msgstr "其列、排序和列表或网格，如你上次在那里设置；在此之前，按其类型（图片文件夹显示尺寸和拍摄时间）。右键列表头可设置列"
 
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "A path over each pane"
+msgstr "每个窗格上方显示路径"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"With two panes side by side, each has its own line of folders to press, "
+"whichever pane the keyboard is in"
+msgstr "双窗格并排时，每个窗格都有自己的一行文件夹可供点击，无论键盘焦点在哪个窗格"
+
+#: crates/glint-views/src/components/settings/general.rs
 msgid "Alt+P"
 msgstr "Alt+P"
 
@@ -9457,6 +9494,15 @@ msgstr "在文件旁边"
 #: crates/glint-views/src/components/settings/general.rs
 msgid "In the sidebar"
 msgstr "在侧边栏中"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Play music and videos with Space"
+msgstr "按空格键时播放音乐和视频"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Quick Look starts them as it opens. The preview pane waits for Play."
+msgstr "快速预览打开时立即开始播放。预览窗格则等待您点击“播放”。"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -9548,6 +9594,26 @@ msgid ""
 "Pictures and videos show a small one in place of their icon. The grid view "
 "(Ctrl+Shift+2) shows them for every file Windows has one of."
 msgstr "图片和视频在其图标位置显示小图。网格视图（Ctrl+Shift+2）为每个有缩略图的文件显示。"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Stripes in the list"
+msgstr "列表隔行底纹"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "A light shade on every other row"
+msgstr "每隔一行显示浅色底纹"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Names in the grid"
+msgstr "在网格中显示名称"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Off, a picture stands alone and says its name while the pointer is on it. "
+"Folders and other files keep theirs, over the foot of the tile."
+msgstr "关闭后，图片单独显示，指针移到上面时才显示名称。文件夹和其他文件仍在图块底部显示名称。"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -10687,10 +10753,6 @@ msgstr "显示 {section}"
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 msgid "Fold {section}"
 msgstr "折叠 {section}"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
-msgid "{size} free"
-msgstr "剩余 {size}"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Eject {name}"
@@ -14851,6 +14913,26 @@ msgid "Delete {what} for good? They can't be restored afterwards."
 msgstr "彻底删除 {what}？此后无法恢复。"
 
 #: crates/glint-views/src/notices.rs
+msgid ""
+"“{name}” is there already. If you replace it, the one there goes to the "
+"Recycle Bin."
+msgstr "“{name}”已存在。如果替换，原有的项目会移到回收站。"
+
+#: crates/glint-views/src/notices.rs
+msgid ""
+"{names} are there already. If you replace them, the ones there go to the "
+"Recycle Bin."
+msgstr "{names} 已存在。如果替换，原有的项目会移到回收站。"
+
+#: crates/glint-views/src/notices.rs
+msgid "Skip them"
+msgstr "跳过这些项目"
+
+#: crates/glint-views/src/notices.rs
+msgid "Replace them"
+msgstr "替换这些项目"
+
+#: crates/glint-views/src/notices.rs
 msgid "What you type already narrows what's shown in it."
 msgstr "你输入的内容已经缩小了其中显示的范围。"
 
@@ -14998,6 +15080,10 @@ msgstr "无法添加 {files}"
 msgid "{files} couldn't be extracted"
 msgstr "无法解压 {files}"
 
+#: crates/glint-views/src/notices.rs
+msgid "{names}: {reason}"
+msgstr "{names}：{reason}"
+
 #. a count of one: {n} is 1
 #: crates/glint-views/src/notices.rs
 msgid "{n} other"
@@ -15007,10 +15093,6 @@ msgstr "另外 {n} 个"
 #: crates/glint-views/src/notices.rs
 msgid "{n} others"
 msgstr "另外 {n} 个"
-
-#: crates/glint-views/src/notices.rs
-msgid "{names}: {reason}"
-msgstr "{names}：{reason}"
 
 #: crates/glint-views/src/notices.rs
 msgid "Extracted “{archive}” as “{folder}”"
