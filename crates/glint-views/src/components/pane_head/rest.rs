@@ -6,7 +6,7 @@ use super::PaneHead;
 use super::band::{Pointed, tone};
 use super::draw::{Fit, kind_words, rest_words};
 use super::head::Head;
-use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Opens, Run};
+use crate::components::menus::{Dropdown, Entry, MenuViewEvent, Node, Opens, Run};
 use crate::components::status_bar::summary::{Category, chip_active};
 use crate::explorer::TabId;
 use crate::kit::prelude::*;
@@ -16,40 +16,34 @@ use glint_model::format::format_size;
 use gpui_kit::Rgba;
 use std::cell::Cell;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
-
-/// A press that closed the menu is the press of the chip that opened it if it comes this soon after.
-const SAME_PRESS: Duration = Duration::from_millis(300);
 
 /// The chip's menu.
 #[derive(Default)]
 pub(super) struct Rest {
-    menu: Option<OpenMenu>,
-    /// Where the chip was painted, for the menu to open under it.
-    chip: Rc<Cell<Option<Bounds<Pixels>>>>,
-    /// How far down the line under the chips answers the pointer: the menu opens below that too, as the line's colors
-    /// are what its rows explain.
-    pub(super) line: Rc<Cell<Pixels>>,
-    /// When a press on the chip closed its menu.
-    dismissed: Option<Instant>,
+    menu: Dropdown,
 }
 
 impl Rest {
+    /// How far down the line under the chips answers the pointer: the menu opens below that too, as the line's colors
+    /// are what its rows explain.
+    pub(super) fn line(&self) -> &Rc<Cell<Pixels>> {
+        &self.menu.below
+    }
+
     /// Closes the menu without choosing anything.
     pub(super) fn close(&mut self) {
-        self.menu = None;
-        self.dismissed = None;
+        self.menu.close();
     }
 
     /// The menu, in a layer over the window.
     pub(super) fn layer(&self) -> Option<impl IntoElement + use<>> {
-        self.menu.as_ref().map(OpenMenu::layer)
+        self.menu.layer()
     }
 
     /// The menu on screen, for tests.
     #[cfg(test)]
-    pub(super) fn menu(&self) -> Option<&OpenMenu> {
-        self.menu.as_ref()
+    pub(super) fn menu(&self) -> Option<&crate::components::menus::OpenMenu> {
+        self.menu.menu()
     }
 }
 
@@ -133,7 +127,6 @@ impl PaneHead {
                     .children(lit.map(|color| div().size(px(8.)).flex_none().rounded_full().bg(color)))
                     .child(words),
             );
-        let chip = self.rest.chip.clone();
         Some(
             div()
                 .id("pane-head-rest-place")
@@ -141,61 +134,27 @@ impl PaneHead {
                 .flex_none()
                 .on_hover(cx.listener(|this, over: &bool, _, cx| this.point(Pointed::Rest, *over, cx)))
                 .child(button)
-                .child(
-                    canvas(move |bounds, _, _| chip.set(Some(bounds)), |_, (), _, _| {})
-                        .absolute()
-                        .inset_0(),
-                )
+                .child(self.rest.menu.place())
                 .into_any_element(),
         )
     }
 
     /// Shows the kinds from `from` on in a menu under their chip, taking the keyboard.
     fn open_rest(&mut self, from: usize, window: &mut Window, cx: &mut Context<Self>) {
-        // The press that closed this menu is this click's own: it closes the menu, not opens it again.
-        let pressed = cx.background_executor().now();
-        if self
-            .rest
-            .dismissed
-            .take()
-            .is_some_and(|at| pressed.saturating_duration_since(at) < SAME_PRESS)
-        {
-            return;
-        }
         let Some(head) = self.head.as_ref() else { return };
         let nodes = rows(head.tab, head.kinds.get(from..).unwrap_or_default(), &head.filter);
-        // The chip is near the end of its line: the menu hangs from its end edge, toward the start.
-        let at = self.rest.chip.get().map_or_else(
-            || window.mouse_position(),
-            |chip| {
-                let end = if i18n::is_rtl() { chip.left() } else { chip.right() };
-                point(end, (chip.bottom() + px(4.)).max(self.rest.line.get()))
-            },
-        );
         let label = t!("What's in this folder");
-        let menu = OpenMenu::open(nodes, label, at, Opens::DownToStart, window, cx, Self::on_rest_menu);
-        self.rest.menu = Some(menu);
-        cx.notify();
+        // The chip is near the end of its line: the menu hangs from its end edge, toward the start.
+        self.rest
+            .menu
+            .open(nodes, label, Opens::DownToStart, window, cx, Self::on_rest_menu);
     }
 
     fn on_rest_menu(&mut self, event: MenuViewEvent, window: &mut Window, cx: &mut Context<Self>) {
-        self.rest.menu = None;
-        cx.notify();
-        match event {
-            MenuViewEvent::Chose(run) => {
-                if let Some(only) = run.picked::<OnlyKind>() {
-                    self.toggle(only.tab, &only.query, cx);
-                }
-            }
-            MenuViewEvent::Dismissed => {
-                // A press on the chip closed the menu: that chip's click is the same press.
-                let on_chip = self
-                    .rest
-                    .chip
-                    .get()
-                    .is_some_and(|chip| chip.contains(&window.mouse_position()));
-                self.rest.dismissed = on_chip.then(|| cx.background_executor().now());
-            }
+        let run = self.rest.menu.heard(event, window, cx);
+        if let Some(only) = run.as_ref().and_then(Run::picked::<OnlyKind>) {
+            self.toggle(only.tab, &only.query, cx);
         }
+        cx.notify();
     }
 }

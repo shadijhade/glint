@@ -4,6 +4,8 @@ use super::band::{Pointed, tone};
 use super::head::{Head, LabelChip, label_query};
 use super::lenses::Lens;
 use super::{CHIPS, PaneHead};
+use crate::components::menus::{MenuViewEvent, Opens};
+use crate::components::places;
 use crate::components::status_bar::summary::{Category, chip_active, chip_title};
 use crate::kit::prelude::*;
 use crate::{t, theme};
@@ -186,6 +188,51 @@ pub(super) fn split_room(kinds: &[f32], rest: f32, all: f32, labels: &[f32], gap
 }
 
 impl PaneHead {
+    /// The folder's picture, `across` pixels wide, with a small arrow: it opens the drives and places, and what is
+    /// chosen opens in this pane, whichever one the keyboard is in.
+    pub(super) fn picture_button(
+        &self,
+        head: &Head,
+        across: Pixels,
+        t: &theme::Tokens,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let words = t!("Drives and places");
+        let button = Button::new("pane-head-places")
+            .ghost()
+            .compact()
+            .h_auto()
+            .p(space(0.5))
+            .tooltip(words.clone())
+            .accessibility_label(words)
+            .on_click(cx.listener(|this, _, window, cx| this.open_places(window, cx)))
+            .child(
+                row_start()
+                    .items_center()
+                    .gap(space(0.5))
+                    .child(head.glyph.picture(across, cx))
+                    .child(
+                        icon(IconName::ChevronDown)
+                            .size_3()
+                            .text_color(t.muted_foreground.opacity(0.7)),
+                    ),
+            );
+        div().relative().flex_none().child(button).child(self.places.place())
+    }
+
+    fn open_places(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(head) = self.head.as_ref() else { return };
+        let nodes = places::nodes(self.explorer.read(cx), &head.location, cx);
+        let label = t!("Drives and places");
+        self.places.open(nodes, label, Opens::Down, window, cx, Self::on_places);
+    }
+
+    fn on_places(&mut self, event: MenuViewEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let run = self.places.heard(event, window, cx);
+        places::chosen(&self.explorer, self.pane, run.as_ref(), cx);
+        cx.notify();
+    }
+
     /// The name over the facts; in a short window, beside them (the name whole, the facts giving way).
     pub(super) fn name_block(head: &Head, short: bool, t: &theme::Tokens) -> Div {
         let title = div()

@@ -41,6 +41,8 @@ impl MenuView {
             (None, Some(name)) => {
                 let tint = if entry.danger {
                     t.destructive
+                } else if entry.active {
+                    t.primary
                 } else {
                     t.muted_foreground
                 };

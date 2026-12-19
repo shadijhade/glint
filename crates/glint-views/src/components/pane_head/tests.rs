@@ -1123,3 +1123,29 @@ fn five_thousand_items_with_five_hundred_marked_through_has_all(cx: &mut TestApp
     });
     println!("chips of 5,000 items (500 marked) worked out in {:?}", start.elapsed());
 }
+
+#[gpui_kit::test]
+fn the_folders_picture_opens_the_drives_and_places_and_the_menu_goes_with_the_folder(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (head, mut visual) = open_every_kind(cx);
+    let rows = |visual: &mut VisualTestContext| {
+        head.read_with(visual, |head, cx| head.places.menu().map(|menu| menu.rows(cx)))
+    };
+    assert_eq!(
+        testing::by_id(&mut visual, "pane-head-places").label(),
+        Some("Drives and places")
+    );
+    testing::click(&mut visual, "pane-head-places");
+    let listed = rows(&mut visual).expect("the menu is open");
+    let at = listed
+        .iter()
+        .position(|(name, _)| name == "Recycle Bin")
+        .expect("the bin is there");
+    for _ in 0..at {
+        testing::press(&mut visual, "down");
+    }
+    testing::press(&mut visual, "enter");
+    assert_eq!(rows(&mut visual), None);
+    let here = visual.update(|_, cx| explorer::explorer(cx).read(cx).current_location().clone());
+    assert!(here.is_recycle_bin(), "{here:?}");
+}

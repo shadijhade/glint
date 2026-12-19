@@ -84,7 +84,7 @@ impl PaneHead {
             .h(REACH)
             .gap(px(2.))
             .children(parts);
-        let line = self.rest.line.clone();
+        let line = self.rest.line().clone();
         let probe = canvas(move |bounds, _, _| line.set(bounds.bottom()), |_, (), _, _| {});
         div()
             .relative()

@@ -23,6 +23,7 @@ pub mod pane_bars;
 pub mod pane_head;
 pub mod panel_header;
 pub mod peek_card;
+pub(crate) mod places;
 pub mod preview;
 pub mod quick_search;
 pub(crate) mod read_ahead;

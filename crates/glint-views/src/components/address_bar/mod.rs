@@ -14,6 +14,7 @@ mod flyout;
 mod keys;
 mod look;
 mod navigate;
+mod roots;
 mod search;
 mod typing;
 
@@ -39,6 +40,7 @@ use std::time::Duration;
 const DRAG_THRESHOLD: f32 = 6.;
 
 pub use keys::{ListCancel, ListComplete, ListDown, ListUp};
+pub(crate) use roots::{Root, RootKind, roots};
 
 /// A listing with more entries than this is ranked on a background thread rather than while you type.
 const RANK_IN_BACKGROUND: usize = 5_000;

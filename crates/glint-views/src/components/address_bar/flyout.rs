@@ -4,6 +4,7 @@
 use super::completion::{Look, Suggestion};
 use super::keys::{self, ListAccept, ListCancel, ListDown, ListFirst, ListLast, ListUp};
 use super::look::{look_icon, suggestion_name, tip};
+use super::roots::{RootKind, roots};
 use super::{AddressBar, CrumbView};
 use crate::components::peek_card::{self, PeekHost};
 use crate::explorer::{self, Visit};
@@ -107,33 +108,23 @@ impl AddressBar {
     /// What the menu after "This PC" lists: every drive, the known folders, Recent, Gallery, the Recycle Bin
     /// and the Windows shares with a connection.
     fn roots(&self, cx: &App) -> Vec<Suggestion> {
-        let place =
-            |name: SharedString, place, look| Suggestion::opening(name.to_string(), Location::Place(place), look);
-        let mut items: Vec<Suggestion> = self
-            .seen
-            .drives
-            .iter()
-            .map(|d| Suggestion {
-                detail: Some(d.fs.clone()),
-                // glint-core names a drive's root as text.
-                ..Suggestion::opening(explorer::drive_name(d), Location::parse(&d.path), Look::Drive(d.kind))
+        roots(&self.seen.drives, &self.seen.known, cx)
+            .into_iter()
+            .map(|root| {
+                let look = match root.kind {
+                    RootKind::Drive(kind) => Look::Drive(kind),
+                    RootKind::Known(id) => Look::Known(id),
+                    RootKind::Recent => Look::Recent,
+                    RootKind::Gallery => Look::Gallery,
+                    RootKind::RecycleBin => Look::RecycleBin,
+                    RootKind::Share => Look::Drive(explorer::DriveKind::Network),
+                };
+                Suggestion {
+                    detail: root.fs,
+                    ..Suggestion::opening(root.name, root.location, look)
+                }
             })
-            .collect();
-        items.extend(self.seen.known.iter().map(|k| {
-            let name = i18n::translate(k.name).to_string();
-            Suggestion::opening(name, Location::from_path(&k.path), Look::Known(k.id))
-        }));
-        items.push(place(t!("Recent"), Place::Recent, Look::Recent));
-        items.push(place(t!("Gallery"), Place::Gallery, Look::Gallery));
-        items.push(place(t!("Recycle Bin"), Place::RecycleBin, Look::RecycleBin));
-        if let Some(app) = crate::persistence::app(cx) {
-            items.extend(app.remotes.iter().map(|r| {
-                // A Windows share, at its own path, which the connection keeps as text.
-                let share = Location::parse(&r.endpoint);
-                Suggestion::opening(r.name.clone(), share, Look::Drive(explorer::DriveKind::Network))
-            }));
-        }
-        items
+            .collect()
     }
 
     /// The places Back (`back`) or Forward can go to in the active tab, nearest first: a folder by its name, a

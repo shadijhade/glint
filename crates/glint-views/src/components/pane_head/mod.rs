@@ -8,6 +8,7 @@
 //! One [`PaneHead`] per pane, for the views that show a folder's items. It draws nothing for This PC and while a
 //! search's results are shown. It emits nothing: it reads the explorer and sets the tab's filter itself.
 
+use crate::components::menus::Dropdown;
 use crate::components::row_facts::{self, RowFacts};
 use crate::explorer::tags::{self, TagsChanged};
 use crate::explorer::{self, Explorer, Tab, TabId};
@@ -77,6 +78,8 @@ pub struct PaneHead {
     pointed: Option<band::Pointed>,
     /// The menu of the kinds with no chip of their own.
     rest: rest::Rest,
+    /// The menu of drives and places, under the folder's picture.
+    places: Dropdown,
     probes: Probes,
     /// Whether each folder has a history, and when that was learned.
     history: HashMap<Location, (bool, Instant)>,
@@ -156,6 +159,7 @@ impl PaneHead {
             room: Rc::default(),
             pointed: None,
             rest: rest::Rest::default(),
+            places: Dropdown::default(),
             probes,
             facts,
             asked: None,
@@ -192,6 +196,7 @@ impl PaneHead {
                     // What the pointer was on, and the menu, were the last place's.
                     self.pointed = None;
                     self.rest.close();
+                    self.places.close();
                     self.last_place = Some(place);
                     self.asked = None;
                     self.index = None;
@@ -543,7 +548,7 @@ impl Render for PaneHead {
             .w_full()
             .items_center()
             .gap(space(3.))
-            .child(head.glyph.picture((rem * if short { 1.5 } else { 2.5 }).round(), cx))
+            .child(self.picture_button(&head, (rem * if short { 1.5 } else { 2.5 }).round(), &t, cx))
             .child(name)
             .child(end);
         let band = self.band(&head, fit, cx);
@@ -563,6 +568,7 @@ impl Render for PaneHead {
             .children(beside)
             .child(band)
             .children(self.rest.layer())
+            .children(self.places.layer())
             .into_any_element()
     }
 }
