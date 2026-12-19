@@ -19,6 +19,7 @@ use super::types::{Drive, KnownFolder, ListError, Listed};
 use glint_core::access::Access;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::links;
+use glint_core::shell::Mover;
 use glint_model::covers::Covers;
 use glint_model::location::Location;
 use std::future::Future;
@@ -72,8 +73,8 @@ pub trait Source {
     fn effect(&self, effect: Effect);
 
     /// A copy, move, rename, delete or restore through Windows' own file engine: its progress and conflict dialogs
-    /// belong to the main window. Says what became of each item.
-    fn file_op(&self, op: FileOp) -> Fut<Result<Performed, FileOpError>>;
+    /// belong to the main window. `mover` says who moves what only needs a rename. Says what became of each item.
+    fn file_op(&self, op: FileOp, mover: Mover) -> Fut<Result<Performed, FileOpError>>;
     /// Adds a copy or move to Glint's copy queue (`queue_add`): the job's id. The queue tells how it goes with
     /// core's "copy-queue" event.
     fn queue_add(

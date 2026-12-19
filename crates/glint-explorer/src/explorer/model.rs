@@ -17,6 +17,7 @@ use super::tab::Tab;
 use super::types::{Drive, ExplorerEvent, KnownFolder, KnownId, Pane, TabId, ViewMode, tab_name};
 use crate::core_bridge::{self, CoreEvent};
 use crate::state::UiState;
+use glint_core::shell::Mover;
 use glint_model::columns::{ColumnId, FolderKind, FolderPlace, folder_kind_of, in_order};
 use glint_model::entries::{FileEntry, Sort};
 use glint_model::format::now_ms;
@@ -57,6 +58,8 @@ pub(super) struct Prefs {
     pub start_folder: StartFolder,
     /// Copies and moves go to Glint's copy queue rather than Windows' dialog.
     pub copy_queue: bool,
+    /// Who moves items that don't go to the queue.
+    pub mover: Mover,
     pub find: FindPrefs,
     /// Names and globs a search inside files skips.
     pub inside_exclusions: Vec<String>,
@@ -95,6 +98,15 @@ pub(super) struct ComparePrefs {
     pub contents: bool,
 }
 
+/// Who moves items, as Settings say.
+pub(super) fn mover(settings: &Settings) -> Mover {
+    if settings.moves.fast {
+        Mover::Glint
+    } else {
+        Mover::Windows
+    }
+}
+
 impl Prefs {
     fn of(settings: &Settings) -> Prefs {
         Prefs {
@@ -109,6 +121,7 @@ impl Prefs {
             restore_tabs: settings.startup.restore_tabs,
             start_folder: settings.start_folder,
             copy_queue: settings.file_ops.copy_queue,
+            mover: mover(settings),
             find: FindPrefs {
                 respect_ignore: settings.find_respect_ignore,
                 exclusions: settings.find_exclusions.clone(),

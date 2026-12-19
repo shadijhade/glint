@@ -5,7 +5,7 @@
 //! [`OpNotice`] that carries the step's [`UndoId`]: its Undo button calls [`Explorer::undo`] with it.
 
 use super::errors::UndoError;
-use super::model::Explorer;
+use super::model::{Explorer, Prefs, mover};
 use super::ops::{ask_taken, ask_too_big};
 use super::ops_state::{UNDO_MOST, UndoStep};
 use super::ops_types::{OpNotice, Working};
@@ -174,7 +174,7 @@ impl Explorer {
         let runs = step.action.runs();
         // Renamed items may be in folders that are not on screen as the active tab: each is read again.
         let folders = step.action.renamed_folders();
-        let source = self.source.clone();
+        let (source, mover) = (self.source.clone(), Prefs::one(cx, mover));
         let runner: Arc<dyn UndoRunner> = match cx.try_global::<RunnerOverride>() {
             Some(over) => over.0.clone(),
             None => Arc::new(CoreRunner),
@@ -186,7 +186,7 @@ impl Explorer {
             let mut asks = false;
             for run in runs {
                 let done = match run {
-                    UndoRun::File(op) => match source.file_op(op).await {
+                    UndoRun::File(op) => match source.file_op(op, mover).await {
                         Ok(_) => Ok(()),
                         // Taking back a copy recycles it, and it may be too big for that. What comes back from the
                         // Recycle Bin may find its name taken.

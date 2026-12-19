@@ -23,7 +23,7 @@ use crate::explorer::source::{CompressRequest, Effect, Fut, Resolved, Source};
 use crate::explorer::types::{Drive, DriveKind, KnownFolder, ListError, ListKind, Listed};
 use glint_core::access::Access;
 use glint_core::host::async_runtime::JoinError;
-use glint_core::shell::WindowsError;
+use glint_core::shell::{Mover, WindowsError};
 use glint_model::covers::{Covers, covers};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
@@ -142,7 +142,7 @@ impl Source for FakeDisk {
         self.state.borrow_mut().effects.push(effect);
     }
 
-    fn file_op(&self, op: FileOp) -> Fut<Result<Performed, FileOpError>> {
+    fn file_op(&self, op: FileOp, mover: Mover) -> Fut<Result<Performed, FileOpError>> {
         let state = self.state.clone();
         Box::pin(async move {
             let gate = state.borrow().op_gate.clone();
@@ -151,6 +151,7 @@ impl Source for FakeDisk {
             }
             let mut state = state.borrow_mut();
             state.ops.push(op.clone());
+            state.movers.push(mover);
             apply(&mut state, &op).map_err(shell_failure)
         })
     }

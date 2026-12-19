@@ -10,7 +10,7 @@
 use glint_core::fsx::{self, Listing};
 use glint_core::host::{AppHandle, Window, async_runtime};
 use glint_core::recycle;
-use glint_core::shell::{Back, Confirmation, Deleting, Error, FileOp, Performed, Taken, file_op};
+use glint_core::shell::{Back, Confirmation, Deleting, Error, FileOp, Mover, Performed, Taken, file_op};
 use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
@@ -29,7 +29,7 @@ fn run(op: FileOp) -> Result<Performed, Error> {
     let app = AppHandle::new(|_| {}, |task| task(), |_| {});
     let window = Window::new(app, "test", 0, || 1.0);
     let (sender, result) = mpsc::channel();
-    std::thread::spawn(move || sender.send(async_runtime::block_on(file_op(window, op))));
+    std::thread::spawn(move || sender.send(async_runtime::block_on(file_op(window, op, Mover::default()))));
     result
         .recv_timeout(Duration::from_secs(60))
         .expect("the operation didn't end within a minute, so Windows is probably showing a dialog")

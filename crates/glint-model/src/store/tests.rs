@@ -172,6 +172,17 @@ fn pictures_on_folders_stay_out_of_the_file_until_they_are_switched_off() {
 }
 
 #[test]
+fn fast_moves_stay_out_of_the_file_until_they_are_switched_off() {
+    let mut state = AppState::default();
+    assert!(state.settings.moves.fast);
+    assert!(!persisted_json(&state).unwrap().contains("fastMoves"));
+    state.settings.moves.fast = false;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""fastMoves":false"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn what_the_list_the_tiles_quick_look_and_the_panes_show_is_kept_once_it_was_chosen() {
     let mut state = AppState::default();
     let json = persisted_json(&state).unwrap();

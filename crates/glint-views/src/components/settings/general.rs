@@ -363,7 +363,8 @@ impl SettingsView {
     fn files(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
         let mut rows = Self::browsing_rows(s, t, cx);
         rows.extend(Self::gallery_folders(s, t, cx));
-        rows.extend(self.copying_rows(s, t, cx));
+        rows.extend(Self::copying_rows(s, t));
+        rows.extend(self.showing_rows(s, t, cx));
         widgets::section("files", t!("Files"), None, rows, t)
     }
 
@@ -554,8 +555,8 @@ impl SettingsView {
         ]
     }
 
-    /// Copying, thumbnails, the README, the grid and deleting, then the shell integration.
-    fn copying_rows(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    /// Who copies and moves, and how.
+    fn copying_rows(s: &Settings, t: &theme::Tokens) -> Vec<AnyElement> {
         vec![
             Self::flag(
                 "copy-queue",
@@ -568,6 +569,16 @@ impl SettingsView {
                 t,
             ),
             Self::flag(
+                "fast-moves",
+                t!("Move at once on the same drive"),
+                Some(t!(
+                    "Glint moves files to another place on their drive itself, which takes a moment however big they are. Folders, and what needs a question or other permissions, are left to Windows. Off, Windows moves everything"
+                )),
+                s.moves.fast,
+                |s, v| s.moves.fast = v,
+                t,
+            ),
+            Self::flag(
                 "verify-copies",
                 t!("Check each copy the queue makes"),
                 Some(t!(
@@ -577,6 +588,12 @@ impl SettingsView {
                 |s, v| s.file_ops.verify_copies = v,
                 t,
             ),
+        ]
+    }
+
+    /// Thumbnails, the README, the grid and deleting, then the shell integration.
+    fn showing_rows(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        vec![
             Self::flag(
                 "list-thumbnails",
                 t!("Thumbnails in the list"),

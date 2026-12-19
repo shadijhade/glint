@@ -19,6 +19,7 @@ mod clipboard;
 mod error;
 mod file_op;
 mod imp;
+mod move_by_rename;
 mod restore;
 #[cfg(test)]
 mod tests;
@@ -29,8 +30,8 @@ pub use clipboard::{
     clipboard_paths, clipboard_set_files,
 };
 pub use error::{Error, WindowsError};
-pub(crate) use file_op::recycle;
-pub use file_op::{Back, Confirmation, Deleting, Done, FileOp, Performed, file_op};
+pub use file_op::{Back, Confirmation, Deleting, Done, FileOp, Mover, Performed, file_op};
+pub(crate) use file_op::{recycle, transfer};
 pub use imp::in_sta;
 pub use restore::Taken;
 

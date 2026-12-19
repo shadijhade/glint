@@ -121,9 +121,9 @@ pub(crate) fn rename_back(items: Vec<Back>) -> (Vec<Done>, Vec<Back>) {
     (done, left)
 }
 
-/// The root of the drive that the item at `path` is on, such as `C:\`. `None` for one that a rename can't recycle, or
-/// Windows couldn't restore: on a share, in a Recycle Bin already, or with a path Windows doesn't take as it is.
-fn root_of(path: &Path) -> Option<PathBuf> {
+/// The root of the drive that the item at `path` is on, such as `C:\`. `None` for one that a rename can't move or recycle,
+/// or Windows couldn't restore: on a share, in a Recycle Bin already, or with a path Windows doesn't take as it is.
+pub(crate) fn root_of(path: &Path) -> Option<PathBuf> {
     /// The most characters in a path that Windows restores, its zero included.
     const MAX_PATH: usize = 260;
     let root = path.ancestors().last()?;
@@ -160,8 +160,8 @@ fn weigh(path: &Path, found: Entry, until: Instant) -> Option<u64> {
 }
 
 /// Whether the item at `path` is a web page or the folder of one's files, such as `page.htm` and `page_files`. Windows
-/// connects the two, and recycles both when it is asked for either.
-fn is_connected(path: &Path, dir: bool) -> bool {
+/// connects the two, and moves or recycles both when it is asked for either.
+pub(crate) fn is_connected(path: &Path, dir: bool) -> bool {
     const PAGES: [&str; 2] = ["htm", "html"];
     if !dir {
         return is_one_of(path, &PAGES);

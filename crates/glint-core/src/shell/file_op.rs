@@ -1,5 +1,6 @@
 //! Copy, move, delete and rename through `IFileOperation`, and what became of each item.
 
+use super::move_by_rename::{Moved, move_back, move_into};
 use super::restore::{Taken, restore};
 use super::{Error, Window, imp, owner};
 use crate::host::async_runtime::spawn_blocking;
@@ -27,6 +28,16 @@ pub enum Confirmation {
     /// deleted for good. One too big for the Recycle Bin stays where it is: [`file_op`] fails with [`Error::TooBig`]
     /// once the others are done, and the app asks.
     Skip,
+}
+
+/// Who moves items.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Mover {
+    /// Glint renames the files that only need that on their own drive, and Windows' copy engine does the rest.
+    #[default]
+    Glint,
+    /// Windows' copy engine moves all of them.
+    Windows,
 }
 
 /// Paths and names as Windows has them: they may hold an unpaired surrogate, which a String can't.
@@ -136,13 +147,13 @@ pub struct Performed {
 
 /// Says what became of each item, for undoing it. Nothing is written into a zip or 7z archive, or
 /// taken out of one this way (Windows' own zip folders would): archives open read-only, and what's
-/// copied out of them is extracted first (`archive::archive_stage`).
+/// copied out of them is extracted first (`archive::archive_stage`). `mover` says who moves items.
 ///
 /// # Errors
 ///
 /// When Windows' copy engine can't be started or fails, a path doesn't exist, an item is too big for the Recycle Bin or
 /// its name is taken where it goes back to, a share refuses the sign-in, or the task fails.
-pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
+pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Performed, Error> {
     let owner = owner(&window);
     spawn_blocking(move || {
         // A Windows share Glint has a connection for is signed in to first (remote/smb.rs).
@@ -225,10 +236,26 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
                 Err(Error::incomplete(performed.items, Error::TooBig(too_big)))
             }
             FileOp::Restore { items, taken } => restore(owner, items, taken),
-            op => imp::file_op(owner, op),
+            op => transfer(owner, op, mover),
         }
     })
     .await?
+}
+
+/// Does `op` with Windows' copy engine, after a rename of each item to move that only needs one if `mover` is Glint's.
+///
+/// # Errors
+///
+/// Any error from the engine, with what is done.
+pub(crate) fn transfer(owner: isize, op: FileOp, mover: Mover) -> Result<Performed, Error> {
+    let Moved { done, uncarried, rest } = match (mover, op) {
+        (Mover::Glint, FileOp::Move { sources, dest }) => move_into(sources, dest),
+        (Mover::Glint, FileOp::MoveBack { items }) => move_back(items),
+        (_, op) => return imp::file_op(owner, op),
+    };
+    let mut performed = do_rest(owner, done, rest)?;
+    performed.uncarried.extend(uncarried);
+    Ok(performed)
 }
 
 /// Moves `paths` to the Recycle Bin without asking first (pictures Convert replaced): where each went. Windows asks

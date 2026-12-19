@@ -7,6 +7,7 @@ use super::errors::FileOpError;
 use super::fake::*;
 use super::*;
 use crate::testing;
+use glint_core::shell::Mover;
 use glint_model::columns::ColumnId;
 use glint_model::entries::{Sort, SortKey};
 use glint_model::location::Location;
@@ -733,6 +734,34 @@ fn paste_queued_adds_the_clipboard_to_the_copy_queue_and_a_cut_empties_it(cx: &m
     assert!(
         h.disk.clipboard().is_some_and(|files| files.mode == ClipboardMode::Cut),
         "the cut is still on the clipboard"
+    );
+}
+
+#[gpui_kit::test]
+fn settings_say_who_moves_items_and_moves_them_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    let moved_and_back = |cx: &mut TestAppContext| {
+        h.task(cx, |_, cx| {
+            Explorer::drop_files(vec!["C:\\a\\two.txt".into()], Path::new("C:\\b"), DropAction::Move, cx)
+        });
+        h.task(cx, |e, cx| e.undo(None, cx));
+    };
+    moved_and_back(cx);
+    cx.update(|cx| crate::state::update(cx, |s| s.moves.fast = false));
+    moved_and_back(cx);
+    assert!(matches!(
+        &h.disk.ops()[..],
+        [
+            FileOp::Move { .. },
+            FileOp::MoveBack { .. },
+            FileOp::Move { .. },
+            FileOp::MoveBack { .. }
+        ]
+    ));
+    assert_eq!(
+        h.disk.movers(),
+        [Mover::Glint, Mover::Glint, Mover::Windows, Mover::Windows]
     );
 }
 

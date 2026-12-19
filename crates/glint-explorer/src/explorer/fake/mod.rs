@@ -8,6 +8,7 @@ use super::find_types::{FindOptions, Found, SearchIndex};
 use super::ops_types::{ClipboardFiles, FileOp, JobKind, NewKind};
 use super::source::{CompressRequest, Effect, Resolved};
 use super::types::{Drive, KnownFolder, ListKind};
+use glint_core::shell::Mover;
 use glint_model::entries::{FileEntry, InArchive, RawEntry, Sort, SortKey, attr, sort_entries, with_details};
 use glint_model::paths::into_text;
 use std::cell::RefCell;
@@ -152,6 +153,7 @@ struct State {
     link_kind: Option<glint_core::links::Kind>,
     new_kinds: Vec<NewKind>,
     ops: Vec<FileOp>,
+    movers: Vec<Mover>,
     queued: Vec<(JobKind, Vec<PathBuf>, PathBuf, bool)>,
     queue_error: Option<glint_core::queue::Error>,
     ejected: Vec<String>,

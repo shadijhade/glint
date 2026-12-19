@@ -167,7 +167,7 @@ pub(super) async fn run_op(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, op: F
     {
         return Ok(true);
     }
-    let performed = match source.file_op(op.clone()).await {
+    let performed = match source.file_op(op.clone(), prefs.mover).await {
         Ok(performed) => performed,
         Err(error) => {
             // What was copied before the failure is still said, and can be undone.

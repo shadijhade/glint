@@ -4,6 +4,7 @@
 use super::*;
 use crate::testing;
 use glint_core::host::async_runtime;
+use glint_core::shell::Mover;
 use glint_model::location::Location;
 use gpui_kit::TestAppContext;
 use std::cell::RefCell;
@@ -96,7 +97,7 @@ fn names_with_an_unpaired_surrogate_are_listed_and_changed_by_their_exact_paths(
             path: root.join(from),
             name: to.clone(),
         };
-        let done = answer(cx, source.file_op(rename)).expect("renamed");
+        let done = answer(cx, source.file_op(rename, Mover::default())).expect("renamed");
         assert!(done.completed);
         assert_eq!(made_names(&done), [Some(to.as_os_str())]);
     }
@@ -108,7 +109,7 @@ fn names_with_an_unpaired_surrogate_are_listed_and_changed_by_their_exact_paths(
         sources: both.clone(),
         dest: copies.clone(),
     };
-    let done = answer(cx, source.file_op(copy)).expect("copied");
+    let done = answer(cx, source.file_op(copy, Mover::default())).expect("copied");
     assert!(done.completed);
     assert_eq!(
         std::fs::read_to_string(copies.join(&new_file)).ok().as_deref(),
@@ -123,10 +124,13 @@ fn names_with_an_unpaired_surrogate_are_listed_and_changed_by_their_exact_paths(
     let sources = vec![copies.join(&new_file), copies.join(&new_folder)];
     let done = answer(
         cx,
-        source.file_op(FileOp::Move {
-            sources,
-            dest: moved.clone(),
-        }),
+        source.file_op(
+            FileOp::Move {
+                sources,
+                dest: moved.clone(),
+            },
+            Mover::default(),
+        ),
     )
     .expect("moved");
     assert!(done.completed);
@@ -135,7 +139,11 @@ fn names_with_an_unpaired_surrogate_are_listed_and_changed_by_their_exact_paths(
 
     // Purge deletes for good without Windows' question, which a test can't answer, and recycles nothing.
     let gone = vec![moved.join(&new_file), moved.join(&new_folder)];
-    let done = answer(cx, source.file_op(FileOp::Purge { paths: gone.clone() })).expect("deleted");
+    let done = answer(
+        cx,
+        source.file_op(FileOp::Purge { paths: gone.clone() }, Mover::default()),
+    )
+    .expect("deleted");
     assert!(done.completed);
     assert!(gone.iter().all(|path| !path.exists()));
 

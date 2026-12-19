@@ -328,6 +328,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Move at once on the same drive"),
+        "fast moves rename windows",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Check each copy the queue makes"),
         "verify copies checksum",
     ),

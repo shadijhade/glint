@@ -22,6 +22,7 @@ use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::host::ipc::Channel;
 use glint_core::host::{AppHandle, Manager as _, Window};
 use glint_core::links;
+use glint_core::shell::Mover;
 use glint_model::covers::{self, Covers};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
@@ -204,11 +205,11 @@ impl Source for CoreSource {
         true
     }
 
-    fn file_op(&self, op: FileOp) -> Fut<Result<Performed, FileOpError>> {
+    fn file_op(&self, op: FileOp, mover: Mover) -> Fut<Result<Performed, FileOpError>> {
         let Some(window) = self.window() else {
             return Box::pin(async { Err(FileOpError::NoWindow) });
         };
-        let running = async_runtime::spawn(glint_core::shell::file_op(window, core_op(op)));
+        let running = async_runtime::spawn(glint_core::shell::file_op(window, core_op(op), mover));
         Box::pin(async move {
             let done = running.await??;
             Ok(Performed {

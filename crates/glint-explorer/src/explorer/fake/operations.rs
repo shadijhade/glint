@@ -5,6 +5,7 @@ use crate::explorer::nav::same_item;
 use crate::explorer::ops_types::{
     ClipboardFiles, ClipboardMode, Deleting, FileOp, ItemResult, JobKind, MoveItem, NewItem, NewKind, Performed, Taken,
 };
+use glint_core::shell::Mover;
 use glint_model::cut::Cut;
 use glint_model::entries::{FileEntry, RawEntry, attr, with_details};
 use glint_model::paths::{RECYCLE_BIN, into_text};
@@ -95,6 +96,12 @@ impl FakeDisk {
     #[must_use]
     pub fn ops(&self) -> Vec<FileOp> {
         self.state.borrow().ops.clone()
+    }
+
+    /// Who was to move the items of each of [`Self::ops`].
+    #[must_use]
+    pub fn movers(&self) -> Vec<Mover> {
+        self.state.borrow().movers.clone()
     }
 
     /// Every job added to the copy queue: kind, sources, destination, verify.
