@@ -801,6 +801,26 @@ fn escape_clears_the_search_and_the_next_one_is_the_windows(cx: &mut TestAppCont
     assert_eq!(rig.events(), [AddressBarEvent::ClearFind], "there was nothing to clear");
 }
 
+/// Ctrl+F or F3 pressed by mistake: Escape undoes that, and only the next one is the window's (#44).
+#[gpui_kit::test]
+fn escape_in_a_box_nothing_was_typed_in_goes_back_to_the_files(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users");
+    let back = || AddressBarEvent::FocusFiles { first: false };
+    rig.focus_search();
+    assert!(rig.hints());
+    assert!(!rig.passes_on("escape"));
+    assert_eq!(rig.events(), [back()]);
+    assert!(!rig.hints());
+
+    // Something typed and deleted again is nothing typed.
+    rig.focus_search();
+    rig.type_text("z");
+    rig.press("backspace");
+    assert!(!rig.passes_on("escape"));
+    assert_eq!(rig.events(), [back(), back()]);
+}
+
 #[gpui_kit::test]
 fn escape_clears_results_shown_with_nothing_in_the_box(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1539,8 +1559,9 @@ fn the_last_hint_stays_and_escape_lets_go_of_it_first(cx: &mut TestAppContext) {
     assert!(!rig.passes_on("escape"));
     assert_eq!(current_hints(&mut rig), Vec::<String>::new());
     assert!(rig.hints(), "only the hint it was on is given up");
-    assert!(rig.passes_on("escape"));
+    assert!(!rig.passes_on("escape"));
     assert!(!rig.hints());
+    assert_eq!(rig.events(), [AddressBarEvent::FocusFiles { first: false }]);
     // Asked for again, the hints start over.
     rig.focus_search();
     rig.press("down");

@@ -50,8 +50,8 @@ const COPIED_FOR: Duration = Duration::from_millis(1200);
 /// should do.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AddressBarEvent {
-    /// Give the keyboard to the file list or grid: Escape gave up typing a path, or one was entered and opened.
-    /// With `first`, move to its first item as well (Down arrow out of the search box).
+    /// Give the keyboard to the file list or grid: Escape gave up typing a path or a search, or a path was entered and
+    /// opened. With `first`, move to its first item as well (Down arrow out of the search box).
     FocusFiles { first: bool },
     /// Enter in the search box: search the folder and its subfolders.
     RunFind { query: String },

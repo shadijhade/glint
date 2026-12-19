@@ -107,6 +107,26 @@ mod tests {
         assert_eq!(fallback(&mut visual, &escape), Some(Fallback::Minimize));
     }
 
+    /// F3 or Ctrl+F pressed by mistake: Escape goes back to the files, and only the next one is the window's (#44).
+    #[gpui_kit::test]
+    fn escape_leaves_a_search_box_nothing_was_typed_in_first(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, workspace) = open_workspace(cx);
+        let keyboard = |visual: &mut VisualTestContext| {
+            visual.run_until_parked();
+            visual.update(|window, cx| window.focused(cx))
+        };
+        visual.update(|window, cx| workspace.update(cx, |workspace, cx| workspace.focus_files(window, cx)));
+        let files = keyboard(&mut visual);
+        for key in ["f3", "ctrl-f"] {
+            testing::press(&mut visual, key);
+            assert_ne!(keyboard(&mut visual), files, "{key}");
+            testing::press(&mut visual, "escape");
+            assert_eq!(keyboard(&mut visual), files, "{key}");
+            assert_eq!(fallback(&mut visual, &pressed("escape")), Some(Fallback::Minimize));
+        }
+    }
+
     #[gpui_kit::test]
     fn the_files_use_escape_before_the_window_does(cx: &mut TestAppContext) {
         let _guard = testing::lock();

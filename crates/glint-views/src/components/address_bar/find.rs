@@ -389,9 +389,10 @@ impl AddressBar {
         self.filter_changed(text, cx);
     }
 
-    /// Escape: lets go of the hint the arrows are on, else clears the search. The box keeps the keyboard, and with
-    /// nothing to clear the key is the window's. Text an input method is still composing is in the box too, so it is
-    /// cleared like the rest.
+    /// Escape: lets go of the hint the arrows are on, else clears the search. The box keeps the keyboard then, and the
+    /// next Escape is the window's. With nothing to clear and the hints still open the box was opened for nothing, so the
+    /// files get the keyboard back. Text an input method is still composing is in the box too, and is cleared like the
+    /// rest.
     fn on_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.current_hint().is_some() {
             self.hints = Hints::Open(None);
@@ -399,13 +400,15 @@ impl AddressBar {
             return;
         }
         // Open, the hints would lie over the files, and take the Down that goes to them.
-        self.hints = Hints::Shut;
-        if self.search.read(cx).value().is_empty() && !self.seen.tab_state.has_find {
-            cx.notify();
+        let hints = std::mem::replace(&mut self.hints, Hints::Shut);
+        if !self.search.read(cx).value().is_empty() || self.seen.tab_state.has_find {
+            self.clear_search(window, cx);
+        } else if hints == Hints::Shut {
             cx.propagate();
         } else {
-            self.clear_search(window, cx);
+            cx.emit(AddressBarEvent::FocusFiles { first: false });
         }
+        cx.notify();
     }
 
     /// The clear button: the filter empties and the folder itself comes back.

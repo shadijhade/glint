@@ -507,7 +507,7 @@ Add-Check 'search-history' 'a folder opened from search results: Backspace bring
     Assert-Eventually { Test-RowNamesAre 'inner.txt' } 'which lists its file again'
 }
 
-Add-Check 'escape-minimize' 'Escape clears the search and leaves the keyboard in the box; with nothing to clear, in the box or in the list, it minimizes the window' {
+Add-Check 'escape-minimize' 'Escape clears the search and leaves the keyboard in the box; with nothing to clear, in the box or in the list, it minimizes the window; after F3 with nothing typed it goes back to the list first' {
     $main = (Get-MainWindow).Handle
     Send-Key 'ctrl+f'
     Assert-Eventually { Find-El -Type Edit -Name 'Search * and its subfolders.' -Like } 'Ctrl+F puts the keyboard in the search box'
@@ -523,6 +523,13 @@ Add-Check 'escape-minimize' 'Escape clears the search and leaves the keyboard in
     Set-Foreground
 
     Select-Row 'alpha.txt'
+    Send-Key 'f3'
+    Assert-Eventually { Find-El -Type Group -Name 'Search filters' } 'F3 puts the keyboard in the search box, with its hints open'
+    Send-Key 'escape'
+    Assert-Eventually { -not (Find-El -Type Group -Name 'Search filters') } 'Escape with nothing typed closes them'
+    Send-Key 'down'
+    Assert-Eventually { Test-SelectedIs 'beta.txt' } 'and the keyboard is in the list again'
+    Assert-True (-not [GlintE2E.Win]::Minimized($main)) 'with the window still up'
     Send-Key 'escape'
     Assert-Eventually { @(Get-SelectedNames).Count -eq 0 } 'Escape in the list clears the selection'
     Assert-True (-not [GlintE2E.Win]::Minimized($main)) 'with the window still up'
