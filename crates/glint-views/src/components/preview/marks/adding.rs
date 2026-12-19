@@ -4,7 +4,7 @@
 use super::marks_id;
 use crate::components::preview::cover::Cover;
 use crate::dialogs::tags::suggest::{MOST_SUGGESTED, Suggesting, step};
-use crate::dialogs::tags::{is_comma, offered, parse_typed, tag_color};
+use crate::dialogs::tags::{is_comma, parse_typed, tag_color};
 use crate::explorer::tags::{self, has_tag};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
@@ -221,7 +221,7 @@ impl AddTag {
         }
     }
 
-    /// The tags for what is typed. With nothing typed, those used lately.
+    /// The tags for what is typed. With nothing typed, those used lately and then the others in use.
     fn matching(&self, cx: &mut App) -> Vec<String> {
         let hub = tags::hub(cx);
         let recent = hub.read(cx).recent();
@@ -232,10 +232,10 @@ impl AddTag {
                 has_tag(&self.have, tag) || label_of(labels, tag).is_some()
             })
         } else {
-            let mut lately = offered(recent, labels);
-            lately.retain(|tag| !has_tag(&self.have, tag));
-            lately.truncate(MOST_SUGGESTED);
-            lately
+            let mut offer = self.suggesting.offered(recent, labels, usize::MAX);
+            offer.retain(|tag| !has_tag(&self.have, tag));
+            offer.truncate(MOST_SUGGESTED);
+            offer
         }
     }
 

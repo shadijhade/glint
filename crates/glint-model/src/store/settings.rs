@@ -375,6 +375,8 @@ pub enum PreviewPlace {
 pub struct GridSettings {
     /// Whether a folder's tile shows the first pictures in it, on by default.
     pub folder_pictures: bool,
+    /// Whether a tile says its item's name under the picture, on by default.
+    pub names: bool,
 }
 
 /// How the list's rows look.
@@ -608,7 +610,10 @@ impl Default for Settings {
                 show_readme: true,
                 readme_open: false,
             },
-            grid: GridSettings { folder_pictures: true },
+            grid: GridSettings {
+                folder_pictures: true,
+                names: true,
+            },
             list: ListSettings::default(),
             quick_look: QuickLookSettings { plays: true },
             panes: PanesSettings::default(),
@@ -678,6 +683,7 @@ impl Serialize for Settings {
             is_chosen(&self.sidebar_order),
             is_chosen(&self.custom_commands),
             !self.grid.folder_pictures,
+            !self.grid.names,
             self.list.stripes,
             !self.quick_look.plays,
             self.panes.paths,
@@ -715,6 +721,9 @@ impl Serialize for Settings {
         out.serialize_field("tileSize", &self.tile_size)?;
         if !self.grid.folder_pictures {
             out.serialize_field("folderPictures", &self.grid.folder_pictures)?;
+        }
+        if !self.grid.names {
+            out.serialize_field("tileNames", &self.grid.names)?;
         }
         write_chosen(&mut out, "listStripes", &self.list.stripes)?;
         if !self.quick_look.plays {
@@ -809,6 +818,7 @@ lenient_deserialize!(Settings {
     "listThumbnails" => preview.list_thumbnails,
     "tileSize" => tile_size,
     "folderPictures" => grid.folder_pictures,
+    "tileNames" => grid.names,
     "listStripes" => list.stripes,
     "quickLookPlays" => quick_look.plays,
     "panePaths" => panes.paths,

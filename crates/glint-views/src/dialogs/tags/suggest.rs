@@ -1,7 +1,10 @@
 //! The tags suggested while one is typed: in "Edit tags…" and in the box of the preview that adds one.
 
+use super::offered;
 use crate::components::row_facts;
+use crate::explorer::tags::has_tag;
 use crate::explorer::{self, Tab};
+use glint_model::marks::{Label, label_of};
 use gpui_kit::App;
 use std::cmp::Reverse;
 use std::collections::HashSet;
@@ -59,6 +62,23 @@ impl Suggesting {
         self.in_use = in_use;
     }
 
+    /// The tags to offer before anything is typed, `most` at most: those of `recent` (the tags used lately), then the
+    /// others in use, this folder's first and then the most used. So a tag made once is there to press again, however
+    /// long ago it was and on whichever PC. The names of `labels` have a place of their own.
+    #[must_use]
+    pub fn offered(&self, recent: &[String], labels: &[Label], most: usize) -> Vec<String> {
+        let mut offer = offered(recent, labels);
+        let mut others: Vec<_> = self
+            .in_use
+            .iter()
+            .filter(|(tag, _)| !has_tag(&offer, tag) && label_of(labels, tag).is_none())
+            .collect();
+        others.sort_by_key(|(tag, count)| (!self.here.contains(&tag.to_lowercase()), Reverse(*count)));
+        offer.extend(others.into_iter().map(|(tag, _)| tag.clone()));
+        offer.truncate(most);
+        offer
+    }
+
     /// The tags for `typed`, in any case: those that start with it, then those that contain it. Within each, this
     /// folder's come first, then the most used; `recent` (the tags used lately) keep their order. Nothing typed,
     /// nothing suggested.
@@ -109,6 +129,20 @@ mod tests {
         let mut from = Suggesting::of(here);
         from.learn(tags.iter().map(|(tag, count)| ((*tag).to_string(), *count)).collect());
         from
+    }
+
+    #[test]
+    fn the_tags_used_lately_are_offered_first_then_this_folders_then_the_most_used() {
+        let labels = glint_model::marks::default_labels();
+        let from = using(
+            &[("old", 2), ("work", 50), ("trip", 1), ("Green", 90), ("Lately", 70)],
+            &["Trip"],
+        );
+        let offer = |most| from.offered(&strings(&["lately", "Red"]), &labels, most);
+        assert_eq!(offer(16), ["lately", "trip", "work", "old"], "a label's name is no tag");
+        assert_eq!(offer(2), ["lately", "trip"]);
+        // Not known yet, or nothing in use: those used lately alone.
+        assert_eq!(Suggesting::default().offered(&strings(&["a"]), &labels, 16), ["a"]);
     }
 
     #[test]

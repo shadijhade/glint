@@ -596,6 +596,16 @@ impl SettingsView {
                 t,
             ),
             Self::flag(
+                "tile-names",
+                t!("Names in the grid"),
+                Some(t!(
+                    "Off, a picture stands alone and says its name while the pointer is on it. Folders and other files keep theirs, over the foot of the tile."
+                )),
+                s.grid.names,
+                |s, v| s.grid.names = v,
+                t,
+            ),
+            Self::flag(
                 "folder-pictures",
                 t!("Pictures on folders"),
                 Some(t!(

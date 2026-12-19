@@ -46,7 +46,7 @@ const OTHER_COLORS: [u32; 8] = [
 /// The most dots a row shows.
 const MOST_DOTS: usize = 5;
 /// The most tags the dialog offers as chips.
-const MOST_OFFERED: usize = 16;
+pub(crate) const MOST_OFFERED: usize = 16;
 
 /// A tag's color: a color tag's own, any other's from its name.
 #[must_use]
@@ -158,11 +158,14 @@ pub fn set_tags(window: &mut Window, cx: &mut App, paths: Vec<String>, add: Vec<
     set_marks(window, cx, paths, Change::Tags { add, remove });
 }
 
-/// The notification that offers Undo for a change of marks, keyed by its step.
+/// The notification that offers Undo for a change of marks. There is one: file after file is marked in a row, so a
+/// newer one takes the older one's place instead of piling up over the files ([#49]). Ctrl+Z takes the older ones back.
+///
+/// [#49]: https://github.com/shadijhade/glint/issues/49
 struct MarksToast;
 
-/// How long the Undo offer stays: 8 s.
-const UNDO_FOR: std::time::Duration = std::time::Duration::from_secs(8);
+/// How long it stays: 4 s, half of what other offers have, because the marks themselves show what was done.
+const MARKS_OFFER_FOR: std::time::Duration = std::time::Duration::from_secs(4);
 
 /// A change of marks to `n` items as an Undo step, and the notice that offers to undo it.
 fn change_words(change: &Change, n: usize) -> (UndoWhat, SharedString) {
@@ -206,28 +209,20 @@ fn change_words(change: &Change, n: usize) -> (UndoWhat, SharedString) {
 
 /// Says what changed, with an Undo button that takes the step back as Ctrl+Z would.
 fn offer_undo(said: SharedString, step: UndoId, window: &mut Window, cx: &mut App) {
-    let key = glint_model::num::usize_from_u64(step.0);
     let note = Notification::success(said)
-        .id1::<MarksToast>(key)
+        .id::<MarksToast>()
         .action(move |_, _, _| {
             Button::new("marks-undo-toast")
                 .label(t!("Undo"))
                 .on_click(move |_, window, cx| {
-                    window.remove_notification1::<MarksToast>(key, cx);
+                    window.remove_notification::<MarksToast>(cx);
                     if let Some(explorer) = explorer::try_explorer(cx) {
                         explorer.update(cx, |explorer, cx| explorer.undo(Some(step), cx).detach());
                     }
                 })
-        });
+        })
+        .hide_after(MARKS_OFFER_FOR);
     window.push_notification(note, cx);
-    let handle = window.window_handle();
-    cx.spawn(async move |cx| {
-        cx.background_executor().timer(UNDO_FOR).await;
-        handle
-            .update(cx, |_, window, cx| window.remove_notification1::<MarksToast>(key, cx))
-            .ok();
-    })
-    .detach();
 }
 
 /// What a failed change says: a title and the first reason, or nothing when nothing failed. `tags`: it was a change

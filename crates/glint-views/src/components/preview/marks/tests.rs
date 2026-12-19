@@ -737,7 +737,9 @@ fn the_tag_box_says_that_its_list_is_open_and_a_click_on_a_tag_in_it_adds_that(c
 }
 
 #[gpui_kit::test]
-fn down_in_the_empty_tag_box_offers_the_tags_used_lately_and_the_list_goes_with_the_keyboard(cx: &mut TestAppContext) {
+fn down_in_the_empty_tag_box_offers_the_tags_used_lately_then_the_others_and_the_list_goes_with_the_keyboard(
+    cx: &mut TestAppContext,
+) {
     let _guard = testing::lock();
     let mut env = with_tags_in_use(cx);
     env.visual.update(|_, cx| {
@@ -751,7 +753,7 @@ fn down_in_the_empty_tag_box_offers_the_tags_used_lately_and_the_list_goes_with_
     env.press("down");
     assert_eq!(
         env.suggested(),
-        ["netplan", "vlan"],
+        ["netplan", "vlan", "turbo", "bond", "book"],
         "neither a label's name nor the tag it has"
     );
     assert_eq!(env.element("netplan").selected(), Some(true));

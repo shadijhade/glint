@@ -1,7 +1,9 @@
 //! The "Edit tags…" dialog: the tags the items share as text, with suggestions under the box.
 
 use super::suggest::{self, Suggesting};
-use super::{Backend, Tags, has_tag, hub, is_comma, offered, parse_typed, set_tags, shared_tags, tag_color, toggled};
+use super::{
+    Backend, MOST_OFFERED, Tags, has_tag, hub, is_comma, parse_typed, set_tags, shared_tags, tag_color, toggled,
+};
 use crate::dialogs::{main_action, show_out_of};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
@@ -311,7 +313,7 @@ impl TagsDialog {
             }))
     }
 
-    /// The tags used lately, each a toggle for adding or taking off that tag.
+    /// The tags to offer (those used lately, then the others in use), each a toggle for adding or taking off that tag.
     fn chip_row(
         chips: Vec<String>,
         typed: &[String],
@@ -383,7 +385,9 @@ impl Render for TagsDialog {
         let t = theme::tokens(cx).clone();
         let typed = self.typed(cx);
         let state = self.model.read(cx).state().clone();
-        let chips = offered(self.tags.read(cx).recent(), &crate::state::settings(cx).labels);
+        let labels = &crate::state::settings(cx).labels;
+        let recent = self.tags.read(cx).recent();
+        let chips = self.model.read(cx).suggesting.offered(recent, labels, MOST_OFFERED);
         let suggested = self.suggestions(cx);
         let picked = self.picked;
         main_action(cx, state != State::Loading, TagsDialog::save);

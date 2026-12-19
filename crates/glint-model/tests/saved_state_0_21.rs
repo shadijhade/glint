@@ -185,7 +185,10 @@ fn expected() -> AppState {
                 details_open: false,
                 labels_open: false,
             },
-            grid: GridSettings { folder_pictures: true },
+            grid: GridSettings {
+                folder_pictures: true,
+                names: true,
+            },
             list: ListSettings::default(),
             quick_look: QuickLookSettings { plays: true },
             panes: PanesSettings::default(),

@@ -122,6 +122,18 @@ pub fn tile_layout(rem: f32, size: &str) -> GridTile {
     }
 }
 
+impl GridTile {
+    /// The tile with no room for a name under its picture, which then has as much room below it as above it. `rem` is
+    /// the one it was made for.
+    #[must_use]
+    pub fn without_name(self, rem: f32) -> GridTile {
+        GridTile {
+            height: (self.thumb + rem * 1.25 + 2.0).round(),
+            ..self
+        }
+    }
+}
+
 /// A point in the list's content pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Point {
@@ -469,6 +481,17 @@ mod tests {
                 pad: 8.0
             }
         );
+    }
+
+    #[test]
+    fn a_tile_without_a_name_is_as_wide_and_not_as_tall() {
+        let named = tile_layout(16.0, "medium");
+        let bare = named.without_name(16.0);
+        assert_eq!(
+            (bare.width, bare.thumb, bare.pad),
+            (named.width, named.thumb, named.pad)
+        );
+        assert_eq!(bare.height, 118.0);
     }
 
     #[test]

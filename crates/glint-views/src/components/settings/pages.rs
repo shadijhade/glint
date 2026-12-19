@@ -278,6 +278,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Names in the grid"),
+        "hide file names tiles thumbnails pictures icons labels",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Play music and videos with Space"),
         "autoplay auto start quick look mp3 audio sound video",
     ),

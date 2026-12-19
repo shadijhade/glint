@@ -75,6 +75,7 @@ impl FileGrid {
                 .unwrap_or_default(),
             inactive: explorer.is_dual() && explorer.active_pane() != self.pane,
             tile_size: tab.tile_size(state::settings(cx)),
+            names: state::settings(cx).grid.names,
             flashed: explorer.flashed().clone(),
             cut: explorer.cut_paths().clone(),
             saved: explorer.saved_scroll(tab.id, &format!("{view_key}:grid")),
@@ -91,7 +92,8 @@ impl FileGrid {
         let scale = window.scale_factor();
         let rem = f32::from(window.rem_size());
         let tile_size = pane.tile_size;
-        let tile = tile_layout(rem, tile_size.as_str());
+        let named = tile_layout(rem, tile_size.as_str());
+        let tile = if pane.names { named } else { named.without_name(rem) };
         // Another size than the one drawn last, in the same folder: the tiles zoom to it about the pointer (the old
         // size grows, or shrinks, into the new one) instead of jumping.
         let same_place = self.placed_for.as_ref() == Some(&(pane.tab_id, pane.grid_key()));
@@ -296,6 +298,7 @@ impl FileGrid {
                 .filter(|hover| !hover.ready && cx.has_active_drag())
                 .map(|hover| (hover.path.clone(), hover.turn)),
             tile: m.tile,
+            names: pane.names,
             cols: m.cols,
             lines: m.line_count,
             col_w: m.col_w,

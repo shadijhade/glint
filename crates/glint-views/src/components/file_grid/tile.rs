@@ -55,6 +55,9 @@ pub(super) struct Frame {
     /// badge.
     pub lego_arming: Option<(PathBuf, u64)>,
     pub tile: GridTile,
+    /// A name under every picture. Without, a name lies over the foot of its tile, and over a picture only while the
+    /// tile is pointed at.
+    pub names: bool,
     pub cols: usize,
     /// How many rows of tiles there are.
     pub lines: usize,
@@ -402,8 +405,10 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
     let (selected, shown_focus) = (paint.selected, paint.shown_focus);
     let thumb = frame.tile.thumb;
 
-    let (square, status) = picture_square(frame, i, entry, thumb, cx);
-    let (square, seen, comment) = marks_corner(frame, i, entry, square, cx);
+    let renaming = frame.rename.as_ref().filter(|rename| rename.path == entry.path);
+    let plate = Plate::of(frame, entry, shown_focus || renaming.is_some(), cx);
+    let (square, status) = picture_square(frame, i, entry, thumb, plate, cx);
+    let (square, seen, comment) = marks_corner(frame, i, entry, square, plate, cx);
     let square = scrub_and_lego(frame, i, entry, square, cx);
 
     let location = if frame.place.located() && !frame.place.gallery() {
@@ -430,8 +435,10 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
     let name = entry.name.clone();
     let aria = marked_name(&name, seen.as_ref(), comment);
     let wash = seen.as_ref().and_then(|seen| pill_wash(seen, cx));
-    let renaming = frame.rename.as_ref().filter(|rename| rename.path == entry.path);
-    let label = name_label(i, &name, renaming, wash, t);
+    let label = match plate {
+        Plate::None => name_label(i, &name, renaming, wash, t),
+        Plate::Shown | Plate::Pointed => name_plate(i, &name, renaming, wash, plate, t),
+    };
     let renaming = renaming.is_some();
 
     let cell = div()
@@ -455,7 +462,7 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
                         }),
                 )
                 .child(label)
-                .child(peek_line(i, shown_focus, peek, line, t)),
+                .when(frame.names, |tile| tile.child(peek_line(i, shown_focus, peek, line, t))),
         );
     // Hop mode (Alt+J): the tile is a target, and a hint on it acts as a click on it.
     let cell = crate::components::hop::mark(cell, || {
@@ -503,7 +510,14 @@ fn prints_in(frame: &Frame, entry: &FileEntry, cx: &App) -> Vec<Print> {
 
 /// The picture of a tile: Glint's own for a known folder or the thumbnail, with the badges that say how it differs, and
 /// its cloud and lock marks. Also says how the item differs from the other pane's.
-fn picture_square(frame: &Frame, i: usize, entry: &FileEntry, thumb: f32, cx: &App) -> (Div, Option<DiffStatus>) {
+fn picture_square(
+    frame: &Frame,
+    i: usize,
+    entry: &FileEntry,
+    thumb: f32,
+    plate: Plate,
+    cx: &App,
+) -> (Div, Option<DiffStatus>) {
     let t = &frame.tokens;
     let look = frame.thumbs.read(cx).look_arriving(entry, thumb, frame.scale);
     if look.arriving() {
@@ -546,10 +560,10 @@ fn picture_square(frame: &Frame, i: usize, entry: &FileEntry, thumb: f32, cx: &A
         square = square.child(top_badge(pill, t));
     }
     if let Some(state) = cloud_state(entry) {
-        square = square.child(corner_mark(i, "cloud", cloud_mark(state, t), cx));
+        square = square.child(corner_mark(i, "cloud", cloud_mark(state, t), plate));
     }
     if is_locked(entry) {
-        square = square.child(corner_mark(i, "lock", lock_mark(entry, t), cx));
+        square = square.child(corner_mark(i, "lock", lock_mark(entry, t), plate));
     }
     (square, status)
 }
@@ -561,6 +575,7 @@ fn marks_corner<'a>(
     i: usize,
     entry: &FileEntry,
     mut square: Div,
+    plate: Plate,
     cx: &'a App,
 ) -> (Div, Option<Shown>, Option<&'a str>) {
     let t = &frame.tokens;
@@ -581,7 +596,7 @@ fn marks_corner<'a>(
         if dots.is_some() || note.is_some() {
             let corner = div()
                 .absolute()
-                .bottom(space(0.5))
+                .bottom(plate.foot())
                 .flex()
                 .items_center()
                 .gap(space(0.5))
@@ -635,6 +650,91 @@ fn scrub_and_lego(frame: &Frame, i: usize, entry: &FileEntry, mut square: Div, c
         );
     }
     square
+}
+
+/// Where a tile's name is when it has no line of its own under the picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Plate {
+    /// It has a line of its own.
+    None,
+    /// On a plate over the tile's foot: the item isn't known by its picture (a folder, a file with an icon), or the
+    /// keyboard is on it.
+    Shown,
+    /// On that plate while the pointer is on the tile.
+    Pointed,
+}
+
+impl Plate {
+    /// The plate of `entry`'s tile; `told` when its name shows whatever its picture is.
+    fn of(frame: &Frame, entry: &FileEntry, told: bool, cx: &App) -> Plate {
+        if frame.names {
+            return Plate::None;
+        }
+        let (thumb, thumbs) = (frame.tile.thumb, frame.thumbs.read(cx));
+        let pictured = !entry.dir
+            && (frame.scrubs(entry, cx)
+                || thumbs.is_coming(entry, thumb, frame.scale)
+                || matches!(
+                    thumbs.look(entry, thumb, frame.scale),
+                    super::thumbnail::Look::Picture(_)
+                ));
+        if pictured && !told {
+            Plate::Pointed
+        } else {
+            Plate::Shown
+        }
+    }
+
+    /// How far the marks on the picture's bottom corners are from its edge: over a plate that is there to stay.
+    fn foot(self) -> Rems {
+        match self {
+            Plate::None | Plate::Pointed => space(0.5),
+            Plate::Shown => space(4.),
+        }
+    }
+}
+
+/// The name on a plate over the foot of its tile, on one line, or the box that renames it.
+fn name_plate(
+    i: usize,
+    name: &str,
+    renaming: Option<&super::rename::RenameView>,
+    wash: Option<Hsla>,
+    plate: Plate,
+    t: &theme::Tokens,
+) -> AnyElement {
+    let foot = div().absolute().bottom(space(1.)).left(space(1.)).right(space(1.));
+    if let Some(rename) = renaming {
+        return foot.child(super::rename::box_element(rename, t)).into_any_element();
+    }
+    let name = div()
+        .max_w_full()
+        .px(space(1.))
+        .rounded(theme::size::RADIUS_SM)
+        .when_some(wash, Styled::bg)
+        .text_size(theme::size::XS)
+        .line_height(rems(1.))
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .text_ellipsis()
+        .child(isolate(name.to_string()));
+    foot.flex()
+        .justify_center()
+        .child(
+            div()
+                .id(("file-grid-plate", i))
+                .test_support()
+                .min_w_0()
+                .max_w_full()
+                .rounded(theme::size::RADIUS_SM)
+                .bg(t.popover.opacity(0.92))
+                .text_color(t.popover_foreground)
+                .child(name),
+        )
+        .when(plate == Plate::Pointed, |foot| {
+            foot.opacity(0.).group_hover(TILE_GROUP, |style| style.opacity(1.))
+        })
+        .into_any_element()
 }
 
 /// The name under the thumbnail, or the box that renames it.
@@ -712,6 +812,7 @@ fn tile_box(
         .when(shown_focus, StatefulInteractiveElement::aria_active_descendant)
         .test_support()
         .group(TILE_GROUP)
+        .relative()
         .size_full()
         .min_w_0()
         .flex()
@@ -724,7 +825,7 @@ fn tile_box(
         .border_color(border)
         .bg(background)
         .when(fill == Fill::Easing, |tile| {
-            tile.relative().child(crate::components::file_list::calm::easing_fill(
+            tile.child(crate::components::file_list::calm::easing_fill(
                 ("file-grid-select", (frame.fresh_turn << 24) | i),
                 t.selected,
                 theme::size::RADIUS_LG,
@@ -949,14 +1050,14 @@ fn top_badge(pill: impl IntoElement, t: &theme::Tokens) -> Div {
 }
 
 /// A small mark on the thumbnail's bottom corner at the reading direction's end.
-fn corner_mark(i: usize, what: &'static str, mark: Mark, _cx: &App) -> impl IntoElement {
+fn corner_mark(i: usize, what: &'static str, mark: Mark, plate: Plate) -> impl IntoElement {
     let corner = div()
         .id((SharedString::from(format!("file-grid-{what}")), i))
         .role(Role::Image)
         .aria_label(mark.label)
         .test_support()
         .absolute()
-        .bottom(space(0.5))
+        .bottom(plate.foot())
         .size(rems(1.))
         .child(icon(mark.glyph).size(rems(1.)).text_color(mark.color));
     if i18n::is_rtl() {

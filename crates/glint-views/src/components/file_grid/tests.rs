@@ -185,6 +185,35 @@ fn plain() -> Rc<Fake> {
 }
 
 #[gpui_kit::test]
+fn without_names_the_tiles_are_lower_and_still_say_what_they_are(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    let height = |env: &mut Env| {
+        env.visual.update(|window, cx| {
+            window.render_frame(cx);
+            f32::from(window.find(("file-grid-tile", 0usize)).bounds().size.height)
+        })
+    };
+    let named = height(&mut env);
+    assert!(!testing::has_id(&mut env.visual, ("file-grid-plate", 0usize)));
+    env.visual.update(|_, cx| state::update(cx, |s| s.grid.names = false));
+    assert!(height(&mut env) < named - 20., "the row gives up the names' room");
+    // The folder's name is over its foot, and a screen reader is told every name as before.
+    assert!(testing::has_id(&mut env.visual, ("file-grid-plate", 0usize)));
+    assert_eq!(env.tile_names(), ["docs", "a.jpg", "b.txt", "تقرير الربع.pdf"]);
+    let (tile, plate) = env.visual.update(|window, _| {
+        let bounds = |id: &'static str| window.find((id, 0usize)).bounds();
+        (bounds("file-grid-tile"), bounds("file-grid-plate"))
+    });
+    assert!(tile.contains(&plate.origin) && plate.bottom() <= tile.bottom());
+    // Renaming opens its box in the tile.
+    env.click(2);
+    env.explorer.update(&mut env.visual, |e, cx| e.begin_rename(None, cx));
+    env.frame();
+    assert!(testing::has_id(&mut env.visual, "file-grid-rename"));
+}
+
+#[gpui_kit::test]
 fn tiles_are_options_of_a_named_list_with_the_files_names(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = env(cx, &disk(0), plain());

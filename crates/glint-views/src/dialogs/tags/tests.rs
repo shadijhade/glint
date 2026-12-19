@@ -477,7 +477,9 @@ fn typing_ne_suggests_the_tags_that_start_with_it_then_those_that_contain_it_the
     open_suggesting(&mut visual, &fake, strings(&["C:\\a\\one.txt"]), Ok(known(NET)), &[]);
     wait_for(&mut visual, "ne", &["netplan", "network", "internet"]);
     assert!(has(&mut visual, "Suggested tags"));
-    assert!(has(&mut visual, "netplan"));
+    // What is in use is there to press before anything is typed, too.
+    let chip = visual.update(|window, _| window.find(("tags-chip", 0usize)).label().map(ToString::to_string));
+    assert_eq!(chip.as_deref(), Some("work"), "the most used");
 }
 
 #[gpui_kit::test]
@@ -597,8 +599,8 @@ fn suggestions_have_a_role_and_names_and_an_arabic_tag_is_suggested_and_mirrors(
     );
     wait_for(&mut visual, "شب", &["شبكة", "شبكة عمل"]);
     assert_eq!(role_of(&mut visual, "Suggested tags"), Some(Role::Group));
-    assert_eq!(role_of(&mut visual, "شبكة"), Some(Role::Button));
-    assert_eq!(role_of(&mut visual, "شبكة عمل"), Some(Role::Button));
+    let roles = visual.update(|window, _| [0usize, 1].map(|at| window.find(("tags-suggestion", at)).role()));
+    assert_eq!(roles, [Some(Role::Button); 2]);
     // Mirrored: the first suggestion sits at the group's end edge, on the right.
     let (group, first) = visual.update(|window, _| {
         (
@@ -966,7 +968,11 @@ fn a_failure_is_said_in_words_and_what_worked_is_still_undoable(cx: &mut TestApp
     // Two failing.
     fake.fail_path(C, "Access is denied");
     rig.set(&[A, B, C], Change::Label(Some("Blue".into())), 2);
-    assert_eq!(rig.notices(), 4);
+    assert_eq!(
+        rig.notices(),
+        3,
+        "the newer Undo offer takes the older one's place, the failures stay"
+    );
     // The call itself failing.
     if let Ok(mut fails) = fake.call_fails.lock() {
         *fails = Some("The service is gone".into());
@@ -974,7 +980,7 @@ fn a_failure_is_said_in_words_and_what_worked_is_still_undoable(cx: &mut TestApp
     rig.set(&[A], Change::Comment(Some("x".into())), 3);
     assert_eq!(
         rig.notices(),
-        5,
+        4,
         "the call failing says so, and there is nothing to undo"
     );
     // Tags keep their own words.
@@ -983,7 +989,7 @@ fn a_failure_is_said_in_words_and_what_worked_is_still_undoable(cx: &mut TestApp
         remove: Vec::new(),
     };
     rig.set(&[A], tags, 4);
-    assert_eq!(rig.notices(), 6);
+    assert_eq!(rig.notices(), 5);
 }
 
 #[gpui_kit::test]

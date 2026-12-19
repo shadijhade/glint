@@ -172,6 +172,22 @@ fn pictures_on_folders_stay_out_of_the_file_until_they_are_switched_off() {
 }
 
 #[test]
+fn what_the_list_the_tiles_quick_look_and_the_panes_show_is_kept_once_it_was_chosen() {
+    let mut state = AppState::default();
+    let json = persisted_json(&state).unwrap();
+    for key in ["tileNames", "listStripes", "quickLookPlays", "panePaths"] {
+        assert!(!json.contains(key), "{key} in {json}");
+    }
+    let settings = &mut state.settings;
+    (settings.grid.names, settings.list.stripes) = (false, true);
+    (settings.quick_look.plays, settings.panes.paths) = (false, true);
+    let json = persisted_json(&state).unwrap();
+    let kept = r#""tileNames":false,"listStripes":true,"quickLookPlays":false,"panePaths":true,"#;
+    assert!(json.contains(kept), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn the_previews_place_and_height_are_kept_once_they_were_chosen() {
     let mut state = AppState::default();
     let json = persisted_json(&state).unwrap();

@@ -643,6 +643,8 @@ struct PaneView {
     inactive: bool,
     /// How big the tab's tiles are.
     tile_size: glint_model::grid::TileSize,
+    /// A name under every picture.
+    names: bool,
     flashed: Arc<HashSet<PathBuf>>,
     cut: Arc<HashSet<PathBuf>>,
     /// Where the tab was scrolled to when it was last left.
