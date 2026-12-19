@@ -292,6 +292,9 @@ impl From<&NoPicture> for Trouble {
             NoPicture::NotFlattened => Self::new(t!(
                 "It was saved without the picture its layers make. Photoshop saves one with “Maximize compatibility” turned on."
             )),
+            NoPicture::NoneInside => Self::new(t!(
+                "Glint shows the small picture saved in an EPS file, and this one has none. Illustrator and Photoshop save one with “Preview” set to TIFF."
+            )),
             NoPicture::Unknown => Self::new(t!("It's damaged, or Glint doesn't read its kind of picture.")),
         }
     }

@@ -95,6 +95,19 @@ pub fn read(file: impl Read + Seek, most: usize, goes_on: impl Fn() -> bool) -> 
     }
 }
 
+/// The small JPEG of the document in `file`, if it has one: 160 pixels on its long side, and there at once, however
+/// large the document is.
+///
+/// # Errors
+///
+/// When `file` can't be read or isn't such a document.
+pub fn small(file: impl Read + Seek) -> Result<Option<Vec<u8>>, Error> {
+    let mut file = BufReader::with_capacity(1 << 16, file);
+    let head = Head::read(&mut file)?;
+    Colors::read(&mut file, head.mode)?;
+    Ok(Resources::read(&mut file)?.thumbnail)
+}
+
 /// The next `N` bytes.
 ///
 /// # Errors
@@ -365,7 +378,7 @@ fn between(from: u8, to: u8, far: u8) -> u8 {
 }
 
 /// `sum` shared by `of`, rounded.
-fn mean(sum: u64, of: u64) -> u8 {
+pub(crate) fn mean(sum: u64, of: u64) -> u8 {
     u8::try_from((sum + of / 2) / of).unwrap_or(u8::MAX)
 }
 

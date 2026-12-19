@@ -273,6 +273,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Play music and videos with Space"),
+        "autoplay auto start quick look mp3 audio sound video",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Preview pane"),
         "preview panel quick look side",
     ),

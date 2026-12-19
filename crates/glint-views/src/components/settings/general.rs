@@ -465,6 +465,16 @@ impl SettingsView {
                 cx,
             ),
             Self::flag(
+                "quick-look-plays",
+                t!("Play music and videos with Space"),
+                Some(t!(
+                    "Quick Look starts them as it opens. The preview pane waits for Play."
+                )),
+                s.quick_look.plays,
+                |s, v| s.quick_look.plays = v,
+                t,
+            ),
+            Self::flag(
                 "windows-previewers",
                 t!("Use Windows' previewers"),
                 Some(t!(

@@ -474,9 +474,14 @@ fn draws_a_pdfs_first_page() {
     let path = dir.join("page.pdf");
     std::fs::write(&path, pdf).unwrap();
     let page = win::pdf_page(&path, 96);
+    // An Illustrator drawing is a PDF by another name.
+    let drawing = dir.join("page.ai");
+    std::fs::copy(&path, &drawing).unwrap();
+    let drawing = win::pdf_page(&drawing, 96);
     let missing = win::pdf_page(&dir.join("nope.pdf"), 96);
     let _ = std::fs::remove_dir_all(&dir);
     let page = page.unwrap();
+    assert_eq!(drawing.unwrap().bgra, page.bgra);
     // The long side at the size asked, the shape kept, whatever the display's scale.
     let (width, height) = (page.width as usize, page.height as usize);
     assert_eq!((width, height), (96, 48));

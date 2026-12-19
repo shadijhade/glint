@@ -11,7 +11,7 @@ use async_channel::{Receiver, Sender};
 use glint_core::archive::gunzip;
 use glint_core::psd;
 use glint_model::entries::FileEntry;
-use glint_model::file_types::is_photoshop;
+use glint_model::file_types::{is_photoshop, is_postscript};
 use glint_model::num::{nearest_f32, saturating_i32, saturating_u32, usize_from_u64};
 use gpui_kit::{
     BackgroundExecutor, DevicePixels, ImageFormat, ParsedSvg, Pixels, RenderImage, Size, SvgRenderer, SvgSize, px, size,
@@ -124,6 +124,9 @@ pub(crate) enum NoPicture {
     /// It is a Photoshop document that was saved without the picture its layers make.
     #[error("the document was saved without its flattened picture")]
     NotFlattened,
+    /// It is an EPS drawing that was saved without a small picture of itself.
+    #[error("the drawing was saved without a small picture of itself")]
+    NoneInside,
     /// It is broken, or of a kind read neither here nor by Windows.
     #[error("the file has no picture that can be read")]
     Unknown,
@@ -188,6 +191,11 @@ pub(crate) async fn open(
         }
     } else {
         NoPicture::TooBig
+    };
+    let why = if is_postscript(entry) {
+        NoPicture::NoneInside
+    } else {
+        why
     };
     let Ok(answer) = (sources.thumbnail)(path, entry.modified, entry.size).await else {
         return Err(why);

@@ -10,7 +10,7 @@ use crate::components::preview::toolbar::{ZoomCommand, tool_button, zoom_level};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::entries::is_archived;
-use glint_model::file_types::is_photoshop;
+use glint_model::file_types::{is_photoshop, is_postscript};
 use gpui_kit::{AvailableSpace, size};
 
 /// The room between two things in the row, in quarters of a rem.
@@ -117,8 +117,8 @@ impl PictureView {
             tools.push(Tool::Rotate);
         }
         tools.push(Tool::Colors);
-        // Windows reads the file for it, and reads none of Photoshop's.
-        if !is_archived(&self.entry) && !is_photoshop(&self.entry) {
+        // Windows reads the file for it, and reads none of Photoshop's and no EPS drawing.
+        if !is_archived(&self.entry) && !is_photoshop(&self.entry) && !is_postscript(&self.entry) {
             tools.push(Tool::CopyText);
         }
         if self.can_be_wallpaper() {

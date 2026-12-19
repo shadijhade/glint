@@ -372,6 +372,9 @@ mod tests {
             return;
         };
         let (remote, events, thread) = play(&path, Kind::Audio);
+        // Asked before the file is open, as Quick Look asks: it plays once it can. Muted: the test must not be heard.
+        remote.send(Command::Muted(true));
+        remote.send(Command::Play);
         let facts = wait_for(&events, 10, |e| match e {
             Event::Loaded(facts) if facts.duration.is_some() => Some(*facts),
             Event::Failed(why) => panic!("the engine failed: {why:?}"),
@@ -379,9 +382,6 @@ mod tests {
         })
         .expect("the sound loads");
         assert!(facts.has_audio && !facts.has_video, "{facts:?}");
-        // Muted: the test must not be heard.
-        remote.send(Command::Muted(true));
-        remote.send(Command::Play);
         assert!(wait_for(&events, 5, |e| matches!(e, Event::Playing(true)).then_some(())).is_some());
         std::thread::sleep(Duration::from_millis(1000));
         let mut last = Duration::ZERO;

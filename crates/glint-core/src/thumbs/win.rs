@@ -1,7 +1,7 @@
 //! The calls into Windows behind thumbnails: the workers' COM apartments, the thumbnail cache, thumbnail handlers and
 //! Windows' PDF renderer.
 
-use super::{Outcome, Pixels, from_smaller_size, straighten_alpha};
+use super::{Outcome, Pixels, from_smaller_size, own, straighten_alpha};
 use glint_model::num::{nearest_f32, saturating_u32};
 use glint_model::paths::into_text;
 use glint_win::CallError;
@@ -64,16 +64,21 @@ pub(crate) fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
     let started = Instant::now();
     // A type Windows has no thumbnail handler for, and Glint makes its own of: nothing is cached to
     // look up, so it's made with the rest, on the threads that make.
-    if own_thumbnail(path) {
+    if let Some(own) = own_thumbnail(path) {
         if lookup {
             return Outcome::NotCached;
         }
-        return match pdf_page(path, size) {
-            Ok(pixels) => Outcome::Found {
+        let made = match own {
+            Own::PdfPage => pdf_page(path, size).ok(),
+            Own::Photoshop => own::photoshop(path, size).ok(),
+            Own::PostScript => own::postscript(path, size).ok(),
+        };
+        return match made {
+            Some(pixels) => Outcome::Found {
                 pixels,
                 ms: nearest_f32(started.elapsed().as_secs_f64() * 1000.0),
             },
-            Err(_) => Outcome::Nothing { lasting: true },
+            None => Outcome::Nothing { lasting: true },
         };
     }
     let made = if lookup {
@@ -186,28 +191,42 @@ pub(crate) fn photo_provider(path: &Path) -> bool {
     })
 }
 
-/// What Glint makes thumbnails of itself, where Windows has no handler for them: a PDF's first page.
-const OWN: [&str; 1] = [".pdf"];
+/// How Glint makes the thumbnail of a file itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Own {
+    /// The first page of a PDF, which an Illustrator drawing has inside.
+    PdfPage,
+    /// The picture all the layers of a Photoshop document make.
+    Photoshop,
+    /// The small picture saved in an EPS drawing.
+    PostScript,
+}
 
-/// Whether files like `path` get their thumbnail from Glint: a type in `OWN` with no thumbnail
+/// What Glint makes thumbnails of itself, where Windows has no handler for them.
+const OWN: [(&str, Own); 5] = [
+    (".pdf", Own::PdfPage),
+    (".ai", Own::PdfPage),
+    (".psd", Own::Photoshop),
+    (".psb", Own::Photoshop),
+    (".eps", Own::PostScript),
+];
+
+/// How Glint makes the thumbnail of files like `path`, if it does: a type in `OWN` with no thumbnail
 /// handler, for its extension or for the app chosen to open it (Acrobat's, say, wins). Asked once
 /// per extension.
-pub(crate) fn own_thumbnail(path: &Path) -> bool {
+pub(crate) fn own_thumbnail(path: &Path) -> Option<Own> {
     // Process-wide because the answer for an extension holds for the whole run.
     static KNOWN: [OnceLock<bool>; OWN.len()] = [const { OnceLock::new() }; OWN.len()];
-    let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
-        return false;
-    };
-    let Some(idx) = OWN
+    let ext = path.extension()?.to_str()?;
+    let ((dot_ext, own), known) = OWN
         .iter()
-        .position(|e| e.trim_start_matches('.').eq_ignore_ascii_case(ext))
-    else {
-        return false;
-    };
-    *KNOWN[idx].get_or_init(|| {
-        let dot_ext = OWN[idx];
-        handler(dot_ext).is_none() && user_choice(dot_ext).and_then(|prog_id| handler(&prog_id)).is_none()
-    })
+        .zip(&KNOWN)
+        .find(|((e, _), _)| e.trim_start_matches('.').eq_ignore_ascii_case(ext))?;
+    known
+        .get_or_init(|| {
+            handler(dot_ext).is_none() && user_choice(dot_ext).and_then(|prog_id| handler(&prog_id)).is_none()
+        })
+        .then_some(*own)
 }
 
 /// A PDF's first page, `size` pixels on its long side, drawn by Windows' own PDF reader (Windows.Data.Pdf, Edge's) on a

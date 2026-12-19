@@ -161,6 +161,8 @@ pub struct PlayerView {
     peaks: Option<Arc<Vec<f32>>>,
     /// Where the player is, and so where its controls go.
     room: Room,
+    /// Plays as soon as there is something to play.
+    plays_at_once: bool,
     /// The space the picture may take, measured while drawing.
     area: Rc<Cell<Bounds<Pixels>>>,
     /// The box last asked of the engine, in device pixels.
@@ -214,6 +216,7 @@ impl PlayerView {
             cover: None,
             peaks: None,
             room: Room::new(cx),
+            plays_at_once: false,
             area: Rc::default(),
             asked: (0, 0),
             seek_track: Rc::new(Cell::new(Bounds::default())),
@@ -238,9 +241,18 @@ impl PlayerView {
 
     /// The player drawn at `place`, which says how much room there is for its tools.
     #[must_use]
-    pub(super) fn at(mut self, place: Place) -> Self {
+    pub(super) fn at(mut self, place: Place, cx: &App) -> Self {
         self.room.is_at(place);
+        self.plays_at_once = place == Place::QuickLook && crate::state::settings(cx).quick_look.plays;
+        self.play_at_once();
         self
+    }
+
+    /// Plays what is open, when Quick Look opened it and Settings has it play by itself.
+    fn play_at_once(&self) {
+        if self.plays_at_once {
+            self.send(Command::Play);
+        }
     }
 
     /// Where it is, in seconds.
@@ -388,6 +400,7 @@ impl PlayerView {
         let Opened { engine, events } = (self.sources.open)(path, self.kind);
         self.engine = Some(engine);
         self.phase = Phase::Playing;
+        self.play_at_once();
         self.events.hold(cx.spawn_in(window, async move |this, cx| {
             while let Ok(first) = events.recv().await {
                 // Everything that arrived together is applied together, and drawn once.

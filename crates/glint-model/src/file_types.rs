@@ -555,10 +555,10 @@ pub fn preview_kind(entry: &FileEntry) -> Option<PreviewKind> {
 
 /// The extensions of the pictures that only Windows' codecs read: some come with Windows, the others from its Store.
 const CODEC_PICTURES: &str =
-    "avif heic heif hif jxl jxr wdp raw dng cr2 cr3 nef nrw arw srf sr2 raf orf rw2 pef iiq srw";
+    "avif heic heif hif jxl jxr wdp raw dng cr2 cr3 nef nrw arw srf sr2 raf orf rw2 pef iiq srw eps";
 
-/// A picture that only Windows' codecs read (HEIC, AVIF, JPEG XL, a camera's RAW). The preview shows the thumbnail that
-/// Windows makes of it; what reads a picture's pixels itself can't read this one.
+/// A picture that only Windows' codecs read (HEIC, AVIF, JPEG XL, a camera's RAW), or an EPS drawing, which shows the
+/// small picture saved in it. The preview shows the thumbnail there is of it; what reads a picture's pixels itself can't read this one.
 #[must_use]
 pub fn is_codec_picture(entry: &FileEntry) -> bool {
     !entry.dir && CODEC_PICTURES.split(' ').any(|ext| ext == entry.ext())
@@ -572,6 +572,12 @@ const PHOTOSHOP: &str = "psd psb";
 #[must_use]
 pub fn is_photoshop(entry: &FileEntry) -> bool {
     !entry.dir && PHOTOSHOP.split(' ').any(|ext| ext == entry.ext())
+}
+
+/// An EPS drawing, which nothing here draws: what shows of it is the small picture saved in it.
+#[must_use]
+pub fn is_postscript(entry: &FileEntry) -> bool {
+    !entry.dir && entry.ext() == "eps"
 }
 
 /// The extensions of delimited text, whose rows the preview shows as a table.
@@ -761,12 +767,13 @@ mod tests {
     #[test]
     fn preview_kind_by_type() {
         for picture in [
-            "a.png", "a.tif", "a.jfif", "a.dib", "a.ppm", "a.svgz", "a.heic", "a.nef", "a.psd", "a.PSB",
+            "a.png", "a.tif", "a.jfif", "a.dib", "a.ppm", "a.svgz", "a.heic", "a.nef", "a.psd", "a.PSB", "a.eps",
         ] {
             assert_eq!(preview_kind(&entry(picture)), Some(PreviewKind::Image), "{picture}");
         }
         assert!(is_photoshop(&entry("a.psd")) && is_photoshop(&entry("a.PSB")));
         assert!(!is_photoshop(&entry("a.png")) && !is_photoshop(&entry("a.psd/")));
+        assert!(is_postscript(&entry("a.EPS")) && !is_postscript(&entry("a.psd")) && !is_postscript(&entry("a.eps/")));
         let from_codecs = |name| is_codec_picture(&entry(name));
         assert!(from_codecs("a.heic") && from_codecs("a.AVIF") && from_codecs("a.nef"));
         assert!(!from_codecs("a.png") && !from_codecs("a.tif") && !from_codecs("a.psd") && !from_codecs("heic"));

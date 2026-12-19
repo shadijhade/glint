@@ -249,7 +249,7 @@ impl AnyPreviewer {
             Body::Hex => cx.new(|cx| HexPreview::new(entry, window, cx)).into(),
             Body::Sheet => cx.new(|cx| SheetPreview::new(entry, window, cx)).into(),
             Body::Player(kind) => cx
-                .new(|cx| PlayerView::new(entry.clone(), kind, window, cx).at(place))
+                .new(|cx| PlayerView::new(entry.clone(), kind, window, cx).at(place, cx))
                 .into(),
             Body::Pdf => cx.new(|cx| PdfView::new(entry.clone(), window, cx).at(place)).into(),
             Body::Shell => cx.new(|cx| ShellHost::new(entry, place, None, cx)).into(),

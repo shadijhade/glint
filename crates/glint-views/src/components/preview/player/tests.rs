@@ -164,6 +164,28 @@ fn a_video_opens_in_the_engine_and_shows_its_length_time_and_picture(cx: &mut Te
 }
 
 #[gpui_kit::test]
+fn it_plays_by_itself_in_quick_look_alone_and_not_once_settings_says_no(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut env = open(cx, "song.mp3", Kind::Audio);
+    let plays = |env: &Env| env.opening.sent().iter().filter(|c| **c == Command::Play).count();
+    assert_eq!(plays(&env), 0);
+    let place = |env: &mut Env, place: Place| {
+        env.visual.update(|window, cx| {
+            cx.new(|cx| PlayerView::new(entry("song.mp3", 5_000_000), Kind::Audio, window, cx).at(place, cx))
+        })
+    };
+    let _pane = place(&mut env, Place::Pane);
+    assert_eq!(plays(&env), 0, "the pane waits for Play");
+    let _over = place(&mut env, Place::QuickLook);
+    assert_eq!(plays(&env), 1);
+    env.visual
+        .update(|_, cx| crate::state::update(cx, |s| s.quick_look.plays = false));
+    let _silent = place(&mut env, Place::QuickLook);
+    assert_eq!(plays(&env), 1);
+}
+
+#[gpui_kit::test]
 fn play_and_pause_follow_the_engine_and_click_on_the_picture_toggles(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     testing::set_rtl(false);
