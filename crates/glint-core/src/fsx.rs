@@ -37,7 +37,7 @@ use std::time::Instant;
 pub(crate) use text_preview::text_start;
 pub use text_preview::{MOST_TEXT, TextPreview, read_text_preview};
 pub use unreported::{Unreported, unreported};
-pub use win::{has_subfolder, probe, read_dir, stat, stat_sized};
+pub use win::{has_subfolder, probe, read_dir, read_some, stat, stat_sized};
 pub(crate) use write::{Transient, replace_with, through_temp};
 pub use write::{replace_contents, write_whole};
 

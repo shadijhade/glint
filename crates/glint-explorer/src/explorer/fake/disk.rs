@@ -202,6 +202,12 @@ impl FakeDisk {
         self.state.borrow().listed.clone()
     }
 
+    /// The folders that were looked into for what stands for them, in order.
+    #[must_use]
+    pub fn looked_into(&self) -> Vec<PathBuf> {
+        self.state.borrow().looked_into.clone()
+    }
+
     /// The last set of watched folders.
     #[must_use]
     pub fn watched(&self) -> Vec<PathBuf> {

@@ -161,6 +161,17 @@ fn the_order_of_the_sidebar_is_kept_once_a_section_was_moved() {
 }
 
 #[test]
+fn pictures_on_folders_stay_out_of_the_file_until_they_are_switched_off() {
+    let mut state = AppState::default();
+    assert!(state.settings.grid.folder_pictures);
+    assert!(!persisted_json(&state).unwrap().contains("folderPictures"));
+    state.settings.grid.folder_pictures = false;
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""folderPictures":false"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn the_previews_place_and_height_are_kept_once_they_were_chosen() {
     let mut state = AppState::default();
     let json = persisted_json(&state).unwrap();

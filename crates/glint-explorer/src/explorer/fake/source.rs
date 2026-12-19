@@ -24,6 +24,7 @@ use crate::explorer::types::{Drive, DriveKind, KnownFolder, ListError, ListKind,
 use glint_core::access::Access;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::shell::WindowsError;
+use glint_model::covers::{Covers, covers};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
 use glint_model::paths::{RECYCLE_BIN, into_text, parent_path};
@@ -702,6 +703,21 @@ impl Source for FakeDisk {
                     })
                 })
                 .collect()
+        })
+    }
+
+    fn covers(&self, folder: &Path) -> Fut<Covers> {
+        let state = self.state.clone();
+        let folder = folder.to_path_buf();
+        Box::pin(async move {
+            let gate = state.borrow().gates.get(&key(&folder)).cloned();
+            if let Some(gate) = gate {
+                let _ = gate.recv().await;
+            }
+            let mut state = state.borrow_mut();
+            state.looked_into.push(folder.clone());
+            let held = state.folders.get(&key(&folder));
+            covers(held.into_iter().flat_map(|held| held.entries.iter().cloned()))
         })
     }
 

@@ -10,6 +10,7 @@
 mod ahead;
 mod body;
 mod commands;
+mod covers;
 mod drop;
 mod empty;
 mod header;
@@ -36,6 +37,7 @@ use crate::components::{disk_usage, time_machine};
 use crate::explorer::{self, Explorer, ExplorerEvent, LoadState, Rows, Selection, TabId};
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
+use covers::FolderCovers;
 use glint_model::columns::DESCENDING;
 use glint_model::entries::{FileEntry, Sort, SortKey, is_archive_file, is_archived, is_recycled};
 use glint_model::grid::{
@@ -200,6 +202,8 @@ pub struct FileGrid {
     /// Which tiles were selected just now: their fill eases in.
     eased: Eased,
     thumbs: Entity<Thumbnails>,
+    /// What is in the folders shown, for their pictures.
+    covers: Entity<FolderCovers>,
     focus: FocusHandle,
     scroll: UniformListScrollHandle,
     /// Where the body (below the header) was drawn last frame, shared with the paint callbacks.
@@ -279,6 +283,7 @@ impl FileGrid {
     pub fn new(pane: usize, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let explorer = explorer::explorer(cx);
         let thumbs = thumbnail::thumbnails(cx);
+        let covers = cx.new(|_| FolderCovers::new(explorer.clone()));
         let facts = row_facts::shared(cx);
         let asked: Rc<RefCell<Option<tile::Asked>>> = Rc::default();
         let id = cx.entity_id();
@@ -292,6 +297,8 @@ impl FileGrid {
             cx.observe_in(&moments, window, |this, _, window, cx| this.follow(window, cx)),
             // A picture arrived, or one was let go of.
             cx.observe(&thumbs, |_, _, cx| cx.notify()),
+            // A folder was looked into: its pictures are asked for.
+            cx.observe(&covers, |_, _, cx| cx.notify()),
             // Tags were read (or must be read again): the dots are drawn, and asked for.
             cx.observe(&facts, move |_, _, cx| {
                 forget.take();
@@ -322,6 +329,9 @@ impl FileGrid {
                         this.scrolled_to = None;
                     }
                 }
+                if matches!(event, ExplorerEvent::ListingChanged { tab, .. } if this.shows_tab(*tab, cx)) {
+                    this.covers.update(cx, |covers, _| covers.listed());
+                }
                 // What follows from the tab changing is done as it changes, not while drawing.
                 this.follow(window, cx);
             }),
@@ -335,6 +345,7 @@ impl FileGrid {
             explorer,
             eased: Eased::default(),
             thumbs,
+            covers,
             focus: cx.focus_handle(),
             scroll: UniformListScrollHandle::new(),
             body: Rc::new(Cell::new(Bounds::default())),
@@ -391,6 +402,12 @@ impl FileGrid {
         }
         self.follow_rename(window, cx);
         self.read_ahead.follow(&self.explorer, self.pane, cx);
+    }
+
+    /// Whether `tab` is the one in this grid's pane.
+    fn shows_tab(&self, tab: TabId, cx: &App) -> bool {
+        let shown = self.explorer.read(cx).pane_tab(self.pane);
+        shown.is_some_and(|shown| shown.id == tab)
     }
 
     /// Where the tile of `path` is drawn, among the tiles drawn last: where a flight into a folder begins and one
@@ -487,6 +504,7 @@ impl FileGrid {
     pub fn pause(&mut self, cx: &mut Context<Self>) {
         let id = cx.entity_id();
         self.thumbs.update(cx, |thumbs, cx| thumbs.release(id, cx));
+        self.covers.update(cx, |covers, _| covers.pause());
         self.scroll_ahead.release(&self.thumbs, cx);
         self.shown.set(0);
         self.drawn = None;

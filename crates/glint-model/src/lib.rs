@@ -16,6 +16,7 @@ pub mod chardiff;
 pub mod collate;
 pub mod color;
 pub mod columns;
+pub mod covers;
 pub mod custom;
 pub mod cut;
 pub mod delimited;

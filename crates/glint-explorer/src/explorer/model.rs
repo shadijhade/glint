@@ -440,6 +440,12 @@ impl Explorer {
             .map(|k| k.id)
     }
 
+    /// The files that stand for `folder` on its picture, looked up in the background. Dropping the future before the
+    /// folder's turn comes spares the disk the look.
+    pub fn covers_of(&self, folder: &Path) -> super::source::Fut<glint_model::covers::Covers> {
+        self.source.covers(folder)
+    }
+
     /// Home, or This PC when it isn't known.
     #[must_use]
     pub fn home_folder(&self) -> Location {

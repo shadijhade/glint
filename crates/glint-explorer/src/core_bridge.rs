@@ -377,7 +377,7 @@ pub fn stream<T: Send + 'static>() -> (host::ipc::Channel<T>, async_channel::Rec
 #[must_use]
 pub fn file_entry(
     entry: glint_core::fsx::Entry,
-    folder: &str,
+    folder: impl AsRef<std::path::Path>,
     origin: Option<std::path::PathBuf>,
 ) -> glint_model::entries::FileEntry {
     use glint_model::entries::{RawEntry, attr, with_details};

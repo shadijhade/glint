@@ -22,6 +22,7 @@ use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::host::ipc::Channel;
 use glint_core::host::{AppHandle, Manager as _, Window};
 use glint_core::links;
+use glint_model::covers::{self, Covers};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
 use std::ffi::OsString;
@@ -580,6 +581,24 @@ impl Source for CoreSource {
                 .collect::<Vec<_>>()
         });
         Box::pin(async move { running.await.unwrap_or_default() })
+    }
+
+    fn covers(&self, folder: &Path) -> Fut<Covers> {
+        let folder = folder.to_path_buf();
+        let (found, finding) = async_channel::bounded(1);
+        glint_core::aware::pool::spawn(glint_core::aware::Lane::Quiet, move || {
+            // Nobody waits for it any more: the folder was scrolled past before its turn came.
+            if found.is_closed() {
+                return;
+            }
+            // A folder that can't be read shows nothing of what is in it.
+            let first = glint_core::fsx::read_some(&folder, covers::LOOKED_AT).unwrap_or_default();
+            let rows = first
+                .into_iter()
+                .map(|entry| core_bridge::file_entry(entry, &folder, None));
+            let _ = found.try_send(covers::covers(rows));
+        });
+        Box::pin(async move { finding.recv().await.unwrap_or_default() })
     }
 
     fn search_index(&self) -> Fut<Option<SearchIndex>> {

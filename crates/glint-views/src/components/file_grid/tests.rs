@@ -177,6 +177,7 @@ impl Env {
 }
 
 mod ahead;
+mod covers;
 mod marks;
 
 fn plain() -> Rc<Fake> {

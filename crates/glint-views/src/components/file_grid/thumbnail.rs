@@ -21,7 +21,7 @@ use std::hash::{Hash, Hasher};
 use std::pin::Pin;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 mod look;
 mod lru;
@@ -154,6 +154,22 @@ fn lower_into(path: &str, out: &mut String) {
 thread_local! {
     /// The buffer [`Thumbnails::look`] lowercases a path into.
     static LOWERED: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+/// Runs `look` with the key that `entry`'s picture has for a tile of `square` logical pixels at a window `scale`, whose
+/// path is in a buffer that is kept; `None` for an entry that can have no picture.
+fn with_key<T>(entry: &FileEntry, square: f32, scale: f32, look: impl FnOnce(&KeyRef<'_>) -> T) -> Option<T> {
+    let text = picture_path(entry)?;
+    Some(LOWERED.with_borrow_mut(|path| {
+        lower_into(text, path);
+        look(&KeyRef {
+            path,
+            step: thumb_step(square, scale),
+            modified: entry.modified,
+            bytes: entry.size,
+            cloud: is_online_only(entry),
+        })
+    }))
 }
 
 /// One thumbnail a view shows (or is about to).
@@ -774,7 +790,7 @@ impl Thumbnails {
     /// size's picture, else another size's as a stand-in while it comes (unless far smaller), else the icon.
     #[must_use]
     pub fn look(&self, entry: &FileEntry, square: f32, scale: f32) -> Look {
-        self.look_at(entry, square, scale, false)
+        self.look_over(entry, square, scale, Duration::ZERO)
     }
 
     /// [`Thumbnails::look`], with a file's first picture fading in for a moment after it comes ([`Drawn::shown`]
@@ -782,25 +798,14 @@ impl Thumbnails {
     /// (`window.request_animation_frame()`), or the picture would stay half there.
     #[must_use]
     pub fn look_arriving(&self, entry: &FileEntry, square: f32, scale: f32) -> Look {
-        self.look_at(entry, square, scale, true)
+        self.look_over(entry, square, scale, ARRIVE)
     }
 
-    fn look_at(&self, entry: &FileEntry, square: f32, scale: f32, arriving: bool) -> Look {
-        let Some(text) = picture_path(entry) else {
-            return Look::Icon;
-        };
-        let step = thumb_step(square, scale);
-        let cloud = is_online_only(entry);
-        LOWERED.with_borrow_mut(|path| {
-            lower_into(text, path);
-            let key = KeyRef {
-                path,
-                step,
-                modified: entry.modified,
-                bytes: entry.size,
-                cloud,
-            };
-            match self.held.get_by::<dyn KeyParts>(&key) {
+    /// [`Thumbnails::look_arriving`], with the picture taking `arrives` to come.
+    #[must_use]
+    pub fn look_over(&self, entry: &FileEntry, square: f32, scale: f32, arrives: Duration) -> Look {
+        with_key(entry, square, scale, |key| {
+            match self.held.get_by::<dyn KeyParts>(key) {
                 // This size's picture is in.
                 Some(Held {
                     image: Some(image),
@@ -810,8 +815,8 @@ impl Thumbnails {
                 }) => {
                     let (w, h) = (nearest_f32(px.0) / scale, nearest_f32(px.1) / scale);
                     let (width, height) = fit(w, h, square, square, false);
-                    let shown = match since.filter(|_| arriving) {
-                        Some(since) => (since.elapsed().as_secs_f32() / ARRIVE.as_secs_f32()).min(1.),
+                    let shown = match since.filter(|_| !arrives.is_zero()) {
+                        Some(since) => (since.elapsed().as_secs_f32() / arrives.as_secs_f32()).min(1.),
                         None => 1.,
                     };
                     Look::Picture(Drawn {
@@ -826,6 +831,27 @@ impl Thumbnails {
                 None => self.stand_in(key.path, square, scale),
             }
         })
+        .unwrap_or(Look::Icon)
+    }
+
+    /// Whether `entry` is known to have no picture.
+    #[must_use]
+    pub fn has_none(&self, entry: &FileEntry, square: f32, scale: f32) -> bool {
+        with_key(entry, square, scale, |key| {
+            let held = self.held.get_by::<dyn KeyParts>(key);
+            held.is_some_and(|held| held.image.is_none())
+        })
+        .unwrap_or(true)
+    }
+
+    /// Whether `entry`'s picture of this size was asked for and isn't in yet.
+    #[must_use]
+    pub fn is_coming(&self, entry: &FileEntry, square: f32, scale: f32) -> bool {
+        with_key(entry, square, scale, |key| {
+            let key: &dyn KeyParts = key;
+            self.wanted.contains_key(key) || self.drawing.contains(key)
+        })
+        .unwrap_or(false)
     }
 
     fn stand_in(&self, path: &str, square: f32, scale: f32) -> Look {

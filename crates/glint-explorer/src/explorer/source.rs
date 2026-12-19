@@ -19,6 +19,7 @@ use super::types::{Drive, KnownFolder, ListError, Listed};
 use glint_core::access::Access;
 use glint_core::host::async_runtime::JoinError;
 use glint_core::links;
+use glint_model::covers::Covers;
 use glint_model::location::Location;
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -181,6 +182,9 @@ pub trait Source {
     /// These files as rows: each with its size and date as they are on disk now (a search inside files names
     /// only their paths). One that can't be read still gets its row.
     fn entries_of(&self, paths: Vec<PathBuf>) -> Fut<Vec<glint_model::entries::FileEntry>>;
+    /// The files that stand for `folder` on its picture, from the first of its items; none when it can't be read.
+    /// Looked up when nothing else wants the disk. One no longer waited for (its future dropped) isn't looked up.
+    fn covers(&self, folder: &Path) -> Fut<Covers>;
 
     /// Shows items in File Explorer with them selected, one window for each folder they are in.
     fn reveal(&self, paths: Vec<PathBuf>) -> Fut<Result<(), RevealError>>;

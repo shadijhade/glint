@@ -22,6 +22,10 @@ use std::sync::Arc;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Shape {
     Folder,
+    /// What of an open folder is behind what it holds.
+    FolderBack,
+    /// Its pocket, in front.
+    FolderFront,
     Page,
     Chip,
 }
@@ -256,20 +260,58 @@ fn gradient(id: &str, lean: f32, from: Hsla, to: Hsla) -> String {
     )
 }
 
-fn folder_svg(px: u16, color: Hsla, mark: Option<&str>) -> String {
+/// The back of a folder with its tab, in the gradient `b`.
+const FOLDER_BACK: &str = "<path d=\"M4 12.5a4 4 0 0 1 4-4h9.1a4 4 0 0 1 3.1 1.5l2 2.5a2 2 0 0 0 1.6.8H40a4 4 0 0 1 4 4V36a4 4 0 \
+     0 1-4 4H8a4 4 0 0 1-4-4Z\" fill=\"url(#b)\"/>";
+
+/// The gradients of a folder: `b` for its back, `f` for its front.
+fn folder_gradients(color: Hsla) -> String {
     let mut defs = gradient("b", 0., shade(color, -0.05, 4.), shade(color, -0.13, 8.));
     defs.push_str(&gradient("f", 0.35, shade(color, 0.17, -6.), shade(color, 0., 2.)));
+    defs
+}
+
+fn folder_svg(px: u16, color: Hsla, mark: Option<&str>) -> String {
+    let defs = folder_gradients(color);
     // A known folder's glyph, pressed into the front.
     let mark = mark
         .map(|inside| placed(inside, 16.5, 20.5, 15., 2.3, 0.92))
         .unwrap_or_default();
     format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{px}\" height=\"{px}\" viewBox=\"0 0 48 48\"><defs>{defs}</defs>\
-         <path d=\"M4 12.5a4 4 0 0 1 4-4h9.1a4 4 0 0 1 3.1 1.5l2 2.5a2 2 0 0 0 1.6.8H40a4 4 0 0 1 4 4V36a4 4 0 0 1-4 \
-         4H8a4 4 0 0 1-4-4Z\" fill=\"url(#b)\"/>\
+         {FOLDER_BACK}\
          <rect x=\"4\" y=\"17\" width=\"40\" height=\"23.5\" rx=\"4.5\" fill=\"url(#f)\"/>\
          <path d=\"M8.5 17.7H39.5\" stroke=\"#fff\" stroke-opacity=\".55\" stroke-width=\"1.1\" stroke-linecap=\"round\"/>\
          {mark}</svg>"
+    )
+}
+
+/// The back of an open folder, without the part behind its pocket: on a tile that is drawn faint it would show through.
+fn folder_back_svg(px: u16, color: Hsla) -> String {
+    let defs = folder_gradients(color);
+    let from = POCKET + LAP;
+    format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{px}\" height=\"{px}\" viewBox=\"0 0 48 48\"><defs>{defs}\
+         <mask id=\"m\"><rect width=\"48\" height=\"48\" fill=\"#fff\"/>\
+         <rect x=\"4\" y=\"{from}\" width=\"40\" height=\"24\" rx=\"4.5\" fill=\"#000\"/></mask></defs>\
+         <g mask=\"url(#m)\">{FOLDER_BACK}</g></svg>"
+    )
+}
+
+/// The pocket of an open folder: lower than a closed one's, with the shade it throws on what stands in it.
+fn folder_front_svg(px: u16, color: Hsla) -> String {
+    let defs = folder_gradients(color);
+    let shade = hex(shade(color, -0.4, 8.));
+    let (height, line) = (POCKET_FOOT - POCKET, POCKET + 0.7);
+    let shaded_from = POCKET - 3.;
+    format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{px}\" height=\"{px}\" viewBox=\"0 0 48 48\"><defs>{defs}\
+         <linearGradient id=\"s\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"{shade}\" \
+         stop-opacity=\"0\"/><stop offset=\"1\" stop-color=\"{shade}\" stop-opacity=\".42\"/></linearGradient></defs>\
+         <rect x=\"4\" y=\"{shaded_from}\" width=\"40\" height=\"6\" fill=\"url(#s)\"/>\
+         <rect x=\"4\" y=\"{POCKET}\" width=\"40\" height=\"{height}\" rx=\"4.5\" fill=\"url(#f)\"/>\
+         <path d=\"M8.5 {line}H39.5\" stroke=\"#fff\" stroke-opacity=\".55\" stroke-width=\"1.1\" \
+         stroke-linecap=\"round\"/></svg>"
     )
 }
 
@@ -312,6 +354,8 @@ fn picture(key: Key, color: Hsla, cx: &App) -> Option<Arc<RenderImage>> {
     let inside = key.mark.and_then(|mark| glyph(mark, cx));
     let svg = match key.shape {
         Shape::Folder => folder_svg(key.device, color, inside.as_deref()),
+        Shape::FolderBack => folder_back_svg(key.device, color),
+        Shape::FolderFront => folder_front_svg(key.device, color),
         Shape::Page => page_svg(key.device, color, inside.as_deref()),
         Shape::Chip => chip_svg(key.device, color, inside.as_deref()),
     };
@@ -328,8 +372,8 @@ fn picture(key: Key, color: Hsla, cx: &App) -> Option<Arc<RenderImage>> {
     drawn
 }
 
-/// A square `across` wide holding the picture, or, if it couldn't be drawn, the icon set's `spare` in `color`.
-fn shown(shape: Shape, across: Pixels, color: Hsla, mark: Option<IconName>, spare: IconName, cx: &App) -> Div {
+/// The picture of `shape` for a square `across` wide on this screen; none if it couldn't be drawn.
+fn drawn(shape: Shape, across: Pixels, color: Hsla, mark: Option<IconName>, cx: &App) -> Option<Arc<RenderImage>> {
     let scale = SCALE.with(Cell::get);
     // A picture is at least a few pixels and at most a large tile's worth.
     let device = saturating_u16((f32::from(across) * scale).round().clamp(8., 1024.));
@@ -339,8 +383,13 @@ fn shown(shape: Shape, across: Pixels, color: Hsla, mark: Option<IconName>, spar
         rgb: rgb_of(color),
         mark,
     };
+    picture(key, color, cx)
+}
+
+/// A square `across` wide holding the picture, or, if it couldn't be drawn, the icon set's `spare` in `color`.
+fn shown(shape: Shape, across: Pixels, color: Hsla, mark: Option<IconName>, spare: IconName, cx: &App) -> Div {
     let square = div().flex_none().size(across);
-    match picture(key, color, cx) {
+    match drawn(shape, across, color, mark, cx) {
         Some(image) => square.child(img(image).size(across).object_fit(ObjectFit::Fill)),
         None => square.child(crate::kit::icon(spare).size(across).text_color(color)),
     }
@@ -351,6 +400,136 @@ fn shown(shape: Shape, across: Pixels, color: Hsla, mark: Option<IconName>, spar
 pub fn folder(across: Pixels, color: Hsla, mark: Option<IconName>, cx: &App) -> Div {
     let mark = mark.filter(|_| across >= px(28.));
     shown(Shape::Folder, across, color, mark, IconName::Folder, cx)
+}
+
+/// Where an open folder's pocket begins and ends, and where a closed one's begins, from the top. These and the numbers
+/// below are in the picture's own units, 48 to a side.
+const POCKET: f32 = 23.5;
+const POCKET_FOOT: f32 = 40.5;
+const CLOSED_POCKET: f32 = 17.;
+
+/// How far what is behind something reaches under it. No further, since one picture shows through another on a tile that
+/// is drawn faint (a cut or a hidden item).
+const LAP: f32 = 0.6;
+
+/// Where a print stands in a folder: how far from either side, how far from the top, and how wide it is.
+#[derive(Clone, Copy)]
+struct Stand {
+    x: f32,
+    y: f32,
+    w: f32,
+}
+
+/// The print in front, when it is the only one.
+const IN_FRONT: Stand = Stand { x: 7.5, y: 5.2, w: 33. };
+/// How much lower it stands with another one behind it.
+const LOWER: f32 = 1.4;
+/// The print behind.
+const BEHIND: Stand = Stand {
+    x: 10.5,
+    y: 3.4,
+    w: 27.,
+};
+/// How wide the white edge of a print is, and how round its corners are.
+const PRINT_EDGE: f32 = 1.;
+const PRINT_CORNER: f32 = 1.8;
+/// How much further down a print is before it has come out of the pocket.
+const PRINT_RISES: f32 = 11.;
+
+/// A picture that stands in a folder's pocket, as a print.
+pub struct Print {
+    /// The picture.
+    pub image: Arc<RenderImage>,
+    /// How far it has come out of the pocket: 0 for not at all, 1 for all the way.
+    pub out: f32,
+    /// Where the part of it that is seen over the pocket is: 0 for its top, 1 for its foot.
+    pub down: f32,
+}
+
+impl Print {
+    /// How far below its place it still is.
+    fn sunk(&self) -> f32 {
+        PRINT_RISES * (1. - theme::motion::enter(self.out))
+    }
+
+    /// The print on its white paper, standing at `stand` once it is all the way out and drawn down to `foot`, where
+    /// what is in front of it begins.
+    fn card(&self, stand: Stand, foot: f32, unit: Pixels, cx: &App) -> Div {
+        let Stand { x, y, w } = stand;
+        // What is seen of the picture inside the paper's edge, once it is out.
+        let (room, seen) = (w - 2. * PRINT_EDGE, POCKET - y - PRINT_EDGE);
+        let pixels = self.image.size(0);
+        let (wide, high) = (nearest_f32(pixels.width.0.max(1)), nearest_f32(pixels.height.0.max(1)));
+        let scale = (room / wide).max(seen / high);
+        let (wide, high) = (wide * scale, high * scale);
+        let picture = img(self.image.clone())
+            .absolute()
+            .left(unit * ((room - wide) / 2.))
+            .top(unit * ((seen - high) * self.down))
+            .w(unit * wide)
+            .h(unit * high);
+        let top = y + self.sunk();
+        div()
+            .absolute()
+            .left(unit * x)
+            .top(unit * top)
+            .w(unit * w)
+            .h(unit * (foot - top).max(0.))
+            .rounded_t(unit * PRINT_CORNER)
+            .bg(gpui_kit::white())
+            .shadow(theme::elevation::raised(cx))
+            .child(
+                div()
+                    .absolute()
+                    .left(unit * PRINT_EDGE)
+                    .right(unit * PRINT_EDGE)
+                    .top(unit * PRINT_EDGE)
+                    .bottom_0()
+                    .overflow_hidden()
+                    .child(picture),
+            )
+    }
+}
+
+/// A folder `across` wide, in `color`, open, with one print standing in its pocket or two. The pocket opens as the
+/// print in `front` comes out.
+pub fn folder_holding(across: Pixels, color: Hsla, front: &Print, behind: Option<&Print>, cx: &App) -> Div {
+    let layers = (
+        drawn(Shape::FolderBack, across, color, None, cx),
+        drawn(Shape::FolderFront, across, color, None, cx),
+    );
+    let (Some(back), Some(pocket)) = layers else {
+        return folder(across, color, None, cx);
+    };
+    let unit = across / 48.;
+    let layer = |image: Arc<RenderImage>| img(image).absolute().left_0().w(across).object_fit(ObjectFit::Fill);
+    // The pocket sinks from where a closed folder has it: until then its picture is stretched, up from its foot.
+    let opens_at = CLOSED_POCKET + (POCKET - CLOSED_POCKET) * theme::motion::enter(front.out);
+    let stretch = (POCKET_FOOT - opens_at) / (POCKET_FOOT - POCKET);
+    let stand = Stand {
+        // It makes room as the other one comes out behind it.
+        y: IN_FRONT.y + LOWER * behind.map_or(0., |print| theme::motion::enter(print.out)),
+        ..IN_FRONT
+    };
+    div()
+        .relative()
+        .flex_none()
+        .size(across)
+        .child(layer(back).top_0().h(across))
+        .children(behind.map(|print| {
+            // In the shade of the one in front.
+            let shade = div().absolute().inset_0().bg(gpui_kit::black().opacity(0.14));
+            let foot = stand.y + front.sunk() + PRINT_CORNER + LAP;
+            print
+                .card(BEHIND, foot.min(opens_at + LAP), unit, cx)
+                .child(shade.rounded_t(unit * PRINT_CORNER))
+        }))
+        .child(front.card(stand, opens_at + LAP, unit, cx))
+        .child(
+            layer(pocket)
+                .top(unit * (POCKET_FOOT * (1. - stretch)))
+                .h(across * stretch),
+        )
 }
 
 /// A file: a page in `color` with the corner turned down and `mark` on it.

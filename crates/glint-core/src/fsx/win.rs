@@ -66,12 +66,24 @@ fn scan(dir: &Path, wanted: Wanted) -> io::Result<Option<Scan>> {
 ///
 /// When `dir` can't be opened or listed.
 pub fn read_dir(dir: &Path) -> io::Result<Vec<Entry>> {
+    read_some(dir, usize::MAX)
+}
+
+/// The first `most` items of `dir`, in the order its file system gives them (NTFS: by name), as [`read_dir`] gives all
+/// of them: for a look into a folder that may hold a hundred thousand.
+///
+/// # Errors
+///
+/// When `dir` can't be opened or listed.
+pub fn read_some(dir: &Path, most: usize) -> io::Result<Vec<Entry>> {
     let exposed = ExposedPlaceholders::on_this_thread();
     let Some(mut scan) = scan(dir, Wanted::All)? else {
         return Ok(Vec::new());
     };
     let mut entries = Vec::new();
-    while let Some(found) = scan.next_entry() {
+    while entries.len() < most
+        && let Some(found) = scan.next_entry()
+    {
         let found = found?;
         if !found.is_dot() {
             let attrs = shown(found.attributes(), found.reparse_tag());

@@ -82,7 +82,7 @@ pub fn on_this_disk(entry: &FileEntry) -> bool {
 /// Whether `path` is on another computer (a share, `\\server\share\…`, or a mapped network drive). A row there
 /// doesn't ask for its tags: each read is a trip over the network, one per row on screen. The selection's still
 /// are read (`ask_tags_of`), for the menus and the Tags dialog. A drive's kind is asked of Windows once a minute.
-fn on_network(path: &str) -> bool {
+pub(crate) fn on_network(path: &str) -> bool {
     if path.starts_with(r"\\") {
         return !path.starts_with(r"\\?\") || path.starts_with(r"\\?\UNC\");
     }

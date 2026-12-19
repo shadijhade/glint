@@ -566,6 +566,24 @@ fn lists_and_stats_a_folder() {
 }
 
 #[test]
+fn the_start_of_a_folder_is_read_without_the_rest() {
+    let dir = std::env::temp_dir().join(format!("glint-some-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    for n in 0..20 {
+        std::fs::write(dir.join(format!("{n:02}.jpg")), "x").unwrap();
+    }
+    let some = read_some(&dir, 5).unwrap();
+    assert_eq!(some.len(), 5, "the two names that every folder has aren't counted");
+    let all = read_some(&dir, 1000).unwrap();
+    assert_eq!(all.len(), 21);
+    assert_eq!(all.len(), read_dir(&dir).unwrap().len());
+    assert!(some.iter().zip(&all).all(|(a, b)| a.name == b.name));
+    assert!(read_some(&dir.join("gone"), 5).is_err());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn a_new_entry_is_the_folder_or_empty_file_asked_for_numbered_when_taken() {
     let dir = std::env::temp_dir().join(format!("glint-new-entry-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

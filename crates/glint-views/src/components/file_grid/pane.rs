@@ -308,6 +308,7 @@ impl FileGrid {
             scale: m.scale,
             tokens: tokens.clone(),
             thumbs: self.thumbs.clone(),
+            covers: state::settings(cx).grid.folder_pictures.then(|| self.covers.clone()),
             facts: self.facts.clone(),
             facts_key: pane.view_key,
             asked: self.asked.clone(),

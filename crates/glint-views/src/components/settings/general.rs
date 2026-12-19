@@ -565,6 +565,16 @@ impl SettingsView {
                 t,
             ),
             Self::flag(
+                "folder-pictures",
+                t!("Pictures on folders"),
+                Some(t!(
+                    "In the grid, the first pictures in a folder stand in its pocket, or its album's cover does. The folders of a network drive stay plain."
+                )),
+                s.grid.folder_pictures,
+                |s, v| s.grid.folder_pictures = v,
+                t,
+            ),
+            Self::flag(
                 "show-readme",
                 t!("A folder's README above the list"),
                 Some(t!("Its README.md, folded to its title until you open it")),

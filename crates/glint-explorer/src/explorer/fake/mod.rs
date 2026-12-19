@@ -137,6 +137,8 @@ struct State {
     watched: Vec<Vec<PathBuf>>,
     effects: Vec<Effect>,
     listed: Vec<String>,
+    /// The folders asked for what stands for them ([`Source::covers`](super::Source::covers)), in order.
+    looked_into: Vec<PathBuf>,
     window: bool,
     bin_seq: u64,
     clipboard: Option<ClipboardFiles>,

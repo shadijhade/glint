@@ -1,7 +1,9 @@
 //! One tile and one row of tiles: what the grid draws for the rows on screen. Everything a tile needs for a frame is
 //! gathered once in a [`Frame`] when the grid renders, so the list callback that draws the visible rows only reads it.
 
+use super::covers::{FolderCovers, PrintSize};
 use super::thumbnail::{Thumbnails, Want, thumbnail_square};
+use crate::art::Print;
 use crate::components::file_list::diff;
 use crate::components::menus::tooltip_under;
 use crate::components::row_facts::{Media, RowFacts, Want as FactsWant};
@@ -73,6 +75,8 @@ pub(super) struct Frame {
     pub scale: f32,
     pub tokens: theme::Tokens,
     pub thumbs: Entity<Thumbnails>,
+    /// What is in the folders, for their pictures; none while Settings has folders plain.
+    pub covers: Option<Entity<FolderCovers>>,
     /// The tiles' tags, and what they are kept under (the tab's folder or search).
     pub facts: Entity<RowFacts>,
     pub facts_key: String,
@@ -245,24 +249,56 @@ fn ask_tags(frame: &Frame, items: Range<usize>, cx: &mut App) {
     });
 }
 
-/// Tells the thumbnail service which thumbnails the rows in `items` need, if that changed since the last frame.
+impl Frame {
+    /// The items among the rows `items`.
+    fn items(&self, items: Range<usize>) -> impl Iterator<Item = &FileEntry> {
+        items.filter_map(|i| self.rows.get(i))
+    }
+
+    /// The size its tiles' pictures are asked for at.
+    fn print_size(&self) -> PrintSize {
+        PrintSize {
+            square: self.tile.thumb,
+            scale: self.scale,
+        }
+    }
+
+    /// The files whose pictures stand in the folders among the rows `items`, as far as they are known.
+    fn files_in_folders<'a>(&'a self, items: Range<usize>, cx: &'a App) -> impl Iterator<Item = &'a FileEntry> {
+        let thumbs = self.thumbs.read(cx);
+        let covers = self.covers.as_ref().map(|covers| covers.read(cx));
+        self.items(items)
+            .filter(|entry| entry.dir)
+            .filter_map(move |folder| Some(covers?.files(folder, thumbs, self.print_size())))
+            .flatten()
+    }
+}
+
+/// Tells the thumbnail service which thumbnails the rows in `items` need, if that changed since the last frame: the
+/// tiles' own, then those of the pictures that stand in the folders.
 fn show_thumbnails(frame: &Frame, items: Range<usize>, cx: &mut App) {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     frame.lane.hash(&mut hasher);
     frame.tile.thumb.to_bits().hash(&mut hasher);
     frame.scale.to_bits().hash(&mut hasher);
-    for i in items.clone() {
-        if let Some(entry) = frame.rows.get(i) {
-            (&entry.path, entry.modified, entry.size).hash(&mut hasher);
-        }
+    for entry in frame.items(items.clone()) {
+        (&entry.path, entry.modified, entry.size).hash(&mut hasher);
+    }
+    if let Some(covers) = &frame.covers {
+        let folders = frame.items(items.clone()).filter(|entry| entry.dir);
+        covers.update(cx, |covers, cx| covers.show(hasher.finish(), folders, cx));
+    }
+    for file in frame.files_in_folders(items.clone(), cx) {
+        (&file.path, file.modified, file.size).hash(&mut hasher);
     }
     let fingerprint = hasher.finish();
     if frame.shown.get() == fingerprint {
         return;
     }
     frame.shown.set(fingerprint);
-    let wants: Vec<Want> = items
-        .filter_map(|i| frame.rows.get(i))
+    let wants: Vec<Want> = frame
+        .items(items.clone())
+        .chain(frame.files_in_folders(items, cx))
         .filter_map(|entry| Want::for_entry(entry, frame.tile.thumb, frame.scale))
         .collect();
     let (viewer, lane) = (frame.viewer, frame.lane.clone());
@@ -444,6 +480,21 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
     }
 }
 
+/// The pictures that stand in the folder `entry` now, the one in front first.
+fn prints_in(frame: &Frame, entry: &FileEntry, cx: &App) -> Vec<Print> {
+    let Some(covers) = frame.covers.as_ref().filter(|_| entry.dir) else {
+        return Vec::new();
+    };
+    let thumbs = frame.thumbs.read(cx);
+    let prints = covers
+        .read(cx)
+        .prints(entry, thumbs, frame.print_size(), cx.reduce_motion());
+    if prints.iter().any(|print| print.out < 1.) {
+        frame.arriving.set(true);
+    }
+    prints
+}
+
 /// The picture of a tile: Glint's own for a known folder or the thumbnail, with the badges that say how it differs, and
 /// its cloud and lock marks. Also says how the item differs from the other pane's.
 fn picture_square(frame: &Frame, i: usize, entry: &FileEntry, thumb: f32, cx: &App) -> (Div, Option<DiffStatus>) {
@@ -459,17 +510,26 @@ fn picture_square(frame: &Frame, i: usize, entry: &FileEntry, thumb: f32, cx: &A
         .dir
         .then(|| crate::explorer::explorer(cx).read(cx).known_id_of(&entry.path))
         .flatten();
-    let mut square = match known {
-        // Documents, Pictures…: the folder in the place's own color, its sign on it.
-        Some(known) => div()
+    let framed = |picture: Div| {
+        div()
             .relative()
             .flex_none()
             .size(px(thumb))
             .flex()
             .items_center()
             .justify_center()
-            .child(crate::art::known_folder(known, px(icon_px), cx)),
-        None => thumbnail_square(&look, kind, thumb, icon_px, true, cx),
+            .child(picture)
+    };
+    let mut square = match (known, prints_in(frame, entry, cx).as_slice()) {
+        // Documents, Pictures…: the folder in the place's own color, its sign on it.
+        (Some(known), _) => framed(crate::art::known_folder(known, px(icon_px), cx)),
+        // A folder with pictures in it: the first of them stand in its pocket.
+        (None, [front, behind @ ..]) => {
+            let color = theme::kind_tone(kind, cx).color;
+            let open = crate::art::folder_holding(px(icon_px), color, front, behind.first(), cx);
+            framed(open).child(div().id(("file-grid-prints", i)).test_support().absolute().inset_0())
+        }
+        (None, []) => thumbnail_square(&look, kind, thumb, icon_px, true, cx),
     };
     // How it differs from the other pane, over the thumbnail.
     let status = frame.diffs.as_ref().and_then(|diffs| diffs.status(entry));
