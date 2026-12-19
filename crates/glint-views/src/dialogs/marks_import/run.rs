@@ -213,7 +213,6 @@ fn say_ended(window: &mut Window, cx: &mut App, ended: Ended, follow: bool) {
     let nothing_listed = items.is_empty();
     let mut note = done_notice(&report, follow)
         .id1::<DoneToast>(key)
-        .autohide(false)
         .content(move |_, _, _| {
             let items = items.clone();
             // With no item there is nothing that happened to list.
@@ -246,13 +245,5 @@ fn say_ended(window: &mut Window, cx: &mut App, ended: Ended, follow: bool) {
                 })
         });
     }
-    window.push_notification(note, cx);
-    let handle = window.window_handle();
-    cx.spawn(async move |cx| {
-        cx.background_executor().timer(NOTICE_FOR).await;
-        handle
-            .update(cx, |_, window, cx| window.remove_notification1::<DoneToast>(key, cx))
-            .ok();
-    })
-    .detach();
+    window.push_notification(note.hide_after(NOTICE_FOR), cx);
 }

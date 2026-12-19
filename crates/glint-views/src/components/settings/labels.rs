@@ -11,6 +11,7 @@ use super::widgets;
 use crate::explorer::tags::{self, TagsChanged};
 use crate::explorer::{ExplorerEvent, OpNotice, UndoWhat};
 use crate::kit::prelude::*;
+use crate::notices::OFFER_FOR;
 use crate::{i18n, state, t, theme};
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::marks::LastImport;
@@ -276,15 +277,17 @@ pub(super) fn restore(cx: &mut App, before: Vec<Label>) {
 fn apply(window: &mut Window, cx: &mut App, before: Vec<Label>, after: Vec<Label>) {
     state::update(cx, |s| s.labels = after);
     window.push_notification(
-        Notification::success(t!("Labels changed")).action(move |_, _, cx| {
-            let before = before.clone();
-            Button::new("settings-undo-labels")
-                .label(t!("Undo"))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    restore(cx, before.clone());
-                    this.dismiss(window, cx);
-                }))
-        }),
+        Notification::success(t!("Labels changed"))
+            .action(move |_, _, cx| {
+                let before = before.clone();
+                Button::new("settings-undo-labels")
+                    .label(t!("Undo"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        restore(cx, before.clone());
+                        this.dismiss(window, cx);
+                    }))
+            })
+            .hide_after(OFFER_FOR),
         cx,
     );
 }

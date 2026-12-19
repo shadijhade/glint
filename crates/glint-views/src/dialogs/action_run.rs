@@ -9,6 +9,7 @@ use crate::components::settings::tools::{self, Tools};
 use crate::components::settings::{Backend as SettingsBackend, CoreBackend as SettingsCoreBackend};
 use crate::kit::label_and_value;
 use crate::kit::prelude::*;
+use crate::notices::OFFER_FOR;
 use crate::platform::pickers::{self, PickerError};
 use crate::{core_bridge, explorer, t, theme};
 use glint_core::actions::Report;
@@ -301,19 +302,9 @@ pub fn offer_undo(report: &Report, what: explorer::UndoWhat, done: SharedString,
                     explorer.update(cx, |e, cx| e.undo(Some(step), cx)).detach();
                     window.remove_notification1::<ActionUndoToast>(key, cx);
                 })
-        });
+        })
+        .hide_after(OFFER_FOR);
     window.push_notification(note, cx);
-    // The offer stays 8 s.
-    let handle = window.window_handle();
-    cx.spawn(async move |cx| {
-        cx.background_executor().timer(std::time::Duration::from_secs(8)).await;
-        handle
-            .update(cx, |_, window, cx| {
-                window.remove_notification1::<ActionUndoToast>(key, cx);
-            })
-            .ok();
-    })
-    .detach();
 }
 
 /// The tools model the install cards read (`None` without core, which never happens in the app). It looks for

@@ -38,8 +38,8 @@ struct EmptiedToast;
 /// The slow-work notice, keyed by the operation.
 struct BusyToast;
 
-/// How long the Undo offer stays: 8 s.
-const UNDO_FOR: Duration = Duration::from_secs(8);
+/// How long a notice with a button stays, such as the Undo offer: 8 s, and longer while the pointer is on it.
+pub const OFFER_FOR: Duration = Duration::from_secs(8);
 
 /// A folder's or file's name for a notice: its last part, or the whole path when it has none (a drive).
 pub fn name_of(path: impl AsRef<OsStr>) -> String {
@@ -65,6 +65,7 @@ fn undo_offer(message: SharedString, undo: UndoId) -> Notification {
                 window.remove_notification1::<UndoToast>(usize_from_u64(undo.0), cx);
             })
         })
+        .hide_after(OFFER_FOR)
 }
 
 /// Why nothing can be copied into the other pane.
@@ -88,33 +89,26 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
         OpNotice::Copied { count, dest, undo } => {
             let message = t!("Copied {what} to “{dest}”", what = items(*count), dest = name_of(dest));
             match undo {
-                Some(undo) => return offer_undo(undo_offer(message, *undo), *undo, window, cx),
+                Some(undo) => undo_offer(message, *undo),
                 None => Notification::success(message),
             }
         }
-        OpNotice::Synced { count, undo } => {
-            return offer_undo(
-                undo_offer(t!("Synced {what}", what = items(*count)), *undo),
-                *undo,
-                window,
-                cx,
-            );
-        }
+        OpNotice::Synced { count, undo } => undo_offer(t!("Synced {what}", what = items(*count)), *undo),
         OpNotice::Moved { count, dest, undo } => {
             let message = t!("Moved {what} to “{dest}”", what = items(*count), dest = name_of(dest));
-            return offer_undo(undo_offer(message, *undo), *undo, window, cx);
+            undo_offer(message, *undo)
         }
         OpNotice::Renamed { to, undo } => {
             let message = t!("Renamed to “{name}”", name = name_of(to));
-            return offer_undo(undo_offer(message, *undo), *undo, window, cx);
+            undo_offer(message, *undo)
         }
         OpNotice::Recycled { count, undo } => {
             let message = t!("Moved {what} to the Recycle Bin", what = items(*count));
-            return offer_undo(undo_offer(message, *undo), *undo, window, cx);
+            undo_offer(message, *undo)
         }
         OpNotice::Restored { count, undo } => {
             let message = t!("Restored {what}", what = items(*count));
-            return offer_undo(undo_offer(message, *undo), *undo, window, cx);
+            undo_offer(message, *undo)
         }
         OpNotice::Undid { what } => Notification::success(undo::undid(what)).id::<UndoneToast>(),
         OpNotice::UndoFailed { what, message } => Notification::error(message.clone())
@@ -147,10 +141,10 @@ pub fn show(notice: &OpNotice, window: &mut Window, cx: &mut App) {
                 what = items(*count),
                 dest = name_of(dest)
             );
-            return match undo {
-                Some(undo) => offer_undo(undo_offer(message, *undo), *undo, window, cx),
-                None => window.push_notification(Notification::success(message), cx),
-            };
+            match undo {
+                Some(undo) => undo_offer(message, *undo),
+                None => Notification::success(message),
+            }
         }
         OpNotice::Basketed { added: 0, .. } => Notification::info(t!("Nothing new to add to the basket")),
         OpNotice::Basketed { added, total } => Notification::success(t!(
@@ -200,21 +194,6 @@ fn queue_failures(kind: JobKind, not_done: usize, marks_left: usize) -> SharedSt
         (JobKind::Move, _) => plural_sentence(not_done, "{n} item didn't move", "{n} items didn't move", &[]).into(),
         (JobKind::Copy, _) => plural_sentence(not_done, "{n} item didn't copy", "{n} items didn't copy", &[]).into(),
     }
-}
-
-/// Shows an Undo offer and takes it away after 8 s (the kit keeps a notification with a button).
-fn offer_undo(note: Notification, undo: UndoId, window: &mut Window, cx: &mut App) {
-    window.push_notification(note, cx);
-    let handle = window.window_handle();
-    cx.spawn(async move |cx| {
-        cx.background_executor().timer(UNDO_FOR).await;
-        handle
-            .update(cx, |_, window, cx| {
-                window.remove_notification1::<UndoToast>(usize_from_u64(undo.0), cx);
-            })
-            .ok();
-    })
-    .detach();
 }
 
 /// The error toasts' titles.
@@ -373,16 +352,9 @@ pub fn find(notice: &FindNotice, window: &mut Window, cx: &mut App) {
                         window.remove_notification::<OfferToast>(cx);
                         crate::components::status_bar::index::turn_on(window, cx).detach();
                     })
-            });
-            window.push_notification(offer, cx);
-            let handle = window.window_handle();
-            cx.spawn(async move |cx| {
-                cx.background_executor().timer(Duration::from_secs(15)).await;
-                handle
-                    .update(cx, |_, window, cx| window.remove_notification::<OfferToast>(cx))
-                    .ok();
             })
-            .detach();
+            .hide_after(Duration::from_secs(15));
+            window.push_notification(offer, cx);
         }
     }
 }
@@ -515,7 +487,6 @@ fn offer_service_update(version: &str, window: &mut Window, cx: &mut App) {
     ))
     .title(t!("Instant search has an update"))
     .id::<ServiceOfferToast>()
-    .autohide(false)
     .action(|_, _, _| {
         Button::new("update-instant-search")
             .label(t!("Update"))
@@ -523,9 +494,9 @@ fn offer_service_update(version: &str, window: &mut Window, cx: &mut App) {
                 window.remove_notification::<ServiceOfferToast>(cx);
                 update_instant_search(window, cx);
             })
-    });
+    })
+    .hide_after(SERVICE_OFFER_FOR);
     window.push_notification(offer, cx);
-    remove_after::<ServiceOfferToast>(SERVICE_OFFER_FOR, window, cx);
 }
 
 /// Updates the service after Windows asks for administrator approval (the offer's Update button), and says how it went;
@@ -742,17 +713,8 @@ fn skipped(
     let note = Notification::warning(skipped_words(names, more, reason))
         .title(title)
         .id::<SkippedToast>()
-        .autohide(false);
+        .hide_after(Duration::from_secs(10));
     window.push_notification(note, cx);
-    // A 10 s warning.
-    let handle = window.window_handle();
-    cx.spawn(async move |cx| {
-        cx.background_executor().timer(Duration::from_secs(10)).await;
-        handle
-            .update(cx, |_, window, cx| window.remove_notification::<SkippedToast>(cx))
-            .ok();
-    })
-    .detach();
 }
 
 /// What a skipped step's warning says: the items ([`listed`]), and why they were skipped.
@@ -785,15 +747,17 @@ fn extracted(archive: &Path, folder: &Path, file: bool, window: &mut Window, cx:
         )
     };
     let folder = folder.to_path_buf();
-    let note = Notification::success(message).action(move |_, _, _| {
-        let folder = folder.clone();
-        Button::new("show-extracted")
-            .label(if file { t!("Show") } else { t!("Open") })
-            .on_click(move |_, _, cx| {
-                let folder = folder.clone();
-                explorer::explorer(cx).update(cx, |e, cx| e.show_extracted(&folder, file, cx).detach());
-            })
-    });
+    let note = Notification::success(message)
+        .action(move |_, _, _| {
+            let folder = folder.clone();
+            Button::new("show-extracted")
+                .label(if file { t!("Show") } else { t!("Open") })
+                .on_click(move |_, _, cx| {
+                    let folder = folder.clone();
+                    explorer::explorer(cx).update(cx, |e, cx| e.show_extracted(&folder, file, cx).detach());
+                })
+        })
+        .hide_after(OFFER_FOR);
     window.push_notification(note, cx);
 }
 
@@ -811,18 +775,6 @@ fn kept_words(state: PinState, paths: &[String]) -> SharedString {
             items = items(paths.len())
         ),
     }
-}
-
-/// Takes `T`'s notification down after `after`.
-fn remove_after<T: 'static>(after: Duration, window: &mut Window, cx: &mut App) {
-    let handle = window.window_handle();
-    cx.spawn(async move |cx| {
-        cx.background_executor().timer(after).await;
-        handle
-            .update(cx, |_, window, cx| window.remove_notification::<T>(cx))
-            .ok();
-    })
-    .detach();
 }
 
 /// "Took … out of Recent" (2.5 s).
@@ -856,9 +808,9 @@ pub fn action(notice: &ActionNotice, window: &mut Window, cx: &mut App) {
                 [one] => t!("Took “{name}” out of Recent", name = name_of(one)),
                 _ => t!("Took {what} out of Recent", what = items(paths.len())),
             };
-            window.push_notification(Notification::success(message).id::<RecentToast>(), cx);
-            remove_after::<RecentToast>(Duration::from_millis(2500), window, cx);
-            return;
+            Notification::success(message)
+                .id::<RecentToast>()
+                .hide_after(Duration::from_millis(2500))
         }
         ActionNotice::CloudPinned { state, paths } => Notification::success(kept_words(*state, paths)),
     };

@@ -9,6 +9,7 @@
 
 use crate::explorer::{drive_name, try_explorer};
 use crate::kit::prelude::*;
+use crate::notices::OFFER_FOR;
 use crate::{state, t};
 use glint_model::sidebar::{SidebarPart, SidebarSection};
 
@@ -40,7 +41,8 @@ pub fn hide(part: SidebarPart, window: &mut Window, cx: &mut App) {
                         set(&part, false, cx);
                         this.dismiss(window, cx);
                     }))
-            }),
+            })
+            .hide_after(OFFER_FOR),
         cx,
     );
 }

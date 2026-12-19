@@ -8,6 +8,7 @@ use super::shortcut;
 use super::widgets::{self, Named, named, setting_row};
 use crate::explorer::same_item;
 use crate::kit::prelude::*;
+use crate::notices::OFFER_FOR;
 use crate::persistence;
 use crate::platform::pickers;
 use crate::{actions, core_bridge, state, t, theme};
@@ -138,15 +139,17 @@ fn clear_with_undo(what: Clear, window: &mut Window, cx: &mut App) {
         Clear::Visits => t!("Cleared the folders remembered"),
     };
     window.push_notification(
-        Notification::success(said).action(move |_, _, cx| {
-            let (history, visits) = (history.clone(), visits.clone());
-            Button::new("settings-undo-clear")
-                .label(t!("Undo"))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    restore(what, history.clone(), visits.clone(), cx);
-                    this.dismiss(window, cx);
-                }))
-        }),
+        Notification::success(said)
+            .action(move |_, _, cx| {
+                let (history, visits) = (history.clone(), visits.clone());
+                Button::new("settings-undo-clear")
+                    .label(t!("Undo"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        restore(what, history.clone(), visits.clone(), cx);
+                        this.dismiss(window, cx);
+                    }))
+            })
+            .hide_after(OFFER_FOR),
         cx,
     );
 }

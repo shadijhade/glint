@@ -34,6 +34,8 @@ const NOTIFICATION_EXIT_DURATION: Duration = Duration::from_millis(140);
 const NOTIFICATION_TRANSITION_OFFSET: Pixels = px(20.);
 const DEFAULT_NOTIFICATION_WIDTH: Pixels = px(382.);
 const NOTIFICATION_ADVANCE_INTERVAL: Duration = Duration::from_millis(50);
+// Glint: how long a notice stays that names no time of its own (`hide_after`).
+const NOTIFICATION_TIMEOUT: Duration = Duration::from_secs(5);
 struct DismissRequest;
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -127,6 +129,7 @@ pub struct Notification {
     placement: Option<Anchor>,
     delivery: Option<NotificationDelivery>,
     autohide: bool,
+    timeout: Duration,
     action_builder: Option<Rc<dyn Fn(&mut Self, &mut Window, &mut Context<Self>) -> Button>>,
     content_builder: Option<Rc<dyn Fn(&mut Self, &mut Window, &mut Context<Self>) -> AnyElement>>,
     on_click: Option<Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>>,
@@ -187,6 +190,7 @@ impl Notification {
             placement: None,
             delivery: None,
             autohide: true,
+            timeout: NOTIFICATION_TIMEOUT,
             action_builder: None,
             content_builder: None,
             on_click: None,
@@ -325,6 +329,14 @@ impl Notification {
         self
     }
 
+    /// Glint: hides the notification by itself after `time` on screen, also one with an action (call it after
+    /// [`Notification::action`]). The time stands still while the pointer or the keyboard is on the notifications.
+    pub fn hide_after(mut self, time: Duration) -> Self {
+        self.autohide = true;
+        self.timeout = time;
+        self
+    }
+
     /// Set the click callback of the notification.
     pub fn on_click(
         mut self,
@@ -345,7 +357,7 @@ impl Notification {
 
     /// Set the action button of the notification.
     ///
-    /// When an action is set, the notification will not autohide.
+    /// When an action is set, the notification will not autohide, unless [`Notification::hide_after`] says when.
     pub fn action<F>(mut self, action: F) -> Self
     where
         F: Fn(&mut Self, &mut Window, &mut Context<Self>) -> Button + 'static,
@@ -840,6 +852,7 @@ impl NotificationList {
 
         let id = notification.id.clone();
         let autohide = notification.autohide;
+        let timeout = notification.timeout;
         let window_id = window.window_handle().window_id();
 
         let notification = cx.new(|_| notification);
@@ -874,7 +887,7 @@ impl NotificationList {
             id,
             notification,
             ToastOptions {
-                timeout: autohide.then_some(Duration::from_secs(5)),
+                timeout: autohide.then_some(timeout),
             },
             cx.background_executor().now(),
         );

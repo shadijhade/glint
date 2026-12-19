@@ -8,6 +8,7 @@
 
 use super::action_run::{CoreError, Fut};
 use crate::kit::prelude::*;
+use crate::notices::OFFER_FOR;
 use crate::{core_bridge, t, theme};
 use glint_core::versions::{Restore, Restored, Version};
 use glint_model::format::{format_full_date, format_size};
@@ -316,7 +317,7 @@ fn say_restored(window: &mut Window, cx: &mut App, result: Result<Restored, Core
                 request(show, window, cx);
             })
     };
-    window.push_notification(said.action(show), cx);
+    window.push_notification(said.action(show).hide_after(OFFER_FOR), cx);
 }
 
 /// Work the dialog hands to the explorer, which owns tabs, comparing and navigating.

@@ -2327,6 +2327,27 @@ fn a_place_hidden_from_its_menu_comes_back_with_the_notices_undo(cx: &mut TestAp
     assert!(w.names().contains(&"Documents".to_string()));
 }
 
+/// Hiding place after place left a notice for each, up until Glint was closed (#46).
+#[gpui_kit::test]
+fn the_notice_of_a_hidden_place_goes_by_itself(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let before = w.notices();
+    for place in [KnownId::Documents, KnownId::Pictures] {
+        w.cx.update(|window, cx| hidden::hide(SidebarPart::Known(place), window, cx));
+    }
+    let mut wait = |seconds: u64| {
+        for _ in 0..seconds * 10 {
+            w.cx.executor().advance_clock(std::time::Duration::from_millis(100));
+            w.cx.run_until_parked();
+        }
+        w.notices()
+    };
+    assert_eq!(wait(7), before + 2, "time enough to press Undo");
+    assert_eq!(wait(3), before);
+    assert_eq!(w.hidden(), ["documents", "pictures"], "what was hidden stays hidden");
+}
+
 #[gpui_kit::test]
 fn a_places_menu_is_asked_for_with_what_of_the_sidebar_it_is(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -7,6 +7,7 @@ use super::engine::{
 use crate::explorer::{BatchPair, UndoAction, UndoId, UndoWhat, try_explorer};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
+use crate::notices::OFFER_FOR;
 use crate::{core_bridge, t};
 use glint_core::batch_rename::{BatchRenameResult, RenamePair};
 use glint_model::chardiff::{self, CharDiff};
@@ -20,7 +21,6 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::time::Duration;
 
 /// A boxed future, as core's functions are called.
 pub(super) type Fut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
@@ -672,9 +672,6 @@ pub fn gather(paths: &[String], cx: &App) -> (Vec<Item>, HashSet<String>) {
 /// The notification that offers Undo.
 struct RenamedToast;
 
-/// How long the Undo offer stays.
-const UNDO_FOR: Duration = Duration::from_secs(8);
-
 /// Reads the folders of a batch again, so the list shows the new names.
 fn reload_folders(folders: &[String], cx: &mut App) {
     if let Some(explorer) = try_explorer(cx) {
@@ -717,26 +714,18 @@ pub(super) fn renamed(mut applied: Applied, window: &mut Window, cx: &mut App) {
     cx.set_global(LastBatch(applied.step.map(|_| applied.clone())));
     let mut note = Notification::success(applied.message()).id::<RenamedToast>();
     if let Some(step) = applied.step {
-        note = note.action(move |_, _, _| {
-            Button::new("batch-rename-undo")
-                .label(t!("Undo"))
-                .on_click(move |_, window, cx| {
-                    window.remove_notification::<RenamedToast>(cx);
-                    undo_batch(step, cx);
-                })
-        });
+        note = note
+            .action(move |_, _, _| {
+                Button::new("batch-rename-undo")
+                    .label(t!("Undo"))
+                    .on_click(move |_, window, cx| {
+                        window.remove_notification::<RenamedToast>(cx);
+                        undo_batch(step, cx);
+                    })
+            })
+            .hide_after(OFFER_FOR);
     }
     window.push_notification(note, cx);
-    if applied.step.is_some() {
-        let handle = window.window_handle();
-        cx.spawn(async move |cx| {
-            cx.background_executor().timer(UNDO_FOR).await;
-            handle
-                .update(cx, |_, window, cx| window.remove_notification::<RenamedToast>(cx))
-                .ok();
-        })
-        .detach();
-    }
 }
 
 /// Puts the names of a batch back, as Ctrl+Z would: the explorer runs the step, says how it went and reads the folders
