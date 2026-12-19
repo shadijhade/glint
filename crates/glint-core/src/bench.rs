@@ -3,15 +3,19 @@
 //! measures the very code the app runs: listing a folder (Windows' enumeration, the sort, and the two together), name
 //! search, typo search and folder sizes through the instant search service when it's running, with `--make`, the same
 //! listing and the window's filters on generated files (the same names on every PC), and, with `--copy`, copying many
-//! small files one at a time (the copy queue's way) against several at once.
+//! small files one at a time, several at once and with Windows' copy engine, from one folder and from many, copying a
+//! big file, and moving files on their drive by Glint's renames against Windows' engine.
 //!
 //! `npm run bench` (scripts/bench.mjs) runs it and compares the run with the one before. Each measure
 //! is run `--runs` times (after one warm-up run), and its median, its 95th percentile and its best are reported, in ms.
 //! What the window keeps of a measured run (`GLINT_FRAME_STATS`, glint-kit's perf.rs) is written as the same [`Report`].
 
 use crate::fsx::{Unreported, unreported};
+use crate::shell::{FileOp, Mover, transfer};
 use glint_model::paths::into_text;
 use serde::Serialize;
+use std::collections::BTreeSet;
+use std::error::Error;
 use std::io::Write;
 use std::num::NonZero;
 use std::path::{Path, PathBuf};
@@ -458,42 +462,104 @@ fn fixed_drives() -> Vec<String> {
         .collect()
 }
 
-/// `count` files of 4 KB, made in the temp folder, copied one at a time with `CopyFileEx` (as the copy
-/// queue does) and then by a pool of threads, each into a fresh folder; everything made is removed after.
+/// Copies and moves in the temp folder, which are timed once each. Everything made is removed after.
 fn copies(count: usize, add: &mut impl FnMut(String, Timed)) {
     let root = std::env::temp_dir().join(format!("glint-bench-{}", std::process::id()));
-    let source = root.join("from");
-    if std::fs::create_dir_all(&source).is_err() {
-        return;
+    if let Err(e) = time_copies(&root, count, add) {
+        say(&format!("Couldn't time the copies: {e}"));
     }
-    let block = vec![0x5Au8; 4096];
-    let files: Vec<PathBuf> = (0..count).map(|i| source.join(format!("file {i:06}.bin"))).collect();
-    if files.iter().any(|f| std::fs::write(f, &block).is_err()) {
-        say("Couldn't make the files to copy");
-        unreported(std::fs::remove_dir_all(&root), Unreported::Scratch);
-        return;
-    }
-    let mut round = 0;
-    let mut once = |threads: usize| {
-        round += 1;
-        let to = root.join(format!("to-{round}"));
-        unreported(std::fs::create_dir_all(&to), Unreported::NextStepReports);
-        let started = Instant::now();
-        let copied = copy_all(&files, &to, threads);
-        let ms = started.elapsed().as_secs_f64() * 1000.0;
-        unreported(std::fs::remove_dir_all(&to), Unreported::Scratch);
-        (vec![ms], copied)
-    };
-    add(format!("copy {count} small files, one at a time"), once(1));
-    let threads = std::thread::available_parallelism()
-        .map_or(4, NonZero::get)
-        .clamp(4, 16);
-    add(format!("copy {count} small files, {threads} at a time"), once(threads));
     unreported(std::fs::remove_dir_all(&root), Unreported::Scratch);
 }
 
-/// Copies `files` into `to` with `threads` workers: how many were copied.
-fn copy_all(files: &[PathBuf], to: &Path, threads: usize) -> u64 {
+/// `count` files of 4 KB in one folder and as many in folders of 20, each copied one at a time with `CopyFileEx`, by a
+/// pool of threads and by Windows' engine. Then a file of 512 MB, and the files of the one folder moved.
+///
+/// # Errors
+///
+/// When the files can't be made, or Windows' engine fails.
+fn time_copies(root: &Path, count: usize, add: &mut impl FnMut(String, Timed)) -> Result<(), Box<dyn Error>> {
+    const BIG: usize = 512;
+    let threads = std::thread::available_parallelism()
+        .map_or(4, NonZero::get)
+        .clamp(4, 16);
+    let mut round = 0;
+    let mut fresh = || {
+        round += 1;
+        let to = root.join(format!("to-{round}"));
+        std::fs::create_dir_all(&to).map(|()| to)
+    };
+    for (label, each) in [("in one folder", count.max(1)), ("in folders of 20", 20)] {
+        let source = fresh()?;
+        let files: Vec<PathBuf> = (0..count)
+            .map(|i| PathBuf::from(format!(r"folder {}\file {i:06}.bin", i / each)))
+            .collect();
+        make_folders(&source, &files)?;
+        for file in &files {
+            std::fs::write(source.join(file), [0x5A; 4096])?;
+        }
+        for (how, threads) in [("one at a time".into(), 1), (format!("{threads} at a time"), threads)] {
+            let to = fresh()?;
+            let timed = once(|| {
+                make_folders(&to, &files)?;
+                Ok(copy_all(&files, &source, &to, threads))
+            })?;
+            add(format!("copy {count} small files {label}, {how}"), timed);
+        }
+        let folders = crate::fsx::read_dir(&source)?;
+        let sources: Vec<PathBuf> = folders.into_iter().map(|found| source.join(found.name)).collect();
+        let dest = fresh()?;
+        let timed = once(|| {
+            transfer(0, FileOp::Copy { sources, dest }, Mover::Windows)?;
+            Ok(count as u64)
+        })?;
+        add(format!("copy {count} small files {label}, Windows' engine"), timed);
+    }
+    let source = fresh()?;
+    let big = source.join("big.bin");
+    std::fs::write(&big, vec![0x5A; BIG << 20])?;
+    let to = fresh()?.join("big.bin");
+    let timed = once(|| Ok(u64::from(copy_file(&big, &to))))?;
+    add(format!("copy a file of {BIG} MB, CopyFileEx"), timed);
+    let (sources, dest) = (vec![big], fresh()?);
+    let timed = once(|| Ok(transfer(0, FileOp::Copy { sources, dest }, Mover::Windows)?.items.len() as u64))?;
+    add(format!("copy a file of {BIG} MB, Windows' engine"), timed);
+    for (how, mover) in [("Glint", Mover::Glint), ("Windows' engine", Mover::Windows)] {
+        let (source, dest) = (fresh()?, fresh()?);
+        let sources: Vec<PathBuf> = (0..count).map(|i| source.join(format!("file {i:06}.bin"))).collect();
+        for file in &sources {
+            std::fs::write(file, [0x5A; 4096])?;
+        }
+        let timed = once(|| Ok(transfer(0, FileOp::Move { sources, dest }, mover)?.items.len() as u64))?;
+        add(format!("move {count} small files, {how}"), timed);
+    }
+    Ok(())
+}
+
+/// How long `work` takes, done once.
+///
+/// # Errors
+///
+/// Any error from `work`.
+fn once(work: impl FnOnce() -> Result<u64, Box<dyn Error>>) -> Result<Timed, Box<dyn Error>> {
+    let started = Instant::now();
+    let items = work()?;
+    Ok((vec![started.elapsed().as_secs_f64() * 1000.0], items))
+}
+
+/// Makes in `to` the folders of `files`, whose paths start there.
+///
+/// # Errors
+///
+/// When a folder can't be made.
+fn make_folders(to: &Path, files: &[PathBuf]) -> std::io::Result<()> {
+    let folders: BTreeSet<&Path> = files.iter().filter_map(|file| file.parent()).collect();
+    folders
+        .into_iter()
+        .try_for_each(|folder| std::fs::create_dir_all(to.join(folder)))
+}
+
+/// Copies `files`, whose paths start in `from`, to the same places in `to` with `threads` workers: how many were copied.
+fn copy_all(files: &[PathBuf], from: &Path, to: &Path, threads: usize) -> u64 {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let copied = std::sync::atomic::AtomicU64::new(0);
     std::thread::scope(|scope| {
@@ -502,8 +568,7 @@ fn copy_all(files: &[PathBuf], to: &Path, threads: usize) -> u64 {
                 loop {
                     let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let Some(file) = files.get(i) else { break };
-                    let target = to.join(file.file_name().unwrap_or_default());
-                    if copy_file(file, &target) {
+                    if copy_file(&from.join(file), &to.join(file)) {
                         copied.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     }
                 }
@@ -610,11 +675,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("a")).unwrap();
         std::fs::create_dir_all(dir.join("b")).unwrap();
-        let files: Vec<PathBuf> = (0..20).map(|i| dir.join("a").join(format!("{i}.txt"))).collect();
+        let files: Vec<PathBuf> = (0..20).map(|i| PathBuf::from(format!("{i}.txt"))).collect();
         for f in &files {
-            std::fs::write(f, "x").unwrap();
+            std::fs::write(dir.join("a").join(f), "x").unwrap();
         }
-        assert_eq!(copy_all(&files, &dir.join("b"), 4), 20);
+        assert_eq!(copy_all(&files, &dir.join("a"), &dir.join("b"), 4), 20);
         assert_eq!(std::fs::read_dir(dir.join("b")).unwrap().count(), 20);
         let _ = std::fs::remove_dir_all(&dir);
     }
