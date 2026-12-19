@@ -93,7 +93,7 @@ impl PictureView {
             menu: width_of(self.menu_button(cx), window, cx),
             gap: space(GAP).to_pixels(window.rem_size()),
         }
-        .fit(self.room(window).width);
+        .fit(self.space_for(window).width);
         let row = row_start()
             .id("preview-picture-tools")
             .role(Role::Toolbar)

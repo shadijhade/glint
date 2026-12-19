@@ -265,6 +265,10 @@ pub struct Settings {
     pub columns: ColumnWidths,
     /// The preview pane's width in pixels (None: the default).
     pub preview_width: Option<f64>,
+    /// Where the preview pane is: beside the files by default.
+    pub preview_place: PreviewPlace,
+    /// The preview pane's height in pixels at the foot of the sidebar, once it was dragged.
+    pub preview_height: Option<f64>,
     /// Dual-pane view: the first pane's share of the width (None: half).
     pub dual_split: Option<f64>,
     /// The disk-usage map's Growth colors: what grew in the last this many days (1, 7 or 30).
@@ -276,6 +280,9 @@ pub struct Settings {
     /// The places and sections hidden from the sidebar, each by its code ([`crate::sidebar::SidebarPart::code`]).
     /// Not written while none is.
     pub sidebar_hidden: Vec<String>,
+    /// The sidebar's sections in the order they were put in, each by its code
+    /// ([`crate::sidebar::SidebarSection::code`]). Not written while they stand as they come.
+    pub sidebar_order: Vec<String>,
     /// The item menu's "Rename as": patterns of the batch renamer, applied in one press (`{now:yyyyMMdd}_{name}`).
     pub quick_renames: Vec<String>,
     /// New's quick folders: the names a folder made in one press gets, dates in them (`{now:yyyy-MM-dd}`).
@@ -342,6 +349,17 @@ pub struct FolderSettings {
     pub show_readme: bool,
     /// Whether the README above the list is open rather than folded to its title, off by default.
     pub readme_open: bool,
+}
+
+/// Where the preview pane is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PreviewPlace {
+    /// Beside the files, at the window's end edge.
+    #[default]
+    Files,
+    /// At the foot of the sidebar.
+    Sidebar,
 }
 
 /// How Glint starts and stays.
@@ -521,11 +539,14 @@ impl Default for Settings {
             quick_shortcut: Some("Ctrl+Alt+F".to_string()),
             columns: ColumnWidths::default(),
             preview_width: None,
+            preview_place: PreviewPlace::default(),
+            preview_height: None,
             dual_split: None,
             growth_days: 7,
             labels: default_labels(),
             sidebar_folded: Vec::new(),
             sidebar_hidden: Vec::new(),
+            sidebar_order: Vec::new(),
             quick_renames: strings(&[
                 "{now:yyyyMMdd}_{name}",
                 "{now:yyyyMMdd_HHmm}_{name}",
@@ -611,7 +632,10 @@ impl Serialize for Settings {
             is_chosen(&self.code_font),
             is_chosen(&self.interface_size),
             is_chosen(&self.cleanup),
+            is_chosen(&self.preview_place),
+            is_chosen(&self.preview_height),
             is_chosen(&self.sidebar_hidden),
+            is_chosen(&self.sidebar_order),
             is_chosen(&self.custom_commands),
         ];
         let fields = 52 + chosen.iter().filter(|chosen| **chosen).count();
@@ -658,6 +682,8 @@ impl Serialize for Settings {
         out.serialize_field("compareContents", &self.compare.contents)?;
         out.serialize_field("columns", &self.columns)?;
         out.serialize_field("previewWidth", &self.preview_width)?;
+        write_chosen(&mut out, "previewPlace", &self.preview_place)?;
+        write_chosen(&mut out, "previewHeight", &self.preview_height)?;
         out.serialize_field("dualSplit", &self.dual_split)?;
         out.serialize_field("growthDays", &self.growth_days)?;
         out.serialize_field("showReadme", &self.folder.show_readme)?;
@@ -669,6 +695,7 @@ impl Serialize for Settings {
         out.serialize_field("sidebarTiles", &self.sidebar.sidebar_tiles)?;
         out.serialize_field("sidebarFolded", &self.sidebar_folded)?;
         write_chosen(&mut out, "sidebarHidden", &self.sidebar_hidden)?;
+        write_chosen(&mut out, "sidebarOrder", &self.sidebar_order)?;
         out.serialize_field("quickRenames", &self.quick_renames)?;
         out.serialize_field("quickFolders", &self.quick_folders)?;
         out.serialize_field("windowsPreviewers", &self.preview.windows_previewers)?;
@@ -742,6 +769,8 @@ lenient_deserialize!(Settings {
     "compareContents" => compare.contents,
     "columns" => columns,
     "previewWidth" => preview_width,
+    "previewPlace" => preview_place,
+    "previewHeight" => preview_height,
     "dualSplit" => dual_split,
     "growthDays" => growth_days,
     "showReadme" => folder.show_readme,
@@ -753,6 +782,7 @@ lenient_deserialize!(Settings {
     "sidebarTiles" => sidebar.sidebar_tiles,
     "sidebarFolded" => sidebar_folded,
     "sidebarHidden" => sidebar_hidden,
+    "sidebarOrder" => sidebar_order,
     "quickRenames" => quick_renames,
     "quickFolders" => quick_folders,
     "windowsPreviewers" => preview.windows_previewers,

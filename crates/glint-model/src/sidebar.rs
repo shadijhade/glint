@@ -1,14 +1,123 @@
-//! The parts of the sidebar that Glint puts there itself, and which of them a person hid.
+//! The sidebar's sections and their order, and what of it isn't wanted there.
 //!
-//! A pinned folder, a saved search or a connection is there because someone added it, and is taken out the same way;
-//! the drives are This PC's. The rest ([`SidebarPart`]: Quick access' places, the Recycle Bin, the labels and the
-//! tags) is there for everyone, so `Settings::sidebar_hidden` keeps which of it isn't wanted, each by its
-//! [`SidebarPart::code`].
+//! A section ([`SidebarSection`]) is a title with what stands below it. `Settings::sidebar_order` keeps their order, each
+//! by its [`SidebarSection::code`], once it isn't the one they come in.
+//!
+//! `Settings::sidebar_hidden` keeps what is hidden, each [`SidebarPart`] by its [`SidebarPart::code`]: a whole section, or
+//! one of the places that are there by themselves (Quick access', the drives, the Linux systems, the Recycle Bin). A
+//! pinned folder, a saved search or a connection is there because someone added it, and is taken out the same way.
 
 use crate::paths::KnownId;
 
-/// A part of the sidebar that can be hidden: a place, or a section of its own.
+/// A section of the sidebar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SidebarSection {
+    /// The files opened lately, the photos and videos, and Windows' known folders.
+    QuickAccess,
+    /// The folders pinned on this PC.
+    Pinned,
+    /// The drives in this PC, and the Recycle Bin.
+    ThisPc,
+    /// What is on other computers: network drives, connections and pinned shares.
+    Network,
+    /// The Linux systems (WSL).
+    Linux,
+    /// The labels' line of dots.
+    Labels,
+    /// The tags' chips.
+    Tags,
+    /// The saved searches.
+    Searches,
+}
+
+impl SidebarSection {
+    /// Every section, in the order they come in: where you go first, then what finds things.
+    pub const ALL: [SidebarSection; 8] = [
+        SidebarSection::QuickAccess,
+        SidebarSection::Pinned,
+        SidebarSection::ThisPc,
+        SidebarSection::Network,
+        SidebarSection::Linux,
+        SidebarSection::Labels,
+        SidebarSection::Tags,
+        SidebarSection::Searches,
+    ];
+
+    /// What the settings file keeps it by. Never translated, and never changed: an old file has it.
+    #[must_use]
+    pub fn code(self) -> &'static str {
+        match self {
+            SidebarSection::QuickAccess => "quickAccess",
+            SidebarSection::Pinned => "pinned",
+            SidebarSection::ThisPc => "thisPc",
+            SidebarSection::Network => "network",
+            SidebarSection::Linux => "linux",
+            SidebarSection::Labels => "labels",
+            SidebarSection::Tags => "tags",
+            SidebarSection::Searches => "searches",
+        }
+    }
+
+    /// Its title, in English (the view translates it). `Settings::sidebar_folded` keeps a folded section by it.
+    #[must_use]
+    pub fn title(self) -> &'static str {
+        match self {
+            SidebarSection::QuickAccess => crate::english!("Quick access"),
+            SidebarSection::Pinned => crate::english!("Pinned"),
+            SidebarSection::ThisPc => crate::english!("This PC"),
+            SidebarSection::Network => crate::english!("Network"),
+            SidebarSection::Linux => crate::english!("Linux"),
+            SidebarSection::Labels => crate::english!("Labels"),
+            SidebarSection::Tags => crate::english!("Tags"),
+            SidebarSection::Searches => crate::english!("Searches"),
+        }
+    }
+
+    /// Every section, in the order `saved` (`Settings::sidebar_order`) gives them.
+    #[must_use]
+    pub fn in_order(saved: &[String]) -> Vec<Self> {
+        let by_code = |code: String| Self::ALL.into_iter().find(|section| section.code() == code);
+        whole_order(saved).into_iter().filter_map(by_code).collect()
+    }
+
+    /// Moves it in the order `saved` to where `target` stands, which makes room towards where it came from.
+    pub fn take_place_of(self, target: Self, saved: &mut Vec<String>) {
+        let mut order = whole_order(saved);
+        let place = |section: Self| order.iter().position(|code| code == section.code());
+        if let (Some(from), Some(to)) = (place(self), place(target)) {
+            let moved = order.remove(from);
+            order.insert(to, moved);
+        }
+        // The order they come in isn't kept, so that a section of a later version stands where that one has it.
+        if order == Self::ALL.map(Self::code) {
+            order.clear();
+        }
+        *saved = order;
+    }
+}
+
+/// The codes in `saved`, each once, and those of the sections it doesn't have: each after the one that it comes after
+/// when nothing was moved. A code this version doesn't know (a newer one wrote it) keeps its place.
+fn whole_order(saved: &[String]) -> Vec<String> {
+    let mut order: Vec<String> = Vec::new();
+    for code in saved {
+        if !order.contains(code) {
+            order.push(code.clone());
+        }
+    }
+    for (nth, section) in SidebarSection::ALL.into_iter().enumerate() {
+        if order.iter().any(|code| code == section.code()) {
+            continue;
+        }
+        let before = nth.checked_sub(1).and_then(|nth| SidebarSection::ALL.get(nth));
+        let after = before.and_then(|before| order.iter().position(|code| code == before.code()));
+        order.insert(after.map_or(0, |at| at + 1), section.code().to_owned());
+    }
+    order
+}
+
+/// A part of the sidebar that can be hidden: a place, or a whole section.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum SidebarPart {
     /// The files opened lately.
     Recent,
@@ -18,32 +127,16 @@ pub enum SidebarPart {
     Known(KnownId),
     /// The Recycle Bin, under the drives.
     RecycleBin,
-    /// The labels' line of dots.
-    Labels,
-    /// The tags' chips.
-    Tags,
+    /// A drive or a Linux system, by its root: `E:\`, `\\wsl.localhost\Ubuntu`.
+    Drive(String),
+    /// A section, with all that is in it.
+    Section(SidebarSection),
 }
 
 impl SidebarPart {
-    /// Every part, in the sidebar's order.
-    pub const ALL: [SidebarPart; 12] = [
-        SidebarPart::Recent,
-        SidebarPart::Gallery,
-        SidebarPart::Known(KnownId::Home),
-        SidebarPart::Known(KnownId::Desktop),
-        SidebarPart::Known(KnownId::Documents),
-        SidebarPart::Known(KnownId::Downloads),
-        SidebarPart::Known(KnownId::Pictures),
-        SidebarPart::Known(KnownId::Music),
-        SidebarPart::Known(KnownId::Videos),
-        SidebarPart::RecycleBin,
-        SidebarPart::Labels,
-        SidebarPart::Tags,
-    ];
-
     /// What the settings file keeps it by. Never translated, and never changed: an old file has it.
     #[must_use]
-    pub fn code(self) -> &'static str {
+    pub fn code(&self) -> &str {
         match self {
             SidebarPart::Recent => "recent",
             SidebarPart::Gallery => "gallery",
@@ -55,32 +148,19 @@ impl SidebarPart {
             SidebarPart::Known(KnownId::Music) => "music",
             SidebarPart::Known(KnownId::Videos) => "videos",
             SidebarPart::RecycleBin => "recycleBin",
-            SidebarPart::Labels => "labels",
-            SidebarPart::Tags => "tags",
-        }
-    }
-
-    /// The name the sidebar shows, in English (the view translates it).
-    #[must_use]
-    pub fn name(self) -> &'static str {
-        match self {
-            SidebarPart::Recent => crate::english!("Recent"),
-            SidebarPart::Gallery => crate::english!("Gallery"),
-            SidebarPart::Known(id) => id.name(),
-            SidebarPart::RecycleBin => crate::english!("Recycle Bin"),
-            SidebarPart::Labels => crate::english!("Labels"),
-            SidebarPart::Tags => crate::english!("Tags"),
+            SidebarPart::Drive(root) => root,
+            SidebarPart::Section(section) => section.code(),
         }
     }
 
     /// Whether `hidden` (`Settings::sidebar_hidden`) has it.
     #[must_use]
-    pub fn is_hidden(self, hidden: &[String]) -> bool {
+    pub fn is_hidden(&self, hidden: &[String]) -> bool {
         hidden.iter().any(|code| code == self.code())
     }
 
     /// Puts it in `hidden`, or takes it out. A code this version doesn't know (a newer one wrote it) stays.
-    pub fn set_hidden(self, hidden: &mut Vec<String>, hide: bool) {
+    pub fn set_hidden(&self, hidden: &mut Vec<String>, hide: bool) {
         hidden.retain(|code| code != self.code());
         if hide {
             hidden.push(self.code().to_string());
@@ -94,8 +174,68 @@ mod tests {
 
     #[test]
     fn each_part_has_a_code_of_its_own() {
-        let codes: std::collections::HashSet<&str> = SidebarPart::ALL.iter().map(|part| part.code()).collect();
-        assert_eq!(codes.len(), SidebarPart::ALL.len());
+        let known = [
+            KnownId::Home,
+            KnownId::Desktop,
+            KnownId::Documents,
+            KnownId::Downloads,
+            KnownId::Pictures,
+            KnownId::Music,
+            KnownId::Videos,
+        ];
+        let parts: Vec<SidebarPart> = [SidebarPart::Recent, SidebarPart::Gallery, SidebarPart::RecycleBin]
+            .into_iter()
+            .chain(known.map(SidebarPart::Known))
+            .chain(SidebarSection::ALL.map(SidebarPart::Section))
+            .chain(["E:\\", "\\\\wsl.localhost\\Ubuntu"].map(|root| SidebarPart::Drive(root.into())))
+            .collect();
+        let codes: std::collections::HashSet<&str> = parts.iter().map(SidebarPart::code).collect();
+        assert_eq!(codes.len(), parts.len());
+    }
+
+    #[test]
+    fn each_section_has_a_code_and_a_title_of_its_own() {
+        let set = |of: fn(SidebarSection) -> &'static str| -> std::collections::HashSet<&str> {
+            SidebarSection::ALL.into_iter().map(of).collect()
+        };
+        for names in [set(SidebarSection::code), set(SidebarSection::title)] {
+            assert_eq!(names.len(), SidebarSection::ALL.len());
+        }
+    }
+
+    #[test]
+    fn a_section_takes_the_place_of_another_and_the_order_they_come_in_is_not_kept() {
+        use SidebarSection::{Labels, Linux, Network, Pinned, QuickAccess, Searches, Tags, ThisPc};
+        let mut saved = Vec::new();
+        assert_eq!(SidebarSection::in_order(&saved), SidebarSection::ALL);
+        // From above it goes below the one whose place it takes, and from below above it.
+        QuickAccess.take_place_of(ThisPc, &mut saved);
+        let order = [Pinned, ThisPc, QuickAccess, Network, Linux, Labels, Tags, Searches];
+        assert_eq!(SidebarSection::in_order(&saved), order);
+        Searches.take_place_of(Pinned, &mut saved);
+        let order = [Searches, Pinned, ThisPc, QuickAccess, Network, Linux, Labels, Tags];
+        assert_eq!(SidebarSection::in_order(&saved), order);
+        Searches.take_place_of(Searches, &mut saved);
+        assert_eq!(SidebarSection::in_order(&saved), order);
+        // Both back where they came from.
+        Searches.take_place_of(Tags, &mut saved);
+        QuickAccess.take_place_of(Pinned, &mut saved);
+        assert_eq!(saved, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_section_the_kept_order_lacks_stands_after_the_one_it_comes_after_and_an_unknown_one_keeps_its_place() {
+        use SidebarSection::{Labels, Linux, Network, Pinned, QuickAccess, Searches, Tags, ThisPc};
+        let mut saved = ["tags", "from a newer Glint", "thisPc", "pinned", "tags"]
+            .map(String::from)
+            .to_vec();
+        let order = [QuickAccess, Tags, Searches, ThisPc, Network, Linux, Labels, Pinned];
+        assert_eq!(SidebarSection::in_order(&saved), order);
+        Pinned.take_place_of(QuickAccess, &mut saved);
+        let order = [Pinned, QuickAccess, Tags, Searches, ThisPc, Network, Linux, Labels];
+        assert_eq!(SidebarSection::in_order(&saved), order);
+        let at = |code: &str| saved.iter().position(|kept| kept == code);
+        assert!(at("searches") < at("from a newer Glint") && at("from a newer Glint") < at("thisPc"));
     }
 
     #[test]
@@ -106,7 +246,7 @@ mod tests {
         music.set_hidden(&mut hidden, true);
         music.set_hidden(&mut hidden, true);
         assert_eq!(hidden, ["from a newer Glint", "music"]);
-        assert!(music.is_hidden(&hidden) && !SidebarPart::Labels.is_hidden(&hidden));
+        assert!(music.is_hidden(&hidden) && !SidebarPart::Section(SidebarSection::Labels).is_hidden(&hidden));
         music.set_hidden(&mut hidden, false);
         assert_eq!(hidden, ["from a newer Glint"]);
     }

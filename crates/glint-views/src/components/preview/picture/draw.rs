@@ -3,6 +3,7 @@
 use super::loupe::Loupe;
 use super::{Backdrop, Load, PictureView, Ready, measuring, release_retired, retire};
 use crate::components::menus::OpenMenu;
+use crate::components::preview::room::Room;
 use crate::components::preview::toolbar::percent_of;
 use crate::components::preview::trouble::{Told, cant_show};
 use crate::kit::prelude::*;
@@ -164,11 +165,20 @@ impl Render for PictureView {
             }
         };
         let loupe = self.pointer.and_then(|at| self.loupe(at));
-        col()
+        let little = self.room.is_little(cx);
+        // As tall while the picture is read as with the tools in it, for the space to be measured once.
+        let tools = if little {
+            let over = tools.map(|tools| div().h(space(6.)).child(tools));
+            over.map(|tools| self.room.over_the_foot(tools, window, cx).into_any_element())
+        } else {
+            let row = div().flex_none().w_full().h(space(6.)).children(tools);
+            Some(row.into_any_element())
+        };
+        Room::around(col())
             .id("preview-picture-pane")
             .size_full()
             .gap(space(2.))
-            .p(space(4.))
+            .p(space(if little { 1.5 } else { 4. }))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| this.on_key_down(event, cx)))
             .child(
                 div()
@@ -179,8 +189,7 @@ impl Render for PictureView {
                     .child(measuring(self.space.clone(), cx.entity_id()))
                     .child(picture),
             )
-            // As tall while the picture is read as with the tools in it, for the space to be measured once.
-            .child(div().flex_none().w_full().h(space(6.)).children(tools))
+            .children(tools)
             .children(loupe.map(|loupe| loupe.draw(cx)))
             .children(self.menu.as_ref().map(OpenMenu::layer))
             .into_any_element()

@@ -49,25 +49,22 @@ fn a_dependent_switch_is_disabled_until_what_it_needs_is_on(cx: &mut TestAppCont
     visual.update(|_, cx| state::update(cx, |s| s.startup.start_with_windows = true));
 }
 
+/// The sidebar is edited where it stands, which Settings would cover.
 #[gpui_kit::test]
-fn a_place_of_the_sidebar_is_hidden_and_shown_again_by_its_box(cx: &mut TestAppContext) {
+fn the_sidebars_row_closes_settings_and_asks_for_the_edit(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Arc::new(Fake::new());
-    let (mut visual, view) = open_settings(cx, &fake, None);
+    let (mut visual, _) = open_settings(cx, &fake, None);
+    let asked = std::rc::Rc::new(std::cell::Cell::new(false));
+    let hears = asked.clone();
+    visual.update(|_, cx| {
+        cx.on_action(move |_: &crate::actions::EditSidebar, _| hears.set(true));
+    });
     go_to(&mut visual, "files");
-    reveal(&mut visual, &view, "settings-sidebar-music");
-    let ticked = |visual: &mut VisualTestContext| {
-        visual.update(|window, cx| {
-            window.render_frame(cx);
-            window.find("settings-sidebar-music").checked()
-        })
-    };
-    assert_eq!(ticked(&mut visual), Some(true));
-    click(&mut visual, "settings-sidebar-music");
-    assert_eq!(settings(&mut visual).sidebar_hidden, ["music"]);
-    assert_eq!(ticked(&mut visual), Some(false));
-    click(&mut visual, "settings-sidebar-music");
-    assert_eq!(settings(&mut visual).sidebar_hidden, Vec::<String>::new());
+    click(&mut visual, "settings-button-edit-sidebar");
+    assert!(asked.get());
+    testing::settle_notifications(&mut visual);
+    assert!(!has(&mut visual, "Settings sections"), "the dialog has closed");
 }
 
 #[gpui_kit::test]

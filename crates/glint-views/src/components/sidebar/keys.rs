@@ -10,9 +10,21 @@ impl Sidebar {
     /// of the line opens a folder (or goes into it) and the key toward the start closes it (or goes up to its parent).
     /// In the mirrored (Arabic) interface those two swap, as in any mirrored tree. The arrows also reach saved
     /// searches, the add button and the This PC title, Home and End jump, Enter and Space do what a click does, and
-    /// Delete takes a saved search out.
+    /// Delete takes a saved search out. With Alt+Shift, Up and Down put a section or a pinned place elsewhere. Escape
+    /// ends editing the sidebar.
     pub(super) fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let m = event.keystroke.modifiers;
+        if m == Modifiers::alt() | Modifiers::shift() {
+            let down = match event.keystroke.key.as_str() {
+                "down" => true,
+                "up" => false,
+                _ => return,
+            };
+            if self.move_row(down, window, cx) {
+                cx.stop_propagation();
+            }
+            return;
+        }
         if m.control || m.alt || m.platform || m.function {
             return;
         }
@@ -34,6 +46,10 @@ impl Sidebar {
                 }
                 None => false,
             },
+            "escape" if self.editing => {
+                self.set_editing(false, cx);
+                true
+            }
             "menu" => self.keyboard_menu(window, cx),
             "f10" if m.shift => self.keyboard_menu(window, cx),
             "delete" => match self.cursor {
@@ -141,10 +157,10 @@ impl Sidebar {
             return false;
         };
         // A folded section's title: its section opens.
-        if let Row::Heading { title, folded, .. } = row {
-            let (title, folded) = (*title, *folded);
+        if let Row::Heading { section, folded, .. } = row {
+            let (section, folded) = (*section, *folded);
             if folded == Some(true) {
-                Self::toggle_fold(title, cx);
+                Self::toggle_fold(section, cx);
             }
             return folded.is_some();
         }
@@ -171,10 +187,10 @@ impl Sidebar {
             return false;
         };
         // An open section's title: its section folds.
-        if let Row::Heading { title, folded, .. } = row {
-            let (title, folded) = (*title, *folded);
+        if let Row::Heading { section, folded, .. } = row {
+            let (section, folded) = (*section, *folded);
             if folded == Some(false) {
-                Self::toggle_fold(title, cx);
+                Self::toggle_fold(section, cx);
             }
             return folded.is_some();
         }

@@ -20,7 +20,7 @@ use glint_model::groups::GroupBy;
 use glint_model::i18n::Language;
 use glint_model::location::Location;
 use glint_model::rank::{Visit, frecency, fuzzy_indices, fuzzy_score};
-use glint_model::store::{RemoteConnection, SavedSearch, Theme, ViewMode};
+use glint_model::store::{PreviewPlace, RemoteConnection, SavedSearch, Theme, ViewMode};
 use glint_model::text::trim;
 use groups::{
     Place, Shape, app_commands, basket_and_properties, edit_commands, file_commands, find_and_view, pane_commands,
@@ -278,8 +278,8 @@ pub struct Panes {
 pub struct Look {
     /// Hidden items are shown.
     pub show_hidden: bool,
-    /// The preview pane is shown.
-    pub show_preview: bool,
+    /// Where the preview pane is shown; none while it is hidden.
+    pub preview: Option<PreviewPlace>,
     /// The dark theme is showing.
     pub dark: bool,
 }

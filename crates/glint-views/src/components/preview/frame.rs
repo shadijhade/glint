@@ -17,6 +17,7 @@ use super::details::{DetailsCard, DetailsLine, Reading, brief, has_details, rows
 use super::look;
 use super::marks::MarksBlock;
 use super::more;
+use super::pane::is_in_sidebar;
 use super::picture::release_retired;
 use super::previewer::AnyPreviewer;
 use super::sources::{Media, sources};
@@ -62,6 +63,12 @@ impl Place {
             Place::Pane => "preview",
             Place::QuickLook => "quick-look",
         }
+    }
+
+    /// Whether a preview has little room there: the pane at the foot of the sidebar.
+    #[must_use]
+    pub fn has_little_room(self, cx: &App) -> bool {
+        self == Place::Pane && is_in_sidebar(cx)
     }
 }
 
@@ -562,7 +569,9 @@ impl EntryView {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let show = self.views_switch(prefix, t, cx);
+        // With little room the switch isn't there, unless another view than the file's own was chosen: the way back.
+        let choose = !self.place.has_little_room(cx) || self.built.key.view != View::File;
+        let show = choose.then(|| self.views_switch(prefix, t, cx)).flatten();
         let name = self.entry.name.clone();
         let path = self.entry.original_path().unwrap_or_else(|| self.entry.path.clone());
         let path = SharedString::from(into_text(path));
@@ -713,8 +722,11 @@ impl EntryView {
                 cx.notify();
             }),
         );
-        // The marks take what the line leaves of the width, and never less than their buttons need.
-        let marks = self.marks.clone();
+        let little = self.place.has_little_room(cx);
+        let line = line.alone(little);
+        // The marks take what the line leaves of the width, and never less than their buttons need. With little room
+        // they are left to the list, which has them too.
+        let marks = self.marks.clone().filter(|_| !little);
         let marks = marks.map(|marks| div().flex_1().min_w(space(MARKS_LEAST)).child(marks));
         let rows = open.then(|| {
             div()

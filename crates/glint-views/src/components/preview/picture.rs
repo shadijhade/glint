@@ -15,6 +15,8 @@ mod reduce;
 mod tools;
 mod viewport;
 
+use super::Place;
+use super::room::Room;
 use super::sources::{Sources, sources};
 use super::states::Waiting;
 use super::trouble::Trouble;
@@ -315,6 +317,8 @@ pub struct PictureView {
     space: Rc<Cell<Bounds<Pixels>>>,
     copying: bool,
     rotating: bool,
+    /// Where the picture is, and so where its tools go.
+    room: Room,
     /// What the row under the picture had room for when it was drawn last.
     in_row: InRow,
     /// The menu with the rest, while it is open.
@@ -344,6 +348,7 @@ impl PictureView {
             space: Rc::default(),
             copying: false,
             rotating: false,
+            room: Room::new(cx),
             in_row: InRow::default(),
             menu: None,
             loading: Keep::default(),
@@ -351,6 +356,13 @@ impl PictureView {
         };
         view.load(window, cx);
         view
+    }
+
+    /// The picture drawn at `place`, which says how much room there is for its tools.
+    #[must_use]
+    pub(super) fn at(mut self, place: Place) -> Self {
+        self.room.is_at(place);
+        self
     }
 
     fn local(&self) -> bool {
@@ -504,7 +516,7 @@ impl PictureView {
     }
 
     /// The room there is for the picture. Until it was measured that is taken to be the window's.
-    fn room(&self, window: &Window) -> Size<Pixels> {
+    fn space_for(&self, window: &Window) -> Size<Pixels> {
         let measured = self.space.get().size;
         if measured.is_zero() {
             window.viewport_size()
@@ -516,7 +528,7 @@ impl PictureView {
     /// The picture, `own` large, in the room there is for it.
     fn viewport_of(&self, own: OwnSize, window: &Window) -> Viewport {
         let density = window.scale_factor();
-        Viewport::new(self.room(window), own.on_screen(density), density)
+        Viewport::new(self.space_for(window), own.on_screen(density), density)
     }
 
     /// Takes in how much room there is by now, which is another once the pane or the window was resized.

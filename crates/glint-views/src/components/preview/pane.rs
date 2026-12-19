@@ -1,4 +1,4 @@
-//! The preview pane beside the files.
+//! The preview pane, beside the files or at the foot of the sidebar.
 //!
 //! It shows what the active tab has selected: one item as its [`EntryView`](super::EntryView), several as a deck and
 //! their totals (`several.rs`), nothing as a card about the folder (or the Recycle Bin, the Gallery, Recent, a folder
@@ -35,6 +35,7 @@ use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::format::format_size;
 use glint_model::paths::{THIS_PC, base_name, is_gallery, is_recent, is_recycle_bin};
+use glint_model::store::PreviewPlace;
 use gpui_kit::{ScrollHandle, Subscription, Task};
 use model::{Fingerprint, MARKS_FOR, Scan};
 use std::time::Duration;
@@ -42,7 +43,7 @@ use std::time::Duration;
 /// How long a selection rests before one item is previewed.
 const SETTLE: Duration = Duration::from_millis(70);
 
-/// The preview pane: an entity the workspace places at the end edge of the files.
+/// The preview pane: an entity the workspace places at the end edge of the files, or under the sidebar's places.
 ///
 /// The workspace drops it while [`should_show`] is false, because Windows' previewers are windows of their own and
 /// are let go only when the pane's view is dropped.
@@ -337,19 +338,19 @@ impl PreviewPane {
         if let Some(card) = special_folder(summary, t, cx) {
             return card;
         }
-        let name = if summary.path == THIS_PC || base_name(&summary.path).is_empty() {
-            t!("This PC").to_string()
+        let this_pc = summary.path == THIS_PC || base_name(&summary.path).is_empty();
+        let (name, picture) = if this_pc {
+            let chip = crate::art::chip(px(56.), t.primary, IconName::Monitor, cx);
+            (t!("This PC"), chip)
         } else {
-            base_name(&summary.path).to_string()
+            let folder = crate::art::folder(px(56.), theme::folder_tone(cx), None, cx);
+            (base_name(&summary.path).to_string().into(), folder)
         };
         folder_card("preview-nothing", t!("Select a file to preview it"), cx)
-            .child(
-                div()
-                    .mb(space(1.))
-                    .child(crate::art::folder(px(56.), theme::folder_tone(cx), None, cx)),
-            )
-            .child(folder_name(t, name.into()))
-            .child(folder_line(items_and_total(summary.items, summary.total)))
+            .child(div().mb(space(1.)).child(picture))
+            .child(folder_name(t, name))
+            // This PC holds drives, which nothing here was counted of.
+            .children((!this_pc).then(|| folder_line(items_and_total(summary.items, summary.total))))
             .child(folder_hint(t, t!("Select a file to preview it")))
             .into_any_element()
     }
@@ -466,10 +467,14 @@ fn folder_hint(t: &theme::Tokens, text: SharedString) -> Div {
 }
 
 /// Whether the pane is on screen: the setting is on, and the tab is a folder (This PC has nothing to preview,
-/// unless it shows a search).
+/// unless it shows a search). At the foot of the sidebar it stays for This PC too, so that the places over it don't
+/// move as folders are opened.
 pub fn should_show(cx: &App) -> bool {
     if !state::settings(cx).preview.show_preview_pane {
         return false;
+    }
+    if is_in_sidebar(cx) {
+        return true;
     }
     explorer::try_explorer(cx).is_none_or(|explorer| {
         explorer
@@ -477,6 +482,26 @@ pub fn should_show(cx: &App) -> bool {
             .active_tab()
             .is_none_or(|tab| !tab.is_this_pc() || tab.find.is_some())
     })
+}
+
+/// Whether the pane's place is the foot of the sidebar.
+#[must_use]
+pub fn is_in_sidebar(cx: &App) -> bool {
+    state::settings(cx).preview_place == PreviewPlace::Sidebar
+}
+
+/// Puts the pane at the foot of the sidebar, or back beside the files, and shows it if it was hidden (the
+/// `MovePreview` action).
+pub fn move_pane(cx: &mut App) {
+    let place = if is_in_sidebar(cx) {
+        PreviewPlace::Files
+    } else {
+        PreviewPlace::Sidebar
+    };
+    state::update(cx, |settings| {
+        settings.preview_place = place;
+        settings.preview.show_preview_pane = true;
+    });
 }
 
 /// Alt+P: shows the pane or hides it (the `TogglePreview` action).

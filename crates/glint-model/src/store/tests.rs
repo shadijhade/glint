@@ -121,13 +121,54 @@ fn the_persons_commands_are_kept_and_a_damaged_one_costs_only_itself() {
 
 #[test]
 fn what_is_hidden_from_the_sidebar_is_kept_and_stays_out_of_the_file_while_nothing_is() {
-    use crate::sidebar::SidebarPart;
+    use crate::sidebar::{SidebarPart, SidebarSection};
     let mut state = AppState::default();
     assert!(!persisted_json(&state).unwrap().contains("sidebarHidden"));
     SidebarPart::Known(KnownId::Music).set_hidden(&mut state.settings.sidebar_hidden, true);
-    SidebarPart::Labels.set_hidden(&mut state.settings.sidebar_hidden, true);
+    SidebarPart::Section(SidebarSection::Labels).set_hidden(&mut state.settings.sidebar_hidden, true);
     let json = persisted_json(&state).unwrap();
     assert!(json.contains(r#""sidebarHidden":["music","labels"]"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
+fn a_pinned_place_takes_the_place_of_another_and_both_stay_pinned() {
+    let [a, b, c] = ["C:\\a", "C:\\b", "C:\\c"].map(Location::from_path);
+    let mut state = AppState {
+        pinned: vec![a.clone(), b.clone(), c.clone()],
+        ..AppState::default()
+    };
+    state.move_pin(&a, &c);
+    assert_eq!(state.pinned, [b.clone(), c.clone(), a.clone()]);
+    state.move_pin(&c, &b);
+    assert_eq!(state.pinned, [c.clone(), b.clone(), a.clone()]);
+    state.move_pin(&Location::from_path("C:\\d"), &b);
+    assert_eq!(state.pinned, [c, b, a], "it isn't pinned");
+}
+
+#[test]
+fn the_order_of_the_sidebar_is_kept_once_a_section_was_moved() {
+    use crate::sidebar::SidebarSection;
+    let mut state = AppState::default();
+    assert!(!persisted_json(&state).unwrap().contains("sidebarOrder"));
+    SidebarSection::Pinned.take_place_of(SidebarSection::QuickAccess, &mut state.settings.sidebar_order);
+    let json = persisted_json(&state).unwrap();
+    assert!(
+        json.contains(r#""sidebarOrder":["pinned","quickAccess","thisPc","#),
+        "{json}"
+    );
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
+fn the_previews_place_and_height_are_kept_once_they_were_chosen() {
+    let mut state = AppState::default();
+    let json = persisted_json(&state).unwrap();
+    assert!(!json.contains("previewPlace") && !json.contains("previewHeight"));
+    (state.settings.preview_place, state.settings.preview_height) = (PreviewPlace::Sidebar, Some(312.5));
+    let json = persisted_json(&state).unwrap();
+    let kept = r#""previewWidth":null,"previewPlace":"sidebar","previewHeight":312.5,"#;
+    assert!(json.contains(kept), "{json}");
     assert_eq!(load_persisted(&json), state);
 }
 

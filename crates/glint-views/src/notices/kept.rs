@@ -15,6 +15,8 @@ pub enum Change {
     Unpin,
     /// Giving a pinned place a name of its own in the sidebar.
     RenamePin,
+    /// Putting a pinned place elsewhere among them.
+    MovePin,
     /// Keeping a search in the sidebar.
     SaveSearch,
     /// Taking a saved search out of the sidebar.
@@ -40,6 +42,7 @@ impl Change {
             Change::Pin => t!("Couldn't pin it"),
             Change::Unpin => t!("Couldn't unpin it"),
             Change::RenamePin => t!("Couldn't rename it in the sidebar"),
+            Change::MovePin => t!("Couldn't move it in the sidebar"),
             Change::SaveSearch => t!("Couldn't save the search"),
             Change::RemoveSavedSearch => t!("Couldn't remove the saved search"),
             Change::SaveWorkspace => t!("Couldn't save the workspace"),

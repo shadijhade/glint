@@ -14,7 +14,7 @@ use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::location::{self, Location};
 use glint_model::paths::into_text;
-use glint_model::store::Theme;
+use glint_model::store::{PreviewPlace, Theme};
 use std::path::PathBuf;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -242,7 +242,7 @@ pub(super) fn toggles_and_navigation(inputs: &Inputs, in_folder: bool, push: &mu
         true,
         Command::action(
             "preview",
-            if inputs.look.show_preview {
+            if inputs.look.preview.is_some() {
                 t!("Hide preview pane")
             } else {
                 t!("Show preview pane")
@@ -250,6 +250,14 @@ pub(super) fn toggles_and_navigation(inputs: &Inputs, in_folder: bool, push: &mu
             I::PanelRight,
             || Box::new(actions::TogglePreview),
         ),
+    );
+    let (words, glyph) = match inputs.look.preview {
+        Some(PreviewPlace::Sidebar) => (t!("Move the preview beside the files"), I::PanelRight),
+        _ => (t!("Move the preview to the sidebar"), I::PanelLeft),
+    };
+    push(
+        inputs.look.preview.is_some(),
+        Command::action("move-preview", words, glyph, || Box::new(actions::MovePreview)),
     );
     push(
         true,
@@ -855,6 +863,12 @@ pub(super) fn app_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)
         true,
         Command::action("settings", t!("Settings"), I::Settings, || {
             Box::new(actions::OpenSettings)
+        }),
+    );
+    push(
+        true,
+        Command::action("edit-sidebar", t!("Edit sidebar"), I::SlidersHorizontal, || {
+            Box::new(actions::EditSidebar)
         }),
     );
     push(

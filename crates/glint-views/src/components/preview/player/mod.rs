@@ -22,7 +22,9 @@ pub use engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, PlayError};
 pub use scrub::Scrub;
 pub use sources::{PlayerSources, player_sources};
 
+use super::Place;
 use super::picture::retire;
+use super::room::Room;
 use super::states::Waiting;
 use super::trouble::Trouble;
 use crate::dialogs::media_tools::{self, CantPlay, CantPlayEvent};
@@ -157,6 +159,8 @@ pub struct PlayerView {
     frame: Option<Frame>,
     cover: Option<Arc<RenderImage>>,
     peaks: Option<Arc<Vec<f32>>>,
+    /// Where the player is, and so where its controls go.
+    room: Room,
     /// The space the picture may take, measured while drawing.
     area: Rc<Cell<Bounds<Pixels>>>,
     /// The box last asked of the engine, in device pixels.
@@ -209,6 +213,7 @@ impl PlayerView {
             frame: None,
             cover: None,
             peaks: None,
+            room: Room::new(cx),
             area: Rc::default(),
             asked: (0, 0),
             seek_track: Rc::new(Cell::new(Bounds::default())),
@@ -229,6 +234,13 @@ impl PlayerView {
         };
         view.begin(window, cx);
         view
+    }
+
+    /// The player drawn at `place`, which says how much room there is for its tools.
+    #[must_use]
+    pub(super) fn at(mut self, place: Place) -> Self {
+        self.room.is_at(place);
+        self
     }
 
     /// Where it is, in seconds.

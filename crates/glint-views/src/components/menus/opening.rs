@@ -3,7 +3,7 @@
 use super::folder;
 use super::windows::own_command;
 use super::{Awaited, FolderHead, LOOK_FIRST, MenuHost, Shown, Waiting, editor_name, folder_entry, kinds};
-use super::{Connection, FolderCtx, FolderView, ItemCtx, folder_menu, shell_menu_fits};
+use super::{Connection, FolderCtx, FolderView, ItemCtx, SidebarSeat, folder_menu, shell_menu_fits};
 use crate::components::preview::Cover;
 use crate::core_bridge::{self, main_window};
 use crate::explorer::{same_item, try_explorer};
@@ -12,7 +12,6 @@ use crate::{aware, persistence, state, t};
 use glint_model::aware::Kind;
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
-use glint_model::sidebar::SidebarPart;
 use std::path::{Path, PathBuf};
 
 impl MenuHost {
@@ -373,22 +372,21 @@ impl MenuHost {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.open_sidebar_menu(folder, None, at, window, cx);
+        self.open_sidebar_menu(folder, SidebarSeat::default(), at, window, cx);
     }
 
-    /// The menu of a place or a folder in the sidebar. `part` is what of the sidebar it is, when it can be hidden
-    /// there.
+    /// The menu of a place or a folder in the sidebar. `seat` is where it is there.
     pub fn open_sidebar_menu(
         &mut self,
         folder: &Location,
-        part: Option<SidebarPart>,
+        seat: SidebarSeat,
         at: Point<Pixels>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let pane = try_explorer(cx).map_or(0, |e| e.read(cx).active_pane());
         let mut ctx = self.folder_ctx(folder, cx);
-        ctx.part = part;
+        ctx.seat = seat;
         let nodes = folder_menu(folder, false, &ctx);
         // The title names the folder by its text.
         let nodes = Self::folder_nodes(nodes, Self::folder_title(&folder.text(), cx), None, None, cx);

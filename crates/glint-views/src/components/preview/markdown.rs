@@ -17,10 +17,12 @@ mod trail;
 
 pub use document::Document;
 
+use super::Place;
 use super::find::{FindCommand, FindStatus, Searched, TextSearch};
 use super::more;
 use super::previewer::{Copyable, Previewer};
 use super::probe::NoText;
+use super::room::Room;
 use super::states::only_the_start;
 use super::toolbar::{corner_tools, in_corner};
 use crate::components::menus::{OpenMenu, Opens};
@@ -43,6 +45,8 @@ pub struct MarkdownPreview {
     words: SharedString,
     /// The outline, while it is open.
     menu: Option<OpenMenu>,
+    /// Where the document is, and so when its tools show.
+    room: Room,
     /// Waits until the first document has been parsed.
     _parsing: Task<()>,
 }
@@ -50,6 +54,13 @@ pub struct MarkdownPreview {
 impl EventEmitter<NoText> for MarkdownPreview {}
 
 impl MarkdownPreview {
+    /// The document drawn at `place`, which says how much room there is for its tools.
+    #[must_use]
+    pub(super) fn at(mut self, place: Place) -> Self {
+        self.room.is_at(place);
+        self
+    }
+
     /// The document of `entry`'s file, whose start has been read.
     pub fn new(entry: &FileEntry, document: &Document, cx: &mut Context<Self>) -> Self {
         let shown = Opened::new(entry, document, cx.weak_entity(), cx);
@@ -71,6 +82,7 @@ impl MarkdownPreview {
             search: None,
             words: SharedString::default(),
             menu: None,
+            room: Room::new(cx),
             _parsing: parsing,
         }
     }
@@ -121,7 +133,7 @@ impl MarkdownPreview {
     }
 
     /// The button over the document that opens its outline, if there is one.
-    fn tools(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+    fn tools(&self, cx: &mut Context<Self>) -> Option<Div> {
         let outline = Button::new("markdown-outline")
             .ghost()
             .compact()
@@ -191,8 +203,15 @@ impl Previewer for MarkdownPreview {
 }
 
 impl Render for MarkdownPreview {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        col()
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let tools = self.tools(cx).map(|tools| {
+            if self.room.is_little(cx) {
+                self.room.with_the_pointer(tools, window, cx).into_any_element()
+            } else {
+                tools.into_any_element()
+            }
+        });
+        Room::around(col())
             .id("markdown-preview")
             .size_full()
             .min_h_0()
@@ -214,7 +233,7 @@ impl Render for MarkdownPreview {
                             .py(space(4.))
                             .child(self.shown.view().size_full()),
                     )
-                    .children(self.tools(cx)),
+                    .children(tools),
             )
             .children(self.shown.more.then(|| only_the_start(cx)))
             .children(self.menu.as_ref().map(OpenMenu::layer))

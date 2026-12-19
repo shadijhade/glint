@@ -18,6 +18,7 @@ mod texts;
 mod worker;
 
 use super::previewer::Previewer as _;
+use super::room::Room;
 use super::sources::{ArchiveError, Ask, sources};
 use super::states::Waiting;
 use super::toolbar::ZoomCommand;
@@ -204,6 +205,8 @@ pub struct PdfView {
     opens_at: Option<Place>,
     /// Where it is, as it was drawn last.
     place: Option<Place>,
+    /// Where its pages are drawn, and so where its tools go.
+    room: Room,
     drawn: HashMap<usize, Drawn>,
     /// Pages that failed to draw at a size, so they aren't asked for again at it.
     failed: HashMap<usize, (u32, u32)>,
@@ -238,6 +241,13 @@ impl PdfView {
     pub fn new(entry: FileEntry, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let extract = is_archived(&entry).then(|| sources(cx).extract);
         Self::with_engine(entry, Arc::new(WindowsPdf), Arc::new(CoreText), extract, window, cx)
+    }
+
+    /// The pages drawn at `place`, which says how much room there is for their tools.
+    #[must_use]
+    pub(super) fn at(mut self, place: super::Place) -> Self {
+        self.room.is_at(place);
+        self
     }
 
     /// [`PdfView::new`] over `engine` and the text from `source` (tests pass fakes); `extract` copies a file out of an
@@ -291,6 +301,7 @@ impl PdfView {
             places: Places::of(cx),
             opens_at: None,
             place: None,
+            room: Room::new(cx),
             drawn: HashMap::new(),
             failed: HashMap::new(),
             asked: Vec::new(),

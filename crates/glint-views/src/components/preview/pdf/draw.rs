@@ -8,6 +8,7 @@ use crate::actions::FindInPreview;
 use crate::components::preview::cards::password_card;
 use crate::components::preview::find::{FindCommand, FindStatus, Searched};
 use crate::components::preview::previewer::{Copyable, Previewer};
+use crate::components::preview::room::Room;
 use crate::components::preview::toolbar::{ZoomCommand, tool_button, zoom_level};
 use crate::components::preview::trouble::{Told, cant_show};
 use crate::kit::prelude::*;
@@ -161,7 +162,12 @@ impl Render for PdfView {
             .children(focus_ring(&self.focus, window, cx))
             .scrollbar(&self.scroll, base::ScrollbarAxis::Both);
 
-        root.child(area).child(self.toolbar(&t, cx))
+        let tools = self.toolbar(&t, cx);
+        if self.room.is_little(cx) {
+            let tools = self.room.over_the_foot(tools, window, cx);
+            return Room::around(root).child(area).child(tools);
+        }
+        root.child(area).child(tools)
     }
 }
 
@@ -318,7 +324,7 @@ impl PdfView {
     }
 
     /// The row under the pages: the page box, Previous and Next page, zoom, Find and Copy text.
-    fn toolbar(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+    fn toolbar(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let count = self.page_count().unwrap_or(0);
         let current = self.current_page().unwrap_or(1);
         let previous = tool_button(
@@ -376,21 +382,25 @@ impl PdfView {
             .on_click(cx.listener(|this, _, window, cx| this.copy_text(window, cx))),
         };
 
-        row_start()
+        let row = row_start()
             .id("pdf-tools")
             .role(Role::Toolbar)
             .aria_label(t!("PDF tools"))
             .test_support()
             .flex_none()
-            .flex_wrap()
             .justify_center()
             .items_center()
             .gap(space(1.5))
+            .text_size(theme::size::XS);
+        if self.room.is_little(cx) {
+            // The pages fit the width, and the wheel zooms with Ctrl held: turning them is what is left to do.
+            return row.child(previous).child(page_status(status)).child(next).child(find);
+        }
+        row.flex_wrap()
             .px(space(3.))
             .py(space(1.5))
             .border_t_1()
             .border_color(t.border)
-            .text_size(theme::size::XS)
             .child(previous)
             .child(
                 div()

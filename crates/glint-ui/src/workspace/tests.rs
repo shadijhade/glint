@@ -639,6 +639,70 @@ fn the_zoom_goes_from_the_list_to_the_grids_tiles_and_back_and_the_folder_stays(
     assert_eq!(state(&mut visual), (Some(Shown::List), TileSize::Small, folder));
 }
 
+/// The preview pane at the foot of the sidebar, under its places, where it stays from folder to folder.
+#[gpui_kit::test]
+fn the_preview_moves_to_the_foot_of_the_sidebar_and_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let (mut visual, _workspace) = open_workspace(cx, rtl);
+        let bounds = |visual: &mut VisualTestContext, id: &'static str| {
+            visual.run_until_parked();
+            bounds_of(visual, id)
+        };
+        let act = |visual: &mut VisualTestContext, action: &dyn Action| {
+            visual.update(|window, cx| window.dispatch_action(action.boxed_clone(), cx));
+        };
+        let beside = bounds(&mut visual, "preview-pane");
+        let (rail, files) = (bounds(&mut visual, "sidebar"), bounds(&mut visual, "content"));
+        assert!(files.contains(&beside.center()), "beside the files at first");
+        act(&mut visual, &actions::MovePreview);
+        let below = bounds(&mut visual, "preview-pane");
+        assert!(
+            rail.contains(&below.origin) && rail.contains(&below.bottom_right()),
+            "{below:?} in {rail:?}"
+        );
+        let tall = below.size.height;
+        assert!(
+            tall >= px(preview::MIN_HEIGHT - 20.) && tall < rail.size.height * 0.5,
+            "{tall:?}"
+        );
+        // This PC has nothing to preview. The pane stays, so that the places don't move.
+        visual.update(|_, cx| {
+            Workspace::explorer(cx, |e, cx| {
+                e.navigate(
+                    Location::parse(glint_model::paths::THIS_PC),
+                    explorer::NavOptions::default(),
+                    cx,
+                );
+            });
+        });
+        assert_eq!(bounds(&mut visual, "preview-pane").size.height, tall);
+        // Hidden and shown again it is where it was; moved back it is beside the files, where This PC has none.
+        act(&mut visual, &actions::TogglePreview);
+        act(&mut visual, &actions::TogglePreview);
+        assert_eq!(bounds(&mut visual, "preview-pane").size.height, tall);
+        act(&mut visual, &actions::MovePreview);
+        visual.run_until_parked();
+        let shown = visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.try_find("preview-pane").is_some()
+        });
+        assert!(!shown);
+    }
+}
+
+#[test]
+fn the_preview_in_the_sidebar_leaves_the_places_their_room() {
+    let height = |saved, sidebar| preview::pane_height(saved, sidebar, 16.);
+    assert_eq!(height(None, 800.), 336., "42% of it");
+    assert_eq!(height(None, 2000.), 384., "24 rem and no more");
+    assert_eq!(height(Some(500.), 800.), 500., "as dragged");
+    assert_eq!(height(Some(50.), 800.), preview::MIN_HEIGHT);
+    // In a low window the places keep their share of it.
+    assert_eq!(height(Some(900.), 500.), 350.);
+    assert_eq!(height(None, 200.), 140.);
+}
+
 #[test]
 fn a_dragged_preview_width_is_saved_but_never_under_the_least() {
     assert_eq!(dragged_preview_width(480.), 480.);

@@ -20,6 +20,9 @@ impl Workspace {
                 dialogs::history::open(window, cx, &action.query);
             }))
             .on_action(cx.listener(|_, _: &actions::OpenSettings, window, cx| Self::open_settings(window, cx)))
+            .on_action(cx.listener(|this, _: &actions::EditSidebar, window, cx| {
+                this.sidebar.update(cx, |sidebar, cx| sidebar.edit(window, cx));
+            }))
             // Ctrl+N: another window on the folder shown.
             .on_action(cx.listener(|_, _: &actions::NewWindow, _, cx| {
                 Self::explorer(cx, |e, cx| e.open_in_new_window(None, cx));
@@ -168,6 +171,7 @@ impl Workspace {
             .on_action(cx.listener(|_, _: &actions::EditTags, window, cx| crate::marking::edit_tags(window, cx)))
             .on_action(cx.listener(|_, _: &actions::EditComment, window, cx| crate::marking::edit_comment(window, cx)))
             .on_action(cx.listener(|_, _: &actions::TogglePreview, _, cx| preview::toggle_pane(cx)))
+            .on_action(cx.listener(|_, _: &actions::MovePreview, _, cx| preview::move_pane(cx)))
     }
 
     /// Properties of the first selected item, or of the folder shown.

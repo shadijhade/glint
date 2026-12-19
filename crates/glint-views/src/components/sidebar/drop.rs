@@ -1,4 +1,4 @@
-//! What a drop on a place or a folder in the tree does.
+//! What a drop on a place, a folder in the tree or a section's title does.
 //!
 //! A pure function from the row to its [`Target`], and from the target and the files being dragged to the
 //! words on the drag picture ([`Under`]), so the rules are tested without a window.
@@ -7,7 +7,9 @@ use super::rows::Row;
 use crate::drops::into_folder;
 use crate::explorer::droppable;
 use crate::platform::dragdrop::Under;
+use crate::t;
 use glint_model::location::{Location, Place};
+use glint_model::sidebar::SidebarSection;
 use std::path::PathBuf;
 
 /// Where a drop on a row goes.
@@ -17,14 +19,21 @@ pub(super) enum Target {
     Folder(PathBuf),
     /// The Recycle Bin: the files are recycled, whatever the keys.
     Bin,
+    /// The sidebar itself: the folders among the files are pinned to it, and stay where they are.
+    Pins,
 }
 
-/// What a drop on `row` would do, or `None` for a row that takes no files: This PC (a title), Recent and
-/// Gallery (views, not folders), and a pinned folder in an archive (read-only).
+/// What a drop on `row` would do, or `None` for a row that takes no files: Recent and Gallery (views, not folders), a
+/// pinned folder in an archive (read-only), and a section's title but for two: Pinned, and Quick access, which File
+/// Explorer pins to and which is there before anything is pinned.
 pub(super) fn target_of(row: &Row) -> Option<Target> {
     let place = match row {
         Row::Place(p) => &p.location,
         Row::Folder(f) => &f.location,
+        Row::Heading {
+            section: SidebarSection::Pinned | SidebarSection::QuickAccess,
+            ..
+        } => return Some(Target::Pins),
         _ => return None,
     };
     match place {
@@ -36,14 +45,20 @@ pub(super) fn target_of(row: &Row) -> Option<Target> {
 
 /// The drag picture's words for dropping `dragged` on `row` named `name`, or `None` where the drop is
 /// refused: the row takes nothing, or the files are already there (or are that folder or above it), so there
-/// is nothing to do. `name` is the row's name as the person reads it.
-pub(super) fn under(row: &Row, name: &str, dragged: &[PathBuf]) -> Option<Under> {
+/// is nothing to do. `name` is the row's name as the person reads it. `folders` is whether there is one among them.
+pub(super) fn under(row: &Row, name: &str, dragged: &[PathBuf], folders: bool) -> Option<Under> {
     match target_of(row)? {
         Target::Folder(dest) => dragged
             .iter()
             .any(|path| droppable(path, &dest))
             .then(|| into_folder(name, false)),
         Target::Bin => Some(into_folder(name, true)),
+        // Nothing is copied or moved, whichever the keys say.
+        Target::Pins => folders.then(|| Under {
+            copy: t!("Pin to sidebar").to_string(),
+            moves: t!("Pin to sidebar").to_string(),
+            ..Under::default()
+        }),
     }
 }
 
@@ -63,7 +78,7 @@ mod tests {
             tree: None,
             capacity: None,
             eject: None,
-            remote: None,
+            added: None,
             gutter: false,
             tile: false,
         })
@@ -104,12 +119,36 @@ mod tests {
     }
 
     #[test]
+    fn the_titles_of_pinned_and_quick_access_pin_the_folders_dropped_on_them() {
+        let title = |section| Row::Heading {
+            section,
+            link: None,
+            active: false,
+            first: false,
+            folded: None,
+            tiles: None,
+        };
+        let dragged = [PathBuf::from("D:\\Work")];
+        for section in [SidebarSection::Pinned, SidebarSection::QuickAccess] {
+            let row = title(section);
+            let says = under(&row, "Pinned", &dragged, true).expect("a folder is pinned");
+            assert!(
+                says.copy == says.moves && !says.always_move,
+                "nothing is moved: {says:?}"
+            );
+            assert_eq!(under(&row, "Pinned", &dragged, false), None, "a file isn't");
+        }
+        assert_eq!(target_of(&title(SidebarSection::ThisPc)), None);
+    }
+
+    #[test]
     fn files_already_in_the_folder_are_refused_and_the_bin_always_moves() {
         let dragged = vec![PathBuf::from("D:\\Work\\a.txt")];
-        assert_eq!(under(&folder("D:\\Work"), "Work", &dragged), None, "already there");
-        let into = under(&folder("D:\\Other"), "Other", &dragged);
+        let under = |row: &Row, name| under(row, name, &dragged, false);
+        assert_eq!(under(&folder("D:\\Work"), "Work"), None, "already there");
+        let into = under(&folder("D:\\Other"), "Other");
         assert!(matches!(&into, Some(u) if u.name == "Other" && !u.always_move));
-        let bin = under(&place(Glyph::RecycleBin, RECYCLE_BIN), "Recycle Bin", &dragged);
+        let bin = under(&place(Glyph::RecycleBin, RECYCLE_BIN), "Recycle Bin");
         assert!(matches!(&bin, Some(u) if u.always_move));
     }
 }

@@ -7,6 +7,7 @@ use super::{
 };
 use crate::components::preview::picture::{measuring, release_retired};
 use crate::components::preview::previewer::Previewer;
+use crate::components::preview::room::Room;
 use crate::components::preview::states::middle;
 use crate::components::preview::trouble::{Told, cant_show};
 use crate::kit::prelude::*;
@@ -57,9 +58,22 @@ impl Render for PlayerView {
         } else {
             self.video_view(window, cx)
         };
+        let little = self.room.is_little(cx);
         let controls = self.controls(&t, narrow, window, cx);
-        let wave = narrow.then(|| self.wave_view(&t, window, cx)).flatten();
-        col()
+        // With little room a video has all of it, and a recording is its cover and its controls.
+        let controls = if little && !narrow {
+            let wide = div().w(space(60.)).max_w_full().child(controls);
+            self.room.over_the_foot(wide, window, cx).into_any_element()
+        } else {
+            controls
+        };
+        let wave = (narrow && !little).then(|| self.wave_view(&t, window, cx)).flatten();
+        let padding = match (little, narrow) {
+            (true, _) => 1.5,
+            (false, true) => 6.,
+            (false, false) => 3.,
+        };
+        Room::around(col())
             .id("player")
             .role(Role::Group)
             .aria_label(label)
@@ -69,7 +83,7 @@ impl Render for PlayerView {
             .items_center()
             .justify_center()
             .gap(space(3.))
-            .p(space(if narrow { 6. } else { 3. }))
+            .p(space(padding))
             .text_size(theme::size::SM)
             .text_color(t.muted_foreground)
             .on_action(cx.listener(|this, _: &TogglePlay, _, cx| this.toggle_play(cx)))
@@ -170,7 +184,7 @@ impl PlayerView {
                 .role(Role::Image)
                 .aria_label(t!("Cover"))
                 .test_support()
-                .size(rems(11.))
+                .size(rems(if self.room.is_little(cx) { 6. } else { 11. }))
                 .flex_none()
                 .overflow_hidden()
                 .rounded(theme::size::RADIUS)
@@ -336,8 +350,9 @@ impl PlayerView {
                     .child(timer)
                     .child(div().flex_1())
                     .child(mute)
-                    .child(self.volume_view(t, window, cx))
-                    .child(speed),
+                    .when(!self.room.is_little(cx), |row| {
+                        row.child(self.volume_view(t, window, cx)).child(speed)
+                    }),
             )
             .into_any_element()
     }

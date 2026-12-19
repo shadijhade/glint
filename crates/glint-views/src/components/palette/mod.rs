@@ -689,7 +689,7 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
             .collect(),
         look: Look {
             show_hidden: settings.show_hidden,
-            show_preview: settings.preview.show_preview_pane,
+            preview: settings.preview.show_preview_pane.then_some(settings.preview_place),
             dark: theme::tokens(cx).dark,
         },
         tile_size: Some(e.tile_size(None, cx)),

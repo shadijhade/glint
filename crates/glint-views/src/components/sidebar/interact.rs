@@ -1,19 +1,22 @@
 //! What the sidebar does for a row: activate it, its menus, ejecting a drive, and files dropped on it.
 
+use super::order::Movable;
 use super::rows::{Line, Row, label_search, tag_search};
 use super::tag_dialogs::{open_rename_tag, open_take_off_tag};
-use super::{Sidebar, SidebarEvent, SidebarRequest, drop, hidden, row_name};
-use crate::components::menus::Entry;
+use super::{Sidebar, SidebarEvent, SidebarRequest, drop, hidden, pins, row_name};
+use crate::components::menus::{Entry, Node, SidebarSeat};
+use crate::components::preview;
 use crate::components::tab_strip::menu as tab_menu;
 use crate::explorer::{DropAction, Explorer, NavOptions};
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
 use crate::platform::dragdrop::Answer;
-use crate::{core_bridge, drops, state, t};
+use crate::{core_bridge, drops, persistence, t};
+use glint_model::location::Location;
 use glint_model::paths::RECYCLE_BIN;
 use glint_model::sidebar::SidebarPart;
 use glint_model::store::SavedSearch;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Names the notice that says why finding what has a tag failed: one per tag, so a second failure replaces it.
 pub(super) struct TagSearchFailed;
@@ -25,6 +28,19 @@ enum TagAction {
     Rename(String),
     /// Takes the tag off every file that has it.
     TakeOff(String),
+}
+
+/// A row of the sidebar's own menu: of a section's title, or of the empty part.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum SidebarChoice {
+    /// Puts the first where the second stands: the section, up or down.
+    Move(Movable, Movable),
+    Hide(SidebarPart),
+    /// Edits the sidebar.
+    Edit,
+    /// Puts the preview pane at the sidebar's foot, or back beside the files.
+    MovePreview,
+    AddConnection,
 }
 
 impl TagAction {
@@ -56,10 +72,14 @@ impl Sidebar {
             Row::Label(label) => cx.emit(SidebarEvent::RunSavedSearch(label_search(&label.name))),
             Row::Tag(tag) => cx.emit(SidebarEvent::RunSavedSearch(tag_search(&tag.name))),
             Row::AddConnection => cx.emit(SidebarEvent::AddConnection),
+            Row::Edit(edit) => Self::toggle_shown(&edit, cx),
+            Row::Reset => Self::reset(cx),
             // A title that opens nothing folds its section, where it folds.
             Row::Heading {
-                title, folded: Some(_), ..
-            } => Self::toggle_fold(title, cx),
+                section,
+                folded: Some(_),
+                ..
+            } => Self::toggle_fold(section, cx),
             Row::Heading { .. } | Row::Note { .. } => {}
         }
     }
@@ -134,37 +154,118 @@ impl Sidebar {
         .detach();
     }
 
-    /// Opens row `ix`'s menu at `position`: a tag's and a section title's are the sidebar's own, and for a place or a
-    /// tree folder the shared folder menu is asked for.
+    /// Opens row `ix`'s menu at `position`: a tag's, and a section title's (which a label has too, as the keyboard
+    /// doesn't land on the labels' title) are the sidebar's own, and for a place or a tree folder the shared folder menu
+    /// is asked for. While the sidebar is edited, what nobody put there has no menu: a press hides it or shows it.
     fn open_menu(&mut self, ix: usize, position: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        match self.rows.get(ix) {
-            Some(Row::Tag(tag)) => {
+        let Some(row) = self.rows.get(ix) else {
+            return;
+        };
+        match row.plain() {
+            Row::Tag(tag) => {
                 let name = tag.name.clone();
                 self.open_tag_menu(name, position, window, cx);
             }
-            Some(Row::Heading { .. }) => self.open_title_menu(position, window, cx),
-            Some(row @ (Row::Place(_) | Row::Folder(_))) => {
-                if let Some(path) = row.target().cloned() {
-                    let part = row.part();
-                    cx.emit(SidebarRequest::ContextMenu { path, part, position });
+            Row::Heading { .. } => self.open_title_menu(ix, position, window, cx),
+            Row::Label(_) => {
+                if let Some(title) = self.rows[..ix].iter().rposition(Row::is_title) {
+                    self.open_title_menu(title, position, window, cx);
                 }
             }
+            place @ (Row::Place(_) | Row::Folder(_)) if !self.editing || place.part().is_none() => {
+                if let Some(path) = place.target().cloned() {
+                    let pin = |beside| match beside {
+                        Some(Movable::Pin(place)) => Some(place),
+                        Some(Movable::Section(_)) | None => None,
+                    };
+                    let (above, below) = self.beside(ix);
+                    let seat = SidebarSeat {
+                        part: place.part(),
+                        above: pin(above),
+                        below: pin(below),
+                    };
+                    cx.emit(SidebarRequest::ContextMenu { path, seat, position });
+                }
+            }
+            Row::AddConnection => self.open_empty_menu(position, window, cx),
             _ => {}
         }
     }
 
-    /// Opens the menu of a section's title at `at`: what the sidebar shows, each part checked while it is there. A
-    /// choice hides the part, or shows it again.
-    fn open_title_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        let (nodes, label) = (hidden::menu_rows(cx), t!("Shown in the sidebar"));
+    /// Opens the menu of the section title in row `ix` at `at`: the section goes up, down or away, and the rest of the
+    /// sidebar is a press further.
+    fn open_title_menu(&mut self, ix: usize, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(row) = self.rows.get(ix) else {
+            return;
+        };
+        let (Some(section), label) = (Movable::of(row), row_name(row)) else {
+            return;
+        };
+        let hide = row
+            .part()
+            .filter(|_| !self.editing)
+            .map(|part| Entry::pick(t!("Hide from sidebar"), IconName::EyeOff, SidebarChoice::Hide(part)).node());
+        let (above, below) = self.beside(ix);
+        let put = |label, icon, target: Option<Movable>| {
+            target.map(|target| Entry::pick(label, icon, SidebarChoice::Move(section.clone(), target)).node())
+        };
+        let mut nodes: Vec<Node> = [
+            put(t!("Move up"), IconName::ArrowUp, above),
+            put(t!("Move down"), IconName::ArrowDown, below),
+            hide,
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if !self.editing {
+            nodes.extend([Node::Separator, Self::edit_row()]);
+        }
+        self.show_own_menu(nodes, label.into(), at, window, cx);
+    }
+
+    /// Opens the menu of the sidebar's empty part at `at`.
+    pub(super) fn open_empty_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.editing {
+            return;
+        }
+        let (words, glyph) = if preview::is_in_sidebar(cx) {
+            (t!("Move the preview beside the files"), IconName::PanelRight)
+        } else {
+            (t!("Move the preview to the sidebar"), IconName::PanelLeft)
+        };
+        let rows = vec![
+            Self::edit_row(),
+            Entry::pick(words, glyph, SidebarChoice::MovePreview).node(),
+            Node::Separator,
+            Entry::pick(t!("Add a connection"), IconName::Plus, SidebarChoice::AddConnection).node(),
+        ];
+        self.show_own_menu(rows, t!("Places"), at, window, cx);
+    }
+
+    fn edit_row() -> Node {
+        Entry::pick(t!("Edit sidebar"), IconName::SlidersHorizontal, SidebarChoice::Edit).node()
+    }
+
+    fn show_own_menu(
+        &mut self,
+        nodes: Vec<Node>,
+        label: SharedString,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.workspace_menu = None;
         self.row_menu = tab_menu::Popup::show(nodes, label, at, window, cx, |this, chose, window, cx| {
             this.row_menu = None;
+            // The keyboard comes back to the row it was on.
             window.focus(&this.focus, cx);
-            let part: Option<SidebarPart> = chose;
-            if let Some(part) = part {
-                let hide = !part.is_hidden(&state::settings(cx).sidebar_hidden);
-                hidden::set(part, hide, cx);
+            match chose {
+                Some(SidebarChoice::Move(section, target)) => section.take_place_of(&target, window, cx),
+                Some(SidebarChoice::Hide(part)) => hidden::hide(part, window, cx),
+                Some(SidebarChoice::Edit) => this.edit(window, cx),
+                Some(SidebarChoice::MovePreview) => preview::move_pane(cx),
+                Some(SidebarChoice::AddConnection) => cx.emit(SidebarEvent::AddConnection),
+                None => {}
             }
             cx.notify();
         });
@@ -240,6 +341,8 @@ impl Sidebar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The empty part's menu is for a press that no row took.
+        cx.stop_propagation();
         if self.rows.get(ix).is_some_and(Row::focusable) {
             self.cursor = Some(ix);
         }
@@ -286,7 +389,11 @@ impl Sidebar {
             return;
         }
         let name = row_name(row);
-        let accepted = drop::under(row, &name, drops::dragged(event));
+        let files = drops::dragged(event);
+        let pins = drop::target_of(row) == Some(drop::Target::Pins);
+        let row = row.clone();
+        let folders = pins && self.has_folders(files, cx);
+        let accepted = drop::under(&row, &name, files, folders);
         let hover = accepted.is_some().then_some(key);
         if let Some(under) = accepted {
             drops::answer(cx, Answer::Accept(under));
@@ -297,9 +404,49 @@ impl Sidebar {
         }
     }
 
+    /// Whether there is a folder among the `files` being dragged. It is found out once a drag, off the UI thread, and
+    /// until then there is none.
+    fn has_folders(&mut self, files: &[PathBuf], cx: &mut Context<Self>) -> bool {
+        if let Some((of, folders)) = &self.dragged_folders
+            && of == files
+        {
+            return !folders.is_empty();
+        }
+        let files = files.to_vec();
+        self.dragged_folders = Some((files.clone(), Vec::new()));
+        let looking = cx.background_spawn(async move {
+            let folders = files.iter().filter(|path| path.is_dir()).cloned().collect();
+            (files, folders)
+        });
+        cx.spawn(async move |this, cx| {
+            let found: (Vec<PathBuf>, Vec<PathBuf>) = looking.await;
+            this.update(cx, |this, _| {
+                if this.dragged_folders.as_ref().is_some_and(|(of, _)| *of == found.0) {
+                    this.dragged_folders = Some(found);
+                }
+            })
+            .ok();
+        })
+        .detach();
+        false
+    }
+
+    /// Pins the folders among the `files` that were dropped, the ones that aren't pinned yet.
+    fn pin_dropped(&mut self, files: &[PathBuf], window: &mut Window, cx: &mut Context<Self>) {
+        let Some((_, folders)) = self.dragged_folders.take().filter(|(of, _)| of == files) else {
+            return;
+        };
+        for folder in folders {
+            let place = Location::from_path(&folder);
+            if !persistence::app(cx).is_some_and(|app| app.pinned.contains(&place)) {
+                pins::toggle(&place, window, cx);
+            }
+        }
+    }
+
     /// Files dropped on row `ix`: copied, moved or linked into the folder by the explorer (the Recycle Bin recycles
-    /// them).
-    pub(super) fn drop_on(&mut self, ix: usize, files: &ExternalPaths, cx: &mut Context<Self>) {
+    /// them, and a section's title pins the folders).
+    pub(super) fn drop_on(&mut self, ix: usize, files: &ExternalPaths, window: &mut Window, cx: &mut Context<Self>) {
         self.drop_hover = None;
         cx.notify();
         let Some(target) = self.rows.get(ix).and_then(drop::target_of) else {
@@ -313,6 +460,7 @@ impl Sidebar {
             return;
         };
         match target {
+            drop::Target::Pins => self.pin_dropped(&paths, window, cx),
             drop::Target::Folder(dest) => self.explorer.update(cx, |_, cx| {
                 Explorer::drop_files(paths, &dest, action, cx).detach();
             }),

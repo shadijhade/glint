@@ -12,6 +12,7 @@
 mod tests;
 
 use crate::components::pane_head::pill::pill;
+use crate::components::sidebar::hidden;
 use crate::explorer::{Explorer, InsideFailure, Tab, TabId, Wider, explorer};
 use crate::i18n::{PART, put_part};
 use crate::kit::prelude::*;
@@ -22,6 +23,7 @@ use crate::theme::Tone;
 use crate::{i18n, t, theme};
 use glint_model::format::format_count;
 use glint_model::location::Location;
+use glint_model::sidebar::SidebarSection;
 use glint_model::store::SavedSearch;
 use gpui_kit::{HighlightStyle, StyledText};
 use std::ops::Range;
@@ -294,7 +296,9 @@ impl PaneBars {
         } else {
             Change::SaveSearch
         };
-        kept::make(change, window, cx, |app| app.toggle_saved_search(search));
+        if kept::make(change, window, cx, |app| app.toggle_saved_search(search)) && !info.saved {
+            hidden::show_section(SidebarSection::Searches, cx);
+        }
     }
 
     /// Get access: Windows asks for administrator approval; the button shows a spinner meanwhile.

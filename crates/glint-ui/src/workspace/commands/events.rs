@@ -166,8 +166,8 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         match request {
-            SidebarRequest::ContextMenu { path, part, position } => self.menus.update(cx, |menus, cx| {
-                menus.open_sidebar_menu(path, *part, *position, window, cx);
+            SidebarRequest::ContextMenu { path, seat, position } => self.menus.update(cx, |menus, cx| {
+                menus.open_sidebar_menu(path, seat.clone(), *position, window, cx);
             }),
         }
     }

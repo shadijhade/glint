@@ -6,17 +6,33 @@
 //!
 //! [`Task::NamePin`]: crate::components::menus::Task::NamePin
 
-use super::rows;
+use super::{hidden, rows};
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
 use crate::{persistence, t, theme};
 use glint_model::location::Location;
+use glint_model::paths::is_network_path;
+use glint_model::sidebar::SidebarSection;
 
 /// Pins `place` to the sidebar, or unpins it when it is pinned. `window` says so when that wasn't done.
 pub fn toggle(place: &Location, window: &mut Window, cx: &mut App) {
     let pinned = persistence::app(cx).is_some_and(|app| app.pinned.contains(place));
     let change = if pinned { Change::Unpin } else { Change::Pin };
-    kept::make(change, window, cx, |app| app.toggle_pin(place));
+    if kept::make(change, window, cx, |app| app.toggle_pin(place)) && !pinned {
+        // A share is told by its path's text.
+        let on_network = is_network_path(&place.text());
+        let section = if on_network {
+            SidebarSection::Network
+        } else {
+            SidebarSection::Pinned
+        };
+        hidden::show_section(section, cx);
+    }
+}
+
+/// Puts the pinned place `pin` where `target` is among them, which makes room. `window` says so when that wasn't done.
+pub fn move_to(pin: &Location, target: &Location, window: &mut Window, cx: &mut App) {
+    kept::make(Change::MovePin, window, cx, |app| app.move_pin(pin, target));
 }
 
 /// "Rename in sidebar…": asks what the pinned place `place` is called in the sidebar. Nothing, or the place's own

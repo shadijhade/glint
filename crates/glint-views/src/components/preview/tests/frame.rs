@@ -48,6 +48,33 @@ fn markdown_is_rendered_and_can_be_shown_as_written_or_as_bytes(cx: &mut TestApp
     view.update(&mut env.visual, |c, _| c.view = View::File);
 }
 
+/// At the foot of the sidebar there is little room. The file has it: one view, its details on a line, and no marks,
+/// which the list has too.
+#[gpui_kit::test]
+fn at_the_foot_of_the_sidebar_the_file_has_the_room(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select("notes.txt");
+    assert!(env.has("Show") && env.has_id("preview-marks-block") && env.has_id("text-status"));
+    let move_pane = |env: &mut Env| {
+        env.visual.update(|_, cx| crate::components::preview::move_pane(cx));
+        env.settle();
+    };
+    move_pane(&mut env);
+    for around in ["preview-views", "preview-marks-block", "text-status"] {
+        assert!(!env.has_id(around), "{around}");
+    }
+    // What the pointer brings is there for the keyboard and a screen reader all the same.
+    assert!(env.has_id("text-toolbar") && env.has("Details"));
+    // Another view chosen keeps the way back to the file's own.
+    env.show_as(View::Hex);
+    assert!(env.has("Show"));
+    env.show_as(View::File);
+    assert!(!env.has("Show"));
+    move_pane(&mut env);
+    assert!(env.has("Show") && env.has_id("preview-marks-block"));
+}
+
 #[gpui_kit::test]
 fn json_is_a_tree_with_a_text_view(cx: &mut TestAppContext) {
     let _guard = testing::lock();

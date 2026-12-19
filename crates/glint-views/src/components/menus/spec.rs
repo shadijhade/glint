@@ -509,6 +509,8 @@ pub enum Task {
     TogglePin(Location),
     /// Asks what a pinned place is called in the sidebar ("Rename in sidebar…"), and keeps it.
     NamePin(Location),
+    /// Puts a pinned place where another one is in the sidebar ("Move up in sidebar", "Move down in sidebar").
+    MovePin { place: Location, target: Location },
     /// Hides a place Glint put in the sidebar ("Hide from sidebar"), with Undo.
     HideInSidebar(glint_model::sidebar::SidebarPart),
     /// Reads the drives again: This PC's Refresh.

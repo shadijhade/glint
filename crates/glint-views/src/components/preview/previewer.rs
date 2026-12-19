@@ -232,22 +232,26 @@ impl AnyPreviewer {
             Body::InArchive => plain(Plain::InArchive, cx).into(),
             Body::Locked => cx.new(|cx| LockedCard::new(entry, window, cx)).into(),
             Body::Archive => cx.new(|cx| ArchiveCard::new(entry.clone(), cx)).into(),
-            Body::Picture => cx.new(|cx| PictureView::new(entry.clone(), window, cx)).into(),
+            Body::Picture => cx
+                .new(|cx| PictureView::new(entry.clone(), window, cx).at(place))
+                .into(),
             Body::Text => cx
                 .new(|cx| TextProbe::new(entry, As::Text, Some(place), window, cx))
                 .into(),
             Body::Markdown => cx
-                .new(|cx| TextProbe::new(entry, As::Markdown, None, window, cx))
+                .new(|cx| TextProbe::new(entry, As::Markdown, None, window, cx).at(place))
                 .into(),
             Body::Document => cx
-                .new(|cx| TextProbe::new(entry, As::Document, None, window, cx))
+                .new(|cx| TextProbe::new(entry, As::Document, None, window, cx).at(place))
                 .into(),
             Body::Tree(format) => cx.new(|cx| DataTree::new(entry, format, window, cx)).into(),
             Body::Table => cx.new(|cx| DelimitedPreview::new(entry, window, cx)).into(),
             Body::Hex => cx.new(|cx| HexPreview::new(entry, window, cx)).into(),
             Body::Sheet => cx.new(|cx| SheetPreview::new(entry, window, cx)).into(),
-            Body::Player(kind) => cx.new(|cx| PlayerView::new(entry.clone(), kind, window, cx)).into(),
-            Body::Pdf => cx.new(|cx| PdfView::new(entry.clone(), window, cx)).into(),
+            Body::Player(kind) => cx
+                .new(|cx| PlayerView::new(entry.clone(), kind, window, cx).at(place))
+                .into(),
+            Body::Pdf => cx.new(|cx| PdfView::new(entry.clone(), window, cx).at(place)).into(),
             Body::Shell => cx.new(|cx| ShellHost::new(entry, place, None, cx)).into(),
         }
     }

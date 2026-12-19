@@ -960,10 +960,39 @@ fn a_pinned_places_menu_renames_it_in_the_sidebar_and_no_other_menu_does() {
 }
 
 #[test]
+fn a_pinned_place_takes_the_place_of_the_one_above_or_below_it_in_the_sidebar() {
+    let _guard = english();
+    let [docs, work] = [DOCS, "D:\\Work"].map(Location::from_path);
+    let on = |above: Option<&Location>, below: Option<&Location>| FolderCtx {
+        pinned: vec![docs.clone(), work.clone()],
+        seat: SidebarSeat {
+            above: above.cloned(),
+            below: below.cloned(),
+            ..SidebarSeat::default()
+        },
+        ..FolderCtx::default()
+    };
+    let moves = |c: &FolderCtx| {
+        let menu = folder_menu(&docs, false, c);
+        ["Move up in sidebar", "Move down in sidebar"].map(|row| find(&menu, row).map(|e| e.run.clone()))
+    };
+    let put = |target: &Location| {
+        let (place, target) = (docs.clone(), target.clone());
+        Some(Run::Do(Task::MovePin { place, target }))
+    };
+    assert_eq!(moves(&on(Some(&work), None)), [put(&work), None]);
+    assert_eq!(moves(&on(None, Some(&work))), [None, put(&work)]);
+    assert_eq!(moves(&on(None, None)), [None, None], "nothing to change places with");
+}
+
+#[test]
 fn a_place_glint_put_in_the_sidebar_is_hidden_from_its_own_menu_there() {
     let _guard = english();
     let on = |part: SidebarPart| FolderCtx {
-        part: Some(part),
+        seat: SidebarSeat {
+            part: Some(part),
+            ..SidebarSeat::default()
+        },
         ..FolderCtx::default()
     };
     let music = SidebarPart::Known(KnownId::Music);
@@ -972,7 +1001,7 @@ fn a_place_glint_put_in_the_sidebar_is_hidden_from_its_own_menu_there() {
         (Location::parse(RECYCLE_BIN), SidebarPart::RecycleBin),
         (Location::parse("shell:Recent"), SidebarPart::Recent),
     ] {
-        let menu = folder_menu(&place, false, &on(part));
+        let menu = folder_menu(&place, false, &on(part.clone()));
         assert_eq!(
             find(&menu, "Hide from sidebar").map(|e| e.run.clone()),
             Some(Run::Do(Task::HideInSidebar(part))),

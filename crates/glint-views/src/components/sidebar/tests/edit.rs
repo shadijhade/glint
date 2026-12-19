@@ -1,0 +1,205 @@
+//! Editing the sidebar where it stands.
+
+use super::order::full;
+use super::*;
+
+impl World {
+    /// What the sidebar lists while it is edited: "+" for what it shows and "-" for what it doesn't.
+    fn press_row(&mut self, key: &str) {
+        let ix = self.row_of(key);
+        self.cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.click(("edit", ix), cx);
+        });
+        self.cx.run_until_parked();
+        self.frame();
+    }
+
+    fn editing(&mut self) -> bool {
+        self.sidebar.read_with(&self.cx, |s, _| s.editing)
+    }
+
+    /// Whether the row with the key is switched on, for a screen reader.
+    fn is_on(&mut self, key: &str) -> Option<bool> {
+        let ix = self.row_of(key);
+        self.cx.update(|window, cx| {
+            window.render_frame(cx);
+            let row = window.find(("edit", ix));
+            assert_eq!(row.role(), Some(Role::Switch), "{:?}", row.label());
+            row.checked()
+        })
+    }
+}
+
+#[gpui_kit::test]
+fn the_sidebar_is_edited_in_place_each_press_hiding_or_showing_a_row(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut w = full(cx);
+    let title = w.row_of("h:This PC");
+    w.right_click(("heading", title));
+    w.choose("Edit sidebar");
+    assert!(w.editing() && w.has("Done") && !w.has("Workspaces"));
+    assert_eq!(
+        w.names(),
+        [
+            "+ Quick access",
+            "+ Recent",
+            "+ Gallery",
+            "+ Home",
+            "+ Documents",
+            "+ Pinned",
+            "+ Documents",
+            "+ Work",
+            "+ This PC",
+            "+ Local Disk (C:)",
+            "+ Photos (E:)",
+            "+ Recycle Bin",
+            "+ Network",
+            r"+ photos (\\nas)",
+            r"+ music (\\nas)",
+            "+ Searches",
+        ]
+    );
+    // A place goes faded and stays to be shown again; a section takes its places along.
+    w.press_row("p:shell:Recent");
+    w.press_row("p:E:\\");
+    w.press_row("h:Network");
+    assert_eq!(w.hidden(), ["recent", "E:\\", "network"]);
+    assert_eq!(w.is_on("p:shell:Recent"), Some(false));
+    assert_eq!(w.is_on("h:Pinned"), Some(true));
+    assert!(w.names().contains(&"- Network".to_string()));
+    assert!(!w.names().iter().any(|name| name.contains("nas")));
+    w.press_row("p:E:\\");
+    assert_eq!(w.path(), HOME, "nothing is opened meanwhile");
+
+    // Done: the sidebar is as it was edited.
+    w.click("Done");
+    w.frame();
+    assert!(!w.editing() && w.has("Workspaces"));
+    assert_eq!(w.titles(), ["Quick access", "Pinned", "This PC", "Searches"]);
+    assert!(!w.names().contains(&"Recent".to_string()) && w.names().contains(&"Photos (E:)".to_string()));
+}
+
+#[gpui_kit::test]
+fn the_edit_works_from_the_keyboard_and_reset_puts_everything_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut w = full(cx);
+    w.cursor_on("h:Pinned");
+    w.sidebar.update(&mut w.cx, |s, cx| s.set_editing(true, cx));
+    assert!(!w.has("Reset"), "there is nothing to put back");
+    assert_eq!(w.cursor_row().as_deref(), Some("h:Pinned"), "where it was");
+    w.press("space");
+    assert_eq!(w.hidden(), ["pinned"]);
+    w.press("space");
+    w.press("alt-shift-up");
+    assert_eq!(w.order()[0], "pinned");
+    assert_eq!(w.cursor_row().as_deref(), Some("h:Pinned"));
+    w.press("end");
+    assert_eq!(w.cursor_row().as_deref(), Some("reset"));
+    w.press("enter");
+    assert_eq!((w.hidden(), w.order()), (Vec::new(), Vec::new()));
+    w.focus();
+    w.press("escape");
+    assert!(!w.editing());
+}
+
+#[gpui_kit::test]
+fn the_empty_part_of_the_sidebar_has_a_menu_that_edits_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut w = world(cx);
+    let places = w.bounds_of("places");
+    let below = point(places.center().x, places.bottom() - px(4.));
+    w.cx.simulate_mouse_down(below, MouseButton::Right, Modifiers::default());
+    w.cx.simulate_mouse_up(below, MouseButton::Right, Modifiers::default());
+    w.frame();
+    let names: Vec<String> = w.title_rows().into_iter().map(|(_, name, _)| name).collect();
+    let move_preview = "Move the preview to the sidebar";
+    assert_eq!(names, ["Edit sidebar", move_preview, "Add a connection"]);
+    w.choose("Add a connection");
+    assert_eq!(w.events.borrow().last(), Some(&SidebarEvent::AddConnection));
+}
+
+/// What is asked for is seen: a folder pinned while the pinned ones are hidden would go nowhere.
+#[gpui_kit::test]
+fn a_place_pinned_to_a_hidden_section_shows_the_section_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut w = world(cx);
+    w.cx.update(|_, cx| {
+        state::update(cx, |s| {
+            s.sidebar_hidden = ["pinned", "network", "recent"].map(String::from).to_vec();
+        });
+    });
+    let pin = |w: &mut World, place: &str| {
+        let place = Location::parse(place);
+        w.cx.update(|window, cx| pins::toggle(&place, window, cx));
+        w.cx.run_until_parked();
+    };
+    pin(&mut w, DOCS);
+    assert_eq!(w.hidden(), ["network", "recent"]);
+    pin(&mut w, r"\\nas\photos");
+    assert_eq!(w.hidden(), ["recent"]);
+    // Taken out again, it hides nothing.
+    w.cx.update(|_, cx| hidden::set(&SidebarPart::Section(SidebarSection::Pinned), true, cx));
+    pin(&mut w, DOCS);
+    assert_eq!(w.hidden(), ["recent", "pinned"]);
+}
+
+/// As File Explorer's Quick access takes a folder dropped on it. Files aren't pinned, and nothing is copied or moved.
+#[gpui_kit::test]
+fn a_folder_dropped_on_the_title_of_pinned_or_quick_access_is_pinned(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut w = world(cx);
+    // Whether something is a folder is asked of the disk.
+    let scratch = testing::Scratch::new("sidebar-pins");
+    let (folder, file) = (scratch.join("Plans"), scratch.join("a.txt"));
+    std::fs::create_dir(&folder).expect("a folder is made");
+    std::fs::write(&file, "a").expect("a file is written");
+    let answers = DropAnswers::default();
+    let title = w.row_of("h:Quick access");
+    let hold = |w: &mut World, files: &[PathBuf]| {
+        // What is dragged is looked at once, and the next move knows.
+        w.drag_over(&answers, files, ("heading", title), DropEffect::Copy);
+        w.settle(|w| {
+            w.sidebar.read_with(&w.cx, |s, _| {
+                s.dragged_folders.as_ref().is_some_and(|(of, _)| of == files)
+            })
+        });
+        w.drag_over(&answers, files, ("heading", title), DropEffect::Copy);
+        answers.get()
+    };
+    assert_eq!(hold(&mut w, std::slice::from_ref(&file)), Answer::Refuse);
+    assert_eq!(w.lit(), None);
+
+    let both = [folder.clone(), file];
+    w.drag_over(&answers, &both, ("heading", title), DropEffect::Copy);
+    testing::until(
+        &mut w,
+        "the folder to be told from the file",
+        |w| w.cx.run_until_parked(),
+        |w| {
+            w.sidebar.read_with(&w.cx, |s, _| {
+                s.dragged_folders
+                    .as_ref()
+                    .is_some_and(|(_, folders)| !folders.is_empty())
+            })
+        },
+    );
+    assert!(matches!(hold(&mut w, &both), Answer::Accept(says) if says.copy == "Pin to sidebar"));
+    assert_eq!(w.lit().as_deref(), Some("h:Quick access"));
+    w.drop_at(&answers, &both, ("heading", title), DropEffect::Copy);
+    w.frame();
+    let place = Location::from_path(&folder);
+    assert_eq!(w.pinned(), [place.text().into_owned()]);
+    assert!(folder.is_dir(), "it stays where it is");
+    // Once more: it is pinned already, and isn't taken out.
+    let title = w.row_of("h:Pinned");
+    w.drag_over(&answers, &both, ("heading", title), DropEffect::Copy);
+    w.settle(|w| w.sidebar.read_with(&w.cx, |s, _| s.dragged_folders.is_some()));
+    w.drop_at(&answers, &both, ("heading", title), DropEffect::Copy);
+    assert_eq!(w.pinned().len(), 1);
+}

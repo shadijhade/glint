@@ -2,15 +2,18 @@
 
 use super::dragged_preview_width;
 use crate::components::menus::tooltip_under;
+use crate::components::preview::PreviewPane;
 use crate::components::shown::{Shown, shown_in};
 use crate::components::tab_strip::PaneDropZone;
 use crate::components::{frequent_folders, preview};
 use crate::kit::prelude::*;
 use crate::workspace::{
     ACTIVE_PANE_LINE, DOCK_HEIGHT, RAIL_FOOT, SHEET_EDGE, SIDEBAR, SIDEBAR_GRIP, SIDEBAR_GRIP_PILL, SIDEBAR_START,
-    Workspace,
+    TITLE_BAR_HEIGHT, Workspace,
 };
 use crate::{explorer, stage, state, t, theme};
+use gpui_kit::base::ResizeHandleState;
+use std::rc::Rc;
 
 impl Workspace {
     /// Pane `pane`: the view its tab asks for, and the zone a dragged tab can be dropped on.
@@ -115,19 +118,20 @@ impl Workspace {
     pub(super) fn body(&self, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rtl = crate::i18n::is_rtl();
         let rem = f32::from(theme::rem_size(cx));
-        let preview_w = if self.preview.is_some() {
+        let preview_w = if self.preview_beside(cx).is_some() {
             let preview_container = (f32::from(window.viewport_size().width) - f32::from(self.sidebar_width)).max(0.);
             preview::pane_width(state::settings(cx).preview_width, preview_container, rem, false)
         } else {
             0.
         };
+        let rail = self.rail(window, cx);
         let files = self.panes(window, preview_w, rtl, cx);
         let files = self.with_preview(files, window, rtl, cx);
         let sheet = Self::sheet(t, rtl, files, self.dock(cx));
         row_start()
             .relative()
             .size_full()
-            .child(self.rail())
+            .child(rail)
             .child(sheet)
             .child(self.sidebar_handle(t, rtl, cx))
             // While the edge is held, a layer over the window takes the pointer.
@@ -187,9 +191,14 @@ impl Workspace {
         }
     }
 
+    /// The preview pane when its place is beside the files.
+    fn preview_beside(&self, cx: &App) -> Option<&Entity<PreviewPane>> {
+        self.preview.as_ref().filter(|_| !preview::is_in_sidebar(cx))
+    }
+
     /// `files` with the preview pane at the end edge, its width kept in the settings.
     fn with_preview(&self, files: AnyElement, window: &Window, rtl: bool, cx: &mut Context<Self>) -> AnyElement {
-        match &self.preview {
+        match self.preview_beside(cx) {
             None => files,
             Some(pane) => {
                 // At the end edge, its width kept in the settings: a drag of its handle saves the new width back to
@@ -218,8 +227,14 @@ impl Workspace {
     }
 
     /// The rail on the chrome, at the start edge (left in English, right in Arabic): the open tabs, then the
-    /// places under them.
-    fn rail(&self) -> impl IntoElement {
+    /// places under them, and the preview at its foot when Settings puts it there.
+    fn rail(&self, window: &Window, cx: &App) -> impl IntoElement + use<> {
+        let places = div().size_full().min_h_0().child(self.sidebar.clone());
+        let preview = self.preview.as_ref().filter(|_| preview::is_in_sidebar(cx));
+        let places = match preview {
+            Some(preview) => Self::over_preview(places, preview.clone(), window, cx),
+            None => places.into_any_element(),
+        };
         col()
             .id("sidebar")
             .test_support()
@@ -228,7 +243,67 @@ impl Workspace {
             .w(self.sidebar_width)
             .pb(RAIL_FOOT)
             .child(div().flex_none().px(space(2.)).child(self.tabs.clone()))
-            .child(div().flex_1().min_h_0().child(self.sidebar.clone()))
+            .child(div().flex_1().min_h_0().child(places))
+    }
+
+    /// The sidebar's `places` over the preview pane, a card on the chrome. The line between them drags its height, which
+    /// the settings keep.
+    fn over_preview(places: Div, preview: Entity<PreviewPane>, window: &Window, cx: &App) -> AnyElement {
+        let t = theme::tokens(cx);
+        let tall = f32::from(window.viewport_size().height - TITLE_BAR_HEIGHT);
+        let height = preview::pane_height(state::settings(cx).preview_height, tall, f32::from(theme::rem_size(cx)));
+        let card = div()
+            .id("sidebar-preview")
+            .test_support()
+            .size_full()
+            .rounded(theme::size::RADIUS_LG)
+            .border_1()
+            .border_color(t.stroke)
+            .bg(t.sheet)
+            .overflow_hidden()
+            .child(preview);
+        let foot = resizable_panel()
+            .size(px(height))
+            .size_range(px(preview::MIN_HEIGHT)..px(0.7 * tall))
+            .child(div().size_full().px(space(2.)).pt(space(1.5)).child(card));
+        v_resizable("sidebar-preview-split")
+            .with_handle_appearance(Rc::new(|handle, _, cx| Some(Self::preview_grip(handle.state(), cx))))
+            .on_resize(|sizes, _, cx| {
+                if let Some(height) = sizes.read(cx).sizes().get(1) {
+                    let saved = f64::from(f32::from(*height));
+                    state::update(cx, |settings| settings.preview_height = Some(saved));
+                }
+            })
+            .child(resizable_panel().child(places))
+            .child(foot)
+            .into_any_element()
+    }
+
+    /// What shows where the preview's height is dragged: nothing until the pointer is there, then the pill that the
+    /// sidebar's edge has too. The card's own edge is line enough.
+    fn preview_grip(state: ResizeHandleState, cx: &App) -> AnyElement {
+        let t = theme::tokens(cx);
+        let tone = match state {
+            ResizeHandleState::Idle => None,
+            ResizeHandleState::Hovered => Some(t.muted_foreground.opacity(0.35)),
+            ResizeHandleState::Pressed | ResizeHandleState::Dragging => Some(t.primary),
+        };
+        div()
+            .flex_none()
+            .w_full()
+            .h(px(1.))
+            .flex()
+            .items_start()
+            .justify_center()
+            .children(tone.map(|tone| {
+                div()
+                    .flex_none()
+                    .w(SIDEBAR_GRIP_PILL.height)
+                    .h(SIDEBAR_GRIP_PILL.width)
+                    .rounded_full()
+                    .bg(tone)
+            }))
+            .into_any_element()
     }
 
     /// The dock at the foot of the sheet: the status bar's words at its two ends, and the commands' island

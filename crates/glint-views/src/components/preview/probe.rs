@@ -105,7 +105,10 @@ pub enum Probed {
 pub struct TextProbe {
     entry: FileEntry,
     kind: As,
+    /// Where Windows' previewer is shown when the file isn't text; none for its bytes instead.
     place: Option<Place>,
+    /// Where what it becomes is drawn.
+    at: Place,
     waiting: Entity<Waiting>,
     state: Probed,
     /// The words looked for, for the previewer that comes next.
@@ -125,6 +128,7 @@ impl TextProbe {
             entry: entry.clone(),
             kind,
             place,
+            at: place.unwrap_or(Place::QuickLook),
             waiting: cx.new(|cx| Waiting::new(entry, None, cx)),
             state: Probed::Reading,
             words: SharedString::default(),
@@ -134,6 +138,13 @@ impl TextProbe {
         };
         probe.read(window, cx);
         probe
+    }
+
+    /// What it becomes is drawn at `place`, which says how much room there is for its tools.
+    #[must_use]
+    pub(super) fn at(mut self, place: Place) -> Self {
+        self.at = place;
+        self
     }
 
     /// Reads the start of the file. What is shown stays until then.
@@ -201,11 +212,11 @@ impl TextProbe {
             Ok(Found::Empty) => Probed::Empty,
             Ok(Found::Nothing) => Probed::Nothing,
             Ok(Found::Text(start)) => {
-                let view = cx.new(|cx| TextPreview::new(entry, start, window, cx));
+                let view = cx.new(|cx| TextPreview::new(entry, start, window, cx).at(self.at));
                 self.shows(view, window, cx)
             }
             Ok(Found::Markdown(document)) => {
-                let view = cx.new(|cx| MarkdownPreview::new(entry, &document, cx));
+                let view = cx.new(|cx| MarkdownPreview::new(entry, &document, cx).at(self.at));
                 self.shows(view, window, cx)
             }
         };

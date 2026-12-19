@@ -1,12 +1,18 @@
 //! Drawing the sidebar's lines: rows, headings, places, the tree's folders, saved searches, labels and tags.
 
 use super::rows::{self, Glyph, Label, LabelRow, Line, Place, Row};
-use super::{ROW_PAD, Sidebar, TREE_INDENT, TREE_STEP, TREE_TEXT, ring};
+use super::{ROW_PAD, Sidebar, TREE_INDENT, TREE_STEP, TREE_TEXT, drop, ring};
 use crate::dialogs::tags;
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::format::{format_size, plural};
+use glint_model::sidebar::SidebarSection;
 use theme::Tokens;
+
+/// The room over a section's title: the one at the rail's top has less than one between two sections.
+pub(super) fn title_gap(first: bool) -> Rems {
+    space(if first { 0.5 } else { 3. })
+}
 
 impl Sidebar {
     /// One line of the list: a row across the rail, two tiles, the labels' dots or the tags' chips.
@@ -33,6 +39,7 @@ impl Sidebar {
                     .rows
                     .get(heading)
                     .map(|row| Self::heading_title(heading, row, &t, false, cx));
+                let first = matches!(self.rows.get(heading), Some(Row::Heading { first: true, .. }));
                 let cells: Vec<AnyElement> = (from..to).map(|ix| self.draw_row(ix, window, cx)).collect();
                 // Dots stand close, as one mark of several colors; chips need air between their edges.
                 let dots = matches!(line, Line::Dots { .. });
@@ -43,7 +50,7 @@ impl Sidebar {
                     .items_center()
                     .gap_x(space(if dots { 0.5 } else { 1. }))
                     .gap_y(space(1.))
-                    .pt(space(3.))
+                    .pt(title_gap(first))
                     .pb(space(0.5))
                     .px(space(2.))
                     .children(title.map(|title| {
@@ -60,7 +67,10 @@ impl Sidebar {
     }
 
     /// A right-click's handler on row `ix`: its menu, at the pointer.
-    fn menu_at(ix: usize, cx: &mut Context<Self>) -> impl Fn(&MouseUpEvent, &mut Window, &mut App) + 'static {
+    pub(super) fn menu_at(
+        ix: usize,
+        cx: &mut Context<Self>,
+    ) -> impl Fn(&MouseUpEvent, &mut Window, &mut App) + 'static {
         cx.listener(move |this, event: &MouseUpEvent, window, cx| {
             this.right_click(ix, event.position, window, cx);
         })
@@ -75,7 +85,7 @@ impl Sidebar {
         let focused = self.cursor == Some(ix) && self.focus.is_focused(window) && window.last_input_was_keyboard();
         let dropping = self.drop_hover.as_ref().is_some_and(|key| *key == row.key());
         match row {
-            Row::Heading { .. } => Self::draw_heading(ix, row, &t, focused, cx),
+            Row::Heading { .. } => Self::draw_heading(ix, row, &t, Look { focused, dropping }, cx),
             Row::Place(p) => {
                 // A drive that can be ejected has a button of its own that Tab reaches.
                 let eject = p.eject.is_some().then(|| {
@@ -95,6 +105,8 @@ impl Sidebar {
             Row::Label(label) => Self::draw_label(ix, label, &t, focused, cx),
             Row::Tag(tag) => Self::draw_tag(ix, tag, &t, focused, cx),
             Row::AddConnection => Self::draw_add(ix, &t, focused, cx),
+            Row::Edit(edit) => self.draw_edit(ix, edit, &t, focused, cx),
+            Row::Reset => Self::draw_reset(ix, &t, focused, cx),
         }
     }
 
@@ -105,7 +117,8 @@ impl Sidebar {
 
     /// A section's title on a line of its own: the title, and at the line's end what the section has to switch
     /// (Quick access: tiles or a list).
-    fn draw_heading(ix: usize, row: &Row, t: &Tokens, focused: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn draw_heading(ix: usize, row: &Row, t: &Tokens, look: Look, cx: &mut Context<Self>) -> AnyElement {
+        let Look { focused, dropping } = look;
         let Row::Heading {
             first, folded, tiles, ..
         } = row
@@ -138,19 +151,32 @@ impl Sidebar {
                 .on_click(cx.listener(|_, _, _, cx| Self::toggle_tiles(cx)))
                 .child(icon(if on { IconName::List } else { IconName::LayoutGrid }).size_3p5())
         });
-        row_start()
+        let lit = t.primary.opacity(0.2);
+        let line = row_start()
             .group("heading")
             .w_full()
             .items_center()
             .gap(space(1.))
-            .pt(space(if *first { 0.5 } else { 3. }))
             .pb(space(0.5))
             .px(space(2.))
+            .rounded(theme::size::RADIUS_ROW)
             .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
+            // A title that folders are pinned by.
+            .when(drop::target_of(row).is_some(), |line| {
+                line.on_drag_move::<ExternalPaths>(
+                    cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| this.drag_over(ix, event, cx)),
+                )
+                .on_drop::<ExternalPaths>(
+                    cx.listener(move |this, files: &ExternalPaths, window, cx| this.drop_on(ix, files, window, cx)),
+                )
+            })
+            .when(dropping, move |line| {
+                line.drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(lit))
+            })
             .child(Self::heading_title(ix, row, t, focused, cx))
             .child(div().flex_1())
-            .children(switch)
-            .into_any_element()
+            .children(switch);
+        div().w_full().pt(title_gap(*first)).child(line).into_any_element()
     }
 
     /// A section's title, and after it the arrow that folds the section where it folds. The title opens what it
@@ -158,7 +184,7 @@ impl Sidebar {
     /// the target and the arrow is what a screen reader and the Tab key find.
     fn heading_title(ix: usize, row: &Row, t: &Tokens, focused: bool, cx: &mut Context<Self>) -> AnyElement {
         let Row::Heading {
-            title,
+            section,
             link,
             active,
             folded,
@@ -167,14 +193,17 @@ impl Sidebar {
         else {
             return div().into_any_element();
         };
-        let (title, folded) = (*title, *folded);
-        let name = t!(title);
+        let (section, folded) = (*section, *folded);
+        let name = t!(section.title());
+        // The section is dragged by its title, to stand elsewhere.
         let text = if link.is_some() {
-            Self::heading_link(ix, name.clone(), *active, t, focused, cx)
+            let title = Self::heading_link(ix, name.clone(), *active, t, focused, cx);
+            Self::dragged_by(title, row).into_any_element()
         } else {
-            Self::heading_words(ix, title, name.clone(), folded.is_some(), t, focused, cx)
+            let title = Self::heading_words(ix, section, name.clone(), folded.is_some(), t, focused, cx);
+            Self::dragged_by(title, row).into_any_element()
         };
-        let arrow = folded.map(|folded| Self::fold_arrow(ix, title, &name, folded, t, focused, cx));
+        let arrow = folded.map(|folded| Self::fold_arrow(ix, section, &name, folded, t, focused, cx));
         row_start()
             .flex_none()
             .items_center()
@@ -192,7 +221,7 @@ impl Sidebar {
         t: &Tokens,
         focused: bool,
         cx: &mut Context<Self>,
-    ) -> AnyElement {
+    ) -> impl StatefulInteractiveElement + IntoElement + use<> {
         div()
             .id(("heading", ix))
             .role(Role::Button)
@@ -212,19 +241,18 @@ impl Sidebar {
             })
             .on_click(cx.listener(move |this, _, window, cx| this.click(ix, window, cx)))
             .child(name)
-            .into_any_element()
     }
 
     /// A title that is only words, which a press folds where the section folds.
     fn heading_words(
         ix: usize,
-        title: &'static str,
+        section: SidebarSection,
         name: SharedString,
         folds: bool,
         t: &Tokens,
         focused: bool,
         cx: &mut Context<Self>,
-    ) -> AnyElement {
+    ) -> impl StatefulInteractiveElement + IntoElement + use<> {
         let words = div()
             .id(("heading", ix))
             .role(Role::Heading)
@@ -238,21 +266,19 @@ impl Sidebar {
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(t.muted_foreground)
             .child(name);
-        if !folds {
-            return words.into_any_element();
-        }
         let strong = t.foreground;
-        words
-            .cursor_pointer()
-            .hover(move |s| s.text_color(strong))
-            .on_click(cx.listener(move |_, _, _, cx| Self::toggle_fold(title, cx)))
-            .into_any_element()
+        words.when(folds, |words| {
+            words
+                .cursor_pointer()
+                .hover(move |s| s.text_color(strong))
+                .on_click(cx.listener(move |_, _, _, cx| Self::toggle_fold(section, cx)))
+        })
     }
 
     /// The arrow after a title that folds its section.
     fn fold_arrow(
         ix: usize,
-        title: &'static str,
+        section: SidebarSection,
         name: &SharedString,
         folded: bool,
         t: &Tokens,
@@ -289,7 +315,7 @@ impl Sidebar {
             .hover(move |s| s.bg(hover).text_color(strong))
             .active(move |s| s.bg(pressed))
             .tooltip(tooltip_of(say, ""))
-            .on_click(cx.listener(move |_, _, _, cx| Self::toggle_fold(title, cx)))
+            .on_click(cx.listener(move |_, _, _, cx| Self::toggle_fold(section, cx)))
             .child(icon(sign).size_3())
             .into_any_element()
     }
@@ -359,7 +385,7 @@ impl Sidebar {
     }
 
     /// A place's picture: a folder for a pinned folder, else a chip in the place's own color with its glyph.
-    fn glyph_art(&self, glyph: &Glyph, across: Pixels, t: &Tokens, cx: &App) -> Div {
+    pub(super) fn glyph_art(&self, glyph: &Glyph, across: Pixels, t: &Tokens, cx: &App) -> Div {
         use crate::explorer::DriveKind;
         use theme::Place;
         let place = match glyph {
@@ -399,19 +425,24 @@ impl Sidebar {
                     .text_color(t.muted_foreground)
                     .child(t!("{size} free", size = format_size(free)))
             });
-        // A tile's name of two words or more ("Zuletzt verwendet", "مقاطع الفيديو") goes on to a second line rather
-        // than lose its end: a tile is half the rail wide, and other languages' names run longer than English's.
-        let name = div().flex_1().min_w_0().child(isolate(label.clone()));
-        let name = if p.tile && label.trim().contains(' ') {
-            name.text_ellipsis().line_clamp(2)
-        } else {
-            name.truncate()
-        };
+        let name = Self::place_name(label, p.tile);
         col()
             .flex_1()
             .min_w_0()
             .child(row_start().items_center().gap(space(2.)).child(name).children(free))
             .children(bar.map(|b| div().mt(space(0.75)).child(b)))
+    }
+
+    /// A place's name, as wide as there is room. A tile's of two words or more ("Zuletzt verwendet", "مقاطع الفيديو")
+    /// goes on to a second line rather than lose its end: a tile is half the rail wide, and other languages' names run
+    /// longer than English's.
+    pub(super) fn place_name(label: &SharedString, tile: bool) -> Div {
+        let name = div().flex_1().min_w_0().child(isolate(label.clone()));
+        if tile && label.trim().contains(' ') {
+            name.text_ellipsis().line_clamp(2)
+        } else {
+            name.truncate()
+        }
     }
 
     /// A drive's eject button, at the end of its line: seen while the pointer or the keyboard is on the row.
@@ -523,12 +554,16 @@ impl Sidebar {
                 cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| this.drag_over(ix, event, cx)),
             )
             .on_drop::<ExternalPaths>(
-                cx.listener(move |this, files: &ExternalPaths, _, cx| this.drop_on(ix, files, cx)),
+                cx.listener(move |this, files: &ExternalPaths, window, cx| this.drop_on(ix, files, window, cx)),
             )
             .tooltip(tip)
             .child(self.glyph_art(&p.glyph, theme::rem_size(cx) * 1.125, t, cx))
             .child(text);
         let button = Self::hop(button, ix, label, cx);
+        let button = match self.rows.get(ix) {
+            Some(row) => Self::dragged_by(button, row),
+            None => button,
+        };
 
         let mut cell = div().group("row").relative().w_full().pb(space(0.25)).child(button);
         if let Some(opens) = p.tree {
@@ -590,7 +625,7 @@ impl Sidebar {
                 cx.listener(move |this, event: &DragMoveEvent<ExternalPaths>, _, cx| this.drag_over(ix, event, cx)),
             )
             .on_drop::<ExternalPaths>(
-                cx.listener(move |this, files: &ExternalPaths, _, cx| this.drop_on(ix, files, cx)),
+                cx.listener(move |this, files: &ExternalPaths, window, cx| this.drop_on(ix, files, window, cx)),
             )
             .tooltip(tip)
             .child(crate::art::folder(theme::rem_size(cx), self.folder_color(t), None, cx))
@@ -833,37 +868,58 @@ impl Sidebar {
     }
 
     fn draw_add(ix: usize, t: &Tokens, focused: bool, cx: &mut Context<Self>) -> AnyElement {
-        let (accent, pressed) = (t.accent, t.pressed);
-        div()
-            .w_full()
-            .pb(space(0.25))
-            .child(
-                row_start()
-                    .id(("add", ix))
-                    .role(Role::Button)
-                    .aria_label(t!("Add a remote connection"))
-                    .test_support()
-                    .w_full()
-                    .gap(space(2.5))
-                    .px(space(2.))
-                    .py(space(ROW_PAD))
-                    .rounded(theme::size::RADIUS_ROW)
-                    .border_1()
-                    .border_color(ring(t, focused))
-                    .cursor_pointer()
-                    .text_color(t.muted_foreground)
-                    .hover(move |s| s.bg(accent))
-                    .active(move |s| s.bg(pressed))
-                    .on_click(cx.listener(move |this, _, window, cx| this.click(ix, window, cx)))
-                    .tooltip(tooltip_of(
-                        t!("Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 more), an S3 bucket, a WebDAV server or an SFTP server"),
-                        "",
-                    ))
-                    .child(icon(IconName::Plus).size_4().flex_none())
-                    .child(div().truncate().child(t!("Add a connection"))),
-            )
+        let command = Command {
+            id: "add",
+            sign: IconName::Plus,
+            label: t!("Add a connection"),
+            name: t!("Add a remote connection"),
+        };
+        let tip = t!("Add a remote connection: a folder that a NAS or another PC shares");
+        Self::draw_command(ix, command, t, focused, cx)
+            .tooltip(tooltip_of(tip, ""))
             .into_any_element()
     }
+
+    /// The last row of the list, which does something.
+    pub(super) fn draw_command(
+        ix: usize,
+        command: Command,
+        t: &Tokens,
+        focused: bool,
+        cx: &mut Context<Self>,
+    ) -> impl StatefulInteractiveElement + IntoElement + use<> {
+        let (accent, pressed) = (t.accent, t.pressed);
+        row_start()
+            .id((command.id, ix))
+            .role(Role::Button)
+            .aria_label(command.name)
+            .test_support()
+            .w_full()
+            .mb(space(0.25))
+            .gap(space(2.5))
+            .px(space(2.))
+            .py(space(ROW_PAD))
+            .rounded(theme::size::RADIUS_ROW)
+            .border_1()
+            .border_color(ring(t, focused))
+            .cursor_pointer()
+            .text_color(t.muted_foreground)
+            .hover(move |s| s.bg(accent))
+            .active(move |s| s.bg(pressed))
+            .on_click(cx.listener(move |this, _, window, cx| this.click(ix, window, cx)))
+            .on_mouse_up(MouseButton::Right, Self::menu_at(ix, cx))
+            .child(icon(command.sign).size_4().flex_none())
+            .child(div().truncate().child(command.label))
+    }
+}
+
+/// What the last row of the list says and does.
+pub(super) struct Command {
+    pub id: &'static str,
+    pub sign: IconName,
+    pub label: SharedString,
+    /// What a screen reader calls it.
+    pub name: SharedString,
 }
 
 /// How a row is drawn beyond what it is: the keyboard is on it, and a drag of files that it would take is over it.

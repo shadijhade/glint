@@ -51,6 +51,8 @@ mod commands {
             // View
             ToggleHidden,
             TogglePreview,
+            // The preview pane: to the sidebar's foot, or back beside the files
+            MovePreview,
             GridView,
             ListView,
             FlatView,
@@ -84,6 +86,8 @@ mod commands {
             ClearLabel,
             EditTags,
             EditComment,
+            // The sidebar, edited where it stands
+            EditSidebar,
             // Windows and dialogs
             OpenSettings,
             ShowShortcuts,

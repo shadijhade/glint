@@ -27,6 +27,7 @@ pub mod player;
 pub mod previewer;
 pub mod probe;
 pub mod quick_look;
+mod room;
 pub mod sheet;
 pub mod shell;
 pub mod sources;
@@ -41,7 +42,7 @@ pub use cover::Cover;
 #[cfg(test)]
 pub(crate) use cover::is_covered;
 pub use frame::{EntryEvent, EntryView, Place};
-pub use pane::{PreviewPane, should_show, toggle as toggle_pane};
+pub use pane::{PreviewPane, is_in_sidebar, move_pane, should_show, toggle as toggle_pane};
 pub use shell::unblocked;
 
 /// A line of a file to show in its preview: a search's matching line that was pressed in the list. The text
@@ -79,4 +80,14 @@ pub fn pane_width(saved: Option<f64>, container: f32, rem: f32, medium: bool) ->
     let max = (0.6 * container).min(container - list);
     let wanted = saved.map_or_else(|| (0.28 * container).min(28. * rem), glint_model::num::nearest_f32);
     wanted.min(max).max(min)
+}
+
+/// The least height of the pane at the foot of the sidebar, in pixels: its name, a picture and the strip.
+pub const MIN_HEIGHT: f32 = 180.;
+
+/// The pane's height in pixels at the foot of a sidebar that is `sidebar` pixels tall: the saved height, else 42% of it
+/// up to 24 rem. The places over it keep at least 30% of the sidebar.
+pub fn pane_height(saved: Option<f64>, sidebar: f32, rem: f32) -> f32 {
+    let wanted = saved.map_or_else(|| (0.42 * sidebar).min(24. * rem), glint_model::num::nearest_f32);
+    wanted.max(MIN_HEIGHT).min(0.7 * sidebar)
 }

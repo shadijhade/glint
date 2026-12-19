@@ -9,6 +9,7 @@
 //! through `Explorer::leave_place`.
 
 use super::action_run::{CoreError, Fut};
+use crate::components::sidebar::hidden;
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
 use crate::persistence::NotChanged;
@@ -17,6 +18,7 @@ use glint_core::remote::smb::Connected;
 use glint_model::format::plural;
 use glint_model::location::Location;
 use glint_model::paths::base_name;
+use glint_model::sidebar::SidebarSection;
 use glint_model::store::RemoteConnection;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -583,6 +585,9 @@ impl RemoteDialog {
     /// Closes the dialog once a connection is saved, and opens a new one's folder (the share's own path).
     fn finish_save(&mut self, window: &mut Window, cx: &mut Context<Self>, made: &RemoteConnection, new: bool) {
         window.close_dialog(cx);
+        if new {
+            hidden::show_section(SidebarSection::Network, cx);
+        }
         if (new || self.open_after)
             && let Some(tabs) = explorer::try_explorer(cx)
         {

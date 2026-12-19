@@ -20,6 +20,9 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Mutex;
 
+mod edit;
+mod order;
+
 const HOME: &str = "C:\\Users\\me";
 const DOCS: &str = "C:\\Users\\me\\Documents";
 
@@ -293,7 +296,7 @@ impl World {
         self.rows()
             .iter()
             .map(|r| match r {
-                Row::Heading { title, .. } => format!("# {title}"),
+                Row::Heading { section, .. } => format!("# {}", section.title()),
                 Row::Place(p) => match &p.label {
                     Label::Fixed(s) => (*s).to_string(),
                     Label::Plain(s) => s.to_string(),
@@ -304,6 +307,8 @@ impl World {
                 Row::Label(l) => format!("~ {}", l.name),
                 Row::Tag(t) => format!("# {}", t.name),
                 Row::AddConnection => "+ add".to_string(),
+                Row::Edit(edit) => format!("{} {}", if edit.shown { "+" } else { "-" }, row_name(&edit.row)),
+                Row::Reset => "reset".to_string(),
             })
             .collect()
     }
@@ -491,9 +496,9 @@ fn pinned_folders_show_with_their_names_and_the_menu_pins_and_unpins(cx: &mut Te
 }
 
 #[gpui_kit::test]
-fn a_pinned_share_sits_below_the_recycle_bin_and_takes_a_name_from_the_rename_box(cx: &mut TestAppContext) {
-    // Issue #10: `\\192.168.1.6\share` below the Recycle Bin as "nShare", opened with one click, its path in the
-    // tooltip, and more than one of them.
+fn a_pinned_share_is_in_network_and_takes_a_name_from_the_rename_box(cx: &mut TestAppContext) {
+    // Issue #10: `\\192.168.1.6\share` in the sidebar as "nShare", opened with one click, its path in the tooltip, and
+    // more than one of them.
     let _guard = testing::lock();
     let mut w = world(cx);
     let share = r"\\192.168.1.6\share";
@@ -502,10 +507,10 @@ fn a_pinned_share_sits_below_the_recycle_bin_and_takes_a_name_from_the_rename_bo
     w.pin(share);
     w.pin(other);
     let names = w.names();
-    let bin = names.iter().position(|n| n == "Recycle Bin").expect("the bin");
+    let network = names.iter().position(|n| n == "# Network").expect("the section");
     assert_eq!(
-        names[bin..bin + 3],
-        ["Recycle Bin", r"share (\\192.168.1.6)", r"photos (\\nas)"]
+        names[network..network + 3],
+        ["# Network", r"share (\\192.168.1.6)", r"photos (\\nas)"]
     );
     assert!(
         !names.contains(&"# Pinned".to_string()),
@@ -523,7 +528,7 @@ fn a_pinned_share_sits_below_the_recycle_bin_and_takes_a_name_from_the_rename_bo
     w.settle(|w| w.names().contains(&"nShare".to_string()));
     assert!(!w.has("Name in the sidebar"), "the box closed");
     let names = w.names();
-    assert_eq!(names[bin..bin + 3], ["Recycle Bin", "nShare", r"photos (\\nas)"]);
+    assert_eq!(names[network..network + 3], ["# Network", "nShare", r"photos (\\nas)"]);
     assert_eq!(w.role_of("nShare"), Some(Role::Button));
     // Its tooltip's second line is its description: where it goes.
     let described = w.cx.update(|window, cx| {
@@ -2278,47 +2283,31 @@ impl World {
 }
 
 #[gpui_kit::test]
-fn a_titles_menu_hides_a_part_of_the_sidebar_and_shows_it_again(cx: &mut TestAppContext) {
+fn a_titles_menu_hides_its_section_and_a_notice_brings_it_back(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);
     w.set_labels(vec![mark_label("Important", 0x00ef_4444, &[])]);
-    w.tiles(true);
     // Any section's title has it: the line of one, and the labels' beside their dots.
     let labels = w.row_of("h:Labels");
     w.right_click(("heading", labels));
-    // Only the known folders this PC has are listed, every part checked.
-    let rows = w.title_rows();
-    assert!(rows.iter().all(|(_, _, shown)| *shown), "{rows:?}");
-    let names: Vec<&str> = rows.iter().map(|(_, name, _)| name.as_str()).collect();
-    assert_eq!(
-        names,
-        [
-            "Recent",
-            "Gallery",
-            "Home",
-            "Documents",
-            "Recycle Bin",
-            "Labels",
-            "Tags"
-        ]
-    );
-    w.choose("Labels");
+    let names: Vec<String> = w.title_rows().into_iter().map(|(_, name, _)| name).collect();
+    assert_eq!(names, ["Move up", "Hide from sidebar", "Edit sidebar"]);
+    let before = w.notices();
+    w.choose("Hide from sidebar");
     assert_eq!(w.hidden(), ["labels"]);
     assert!(!w.names().contains(&"# Labels".to_string()));
+    assert_eq!(w.notices(), before + 1);
+    let undo = w.bounds_of("sidebar-undo-hide").center();
+    testing::press_at(&mut w.cx, undo, 1);
+    assert!(w.names().contains(&"# Labels".to_string()));
 
-    // From the keyboard, on a title: a choice takes a place out, and one that isn't checked brings it back.
-    w.cursor_on("h:This PC");
-    w.press("menu");
-    w.frame();
-    assert!(w.title_rows().iter().any(|(_, name, shown)| name == "Labels" && !shown));
-    w.choose("Recent");
-    assert_eq!(w.hidden(), ["labels", "recent"]);
-    assert!(!w.names().contains(&"Recent".to_string()));
+    // From the keyboard, on a title.
+    w.cursor_on("h:Quick access");
     w.press("shift-f10");
     w.frame();
-    w.choose("Labels");
-    assert_eq!(w.hidden(), ["recent"]);
-    assert!(w.names().contains(&"# Labels".to_string()));
+    w.choose("Hide from sidebar");
+    assert_eq!(w.hidden(), ["quickAccess"]);
+    assert_eq!(w.names()[0], "# This PC");
     assert!(w.requests.borrow().is_empty(), "the shared menu was not asked for");
 }
 
@@ -2346,23 +2335,23 @@ fn a_places_menu_is_asked_for_with_what_of_the_sidebar_it_is(cx: &mut TestAppCon
     let part_of = |w: &mut World, key: &str| {
         let ix = w.row_of(key);
         w.right_click(("place", ix));
-        let Some(SidebarRequest::ContextMenu { part, .. }) = w.requests.borrow().last().cloned() else {
+        let Some(SidebarRequest::ContextMenu { seat, .. }) = w.requests.borrow().last().cloned() else {
             panic!("no menu was asked for");
         };
-        part
+        seat.part
     };
     assert_eq!(part_of(&mut w, "p:shell:Recent"), Some(SidebarPart::Recent));
     assert_eq!(
         part_of(&mut w, &format!("p:{HOME}")),
         Some(SidebarPart::Known(KnownId::Home))
     );
-    assert_eq!(part_of(&mut w, "p:C:\\"), None, "a drive is This PC's");
+    assert_eq!(part_of(&mut w, "p:E:\\"), Some(SidebarPart::Drive("E:\\".into())));
     // Documents is there twice: pinned, it goes with Unpin.
     let pinned = w.rows().iter().rposition(|r| r.key() == format!("p:{DOCS}")).unwrap();
     w.right_click(("place", pinned));
     assert!(matches!(
         w.requests.borrow().last(),
-        Some(SidebarRequest::ContextMenu { part: None, .. })
+        Some(SidebarRequest::ContextMenu { seat, .. }) if seat.part.is_none()
     ));
 }
 

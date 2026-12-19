@@ -37,7 +37,7 @@ pub mod prelude {
         known_icon, loading_sweep, menu_max_height, release_images, release_returned, row, row_start, space, tooltip,
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
-    pub use super::{h_resizable, resizable_panel};
+    pub use super::{h_resizable, resizable_panel, v_resizable};
     pub use gpui_kit::prelude::*;
     pub use gpui_kit::*;
     // With gpui-kit's test-support, `gpui_kit::*` brings GPUI's own `test` macro, which would shadow Rust's
@@ -389,7 +389,7 @@ pub use gpui_kit::component::text::{
     markdown_ast,
 };
 pub use gpui_kit::component::{Disableable, Icon, Selectable, Sizable, TitleBar, WindowExt};
-pub use gpui_kit::component::{h_resizable, resizable_panel};
+pub use gpui_kit::component::{h_resizable, resizable_panel, v_resizable};
 
 use gpui_kit::prelude::*;
 use gpui_kit::{

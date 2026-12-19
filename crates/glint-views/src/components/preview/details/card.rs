@@ -48,6 +48,8 @@ pub struct DetailsLine {
     prefix: &'static str,
     brief: Brief,
     open: bool,
+    /// It has the strip to itself, where there is little room.
+    alone: bool,
     open_location: Press,
     toggle: Press,
 }
@@ -66,9 +68,17 @@ impl DetailsLine {
             prefix,
             brief,
             open,
+            alone: false,
             open_location: Rc::new(open_location),
             toggle: Rc::new(toggle),
         }
+    }
+
+    /// With the strip to itself it reads from the strip's start, and leaves out the folder the item is in.
+    #[must_use]
+    pub fn alone(mut self, alone: bool) -> Self {
+        self.alone = alone;
+        self
     }
 
     /// The folder the item is in, by its name: a link to it, or only words where a deleted item's may be gone.
@@ -164,8 +174,11 @@ impl RenderOnce for DetailsLine {
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground)
             .children((!open).then_some(words))
-            .children(place.filter(|_| !open))
+            .children(place.filter(|_| !open && !self.alone))
             .child(chevron);
+        if self.alone {
+            return line.w_full().justify_between();
+        }
         // At the end of its row, also where it has a row of its own (`ms-auto`).
         if i18n::is_rtl() { line.mr_auto() } else { line.ml_auto() }
     }

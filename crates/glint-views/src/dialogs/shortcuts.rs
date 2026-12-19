@@ -106,6 +106,12 @@ const DOCUMENTED: &[(Group, &str, &str, &str)] = &[
         "Rename (several selected: all at once)",
     ),
     (
+        Group::Files,
+        "Shift+Alt+↑ / Shift+Alt+↓",
+        glint_model::english!("Move a section or a pin of the sidebar"),
+        "",
+    ),
+    (
         Group::Tabs,
         "Shift+drop",
         glint_model::english!("Move what's dropped (a plain drop copies)"),

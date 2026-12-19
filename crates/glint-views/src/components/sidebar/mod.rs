@@ -5,14 +5,17 @@
 //! the keyboard's row, the open folders ([`tree::Tree`]), cloud space and saved-search counts. The folder shown, the
 //! drives and the known folders are the explorer's; the pinned folders, saved searches and connections are the
 //! saved state's. `sources.rs` reads them, `reads.rs` has the reads, `interact.rs` the keys, drags and drops. A place's
-//! menu is the window's shared menu ([`SidebarRequest::ContextMenu`]). [`workspaces`] has the Workspaces button, and
-//! [`hidden`] what of it all isn't shown.
+//! menu is the window's shared menu ([`SidebarRequest::ContextMenu`]). [`workspaces`] has the Workspaces button,
+//! [`hidden`] what of it all isn't shown, `order.rs` the order of its sections and pinned places, and `edit.rs` the way to
+//! change both.
 
 mod draw;
 mod drop;
+mod edit;
 pub mod hidden;
 mod interact;
 mod keys;
+mod order;
 pub mod pins;
 mod reads;
 mod rows;
@@ -21,6 +24,7 @@ mod tag_dialogs;
 mod tree;
 pub mod workspaces;
 
+use crate::components::menus::SidebarSeat;
 use crate::components::seen_listing::SeenListing;
 use crate::components::tab_strip::menu as tab_menu;
 use crate::core_bridge;
@@ -35,11 +39,16 @@ use glint_model::file_types::kind_of;
 use glint_model::location::Location;
 use glint_model::marks::Label as MarkLabel;
 use glint_model::paths::into_text;
-use glint_model::sidebar::SidebarPart;
+use glint_model::sidebar::{SidebarPart, SidebarSection};
 use glint_model::store::{RemoteConnection, SavedSearch};
-use rows::{Inputs, Label, LabelRow, Line, Row, build_rows, is_label, lines as lay_out, shown_labels, shown_tags};
+use order::Landing;
+use rows::{
+    Inputs, Label, LabelRow, Line, Row, build_edit_rows, build_rows, is_label, lines as lay_out, shown_labels,
+    shown_tags,
+};
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use theme::{KindTone, Tokens};
@@ -83,12 +92,12 @@ pub enum SidebarEvent {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SidebarRequest {
     /// The menu of a place or a tree folder, from a right-click or from the menu key or Shift+F10 on the row the
-    /// keyboard is on. `position` is in the window: the pointer, or the row's bottom-start corner. `part` is what of
-    /// the sidebar the place is, where it can be hidden. The window opens
-    /// `components::menus::MenuHost::open_sidebar_menu(&path, part, position, ..)`.
+    /// keyboard is on. `position` is in the window: the pointer, or the row's bottom-start corner. `seat` is where in
+    /// the sidebar the place is. The window opens
+    /// `components::menus::MenuHost::open_sidebar_menu(&path, seat, position, ..)`.
     ContextMenu {
         path: Location,
-        part: Option<SidebarPart>,
+        seat: SidebarSeat,
         position: Point<Pixels>,
     },
 }
@@ -110,10 +119,11 @@ struct Seen {
     drives: Arc<[crate::explorer::Drive]>,
     listing: Option<SeenListing>,
     switches: Switches,
-    /// Quick access as tiles, the sections folded, and the parts hidden (the settings').
+    /// Quick access as tiles, the sections folded, the parts hidden, and the sections' order (the settings').
     tiles: bool,
     folded: Vec<String>,
     hidden: Vec<String>,
+    order: Vec<String>,
     pinned: Vec<Location>,
     pin_names: BTreeMap<String, String>,
     saved: Vec<SavedSearch>,
@@ -194,6 +204,12 @@ pub struct Sidebar {
     folder_tone: Option<KindTone>,
     /// The row (its [`Row::key`]) a drag of files is over and would drop into: lit while the drag is.
     drop_hover: Option<String>,
+    /// The files that a drag over a title that pins has, and the folders among them.
+    dragged_folders: Option<(Vec<PathBuf>, Vec<PathBuf>)>,
+    /// Where a title or a pinned place that is being dragged would land.
+    landing: Option<Landing>,
+    /// The sidebar is being edited (`edit.rs`).
+    editing: bool,
     /// The eject buttons' focus, by drive, so Tab reaches them.
     eject_focus: HashMap<String, FocusHandle>,
     _subscriptions: Vec<Subscription>,
@@ -270,6 +286,9 @@ impl Sidebar {
             measured_at: theme::text_look(cx),
             folder_tone: None,
             drop_hover: None,
+            dragged_folders: None,
+            landing: None,
+            editing: false,
             eject_focus: HashMap::new(),
             _subscriptions: subscriptions,
         };
@@ -356,7 +375,7 @@ impl Sidebar {
                 listing,
             )
         };
-        let (switches, tiles, folded, hidden, labels, exclusions) = {
+        let (switches, tiles, folded, hidden, order, labels, exclusions) = {
             let s = state::settings(cx);
             (
                 Switches {
@@ -367,6 +386,7 @@ impl Sidebar {
                 s.sidebar.sidebar_tiles,
                 s.sidebar_folded.clone(),
                 s.sidebar_hidden.clone(),
+                s.sidebar_order.clone(),
                 s.labels.clone(),
                 s.find_exclusions.clone(),
             )
@@ -390,6 +410,7 @@ impl Sidebar {
             tiles,
             folded,
             hidden,
+            order,
             pinned,
             pin_names,
             saved,
@@ -459,7 +480,8 @@ impl Sidebar {
         let (now, listing) = self.gather(cx);
         self.follow_changes(&now, listing.as_ref(), cx);
         let (shown, label_rows) = self.tag_and_label_rows(&now.labels, cx);
-        let built = build_rows(&Inputs {
+        let rows_of = if self.editing { build_edit_rows } else { build_rows };
+        let built = rows_of(&Inputs {
             location: &now.location,
             known: &now.known,
             drives: &now.drives,
@@ -473,6 +495,7 @@ impl Sidebar {
             tiles: now.tiles,
             folded: &now.folded,
             hidden: &now.hidden,
+            order: &now.order,
             tree: &self.tree,
             counts: &self.counts,
         });
@@ -525,6 +548,7 @@ impl Sidebar {
             && seen.tiles == s.sidebar.sidebar_tiles
             && seen.folded == s.sidebar_folded
             && seen.hidden == s.sidebar_hidden
+            && seen.order == s.sidebar_order
             && seen.exclusions == s.find_exclusions
     }
 
@@ -583,8 +607,9 @@ impl Sidebar {
         self.lines.iter().position(|line| line.holds(ix)).unwrap_or(0)
     }
 
-    /// Folds the section titled `title` to its title, or opens it again (kept in the settings).
-    fn toggle_fold(title: &'static str, cx: &mut Context<Self>) {
+    /// Folds `section` to its title, or opens it again (kept in the settings).
+    fn toggle_fold(section: SidebarSection, cx: &mut Context<Self>) {
+        let title = section.title();
         state::update(cx, |s| match s.sidebar_folded.iter().position(|f| f == title) {
             Some(at) => {
                 s.sidebar_folded.remove(at);
@@ -630,9 +655,11 @@ pub(super) fn ring(t: &Tokens, focused: bool) -> Hsla {
     if focused { t.ring } else { transparent_black() }
 }
 
-/// What a place or folder row is called (the drag picture's words).
+/// What a title, a place or a folder is called (the drag picture's words).
 fn row_name(row: &Row) -> String {
     match row {
+        Row::Heading { section, .. } => t!(section.title()).to_string(),
+        Row::Edit(edit) => row_name(&edit.row),
         Row::Place(p) => match &p.label {
             Label::Fixed(text) => t!(*text).to_string(),
             Label::Plain(text) => text.to_string(),
@@ -740,15 +767,28 @@ impl Render for Sidebar {
             .pt(space(2.))
             .text_size(theme::size::SM)
             .text_color(t.foreground)
-            .child(self.draw_workspaces(cx))
+            .child(if self.editing {
+                Self::draw_edit_head(cx)
+            } else {
+                self.draw_workspaces(cx).into_any_element()
+            })
             .child(
                 div()
                     .relative()
                     .flex_1()
                     .min_h_0()
                     .w_full()
+                    .on_drag_move(cx.listener(Self::reorder_over))
+                    .on_drop(cx.listener(Self::reorder))
+                    .on_mouse_up(
+                        MouseButton::Right,
+                        cx.listener(|this, event: &MouseUpEvent, window, cx| {
+                            this.open_empty_menu(event.position, window, cx);
+                        }),
+                    )
                     .child(list(self.list.clone(), cx.processor(Sidebar::draw_line)).size_full())
-                    .children(fade),
+                    .children(fade)
+                    .children(self.landing_mark(&t, cx)),
             )
             .children(
                 self.workspace_menu

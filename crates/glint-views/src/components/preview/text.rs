@@ -15,9 +15,11 @@ mod status;
 pub use convert::convert_to_utf8;
 pub use start::{Extent, Start};
 
+use super::Place;
 use super::find::{FindCommand, FindStatus, Searched, TextSearch};
 use super::previewer::{Copyable, Previewer};
 use super::probe::NoText;
+use super::room::Room;
 use super::toolbar::{corner_tools, in_corner};
 use crate::clipboard::CopyButton;
 use crate::components::menus::OpenMenu;
@@ -49,6 +51,8 @@ pub struct TextPreview {
     /// The language it is highlighted as. None: plain text.
     language: Option<&'static Language>,
     editor: Entity<EditorState>,
+    /// Where the text is, and so where its tools go.
+    room: Room,
     wrap: bool,
     search: Option<TextSearch>,
     /// What the matches are marked with in the editor, and over that the one gone to.
@@ -98,6 +102,7 @@ impl TextPreview {
             encoding: None,
             language,
             editor,
+            room: Room::new(cx),
             wrap: false,
             search: None,
             marks,
@@ -113,6 +118,13 @@ impl TextPreview {
         // A search's line was pressed for this file while it was being read.
         this.show_spot(window, cx);
         this
+    }
+
+    /// The text drawn at `place`, which says how much room there is for its tools.
+    #[must_use]
+    pub(super) fn at(mut self, place: Place) -> Self {
+        self.room.is_at(place);
+        self
     }
 
     /// Whether long lines wrap (off at first).
@@ -305,9 +317,15 @@ fn marked(place: &Range<usize>, tone: Hsla) -> RangeDecoration {
 }
 
 impl Render for TextPreview {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let little = self.room.is_little(cx);
         let tools = in_corner(self.tools(cx));
-        col()
+        let tools = if little {
+            self.room.with_the_pointer(tools, window, cx).into_any_element()
+        } else {
+            tools.into_any_element()
+        };
+        Room::around(col())
             .id("text-preview")
             .test_support()
             .size_full()
@@ -329,7 +347,7 @@ impl Render for TextPreview {
                     )
                     .child(tools),
             )
-            .child(self.status(cx))
+            .children((!little).then(|| self.status(cx)))
             .children(self.menu.as_ref().map(|(_, menu)| menu.layer()))
     }
 }

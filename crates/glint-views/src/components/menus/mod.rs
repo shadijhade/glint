@@ -52,7 +52,7 @@ mod windows;
 
 pub use data::{MenuData, Sources};
 pub use event::{CloudPin, CompressFormat, MenuEvent};
-pub use folder::{Connection, FolderCtx, FolderView, folder_menu};
+pub use folder::{Connection, FolderCtx, FolderView, SidebarSeat, folder_menu};
 pub use item::{ItemCtx, item_menu, shell_menu_fits};
 pub use kinds::on_disk;
 pub use open::{OpenMenu, Opens};

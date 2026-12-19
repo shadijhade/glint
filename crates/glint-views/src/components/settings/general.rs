@@ -6,15 +6,14 @@ use super::SettingsView;
 use super::labels;
 use super::shortcut;
 use super::widgets::{self, Named, named, setting_row};
-use crate::components::sidebar::hidden;
 use crate::explorer::same_item;
 use crate::kit::prelude::*;
 use crate::persistence;
 use crate::platform::pickers;
-use crate::{core_bridge, i18n, state, t, theme};
+use crate::{actions, core_bridge, state, t, theme};
 use glint_model::grid::TILE_SIZES;
 use glint_model::grid::TileSize;
-use glint_model::store::{Accent, Backdrop, InterfaceSize, OrderedMap, Settings, StartFolder, Theme};
+use glint_model::store::{Accent, Backdrop, InterfaceSize, OrderedMap, PreviewPlace, Settings, StartFolder, Theme};
 
 /// The presets of "Text search skips": a name, an icon and the patterns it adds (`PRESETS`).
 struct Preset {
@@ -368,8 +367,8 @@ impl SettingsView {
     /// How a folder is opened and listed, and the sidebar.
     fn browsing_rows(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut rows = Self::start_rows(s, t, cx);
-        rows.extend(Self::listing_rows(s, t));
-        rows.extend(Self::sidebar_rows(s, t, cx));
+        rows.extend(Self::listing_rows(s, t, cx));
+        rows.extend(Self::sidebar_rows(s, t));
         rows
     }
 
@@ -409,7 +408,7 @@ impl SettingsView {
     }
 
     /// How a folder is listed.
-    fn listing_rows(s: &Settings, t: &theme::Tokens) -> Vec<AnyElement> {
+    fn listing_rows(s: &Settings, t: &theme::Tokens, cx: &App) -> Vec<AnyElement> {
         vec![
             Self::flag(
                 "show-hidden",
@@ -445,6 +444,23 @@ impl SettingsView {
                 |s, v| s.preview.show_preview_pane = v,
                 t,
             ),
+            Self::choice(
+                named(
+                    "preview-place",
+                    t!("Where the preview pane is"),
+                    Some(t!(
+                        "In the sidebar it keeps its place under the folders, and the files have the whole width"
+                    )),
+                ),
+                &s.preview_place,
+                vec![
+                    (PreviewPlace::Files, t!("Beside the files")),
+                    (PreviewPlace::Sidebar, t!("In the sidebar")),
+                ],
+                |s, v| s.preview_place = v,
+                t,
+                cx,
+            ),
             Self::flag(
                 "windows-previewers",
                 t!("Use Windows' previewers"),
@@ -458,34 +474,24 @@ impl SettingsView {
         ]
     }
 
-    /// The places and sections of the sidebar that are Glint's own: a box for each, ticked while it is shown.
-    fn sidebar_parts(s: &Settings, t: &theme::Tokens, cx: &App) -> AnyElement {
-        let boxes = hidden::parts(cx).into_iter().map(|part| {
-            let name = t!(part.name());
-            div().w(space(34.)).child(
-                Checkbox::new(widgets::id(&["settings-sidebar", part.code()]))
-                    .small()
-                    .when(i18n::is_rtl(), Styled::flex_row_reverse)
-                    .label(name)
-                    .checked(!part.is_hidden(&s.sidebar_hidden))
-                    .on_click(move |shown, _, cx| hidden::set(part, !*shown, cx)),
-            )
-        });
-        widgets::stacked_row(
-            t!("Shown in the sidebar"),
-            Some(t!("The folders you pin and the drives are always there")),
-            row_start()
-                .flex_wrap()
-                .gap_x(space(2.))
-                .gap_y(space(2.5))
-                .children(boxes)
-                .into_any_element(),
+    /// The way to edit the sidebar, which happens in the sidebar itself.
+    fn edit_sidebar(t: &theme::Tokens) -> AnyElement {
+        let edit = widgets::button("edit-sidebar", t!("Edit sidebar"), Some(IconName::SlidersHorizontal)).on_click(
+            |_, window, cx| {
+                window.close_dialog(cx);
+                window.dispatch_action(Box::new(actions::EditSidebar), cx);
+            },
+        );
+        setting_row(
+            t!("What the sidebar shows"),
+            Some(t!("Hide sections and places, or put them in another order")),
+            vec![edit.into_any_element()],
             t,
         )
     }
 
     /// The sidebar's places, folders and tiles.
-    fn sidebar_rows(s: &Settings, t: &theme::Tokens, cx: &App) -> Vec<AnyElement> {
+    fn sidebar_rows(s: &Settings, t: &theme::Tokens) -> Vec<AnyElement> {
         vec![
             Self::flag(
                 "folder-tree",
@@ -521,7 +527,7 @@ impl SettingsView {
                 t,
             )
             .into_any_element(),
-            Self::sidebar_parts(s, t, cx),
+            Self::edit_sidebar(t),
         ]
     }
 
