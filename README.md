@@ -64,20 +64,20 @@ Glint needs Windows 10 or 11, 64-bit, and nothing else: it draws its own window,
 
 ## What's new
 
-**0.25.0** (December 19, 2026) deletes and restores files in a blink, plays media on `Space`, and speaks Turkish.
+**0.25.0** (December 19, 2026) deletes and restores files in a blink, plays media on `Space`, and speaks Turkish and Polish.
 
 -   **Much faster deleting and undoing:** a thousand files go to the Recycle Bin in 0.25 s instead of 1.7 s, and `Ctrl+Z` brings them back in 0.2 s.
 -   **`Space` plays** music and videos, and PSD, AI and EPS files have thumbnails ([#25](https://github.com/shadijhade/glint/issues/25)).
 -   **Drives and places** open from the picture at the top of each pane ([#40](https://github.com/shadijhade/glint/issues/40)).
 -   **New in Settings:** a path over each of two panes ([#41](https://github.com/shadijhade/glint/issues/41)), stripes in the list ([#43](https://github.com/shadijhade/glint/issues/43)) and a grid without names ([#49](https://github.com/shadijhade/glint/issues/49)).
 -   **Fixes** for resizing columns, `Esc` in an empty search box, notices that stayed, a tab's × and video tiles ([#42](https://github.com/shadijhade/glint/issues/42), [#44](https://github.com/shadijhade/glint/issues/44), [#46](https://github.com/shadijhade/glint/issues/46), [#47](https://github.com/shadijhade/glint/issues/47), [#48](https://github.com/shadijhade/glint/issues/48)).
--   **Turkish.** Thank you [@alkank](https://github.com/alkank) for the translation ([#50](https://github.com/shadijhade/glint/pull/50))!
+-   **Turkish and Polish.** Thank you [@alkank](https://github.com/alkank) ([#50](https://github.com/shadijhade/glint/pull/50)) and [@uxandai](https://github.com/uxandai) ([#52](https://github.com/shadijhade/glint/pull/52)) for the translations!
 
 **0.24** added larger text and icons, your own font, and a sidebar you arrange ([release notes](https://github.com/shadijhade/glint/releases/tag/v0.24.0)).
 
 <p align="center"><img src="screenshots/preview.gif" alt="Quick Look on a Markdown plan with a picture in it, a search inside it with Ctrl+F, then a spreadsheet whose cells show several lines, a PDF and a photo" width="100%"></p>
 
-**0.18** added **Chinese** (translated by Helius), **German** and **Arabic**, 0.24 **Russian** and **Spanish**, and 0.25 **Turkish**. Glint uses your Windows display language, and English for anything that isn't translated yet. Want to add a language or fix a translation? [Here's how](docs/translating.md).
+**0.18** added **Chinese** (translated by Helius), **German** and **Arabic**, 0.24 **Russian** and **Spanish**, and 0.25 **Turkish** and **Polish**. Glint uses your Windows display language, and English for anything that isn't translated yet. Want to add a language or fix a translation? [Here's how](docs/translating.md).
 
 <p align="center"><img src="screenshots/languages.gif" alt="The same folder in English, Chinese, German and Arabic, the Arabic window mirrored from right to left" width="76%"></p>
 
