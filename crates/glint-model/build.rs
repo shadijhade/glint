@@ -20,7 +20,7 @@ use std::path::Path;
 
 /// The catalogs src/i18n.rs's `Language` names. One that's missing becomes an empty table (all English), so the
 /// crate still builds; a file not listed here is left out until its language joins.
-const KNOWN: &[&str] = &["zh-CN", "de", "ar", "ru", "es"];
+const KNOWN: &[&str] = &["zh-CN", "de", "ar", "ru", "es", "tr"];
 
 fn main() {
     let locales = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../locales");
