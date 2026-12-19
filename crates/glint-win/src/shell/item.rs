@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::System::Com::IBindCtx;
 use windows::Win32::UI::Shell::{
-    IShellItem, IShellItemImageFactory, SHCreateItemFromParsingName, SIGDN, SIGDN_FILESYSPATH, SIIGBF, SIIGBF_ICONONLY,
-    SIIGBF_INCACHEONLY, SIIGBF_THUMBNAILONLY,
+    BHID_EnumItems, IEnumShellItems, IShellItem, IShellItemImageFactory, SHCreateItemFromParsingName, SIGDN,
+    SIGDN_FILESYSPATH, SIIGBF, SIIGBF_ICONONLY, SIIGBF_INCACHEONLY, SIIGBF_THUMBNAILONLY,
 };
 use windows::core::{HSTRING, Interface as _};
 
@@ -90,6 +90,30 @@ pub(crate) fn display_name(item: &IShellItem, kind: SIGDN) -> Option<OsString> {
     Some(name.to_os_string())
 }
 
+/// The path of each item in `folder`, as the shell lists them. An item without a path in the file system is left out.
+///
+/// # Errors
+///
+/// When the shell can't list the folder.
+pub(crate) fn paths_in(folder: &IShellItem) -> Result<Vec<PathBuf>, CallError> {
+    // SAFETY: a method of the item, with no bind context and the handler's ID by reference.
+    let items: IEnumShellItems =
+        unsafe { folder.BindToHandler(None::<&IBindCtx>, &BHID_EnumItems) }.named("IShellItem::BindToHandler")?;
+    let mut paths = Vec::new();
+    loop {
+        let mut batch: [Option<IShellItem>; 32] = Default::default();
+        let mut fetched = 0u32;
+        // SAFETY: `batch` goes as a slice, so `Next` fills no more than it holds, and `fetched` is a local it writes.
+        unsafe { items.Next(&mut batch, Some(&raw mut fetched)) }.named("IEnumShellItems::Next")?;
+        if fetched == 0 {
+            break;
+        }
+        let found = batch.iter().take(fetched as usize).flatten();
+        paths.extend(found.filter_map(|item| display_name(item, SIGDN_FILESYSPATH).map(PathBuf::from)));
+    }
+    Ok(paths)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -127,6 +151,27 @@ mod tests {
             .expect("an item for the folder")
             .expect("the folder is in the file system");
         assert!(path.as_os_str().eq_ignore_ascii_case(folder.as_os_str()), "{path:?}");
+    }
+
+    #[test]
+    fn a_folder_gives_the_paths_of_what_is_in_it() {
+        let _apartment = Sta::enter().expect("the test thread enters an apartment");
+        let temp = std::fs::canonicalize(std::env::temp_dir()).expect("the temp folder exists");
+        let temp = temp.to_str().expect("the temp folder's path is Unicode");
+        let folder =
+            Path::new(temp.trim_start_matches(r"\\?\")).join(format!("glint-win paths {}", std::process::id()));
+        // More than the shell is asked for at once.
+        let mut names: Vec<PathBuf> = (10..50).map(|number| folder.join(format!("file {number}"))).collect();
+        names.push(folder.join("folder"));
+        std::fs::create_dir_all(folder.join("folder")).expect("the folder is made");
+        for file in names.iter().take(40) {
+            std::fs::write(file, "").expect("the file is made");
+        }
+        let found = ShellItem::from_path(&folder).and_then(|item| paths_in(item.get()));
+        std::fs::remove_dir_all(&folder).expect("the folder is removed");
+        let mut found = found.expect("the folder is listed");
+        found.sort();
+        assert_eq!(found, names);
     }
 
     #[test]

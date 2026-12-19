@@ -2,15 +2,14 @@
 
 use crate::com::Sta;
 use crate::error::{CallError, Named};
-use crate::shell::display_name;
+use crate::shell::paths_in;
 use crate::window::Hwnd;
 use glint_num::size_u32;
 use std::path::PathBuf;
-use windows::Win32::System::Com::IBindCtx;
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::UI::Shell::{
-    BHID_EnumItems, FOLDERID_RecycleBinFolder, IEnumShellItems, IShellItem, KF_FLAG_DEFAULT, SHEmptyRecycleBinW,
-    SHGetKnownFolderItem, SHQUERYRBINFO, SHQueryRecycleBinW, SIGDN_FILESYSPATH,
+    FOLDERID_RecycleBinFolder, IShellItem, KF_FLAG_DEFAULT, SHEmptyRecycleBinW, SHGetKnownFolderItem, SHQUERYRBINFO,
+    SHQueryRecycleBinW,
 };
 use windows::core::{PCWSTR, s, w};
 
@@ -24,25 +23,7 @@ pub fn items() -> Result<Vec<PathBuf>, CallError> {
     // SAFETY: the folder's ID goes by reference and lives through the call, and no access token is passed.
     let bin: IShellItem = unsafe { SHGetKnownFolderItem(&FOLDERID_RecycleBinFolder, KF_FLAG_DEFAULT, None) }
         .named("SHGetKnownFolderItem")?;
-    // SAFETY: a method of the item, with no bind context and the handler's ID by reference.
-    let items: IEnumShellItems =
-        unsafe { bin.BindToHandler(None::<&IBindCtx>, &BHID_EnumItems) }.named("IShellItem::BindToHandler")?;
-    let mut paths = Vec::new();
-    loop {
-        let mut batch: [Option<IShellItem>; 32] = Default::default();
-        let mut fetched = 0u32;
-        // SAFETY: `batch` goes as a slice, so `Next` fills no more than it holds, and `fetched` is a local it writes.
-        unsafe { items.Next(&mut batch, Some(&raw mut fetched)) }.named("IEnumShellItems::Next")?;
-        if fetched == 0 {
-            break;
-        }
-        for item in batch.iter().take(fetched as usize).flatten() {
-            if let Some(path) = display_name(item, SIGDN_FILESYSPATH) {
-                paths.push(PathBuf::from(path));
-            }
-        }
-    }
-    Ok(paths)
+    paths_in(&bin)
 }
 
 /// How many items the Recycle Bin holds. `None` when Windows can't say.

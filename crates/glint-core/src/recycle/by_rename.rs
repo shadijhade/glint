@@ -3,16 +3,17 @@
 //! a folder little more than reading its files' sizes, where Windows' copy engine is about ten times as slow. What went
 //! this way comes back this way.
 //!
-//! Only what the engine would do without a question is done here. The rest is left to it.
+//! Only what the engine would do without a question is done here. The rest is left to it, and so is what File
+//! Explorer's Home lists: the engine takes that off the list, where a rename would leave a pin that leads nowhere.
 
 use super::{in_bin, make_info, record_of};
 use crate::fsx::{self, Entry};
-use crate::shell::{Back, Done};
+use crate::shell::{Back, Done, in_sta};
 use glint_model::entries::attr::{CLOUD, OFFLINE, RECALL_ON_DATA_ACCESS, RECALL_ON_OPEN, REPARSE_POINT};
 use glint_model::num::usize_from_u64;
-use glint_model::paths::same_path;
+use glint_model::paths::{into_text, path_key, same_path};
 use glint_win::files::{ExposedPlaceholders, move_no_replace};
-use glint_win::shell::recycle_bin;
+use glint_win::shell::{home, recycle_bin};
 use glint_win::volumes::{self, DriveType};
 use glint_win::{security, time};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -50,15 +51,21 @@ pub(crate) struct Recycled {
 
 /// Moves to the Recycle Bin each of `paths` that only needs a rename.
 pub(crate) fn by_rename(paths: Vec<PathBuf>) -> Recycled {
-    let recycled = rename_into(paths, Instant::now() + MOST_TIME, &Bin::on);
+    let recycled = rename_into(paths, Instant::now() + MOST_TIME, &Bin::on, &home_list());
     if !recycled.done.is_empty() {
         recycle_bin::update_icon();
     }
     recycled
 }
 
-/// [`by_rename`] until `until`, with each drive's bin from `bin_on`, which is given the drive's root.
-fn rename_into(mut paths: Vec<PathBuf>, until: Instant, bin_on: &dyn Fn(&Path) -> Option<Bin>) -> Recycled {
+/// [`by_rename`] until `until`, with each drive's bin from `bin_on`, which is given the drive's root. What `listed` has
+/// by its [`key`] is left to the engine.
+fn rename_into(
+    mut paths: Vec<PathBuf>,
+    until: Instant,
+    bin_on: &dyn Fn(&Path) -> Option<Bin>,
+    listed: &HashSet<String>,
+) -> Recycled {
     // Cloud files are known by their placeholders, which Windows hides from a thread that doesn't ask.
     let _exposed = ExposedPlaceholders::on_this_thread();
     let mut recycled = Recycled::default();
@@ -81,6 +88,10 @@ fn rename_into(mut paths: Vec<PathBuf>, until: Instant, bin_on: &dyn Fn(&Path) -
             recycled.too_big.push(path);
             continue;
         }
+        if listed.contains(&key(&path)) {
+            recycled.left.push(path);
+            continue;
+        }
         match bin.take(&path, size) {
             Ok(to) => recycled.done.push(Done {
                 from: path,
@@ -90,6 +101,22 @@ fn rename_into(mut paths: Vec<PathBuf>, until: Instant, bin_on: &dyn Fn(&Path) -
         }
     }
     recycled
+}
+
+/// What File Explorer's Home lists, and the folders that is in, by their [`key`]. Nothing when Windows can't say.
+fn home_list() -> HashSet<String> {
+    let items = in_sta(|| home::items().unwrap_or_default()).unwrap_or_default();
+    with_folders(&items)
+}
+
+/// `items` and the folders they are in, by their [`key`].
+fn with_folders(items: &[PathBuf]) -> HashSet<String> {
+    items.iter().flat_map(|item| item.ancestors()).map(key).collect()
+}
+
+/// What the item at `path` is known by, however its path is written.
+fn key(path: &Path) -> String {
+    path_key(&into_text(path))
 }
 
 /// Brings back by a rename each of `items` that was renamed into the Recycle Bin. Gives those and what is left to the
@@ -121,8 +148,9 @@ pub(crate) fn rename_back(items: Vec<Back>) -> (Vec<Done>, Vec<Back>) {
     (done, left)
 }
 
-/// The root of the drive that the item at `path` is on, such as `C:\`. `None` for one that a rename can't move or recycle,
-/// or Windows couldn't restore: on a share, in a Recycle Bin already, or with a path Windows doesn't take as it is.
+/// The root of the drive that the item at `path` is on, such as `C:\`. `None` for one that a rename can't move or
+/// recycle, or Windows couldn't restore: on a share, in a Recycle Bin already, or with a path Windows doesn't take as
+/// it is.
 pub(crate) fn root_of(path: &Path) -> Option<PathBuf> {
     /// The most characters in a path that Windows restores, its zero included.
     const MAX_PATH: usize = 260;
@@ -316,6 +344,11 @@ mod tests {
 
         /// Recycles `paths` into `bin`, which takes `room` bytes.
         fn recycle(&self, paths: &[&Path], room: u64) -> Recycled {
+            self.recycle_listed(paths, room, &[])
+        }
+
+        /// [`Scratch::recycle`], with `listed` in File Explorer's Home.
+        fn recycle_listed(&self, paths: &[&Path], room: u64, listed: &[PathBuf]) -> Recycled {
             let bin = |_: &Path| {
                 Some(Bin {
                     folder: self.0.join("bin"),
@@ -326,6 +359,7 @@ mod tests {
                 paths.iter().map(|path| path.to_path_buf()).collect(),
                 Instant::now() + MOST_TIME,
                 &bin,
+                &with_folders(listed),
             )
         }
 
@@ -468,7 +502,23 @@ mod tests {
                 room: 10,
             })
         };
-        assert_eq!(rename_into(vec![late.clone()], Instant::now(), &bin).left, [late]);
+        let recycled = rename_into(vec![late.clone()], Instant::now(), &bin, &HashSet::new());
+        assert_eq!(recycled.left, [late]);
+    }
+
+    #[test]
+    fn what_home_lists_is_left_to_the_engine_with_the_folders_it_is_in() {
+        let scratch = Scratch::new("home");
+        let (pinned, inside) = (scratch.file("Pinned.txt", 1), scratch.file(r"folder\in\song", 1));
+        let (beside, under) = (scratch.file("Pinned", 1), scratch.file(r"album\song", 1));
+        let (folder, album) = (scratch.0.join("folder"), scratch.0.join("album"));
+        // Windows has the path as it was written when the item was pinned.
+        let listed = [scratch.0.join("PINNED.TXT"), inside, album.clone()];
+        let recycled = scratch.recycle_listed(&[&pinned, &folder, &beside, &under], 10, &listed);
+        assert_eq!(gone(&recycled), [beside.as_path(), &under]);
+        assert_eq!(recycled.left, [pinned.clone(), folder]);
+        // The engine would ask about one that the bin has no room for, as Glint does.
+        assert_eq!(scratch.recycle_listed(&[&pinned], 0, &listed).too_big, [pinned]);
     }
 
     #[test]

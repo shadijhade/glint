@@ -1,11 +1,12 @@
 //! The shell: items in its namespace, their properties and right-click menu, opening them, shortcuts, the copy
-//! engine, the Recycle Bin, dragging items out, news of changes it doesn't watch for, what each file type has
-//! registered, the thumbnail cache, known folders, and indirect strings.
+//! engine, the Recycle Bin, File Explorer's Home, dragging items out, news of changes it doesn't watch for, what each
+//! file type has registered, the thumbnail cache, known folders, and indirect strings.
 
 pub mod associations;
 mod context_menu;
 pub mod copy_engine;
 pub mod drag;
+pub mod home;
 mod id_list;
 mod indirect_string;
 mod item;
@@ -23,8 +24,8 @@ pub use context_menu::stage as menu_stage;
 pub use context_menu::{Chosen, ContextMenu, FilledMenu, MenuItems};
 pub(crate) use id_list::IdList;
 pub use indirect_string::indirect_string;
-pub(crate) use item::display_name;
 pub use item::{PictureKind, ShellItem};
+pub(crate) use item::{display_name, paths_in};
 pub use items::{ItemsError, ShellItems};
 pub use known_folder::{KnownFolder, known_folder};
 pub use notify::associations_changed;
