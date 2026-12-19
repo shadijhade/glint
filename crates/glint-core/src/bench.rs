@@ -558,7 +558,7 @@ fn make_folders(to: &Path, files: &[PathBuf]) -> std::io::Result<()> {
         .try_for_each(|folder| std::fs::create_dir_all(to.join(folder)))
 }
 
-/// Copies `files`, whose paths start in `from`, to the same places in `to` with `threads` workers: how many were copied.
+/// Copies `files`, whose paths start in `from`, to the same places in `to` with `threads` workers: how many it copied.
 fn copy_all(files: &[PathBuf], from: &Path, to: &Path, threads: usize) -> u64 {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let copied = std::sync::atomic::AtomicU64::new(0);

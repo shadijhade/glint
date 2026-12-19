@@ -1,5 +1,5 @@
-//! Moving files by a rename: on its own drive a file only takes a new path, which needs a fraction of a millisecond, where
-//! Windows' copy engine takes some ten times as long.
+//! Moving files by a rename: on its own drive a file only takes a new path, which needs a fraction of a millisecond,
+//! where Windows' copy engine takes some ten times as long.
 //!
 //! Only what the engine would do without a question, and with the same outcome, is done here. The rest is left to it.
 
@@ -122,8 +122,8 @@ fn plain_folder(folder: &Path) -> bool {
 /// Whether Windows would do no more than rename the file at `path` to `to`, in the plain folder that gives `rights`.
 ///
 /// It would ask about a system file and about a name that is taken, and moves a web page and the folder of its files
-/// together. A folder is never only renamed: Windows also changes where Music is when that folder or one it is in moves,
-/// and what File Explorer's pins and the network's shares point at. Its engine moves one folder about as fast.
+/// together. A folder is never only renamed: Windows also changes where Music is when that folder or one it is in
+/// moves, and what File Explorer's pins and the network's shares point at. Its engine moves one folder about as fast.
 fn only_moves(path: &Path, to: &Path, rights: &FolderRights) -> bool {
     let Some(found) = fsx::stat(path) else { return false };
     if found.dir || found.attrs & (ELSEWHERE | ENCRYPTED | SYSTEM) != 0 || is_connected(path, false) {

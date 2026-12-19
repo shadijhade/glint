@@ -1,5 +1,6 @@
 //! Security: the user this process runs as and a file's owner, this process's integrity level, which decides where
-//! Windows lets it write, the rights a folder gives its items, CNG's hashes, the credentials Credential Manager keeps, and Authenticode signatures.
+//! Windows lets it write, the rights a folder gives its items, CNG's hashes, the credentials Credential Manager
+//! keeps, and Authenticode signatures.
 
 pub mod credentials;
 pub mod cryptography;
