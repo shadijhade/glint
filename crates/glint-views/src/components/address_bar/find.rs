@@ -19,6 +19,12 @@ use std::time::Duration;
 /// How many of the last searches the empty box offers.
 const RECENT_SHOWN: usize = 5;
 
+/// A line of what a filter means, in spacing units.
+const OFFER_LINE: f32 = 5.;
+
+/// The room at the edge of the hints' panel, in spacing units.
+const HINTS_ROOM: f32 = 2.5;
+
 /// The empty search box's hints, the recent searches and then the filters, which show while the box has the keyboard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Hints {
@@ -103,6 +109,12 @@ fn hint_overlay(id: &'static str, content: AnyElement, reduce_motion: bool, rtl:
             .child(content),
     )
     .with_priority(Z_HINTS)
+}
+
+/// Over the hint the arrows have just come to: scrolls the panel to it, with the room at the panel's edge.
+fn scrolled_to(scroll: &ScrollHandle, cx: &Context<AddressBar>) -> impl IntoElement + use<> {
+    let past = space(-HINTS_ROOM);
+    bring_into_view(scroll.clone(), cx.entity_id()).top(past).bottom(past)
 }
 
 impl AddressBar {
@@ -453,7 +465,7 @@ impl AddressBar {
         let current_hint = self.current_hint();
         let hints = self
             .hints_open()
-            .then(|| Self::hints_panel(t, current_hint, viewport, rem, options, cx));
+            .then(|| Self::hints_panel(t, current_hint, options, window, cx));
 
         let reduce_motion = cx.reduce_motion();
         let search_div = div()
@@ -628,11 +640,21 @@ impl AddressBar {
     fn hints_panel(
         t: &theme::Tokens,
         current_hint: Option<usize>,
-        viewport: Size<Pixels>,
-        rem: Pixels,
         options: SearchOptions,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
+        // In a short window the panel scrolls to each hint the arrows come to, and to its top when they leave the hints.
+        // Between two of their steps it is the wheel's.
+        let kept = window.use_keyed_state("address-hints-scroll", cx, |_, _| (ScrollHandle::new(), current_hint));
+        let (scroll, stepped) = kept.update(cx, |(scroll, last), _| {
+            let stepped = std::mem::replace(last, current_hint) != current_hint;
+            (scroll.clone(), stepped)
+        });
+        if stepped && current_hint.is_none() {
+            scroll.set_offset(Point::default());
+        }
+        let follow = stepped.then_some(&scroll);
         // `first_place`: where this group starts among all the hints the arrows step through.
         let offers =
             |title: Option<SharedString>, list: &[Offer], base: usize, first_place: usize, cx: &mut Context<Self>| {
@@ -654,7 +676,7 @@ impl AddressBar {
                             .aria_label(example)
                             .aria_selected(current)
                             .test_support()
-                            .items_baseline()
+                            .items_start()
                             .gap(space(2.))
                             .px(space(1.5))
                             .py(space(1.))
@@ -666,21 +688,31 @@ impl AddressBar {
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 this.set_search_text(start, window, cx);
                             }))
+                            .children(follow.filter(|_| current).map(|scroll| scrolled_to(scroll, cx)))
+                            // On the first line of what it means, which goes on below itself where it is too long.
                             .child(
-                                div()
+                                row_start()
                                     .flex_none()
+                                    .h(space(OFFER_LINE))
+                                    .items_end()
                                     .font_family(theme::mono_font(cx))
                                     .text_size(theme::size::XXS)
                                     .text_color(t.primary)
                                     .child(example),
                             )
-                            .child(div().text_color(t.muted_foreground).child(i18n::translate(meaning)))
+                            .child(
+                                div()
+                                    .min_w_0()
+                                    .line_height(space(OFFER_LINE))
+                                    .text_color(t.muted_foreground)
+                                    .child(i18n::translate(meaning)),
+                            )
                     }))
             };
         let base = FILTERS.len();
-        let height = (viewport.height - rem * 3.5).max(px(0.));
+        let height = (window.viewport_size().height - window.rem_size() * 3.5).max(px(0.));
         let reaches = Self::also_look_inside(t, options, cx);
-        let (recents, recent_count) = Self::recent_group(t, current_hint, cx);
+        let (recents, recent_count) = Self::recent_group(t, current_hint, follow, cx);
         col()
             .id("address-hints")
             .role(Role::Group)
@@ -689,13 +721,15 @@ impl AddressBar {
             .occlude()
             .max_h(height)
             .overflow_y_scroll()
-            .p(space(2.5))
+            .track_scroll(&scroll)
+            .p(space(HINTS_ROOM))
             .rounded(theme::size::RADIUS_SHEET)
             .border_1()
             .border_color(t.stroke)
             .bg(t.popover)
             .text_color(t.popover_foreground)
             .text_size(theme::size::XS)
+            .text_start()
             .shadow(theme::elevation::floating(cx))
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .child(div().text_color(t.muted_foreground).child(t!(
@@ -770,6 +804,7 @@ impl AddressBar {
     fn recent_group(
         t: &theme::Tokens,
         current_hint: Option<usize>,
+        follow: Option<&ScrollHandle>,
         cx: &mut Context<Self>,
     ) -> (Option<impl IntoElement + use<>>, usize) {
         // The last searches: one click opens its folder and runs it again.
@@ -815,6 +850,7 @@ impl AddressBar {
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.run_recent(run_query.clone(), run_folder.clone(), cx);
                         }))
+                        .children(follow.filter(|_| current).map(|scroll| scrolled_to(scroll, cx)))
                         .child(icon(IconName::Clock).size_3p5().text_color(t.muted_foreground))
                         .child(div().min_w_0().flex_1().truncate().child(isolate(query)))
                         .child(

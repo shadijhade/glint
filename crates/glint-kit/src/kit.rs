@@ -32,9 +32,10 @@ pub mod prelude {
         Switch, TableDelegate, TableState, TitleBar, WindowExt,
     };
     pub use super::{
-        CapacityTone, Logical, Page, Picture, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, capacity_bar,
-        clears_on_escape, col, drive_icon, focus_ring, forward_icon, free_of, icon, isolate, keeps_wheel, kind_icon,
-        known_icon, loading_sweep, menu_max_height, release_images, release_returned, row, row_start, space, tooltip,
+        CapacityTone, Logical, Page, Picture, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, bring_into_view,
+        capacity_bar, clears_on_escape, col, drive_icon, focus_ring, forward_icon, free_of, icon, isolate, keeps_wheel,
+        kind_icon, known_icon, loading_sweep, menu_max_height, release_images, release_returned, row, row_start, space,
+        tooltip,
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{h_resizable, resizable_panel, v_resizable};
@@ -377,6 +378,28 @@ pub fn keeps_wheel<H: gpui_kit::base::ScrollbarHandle + Clone>(handle: &H) -> im
     .absolute()
     .inset_0()
 }
+
+/// Drawn over an item of a list that scrolls by `scroll`: scrolls the list until all of the item shows, or its top and as
+/// much as fits. `view` is the view the list is in. Styled to reach past the item (`.top(space(-2.))`), it shows as much
+/// beside the item too.
+#[must_use]
+pub fn bring_into_view(scroll: ScrollHandle, view: EntityId) -> impl IntoElement + Styled {
+    use gpui_kit::{canvas, point, px};
+    canvas(
+        move |item, window, _| {
+            let list = scroll.bounds();
+            let by = (item.bottom() - list.bottom()).max(px(0.)).min(item.top() - list.top());
+            if by != px(0.) {
+                scroll.set_offset(scroll.offset() - point(px(0.), by));
+                // Not `cx.notify` here: GPUI drops a redraw asked for during a draw. After this frame, it counts.
+                window.on_next_frame(move |_, cx| cx.notify(view));
+            }
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .inset_0()
+}
 /// Rendered Markdown (CommonMark and GitHub's extensions) and plain rich text: the Markdown preview, notes.
 pub use gpui_kit::base::text::{CODE_BLOCK_GROUP, CodeBlock, TABLE_GROUP};
 /// A drop-down list (`Select` over a `SelectState<Vec<SharedString>>` entity; it emits `SelectEvent::Confirm`).
@@ -393,8 +416,8 @@ pub use gpui_kit::component::{h_resizable, resizable_panel, v_resizable};
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Div, ElementId, FocusHandle, InteractiveText, IntoElement, Pixels, Rems, SharedString, StyledText,
-    TestSupportExt as _, TextLayout, Window, div, px, rems,
+    App, Div, ElementId, EntityId, FocusHandle, InteractiveText, IntoElement, Pixels, Rems, ScrollHandle, SharedString,
+    StyledText, TestSupportExt as _, TextLayout, Window, div, px, rems,
 };
 
 /// A horizontal flex row, children centred vertically (`flex items-center`).
@@ -673,7 +696,7 @@ impl Page {
 
 /// Scrolls what `handle` is of a page (0.85 of what shows) the way `page` says. Returns whether it moved.
 #[must_use]
-pub fn page_scroll(handle: &gpui_kit::ScrollHandle, page: Page) -> bool {
+pub fn page_scroll(handle: &ScrollHandle, page: Page) -> bool {
     let max = handle.max_offset().y;
     if max <= px(0.) {
         return false;

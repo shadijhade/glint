@@ -920,6 +920,19 @@ fn an_empty_focused_search_box_offers_its_filters_and_a_click_types_one(cx: &mut
     assert_eq!(rig.filter(), "ext:");
 }
 
+/// It ran out of the panel at its end, where nothing said that there was more.
+#[gpui_kit::test]
+fn a_hint_too_long_for_the_panel_goes_on_below_itself(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, false, 900., "C:\\Users");
+    rig.focus_search();
+    let [files_only, taken] = rig.visual.update(|window, cx| {
+        window.render_frame(cx);
+        [5usize, 8].map(|i| window.find(("address-offer", i)).bounds().size.height)
+    });
+    assert!(taken > files_only, "{taken} over {files_only}");
+}
+
 #[gpui_kit::test]
 fn plain_words_read_as_filters_are_offered_under_the_box(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -1543,6 +1556,40 @@ fn the_arrows_step_through_the_recent_searches_then_the_filters_and_enter_takes_
     rig.press("down");
     rig.press("enter");
     assert_eq!(rig.path(), "C:\\Users\\me");
+}
+
+#[gpui_kit::test]
+fn in_a_short_window_the_hints_scroll_to_the_one_the_arrows_are_on(cx: &mut TestAppContext) {
+    use super::search::{FILTERS, PROP_FILTERS};
+    let _guard = testing::lock();
+    let mut rig = rig_with_history(cx, "C:\\Users", &searches());
+    rig.visual.simulate_resize(size(px(900.), px(360.)));
+    rig.focus_search();
+    let shows = |rig: &mut Rig, id: ElementId| {
+        rig.visual.update(|window, _| {
+            let (panel, part) = (window.find("address-hints").bounds(), window.find(id).bounds());
+            panel.top() <= part.top() && part.bottom() <= panel.bottom()
+        })
+    };
+    let recent = (0..searches().len()).map(|i| ElementId::from(("address-recent", i)));
+    let hints: Vec<_> = recent
+        .chain((0..FILTERS.len() + PROP_FILTERS.len()).map(|i| ("address-offer", i).into()))
+        .collect();
+    assert!(
+        !shows(&mut rig, hints[hints.len() - 1].clone()),
+        "there is more than fits"
+    );
+    for hint in &hints {
+        rig.press("down");
+        assert!(shows(&mut rig, hint.clone()), "{hint}, going down");
+    }
+    for hint in hints.iter().rev().skip(1) {
+        rig.press("up");
+        assert!(shows(&mut rig, hint.clone()), "{hint}, going up");
+    }
+    // From the first one back to the box, the panel is at its top again.
+    rig.press("up");
+    assert!(shows(&mut rig, "address-search-reach".into()));
 }
 
 #[gpui_kit::test]

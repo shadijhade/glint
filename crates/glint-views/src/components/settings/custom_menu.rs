@@ -446,24 +446,6 @@ fn icons(command: &CustomCommand, t: &theme::Tokens) -> AnyElement {
     widgets::setting_row(t!("Icon"), None, vec![signs.into_any_element()], t)
 }
 
-/// Drawn over a row: scrolls the page until all of the row shows, or its top and as much as fits.
-fn bring_into_view(scroll: ScrollHandle, rows: EntityId) -> impl IntoElement {
-    canvas(
-        move |row, window, _| {
-            let page = scroll.bounds();
-            let by = (row.bottom() - page.bottom()).max(px(0.)).min(row.top() - page.top());
-            if by != px(0.) {
-                scroll.set_offset(scroll.offset() - point(px(0.), by));
-                // Not `cx.notify` here: GPUI drops a redraw asked for during a draw. After this frame, it counts.
-                window.on_next_frame(move |_, cx| cx.notify(rows));
-            }
-        },
-        |_, (), _, _| {},
-    )
-    .absolute()
-    .inset_0()
-}
-
 impl CommandRows {
     /// The row of command `at` of `count`.
     fn row(
