@@ -889,6 +889,127 @@ fn dragging_a_column_edge_resizes_it_and_the_width_is_kept_in_the_settings(cx: &
     assert_eq!(ui.visual.update(|_, cx| state::settings(cx).columns.size), None);
 }
 
+/// Where the header's cells start, and how wide they are: the name, the date, the type and the size.
+fn header_cells(ui: &mut Ui) -> [(f32, f32); 4] {
+    ui.visual.update(|window, _| {
+        ["Name", "Modified", "Type", "Size"].map(|key| {
+            let cell = window.find(format!("file-list-sort-{key}")).bounds();
+            (f32::from(cell.left()), f32::from(cell.size.width))
+        })
+    })
+}
+
+/// Drags the edge where `column` starts `by` pixels to the right, or to the left when that is negative.
+fn drag_edge(ui: &mut Ui, column: &str, by: f32) {
+    ui.visual.update(|window, cx| {
+        let edge = window.find(format!("file-list-edge-{column}")).bounds().center();
+        window.drag(edge, point(edge.x + px(by), edge.y), cx);
+    });
+    ui.frame();
+}
+
+/// What one of the two columns gets the other gives. It used to be taken from the names, beside a column as wide and as
+/// empty as before (#42).
+#[gpui_kit::test]
+fn the_edge_between_two_columns_moves_no_other(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    let [name, date, kind, size] = header_cells(&mut ui);
+    let kept = |ui: &mut Ui| {
+        ui.visual.update(|_, cx| {
+            let columns = &state::settings(cx).columns;
+            (columns.date, columns.r#type, columns.size)
+        })
+    };
+
+    // Towards the names: the type narrows, the size widens.
+    drag_edge(&mut ui, "size", -30.);
+    let narrower = (kind.0, kind.1 - 30.);
+    assert_eq!(
+        header_cells(&mut ui),
+        [name, date, narrower, (size.0 - 30., size.1 + 30.)]
+    );
+    assert_eq!(kept(&mut ui), (None, Some(98.), Some(118.)));
+    // Away from them, past where it began.
+    drag_edge(&mut ui, "size", 50.);
+    let wider = (kind.0, kind.1 + 20.);
+    assert_eq!(header_cells(&mut ui), [name, date, wider, (size.0 + 20., size.1 - 20.)]);
+    // As far as it goes.
+    drag_edge(&mut ui, "size", -400.);
+    assert_eq!(kept(&mut ui), (None, Some(40.), Some(176.)));
+    assert_eq!(header_cells(&mut ui)[..2], [name, date]);
+
+    // A double-click: both as they were.
+    ui.visual
+        .update(|window, cx| window.double_click("file-list-edge-size", cx));
+    ui.frame();
+    assert_eq!(kept(&mut ui), (None, None, None));
+    assert_eq!(header_cells(&mut ui), [name, date, kind, size]);
+
+    // The first edge is the names' own: they give, and the columns after it stay.
+    drag_edge(&mut ui, "modified", -30.);
+    assert_eq!(
+        header_cells(&mut ui),
+        [(name.0, name.1 - 30.), (date.0 - 30., date.1 + 30.), kind, size]
+    );
+}
+
+/// The same in the Arabic interface, where the columns run the other way.
+#[gpui_kit::test]
+fn the_edge_between_two_columns_follows_the_pointer_from_right_to_left(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    testing::set_rtl(true);
+    ui.list.update(&mut ui.visual, |_, cx| cx.notify());
+    ui.frame();
+    let before = header_cells(&mut ui);
+    drag_edge(&mut ui, "size", 30.);
+    let after = header_cells(&mut ui);
+    testing::set_rtl(false);
+    let [name, date, kind, size] = before;
+    assert!(size.0 < kind.0 && kind.0 < date.0 && date.0 < name.0, "mirrored");
+    assert_eq!(
+        after,
+        [name, date, (kind.0 + 30., kind.1 - 30.), (size.0, size.1 + 30.)]
+    );
+}
+
+/// The line stops and the pointer goes on, over the headings: the line stays lit, and they don't offer to sort.
+#[gpui_kit::test]
+fn only_the_edge_that_is_held_answers_the_pointer(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    let [edge, heading] = ui
+        .visual
+        .update(|window, _| ["file-list-edge-size", "file-list-sort-Name"].map(|id| window.find(id).bounds().center()));
+    // Rests the pointer on the heading: whether a tooltip came, and whether a line is lit.
+    let rest = |ui: &mut Ui, held: Option<MouseButton>| {
+        ui.visual.simulate_mouse_move(heading, held, Modifiers::default());
+        ui.frame();
+        let at_once = ui.visual.update(|window, _| window.painted_quads().len());
+        ui.visual.executor().advance_clock(Duration::from_secs(1));
+        ui.frame();
+        ui.visual.update(|window, cx| {
+            let lit = theme::tokens(cx).primary.opacity(0.4).into();
+            let quads = window.painted_quads();
+            (quads.len() > at_once, quads.iter().any(|quad| quad.background == lit))
+        })
+    };
+    assert_eq!(rest(&mut ui, None), (true, false));
+    ui.visual
+        .simulate_mouse_down(edge, MouseButton::Left, Modifiers::default());
+    ui.frame();
+    let left = Some(MouseButton::Left);
+    ui.visual
+        .simulate_mouse_move(edge - point(px(5.), px(0.)), left, Modifiers::default());
+    ui.frame();
+    assert_eq!(rest(&mut ui, left), (false, true));
+    ui.visual
+        .simulate_mouse_up(heading, MouseButton::Left, Modifiers::default());
+    ui.frame();
+    assert_eq!(rest(&mut ui, None), (true, false));
+}
+
 #[gpui_kit::test]
 fn a_narrow_list_leaves_columns_out_as_the_web_did(cx: &mut TestAppContext) {
     let _guard = testing::lock();

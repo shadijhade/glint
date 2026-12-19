@@ -124,15 +124,18 @@ pub struct DragFromArchive {
 
 impl EventEmitter<DragFromArchive> for FileList {}
 
-/// A column being dragged by its edge.
+/// The line between two columns being dragged.
 struct Resize {
-    name: Column,
-    /// Where the pointer was when it started.
+    /// The column that ends at the line. None where the name does: it takes what room the others leave.
+    before: Option<Column>,
+    /// The column that starts at the line.
+    after: Column,
+    /// Where the pointer was when the drag began.
     from: Pixels,
-    /// The column's width then, in pixels.
-    start: f32,
-    /// Its width now, once the pointer has moved.
-    now: Option<f32>,
+    /// The widths of the two then, in pixels.
+    start: (Option<f32>, f32),
+    /// Their widths now, once the pointer has moved.
+    now: Option<(Option<f32>, f32)>,
 }
 
 /// A press on a row of a selection of several: they stay selected until the button is released, so all of them can be
@@ -1372,7 +1375,7 @@ impl Render for FileList {
         self.frame = frame.clone();
 
         let heading = crate::perf::span("list header and state");
-        let header = Self::header_row(&frame, &view, &t, cx);
+        let header = self.header_row(&frame, &view, &t, cx);
         let state = Self::state_view(&view, &t, cx);
         drop(heading);
 
@@ -1416,12 +1419,15 @@ impl Render for FileList {
             })
             // While an edge is held, a layer over the whole list takes the pointer: the drag follows it
             // wherever it goes in the list and ends when the button is let go.
-            .when(self.resizing.is_some(), |this| {
+            .when_some(self.resizing.as_ref(), |this, resize| {
                 this.child(
                     div()
                         .id("file-list-resizing")
                         .absolute()
                         .inset_0()
+                        // Nothing under the layer answers the pointer of a drag. With none yet this may be a
+                        // double-click, whose second press is for the edge.
+                        .when(resize.now.is_some(), InteractiveElement::occlude)
                         .cursor_col_resize()
                         .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
                             this.drag_resize(event.position.x, cx);

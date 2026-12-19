@@ -65,6 +65,17 @@ pub(super) fn clamp_width(width: f32) -> f32 {
     (width.clamp(MIN_WIDTH, MAX_WIDTH) + 0.5).floor()
 }
 
+/// The widths of the columns `before` and `after` a line dragged `by` towards the start edge. What the one after it
+/// gains the one before it gives, so nothing else moves, and the line stops where either is as narrow or as wide as a
+/// column goes. With no column before it, it is the name that gives.
+pub(super) fn drag_line(before: Option<f32>, after: f32, by: f32) -> (Option<f32>, f32) {
+    let wanted = clamp_width(after + by);
+    let Some(before) = before else { return (None, wanted) };
+    let both = before + after;
+    let before = clamp_width(both - wanted);
+    (Some(before), clamp_width(both - before))
+}
+
 /// The tracks of a row for a list this wide, in rems: all of them, the narrow list's (under 42rem), a narrow pane's
 /// (under 26rem) or just the names (under 15rem). The limits are inclusive.
 pub(super) fn tracks_for(columns: &[ColumnId], located: bool, width_in_rems: f32) -> Vec<GridTrack> {
@@ -127,6 +138,27 @@ mod tests {
         assert_eq!(clamp_width(123.4), 123.);
         // Halves round up.
         assert_eq!(clamp_width(123.5), 124.);
+    }
+
+    #[test]
+    fn a_column_gets_what_the_one_before_it_gives() {
+        assert_eq!(drag_line(Some(128.), 88., 30.), (Some(98.), 118.));
+        assert_eq!(drag_line(Some(128.), 88., -30.), (Some(158.), 58.));
+        assert_eq!(drag_line(Some(128.), 88., 0.), (Some(128.), 88.));
+        // The first line: the name gives, which has no width of its own.
+        assert_eq!(drag_line(None, 88., 30.), (None, 118.));
+        assert_eq!(drag_line(None, 88., 900.), (None, MAX_WIDTH));
+    }
+
+    #[test]
+    fn a_line_stops_where_a_column_is_as_narrow_or_as_wide_as_it_goes() {
+        // Each of the four limits, with the two as wide together as they were.
+        assert_eq!(drag_line(Some(128.), 88., 500.), (Some(MIN_WIDTH), 176.));
+        assert_eq!(drag_line(Some(128.), 88., -500.), (Some(176.), MIN_WIDTH));
+        assert_eq!(drag_line(Some(300.), 400., 200.), (Some(220.), MAX_WIDTH));
+        assert_eq!(drag_line(Some(400.), 300., -200.), (Some(MAX_WIDTH), 220.));
+        // Widths from a settings file somebody wrote by hand don't matter either.
+        assert_eq!(drag_line(Some(5.), 2000., 10.), (Some(MAX_WIDTH), MAX_WIDTH));
     }
 
     #[test]

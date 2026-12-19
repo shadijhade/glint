@@ -25,13 +25,16 @@ const EDGE_OUTSET: f32 = 2.5;
 impl FileList {
     /// The header row: the Name button, where each item is (in a list of items from many folders), and a
     /// button for each column, in the widths the rows use.
-    pub(super) fn header_row(frame: &Frame, view: &TabView, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn header_row(&self, frame: &Frame, view: &TabView, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let sort = view.sort;
+        let held = self.resizing.as_ref().map(|resize| resize.after);
         let mut cells: Vec<AnyElement> = Vec::new();
+        // The column that ends where the next one starts.
+        let mut before = None;
         for track in &frame.tracks {
             match *track {
                 Track::Name => cells.push(
-                    Self::sort_cell(SortKey::Name, &t!("Name"), sort, None, None, t, cx)
+                    Self::sort_cell(SortKey::Name, &t!("Name"), sort, t, cx)
                         .flex_1()
                         .min_w_0()
                         .test_support()
@@ -66,12 +69,17 @@ impl FileList {
                     } else {
                         i18n::translate(def.label)
                     };
+                    let edge = Self::column_edge(id, before, held == Some(def.width), &label, t, cx);
                     cells.push(
-                        Self::sort_cell(def.sort, &label, sort, Some((id, def.width)), Some(width), t, cx)
+                        Self::sort_cell(def.sort, &label, sort, t, cx)
+                            .w(width)
+                            .flex_none()
                             .when(def.end, Styled::justify_end)
+                            .child(edge)
                             .test_support()
                             .into_any_element(),
                     );
+                    before = Some(def.width);
                 }
             }
         }
@@ -100,24 +108,15 @@ impl FileList {
             .into_any_element()
     }
 
-    /// A header cell: a button that sorts by `key`, with the arrow when it is the sort, and the edge that
-    /// resizes the column when it is one.
-    fn sort_cell(
-        key: SortKey,
-        label: &SharedString,
-        sort: Sort,
-        column: Option<(ColumnId, Column)>,
-        width: Option<Pixels>,
-        t: &Tokens,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
+    /// A header cell: a button that sorts by `key`, with the arrow when it is the sort.
+    fn sort_cell(key: SortKey, label: &SharedString, sort: Sort, t: &Tokens, cx: &mut Context<Self>) -> Stateful<Div> {
         let active = sort.key == key;
         let arrow = if sort.desc {
             IconName::ChevronDown
         } else {
             IconName::ChevronUp
         };
-        let mut cell = row_start()
+        row_start()
             .id(SharedString::from(format!("file-list-sort-{key:?}")))
             .role(Role::Button)
             .aria_label(label.clone())
@@ -134,25 +133,22 @@ impl FileList {
             })
             .on_click(cx.listener(move |this, _, _, cx| this.sort_by(key, cx)))
             .child(div().min_w_0().truncate().child(isolate(label.clone())))
-            .when(active, |this| this.child(icon(arrow).size(rems(0.875)).flex_none()));
-        if let Some(width) = width {
-            cell = cell.w(width).flex_none();
-        }
-        if let Some((id, name)) = column {
-            cell = cell.child(Self::column_edge(id, name, label, t, cx));
-        }
-        cell
+            .when(active, |this| this.child(icon(arrow).size(rems(0.875)).flex_none()))
     }
 
-    /// The edge between a column and the one before it: dragged towards the start edge the column widens, a
-    /// double-click gives it its usual width back.
+    /// The edge between a column and the one `before` it, or the name: dragged, it gives one the room of the other, and
+    /// the rest stay where they are. A double-click gives both columns their usual widths back. It is lit under the
+    /// pointer and while it is `held`, when the pointer may be elsewhere.
     fn column_edge(
         id: ColumnId,
-        name: Column,
+        before: Option<Column>,
+        held: bool,
         label: &SharedString,
         t: &Tokens,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    ) -> impl IntoElement + use<> {
+        let after = id.def().width;
+        let lit = t.primary.opacity(0.4);
         let edge = div()
             .id(SharedString::from(format!("file-list-edge-{}", id.as_str())))
             .role(Role::Splitter)
@@ -165,7 +161,8 @@ impl FileList {
             .h_full()
             .w(space(EDGE_WIDTH))
             .cursor_col_resize()
-            .hover(|style| style.bg(t.primary.opacity(0.4)));
+            .when(held, |edge| edge.bg(lit))
+            .hover(|style| style.bg(lit));
         let edge = if i18n::is_rtl() {
             edge.right(space(-EDGE_OUTSET))
         } else {
@@ -178,23 +175,33 @@ impl FileList {
                 cx.stop_propagation();
                 if event.click_count >= 2 {
                     state::update(cx, |settings| {
-                        layout::set_saved_width(&mut settings.columns, name, None);
+                        for column in before.into_iter().chain([after]) {
+                            layout::set_saved_width(&mut settings.columns, column, None);
+                        }
                     });
                     return;
                 }
-                this.start_resize(name, event.position.x, window, cx);
+                this.start_resize(before, after, event.position.x, window, cx);
             }),
         )
         .test_support()
     }
 
-    /// A press on the edge: the drag starts from the column's width now.
-    fn start_resize(&mut self, name: Column, x: Pixels, window: &mut Window, cx: &mut Context<Self>) {
-        let width = self.column_width(name, window, cx);
+    /// A press on the edge: the drag starts from the widths now of the columns `before` and `after` it.
+    fn start_resize(
+        &mut self,
+        before: Option<Column>,
+        after: Column,
+        x: Pixels,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let width = |column| f32::from(self.column_width(column, window, cx));
         self.resizing = Some(Resize {
-            name,
+            before,
+            after,
             from: x,
-            start: f32::from(width),
+            start: (before.map(width), width(after)),
             now: None,
         });
         cx.notify();
@@ -202,10 +209,15 @@ impl FileList {
 
     /// A column's width now: being dragged, else as dragged before, else the usual one.
     pub(super) fn column_width(&self, name: Column, window: &Window, cx: &App) -> Pixels {
-        if let Some(resize) = self.resizing.as_ref().filter(|r| r.name == name)
-            && let Some(now) = resize.now
+        if let Some(resize) = &self.resizing
+            && let Some((before, after)) = resize.now
         {
-            return px(now);
+            if resize.after == name {
+                return px(after);
+            }
+            if let Some(before) = before.filter(|_| resize.before == Some(name)) {
+                return px(before);
+            }
         }
         match layout::saved_width(&state::settings(cx).columns, name) {
             Some(width) => px(nearest_f32(width)),
@@ -213,7 +225,7 @@ impl FileList {
         }
     }
 
-    /// The pointer moved while an edge is held: the column follows it, kept between the limits.
+    /// The pointer moved while an edge is held: the edge follows it, the columns beside it kept between the limits.
     pub(super) fn drag_resize(&mut self, x: Pixels, cx: &mut Context<Self>) {
         let Some(resize) = self.resizing.as_mut() else { return };
         // Dragged towards the start edge (left in English) the column widens, away from it the column narrows.
@@ -222,16 +234,20 @@ impl FileList {
         } else {
             resize.from - x
         };
-        resize.now = Some(layout::clamp_width(resize.start + f32::from(travelled)));
+        let (before, after) = resize.start;
+        resize.now = Some(layout::drag_line(before, after, f32::from(travelled)));
         cx.notify();
     }
 
-    /// The edge is let go: the width is kept, with the other settings.
+    /// The edge is let go: the widths are kept, with the other settings.
     pub(super) fn end_resize(&mut self, cx: &mut Context<Self>) {
         let Some(resize) = self.resizing.take() else { return };
-        if let Some(width) = resize.now {
+        if let Some((before, after)) = resize.now {
             state::update(cx, |settings| {
-                layout::set_saved_width(&mut settings.columns, resize.name, Some(f64::from(width)));
+                if let Some(column) = resize.before {
+                    layout::set_saved_width(&mut settings.columns, column, before.map(f64::from));
+                }
+                layout::set_saved_width(&mut settings.columns, resize.after, Some(f64::from(after)));
             });
         }
         cx.notify();
