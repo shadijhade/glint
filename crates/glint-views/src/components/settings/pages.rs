@@ -268,6 +268,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("A path over each pane"),
+        "dual two panes side by side breadcrumbs address bar folders split",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Stripes in the list"),
         "zebra alternate alternating rows shade lines color",
     ),

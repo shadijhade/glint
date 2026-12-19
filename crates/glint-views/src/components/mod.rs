@@ -21,6 +21,7 @@ pub mod menus;
 pub mod palette;
 pub mod pane_bars;
 pub mod pane_head;
+pub mod pane_path;
 pub mod panel_header;
 pub mod peek_card;
 pub(crate) mod places;

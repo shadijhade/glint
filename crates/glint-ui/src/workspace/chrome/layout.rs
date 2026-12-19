@@ -74,6 +74,7 @@ impl Workspace {
         let headed = shows_rows || matches!(shown_in(pane, cx), Some(Shown::Columns));
         let view = col()
             .size_full()
+            .child(div().flex_none().child(views.path.clone()))
             .when(headed, |view| view.child(div().flex_none().child(views.head.clone())))
             .child(div().flex_none().child(views.bars.clone()))
             .child(div().flex_none().child(views.compare.clone()))

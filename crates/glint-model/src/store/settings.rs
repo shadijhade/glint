@@ -303,6 +303,8 @@ pub struct Settings {
     pub list: ListSettings,
     /// What Quick Look does when it opens.
     pub quick_look: QuickLookSettings,
+    /// How the two panes look side by side.
+    pub panes: PanesSettings,
     /// How Glint starts and stays.
     pub startup: StartupSettings,
     /// The sidebar.
@@ -387,6 +389,13 @@ pub struct ListSettings {
 pub struct QuickLookSettings {
     /// Whether a song or a video starts playing at once, on by default.
     pub plays: bool,
+}
+
+/// How the two panes look side by side.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PanesSettings {
+    /// Whether each pane has its folder's path over its files, off by default.
+    pub paths: bool,
 }
 
 /// How Glint starts and stays.
@@ -602,6 +611,7 @@ impl Default for Settings {
             grid: GridSettings { folder_pictures: true },
             list: ListSettings::default(),
             quick_look: QuickLookSettings { plays: true },
+            panes: PanesSettings::default(),
             startup: StartupSettings {
                 restore_tabs: true,
                 keep_in_tray: false,
@@ -670,6 +680,7 @@ impl Serialize for Settings {
             !self.grid.folder_pictures,
             self.list.stripes,
             !self.quick_look.plays,
+            self.panes.paths,
         ];
         let fields = 52 + chosen.iter().filter(|chosen| **chosen).count();
         let mut out = serializer.serialize_struct("Settings", fields)?;
@@ -709,6 +720,7 @@ impl Serialize for Settings {
         if !self.quick_look.plays {
             out.serialize_field("quickLookPlays", &self.quick_look.plays)?;
         }
+        write_chosen(&mut out, "panePaths", &self.panes.paths)?;
         out.serialize_field("confirmDelete", &self.file_ops.confirm_delete)?;
         write_chosen(&mut out, "cleanup", &self.cleanup)?;
         out.serialize_field("sort", &self.sort)?;
@@ -799,6 +811,7 @@ lenient_deserialize!(Settings {
     "folderPictures" => grid.folder_pictures,
     "listStripes" => list.stripes,
     "quickLookPlays" => quick_look.plays,
+    "panePaths" => panes.paths,
     "confirmDelete" => file_ops.confirm_delete,
     "cleanup" => cleanup,
     "sort" => sort,

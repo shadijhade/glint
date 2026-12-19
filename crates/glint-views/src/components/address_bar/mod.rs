@@ -68,16 +68,76 @@ pub enum AddressBarEvent {
 
 /// One breadcrumb as the bar draws it.
 #[derive(Clone, Debug, PartialEq)]
-struct CrumbView {
+pub(crate) struct CrumbView {
     /// What it shows: a drive by its name, a place by its own, a folder by its name.
-    name: String,
-    location: Location,
+    pub(crate) name: String,
+    pub(crate) location: Location,
     /// An archive on the way, opened like a folder.
     archive: bool,
     /// The Recycle Bin, Recent or the Gallery: nothing to go into below.
     place: bool,
     /// The drive this root is, for its icon in the "…" menu.
     drive: Option<DriveKind>,
+}
+
+impl CrumbView {
+    /// This PC, which no path starts with.
+    pub(crate) fn this_pc() -> CrumbView {
+        CrumbView {
+            name: t!("This PC").to_string(),
+            location: Location::default(),
+            archive: false,
+            place: true,
+            drive: None,
+        }
+    }
+}
+
+/// The path to the folder `tab` shows, the drive or the place it starts at first; empty for This PC.
+pub(crate) fn crumbs_of(explorer: &Explorer, tab: Option<&explorer::Tab>) -> Vec<CrumbView> {
+    let Some(tab) = tab else {
+        return Vec::new();
+    };
+    let archive = tab.archive();
+    let is_archive =
+        |crumb: &Location| archive.is_some_and(|a| crumb.same(&a.path) || crumb.same(&Location::from_path(&a.outer)));
+    tab.location
+        .crumbs()
+        .into_iter()
+        .enumerate()
+        .map(|(i, crumb)| {
+            let place = i == 0
+                && (crumb.location.is_recycle_bin() || crumb.location.is_recent() || crumb.location.is_gallery());
+            let drive = (i == 0)
+                .then(|| explorer::drive_at(explorer.drives(), &crumb.location))
+                .flatten();
+            // A drive by its name; a place by its own.
+            let name = if i != 0 {
+                // A known folder ("Desktop") by the name the sidebar gives it, in the interface's language.
+                if let Location::Disk(path) = &crumb.location
+                    && explorer.known_id_of(path).is_some()
+                {
+                    explorer.tab_name(&crumb.location)
+                } else {
+                    crumb.name
+                }
+            } else if place {
+                place_name(&crumb.name)
+            } else if let Some(drive) = drive {
+                explorer::drive_name(drive)
+            } else {
+                // A root that is no drive is shown by its path.
+                crumb.location.text().into_owned()
+            };
+            CrumbView {
+                name,
+                archive: is_archive(&crumb.location),
+                place,
+                drive: drive.map(|d| d.kind),
+                location: crumb.location,
+            }
+        })
+        .collect()
 }
 
 /// Where Back or Forward goes, as its button says: a folder, or a search's results in it.
@@ -183,46 +243,6 @@ impl Seen {
         let tab = explorer.active_tab();
         let this_pc = Location::default();
         let location = tab.map_or(&this_pc, |t| &t.location);
-        let archive = tab.and_then(|t| t.archive());
-        let is_archive = |crumb: &Location| {
-            archive.is_some_and(|a| crumb.same(&a.path) || crumb.same(&Location::from_path(&a.outer)))
-        };
-        let drives = explorer.drives().clone();
-        let crumbs = location
-            .crumbs()
-            .into_iter()
-            .enumerate()
-            .map(|(i, crumb)| {
-                let place = i == 0
-                    && (crumb.location.is_recycle_bin() || crumb.location.is_recent() || crumb.location.is_gallery());
-                let drive = (i == 0).then(|| explorer::drive_at(&drives, &crumb.location)).flatten();
-                // A drive by its name; a place by its own.
-                let name = if i != 0 {
-                    // A known folder ("Desktop") by the name the sidebar gives it, in the interface's language.
-                    if let Location::Disk(path) = &crumb.location
-                        && explorer.known_id_of(path).is_some()
-                    {
-                        explorer.tab_name(&crumb.location)
-                    } else {
-                        crumb.name
-                    }
-                } else if place {
-                    place_name(&crumb.name)
-                } else if let Some(drive) = drive {
-                    explorer::drive_name(drive)
-                } else {
-                    // A root that is no drive is shown by its path.
-                    crumb.location.text().into_owned()
-                };
-                CrumbView {
-                    name,
-                    archive: is_archive(&crumb.location),
-                    place,
-                    drive: drive.map(|d| d.kind),
-                    location: crumb.location,
-                }
-            })
-            .collect();
         Seen {
             tab: explorer.active_tab_id(),
             back: tab.and_then(|t| t.back.last()).map(Place::of),
@@ -234,9 +254,9 @@ impl Seen {
             pane: explorer.active_pane(),
             folder_name: explorer.tab_name(location),
             location: location.clone(),
-            drives,
+            drives: explorer.drives().clone(),
             known: explorer.known_folders().clone(),
-            crumbs,
+            crumbs: crumbs_of(explorer, tab),
             rtl: i18n::is_rtl(),
         }
     }

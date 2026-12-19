@@ -31,6 +31,7 @@ use crate::components::hop::HopOverlay;
 use crate::components::menus::MenuHost;
 use crate::components::pane_bars::PaneBars;
 use crate::components::pane_head::PaneHead;
+use crate::components::pane_path::PanePath;
 use crate::components::preview::{self, PreviewPane};
 use crate::components::readme::{self, ReadmeCard};
 use crate::components::shown::{Shown, shown_in};
@@ -145,6 +146,8 @@ struct PaneViews {
     bars: Entity<PaneBars>,
     /// The folder's name, large, with what is in it and a chip for each kind, at the top of the pane.
     head: Entity<PaneHead>,
+    /// The pane's own path, over everything else in it (nothing unless Settings asks for it and there are two panes).
+    path: Entity<PanePath>,
     /// What the pane's views tell the window, dropped with them: closing dual view lets them all go.
     subscriptions: Vec<Subscription>,
 }
@@ -396,6 +399,7 @@ impl Workspace {
             compare: cx.new(|cx| CompareBar::new(pane, window, cx)),
             bars: cx.new(|cx| PaneBars::new(pane, window, cx)),
             head: cx.new(|cx| PaneHead::new(pane, window, cx)),
+            path: cx.new(|cx| PanePath::new(pane, window, cx)),
             subscriptions: Vec::new(),
         };
         // Where the pane draws an item, for what opens out of one (Quick Look).

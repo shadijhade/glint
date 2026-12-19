@@ -440,6 +440,16 @@ impl SettingsView {
                 t,
             ),
             Self::flag(
+                "pane-paths",
+                t!("A path over each pane"),
+                Some(t!(
+                    "With two panes side by side, each has its own line of folders to press, whichever pane the keyboard is in"
+                )),
+                s.panes.paths,
+                |s, v| s.panes.paths = v,
+                t,
+            ),
+            Self::flag(
                 "preview-pane",
                 t!("Preview pane"),
                 Some(t!("Alt+P")),
