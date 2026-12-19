@@ -748,7 +748,7 @@ fn settings_say_who_moves_items_and_moves_them_back(cx: &mut TestAppContext) {
         h.task(cx, |e, cx| e.undo(None, cx));
     };
     moved_and_back(cx);
-    cx.update(|cx| crate::state::update(cx, |s| s.moves.fast = false));
+    cx.update(|cx| crate::state::update(cx, |s| s.transfers.fast = false));
     moved_and_back(cx);
     assert!(matches!(
         &h.disk.ops()[..],

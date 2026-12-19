@@ -983,3 +983,70 @@ fn free_name_hands_out_no_taken_name_once_every_number_is_taken() {
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(free, None);
 }
+
+/// A folder for a test of the queue, empty, with a `from` and a `to` in it.
+fn from_and_to(test: &str) -> (PathBuf, PathBuf, PathBuf) {
+    let dir = std::env::temp_dir().join(format!("glint-queue-{test}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (from, to) = (dir.join("from"), dir.join("to"));
+    std::fs::create_dir_all(&from).unwrap();
+    std::fs::create_dir_all(&to).unwrap();
+    (dir, from, to)
+}
+
+#[test]
+fn an_item_moved_within_its_drive_has_the_rights_of_its_new_folder() {
+    use glint_win::security::inheritance::FolderRights;
+    let (dir, from, to) = from_and_to("rights");
+    // Guests may read what is in the one, and Users what is in the other.
+    icacls(&from, &["/grant", "*S-1-5-32-546:(OI)(CI)R"]);
+    icacls(&to, &["/grant", "*S-1-5-32-545:(OI)(CI)R"]);
+    let item = from.join("item");
+    std::fs::create_dir(&item).unwrap();
+    std::fs::write(item.join("file"), "kept").unwrap();
+    let job = job_on(JobKind::Move, &[&item], &to);
+    run(&job);
+    let moved = to.join("item");
+    let same =
+        |folder: &Path, path: &Path, is_dir| FolderRights::of(folder).unwrap().leave_as_is(path, is_dir).unwrap();
+    assert_eq!(job.view().errors, []);
+    assert!(!item.exists() && same(&to, &moved, true) && same(&moved, &moved.join("file"), false));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_copied_folder_is_hidden_and_read_only_as_its_original_is() {
+    use glint_model::entries::attr::{HIDDEN, READONLY};
+    use glint_win::files::{attributes, set_attributes};
+    let (dir, from, to) = from_and_to("look");
+    let album = from.join("album");
+    std::fs::create_dir(&album).unwrap();
+    std::fs::write(album.join("song"), "kept").unwrap();
+    set_attributes(&album, HIDDEN | READONLY).unwrap();
+    run(&job_on(JobKind::Copy, &[&album], &to));
+    let copy = to.join("album");
+    assert_eq!(std::fs::read(copy.join("song")).unwrap(), b"kept");
+    assert_eq!(attributes(&copy).unwrap() & (HIDDEN | READONLY), HIDDEN | READONLY);
+    // A move takes the read-only folder away once it is empty, here by a copy, as the name is taken.
+    set_attributes(&copy, 0).unwrap();
+    std::fs::remove_file(copy.join("song")).unwrap();
+    run(&job_on(JobKind::Move, &[&album], &to));
+    assert!(!album.exists() && copy.join("song").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn replacing_a_hidden_file_copies_over_it() {
+    use glint_model::entries::attr::{HIDDEN, SYSTEM};
+    let (dir, from, to) = from_and_to("hidden");
+    let (source, taken) = (from.join("a"), to.join("a"));
+    std::fs::write(&source, "new").unwrap();
+    std::fs::write(&taken, "old").unwrap();
+    glint_win::files::set_attributes(&taken, HIDDEN | SYSTEM).unwrap();
+    let job = job_on(JobKind::Copy, &[&source], &to);
+    *job.always.lock().unwrap() = Some(Answer::Replace);
+    run(&job);
+    assert_eq!(job.view().errors, []);
+    assert_eq!(std::fs::read(&taken).unwrap(), b"new");
+    let _ = std::fs::remove_dir_all(&dir);
+}

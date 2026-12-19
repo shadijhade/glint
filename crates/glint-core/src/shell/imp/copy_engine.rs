@@ -6,6 +6,7 @@ use super::in_sta;
 use crate::marks::Transfer;
 use crate::marks::carry::Uncarried;
 use crate::recycle::in_bin;
+use crate::shell::file_op::carry_to_copies;
 use glint_model::marks::Marks;
 use glint_model::paths::into_text;
 use glint_win::shell::ShellItem;
@@ -185,7 +186,10 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
     };
     let inside = inner::read_before_move(&going, &inner::same_volume, &crate::marks::carry::taken);
     let mut performed = in_sta(move || perform(owner, op))??;
-    if let Some(transfer) = transfer {
+    if transfer == Some(Transfer::Copy) {
+        // The folders inside the originals, still there, give theirs to the copies' folders.
+        performed.uncarried = carry_to_copies(&performed.items);
+    } else if let Some(transfer) = transfer {
         let pairs: Vec<(String, String)> = performed
             .items
             .iter()
@@ -199,19 +203,6 @@ pub(crate) fn file_op(owner: isize, op: FileOp) -> Result<Performed, Error> {
             &crate::marks::carry::taken,
             &crate::marks::carry::given,
         );
-        // A copy: the folders inside the originals, still there, give theirs to the copies' folders.
-        let inside = match transfer {
-            Transfer::Move => inside,
-            Transfer::Copy => {
-                let roots: Vec<&Path> = performed
-                    .items
-                    .iter()
-                    .filter(|done| done.to.is_some())
-                    .map(|done| done.from.as_path())
-                    .collect();
-                inner::read_inside(&roots, &crate::marks::carry::taken)
-            }
-        };
         performed.uncarried.extend(inner::give_inside(
             &pairs,
             &inside,

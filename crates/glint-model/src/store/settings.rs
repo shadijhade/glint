@@ -311,8 +311,8 @@ pub struct Settings {
     pub sidebar: SidebarSettings,
     /// Copying and deleting.
     pub file_ops: FileOpSettings,
-    /// Moving.
-    pub moves: MoveSettings,
+    /// Copying and moving without the queue.
+    pub transfers: TransferSettings,
     /// Cleaning up a folder.
     pub cleanup: CleanupSettings,
     /// Comparing the two panes.
@@ -426,10 +426,10 @@ pub struct SidebarSettings {
     pub sidebar_tiles: bool,
 }
 
-/// Moving.
+/// Copying and moving without the queue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct MoveSettings {
-    /// Glint moves files on their own drive itself, and leaves the rest to Windows.
+pub struct TransferSettings {
+    /// Glint copies and moves what it can itself, and leaves the rest to Windows.
     pub fast: bool,
 }
 
@@ -636,7 +636,7 @@ impl Default for Settings {
                 tree_follows: false,
                 sidebar_tiles: true,
             },
-            moves: MoveSettings { fast: true },
+            transfers: TransferSettings { fast: true },
             file_ops: FileOpSettings {
                 copy_queue: false,
                 verify_copies: true,
@@ -692,7 +692,7 @@ impl Serialize for Settings {
             is_chosen(&self.sidebar_hidden),
             is_chosen(&self.sidebar_order),
             is_chosen(&self.custom_commands),
-            !self.moves.fast,
+            !self.transfers.fast,
             !self.grid.folder_pictures,
             !self.grid.names,
             self.list.stripes,
@@ -727,8 +727,8 @@ impl Serialize for Settings {
         out.serialize_field("listColumns", &self.list_columns)?;
         out.serialize_field("galleryFolders", &PathsOut(&self.gallery_folders))?;
         out.serialize_field("copyQueue", &self.file_ops.copy_queue)?;
-        if !self.moves.fast {
-            out.serialize_field("fastMoves", &self.moves.fast)?;
+        if !self.transfers.fast {
+            out.serialize_field("fastMoves", &self.transfers.fast)?;
         }
         out.serialize_field("verifyCopies", &self.file_ops.verify_copies)?;
         out.serialize_field("listThumbnails", &self.preview.list_thumbnails)?;
@@ -828,7 +828,7 @@ lenient_deserialize!(Settings {
     "listColumns" => list_columns,
     "galleryFolders" => gallery_folders with read_paths,
     "copyQueue" => file_ops.copy_queue,
-    "fastMoves" => moves.fast,
+    "fastMoves" => transfers.fast,
     "verifyCopies" => file_ops.verify_copies,
     "listThumbnails" => preview.list_thumbnails,
     "tileSize" => tile_size,

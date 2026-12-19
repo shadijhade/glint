@@ -1,20 +1,22 @@
 //! Drives and their volumes: the letters in use, what kind of drive each is, a volume's names, serial, space and
-//! whether it keeps named streams, and disc images attached as drives.
+//! whether it keeps named streams or has to seek, and disc images attached as drives.
 //!
 //! A call that reads a volume fails with an `io::Error`, as the file calls do.
 
 use crate::error::{CallError, Named};
 use crate::text::{until_zero, wide_path};
+use glint_num::size_u32;
 use std::ffi::OsString;
 use std::io;
 use std::marker::PhantomData;
-use std::os::windows::ffi::OsStringExt;
+use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Storage::FileSystem::{
-    GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationByHandleW, GetVolumeInformationW,
-    GetVolumeNameForVolumeMountPointW,
+    CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, GetDiskFreeSpaceExW, GetDriveTypeW,
+    GetLogicalDrives, GetVolumeInformationByHandleW, GetVolumeInformationW, GetVolumeNameForVolumeMountPointW,
+    OPEN_EXISTING,
 };
 use windows::Win32::Storage::Vhd::{
     ATTACH_VIRTUAL_DISK_FLAG_PERMANENT_LIFETIME, ATTACH_VIRTUAL_DISK_FLAG_READ_ONLY, ATTACH_VIRTUAL_DISK_PARAMETERS,
@@ -23,6 +25,11 @@ use windows::Win32::Storage::Vhd::{
     VIRTUAL_STORAGE_TYPE_VENDOR_MICROSOFT,
 };
 use windows::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SetThreadErrorMode, THREAD_ERROR_MODE};
+use windows::Win32::System::IO::DeviceIoControl;
+use windows::Win32::System::Ioctl::{
+    DEVICE_SEEK_PENALTY_DESCRIPTOR, IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery, STORAGE_PROPERTY_QUERY,
+    StorageDeviceSeekPenaltyProperty,
+};
 use windows::core::PCWSTR;
 
 /// The drive letters in use at one moment, as `GetLogicalDrives` gives them.
@@ -190,6 +197,56 @@ pub fn keeps_named_streams(file: &impl AsHandle) -> io::Result<bool> {
         )
     }?;
     Ok(flags & FILE_NAMED_STREAMS != 0)
+}
+
+/// Whether the drive at `root`, such as `C:\`, has to seek, as a hard disk does and an SSD doesn't.
+///
+/// # Errors
+///
+/// When `root` is no drive letter's, or the drive can't tell, as a USB stick or a volume across several disks can't.
+pub fn seeks(root: &Path) -> io::Result<bool> {
+    // Without the backslash at its end it names the volume, and with it the folder at its root.
+    let root = root.as_os_str().encode_wide().filter(|unit| *unit != u16::from(b'\\'));
+    let name: Vec<u16> = r"\\.\".encode_utf16().chain(root).chain([0]).collect();
+    // SAFETY: `name` ends in a zero and outlives the call. No access is asked for, which needs no administrator.
+    let handle = unsafe {
+        CreateFileW(
+            PCWSTR(name.as_ptr()),
+            0,
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
+            None,
+            OPEN_EXISTING,
+            FILE_FLAGS_AND_ATTRIBUTES(0),
+            None,
+        )
+    }?;
+    // SAFETY: CreateFileW just returned this handle, and nothing else owns or closes it.
+    let handle = unsafe { OwnedHandle::from_raw_handle(handle.0) };
+    let query = STORAGE_PROPERTY_QUERY {
+        PropertyId: StorageDeviceSeekPenaltyProperty,
+        QueryType: PropertyStandardQuery,
+        ..Default::default()
+    };
+    let mut answer = DEVICE_SEEK_PENALTY_DESCRIPTOR::default();
+    let mut written = 0;
+    // SAFETY: the handle is open, `query` and `answer` are live locals of the sizes passed, and the call is synchronous
+    // (no OVERLAPPED).
+    unsafe {
+        DeviceIoControl(
+            HANDLE(handle.as_raw_handle()),
+            IOCTL_STORAGE_QUERY_PROPERTY,
+            Some((&raw const query).cast()),
+            size_u32::<STORAGE_PROPERTY_QUERY>(),
+            Some((&raw mut answer).cast()),
+            size_u32::<DEVICE_SEEK_PENALTY_DESCRIPTOR>(),
+            Some(&raw mut written),
+            None,
+        )
+    }?;
+    if written < size_u32::<DEVICE_SEEK_PENALTY_DESCRIPTOR>() {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(answer.IncursSeekPenalty != 0)
 }
 
 /// Whether a volume can be read at `root`, as when a disc is in the drive or a card in the reader.

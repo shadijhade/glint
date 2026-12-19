@@ -569,13 +569,13 @@ impl SettingsView {
                 t,
             ),
             Self::flag(
-                "fast-moves",
-                t!("Move at once on the same drive"),
+                "fast-transfers",
+                t!("Copy and move faster"),
                 Some(t!(
-                    "Glint moves files to another place on their drive itself, which takes a moment however big they are. Folders, and what needs a question or other permissions, are left to Windows. Off, Windows moves everything"
+                    "Glint copies small files and folders between this PC's SSDs itself, several at a time, and moves files to another place on their drive at once. Big copies, folders to move, and what needs a question are left to Windows. Off, Windows does all of it"
                 )),
-                s.moves.fast,
-                |s, v| s.moves.fast = v,
+                s.transfers.fast,
+                |s, v| s.transfers.fast = v,
                 t,
             ),
             Self::flag(

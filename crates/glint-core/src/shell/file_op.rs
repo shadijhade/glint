@@ -1,9 +1,12 @@
 //! Copy, move, delete and rename through `IFileOperation`, and what became of each item.
 
-use super::move_by_rename::{Moved, move_back, move_into};
+use super::copy_small::copy_into;
+use super::move_by_rename::{move_back, move_into};
 use super::restore::{Taken, restore};
 use super::{Error, Window, imp, owner};
 use crate::host::async_runtime::spawn_blocking;
+use crate::marks::Transfer;
+use crate::marks::carry::{Uncarried, carry, given, taken};
 use crate::recycle::{Recycled, by_rename};
 use crate::{archive, fsx};
 use glint_model::paths::into_text;
@@ -30,13 +33,14 @@ pub enum Confirmation {
     Skip,
 }
 
-/// Who moves items.
+/// Who copies and moves items.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Mover {
-    /// Glint renames the files that only need that on their own drive, and Windows' copy engine does the rest.
+    /// Glint copies what is small between SSDs, and renames the files that only need that on their own drive. Windows'
+    /// copy engine does the rest.
     #[default]
     Glint,
-    /// Windows' copy engine moves all of them.
+    /// Windows' copy engine does all of it.
     Windows,
 }
 
@@ -142,12 +146,23 @@ pub struct Performed {
     /// What became of each item asked for.
     pub items: Vec<Done>,
     /// The items copied or moved whose marks didn't come along. They stay where they were.
-    pub uncarried: Vec<crate::marks::carry::Uncarried>,
+    pub uncarried: Vec<Uncarried>,
+}
+
+/// What Glint did of an operation itself.
+#[derive(Debug, Default)]
+pub(super) struct Begun {
+    /// The items that are where they were to go.
+    pub(super) done: Vec<Done>,
+    /// Those of them whose marks didn't come along.
+    pub(super) uncarried: Vec<Uncarried>,
+    /// What is left to Windows' copy engine, if anything is.
+    pub(super) rest: Option<FileOp>,
 }
 
 /// Says what became of each item, for undoing it. Nothing is written into a zip or 7z archive, or
 /// taken out of one this way (Windows' own zip folders would): archives open read-only, and what's
-/// copied out of them is extracted first (`archive::archive_stage`). `mover` says who moves items.
+/// copied out of them is extracted first (`archive::archive_stage`). `mover` says who copies and moves items.
 ///
 /// # Errors
 ///
@@ -242,13 +257,14 @@ pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Perform
     .await?
 }
 
-/// Does `op` with Windows' copy engine, after a rename of each item to move that only needs one if `mover` is Glint's.
+/// Does `op` with Windows' copy engine, after Glint did what it can of a copy or a move itself if `mover` is Glint.
 ///
 /// # Errors
 ///
 /// Any error from the engine, with what is done.
 pub(crate) fn transfer(owner: isize, op: FileOp, mover: Mover) -> Result<Performed, Error> {
-    let Moved { done, uncarried, rest } = match (mover, op) {
+    let Begun { done, uncarried, rest } = match (mover, op) {
+        (Mover::Glint, FileOp::Copy { sources, dest }) => copy_into(sources, dest),
         (Mover::Glint, FileOp::Move { sources, dest }) => move_into(sources, dest),
         (Mover::Glint, FileOp::MoveBack { items }) => move_back(items),
         (_, op) => return imp::file_op(owner, op),
@@ -283,7 +299,7 @@ fn recycle_rest(owner: isize, done: Vec<Done>, rest: Vec<PathBuf>) -> Result<Per
     do_rest(owner, done, op)
 }
 
-/// Has Windows' copy engine do `rest`, if anything is left to do, after the items of `done` were done by a rename.
+/// Has Windows' copy engine do `rest`, if anything is left to do, after Glint did the items of `done` itself.
 ///
 /// # Errors
 ///
@@ -303,6 +319,25 @@ pub(super) fn do_rest(owner: isize, done: Vec<Done>, rest: Option<FileOp>) -> Re
         }
         Err(error) => Err(Error::incomplete(done, error)),
     }
+}
+
+/// Gives the copies that `done` names the marks their originals keep apart from them, and the folders inside them theirs.
+/// Gives the items whose marks didn't come along.
+pub(super) fn carry_to_copies(done: &[Done]) -> Vec<Uncarried> {
+    // Marks take a path as text.
+    let pairs: Vec<(String, String)> = done
+        .iter()
+        .filter_map(|done| Some((into_text(&done.from), into_text(done.to.as_deref()?))))
+        .collect();
+    let roots: Vec<&Path> = done
+        .iter()
+        .filter(|done| done.to.is_some())
+        .map(|done| done.from.as_path())
+        .collect();
+    let mut uncarried = carry(&pairs, Transfer::Copy);
+    let inside = inner::read_inside(&roots, &taken);
+    uncarried.extend(inner::give_inside(&pairs, &inside, &taken, &given));
+    uncarried
 }
 
 /// The folders inside a folder that Windows copied or moved to another drive: its engine takes a

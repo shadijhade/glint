@@ -174,9 +174,9 @@ fn pictures_on_folders_stay_out_of_the_file_until_they_are_switched_off() {
 #[test]
 fn fast_moves_stay_out_of_the_file_until_they_are_switched_off() {
     let mut state = AppState::default();
-    assert!(state.settings.moves.fast);
+    assert!(state.settings.transfers.fast);
     assert!(!persisted_json(&state).unwrap().contains("fastMoves"));
-    state.settings.moves.fast = false;
+    state.settings.transfers.fast = false;
     let json = persisted_json(&state).unwrap();
     assert!(json.contains(r#""fastMoves":false"#), "{json}");
     assert_eq!(load_persisted(&json), state);

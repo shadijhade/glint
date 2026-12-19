@@ -1,12 +1,51 @@
-//! One file copied with Windows' `CopyFileEx`, without progress for a small file and with it for a big one.
+//! One file copied with Windows' `CopyFileEx`, without progress for a small file and with it for a big one, and the
+//! folder a copy goes into.
 
 use super::{FileError, Job, JobState};
+use glint_model::entries::attr::{HIDDEN, READONLY, SYSTEM};
 use glint_win::files;
 use std::io;
+use std::num::NonZero;
 use std::ops::ControlFlow;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use windows::Win32::Foundation::ERROR_PATH_NOT_FOUND;
+
+/// The most small files copied at once.
+const MOST_WORKERS: usize = 8;
+
+/// How many threads copy `count` small files: one for a few files, else up to [`MOST_WORKERS`].
+pub(crate) fn workers(count: usize) -> usize {
+    if count < 16 {
+        return 1;
+    }
+    std::thread::available_parallelism()
+        .map_or(4, NonZero::get)
+        .clamp(2, MOST_WORKERS)
+}
+
+/// Makes the folder `to` for a copy of the folder `from`, where it isn't there yet.
+///
+/// # Errors
+///
+/// When the folder can't be made.
+pub(super) fn make_folder(from: &Path, to: &Path) -> io::Result<()> {
+    if to.is_dir() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(to)?;
+    look_like(from, to);
+    Ok(())
+}
+
+/// Gives the folder `to`, a copy just made of the folder `from`, what File Explorer's copies keep of a folder: whether
+/// it is hidden, and that it has an icon or a name of its own, which its being read-only or a system folder says.
+pub(crate) fn look_like(from: &Path, to: &Path) {
+    let kept = files::attributes(from).unwrap_or(0) & (HIDDEN | READONLY | SYSTEM);
+    if kept != 0 {
+        crate::fsx::tidy(files::set_attributes(to, kept));
+    }
+}
 
 /// Whether a copy failed for want of the folder it goes to.
 fn no_folder(error: &io::Error) -> bool {

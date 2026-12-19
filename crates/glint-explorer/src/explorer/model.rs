@@ -98,9 +98,9 @@ pub(super) struct ComparePrefs {
     pub contents: bool,
 }
 
-/// Who moves items, as Settings say.
+/// Who copies and moves items, as Settings say.
 pub(super) fn mover(settings: &Settings) -> Mover {
-    if settings.moves.fast {
+    if settings.transfers.fast {
         Mover::Glint
     } else {
         Mover::Windows

@@ -1,8 +1,8 @@
 //! Running one job. Small files are copied several at a time and big ones one at a time, each copy is checked when
 //! asked, and a move then takes its originals away.
 
-use super::copy::{copy_file, copy_plain};
-use super::names::{ask, clear_read_only, free_name, key};
+use super::copy::{copy_file, copy_plain, make_folder, workers};
+use super::names::{ask, clear_for_replacing, clear_read_only, free_name, key};
 use super::plan::{enough_room, item_root, move_within_drive, plan};
 use super::verify::same;
 use super::{Answer, Failure, FailureKind, FileError, Job, JobKind, JobState, Made, Step, finish, tell_left};
@@ -14,7 +14,6 @@ use glint_model::format::now_ms;
 use glint_model::num::nearest_f64;
 use glint_model::paths::into_text;
 use std::collections::HashSet;
-use std::num::NonZero;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -85,8 +84,8 @@ pub(super) fn run(job: &Job) {
         done: Arc::new(AtomicU64::new(0)),
     };
     work.copies.keep_left(renamed_left);
-    for (_, folder) in &work.folders {
-        if let Err(e) = std::fs::create_dir_all(folder) {
+    for (from, folder) in &work.folders {
+        if let Err(e) = make_folder(from, folder) {
             job.set(|v| {
                 v.errors
                     .push(Failure::not_done(into_text(folder), crate::fsx::describe(&e)));
@@ -185,7 +184,7 @@ impl Work<'_> {
                             continue;
                         }
                     }
-                    Some(Answer::Replace) => clear_read_only(&to),
+                    Some(Answer::Replace) => clear_for_replacing(&to),
                 }
             }
             planned.insert(key(&to));
@@ -593,7 +592,11 @@ fn remove_empty(dir: &Path) {
             }
         }
     }
-    crate::fsx::tidy(std::fs::remove_dir(dir));
+    if std::fs::remove_dir(dir).is_err() && std::fs::read_dir(dir).is_ok_and(|mut left| left.next().is_none()) {
+        // Windows doesn't remove a read-only folder.
+        clear_read_only(dir);
+        crate::fsx::tidy(std::fs::remove_dir(dir));
+    }
 }
 
 /// Whether `path` is a link itself, a junction included, rather than what it points at.
@@ -605,21 +608,13 @@ fn is_link(path: &Path) -> bool {
 pub(super) const SMALL_FILE: u64 = 1 << 20;
 /// How often (ms) the small files' workers bring the job's view and the app up to date.
 const TELL_EVERY_MS: u64 = 75;
-/// The most small files copied at once.
-const SMALL_WORKERS: usize = 8;
 /// Tests: how many workers the small files get (0: as usual). A static, as a test can't hand it to the run.
 #[cfg(test)]
 pub(super) static FORCE_WORKERS: AtomicUsize = AtomicUsize::new(0);
 
-/// How many threads copy `count` small files: one for a few files, else up to `SMALL_WORKERS`.
+/// How many threads copy `count` small files.
 fn small_workers(count: usize) -> usize {
-    let workers = if count >= 16 {
-        std::thread::available_parallelism()
-            .map_or(4, NonZero::get)
-            .clamp(2, SMALL_WORKERS)
-    } else {
-        1
-    };
+    let workers = workers(count);
     #[cfg(test)]
     let workers = match FORCE_WORKERS.load(Ordering::Relaxed) {
         0 => workers,

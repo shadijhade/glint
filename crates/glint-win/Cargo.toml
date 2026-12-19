@@ -64,6 +64,8 @@ windows = { workspace = true, features = [
     "Win32_Storage_Vhd",
     "Win32_System_Diagnostics_Debug",
     "Win32_System_IO",
+    # Whether a drive has to seek (volumes.rs), where glint-index asks its drives already.
+    "Win32_System_Ioctl",
     # A folder unregistered as a cloud provider's sync root (files/placeholders.rs), which glint-core called before.
     "Win32_Storage_CloudFilters",
     # MD5 and SHA-1 by CNG (security/cryptography.rs), and Authenticode signatures checked in a file or in one of

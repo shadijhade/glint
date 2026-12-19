@@ -16,6 +16,7 @@ use std::sync::Arc;
 use thread::ShellThread;
 
 mod clipboard;
+mod copy_small;
 mod error;
 mod file_op;
 mod imp;

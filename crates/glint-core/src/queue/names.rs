@@ -22,15 +22,25 @@ pub(crate) fn key(path: &Path) -> String {
     into_text(path).to_lowercase()
 }
 
+/// Clears what keeps a copy from going over the file at `path`: that it is read-only, hidden or a system file.
+pub(super) fn clear_for_replacing(path: &Path) {
+    use glint_model::entries::attr::{HIDDEN, READONLY, SYSTEM};
+    clear(path, READONLY | HIDDEN | SYSTEM);
+}
+
 /// Clears the read-only attribute of `path`, leaving the others.
 pub(crate) fn clear_read_only(path: &Path) {
-    use glint_model::entries::attr::READONLY;
+    clear(path, glint_model::entries::attr::READONLY);
+}
+
+/// Clears those of `unwanted` that are among the attributes of `path`, leaving the others.
+fn clear(path: &Path, unwanted: u32) {
     use std::os::windows::fs::MetadataExt;
     let Ok(meta) = std::fs::metadata(path) else { return };
     let attributes = meta.file_attributes();
-    if attributes & READONLY != 0 {
+    if attributes & unwanted != 0 {
         crate::fsx::unreported(
-            glint_win::files::set_attributes(path, attributes & !READONLY),
+            glint_win::files::set_attributes(path, attributes & !unwanted),
             crate::fsx::Unreported::NextStepReports,
         );
     }

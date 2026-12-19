@@ -6,8 +6,10 @@ use crate::marks::Transfer;
 use crate::marks::carry::Uncarried;
 use crate::said;
 use glint_model::english;
+use glint_model::entries::attr::REPARSE_POINT;
 use glint_model::format::format_size;
 use glint_model::paths::into_text;
+use glint_win::security::inheritance::{FolderRights, inherit};
 use std::path::{Path, PathBuf};
 
 /// What's in the items to copy: their files (and the folders to make, each with the one it is a copy of), under
@@ -83,6 +85,7 @@ pub(super) fn plan(
 /// taken) and the items whose marks didn't come along, for the job to tell when it has ended.
 pub(super) fn move_within_drive(job: &Job, sources: Vec<PathBuf>, dest: &Path) -> (Vec<PathBuf>, Vec<Uncarried>) {
     let (mut left, mut uncarried) = (Vec::new(), Vec::new());
+    let rights = FolderRights::of(dest).ok();
     for source in sources {
         if !job.hold() {
             left.push(source);
@@ -98,8 +101,21 @@ pub(super) fn move_within_drive(job: &Job, sources: Vec<PathBuf>, dest: &Path) -
             left.push(source);
             continue;
         }
+        // A rename leaves an item the rights of its old folder, where Windows' own moves give it those of the new one.
+        // A link is left as it is: asked by its path, Windows answers for what it points at.
+        let other_rights = rights.as_ref().is_some_and(|rights| {
+            crate::fsx::stat(&source)
+                .filter(|found| found.attrs & REPARSE_POINT == 0)
+                .is_some_and(|found| rights.leave_as_is(&source, found.dir).is_ok_and(|same| !same))
+        });
         // Not MOVEFILE_COPY_ALLOWED: across drives it fails, and the queue copies instead.
         match glint_win::files::move_no_replace(&source, &to) {
+            // Where they can't be given, the item goes back, for a copy has them from the start.
+            Ok(())
+                if other_rights && inherit(&to).is_err() && glint_win::files::move_no_replace(&to, &source).is_ok() =>
+            {
+                left.push(source);
+            }
             Ok(()) => {
                 // Undo's list and marks both take a path as text.
                 uncarried.extend(crate::marks::carry::carry_one(

@@ -3,10 +3,11 @@
 //!
 //! Only what the engine would do without a question, and with the same outcome, is done here. The rest is left to it.
 
+use super::file_op::Begun;
 use super::{Back, Done, FileOp};
 use crate::fsx;
 use crate::marks::Transfer;
-use crate::marks::carry::{Uncarried, carry};
+use crate::marks::carry::carry;
 use crate::recycle::{is_connected, root_of};
 use glint_model::entries::attr::{
     CLOUD, ENCRYPTED, OFFLINE, RECALL_ON_DATA_ACCESS, RECALL_ON_OPEN, REPARSE_POINT, SYSTEM,
@@ -23,21 +24,10 @@ use std::time::{Duration, Instant};
 const MOST_TIME: Duration = Duration::from_secs(5);
 
 /// What marks a link or a cloud file, or a folder with the files of a cloud provider.
-const ELSEWHERE: u32 = REPARSE_POINT | CLOUD | OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS;
-
-/// What became of a move.
-#[derive(Debug, Default)]
-pub(super) struct Moved {
-    /// The items that are where they were to go.
-    pub(super) done: Vec<Done>,
-    /// Those of them whose marks didn't come along.
-    pub(super) uncarried: Vec<Uncarried>,
-    /// The move of the items left to Windows' copy engine, if there are any.
-    pub(super) rest: Option<FileOp>,
-}
+pub(super) const ELSEWHERE: u32 = REPARSE_POINT | CLOUD | OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS;
 
 /// Moves each of `sources` into the folder `dest` that only needs a rename.
-pub(super) fn move_into(sources: Vec<PathBuf>, dest: PathBuf) -> Moved {
+pub(super) fn move_into(sources: Vec<PathBuf>, dest: PathBuf) -> Begun {
     let items = sources.iter().map(|source| {
         Some(Back {
             path: source.clone(),
@@ -47,13 +37,13 @@ pub(super) fn move_into(sources: Vec<PathBuf>, dest: PathBuf) -> Moved {
     });
     // A drive has no name.
     let Some(items) = items.collect::<Option<Vec<Back>>>() else {
-        return Moved {
+        return Begun {
             rest: Some(FileOp::Move { sources, dest }),
-            ..Moved::default()
+            ..Begun::default()
         };
     };
     let (moved, left) = rename_each(items, Instant::now() + MOST_TIME);
-    Moved {
+    Begun {
         rest: (!left.is_empty()).then(|| FileOp::Move {
             sources: left.into_iter().map(|item| item.path).collect(),
             dest,
@@ -63,16 +53,16 @@ pub(super) fn move_into(sources: Vec<PathBuf>, dest: PathBuf) -> Moved {
 }
 
 /// Moves back each of `items` that only needs a rename.
-pub(super) fn move_back(items: Vec<Back>) -> Moved {
+pub(super) fn move_back(items: Vec<Back>) -> Begun {
     let (moved, left) = rename_each(items, Instant::now() + MOST_TIME);
-    Moved {
+    Begun {
         rest: (!left.is_empty()).then_some(FileOp::MoveBack { items: left }),
         ..moved
     }
 }
 
 /// Renames each of `items` that it can until `until`, and their marks follow. Gives the items left too.
-fn rename_each(items: Vec<Back>, until: Instant) -> (Moved, Vec<Back>) {
+fn rename_each(items: Vec<Back>, until: Instant) -> (Begun, Vec<Back>) {
     // Cloud files are known by their placeholders, which Windows hides from a thread that doesn't ask.
     let _exposed = ExposedPlaceholders::on_this_thread();
     // Nothing goes when an item is missing, or would be once the folder it is in has gone: the engine then says which.
@@ -82,9 +72,9 @@ fn rename_each(items: Vec<Back>, until: Instant) -> (Moved, Vec<Back>) {
         .iter()
         .any(|item| together(item) || fsx::stat(&item.path).is_none())
     {
-        return (Moved::default(), items);
+        return (Begun::default(), items);
     }
-    let (mut moved, mut left) = (Moved::default(), Vec::new());
+    let (mut moved, mut left) = (Begun::default(), Vec::new());
     let mut folders: HashMap<PathBuf, Option<FolderRights>> = HashMap::new();
     for item in items {
         let rights = folders
@@ -115,7 +105,7 @@ fn rename_each(items: Vec<Back>, until: Instant) -> (Moved, Vec<Back>) {
 }
 
 /// Whether `folder` is there, and is no link, no folder of a cloud provider and none that encrypts what comes in.
-fn plain_folder(folder: &Path) -> bool {
+pub(super) fn plain_folder(folder: &Path) -> bool {
     fsx::stat(folder).is_some_and(|found| found.dir && found.attrs & (ELSEWHERE | ENCRYPTED) == 0)
 }
 
@@ -180,7 +170,7 @@ mod tests {
             folder
         }
 
-        fn take(&self, sources: &[&PathBuf]) -> Moved {
+        fn take(&self, sources: &[&PathBuf]) -> Begun {
             move_into(sources.iter().copied().cloned().collect(), self.to())
         }
     }
@@ -192,7 +182,7 @@ mod tests {
     }
 
     /// The items moved, and those left to the engine.
-    fn outcome(moved: &Moved) -> (Vec<&Path>, Vec<&Path>) {
+    fn outcome(moved: &Begun) -> (Vec<&Path>, Vec<&Path>) {
         let left = match &moved.rest {
             Some(FileOp::Move { sources, .. }) => sources.iter().map(PathBuf::as_path).collect(),
             Some(FileOp::MoveBack { items }) => items.iter().map(|item| item.path.as_path()).collect(),

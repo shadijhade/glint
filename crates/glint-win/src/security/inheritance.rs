@@ -8,7 +8,7 @@ use std::path::Path;
 use std::ptr::null_mut;
 use std::slice;
 use windows::Win32::Foundation::HLOCAL;
-use windows::Win32::Security::Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT};
+use windows::Win32::Security::Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT, SetNamedSecurityInfoW};
 use windows::Win32::Security::{
     ACL, ACL_SIZE_INFORMATION, AclSizeInformation, CreatePrivateObjectSecurityEx, DACL_SECURITY_INFORMATION,
     DestroyPrivateObjectSecurity, GENERIC_MAPPING, GROUP_SECURITY_INFORMATION, GetAclInformation,
@@ -104,6 +104,41 @@ unsafe fn entries<'a>(descriptor: PSECURITY_DESCRIPTOR) -> Result<Option<(u32, &
     Ok(Some((size.AceCount, entries)))
 }
 
+/// Gives the item at `path`, and what is in it, the rights that its folder gives, in place of those from the folder it
+/// was in before a rename. Its own rights stay, and so does an item that takes none from its folder.
+///
+/// # Errors
+///
+/// When there is nothing at `path`, or Windows won't let its rights be read or changed.
+pub fn inherit(path: &Path) -> Result<(), CallError> {
+    let item = Descriptor::of(path)?;
+    let (mut present, mut defaulted) = (BOOL::default(), BOOL::default());
+    let mut list: *mut ACL = null_mut();
+    // SAFETY: `item` is a valid descriptor, and the others are live locals the call fills in.
+    unsafe { GetSecurityDescriptorDacl(item.raw(), &raw mut present, &raw mut list, &raw mut defaulted) }
+        .named("GetSecurityDescriptorDacl")?;
+    if !present.as_bool() || list.is_null() {
+        // Everyone may do everything, as on a drive that keeps no rights.
+        return Ok(());
+    }
+    let path = wide_path(path);
+    // Windows takes only the item's own rights from the list, and adds those of its folder.
+    // SAFETY: `path` ends in a zero, and `list` is the list of `item`. Both outlive the call.
+    unsafe {
+        SetNamedSecurityInfoW(
+            PCWSTR(path.as_ptr()),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION,
+            None,
+            None,
+            Some(list),
+            None,
+        )
+    }
+    .ok()
+    .named("SetNamedSecurityInfoW")
+}
+
 /// What a folder gives the items in it.
 #[derive(Debug)]
 pub struct FolderRights(Descriptor);
@@ -167,6 +202,13 @@ mod tests {
         assert!(done.status.success(), "{done:?}");
     }
 
+    /// The entries of the access list of `path`.
+    fn entries_of(path: &Path) -> Vec<u8> {
+        let item = Descriptor::of(path).unwrap();
+        // SAFETY: `item` is valid, and lives past the copy made of its entries.
+        unsafe { entries(item.raw()) }.unwrap().unwrap().1.to_vec()
+    }
+
     #[test]
     fn rights_stay_as_they_are_only_where_the_folder_gives_the_same() {
         let root = std::env::temp_dir().join(format!("glint-win-inheritance-{}", std::process::id()));
@@ -192,6 +234,47 @@ mod tests {
         assert!(same.leave_as_is(&file, false).unwrap());
         assert!(other.leave_as_is(&file, false).unwrap());
         assert!(same.leave_as_is(&root.join("gone"), false).is_err());
+        assert!(inherit(&root.join("gone")).is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_renamed_item_takes_the_rights_of_its_new_folder_and_keeps_its_own() {
+        let root = std::env::temp_dir().join(format!("glint-win-inherit-{}", std::process::id()));
+        let (old, new) = (root.join("old"), root.join("new"));
+        for folder in [&old.join("item"), &new] {
+            fs::create_dir_all(folder).unwrap();
+        }
+        fs::write(old.join(r"item\file"), "x").unwrap();
+        // Guests and Users, each from one of the folders, and Everyone by the file itself.
+        icacls(&old, &["/grant", "*S-1-5-32-546:(OI)(CI)R"]);
+        icacls(&new, &["/grant", "*S-1-5-32-545:(OI)(CI)R"]);
+        icacls(&old.join(r"item\file"), &["/grant", "*S-1-1-0:R"]);
+        // What a link in the item points at isn't in the item.
+        let outside = root.join("outside");
+        fs::create_dir(&outside).unwrap();
+        crate::files::make_junction(&old.join(r"item\link"), &outside).unwrap();
+        let outside_rights = entries_of(&outside);
+        let item = new.join("item");
+        fs::rename(old.join("item"), &item).unwrap();
+        let file = item.join("file");
+        let own = entries_of(&file);
+        let rights = FolderRights::of(&new).unwrap();
+        assert!(!rights.leave_as_is(&item, true).unwrap());
+        inherit(&item).unwrap();
+        assert_eq!(entries_of(&outside), outside_rights);
+        assert!(rights.leave_as_is(&item, true).unwrap());
+        assert!(FolderRights::of(&item).unwrap().leave_as_is(&file, false).unwrap());
+        assert_ne!(entries_of(&file), own);
+        let listed = Command::new("icacls")
+            .arg(&file)
+            .args(["/findsid", "*S-1-1-0"])
+            .output()
+            .unwrap();
+        assert!(
+            listed.stdout.windows(4).any(|part| part == b"file"),
+            "the file's own rights stay: {listed:?}"
+        );
         fs::remove_dir_all(root).unwrap();
     }
 }

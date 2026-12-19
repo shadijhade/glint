@@ -507,12 +507,14 @@ fn time_copies(root: &Path, count: usize, add: &mut impl FnMut(String, Timed)) -
         }
         let folders = crate::fsx::read_dir(&source)?;
         let sources: Vec<PathBuf> = folders.into_iter().map(|found| source.join(found.name)).collect();
-        let dest = fresh()?;
-        let timed = once(|| {
-            transfer(0, FileOp::Copy { sources, dest }, Mover::Windows)?;
-            Ok(count as u64)
-        })?;
-        add(format!("copy {count} small files {label}, Windows' engine"), timed);
+        for (how, mover) in [("Glint", Mover::Glint), ("Windows' engine", Mover::Windows)] {
+            let (sources, dest) = (sources.clone(), fresh()?);
+            let timed = once(|| {
+                transfer(0, FileOp::Copy { sources, dest }, mover)?;
+                Ok(count as u64)
+            })?;
+            add(format!("copy {count} small files {label}, {how}"), timed);
+        }
     }
     let source = fresh()?;
     let big = source.join("big.bin");

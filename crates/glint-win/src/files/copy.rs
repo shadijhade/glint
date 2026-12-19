@@ -7,9 +7,9 @@ use std::ops::ControlFlow;
 use std::path::Path;
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Storage::FileSystem::{
-    COPY_FILE_COPY_SYMLINK, COPYPROGRESSROUTINE_PROGRESS, CopyFileExW, LPPROGRESS_ROUTINE_CALLBACK_REASON,
-    MOVE_FILE_FLAGS, MOVEFILE_REPLACE_EXISTING, MoveFileExW, PROGRESS_CANCEL, PROGRESS_CONTINUE,
-    REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW,
+    COPY_FILE_COPY_SYMLINK, COPY_FILE_FAIL_IF_EXISTS, COPYFILE_FLAGS, COPYPROGRESSROUTINE_PROGRESS, CopyFileExW,
+    LPPROGRESS_ROUTINE_CALLBACK_REASON, MOVE_FILE_FLAGS, MOVEFILE_REPLACE_EXISTING, MoveFileExW, PROGRESS_CANCEL,
+    PROGRESS_CONTINUE, REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW,
 };
 use windows::core::PCWSTR;
 
@@ -20,18 +20,27 @@ use windows::core::PCWSTR;
 ///
 /// When Windows can't copy the file, as when the folder of `to` isn't there.
 pub fn copy(from: &Path, to: &Path) -> io::Result<()> {
+    copy_with(from, to, COPY_FILE_COPY_SYMLINK)
+}
+
+/// [`copy`], but never over an item at `to`.
+///
+/// # Errors
+///
+/// As [`copy`], and when `to` is taken.
+pub fn copy_new(from: &Path, to: &Path) -> io::Result<()> {
+    copy_with(from, to, COPY_FILE_COPY_SYMLINK | COPY_FILE_FAIL_IF_EXISTS)
+}
+
+/// Copies the file `from` to `to` as `flags` say.
+///
+/// # Errors
+///
+/// When Windows can't copy the file.
+fn copy_with(from: &Path, to: &Path, flags: COPYFILE_FLAGS) -> io::Result<()> {
     let (from, to) = (wide_path(from), wide_path(to));
     // SAFETY: both paths end in a zero and outlive the call; no progress routine and no cancel flag are passed.
-    unsafe {
-        CopyFileExW(
-            PCWSTR(from.as_ptr()),
-            PCWSTR(to.as_ptr()),
-            None,
-            None,
-            None,
-            COPY_FILE_COPY_SYMLINK,
-        )
-    }?;
+    unsafe { CopyFileExW(PCWSTR(from.as_ptr()), PCWSTR(to.as_ptr()), None, None, None, flags) }?;
     Ok(())
 }
 
