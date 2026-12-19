@@ -9,6 +9,7 @@ use glint_model::marks::Marks;
 use glint_model::paths::into_text;
 use glint_win::shell::ShellItem;
 use glint_win::shell::copy_engine::{self, CopyEngine, Flags};
+use glint_win::shell::recycle_bin;
 use glint_win::window::{self, Hwnd};
 use std::collections::{HashMap, HashSet};
 use std::ops::ControlFlow;
@@ -249,10 +250,7 @@ fn give_own(
 /// A recycled item is `$R…` in the Recycle Bin's folder, with its original path and deletion time
 /// in `$I…` next to it: once the `$R` file is back, that record goes too, as Restore does.
 fn forget_recycled(recycled: &Path) {
-    let in_bin = recycled
-        .components()
-        .any(|part| part.as_os_str().eq_ignore_ascii_case("$recycle.bin"));
-    if let Some(record) = crate::recycle::record_of(recycled).filter(|_| in_bin) {
+    if let Some(record) = crate::recycle::record_of(recycled).filter(|_| crate::recycle::in_bin(recycled)) {
         crate::fsx::tidy(std::fs::remove_file(record));
     }
 }
@@ -370,6 +368,13 @@ fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
     // Either way, what's left of an item in the Recycle Bin is its `$I` record, which goes too.
     let restoring = matches!(op, FileOp::Restore { .. });
     let purging = matches!(op, FileOp::Purge { .. });
+    let recycling = matches!(
+        op,
+        FileOp::Delete {
+            how: Deleting::ToRecycleBin,
+            ..
+        }
+    );
     let engine = CopyEngine::new((owner != 0).then_some(Hwnd::from_raw(owner)))?;
     let mut asked = Asked::default();
     if !queue(&engine, op, &mut asked)? {
@@ -394,6 +399,9 @@ fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
         for record in records_to_forget(&items, restoring, &exists) {
             forget_recycled(record);
         }
+    }
+    if restoring || purging || recycling {
+        recycle_bin::update_icon();
     }
     Ok(Performed {
         completed: outcome.completed,

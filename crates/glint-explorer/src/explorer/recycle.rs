@@ -67,35 +67,17 @@ impl Explorer {
         })));
     }
 
-    /// The question of [`Ask::Purge`] was answered yes: deletes the items for good, then selects the next one
-    /// like Explorer does.
+    /// The question of [`Ask::Purge`] or [`Ask::TooBig`] was answered yes: deletes the items for good, then selects the
+    /// next one like Explorer does.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
-    pub fn confirm_purge(ask: PurgeAsk, cx: &mut Context<Self>) -> Task<()> {
+    pub fn confirm_purge(&mut self, ask: PurgeAsk, cx: &mut Context<Self>) -> Task<()> {
         if ask.paths.is_empty() {
             return Task::ready(());
         }
-        let count = ask.paths.len();
-        cx.spawn(async move |this, cx| {
-            let op = FileOp::Purge { paths: ask.paths };
-            match run_op_busy(&this, cx, op, Working::Deleting(count)).await {
-                Err(error) => notify_failed(&this, cx, Failing::Delete, error),
-                Ok(_) => {
-                    this.update(cx, |this, cx| {
-                        let in_bin = this.recycle_bin_of(Some(ask.tab));
-                        if let (Some(next), true) = (ask.next.as_deref(), in_bin) {
-                            this.update_tab(ask.tab, |t| {
-                                t.selection = super::tab::Selection::of([next]);
-                                t.selection.anchor = Some(next.to_path_buf());
-                                t.selection.focus = Some(next.to_path_buf());
-                            });
-                            cx.emit(ExplorerEvent::SelectionChanged(ask.tab));
-                            this.tab_changed(ask.tab, cx);
-                        }
-                    })
-                    .ok();
-                }
-            }
-        })
+        let op = FileOp::Purge {
+            paths: ask.paths.clone(),
+        };
+        self.delete_shown(ask.tab, ask.paths, op, ask.next, cx)
     }
 
     /// Empties the Recycle Bin, every drive's, after Windows' own question.

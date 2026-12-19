@@ -14,8 +14,8 @@ pub mod undo;
 use crate::components::settings::{Backend as _, CoreBackend, Fut as SettingsFut, IndexInfo};
 use crate::components::status_bar::index::IndexError;
 use crate::explorer::{
-    self, ActionFailure, ActionNotice, ArchiveFailure, ArchiveNotice, Ask, BusyEvent, ClipboardMode, Doing, Explorer,
-    Failing, FindNotice, JobKind, NewItem, OpNotice, OtherPane, PinState, SkippedVerb, Subject, UndoId, Working,
+    self, ActionFailure, ActionNotice, ArchiveFailure, ArchiveNotice, Ask, BusyEvent, ClipboardMode, Doing, Failing,
+    FindNotice, JobKind, NewItem, OpNotice, OtherPane, PinState, SkippedVerb, Subject, UndoId, Working,
 };
 use crate::kit::prelude::*;
 use crate::platform::window_state::{self, ProgressState};
@@ -273,30 +273,30 @@ pub fn busy(event: &BusyEvent, window: &mut Window, cx: &mut App) {
 
 /// Asks before acting, and acts on yes.
 pub fn ask(question: &Ask, window: &mut Window, cx: &mut App) {
-    match question {
-        Ask::Purge(purge) => {
-            let message = match purge.names.as_slice() {
-                [one] => t!("Delete “{name}” for good? It can't be restored afterwards.", name = one),
-                _ => t!(
-                    "Delete {what} for good? They can't be restored afterwards.",
-                    what = items(purge.paths.len())
-                ),
-            };
+    let (title, purge) = match question {
+        Ask::Purge(purge) => (t!("Delete for good"), purge),
+        Ask::TooBig(purge) => (t!("Too big for the Recycle Bin"), purge),
+    };
+    let message = match purge.names.as_slice() {
+        [one] => t!("Delete “{name}” for good? It can't be restored afterwards.", name = one),
+        _ => t!(
+            "Delete {what} for good? They can't be restored afterwards.",
+            what = items(purge.paths.len())
+        ),
+    };
+    let purge = purge.clone();
+    dialogs::confirm(
+        window,
+        cx,
+        title,
+        message,
+        t!("Delete"),
+        dialogs::Question::Danger,
+        move |_, cx| {
             let purge = purge.clone();
-            dialogs::confirm(
-                window,
-                cx,
-                t!("Delete for good"),
-                message,
-                t!("Delete"),
-                dialogs::Question::Danger,
-                move |_, cx| {
-                    let purge = purge.clone();
-                    explorer::explorer(cx).update(cx, |_, cx| Explorer::confirm_purge(purge, cx).detach());
-                },
-            );
-        }
-    }
+            explorer::explorer(cx).update(cx, |explorer, cx| explorer.confirm_purge(purge, cx).detach());
+        },
+    );
 }
 
 /// The instant-search offer, kept up for 15 s.
@@ -934,6 +934,48 @@ mod skipped_tests {
         // Chinese joins a list with its own comma and its own "and".
         let chinese = speaking(Language::ZhHans, || skipped_words(&names, 0, "x"));
         assert!(chinese.starts_with("“a.txt”、“b.txt” 和 “c.txt”"), "{chinese}");
+    }
+}
+
+/// The questions asked before items go for good.
+#[cfg(test)]
+mod ask_tests {
+    use super::{Ask, ask, explorer};
+    use crate::explorer::PurgeAsk;
+    use crate::explorer::fake::{FakeDisk, file};
+    use crate::testing::{by_id, click, has_id, lock, window};
+    use gpui_kit::TestAppContext;
+
+    #[gpui_kit::test]
+    fn what_is_too_big_for_the_recycle_bin_goes_for_good_on_yes_alone(cx: &mut TestAppContext) {
+        let _guard = lock();
+        let disk = FakeDisk::new();
+        disk.folder("C:\\a", vec![file("C:\\a", "film.mkv", 1, 0)]);
+        let mut visual = window(cx);
+        visual.update(|_, cx| explorer::init_with(cx, disk.source()));
+        let mut asks = |answer| {
+            visual.update(|window, cx| {
+                let question = Ask::TooBig(PurgeAsk {
+                    tab: explorer::explorer(cx).read(cx).active_tab_id(),
+                    paths: vec!["C:\\a\\film.mkv".into()],
+                    names: vec!["film.mkv".into()],
+                    next: None,
+                });
+                ask(&question, window, cx);
+            });
+            let asked = by_id(&mut visual, "confirm");
+            assert_eq!(asked.label(), Some("Too big for the Recycle Bin"));
+            assert_eq!(
+                asked.description(),
+                Some("Delete “film.mkv” for good? It can't be restored afterwards.")
+            );
+            click(&mut visual, answer);
+            assert!(!has_id(&mut visual, "confirm"));
+        };
+        asks("confirm-cancel");
+        assert!(disk.exists("C:\\a\\film.mkv"));
+        asks("confirm-ok");
+        assert!(!disk.exists("C:\\a\\film.mkv"));
     }
 }
 

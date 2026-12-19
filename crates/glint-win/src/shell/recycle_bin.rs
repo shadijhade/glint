@@ -1,16 +1,18 @@
-//! The Recycle Bin of every drive: what it holds, and emptying it as File Explorer does.
+//! The Recycle Bin of every drive: what it holds, emptying it as File Explorer does, and its icon on the desktop.
 
+use crate::com::Sta;
 use crate::error::{CallError, Named};
 use crate::shell::display_name;
 use crate::window::Hwnd;
 use glint_num::size_u32;
 use std::path::PathBuf;
 use windows::Win32::System::Com::IBindCtx;
+use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::UI::Shell::{
     BHID_EnumItems, FOLDERID_RecycleBinFolder, IEnumShellItems, IShellItem, KF_FLAG_DEFAULT, SHEmptyRecycleBinW,
     SHGetKnownFolderItem, SHQUERYRBINFO, SHQueryRecycleBinW, SIGDN_FILESYSPATH,
 };
-use windows::core::PCWSTR;
+use windows::core::{PCWSTR, s, w};
 
 /// The `$R` path of each item in the Recycle Bin, as the shell lists them, on every drive and where a folder such as
 /// Documents is kept elsewhere. An item without a path in the file system is left out.
@@ -66,12 +68,33 @@ pub fn empty(owner: Option<Hwnd>) -> Result<(), CallError> {
     unsafe { SHEmptyRecycleBinW(owner.map(Hwnd::get), PCWSTR::null(), 0) }.named("SHEmptyRecycleBinW")
 }
 
+/// Has the desktop's icon show again whether the bin is empty. Windows doesn't see to it for what another program
+/// recycles or restores, be it with Windows' own copy engine, and `SHChangeNotify` doesn't do it either.
+pub fn update_icon() {
+    type Found = unsafe extern "system" fn() -> isize;
+    // The shell asks for an apartment. A thread in the multithreaded one can't enter this one, and needn't.
+    let _apartment = Sta::enter();
+    // Microsoft doesn't document the function, so it is looked up rather than linked: without it the icon is late.
+    // SAFETY: two literals for names. shell32.dll, which this file's other calls link, is there for the process's life.
+    let found = unsafe {
+        GetModuleHandleW(w!("shell32.dll"))
+            .ok()
+            .and_then(|shell| GetProcAddress(shell, s!("SHUpdateRecycleBinIcon")))
+    };
+    if let Some(update) = found {
+        // SAFETY: shell32.dll has `void SHUpdateRecycleBinIcon(void)`, which takes nothing and returns nothing.
+        unsafe { std::mem::transmute::<Found, unsafe extern "system" fn()>(update)() };
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn the_bin_says_how_many_items_it_holds() {
+        // Without one of its own the thread would share another's, and crash when that one ends during the call.
+        let _apartment = Sta::enter().expect("the test thread enters an apartment");
         assert!(item_count().is_some_and(|count| count >= 0));
     }
 }

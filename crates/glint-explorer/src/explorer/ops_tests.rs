@@ -85,6 +85,15 @@ impl Harness {
         })
     }
 
+    /// What was asked about items too big for the Recycle Bin, in order.
+    fn too_big(&self) -> Vec<PurgeAsk> {
+        let too_big = |event| match event {
+            ExplorerEvent::Ask(Ask::TooBig(ask)) => Some(ask),
+            _ => None,
+        };
+        self.events().into_iter().filter_map(too_big).collect()
+    }
+
     /// Reads a copy-queue event in and lets the explorer handle it.
     fn queue_says(cx: &mut TestAppContext, jobs: Vec<glint_core::queue::JobView>) {
         cx.update(|cx| crate::core_bridge::emit(cx, crate::core_bridge::CoreEvent::CopyQueue(jobs)));
@@ -1072,6 +1081,98 @@ fn a_cancelled_or_failed_delete_leaves_the_selection_and_says_what_it_must(cx: &
 }
 
 #[gpui_kit::test]
+fn what_is_too_big_for_the_recycle_bin_is_asked_about_once_the_rest_went(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.disk.set_bin_limit(150);
+    assert!(h.go(cx, "C:\\a"));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\two.txt")), cx));
+    h.task(cx, |e, cx| {
+        e.delete_paths(
+            vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()],
+            Deleting::ToRecycleBin,
+            Some("C:\\a\\sub".into()),
+            cx,
+        )
+    });
+    assert_eq!(h.disk.bin_names(), ["one.txt"]);
+    assert!(matches!(h.said()[..], [OpNotice::Recycled { count: 1, .. }]));
+    assert_eq!(h.selected(cx), ["two.txt"], "it stays selected until the answer");
+    let ask = h.too_big().pop().expect("the question was asked");
+    assert_eq!((&ask.names[..], ask.paths.len()), (&["two.txt".to_string()][..], 1));
+
+    h.task(cx, |e, cx| e.confirm_purge(ask, cx));
+    assert_eq!(h.names(cx), ["sub", "تقرير.pdf"]);
+    assert_eq!(h.disk.bin_names(), ["one.txt"], "it went for good");
+    assert_eq!(h.selected(cx), ["sub"], "the next item is selected, like Explorer");
+    // Undo brings the rest back.
+    h.task(cx, |e, cx| e.undo(None, cx));
+    assert_eq!(h.names(cx), ["sub", "one.txt", "تقرير.pdf"]);
+    assert_eq!(h.too_big().len(), 1);
+}
+
+#[gpui_kit::test]
+fn a_searchs_results_lose_what_went_and_keep_what_was_too_big_for_the_recycle_bin(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.disk.set_bin_limit(150);
+    assert!(h.go(cx, "C:\\a"));
+    h.task(cx, |e, cx| e.run_find("t", &Wider::default(), cx));
+    assert_eq!(h.names(cx), ["deep.txt", "one.txt", "two.txt"]);
+    h.task(cx, |e, cx| {
+        e.delete_paths(
+            vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()],
+            Deleting::ToRecycleBin,
+            Some("C:\\a\\sub\\deep.txt".into()),
+            cx,
+        )
+    });
+    assert_eq!(h.names(cx), ["deep.txt", "two.txt"]);
+    assert_eq!(h.selected(cx), ["two.txt"]);
+    let ask = h.too_big().pop().expect("the question was asked");
+    h.task(cx, |e, cx| e.confirm_purge(ask, cx));
+    assert_eq!(
+        (h.names(cx), h.selected(cx)),
+        (vec!["deep.txt".to_string()], vec!["deep.txt".to_string()])
+    );
+}
+
+#[gpui_kit::test]
+fn a_drop_on_the_recycle_bin_and_an_undo_ask_about_what_is_too_big_for_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.disk.set_bin_limit(150);
+    assert!(h.go(cx, "C:\\b"));
+    h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\b\\b1.txt")), cx));
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(
+            vec!["C:\\a\\two.txt".into()],
+            Path::new(glint_model::paths::RECYCLE_BIN),
+            DropAction::Copy,
+            cx,
+        )
+    });
+    h.task(cx, |_, cx| {
+        Explorer::drop_files(vec!["C:\\a\\two.txt".into()], Path::new("C:\\c"), DropAction::Copy, cx)
+    });
+    h.task(cx, |e, cx| e.undo(None, cx));
+    let asked = h.too_big();
+    let paths: Vec<&Path> = asked.iter().flat_map(|ask| &ask.paths).map(PathBuf::as_path).collect();
+    assert_eq!(paths, ["C:\\a\\two.txt", "C:\\c\\two.txt"].map(Path::new));
+    for ask in asked {
+        h.task(cx, |e, cx| e.confirm_purge(ask, cx));
+    }
+    assert!(!h.disk.exists("C:\\a\\two.txt") && !h.disk.exists("C:\\c\\two.txt"));
+    assert_eq!(
+        h.selected(cx),
+        ["b1.txt"],
+        "the folder on screen has nothing to do with it"
+    );
+    let failed = |n: &OpNotice| matches!(n, OpNotice::Failed { .. } | OpNotice::UndoFailed { .. });
+    assert!(!h.said().iter().any(failed), "{:?}", h.said());
+}
+
+#[gpui_kit::test]
 fn a_closed_folder_cant_be_changed(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
@@ -1918,7 +2019,7 @@ fn deleting_for_good_in_the_recycle_bin_asks_first_then_selects_the_next_item(cx
         .expect("the question was asked");
     assert_eq!(ask.names, ["one.txt"]);
     assert_eq!(ask.next.as_deref(), Some(second.path.as_path()));
-    h.task(cx, |_, cx| Explorer::confirm_purge(ask, cx));
+    h.task(cx, |e, cx| e.confirm_purge(ask, cx));
     assert_eq!(h.disk.bin_names(), ["two.txt"]);
     assert_eq!(h.selected(cx).len(), 1);
     assert_eq!(h.names(cx), ["two.txt"]);

@@ -2,6 +2,7 @@
 
 use crate::error::{CallError, Named};
 use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
+use windows::Win32::System::SystemInformation::GetSystemTimeAsFileTime;
 use windows::Win32::System::Time::{
     FileTimeToSystemTime, SystemTimeToFileTime, SystemTimeToTzSpecificLocalTime, TzSpecificLocalTimeToSystemTime,
 };
@@ -18,6 +19,18 @@ pub enum TimeError {
     /// A call to Windows failed.
     #[error(transparent)]
     Call(#[from] CallError),
+}
+
+/// The time now, as a `FILETIME`'s count of 100 ns ticks since 1601.
+#[must_use]
+pub fn now() -> u64 {
+    // SAFETY: the call takes nothing and gives the time by value.
+    ticks(unsafe { GetSystemTimeAsFileTime() })
+}
+
+/// A `FILETIME`'s count of 100 ns ticks since 1601.
+fn ticks(time: FILETIME) -> u64 {
+    (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime)
 }
 
 /// A `FILETIME`'s count of 100 ns ticks since 1601 as milliseconds since 1970, negative before 1970. `None` for 0,
@@ -92,8 +105,13 @@ fn file_time(unix_ms: i64) -> Option<FILETIME> {
 mod tests {
     use super::*;
 
-    fn ticks(time: FILETIME) -> u64 {
-        (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime)
+    #[test]
+    fn now_is_what_the_standard_library_says() {
+        let before = std::time::SystemTime::now();
+        let now = unix_ms(now()).expect("a time");
+        let since = before.duration_since(std::time::UNIX_EPOCH).expect("after 1970");
+        let expected = i64::try_from(since.as_millis()).expect("it fits");
+        assert!((now - expected).abs() < 60_000, "{now} and {expected}");
     }
 
     #[test]

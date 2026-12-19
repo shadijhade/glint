@@ -119,6 +119,8 @@ struct OpAnswers {
     new_pending: bool,
     /// The next operation is cancelled by the person.
     cancel: bool,
+    /// The most bytes an item may have to go to the Recycle Bin, when there is a limit.
+    bin_limit: Option<u64>,
 }
 
 #[derive(Default)]

@@ -314,6 +314,7 @@ fn what_the_shell_couldnt_do_is_said_in_the_interfaces_language() {
                 name: "a.txt".into(),
                 error: denied(),
             },
+            Error::TooBig(vec![r"C:\a.iso".into()]),
             Error::Incomplete {
                 done: vec![Done {
                     from: r"C:\a.txt".into(),

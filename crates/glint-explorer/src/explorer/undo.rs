@@ -6,6 +6,7 @@
 
 use super::errors::UndoError;
 use super::model::Explorer;
+use super::ops::ask_too_big;
 use super::ops_state::{UNDO_MOST, UndoStep};
 use super::ops_types::{OpNotice, Working};
 use super::tags::{self, TagsChanged};
@@ -183,7 +184,13 @@ impl Explorer {
             let mut result = Ok(());
             for run in runs {
                 let done = match run {
-                    UndoRun::File(op) => source.file_op(op).await.map(|_| ()).map_err(UndoError::from),
+                    UndoRun::File(op) => match source.file_op(op).await {
+                        Ok(_) => Ok(()),
+                        // Taking back a copy recycles it, and it may be too big for that.
+                        Err(error) => ask_too_big(&this, cx, error, None, None)
+                            .map(|_| ())
+                            .map_err(UndoError::from),
+                    },
                     UndoRun::RenameBatch(pairs) => runner.rename_batch(pairs).await,
                     UndoRun::RemoveLinks(paths) => runner.remove_links(paths).await,
                     UndoRun::Marks(items) => {

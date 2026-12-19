@@ -167,10 +167,13 @@ pub enum Error {
         /// Why it couldn't be copied.
         error: io::Error,
     },
-    /// A copy of several items stopped after some were copied. What was copied is kept.
+    /// These items are too big for the Recycle Bin, and are where they were.
+    #[error("{}", said(english!("Too big for the Recycle Bin"), &[]))]
+    TooBig(Vec<PathBuf>),
+    /// An operation on several items stopped after some were done. What was done is kept.
     #[error("{error}")]
     Incomplete {
-        /// The items copied before it stopped.
+        /// The items done before it stopped.
         done: Vec<super::Done>,
         /// Why it stopped.
         error: Box<Error>,
@@ -178,7 +181,17 @@ pub enum Error {
 }
 
 impl Error {
-    /// `error`, keeping the items a copy did before it failed: as it is when none were done.
+    /// The items that were too big for the Recycle Bin, when that is why it failed.
+    #[must_use]
+    pub fn too_big(&self) -> Option<&[PathBuf]> {
+        match self {
+            Self::TooBig(paths) => Some(paths),
+            Self::Incomplete { error, .. } => error.too_big(),
+            _ => None,
+        }
+    }
+
+    /// `error`, keeping the items an operation did before it failed: as it is when none were done.
     pub(crate) fn incomplete(done: Vec<super::Done>, error: Error) -> Self {
         if done.is_empty() {
             error

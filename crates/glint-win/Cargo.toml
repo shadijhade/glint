@@ -93,6 +93,8 @@ windows = { workspace = true, features = [
     "Data_Pdf",
     "Win32_Graphics_Direct2D_Common",
     "Win32_System_WinRT_Pdf",
+    # The user's SID and a folder's owner (security.rs), by which the user's folder in a Recycle Bin is known.
+    "Win32_Security_Authorization",
 ] }
 windows-core = "0.101"
 windows-registry.workspace = true

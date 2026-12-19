@@ -2,6 +2,7 @@
 
 use super::{Error, Window, imp, owner};
 use crate::host::async_runtime::spawn_blocking;
+use crate::recycle::{Recycled, by_rename};
 use crate::{archive, fsx};
 use glint_model::paths::into_text;
 use std::ffi::OsString;
@@ -22,7 +23,8 @@ pub enum Confirmation {
     /// Windows asks first.
     Ask,
     /// Windows doesn't ask, as in File Explorer, but still warns about an item it can't recycle, which would be
-    /// deleted for good.
+    /// deleted for good. One too big for the Recycle Bin stays where it is: [`file_op`] fails with [`Error::TooBig`]
+    /// once the others are done, and the app asks.
     Skip,
 }
 
@@ -70,10 +72,10 @@ pub enum FileOp {
         /// The items to restore.
         items: Vec<Back>,
     },
-    /// Delete for good in the Recycle Bin: its items, by their `$R` paths, with their `$I` records
-    /// (the app has asked first, naming them as they were).
+    /// Deletes items for good, once the app has asked: those in the Recycle Bin, by their `$R` paths and with their `$I`
+    /// records, and those too big for it.
     Purge {
-        /// The `$R` paths of the items.
+        /// The items to delete.
         paths: Vec<PathBuf>,
     },
     /// Sync in compare panes: each item copied into `folder` as `name`, each to a folder of its own.
@@ -127,8 +129,8 @@ pub struct Performed {
 ///
 /// # Errors
 ///
-/// When Windows' copy engine can't be started or fails, a path doesn't exist, a share refuses the sign-in, or the task
-/// fails.
+/// When Windows' copy engine can't be started or fails, a path doesn't exist, an item is too big for the Recycle Bin, a
+/// share refuses the sign-in, or the task fails.
 pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
     let owner = owner(&window);
     spawn_blocking(move || {
@@ -195,25 +197,61 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
         };
         let leaving: Vec<String> = leaving.into_iter().map(|path| text(path)).collect();
         let _freed = crate::host::previews::release(&leaving);
-        imp::file_op(owner, op)
+        match op {
+            FileOp::Delete {
+                paths,
+                how: Deleting::ToRecycleBin,
+                confirm: Confirmation::Skip,
+            } => {
+                let Recycled { done, too_big, left } = by_rename(paths);
+                let performed = recycle_rest(owner, done, left)?;
+                if too_big.is_empty() || !performed.completed {
+                    return Ok(performed);
+                }
+                Err(Error::incomplete(performed.items, Error::TooBig(too_big)))
+            }
+            op => imp::file_op(owner, op),
+        }
     })
     .await?
 }
 
-/// Moves `paths` to the Recycle Bin without asking first (pictures Convert replaced): where each went.
+/// Moves `paths` to the Recycle Bin without asking first (pictures Convert replaced): where each went. Windows asks
+/// about one too big for it.
 ///
 /// # Errors
 ///
 /// Any error from the operation.
 pub(crate) fn recycle(owner: isize, paths: Vec<PathBuf>) -> Result<Performed, Error> {
-    imp::file_op(
-        owner,
-        FileOp::Delete {
-            paths,
-            how: Deleting::ToRecycleBin,
-            confirm: Confirmation::Skip,
-        },
-    )
+    let Recycled { done, too_big, left } = by_rename(paths);
+    recycle_rest(owner, done, [left, too_big].concat())
+}
+
+/// Has Windows' copy engine move `rest` to the Recycle Bin, where the items of `done` are already.
+///
+/// # Errors
+///
+/// Any error from the engine, with what is done.
+fn recycle_rest(owner: isize, done: Vec<Done>, rest: Vec<PathBuf>) -> Result<Performed, Error> {
+    if rest.is_empty() {
+        return Ok(Performed {
+            completed: true,
+            items: done,
+            uncarried: Vec::new(),
+        });
+    }
+    let op = FileOp::Delete {
+        paths: rest,
+        how: Deleting::ToRecycleBin,
+        confirm: Confirmation::Skip,
+    };
+    match imp::file_op(owner, op) {
+        Ok(mut performed) => {
+            performed.items.extend(done);
+            Ok(performed)
+        }
+        Err(error) => Err(Error::incomplete(done, error)),
+    }
 }
 
 /// The folders inside a folder that Windows copied or moved to another drive: its engine takes a

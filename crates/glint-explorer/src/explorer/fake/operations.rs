@@ -67,6 +67,11 @@ impl FakeDisk {
         self.state.borrow_mut().fail = Some(message.to_string());
     }
 
+    /// An item of more than `bytes` is too big for the Recycle Bin.
+    pub fn set_bin_limit(&self, bytes: u64) {
+        self.state.borrow_mut().answers.bin_limit = Some(bytes);
+    }
+
     /// The next file operation is cancelled by the person in one of Windows' dialogs: nothing is done and it
     /// says it did not complete.
     pub fn cancel_next(&self) {
@@ -289,7 +294,10 @@ pub(super) enum DiskError {
     NoFreeName,
     #[error("A file with that name already exists")]
     NameTaken,
-    /// A copy or move stopped after some items were done: those, and why it stopped.
+    /// These are too big for the Recycle Bin.
+    #[error("Too big for the Recycle Bin")]
+    TooBig(Vec<PathBuf>),
+    /// An operation stopped after some items were done: those, and why it stopped.
     #[error("{why}")]
     Stopped {
         /// The items done before it stopped.
@@ -350,9 +358,9 @@ pub(super) fn transfer(
 ///
 /// # Errors
 ///
-/// When a path isn't on the fake disk.
+/// When a path isn't on the fake disk, or is too big for the Recycle Bin, after the others went.
 pub(super) fn delete(state: &mut State, paths: &[PathBuf], how: Deleting) -> Result<Vec<ItemResult>, DiskError> {
-    let mut items = Vec::new();
+    let (mut items, mut too_big) = (Vec::new(), Vec::new());
     for from in paths {
         let entry = entry_of(state, from).ok_or_else(|| DiskError::Missing(from.clone()))?;
         if how == Deleting::ForGood {
@@ -361,6 +369,10 @@ pub(super) fn delete(state: &mut State, paths: &[PathBuf], how: Deleting) -> Res
                 from: from.clone(),
                 to: None,
             });
+            continue;
+        }
+        if state.answers.bin_limit.is_some_and(|limit| entry.size > limit) {
+            too_big.push(from.clone());
             continue;
         }
         state.bin_seq += 1;
@@ -390,7 +402,11 @@ pub(super) fn delete(state: &mut State, paths: &[PathBuf], how: Deleting) -> Res
             to: Some(stored),
         });
     }
-    Ok(items)
+    if too_big.is_empty() {
+        Ok(items)
+    } else {
+        Err(stopped(items, DiskError::TooBig(too_big)))
+    }
 }
 
 /// Gives `path` the name `name`, in the same folder.

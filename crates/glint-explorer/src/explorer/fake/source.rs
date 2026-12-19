@@ -839,7 +839,7 @@ impl Source for FakeDisk {
     }
 }
 
-/// A fake operation's failure as core gives it: a copy that stopped partway keeps what it did.
+/// A fake operation's failure as core gives it: one that stopped partway keeps what it did.
 fn shell_failure(why: DiskError) -> FileOpError {
     fn kept(why: DiskError) -> glint_core::shell::Error {
         match why {
@@ -853,6 +853,7 @@ fn shell_failure(why: DiskError) -> FileOpError {
                     .collect(),
                 error: Box::new(kept(*why)),
             },
+            DiskError::TooBig(paths) => glint_core::shell::Error::TooBig(paths),
             why => core_error(why.to_string()),
         }
     }

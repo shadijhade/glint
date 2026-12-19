@@ -381,7 +381,7 @@ impl Explorer {
                 }
             })
             .collect();
-        self.set_find_entries(tab, entries, Some(renamed), cx);
+        self.set_find_entries(tab, entries, &[renamed], cx);
         None
     }
 }

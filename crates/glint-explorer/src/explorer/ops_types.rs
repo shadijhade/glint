@@ -402,16 +402,18 @@ pub enum Ask {
     /// `Delete` and `Cancel`. `what` is `“{name}”` for one item, else `plural(count, "item")`; It for one.
     /// On yes call [`Explorer::confirm_purge`](super::Explorer::confirm_purge) with it.
     Purge(PurgeAsk),
+    /// The same question about items that were too big to recycle. Title `Too big for the Recycle Bin`.
+    TooBig(PurgeAsk),
 }
 
-/// Items in the Recycle Bin to delete for good, once asked.
+/// Items to delete for good, once asked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PurgeAsk {
-    /// The tab the Recycle Bin is shown in.
+    /// The tab they are shown in.
     pub tab: TabId,
-    /// Their paths in the bin.
+    /// Their paths, which are in the Recycle Bin for those there.
     pub paths: Vec<PathBuf>,
-    /// Their names as they were (the bin's paths say `$R…`).
+    /// Their names, as they were for those in the bin (its paths say `$R…`).
     pub names: Vec<String>,
     /// The item to select afterwards, like Explorer does.
     pub next: Option<PathBuf>,

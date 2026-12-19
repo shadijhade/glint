@@ -13,6 +13,10 @@ use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+mod by_rename;
+
+pub(crate) use by_rename::{Recycled, by_rename};
+
 /// The Recycle Bin's path in Glint, as File Explorer's address bar takes it.
 pub const PLACE: &str = "shell:RecycleBinFolder";
 
@@ -50,6 +54,24 @@ fn read_info(bytes: &[u8]) -> Option<(u64, i64, PathBuf)> {
     let path = PathBuf::from(OsString::from_wide(&wide));
     let ms = glint_win::time::unix_ms_saturating(deleted);
     (!path.as_os_str().is_empty()).then_some((size, ms, path))
+}
+
+/// The `$I` record, as [`read_info`] reads it, of an item of `size` bytes deleted from `path` at `deleted` (a
+/// `FILETIME`'s ticks): version 2.
+fn make_info(size: u64, deleted: u64, path: &Path) -> Vec<u8> {
+    let path: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    let length = u32::try_from(path.len()).unwrap_or(u32::MAX);
+    let mut bytes = Vec::with_capacity(28 + path.len() * 2);
+    bytes.extend([2, size, deleted].iter().flat_map(|number| number.to_le_bytes()));
+    bytes.extend(length.to_le_bytes());
+    bytes.extend(path.iter().flat_map(|unit| unit.to_le_bytes()));
+    bytes
+}
+
+/// Whether `path` is in a drive's Recycle Bin.
+pub(crate) fn in_bin(path: &Path) -> bool {
+    path.components()
+        .any(|part| part.as_os_str().eq_ignore_ascii_case("$recycle.bin"))
 }
 
 /// The `$I` record of a `$R` item: the same name with `$I` for `$R`. The rest is the original's extension, which can
@@ -213,6 +235,15 @@ mod tests {
         assert_eq!(read_info(&long), None);
         assert_eq!(read_info(&info(2, 1, noon, "")), None);
         assert_eq!(read_info(b""), None);
+    }
+
+    #[test]
+    fn writes_the_record_windows_does() {
+        let noon = 133_617_168_000_000_000;
+        let path = OsString::from_wide(&[u16::from(b'C'), u16::from(b':'), u16::from(b'\\'), 0xD800]);
+        for path in [OsStr::new("C:\\notes \u{1F600}.txt"), &path] {
+            assert_eq!(make_info(22, noon, Path::new(path)), record(2, 22, noon, path));
+        }
     }
 
     #[test]

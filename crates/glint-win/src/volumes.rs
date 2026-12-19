@@ -14,6 +14,7 @@ use std::path::Path;
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Storage::FileSystem::{
     GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationByHandleW, GetVolumeInformationW,
+    GetVolumeNameForVolumeMountPointW,
 };
 use windows::Win32::Storage::Vhd::{
     ATTACH_VIRTUAL_DISK_FLAG_PERMANENT_LIFETIME, ATTACH_VIRTUAL_DISK_FLAG_READ_ONLY, ATTACH_VIRTUAL_DISK_PARAMETERS,
@@ -146,6 +147,25 @@ pub fn volume_serial(root: &Path) -> io::Result<u32> {
     // SAFETY: `root` ends in a zero and outlives the call, and `serial` is a local the call writes.
     unsafe { GetVolumeInformationW(PCWSTR(root.as_ptr()), None, Some(&raw mut serial), None, None, None) }?;
     Ok(serial)
+}
+
+/// The GUID of the volume at `root`, such as `C:\`, in braces, as the registry names volumes.
+///
+/// # Errors
+///
+/// When no volume is mounted there, as when the letter stands for a share or a folder.
+#[expect(clippy::disallowed_methods, reason = "a GUID is written in ASCII")]
+pub fn volume_guid(root: &Path) -> io::Result<String> {
+    // The length of `\\?\Volume{…}\` and its zero.
+    let mut name = [0u16; 50];
+    let root = wide_path(root);
+    // SAFETY: `root` ends in a zero and outlives the call, and the buffer goes as a slice, with its length.
+    unsafe { GetVolumeNameForVolumeMountPointW(PCWSTR(root.as_ptr()), &mut name) }?;
+    let name = String::from_utf16_lossy(until_zero(&name));
+    Ok(name
+        .trim_start_matches(r"\\?\Volume")
+        .trim_end_matches('\\')
+        .to_string())
 }
 
 /// Whether the volume that the open file or folder `file` is on keeps named streams, as NTFS does.
@@ -339,6 +359,12 @@ mod tests {
         assert!(!volume_names(&root).expect("the names").file_system.is_empty());
         let space = space(&windows).expect("the space");
         assert!(space.total > 0 && space.available <= space.total);
+        let guid = volume_guid(&root).expect("the volume's GUID");
+        assert!(
+            guid.len() == 38 && guid.starts_with('{') && guid.ends_with('}'),
+            "{guid}"
+        );
+        assert!(volume_guid(&windows).is_err(), "no volume is mounted there");
     }
 
     #[test]

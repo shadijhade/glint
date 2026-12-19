@@ -345,6 +345,20 @@ fn recycles_items_and_restores_them() {
     assert_eq!(folder.records(), Vec::<PathBuf>::new());
 }
 
+/// As when a search found both and all of it is deleted.
+#[test]
+fn recycles_a_folder_whole_with_an_item_in_it_also_asked_for() {
+    let folder = Folder::new("inside");
+    let (album, song) = (folder.path("album"), folder.file(r"album\song.txt", "a song"));
+    for both in [[&album, &song], [&song, &album]] {
+        let items = done(delete(&both.map(String::as_str)));
+        assert_eq!(items.len(), 1, "{items:?}");
+        assert_eq!((&items[0].0, names(&folder.path("")).len()), (&album, 0));
+        done(FileOp::Restore { items: undo(&items) });
+        assert_eq!(read(&song), "a song");
+    }
+}
+
 #[test]
 fn restoring_makes_the_folder_again() {
     let folder = Folder::new("restore-folder");

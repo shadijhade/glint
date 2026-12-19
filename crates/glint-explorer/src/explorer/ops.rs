@@ -12,8 +12,8 @@ use super::errors::FileOpError;
 use super::model::{Explorer, Prefs, Seen};
 use super::nav::same_item;
 use super::ops_types::{
-    ArchiveJob, BusyEvent, Confirmation, Deleting, DropAction, Failing, FileOp, ItemResult, JobKind, MoveItem,
-    OpNotice, OtherPane, Performed, Working,
+    ArchiveJob, Ask, BusyEvent, Confirmation, Deleting, DropAction, Failing, FileOp, ItemResult, JobKind, MoveItem,
+    OpNotice, OtherPane, Performed, PurgeAsk, Working,
 };
 use super::types::{ExplorerEvent, NavOptions, Notice, TabId};
 use super::undo_types::{UndoAction, UndoWhat};
@@ -460,7 +460,9 @@ impl Explorer {
                     how: Deleting::ToRecycleBin,
                     confirm,
                 };
-                if let Err(error) = run_op_busy(&this, cx, op, Working::Deleting(count)).await {
+                if let Err(error) = run_op_busy(&this, cx, op, Working::Deleting(count)).await
+                    && let Err(error) = ask_too_big(&this, cx, error, None, None)
+                {
                     notify_failed(&this, cx, Failing::DeleteItems { count }, error);
                 }
             });
@@ -539,7 +541,8 @@ impl Explorer {
     }
 
     /// Moves to the Recycle Bin or deletes for good, as `how` says, then selects `next` like Explorer does. Windows
-    /// asks first where Settings say so. Read-only places say so instead.
+    /// asks first where Settings say so, and an item too big for the Recycle Bin is asked about ([`Ask::TooBig`]).
+    /// Read-only places say so instead.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn delete_paths(
         &mut self,
@@ -552,8 +555,6 @@ impl Explorer {
             return Task::ready(());
         }
         let tab = self.active_tab_id();
-        // What the tab shows now: a completion that lands after the person moved on isn't shown there.
-        let seen = self.seen(tab);
         if self.archive_of(Some(tab)).is_some() {
             Self::read_only_notice(cx);
             return Task::ready(());
@@ -562,45 +563,63 @@ impl Explorer {
             self.closed_notice(Some(tab), cx);
             return Task::ready(());
         }
-        let confirm = recycle_confirmation(cx);
-        let count = paths.len();
+        let op = FileOp::Delete {
+            paths: paths.clone(),
+            how,
+            confirm: recycle_confirmation(cx),
+        };
+        self.delete_shown(tab, paths, op, next, cx)
+    }
+
+    /// Deletes `paths`, which `tab` shows, with `op`, then selects `next` like Explorer does.
+    pub(super) fn delete_shown(
+        &mut self,
+        tab: TabId,
+        paths: Vec<PathBuf>,
+        op: FileOp,
+        next: Option<PathBuf>,
+        cx: &mut Context<Self>,
+    ) -> Task<()> {
+        // What the tab shows now: a completion that lands after the person moved on isn't shown there.
+        let seen = self.seen(tab);
         cx.spawn(async move |this, cx| {
-            let op = FileOp::Delete {
-                paths: paths.clone(),
-                how,
-                confirm,
+            let stayed = match run_op_busy(&this, cx, op, Working::Deleting(paths.len())).await {
+                Ok(true) => Some(Vec::new()),
+                Ok(false) => None,
+                Err(error) => match ask_too_big(&this, cx, error, Some(tab), next.clone()) {
+                    Ok(too_big) => Some(too_big),
+                    Err(error) => return notify_failed(&this, cx, Failing::Delete, error),
+                },
             };
-            match run_op_busy(&this, cx, op, Working::Deleting(count)).await {
-                Err(error) => notify_failed(&this, cx, Failing::Delete, error),
-                Ok(done) => {
-                    let navigation = this
-                        .update(cx, |this, cx| {
-                            this.after_delete(tab, seen.clone(), &paths, done, next.as_deref(), cx)
-                        })
-                        .ok()
-                        .flatten();
-                    if let Some(navigation) = navigation {
-                        navigation.await;
-                    }
-                }
+            let navigation = this
+                .update(cx, |this, cx| {
+                    this.after_delete(tab, seen.clone(), &paths, stayed.as_deref(), next.as_deref(), cx)
+                })
+                .ok()
+                .flatten();
+            if let Some(navigation) = navigation {
+                navigation.await;
             }
         })
     }
 
-    /// The folder is read again with the next item selected; a search's results lose what went instead.
+    /// The folder is read again with the next item selected; a search's results lose what went instead. `stayed` are
+    /// the items that were too big for the Recycle Bin, and `None` when the person cancelled in Windows' dialog: they
+    /// stay selected.
     fn after_delete(
         &mut self,
         tab: TabId,
         seen: Option<Seen>,
         paths: &[PathBuf],
-        done: bool,
+        stayed: Option<&[PathBuf]>,
         next: Option<&Path>,
         cx: &mut Context<Self>,
     ) -> Option<Task<bool>> {
         let t = self.tabs.get(&tab)?;
         let Some(find) = &t.find else {
-            // Cancelled in Windows' dialog: the selection stays; otherwise the next item (or none) is selected.
-            let select = done.then(|| next.map(Path::to_path_buf).into_iter().collect());
+            // Without a next item the tab keeps what it has selected, as far as it is still there.
+            let all_went = stayed.is_some_and(<[PathBuf]>::is_empty);
+            let select = next.filter(|_| all_went).map(|next| vec![next.to_path_buf()]);
             // The person went to another folder (or is on the way to one) while Windows deleted: re-opening the
             // one left would pull the tab back.
             if !self.still_shows(tab, seen) {
@@ -609,35 +628,45 @@ impl Explorer {
             let location = t.location.clone();
             return Some(self.show_in(tab, location, select, cx));
         };
-        if done {
-            let gone: HashSet<&OsStr> = paths.iter().map(|path| path.as_os_str()).collect();
-            let entries: Vec<_> = find
-                .entries
-                .iter()
-                .filter(|e| !gone.contains(e.path.as_os_str()))
-                .cloned()
-                .collect();
-            self.set_find_entries(tab, entries, next, cx);
+        let stayed = stayed?;
+        // What is in a folder that stayed is still there too.
+        let went = |path: &&PathBuf| !stayed.iter().any(|stays| path.starts_with(stays));
+        let gone: HashSet<&OsStr> = paths.iter().filter(went).map(|path| path.as_os_str()).collect();
+        let entries: Vec<_> = find
+            .entries
+            .iter()
+            .filter(|e| !gone.contains(e.path.as_os_str()))
+            .cloned()
+            .collect();
+        if entries.len() == find.entries.len() {
+            // Nothing in the results went, so they keep what is selected.
+            return None;
         }
+        let select: Vec<&Path> = match stayed {
+            [] => next.into_iter().collect(),
+            _ => stayed.iter().map(PathBuf::as_path).collect(),
+        };
+        self.set_find_entries(tab, entries, &select, cx);
         None
     }
 
-    /// Replaces a search's results and selects `select` (or nothing) in them.
+    /// Replaces a search's results and selects `select` in them.
     pub(super) fn set_find_entries(
         &mut self,
         tab: TabId,
         entries: Vec<glint_model::entries::FileEntry>,
-        select: Option<&Path>,
+        select: &[&Path],
         cx: &mut Context<Self>,
     ) {
         self.update_tab(tab, |t| {
             if let Some(find) = &mut t.find {
                 find.entries = entries.into();
             }
+            let first = select.first().map(|path| path.to_path_buf());
             t.selection = super::tab::Selection {
-                paths: std::sync::Arc::new(select.into_iter().collect()),
-                anchor: select.map(Path::to_path_buf),
-                focus: select.map(Path::to_path_buf),
+                paths: std::sync::Arc::new(select.iter().copied().collect()),
+                anchor: first.clone(),
+                focus: first,
             };
         });
         self.rebuild_rows(tab, cx);
@@ -734,6 +763,40 @@ pub fn is_bin(dest: &Path) -> bool {
 /// Whether `path` is an item right in `folder`.
 fn in_folder(path: &Path, folder: &Path) -> bool {
     path.parent().is_some_and(|parent| same_item(parent, folder))
+}
+
+/// Asks whether the items that were too big for the Recycle Bin go for good ([`Ask::TooBig`]), when that is why an
+/// operation failed, and gives them. Yes deletes them and selects `next` in `tab`, or in the active one.
+///
+/// # Errors
+///
+/// `error` itself, when it failed for another reason.
+pub(super) fn ask_too_big(
+    this: &WeakEntity<Explorer>,
+    cx: &mut AsyncApp,
+    error: FileOpError,
+    tab: Option<TabId>,
+    next: Option<PathBuf>,
+) -> Result<Vec<PathBuf>, FileOpError> {
+    let FileOpError::Shell(why) = &error else {
+        return Err(error);
+    };
+    let Some(paths) = why.too_big().map(<[PathBuf]>::to_vec) else {
+        return Err(error);
+    };
+    this.update(cx, |this, cx| {
+        cx.emit(ExplorerEvent::Ask(Ask::TooBig(PurgeAsk {
+            tab: tab.unwrap_or_else(|| this.active_tab_id()),
+            names: paths
+                .iter()
+                .map(|path| base_name(&into_text(path)).to_owned())
+                .collect(),
+            paths: paths.clone(),
+            next,
+        })));
+    })
+    .ok();
+    Ok(paths)
 }
 
 /// Says an operation failed, and why in `error`'s words.
