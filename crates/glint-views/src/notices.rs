@@ -14,8 +14,9 @@ pub mod undo;
 use crate::components::settings::{Backend as _, CoreBackend, Fut as SettingsFut, IndexInfo};
 use crate::components::status_bar::index::IndexError;
 use crate::explorer::{
-    self, ActionFailure, ActionNotice, ArchiveFailure, ArchiveNotice, Ask, BusyEvent, ClipboardMode, Doing, Failing,
-    FindNotice, JobKind, NewItem, OpNotice, OtherPane, PinState, SkippedVerb, Subject, UndoId, Working,
+    self, ActionFailure, ActionNotice, ArchiveFailure, ArchiveNotice, Ask, BusyEvent, ClipboardMode, Doing, Explorer,
+    Failing, FindNotice, JobKind, MoveItem, NewItem, OpNotice, OtherPane, PinState, SkippedVerb, Subject, Taken,
+    UndoId, Working,
 };
 use crate::kit::prelude::*;
 use crate::platform::window_state::{self, ProgressState};
@@ -271,11 +272,12 @@ pub fn busy(event: &BusyEvent, window: &mut Window, cx: &mut App) {
     }
 }
 
-/// Asks before acting, and acts on yes.
+/// Asks before acting, and acts on the answer.
 pub fn ask(question: &Ask, window: &mut Window, cx: &mut App) {
     let (title, purge) = match question {
         Ask::Purge(purge) => (t!("Delete for good"), purge),
         Ask::TooBig(purge) => (t!("Too big for the Recycle Bin"), purge),
+        Ask::Taken(items) => return ask_taken(items, window, cx),
     };
     let message = match purge.names.as_slice() {
         [one] => t!("Delete “{name}” for good? It can't be restored afterwards.", name = one),
@@ -296,6 +298,50 @@ pub fn ask(question: &Ask, window: &mut Window, cx: &mut App) {
             let purge = purge.clone();
             explorer::explorer(cx).update(cx, |explorer, cx| explorer.confirm_purge(purge, cx).detach());
         },
+    );
+}
+
+/// Asks what to do with `items`, whose names are taken where they go back to from the Recycle Bin.
+fn ask_taken(items: &[MoveItem], window: &mut Window, cx: &mut App) {
+    /// How many are named. The others are counted.
+    const NAMED: usize = 3;
+    let names: Vec<String> = items.iter().take(NAMED).map(|item| into_text(&item.name)).collect();
+    let (message, skip, replace) = match names.as_slice() {
+        [one] => (
+            t!(
+                "“{name}” is there already. If you replace it, the one there goes to the Recycle Bin.",
+                name = one
+            ),
+            t!("Skip it"),
+            t!("Replace it"),
+        ),
+        _ => (
+            t!(
+                "{names} are there already. If you replace them, the ones there go to the Recycle Bin.",
+                names = listed(&names, items.len() - names.len())
+            ),
+            t!("Skip them"),
+            t!("Replace them"),
+        ),
+    };
+    let restore = |id, label, taken| {
+        let items = items.to_vec();
+        dialogs::Choice::new(id, label, move |_, cx| {
+            let items = items.clone();
+            explorer::explorer(cx).update(cx, |_, cx| Explorer::restore_items(items, taken, cx).detach());
+        })
+    };
+    dialogs::choose(
+        window,
+        cx,
+        t!("Restore"),
+        message,
+        vec![
+            dialogs::Choice::leave("taken-skip", skip),
+            restore("taken-both", t!("Keep both"), Taken::KeepBoth),
+        ],
+        restore("taken-replace", replace, Taken::Replace),
+        dialogs::Question::Plain,
     );
 }
 
@@ -709,14 +755,18 @@ fn skipped(
     .detach();
 }
 
-/// What a skipped step's warning says: the first names and how many others there are, as one list in the interface's
-/// language, and why they were skipped.
+/// What a skipped step's warning says: the items ([`listed`]), and why they were skipped.
 fn skipped_words(names: &[String], more: usize, reason: &str) -> SharedString {
+    t!("{names}: {reason}", names = listed(names, more), reason = reason)
+}
+
+/// The first names and how many others there are, as one list in the interface's language.
+fn listed(names: &[String], more: usize) -> String {
     let mut listed: Vec<String> = names.iter().map(|name| format!("“{name}”")).collect();
     if more > 0 {
         listed.push(plural(more, "other"));
     }
-    t!("{names}: {reason}", names = i18n::list(&listed), reason = reason)
+    i18n::list(&listed)
 }
 
 /// What an extraction made: "Extracted “a.zip” into “a”", with a button that shows or opens the result.
@@ -937,12 +987,12 @@ mod skipped_tests {
     }
 }
 
-/// The questions asked before items go for good.
+/// The questions asked before acting.
 #[cfg(test)]
 mod ask_tests {
     use super::{Ask, ask, explorer};
-    use crate::explorer::PurgeAsk;
     use crate::explorer::fake::{FakeDisk, file};
+    use crate::explorer::{MoveItem, PurgeAsk};
     use crate::testing::{by_id, click, has_id, lock, window};
     use gpui_kit::TestAppContext;
 
@@ -976,6 +1026,64 @@ mod ask_tests {
         assert!(disk.exists("C:\\a\\film.mkv"));
         asks("confirm-ok");
         assert!(!disk.exists("C:\\a\\film.mkv"));
+    }
+
+    /// An item in a stand-in for the Recycle Bin, where its name says nothing, that was `C:\a\{name}`.
+    fn recycled(name: &str) -> MoveItem {
+        MoveItem {
+            path: "C:\\bin\\$R1.txt".into(),
+            folder: "C:\\a".into(),
+            name: name.into(),
+        }
+    }
+
+    #[gpui_kit::test]
+    fn an_item_whose_name_is_taken_stays_in_the_bin_gets_a_number_or_replaces_the_one_there(cx: &mut TestAppContext) {
+        let _guard = lock();
+        let disk = FakeDisk::new();
+        let mut visual = window(cx);
+        visual.update(|_, cx| explorer::init_with(cx, disk.source()));
+        let mut asks = |answer| {
+            disk.folder("C:\\a", vec![file("C:\\a", "a.txt", 1, 0)]);
+            disk.folder("C:\\bin", vec![file("C:\\bin", "$R1.txt", 2, 0)]);
+            visual.update(|window, cx| ask(&Ask::Taken(vec![recycled("a.txt")]), window, cx));
+            let asked = by_id(&mut visual, "confirm");
+            assert_eq!(asked.label(), Some("Restore"));
+            assert_eq!(
+                asked.description(),
+                Some("“a.txt” is there already. If you replace it, the one there goes to the Recycle Bin.")
+            );
+            click(&mut visual, answer);
+            assert!(!has_id(&mut visual, "confirm"));
+            (disk.names("C:\\a"), disk.exists("C:\\bin\\$R1.txt"))
+        };
+        assert_eq!(asks("taken-skip"), (vec!["a.txt".into()], true));
+        assert_eq!(asks("taken-both"), (vec!["a (2).txt".into(), "a.txt".into()], false));
+        assert_eq!(disk.bin_names(), Vec::<String>::new());
+        assert_eq!(asks("taken-replace"), (vec!["a.txt".into()], false));
+        assert_eq!(disk.bin_names(), ["a.txt"], "the one that was there");
+    }
+
+    #[gpui_kit::test]
+    fn several_items_whose_names_are_taken_are_one_question(cx: &mut TestAppContext) {
+        let _guard = lock();
+        let mut visual = window(cx);
+        let items = ["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"].map(recycled).to_vec();
+        visual.update(|window, cx| ask(&Ask::Taken(items), window, cx));
+        assert_eq!(
+            by_id(&mut visual, "confirm").description(),
+            Some(
+                "“a.txt”, “b.txt”, “c.txt” and 2 others are there already. If you replace them, the ones there go to \
+                 the Recycle Bin."
+            )
+        );
+        for (button, label) in [
+            ("taken-skip", "Skip them"),
+            ("taken-both", "Keep both"),
+            ("taken-replace", "Replace them"),
+        ] {
+            assert_eq!(by_id(&mut visual, button).label(), Some(label));
+        }
     }
 }
 

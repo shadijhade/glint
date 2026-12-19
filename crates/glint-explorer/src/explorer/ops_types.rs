@@ -51,6 +51,9 @@ pub use glint_core::shell::Deleting;
 /// Whether Windows asks before it moves items to the Recycle Bin ([`FileOp::Delete`]).
 pub use glint_core::shell::Confirmation;
 
+/// What to do with an item to restore whose name is taken ([`FileOp::Restore`]).
+pub use glint_core::shell::Taken;
+
 /// What a drop does with the items dropped on a folder ([`Explorer::drop_files`](super::Explorer::drop_files)), as
 /// the keys held at the drop decide.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,6 +116,8 @@ pub enum FileOp {
     Restore {
         /// The items to put back, each with the folder and name it goes to.
         items: Vec<MoveItem>,
+        /// What to do with one whose name is taken there.
+        taken: Taken,
     },
     /// Delete for good in the Recycle Bin: its items by their paths there (asked first, by their names).
     Purge {
@@ -141,7 +146,8 @@ pub struct ItemResult {
 pub struct Performed {
     /// False when the person cancelled in one of Windows' dialogs; what was done before stays done.
     pub completed: bool,
-    /// One result per item asked for, in the order asked.
+    /// What became of each item asked for, and of what went to the Recycle Bin with one (the files of a web page) or
+    /// for one (what had the name of an item restored).
     pub items: Vec<ItemResult>,
     /// The items copied or moved whose marks didn't come along. They stay where they were.
     pub uncarried: Vec<glint_core::marks::carry::Uncarried>,
@@ -404,6 +410,11 @@ pub enum Ask {
     Purge(PurgeAsk),
     /// The same question about items that were too big to recycle. Title `Too big for the Recycle Bin`.
     TooBig(PurgeAsk),
+    /// What to do with these items, whose names are taken where they go back to from the Recycle Bin: `“{name}” is
+    /// there already. If you replace it, the one there goes to the Recycle Bin.` Title `Restore`, buttons `Skip it`,
+    /// `Keep both` and `Replace it`. For the last two call [`Explorer::restore_items`](super::Explorer::restore_items)
+    /// with them.
+    Taken(Vec<MoveItem>),
 }
 
 /// Items to delete for good, once asked.

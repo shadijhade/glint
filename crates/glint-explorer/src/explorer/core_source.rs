@@ -748,7 +748,10 @@ fn core_op(op: FileOp) -> glint_core::shell::FileOp {
         FileOp::Delete { paths, how, confirm } => Core::Delete { paths, how, confirm },
         FileOp::Rename { path, name } => Core::Rename { path, name },
         FileOp::MoveBack { items } => Core::MoveBack { items: back(items) },
-        FileOp::Restore { items } => Core::Restore { items: back(items) },
+        FileOp::Restore { items, taken } => Core::Restore {
+            items: back(items),
+            taken,
+        },
         FileOp::Purge { paths } => Core::Purge { paths },
         FileOp::CopyInto { items } => Core::CopyInto { items: back(items) },
     }

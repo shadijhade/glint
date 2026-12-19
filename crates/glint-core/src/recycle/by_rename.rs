@@ -1,12 +1,13 @@
 //! Recycling by a rename: on its own drive an item only takes a new name in the Recycle Bin's folder, beside a record of
 //! what it was, and File Explorer lists and restores it like any other. One item takes a fraction of a millisecond, and
-//! a folder little more than reading its files' sizes, where Windows' copy engine is about ten times as slow.
+//! a folder little more than reading its files' sizes, where Windows' copy engine is about ten times as slow. What went
+//! this way comes back this way.
 //!
 //! Only what the engine would do without a question is done here. The rest is left to it.
 
-use super::{in_bin, make_info};
+use super::{in_bin, make_info, record_of};
 use crate::fsx::{self, Entry};
-use crate::shell::Done;
+use crate::shell::{Back, Done};
 use glint_model::entries::attr::{CLOUD, OFFLINE, RECALL_ON_DATA_ACCESS, RECALL_ON_OPEN, REPARSE_POINT};
 use glint_model::num::usize_from_u64;
 use glint_model::paths::same_path;
@@ -14,18 +15,27 @@ use glint_win::files::{ExposedPlaceholders, move_no_replace};
 use glint_win::shell::recycle_bin;
 use glint_win::volumes::{self, DriveType};
 use glint_win::{security, time};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::hash::{BuildHasher, RandomState};
 use std::io::{self, Write};
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Component, Path, PathBuf, Prefix};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use windows_registry::{CURRENT_USER, LOCAL_MACHINE};
 
 /// The longest this may take. What is left then is the engine's, which shows how far it is and can be stopped.
 const MOST_TIME: Duration = Duration::from_secs(5);
+
+/// The items in the Recycle Bin that were renamed into it since the app started, by their paths there. These have kept
+/// their rights. What the engine recycles gets those of the bin, and needs the engine to get its own back.
+static RENAMED: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+
+fn renamed() -> MutexGuard<'static, BTreeSet<PathBuf>> {
+    RENAMED.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// What became of the items to recycle.
 #[derive(Debug, Default)]
@@ -80,6 +90,35 @@ fn rename_into(mut paths: Vec<PathBuf>, until: Instant, bin_on: &dyn Fn(&Path) -
         }
     }
     recycled
+}
+
+/// Brings back by a rename each of `items` that was renamed into the Recycle Bin. Gives those and what is left to the
+/// engine: the others, and each that a rename can't bring back, as when its name is taken or its folder is gone.
+pub(crate) fn rename_back(items: Vec<Back>) -> (Vec<Done>, Vec<Back>) {
+    let (ours, mut left): (Vec<Back>, Vec<Back>) = {
+        let renamed = renamed();
+        items.into_iter().partition(|item| renamed.contains(&item.path))
+    };
+    let mut done = Vec::new();
+    for item in ours {
+        let to = item.place();
+        if move_no_replace(&item.path, &to).is_err() {
+            left.push(item);
+            continue;
+        }
+        renamed().remove(&item.path);
+        if let Some(record) = record_of(&item.path) {
+            fsx::tidy(fs::remove_file(record));
+        }
+        done.push(Done {
+            from: item.path,
+            to: Some(to),
+        });
+    }
+    if !done.is_empty() {
+        recycle_bin::update_icon();
+    }
+    (done, left)
 }
 
 /// The root of the drive that the item at `path` is on, such as `C:\`. `None` for one that a rename can't recycle, or
@@ -195,7 +234,9 @@ impl Bin {
         }
         let megabytes = settings.get_u32("MaxCapacity").ok()?;
         let user = security::user_sid().ok()?;
-        let folder = root.join("$Recycle.Bin").join(&user);
+        // By the name that the disk has for the bin, $Recycle.Bin or $RECYCLE.BIN, as the shell lists its items.
+        let bin = fs::read_dir(root).ok()?.flatten().find(|found| in_bin(&found.path()))?;
+        let folder = bin.path().join(&user);
         // Anyone may make a folder in there, so one made in the user's name is another's to read.
         let found = fsx::stat(&folder)?;
         let owner = security::owner_sid(&folder).ok()?;
@@ -231,6 +272,7 @@ impl Bin {
             return Err(error);
         }
         self.room = self.room.saturating_sub(size);
+        renamed().insert(item.clone());
         Ok(item)
     }
 }
@@ -321,6 +363,53 @@ mod tests {
         assert_eq!((size, path), (5, file));
         let now = time::unix_ms(time::now()).unwrap();
         assert!((now - 60_000..=now).contains(&deleted), "{deleted} and {now}");
+    }
+
+    /// What undoes it.
+    fn back(recycled: Recycled) -> Vec<Back> {
+        let items = recycled.done.into_iter().map(|done| Back {
+            path: done.to.unwrap(),
+            folder: done.from.parent().unwrap().to_path_buf(),
+            name: done.from.file_name().unwrap().to_os_string(),
+        });
+        items.collect()
+    }
+
+    #[test]
+    fn what_was_renamed_into_the_bin_is_renamed_back() {
+        let scratch = Scratch::new("back");
+        let (file, song) = (scratch.file("notes.txt", 5), scratch.file(r"album\song", 4));
+        let album = scratch.0.join("album");
+        let items = back(scratch.recycle(&[&file, &album], 10));
+        let (done, left) = rename_back(items);
+        let to: Vec<&Path> = done.iter().filter_map(|done| done.to.as_deref()).collect();
+        assert_eq!((to, left.len()), (vec![file.as_path(), &album], 0));
+        assert_eq!((fs::read(&file).unwrap().len(), fs::read(&song).unwrap().len()), (5, 4));
+        assert_eq!(scratch.in_bin(), 0, "the records went too");
+    }
+
+    #[test]
+    fn what_a_rename_cannot_bring_back_is_left_to_the_engine() {
+        let scratch = Scratch::new("stays");
+        let (taken, lost) = (scratch.file("taken", 1), scratch.file(r"gone\lost", 1));
+        let mut items = back(scratch.recycle(&[&taken, &lost], 10));
+        scratch.file("taken", 2);
+        fs::remove_dir(scratch.0.join("gone")).unwrap();
+        // One that the engine recycled.
+        scratch.file(r"bin\$IABCDEF", 1);
+        items.push(Back {
+            path: scratch.file(r"bin\$RABCDEF", 1),
+            folder: scratch.0.clone(),
+            name: "theirs".into(),
+        });
+        let (done, left) = rename_back(items);
+        assert_eq!((done.len(), left.len()), (0, 3));
+        assert_eq!(scratch.in_bin(), 6, "each is there, with its record");
+        assert_eq!(fs::read(&taken).unwrap().len(), 2);
+        // It still comes back by a rename once its name is free.
+        fs::remove_file(&taken).unwrap();
+        assert_eq!(rename_back(left).0.len(), 1);
+        assert_eq!(fs::read(&taken).unwrap().len(), 1);
     }
 
     #[test]

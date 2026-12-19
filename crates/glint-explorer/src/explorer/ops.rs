@@ -267,10 +267,7 @@ impl Explorer {
                     let undo = self.remember_undo(UndoWhat::Delete(count), UndoAction::Restore(back()), cx);
                     cx.emit(ExplorerEvent::Operation(OpNotice::Recycled { count, undo }));
                 }
-                FileOp::Restore { .. } => {
-                    let undo = self.remember_undo(UndoWhat::Restore(count), recycle(), cx);
-                    cx.emit(ExplorerEvent::Operation(OpNotice::Restored { count, undo }));
-                }
+                FileOp::Restore { items, .. } => self.remember_restored(items, &done, cx),
                 // Undo's own steps and delete-for-good have nothing to take back.
                 FileOp::MoveBack { .. } | FileOp::Purge { .. } => {}
             }
@@ -285,6 +282,33 @@ impl Explorer {
         if let Some(said) = marks_left(&performed.uncarried) {
             cx.emit(ExplorerEvent::Notice(Notice::Message(said)));
         }
+    }
+
+    /// [`Explorer::after_file_op`] for a restore of the items `asked`. The others of `done` had the name of one, and
+    /// went to the Recycle Bin for it: the same Ctrl+Z brings them back.
+    fn remember_restored(&mut self, asked: &[MoveItem], done: &[(&Path, &Path)], cx: &mut Context<Self>) {
+        let asked: HashSet<&Path> = asked.iter().map(|item| item.path.as_path()).collect();
+        let (mut restored, mut replaced) = (Vec::new(), Vec::new());
+        for &(from, to) in done {
+            if asked.contains(from) {
+                restored.push(to.to_path_buf());
+            } else {
+                replaced.extend(MoveItem::back(from, to.to_path_buf()));
+            }
+        }
+        let (count, gone) = (restored.len(), replaced.len());
+        // It ended before anything came back.
+        if count == 0 {
+            let undo = self.remember_undo(UndoWhat::Delete(gone), UndoAction::Restore(replaced), cx);
+            cx.emit(ExplorerEvent::Operation(OpNotice::Recycled { count: gone, undo }));
+            return;
+        }
+        let mut action = UndoAction::Recycle(restored);
+        if gone > 0 {
+            action = UndoAction::Sequence(vec![UndoAction::Restore(replaced), action]);
+        }
+        let undo = self.remember_undo(UndoWhat::Restore(count), action, cx);
+        cx.emit(ExplorerEvent::Operation(OpNotice::Restored { count, undo }));
     }
 
     /// Opens `folder` again in `tab` without a trip through history or a loading state, selecting `select` (after an
@@ -797,6 +821,32 @@ pub(super) fn ask_too_big(
     })
     .ok();
     Ok(paths)
+}
+
+/// Asks what to do with the items whose names are taken where they go back to ([`Ask::Taken`]), when that is why an
+/// operation failed.
+///
+/// # Errors
+///
+/// `error` itself, when it failed for another reason.
+pub(super) fn ask_taken(this: &WeakEntity<Explorer>, cx: &mut AsyncApp, error: FileOpError) -> Result<(), FileOpError> {
+    let FileOpError::Shell(why) = &error else {
+        return Err(error);
+    };
+    let Some(taken) = why.taken() else {
+        return Err(error);
+    };
+    let items = taken
+        .iter()
+        .map(|item| MoveItem {
+            path: item.path.clone(),
+            folder: item.folder.clone(),
+            name: item.name.clone(),
+        })
+        .collect();
+    this.update(cx, |_, cx| cx.emit(ExplorerEvent::Ask(Ask::Taken(items))))
+        .ok();
+    Ok(())
 }
 
 /// Says an operation failed, and why in `error`'s words.

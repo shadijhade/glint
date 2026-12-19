@@ -1,10 +1,12 @@
 //! The errors of this module's operations.
 
+use super::Back;
 use crate::host::async_runtime::JoinError;
 use crate::remote::smb::Refusal;
 use crate::{fsx, host, said};
 use glint_model::custom::MOST_RUNS;
 use glint_model::english;
+use glint_model::paths::into_text;
 use glint_win::CallError;
 use glint_win::clipboard::{OpenError, PutError};
 use glint_win::shell::ItemsError;
@@ -170,6 +172,9 @@ pub enum Error {
     /// These items are too big for the Recycle Bin, and are where they were.
     #[error("{}", said(english!("Too big for the Recycle Bin"), &[]))]
     TooBig(Vec<PathBuf>),
+    /// The names of these items are taken where they go back to, and they are still in the Recycle Bin.
+    #[error("{}", said(english!("“{name}” is there already."), &[("name", &first_name(.0))]))]
+    Taken(Vec<Back>),
     /// An operation on several items stopped after some were done. What was done is kept.
     #[error("{error}")]
     Incomplete {
@@ -191,6 +196,16 @@ impl Error {
         }
     }
 
+    /// The items whose names were taken, when that is why they couldn't be restored.
+    #[must_use]
+    pub fn taken(&self) -> Option<&[Back]> {
+        match self {
+            Self::Taken(items) => Some(items),
+            Self::Incomplete { error, .. } => error.taken(),
+            _ => None,
+        }
+    }
+
     /// `error`, keeping the items an operation did before it failed: as it is when none were done.
     pub(crate) fn incomplete(done: Vec<super::Done>, error: Error) -> Self {
         if done.is_empty() {
@@ -202,6 +217,11 @@ impl Error {
             }
         }
     }
+}
+
+/// The name of the first of `items`.
+fn first_name(items: &[Back]) -> String {
+    items.first().map(|item| into_text(&item.name)).unwrap_or_default()
 }
 
 impl From<windows::core::Error> for Error {

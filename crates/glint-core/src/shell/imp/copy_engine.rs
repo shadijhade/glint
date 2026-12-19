@@ -5,6 +5,7 @@ use super::super::{Confirmation, Deleting, Done, Error, FileOp, Performed, inner
 use super::in_sta;
 use crate::marks::Transfer;
 use crate::marks::carry::Uncarried;
+use crate::recycle::in_bin;
 use glint_model::marks::Marks;
 use glint_model::paths::into_text;
 use glint_win::shell::ShellItem;
@@ -127,11 +128,13 @@ impl Asked {
             .or_insert_with(|| path.to_path_buf());
     }
 
-    /// The engine's reports on the items asked for, each from the path the caller gave.
+    /// The engine's reports on the items asked for, each from the path the caller gave, and on what it recycled along
+    /// with them, which is in the Recycle Bin by itself: a web page takes the folder of its files there.
     fn reported(&self, done: Vec<copy_engine::Done>) -> Vec<Done> {
         done.into_iter()
             .filter_map(|d| {
-                let from = self.0.get(&Self::key(&d.from))?.clone();
+                let along = || d.to.as_deref().is_some_and(in_bin).then_some(&d.from);
+                let from = self.0.get(&Self::key(&d.from)).or_else(along)?.clone();
                 Some(Done { from, to: d.to })
             })
             .collect()
@@ -250,26 +253,17 @@ fn give_own(
 /// A recycled item is `$R…` in the Recycle Bin's folder, with its original path and deletion time
 /// in `$I…` next to it: once the `$R` file is back, that record goes too, as Restore does.
 fn forget_recycled(recycled: &Path) {
-    if let Some(record) = crate::recycle::record_of(recycled).filter(|_| crate::recycle::in_bin(recycled)) {
+    if let Some(record) = crate::recycle::record_of(recycled).filter(|_| in_bin(recycled)) {
         crate::fsx::tidy(std::fs::remove_file(record));
     }
 }
 
-/// The Recycle Bin records to forget after what an operation reported: a restored item's once it came back
-/// (`to` is some), and a purged item's only once its `$R` is gone. A skipped item is reported as done with no
-/// `to` too, and its record must stay, or the item can no longer be restored.
-fn records_to_forget<'a>(items: &'a [Done], restoring: bool, exists: &dyn Fn(&Path) -> bool) -> Vec<&'a Path> {
-    items
-        .iter()
-        .filter(|done| {
-            if restoring {
-                done.to.is_some()
-            } else {
-                !exists(&done.from)
-            }
-        })
-        .map(|done| done.from.as_path())
-        .collect()
+/// The items restored or purged whose Recycle Bin records to forget: those that are gone from there. A skipped one
+/// isn't, nor is a folder that went into another one but for a skipped file in it, and without its record what is left
+/// can't be restored.
+fn records_to_forget<'a>(items: &'a [Done], exists: &dyn Fn(&Path) -> bool) -> Vec<&'a Path> {
+    let items = items.iter().map(|done| done.from.as_path());
+    items.filter(|item| !exists(item)).collect()
 }
 
 /// The engine's flags for a delete. Windows always asks before it deletes for good. A recycle that doesn't ask, as in
@@ -293,7 +287,7 @@ fn delete_flags(how: Deleting, confirm: Confirmation) -> Flags {
 fn queue(engine: &CopyEngine, op: FileOp, asked: &mut Asked) -> Result<bool, Error> {
     let restoring = matches!(op, FileOp::Restore { .. });
     match op {
-        FileOp::MoveBack { items } | FileOp::Restore { items } => {
+        FileOp::MoveBack { items } | FileOp::Restore { items, .. } => {
             engine.set_flags(Flags::ALLOW_UNDO | Flags::NO_CONFIRM_MKDIR)?;
             for back in &items {
                 // As File Explorer restores: into the folder it was deleted from, made again if it's gone.
@@ -396,7 +390,7 @@ fn perform(owner: isize, op: FileOp) -> Result<Performed, Error> {
     let items = asked.reported(outcome.done);
     if restoring || purging {
         let exists = |path: &Path| std::fs::symlink_metadata(path).is_ok();
-        for record in records_to_forget(&items, restoring, &exists) {
+        for record in records_to_forget(&items, &exists) {
             forget_recycled(record);
         }
     }
@@ -518,22 +512,39 @@ mod tests {
     }
 
     #[test]
-    fn a_skipped_item_keeps_its_recycle_bin_record() {
+    fn what_was_recycled_along_with_an_item_is_reported_too() {
+        let mut asked = Asked::default();
+        asked.note(Path::new(r"C:\page.htm"), None);
+        let recycled = |from: &str| copy_engine::Done {
+            from: PathBuf::from(from),
+            to: Some(PathBuf::from(r"C:\$RECYCLE.BIN\S-1-5-21\$RABCDEF")),
+        };
+        let reported = asked.reported(vec![
+            recycled(r"C:\page.htm"),
+            recycled(r"C:\page_files"),
+            copied(r"C:\page_files"),
+        ]);
+        let from: Vec<&Path> = reported.iter().map(|done| done.from.as_path()).collect();
+        assert_eq!(from, [Path::new(r"C:\page.htm"), Path::new(r"C:\page_files")]);
+    }
+
+    #[test]
+    fn what_is_still_in_the_recycle_bin_keeps_its_record() {
         let item = |name: &str, to: Option<&str>| Done {
             from: PathBuf::from(name),
             to: to.map(PathBuf::from),
         };
-        let back = item(r"C:\$Recycle.Bin\S-1\$Rback.txt", Some(r"C:\back.txt"));
-        let busy = item(r"C:\$Recycle.Bin\S-1\$Rbusy.txt", None);
-        let items = [back, busy];
-        let there = |_: &Path| true;
-        // A restore forgets the record of what came back, not of what was skipped.
-        let restored = records_to_forget(&items, true, &there);
-        assert_eq!(restored, [Path::new(r"C:\$Recycle.Bin\S-1\$Rback.txt")]);
-        // A purge forgets a record only when its `$R` is gone: a skipped delete leaves it in place.
-        let exists = |path: &Path| path == Path::new(r"C:\$Recycle.Bin\S-1\$Rbusy.txt");
-        let purged = records_to_forget(&items, false, &exists);
-        assert_eq!(purged, [Path::new(r"C:\$Recycle.Bin\S-1\$Rback.txt")]);
+        let items = [
+            item(r"C:\$Recycle.Bin\S-1\$Rback.txt", Some(r"C:\back.txt")),
+            item(r"C:\$Recycle.Bin\S-1\$Rgone.txt", None),
+            item(r"C:\$Recycle.Bin\S-1\$Rskipped.txt", None),
+            // It went into the folder there, but for a file in it.
+            item(r"C:\$Recycle.Bin\S-1\$Ralbum", Some(r"C:\album")),
+        ];
+        let exists = |path: &Path| path.ends_with("$Rskipped.txt") || path.ends_with("$Ralbum");
+        let forgotten = records_to_forget(&items, &exists);
+        let gone = [r"C:\$Recycle.Bin\S-1\$Rback.txt", r"C:\$Recycle.Bin\S-1\$Rgone.txt"];
+        assert_eq!(forgotten, gone.map(Path::new));
     }
 
     #[test]

@@ -3,11 +3,11 @@
 use super::{BIN_STORE, FakeDisk, State, empty_folder, key, sorted};
 use crate::explorer::nav::same_item;
 use crate::explorer::ops_types::{
-    ClipboardFiles, ClipboardMode, Deleting, FileOp, ItemResult, JobKind, MoveItem, NewItem, NewKind, Performed,
+    ClipboardFiles, ClipboardMode, Deleting, FileOp, ItemResult, JobKind, MoveItem, NewItem, NewKind, Performed, Taken,
 };
 use glint_model::cut::Cut;
 use glint_model::entries::{FileEntry, RawEntry, attr, with_details};
-use glint_model::paths::RECYCLE_BIN;
+use glint_model::paths::{RECYCLE_BIN, into_text};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
@@ -269,7 +269,7 @@ pub(super) fn apply(state: &mut State, op: &FileOp) -> Result<Performed, DiskErr
         FileOp::Delete { paths, how, .. } => delete(state, paths, *how)?,
         FileOp::Rename { path, name } => rename(state, path, name)?,
         FileOp::MoveBack { items } => place_back(state, items, Placing::Move)?,
-        FileOp::Restore { items } => place_back(state, items, Placing::Restore)?,
+        FileOp::Restore { items, taken } => restore(state, items, *taken)?,
         FileOp::CopyInto { items } => place_back(state, items, Placing::Copy)?,
         FileOp::Purge { paths } => purge(state, paths),
     };
@@ -297,6 +297,9 @@ pub(super) enum DiskError {
     /// These are too big for the Recycle Bin.
     #[error("Too big for the Recycle Bin")]
     TooBig(Vec<PathBuf>),
+    /// The names of these are taken where they go back to from the Recycle Bin.
+    #[error("The name is taken")]
+    Taken(Vec<MoveItem>),
     /// An operation stopped after some items were done: those, and why it stopped.
     #[error("{why}")]
     Stopped {
@@ -426,6 +429,42 @@ pub(super) fn rename(state: &mut State, path: &Path, name: &OsStr) -> Result<Vec
         from: path.to_path_buf(),
         to: Some(to),
     }])
+}
+
+/// Takes `back` out of the fake Recycle Bin. For one whose name is taken, `how` says what to do.
+///
+/// # Errors
+///
+/// When an item isn't on the fake disk, or its name is taken and `how` is to ask, after the others went back.
+pub(super) fn restore(state: &mut State, back: &[MoveItem], how: Taken) -> Result<Vec<ItemResult>, DiskError> {
+    let (mut ready, mut waiting, mut replaced) = (Vec::new(), Vec::new(), Vec::new());
+    for item in back {
+        let mut item = item.clone();
+        match how {
+            _ if !taken(state, &item.folder, &item.name) => ready.push(item),
+            Taken::Ask => waiting.push(item),
+            Taken::Replace => {
+                let there = item.folder.join(&item.name);
+                replaced.extend(delete(state, &[there], Deleting::ToRecycleBin)?);
+                ready.push(item);
+            }
+            Taken::KeepBoth => {
+                let name = into_text(&item.name);
+                let free = (2..10_000)
+                    .map(|n| OsString::from(numbered(&name, NewItem::File, n)))
+                    .find(|free| !taken(state, &item.folder, free));
+                item.name = free.ok_or(DiskError::NoFreeName)?;
+                ready.push(item);
+            }
+        }
+    }
+    let mut items = place_back(state, &ready, Placing::Restore)?;
+    items.extend(replaced);
+    if waiting.is_empty() {
+        Ok(items)
+    } else {
+        Err(stopped(items, DiskError::Taken(waiting)))
+    }
 }
 
 /// What happens to the files an operation puts back where they were.

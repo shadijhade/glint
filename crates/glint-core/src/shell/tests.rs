@@ -315,6 +315,11 @@ fn what_the_shell_couldnt_do_is_said_in_the_interfaces_language() {
                 error: denied(),
             },
             Error::TooBig(vec![r"C:\a.iso".into()]),
+            Error::Taken(vec![Back {
+                path: r"C:\$Recycle.Bin\$RA.txt".into(),
+                folder: r"C:\".into(),
+                name: "a.txt".into(),
+            }]),
             Error::Incomplete {
                 done: vec![Done {
                     from: r"C:\a.txt".into(),

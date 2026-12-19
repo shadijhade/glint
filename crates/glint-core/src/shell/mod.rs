@@ -19,6 +19,7 @@ mod clipboard;
 mod error;
 mod file_op;
 mod imp;
+mod restore;
 #[cfg(test)]
 mod tests;
 pub(crate) mod thread;
@@ -31,6 +32,7 @@ pub use error::{Error, WindowsError};
 pub(crate) use file_op::recycle;
 pub use file_op::{Back, Confirmation, Deleting, Done, FileOp, Performed, file_op};
 pub use imp::in_sta;
+pub use restore::Taken;
 
 pub(crate) fn owner(window: &Window) -> isize {
     window.hwnd().map_or(0, |h| h.0 as isize)

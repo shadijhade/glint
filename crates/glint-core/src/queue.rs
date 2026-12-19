@@ -14,7 +14,7 @@ mod run;
 mod verify;
 
 pub use add::queue_add;
-pub(crate) use names::{clear_read_only, free_name};
+pub(crate) use names::{clear_read_only, free_name, key};
 
 use crate::host::async_runtime::JoinError;
 use crate::host::{AppHandle, Event};

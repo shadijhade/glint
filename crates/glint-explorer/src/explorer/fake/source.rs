@@ -854,6 +854,16 @@ fn shell_failure(why: DiskError) -> FileOpError {
                 error: Box::new(kept(*why)),
             },
             DiskError::TooBig(paths) => glint_core::shell::Error::TooBig(paths),
+            DiskError::Taken(items) => glint_core::shell::Error::Taken(
+                items
+                    .into_iter()
+                    .map(|item| glint_core::shell::Back {
+                        path: item.path,
+                        folder: item.folder,
+                        name: item.name,
+                    })
+                    .collect(),
+            ),
             why => core_error(why.to_string()),
         }
     }

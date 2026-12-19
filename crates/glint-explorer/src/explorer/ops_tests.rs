@@ -94,6 +94,34 @@ impl Harness {
         self.events().into_iter().filter_map(too_big).collect()
     }
 
+    /// The names in each question about names that are taken, in order.
+    fn taken(&self) -> Vec<Vec<MoveItem>> {
+        let taken = |event| match event {
+            ExplorerEvent::Ask(Ask::Taken(items)) => Some(items),
+            _ => None,
+        };
+        self.events().into_iter().filter_map(taken).collect()
+    }
+
+    /// Recycles `one.txt` and `two.txt` of `C:\a`, then saves a new `one.txt` there, 5 bytes big.
+    fn with_a_new_one(&self, cx: &mut TestAppContext) {
+        assert!(self.go(cx, "C:\\a"));
+        self.task(cx, |e, cx| {
+            let paths = vec!["C:\\a\\one.txt".into(), "C:\\a\\two.txt".into()];
+            e.delete_paths(paths, Deleting::ToRecycleBin, None, cx)
+        });
+        self.disk.folder("C:\\a", vec![file("C:\\a", "one.txt", 5, 50)]);
+    }
+
+    /// How big each file in `C:\a` is.
+    fn sizes(&self, cx: &mut TestAppContext) -> Vec<(String, u64)> {
+        assert!(self.go(cx, "C:\\a"));
+        self.read(cx, |e| {
+            let entries = e.active_tab().expect("a tab is open").entries();
+            entries.iter().map(|entry| (entry.name.clone(), entry.size)).collect()
+        })
+    }
+
     /// Reads a copy-queue event in and lets the explorer handle it.
     fn queue_says(cx: &mut TestAppContext, jobs: Vec<glint_core::queue::JobView>) {
         cx.update(|cx| crate::core_bridge::emit(cx, crate::core_bridge::CoreEvent::CopyQueue(jobs)));
@@ -1985,6 +2013,49 @@ fn restore_puts_items_back_where_they_were_even_into_a_folder_made_again(cx: &mu
     let before = h.disk.ops().len();
     h.task(cx, |_, cx| Explorer::restore_recycled(&[folder("C:\\", "a")], cx));
     assert_eq!(h.disk.ops().len(), before);
+}
+
+/// Glint asks, as Windows' question names the deleted item by its name in the Recycle Bin.
+#[gpui_kit::test]
+fn restoring_asks_about_a_taken_name_once_the_rest_is_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.with_a_new_one(cx);
+    assert!(h.go(cx, glint_model::paths::RECYCLE_BIN));
+    let entries = h.read(cx, |e| e.active_tab().expect("tab").entries().to_vec());
+    h.task(cx, |_, cx| Explorer::restore_recycled(&entries, cx));
+    assert!(matches!(h.said().last(), Some(OpNotice::Restored { count: 1, .. })));
+    assert_eq!(h.names(cx), ["one.txt"], "it waits in the bin");
+    assert_eq!(h.sizes(cx), [("one.txt".into(), 5), ("two.txt".into(), 200)]);
+    let items = h.taken().pop().expect("the question was asked");
+    assert_eq!((items.len(), &items[0].name), (1, &"one.txt".into()));
+
+    // Replace it: the one there goes to the bin, and the one Ctrl+Z brings it back.
+    h.task(cx, |_, cx| Explorer::restore_items(items.clone(), Taken::Replace, cx));
+    assert_eq!(h.sizes(cx), [("one.txt".into(), 100), ("two.txt".into(), 200)]);
+    assert_eq!(h.disk.bin_names(), ["one.txt"]);
+    assert_eq!(h.next_undo(cx).map(|(_, what)| what), Some(UndoWhat::Restore(1)));
+    h.task(cx, |e, cx| e.undo(None, cx));
+    assert_eq!(h.sizes(cx), [("one.txt".into(), 5), ("two.txt".into(), 200)]);
+    assert_eq!(h.disk.bin_names(), ["one.txt"]);
+    assert_eq!(h.taken().len(), 1, "no other question");
+}
+
+#[gpui_kit::test]
+fn undoing_a_deletion_asks_about_a_taken_name_too(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.with_a_new_one(cx);
+    h.task(cx, |e, cx| e.undo(None, cx));
+    assert_eq!(h.sizes(cx), [("one.txt".into(), 5), ("two.txt".into(), 200)]);
+    let told = |n: &OpNotice| matches!(n, OpNotice::Undid { .. } | OpNotice::UndoFailed { .. });
+    assert!(!h.said().iter().any(told), "the answer ends it: {:?}", h.said());
+    let items = h.taken().pop().expect("the question was asked");
+    h.task(cx, |_, cx| Explorer::restore_items(items, Taken::KeepBoth, cx));
+    let both = [("one (2).txt", 100), ("one.txt", 5), ("two.txt", 200)];
+    assert_eq!(h.sizes(cx), both.map(|(name, size)| (name.to_string(), size)));
+    assert_eq!(h.disk.bin_names(), Vec::<String>::new());
+    assert!(matches!(h.said().last(), Some(OpNotice::Restored { count: 1, .. })));
 }
 
 #[gpui_kit::test]

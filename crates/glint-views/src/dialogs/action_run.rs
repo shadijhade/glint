@@ -438,7 +438,7 @@ mod undo_tests {
         assert!(matches!(ops[0], explorer::FileOp::Delete { .. }));
         assert!(!disk.exists("C:\\a\\x.min.png") && disk.exists("C:\\a\\x.png"));
         match &ops[1] {
-            explorer::FileOp::Restore { items } => {
+            explorer::FileOp::Restore { items, .. } => {
                 assert_eq!(items[0].path, Path::new("C:\\bin\\x.png"));
                 assert_eq!(items[0].folder, Path::new("C:\\a"));
                 assert_eq!(items[0].name, "x.png");

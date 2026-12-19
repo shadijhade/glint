@@ -1,5 +1,6 @@
 //! Copy, move, delete and rename through `IFileOperation`, and what became of each item.
 
+use super::restore::{Taken, restore};
 use super::{Error, Window, imp, owner};
 use crate::host::async_runtime::spawn_blocking;
 use crate::recycle::{Recycled, by_rename};
@@ -71,6 +72,8 @@ pub enum FileOp {
     Restore {
         /// The items to restore.
         items: Vec<Back>,
+        /// What to do with one whose name is taken there.
+        taken: Taken,
     },
     /// Deletes items for good, once the app has asked: those in the Recycle Bin, by their `$R` paths and with their `$I`
     /// records, and those too big for it.
@@ -96,8 +99,16 @@ pub struct Back {
     pub name: OsString,
 }
 
-/// What became of one of the items asked for: where it is now (the copy, the item moved or renamed,
-/// or its Recycle Bin entry); None when it's gone for good or was skipped.
+impl Back {
+    /// The path it has there.
+    pub(crate) fn place(&self) -> PathBuf {
+        self.folder.join(&self.name)
+    }
+}
+
+/// What became of one of the items asked for, or of one that went to the Recycle Bin along with them (the files of a
+/// web page) or for one of them (what had the name of an item restored): where it is now (the copy, the item moved or
+/// renamed, or its Recycle Bin entry); None when it's gone for good or was skipped.
 #[derive(Debug)]
 pub struct Done {
     /// The item as it was asked for.
@@ -129,8 +140,8 @@ pub struct Performed {
 ///
 /// # Errors
 ///
-/// When Windows' copy engine can't be started or fails, a path doesn't exist, an item is too big for the Recycle Bin, a
-/// share refuses the sign-in, or the task fails.
+/// When Windows' copy engine can't be started or fails, a path doesn't exist, an item is too big for the Recycle Bin or
+/// its name is taken where it goes back to, a share refuses the sign-in, or the task fails.
 pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
     let owner = owner(&window);
     spawn_blocking(move || {
@@ -141,7 +152,7 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
             }
             FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.iter().map(|path| text(path)).collect(),
             FileOp::Rename { path, .. } => vec![text(path)],
-            FileOp::MoveBack { items } | FileOp::Restore { items } | FileOp::CopyInto { items } => {
+            FileOp::MoveBack { items } | FileOp::Restore { items, .. } | FileOp::CopyInto { items } => {
                 items.iter().flat_map(|b| [text(&b.path), text(&b.folder)]).collect()
             }
         };
@@ -154,7 +165,7 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
             }
             FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.iter().any(|p| inside(p)),
             FileOp::Rename { path, .. } => inside(path),
-            FileOp::MoveBack { items } | FileOp::Restore { items } | FileOp::CopyInto { items } => {
+            FileOp::MoveBack { items } | FileOp::Restore { items, .. } | FileOp::CopyInto { items } => {
                 items.iter().any(|b| inside(&b.path) || read_only(&b.folder))
             }
         };
@@ -169,7 +180,7 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
             FileOp::Move { sources, dest } => shadow(dest) || sources.iter().any(|s| shadow(s)),
             FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.iter().any(|p| shadow(p)),
             FileOp::Rename { path, .. } => shadow(path),
-            FileOp::MoveBack { items } | FileOp::Restore { items } | FileOp::CopyInto { items } => items
+            FileOp::MoveBack { items } | FileOp::Restore { items, .. } | FileOp::CopyInto { items } => items
                 .iter()
                 .any(|b| shadow(&b.folder) || (!matches!(op, FileOp::CopyInto { .. }) && shadow(&b.path))),
         };
@@ -186,16 +197,19 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
         {
             return crate::versions::copy_into(items);
         }
-        // A preview handler may hold the file open: what's moved, renamed or deleted goes from the preview first.
-        // The window's previews know a path as text.
-        let leaving: Vec<&PathBuf> = match &op {
-            FileOp::Move { sources, .. } => sources.iter().collect(),
-            FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.iter().collect(),
-            FileOp::Rename { path, .. } => vec![path],
-            FileOp::MoveBack { items } => items.iter().map(|b| &b.path).collect(),
+        // A preview handler may hold the file open: what's moved, renamed, deleted or replaced goes from the preview
+        // first. The window's previews know a path as text.
+        let leaving: Vec<String> = match &op {
+            FileOp::Move { sources, .. } => sources.iter().map(|path| text(path)).collect(),
+            FileOp::Delete { paths, .. } | FileOp::Purge { paths } => paths.iter().map(|path| text(path)).collect(),
+            FileOp::Rename { path, .. } => vec![text(path)],
+            FileOp::MoveBack { items } => items.iter().map(|b| text(&b.path)).collect(),
+            FileOp::Restore {
+                items,
+                taken: Taken::Replace,
+            } => items.iter().map(|b| text(&b.place())).collect(),
             FileOp::Copy { .. } | FileOp::Restore { .. } | FileOp::CopyInto { .. } => Vec::new(),
         };
-        let leaving: Vec<String> = leaving.into_iter().map(|path| text(path)).collect();
         let _freed = crate::host::previews::release(&leaving);
         match op {
             FileOp::Delete {
@@ -210,6 +224,7 @@ pub async fn file_op(window: Window, op: FileOp) -> Result<Performed, Error> {
                 }
                 Err(Error::incomplete(performed.items, Error::TooBig(too_big)))
             }
+            FileOp::Restore { items, taken } => restore(owner, items, taken),
             op => imp::file_op(owner, op),
         }
     })
@@ -233,17 +248,26 @@ pub(crate) fn recycle(owner: isize, paths: Vec<PathBuf>) -> Result<Performed, Er
 ///
 /// Any error from the engine, with what is done.
 fn recycle_rest(owner: isize, done: Vec<Done>, rest: Vec<PathBuf>) -> Result<Performed, Error> {
-    if rest.is_empty() {
+    let op = (!rest.is_empty()).then_some(FileOp::Delete {
+        paths: rest,
+        how: Deleting::ToRecycleBin,
+        confirm: Confirmation::Skip,
+    });
+    do_rest(owner, done, op)
+}
+
+/// Has Windows' copy engine do `rest`, if anything is left to do, after the items of `done` were done by a rename.
+///
+/// # Errors
+///
+/// Any error from the engine, with what is done.
+pub(super) fn do_rest(owner: isize, done: Vec<Done>, rest: Option<FileOp>) -> Result<Performed, Error> {
+    let Some(op) = rest else {
         return Ok(Performed {
             completed: true,
             items: done,
             uncarried: Vec::new(),
         });
-    }
-    let op = FileOp::Delete {
-        paths: rest,
-        how: Deleting::ToRecycleBin,
-        confirm: Confirmation::Skip,
     };
     match imp::file_op(owner, op) {
         Ok(mut performed) => {

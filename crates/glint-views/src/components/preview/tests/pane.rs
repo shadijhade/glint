@@ -272,7 +272,7 @@ fn several_items_in_the_recycle_bin_go_back_together(cx: &mut TestAppContext) {
     env.click("preview-many-more");
     env.choose("Restore");
     let ops = env.disk.ops();
-    let [FileOp::Restore { items }] = &ops[..] else {
+    let [FileOp::Restore { items, .. }] = &ops[..] else {
         panic!("one restore of both: {ops:?}");
     };
     assert_eq!(items.iter().map(|item| item.path.clone()).collect::<Vec<_>>(), paths);

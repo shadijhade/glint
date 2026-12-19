@@ -192,7 +192,8 @@ fn show_with<V: Render>(
     });
 }
 
-/// What kind of question [`confirm`] asks, which decides how its main button is drawn and whether Enter presses it.
+/// What kind of question [`confirm`] or [`choose`] asks, which decides how its main button is drawn and whether Enter
+/// presses it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Question {
     /// A plain question: the main button is the primary one, and Enter presses it as a click does.
@@ -200,6 +201,40 @@ pub enum Question {
     /// A question before something that can't be taken back: the main button is a danger button, and only a
     /// deliberate click presses it (Enter does nothing; Escape still cancels).
     Danger,
+}
+
+/// A button of a question ([`choose`]).
+#[derive(Clone)]
+pub struct Choice {
+    id: &'static str,
+    label: SharedString,
+    run: MainAction,
+}
+
+impl Choice {
+    /// The button `id`, which says `label` and does `run` once the dialog is closed.
+    pub fn new(id: &'static str, label: SharedString, run: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        let run = std::rc::Rc::new(run);
+        Self { id, label, run }
+    }
+
+    /// The button `id`, which says `label` and only closes the dialog, as Escape does.
+    #[must_use]
+    pub fn leave(id: &'static str, label: SharedString) -> Self {
+        Self::new(id, label, |_, _| {})
+    }
+
+    fn take(&self, window: &mut Window, cx: &mut App) {
+        window.close_dialog(cx);
+        (self.run)(window, cx);
+    }
+
+    fn button(&self) -> Button {
+        let choice = self.clone();
+        Button::new(self.id)
+            .label(self.label.clone())
+            .on_click(move |_, window, cx| choice.take(window, cx))
+    }
 }
 
 /// Asks before something that can't be taken back (deleting for good, emptying the Recycle Bin): `title`,
@@ -213,15 +248,27 @@ pub fn confirm(
     question: Question,
     on_ok: impl Fn(&mut Window, &mut App) + 'static,
 ) {
-    let on_ok = std::rc::Rc::new(on_ok);
+    let cancel = Choice::leave("confirm-cancel", crate::t!("Cancel"));
+    let ok = Choice::new("confirm-ok", ok, on_ok);
+    choose(window, cx, title, message, vec![cancel], ok, question);
+}
+
+/// Asks what to do: `title`, `message`, a button for each of `others`, and `main`, drawn and pressed as `question`
+/// says.
+pub fn choose(
+    window: &mut Window,
+    cx: &mut App,
+    title: SharedString,
+    message: SharedString,
+    others: Vec<Choice>,
+    main: Choice,
+    question: Question,
+) {
     window.open_dialog(cx, move |dialog, _window, _cx| {
-        let on_ok = on_ok.clone();
-        // Enter is the main button, as a click on it is: closes the dialog, then runs.
-        let on_enter = on_ok.clone();
-        let ok_button = Button::new("confirm-ok").label(ok.clone());
-        let ok_button = match question {
-            Question::Plain => ok_button.primary(),
-            Question::Danger => ok_button.danger(),
+        let on_enter = main.clone();
+        let main_button = match question {
+            Question::Plain => main.button().primary(),
+            Question::Danger => main.button().danger(),
         };
         dialog
             .title(title.clone())
@@ -230,8 +277,7 @@ pub fn confirm(
             // only a deliberate click does it, and Enter does nothing (Escape still cancels).
             .on_ok(move |_, window, cx| {
                 if question == Question::Plain {
-                    window.close_dialog(cx);
-                    on_enter(window, cx);
+                    on_enter.take(window, cx);
                 }
                 false
             })
@@ -247,15 +293,8 @@ pub fn confirm(
             )
             .footer(
                 DialogFooter::new()
-                    .child(
-                        Button::new("confirm-cancel")
-                            .label(crate::t!("Cancel"))
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(ok_button.on_click(move |_, window, cx| {
-                        window.close_dialog(cx);
-                        on_ok(window, cx);
-                    })),
+                    .children(others.iter().map(Choice::button))
+                    .child(main_button),
             )
     });
 }

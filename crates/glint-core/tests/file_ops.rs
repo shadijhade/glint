@@ -10,7 +10,7 @@
 use glint_core::fsx::{self, Listing};
 use glint_core::host::{AppHandle, Window, async_runtime};
 use glint_core::recycle;
-use glint_core::shell::{Back, Confirmation, Deleting, Error, FileOp, Performed, file_op};
+use glint_core::shell::{Back, Confirmation, Deleting, Error, FileOp, Performed, Taken, file_op};
 use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
@@ -109,6 +109,14 @@ fn undo<P: AsRef<Path>>(items: &[(P, Option<P>)]) -> Vec<Back> {
         .iter()
         .map(|(from, to)| back(to.as_ref().expect("an item that moved has a new path"), from))
         .collect()
+}
+
+/// Brings items back from the Recycle Bin, but none whose name is taken.
+fn restore(items: Vec<Back>) -> FileOp {
+    FileOp::Restore {
+        items,
+        taken: Taken::Ask,
+    }
 }
 
 fn read(path: &str) -> String {
@@ -333,7 +341,7 @@ fn recycles_items_and_restores_them() {
     assert_eq!(read(&format!(r"{in_bin_album}\song.txt")), "a song");
     assert_eq!(folder.records().len(), 2);
 
-    let restored = done(FileOp::Restore { items: undo(&items) });
+    let restored = done(restore(undo(&items)));
     let mut expected = [
         (in_bin_album.clone(), Some(album)),
         (in_bin_note.clone(), Some(note.clone())),
@@ -354,9 +362,70 @@ fn recycles_a_folder_whole_with_an_item_in_it_also_asked_for() {
         let items = done(delete(&both.map(String::as_str)));
         assert_eq!(items.len(), 1, "{items:?}");
         assert_eq!((&items[0].0, names(&folder.path("")).len()), (&album, 0));
-        done(FileOp::Restore { items: undo(&items) });
+        done(restore(undo(&items)));
         assert_eq!(read(&song), "a song");
     }
+}
+
+/// Windows recycles a web page and the folder of its files together.
+#[test]
+fn a_recycled_web_page_comes_back_with_its_files() {
+    let folder = Folder::new("page");
+    let (page, files) = (folder.file("page.htm", "a page"), folder.path("page_files"));
+    let picture = folder.file(r"page_files\picture.txt", "a picture");
+    let items = done(delete(&[&page]));
+    let gone: Vec<&String> = items.iter().map(|(from, _)| from).collect();
+    assert_eq!(gone, [&page, &files]);
+    assert_eq!(names(&folder.path("")), Vec::<String>::new());
+    done(restore(undo(&items)));
+    assert_eq!((read(&page), read(&picture)), ("a page".into(), "a picture".into()));
+    assert_eq!(folder.records(), Vec::<PathBuf>::new());
+}
+
+/// The one that is there stays until it is said what to do with it.
+#[test]
+fn an_item_whose_name_is_taken_waits_and_the_rest_comes_back() {
+    let folder = Folder::new("taken");
+    let (note, other) = (folder.file("note.txt", "old"), folder.file("other.txt", "other"));
+    let items = done(delete(&[&note, &other]));
+    folder.file("note.txt", "new");
+    let Err(Error::Incomplete { done, error }) = run(restore(undo(&items))) else {
+        panic!("a name is taken")
+    };
+    let back: Vec<_> = done.iter().filter_map(|done| done.to.as_deref()).collect();
+    assert_eq!(back, [Path::new(&other)]);
+    let waiting: Vec<_> = error
+        .taken()
+        .unwrap_or_default()
+        .iter()
+        .map(|item| &item.name)
+        .collect();
+    assert_eq!(waiting, ["note.txt"]);
+    assert_eq!((read(&note), read(&other)), ("new".into(), "other".into()));
+    assert_eq!(folder.records().len(), 1);
+}
+
+#[test]
+fn an_item_whose_name_is_taken_replaces_the_one_there_or_gets_a_number() {
+    let folder = Folder::new("answers");
+    let note = folder.file("note.txt", "first");
+    let first = done(delete(&[&note]));
+    folder.file("note.txt", "second");
+    let replaced = done(FileOp::Restore {
+        items: undo(&first),
+        taken: Taken::Replace,
+    });
+    // Both are told about: the one that came back, and the one that is in the Recycle Bin for it.
+    assert_eq!((replaced.len(), read(&note)), (2, "first".into()));
+    let second: Vec<Item> = replaced.into_iter().filter(|(from, _)| *from == note).collect();
+    assert_eq!((second.len(), folder.records().len()), (1, 1));
+    let both = done(FileOp::Restore {
+        items: undo(&second),
+        taken: Taken::KeepBoth,
+    });
+    assert_eq!(both[0].1, Some(folder.path("note (2).txt")));
+    assert_eq!(read(&folder.path("note (2).txt")), "second");
+    assert_eq!((read(&note), folder.records().len()), ("first".into(), 0));
 }
 
 #[test]
@@ -365,7 +434,7 @@ fn restoring_makes_the_folder_again() {
     let note = folder.file(r"one\two\note.txt", "a note");
     let items = done(delete(&[&note]));
     fs::remove_dir_all(folder.path("one")).unwrap();
-    done(FileOp::Restore { items: undo(&items) });
+    done(restore(undo(&items)));
     assert_eq!(read(&note), "a note");
     assert_eq!(folder.records(), Vec::<PathBuf>::new());
 }
@@ -486,7 +555,7 @@ fn recycles_restores_and_deletes_names_that_are_not_unicode() {
         (bin_dir.clone(), Some(dir.clone())),
     ];
     restored.sort();
-    assert_eq!(kept(FileOp::Restore { items: undo(&items) }), restored);
+    assert_eq!(kept(restore(undo(&items))), restored);
     assert_eq!(fs::read_to_string(&file).unwrap(), "kept");
     assert_eq!(fs::read_to_string(dir.join("inside.txt")).unwrap(), "inside");
     assert_eq!(folder.records(), Vec::<PathBuf>::new());
@@ -528,7 +597,7 @@ fn a_missing_item_stops_the_whole_operation() {
         ("move back", FileOp::MoveBack { items: items().into() }),
         ("rename", rename(&missing, "new.txt")),
         ("delete", delete(&both)),
-        ("restore", FileOp::Restore { items: items().into() }),
+        ("restore", restore(items().into())),
         ("delete for good", FileOp::Purge { paths: paths(&both) }),
     ] {
         let error = run(op).unwrap_err();
@@ -558,8 +627,8 @@ fn changes(item: &str, file: &str, to: &str) -> Vec<(&'static str, FileOp)> {
         ("move back out", FileOp::MoveBack { items: out() }),
         ("rename", rename(item, "new.txt")),
         ("delete", delete(&[item])),
-        ("restore in", FileOp::Restore { items: into() }),
-        ("restore out", FileOp::Restore { items: out() }),
+        ("restore in", restore(into())),
+        ("restore out", restore(out())),
         ("delete for good", FileOp::Purge { paths: paths(&[item]) }),
     ]
 }

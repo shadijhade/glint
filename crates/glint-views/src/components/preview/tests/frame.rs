@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::components::preview::quick_look;
-use crate::explorer::{FileOp, MoveItem};
+use crate::explorer::{FileOp, MoveItem, Taken};
 use glint_model::file_types::DataFormat;
 
 #[gpui_kit::test]
@@ -537,6 +537,7 @@ fn an_item_in_the_recycle_bin_is_restored_not_opened(cx: &mut TestAppContext) {
             folder: r"C:\Users\a\Documents".into(),
             name: "gone.txt".into(),
         }],
+        taken: Taken::Ask,
     };
     assert_eq!(
         env.disk.ops(),

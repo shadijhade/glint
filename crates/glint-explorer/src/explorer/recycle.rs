@@ -1,12 +1,13 @@
 //! The Recycle Bin: Restore, Delete for good and Empty.
 //!
 //! What's in the bin is restored or deleted for good, never opened or changed where it is (the file list says
-//! so). Restore puts each item back into the folder it was deleted from, made again if it's gone, with Undo.
-//! Deleting for good is asked first ([`Ask::Purge`]); emptying the bin is asked by Windows itself.
+//! so). Restore puts each item back into the folder it was deleted from, made again if it's gone, with Undo. What to do
+//! with one whose name is taken there is asked ([`Ask::Taken`]). Deleting for good is asked first ([`Ask::Purge`]);
+//! emptying the bin is asked by Windows itself.
 
 use super::model::Explorer;
-use super::ops::{notify_failed, run_op_busy};
-use super::ops_types::{Ask, Failing, FileOp, MoveItem, OpNotice, PurgeAsk, Working};
+use super::ops::{ask_taken, notify_failed, run_op_busy};
+use super::ops_types::{Ask, Failing, FileOp, MoveItem, OpNotice, PurgeAsk, Taken, Working};
 use super::types::ExplorerEvent;
 use glint_model::entries::{FileEntry, is_recycled};
 use gpui_kit::{Context, Task};
@@ -40,13 +41,22 @@ impl Explorer {
                 })
             })
             .collect();
+        Self::restore_items(items, Taken::Ask, cx)
+    }
+
+    /// Brings `items` back from the Recycle Bin, with Undo. `taken` says what to do with one whose name is taken, and
+    /// is the answer to [`Ask::Taken`].
+    #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
+    pub fn restore_items(items: Vec<MoveItem>, taken: Taken, cx: &mut Context<Self>) -> Task<()> {
         if items.is_empty() {
             return Task::ready(());
         }
         let count = items.len();
         cx.spawn(async move |this, cx| {
-            let op = FileOp::Restore { items };
-            if let Err(error) = run_op_busy(&this, cx, op, Working::Restoring(count)).await {
+            let op = FileOp::Restore { items, taken };
+            if let Err(error) = run_op_busy(&this, cx, op, Working::Restoring(count)).await
+                && let Err(error) = ask_taken(&this, cx, error)
+            {
                 notify_failed(&this, cx, Failing::Restore, error);
             }
         })

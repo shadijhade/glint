@@ -6,7 +6,7 @@
 
 use super::errors::UndoError;
 use super::model::Explorer;
-use super::ops::ask_too_big;
+use super::ops::{ask_taken, ask_too_big};
 use super::ops_state::{UNDO_MOST, UndoStep};
 use super::ops_types::{OpNotice, Working};
 use super::tags::{self, TagsChanged};
@@ -182,13 +182,17 @@ impl Explorer {
         cx.spawn(async move |this, cx| {
             // One after the other; the first to fail stops the rest.
             let mut result = Ok(());
+            // The answer to what is asked about a taken name says how that ends.
+            let mut asks = false;
             for run in runs {
                 let done = match run {
                     UndoRun::File(op) => match source.file_op(op).await {
                         Ok(_) => Ok(()),
-                        // Taking back a copy recycles it, and it may be too big for that.
+                        // Taking back a copy recycles it, and it may be too big for that. What comes back from the
+                        // Recycle Bin may find its name taken.
                         Err(error) => ask_too_big(&this, cx, error, None, None)
                             .map(|_| ())
+                            .or_else(|error| ask_taken(&this, cx, error).map(|()| asks = true))
                             .map_err(UndoError::from),
                     },
                     UndoRun::RenameBatch(pairs) => runner.rename_batch(pairs).await,
@@ -221,14 +225,15 @@ impl Explorer {
             }
             this.update(cx, |this, cx| {
                 this.end_busy(busy, cx);
-                cx.emit(ExplorerEvent::Operation(match result {
-                    Ok(()) => OpNotice::Undid { what },
+                match result {
+                    Ok(()) if asks => {}
+                    Ok(()) => cx.emit(ExplorerEvent::Operation(OpNotice::Undid { what })),
                     // The notice carries words: the error becomes them here, where the undo is told.
-                    Err(error) => OpNotice::UndoFailed {
+                    Err(error) => cx.emit(ExplorerEvent::Operation(OpNotice::UndoFailed {
                         what,
                         message: error.to_string(),
-                    },
-                }));
+                    })),
+                }
                 this.reload(None, cx).detach();
                 for folder in &folders {
                     this.reload_folder(folder, cx);
@@ -263,7 +268,7 @@ pub fn put_labels_back(cx: &mut App, before: &[Label], made: &[Label]) -> bool {
 mod tests {
     use super::*;
     use crate::explorer::fake::*;
-    use crate::explorer::ops_types::{Confirmation, Deleting, FileOp, MoveItem};
+    use crate::explorer::ops_types::{Confirmation, Deleting, FileOp, MoveItem, Taken};
     use crate::explorer::types::NavOptions;
     use crate::explorer::undo_types::FakeUndoRunner;
     use crate::{state, testing};
@@ -299,7 +304,8 @@ mod tests {
                     confirm: Confirmation::Skip
                 },
                 FileOp::Restore {
-                    items: vec![item("old.txt")]
+                    items: vec![item("old.txt")],
+                    taken: Taken::Ask
                 },
             ]
         );
