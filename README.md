@@ -64,27 +64,30 @@ Glint needs Windows 10 or 11, 64-bit, and nothing else: it draws its own window,
 
 ## What's new
 
-**0.23.0** (December 15, 2026) turns the preview into a place to work, puts commands of your own in the right-click menus, and takes you to a path you copied.
+**0.24.0** (December 19, 2026) draws Glint as large as your screen needs and in the font you choose, shows what is in a folder on the folder itself, lets you arrange the sidebar, and speaks Russian and Spanish.
 
--   **Find in any preview** with `Ctrl+F`, and go to a line of text with `Ctrl+G`.
--   **PDFs:** select and copy text, and read scanned pages with Windows' text recognition.
--   **Pictures** zoom and move, and HEIC, AVIF, JPEG XL and camera RAW open through Windows' own codecs.
--   **Markdown** shows its pictures, an outline and GitHub's alerts, and its links open in the preview.
--   **Tables:** select and copy cells, save a sheet as CSV, and read up to ten lines of a cell ([#21](https://github.com/shadijhade/glint/issues/21)).
--   **One slim strip** under the preview holds the label, tags, comment and details.
--   **Commands of your own** in the right-click menus and `Ctrl+K`, such as Windows Terminal ([#18](https://github.com/shadijhade/glint/issues/18)).
--   **Go to a copied path** with `Ctrl+Shift+L`, or with the button the dock shows while one is copied ([#20](https://github.com/shadijhade/glint/issues/20)).
--   **`Ctrl+Backspace` goes up** a folder a press ([#19](https://github.com/shadijhade/glint/issues/19)), **`Esc`** clears the search, then minimizes the window ([#16](https://github.com/shadijhade/glint/issues/16)), and the wheel scrolls the tabs ([#17](https://github.com/shadijhade/glint/issues/17)).
+-   **Interface size** in **Settings → Appearance**: text, icons and the space around them up to twice as large, for a 4K or 5K screen ([#22](https://github.com/shadijhade/glint/issues/22)).
+-   **Your own font,** for everything and for code, and letters up to **Bold** that read well from afar ([#33](https://github.com/shadijhade/glint/issues/33)).
+-   **Folders show what is in them:** in the grid, their first pictures stand in their pocket, or an album's cover does ([#37](https://github.com/shadijhade/glint/issues/37)).
+-   **A sidebar you arrange:** drag its sections and pinned folders, hide what you don't use, and put the preview at its foot ([#23](https://github.com/shadijhade/glint/issues/23), [#35](https://github.com/shadijhade/glint/issues/35)).
+-   **PSD, AI, DOCX and PPTX** show on `Space` and in the preview pane, without Photoshop or Office ([#25](https://github.com/shadijhade/glint/issues/25)).
+-   **A compact right-click menu.** Rest the pointer on **Show more options** and Windows' own menu opens beside it.
+-   **Clean up** (`Ctrl+Shift+K`) groups junk by project, sorts and searches what it found, asks before it recycles, and never lists what you told it to ignore.
+-   **Each tab has its own tile size,** so `Ctrl` and the wheel zoom the pane under the pointer, not both ([#26](https://github.com/shadijhade/glint/issues/26)).
+-   **Room to move the window by** beside the logo, however narrow the window is ([#24](https://github.com/shadijhade/glint/issues/24)).
+-   **The dock's buttons say what they do,** and the colored line under a folder's name says which kind of file each part is. Click a part to see only those files.
+-   **Folders by size:** `folder: size:>1gb` finds the big ones.
+-   **Russian,** begun by macxrus, and **Spanish,** translated by Trsitamskull ([#30](https://github.com/shadijhade/glint/issues/30)).
+
+**0.23** made the preview a place to work, with find, text you can copy out of a PDF, and tables you can select in, and added commands of your own to the right-click menus ([release notes](https://github.com/shadijhade/glint/releases/tag/v0.23.0)).
 
 <p align="center"><img src="screenshots/preview.gif" alt="Quick Look on a Markdown plan with a picture in it, a search inside it with Ctrl+F, then a spreadsheet whose cells show several lines, a PDF and a photo" width="100%"></p>
 
-**0.22** added files to the zip or 7z you drop them on, and opened files whose names aren't valid Unicode ([release notes](https://github.com/shadijhade/glint/releases/tag/v0.22.0)).
-
-**0.18** added **Chinese** (translated by Helius), **German** and **Arabic**. Glint uses your Windows display language, and English for anything that isn't translated yet. Want to add a language or fix a translation? [Here's how](docs/translating.md).
+**0.18** added **Chinese** (translated by Helius), **German** and **Arabic**, and 0.24 **Russian** and **Spanish**. Glint uses your Windows display language, and English for anything that isn't translated yet. Want to add a language or fix a translation? [Here's how](docs/translating.md).
 
 <p align="center"><img src="screenshots/languages.gif" alt="The same folder in English, Chinese, German and Arabic, the Arabic window mirrored from right to left" width="76%"></p>
 
-Release notes: [0.23.0](https://github.com/shadijhade/glint/releases/tag/v0.23.0) · [Every release](https://github.com/shadijhade/glint/releases) · 0.22 [added to archives and opened odd names](https://github.com/shadijhade/glint/releases/tag/v0.22.0), 0.21 made [the right-click menu tell you more](https://github.com/shadijhade/glint/releases/tag/v0.21.0), 0.20 made [everyday moves easier](https://github.com/shadijhade/glint/releases/tag/v0.20.0), 0.19 made Glint [smaller and simpler](https://github.com/shadijhade/glint/releases/tag/v0.19.0), 0.18 [speaks Chinese, German and Arabic](https://github.com/shadijhade/glint/releases/tag/v0.18.0), 0.17 gave files [a label, tags and a comment that stay with them](https://github.com/shadijhade/glint/releases/tag/v0.17.0), 0.16 made Glint [calmer and quicker to get around](https://github.com/shadijhade/glint/releases/tag/v0.16.0), 0.15 gave files [a past, a place on the map and links that follow them](https://github.com/shadijhade/glint/releases/tag/v0.15.0), 0.14 made Glint [quicker, sharper and lighter](https://github.com/shadijhade/glint/releases/tag/v0.14.0), 0.13 made it [pay attention](https://github.com/shadijhade/glint/releases/tag/v0.13.0), 0.12 made it [smaller and quieter](https://github.com/shadijhade/glint/releases/tag/v0.12.0), 0.11 gave it [a window of its own](https://github.com/shadijhade/glint/releases/tag/v0.11.0), and 0.10 made it [a native app](https://github.com/shadijhade/glint/releases/tag/v0.10.0).
+Release notes: [0.24.0](https://github.com/shadijhade/glint/releases/tag/v0.24.0) · [Every release](https://github.com/shadijhade/glint/releases) · 0.23 made [the preview a place to work](https://github.com/shadijhade/glint/releases/tag/v0.23.0), 0.22 [added to archives and opened odd names](https://github.com/shadijhade/glint/releases/tag/v0.22.0), 0.21 made [the right-click menu tell you more](https://github.com/shadijhade/glint/releases/tag/v0.21.0), 0.20 made [everyday moves easier](https://github.com/shadijhade/glint/releases/tag/v0.20.0), 0.19 made Glint [smaller and simpler](https://github.com/shadijhade/glint/releases/tag/v0.19.0), 0.18 [speaks Chinese, German and Arabic](https://github.com/shadijhade/glint/releases/tag/v0.18.0), 0.17 gave files [a label, tags and a comment that stay with them](https://github.com/shadijhade/glint/releases/tag/v0.17.0), 0.16 made Glint [calmer and quicker to get around](https://github.com/shadijhade/glint/releases/tag/v0.16.0), 0.15 gave files [a past, a place on the map and links that follow them](https://github.com/shadijhade/glint/releases/tag/v0.15.0), 0.14 made Glint [quicker, sharper and lighter](https://github.com/shadijhade/glint/releases/tag/v0.14.0), 0.13 made it [pay attention](https://github.com/shadijhade/glint/releases/tag/v0.13.0), 0.12 made it [smaller and quieter](https://github.com/shadijhade/glint/releases/tag/v0.12.0), 0.11 gave it [a window of its own](https://github.com/shadijhade/glint/releases/tag/v0.11.0), and 0.10 made it [a native app](https://github.com/shadijhade/glint/releases/tag/v0.10.0).
 
 ## Benchmarks
 
@@ -399,6 +402,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 | `Ctrl+Shift+C` | Copy path |
 | `F2` | Rename (several selected: batch rename) |
 | `Ctrl+Shift+R` | Batch rename the selection, or every item in the folder |
+| `Ctrl+Shift+K` | Clean up the folder shown: build output, empty folders, leftovers and big files |
 | `Delete` / `Shift+Delete` | Move to the Recycle Bin / delete permanently (in the Recycle Bin, `Delete` deletes for good, once asked) |
 | `Ctrl+Z` | Undo the last copy, move, rename, delete, new item or batch rename |
 | `Ctrl+Shift+N` | New folder |
