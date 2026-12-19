@@ -25,6 +25,8 @@ type SetCall = (Vec<String>, Vec<String>, Vec<String>);
 struct Fake {
     tags: Vec<(String, Vec<String>)>,
     read_fails: bool,
+    /// Where set, the tags are read only once its sender is gone.
+    held: Option<async_channel::Receiver<()>>,
     /// What the failed read said, as text.
     read_failure: Mutex<Option<String>>,
     failed: Vec<(String, NotMarked)>,
@@ -44,6 +46,7 @@ impl Fake {
                 .map(|(p, t)| ((*p).to_string(), t.iter().map(|s| (*s).to_string()).collect()))
                 .collect(),
             read_fails: false,
+            held: None,
             read_failure: Mutex::new(None),
             failed: Vec::new(),
             in_use: Mutex::new(Ok(Vec::new())),
@@ -58,8 +61,12 @@ impl Backend for Fake {
         if let (Some(error), Ok(mut said)) = (&failure, self.read_failure.lock()) {
             *said = Some(error.to_string());
         }
-        let known = self.tags.clone();
+        let (known, held) = (self.tags.clone(), self.held.clone());
         Box::pin(async move {
+            if let Some(held) = held {
+                // It only ends: nothing is ever sent.
+                let _ = held.recv().await;
+            }
             if let Some(error) = failure {
                 return Err(error);
             }
@@ -220,10 +227,12 @@ fn remembering_keeps_each_tag_once_newest_first() {
 #[gpui_kit::test]
 fn the_box_starts_with_what_the_items_share_and_save_adds_and_removes(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let fake = Fake::new(&[
+    let mut fake = Fake::new(&[
         ("C:\\a\\one.txt", &["Work", "Old"]),
         ("C:\\a\\two.txt", &["old", "work", "Only two"]),
     ]);
+    let (reading, held) = async_channel::bounded(1);
+    Arc::get_mut(&mut fake).expect("it isn't shared yet").held = Some(held);
     let mut visual = window(cx, &fake);
     // The chips are the tags used lately (the colors are labels, not offered): Old, then Later.
     visual.update(|_, cx| {
@@ -237,6 +246,7 @@ fn the_box_starts_with_what_the_items_share_and_save_adds_and_removes(cx: &mut T
         assert!(window.has_active_dialog(cx));
         assert_eq!(window.find("tags-save").disabled(), Some(true));
     });
+    drop(reading);
     settle(&mut visual, |cx| box_text(cx) == "Work, Old");
     assert_eq!(role_of(&mut visual, "Tags"), Some(Role::Group));
     assert_eq!(
