@@ -5,23 +5,22 @@
 //! runs what is chosen, and the window goes on: it stays in front, with the keyboard and the pointer's moves over it,
 //! says through a [`SideMenu`] what Windows' menu is to do, and hears how that goes ([`Said`]).
 //!
-//! A thread serves one menu after another and then waits for the next, so what a chosen command started on it goes on
-//! working, as it would on File Explorer's. A thread that an app's extension holds up is left behind, and the next menu
-//! gets a new one.
+//! The thread ([`ShellThread`]) lasts as long as the app, so what a chosen command started on it goes on working, as it
+//! would on File Explorer's. One that an app's extension holds up is left behind, and the next menu gets a new one.
 
 use super::{Choice, read};
 use crate::host::Window;
 use crate::host::ipc::Channel;
+use crate::shell::thread::{self, ShellThread, WAKE};
 use crate::shell::{self, Error};
 use glint_model::num::saturating_i32;
+use glint_win::input;
 use glint_win::menu::{self, Beside, MenuKey};
-use glint_win::message::{self, AppMessage, Poster, Procedure, Window as MessageWindow};
+use glint_win::message::Window as MessageWindow;
 use glint_win::shell::{Chosen, FilledMenu};
 use glint_win::window::{self, FrontHook, Hwnd, Point, Rect};
-use glint_win::{com, input};
 use std::cell::RefCell;
 use std::collections::VecDeque;
-use std::fmt;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -69,7 +68,7 @@ pub enum Said {
 /// is heard of it but how the command that was chosen went.
 #[derive(Debug)]
 pub struct SideMenu {
-    thread: Arc<MenuThread>,
+    thread: Arc<ShellThread>,
     asked: Arc<Mutex<Asked>>,
 }
 
@@ -79,7 +78,7 @@ impl SideMenu {
     #[must_use]
     pub fn read(window: Window, paths: Vec<PathBuf>, heard: Channel<Said>) -> Self {
         let extended = input::shift_held();
-        Self::begin(window, Box::new(move || read(&paths, extended)), heard)
+        Self::begin(window, Box::new(move || read(&shell::reached(paths)?, extended)), heard)
     }
 
     /// Has a thread read the menu by `read`.
@@ -90,7 +89,12 @@ impl SideMenu {
             heard,
             asked: asked.clone(),
         };
-        let thread = MenuThread::give(read, job);
+        let thread = ShellThread::give(Box::new(move |own| {
+            match own.map_err(Error::from).and_then(|own| Ok((own, read()?))) {
+                Ok((own, filled)) => job.serve(&filled, own),
+                Err(error) => job.say(Said::Failed(error)),
+            }
+        }));
         Self { thread, asked }
     }
 
@@ -156,122 +160,14 @@ struct Job {
     asked: Arc<Mutex<Asked>>,
 }
 
-/// Posted to a menu thread's window when there is something new to look at: a menu to read, or what is asked of the one
-/// it has.
-const WAKE: AppMessage = AppMessage::app(1);
-
-/// A thread that Windows' menus are read, shown and run on, one at a time.
-#[derive(Default)]
-struct MenuThread(Mutex<Desk>);
-
-// Nothing of what it does: a job has no form to show.
-impl fmt::Debug for MenuThread {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("MenuThread").finish_non_exhaustive()
-    }
-}
-
-/// What a menu thread is given.
-#[derive(Default)]
-struct Desk {
-    /// The next menu.
-    job: Option<(Read, Job)>,
-    /// Where the thread is woken, once it has set itself up.
-    bell: Option<Poster>,
-}
-
-/// The menu threads with nothing to do. Process-wide, as any window's menu may use any of them. There is one in all but for
-/// those a command or an app's extension keeps busy.
-static FREE: Mutex<Vec<Arc<MenuThread>>> = Mutex::new(Vec::new());
-
 /// What `held` holds, after a panic elsewhere too.
 fn lock<T>(held: &Mutex<T>) -> MutexGuard<'_, T> {
     held.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-impl MenuThread {
-    /// Gives `job`, whose menu is read by `read`, to a thread with nothing to do: one that waits, or a new one.
-    fn give(read: Read, job: Job) -> Arc<Self> {
-        let waiting = lock(&FREE).pop();
-        let is_new = waiting.is_none();
-        let thread = waiting.unwrap_or_default();
-        lock(&thread.0).job = Some((read, job));
-        if is_new {
-            let own = thread.clone();
-            crate::named_thread("glint-windows-menu", move || own.run());
-        } else {
-            thread.wake();
-        }
-        thread
-    }
-
-    /// Has the thread look at what it was given and what is asked. One that is still setting itself up looks by itself.
-    fn wake(&self) {
-        if let Some(bell) = lock(&self.0).bell {
-            // It fails only when the thread has ended, and what it was doing with it.
-            let _ = bell.post(WAKE, 0, 0);
-        }
-    }
-
-    /// The thread: sets itself up for the shell, then serves the menus it is given.
-    fn run(self: Arc<Self>) {
-        // A test's menus are up where nobody sees them.
-        #[cfg(test)]
-        glint_win::desktop::leave_the_screen();
-        let set_up = || {
-            com::ole()?;
-            MessageWindow::hidden::<Bell>("GlintWindowsMenu", "Glint Windows menu")
-        };
-        match set_up() {
-            Ok(own) => self.work(&own),
-            Err(error) => {
-                let job = lock(&self.0).job.take();
-                if let Some((_, job)) = job {
-                    job.say(Said::Failed(error.into()));
-                }
-            }
-        }
-    }
-
-    /// Serves one menu after another, for as long as the app runs.
-    fn work(self: &Arc<Self>, own: &MessageWindow) -> ! {
-        lock(&self.0).bell = Some(own.poster());
-        loop {
-            let job = lock(&self.0).job.take();
-            let Some((read, job)) = job else {
-                wait();
-                continue;
-            };
-            match read() {
-                Ok(filled) => job.serve(&filled, own),
-                Err(error) => job.say(Said::Failed(error)),
-            }
-            lock(&FREE).push(self.clone());
-        }
-    }
-}
-
-/// Waits for the thread's next message and handles it. An app's extension may ask the thread to quit, as a program does
-/// when its window closes. The thread isn't its own, and goes on for the next menu.
-fn wait() {
-    let _ = message::next();
-}
-
 thread_local! {
     /// The showing that is up on this thread, and what is asked of it.
     static UP: RefCell<Option<(u64, Arc<Mutex<Asked>>)>> = const { RefCell::new(None) };
-}
-
-/// The menu threads' windows: they own the menus, and hear [`WAKE`] while one is up too.
-struct Bell;
-
-impl Procedure for Bell {
-    fn handle(_: Hwnd, message: AppMessage, _: usize, _: isize) -> Option<isize> {
-        (message == WAKE).then(|| {
-            follow();
-            0
-        })
-    }
 }
 
 /// Has the menu that is up on this thread do what is asked of it now: closes it when it isn't to be up any more, and gives
@@ -308,6 +204,7 @@ impl Job {
     /// Shows the menu whenever it is asked to be up, and runs what is chosen. Returns once something was, or once Glint's
     /// menu has closed.
     fn serve(&self, filled: &FilledMenu, own: &MessageWindow) {
+        thread::on_wake(follow);
         self.say(Said::Read);
         loop {
             let (turn, up) = {
@@ -318,7 +215,7 @@ impl Job {
                 (asked.turn, asked.up)
             };
             let Some(up) = up else {
-                wait();
+                thread::wait();
                 continue;
             };
             if let Some(chosen) = self.show(filled, own, turn, up) {
@@ -635,7 +532,7 @@ mod tests {
 
     #[test]
     fn an_extension_that_asks_its_thread_to_quit_ends_nothing() {
-        let rig = rig(message::quit);
+        let rig = rig(glint_win::message::quit);
         assert!(matches!(rig.next(), Said::Read));
         rig.nothing();
         rig.up(false);

@@ -52,6 +52,7 @@ pub async fn shell_menu(window: Window, paths: Vec<PathBuf>, x: f64, y: f64) -> 
         x: saturating_i32((x * scale).round()),
         y: saturating_i32((y * scale).round()),
     };
+    let paths = shell::reach(paths).await?;
     shell::on_main(&window, move || show(Hwnd::from_raw(owner), &paths, at)).await?
 }
 

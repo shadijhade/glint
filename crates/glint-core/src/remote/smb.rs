@@ -620,6 +620,29 @@ pub fn listing_refused(path: &str, code: u32) -> Option<Refusal> {
     }
 }
 
+/// Before the shell is given `path`, which doesn't say why it can't find something, and takes most of a minute where a
+/// server doesn't answer: signs in to the share that `path` is on, as [`ensure`] does, and has Windows find `path` there.
+/// Returns `path` as it's reached when that's on another name of its server, else None.
+///
+/// # Errors
+///
+/// A `Refusal` when the server doesn't answer, or Windows doesn't let this account into the share.
+pub(crate) fn find(path: &str) -> Result<Option<String>, Refusal> {
+    if let Some(refusal) = asleep(path) {
+        return Err(refusal);
+    }
+    let moved = ensure(path)?;
+    let at = moved.as_deref().unwrap_or(path);
+    if share_of(at).is_some()
+        && let Err(error) = std::fs::metadata(at)
+        && let Some(code) = error.raw_os_error()
+        && let Some(refusal) = listing_refused(at, code.cast_unsigned())
+    {
+        return Err(refusal);
+    }
+    Ok(moved)
+}
+
 /// Signs in to `share` (`\\server\share`) with Windows' SMB client, deviceless and not remembered: with `user` and
 /// `password`, or with neither as this account (or what Windows keeps for the server). Returns the share as reached:
 /// itself, or the same share on another name of its server when Windows was signed in there as someone else.
@@ -1097,6 +1120,7 @@ fn unhex(text: &str) -> Option<[u8; 6]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     #[test]
     fn a_share_is_its_server_and_name_and_typed_addresses_become_glints_paths() {
@@ -1372,6 +1396,29 @@ mod tests {
             asleep(r"\\no-such-server-for-glint\share").is_none(),
             "a server never noted isn't called asleep"
         );
+    }
+
+    /// The shell would wait for such a server for most of a minute.
+    #[test]
+    fn a_server_that_sleeps_is_said_to_before_the_shell_looks_for_it() {
+        let server = "nas-asleep-for-glint";
+        let seen = Noted {
+            ip: "192.0.2.1".into(),
+            mac: "00:11:22:33:44:55".into(),
+            at: 1,
+        };
+        lock(&NOTED).get_or_insert_default().insert(server.into(), seen);
+        // Knocked on a moment ago, so it isn't again.
+        lock(&SILENT).insert(server.into(), Instant::now());
+        let photos = PathBuf::from(format!(r"\\{server}\photos\2026"));
+        let asleep = Some(Trouble::Asleep { wakeable: true });
+        let said = find(&format!(r"\\{server}\photos\2026")).expect_err("it doesn't answer");
+        assert_eq!(said.trouble, asleep);
+        let here = PathBuf::from(r"C:\Windows");
+        let said = crate::shell::reached(vec![here, photos]).expect_err("one of them is there");
+        assert_eq!(said.trouble, asleep);
+        lock(&NOTED).get_or_insert_default().remove(server);
+        lock(&SILENT).remove(server);
     }
 
     #[test]

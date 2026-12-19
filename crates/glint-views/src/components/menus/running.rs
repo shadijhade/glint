@@ -3,12 +3,14 @@
 use super::open::give_back;
 use super::{MenuHost, MenuView, MenuViewEvent, Open, Run, Shown, Task};
 use crate::components::preview::Cover;
-use crate::core_bridge::main_window;
+use crate::core_bridge::{self, main_window};
 use crate::explorer::{Explorer, NavOptions, OpenHow, try_explorer};
 use crate::kit::prelude::*;
 use crate::notices::report;
 use crate::{aware, clipboard, t};
-use glint_model::paths::into_text;
+use glint_model::paths::{into_text, is_network_path};
+use std::path::Path;
+use std::time::Duration;
 
 impl MenuHost {
     /// Shows `nodes` at `at`, taking the keyboard.
@@ -210,20 +212,112 @@ impl MenuHost {
 }
 
 /// "Properties" on an item: Windows' own dialog, which runs beside the window. A failure is shown in `window`.
-pub fn show_properties(path: &std::path::Path, window: &mut Window, cx: &mut App) {
+pub fn show_properties(path: &Path, window: &mut Window, cx: &mut App) {
     match main_window(cx) {
-        Some(main) => report(
-            t!("Couldn't show the properties"),
-            // glint-core names the item as text.
-            glint_core::shell::show_properties(main, into_text(path)),
-            window,
-            cx,
-        ),
+        Some(main) => {
+            let shown = core_bridge::call(glint_core::shell::show_properties(main, path.to_path_buf()));
+            follow_properties(path, shown, window, cx);
+        }
         None => unanswered(t!("Couldn't show the properties"), window, cx),
     }
+}
+
+/// The notice that Windows is still looking for an item whose properties it is to show. There is one for each item.
+struct Connecting;
+
+/// How long that may take before the window says so.
+const SLOW: Duration = Duration::from_secs(2);
+
+/// Says in `window` why the properties of `path` couldn't be shown, once `shown` is in, and until then that Windows is
+/// looking for it, where it takes long: a computer that doesn't answer is waited for for most of a minute.
+fn follow_properties<E: ToString + 'static>(
+    path: &Path,
+    shown: impl Future<Output = Result<(), E>> + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    // What is said of a path is its text.
+    let place = into_text(path);
+    let key = ElementId::Name(place.clone().into());
+    let said = key.clone();
+    let slow = is_network_path(&place).then(|| {
+        window.spawn(cx, async move |cx| {
+            cx.background_executor().timer(SLOW).await;
+            let connecting = Notification::info(place).title(t!("Connecting…"));
+            let connecting = connecting.id1::<Connecting>(said).autohide(false);
+            cx.update(|window, cx| window.push_notification(connecting, cx)).ok();
+        })
+    });
+    window
+        .spawn(cx, async move |cx| {
+            let shown = shown.await;
+            drop(slow);
+            cx.update(|window, cx| {
+                window.remove_notification1::<Connecting>(key, cx);
+                if let Err(reason) = shown {
+                    let failed = Notification::error(reason.to_string()).title(t!("Couldn't show the properties"));
+                    window.push_notification(failed, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
 }
 
 /// Windows' window isn't there to be the owner of a shell dialog.
 fn unanswered(what: SharedString, window: &mut Window, cx: &mut App) {
     window.push_notification(Notification::error(t!("Windows didn't answer")).title(what), cx);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing;
+    use gpui_kit::{TestAppContext, VisualTestContext};
+
+    /// Asks for the properties of `path`, and gives what answers the asking.
+    fn ask(visual: &mut VisualTestContext, path: &str) -> async_channel::Sender<Result<(), &'static str>> {
+        let (answer, answered) = async_channel::bounded(1);
+        visual.update(|window, cx| {
+            // A test may end without an answer.
+            let shown = async move { answered.recv().await.unwrap_or(Ok(())) };
+            follow_properties(Path::new(path), shown, window, cx);
+        });
+        visual.run_until_parked();
+        answer
+    }
+
+    fn wait(visual: &mut VisualTestContext) {
+        visual.executor().advance_clock(SLOW);
+        visual.run_until_parked();
+    }
+
+    #[gpui_kit::test]
+    fn a_share_that_takes_long_is_said_to_be_connected_to_until_it_is_or_isnt(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = testing::window(cx);
+        let nas = ask(&mut visual, r"\\nas\photos");
+        assert_eq!(testing::notices(&mut visual), 0, "not at once");
+        wait(&mut visual);
+        assert_eq!(testing::notices(&mut visual), 1);
+        nas.send_blocking(Ok(())).expect("it waits");
+        visual.run_until_parked();
+        testing::settle_notifications(&mut visual);
+        assert_eq!(testing::notices(&mut visual), 0, "Windows' window says the rest");
+
+        let nas = ask(&mut visual, r"\\nas\photos");
+        nas.send_blocking(Err("nas isn't answering")).expect("it waits");
+        visual.run_until_parked();
+        wait(&mut visual);
+        assert_eq!(testing::notices(&mut visual), 1, "only why not");
+    }
+
+    #[gpui_kit::test]
+    fn what_is_on_this_pc_isnt_connected_to(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = testing::window(cx);
+        let _waits = ask(&mut visual, r"C:\a.txt");
+        wait(&mut visual);
+        assert_eq!(testing::notices(&mut visual), 0);
+    }
 }

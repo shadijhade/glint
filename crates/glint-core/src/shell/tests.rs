@@ -336,3 +336,26 @@ fn what_the_shell_couldnt_do_is_said_in_the_interfaces_language() {
         r"C:\a: The disk is full."
     );
 }
+
+/// Only a share has to be reached. A path on this PC is as it was, there or not, an unpaired surrogate in it included.
+#[test]
+fn what_is_on_this_pc_is_reached_as_it_is() {
+    let odd = std::env::temp_dir().join(crate::testing::name_with("a", 0xD800, ".txt"));
+    let paths = vec![
+        odd,
+        PathBuf::from(r"C:\nowhere\for\glint"),
+        PathBuf::from(r"\\?\C:\Windows"),
+    ];
+    assert_eq!(reached(paths.clone()), Ok(paths));
+}
+
+/// The answer comes from the shell's thread, whether or not the dialog could be shown.
+#[test]
+fn properties_that_windows_cant_show_are_said_not_to_be() {
+    use crate::host::{AppHandle, async_runtime::block_on};
+    let app = AppHandle::new(|_| {}, |_| {}, |_| {});
+    let window = Window::new(app, "test", 0, || 1.);
+    let missing = std::env::temp_dir().join(format!("glint-no-properties-{}", std::process::id()));
+    let shown = block_on(show_properties(window, missing));
+    assert!(matches!(shown, Err(Error::NoProperties)), "{shown:?}");
+}

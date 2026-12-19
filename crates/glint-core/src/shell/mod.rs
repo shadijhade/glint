@@ -5,11 +5,15 @@
 
 use crate::host::Window;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::remote::smb::{self, Refusal};
 use file_op::inner;
 use glint_model::custom::{CustomCommand, Target};
+use glint_model::paths::into_text;
 use glint_win::shell::drag::DropEffect;
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
+use thread::ShellThread;
 
 mod clipboard;
 mod error;
@@ -17,6 +21,7 @@ mod file_op;
 mod imp;
 #[cfg(test)]
 mod tests;
+pub(crate) mod thread;
 
 pub use clipboard::{
     Clip, ClipboardFiles, ClipboardMode, clipboard_clear, clipboard_get_files, clipboard_kind, clipboard_paste_file,
@@ -49,14 +54,53 @@ where
     Ok(rx.await?)
 }
 
-/// Explorer's Properties dialog.
+/// Explorer's Properties dialog for `path`, from a thread that isn't the UI's: where a share doesn't answer, Windows takes
+/// most of a minute to find the item. The thread lasts, as the dialog may go on using it.
 ///
 /// # Errors
 ///
-/// When the UI thread can't be reached, or Windows can't show the dialog.
-pub async fn show_properties(window: Window, path: String) -> Result<(), Error> {
+/// When Windows doesn't let Glint into the share that `path` is on, or can't show the dialog.
+pub async fn show_properties(window: Window, path: PathBuf) -> Result<(), Error> {
     let owner = owner(&window);
-    on_main(&window, move || imp::show_properties(owner, &path)).await?
+    let (tell, told) = tokio::sync::oneshot::channel();
+    ShellThread::give(Box::new(move |own| {
+        let shown = own
+            .map_err(Error::from)
+            .and_then(|_| imp::show_properties(owner, &path));
+        // Whoever asked may be gone.
+        let _ = tell.send(shown);
+    }));
+    told.await?
+}
+
+/// `paths` as they are reached, once Windows is signed in to the shares that they are on and has found the first of each
+/// there ([`smb::find`]). Can take most of a minute.
+///
+/// # Errors
+///
+/// When a server doesn't answer, or Windows doesn't let this account into a share.
+pub(crate) fn reached(paths: Vec<PathBuf>) -> Result<Vec<PathBuf>, Refusal> {
+    let mut found = HashSet::new();
+    let reached = |path: PathBuf| {
+        // A share is told by its path's text.
+        let text = into_text(&path);
+        let moved = match smb::share_of(&text) {
+            Some(share) if found.insert(share.to_lowercase()) => smb::find(&text)?,
+            Some(_) => smb::ensure(&text)?,
+            None => None,
+        };
+        Ok(moved.map_or(path, PathBuf::from))
+    };
+    paths.into_iter().map(reached).collect()
+}
+
+/// [`reached`], for a call on the UI thread, which would stand still while Windows looks for what isn't there.
+///
+/// # Errors
+///
+/// As [`reached`].
+pub(crate) async fn reach(paths: Vec<PathBuf>) -> Result<Vec<PathBuf>, Error> {
+    Ok(spawn_blocking(move || reached(paths)).await??)
 }
 
 /// Opens a file as a double-click in File Explorer does: the shell's own default action, from a
@@ -145,9 +189,10 @@ pub async fn run_custom_command(command: CustomCommand, targets: Arc<[Target]>) 
 ///
 /// # Errors
 ///
-/// When the UI thread can't be reached, or the flyout can't be shown.
+/// When a share that the items are on or the UI thread can't be reached, or the flyout can't be shown.
 pub async fn windows_share(window: Window, paths: Vec<PathBuf>) -> Result<(), Error> {
     let owner = owner(&window);
+    let paths = reach(paths).await?;
     on_main(&window, move || imp::windows_share(owner, &paths)).await?
 }
 

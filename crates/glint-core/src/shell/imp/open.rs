@@ -3,6 +3,7 @@
 
 use super::super::Error;
 use super::{context_verb, in_sta};
+use crate::remote::smb;
 use glint_model::custom::for_terminal;
 use glint_model::cut::after_prefix;
 use glint_model::paths::into_text;
@@ -15,13 +16,16 @@ use windows::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_NO_ASSOCIATION, ERROR_PATH_NOT_FOUND,
 };
 
-/// Shows the Properties dialog of `path`.
+/// Shows the Properties dialog of `path`, which may go on using the calling thread: one with a single-threaded apartment
+/// that handles its messages and lasts.
 ///
 /// # Errors
 ///
-/// `Error::NoProperties` when Windows can't show it.
-pub(crate) fn show_properties(owner: isize, path: &str) -> Result<(), Error> {
-    if open::properties(Some(Hwnd::from_raw(owner)), Path::new(path)) {
+/// Why the share that `path` is on can't be opened, or `Error::NoProperties` when Windows can't show the dialog.
+pub(crate) fn show_properties(owner: isize, path: &Path) -> Result<(), Error> {
+    // A share is told by its path's text.
+    let moved = smb::find(&into_text(path))?.map(PathBuf::from);
+    if open::properties(Some(Hwnd::from_raw(owner)), moved.as_deref().unwrap_or(path)) {
         Ok(())
     } else {
         Err(Error::NoProperties)
