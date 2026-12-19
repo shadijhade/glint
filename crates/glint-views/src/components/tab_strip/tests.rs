@@ -281,6 +281,20 @@ fn the_wheel_over_a_tab_scrolls_a_list_with_more_tabs_than_it_shows(cx: &mut Tes
 }
 
 #[gpui_kit::test]
+fn a_list_that_scrolls_keeps_its_tabs_beside_the_scrollbar(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut cx = open_scrolled(cx);
+    let lane = base::Scrollbar::width();
+    let (list, tab) = (bounds(&mut cx, "tablist-0"), bounds(&mut cx, "tab-10"));
+    assert_eq!((tab.left(), tab.right()), (list.left(), list.right() - lane));
+    // With two fewer there is no scrollbar, and the tabs have the whole width again.
+    act(&mut cx, |e, cx| e.close_tab(Some(TabId(9)), cx));
+    act(&mut cx, |e, cx| e.close_tab(Some(TabId(8)), cx));
+    let (list, tab) = (bounds(&mut cx, "tablist-0"), bounds(&mut cx, "tab-10"));
+    assert_eq!((tab.left(), tab.right()), (list.left(), list.right()));
+}
+
+#[gpui_kit::test]
 fn a_tab_dragged_in_a_scrolled_list_lands_where_the_pointer_is(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut cx = open_scrolled(cx);

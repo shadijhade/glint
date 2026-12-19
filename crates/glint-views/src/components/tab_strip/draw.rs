@@ -11,6 +11,7 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::Answer;
 use crate::theme::{self, Tokens};
 use crate::{i18n, t};
+use gpui_kit::base::Scrollbar;
 
 impl TabStrip {
     /// The tab's icon, pulsing while it loads or searches.
@@ -322,6 +323,7 @@ impl TabStrip {
         let index = pane.index;
         let count = pane.tabs.len();
         let scroll = self.scrolls[index].clone();
+        let scrolls = glint_model::num::nearest_f32(count) > MOST_SHOWN;
         let list = Self::drag_gap(
             div()
                 .id(SharedString::from(format!("tablist-{index}")))
@@ -333,6 +335,9 @@ impl TabStrip {
                 .w_full()
                 // As tall as its tabs, up to a few; then it scrolls.
                 .max_h(TAB_HEIGHT * MOST_SHOWN)
+                // Beside the scrollbar, not under it: it hid a tab's × and took its presses (#47). The bar is on the
+                // right in Arabic too, over the tabs' icons there.
+                .when(scrolls, |list| list.pr(Scrollbar::width()))
                 .overflow_y_scroll()
                 .track_scroll(&scroll),
             index,
@@ -357,9 +362,7 @@ impl TabStrip {
                 )
             })
             .child(list)
-            .when(glint_model::num::nearest_f32(count) > MOST_SHOWN, |wrap| {
-                wrap.vertical_scrollbar(&scroll)
-            })
+            .when(scrolls, |wrap| wrap.vertical_scrollbar(&scroll))
     }
 
     /// The pane's tabs, each seated with the drop marker it takes while a tab is dragged over the list.
