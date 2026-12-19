@@ -133,6 +133,13 @@ pub struct Tokens {
     pub tk_attr: Hsla,
 }
 
+/// The ground of every other row in a striped list: half of what the pointer adds, so a row under the pointer still
+/// stands out from its stripe.
+#[must_use]
+pub fn stripe(tokens: &Tokens) -> Hsla {
+    tokens.accent.opacity(0.5)
+}
+
 impl Tokens {
     /// The light set.
     #[must_use]

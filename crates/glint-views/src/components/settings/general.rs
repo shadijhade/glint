@@ -568,6 +568,14 @@ impl SettingsView {
                 t,
             ),
             Self::flag(
+                "list-stripes",
+                t!("Stripes in the list"),
+                Some(t!("A light shade on every other row")),
+                s.list.stripes,
+                |s, v| s.list.stripes = v,
+                t,
+            ),
+            Self::flag(
                 "folder-pictures",
                 t!("Pictures on folders"),
                 Some(t!(

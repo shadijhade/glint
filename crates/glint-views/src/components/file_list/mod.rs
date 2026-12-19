@@ -325,6 +325,8 @@ pub(crate) struct Frame {
     /// Small pictures in the icon cell (Settings' "list thumbnails"), the tab they are asked for, the square
     /// they fit in (logical pixels: one rem) and the window's device pixels per logical pixel.
     pub thumbnails: bool,
+    /// The light ground of every other row, while Settings has stripes in the list.
+    pub stripe: Option<Hsla>,
     pub lane: String,
     pub box_px: f32,
     pub scale: f32,
@@ -1117,6 +1119,7 @@ impl Frame {
             tab: TabId(0),
             inside: InsideInfo::default(),
             thumbnails: false,
+            stripe: None,
             lane: String::new(),
             box_px: 16.,
             scale: 1.,
@@ -1157,7 +1160,9 @@ impl FileList {
         let explorer = self.explorer.read(cx);
         let (cut, flashed) = (explorer.cut_paths().clone(), explorer.flashed().clone());
         let lines = layout_rows::line_count(&view.rows);
-        let thumbnails = state::settings(cx).preview.list_thumbnails;
+        let settings = state::settings(cx);
+        let thumbnails = settings.preview.list_thumbnails;
+        let stripe = settings.list.stripes.then(|| theme::stripe(t));
         let peeks = self.peeks.read(explorer);
         // The rows' pictures on their way from the grid's tiles: drawn again each frame until they are in.
         let morph = self.morph.take().and_then(|morph| {
@@ -1215,6 +1220,7 @@ impl FileList {
             tab: view.id,
             inside: view.find.as_ref().map(|find| find.inside.clone()).unwrap_or_default(),
             thumbnails,
+            stripe,
             lane: view.id.to_string(),
             // A row's picture: a quarter larger than its text.
             box_px: (f32::from(window.rem_size()) * 1.25).round(),

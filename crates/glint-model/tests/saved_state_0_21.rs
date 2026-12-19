@@ -13,10 +13,10 @@ use glint_model::marks::Label;
 use glint_model::rank::Visit;
 use glint_model::store::{
     Accent, AppSettings, AppState, Backdrop, CleanupSettings, ColumnWidths, CompareSettings, FileOpSettings,
-    FolderSettings, FolderView, FontSize, GridSettings, HistoryItem, InterfaceSize, MatchOptions, Mode, OrderedMap,
-    PreviewPlace, PreviewSettings, RemoteConnection, SavedSearch, SearchOptions, Session, SessionPane, Settings,
-    SidebarSettings, StartFolder, StartupSettings, StripSettings, TabScroll, TextSearchSettings, TextWeight, Theme,
-    ViewMode, Workspace, parse_persisted, persisted_json,
+    FolderSettings, FolderView, FontSize, GridSettings, HistoryItem, InterfaceSize, ListSettings, MatchOptions, Mode,
+    OrderedMap, PreviewPlace, PreviewSettings, RemoteConnection, SavedSearch, SearchOptions, Session, SessionPane,
+    Settings, SidebarSettings, StartFolder, StartupSettings, StripSettings, TabScroll, TextSearchSettings, TextWeight,
+    Theme, ViewMode, Workspace, parse_persisted, persisted_json,
 };
 use glint_model::{Location, Place};
 use serde::{Deserialize, Serialize};
@@ -186,6 +186,7 @@ fn expected() -> AppState {
                 labels_open: false,
             },
             grid: GridSettings { folder_pictures: true },
+            list: ListSettings::default(),
             folder: FolderSettings {
                 per_folder_views: false,
                 show_readme: false,

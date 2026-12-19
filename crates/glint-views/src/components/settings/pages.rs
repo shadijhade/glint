@@ -268,6 +268,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Files,
+        glint_model::english!("Stripes in the list"),
+        "zebra alternate alternating rows shade lines color",
+    ),
+    entry(
+        Page::Files,
         glint_model::english!("Preview pane"),
         "preview panel quick look side",
     ),

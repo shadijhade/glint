@@ -299,6 +299,8 @@ pub struct Settings {
     pub folder: FolderSettings,
     /// What the grid's tiles show.
     pub grid: GridSettings,
+    /// How the list's rows look.
+    pub list: ListSettings,
     /// How Glint starts and stays.
     pub startup: StartupSettings,
     /// The sidebar.
@@ -369,6 +371,13 @@ pub enum PreviewPlace {
 pub struct GridSettings {
     /// Whether a folder's tile shows the first pictures in it, on by default.
     pub folder_pictures: bool,
+}
+
+/// How the list's rows look.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ListSettings {
+    /// Whether every other row has a light ground, off by default.
+    pub stripes: bool,
 }
 
 /// How Glint starts and stays.
@@ -582,6 +591,7 @@ impl Default for Settings {
                 readme_open: false,
             },
             grid: GridSettings { folder_pictures: true },
+            list: ListSettings::default(),
             startup: StartupSettings {
                 restore_tabs: true,
                 keep_in_tray: false,
@@ -648,6 +658,7 @@ impl Serialize for Settings {
             is_chosen(&self.sidebar_order),
             is_chosen(&self.custom_commands),
             !self.grid.folder_pictures,
+            self.list.stripes,
         ];
         let fields = 52 + chosen.iter().filter(|chosen| **chosen).count();
         let mut out = serializer.serialize_struct("Settings", fields)?;
@@ -683,6 +694,7 @@ impl Serialize for Settings {
         if !self.grid.folder_pictures {
             out.serialize_field("folderPictures", &self.grid.folder_pictures)?;
         }
+        write_chosen(&mut out, "listStripes", &self.list.stripes)?;
         out.serialize_field("confirmDelete", &self.file_ops.confirm_delete)?;
         write_chosen(&mut out, "cleanup", &self.cleanup)?;
         out.serialize_field("sort", &self.sort)?;
@@ -771,6 +783,7 @@ lenient_deserialize!(Settings {
     "listThumbnails" => preview.list_thumbnails,
     "tileSize" => tile_size,
     "folderPictures" => grid.folder_pictures,
+    "listStripes" => list.stripes,
     "confirmDelete" => file_ops.confirm_delete,
     "cleanup" => cleanup,
     "sort" => sort,
