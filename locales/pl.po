@@ -3115,7 +3115,7 @@ msgstr ""
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Home"
-msgstr "Folder domowy"
+msgstr "Domowy"
 
 #: crates/glint-model/src/paths.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
