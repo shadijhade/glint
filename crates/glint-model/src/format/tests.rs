@@ -330,6 +330,27 @@ fn russian_counts_agree_with_their_last_digits() {
 }
 
 #[test]
+fn polish_counts_agree_with_their_last_digits() {
+    let files = |n| plural_in(n, "file", Some("en-US"), Language::Pl);
+    assert_eq!(
+        [0, 1, 2, 4, 5, 11, 12, 14, 21, 22, 25].map(files),
+        [
+            "0 plików",
+            "1 plik",
+            "2 pliki",
+            "4 pliki",
+            "5 plików",
+            "11 plików",
+            "12 plików",
+            "14 plików",
+            "21 plików",
+            "22 pliki",
+            "25 plików",
+        ]
+    );
+}
+
+#[test]
 fn a_counts_sentences_are_two_texts_filled_in_one_pass() {
     let ago = |n, language| plural_sentence_in(n, "{n} day ago", "{n} days ago", &[], Some("en-US"), language);
     assert_eq!(ago(1, Language::En), "1 day ago");

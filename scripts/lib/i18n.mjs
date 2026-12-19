@@ -470,6 +470,12 @@ export const COUNT_FORMS = {
             few: "the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14",
         },
     },
+    pl: {
+        rest: "0, 5 to 21, 25 to 31…",
+        forms: {
+            few: "the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14",
+        },
+    },
 };
 const ANY_FORM = ["zero", "one", "two", "few", "many"];
 
@@ -737,7 +743,8 @@ export function merge(tmpl, catalog, code) {
     };
     const entries = tmpl.entries.flatMap((t) => {
         const count = forms.length > 0 && (t.notes ?? []).includes(COUNT_OTHER_NOTE);
-        const notes = count ? [...t.notes, `and in this language ${formsOf(code).rest}, and any of the next ${forms.length} forms left empty`] : (t.notes ?? []);
+        const formFallback = forms.length === 1 ? "and the next form if left empty" : `and any of the next ${forms.length} forms left empty`;
+        const notes = count ? [...t.notes, `and in this language ${formsOf(code).rest}, ${formFallback}`] : (t.notes ?? []);
         const live = old.get(t.msgid);
         const back = live?.msgstr ? undefined : dropped.get(t.msgid);
         const base = keep(back ?? live, { msgid: t.msgid, context: null, notes, refs: t.refs ?? [] }, back !== undefined);
