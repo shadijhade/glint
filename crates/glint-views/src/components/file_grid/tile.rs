@@ -255,6 +255,12 @@ impl Frame {
         items.filter_map(|i| self.rows.get(i))
     }
 
+    /// Whether a frame of the video `entry` is shown over its tile.
+    fn scrubs(&self, entry: &FileEntry, cx: &App) -> bool {
+        let over = self.scrub.as_ref().filter(|(path, _)| *path == entry.path);
+        over.is_some_and(|(_, scrub)| scrub.read(cx).showing())
+    }
+
     /// The size its tiles' pictures are asked for at.
     fn print_size(&self) -> PrintSize {
         PrintSize {
@@ -529,6 +535,8 @@ fn picture_square(frame: &Frame, i: usize, entry: &FileEntry, thumb: f32, cx: &A
             let open = crate::art::folder_holding(px(icon_px), color, front, behind.first(), cx);
             framed(open).child(div().id(("file-grid-prints", i)).test_support().absolute().inset_0())
         }
+        // A frame of the video stands in the picture's place while the pointer is on it: one of the two, never both.
+        (None, []) if frame.scrubs(entry, cx) => framed(div()),
         (None, []) => thumbnail_square(&look, kind, thumb, icon_px, true, cx),
     };
     // How it differs from the other pane, over the thumbnail.

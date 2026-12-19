@@ -2,7 +2,7 @@
 //! without Windows' media engine. The Arabic UI and Arabic content are used where direction or text matters.
 
 use super::fake::{self, Answers, Opening};
-use super::scrub::{Scrub, frames_of};
+use super::scrub::{Scrub, ShowingChanged, frames_of};
 use super::sources::init_with;
 use super::*;
 use crate::explorer::fake::file;
@@ -11,6 +11,7 @@ use glint_model::entries::attr;
 use glint_win::media::engine::{EngineError, MediaError};
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext, point, px};
+use std::cell::Cell;
 use std::path::PathBuf;
 use windows::Win32::Media::MediaFoundation::MF_E_UNSUPPORTED_BYTESTREAM_TYPE;
 
@@ -612,6 +613,12 @@ fn the_pointer_on_a_tile_shows_the_frame_it_is_across_with_the_time(cx: &mut Tes
     let (mut visual, scrub) = testing::open_window(cx, |_, cx| {
         cx.new(|cx| Scrub::new(&entry("tile.mp4", 5_000_000), 128, cx))
     });
+    let told = Rc::new(Cell::new(0));
+    let telling = told.clone();
+    visual.update(|_, cx| {
+        cx.subscribe(&scrub, move |_, _: &ShowingChanged, _| telling.set(telling.get() + 1))
+            .detach();
+    });
     visual.update(TestWindowExt::render_frame);
     visual.update(|window, cx| window.hover("video-scrub", cx));
     for _ in 0..4 {
@@ -623,10 +630,14 @@ fn the_pointer_on_a_tile_shows_the_frame_it_is_across_with_the_time(cx: &mut Tes
     let at = scrub.read_with(&visual, |s, _| s.at()).expect("the pointer is on it");
     assert!((at - 0.5).abs() < 0.05, "{at}");
     assert!(visual.update(|window, _| window.try_find_by_label("At 1:02").is_some()));
+    // The tile hears of it, to take its thumbnail away from under the frame (#48).
+    assert!(scrub.read_with(&visual, |s, _| s.showing()));
+    assert_eq!(told.get(), 1);
     // Off the tile it draws nothing again.
     scrub.update(&mut visual, Scrub::leave);
     visual.update(TestWindowExt::render_frame);
-    assert!(scrub.read_with(&visual, |s, _| s.at().is_none()));
+    assert!(scrub.read_with(&visual, |s, _| s.at().is_none() && !s.showing()));
+    assert_eq!(told.get(), 2);
     assert!(visual.update(|window, _| window.try_find_by_label("At 1:02").is_none()));
 }
 

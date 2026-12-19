@@ -19,7 +19,7 @@ mod tests;
 pub mod wave;
 
 pub use engine::{Command, Engine, Event, Facts, Frame, Kind, Opened, PlayError};
-pub use scrub::Scrub;
+pub use scrub::{Scrub, ShowingChanged};
 pub use sources::{PlayerSources, player_sources};
 
 use super::Place;

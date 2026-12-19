@@ -150,6 +150,14 @@ fn remember(key: Key, frames: Arc<Frames>) {
     });
 }
 
+/// The overlay began to show a frame, or stopped ([`Scrub::showing`]): what is under it is drawn without its picture
+/// meanwhile, since a thumbnail of another shape (a cover, another moment) would stand out round the frame ([#48]).
+///
+/// [#48]: https://github.com/shadijhade/glint/issues/48
+pub struct ShowingChanged;
+
+impl EventEmitter<ShowingChanged> for Scrub {}
+
 /// The tile's overlay.
 pub struct Scrub {
     key: Key,
@@ -197,6 +205,21 @@ impl Scrub {
         Some(if crate::i18n::is_rtl() { 0.999 - raw } else { raw })
     }
 
+    /// Whether a frame of the video is over the tile: the pointer is on it, and its frames are read.
+    #[must_use]
+    pub fn showing(&self) -> bool {
+        self.at.is_some() && self.frames.is_some()
+    }
+
+    /// Makes a change that may start or stop [`Self::showing`], and tells of it when it did.
+    fn changing(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Self)) {
+        let before = self.showing();
+        change(self);
+        if self.showing() != before {
+            cx.emit(ShowingChanged);
+        }
+    }
+
     /// Where the pointer is across the tile, if it is on it.
     #[cfg(test)]
     #[must_use]
@@ -218,7 +241,7 @@ impl Scrub {
             return;
         }
         if let Some(frames) = cached(&self.key) {
-            self.frames = Some(frames);
+            self.changing(cx, |this| this.frames = Some(frames));
             return;
         }
         let running = (self.sources.frames)(&self.key.path, self.key.width);
@@ -229,7 +252,7 @@ impl Scrub {
                 this.loading = None;
                 if let Some(frames) = frames {
                     remember(key, frames.clone());
-                    this.frames = Some(frames);
+                    this.changing(cx, |this| this.frames = Some(frames));
                 }
                 cx.notify();
             })
@@ -240,7 +263,8 @@ impl Scrub {
     /// The pointer left: nothing is drawn, and the pictures are let go of the atlas by the next frame.
     pub(super) fn leave(&mut self, cx: &mut Context<Self>) {
         self.hovering = false;
-        if self.at.take().is_some() {
+        if self.at.is_some() {
+            self.changing(cx, |this| this.at = None);
             cx.notify();
         }
     }
@@ -253,7 +277,7 @@ impl Scrub {
             return;
         };
         if self.at != Some(across) {
-            self.at = Some(across);
+            self.changing(cx, |this| this.at = Some(across));
             cx.notify();
         }
     }

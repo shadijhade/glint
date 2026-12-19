@@ -6,7 +6,7 @@
 //! arrives), follows the pointer across the tile and lets its pictures go of the GPU's atlas when the pointer
 //! leaves, and by `release_retired` when it is dropped.
 
-use crate::components::preview::player::Scrub;
+use crate::components::preview::player::{Scrub, ShowingChanged};
 use crate::kit::prelude::*;
 use glint_model::entries::{FileEntry, is_archived, is_locked};
 use glint_model::file_types::is_video_entry;
@@ -22,6 +22,8 @@ pub(super) fn scrubbable(entry: &FileEntry) -> bool {
 #[derive(Default)]
 pub(super) struct ScrubSlot {
     current: Option<(PathBuf, Entity<Scrub>)>,
+    /// Draws the grid again when the overlay begins to show a frame, or stops.
+    watching: Option<Subscription>,
 }
 
 impl ScrubSlot {
@@ -34,6 +36,7 @@ impl ScrubSlot {
         }
         let width = Scrub::width_for(thumb, scale);
         let entity = cx.new(|cx| Scrub::new(entry, width, cx));
+        self.watching = Some(cx.subscribe(&entity, |_, _, _: &ShowingChanged, cx| cx.notify()));
         self.current = Some((entry.path.clone(), entity));
     }
 
