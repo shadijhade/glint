@@ -189,8 +189,8 @@ pub struct Sidebar {
     built: usize,
     /// Scroll to the folder shown once its row exists (after the tree opened down to it).
     scroll_to_current: bool,
-    /// The pixels in a rem the rows were measured at.
-    measured_at: Pixels,
+    /// How text was drawn when the rows were measured.
+    measured_at: theme::TextLook,
     folder_tone: Option<KindTone>,
     /// The row (its [`Row::key`]) a drag of files is over and would drop into: lit while the drag is.
     drop_hover: Option<String>,
@@ -267,7 +267,7 @@ impl Sidebar {
             #[cfg(test)]
             built: 0,
             scroll_to_current: false,
-            measured_at: theme::rem_size(cx),
+            measured_at: theme::text_look(cx),
             folder_tone: None,
             drop_hover: None,
             eject_focus: HashMap::new(),
@@ -655,10 +655,10 @@ impl Sidebar {
                 .position(|r| matches!(r, Row::Place(p) if p.active))
                 .or_else(|| self.rows.iter().position(Row::focusable));
         }
-        // Rows are measured in rems: a new text size or zoom means measuring again.
-        let rem = theme::rem_size(cx);
-        if rem != self.measured_at {
-            self.measured_at = rem;
+        // Rows are measured in rems, and the tags wrap by how wide they are: text drawn another way means measuring again.
+        let look = theme::text_look(cx);
+        if look != self.measured_at {
+            self.measured_at = look;
             self.list.remeasure();
         }
         self.folder_tone = {
@@ -677,7 +677,7 @@ impl Sidebar {
         self.frame.fade_below = self.more_below();
         // Before the first layout the list has no width: a drive's line starts with its free space said.
         let wide = self.list.viewport_bounds().size.width;
-        self.frame.roomy = wide <= px(0.) || wide >= rem * FREE_SHOWN_FROM;
+        self.frame.roomy = wide <= px(0.) || wide >= theme::rem_size(cx) * FREE_SHOWN_FROM;
     }
 
     /// The edge over the last visible row while more rows are below: a delicate hairline over translucent

@@ -87,6 +87,8 @@ windows = { workspace = true, features = [
     "Win32_System_Diagnostics_ToolHelp",
     # The memory this process uses (process.rs), for the measuring runs.
     "Win32_System_ProcessStatus",
+    # The fonts to choose from (fonts.rs). GPUI lays its text out with DirectWrite already.
+    "Win32_Graphics_DirectWrite",
     # Pages of PDFs by Windows' own PDF reader (pdf.rs). glint-core and glint-views open the documents.
     "Data_Pdf",
     "Win32_Graphics_Direct2D_Common",

@@ -23,6 +23,7 @@ use glint_core::{openers, verbs};
 #[cfg(test)]
 use glint_model::store::Theme;
 use glint_model::store::{AppState, Backdrop};
+use glint_win::fonts::Family;
 use glint_win::window::Hwnd;
 #[cfg(test)]
 use gpui_kit::test::ElementSnapshot;
@@ -158,6 +159,21 @@ impl Backend for Fake {
 
     fn tools_status(&self) -> Fut<Vec<ToolInfo>, JoinError> {
         ready(Ok(lock(&self.tools).clone()))
+    }
+
+    /// Four that Windows comes with, in no order.
+    fn fonts(&self, _: String) -> Fut<Vec<Family>, backend::FontsError> {
+        let family = |name: &str, monospaced| Family {
+            name: name.into(),
+            title: name.into(),
+            monospaced,
+        };
+        ready(Ok(vec![
+            family("Georgia", false),
+            family("Consolas", true),
+            family("Arial", false),
+            family("Courier New", true),
+        ]))
     }
 
     fn tool_install(&self, id: String, progress: async_channel::Sender<backend::Fetch>) -> Fut<(), CallError> {

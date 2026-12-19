@@ -14,7 +14,7 @@ use crate::platform::pickers;
 use crate::{core_bridge, i18n, state, t, theme};
 use glint_model::grid::TILE_SIZES;
 use glint_model::grid::TileSize;
-use glint_model::store::{Accent, Backdrop, FontSize, InterfaceSize, OrderedMap, Settings, StartFolder, Theme};
+use glint_model::store::{Accent, Backdrop, InterfaceSize, OrderedMap, Settings, StartFolder, Theme};
 
 /// The presets of "Text search skips": a name, an icon and the patterns it adds (`PRESETS`).
 struct Preset {
@@ -214,6 +214,7 @@ impl SettingsView {
         let s = state::settings(cx).clone();
         Some(match slot {
             "appearance" => Self::appearance(&s, t, cx),
+            "text" => self.text.clone().into_any_element(),
             "files" => self.files(&s, t, cx),
             "context-menu" => self.custom_menu.clone().into_any_element(),
             "labels" => labels::panels(cx).0.into_any_element(),
@@ -284,18 +285,6 @@ impl SettingsView {
                 cx,
             ),
             Self::choice(
-                named("font-size", t!("Text size"), None),
-                &s.font_size,
-                vec![
-                    (FontSize::Small, t!("Small")),
-                    (FontSize::Medium, t!("Medium")),
-                    (FontSize::Large, t!("Large")),
-                ],
-                |s, v| s.font_size = v,
-                t,
-                cx,
-            ),
-            Self::choice(
                 named(
                     "interface-size",
                     t!("Interface size"),
@@ -311,14 +300,6 @@ impl SettingsView {
                 |s, v| s.interface_size = v,
                 t,
                 cx,
-            ),
-            Self::flag(
-                "line-numbers",
-                t!("Line numbers in preview"),
-                None,
-                s.text_search.show_line_numbers,
-                |s, v| s.text_search.show_line_numbers = v,
-                t,
             ),
             Self::flag(
                 "haptics",

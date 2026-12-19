@@ -20,6 +20,7 @@ mod overview;
 pub mod pages;
 pub mod pattern;
 mod shortcut;
+mod text;
 /// The shortcuts Settings offers for Quick search, for the test that keeps the window's own keys off them.
 #[cfg(test)]
 pub(crate) use shortcut::PRESETS as QUICK_SHORTCUT_PRESETS;
@@ -127,6 +128,7 @@ pub struct SettingsView {
     pub(crate) quick_renames: Entity<pattern::PatternEditor>,
     pub(crate) quick_folders: Entity<pattern::PatternEditor>,
     pub(crate) custom_menu: Entity<custom_menu::CommandRows>,
+    pub(crate) text: Entity<text::TextPanel>,
     pub(crate) instant: Entity<instant::InstantSearch>,
     pub(crate) tools: Entity<tools::Tools>,
     pub(crate) integration: Entity<integration::FileExplorerRows>,
@@ -235,6 +237,7 @@ impl SettingsView {
         let (find_exclusions, exclusions) = Self::pattern_editors(window, cx);
         let (quick_renames, quick_folders) = Self::quick_editors(window, cx);
         let (instant, tools, integration, about) = Self::panels(&backend, store, window, cx);
+        let text = cx.new(|cx| text::TextPanel::new(&backend, window, cx));
 
         let mut subscriptions = vec![
             // What is typed goes to the settings as it is typed; a change from elsewhere (Reset, an import)
@@ -299,6 +302,7 @@ impl SettingsView {
             quick_renames,
             quick_folders,
             custom_menu: cx.new(|cx| custom_menu::CommandRows::new(scroll, window, cx)),
+            text,
             instant,
             tools,
             integration,

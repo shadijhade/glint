@@ -51,8 +51,36 @@ pub enum FontSize {
     Small,
     /// The default text size.
     Medium,
-    /// The largest text size.
+    /// Larger than the default.
     Large,
+    /// The largest text size.
+    ExtraLarge,
+}
+
+/// How heavy text is drawn.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TextWeight {
+    /// Each text as it is meant, which for most of it is regular.
+    #[default]
+    Regular,
+    /// What is regular is semibold, and what stands out bold.
+    Semibold,
+    /// All of it is bold.
+    Bold,
+}
+
+impl TextWeight {
+    /// How much heavier than meant each text is, up to bold, in the units fonts are weighed in (regular is 400 and bold
+    /// 700).
+    #[must_use]
+    pub const fn raise(self) -> u16 {
+        match self {
+            Self::Regular => 0,
+            Self::Semibold => 200,
+            Self::Bold => 300,
+        }
+    }
 }
 
 /// How large the interface is drawn, in percent of what the scale set in Windows asks for: 100, the default, to 200. A
@@ -189,6 +217,12 @@ pub struct Settings {
     pub accent: Accent,
     /// The text size, `Medium` by default.
     pub font_size: FontSize,
+    /// How heavy text is, `Regular` by default. Not written while it is.
+    pub text_weight: TextWeight,
+    /// The font family of everything but code. Empty, which isn't written, for Glint's own.
+    pub font: String,
+    /// The font family of code, paths and other text whose characters are all as wide. Empty for Glint's own.
+    pub code_font: String,
     /// How large the interface is drawn, text included, 100 percent by default.
     pub interface_size: InterfaceSize,
     /// The most matching lines a text search returns, 10 000 by default. `None` means no limit.
@@ -462,6 +496,9 @@ impl Default for Settings {
             backdrop: Backdrop::Mica,
             accent: Accent::Glint,
             font_size: FontSize::Medium,
+            text_weight: TextWeight::default(),
+            font: String::new(),
+            code_font: String::new(),
             interface_size: InterfaceSize::default(),
             max_results: Some(10000),
             editor_path: PathBuf::new(),
@@ -543,23 +580,50 @@ impl Default for Settings {
     }
 }
 
+/// Whether a setting isn't at its default any more.
+fn is_chosen<T: Default + PartialEq>(value: &T) -> bool {
+    *value != T::default()
+}
+
+/// Writes a setting that the file says nothing of while it is at its default.
+///
+/// # Errors
+///
+/// When `out` can't take the field.
+fn write_chosen<S, T>(out: &mut S, name: &'static str, value: &T) -> Result<(), S::Error>
+where
+    S: serde::ser::SerializeStruct,
+    T: Serialize + Default + PartialEq,
+{
+    if is_chosen(value) {
+        out.serialize_field(name, value)
+    } else {
+        out.skip_field(name)
+    }
+}
+
 impl Serialize for Settings {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct as _;
-        let mut out = serializer.serialize_struct(
-            "Settings",
-            52 + usize::from(self.cleanup != CleanupSettings::default())
-                + usize::from(self.interface_size != InterfaceSize::default())
-                + usize::from(!self.custom_commands.is_empty())
-                + usize::from(!self.sidebar_hidden.is_empty()),
-        )?;
+        let chosen = [
+            is_chosen(&self.text_weight),
+            is_chosen(&self.font),
+            is_chosen(&self.code_font),
+            is_chosen(&self.interface_size),
+            is_chosen(&self.cleanup),
+            is_chosen(&self.sidebar_hidden),
+            is_chosen(&self.custom_commands),
+        ];
+        let fields = 52 + chosen.iter().filter(|chosen| **chosen).count();
+        let mut out = serializer.serialize_struct("Settings", fields)?;
         out.serialize_field("theme", &self.theme)?;
         out.serialize_field("backdrop", &self.backdrop)?;
         out.serialize_field("accent", &self.accent)?;
         out.serialize_field("fontSize", &self.font_size)?;
-        if self.interface_size != InterfaceSize::default() {
-            out.serialize_field("interfaceSize", &self.interface_size)?;
-        }
+        write_chosen(&mut out, "textWeight", &self.text_weight)?;
+        write_chosen(&mut out, "font", &self.font)?;
+        write_chosen(&mut out, "codeFont", &self.code_font)?;
+        write_chosen(&mut out, "interfaceSize", &self.interface_size)?;
         out.serialize_field("showLineNumbers", &self.text_search.show_line_numbers)?;
         out.serialize_field("maxResults", &self.max_results)?;
         out.serialize_field("editorPath", &PathOut(&self.editor_path))?;
@@ -582,9 +646,7 @@ impl Serialize for Settings {
         out.serialize_field("listThumbnails", &self.preview.list_thumbnails)?;
         out.serialize_field("tileSize", &self.tile_size)?;
         out.serialize_field("confirmDelete", &self.file_ops.confirm_delete)?;
-        if self.cleanup != CleanupSettings::default() {
-            out.serialize_field("cleanup", &self.cleanup)?;
-        }
+        write_chosen(&mut out, "cleanup", &self.cleanup)?;
         out.serialize_field("sort", &self.sort)?;
         out.serialize_field("findRespectIgnore", &self.find_respect_ignore)?;
         out.serialize_field("findMaxResults", &self.find_max_results)?;
@@ -606,17 +668,13 @@ impl Serialize for Settings {
         out.serialize_field("followXyplorer", &self.app.follow_xyplorer)?;
         out.serialize_field("sidebarTiles", &self.sidebar.sidebar_tiles)?;
         out.serialize_field("sidebarFolded", &self.sidebar_folded)?;
-        if !self.sidebar_hidden.is_empty() {
-            out.serialize_field("sidebarHidden", &self.sidebar_hidden)?;
-        }
+        write_chosen(&mut out, "sidebarHidden", &self.sidebar_hidden)?;
         out.serialize_field("quickRenames", &self.quick_renames)?;
         out.serialize_field("quickFolders", &self.quick_folders)?;
         out.serialize_field("windowsPreviewers", &self.preview.windows_previewers)?;
         out.serialize_field("previewDetailsOpen", &self.strip.details_open)?;
         out.serialize_field("previewLabelsOpen", &self.strip.labels_open)?;
-        if !self.custom_commands.is_empty() {
-            out.serialize_field("customCommands", &self.custom_commands)?;
-        }
+        write_chosen(&mut out, "customCommands", &self.custom_commands)?;
         out.end()
     }
 }
@@ -646,6 +704,9 @@ lenient_deserialize!(Settings {
     "backdrop" => backdrop,
     "accent" => accent,
     "fontSize" => font_size,
+    "textWeight" => text_weight,
+    "font" => font,
+    "codeFont" => code_font,
     "interfaceSize" => interface_size,
     "showLineNumbers" => text_search.show_line_numbers,
     "maxResults" => max_results,

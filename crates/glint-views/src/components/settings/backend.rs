@@ -11,11 +11,12 @@
 use crate::components::status_bar::index::IndexError;
 use crate::core_bridge::{self, CallError};
 use crate::platform::pickers::{self, Filter, Options, PickerError};
-use glint_core::host::async_runtime::JoinError;
+use glint_core::host::async_runtime::{JoinError, spawn_blocking};
 use glint_core::host::{self, Manager as _};
 use glint_core::index::{VolumeSource, VolumeState};
 pub(super) use glint_core::proc::Origin;
 use glint_core::{openers, verbs};
+use glint_win::fonts::{self, Family};
 use glint_win::window::Hwnd;
 use std::future::Future;
 use std::pin::Pin;
@@ -32,6 +33,17 @@ pub enum RemoveToolError {
     /// The tool isn't there to remove, or its folder can't be deleted.
     #[error(transparent)]
     Tool(#[from] glint_core::tools::Error),
+}
+
+/// Why the fonts installed couldn't be listed.
+#[derive(Debug, thiserror::Error)]
+pub enum FontsError {
+    /// DirectWrite didn't give them.
+    #[error(transparent)]
+    Windows(#[from] glint_win::CallError),
+    /// The task that reads them panicked or was cancelled.
+    #[error(transparent)]
+    Task(#[from] JoinError),
 }
 
 /// How an install or download is going: what it's doing, and bytes when it knows them.
@@ -167,6 +179,11 @@ pub trait Backend: Send + Sync + 'static {
         win_e: Option<bool>,
     ) -> Fut<verbs::Integration, verbs::Error>;
     fn diagnostics(&self) -> Fut<String, JoinError>;
+    /// The font families installed, with their titles in `language` ("de", "zh-CN"). None for a backend without any.
+    fn fonts(&self, language: String) -> Fut<Vec<Family>, FontsError> {
+        drop(language);
+        Box::pin(async { Ok(Vec::new()) })
+    }
     // The PC.
     /// A folder the person picks (`None`: cancelled). `owner` is the window it belongs to.
     fn pick_folder(
@@ -317,6 +334,10 @@ impl Backend for CoreBackend {
 
     fn diagnostics(&self) -> Fut<String, JoinError> {
         core_bridge::call(glint_core::diagnostics(self.app.clone()))
+    }
+
+    fn fonts(&self, language: String) -> Fut<Vec<Family>, FontsError> {
+        core_bridge::call(async move { Ok(spawn_blocking(move || fonts::families(&language)).await??) })
     }
 
     fn pick_folder(

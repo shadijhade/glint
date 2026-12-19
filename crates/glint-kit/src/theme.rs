@@ -10,7 +10,7 @@
 //! and dark ([`on_appearance_changed`]), and when its accent color changes ([`read_windows_accent`]).
 
 use crate::unheard::{Unheard, unheard};
-use glint_model::store::{Accent, Backdrop, FontSize, Settings, Theme as ThemeSetting};
+use glint_model::store::{Accent, Backdrop, FontSize, Settings, TextWeight, Theme as ThemeSetting};
 use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::{App, Global, Hsla, Pixels, SharedString, WindowAppearance, WindowBackgroundAppearance, hsla, px, rgb};
 
@@ -366,7 +366,7 @@ fn watch_windows_accent(changed: async_channel::Sender<WindowsAccent>, watching:
 }
 
 /// The settings the theme reads.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Looks {
     /// Which palette to use: light, dark, or Windows' app mode.
     pub theme: ThemeSetting,
@@ -376,6 +376,12 @@ pub struct Looks {
     pub backdrop: Backdrop,
     /// How large text is drawn.
     pub font_size: FontSize,
+    /// How heavy it is.
+    pub text_weight: TextWeight,
+    /// The family it is written in. Empty for Glint's own.
+    pub font: SharedString,
+    /// The family code is written in. Empty for Glint's own.
+    pub code_font: SharedString,
 }
 
 impl From<&Settings> for Looks {
@@ -385,6 +391,9 @@ impl From<&Settings> for Looks {
             accent: settings.accent,
             backdrop: settings.backdrop,
             font_size: settings.font_size,
+            text_weight: settings.text_weight,
+            font: settings.font.clone().into(),
+            code_font: settings.code_font.clone().into(),
         }
     }
 }
@@ -403,11 +412,11 @@ impl GlintTheme {
     /// The theme until [`apply`] first runs: `looks`, with light tokens and no material.
     fn unapplied(looks: Looks) -> Self {
         Self {
+            rem: pixels_of(looks.font_size),
             looks,
             tokens: Tokens::new(false, None),
             backdrop: None,
             windows_accent: None,
-            rem: pixels_of(looks.font_size),
         }
     }
 }
@@ -436,6 +445,27 @@ pub fn tokens(cx: &App) -> &Tokens {
 /// (the type scale, [`crate::kit::space`]) scale with the setting.
 pub fn rem_size(cx: &App) -> Pixels {
     cx.try_global::<GlintTheme>().map_or(px(16.), |theme| theme.rem)
+}
+
+/// What decides how wide and how high a text is drawn: its size and weight, and the families.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextLook {
+    rem: Pixels,
+    weight: TextWeight,
+    font: SharedString,
+    code_font: SharedString,
+}
+
+/// How text is drawn now. What keeps a width or a height that it measured keeps this with it, and measures again once
+/// it is another.
+pub fn text_look(cx: &App) -> TextLook {
+    let looks = cx.try_global::<GlintTheme>().map(|theme| &theme.looks);
+    TextLook {
+        rem: rem_size(cx),
+        weight: looks.map_or_else(TextWeight::default, |looks| looks.text_weight),
+        font: looks.map_or_else(SharedString::default, |looks| looks.font.clone()),
+        code_font: looks.map_or_else(SharedString::default, |looks| looks.code_font.clone()),
+    }
 }
 
 /// The material behind the window now: Mica Alt or Mica while the backdrop setting is on and Windows 11 can
@@ -576,41 +606,62 @@ fn supported_material() -> Option<WindowBackgroundAppearance> {
 }
 
 fn pixels_of(size: FontSize) -> Pixels {
-    // 14, 16 or 18 px per rem.
+    // 14, 16, 18 or 20 px per rem.
     px(match size {
         FontSize::Small => 14.,
         FontSize::Medium => 16.,
         FontSize::Large => 18.,
+        FontSize::ExtraLarge => 20.,
     })
 }
 
-/// The sans and monospace families the theme sets, each the one wanted if it's installed, else its fallback. Looked
-/// up once (until [`init`] runs again): listing the installed fonts asks DirectWrite for every family.
-struct Families {
-    sans: SharedString,
-    mono: SharedString,
+/// Glint's own families: the one for everything but code, and the one for code. Each is the one wanted if it is
+/// installed, else its fallback.
+#[derive(Clone)]
+pub struct Families {
+    /// The one for everything but code.
+    pub text: SharedString,
+    /// The one for code, whose characters are all as wide.
+    pub code: SharedString,
 }
 
 impl Global for Families {}
 
-fn families(cx: &mut App) -> (SharedString, SharedString) {
+/// Glint's own families, looked up once (until [`init`] runs again).
+pub fn own_families(cx: &mut App) -> Families {
     if let Some(known) = cx.try_global::<Families>() {
-        return (known.sans.clone(), known.mono.clone());
+        return known.clone();
     }
-    let text = cx.text_system();
-    let installed = |wanted: &'static str, fallback: &'static str| -> SharedString {
-        if text.has_font(&gpui_kit::font(wanted)) {
-            wanted.into()
+    let first = |wanted: &'static str, fallback: &'static str, cx: &App| {
+        if is_installed(wanted, cx) { wanted } else { fallback }
+    };
+    let own = Families {
+        text: first(SANS, SANS_FALLBACK, cx).into(),
+        code: first(MONO, MONO_FALLBACK, cx).into(),
+    };
+    cx.set_global(own.clone());
+    own
+}
+
+/// Whether the family is installed. Asks DirectWrite for this one, not for every family there is.
+pub fn is_installed(family: impl Into<SharedString>, cx: &App) -> bool {
+    cx.text_system().has_font(&gpui_kit::font(family))
+}
+
+/// The families text is written in: the ones chosen, each while it is installed, else Glint's own.
+fn families(looks: &Looks, cx: &mut App) -> Families {
+    let own = own_families(cx);
+    let chosen = |family: &SharedString, own| {
+        if !family.is_empty() && is_installed(family.clone(), cx) {
+            family.clone()
         } else {
-            fallback.into()
+            own
         }
     };
-    let (sans, mono) = (installed(SANS, SANS_FALLBACK), installed(MONO, MONO_FALLBACK));
-    cx.set_global(Families {
-        sans: sans.clone(),
-        mono: mono.clone(),
-    });
-    (sans, mono)
+    Families {
+        text: chosen(&looks.font, own.text),
+        code: chosen(&looks.code_font, own.code),
+    }
 }
 
 /// How many times [`apply`] has run in this app (tests check that a change the theme doesn't read leaves it).
@@ -702,7 +753,7 @@ pub fn apply(cx: &mut App) {
     cx.set_global(Applied(times_applied(cx) + 1));
     let (looks, windows_accent) = {
         let theme = cx.global::<GlintTheme>();
-        (theme.looks, theme.windows_accent.clone())
+        (theme.looks.clone(), theme.windows_accent.clone())
     };
     let dark = match looks.theme {
         ThemeSetting::Dark => true,
@@ -723,7 +774,8 @@ pub fn apply(cx: &mut App) {
     } else {
         None
     };
-    let (sans, mono) = families(cx);
+    cx.text_system().set_heavier(looks.text_weight.raise());
+    let families = families(&looks, cx);
     let font_size = pixels_of(looks.font_size);
     let chrome = if backdrop.is_some() {
         hsla(0., 0., 0., 0.)
@@ -751,8 +803,8 @@ pub fn apply(cx: &mut App) {
         theme.notification.placement = notices_at;
         // Clear of the status bar at the foot of the sheet, which says how a copy or a search went.
         theme.notification.margins.bottom = px(72.);
-        theme.font_family = sans;
-        theme.mono_font_family = mono;
+        theme.font_family = families.text;
+        theme.mono_font_family = families.code;
         theme.font_size = font_size;
         theme.mono_font_size = font_size * 0.875;
         theme.radius = size::RADIUS;

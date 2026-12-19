@@ -18,6 +18,7 @@ pub mod dialogs;
 mod direct3d;
 mod error;
 pub mod files;
+pub mod fonts;
 pub mod gdi;
 pub mod hotkey;
 pub mod icon;

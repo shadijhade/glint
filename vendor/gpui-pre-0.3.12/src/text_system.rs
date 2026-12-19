@@ -33,7 +33,7 @@ use std::{
     ops::{Deref, DerefMut, Range},
     sync::{
         Arc,
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicU16, AtomicUsize, Ordering},
     },
 };
 
@@ -236,6 +236,8 @@ pub struct TextSystem {
     wrapper_pool: Mutex<FxHashMap<FontIdWithSize, Vec<CharWidthCache>>>,
     fallback_font_stack: SmallVec<[Font; 2]>,
     font_generation: Arc<AtomicUsize>,
+    /// Glint: how much heavier every font is than it is asked for ([`Self::set_heavier`]).
+    heavier: AtomicU16,
     missing_glyph_reporter: Arc<MissingGlyphReporter>,
     missing_glyph_receiver: Mutex<Option<MissingGlyphReceiver>>,
 }
@@ -272,6 +274,7 @@ impl TextSystem {
                 font("Arial"), // macOS, Windows
             ],
             font_generation: Arc::default(),
+            heavier: AtomicU16::default(),
             missing_glyph_reporter: Arc::new(MissingGlyphReporter {
                 generation: missing_glyph_generation.clone(),
                 sender,
@@ -304,6 +307,29 @@ impl TextSystem {
         self.missing_glyph_reporter.reset();
         self.font_generation.fetch_add(1, Ordering::Release);
         Ok(())
+    }
+
+    /// Glint: makes every font `by` heavier than it is asked for, up to bold: with 200 regular text is semibold, and what
+    /// was semibold is bold. What was shaped before is shaped anew, once its window is drawn again.
+    pub fn set_heavier(&self, by: u16) {
+        if self.heavier.swap(by, Ordering::AcqRel) != by {
+            // A font being looked up holds this lock until it is kept, so that none stays from before.
+            self.font_ids_by_font.write().clear();
+            self.font_generation.fetch_add(1, Ordering::Release);
+        }
+    }
+
+    /// Glint: the platform's font for `font`, as much heavier as [`Self::set_heavier`] asks for.
+    fn platform_font_id(&self, font: &Font) -> Result<FontId> {
+        let by = f32::from(self.heavier.load(Ordering::Acquire));
+        if by == 0. || font.weight >= FontWeight::BOLD {
+            return self.platform_text_system.font_id(font);
+        }
+        let weight = FontWeight((font.weight.0 + by).min(FontWeight::BOLD.0));
+        self.platform_text_system.font_id(&Font {
+            weight,
+            ..font.clone()
+        })
     }
 
     /// Takes the receiver for missing-glyph reports.
@@ -364,7 +390,7 @@ impl TextSystem {
         if let Some(cached) = font_ids.get(font) {
             return matches!(cached, CachedFont::Direct(_));
         }
-        let cached = match self.platform_text_system.font_id(font) {
+        let cached = match self.platform_font_id(font) {
             Ok(font_id) => CachedFont::Direct(font_id),
             Err(error) => CachedFont::Missing(Arc::new(error)),
         };
@@ -598,7 +624,7 @@ impl TextSystem {
                 let cached = if let Some(cached) = font_ids.get(candidate) {
                     cached.clone()
                 } else {
-                    let cached = match self.platform_text_system.font_id(candidate) {
+                    let cached = match self.platform_font_id(candidate) {
                         Ok(font_id) => CachedFont::Direct(font_id),
                         Err(error) => CachedFont::Missing(Arc::new(error)),
                     };

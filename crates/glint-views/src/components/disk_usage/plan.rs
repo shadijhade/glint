@@ -10,6 +10,7 @@
 
 use super::colors::{AGE_BANDS, ColorMode, GROWTH_ORDER, MapColors, age_band, growth_band};
 use super::model::Shown;
+use crate::theme;
 use glint_model::file_types::{TypeGroup, type_group};
 use glint_model::format::format_size;
 use glint_model::num::saturating_u64;
@@ -322,11 +323,11 @@ struct Placed {
     node: u32,
 }
 
-/// The labels of one plan, shaped for one text size and reading direction. Shaping costs, so it happens when the
-/// plan or the text size changes, not per frame.
+/// The labels of one plan, shaped for one way of drawing text and one reading direction. Shaping costs, so it happens
+/// when one of these changes, not per frame.
 #[derive(Default)]
 pub struct LabelCache {
-    key: Option<(u64, u32, bool)>,
+    key: Option<(u64, theme::TextLook, bool)>,
     placed: Vec<Placed>,
 }
 
@@ -565,12 +566,11 @@ pub fn paint(
         paint_tile(plan, origin, node, window);
     }
 
-    // Labels are shaped on the first paint of a plan, and again if the text size changes.
-    let rem = window.rem_size();
-    let key = (plan.seq, f32::from(rem).to_bits(), plan.rtl);
-    if cache.key != Some(key) {
+    // Labels are shaped on the first paint of a plan, and again if text is drawn another way.
+    let key = Some((plan.seq, theme::text_look(cx), plan.rtl));
+    if cache.key != key {
         cache.placed = place_labels(plan, shown, window, cx);
-        cache.key = Some(key);
+        cache.key = key;
     }
     for placed in &cache.placed {
         paint_placed(placed, origin, window, cx);

@@ -126,7 +126,7 @@ impl Page {
     pub fn about(self) -> SharedString {
         match self {
             Page::Overview => t!("How Glint is set up, and what could make it better"),
-            Page::Appearance => t!("Theme, backdrop, accent color and text size"),
+            Page::Appearance => t!("Theme, colors, and the font, size and weight of text"),
             Page::Files => t!("What folders show, how they open, and copying"),
             Page::History => t!("Where you've been, and what Glint remembers of it"),
             Page::Cleanup => t!("What Clean up asks, looks ahead at and leaves out"),
@@ -155,7 +155,7 @@ impl Page {
     pub fn sections(self) -> &'static [&'static str] {
         match self {
             Page::Overview => &["overview"],
-            Page::Appearance => &["appearance"],
+            Page::Appearance => &["appearance", "text"],
             Page::Files => &["files", "context-menu", "labels", "marks", "quick-names"],
             Page::History => &["history"],
             Page::Cleanup => &["cleanup"],
@@ -212,23 +212,38 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Appearance,
-        glint_model::english!("Text size"),
-        "font size bigger smaller zoom scale",
-    ),
-    entry(
-        Page::Appearance,
         glint_model::english!("Interface size"),
         "bigger larger icons buttons zoom scale dpi 4k 5k monitor",
     ),
     entry(
         Page::Appearance,
-        glint_model::english!("Line numbers in preview"),
-        "code lines numbers",
+        glint_model::english!("Touchpad haptics"),
+        "haptics feedback touchpad vibration tactile",
     ),
     entry(
         Page::Appearance,
-        glint_model::english!("Touchpad haptics"),
-        "haptics feedback touchpad vibration tactile",
+        glint_model::english!("Font"),
+        "font family typeface letters sans serif",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Text size"),
+        "font size bigger smaller zoom scale",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Text weight"),
+        "font bold boldness semibold heavy thick",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Font for code"),
+        "monospace mono typeface editor preview path",
+    ),
+    entry(
+        Page::Appearance,
+        glint_model::english!("Line numbers in preview"),
+        "code lines numbers",
     ),
     // Files
     entry(
