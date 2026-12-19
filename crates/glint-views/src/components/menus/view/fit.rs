@@ -334,6 +334,7 @@ mod tests {
                 Language::De,
                 Language::Ru,
                 Language::Es,
+                Language::Pl,
                 Language::Ar,
                 Language::ZhHans,
             ] {

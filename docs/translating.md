@@ -11,6 +11,7 @@ Glint's interface is written in English, and each language's translation is a ge
 | `ru.po` | Russian, begun by macxrus ([#30](https://github.com/shadijhade/glint/issues/30)) |
 | `es.po` | Spanish, translated by Trsitamskull ([#30](https://github.com/shadijhade/glint/issues/30)) |
 | `tr.po` | Turkish |
+| `pl.po` | Polish, translated by uxandai ([#30](https://github.com/shadijhade/glint/issues/30)) |
 
 Glint shows a language when Windows' display language is that language. Any text a catalog hasn't translated yet
 shows in English, so a catalog can be finished a piece at a time. The German, Arabic and Russian catalogs are
@@ -72,6 +73,13 @@ and the website are in English only.
   The entry without a context is for the rest: 0, 5 to 20, 25 to 30… ({n} файлов). 1 has the text for 1, so `one`
   differs from it only where that text speaks of a single thing: "Открыть {n} папку в новой вкладке" for 1, "…в
   новых вкладках" for 21.
+- **Polish counts have one more form,** given the same way in `pl.po`:
+
+  | `msgctxt` | Numbers | Example |
+  | --- | --- | --- |
+  | `few` | 2 to 4, 22 to 24…, but not 12 to 14 | {n} pliki |
+
+  The entry without a context is for the rest: 0, 5 to 21, 25 to 31… ({n} plików). 1 has the text for 1 ({n} plik).
 - **`{0}`, `{1}` in a menu's text are its keys** ("Cut ({0})" shows "Cut (Ctrl+X)"). Put them where your language
   puts them.
 - **Use Windows' own words** where Windows has them: 此电脑, 回收站, 快速访问, 桌面, 文档, 下载, 图片, 音乐, 视频,
@@ -125,7 +133,7 @@ and the website are in English only.
   where it's written. Run `node scripts/i18n.mjs update` before a release so the catalogs carry the new texts.
 - `GLINT_LANGUAGE=qps-ploc` shows every text accented, a third longer and in brackets: `[Ďéĺéťé ··]`. A text that
   stays plain skips the catalog. A text that lost its `]` is cut off where a longer language would be.
-- `GLINT_LANGUAGE=en` (or `zh-CN`, `de`, `ar`, `ru`, `es`, `tr`) picks a language whatever Windows speaks. The e2e run pins
+- `GLINT_LANGUAGE=en` (or `zh-CN`, `de`, `ar`, `ru`, `es`, `tr`, `pl`) picks a language whatever Windows speaks. The e2e run pins
   `en`, because its checks find controls by their English names.
 - Arabic mirrors the window: views lay out with the kit's start/end helpers and ask `i18n::is_rtl()` where they
   must. The view tests check them mirrored (`testing::set_rtl`).

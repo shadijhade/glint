@@ -510,6 +510,7 @@ fn the_row_never_outgrows_its_space(cx: &mut TestAppContext) {
         Language::Ar,
         Language::Ru,
         Language::Es,
+        Language::Pl,
     ] {
         speaking(language, || {
             for width in [180., 224., 300., 345., 420., 560., 700., 900.] {
