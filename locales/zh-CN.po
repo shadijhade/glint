@@ -1875,25 +1875,25 @@ msgid "The marks of {n} items didn't come along. The first is “{name}”: {why
 msgstr "{n} 个项目的标记未随之带过去。第一个是“{name}”：{why}"
 
 #: crates/glint-explorer/src/explorer/types.rs
+#: crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/pane.rs
 #: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/components/tab_strip/mod.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "This PC"
 msgstr "此电脑"
 
 #: crates/glint-explorer/src/explorer/types.rs
-#: crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/address_bar/flyout.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/file_grid/body.rs
 #: crates/glint-views/src/components/file_list/mod.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/components/tab_strip/mod.rs
 #: crates/glint-views/src/dialogs/history/model.rs
@@ -1901,21 +1901,23 @@ msgid "Recycle Bin"
 msgstr "回收站"
 
 #: crates/glint-explorer/src/explorer/types.rs
-#: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
+#: crates/glint-model/src/columns.rs
 #: crates/glint-views/src/components/address_bar/flyout.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/preview/pane.rs
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Recent"
 msgstr "最近"
 
 #: crates/glint-explorer/src/explorer/types.rs
-#: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
+#: crates/glint-model/src/columns.rs
 #: crates/glint-views/src/components/address_bar/flyout.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 #: crates/glint-views/src/components/preview/pane.rs
+#: crates/glint-views/src/components/sidebar/hidden.rs
 #: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Gallery"
@@ -2463,7 +2465,6 @@ msgstr "颜色标签"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/file_grid/header.rs
-#: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/dialogs/tags/dialog.rs
 msgid "Tags"
 msgstr "标签"
@@ -2692,21 +2693,25 @@ msgstr "昨天 {time}"
 
 #: crates/glint-model/src/grid.rs
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/text.rs
 msgid "Small"
 msgstr "小"
 
 #: crates/glint-model/src/grid.rs
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/text.rs
 msgid "Medium"
 msgstr "中"
 
 #: crates/glint-model/src/grid.rs
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/text.rs
 msgid "Large"
 msgstr "大"
 
 #: crates/glint-model/src/grid.rs
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/text.rs
 msgid "Extra large"
 msgstr "特大"
 
@@ -2875,13 +2880,34 @@ msgid "Desktop"
 msgstr "桌面"
 
 #: crates/glint-model/src/sidebar.rs
+msgid "Quick access"
+msgstr "快速访问"
+
+#: crates/glint-model/src/sidebar.rs
+msgid "Pinned"
+msgstr "固定"
+
+#: crates/glint-model/src/sidebar.rs
+msgid "Network"
+msgstr "网络"
+
+#: crates/glint-model/src/sidebar.rs
+#: crates/glint-views/src/components/this_pc/mod.rs
+#: crates/glint-views/src/components/this_pc/tiles.rs
+msgid "Linux"
+msgstr "Linux"
+
+#: crates/glint-model/src/sidebar.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/settings/pages.rs
 #: crates/glint-views/src/components/settings/transfer.rs
-#: crates/glint-views/src/components/sidebar/rows.rs
 #: crates/glint-views/src/dialogs/marks_import/sections.rs
 msgid "Labels"
 msgstr "颜色标签"
+
+#: crates/glint-model/src/sidebar.rs
+msgid "Searches"
+msgstr "搜索"
 
 #: crates/glint-query/src/parse.rs
 msgid "“label:”: give a label, like label:important or label:red;orange"
@@ -3143,6 +3169,8 @@ msgid "Restore every option above to its default"
 msgstr "将上方每个选项恢复为默认值"
 
 #: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/sidebar/edit.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "Reset"
 msgstr "重置"
@@ -4902,6 +4930,7 @@ msgstr "询问你"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/sidebar/edit.rs
 msgid "Done"
 msgstr "完成"
 
@@ -6276,6 +6305,7 @@ msgstr "从侧边栏取消固定"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/sidebar/drop.rs
 msgid "Pin to sidebar"
 msgstr "固定到侧边栏"
 
@@ -6284,6 +6314,15 @@ msgid "Rename in sidebar…"
 msgstr "在侧边栏中重命名…"
 
 #: crates/glint-views/src/components/menus/folder.rs
+msgid "Move up in sidebar"
+msgstr "在侧边栏中上移"
+
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Move down in sidebar"
+msgstr "在侧边栏中下移"
+
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Hide from sidebar"
 msgstr "从侧边栏中隐藏"
 
@@ -6886,6 +6925,11 @@ msgstr "无法在 {name} 中打开它"
 msgid "Couldn't show the properties"
 msgstr "无法显示属性"
 
+#: crates/glint-views/src/components/menus/running.rs
+#: crates/glint-views/src/dialogs/remote.rs
+msgid "Connecting…"
+msgstr "正在连接…"
+
 #: crates/glint-views/src/components/menus/send_to.rs
 msgid "Choose a folder…"
 msgstr "选择文件夹…"
@@ -7053,6 +7097,16 @@ msgid "Show preview pane"
 msgstr "显示预览窗格"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move the preview beside the files"
+msgstr "将预览移到文件旁边"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Move the preview to the sidebar"
+msgstr "将预览移到侧边栏"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Up one folder"
 msgstr "向上一级文件夹"
 
@@ -7216,6 +7270,13 @@ msgstr "切换到浅色主题"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Switch to dark theme"
 msgstr "切换到深色主题"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/sidebar/edit.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
+msgid "Edit sidebar"
+msgstr "编辑侧边栏"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/sidebar/draw.rs
@@ -7550,6 +7611,7 @@ msgid "Its rows, read by Glint"
 msgstr "其行，由 Glint 读取"
 
 #: crates/glint-views/src/components/preview/choose.rs
+#: crates/glint-views/src/components/settings/text.rs
 #: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Text"
 msgstr "文本"
@@ -9112,11 +9174,13 @@ msgstr "显示“{name}”"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Move up"
 msgstr "上移"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/labels.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Move down"
 msgstr "下移"
 
@@ -9266,11 +9330,6 @@ msgstr "Windows"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Text size"
-msgstr "文本大小"
-
-#: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/pages.rs
 msgid "Interface size"
 msgstr "界面大小"
 
@@ -9278,11 +9337,6 @@ msgstr "界面大小"
 msgid ""
 "Text, icons and the space around them, on top of the scale set in Windows"
 msgstr "文本、图标及其周围的间距，在 Windows 中设置的缩放比例之上再放大"
-
-#: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Line numbers in preview"
-msgstr "预览中的行号"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -9387,6 +9441,25 @@ msgstr "Alt+P"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Where the preview pane is"
+msgstr "预览窗格的位置"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"In the sidebar it keeps its place under the folders, and the files have the "
+"whole width"
+msgstr "在侧边栏中，它固定在文件夹下方，文件则占满整个宽度"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Beside the files"
+msgstr "在文件旁边"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "In the sidebar"
+msgstr "在侧边栏中"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Use Windows' previewers"
 msgstr "使用 Windows 的预览器"
 
@@ -9398,14 +9471,12 @@ msgstr "用于 Glint 自身不显示的文件，例如旧版 Office 文档和字
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
-#: crates/glint-views/src/components/sidebar/hidden.rs
-#: crates/glint-views/src/components/sidebar/interact.rs
-msgid "Shown in the sidebar"
-msgstr "在侧边栏中显示"
+msgid "What the sidebar shows"
+msgstr "侧边栏显示的内容"
 
 #: crates/glint-views/src/components/settings/general.rs
-msgid "The folders you pin and the drives are always there"
-msgstr "你固定的文件夹和驱动器始终显示"
+msgid "Hide sections and places, or put them in another order"
+msgstr "隐藏分区和位置，或调整它们的顺序"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -9477,6 +9548,17 @@ msgid ""
 "Pictures and videos show a small one in place of their icon. The grid view "
 "(Ctrl+Shift+2) shows them for every file Windows has one of."
 msgstr "图片和视频在其图标位置显示小图。网格视图（Ctrl+Shift+2）为每个有缩略图的文件显示。"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Pictures on folders"
+msgstr "文件夹上的图片"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"In the grid, the first pictures in a folder stand in its pocket, or its "
+"album's cover does. The folders of a network drive stay plain."
+msgstr "在网格中，文件夹会露出其中的前几张图片，或其专辑的封面。网络驱动器上的文件夹仍显示普通图标。"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -10128,8 +10210,8 @@ msgid "How Glint is set up, and what could make it better"
 msgstr "Glint 的设置方式，以及可改进之处"
 
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Theme, backdrop, accent color and text size"
-msgstr "主题、背景、强调色和文本大小"
+msgid "Theme, colors, and the font, size and weight of text"
+msgstr "主题、颜色，以及文本的字体、大小和粗细"
 
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "What folders show, how they open, and copying"
@@ -10166,6 +10248,31 @@ msgstr "Glint 驱动的程序，在此安装并保持更新"
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Version, updates, your settings file and help"
 msgstr "版本、更新、你的设置文件和帮助"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/text.rs
+msgid "Font"
+msgstr "字体"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/text.rs
+msgid "Text size"
+msgstr "文本大小"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/text.rs
+msgid "Text weight"
+msgstr "文本粗细"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/text.rs
+msgid "Font for code"
+msgstr "代码字体"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/text.rs
+msgid "Line numbers in preview"
+msgstr "预览中的行号"
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add a folder or pattern"
@@ -10227,6 +10334,42 @@ msgid ""
 "From anywhere: a search box over every drive. Enter opens, Alt+Enter shows "
 "it in Glint"
 msgstr "来自任意位置：覆盖每个驱动器的搜索框。Enter 打开，Alt+Enter 在 Glint 中显示"
+
+#: crates/glint-views/src/components/settings/text.rs
+msgid "Default ({font})"
+msgstr "默认（{font}）"
+
+#: crates/glint-views/src/components/settings/text.rs
+msgid "{font} (not installed)"
+msgstr "{font}（未安装）"
+
+#: crates/glint-views/src/components/settings/text.rs
+msgid "Find a font"
+msgstr "查找字体"
+
+#: crates/glint-views/src/components/settings/text.rs
+msgid "Sample"
+msgstr "示例"
+
+#: crates/glint-views/src/components/settings/text.rs
+msgid "The quick brown fox jumps over the lazy dog"
+msgstr "天地玄黄，宇宙洪荒"
+
+#: crates/glint-views/src/components/settings/text.rs
+msgid "Heavier letters are easier to read on a large screen, or from afar"
+msgstr "在大屏幕上或从远处看时，较粗的字更容易阅读"
+
+#: crates/glint-views/src/components/settings/text.rs
+msgid "Regular"
+msgstr "常规"
+
+#: crates/glint-views/src/components/settings/text.rs
+msgid "Semibold"
+msgstr "半粗"
+
+#: crates/glint-views/src/components/settings/text.rs
+msgid "Bold"
+msgstr "粗体"
 
 #: crates/glint-views/src/components/settings/tools.rs
 msgid "{stage} · {done} of {total}"
@@ -10599,19 +10742,21 @@ msgid "What's tagged “{tag}”"
 msgstr "标记为“{tag}”的内容"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
-msgid ""
-"Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 "
-"more), an S3 bucket, a WebDAV server or an SFTP server"
-msgstr ""
-"添加远程连接：云（Google Drive、OneDrive、Dropbox 等 60 余种）、S3 存储桶、WebDAV 服务器或 SFTP 服务器"
-
-#: crates/glint-views/src/components/sidebar/draw.rs
+#: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Add a connection"
 msgstr "添加连接"
 
+#: crates/glint-views/src/components/sidebar/draw.rs
+msgid "Add a remote connection: a folder that a NAS or another PC shares"
+msgstr "添加远程连接：NAS 或其他电脑共享的文件夹"
+
+#: crates/glint-views/src/components/sidebar/edit.rs
+msgid "Alt+Shift+Up and Alt+Shift+Down move it"
+msgstr "按 Alt+Shift+向上键和 Alt+Shift+向下键可移动它"
+
 #: crates/glint-views/src/components/sidebar/hidden.rs
-msgid "Right-click a section's title in the sidebar to choose what it shows."
-msgstr "右键点击侧边栏中某个部分的标题，可选择它显示的内容。"
+msgid "Edit sidebar shows it again: right-click the sidebar."
+msgstr "“编辑侧边栏”可以重新显示它：右键单击侧边栏。"
 
 #: crates/glint-views/src/components/sidebar/hidden.rs
 msgid "{name} is hidden from the sidebar"
@@ -10626,6 +10771,11 @@ msgstr "已安全弹出 {name}"
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Couldn't eject {name}"
 msgstr "无法弹出 {name}"
+
+#: crates/glint-views/src/components/sidebar/interact.rs
+#: crates/glint-views/src/components/sidebar/mod.rs
+msgid "Places"
+msgstr "位置"
 
 #: crates/glint-views/src/components/sidebar/interact.rs
 msgid "Rename everywhere…"
@@ -10643,10 +10793,6 @@ msgstr "在 Glint 可搜索范围内没有带标签“{tag}”的内容"
 msgid "Couldn't find what has the tag “{tag}”"
 msgstr "无法查找带有标签“{tag}”的内容"
 
-#: crates/glint-views/src/components/sidebar/mod.rs
-msgid "Places"
-msgstr "位置"
-
 #: crates/glint-views/src/components/sidebar/pins.rs
 msgid "Rename in sidebar"
 msgstr "在侧边栏中重命名"
@@ -10660,24 +10806,12 @@ msgid "Leave it empty to use its own name."
 msgstr "留空则使用其原名。"
 
 #: crates/glint-views/src/components/sidebar/rows.rs
-msgid "Quick access"
-msgstr "快速访问"
-
-#: crates/glint-views/src/components/sidebar/rows.rs
 msgid "The files you opened lately, here or in any app, newest first"
 msgstr "你最近在此处或任何应用中打开的文件，最新的在前"
 
 #: crates/glint-views/src/components/sidebar/rows.rs
 msgid "Your photos and videos, newest first by when each was taken"
 msgstr "你的照片和视频，按拍摄时间最新的在前"
-
-#: crates/glint-views/src/components/sidebar/rows.rs
-msgid "Pinned"
-msgstr "固定"
-
-#: crates/glint-views/src/components/sidebar/rows.rs
-msgid "Searches"
-msgstr "搜索"
 
 #: crates/glint-views/src/components/sidebar/tag_dialogs.rs
 msgid "Give the tag another name"
@@ -11325,11 +11459,6 @@ msgstr "DVD 驱动器"
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "RAM Disk"
 msgstr "RAM 磁盘"
-
-#: crates/glint-views/src/components/this_pc/mod.rs
-#: crates/glint-views/src/components/this_pc/tiles.rs
-msgid "Linux"
-msgstr "Linux"
 
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/dialogs/versions.rs
@@ -13318,10 +13447,6 @@ msgstr ""
 "的设置中。"
 
 #: crates/glint-views/src/dialogs/remote.rs
-msgid "Connecting…"
-msgstr "正在连接…"
-
-#: crates/glint-views/src/dialogs/remote.rs
 msgid "Test"
 msgstr "测试"
 
@@ -13350,6 +13475,10 @@ msgstr "比较两个文件"
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "The next name starting with what's typed"
 msgstr "以输入内容开头的下一个名称"
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Move a section or a pin of the sidebar"
+msgstr "移动侧边栏中的分区或固定项"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Move what's dropped (a plain drop copies)"
@@ -13850,6 +13979,10 @@ msgstr "无法取消固定"
 #: crates/glint-views/src/notices/kept.rs
 msgid "Couldn't rename it in the sidebar"
 msgstr "无法在侧边栏中重命名"
+
+#: crates/glint-views/src/notices/kept.rs
+msgid "Couldn't move it in the sidebar"
+msgstr "无法在侧边栏中移动它"
 
 #: crates/glint-views/src/notices/kept.rs
 msgid "Couldn't save the search"
@@ -14960,6 +15093,26 @@ msgstr "已将“{name}”从“最近”移除"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "已将 {what} 从“最近”移除"
+
+#~ msgid "Shown in the sidebar"
+#~ msgstr "在侧边栏中显示"
+
+#~ msgid "The folders you pin and the drives are always there"
+#~ msgstr "你固定的文件夹和驱动器始终显示"
+
+#~ msgid "Theme, backdrop, accent color and text size"
+#~ msgstr "主题、背景、强调色和文本大小"
+
+#~ msgid ""
+#~ "Add a remote connection: a cloud (Google Drive, OneDrive, Dropbox and 60 "
+#~ "more), an S3 bucket, a WebDAV server or an SFTP server"
+#~ msgstr ""
+#~ "添加远程连接：云（Google Drive、OneDrive、Dropbox 等 60 余种）、S3 存储桶、WebDAV 服务器或 SFTP "
+#~ "服务器"
+
+#~ msgid ""
+#~ "Right-click a section's title in the sidebar to choose what it shows."
+#~ msgstr "右键点击侧边栏中某个部分的标题，可选择它显示的内容。"
 
 #~ msgid ""
 #~ "For the files Glint doesn't show itself, such as Office documents and "
