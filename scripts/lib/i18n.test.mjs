@@ -284,6 +284,8 @@ msgstr "ملفان"
     assert.deepEqual(countForms("ru"), ["one", "few"]);
     assert.deepEqual(countForms("pl"), ["few"]);
     assert.deepEqual(countForms("pl-PL"), ["few"]);
+    assert.deepEqual(countForms("he"), ["two"]);
+    assert.deepEqual(countForms("he-IL"), ["two"]);
     assert.deepEqual(countForms("de"), []);
     const merged = merge(tmpl, old, "ar");
     assert.deepEqual(
@@ -331,6 +333,18 @@ msgstr "ملفان"
     );
     assert.deepEqual(polish.entries[1].notes, [COUNT_OTHER_NOTE, "and in this language 0, 5 to 21, 25 to 31…, and the next form if left empty"]);
     assert.deepEqual(polish.entries[2].notes, ["the count is 2 to 4, 22 to 24…: it ends in 2, 3 or 4, but not in 12, 13 or 14"]);
+    const hebrew = merge(tmpl, parsePo('msgid "{n} file"\nmsgstr "קובץ אחד"\n\nmsgid "{n} files"\nmsgstr "{n} קבצים"\n\nmsgctxt "two"\nmsgid "{n} files"\nmsgstr "שני קבצים"\n'), "he");
+    assert.deepEqual(
+        hebrew.entries.map((e) => [e.context, e.msgid, e.msgstr]),
+        [
+            [null, "{n} file", "קובץ אחד"],
+            [null, "{n} files", "{n} קבצים"],
+            ["two", "{n} files", "שני קבצים"],
+            [null, "Open", ""],
+        ],
+    );
+    assert.deepEqual(hebrew.entries[1].notes, [COUNT_OTHER_NOTE, "and in this language 0, 3 and up, and the next form if left empty"]);
+    assert.deepEqual(hebrew.entries[2].notes, ["the count is 2: {n} may be left out"]);
     assert.deepEqual(catalogStatus(tmpl, parsePo('msgctxt "one"\nmsgid "{n} files"\nmsgstr "один файл"\n')).problems.map((p) => p.why), ["the translation lacks {n}"]);
     // A form that needs its number, and a context that isn't a form, are problems.
     const bad = parsePo('msgctxt "many"\nmsgid "{n} files"\nmsgstr "ملفات كثيرة"\n\nmsgctxt "few"\nmsgid "Open"\nmsgstr "فتح"\n');
