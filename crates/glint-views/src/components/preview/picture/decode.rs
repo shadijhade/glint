@@ -79,11 +79,11 @@ impl Drop for Permit {
 
 /// How large a picture is by itself, which is what 100% shows.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct OwnSize {
-    pub(super) size: Size<f32>,
+pub(crate) struct OwnSize {
+    pub(crate) size: Size<f32>,
     /// It is drawn from shapes: its size is in logical pixels, and it is sharp at any other. The size of a picture of
     /// pixels is in those, each of them one of the screen's.
-    pub(super) shapes: bool,
+    pub(crate) shapes: bool,
 }
 
 impl OwnSize {
@@ -152,10 +152,10 @@ impl From<psd::Error> for NoPicture {
 }
 
 /// A picture made for one size.
-pub(super) struct Decoded {
-    pub(super) image: Arc<RenderImage>,
+pub(crate) struct Decoded {
+    pub(crate) image: Arc<RenderImage>,
     /// Some of it is see-through.
-    pub(super) see_through: bool,
+    pub(crate) see_through: bool,
     /// It is as sharp as the picture gets.
     pub(super) sharpest: bool,
 }
@@ -273,7 +273,7 @@ impl Whole {
         })
     }
 
-    pub(super) fn own_size(&self) -> OwnSize {
+    pub(crate) fn own_size(&self) -> OwnSize {
         match &self.made_of {
             MadeOf::Pixels {
                 own: (width, height),
@@ -308,7 +308,7 @@ impl Whole {
     /// # Errors
     ///
     /// When the picture has no size, or what it is made of can't be drawn.
-    pub(super) fn at(self, drawn: Size<f32>, waited_for: &dyn Fn() -> bool) -> Result<Decoded, NoPicture> {
+    pub(crate) fn at(self, drawn: Size<f32>, waited_for: &dyn Fn() -> bool) -> Result<Decoded, NoPicture> {
         let Self {
             made_of,
             permit: _until_it_is_made,

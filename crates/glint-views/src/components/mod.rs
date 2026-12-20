@@ -39,3 +39,4 @@ pub mod tab_strip;
 pub mod this_pc;
 pub mod time_machine;
 pub mod viz;
+pub mod wallpaper;
