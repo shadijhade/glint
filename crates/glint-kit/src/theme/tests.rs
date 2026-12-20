@@ -212,6 +212,59 @@ fn the_stored_looks_decide_what_applying_shows(cx: &mut gpui_kit::TestAppContext
     });
 }
 
+#[gpui_kit::test]
+fn a_picture_behind_the_window_shows_through_the_chrome_and_the_sheet_covers_what_was_chosen(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    let _guard = crate::testing::lock();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        let plain = Looks {
+            theme: ThemeSetting::Dark,
+            backdrop: Backdrop::Solid,
+            ..Looks::from(&Settings::default())
+        };
+        assert_eq!(plain.picture, None, "no wallpaper until one is chosen");
+        set_looks(cx, plain.clone());
+        apply(cx);
+        assert!(!picture_behind(cx) && !chrome_clear(cx));
+        let (veil, chrome) = (tokens(cx).sheet, tokens(cx).chrome);
+        assert_eq!(Theme::global(cx).title_bar, chrome);
+
+        let mut settings = Settings::default();
+        settings.wallpaper.on = true;
+        assert_eq!(Looks::from(&settings).picture, None, "on, with no picture to show");
+        settings.wallpaper.pictures = vec![r"C:\Pictures\sea.jpg".into()];
+        settings.wallpaper.look.cover = Percent::new(60);
+        let over = Looks {
+            picture: Looks::from(&settings).picture,
+            ..plain.clone()
+        };
+        assert_eq!(over.picture, Some(Percent::new(60)));
+        assert!(set_looks(cx, over), "a picture is a look of its own");
+        apply(cx);
+        assert!(picture_behind(cx) && chrome_clear(cx) && !backdrop_on(cx));
+        let t = tokens(cx);
+        // The chrome's own color stays what dialogs fill with, and the window is filled with it under the picture.
+        assert_eq!((t.chrome, window_fill(cx)), (chrome, chrome));
+        assert!(close(t.sheet, t.background.opacity(0.6)), "{:?}", t.sheet);
+        assert_ne!(t.sheet, veil);
+        for bar in [
+            Theme::global(cx).title_bar,
+            Theme::global(cx).sidebar,
+            Theme::global(cx).tab_bar,
+            Theme::global(cx).status_bar,
+        ] {
+            assert!(bar.a.abs() < f32::EPSILON, "{bar:?}");
+        }
+
+        set_looks(cx, plain);
+        apply(cx);
+        assert_eq!(tokens(cx).sheet, veil);
+        assert_eq!(Theme::global(cx).title_bar, chrome);
+    });
+}
+
 /// The headless platform has a stand-in for fonts, every one of which is there and the same. So this starts the real one,
 /// once in this binary, with no window.
 #[test]

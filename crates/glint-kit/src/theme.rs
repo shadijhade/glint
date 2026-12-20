@@ -3,7 +3,9 @@
 //!
 //! Views read [`tokens`], never literals and never gpui-component's `Theme` directly. A hard-coded color or pixel
 //! size in a view is a bug: add a token here instead. The window has three levels: chrome (darkest, lets Mica
-//! through), the sheet ([`Tokens::sheet`]) that holds the files, and floating things ([`elevation`]).
+//! through), the sheet ([`Tokens::sheet`]) that holds the files, and floating things ([`elevation`]). A picture
+//! behind the window (the wallpaper) shows through the chrome as Mica does, and the sheet covers as much of it as
+//! was chosen ([`Tokens::over_picture`]).
 //! [`motion`] holds the durations and curves, and [`size`] the type scale and radii.
 //!
 //! [`apply`] recomputes everything. It runs at start, when the settings change, when Windows switches between light
@@ -11,6 +13,7 @@
 
 use crate::unheard::{Unheard, unheard};
 use glint_model::store::{Accent, Backdrop, FontSize, Settings, TextWeight, Theme as ThemeSetting};
+use glint_model::wallpaper::Percent;
 use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::{App, Global, Hsla, Pixels, SharedString, WindowAppearance, WindowBackgroundAppearance, hsla, px, rgb};
 
@@ -254,6 +257,14 @@ impl Tokens {
         }
         tokens
     }
+
+    /// These over a picture behind the window, of which the sheet covers `cover` with the color of `background`. The
+    /// veil that takes the chrome's own color a step toward it would leave a picture as it is under the files.
+    #[must_use]
+    pub fn over_picture(mut self, cover: Percent) -> Self {
+        self.sheet = self.background.opacity(cover.share());
+        self
+    }
 }
 
 /// White or near-black text on a fill, whichever reads better: glint-model's WCAG choice.
@@ -389,6 +400,8 @@ pub struct Looks {
     pub font: SharedString,
     /// The family code is written in. Empty for Glint's own.
     pub code_font: SharedString,
+    /// How much of the picture behind the window the panes cover. `None` while no picture is to show there.
+    pub picture: Option<Percent>,
 }
 
 impl From<&Settings> for Looks {
@@ -401,6 +414,7 @@ impl From<&Settings> for Looks {
             text_weight: settings.text_weight,
             font: settings.font.clone().into(),
             code_font: settings.code_font.clone().into(),
+            picture: settings.wallpaper.cover(),
         }
     }
 }
@@ -486,6 +500,18 @@ pub fn window_background(cx: &App) -> WindowBackgroundAppearance {
 /// Whether the window's material shows through its chrome.
 pub fn backdrop_on(cx: &App) -> bool {
     window_background(cx) != WindowBackgroundAppearance::Opaque
+}
+
+/// Whether a picture is to show behind the window: the wallpaper, which the window draws over its fill.
+pub fn picture_behind(cx: &App) -> bool {
+    cx.try_global::<GlintTheme>()
+        .is_some_and(|theme| theme.looks.picture.is_some())
+}
+
+/// Whether something shows through the window's chrome, which then has no fill of its own: the window's material,
+/// or a picture behind it.
+pub fn chrome_clear(cx: &App) -> bool {
+    backdrop_on(cx) || picture_behind(cx)
 }
 
 /// What the window itself is filled with, under everything: the chrome color, or over Mica a veil that takes the
@@ -776,6 +802,10 @@ pub fn apply(cx: &mut App) {
         .then_some(windows_accent.as_ref())
         .flatten();
     let tokens = Tokens::new(dark, accent);
+    let tokens = match looks.picture {
+        Some(cover) => tokens.over_picture(cover),
+        None => tokens,
+    };
     let backdrop = if looks.backdrop == Backdrop::Mica {
         supported_material()
     } else {
@@ -784,7 +814,7 @@ pub fn apply(cx: &mut App) {
     cx.text_system().set_heavier(looks.text_weight.raise());
     let families = families(&looks, cx);
     let font_size = pixels_of(looks.font_size);
-    let chrome = if backdrop.is_some() {
+    let chrome = if backdrop.is_some() || looks.picture.is_some() {
         hsla(0., 0., 0., 0.)
     } else {
         tokens.chrome
