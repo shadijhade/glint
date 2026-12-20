@@ -67,10 +67,37 @@ fn a_folder_of_the_path_opens_in_its_own_pane_without_picking_the_pane_first(cx:
 }
 
 #[gpui_kit::test]
+fn over_a_head_the_line_has_only_the_folders_above_and_a_drive_has_no_line(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (_path, mut visual) = open(cx);
+    show(&mut visual, true);
+    // The head under it says "src" and has the menu of drives and places.
+    assert!(testing::has_id(&mut visual, "pane-path-1-0"));
+    assert!(testing::has_id(&mut visual, "pane-path-1-1"));
+    assert!(!testing::has_id(&mut visual, ("pane-path-here", 1usize)));
+    assert!(!testing::has_id(&mut visual, ("pane-path-places", 1usize)));
+    testing::click(&mut visual, "pane-path-1-0");
+    testing::frames(&mut visual);
+    assert_eq!(panes(&mut visual).0[1], "C:\\");
+    assert!(
+        !testing::has_id(&mut visual, ("pane-path", 1usize)),
+        "nothing is above a drive"
+    );
+    // This PC has no head, so its line is whole.
+    visual.update(|_, cx| places::go(&explorer::explorer(cx), 1, Location::default(), cx));
+    testing::frames(&mut visual);
+    assert!(testing::has_id(&mut visual, ("pane-path-here", 1usize)));
+    assert!(testing::has_id(&mut visual, ("pane-path-places", 1usize)));
+}
+
+#[gpui_kit::test]
 fn its_menu_of_places_opens_one_in_that_pane(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (path, mut visual) = open(cx);
     show(&mut visual, true);
+    // This PC has no head to open the menu from.
+    visual.update(|_, cx| places::go(&explorer::explorer(cx), 1, Location::default(), cx));
+    testing::frames(&mut visual);
     testing::click(&mut visual, ("pane-path-places", 1usize));
     let names = path.read_with(&visual, |path, cx| path.places.menu().map(|menu| menu.rows(cx)));
     let names: Vec<String> = names.expect("it is open").into_iter().map(|(name, _)| name).collect();

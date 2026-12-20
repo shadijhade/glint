@@ -10,6 +10,7 @@
 
 use crate::components::menus::Dropdown;
 use crate::components::row_facts::{self, RowFacts};
+use crate::components::shown::{Shown, shown_in};
 use crate::explorer::tags::{self, TagsChanged};
 use crate::explorer::{self, Explorer, Tab, TabId};
 use crate::kit::prelude::*;
@@ -48,6 +49,15 @@ const SHORT_WINDOW: Pixels = px(620.);
 /// A folder of more items than this, not in the index's memory, shows no label chips: every row's marks would have
 /// to be read to count them.
 const MARKS_BY_ROWS: usize = 5_000;
+
+/// Whether pane `pane` has a head over its files: a folder's items are shown, not This PC, a search's results, the
+/// map or Time Machine.
+#[must_use]
+pub fn is_headed(pane: usize, cx: &App) -> bool {
+    let shows_items = matches!(shown_in(pane, cx), Some(Shown::List | Shown::Grid | Shown::Columns));
+    let tab = explorer::explorer(cx).read(cx).pane_tab(pane);
+    shows_items && tab.is_some_and(|tab| tab.find.is_none() && !tab.is_this_pc())
+}
 
 /// Weak pointer to a listing's entries (keeps `let_go` able to free big listings off the UI thread).
 type WeakEntries = std::sync::Weak<[glint_model::entries::FileEntry]>;

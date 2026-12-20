@@ -2,10 +2,14 @@
 //! follows the pane the keyboard is in, so the other one had to be picked before it could be taken anywhere; here each
 //! pane has a line of its own. Shown side by side with another pane, when Settings asks for it.
 //!
+//! Over a pane's head, which says the folder's name and opens the drives and places, the line has only the folders
+//! above that one; a drive has none, so it has no line (issue #64).
+//!
 //! One [`PanePath`] per pane. It reads the explorer and goes there itself.
 
 use crate::components::address_bar::{CrumbView, crumbs_of};
 use crate::components::menus::{Dropdown, Entry, MenuViewEvent, Node, Opens, Run};
+use crate::components::pane_head::is_headed;
 use crate::components::places::{self, GoTo};
 use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
@@ -133,24 +137,34 @@ impl PanePath {
         cx.notify();
     }
 
-    /// A folder of the path. The last is the one shown: it has what room is left, and its name is cut from there on.
-    fn crumb(&self, i: usize, crumb: &CrumbView, last: bool, t: &theme::Tokens) -> AnyElement {
-        let path: SharedString = crumb.location.text().into_owned().into();
-        let name = div()
-            .min_w_0()
-            .truncate()
-            .text_size(theme::size::XS)
-            .child(isolate(crumb.name.clone()));
-        if last {
-            return name
-                .id(("pane-path-here", self.pane))
-                .test_support()
-                .flex_1()
-                .px(space(1.))
-                .text_color(t.foreground)
-                .tooltip(crate::components::tab_strip::menu::tip(path))
-                .into_any_element();
+    /// The folders of the line: the whole path, or the folders above the one shown when the pane's head names it.
+    fn crumbs(&self, headed: bool, cx: &App) -> Vec<CrumbView> {
+        let explorer = self.explorer.read(cx);
+        let mut crumbs = crumbs_of(explorer, explorer.pane_tab(self.pane));
+        if headed {
+            crumbs.pop();
+        } else if crumbs.is_empty() {
+            crumbs.push(CrumbView::this_pc());
         }
+        crumbs
+    }
+
+    /// The folder shown, at the end of the line: it has what room is left, and its name is cut from there on.
+    fn here_crumb(&self, crumb: &CrumbView, t: &theme::Tokens) -> AnyElement {
+        let path: SharedString = crumb.location.text().into_owned().into();
+        name_of(crumb)
+            .id(("pane-path-here", self.pane))
+            .test_support()
+            .flex_1()
+            .px(space(1.))
+            .text_color(t.foreground)
+            .tooltip(crate::components::tab_strip::menu::tip(path))
+            .into_any_element()
+    }
+
+    /// A folder above the one shown, with the chevron to the next one in the line when there is one.
+    fn crumb(&self, i: usize, crumb: &CrumbView, chevron: bool, t: &theme::Tokens) -> AnyElement {
+        let path: SharedString = crumb.location.text().into_owned().into();
         let (explorer, pane, location) = (self.explorer.clone(), self.pane, crumb.location.clone());
         row_start()
             .flex_none()
@@ -162,32 +176,43 @@ impl PanePath {
                     .tooltip(path)
                     .accessibility_label(crumb.name.clone())
                     .on_click(move |_, _, cx| places::go(&explorer, pane, location.clone(), cx))
-                    .child(name.max_w(rems(WIDEST)).text_color(t.muted_foreground)),
+                    .child(name_of(crumb).max_w(rems(WIDEST)).text_color(t.muted_foreground)),
             )
-            .child(
-                icon(if i18n::is_rtl() {
-                    IconName::ChevronLeft
-                } else {
-                    IconName::ChevronRight
-                })
-                .size_3()
-                .flex_none()
-                .text_color(t.muted_foreground.opacity(0.6)),
-            )
+            .when(chevron, |row| {
+                row.child(
+                    icon(if i18n::is_rtl() {
+                        IconName::ChevronLeft
+                    } else {
+                        IconName::ChevronRight
+                    })
+                    .size_3()
+                    .flex_none()
+                    .text_color(t.muted_foreground.opacity(0.6)),
+                )
+            })
             .into_any_element()
     }
 }
 
-/// How many of the folders from the start are left out so that the rest fit in `room`: the one shown is always there
+/// A folder's name as the line shows it.
+fn name_of(crumb: &CrumbView) -> Div {
+    div()
+        .min_w_0()
+        .truncate()
+        .text_size(theme::size::XS)
+        .child(isolate(crumb.name.clone()))
+}
+
+/// How many of the folders from the start are left out so that the rest fit in `room`: the last is always there
 /// (cut when it has to be), and so is the "…", `dots` wide, once any is left out.
 fn left_out(widths: &[f32], dots: f32, room: f32) -> usize {
-    let Some((here, above)) = widths.split_last() else {
+    let Some((last, above)) = widths.split_last() else {
         return 0;
     };
-    if above.iter().sum::<f32>() + here <= room {
+    if above.iter().sum::<f32>() + last <= room {
         return 0;
     }
-    let mut left = room - dots - here;
+    let mut left = room - dots - last;
     let fit = above.iter().rev().take_while(|width| {
         left -= **width;
         left >= 0.
@@ -209,16 +234,21 @@ fn width_of(name: &str, window: &Window) -> f32 {
 
 impl Render for PanePath {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if !self.shows(cx) {
+        let headed = is_headed(self.pane, cx);
+        let crumbs = if self.shows(cx) {
+            self.crumbs(headed, cx)
+        } else {
+            Vec::new()
+        };
+        // The head has the drives and places.
+        if headed || crumbs.is_empty() {
             self.places.close();
+        }
+        if crumbs.is_empty() {
             self.above.close();
             return div().into_any_element();
         }
         let t = theme::tokens(cx).clone();
-        let mut crumbs = crumbs_of(self.explorer.read(cx), self.explorer.read(cx).pane_tab(self.pane));
-        if crumbs.is_empty() {
-            crumbs.push(CrumbView::this_pc());
-        }
         let widths: Vec<f32> = crumbs.iter().map(|crumb| width_of(&crumb.name, window)).collect();
         let room = match self.room.get() {
             measured if measured > 0. => measured,
@@ -231,7 +261,10 @@ impl Render for PanePath {
             .iter()
             .enumerate()
             .skip(folded)
-            .map(|(i, crumb)| self.crumb(i, crumb, i == last, &t))
+            .map(|(i, crumb)| match i == last {
+                true if !headed => self.here_crumb(crumb, &t),
+                is_last => self.crumb(i, crumb, !is_last, &t),
+            })
             .collect();
         row_start()
             .id(("pane-path", self.pane))
@@ -243,7 +276,7 @@ impl Render for PanePath {
             .gap(space(1.))
             .px(space(4.))
             .pt(space(1.5))
-            .child(self.places_button(&t, cx))
+            .children((!headed).then(|| self.places_button(&t, cx)))
             .child(
                 row_start()
                     .relative()
