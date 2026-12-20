@@ -443,6 +443,33 @@ fn reads_windows_thumbnails() {
     ));
 }
 
+/// A program that is gone can leave its thumbnail handler behind, which then shows nothing of any file.
+#[test]
+fn what_windows_handler_fails_to_show_glint_shows_itself() {
+    use windows::Win32::Foundation::E_FAIL;
+    use windows::Win32::UI::Shell::WTS_E_EXTRACTIONTIMEDOUT;
+    let dir = crate::archive::extract::testing::Scratch::new("thumbs-handler");
+    let file = |name: &str, bytes: &[u8]| {
+        let path = dir.join(name);
+        std::fs::write(&path, bytes).unwrap();
+        path
+    };
+    let document = file("poster.psd", &own::testing::document());
+    let Outcome::Found { pixels, .. } = win::without_handler(&document, 20, E_FAIL) else {
+        panic!("Glint reads it");
+    };
+    assert_eq!((pixels.width, pixels.height), (20, 10));
+    let lasting = |path: &Path, code| match win::without_handler(path, 96, code) {
+        Outcome::Nothing { lasting } => lasting,
+        other => panic!("{other:?}"),
+    };
+    let (broken, text) = (file("broken.psd", b"8BPS"), file("notes.txt", b"8BPS"));
+    for nothing in [&broken, &text] {
+        assert!(lasting(nothing, E_FAIL), "{nothing:?}");
+        assert!(!lasting(nothing, WTS_E_EXTRACTIONTIMEDOUT), "{nothing:?}");
+    }
+}
+
 #[test]
 fn draws_a_pdfs_first_page() {
     // A one-page PDF (200 × 100 points, a filled rectangle), its cross-references worked out as it's written.

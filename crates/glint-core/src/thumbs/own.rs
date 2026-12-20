@@ -1,5 +1,5 @@
-//! Thumbnails Glint makes itself, of files that have their picture in them and that Windows has no handler for: a
-//! Photoshop document's layers together, and the small picture saved in an EPS drawing.
+//! Thumbnails Glint makes itself, of files that have their picture in them and that Windows has no handler for that
+//! works: a Photoshop document's layers together, and the small picture saved in an EPS drawing.
 
 use super::Pixels;
 use crate::psd::{self, Flattened};
@@ -189,7 +189,19 @@ fn decoded(bytes: &[u8], kind: Kind, size: u32) -> windows::core::Result<Pixels>
 }
 
 #[cfg(test)]
+pub(super) mod testing {
+    /// A Photoshop document of 40 x 20 pixels of one color, a channel at a time, and no small JPEG.
+    pub(crate) fn document() -> Vec<u8> {
+        let mut document = b"8BPS\0\x01\0\0\0\0\0\0\0\x03\0\0\0\x14\0\0\0\x28\0\x08\0\x03".to_vec();
+        document.extend([0; 4 + 4 + 4 + 2]);
+        document.extend([200_u8, 100, 50].iter().flat_map(|color| [*color; 800]));
+        document
+    }
+}
+
+#[cfg(test)]
 mod tests {
+    use super::testing::document;
     use super::*;
     use crate::archive::extract::testing::Scratch;
     use std::io::Cursor;
@@ -252,13 +264,9 @@ mod tests {
 
     #[test]
     fn a_photoshop_document_shows_its_layers_together_at_any_size() {
-        // 40 by 20 pixels of one color, a channel at a time, and no small JPEG.
-        let mut document = b"8BPS\0\x01\0\0\0\0\0\0\0\x03\0\0\0\x14\0\0\0\x28\0\x08\0\x03".to_vec();
-        document.extend([0; 4 + 4 + 4 + 2]);
-        document.extend([200_u8, 100, 50].iter().flat_map(|color| [*color; 800]));
         let dir = Scratch::new("thumbs-psd");
         let path = dir.join("poster.psd");
-        std::fs::write(&path, document).expect("it is written");
+        std::fs::write(&path, document()).expect("it is written");
         for (size, sides) in [(20, (20, 10)), (256, (40, 20))] {
             let made = photoshop(&path, size).expect("it has a picture");
             assert_eq!((made.width, made.height), sides);

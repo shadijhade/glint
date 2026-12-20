@@ -61,26 +61,16 @@ pub(crate) fn warm_up() {
 }
 
 pub(crate) fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
-    let started = Instant::now();
     // A type Windows has no thumbnail handler for, and Glint makes its own of: nothing is cached to
     // look up, so it's made with the rest, on the threads that make.
     if let Some(own) = own_thumbnail(path) {
-        if lookup {
-            return Outcome::NotCached;
-        }
-        let made = match own {
-            Own::PdfPage => pdf_page(path, size).ok(),
-            Own::Photoshop => own::photoshop(path, size).ok(),
-            Own::PostScript => own::postscript(path, size).ok(),
-        };
-        return match made {
-            Some(pixels) => Outcome::Found {
-                pixels,
-                ms: nearest_f32(started.elapsed().as_secs_f64() * 1000.0),
-            },
-            None => Outcome::Nothing { lasting: true },
+        return if lookup {
+            Outcome::NotCached
+        } else {
+            own_outcome(own, path, size)
         };
     }
+    let started = Instant::now();
     let made = if lookup {
         from_shell(path, size, true)
     } else if photo_provider(path) {
@@ -94,10 +84,39 @@ pub(crate) fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
             Outcome::Smaller { pixels, ms: ms() }
         }
         Ok(pixels) => Outcome::Found { pixels, ms: ms() },
-        Err(e) if lookup && NOT_CACHED.contains(&e.code()) => Outcome::NotCached,
-        Err(e) => Outcome::Nothing {
+        Err(e) if lookup && (NOT_CACHED.contains(&e.code()) || own_kind(path).is_some()) => Outcome::NotCached,
+        Err(e) if lookup => Outcome::Nothing {
             lasting: !TRANSIENT.contains(&e.code()),
         },
+        Err(e) => without_handler(path, size, e.code()),
+    }
+}
+
+/// What there is of `path` when the thumbnail handler of its type made nothing of it and said `code`: what Glint makes
+/// of it, if it can. The handler may have been left behind by a program that is gone, or not read this one file.
+pub(crate) fn without_handler(path: &Path, size: u32, code: HRESULT) -> Outcome {
+    match own_kind(path).map(|own| own_outcome(own, path, size)) {
+        None | Some(Outcome::Nothing { .. }) => Outcome::Nothing {
+            lasting: !TRANSIENT.contains(&code),
+        },
+        Some(made) => made,
+    }
+}
+
+/// What Glint makes itself of `path`, a file of the type `own`.
+fn own_outcome(own: Own, path: &Path, size: u32) -> Outcome {
+    let started = Instant::now();
+    let made = match own {
+        Own::PdfPage => pdf_page(path, size).ok(),
+        Own::Photoshop => own::photoshop(path, size).ok(),
+        Own::PostScript => own::postscript(path, size).ok(),
+    };
+    match made {
+        Some(pixels) => Outcome::Found {
+            pixels,
+            ms: nearest_f32(started.elapsed().as_secs_f64() * 1000.0),
+        },
+        None => Outcome::Nothing { lasting: true },
     }
 }
 
@@ -202,7 +221,7 @@ pub(crate) enum Own {
     PostScript,
 }
 
-/// What Glint makes thumbnails of itself, where Windows has no handler for them.
+/// What Glint makes thumbnails of itself, where Windows has no handler for them or the one it has fails.
 const OWN: [(&str, Own); 5] = [
     (".pdf", Own::PdfPage),
     (".ai", Own::PdfPage),
@@ -211,22 +230,31 @@ const OWN: [(&str, Own); 5] = [
     (".eps", Own::PostScript),
 ];
 
+/// Where files like `path` are in `OWN`, if they are.
+fn own_index(path: &Path) -> Option<usize> {
+    let ext = path.extension()?.to_str()?;
+    OWN.iter()
+        .position(|(e, _)| e.trim_start_matches('.').eq_ignore_ascii_case(ext))
+}
+
+/// How Glint can make the thumbnail of files like `path`, if it can, whatever handlers Windows has.
+fn own_kind(path: &Path) -> Option<Own> {
+    own_index(path).map(|at| OWN[at].1)
+}
+
 /// How Glint makes the thumbnail of files like `path`, if it does: a type in `OWN` with no thumbnail
 /// handler, for its extension or for the app chosen to open it (Acrobat's, say, wins). Asked once
 /// per extension.
 pub(crate) fn own_thumbnail(path: &Path) -> Option<Own> {
     // Process-wide because the answer for an extension holds for the whole run.
     static KNOWN: [OnceLock<bool>; OWN.len()] = [const { OnceLock::new() }; OWN.len()];
-    let ext = path.extension()?.to_str()?;
-    let ((dot_ext, own), known) = OWN
-        .iter()
-        .zip(&KNOWN)
-        .find(|((e, _), _)| e.trim_start_matches('.').eq_ignore_ascii_case(ext))?;
-    known
+    let at = own_index(path)?;
+    let (dot_ext, own) = OWN[at];
+    KNOWN[at]
         .get_or_init(|| {
             handler(dot_ext).is_none() && user_choice(dot_ext).and_then(|prog_id| handler(&prog_id)).is_none()
         })
-        .then_some(*own)
+        .then_some(own)
 }
 
 /// A PDF's first page, `size` pixels on its long side, drawn by Windows' own PDF reader (Windows.Data.Pdf, Edge's) on a
