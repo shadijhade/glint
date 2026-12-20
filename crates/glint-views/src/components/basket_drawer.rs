@@ -16,7 +16,7 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop::{self, Offer};
 use crate::{i18n, t, theme};
 use glint_model::entries::FileEntry;
-use glint_model::file_types::{is_picture_or_video, kind_of};
+use glint_model::file_types::{has_row_picture, kind_of};
 use glint_model::format::{format_count, format_size, plural};
 use glint_model::paths::{base_name, parent_path};
 use std::collections::{HashMap, HashSet};
@@ -385,7 +385,7 @@ impl BasketDrawer {
             .clone()
             .filter_map(|i| self.paths.get(i))
             .filter_map(|path| self.entries.get(path))
-            .filter(|entry| is_picture_or_video(entry))
+            .filter(|entry| has_row_picture(entry))
             .collect();
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         (scale.to_bits(), PICTURE.to_bits()).hash(&mut hasher);
@@ -427,7 +427,7 @@ impl BasketDrawer {
             return div().size(across).flex_none().into_any_element();
         };
         let kind = kind_of(entry);
-        if is_picture_or_video(entry) {
+        if has_row_picture(entry) {
             let look = self.thumbs.read(cx).look(entry, PICTURE, window.scale_factor());
             if !matches!(look, Look::Icon) {
                 return thumbnail::thumbnail_square(&look, kind, PICTURE, PICTURE * 0.8, false, cx).into_any_element();

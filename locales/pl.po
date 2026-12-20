@@ -10409,12 +10409,13 @@ msgstr "Miniatury na liście"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"Pictures and videos show a small one in place of their icon. The grid view "
-"(Ctrl+Shift+2) shows them for every file Windows has one of."
+"Pictures and videos show a small one in place of their type's icon. Programs "
+"and shortcuts show their own icon. The grid view (Ctrl+Shift+2) shows "
+"thumbnails for every file Windows has one of."
 msgstr ""
-"Obrazy i wideo wyświetlają małą miniaturę zamiast ikony. Widok siatki "
-"(Ctrl+Shift+2) pokazuje miniatury dla każdego pliku, dla którego Windows je "
-"generuje."
+"Obrazy i wideo wyświetlają małą miniaturę zamiast ikony swojego typu. "
+"Programy i skróty wyświetlają własną ikonę. Widok siatki (Ctrl+Shift+2) "
+"pokazuje miniatury dla każdego pliku, dla którego Windows je generuje."
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -16985,3 +16986,11 @@ msgstr "Usunięto „{name}” z Ostatnich"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "Usunięto {what} z Ostatnich"
+
+#~ msgid ""
+#~ "Pictures and videos show a small one in place of their icon. The grid "
+#~ "view (Ctrl+Shift+2) shows them for every file Windows has one of."
+#~ msgstr ""
+#~ "Obrazy i wideo wyświetlają małą miniaturę zamiast ikony. Widok siatki "
+#~ "(Ctrl+Shift+2) pokazuje miniatury dla każdego pliku, dla którego Windows "
+#~ "je generuje."

@@ -523,8 +523,8 @@ impl FileList {
         }
     }
 
-    /// The name's cell: the item's icon (a picture's or a video's own small image once it is in), then the name, or
-    /// the box it is renamed in, and what is said of the item after it.
+    /// The name's cell: the item's icon (a picture's or a video's own small image, a program's own icon, once it is in),
+    /// then the name, or the box it is renamed in, and what is said of the item after it.
     fn name_cell(&self, row: &RowCtx, read: &mut RowRead, cx: &mut Context<Self>) -> Stateful<Div> {
         let RowCtx { frame, entry, i, t, .. } = *row;
         let kind = kind_of(entry);

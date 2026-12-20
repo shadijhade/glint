@@ -84,6 +84,7 @@ pub(crate) fn thumbnail_answer(width: u32, height: u32, rgb: [u8; 3]) -> glint_c
         lasting: false,
         from: glint_core::thumbs::ThumbFrom::Cache,
         ms: 1.5,
+        shows: glint_core::thumbs::Shows::Contents,
     }
 }
 

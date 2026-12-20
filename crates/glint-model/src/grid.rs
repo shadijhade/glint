@@ -358,6 +358,22 @@ pub fn thumb_step(logical: f32, scale: f32) -> u32 {
     crate::num::saturating_u32(stepped.clamp(16.0, nearest_f32(LARGEST_THUMB)))
 }
 
+/// The sizes icons are drawn for, in pixels. Shown at one of them, an icon is as its maker drew it.
+const ICON_SIZES: [u32; 10] = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
+
+/// How large a program's own icon is in the square of a thumbnail of `thumb` device pixels ([`thumb_step`]): three
+/// quarters of it, as tall as Glint's own picture of a file stands there, or the nearest size icons are drawn for when
+/// that is no more than an eighth away, so that few are scaled and blurred.
+#[must_use]
+pub fn icon_size(thumb: u32) -> u32 {
+    let wanted = (thumb.min(LARGEST_THUMB) * 3).div_ceil(4);
+    ICON_SIZES
+        .into_iter()
+        .min_by_key(|size| size.abs_diff(wanted))
+        .filter(|size| size.abs_diff(wanted) * 8 <= wanted)
+        .unwrap_or_else(|| wanted.max(ICON_SIZES[0]))
+}
+
 /// How many tiles go across `width` so that each comes nearest to `tile` pixels: one at the least.
 fn columns(width: f32, tile: f32) -> usize {
     if tile.is_nan() || tile <= 0.0 || width.is_nan() {
@@ -516,6 +532,20 @@ mod tests {
             thumb_step(4.0, 1.0),
         ];
         assert_eq!(got, [96, 120, 144, 20, 28, 1024, 16]);
+    }
+
+    #[test]
+    fn an_icon_comes_at_a_size_icons_are_drawn_for() {
+        // In the list's rows at 100%, 125%, 150%, 175%, 200% and 300%.
+        let rows = [1.0, 1.25, 1.5, 1.75, 2.0, 3.0].map(|scale| icon_size(thumb_step(20.0, scale)));
+        assert_eq!(rows, [16, 20, 24, 24, 32, 48]);
+        // In tiles of 4, 6, 8, 12 and 24 rem, and the smallest ones at 125%.
+        assert_eq!([64, 96, 128, 192, 384, 80].map(icon_size), [48, 64, 96, 128, 256, 64]);
+        // None is near: three quarters of the square.
+        assert_eq!([104, 256, 512].map(icon_size), [78, 192, 384]);
+        // Never smaller than an icon is, and always inside its square.
+        assert_eq!([0, 16, u32::MAX].map(icon_size), [16, 16, 768]);
+        assert!((16..=LARGEST_THUMB).all(|thumb| icon_size(thumb) <= thumb));
     }
 
     #[test]

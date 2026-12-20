@@ -4,8 +4,8 @@
 //! size it covers and cached, so a frame costs a lookup. Sizes are logical pixels; [`set_scale`] gives the device
 //! pixels per logical one.
 //!
-//! [`folder`], [`page`], [`chip`] (the rail, This PC, the palette), [`kind`] (a folder or a page by file kind) and
-//! [`aurora`] (the light under the window).
+//! [`folder`], [`page`], [`page_with`] (a page with a picture on it), [`chip`] (the rail, This PC, the palette),
+//! [`kind`] (a folder or a page by file kind) and [`aurora`] (the light under the window).
 
 use crate::kit::IconName;
 use crate::theme;
@@ -13,7 +13,7 @@ use glint_model::cut::Cut;
 use glint_model::file_types::{Icon as KindIcon, Kind};
 use glint_model::num::{nearest_f32, saturating_u8, saturating_u16};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, DevicePixels, Div, Hsla, ObjectFit, Pixels, RenderImage, Rgba, SvgSize, div, img, px, size};
+use gpui_kit::{App, DevicePixels, Div, Hsla, ObjectFit, Pixels, RenderImage, Rgba, Size, SvgSize, div, img, px, size};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -318,8 +318,9 @@ fn folder_front_svg(px: u16, color: Hsla) -> String {
 fn page_svg(px: u16, color: Hsla, mark: Option<&str>) -> String {
     let fill = fill_of(color);
     let defs = gradient("g", 0.6, shade(fill, 0.10, -8.), shade(fill, -0.05, 8.));
+    let (x, y) = SIGN;
     let mark = mark
-        .map(|inside| placed(inside, 14.5, 19.5, 19., 2.4, 1.))
+        .map(|inside| placed(inside, x - SIGN_ACROSS / 2., y - SIGN_ACROSS / 2., SIGN_ACROSS, 2.4, 1.))
         .unwrap_or_default();
     format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{px}\" height=\"{px}\" viewBox=\"0 0 48 48\"><defs>{defs}</defs>\
@@ -410,6 +411,10 @@ const CLOSED_POCKET: f32 = 17.;
 
 /// Where a file's page ends.
 const PAGE_FOOT: f32 = 45.;
+
+/// Where the middle of the sign on a file's page is, and how wide the sign is.
+const SIGN: (f32, f32) = (24., 29.);
+const SIGN_ACROSS: f32 = 19.;
 
 /// How much of a picture's square is empty under a folder, or under a file's page: 0 for nothing, 1 for all of it.
 #[must_use]
@@ -544,6 +549,20 @@ pub fn folder_holding(across: Pixels, color: Hsla, front: &Print, behind: Option
 /// A file: a page in `color` with the corner turned down and `mark` on it.
 pub fn page(across: Pixels, color: Hsla, mark: Option<IconName>, cx: &App) -> Div {
     shown(Shape::Page, across, color, mark, IconName::File, cx)
+}
+
+/// A file's page with `image` on it, drawn at `size`, in the place of a sign.
+pub fn page_with(across: Pixels, color: Hsla, image: Arc<RenderImage>, size: Size<Pixels>, cx: &App) -> Div {
+    let unit = across / 48.;
+    let (x, y) = SIGN;
+    page(across, color, None, cx).relative().child(
+        img(image)
+            .absolute()
+            .left(unit * x - size.width / 2.)
+            .top(unit * y - size.height / 2.)
+            .w(size.width)
+            .h(size.height),
+    )
 }
 
 /// A place: a rounded square in `color` with `mark` on it.

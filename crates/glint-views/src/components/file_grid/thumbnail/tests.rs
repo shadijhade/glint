@@ -21,6 +21,7 @@ pub(crate) fn answer(width: u32, height: u32, bgra: [u8; 4], lasting: bool, from
         lasting,
         from,
         ms: 1.5,
+        shows: Shows::Contents,
     }
 }
 
@@ -31,6 +32,7 @@ pub(crate) fn none(lasting: bool) -> Thumbnail {
         lasting,
         from: Origin::Cache,
         ms: 0.0,
+        shows: Shows::Contents,
     }
 }
 
@@ -130,6 +132,7 @@ fn the_pixels_become_the_picture_gpui_draws_as_they_are() {
         Header::of(&thumb),
         Header {
             lasting: true,
+            shows: Shows::Contents,
             from: Origin::Made,
             ms: 1.5
         }
@@ -196,6 +199,15 @@ fn only_files_windows_can_make_thumbnails_of_are_asked_for() {
     assert!(Want::for_entry(&folder, 96.0, 1.0).is_none());
     let asked = Want::for_entry(&file("C:\\x", "a.jpg", 5, 7), 96.0, 1.25).expect("a file");
     assert_eq!((asked.step, asked.modified, asked.bytes), (120, 7, 5));
+    // A program is asked for its icon, but isn't unpacked from an archive for it, as a photo is for its picture.
+    let inside = |name: &str| {
+        let mut entry = file("C:\\x\\a.zip", name, 5, 1);
+        entry.attrs |= glint_model::entries::attr::IN_ARCHIVE;
+        entry
+    };
+    assert!(Want::for_entry(&file("C:\\x", "setup.exe", 5, 1), 96.0, 1.0).is_some());
+    assert!(Want::for_entry(&inside("a.jpg"), 96.0, 1.0).is_some());
+    assert!(Want::for_entry(&inside("setup.exe"), 96.0, 1.0).is_none());
 }
 
 #[test]
@@ -540,6 +552,62 @@ fn another_sizes_picture_stands_in_while_a_zoom_comes_and_is_dropped_when_far_sm
         service.read_with(&visual, |t, _| t.look(&entry, 400.0, 1.0)),
         Look::Icon
     ));
+}
+
+#[gpui_kit::test]
+fn a_shortcut_to_a_folder_is_a_folder_at_every_size(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    let mut folder = none(true);
+    folder.shows = Shows::Folder;
+    fake.answers.borrow_mut().insert("C:\\x\\work.lnk".into(), folder);
+    let (mut visual, service) = service(cx, &fake);
+    let entry = file("C:\\x", "work.lnk", 2, 1);
+    let viewer = EntityId::from(13u64);
+    service.update(&mut visual, |t, cx| {
+        t.show(viewer, "tab1", vec![want("C:\\x\\work.lnk")], cx);
+    });
+    settle(&mut visual, |cx| service.read_with(cx, |t, _| t.held_count() == 1));
+    // The one of 400 hasn't come: there is no picture that could be too small for it.
+    for square in [96.0, 400.0] {
+        let look = service.read_with(&visual, |t, _| t.look(&entry, square, 1.0));
+        assert!(matches!(look, Look::Folder(_)), "in a tile of {square}");
+    }
+}
+
+#[gpui_kit::test]
+fn a_files_own_icon_keeps_its_size_and_is_no_thumbnail(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    // An icon in a tile of 96 is 64 across, if the program has one that large.
+    let names = ["large.exe", "small.exe"];
+    for (name, across) in names.into_iter().zip([64, 32]) {
+        let mut icon = answer(across, across, [9, 9, 9, 255], true, Origin::Made);
+        icon.shows = Shows::Icon;
+        fake.answers.borrow_mut().insert(format!("C:\\x\\{name}"), icon);
+    }
+    let (mut visual, service) = service(cx, &fake);
+    let viewer = EntityId::from(12u64);
+    service.update(&mut visual, |t, cx| {
+        t.time("tab1", "dir:C:\\x:grid", cx);
+        let wants = names.map(|name| want(&format!("C:\\x\\{name}")));
+        t.show(viewer, "tab1", wants.to_vec(), cx);
+    });
+    settle(&mut visual, |cx| service.read_with(cx, |t, _| t.held_count() == 2));
+    let drawn = |name: &str, square: f32| {
+        let look = service.read_with(&visual, |t, _| t.look(&file("C:\\x", name, 2, 1), square, 1.0));
+        match look {
+            Look::Picture(drawn) | Look::StandIn(drawn) => (drawn.icon, drawn.width, drawn.height),
+            Look::Icon | Look::Folder(_) => panic!("{name} has no icon in a tile of {square}"),
+        }
+    };
+    assert_eq!(drawn("large.exe", 96.0), (true, 64.0, 64.0));
+    assert_eq!(drawn("small.exe", 96.0), (true, 32.0, 32.0));
+    // In a tile of 128 it is 96 across: until that one comes, the one there is takes its place.
+    assert_eq!(drawn("large.exe", 128.0), (true, 96.0, 96.0));
+    assert_eq!(drawn("small.exe", 128.0), (true, 32.0, 32.0));
+    let run = service.read_with(&visual, |t, _| t.run("tab1").cloned());
+    assert_eq!(run.map(|run| (run.pending, run.found)), Some((0, 0)));
 }
 
 #[gpui_kit::test]

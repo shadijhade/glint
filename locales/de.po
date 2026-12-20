@@ -10243,12 +10243,13 @@ msgstr "Miniaturansichten in der Liste"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"Pictures and videos show a small one in place of their icon. The grid view "
-"(Ctrl+Shift+2) shows them for every file Windows has one of."
+"Pictures and videos show a small one in place of their type's icon. Programs "
+"and shortcuts show their own icon. The grid view (Ctrl+Shift+2) shows "
+"thumbnails for every file Windows has one of."
 msgstr ""
-"Bilder und Videos zeigen eine kleine Vorschau statt ihres Symbols. Die "
-"Rasteransicht (Ctrl+Shift+2) zeigt sie für jede Datei, für die Windows eine "
-"hat."
+"Bilder und Videos zeigen eine kleine Vorschau statt des Symbols ihres Typs. "
+"Programme und Verknüpfungen zeigen ihr eigenes Symbol. Die Rasteransicht "
+"(Ctrl+Shift+2) zeigt eine Vorschau für jede Datei, für die Windows eine hat."
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -16321,6 +16322,14 @@ msgstr "„{name}“ aus „Zuletzt verwendet“ entfernt"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "{what} aus „Zuletzt verwendet“ entfernt"
+
+#~ msgid ""
+#~ "Pictures and videos show a small one in place of their icon. The grid "
+#~ "view (Ctrl+Shift+2) shows them for every file Windows has one of."
+#~ msgstr ""
+#~ "Bilder und Videos zeigen eine kleine Vorschau statt ihres Symbols. Die "
+#~ "Rasteransicht (Ctrl+Shift+2) zeigt sie für jede Datei, für die Windows "
+#~ "eine hat."
 
 #~ msgid "Shown in the sidebar"
 #~ msgstr "In der Seitenleiste angezeigt"

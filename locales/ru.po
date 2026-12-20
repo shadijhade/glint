@@ -10504,11 +10504,13 @@ msgstr "Эскизы в списке"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"Pictures and videos show a small one in place of their icon. The grid view "
-"(Ctrl+Shift+2) shows them for every file Windows has one of."
+"Pictures and videos show a small one in place of their type's icon. Programs "
+"and shortcuts show their own icon. The grid view (Ctrl+Shift+2) shows "
+"thumbnails for every file Windows has one of."
 msgstr ""
-"Изображения и видео показывают маленький эскиз вместо значка. Сетка "
-"(Ctrl+Shift+2) показывает эскизы всех файлов, для которых они есть у Windows."
+"Изображения и видео показывают маленький эскиз вместо значка своего типа. "
+"Программы и ярлыки показывают собственный значок. Сетка (Ctrl+Shift+2) "
+"показывает эскизы всех файлов, для которых они есть у Windows."
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -17520,6 +17522,14 @@ msgstr "Убрано из недавних: «{name}»"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "Убрано из недавних: {what}"
+
+#~ msgid ""
+#~ "Pictures and videos show a small one in place of their icon. The grid "
+#~ "view (Ctrl+Shift+2) shows them for every file Windows has one of."
+#~ msgstr ""
+#~ "Изображения и видео показывают маленький эскиз вместо значка. Сетка "
+#~ "(Ctrl+Shift+2) показывает эскизы всех файлов, для которых они есть у "
+#~ "Windows."
 
 #~ msgid "Shown in the sidebar"
 #~ msgstr "Показано на боковой панели"

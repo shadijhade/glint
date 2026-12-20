@@ -1,7 +1,7 @@
 //! The calls into Windows behind thumbnails: the workers' COM apartments, the thumbnail cache, thumbnail handlers and
 //! Windows' PDF renderer.
 
-use super::{Outcome, Pixels, from_smaller_size, own, straighten_alpha};
+use super::{Outcome, Pixels, from_smaller_size, icon, own, straighten_alpha};
 use crate::postscript;
 use glint_model::num::{nearest_f32, saturating_u32};
 use glint_model::paths::into_text;
@@ -62,6 +62,16 @@ pub(crate) fn warm_up() {
 }
 
 pub(crate) fn outcome(path: &Path, size: u32, lookup: bool) -> Outcome {
+    // A program or a shortcut is shown by its icon, which isn't in Windows' cache. Windows is only asked about a
+    // shortcut that has none, for a picture of the file it leads to.
+    if let Some(carrier) = icon::Carrier::of(path) {
+        if lookup {
+            return Outcome::NotCached;
+        }
+        if let Some(icon) = icon::outcome(carrier, path, size) {
+            return icon;
+        }
+    }
     // A type Windows has no thumbnail handler for, and Glint makes its own of: nothing is cached to
     // look up, so it's made with the rest, on the threads that make.
     if let Some(own) = own_thumbnail(path) {
@@ -164,6 +174,16 @@ pub(crate) fn from_shell(path: &Path, size: u32, cached_only: bool) -> Result<Pi
     let edge = u16::try_from(size).unwrap_or(u16::MAX);
     let bitmap = ShellItem::from_path(path)?.picture(edge, kind)?;
     finish(bitmap.pixels(MAX_SIDE), false)
+}
+
+/// The icon that Windows has of `item`, `size` pixels on each side.
+///
+/// # Errors
+///
+/// When Windows can't make it or give its pixels.
+pub(super) fn icon_of(item: &ShellItem, size: u32) -> Result<Pixels, Failed> {
+    let edge = u16::try_from(size).unwrap_or(u16::MAX);
+    finish(item.picture(edge, PictureKind::ICON_ONLY)?.pixels(MAX_SIDE), false)
 }
 
 /// A photo's thumbnail made on this thread by Windows' own photo provider (`WTS_EXTRACTINPROC`), and

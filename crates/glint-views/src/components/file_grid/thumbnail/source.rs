@@ -114,4 +114,4 @@ impl ThumbSource for NoThumbs {
     fn cancel(&self, _lane: &str, _paths: Option<Vec<String>>, _up_to: u32) {}
 }
 
-pub use glint_core::thumbs::{ThumbFrom as Origin, Thumbnail};
+pub use glint_core::thumbs::{Shows, ThumbFrom as Origin, Thumbnail};

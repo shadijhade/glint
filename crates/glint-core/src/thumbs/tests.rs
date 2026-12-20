@@ -73,6 +73,26 @@ fn looks_up_first_then_makes_what_windows_lacks() {
 }
 
 #[test]
+fn a_files_own_icon_and_the_folder_it_leads_to_are_kept_as_what_they_are() {
+    let mut q: Queue<u32> = Queue::new(1 << 20);
+    let icon = Outcome::Icon {
+        pixels: px(&[1, 2, 3]),
+        ms: 1.5,
+    };
+    for (name, outcome, shows) in [("a", icon, Shows::Icon), ("b", Outcome::Folder, Shows::Folder)] {
+        q.want(key(name), name.into(), false, waiter("tab1", 1, 10));
+        let lookup = q.next(false).unwrap();
+        assert!(q.finish(&lookup.key, Outcome::NotCached).is_none());
+        let make = q.next(true).unwrap();
+        let (thumb, replies) = q.finish(&make.key, outcome).unwrap();
+        assert_eq!((thumb.shows, replies), (shows, vec![10]));
+        let kept = q.memory.get(&key(name)).unwrap().answer(ThumbFrom::Memory);
+        assert_eq!((kept.shows, kept.lasting), (shows, true));
+        assert_eq!(kept.pixels.is_some(), shows == Shows::Icon);
+    }
+}
+
+#[test]
 fn prefetches_wait_behind_every_lookup_and_make() {
     let mut q: Queue<u32> = Queue::new(1 << 20);
     q.ahead_cap = 4;

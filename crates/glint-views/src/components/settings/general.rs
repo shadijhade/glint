@@ -599,7 +599,7 @@ impl SettingsView {
                 "list-thumbnails",
                 t!("Thumbnails in the list"),
                 Some(t!(
-                    "Pictures and videos show a small one in place of their icon. The grid view (Ctrl+Shift+2) shows them for every file Windows has one of."
+                    "Pictures and videos show a small one in place of their type's icon. Programs and shortcuts show their own icon. The grid view (Ctrl+Shift+2) shows thumbnails for every file Windows has one of."
                 )),
                 s.preview.list_thumbnails,
                 |s, v| s.preview.list_thumbnails = v,

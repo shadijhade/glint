@@ -10103,12 +10103,14 @@ msgstr "Listede küçük resimleri göster"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"Pictures and videos show a small one in place of their icon. The grid view "
-"(Ctrl+Shift+2) shows them for every file Windows has one of."
+"Pictures and videos show a small one in place of their type's icon. Programs "
+"and shortcuts show their own icon. The grid view (Ctrl+Shift+2) shows "
+"thumbnails for every file Windows has one of."
 msgstr ""
-"Resim ve videoların simgeleri yerine küçük resimleri gösterilir. Izgara "
-"görünümünde (Ctrl+Shift+2) Windows’un küçük resim sağladığı tüm dosyalarda "
-"bu özellik kullanılır."
+"Resim ve videoların tür simgeleri yerine küçük resimleri gösterilir. "
+"Programlar ve kısayollar kendi simgelerini gösterir. Izgara görünümünde "
+"(Ctrl+Shift+2) Windows’un küçük resim sağladığı tüm dosyaların küçük "
+"resimleri gösterilir."
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -16131,3 +16133,11 @@ msgstr "“{name}” son öğelerden çıkarıldı"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "{what} son öğelerden çıkarıldı"
+
+#~ msgid ""
+#~ "Pictures and videos show a small one in place of their icon. The grid "
+#~ "view (Ctrl+Shift+2) shows them for every file Windows has one of."
+#~ msgstr ""
+#~ "Resim ve videoların simgeleri yerine küçük resimleri gösterilir. Izgara "
+#~ "görünümünde (Ctrl+Shift+2) Windows’un küçük resim sağladığı tüm "
+#~ "dosyalarda bu özellik kullanılır."

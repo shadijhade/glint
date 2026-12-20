@@ -10729,11 +10729,13 @@ msgstr "الصور المصغرة في القائمة"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"Pictures and videos show a small one in place of their icon. The grid view "
-"(Ctrl+Shift+2) shows them for every file Windows has one of."
+"Pictures and videos show a small one in place of their type's icon. Programs "
+"and shortcuts show their own icon. The grid view (Ctrl+Shift+2) shows "
+"thumbnails for every file Windows has one of."
 msgstr ""
-"تعرض الصور ومقاطع الفيديو صورة مصغرة بدل أيقونتها. ويعرضها عرض الشبكة "
-"(Ctrl+Shift+2) لكل ملف لدى Windows صورة مصغرة له."
+"تعرض الصور ومقاطع الفيديو صورة مصغرة بدل أيقونة نوعها. وتعرض البرامج "
+"والاختصارات أيقوناتها الخاصة. ويعرض عرض الشبكة (Ctrl+Shift+2) الصور المصغرة "
+"لكل ملف لدى Windows صورة مصغرة له."
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -18609,6 +18611,13 @@ msgstr "تمت إزالة «{name}» من الأخيرة"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "تمت إزالة {what} من الأخيرة"
+
+#~ msgid ""
+#~ "Pictures and videos show a small one in place of their icon. The grid "
+#~ "view (Ctrl+Shift+2) shows them for every file Windows has one of."
+#~ msgstr ""
+#~ "تعرض الصور ومقاطع الفيديو صورة مصغرة بدل أيقونتها. ويعرضها عرض الشبكة "
+#~ "(Ctrl+Shift+2) لكل ملف لدى Windows صورة مصغرة له."
 
 #~ msgid "Shown in the sidebar"
 #~ msgstr "ما يظهر في الشريط الجانبي"

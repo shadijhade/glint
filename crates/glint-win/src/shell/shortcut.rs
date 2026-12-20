@@ -1,15 +1,21 @@
-//! Shortcuts (`.lnk` files) and where they point.
+//! Shortcuts (`.lnk` files), where they point and which icon they name.
 
 use crate::error::{CallError, Named};
+use crate::shell::ShellItem;
+use crate::shell::id_list::IdList;
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use std::path::Path;
+use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_DIRECTORY, WIN32_FIND_DATAW};
 use windows::Win32::System::Com::{IPersistFile, STGM_READ};
 use windows::Win32::UI::Shell::{IShellLinkW, SLGP_RAWPATH, ShellLink};
 use windows::core::{HSTRING, Interface, create_instance};
 
 /// The longest path Windows has, in UTF-16 units with its NUL: a target read into a buffer this long is never cut.
 const LONGEST_PATH: usize = 32_768;
+
+/// The shell's name for the folder that Windows has its apps in.
+const APPS: &str = "shell:AppsFolder";
 
 /// A shell link object, which holds a shortcut's contents.
 #[derive(Clone, Debug)]
@@ -72,31 +78,95 @@ impl Shortcut {
     /// PC, and `None` when Windows can't say.
     #[must_use]
     pub fn target(&self) -> Option<OsString> {
-        self.path(0)
+        Some(self.path(0)?.0)
     }
 
     /// The path the shortcut points to as it is stored, with any environment variables in it unexpanded, and `None`
     /// when Windows can't say.
     #[must_use]
     pub fn raw_target(&self) -> Option<OsString> {
-        self.path(SLGP_RAWPATH.0.cast_unsigned())
+        Some(self.path(SLGP_RAWPATH.0.cast_unsigned())?.0)
     }
 
-    /// The path `GetPath` gives with `flags`.
-    fn path(&self, flags: u32) -> Option<OsString> {
-        let mut path = vec![0u16; LONGEST_PATH];
-        // SAFETY: a method of a live object, given a local buffer as a slice, which carries its length, and no find
-        // data to fill.
-        unsafe { self.0.GetPath(&mut path, std::ptr::null_mut(), flags) }.ok()?;
-        path.truncate(path.iter().position(|&c| c == 0)?);
-        Some(OsString::from_wide(&path))
+    /// Whether what the shortcut points to was a folder when it was made: that is noted in it, so nothing is looked for
+    /// on a drive or on another computer.
+    #[must_use]
+    pub fn leads_to_folder(&self) -> bool {
+        self.path(SLGP_RAWPATH.0.cast_unsigned())
+            .is_some_and(|(_, noted)| noted.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0)
     }
+
+    /// The app the shortcut starts, if it is one that has no path, such as one from the Store: Windows has those in its
+    /// Apps folder.
+    #[must_use]
+    pub fn app(&self) -> Option<ShellItem> {
+        // SAFETY: a method of a live object, which gives null or an ID list that is the caller's to free.
+        let target = unsafe { IdList::from_raw(self.0.GetIDList().ok()?) }?;
+        let apps = IdList::parse(Path::new(APPS)).ok()?;
+        if apps.is_parent_of(&target) {
+            ShellItem::from_id_list(&target).ok()
+        } else {
+            None
+        }
+    }
+
+    /// The icon the shortcut names: the file it is in, as it is stored, with any environment variables in it
+    /// unexpanded, and which one it is there, by its place from 0 on, or below 0 by its resource's ID. The path is
+    /// empty when it names none, and this is `None` when Windows can't say.
+    #[must_use]
+    pub fn icon(&self) -> Option<(OsString, i32)> {
+        let mut path = vec![0u16; LONGEST_PATH];
+        let mut index = 0;
+        // SAFETY: as in `path`, with a local that the call writes the index to.
+        unsafe { self.0.GetIconLocation(&mut path, &raw mut index) }.ok()?;
+        Some((until_nul(&path)?, index))
+    }
+
+    /// Has it name icon `index` of the file at `path`, for the tests of what reads it.
+    ///
+    /// # Errors
+    ///
+    /// When the object refuses the path.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn set_icon(&self, path: &Path, index: i32) -> Result<(), CallError> {
+        // SAFETY: as in `load`.
+        unsafe { self.0.SetIconLocation(&HSTRING::from(path.as_os_str()), index) }.named("IShellLinkW::SetIconLocation")
+    }
+
+    /// Points it at the app that has the name `id` in Windows' Apps folder, for the tests of what reads it.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such app, or the object refuses it.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn set_app(&self, id: &str) -> Result<(), CallError> {
+        let app = IdList::parse(Path::new(&format!(r"{APPS}\{id}")))?;
+        // SAFETY: a method of a live object, given a valid ID list, which it takes a copy of.
+        unsafe { self.0.SetIDList(app.as_ptr()) }.named("IShellLinkW::SetIDList")
+    }
+
+    /// The path `GetPath` gives with `flags`, and what the shortcut notes of the file or folder there.
+    fn path(&self, flags: u32) -> Option<(OsString, WIN32_FIND_DATAW)> {
+        let mut path = vec![0u16; LONGEST_PATH];
+        let mut noted = WIN32_FIND_DATAW::default();
+        // SAFETY: a method of a live object, given a local buffer as a slice, which carries its length, and a local that
+        // it fills.
+        unsafe { self.0.GetPath(&mut path, &raw mut noted, flags) }.ok()?;
+        Some((until_nul(&path)?, noted))
+    }
+}
+
+/// The text in `buffer` up to its NUL, and `None` when it has none.
+fn until_nul(buffer: &[u16]) -> Option<OsString> {
+    let end = buffer.iter().position(|&c| c == 0)?;
+    Some(OsString::from_wide(buffer.get(..end)?))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::com::Sta;
+    use crate::shell::PictureKind;
     use std::path::PathBuf;
 
     /// A folder of its own in the temp folder, by its long path, as the shell gives paths back.
@@ -118,16 +188,49 @@ mod tests {
         made.set_target(&folder).expect("the shortcut points to the folder");
         made.set_working_folder(&folder)
             .expect("the shortcut starts in the folder");
+        let no_icon = made.icon();
+        made.set_icon(Path::new(r"%SystemRoot%\explorer.exe"), -107)
+            .expect("the shortcut names an icon");
         made.save(&file).expect("the shortcut is saved");
         let shortcut = Shortcut::new().expect("COM makes a shell link object");
         let loaded = shortcut.load(&file);
         let target = shortcut.target().map(PathBuf::from);
         let raw = shortcut.raw_target().map(PathBuf::from);
-        let missing = shortcut.load(&folder.join("no such.lnk"));
+        let icon = shortcut.icon();
         std::fs::remove_dir_all(&folder).expect("the folder is removed");
+        // As noted in the shortcut: the folder is gone.
+        assert!(shortcut.leads_to_folder());
+        let missing = shortcut.load(&folder.join("no such.lnk"));
         loaded.expect("the shortcut loads");
         assert_eq!(target, Some(folder.clone()));
         assert_eq!(raw, Some(folder));
+        assert_eq!(no_icon, Some((OsString::new(), 0)));
+        assert_eq!(icon, Some((OsString::from(r"%SystemRoot%\explorer.exe"), -107)));
         assert!(missing.is_err());
+    }
+
+    #[test]
+    fn only_an_app_of_windows_apps_folder_is_an_app() {
+        let _apartment = Sta::enter().expect("COM starts on the test's thread");
+        let shortcut = Shortcut::new().expect("COM makes a shell link object");
+        assert!(shortcut.app().is_none());
+        // Neither is in a folder of files, and both have no path either.
+        for name in ["shell:MyComputerFolder", APPS] {
+            let ids = IdList::parse(Path::new(name)).expect("the shell has the folder");
+            // SAFETY: as in `set_app`.
+            unsafe { shortcut.0.SetIDList(ids.as_ptr()) }.expect("the shortcut points to the folder");
+            assert_eq!(shortcut.raw_target(), Some(OsString::new()), "{name}");
+            assert!(shortcut.app().is_none(), "{name}");
+        }
+        // File Explorer is one of the apps, wherever there is a Start menu.
+        if shortcut.set_app("Microsoft.Windows.Explorer").is_ok() {
+            assert_eq!(shortcut.raw_target(), Some(OsString::new()));
+            let app = shortcut.app().expect("it is an app");
+            assert!(app.picture(32, PictureKind::ICON_ONLY).is_ok());
+        }
+        shortcut
+            .set_target(Path::new(r"C:\Windows\explorer.exe"))
+            .expect("the shortcut points to the program");
+        assert!(shortcut.app().is_none());
     }
 }

@@ -561,6 +561,7 @@ impl ThumbSource for Pictures {
             lasting: false,
             from: glint_core::thumbs::ThumbFrom::Memory,
             ms: 0.0,
+            shows: glint_core::thumbs::Shows::Contents,
         };
         Box::pin(async move { Ok(answer) })
     }

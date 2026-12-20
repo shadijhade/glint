@@ -10189,12 +10189,14 @@ msgstr "Miniaturas en la lista"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"Pictures and videos show a small one in place of their icon. The grid view "
-"(Ctrl+Shift+2) shows them for every file Windows has one of."
+"Pictures and videos show a small one in place of their type's icon. Programs "
+"and shortcuts show their own icon. The grid view (Ctrl+Shift+2) shows "
+"thumbnails for every file Windows has one of."
 msgstr ""
-"Las imágenes y los videos muestran una miniatura en lugar de su icono. La "
-"vista en cuadrícula (Ctrl+Shift+2) las muestra para todo archivo del que "
-"Windows tenga una."
+"Las imágenes y los videos muestran una miniatura en lugar del icono de su "
+"tipo. Los programas y los accesos directos muestran su propio icono. La "
+"vista en cuadrícula (Ctrl+Shift+2) muestra miniaturas de todo archivo del "
+"que Windows tenga una."
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -16238,6 +16240,14 @@ msgstr "Se quitó “{name}” de Recientes"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "Quitado de Recientes: {what}"
+
+#~ msgid ""
+#~ "Pictures and videos show a small one in place of their icon. The grid "
+#~ "view (Ctrl+Shift+2) shows them for every file Windows has one of."
+#~ msgstr ""
+#~ "Las imágenes y los videos muestran una miniatura en lugar de su icono. La "
+#~ "vista en cuadrícula (Ctrl+Shift+2) las muestra para todo archivo del que "
+#~ "Windows tenga una."
 
 #~ msgid "Shown in the sidebar"
 #~ msgstr "Visible en la barra lateral"

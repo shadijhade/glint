@@ -93,36 +93,73 @@ pub(crate) fn drawn(path: &Path, size: u32, wanted: impl Fn() -> bool) -> Outcom
     }
 }
 
-/// `picture` with its long side at most `size`: each pixel is the average of those it stands for, as opaque as they are.
+/// `picture` with its long side at most `size`.
 fn fitted(picture: &psd::Pixels, size: u32) -> Pixels {
+    let from = (picture.width, picture.height);
     let (width, height) = scaled(picture.width, picture.height, size);
-    let [from_wide, from_high, wide, high] =
-        [picture.width, picture.height, width, height].map(|side| usize::try_from(side).unwrap_or(usize::MAX));
-    let (pixels, _) = picture.rgba.as_chunks::<4>();
-    let rows: Vec<&[[u8; 4]]> = pixels.chunks(from_wide.max(1)).collect();
-    // The pixels a new one stands for, along one side.
-    let span = |at: usize, from: usize, to: usize| (at * from / to)..((at + 1) * from).div_ceil(to);
-    let mut bgra = Vec::with_capacity(wide * high * 4);
-    for y in 0..high {
-        let rows = rows.get(span(y, from_high, high)).unwrap_or_default();
-        for x in 0..wide {
-            let (mut sums, mut opaque, mut count) = ([0_u64; 3], 0_u64, 0_u64);
-            for [r, g, b, a] in rows
-                .iter()
-                .flat_map(|row| row.get(span(x, from_wide, wide)).unwrap_or_default())
-            {
-                let alpha = u64::from(*a);
-                for (sum, color) in sums.iter_mut().zip([b, g, r]) {
-                    *sum += u64::from(*color) * alpha;
-                }
-                opaque += alpha;
-                count += 1;
-            }
-            bgra.extend(sums.map(|sum| psd::mean(sum, opaque.max(1))));
-            bgra.push(psd::mean(opaque, count.max(1)));
-        }
+    let mut bgra = averaged(&picture.rgba, from, (width, height));
+    for pixel in bgra.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
     }
     Pixels { width, height, bgra }
+}
+
+/// `picture` with its long side at most `size`. One that fits already stays as it is.
+pub(super) fn smaller(picture: Pixels, size: u32) -> Pixels {
+    let from = (picture.width, picture.height);
+    let (width, height) = scaled(picture.width, picture.height, size);
+    if (width, height) == from {
+        return picture;
+    }
+    let bgra = averaged(&picture.bgra, from, (width, height));
+    Pixels { width, height, bgra }
+}
+
+/// The picture of `from` pixels that `pixels` are, three colors and how opaque each is, made one of `to` pixels, which
+/// is no larger: each new pixel is the average of those it covers, by how much of each, and as opaque as they are.
+fn averaged(pixels: &[u8], from: (u32, u32), to: (u32, u32)) -> Vec<u8> {
+    let (pixels, _) = pixels.as_chunks::<4>();
+    let rows: Vec<&[[u8; 4]]> = pixels
+        .chunks(usize::try_from(from.0).unwrap_or(usize::MAX).max(1))
+        .collect();
+    let (columns, lines) = (covered(from.0, to.0), covered(from.1, to.1));
+    let mut made = Vec::with_capacity(columns.len() * lines.len() * 4);
+    for line in &lines {
+        for column in &columns {
+            let (mut sums, mut opaque, mut whole) = ([0_u64; 3], 0_u64, 0_u64);
+            for (y, high) in line {
+                let row = rows.get(*y).copied().unwrap_or_default();
+                for (x, wide) in column {
+                    let [colors @ .., alpha] = row.get(*x).copied().unwrap_or_default();
+                    let part = high * wide;
+                    let seen = part * u64::from(alpha);
+                    for (sum, color) in sums.iter_mut().zip(colors) {
+                        *sum += u64::from(color) * seen;
+                    }
+                    opaque += seen;
+                    whole += part;
+                }
+            }
+            made.extend(sums.map(|sum| psd::mean(sum, opaque.max(1))));
+            made.push(psd::mean(opaque, whole.max(1)));
+        }
+    }
+    made
+}
+
+/// For each of `to` pixels that a line of `from` is made into, the ones it covers, and how much of each in `to`ths.
+fn covered(from: u32, to: u32) -> Vec<Vec<(usize, u64)>> {
+    let (from, to) = (u64::from(from), u64::from(to.max(1)));
+    let of = |at: u64| {
+        let (start, end) = (at * from, (at + 1) * from);
+        (start / to..end.div_ceil(to))
+            .map(|pixel| {
+                let part = end.min((pixel + 1) * to) - start.max(pixel * to);
+                (usize::try_from(pixel).unwrap_or(usize::MAX), part)
+            })
+            .collect()
+    };
+    (0..to).map(of).collect()
 }
 
 /// The sides of a picture made to fit in `size`. One that fits already stays as it is.
@@ -313,9 +350,17 @@ mod tests {
         let same = fitted(&half, 2);
         assert_eq!((same.width, same.height), (2, 1));
         assert_eq!(same.bgra, [0, 100, 200, 255, 0, 0, 0, 0]);
-        // 3 to 2: the one in the middle counts for both.
-        let three = picture(3, 1, &[[0, 0, 0, 255], [100, 0, 0, 255], [200, 0, 0, 255]]);
-        assert_eq!(fitted(&three, 2).bgra, [0, 0, 50, 255, 0, 0, 150, 255]);
+        // 3 to 2: half of the one in the middle counts for each.
+        let three = picture(3, 1, &[[0, 0, 0, 255], [90, 0, 0, 255], [180, 0, 0, 255]]);
+        assert_eq!(fitted(&three, 2).bgra, [0, 0, 30, 255, 0, 0, 150, 255]);
+        // The same for one whose colors come the other way round.
+        let turned = |pixels: psd::Pixels| Pixels {
+            width: pixels.width,
+            height: pixels.height,
+            bgra: pixels.rgba,
+        };
+        assert_eq!(smaller(turned(three), 2).bgra, [30, 0, 0, 255, 150, 0, 0, 255]);
+        assert_eq!(smaller(turned(half), 2).bgra, [200, 100, 0, 255, 0, 0, 0, 0]);
         // A long thin one keeps a pixel of its short side.
         assert_eq!(scaled(10_000, 3, 256), (256, 1));
     }

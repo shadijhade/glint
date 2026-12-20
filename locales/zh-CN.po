@@ -9732,9 +9732,11 @@ msgstr "列表中的缩略图"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"Pictures and videos show a small one in place of their icon. The grid view "
-"(Ctrl+Shift+2) shows them for every file Windows has one of."
-msgstr "图片和视频在其图标位置显示小图。网格视图（Ctrl+Shift+2）为每个有缩略图的文件显示。"
+"Pictures and videos show a small one in place of their type's icon. Programs "
+"and shortcuts show their own icon. The grid view (Ctrl+Shift+2) shows "
+"thumbnails for every file Windows has one of."
+msgstr ""
+"图片和视频在其类型图标的位置显示小图。程序和快捷方式显示自己的图标。网格视图（Ctrl+Shift+2）为 Windows 有缩略图的每个文件显示缩略图。"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -15560,6 +15562,11 @@ msgstr "已将“{name}”从“最近”移除"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "已将 {what} 从“最近”移除"
+
+#~ msgid ""
+#~ "Pictures and videos show a small one in place of their icon. The grid "
+#~ "view (Ctrl+Shift+2) shows them for every file Windows has one of."
+#~ msgstr "图片和视频在其图标位置显示小图。网格视图（Ctrl+Shift+2）为每个有缩略图的文件显示。"
 
 #~ msgid "Shown in the sidebar"
 #~ msgstr "在侧边栏中显示"

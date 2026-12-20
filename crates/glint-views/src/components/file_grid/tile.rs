@@ -2,7 +2,7 @@
 //! gathered once in a [`Frame`] when the grid renders, so the list callback that draws the visible rows only reads it.
 
 use super::covers::{FolderCovers, PrintSize};
-use super::thumbnail::{Look, Thumbnails, Want, lowered, thumbnail_square};
+use super::thumbnail::{FOLDER_FILLS, Look, PAGE_FILLS, Thumbnails, Want, lowered, thumbnail_square};
 use crate::art::Print;
 use crate::components::file_list::diff;
 use crate::components::menus::tooltip_under;
@@ -12,7 +12,7 @@ use crate::explorer::Comparison;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
 use glint_model::entries::{CloudState, DiffStatus, FileEntry, cloud_state, is_hidden, is_locked, is_recycled};
-use glint_model::file_types::{kind_of, type_label};
+use glint_model::file_types::{has_own_icon, kind_of, type_label};
 use glint_model::format::{format_full_date, format_size};
 use glint_model::grid::GridTile;
 use glint_model::marks::{Shown, shown};
@@ -520,8 +520,7 @@ fn picture_square(
         frame.arriving.set(true);
     }
     let kind = kind_of(entry);
-    // Glint's own pictures fill most of the square: the folder nearly all of it, a page a little less.
-    let icon_px = (thumb * if entry.dir { 0.92 } else { 0.84 }).round();
+    let icon_px = (thumb * if entry.dir { FOLDER_FILLS } else { PAGE_FILLS }).round();
     let known = entry
         .dir
         .then(|| crate::explorer::explorer(cx).read(cx).known_id_of(&entry.path))
@@ -653,8 +652,8 @@ fn scrub_and_lego(frame: &Frame, i: usize, entry: &FileEntry, mut square: Div, c
 enum Plate {
     /// It has a line of its own.
     None,
-    /// On a plate over the tile's foot: the item isn't known by its picture (a folder, a file with an icon), or the
-    /// keyboard is on it.
+    /// On a plate over the tile's foot: the item isn't known by its picture (a folder, a file with an icon, its own
+    /// or its kind's), or the keyboard is on it.
     Shown,
     /// On that plate while the pointer is on the tile.
     Pointed,
@@ -668,6 +667,7 @@ impl Plate {
         }
         let thumbs = frame.thumbs.read(cx);
         let pictured = !entry.dir
+            && !has_own_icon(entry)
             && (frame.scrubs(entry, cx)
                 || thumbs.is_coming(entry, frame.square, frame.scale)
                 || !matches!(thumbs.look(entry, frame.tile.thumb, frame.scale), Look::Icon));

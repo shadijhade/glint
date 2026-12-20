@@ -10,6 +10,8 @@
 //! drawing without a picture in it is drawn by stet, if it is installed ([`crate::postscript`]): a few more threads wait
 //! for that, so that nothing else does.
 //!
+//! A program or a shortcut is shown by its own icon, which is read from the file that has it, on the same threads.
+//!
 //! Requests wait in their tab's lane and are dropped when that tab scrolls them out of view or moves on.
 
 use crate::host::State;
@@ -31,11 +33,26 @@ pub enum ThumbFrom {
     Made,
 }
 
+/// What stands for a file in the place of its type's picture.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Shows {
+    /// A picture of what is in it.
+    #[default]
+    Contents,
+    /// Its own icon (a program's, a shortcut's). It is smaller than was asked: [`glint_model::grid::icon_size`] at the
+    /// most.
+    Icon,
+    /// The folder a shortcut leads to. It has no pixels, since the window draws folders itself.
+    Folder,
+}
+
 /// A thumbnail as asked for: its pixels, or that the file has none.
 #[derive(Clone, Debug)]
 pub struct Thumbnail {
     /// The picture; None when the file has none.
     pub pixels: Option<Arc<Pixels>>,
+    /// What it is a picture of.
+    pub shows: Shows,
     /// For none: the file has none for good, rather than none yet (an online-only file, a handler that timed out).
     pub lasting: bool,
     /// Where it came from.
@@ -97,6 +114,7 @@ impl Key {
 #[derive(Debug)]
 struct Thumb {
     pixels: Option<Arc<Pixels>>,
+    shows: Shows,
     /// For none: that the file has none for good, rather than none yet (an online-only file Windows
     /// has no thumbnail of, or a handler that timed out): only those are remembered.
     lasting: bool,
@@ -109,6 +127,7 @@ impl Thumb {
     fn none(lasting: bool) -> Arc<Thumb> {
         Arc::new(Thumb {
             pixels: None,
+            shows: Shows::Contents,
             lasting,
             source: ThumbFrom::Cache,
             ms: 0.0,
@@ -118,6 +137,7 @@ impl Thumb {
     fn found(pixels: Pixels, source: ThumbFrom, ms: f32) -> Thumb {
         Thumb {
             pixels: Some(Arc::new(pixels)),
+            shows: Shows::Contents,
             lasting: true,
             source,
             ms,
@@ -128,6 +148,7 @@ impl Thumb {
     fn answer(&self, from: ThumbFrom) -> Thumbnail {
         Thumbnail {
             pixels: self.pixels.clone(),
+            shows: self.shows,
             lasting: self.lasting,
             from,
             ms: self.ms,
@@ -185,6 +206,13 @@ pub(crate) enum Outcome {
         pixels: Pixels,
         ms: f32,
     },
+    /// The file's own icon (only from making it).
+    Icon {
+        pixels: Pixels,
+        ms: f32,
+    },
+    /// A shortcut to a folder (only from making it).
+    Folder,
     /// Windows doesn't have it cached (only from a lookup).
     NotCached,
     /// Windows has it cached only at a smaller size (only from a lookup; see `from_smaller_size`).
@@ -445,6 +473,25 @@ impl<R> Queue<R> {
                     ThumbFrom::Made
                 };
                 let thumb = Arc::new(Thumb::found(pixels, source, ms));
+                self.memory.put(key.clone(), thumb.clone());
+                thumb
+            }
+            Outcome::Icon { pixels, ms } => {
+                let thumb = Arc::new(Thumb {
+                    shows: Shows::Icon,
+                    ..Thumb::found(pixels, ThumbFrom::Made, ms)
+                });
+                self.memory.put(key.clone(), thumb.clone());
+                thumb
+            }
+            Outcome::Folder => {
+                let thumb = Arc::new(Thumb {
+                    pixels: None,
+                    shows: Shows::Folder,
+                    lasting: true,
+                    source: ThumbFrom::Made,
+                    ms: 0.0,
+                });
                 self.memory.put(key.clone(), thumb.clone());
                 thumb
             }
@@ -841,7 +888,9 @@ pub fn straighten_alpha(bgra: &mut [u8]) {
     }
 }
 
+mod icon;
 mod own;
+use own::smaller;
 pub(crate) use own::{decoded_png, postscript};
 pub(crate) mod win;
 

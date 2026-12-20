@@ -219,5 +219,6 @@ fn standing_of(file: &FileEntry, thumbs: &Thumbnails, size: PrintSize, rises: Du
         Look::Icon if thumbs.has_none(file, square, scale) => None,
         Look::Icon if thumbs.is_coming(file, square, scale) => Some(Standing::Coming),
         Look::Icon => Some(Standing::Unknown),
+        Look::Folder(_) => None,
     }
 }

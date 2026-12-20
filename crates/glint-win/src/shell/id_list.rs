@@ -7,7 +7,8 @@ use windows::Win32::Foundation::{E_POINTER, HWND};
 use windows::Win32::System::Com::{CoTaskMemFree, IBindCtx};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
-    ILCreateFromPathW, ILIsEqual, SHGetDesktopFolder, SHGetNameFromIDList, SHParseDisplayName, SIGDN_FILESYSPATH,
+    ILCreateFromPathW, ILIsEqual, ILIsParent, SHGetDesktopFolder, SHGetNameFromIDList, SHParseDisplayName,
+    SIGDN_FILESYSPATH,
 };
 use windows::core::HSTRING;
 
@@ -124,6 +125,12 @@ impl IdList {
         unsafe { ILIsEqual(self.0, other.0) }.as_bool()
     }
 
+    /// Whether what `other` names is right in the folder that this one names.
+    pub(crate) fn is_parent_of(&self, other: &IdList) -> bool {
+        // SAFETY: two valid ID lists.
+        unsafe { ILIsParent(self.0, other.0, true) }.as_bool()
+    }
+
     /// Its path on disk.
     pub(crate) fn path(&self) -> Option<PathBuf> {
         // SAFETY: a valid ID list.
@@ -190,6 +197,18 @@ mod tests {
         }
 
         assert!(IdList::names(Path::new(r"C:\no-such-folder-here\at-all")).is_err());
+    }
+
+    #[test]
+    fn a_folder_is_the_parent_of_what_is_right_in_it() {
+        let _apartment = Sta::enter().expect("the test thread enters an apartment");
+        let windows = PathBuf::from(std::env::var_os("SystemRoot").expect("SystemRoot is set"));
+        let ids = |path: &Path| IdList::parse(path).expect("the folder parses");
+        let (folder, system) = (ids(&windows), windows.join("System32"));
+        assert!(folder.is_parent_of(&ids(&system)));
+        assert!(!folder.is_parent_of(&ids(&system.join("drivers"))));
+        assert!(!folder.is_parent_of(&folder));
+        assert!(!ids(&system).is_parent_of(&folder));
     }
 
     /// A call that succeeded but left no ID list is an error, not an empty one.

@@ -634,6 +634,19 @@ pub fn is_picture_or_video(entry: &FileEntry) -> bool {
     *group == G.images || *group == G.video
 }
 
+/// Programs and shortcuts, which can have an icon of their own: what tells them apart better than their type's.
+#[must_use]
+pub fn has_own_icon(entry: &FileEntry) -> bool {
+    !entry.dir && matches!(entry.ext(), "exe" | "scr" | "lnk" | "url")
+}
+
+/// What a row draws a picture of its own for, in place of its type's: pictures and videos, as they are, and programs and
+/// shortcuts, by their icon.
+#[must_use]
+pub fn has_row_picture(entry: &FileEntry) -> bool {
+    has_own_icon(entry) || is_picture_or_video(entry)
+}
+
 /// A video (by its type), whose tile can be scrubbed.
 #[must_use]
 pub fn is_video_entry(entry: &FileEntry) -> bool {
@@ -841,6 +854,20 @@ mod tests {
         assert!(is_video_entry(&entry("a.mkv")));
         assert!(!is_video_entry(&entry("a.png")));
         assert!(!is_video_entry(&entry("clips.mp4/")));
+    }
+
+    #[test]
+    fn programs_and_shortcuts_can_have_icons_of_their_own() {
+        assert!(has_own_icon(&entry("setup.EXE")));
+        assert!(has_own_icon(&entry("stars.scr")));
+        assert!(has_own_icon(&entry("Notes.lnk")));
+        assert!(has_own_icon(&entry("Game.url")));
+        assert!(!has_own_icon(&entry("code.dll")));
+        assert!(!has_own_icon(&entry("setup.msi")));
+        assert!(!has_own_icon(&entry("setup.exe/")));
+        assert!(!has_own_icon(&entry("exe")));
+        let in_rows = ["a.png", "a.mp4", "a.exe", "a.lnk", "a.mp3", "a.png/"].map(|name| has_row_picture(&entry(name)));
+        assert_eq!(in_rows, [true, true, true, true, false, false]);
     }
 
     #[test]

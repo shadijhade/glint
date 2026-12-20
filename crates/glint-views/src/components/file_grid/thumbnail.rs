@@ -12,8 +12,8 @@ use crate::explorer::{self, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::theme;
 use glint_model::entries::{FileEntry, is_archived, is_locked, is_online_only};
-use glint_model::file_types::{Kind, is_postscript};
-use glint_model::grid::thumb_step;
+use glint_model::file_types::{Kind, has_own_icon, is_postscript};
+use glint_model::grid::{icon_size, thumb_step};
 use glint_model::num::{nearest_f32, saturating_i32};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
@@ -28,11 +28,11 @@ mod lru;
 mod source;
 
 use look::ARRIVE;
-pub use look::{Drawn, Look, fit, kind_icon_filled, lowered, thumbnail_square};
+pub use look::{Drawn, FOLDER_FILLS, Look, PAGE_FILLS, fit, kind_icon_filled, lowered, thumbnail_square};
 pub(crate) use lru::Lru;
 #[cfg(test)]
 pub(crate) use source::Fut;
-pub use source::{Ask, CoreThumbs, NoThumbs, Origin, ThumbSource, Thumbnail};
+pub use source::{Ask, CoreThumbs, NoThumbs, Origin, Shows, ThumbSource, Thumbnail};
 
 /// A decoded picture's budget: about 1,100 tiles' worth at the grid's medium size, ten screenfuls or more, and 40 at its
 /// biggest, a few. Pictures on screen are always kept (`HELD_BUDGET`).
@@ -52,6 +52,8 @@ const MAX_SVG: u64 = 4 << 20;
 pub struct Header {
     /// For none: that the file has none for good, rather than none yet.
     pub lasting: bool,
+    /// What the picture is of.
+    pub shows: Shows,
     pub from: Origin,
     /// Milliseconds the shell spent on it.
     pub ms: f32,
@@ -61,6 +63,7 @@ impl Header {
     fn of(thumb: &Thumbnail) -> Header {
         Header {
             lasting: thumb.lasting,
+            shows: thumb.shows,
             from: thumb.from,
             ms: thumb.ms,
         }
@@ -192,7 +195,7 @@ pub struct Want {
 impl Want {
     /// What a tile of `square` logical pixels (at a window `scale` of device pixels to one) asks for `entry`;
     /// `None` for what has no thumbnail to ask for: a folder, an item in an archive Glint can't read (locked) or one
-    /// that only lists, and an item whose path isn't Unicode.
+    /// that only lists, a program in any archive, and an item whose path isn't Unicode.
     #[must_use]
     pub fn for_entry(entry: &FileEntry, square: f32, scale: f32) -> Option<Want> {
         Some(Want {
@@ -228,9 +231,10 @@ pub fn is_eligible(entry: &FileEntry) -> bool {
 }
 
 /// The path that `entry`'s pictures are asked for and kept by, if it can have any. The service takes paths as text,
-/// so an item whose path isn't Unicode keeps its icon.
+/// so an item whose path isn't Unicode keeps its icon. So does a program in an archive: all of it would be unpacked for
+/// the icon.
 fn picture_path(entry: &FileEntry) -> Option<&str> {
-    if entry.dir || is_locked(entry) {
+    if entry.dir || is_locked(entry) || (is_archived(entry) && has_own_icon(entry)) {
         return None;
     }
     entry.path.to_str()
@@ -287,6 +291,8 @@ struct Held {
     /// a picture that took another size's place (a zoom), which is simply there.
     since: Option<Instant>,
     image: Option<Arc<RenderImage>>,
+    /// What the picture is of. A folder that a shortcut leads to has none: Glint draws it.
+    shows: Shows,
     /// The picture's size in device pixels.
     px: (u32, u32),
     /// The square it was asked for, in logical pixels.
@@ -294,6 +300,12 @@ struct Held {
     /// What was asked, for an EPS file that has no picture as long as stet isn't here to draw one.
     undrawn: Option<Box<Want>>,
     cost: usize,
+}
+
+/// How large a file's own icon is in a tile of `square` logical pixels at a window `scale`, in logical pixels, if the
+/// file has one that large.
+fn icon_square(square: f32, scale: f32) -> f32 {
+    nearest_f32(icon_size(thumb_step(square, scale))) / scale
 }
 
 /// A file's latest picture, whatever its size: the key it is held under, and the square it was asked for.
@@ -686,7 +698,7 @@ impl Thumbnails {
                 this.drawing.remove(&key);
                 // A drawing that failed keeps the file's icon.
                 if !this.held.contains(&key) {
-                    this.hold(key, drawn, square, None);
+                    this.hold(key, drawn, Shows::Contents, square, None);
                 }
                 this.evict();
                 this.arrived(cx);
@@ -720,7 +732,7 @@ impl Thumbnails {
                 if !self.held.contains(&key) && (image.is_some() || header.lasting) {
                     let want = request.map(|request| request.want);
                     let undrawn = want.filter(|want| image.is_none() && want.eps);
-                    self.hold(key, image, square, undrawn);
+                    self.hold(key, image, header.shows, square, undrawn);
                 }
             }
             Err(error) => {
@@ -738,7 +750,7 @@ impl Thumbnails {
                     }
                 } else {
                     // A thumbnail that failed isn't asked for again.
-                    self.hold(key, None, square, None);
+                    self.hold(key, None, Shows::Contents, square, None);
                 }
             }
         }
@@ -764,14 +776,16 @@ impl Thumbnails {
         .detach();
     }
 
-    /// Keeps a picture (`hold`), as the file's latest, or that there is none: until stet comes for an `undrawn` one.
-    fn hold(&mut self, key: Key, image: Option<Arc<RenderImage>>, square: f32, undrawn: Option<Want>) {
+    /// Keeps a picture and what it `shows`, as the file's latest, or that there is none: until stet comes for an
+    /// `undrawn` one.
+    fn hold(&mut self, key: Key, image: Option<Arc<RenderImage>>, shows: Shows, square: f32, undrawn: Option<Want>) {
         let px = image.as_deref().map_or((0, 0), pixels_of);
         let bytes = (px.0 as usize).saturating_mul(px.1 as usize).saturating_mul(4);
         let cost = if bytes == 0 { NONE_COST } else { bytes };
         // The file's first picture fades in over its icon; one that replaces another size's doesn't.
-        let since = (image.is_some() && !self.latest.contains(&key.path)).then(Instant::now);
-        if image.is_some() {
+        let pictured = image.is_some() || shows == Shows::Folder;
+        let since = (pictured && !self.latest.contains(&key.path)).then(Instant::now);
+        if pictured {
             self.latest.insert(key.path.clone(), Latest { key: key.clone() });
         }
         self.held_bytes += cost;
@@ -780,6 +794,7 @@ impl Thumbnails {
             Held {
                 since,
                 image,
+                shows,
                 px,
                 square,
                 undrawn: undrawn.map(Box::new),
@@ -845,28 +860,35 @@ impl Thumbnails {
     /// [`Thumbnails::look_arriving`], with the picture taking `arrives` to come.
     #[must_use]
     pub fn look_over(&self, entry: &FileEntry, square: f32, scale: f32, arrives: Duration) -> Look {
+        let shown = |since: &Option<Instant>| match since.filter(|_| !arrives.is_zero()) {
+            Some(since) => (since.elapsed().as_secs_f32() / arrives.as_secs_f32()).min(1.),
+            None => 1.,
+        };
         with_key(entry, square, scale, |key| {
             match self.held.get_by::<dyn KeyParts>(key) {
                 // This size's picture is in.
                 Some(Held {
                     image: Some(image),
+                    shows,
                     px,
                     since,
                     ..
                 }) => {
                     let (w, h) = (nearest_f32(px.0) / scale, nearest_f32(px.1) / scale);
                     let (width, height) = fit(w, h, square, square, false);
-                    let shown = match since.filter(|_| !arrives.is_zero()) {
-                        Some(since) => (since.elapsed().as_secs_f32() / arrives.as_secs_f32()).min(1.),
-                        None => 1.,
-                    };
                     Look::Picture(Drawn {
                         image: image.clone(),
+                        icon: *shows == Shows::Icon,
                         width,
                         height,
-                        shown,
+                        shown: shown(since),
                     })
                 }
+                Some(Held {
+                    shows: Shows::Folder,
+                    since,
+                    ..
+                }) => Look::Folder(shown(since)),
                 // It has none, for good: the icon.
                 Some(Held { image: None, .. }) => Look::Icon,
                 None => self.stand_in(key.path, square, scale),
@@ -902,15 +924,27 @@ impl Thumbnails {
         // Not far smaller than the square (a picture a quarter of its size or less would be blown up).
         match self.held.get(&latest.key) {
             Some(Held {
+                shows: Shows::Folder, ..
+            }) => Look::Folder(1.),
+            Some(Held {
                 image: Some(image),
+                shows,
                 px,
                 square: asked,
                 ..
             }) if asked * 4.0 >= square => {
+                let icon = *shows == Shows::Icon;
                 let (w, h) = (nearest_f32(px.0) / scale, nearest_f32(px.1) / scale);
-                let (width, height) = fit(w, h, *asked, square, true);
+                // An icon fills a smaller square, in the middle of the tile's.
+                let (filled, fills) = if icon {
+                    (icon_square(*asked, scale), icon_square(square, scale))
+                } else {
+                    (*asked, square)
+                };
+                let (width, height) = fit(w, h, filled, fills, true);
                 Look::StandIn(Drawn {
                     image: image.clone(),
+                    icon,
                     width,
                     height,
                     shown: 1.,
@@ -950,7 +984,7 @@ impl Thumbnails {
     }
 
     /// Counts an answer in its burst; `None` for a request dropped (scrolled away), which ends the burst
-    /// without counting (`count`).
+    /// without counting (`count`). What isn't a picture of what is in the file isn't counted either.
     fn count(&mut self, request: &Request, answer: Option<(&Header, bool)>) {
         let Some(id) = request.run else { return };
         let Some(run) = self.runs.get_mut(&request.lane).filter(|run| run.id == id) else {
@@ -959,7 +993,7 @@ impl Thumbnails {
         run.pending = run.pending.saturating_sub(1);
         if let Some((header, has_picture)) = answer {
             run.elapsed_ms = run.started.map_or(0.0, |at| at.elapsed().as_secs_f64() * 1000.0);
-            if has_picture {
+            if has_picture && header.shows == Shows::Contents {
                 run.found += 1;
                 match header.from {
                     Origin::Memory => run.memory += 1,

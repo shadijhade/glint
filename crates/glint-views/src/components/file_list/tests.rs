@@ -1844,6 +1844,11 @@ struct Pictures {
 
 impl ThumbSource for Rc<Pictures> {
     fn thumbnail(&self, ask: Ask) -> Fut<Result<glint_core::thumbs::Thumbnail, crate::core_bridge::CallError>> {
+        let shows = if ask.path.contains("setup") {
+            thumbnail::Shows::Icon
+        } else {
+            thumbnail::Shows::Contents
+        };
         self.asked.borrow_mut().push(ask);
         let pixels = glint_core::thumbs::Pixels {
             width: 4,
@@ -1855,6 +1860,7 @@ impl ThumbSource for Rc<Pictures> {
             lasting: true,
             from: glint_core::thumbs::ThumbFrom::Cache,
             ms: 1.5,
+            shows,
         };
         Box::pin(async move { Ok(answer) })
     }
@@ -1863,7 +1869,7 @@ impl ThumbSource for Rc<Pictures> {
 }
 
 #[gpui_kit::test]
-fn pictures_and_videos_get_their_thumbnail_in_the_icon_cell_and_nothing_else_does(cx: &mut TestAppContext) {
+fn pictures_videos_and_programs_show_their_own_in_the_icon_cell_and_nothing_else_does(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let disk = FakeDisk::new();
     disk.folder(
@@ -1873,33 +1879,38 @@ fn pictures_and_videos_get_their_thumbnail_in_the_icon_cell_and_nothing_else_doe
             file("C:\\x", "alpha.txt", 100, 0),
             file("C:\\x", "berry.png", 20_000, 0),
             file("C:\\x", "clip.mp4", 9_000, 0),
+            file("C:\\x", "setup.exe", 70_000, 0),
+            file("C:\\x", "to a page.lnk", 900, 0),
         ],
     );
     let pictures = Rc::new(Pictures::default());
     let mut ui = open_with(cx, &disk, "C:\\x", Some(Rc::new(pictures.clone())));
-    // The service is asked for the picture and the video, in the list's one-rem square.
-    until(&mut ui, "the picture and the video asked for", |_| {
-        pictures.asked.borrow().len() >= 2
+    // The service is asked for all but the folder and the text, in the list's one-rem square.
+    until(&mut ui, "the pictures and the icons asked for", |_| {
+        pictures.asked.borrow().len() >= 4
     });
     let mut asked: Vec<String> = pictures.asked.borrow().iter().map(|a| a.path.clone()).collect();
     asked.sort();
-    assert_eq!(asked, ["C:\\x\\berry.png", "C:\\x\\clip.mp4"]);
+    let names = ["berry.png", "clip.mp4", "setup.exe", "to a page.lnk"];
+    assert_eq!(asked, names.map(|name| format!("C:\\x\\{name}")));
     let lane = ui.lane();
     assert!(pictures.asked.borrow().iter().all(|a| a.lane == lane && a.size >= 16));
-    // Once decoded, the cell draws the picture in the icon's place.
-    testing::until(
-        &mut ui,
-        "the picture in the cell",
-        |ui| ui.visual.run_until_parked(),
-        |ui| {
-            let frame = ui.frame_of();
-            let picture = ui.list.read_with(&ui.visual, |list, cx| {
-                let entry = frame.rows.get(2).cloned();
-                entry.and_then(|entry| list.look_of(&frame, &entry, cx))
-            });
-            matches!(picture, Some(thumbnail::Look::Picture(_)))
-        },
-    );
+    // Once decoded, the cell draws the picture or the program's icon in the place of its kind's.
+    for (row, is_icon) in [(2, false), (4, true)] {
+        testing::until(
+            &mut ui,
+            "the picture in the cell",
+            |ui| ui.visual.run_until_parked(),
+            |ui| {
+                let frame = ui.frame_of();
+                let picture = ui.list.read_with(&ui.visual, |list, cx| {
+                    let entry = frame.rows.get(row).cloned();
+                    entry.and_then(|entry| list.look_of(&frame, &entry, cx))
+                });
+                matches!(picture, Some(thumbnail::Look::Picture(drawn)) if drawn.icon == is_icon)
+            },
+        );
+    }
     let text_has_none = ui.list.read_with(&ui.visual, |list, cx| {
         let frame = list.frame.clone();
         let text = frame.rows.get(1).cloned();

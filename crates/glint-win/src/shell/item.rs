@@ -3,14 +3,16 @@
 use crate::com::CoTaskString;
 use crate::error::{CallError, Named};
 use crate::gdi::Bitmap;
+use crate::shell::id_list::IdList;
 use std::ffi::OsString;
 use std::ops::BitOr;
 use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::System::Com::IBindCtx;
 use windows::Win32::UI::Shell::{
-    BHID_EnumItems, IEnumShellItems, IShellItem, IShellItemImageFactory, SHCreateItemFromParsingName, SIGDN,
-    SIGDN_FILESYSPATH, SIIGBF, SIIGBF_ICONONLY, SIIGBF_INCACHEONLY, SIIGBF_THUMBNAILONLY,
+    BHID_EnumItems, IEnumShellItems, IShellItem, IShellItemImageFactory, SHCreateItemFromIDList,
+    SHCreateItemFromParsingName, SIGDN, SIGDN_FILESYSPATH, SIIGBF, SIIGBF_ICONONLY, SIIGBF_INCACHEONLY,
+    SIIGBF_THUMBNAILONLY,
 };
 use windows::core::{HSTRING, Interface as _};
 
@@ -29,6 +31,18 @@ impl ShellItem {
         unsafe { SHCreateItemFromParsingName(&HSTRING::from(path), None::<&IBindCtx>) }
             .map(Self)
             .named("SHCreateItemFromParsingName")
+    }
+
+    /// The item that `ids` name.
+    ///
+    /// # Errors
+    ///
+    /// When Windows can't make an item of them.
+    pub(crate) fn from_id_list(ids: &IdList) -> Result<Self, CallError> {
+        // SAFETY: a valid ID list, which the item takes a copy of.
+        unsafe { SHCreateItemFromIDList(ids.as_ptr()) }
+            .map(Self)
+            .named("SHCreateItemFromIDList")
     }
 
     /// The item's path in the file system, with each folder's long name even when the item was made from a path with
