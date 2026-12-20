@@ -104,9 +104,11 @@ impl Explorer {
         if let Some(was_running) = running {
             self.stop_find_job(tab, was_running);
             cx.emit(ExplorerEvent::FindDropped { tab, was_running });
+            self.after_find_ended(tab, cx);
+        } else {
+            self.rebuild_rows(tab, cx);
+            self.tab_changed(tab, cx);
         }
-        self.rebuild_rows(tab, cx);
-        self.tab_changed(tab, cx);
     }
 
     /// Creates "New folder" (or "New Text Document.txt") in the open folder and starts renaming it, named in the

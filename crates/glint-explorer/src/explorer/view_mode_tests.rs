@@ -289,6 +289,19 @@ fn results_are_shown_as_chosen_for_them_and_the_folder_as_before(cx: &mut TestAp
     assert_eq!(r.shown(cx), ViewMode::Grid);
 }
 
+/// New folder leaves the results for the folder too, and by a way of its own.
+#[gpui_kit::test]
+fn a_new_folder_made_from_the_results_is_seen_in_the_folder_as_it_is_kept(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let r = rig(cx);
+    r.go(cx, A);
+    r.find(cx, "one");
+    r.choose(cx, ViewMode::Grid);
+    r.task(cx, |e, cx| e.new_item(NewItem::Folder, cx));
+    assert!(r.run_of(cx).is_none(), "the results are left");
+    assert_eq!(r.shown(cx), ViewMode::List);
+}
+
 #[gpui_kit::test]
 fn a_folder_made_like_the_others_again_is_shown_as_they_are_at_once(cx: &mut TestAppContext) {
     let _guard = testing::lock();

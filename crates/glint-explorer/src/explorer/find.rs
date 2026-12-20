@@ -840,7 +840,7 @@ impl Explorer {
     }
 
     /// The tab shows its folder again, not a search: its view, sort, columns and rows follow.
-    fn after_find_ended(&mut self, tab: TabId, cx: &mut Context<Self>) {
+    pub(super) fn after_find_ended(&mut self, tab: TabId, cx: &mut Context<Self>) {
         self.show_as_kept(tab, None, cx);
         if self.resolve_view(tab, cx) {
             cx.emit(ExplorerEvent::ViewChanged(tab));
