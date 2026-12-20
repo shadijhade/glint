@@ -49,17 +49,37 @@ pub fn animation_effects() -> Result<bool, CallError> {
     Ok(on.as_bool())
 }
 
+/// A desktop that nobody sees ([`leave_the_screen`]).
+#[cfg(any(test, feature = "test-support"))]
+#[derive(Clone, Copy, Debug)]
+pub struct Unseen(isize);
+
+#[cfg(any(test, feature = "test-support"))]
+impl Unseen {
+    /// Moves the calling thread to the desktop too. The thread has no window yet, and stays there until it ends.
+    ///
+    /// # Panics
+    ///
+    /// When Windows refuses the move.
+    pub fn join(self) {
+        use windows::Win32::System::StationsAndDesktops::{HDESK, SetThreadDesktop};
+        // SAFETY: a desktop that `leave_the_screen` opened, whose handle is never closed.
+        unsafe { SetThreadDesktop(HDESK(self.0 as *mut _)) }.expect("the thread moves to the desktop");
+    }
+}
+
 /// Moves the calling thread to a desktop of its own, for a test that shows windows or menus: nobody sees them there, and
-/// no pointer is over them. The thread has no window yet, and stays there until it ends.
+/// no pointer is over them. The thread has no window yet, and stays there until it ends. Another thread of the test can
+/// [`join`](Unseen::join) it there.
 ///
 /// # Panics
 ///
 /// When Windows refuses the desktop or the move.
 #[cfg(any(test, feature = "test-support"))]
-pub fn leave_the_screen() {
+pub fn leave_the_screen() -> Unseen {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use windows::Win32::Foundation::GENERIC_ALL;
-    use windows::Win32::System::StationsAndDesktops::{CreateDesktopW, DESKTOP_CONTROL_FLAGS, SetThreadDesktop};
+    use windows::Win32::System::StationsAndDesktops::{CreateDesktopW, DESKTOP_CONTROL_FLAGS};
     use windows::core::HSTRING;
 
     /// How many there were: a desktop that another thread is just leaving can't be opened, so each has its own name.
@@ -81,8 +101,9 @@ pub fn leave_the_screen() {
         )
     }
     .expect("a desktop");
-    // SAFETY: a desktop just opened, whose handle is never closed.
-    unsafe { SetThreadDesktop(desktop) }.expect("the thread moves to the desktop");
+    let desktop = Unseen(desktop.0 as isize);
+    desktop.join();
+    desktop
 }
 
 #[cfg(test)]

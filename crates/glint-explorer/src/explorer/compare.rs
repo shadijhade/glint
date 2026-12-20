@@ -256,6 +256,9 @@ impl Explorer {
     /// Ctrl+Shift+M: compare the two panes, or stop. In one pane it opens the second pane (on the folder you're in)
     /// with the comparison on. Turning it on or off starts with every item shown.
     pub fn toggle_compare_panes(&mut self, cx: &mut Context<Self>) {
+        if self.keeps_to_one_tab(None, cx) {
+            return;
+        }
         if self.dual_view.shown {
             self.dual_view.compare = !self.dual_view.compare;
         } else {
@@ -276,6 +279,9 @@ impl Explorer {
     /// Previous versions' Compare for a folder: two panes, `now` on the left and `then` on the right, compared. The
     /// second navigation happens once the first folder is in.
     pub fn compare_with_version(&mut self, now: Location, then: Location, cx: &mut Context<Self>) -> Task<()> {
+        if self.keeps_to_one_tab(Some(then.clone()), cx) {
+            return Task::ready(());
+        }
         if !self.dual_view.shown {
             self.toggle_dual(cx);
         }

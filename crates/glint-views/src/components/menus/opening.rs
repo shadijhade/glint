@@ -336,7 +336,7 @@ impl MenuHost {
         };
         let mut ctx = self.folder_ctx(&folder, cx);
         ctx.view = Some(view);
-        let nodes = folder_menu(&folder, true, &ctx);
+        let nodes = Self::fitted(folder_menu(&folder, true, &ctx), false, cx);
         // The tab may have gone to another folder while the menu waited.
         let follow = Self::folder_shown(pane, cx).map(|path| FolderHead {
             entry: dated.filter(|entry| same_item(&entry.path, Path::new(&path))),
@@ -387,7 +387,7 @@ impl MenuHost {
         let pane = try_explorer(cx).map_or(0, |e| e.read(cx).active_pane());
         let mut ctx = self.folder_ctx(folder, cx);
         ctx.seat = seat;
-        let nodes = folder_menu(folder, false, &ctx);
+        let nodes = Self::fitted(folder_menu(folder, false, &ctx), false, cx);
         // The title names the folder by its text.
         let nodes = Self::folder_nodes(nodes, Self::folder_title(&folder.text(), cx), None, None, cx);
         let label = t!("Folder menu");

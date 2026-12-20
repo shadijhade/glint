@@ -282,7 +282,9 @@ impl RenderOnce for WindowControls {
             .items_center()
             .flex_shrink_0()
             .h_full()
-            .when(supported.minimize, |this| {
+            // Glint: none for a window that can't be minimized, which gpui-pre-windows already leaves out of the
+            // hit tests and of the window's style.
+            .when(supported.minimize && window.is_minimizable(), |this| {
                 this.child(ControlIcon::minimize())
             })
             .when(supported.maximize, |this| {

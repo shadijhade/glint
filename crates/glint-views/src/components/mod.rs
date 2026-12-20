@@ -3,6 +3,7 @@
 //! workspace wires it.
 
 pub mod address_bar;
+pub mod answer_bar;
 pub mod autoscroll;
 pub mod basket_drawer;
 pub mod columns_view;

@@ -203,6 +203,8 @@ pub(crate) struct TabView {
     pub find: Option<FindInfo>,
     /// Entries in the listing, before hidden ones and the filter take any out.
     pub entries: usize,
+    /// Nothing is listed, for what a program's dialog asks for.
+    pub left_out: Option<calm::LeftOut>,
     pub archive: Archive,
     pub no_access: Option<NoAccess>,
     /// What the rows are of: a folder's, a search's, or a special place's.
@@ -808,6 +810,7 @@ impl FileList {
             filter: tab.filter.clone(),
             find,
             entries: tab.entries().len(),
+            left_out: calm::LeftOut::of(explorer, tab),
             archive: match tab.archive() {
                 None => Archive::No,
                 Some(archive) if archive.path.same(&tab.location) => Archive::Root,

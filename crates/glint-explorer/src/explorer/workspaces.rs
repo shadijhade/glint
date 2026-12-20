@@ -39,8 +39,12 @@ impl Explorer {
         (self.session_now(), scrolls)
     }
 
-    /// Puts `workspace`'s layout on screen. Returns `false`, changing nothing, when it has no tabs at all.
+    /// Puts `workspace`'s layout on screen. Returns `false`, changing nothing, when it has no tabs at all, or the window
+    /// answers a program's dialog and so keeps to one.
     pub fn apply_workspace(&mut self, workspace: &Workspace, cx: &mut Context<Self>) -> bool {
+        if self.keeps_to_one_tab(None, cx) {
+            return false;
+        }
         let wanted: Vec<(usize, &SessionPane)> = workspace
             .session
             .panes

@@ -3,11 +3,12 @@
 
 use super::*;
 use crate::explorer::fake::{FakeDisk, file, folder, hidden, inside_event, inside_match, path_with_unit};
-use crate::explorer::{ClipboardMode, ExplorerEvent, NavOptions, OpenHow, Request, ViewMode};
+use crate::explorer::{Choosing, ClipboardMode, ExplorerEvent, NavOptions, OpenHow, Request, ViewMode};
 use crate::testing::allocations::allocations_of;
 use crate::testing::{self, under};
 use glint_model::columns::ColumnId;
 use glint_model::entries::{RawEntry, SortKey, attr, with_details};
+use glint_model::file_dialog::FileKind;
 use glint_model::groups::GroupBy;
 use glint_model::num::nearest_f64;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
@@ -333,6 +334,23 @@ fn ctrl_space_toggles_the_focused_item_and_escape_clears(cx: &mut TestAppContext
 }
 
 #[gpui_kit::test]
+fn escape_leaves_what_is_chosen_for_a_programs_dialog(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    let explorer = ui.explorer.clone();
+    ui.visual.update(|_, cx| {
+        explorer.update(cx, |e, cx| e.set_choosing(Choosing::Files(FileKind::default()), cx));
+    });
+    ui.frame();
+    ui.click(1);
+    let chosen = ui.selected();
+    assert_eq!(chosen.len(), 1);
+    // It is for the window, which cancels the dialog.
+    assert!(glint_kit::testing::passes_on(&mut ui.visual, "escape"));
+    assert_eq!(ui.selected(), chosen);
+}
+
+#[gpui_kit::test]
 fn ctrl_a_selects_all_rows(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = open(cx, &small_disk(), "C:\\x");
@@ -616,6 +634,50 @@ fn a_folder_of_only_hidden_items_offers_to_show_them(cx: &mut TestAppContext) {
     ui.visual.update(|window, cx| window.click("file-list-show-hidden", cx));
     ui.frame();
     assert_eq!(ui.labels(), [".secret"]);
+}
+
+#[gpui_kit::test]
+fn beside_a_programs_dialog_a_folder_says_what_it_leaves_out(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = FakeDisk::new();
+    disk.folder("C:\\h", vec![file("C:\\h", "a.txt", 1, 0), hidden("C:\\h", "b.png")]);
+    let mut ui = open(cx, &disk, "C:\\h");
+    let explorer = ui.explorer.clone();
+    let act = |ui: &mut Ui, change: &dyn Fn(&mut Explorer, &mut Context<Explorer>)| {
+        ui.visual.update(|_, cx| explorer.update(cx, |e, cx| change(e, cx)));
+        ui.frame();
+    };
+    let pictures = FileKind::typed("*.png").expect("a pattern");
+    act(&mut ui, &|e, cx| e.set_choosing(Choosing::Files(pictures.clone()), cx));
+    assert_eq!(ui.role_of("No files of this kind"), Some(Role::Status));
+    let asked = Rc::new(Cell::new(0));
+    let heard = asked.clone();
+    ui.visual.update(|_, cx| {
+        cx.subscribe(&explorer, move |_, event: &ExplorerEvent, _| {
+            if matches!(event, ExplorerEvent::Request(Request::EveryKind)) {
+                heard.set(heard.get() + 1);
+            }
+        })
+        .detach();
+    });
+    ui.visual.update(|window, cx| window.click("show-every-file", cx));
+    ui.frame();
+    assert_eq!(asked.get(), 1);
+    // Files are no way to a folder, so there is nothing to press.
+    act(&mut ui, &|e, cx| e.set_choosing(Choosing::Folder, cx));
+    assert_eq!(ui.role_of("No folders here"), Some(Role::Status));
+    assert_eq!(ui.role_of("Show every file"), None);
+    // Words that match nothing say that, and an empty folder is empty.
+    act(&mut ui, &|e, cx| e.set_filter("zz", None, cx));
+    assert_eq!(ui.role_of("No folders here"), None);
+    assert_eq!(ui.role_of("Nothing in this folder matches “zz”."), Some(Role::Status));
+    disk.folder("C:\\e", vec![]);
+    act(&mut ui, &|e, cx| {
+        e.navigate(Location::parse("C:\\e"), NavOptions::default(), cx);
+    });
+    until(&mut ui, "the empty folder", |ui| {
+        ui.role_of("This folder is empty").is_some()
+    });
 }
 
 #[gpui_kit::test]

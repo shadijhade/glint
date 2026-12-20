@@ -15,6 +15,7 @@ use super::types::TabId;
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// Which way cloud files are kept ([`Explorer::cloud_pin`](super::Explorer::cloud_pin)).
@@ -128,6 +129,14 @@ pub enum Request {
         /// What to open.
         files: Vec<FileEntry>,
     },
+    /// Hand these files to the dialog that the window answers: where another window would open them, this one chooses
+    /// them ([`Choosing`](super::Choosing)).
+    Choose {
+        /// The files, by paths that any program can read.
+        files: Vec<PathBuf>,
+    },
+    /// List files of every kind, whichever the dialog that the window answers asks for.
+    EveryKind,
 }
 
 /// What failed, for the title of the error notice that says why.

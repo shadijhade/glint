@@ -47,6 +47,10 @@ impl Workspace {
 
     /// Whether the active tab can show a map: a folder on a drive, no search running in it.
     pub(super) fn can_map(cx: &App) -> bool {
+        // Not in a window that answers a program's dialog, which shows the files to choose from.
+        if crate::platform::file_dialog::is_one(cx) {
+            return false;
+        }
         let explorer = explorer::explorer(cx);
         let explorer = explorer.read(cx);
         explorer
@@ -103,6 +107,8 @@ impl Workspace {
             // one at a drop point itself. A failure says so in this window.
             explorer::Request::NewWindow { folder } => secondary::open_window(window, cx, &folder, None, |_, _| {}),
             explorer::Request::OpenMany { files } => Self::open_many(files, window, cx),
+            // The strip of a window that answers another program's dialog hears these itself.
+            explorer::Request::Choose { .. } | explorer::Request::EveryKind => {}
         }
     }
 
@@ -349,7 +355,8 @@ impl Workspace {
             ThisPcEvent::RecentChanges { path } => dialogs::timeline::open(window, cx, path.clone()),
             // The drive's tile: This PC already opened the drive in the tab; its map comes up.
             ThisPcEvent::DiskUsage { tab } => {
-                if !disk_usage::shows(cx, *tab) {
+                // A window that answers a program's dialog shows the files to choose from.
+                if !crate::platform::file_dialog::is_one(cx) && !disk_usage::shows(cx, *tab) {
                     disk_usage::toggle(cx, *tab);
                 }
             }

@@ -711,6 +711,7 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
         copied_path: copied_path(e.current_location(), cx),
         now: glint_model::format::now_ms(),
         openers: Vec::new(),
+        in_dialog: e.choosing().is_some(),
         ..Inputs::default()
     };
     match e.active_tab() {

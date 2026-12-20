@@ -12,7 +12,7 @@ use glint_model::paths::base_name;
 use std::time::{Duration, Instant};
 
 use super::asks::{add_gallery_folder, recent_is_off};
-use super::calm::{after_a_beat, centered, faded, title};
+use super::calm::{LeftOut, after_a_beat, centered, faded, title};
 
 impl FileList {
     /// The message over the list when there is nothing to list, or None when the rows speak for themselves.
@@ -23,6 +23,9 @@ impl FileList {
             }
             if find.running && view.rows.is_empty() {
                 return Some(Self::busy(t, t!("Searching…"), "file-list-searching", cx));
+            }
+            if let Some(left_out) = view.left_out {
+                return Some(Self::left_out_view(left_out, t));
             }
             if view.rows.is_empty() {
                 return Some(Self::nothing_found(view, find, t, cx));
@@ -36,9 +39,17 @@ impl FileList {
             if !view.rows.is_empty() {
                 return None;
             }
-            return Some(Self::empty_view(view, t, cx));
+            return Some(match view.left_out {
+                Some(left_out) => Self::left_out_view(left_out, t),
+                None => Self::empty_view(view, t, cx),
+            });
         }
         Self::load_view(view, t, cx)
+    }
+
+    /// Only what a program's dialog doesn't ask for.
+    fn left_out_view(left_out: LeftOut, t: &Tokens) -> AnyElement {
+        left_out.message(centered(t, "file-list-left-out"), t)
     }
 
     /// The search failed: why, in the interface's language, and a button to try again.

@@ -1123,7 +1123,7 @@ fn contents(dir: &Path) -> Vec<(String, Vec<u8>)> {
 fn with_session() -> AppState {
     let mut state = sample();
     state.last_folder = Some(Location::from_path("C:\\Last"));
-    state.session = Some(glint_model::store::Session {
+    state.session = Some(Session {
         dual: false,
         active_pane: 0,
         panes: vec![glint_model::store::SessionPane {

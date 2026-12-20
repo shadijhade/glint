@@ -5,8 +5,8 @@
 
 use super::tests::*;
 use super::*;
-use crate::explorer::NavOptions;
 use crate::explorer::fake::{FakeDisk, file, folder};
+use crate::explorer::{Choosing, NavOptions};
 use crate::explorer::{Drive, DriveKind, Explorer};
 use crate::persistence;
 use crate::testing;
@@ -14,6 +14,7 @@ use glint_core::aware::{Answer, Ask, Lane};
 use glint_model::aware::Kind;
 use glint_model::aware::{Clip, Origin, Part, Want, copied_hash};
 use glint_model::entries::attr;
+use glint_model::file_dialog::FileKind;
 use glint_model::store::AppState;
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestQueryExt as _;
@@ -158,6 +159,28 @@ fn a_files_menu_starts_with_a_head_named_for_it_and_then_the_strip(cx: &mut Test
         labels(&nodes)
     );
     assert!(matches!(&nodes[1], Node::Strip(_)), "{:?}", labels(&nodes));
+}
+
+#[gpui_kit::test]
+fn beside_a_programs_dialog_a_file_is_chosen_and_nothing_opens_elsewhere(cx: &mut TestAppContext) {
+    let _guard = english();
+    let mut rig = rig(cx, "C:\\x");
+    rig.ui.visual.update(|_, cx| {
+        let every = Choosing::Files(FileKind::default());
+        crate::explorer::explorer(cx).update(cx, |e, cx| e.set_choosing(every, cx));
+    });
+    rig.ui.frame();
+    rig.opened_on(ALPHA);
+    let nodes = rig.ui.nodes();
+    assert!(matches!(&nodes[0], Node::Head(head) if head.title == "alpha.txt"));
+    assert!(find(&nodes, "Choose").is_some() && find(&nodes, "Open").is_none());
+    rig.ui.press("escape");
+    rig.ui.open_folder("C:\\many", at(100., 10.));
+    let nodes = rig.ui.nodes();
+    assert!(find(&nodes, "Open").is_some(), "{:?}", labels(&nodes));
+    for gone in ["Open in new tab", "Pin to sidebar", "Open in new window"] {
+        assert!(find(&nodes, gone).is_none(), "{gone}");
+    }
 }
 
 #[gpui_kit::test]

@@ -11,12 +11,14 @@
 
 mod chrome;
 mod commands;
+mod dialog;
 #[cfg(test)]
 mod pane_tests;
 #[cfg(test)]
 mod tests;
 
 use crate::components::address_bar::AddressBar;
+use crate::components::answer_bar;
 use crate::components::columns_view::ColumnsView;
 use crate::components::command_bar::CommandBar;
 use crate::components::compare_bar::CompareBar;
@@ -207,6 +209,8 @@ pub(crate) struct Workspace {
     dual_split_seen: Rc<Cell<Option<f64>>>,
     /// Generation counter for `h_resizable("panes", ...)` when `dual_split` changes externally.
     dual_split_gen: u64,
+    /// The strip and the rest of what the window has of its own while it answers another program's file dialog.
+    dialog: Option<dialog::ForDialog>,
     /// Files dragged over the window from File Explorer and other apps arrive here, as long as it lives
     /// (dropping it takes the window's drop target away). None in tests, which have no Windows window.
     _drop_target: Option<dragdrop::DropTarget>,
@@ -262,8 +266,8 @@ impl Workspace {
         }));
         subscriptions.push(cx.subscribe_in(&queue, window, Self::on_queue_event));
         subscriptions.extend(Self::follow_shared_state(window, cx));
-        // The file view has the keyboard from the start, so the arrows work at once.
-        cx.defer_in(window, Workspace::focus_files);
+        let dialog = dialog::ForDialog::new(window, cx);
+        cx.defer_in(window, Workspace::focus_first);
 
         let mut this = Self {
             focus: cx.focus_handle(),
@@ -292,6 +296,7 @@ impl Workspace {
             mark_bounds: Rc::default(),
             dual_split_seen: Rc::new(Cell::new(state::settings(cx).dual_split)),
             dual_split_gen: 0,
+            dialog,
             _drop_target: Self::take_drops(window, cx),
             _subscriptions: subscriptions,
         };
@@ -472,6 +477,11 @@ impl Workspace {
         self.queue.read(cx).running()
     }
 
+    /// The copy queue, which tells of each job as it changes.
+    pub(crate) fn copy_queue(&self) -> &Entity<CopyQueue> {
+        &self.queue
+    }
+
     /// The explorer changed: a grid that went out of sight lets its thumbnails go, and the window redraws.
     fn follow_panes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if explorer::explorer(cx).read(cx).shown_panes().len() > 1 {
@@ -516,9 +526,9 @@ impl Workspace {
     }
 
     /// Each pane's README card, above the files: the setting on, a folder on a drive read from disk (not from the
-    /// index), no search, no map, and a README in it.
+    /// index), no search, no map, and a README in it. A window that answers a dialog keeps its room for the files.
     fn sync_readmes(&mut self, cx: &mut Context<Self>) {
-        let show = state::settings(cx).folder.show_readme;
+        let show = state::settings(cx).folder.show_readme && self.dialog.is_none();
         for pane in 0..2 {
             let listing = {
                 let explorer = explorer::explorer(cx);
@@ -692,17 +702,25 @@ impl Workspace {
 ///
 /// Any error from GPUI opening the window.
 pub(crate) fn open_main_window(cx: &mut App) -> Result<(AnyWindowHandle, Entity<Workspace>)> {
+    // A window that answers a program's dialog has its title, and is never minimized on its own: it goes with the
+    // program's window. It is put over the dialog before it is shown (`startup::dialog`).
+    let (title, (width, height), (least_width, least_height), minimizable) =
+        match crate::platform::file_dialog::asked(cx).map(answer_bar::title_of) {
+            Some(title) => (title, (980., 640.), (620., 420.), false),
+            None => ("Glint".into(), (1240., 780.), (520., 360.), true),
+        };
     // In the display's pixels: the interface's size is the window's once it is there.
     let grown = interface_size::times();
-    let bounds = Bounds::centered(None, size(px(1240.) * grown, px(780.) * grown), cx);
+    let bounds = Bounds::centered(None, size(px(width) * grown, px(height) * grown), cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(TitlebarOptions {
-            title: Some("Glint".into()),
+            title: Some(title),
             ..TitleBar::title_bar_options()
         }),
         window_background: theme::window_background(cx),
-        window_min_size: Some(size(px(520.), px(360.))),
+        window_min_size: Some(size(px(least_width), px(least_height))),
+        is_minimizable: minimizable,
         show: false,
         ..TitleBar::window_options()
     };

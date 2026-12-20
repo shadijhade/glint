@@ -8,6 +8,9 @@
 //! menu is the window's shared menu ([`SidebarRequest::ContextMenu`]). [`workspaces`] has the Workspaces button,
 //! [`hidden`] what of it all isn't shown, `order.rs` the order of its sections and pinned places, and `edit.rs` the way to
 //! change both.
+//!
+//! In a window that answers a program's dialog the folders to offer come first (`rows::Offer`), and what Glint's own
+//! window keeps is left out: the Workspaces button, the connections to add and the menus that arrange the sidebar.
 
 mod draw;
 mod drop;
@@ -32,6 +35,7 @@ use crate::explorer::tags;
 use crate::explorer::{Explorer, explorer};
 use crate::kit::prelude::*;
 use crate::persistence::Persistence;
+use crate::platform::file_dialog;
 use crate::state::UiState;
 use crate::{persistence, state, t, theme};
 use glint_model::entries::{FileEntry, RawEntry, with_details};
@@ -43,7 +47,7 @@ use glint_model::sidebar::{SidebarPart, SidebarSection};
 use glint_model::store::{RemoteConnection, SavedSearch};
 use order::Landing;
 use rows::{
-    Inputs, Label, LabelRow, Line, Row, build_edit_rows, build_rows, is_label, lines as lay_out, shown_labels,
+    Inputs, Label, LabelRow, Line, Offer, Row, build_edit_rows, build_rows, is_label, lines as lay_out, shown_labels,
     shown_tags,
 };
 use std::cell::Cell;
@@ -210,6 +214,8 @@ pub struct Sidebar {
     landing: Option<Landing>,
     /// The sidebar is being edited (`edit.rs`).
     editing: bool,
+    /// What is offered beside the dialog of a program, in a window that answers one.
+    offer: Option<Offer>,
     /// The eject buttons' focus, by drive, so Tab reaches them.
     eject_focus: HashMap<String, FocusHandle>,
     _subscriptions: Vec<Subscription>,
@@ -253,6 +259,10 @@ impl Sidebar {
                 }
             }),
         ];
+        let offer = file_dialog::asked(cx).map(|asked| Offer {
+            folders: file_dialog::offered(cx),
+            program: asked.program_title.clone().into(),
+        });
         let mut this = Sidebar {
             explorer,
             sources,
@@ -289,6 +299,7 @@ impl Sidebar {
             dragged_folders: None,
             landing: None,
             editing: false,
+            offer,
             eject_focus: HashMap::new(),
             _subscriptions: subscriptions,
         };
@@ -498,6 +509,7 @@ impl Sidebar {
             order: &now.order,
             tree: &self.tree,
             counts: &self.counts,
+            offer: self.offer.as_ref(),
         });
         self.set_rows(built, cx);
         #[cfg(test)]
@@ -767,10 +779,10 @@ impl Render for Sidebar {
             .pt(space(2.))
             .text_size(theme::size::SM)
             .text_color(t.foreground)
-            .child(if self.editing {
-                Self::draw_edit_head(cx)
-            } else {
-                self.draw_workspaces(cx).into_any_element()
+            .children(match &self.offer {
+                _ if self.editing => Some(Self::draw_edit_head(cx)),
+                Some(_) => None,
+                None => Some(self.draw_workspaces(cx).into_any_element()),
             })
             .child(
                 div()

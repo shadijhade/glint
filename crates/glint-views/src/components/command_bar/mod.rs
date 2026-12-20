@@ -656,7 +656,14 @@ fn ghost(cx: &App, t: &Tokens, id: impl Into<ElementId>, pressed: bool, labelled
 }
 
 /// An icon button: its tooltip is its name. `pressed` makes it a toggle.
-fn tool(cx: &App, t: &Tokens, id: &'static str, icon: IconName, name: SharedString, pressed: Option<bool>) -> Button {
+pub(crate) fn tool(
+    cx: &App,
+    t: &Tokens,
+    id: &'static str,
+    icon: IconName,
+    name: SharedString,
+    pressed: Option<bool>,
+) -> Button {
     let button = ghost(cx, t, id, pressed == Some(true), false)
         .icon(icon)
         .accessibility_label(name.clone())
@@ -668,19 +675,19 @@ fn tool(cx: &App, t: &Tokens, id: &'static str, icon: IconName, name: SharedStri
 }
 
 /// What a [`word`] button shows and does.
-struct Word {
-    id: &'static str,
-    icon: IconName,
-    label: SharedString,
+pub(crate) struct Word {
+    pub(crate) id: &'static str,
+    pub(crate) icon: IconName,
+    pub(crate) label: SharedString,
     /// The word is drawn (the bar has the room); it stays the button's accessible name either way.
-    shown: bool,
-    tip: SharedString,
+    pub(crate) shown: bool,
+    pub(crate) tip: SharedString,
     /// `Some` for a toggle, whether it is on.
-    pressed: Option<bool>,
+    pub(crate) pressed: Option<bool>,
 }
 
 /// A button with a word beside its icon; the word goes when the bar folds, and stays its accessible name.
-fn word(cx: &App, t: &Tokens, spec: Word) -> Button {
+pub(crate) fn word(cx: &App, t: &Tokens, spec: Word) -> Button {
     let Word {
         id,
         icon,

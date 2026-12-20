@@ -226,20 +226,22 @@ impl Workspace {
 
     /// The start of the bar, over the rail: Glint's mark, and beside it nothing at all. That empty room is the title
     /// bar's drag area at any size of the window (#24): the address field takes all the room it is given, and it and
-    /// everything else in the bar take the pointer.
+    /// everything else in the bar take the pointer. A window that answers a dialog has the program that asks there,
+    /// and its dialog's title, which take no pointer either.
     fn bar_start(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let width = bar_start_width(
             f32::from(window.viewport_size().width),
             f32::from(self.sidebar_width),
             f32::from(theme::rem_size(cx)),
             crate::i18n::is_rtl(),
+            title_bar_ends(window),
         );
-        row_start()
-            .id("bar-start")
-            .test_support()
-            .flex_none()
-            .w(px(width))
-            .child(self.mark(cx))
+        let start = row_start().id("bar-start").test_support().flex_none().w(px(width));
+        match &self.dialog {
+            // Its icon where the mark's picture is, inside the mark's button.
+            Some(dialog) => start.ps(1.5).pe(3.).child(dialog.asking.clone()),
+            None => start.child(self.mark(cx)),
+        }
     }
 
     /// The end of the bar, before the window's own buttons: what is being shared, and Update while a newer Glint
@@ -274,9 +276,11 @@ impl Render for Workspace {
         if window.rem_size() != rem {
             window.set_rem_size(rem);
         }
+        let in_dialog = self.dialog.is_some();
         let root = col()
             .id("workspace")
-            .key_context("Workspace")
+            // The keys of a dialog's window are bound in its own context.
+            .key_context(if in_dialog { "Workspace FileDialog" } else { "Workspace" })
             .track_focus(&self.focus)
             .relative()
             .size_full()
@@ -297,6 +301,12 @@ impl Render for Workspace {
         let root = Self::view_actions(root, cx);
         let root = Self::file_actions(root, cx);
         let root = Self::mark_actions(root, cx);
+        // What answers no program's dialog: the tools that open over the files, the basket, editing the sidebar.
+        let root = if in_dialog {
+            Self::dialog_actions(root, cx)
+        } else {
+            Self::tool_actions(root, cx)
+        };
         let root = Self::escape_fallback(root, cx);
         root
             // The bar: the mark and the room that moves the window at the start edge (before the address in English,
@@ -326,8 +336,9 @@ impl Render for Workspace {
                     |body, scale: f32| body.paint_scale(scale),
                 )
             })
-            // Over everything: the copy queue, then any open menu above it.
-            .child(self.queue.clone())
+            // Over everything: the copy queue (in a dialog's window, over the files, clear of the strip), then any open
+            // menu above it.
+            .when(!in_dialog, |root| root.child(self.queue.clone()))
             .child(self.menus.clone())
             .when_some(self.mark_menu.as_ref(), |root, menu| root.child(menu.element()))
             // Above all of it: hop mode's badges, while the mode is on.
@@ -337,13 +348,23 @@ impl Render for Workspace {
 
 /// How wide the bar's start is in a window `window` wide with a rail of `rail`: as far as the rail's edge, so the
 /// address begins where the sheet does. A narrow window's address needs that room more, and the start gives way to it,
-/// down to [`BAR_START_LEAST`].
-pub(super) fn bar_start_width(window: f32, rail: f32, rem: f32, rtl: bool) -> f32 {
-    let (left, right) = TITLE_BAR_ENDS;
+/// down to [`BAR_START_LEAST`]. `ends` are what the kit's title bar keeps at its two ends ([`title_bar_ends`]).
+pub(super) fn bar_start_width(window: f32, rail: f32, rem: f32, rtl: bool, ends: (f32, f32)) -> f32 {
+    let (left, right) = ends;
     // The rail is at the window's right in Arabic, where the window's buttons are too.
     let to_the_rail = rail - if rtl { right } else { left };
     let spare = window - left - right - ADDRESS_FIRST * rem;
     to_the_rail.min(spare).max(BAR_START_LEAST)
+}
+
+/// [`TITLE_BAR_ENDS`] in `window`: a window that can't be minimized has no button for it.
+fn title_bar_ends(window: &Window) -> (f32, f32) {
+    let (start, buttons) = TITLE_BAR_ENDS;
+    if window.is_minimizable() {
+        (start, buttons)
+    } else {
+        (start, buttons * 2. / 3.)
+    }
 }
 
 /// The deepest known folder a folder is, or is in, kept until the folder or the list of known folders changes. The

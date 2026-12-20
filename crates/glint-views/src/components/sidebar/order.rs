@@ -99,7 +99,7 @@ impl Sidebar {
         let goes_along = |row: &&Row| match row.plain() {
             Row::Folder(_) | Row::Note { .. } => true,
             Row::Place(_) | Row::Search(_) | Row::Label(_) | Row::Tag(_) => section,
-            Row::Heading { .. } | Row::AddConnection | Row::Edit(_) | Row::Reset => false,
+            Row::Heading { .. } | Row::Offer { .. } | Row::AddConnection | Row::Edit(_) | Row::Reset => false,
         };
         let after = self.rows.iter().skip(ix + 1).take_while(goes_along).count();
         ix..ix + 1 + after

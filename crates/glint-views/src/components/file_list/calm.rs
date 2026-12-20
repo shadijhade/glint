@@ -1,8 +1,9 @@
 //! The look every view's message shares (the list, the grid and the columns): one picture, one line, one action,
 //! centred. The words differ by state; the shape does not.
 
-use crate::explorer::{Selection, TabId};
+use crate::explorer::{Choosing, Explorer, Selection, Tab, TabId};
 use crate::kit::prelude::*;
+use crate::t;
 use crate::theme::{self, Tokens};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -35,6 +36,54 @@ pub(crate) fn title(t: &Tokens, text: SharedString) -> Div {
         .text_color(t.foreground)
         .max_w(rems(28.))
         .child(isolate(text))
+}
+
+/// Why a window that answers a program's dialog lists nothing where there is something.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LeftOut {
+    /// The files here are of other kinds than the one chosen.
+    OtherKinds,
+    /// There are only files here, and a folder is to be chosen.
+    Files,
+}
+
+impl LeftOut {
+    /// What `tab` lists nothing for. `None` when it lists something, or nothing for a reason that isn't the dialog's.
+    pub(crate) fn of(explorer: &Explorer, tab: &Tab) -> Option<Self> {
+        if !tab.rows.is_empty() || tab.rows.other_kinds == 0 {
+            return None;
+        }
+        match explorer.choosing()? {
+            Choosing::Files(_) => Some(Self::OtherKinds),
+            // Words that no folder matches say so themselves.
+            Choosing::Folder => (tab.filter.is_empty() && tab.find.is_none()).then_some(Self::Files),
+        }
+    }
+
+    /// The message, in the view's own `centered` frame. Files of other kinds are a press away.
+    pub(crate) fn message(self, centered: Stateful<Div>, t: &Tokens) -> AnyElement {
+        let (picture, words) = match self {
+            Self::OtherKinds => (IconName::File, t!("No files of this kind")),
+            Self::Files => (IconName::Folder, t!("No folders here")),
+        };
+        let every = (self == Self::OtherKinds).then(|| {
+            Button::new("show-every-file")
+                .outline()
+                .small()
+                .label(t!("Show every file"))
+                .on_click(|_, _, cx| {
+                    crate::explorer::explorer(cx).update(cx, Explorer::ask_for_every_kind);
+                })
+        });
+        centered
+            .role(Role::Status)
+            .aria_label(words.clone())
+            .child(faded(t, picture))
+            .child(title(t, words))
+            .children(every)
+            .test_support()
+            .into_any_element()
+    }
 }
 
 /// How long a "Loading…" waits before it shows at all, and how long it then takes to fade in: a folder that opens in

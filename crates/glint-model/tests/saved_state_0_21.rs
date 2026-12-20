@@ -206,6 +206,7 @@ fn expected() -> AppState {
             },
             // Newer than the file.
             tray: TraySettings::default(),
+            file_dialogs: glint_model::file_dialog::FileDialogSettings::default(),
             sidebar: SidebarSettings {
                 folder_tree: false,
                 tree_follows: true,
@@ -388,6 +389,8 @@ fn expected() -> AppState {
             ("offer-instant-search".to_string(), "1".to_string()),
             ("whats-new".to_string(), "0.21.0".to_string()),
         ]),
+        // Newer than the file.
+        file_dialogs: glint_model::file_dialog::DialogMemory::default(),
     }
 }
 

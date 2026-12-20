@@ -219,6 +219,7 @@ impl SettingsView {
             "text" => self.text.clone().into_any_element(),
             "wallpaper" => self.wallpaper.clone().into_any_element(),
             "files" => self.files(&s, t, cx),
+            "file-dialogs" => Self::file_dialogs(&s, t),
             "context-menu" => self.custom_menu.clone().into_any_element(),
             "labels" => labels::panels(cx).0.into_any_element(),
             "marks" => labels::panels(cx).1.into_any_element(),

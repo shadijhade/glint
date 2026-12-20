@@ -6,6 +6,7 @@
 
 use super::tree::{Kids, Tree};
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
+use glint_model::file_dialog::Offered;
 use glint_model::location::{self, Location};
 use glint_model::marks::{Label as MarkLabel, label_of};
 use glint_model::paths::{is_network_path, share_root};
@@ -56,7 +57,7 @@ pub(super) struct Place {
     pub capacity: Option<(u64, u64)>,
     /// A drive that can be safely ejected: its name.
     pub eject: Option<String>,
-    /// How the person put it in the sidebar. None for what Glint has there itself.
+    /// How it came into the sidebar, for what isn't one of the places that Glint always has there.
     pub added: Option<Added>,
     /// The sidebar has room for the tree's arrows (the "Folder tree" setting): places keep clear of them.
     pub gutter: bool,
@@ -64,13 +65,31 @@ pub(super) struct Place {
     pub tile: bool,
 }
 
-/// How the person put a place in the sidebar.
+/// How a place came into the sidebar.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Added {
-    /// They pinned it, so it can be put elsewhere among the pinned places of its section.
+    /// The person pinned it, so it can be put elsewhere among the pinned places of its section.
     Pin,
-    /// They connected to it: the connection's id.
+    /// The person connected to it: the connection's id.
     Connection(String),
+    /// It is offered beside a program's dialog ([`Offer`]), also where the sidebar has it already.
+    Offered,
+}
+
+/// The folders offered beside a program's dialog, over everything else: the ones the person is most likely on the way to.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Offer {
+    pub folders: Offered,
+    /// What the program is called.
+    pub program: SharedString,
+}
+
+/// Why folders are offered, which is what their title says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Why {
+    OpenInGlint,
+    /// The dialogs of the program of this name were used in them.
+    UsedIn(SharedString),
 }
 
 impl Place {
@@ -214,6 +233,11 @@ pub(super) enum Row {
         /// Quick access's: whether its places are tiles (its title has the switch).
         tiles: Option<bool>,
     },
+    /// The title over folders that are offered beside a program's dialog.
+    Offer {
+        why: Why,
+        first: bool,
+    },
     Place(Place),
     Folder(Folder),
     /// Why a folder's folders aren't listed ("Can't look inside"), with the reason.
@@ -269,7 +293,7 @@ impl Row {
     pub(super) fn focusable(&self) -> bool {
         match self {
             Row::Heading { link, folded, .. } => link.is_some() || folded.is_some(),
-            Row::Note { .. } => false,
+            Row::Offer { .. } | Row::Note { .. } => false,
             _ => true,
         }
     }
@@ -278,6 +302,9 @@ impl Row {
     pub(super) fn key(&self) -> String {
         match self {
             Row::Heading { section, .. } => format!("h:{}", section.title()),
+            Row::Offer { why, .. } => format!("o:{why:?}"),
+            // It may be a place of the sidebar's too.
+            Row::Place(p) if p.added == Some(Added::Offered) => format!("o:{}", p.location.map_key()),
             Row::Place(p) => format!("p:{}", p.location.map_key()),
             Row::Folder(f) => format!("f:{}", f.location.map_key()),
             Row::Note { depth, .. } => format!("n:{depth}"),
@@ -371,6 +398,8 @@ pub(super) struct Inputs<'a> {
     pub tree: &'a Tree,
     /// Saved searches' counts, by [`count_key`].
     pub counts: &'a HashMap<String, String>,
+    /// In a window that answers a program's dialog: what is offered beside it.
+    pub offer: Option<&'a Offer>,
 }
 
 /// What a pinned place is called when it wasn't given a name: a share as File Explorer calls one ("share
@@ -428,9 +457,13 @@ pub(super) fn reads_files(query: &str) -> bool {
 
 /// The rows, top to bottom: the sections in the order they were put in, which comes as where you go first (Quick access,
 /// the pinned folders, the drives, the network, Linux), then what finds things (the labels, the tags, the saved
-/// searches). A folded section is its title, and one with nothing in it isn't there.
+/// searches). A folded section is its title, and one with nothing in it isn't there. Beside a program's dialog, the
+/// folders offered there come before them all.
 pub(super) fn build_rows(i: &Inputs) -> Vec<Row> {
     let mut rows: Vec<Row> = Vec::new();
+    if let Some(offer) = i.offer {
+        push_offer(&mut rows, i, offer);
+    }
     // Pinned has the folders on this PC. A place pinned on another computer is in Network instead.
     // A share is told by its path's text.
     let (shares, pinned): (Vec<&Location>, Vec<&Location>) = i.pinned.iter().partition(|p| is_network_path(&p.text()));
@@ -451,11 +484,13 @@ pub(super) fn build_rows(i: &Inputs) -> Vec<Row> {
     }
 
     // The first title stands at the rail's top, with less room over it than one between two sections.
-    if let Some(Row::Heading { first, .. }) = rows.first_mut() {
+    if let Some(Row::Heading { first, .. } | Row::Offer { first, .. }) = rows.first_mut() {
         *first = true;
     }
-    // The way to add a connection (a Windows share, in Network) is always the last row.
-    rows.push(Row::AddConnection);
+    // The way to add a connection (a Windows share, in Network) is always the last row. Glint's own window keeps them.
+    if i.offer.is_none() {
+        rows.push(Row::AddConnection);
+    }
     rows
 }
 
@@ -516,6 +551,43 @@ impl Inputs<'_> {
     fn drives_of(&self, section: SidebarSection) -> Vec<&Drive> {
         let wanted = |d: &&Drive| section_of(d.kind) == section && !self.hidden.contains(&d.path);
         self.drives.iter().filter(wanted).collect()
+    }
+}
+
+/// The folders offered beside a program's dialog: the ones that are open in Glint, then the ones the program used.
+fn push_offer(rows: &mut Vec<Row>, i: &Inputs, offer: &Offer) {
+    let used = Why::UsedIn(offer.program.clone());
+    for (why, folders) in [(Why::OpenInGlint, &offer.folders.open), (used, &offer.folders.used)] {
+        if !folders.is_empty() {
+            rows.push(Row::Offer { why, first: false });
+            rows.extend(folders.iter().map(|folder| Row::Place(offered(i, folder))));
+        }
+    }
+}
+
+/// `folder` as one that is offered, with the picture and the name it has where the sidebar has it already.
+fn offered(i: &Inputs, folder: &Location) -> Place {
+    let known = i.known.iter().find(|k| Location::from_path(&k.path).same(folder));
+    // glint-core names a drive's root as text.
+    let drive = i.drives.iter().find(|d| Location::parse(&d.path).same(folder));
+    let (glyph, label) = match (known, drive) {
+        (Some(k), _) => (Glyph::Known(k.id), Label::Fixed(k.name)),
+        (None, Some(d)) => (Glyph::Drive(d.kind), Label::Plain(drive_name(d).into())),
+        (None, None) => (Glyph::Folder, Label::Plain(pinned_name(folder, i.pin_names).into())),
+    };
+    Place {
+        glyph,
+        label,
+        location: folder.clone(),
+        active: i.here(folder),
+        // The tooltip shows the path as text.
+        detail: folder.text().into_owned().into(),
+        tree: None,
+        capacity: None,
+        eject: None,
+        added: Some(Added::Offered),
+        gutter: i.folder_tree,
+        tile: false,
     }
 }
 
@@ -980,6 +1052,7 @@ mod tests {
         folded: Vec<String>,
         hidden: Vec<String>,
         order: Vec<String>,
+        offer: Option<Offer>,
     }
 
     impl World {
@@ -1009,6 +1082,7 @@ mod tests {
                 folded: Vec::new(),
                 hidden: Vec::new(),
                 order: Vec::new(),
+                offer: None,
             }
         }
 
@@ -1040,6 +1114,7 @@ mod tests {
                 order: &self.order,
                 tree: &self.tree,
                 counts: &self.counts,
+                offer: self.offer.as_ref(),
             })
         }
     }
@@ -1048,6 +1123,7 @@ mod tests {
         rows.iter()
             .map(|r| match r {
                 Row::Heading { section, .. } => format!("# {}", section.title()),
+                Row::Offer { why, .. } => format!("= {why:?}"),
                 Row::Place(p) => match &p.label {
                     Label::Fixed(s) => (*s).to_string(),
                     Label::Plain(s) => s.to_string(),
@@ -1094,6 +1170,61 @@ mod tests {
         bare.saved.clear();
         let text = describe(&bare.rows("", true));
         assert!(!text.contains(&"# Pinned".to_string()) && !text.contains(&"# Searches".to_string()));
+    }
+
+    #[test]
+    fn beside_a_dialog_the_folders_open_in_glint_and_used_by_the_program_come_first() {
+        let mut world = World::new();
+        let places = |paths: &[&str]| paths.iter().map(|path| Location::parse(path)).collect();
+        world.offer = Some(Offer {
+            folders: Offered {
+                open: places(&["D:\\Work\\تقارير", "C:\\Users\\me\\Documents"]),
+                used: places(&["E:\\", "D:\\Scans"]),
+            },
+            program: "Paint".into(),
+        });
+        world.pin_names.insert(
+            Location::parse("D:\\Work\\تقارير").map_key().into_owned(),
+            "Reports".into(),
+        );
+        let rows = world.rows("D:\\Scans", true);
+        let text = describe(&rows);
+        assert_eq!(
+            &text[..8],
+            [
+                "= OpenInGlint",
+                "Reports",
+                "Documents",
+                "= UsedIn(\"Paint\")",
+                "Photos (E:)",
+                "Scans",
+                "# Quick access",
+                "Recent",
+            ]
+        );
+        assert!(
+            !text.contains(&"+ add".to_string()),
+            "connections are Glint's own window's"
+        );
+        // Only the title at the very top stands close to the edge.
+        assert!(matches!(rows[0], Row::Offer { first: true, .. }));
+        assert!(matches!(rows[3], Row::Offer { first: false, .. }));
+        assert!(matches!(rows[6], Row::Heading { first: false, .. }));
+        // Each is a row of its own, also next to the place the sidebar has for it, and nothing there can be hidden.
+        let mut keys: Vec<String> = rows.iter().map(Row::key).collect();
+        let all = keys.len();
+        keys.sort();
+        keys.dedup();
+        assert_eq!(keys.len(), all);
+        assert!(rows[..6].iter().all(|row| row.part().is_none()));
+        assert!(!rows[0].focusable() && rows[1].focusable());
+        let Row::Place(scans) = &rows[5] else {
+            panic!("{:?}", rows[5])
+        };
+        assert!(scans.active && scans.detail == "D:\\Scans");
+        // With none of a kind, its title isn't there either.
+        world.offer = Some(Offer::default());
+        assert_eq!(describe(&world.rows("", true))[0], "# Quick access");
     }
 
     #[test]

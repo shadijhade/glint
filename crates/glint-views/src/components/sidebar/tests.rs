@@ -9,10 +9,12 @@ use crate::dialogs::tags::set_tags;
 use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, NavOptions, init_with};
 use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
+use crate::platform::file_dialog::testing::{FakeDialog, asked_with};
 use crate::testing;
+use glint_model::file_dialog::Wants;
 use glint_model::location::{Location, Place};
 use glint_model::paths::THIS_PC;
-use glint_model::store::{AppState, RemoteConnection};
+use glint_model::store::{AppState, RemoteConnection, Session, SessionPane};
 use gpui_kit::test::{ClickOptions, ElementSnapshot, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use std::cell::RefCell;
@@ -172,6 +174,11 @@ struct World {
 /// A window with the sidebar over an explorer on a fake disk: Home with Documents and Pictures, drives C: and a
 /// USB drive E:, opened at Home.
 fn world(cx: &mut TestAppContext) -> World {
+    world_with(cx, |_| {})
+}
+
+/// [`world`], with `before` done to the app before its window is made.
+fn world_with(cx: &mut TestAppContext, before: impl FnOnce(&mut App)) -> World {
     cx.update(testing::init);
     let disk = FakeDisk::new();
     disk.set_known(vec![
@@ -222,6 +229,7 @@ fn world(cx: &mut TestAppContext) -> World {
     cx.update(|cx| {
         init_with(cx, disk.source());
         persistence::init_with(cx, AppState::default());
+        before(cx);
         tags::init_with(cx, Arc::new(NoTags(fakes.clone())));
         // Settings start with the seven labels, which would add a section to every list below: the tests of
         // labels set their own. And Quick access is a list here, each place with its tree, as these tests were
@@ -297,6 +305,7 @@ impl World {
             .iter()
             .map(|r| match r {
                 Row::Heading { section, .. } => format!("# {}", section.title()),
+                Row::Offer { why, .. } => format!("= {why:?}"),
                 Row::Place(p) => match &p.label {
                     Label::Fixed(s) => (*s).to_string(),
                     Label::Plain(s) => s.to_string(),
@@ -2014,6 +2023,60 @@ mod workspace_tests {
         }
         assert!(matches!(&find("workspace-delete-ws-1").run, Run::Workspace(WorkspaceDo::Delete(id)) if id == "ws-1"));
     }
+}
+
+#[gpui_kit::test]
+fn beside_a_programs_dialog_the_likely_folders_lead_and_nothing_is_arranged(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut state = AppState {
+        session: Some(Session {
+            panes: vec![SessionPane {
+                paths: vec![Location::parse(DOCS)],
+                ..SessionPane::default()
+            }],
+            ..Session::default()
+        }),
+        ..AppState::default()
+    };
+    state.file_dialogs.used("paint.exe", &Location::parse("C:\\"));
+    let mut secondary = None;
+    let mut w = world_with(cx, |cx| {
+        secondary = Some(testing::secondary_state(cx, state));
+        let dialog = Arc::new(FakeDialog::default());
+        file_dialog::answer(cx, asked_with(&dialog, Wants::Open { several: false }));
+    });
+    assert_eq!(
+        w.names()[..5],
+        [
+            "= OpenInGlint",
+            "Documents",
+            "= UsedIn(\"Paint\")",
+            "Local Disk (C:)",
+            "# Quick access"
+        ]
+    );
+    assert!(w.has("Open in Glint") && w.has("Used in Paint"));
+    assert!(!w.has("Workspaces") && !w.has("Add a connection"));
+    // The first one: the sidebar has Documents in Quick access too.
+    testing::click(&mut w.cx, ("place", 1usize));
+    w.settle(|w| w.path() == DOCS && !w.tab_loading());
+    let active: Vec<usize> = (0..)
+        .zip(w.rows())
+        .filter(|(_, row)| matches!(row, Row::Place(p) if p.active))
+        .map(|(at, _)| at)
+        .collect();
+    assert_eq!(active.len(), 2, "lit in both places");
+    // The menus that arrange the sidebar are for Glint's own window. A folder has its own.
+    let menu = |w: &mut World, ix: usize| {
+        w.sidebar.update_in(&mut w.cx, |sidebar, window, cx| {
+            sidebar.right_click(ix, point(px(5.), px(5.)), window, cx);
+            sidebar.row_menu.is_some()
+        })
+    };
+    assert!(!menu(&mut w, 0) && !menu(&mut w, 4));
+    assert!(w.requests.borrow().is_empty());
+    assert!(!menu(&mut w, 1));
+    assert_eq!(w.requests.borrow().len(), 1);
 }
 
 #[gpui_kit::test]

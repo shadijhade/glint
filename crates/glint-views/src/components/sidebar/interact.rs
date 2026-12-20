@@ -80,7 +80,7 @@ impl Sidebar {
                 folded: Some(_),
                 ..
             } => Self::toggle_fold(section, cx),
-            Row::Heading { .. } | Row::Note { .. } => {}
+            Row::Heading { .. } | Row::Offer { .. } | Row::Note { .. } => {}
         }
     }
 
@@ -195,7 +195,7 @@ impl Sidebar {
     /// Opens the menu of the section title in row `ix` at `at`: the section goes up, down or away, and the rest of the
     /// sidebar is a press further.
     fn open_title_menu(&mut self, ix: usize, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(row) = self.rows.get(ix) else {
+        let Some(row) = self.rows.get(ix).filter(|_| self.offer.is_none()) else {
             return;
         };
         let (Some(section), label) = (Movable::of(row), row_name(row)) else {
@@ -225,7 +225,8 @@ impl Sidebar {
 
     /// Opens the menu of the sidebar's empty part at `at`.
     pub(super) fn open_empty_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        if self.editing {
+        // What it does is for Glint's own window to keep, not for one that answers a program's dialog.
+        if self.editing || self.offer.is_some() {
             return;
         }
         let (words, glyph) = if preview::is_in_sidebar(cx) {

@@ -183,6 +183,27 @@ fn windows_reports_an_accent_color_with_ordered_shades() {
 }
 
 #[gpui_kit::test]
+fn notices_can_stand_at_the_head_of_the_windows(cx: &mut gpui_kit::TestAppContext) {
+    let _guard = crate::testing::lock();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        set_looks(cx, Looks::from(&Settings::default()));
+        apply(cx);
+        let at_foot = |cx: &App| Theme::global(cx).notification.placement.is_bottom();
+        assert!(at_foot(cx));
+        assert_eq!(Theme::global(cx).notification.margins.bottom, px(72.));
+        set_notices_at(cx, NoticesAt::Head);
+        assert!(!at_foot(cx));
+        assert_eq!(Theme::global(cx).notification.margins.top, px(64.));
+        // Applying the theme again leaves them there.
+        apply(cx);
+        assert!(!at_foot(cx));
+        set_notices_at(cx, NoticesAt::Foot);
+        assert!(at_foot(cx));
+    });
+}
+
+#[gpui_kit::test]
 fn the_stored_looks_decide_what_applying_shows(cx: &mut gpui_kit::TestAppContext) {
     let _guard = crate::testing::lock();
     cx.update(|cx| {

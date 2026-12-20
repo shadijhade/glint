@@ -11,6 +11,10 @@ use crate::workspace::{
     ACTIVE_PANE_LINE, DOCK_HEIGHT, RAIL_FOOT, SHEET_EDGE, SIDEBAR, SIDEBAR_GRIP, SIDEBAR_GRIP_PILL, SIDEBAR_START,
     TITLE_BAR_HEIGHT, Workspace,
 };
+
+/// The copy queue's panel stands 40 px above the foot of what holds it: the window, over the dock. In a window that
+/// answers a dialog the files hold it, in room that reaches this far below them, so that it ends 8 px above the strip.
+const QUEUE_OVER_DOCK: Rems = Rems(2.);
 use crate::{explorer, stage, state, t, theme};
 use gpui_kit::base::ResizeHandleState;
 use std::rc::Rc;
@@ -70,8 +74,9 @@ impl Workspace {
         };
         // The search and closed-folder bars, then the compare bar, on top of everything else in the pane (each draws
         // nothing when it has nothing to say).
-        // Over them all, the head: the folder's name and what is in it (nothing for This PC, the map, or a search).
-        let headed = shows_rows || matches!(shown_in(pane, cx), Some(Shown::Columns));
+        // Over them all, the head: the folder's name and what is in it (nothing for This PC, the map, or a search). A
+        // window that answers a dialog keeps that room for the files: its address says where they are.
+        let headed = (shows_rows || matches!(shown_in(pane, cx), Some(Shown::Columns))) && self.dialog.is_none();
         let view = col()
             .size_full()
             .child(div().flex_none().child(views.path.clone()))
@@ -128,7 +133,12 @@ impl Workspace {
         let rail = self.rail(window, cx);
         let files = self.panes(window, preview_w, rtl, cx);
         let files = self.with_preview(files, window, rtl, cx);
-        let sheet = Self::sheet(t, rtl, wallpaper::pane(cx), files, self.dock(cx));
+        // A window that answers a dialog has the strip in the dock's place.
+        let (files, foot) = match &self.dialog {
+            Some(dialog) => (self.with_queue(files), dialog.strip.clone().into_any_element()),
+            None => (files, self.dock(cx).into_any_element()),
+        };
+        let sheet = Self::sheet(t, rtl, wallpaper::pane(cx), files, foot);
         row_start()
             .relative()
             .size_full()
@@ -139,6 +149,25 @@ impl Workspace {
             .when(self.sidebar_drag.is_some(), |body| {
                 body.child(Self::sidebar_drag_layer(rtl, cx))
             })
+    }
+
+    /// `files` with the copy queue's panel over their foot, which in a window that answers a dialog is the top of the
+    /// strip. (In every other window the panel stands over the dock.)
+    fn with_queue(&self, files: AnyElement) -> AnyElement {
+        div()
+            .relative()
+            .size_full()
+            .child(files)
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .bottom(-QUEUE_OVER_DOCK)
+                    .child(self.queue.clone()),
+            )
+            .into_any_element()
     }
 
     /// The pane or the two panes side by side, which the sheet shows.
@@ -243,7 +272,10 @@ impl Workspace {
             .h_full()
             .w(self.sidebar_width)
             .pb(RAIL_FOOT)
-            .child(div().flex_none().px(space(2.)).child(self.tabs.clone()))
+            // A window that answers a dialog has one tab, which its address names.
+            .when(self.dialog.is_none(), |rail| {
+                rail.child(div().flex_none().px(space(2.)).child(self.tabs.clone()))
+            })
             .child(div().flex_1().min_h_0().child(places))
     }
 

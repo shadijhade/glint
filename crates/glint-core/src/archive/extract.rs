@@ -290,9 +290,7 @@ pub(crate) fn write_entry(
         }
         drop(file);
         if read_only {
-            let mut permissions = fs::metadata(dest)?.permissions();
-            permissions.set_readonly(true);
-            fs::set_permissions(dest, permissions)?;
+            make_read_only(dest)?;
         }
         Ok(())
     })();
@@ -300,6 +298,17 @@ pub(crate) fn write_entry(
         crate::fsx::tidy(fs::remove_file(dest));
     }
     result
+}
+
+/// Makes a copy read-only, as what is in an archive is: a program that opens it then doesn't save into a file that goes.
+///
+/// # Errors
+///
+/// When Windows doesn't let the file's attributes be read or changed.
+pub(super) fn make_read_only(copy: &Path) -> io::Result<()> {
+    let mut permissions = fs::metadata(copy)?.permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(copy, permissions)
 }
 
 /// What a read error from a decompressor means, judged by what the error is and never by its words: the failure that

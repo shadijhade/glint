@@ -140,6 +140,9 @@ impl Explorer {
 
     /// Ctrl+T: a new tab on the open folder (or `location`), shown at once.
     pub fn new_tab(&mut self, location: Option<Location>, cx: &mut Context<Self>) {
+        if self.keeps_to_one_tab(location.clone(), cx) {
+            return;
+        }
         let location = location.unwrap_or_else(|| self.current_location().clone());
         let id = self.add_tab(location, self.active_pane, None, None, None);
         self.activate_tab(id, cx);
@@ -148,6 +151,9 @@ impl Explorer {
     /// Middle-click on a folder: a new tab for it next to the current one, staying where you are.
     /// Several in a row go after each other, as in a browser.
     pub fn open_in_new_tab(&mut self, location: Location, cx: &mut Context<Self>) {
+        if self.keeps_to_one_tab(Some(location.clone()), cx) {
+            return;
+        }
         let pane = self.active_pane;
         let Some(from) = self.panes.get(pane).map(|p| p.active) else {
             return;
@@ -166,6 +172,9 @@ impl Explorer {
 
     /// A copy of tab `id` beside it, shown.
     pub fn duplicate_tab(&mut self, id: TabId, cx: &mut Context<Self>) {
+        if self.keeps_to_one_tab(None, cx) {
+            return;
+        }
         let (Some(tab), Some(pane)) = (self.tabs.get(&id), self.pane_of(id)) else {
             return;
         };
@@ -483,6 +492,9 @@ impl Explorer {
         from: Option<usize>,
         cx: &mut Context<Self>,
     ) -> Task<bool> {
+        if self.choosing.is_some() {
+            return self.navigate_task(location, NavOptions::default(), cx);
+        }
         let was = if self.dual_view.shown { self.active_pane } else { 0 };
         let here = if self.dual_view.shown {
             from.unwrap_or(self.active_pane)
@@ -510,7 +522,7 @@ impl Explorer {
         let Some(tab) = self.tabs.get(&id) else {
             return;
         };
-        if self.dual_view.shown || self.pane_of(id) != Some(0) {
+        if self.dual_view.shown || self.pane_of(id) != Some(0) || self.choosing.is_some() {
             return;
         }
         let (location, view, tiles) = (tab.location.clone(), tab.usual.view(), tab.tiles);
@@ -596,6 +608,9 @@ impl Explorer {
 
     /// Ctrl+Shift+D: two panes side by side, or back to one. The right pane keeps its tabs while hidden.
     pub fn toggle_dual(&mut self, cx: &mut Context<Self>) {
+        if self.keeps_to_one_tab(None, cx) {
+            return;
+        }
         if self.dual_view.shown {
             self.dual_view.shown = false;
             self.dual_view.compare = false;

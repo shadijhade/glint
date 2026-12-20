@@ -4,6 +4,7 @@ use windows::Win32::System::Registry::KEY_QUERY_VALUE;
 use windows_registry::{CURRENT_USER, Type};
 
 pub mod dragdrop;
+pub mod file_dialog;
 pub mod haptics;
 pub mod launch;
 pub mod local_time;

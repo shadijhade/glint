@@ -13,7 +13,7 @@
 //! in [`Persistence`].
 
 use crate::unheard::{Unheard, unheard};
-use glint_model::store::{AppState, Settings, parse_persisted};
+use glint_model::store::{AppState, Session, Settings, parse_persisted};
 use gpui_kit::{App, Global};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -330,6 +330,7 @@ fn followed(base: &AppState, mine: AppState, theirs: AppState) -> AppState {
         folder_views,
         recent_tags,
         notices,
+        file_dialogs,
     } = mine;
     AppState {
         query: pick(&base.query, query, theirs.query),
@@ -349,6 +350,7 @@ fn followed(base: &AppState, mine: AppState, theirs: AppState) -> AppState {
         folder_views: pick(&base.folder_views, folder_views, theirs.folder_views),
         recent_tags: pick(&base.recent_tags, recent_tags, theirs.recent_tags),
         notices: pick(&base.notices, notices, theirs.notices),
+        file_dialogs: pick(&base.file_dialogs, file_dialogs, theirs.file_dialogs),
     }
 }
 
@@ -402,6 +404,12 @@ pub fn sync(cx: &mut App) {
 /// The saved state now (its settings are those of the last [`sync`]).
 pub fn app(cx: &App) -> Option<&AppState> {
     cx.try_global::<Persistence>().map(|p| &p.app)
+}
+
+/// The tabs that the main window had open when it last saved its state, in a secondary window that follows it. `None`
+/// in the main window, whose tabs the explorer has.
+pub fn main_session(cx: &App) -> Option<&Session> {
+    cx.try_global::<Persistence>()?.follows.as_ref()?.session.as_ref()
 }
 
 /// Changes the saved state (pinned folders, history, the session...) and saves soon. For the settings use
@@ -482,6 +490,7 @@ fn changes_what_main_keeps(before: &AppState, after: &AppState) -> bool {
         workspaces,
         recent_tags,
         notices,
+        file_dialogs,
     } = after;
     *history != before.history
         || *settings != before.settings
@@ -492,6 +501,7 @@ fn changes_what_main_keeps(before: &AppState, after: &AppState) -> bool {
         || *workspaces != before.workspaces
         || *recent_tags != before.recent_tags
         || *notices != before.notices
+        || *file_dialogs != before.file_dialogs
 }
 
 /// Notes in the log that a change to the saved state wasn't made, once a run: the window says nothing of it.

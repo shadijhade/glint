@@ -64,6 +64,13 @@ pub enum Event {
     CopyQueue(Vec<crate::queue::JobView>),
     /// The Gallery read the dates of more of its pictures (`gallery.rs`).
     GalleryDated,
+    /// A Glint that stood in for another program's file dialog has something to remember (`file_dialog.rs`).
+    FileDialog {
+        /// The program, as the settings name it.
+        program: String,
+        /// What it said.
+        said: crate::file_dialog::Said,
+    },
 }
 
 type EventSink = dyn Fn(Event) + Send + Sync;

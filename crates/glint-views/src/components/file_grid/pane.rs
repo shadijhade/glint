@@ -6,6 +6,7 @@ use super::{
     MouseUpEvent, PaneView, Path, Rc, Size, SortPlace, SortScope, Window, ahead, empty, handler, keep_place, lego,
     nearest_f32, place_of, px, size, state, theme, tile, top_of,
 };
+use crate::components::file_list::calm::LeftOut;
 use glint_model::paths::RelativeTo;
 
 impl FileGrid {
@@ -44,7 +45,9 @@ impl FileGrid {
         } else {
             empty::Place::Plain
         };
+        let left_out = LeftOut::of(explorer, tab).map(empty::Empty::LeftOut);
         let empty = match &tab.find {
+            Some(find) if left_out.is_some() && !find.running && find.error.is_none() => left_out,
             Some(find) => {
                 let run = empty::Search {
                     query: find.query.clone(),
@@ -57,7 +60,9 @@ impl FileGrid {
             }
             None => (tab.rows.is_empty() && tab.listing.is_some()).then(|| {
                 let listed = tab.entries().len();
-                empty::Empty::of(&tab.filter, recycled, listed, scope.in_archive, diff_same, place)
+                left_out.unwrap_or_else(|| {
+                    empty::Empty::of(&tab.filter, recycled, listed, scope.in_archive, diff_same, place)
+                })
             }),
         };
         Some(PaneView {

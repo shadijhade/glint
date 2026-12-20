@@ -264,14 +264,17 @@ fn a_long_path_gives_way_to_the_window_and_never_pushes_its_buttons_out(cx: &mut
 #[test]
 fn the_bars_start_reaches_the_rails_edge_and_gives_way_in_a_narrow_window() {
     // As far as the rail's edge, from the bar's padding at the left, or from the window's buttons in Arabic.
-    assert_eq!(bar_start_width(1240., 240., 16., false).round(), 228.);
-    assert_eq!(bar_start_width(1240., 240., 16., true).round(), 138.);
-    assert_eq!(bar_start_width(1240., 420., 16., false).round(), 408.);
+    let ends = super::TITLE_BAR_ENDS;
+    assert_eq!(bar_start_width(1240., 240., 16., false, ends).round(), 228.);
+    assert_eq!(bar_start_width(1240., 240., 16., true, ends).round(), 138.);
+    assert_eq!(bar_start_width(1240., 420., 16., false, ends).round(), 408.);
     // Narrower, the address has its room first, and the start no less than its least.
-    assert_eq!(bar_start_width(900., 240., 16., false).round(), 146.);
-    assert_eq!(bar_start_width(720., 240., 16., false).round(), 104.);
-    assert_eq!(bar_start_width(520., 240., 16., false).round(), 104.);
-    assert_eq!(bar_start_width(1240., 160., 16., true).round(), 104.);
+    assert_eq!(bar_start_width(900., 240., 16., false, ends).round(), 146.);
+    assert_eq!(bar_start_width(720., 240., 16., false, ends).round(), 104.);
+    assert_eq!(bar_start_width(520., 240., 16., false, ends).round(), 104.);
+    assert_eq!(bar_start_width(1240., 160., 16., true, ends).round(), 104.);
+    // The window of a program's dialog has two buttons at that end.
+    assert_eq!(bar_start_width(1240., 240., 16., true, (12., 2. * 34.)).round(), 172.);
 }
 
 /// Issue 24: in a window of any size there is empty room beside the mark to move it by.

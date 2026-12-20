@@ -1,9 +1,10 @@
 //! Drawing the sidebar's lines: rows, headings, places, the tree's folders, saved searches, labels and tags.
 
-use super::rows::{self, Glyph, Label, LabelRow, Line, Place, Row};
+use super::rows::{self, Glyph, Label, LabelRow, Line, Place, Row, Why};
 use super::{ROW_PAD, Sidebar, TREE_INDENT, TREE_STEP, TREE_TEXT, drop, ring};
 use crate::dialogs::tags;
 use crate::kit::prelude::*;
+use crate::kit::{isolate_name, spoken};
 use crate::{t, theme};
 use glint_model::format::{format_size, plural};
 use glint_model::sidebar::SidebarSection;
@@ -86,6 +87,7 @@ impl Sidebar {
         let dropping = self.drop_hover.as_ref().is_some_and(|key| *key == row.key());
         match row {
             Row::Heading { .. } => Self::draw_heading(ix, row, &t, Look { focused, dropping }, cx),
+            Row::Offer { why, first } => Self::draw_offer(ix, why, *first, &t),
             Row::Place(p) => {
                 // A drive that can be ejected has a button of its own that Tab reaches.
                 let eject = p.eject.is_some().then(|| {
@@ -179,6 +181,22 @@ impl Sidebar {
         div().w_full().pt(title_gap(*first)).child(line).into_any_element()
     }
 
+    /// The title over folders that are offered beside a program's dialog.
+    fn draw_offer(ix: usize, why: &Why, first: bool, t: &Tokens) -> AnyElement {
+        let words = match why {
+            Why::OpenInGlint => t!("Open in Glint"),
+            Why::UsedIn(program) => t!("Used in {program}", program = isolate_name(program.clone())),
+        };
+        let title = Self::title_words(ix, words, t, false).max_w_full().truncate();
+        row_start()
+            .w_full()
+            .pt(title_gap(first))
+            .pb(space(0.5))
+            .px(space(2.))
+            .child(title)
+            .into_any_element()
+    }
+
     /// A section's title, and after it the arrow that folds the section where it folds. The title opens what it
     /// names where it names a place (This PC); another that folds does so on a press as well, so the whole word is
     /// the target and the arrow is what a screen reader and the Tab key find.
@@ -253,10 +271,26 @@ impl Sidebar {
         focused: bool,
         cx: &mut Context<Self>,
     ) -> impl StatefulInteractiveElement + IntoElement + use<> {
-        let words = div()
+        let strong = t.foreground;
+        Self::title_words(ix, name, t, focused).when(folds, |words| {
+            words
+                .cursor_pointer()
+                .hover(move |s| s.text_color(strong))
+                .on_click(cx.listener(move |_, _, _, cx| Self::toggle_fold(section, cx)))
+        })
+    }
+
+    /// The words of a title, with nothing to press.
+    fn title_words(
+        ix: usize,
+        name: SharedString,
+        t: &Tokens,
+        focused: bool,
+    ) -> impl StatefulInteractiveElement + Styled + ParentElement + IntoElement + FluentBuilder + use<> {
+        div()
             .id(("heading", ix))
             .role(Role::Heading)
-            .aria_label(name.clone())
+            .aria_label(spoken(name.clone()))
             .aria_level(2)
             .test_support()
             .rounded(theme::size::RADIUS_SM)
@@ -265,14 +299,7 @@ impl Sidebar {
             .text_size(theme::size::XS)
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(t.muted_foreground)
-            .child(name);
-        let strong = t.foreground;
-        words.when(folds, |words| {
-            words
-                .cursor_pointer()
-                .hover(move |s| s.text_color(strong))
-                .on_click(cx.listener(move |_, _, _, cx| Self::toggle_fold(section, cx)))
-        })
+            .child(name)
     }
 
     /// The arrow after a title that folds its section.

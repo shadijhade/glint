@@ -163,7 +163,14 @@ impl Page {
             Page::Overview => &["overview"],
             Page::Appearance => &["appearance", "text"],
             Page::Wallpaper => &["wallpaper"],
-            Page::Files => &["files", "context-menu", "labels", "marks", "quick-names"],
+            Page::Files => &[
+                "files",
+                "file-dialogs",
+                "context-menu",
+                "labels",
+                "marks",
+                "quick-names",
+            ],
             Page::History => &["history"],
             Page::Cleanup => &["cleanup"],
             Page::Instant => &["instant-search"],
@@ -473,6 +480,11 @@ pub const SEARCH: &[Entry] = &[
         Page::Files,
         glint_model::english!("Win+E opens Glint"),
         "explorer windows key shortcut this pc replace",
+    ),
+    entry(
+        Page::Files,
+        glint_model::english!("Use Glint in Open and Save dialogs"),
+        "file dialog save as open browse select folder picker download other programs replace windows",
     ),
     entry(
         Page::Files,

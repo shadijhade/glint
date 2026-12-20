@@ -5,6 +5,7 @@ use super::{
     Stateful, Tab, ViewMode, Window, WindowExt, Workspace, actions, dialogs, explorer, hop, into_text, palette,
     preview, state, t,
 };
+use crate::components::answer_bar::FocusName;
 use crate::components::menus;
 use crate::explorer::{ClipboardMode, NewItem};
 use crate::workspace::commands::Deleting;
@@ -20,9 +21,6 @@ impl Workspace {
                 dialogs::history::open(window, cx, &action.query);
             }))
             .on_action(cx.listener(|_, _: &actions::OpenSettings, window, cx| Self::open_settings(window, cx)))
-            .on_action(cx.listener(|this, _: &actions::EditSidebar, window, cx| {
-                this.sidebar.update(cx, |sidebar, cx| sidebar.edit(window, cx));
-            }))
             // Ctrl+N: another window on the folder shown.
             .on_action(cx.listener(|_, _: &actions::NewWindow, _, cx| {
                 Self::explorer(cx, |e, cx| e.open_in_new_window(None, cx));
@@ -43,7 +41,12 @@ impl Workspace {
             })
             // Tabs and panes.
             .on_action(cx.listener(|_, _: &actions::NewTab, _, cx| Self::explorer(cx, |e, cx| e.new_tab(None, cx))))
-            .on_action(cx.listener(|_, _: &actions::CloseTab, _, cx| Self::explorer(cx, |e, cx| e.close_tab(None, cx))))
+            // A window that answers a dialog has one tab, and closing it closes the dialog.
+            .on_action(cx.listener(|this, _: &actions::CloseTab, _, cx| {
+                if !this.cancel_dialog(cx) {
+                    Self::explorer(cx, |e, cx| e.close_tab(None, cx));
+                }
+            }))
             .on_action(
                 cx.listener(|_, _: &actions::ReopenClosedTab, _, cx| Self::explorer(cx, Explorer::reopen_closed_tab)),
             )
@@ -106,13 +109,9 @@ impl Workspace {
             .on_action(cx.listener(|_, _: &actions::ToggleHidden, _, cx| {
                 state::update(cx, |settings| settings.show_hidden = !settings.show_hidden);
             }))
-            .on_action(cx.listener(|_, _: &actions::CompareFiles, window, cx| Self::compare_selected(window, cx)))
             .on_action(
                 cx.listener(|_, _: &actions::ComparePanes, _, cx| Self::explorer(cx, Explorer::toggle_compare_panes)),
             )
-            .on_action(cx.listener(|_, _: &actions::DiskUsage, _, cx| Self::toggle_disk_usage(cx)))
-            .on_action(cx.listener(|_, _: &actions::ToggleTimeMachine, _, cx| Self::toggle_time_machine(cx)))
-            .on_action(cx.listener(|_, _: &actions::CleanUp, window, cx| Self::clean_up(window, cx)))
             .on_action(
                 cx.listener(|_, _: &actions::FreezeOrder, _, cx| Self::explorer(cx, |e, cx| e.toggle_frozen(None, cx))),
             )
@@ -133,14 +132,6 @@ impl Workspace {
             .on_action(
                 cx.listener(|_, _: &actions::Paste, _, cx| Self::explorer(cx, |e, cx| e.paste(None, cx).detach())),
             )
-            .on_action(cx.listener(|this, _: &actions::ToggleBasket, window, cx| {
-                this.command_bar.update(cx, |bar, cx| bar.toggle_basket(window, cx));
-            }))
-            .on_action(cx.listener(|_, _: &actions::AddToBasket, _, cx| {
-                // The basket keeps paths as text.
-                let paths = Self::selection(cx).into_iter().map(into_text).collect();
-                Self::explorer(cx, |e, cx| e.add_to_basket(paths, cx));
-            }))
             .on_action(cx.listener(|_, _: &actions::CopyPath, window, cx| Self::copy_paths(window, cx)))
             .on_action(cx.listener(|_, _: &actions::Delete, _, cx| Self::delete_selection(Deleting::ToRecycleBin, cx)))
             .on_action(cx.listener(|_, _: &actions::DeletePermanently, _, cx| {
@@ -172,6 +163,34 @@ impl Workspace {
             .on_action(cx.listener(|_, _: &actions::EditComment, window, cx| crate::marking::edit_comment(window, cx)))
             .on_action(cx.listener(|_, _: &actions::TogglePreview, _, cx| preview::toggle_pane(cx)))
             .on_action(cx.listener(|_, _: &actions::MovePreview, _, cx| preview::move_pane(cx)))
+    }
+
+    /// The tools that a window has unless it answers a program's dialog: they open over the files or stand beside them
+    /// (the map, Time Machine, Clean up, comparing two files, the basket), or change the sidebar of every window. In a
+    /// dialog's window their keys do nothing.
+    pub(super) fn tool_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root.on_action(cx.listener(|this, _: &actions::EditSidebar, window, cx| {
+            this.sidebar.update(cx, |sidebar, cx| sidebar.edit(window, cx));
+        }))
+        .on_action(cx.listener(|_, _: &actions::CompareFiles, window, cx| Self::compare_selected(window, cx)))
+        .on_action(cx.listener(|_, _: &actions::DiskUsage, _, cx| Self::toggle_disk_usage(cx)))
+        .on_action(cx.listener(|_, _: &actions::ToggleTimeMachine, _, cx| Self::toggle_time_machine(cx)))
+        .on_action(cx.listener(|_, _: &actions::CleanUp, window, cx| Self::clean_up(window, cx)))
+        .on_action(cx.listener(|this, _: &actions::ToggleBasket, window, cx| {
+            this.command_bar.update(cx, |bar, cx| bar.toggle_basket(window, cx));
+        }))
+        .on_action(cx.listener(|_, _: &actions::AddToBasket, _, cx| {
+            // The basket keeps paths as text.
+            let paths = Self::selection(cx).into_iter().map(into_text).collect();
+            Self::explorer(cx, |e, cx| e.add_to_basket(paths, cx));
+        }))
+    }
+
+    /// The keys of a window that answers a program's dialog: Alt+N puts the keyboard in the name box.
+    pub(super) fn dialog_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root.on_action(cx.listener(|this, _: &FocusName, window, cx| {
+            this.focus_name(window, cx);
+        }))
     }
 
     /// Properties of the first selected item, or of the folder shown.

@@ -1,6 +1,7 @@
-//! Windows: a handle to any window, its class, parent, children, text, place, corners and how it shows, the window in
-//! front, a hook that hears which one comes there, and which processes may bring windows there, the top-level windows
-//! in order, the monitors' work areas, and the classes of windows of our own and the files dropped on them.
+//! Windows: a handle to any window, its class, parent, owner, children, text, place, corners, marks and how it shows,
+//! the window in front, a hook that hears which one comes there, and which processes may bring windows there, the
+//! top-level windows in order, the monitors' work areas, and the classes of windows of our own and the files dropped on
+//! them.
 
 use crate::error::{CallError, Named};
 use crate::text::wide;
@@ -14,28 +15,30 @@ use std::ops::ControlFlow;
 use std::os::windows::ffi::OsStringExt;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
-use windows::Win32::Foundation::{HMODULE, HWND, LPARAM, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HANDLE, HMODULE, HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
     DWM_WINDOW_CORNER_PREFERENCE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
 };
 use windows::Win32::Graphics::Gdi::{
     ClientToScreen, EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO,
-    MonitorFromWindow, ScreenToClient,
+    MonitorFromWindow, RDW_ALLCHILDREN, RDW_ERASE, RDW_FRAME, RDW_INVALIDATE, RedrawWindow, ScreenToClient,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
+use windows::Win32::UI::Input::KeyboardAndMouse::{IsWindowEnabled, SetFocus};
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, DestroyWindow, EVENT_SYSTEM_FOREGROUND, EnumChildWindows, EnumWindows, FindWindowExW,
-    GA_PARENT, GWLP_HWNDPARENT, GetAncestor, GetClassNameW, GetClientRect, GetDlgItem, GetForegroundWindow,
-    GetWindowPlacement, GetWindowRect, GetWindowThreadProcessId, IDC_ARROW, IsIconic, IsWindow, IsWindowVisible,
-    LoadCursorW, MONITORINFOF_PRIMARY, OBJID_WINDOW, RegisterClassW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD,
-    SMTO_ABORTIFHUNG, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNORMAL, SWP_NOACTIVATE,
-    SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SendMessageTimeoutW, SendMessageW, SetForegroundWindow,
-    SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow, WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT,
-    WM_GETTEXT, WM_GETTEXTLENGTH, WM_NULL, WM_SETTEXT, WNDCLASSW, WNDPROC, WPF_RESTORETOMAXIMIZED,
+    GA_PARENT, GW_OWNER, GWL_EXSTYLE, GWLP_HWNDPARENT, GetAncestor, GetClassNameW, GetClientRect, GetDlgCtrlID,
+    GetDlgItem, GetForegroundWindow, GetPropW, GetWindow, GetWindowLongPtrW, GetWindowPlacement, GetWindowRect,
+    GetWindowThreadProcessId, IDC_ARROW, IsIconic, IsWindow, IsWindowVisible, LWA_ALPHA, LoadCursorW,
+    MONITORINFOF_PRIMARY, OBJID_WINDOW, RegisterClassW, RemovePropW, SET_WINDOW_POS_FLAGS, SHOW_WINDOW_CMD,
+    SMTO_ABORTIFHUNG, SW_HIDE, SW_RESTORE, SW_SHOW, SW_SHOWMAXIMIZED, SW_SHOWMINIMIZED, SW_SHOWNA, SW_SHOWNORMAL,
+    SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SendMessageTimeoutW, SendMessageW, SetForegroundWindow,
+    SetLayeredWindowAttributes, SetPropW, SetWindowLongPtrW, SetWindowPlacement, SetWindowPos, ShowWindow,
+    WINDOWPLACEMENT, WINEVENT_OUTOFCONTEXT, WM_GETTEXT, WM_GETTEXTLENGTH, WM_NULL, WM_SETTEXT, WNDCLASSW, WNDPROC,
+    WPF_RESTORETOMAXIMIZED, WS_EX_APPWINDOW, WS_EX_LAYERED,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR};
 
@@ -84,6 +87,14 @@ impl Hwnd {
     pub fn is_visible(self) -> bool {
         // SAFETY: Windows checks the handle, the only argument.
         unsafe { IsWindowVisible(self.get()) }.as_bool()
+    }
+
+    /// Whether the window takes the mouse and the keyboard, which one waiting for its dialog doesn't. False for a handle
+    /// with no window.
+    #[must_use]
+    pub fn is_enabled(self) -> bool {
+        // SAFETY: Windows checks the handle, the only argument.
+        unsafe { IsWindowEnabled(self.get()) }.as_bool()
     }
 
     /// Whether the window is minimized. False for a handle with no window.
@@ -390,6 +401,21 @@ impl Hwnd {
         (!parent.0.is_null()).then(|| parent.into())
     }
 
+    /// The window that owns this one, as a program's window owns its dialog boxes. `None` for a window with no owner, and
+    /// for a handle with no window.
+    #[must_use]
+    pub fn owner(self) -> Option<Hwnd> {
+        // SAFETY: Windows checks the handle, and the relation is a number.
+        unsafe { GetWindow(self.get(), GW_OWNER) }.ok().map(Hwnd::from)
+    }
+
+    /// The number the control has in the dialog box it is in. Zero for one without, and for a handle with no window.
+    #[must_use]
+    pub fn control_id(self) -> i32 {
+        // SAFETY: Windows checks the handle, the only argument.
+        unsafe { GetDlgCtrlID(self.get()) }
+    }
+
     /// Calls `each` with every child of the window, and the children of those, until it breaks.
     pub fn each_child<F: FnMut(Hwnd) -> ControlFlow<()>>(self, mut each: F) {
         // The call's result means nothing.
@@ -426,6 +452,76 @@ impl Hwnd {
         // SAFETY: Windows checks both handles. The result is the owner before, which may be none, so it doesn't say
         // whether the call worked.
         unsafe { SetWindowLongPtrW(self.get(), GWLP_HWNDPARENT, owner.map_or(0, Hwnd::raw)) };
+    }
+
+    /// Takes away the button of its own that the window has in the taskbar when its style asks for one, also while
+    /// another window owns it. For a window that isn't shown yet, as the taskbar looks at one when it comes.
+    pub fn leave_taskbar(self) {
+        // SAFETY: Windows checks the handle, and the index is a number. Zero is also what a window with no such style
+        // has, and for a handle with no window neither call does anything.
+        let style = unsafe { GetWindowLongPtrW(self.get(), GWL_EXSTYLE) };
+        let asks = isize::try_from(WS_EX_APPWINDOW.0).unwrap_or_default();
+        // SAFETY: as above.
+        unsafe { SetWindowLongPtrW(self.get(), GWL_EXSTYLE, style & !asks) };
+    }
+
+    /// Shows nothing of the window, or all of it again. One that shows nothing keeps its place and works on, and what is
+    /// under it gets the mouse. The window's thread hears of it, and this waits for that however long it takes.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or Windows refuses, as for a program that runs with more rights than this one.
+    pub fn set_faded(self, faded: bool) -> Result<(), CallError> {
+        // SAFETY: Windows checks the handle, and the index is a number. Zero is also what a window with no such style
+        // has, and a handle with no window fails below.
+        let style = unsafe { GetWindowLongPtrW(self.get(), GWL_EXSTYLE) };
+        let layered = isize::try_from(WS_EX_LAYERED.0).unwrap_or_default();
+        if faded {
+            // SAFETY: Windows checks the handle; the rest are numbers. What it returns is the style before, which may be
+            // zero, so it is the next call that says whether the window is layered.
+            unsafe { SetWindowLongPtrW(self.get(), GWL_EXSTYLE, style | layered) };
+            // SAFETY: as above.
+            return unsafe { SetLayeredWindowAttributes(self.get(), COLORREF(0), 0, LWA_ALPHA) }
+                .named("SetLayeredWindowAttributes");
+        }
+        // SAFETY: as above.
+        unsafe { SetLayeredWindowAttributes(self.get(), COLORREF(0), u8::MAX, LWA_ALPHA) }
+            .named("SetLayeredWindowAttributes")?;
+        // SAFETY: as above.
+        unsafe { SetWindowLongPtrW(self.get(), GWL_EXSTYLE, style & !layered) };
+        // A window that stops being layered is drawn anew.
+        let all = RDW_ERASE | RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN;
+        // SAFETY: Windows checks the handle, and no rectangle or region is given.
+        unsafe { RedrawWindow(Some(self.get()), None, None, all) }
+            .ok()
+            .named("RedrawWindow")
+    }
+
+    /// The number kept with the window under `name`, by this program or another. `None` without one.
+    #[must_use]
+    pub fn mark(self, name: &str) -> Option<usize> {
+        // SAFETY: Windows checks the handle, and the name is an `HSTRING` that lives until the call returns.
+        let mark = unsafe { GetPropW(self.get(), &HSTRING::from(name)) };
+        (!mark.0.is_null()).then(|| mark.0.addr())
+    }
+
+    /// Keeps `mark` with the window under `name`, for any program to read until the window goes. `None`, and zero, take
+    /// it away.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or Windows refuses, as for a program that runs with more rights than this one.
+    pub fn set_mark(self, name: &str, mark: Option<usize>) -> Result<(), CallError> {
+        let name = HSTRING::from(name);
+        let Some(mark) = mark.filter(|&mark| mark != 0) else {
+            // SAFETY: as below. It fails for a window without the mark, which is as it should be then.
+            let _ = unsafe { RemovePropW(self.get(), &name) };
+            return Ok(());
+        };
+        let mark = HANDLE(std::ptr::without_provenance_mut(mark));
+        // SAFETY: Windows checks the handle, the name lives until the call returns, and the mark is only a number to
+        // Windows.
+        unsafe { SetPropW(self.get(), &name, Some(mark)) }.named("SetPropW")
     }
 
     /// The window's text, such as its title or what an edit field holds, up to [`LONGEST_TEXT`] units of it. Empty for
@@ -498,10 +594,32 @@ impl Hwnd {
     ///
     /// When the handle has no window, or the window's thread is hung or doesn't answer in time.
     pub fn set_text_within(self, text: &OsStr, timeout: Duration) -> Result<(), CallError> {
+        // SAFETY: the message takes a text that ends in a zero, and no other pointer.
+        unsafe { self.send_text_within(WM_SETTEXT, WPARAM(0), text, timeout) }
+    }
+
+    /// Sends the window `message` with `text`, waiting up to `timeout` for the window to take it, and not at all once
+    /// its thread is hung.
+    ///
+    /// # Errors
+    ///
+    /// When the handle has no window, or the window's thread is hung or doesn't answer in time.
+    ///
+    /// # Safety
+    ///
+    /// The message's `LPARAM` must be a text that ends in a zero, which the window only reads, and `wparam` no pointer.
+    pub(crate) unsafe fn send_text_within(
+        self,
+        message: u32,
+        wparam: WPARAM,
+        text: &OsStr,
+        timeout: Duration,
+    ) -> Result<(), CallError> {
         let text = wide(text);
         let pointer = LPARAM(text.as_ptr() as isize);
-        // SAFETY: `text` ends in a zero, and is kept below while the window may still read it.
-        if let Err(error) = unsafe { self.send_within(WM_SETTEXT, WPARAM(0), pointer, timeout) } {
+        // SAFETY: `text` ends in a zero, and is kept below while the window may still read it. The caller vouches for
+        // the message.
+        if let Err(error) = unsafe { self.send_within(message, wparam, pointer, timeout) } {
             // A window of this process that answers late still reads the text, so then it is never freed.
             if self.process_id() == std::process::id() {
                 std::mem::forget(text);
@@ -522,7 +640,7 @@ impl Hwnd {
     /// What `lparam` points to must be what the message takes, and must stay alive while the window may use it. A
     /// window of this process still handles the message after a timeout, so for one of those that is for good. Windows
     /// copies the data across for a window of another process, which can't use it once the call has returned.
-    unsafe fn send_within(
+    pub(crate) unsafe fn send_within(
         self,
         message: u32,
         wparam: WPARAM,
@@ -663,6 +781,8 @@ pub enum Show {
     Maximized,
     /// Shown as it was before it was minimized, maximized or not (`SW_RESTORE`).
     Restored,
+    /// Shown as it was, behind the window in front, which keeps the keyboard (`SW_SHOWNA`).
+    Behind,
 }
 
 impl Show {
@@ -673,6 +793,7 @@ impl Show {
             Self::Normal => SW_SHOWNORMAL,
             Self::Maximized => SW_SHOWMAXIMIZED,
             Self::Restored => SW_RESTORE,
+            Self::Behind => SW_SHOWNA,
         }
     }
 }
@@ -943,7 +1064,7 @@ mod tests {
     use windows::Win32::Foundation::POINT;
     use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTOPRIMARY, MonitorFromPoint};
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DestroyWindow, GetDesktopWindow, WINDOW_EX_STYLE, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
+        CreateWindowExW, DestroyWindow, GWL_ID, GetDesktopWindow, WINDOW_EX_STYLE, WS_CHILD, WS_EX_TOOLWINDOW, WS_POPUP,
     };
     use windows::core::w;
 
@@ -1245,6 +1366,65 @@ mod tests {
             ControlFlow::Break(())
         });
         assert_eq!(seen, 1, "the walk stops where it breaks");
+    }
+
+    #[test]
+    fn a_window_keeps_marks_by_their_names_until_they_are_taken_away() {
+        let window = Hidden::new();
+        assert_eq!(window.0.mark("GlintTest"), None);
+        window
+            .0
+            .set_mark("GlintTest", Some(7))
+            .expect("a window of this test's");
+        assert_eq!(window.0.mark("GlintTest"), Some(7));
+        assert_eq!(window.0.mark("GlintOther"), None);
+        for none in [Some(0), None] {
+            window.0.set_mark("GlintTest", none).expect("taking it away");
+            assert_eq!(window.0.mark("GlintTest"), None);
+        }
+    }
+
+    #[test]
+    fn a_faded_window_shows_nothing_and_comes_back_as_it_was() {
+        let window = Hidden::new();
+        // SAFETY: a window of this test's, and a number.
+        let style = || unsafe { GetWindowLongPtrW(window.0.get(), GWL_EXSTYLE) };
+        let before = style();
+        window.0.set_faded(true).expect("a window of this test's");
+        assert_ne!(style(), before);
+        window.0.set_faded(false).expect("a faded window");
+        assert_eq!(style(), before);
+        assert!(Hwnd::from_raw(0).set_faded(true).is_err());
+    }
+
+    #[test]
+    fn a_window_that_leaves_the_taskbar_keeps_the_rest_of_its_style() {
+        let window = Hidden::new();
+        // SAFETY: a window of this test's, and a number.
+        let style = || unsafe { GetWindowLongPtrW(window.0.get(), GWL_EXSTYLE) };
+        let before = style();
+        let asks = isize::try_from(WS_EX_APPWINDOW.0).expect("a style");
+        // SAFETY: as above.
+        unsafe { SetWindowLongPtrW(window.0.get(), GWL_EXSTYLE, before | asks) };
+        assert_ne!(style(), before);
+        window.0.leave_taskbar();
+        assert_eq!(style(), before);
+        window.0.leave_taskbar();
+        assert_eq!(style(), before, "there was nothing left to take away");
+    }
+
+    #[test]
+    fn an_owned_window_names_its_owner_and_a_control_its_number() {
+        let (owner, window) = (Hidden::new(), Hidden::new());
+        assert_eq!(window.0.owner(), None);
+        window.0.set_owner(Some(owner.0));
+        assert_eq!(window.0.owner(), Some(owner.0));
+        let control = Hidden::child_of(owner.0);
+        assert_eq!((control.0.owner(), control.0.control_id()), (None, 0));
+        // SAFETY: a control of this test's, and a number.
+        unsafe { SetWindowLongPtrW(control.0.get(), GWL_ID, 42) };
+        assert_eq!(control.0.control_id(), 42);
+        assert_eq!(owner.0.dialog_item(42), Some(control.0));
     }
 
     #[test]

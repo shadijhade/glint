@@ -219,7 +219,7 @@ fn is_separator(c: char) -> bool {
 }
 
 /// `path` without the separators at its end.
-fn trim_separators(path: &str) -> &str {
+pub(crate) fn trim_separators(path: &str) -> &str {
     path.trim_end_matches(is_separator)
 }
 

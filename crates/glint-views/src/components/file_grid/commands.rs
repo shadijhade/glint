@@ -60,7 +60,7 @@ impl FileGrid {
                         .update(cx, |explorer, cx| explorer.toggle_selected(&focus, cx));
                 }
             }
-            // Escape clears the filter, else the selection.
+            // Escape clears the filter, else the selection, which is the answer in a program's dialog and stays there.
             ("escape", false, false) => {
                 let searching = self
                     .explorer
@@ -72,7 +72,7 @@ impl FileGrid {
                     cx.stop_propagation();
                     // The filter goes, and a search's results end with it.
                     self.explorer.update(cx, |explorer, cx| explorer.clear_find_in(tab, cx));
-                } else if !selection.is_empty() {
+                } else if !selection.is_empty() && self.explorer.read(cx).choosing().is_none() {
                     cx.stop_propagation();
                     self.explorer.update(cx, |explorer, cx| explorer.select_only(None, cx));
                 }

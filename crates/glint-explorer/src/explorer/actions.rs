@@ -83,6 +83,9 @@ impl Explorer {
     /// window is another Glint.exe in secondary mode (`platform::secondary`), started by the workspace when it hears
     /// [`Request::NewWindow`]; a tab dragged out of its strip starts one at the drop point itself.
     pub fn open_in_new_window(&mut self, folder: Option<&Location>, cx: &mut Context<Self>) {
+        if self.keeps_to_one_tab(folder.cloned(), cx) {
+            return;
+        }
         let folder = self.new_window_folder(folder);
         cx.emit(ExplorerEvent::Request(Request::NewWindow { folder }));
     }

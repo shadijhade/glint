@@ -12,6 +12,7 @@
 mod backend;
 mod cleanup;
 mod custom_menu;
+mod file_dialogs;
 mod general;
 pub mod instant;
 pub mod integration;

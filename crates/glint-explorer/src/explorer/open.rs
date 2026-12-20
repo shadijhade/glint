@@ -110,6 +110,10 @@ impl Explorer {
             cx.notify();
             return Task::ready(true);
         }
+        // What another window opens, one that answers a program's dialog hands to the program.
+        if self.choosing().is_some() && !entry.dir {
+            return Self::choose(vec![entry.clone()], cx);
+        }
         // An archive opens like a folder.
         if entry.dir || is_archive_file(entry) {
             return self.navigate_task(Location::from_path(entry.path.clone()), NavOptions::default(), cx);
@@ -133,7 +137,8 @@ impl Explorer {
 
     /// Opens what is selected in `pane`. One item opens as a double-click opens it ([`Explorer::open_entry`]). Of
     /// several the files do, or the first folder when there are only folders. More than [`OPENED_UNASKED`] files are
-    /// asked about first ([`Request::OpenMany`]).
+    /// asked about first ([`Request::OpenMany`]). In a window that answers a program's dialog the files are chosen
+    /// together ([`Request::Choose`]).
     pub fn open_selection(&mut self, pane: usize, cx: &mut Context<Self>) {
         let Some(tab) = self.pane_tab(pane) else {
             return;
@@ -146,7 +151,10 @@ impl Explorer {
                 chosen.retain(|entry| !entry.dir);
             }
         }
-        if chosen.len() > OPENED_UNASKED {
+        if self.choosing().is_some() && chosen.len() > 1 {
+            chosen.retain(|entry| !is_recycled(entry) && !is_closed(entry));
+            Self::choose(chosen, cx).detach();
+        } else if chosen.len() > OPENED_UNASKED {
             cx.emit(ExplorerEvent::Request(Request::OpenMany { files: chosen }));
         } else {
             self.open_entries(&chosen, cx);

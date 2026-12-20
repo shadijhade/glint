@@ -73,6 +73,10 @@ impl Explorer {
     /// Shows a tab's items (the active tab's by default) as a list, as a grid or in columns: from now on in the folder
     /// it is in, in the results it shows, or in all of the tab, as the module's notes say.
     pub fn set_view(&mut self, view: ViewMode, tab: Option<TabId>, cx: &mut Context<Self>) {
+        // Columns are for walking about. A window that answers a program's dialog has none, and lists what it asks for.
+        if view == ViewMode::Columns && self.choosing().is_some() {
+            return;
+        }
         let id = tab.unwrap_or_else(|| self.active_tab_id());
         let per_folder = views_per_folder(cx);
         let Some(tab) = self.tabs.get(&id) else {

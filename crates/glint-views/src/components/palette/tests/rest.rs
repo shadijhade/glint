@@ -2,11 +2,13 @@
 //! folder sizes, New window, the panes and tabs, Invert selection, Extract all, Archive properties, and the Sending /
 //! Shared rows. Each is listed exactly when it applies and yields what its menu item or button does.
 
-use super::super::commands::{ArchiveTop, Change, Command, Inputs, Listing, Run, Selection, actions, rank};
+use super::super::commands::{
+    ArchiveTop, Change, Command, FOR_CHOOSING, Inputs, Listing, Run, Selection, actions, rank,
+};
 use crate::actions as keys;
 use crate::components::menus::MenuEvent;
 use crate::explorer::fake::file;
-use crate::explorer::{QuarterTurn, TabId};
+use crate::explorer::{QuarterTurn, TabId, UndoWhat, ViewMode};
 use glint_model::entries::{FileEntry, SortKey};
 use glint_model::location::{Location, Place};
 use gpui_kit::Action;
@@ -146,6 +148,51 @@ fn the_recycle_bin_restores_and_deletes_the_selection_for_good() {
         ..in_folder()
     };
     assert!(!listed(&folder, "restore") && !listed(&folder, "purge"));
+}
+
+#[test]
+fn beside_a_programs_dialog_there_is_only_what_helps_to_choose() {
+    let mut ids: Vec<String> = Vec::new();
+    for mode in [ViewMode::List, ViewMode::Grid] {
+        for shut in [false, true] {
+            let mut inputs = choosing(named("a.txt"));
+            inputs.view.mode = mode;
+            inputs.view.can_flat = true;
+            inputs.closed.shut = shut;
+            inputs.closed.can_get_access = shut;
+            inputs.history.can_back = true;
+            inputs.history.can_forward = true;
+            inputs.copied_path = Some("D:\\Scans".into());
+            inputs.undo = Some(UndoWhat::Delete(1));
+            inputs.tabs = 2;
+            inputs.panes.dual = true;
+            let elsewhere = actions(&inputs).len();
+            inputs.in_dialog = true;
+            let here = actions(&inputs);
+            assert!(here.len() < elsewhere);
+            ids.extend(here.into_iter().map(|command| command.id));
+        }
+    }
+    // Each one that is named is a command there is.
+    let missing: Vec<&&str> = FOR_CHOOSING
+        .iter()
+        .filter(|id| !ids.iter().any(|known| known == **id))
+        .collect();
+    assert!(missing.is_empty(), "{missing:?}");
+    for set in ["sort-", "group-", "tiles-"] {
+        assert!(ids.iter().any(|id| id.starts_with(set)), "{set}");
+    }
+    for other in [
+        "new-tab",
+        "new-window",
+        "dual",
+        "view-columns",
+        "disk-usage",
+        "settings",
+        "theme",
+    ] {
+        assert!(!ids.iter().any(|id| id == other), "{other}");
+    }
 }
 
 #[test]

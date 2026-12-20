@@ -6,6 +6,7 @@
 
 use super::actions::ActionState;
 use super::archive::ArchiveState;
+use super::choose::Choosing;
 use super::compare::CompareState;
 use super::find::Searching;
 use super::freeze::Freezes;
@@ -237,6 +238,8 @@ pub struct Explorer {
     pub(super) compare: CompareState,
     /// The tabs whose order is frozen (`freeze.rs`); empty almost always.
     pub(super) freezes: Freezes,
+    /// What a program's dialog asks for, in the window that answers it (`choose.rs`).
+    pub(super) choosing: Option<Choosing>,
     pub(super) _subscriptions: Vec<Subscription>,
 }
 
@@ -295,6 +298,7 @@ impl Explorer {
             actions: ActionState::default(),
             compare: CompareState::default(),
             freezes: Freezes::default(),
+            choosing: None,
             _subscriptions: subscriptions,
         }
     }
@@ -812,6 +816,7 @@ impl Explorer {
             sort,
             folders_first: held || prefs.list.folders_first,
             show_hidden: prefs.list.show_hidden,
+            choosing: self.narrowed_to(),
             filter: tab.filter.clone(),
             group,
             // A listing arrives sorted; a search's results are sorted here.
@@ -1001,6 +1006,8 @@ impl Explorer {
                 }
             }
             CoreEvent::CopyQueue(jobs) => self.on_queue_event(jobs, cx),
+            // Kept in the saved state (`platform::file_dialog`).
+            CoreEvent::FileDialog { .. } => {}
         }
     }
 }
@@ -1018,6 +1025,7 @@ fn is_plain(spec: &RowSpec) -> bool {
         && !spec.sort.desc
         && spec.filter.trim().is_empty()
         && spec.group == GroupBy::None
+        && spec.choosing.is_none()
         && spec.diffs.is_none()
 }
 

@@ -15,7 +15,9 @@ use crate::unheard::{Unheard, unheard};
 use glint_model::store::{Accent, Backdrop, FontSize, Settings, TextWeight, Theme as ThemeSetting};
 use glint_model::wallpaper::Percent;
 use gpui_kit::component::{Theme, ThemeMode};
-use gpui_kit::{App, Global, Hsla, Pixels, SharedString, WindowAppearance, WindowBackgroundAppearance, hsla, px, rgb};
+use gpui_kit::{
+    Anchor, App, Global, Hsla, Pixels, SharedString, WindowAppearance, WindowBackgroundAppearance, hsla, px, rgb,
+};
 
 pub mod elevation;
 pub mod motion;
@@ -444,6 +446,43 @@ impl GlintTheme {
 
 impl Global for GlintTheme {}
 
+/// Where notices stand in the windows of this process.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NoticesAt {
+    /// At the bottom end, clear of the status bar at the foot of the sheet.
+    #[default]
+    Foot,
+    /// At the top end, under the title bar: in a window that has a strip of its own at its foot, as the one that
+    /// stands in for a program's file dialog.
+    Head,
+}
+
+impl Global for NoticesAt {}
+
+/// Puts the notices of every window of this process at `at`, now and whenever the theme is applied again.
+pub fn set_notices_at(cx: &mut App, at: NoticesAt) {
+    cx.set_global(at);
+    Theme::update(cx, |theme| place_notices(theme, at));
+}
+
+/// Where notices go in `theme`, and how far from the window's edges.
+fn place_notices(theme: &mut Theme, at: NoticesAt) {
+    let rtl = crate::i18n::is_rtl();
+    let settings = &mut theme.notification;
+    match at {
+        NoticesAt::Foot => {
+            settings.placement = if rtl { Anchor::BottomLeft } else { Anchor::BottomRight };
+            // Clear of the status bar, which says how a copy or a search went.
+            settings.margins.bottom = px(72.);
+        }
+        NoticesAt::Head => {
+            settings.placement = if rtl { Anchor::TopLeft } else { Anchor::TopRight };
+            // Clear of Glint's title bar, which is taller than the kit's.
+            settings.margins.top = px(64.);
+        }
+    }
+}
+
 /// Stores the settings the theme reads, and returns whether they changed. [`apply`] shows them.
 pub fn set_looks(cx: &mut App, looks: Looks) -> bool {
     let Some(theme) = cx.try_global::<GlintTheme>() else {
@@ -830,16 +869,9 @@ pub fn apply(cx: &mut App) {
     // gpui-component loads its registered theme for the mode, and only then are colors edited (its docs:
     // "edit colors in a second update after switching mode").
     Theme::change(if dark { ThemeMode::Dark } else { ThemeMode::Light }, None, cx);
-    // Notices at the bottom end, clear of the toolbar.
-    let notices_at = if crate::i18n::is_rtl() {
-        gpui_kit::Anchor::BottomLeft
-    } else {
-        gpui_kit::Anchor::BottomRight
-    };
+    let notices_at = cx.try_global::<NoticesAt>().copied().unwrap_or_default();
     Theme::update(cx, |theme| {
-        theme.notification.placement = notices_at;
-        // Clear of the status bar at the foot of the sheet, which says how a copy or a search went.
-        theme.notification.margins.bottom = px(72.);
+        place_notices(theme, notices_at);
         theme.font_family = families.text;
         theme.mono_font_family = families.code;
         theme.font_size = font_size;

@@ -385,6 +385,8 @@ pub struct Inputs {
     pub new_kinds: Vec<(String, String)>,
     /// The commands the person added to the right-click menus.
     pub custom: Vec<CustomCommand>,
+    /// The window answers a program's dialog.
+    pub in_dialog: bool,
 }
 
 /// The archive file a tab is at the top of.
@@ -542,7 +544,7 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
     let place = Place::of(inputs);
     let mut out: Vec<Command> = Vec::new();
     let mut push = |condition: bool, command: Command| {
-        if condition {
+        if condition && (!inputs.in_dialog || helps_to_choose(&command.id)) {
             out.push(command);
         }
     };
@@ -564,6 +566,42 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
     basket_and_properties(inputs, writable, &place, &mut push);
     app_commands(inputs, &mut push);
     out
+}
+
+/// The commands that help to find files and to choose among them. A window that answers a program's dialog has no others:
+/// they take a tab, a pane or a window of their own, or change what Glint's own window keeps.
+pub(super) const FOR_CHOOSING: [&str; 25] = [
+    "get-access",
+    "find",
+    "view-list",
+    "view-grid",
+    "zoom-in",
+    "zoom-out",
+    "quick-look",
+    "hidden",
+    "flat-view",
+    "preview",
+    "refresh",
+    "back",
+    "forward",
+    "up",
+    "hop",
+    "go-to-copied",
+    "this-pc",
+    "recent",
+    "gallery",
+    "copy-path",
+    "new-folder",
+    "undo",
+    "properties",
+    "select-all",
+    "invert-selection",
+];
+/// What the ids of more of them begin with.
+const SETS_FOR_CHOOSING: [&str; 3] = ["sort-", "group-", "tiles-"];
+
+fn helps_to_choose(id: &str) -> bool {
+    FOR_CHOOSING.contains(&id) || SETS_FOR_CHOOSING.iter().any(|set| id.starts_with(set))
 }
 
 /// [`all_with`] without labels.

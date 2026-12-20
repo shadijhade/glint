@@ -38,7 +38,7 @@ The UI thread draws and takes input, and never waits. Everything that can wait (
 | `glint-preview-watchdog` | When the preview host is first used | Cancels a call into a preview handler that hangs. |
 | `glint-shortcut` | When a global shortcut is set | The shortcut's hot key. |
 | `glint-haptics` | At the first cue | Plays haptic cues. |
-| `dialog-hotkey` | Once the first folder is shown, in every window's process | Ctrl+Alt+G and Ctrl+G: hears which window comes to the front (a WinEvent hook) and holds the keys while a file dialog is, when the window used last is this process's; a press puts the dialog in the folder it shows. |
+| `dialog-hotkey` | Once the first folder is shown, in every window's process | Ctrl+Alt+G and Ctrl+G: hears which window comes to the front (a WinEvent hook) and holds the keys while a file dialog is, when the window used last is this process's; a press puts the dialog in the folder it shows. In the main Glint it also hands each dialog box that comes to the front to `file-dialog`, when Glint's dialogs are on. |
 | `glint-shell` | When Windows' own menu is first opened beside Glint's, or a Properties window | One job after another: reads the menu with what every app adds, shows it and runs what is chosen; opens the Properties window. While a command, an app's extension or a share holds it up, the next job starts another. |
 | `thumbs-N` | A second after opening | 2 threads that look thumbnails up, and 2 to 8 that make them and read programs' own icons. |
 | `thumbs-draw-N` | At the first EPS file without a picture in it, with stet installed | 1 to 4 threads that each wait for one stet, which draws the thumbnail in a process of its own. |
@@ -59,6 +59,9 @@ The UI thread draws and takes input, and never waits. Everything that can wait (
 | `shell-sta`, `shell-dialogs` | A shell call in its own apartment, and its dialogs brought to the front. |
 | `dialog-jump` | Puts a file dialog in a folder, off `dialog-hotkey` (a hung dialog mustn't keep the keys held). |
 | `dialog-name` | Puts the typed name back into a file dialog after it moved. |
+| `file-dialog`, `file-dialog-lines` | In the main Glint, one per dialog box that comes: waits for it to show that it is a file dialog, hides it, starts the Glint that stands in for it and stays until that one ends, then shows the dialog again if it is still there. The second reads what the other Glint says on its standard output. |
+| `file-dialog-heal` | In the main Glint, at start: shows the file dialogs that an earlier Glint left hidden. |
+| `file-dialog-read`, `file-dialog-follow` | In a Glint that stands in for a file dialog: reads what the program asks, before the window opens; then hears the dialog come to the front and go. |
 | `gallery-dates`, `gallery-save` | Reads the dates of the gallery's pictures; saves its cache a moment after the last change. |
 | `install-watch` | Cancels a tool's install that stalls. |
 | `marks-open`, `marks-wake`, `marks-roots` | The ledger's first read; waiting marks given back to a folder's items; which of an import's roots can be reached. |

@@ -308,6 +308,33 @@ fn browse_buttons_pick_a_folder_into_the_setting_and_cancel_changes_nothing(cx: 
     assert_eq!(settings(&mut visual).gallery_folders, Vec::<PathBuf>::new());
 }
 
+/// Glint's dialog for other programs is off until it is turned on, and a program left to Windows' gets it again from
+/// its row.
+#[gpui_kit::test]
+fn the_file_dialogs_switch_and_the_programs_that_keep_windows_dialogs(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _) = open_settings(cx, &Arc::new(Fake::new()), None);
+    go_to(&mut visual, "file-dialogs");
+    assert!(!settings(&mut visual).file_dialogs.on);
+    click(&mut visual, "settings-switch-file-dialogs");
+    assert!(settings(&mut visual).file_dialogs.on);
+    assert!(!testing::has(&mut visual, "Programs that keep Windows' dialogs"));
+    visual.update(|_, cx| {
+        state::update(cx, |s| {
+            s.file_dialogs.leave_to_windows("paint.exe");
+            s.file_dialogs.leave_to_windows("msedge.exe");
+        });
+    });
+    visual.run_until_parked();
+    assert_eq!(role_of(&mut visual, "paint.exe"), Some(Role::ListItem));
+    assert_eq!(
+        role_of(&mut visual, "Use Glint's dialog in msedge.exe again"),
+        Some(Role::Button)
+    );
+    click(&mut visual, "settings-left-to-windows-remove-0");
+    assert_eq!(settings(&mut visual).file_dialogs.left_to_windows, ["msedge.exe"]);
+}
+
 /// Bug: the error of a picker that failed was dropped, so a Browse button seemed to do nothing.
 #[gpui_kit::test]
 fn a_browse_whose_picker_fails_says_why_and_changes_nothing(cx: &mut TestAppContext) {

@@ -395,9 +395,15 @@ const FORWARD_PATIENCE: Duration = Duration::from_secs(3);
 /// build run from a target folder neither takes over from nor hands its folders to an installed Glint.
 #[must_use]
 pub fn begin() -> Startup {
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    // A window that answers another program's file dialog. It is read before a second window's command line, which
+    // names the main Glint with the same option.
+    if let Some(startup) = super::file_dialog::begin(&args) {
+        return startup;
+    }
     // A second window of Glint (`--window <folder>`): its own process, no single instance, nothing handed on. Its
     // folder is read with every unit kept.
-    match secondary_startup(std::env::args_os().skip(1).collect()) {
+    match secondary_startup(args) {
         Ok(Some((window, startup))) => {
             crate::platform::secondary::enter(window);
             return startup;

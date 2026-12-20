@@ -1,7 +1,8 @@
 //! What [`crate::run`] starts once the shared services are up, and the glue between the app's services.
 //!
 //! Each service knows nothing of the others: it exposes calls and events, and the wiring between them lives here.
-//! A secondary window (a second Glint.exe) goes through the same [`start`] and brings up what [`services`] says.
+//! A secondary window (a second Glint.exe) goes through the same [`start`] and brings up what [`services`] says. A
+//! Glint that answers another program's file dialog has a start of its own (`dialog`).
 //! Win32 calls on the main window go through [`core_bridge::post_to_ui`]: `ShowWindow`, `SetWindowPlacement` and
 //! `SetForegroundWindow` send GPUI's window procedure messages at once, and its handlers take the app, which every
 //! GPUI callback already holds, so called from one they panic. A posted job runs from the message pump, outside them.
@@ -14,7 +15,7 @@ use crate::explorer::Explorer;
 use crate::kit::prelude::*;
 use crate::notices::name_of;
 use crate::platform::window_state::ProgressState;
-use crate::platform::{launch, preview_host, secondary, tray, window_state};
+use crate::platform::{file_dialog, launch, preview_host, secondary, tray, window_state};
 use crate::{core_bridge, explorer, persistence, state, t, workspace};
 use glint_model::location::Location;
 use glint_win::window::{Hwnd, Show};
@@ -23,6 +24,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::OnceLock;
 
+mod dialog;
 mod jump_list;
 mod toasts;
 mod tray_settings;
@@ -57,6 +59,12 @@ impl Global for MainWindow {}
 /// folders. `request` is what this copy was started with (folders, `--tray`, `--quick-search`).
 pub(crate) fn start(cx: &mut App, request: launch::Request) {
     persistence::on_save_failed(cx, notify_save_failed);
+    match file_dialog::read() {
+        file_dialog::Read::NoDialog => {}
+        file_dialog::Read::Asked(asked) => return dialog::start(cx, *asked),
+        // It is Windows' again once this Glint ends.
+        file_dialog::Read::Gone => return cx.quit(),
+    }
     let secondary_window = secondary::current();
     let services = services(secondary_window.is_some());
     start_shared_services(cx, secondary_window.is_none(), request.tray);
@@ -147,6 +155,25 @@ fn start_shared_services(cx: &mut App, main: bool, started_in_tray: bool) {
 /// Opens the main window and puts it where it was last time (or where a secondary window's command line says),
 /// hidden until its first folder is in. False when it can't be opened, which quits.
 fn open_window(cx: &mut App, secondary_window: Option<&secondary::SecondaryWindow>, thumb_buttons: bool) -> bool {
+    if !open_main(cx, close_to_tray) {
+        return false;
+    }
+    match secondary_window {
+        // Opened hidden: put where its command line says, then shown.
+        Some(secondary_window) => place_secondary_window(secondary_window),
+        // Opened hidden: put where it was last time. It is shown once its first folder is in (below), unless
+        // it starts in the tray.
+        None => place_main_window(cx, false),
+    }
+    if thumb_buttons {
+        keep_thumb_buttons(cx);
+    }
+    true
+}
+
+/// Opens the main window, hidden, and keeps it as this process's main window: `on_close` says what closing it does. False
+/// when it can't be opened, which quits.
+fn open_main(cx: &mut App, on_close: fn(&mut Window, &mut App)) -> bool {
     let (window, main_workspace) = match workspace::open_main_window(cx) {
         Ok(opened) => opened,
         Err(error) => {
@@ -163,21 +190,11 @@ fn open_window(cx: &mut App, secondary_window: Option<&secondary::SecondaryWindo
         if let Some(hwnd) = core_bridge::hwnd_of(window) {
             MAIN_HWND.get_or_init(|| hwnd);
         }
-        close_to_tray(window, cx);
+        on_close(window, cx);
     });
     if let Err(error) = set_up {
         // The window is gone only as Glint quits: there is nothing left to set up, but say what was missed.
         glint_core::crash::note(format_args!("couldn't set up the main window: {error}"));
-    }
-    match secondary_window {
-        // Opened hidden: put where its command line says, then shown.
-        Some(secondary_window) => place_secondary_window(secondary_window),
-        // Opened hidden: put where it was last time. It is shown once its first folder is in (below), unless
-        // it starts in the tray.
-        None => place_main_window(cx, false),
-    }
-    if thumb_buttons {
-        keep_thumb_buttons(cx);
     }
     true
 }
@@ -303,7 +320,12 @@ fn start_after_first_folder(
             if services.contains(&Service::Background) {
                 start_background(cx);
             }
-            // The file dialog jump's keys follow which window is in front, from a thread of their own.
+            // Other programs' file dialogs, as Settings says. Off, nothing is done when one comes.
+            if services.contains(&Service::FileDialogs) {
+                file_dialog::serve(cx);
+            }
+            // The file dialog jump's keys follow which window is in front, from a thread of their own, which also
+            // hears the file dialogs come.
             if services.contains(&Service::DialogJump) {
                 glint_core::dialogs::listen();
             }
@@ -331,6 +353,8 @@ enum Service {
     SearchServiceUpdate,
     /// The engine's background work: cleaning up after removed features and old tools.
     Background,
+    /// Other programs' Open, Save As and folder dialogs, answered in a window of Glint's when Settings says so.
+    FileDialogs,
     /// The file dialog jump's keys (Ctrl+Alt+G, Ctrl+G), to this window's folder: a secondary window's too.
     DialogJump,
 }
@@ -346,6 +370,7 @@ impl Service {
         Self::Selftest,
         Self::SearchServiceUpdate,
         Self::Background,
+        Self::FileDialogs,
         Self::DialogJump,
     ];
 }

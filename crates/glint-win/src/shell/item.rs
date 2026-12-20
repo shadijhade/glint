@@ -11,8 +11,8 @@ use windows::Win32::Foundation::SIZE;
 use windows::Win32::System::Com::IBindCtx;
 use windows::Win32::UI::Shell::{
     BHID_EnumItems, IEnumShellItems, IShellItem, IShellItemImageFactory, SHCreateItemFromIDList,
-    SHCreateItemFromParsingName, SIGDN, SIGDN_FILESYSPATH, SIIGBF, SIIGBF_ICONONLY, SIIGBF_INCACHEONLY,
-    SIIGBF_THUMBNAILONLY,
+    SHCreateItemFromParsingName, SIGDN, SIGDN_FILESYSPATH, SIGDN_NORMALDISPLAY, SIIGBF, SIIGBF_ICONONLY,
+    SIIGBF_INCACHEONLY, SIIGBF_THUMBNAILONLY,
 };
 use windows::core::{HSTRING, Interface as _};
 
@@ -50,6 +50,12 @@ impl ShellItem {
     #[must_use]
     pub fn file_system_path(&self) -> Option<PathBuf> {
         display_name(&self.0, SIGDN_FILESYSPATH).map(PathBuf::from)
+    }
+
+    /// What File Explorer calls the item, in Windows' language, such as Documents.
+    #[must_use]
+    pub fn name(&self) -> Option<OsString> {
+        display_name(&self.0, SIGDN_NORMALDISPLAY)
     }
 
     /// A picture of the item, at most `size` pixels on each side.

@@ -1,11 +1,12 @@
-//! What Windows has registered for a file type, which a call names by its extension, with the dot, or its `ProgID`.
+//! What Windows has registered for a file type, which a call names by its extension, with the dot, or its `ProgID`, and
+//! what it calls a program.
 
 use std::ffi::OsStr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::E_POINTER;
 use windows::Win32::UI::Shell::{
-    ASSOCF_NOTRUNCATE, ASSOCSTR, ASSOCSTR_EXECUTABLE, ASSOCSTR_FRIENDLYAPPNAME, ASSOCSTR_FRIENDLYDOCNAME,
-    ASSOCSTR_PROGID, ASSOCSTR_SHELLEXTENSION, AssocQueryStringW,
+    ASSOCF, ASSOCF_INIT_BYEXENAME, ASSOCF_NOTRUNCATE, ASSOCSTR, ASSOCSTR_EXECUTABLE, ASSOCSTR_FRIENDLYAPPNAME,
+    ASSOCSTR_FRIENDLYDOCNAME, ASSOCSTR_PROGID, ASSOCSTR_SHELLEXTENSION, AssocQueryStringW,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -18,13 +19,27 @@ pub fn prog_id(assoc: &OsStr) -> Option<String> {
 /// The path of the program that opens files of type `assoc`.
 #[must_use]
 pub fn executable(assoc: &OsStr) -> Option<PathBuf> {
-    query(ASSOCSTR_EXECUTABLE, assoc, None, 1024).map(|units| PathBuf::from(crate::text::from_wide(&units)))
+    query(ASSOCF(0), ASSOCSTR_EXECUTABLE, assoc, None, 1024).map(|units| PathBuf::from(crate::text::from_wide(&units)))
 }
 
 /// The name of the app that opens files of type `assoc`, such as "Notepad".
 #[must_use]
 pub fn app_name(assoc: &OsStr) -> Option<String> {
     text(ASSOCSTR_FRIENDLYAPPNAME, assoc, None, 1024)
+}
+
+/// What the program at `program` calls itself, such as "Google Chrome" for `chrome.exe`: what File Explorer's Open with
+/// menu says. The program is read for it, so this isn't work for a thread that draws.
+#[must_use]
+pub fn program_title(program: &Path) -> Option<String> {
+    named(
+        ASSOCF_INIT_BYEXENAME,
+        ASSOCSTR_FRIENDLYAPPNAME,
+        program.as_os_str(),
+        None,
+        256,
+    )
+    .filter(|name| !name.is_empty())
 }
 
 /// The name of the type `assoc`, as File Explorer's Type column shows it, such as "Microsoft Word Document".
@@ -40,15 +55,21 @@ pub fn shell_extension(assoc: &OsStr, interface: &str) -> Option<String> {
     text(ASSOCSTR_SHELLEXTENSION, assoc, Some(interface), 64)
 }
 
-/// [`query`]'s answer as text, for the strings that are names: a `ProgID`, an app's or a type's name, or a CLSID.
-#[expect(clippy::disallowed_methods, reason = "these answers are names, which are text")]
+/// [`named`] for a type that `assoc` names by its extension or its `ProgID`.
 fn text(what: ASSOCSTR, assoc: &OsStr, extra: Option<&str>, units: usize) -> Option<String> {
-    query(what, assoc, extra, units).map(|units| String::from_utf16_lossy(&units))
+    named(ASSOCF(0), what, assoc, extra, units)
 }
 
-/// The string `what` of the type `assoc` up to its first NUL, whole; `None` when the type has none. It is read into a
-/// buffer of `units` UTF-16 units first, and again into one of the size Windows asks for when that is too small.
-fn query(what: ASSOCSTR, assoc: &OsStr, extra: Option<&str>, units: usize) -> Option<Vec<u16>> {
+/// [`query`]'s answer as text, for the strings that are names: a `ProgID`, an app's or a type's name, or a CLSID.
+#[expect(clippy::disallowed_methods, reason = "these answers are names, which are text")]
+fn named(by: ASSOCF, what: ASSOCSTR, assoc: &OsStr, extra: Option<&str>, units: usize) -> Option<String> {
+    query(by, what, assoc, extra, units).map(|units| String::from_utf16_lossy(&units))
+}
+
+/// The string `what` of `assoc` up to its first NUL, whole; `None` when it has none. `assoc` is a type, or what `by` says
+/// it is. The string is read into a buffer of `units` UTF-16 units first, and again into one of the size Windows asks
+/// for when that is too small.
+fn query(by: ASSOCF, what: ASSOCSTR, assoc: &OsStr, extra: Option<&str>, units: usize) -> Option<Vec<u16>> {
     let assoc = HSTRING::from(assoc);
     let extra = extra.map(HSTRING::from);
     let mut out = vec![0u16; units];
@@ -60,7 +81,7 @@ fn query(what: ASSOCSTR, assoc: &OsStr, extra: Option<&str>, units: usize) -> Op
         let read = unsafe {
             AssocQueryStringW(
                 // Without it, Windows cuts a string that doesn't fit and says it read it.
-                ASSOCF_NOTRUNCATE,
+                ASSOCF_NOTRUNCATE | by,
                 what,
                 &assoc,
                 extra.as_ref().map_or(PCWSTR::null(), |extra| PCWSTR(extra.as_ptr())),
@@ -101,8 +122,17 @@ mod tests {
     #[test]
     fn a_string_that_doesnt_fit_is_read_again_whole() {
         let txt = OsStr::new(".txt");
-        let name = query(ASSOCSTR_FRIENDLYDOCNAME, txt, None, 512).expect("text files have a type name");
+        let read = |units| query(ASSOCF(0), ASSOCSTR_FRIENDLYDOCNAME, txt, None, units);
+        let name = read(512).expect("text files have a type name");
         assert!(name.len() > 2, "{name:?}");
-        assert_eq!(query(ASSOCSTR_FRIENDLYDOCNAME, txt, None, 2), Some(name));
+        assert_eq!(read(2), Some(name));
+    }
+
+    #[test]
+    fn a_program_says_what_it_calls_itself() {
+        let windows = PathBuf::from(std::env::var_os("SystemRoot").expect("SystemRoot is set"));
+        let title = program_title(&windows.join("explorer.exe")).expect("File Explorer has a name");
+        assert!(!title.to_lowercase().contains(".exe"), "{title}");
+        assert_eq!(program_title(&windows.join("no such program.exe")), None);
     }
 }

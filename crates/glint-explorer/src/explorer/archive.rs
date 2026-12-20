@@ -232,7 +232,7 @@ async fn staging(
 
 /// A small job with a notice but no progress or Stop, such as opening a file from an archive, mounting, or copying
 /// out a version. Resolves what the work did, or `None` when the explorer is gone; a failure is the caller's to say.
-async fn busy_work<T, E>(
+pub(super) async fn busy_work<T, E>(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
     doing: Doing,
@@ -259,13 +259,13 @@ fn skipped_notice(skipped: &[Skipped], verb: SkippedVerb) -> ArchiveNotice {
     }
 }
 
-/// Extracts `paths` (in an archive) for Windows' file engine to copy, with progress once it takes a moment and a
-/// Stop button.
+/// Extracts `paths` (in an archive) for Windows' file engine to copy or a program to open, with progress once it takes a
+/// moment and a Stop button. What can't be had is told.
 ///
 /// # Errors
 ///
 /// [`ArchiveError::Cancelled`] when the extraction was stopped; otherwise why it failed.
-async fn extracting(
+pub(super) async fn extracting(
     this: &WeakEntity<Explorer>,
     cx: &mut AsyncApp,
     paths: Vec<String>,
@@ -280,7 +280,7 @@ async fn extracting(
     // What goes out of an archive shares the tab's lane, where a newer one takes over; a copy into the other pane
     // is a job of its own, so its Stop ends only it.
     let lane = match purpose {
-        StagePurpose::Out => Lane::Tab,
+        StagePurpose::Out | StagePurpose::Program => Lane::Tab,
         StagePurpose::Copy => Lane::Own,
     };
     staging(this, cx, doing, lane, verb, failure, move |source, lane, sink| {

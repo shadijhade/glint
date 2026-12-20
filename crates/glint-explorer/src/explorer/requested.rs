@@ -15,6 +15,16 @@ impl Explorer {
     /// [`Explorer::init_explorer`]'s task): tabs placed earlier would be replaced by the restored session. Switching
     /// back to the files mode and closing the palette belong to the views that own them.
     pub fn open_requested(&mut self, targets: &[LaunchTarget], cx: &mut Context<Self>) -> bool {
+        if self.choosing.is_some()
+            && let Some(target) = targets.last()
+        {
+            let options = match &target.select {
+                Some(item) => NavOptions::default().selecting(item.clone()),
+                None => NavOptions::default(),
+            };
+            self.navigate_task(target.path.clone(), options, cx).detach();
+            return true;
+        }
         let Some(last) = self.place_outside_tabs(targets, false) else {
             return false;
         };

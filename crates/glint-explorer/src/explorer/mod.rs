@@ -99,6 +99,7 @@ mod actions_types;
 mod archive;
 mod archive_types;
 mod basket;
+mod choose;
 mod clipboard;
 mod compare;
 mod core_source;
@@ -143,6 +144,8 @@ mod actions_tests;
 #[cfg(test)]
 mod archive_tests;
 #[cfg(test)]
+mod choose_tests;
+#[cfg(test)]
 mod compare_tests;
 #[cfg(test)]
 mod core_source_tests;
@@ -178,6 +181,7 @@ mod view_mode_tests;
 
 pub use actions_types::*;
 pub use archive_types::*;
+pub use choose::Choosing;
 pub use compare::Comparison;
 pub use core_source::CoreSource;
 pub use find_types::{FindEngine, FindNotice, Wider};

@@ -5,6 +5,7 @@ use super::{PathsOut, read_paths};
 use crate::columns::ColumnId;
 use crate::custom::{CustomCommand, read_commands};
 use crate::entries::{Sort, SortKey};
+use crate::file_dialog::FileDialogSettings;
 use crate::grid::TileSize;
 use crate::groups::GroupBy;
 use crate::marks::{Label, default_labels};
@@ -314,6 +315,8 @@ pub struct Settings {
     pub startup: StartupSettings,
     /// Glint's icon in the tray.
     pub tray: TraySettings,
+    /// Glint's dialog in place of other programs' Open and Save dialogs.
+    pub file_dialogs: FileDialogSettings,
     /// The sidebar.
     pub sidebar: SidebarSettings,
     /// Copying and deleting.
@@ -490,7 +493,7 @@ impl Default for CleanupSettings {
 }
 
 /// Comparing the two panes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CompareSettings {
     /// Whether the pane comparison includes subfolders, off by default.
     pub subfolders: bool,
@@ -649,6 +652,7 @@ impl Default for Settings {
                 start_with_windows: false,
             },
             tray: TraySettings::default(),
+            file_dialogs: FileDialogSettings::default(),
             sidebar: SidebarSettings {
                 folder_tree: true,
                 tree_follows: false,
@@ -661,10 +665,7 @@ impl Default for Settings {
                 confirm_delete: false,
             },
             cleanup: CleanupSettings::default(),
-            compare: CompareSettings {
-                subfolders: false,
-                contents: false,
-            },
+            compare: CompareSettings::default(),
             app: AppSettings {
                 auto_update: true,
                 haptics: true,
@@ -730,6 +731,7 @@ impl Serialize for Settings {
             !self.quick_look.plays,
             self.panes.paths,
             self.tray.hide_icon,
+            is_chosen(&self.file_dialogs),
         ];
         let fields = 52 + chosen.iter().filter(|chosen| **chosen).count();
         let mut out = serializer.serialize_struct("Settings", fields)?;
@@ -779,6 +781,7 @@ impl Serialize for Settings {
         out.serialize_field("keepInTray", &self.startup.keep_in_tray)?;
         write_chosen(&mut out, "hideTrayIcon", &self.tray.hide_icon)?;
         out.serialize_field("startWithWindows", &self.startup.start_with_windows)?;
+        write_chosen(&mut out, "fileDialogs", &self.file_dialogs)?;
         out.serialize_field("compareSubfolders", &self.compare.subfolders)?;
         out.serialize_field("compareContents", &self.compare.contents)?;
         out.serialize_field("columns", &self.columns)?;
@@ -874,6 +877,7 @@ lenient_deserialize!(Settings {
     "keepInTray" => startup.keep_in_tray,
     "hideTrayIcon" => tray.hide_icon,
     "startWithWindows" => startup.start_with_windows,
+    "fileDialogs" => file_dialogs,
     "compareSubfolders" => compare.subfolders,
     "compareContents" => compare.contents,
     "columns" => columns,

@@ -51,6 +51,7 @@ pub const MAX_VISITS: usize = 300;
 
 use crate::columns::ColumnId;
 use crate::entries::Sort;
+use crate::file_dialog::DialogMemory;
 use crate::groups::GroupBy;
 use crate::location::Location;
 use crate::rank::{Visit, frecency};
@@ -142,6 +143,14 @@ pub struct AppState {
     /// The notices already shown, by key, with the value each was shown for. Not written while empty.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub notices: BTreeMap<String, String>,
+    /// Where the dialogs that Glint answered for other programs were used. Not written before one was.
+    #[serde(skip_serializing_if = "is_untouched")]
+    pub file_dialogs: DialogMemory,
+}
+
+/// Whether nothing was kept in a part of the state yet.
+fn is_untouched<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
 }
 
 impl Default for AppState {
@@ -164,6 +173,7 @@ impl Default for AppState {
             folder_views: OrderedMap::new(),
             recent_tags: Vec::new(),
             notices: BTreeMap::new(),
+            file_dialogs: DialogMemory::default(),
         }
     }
 }
@@ -194,6 +204,7 @@ lenient_deserialize!(AppState {
     "folderViews" => folder_views,
     "recentTags" => recent_tags,
     "notices" => notices,
+    "fileDialogs" => file_dialogs,
 });
 
 impl AppState {

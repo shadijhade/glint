@@ -22,6 +22,7 @@ pub mod crash;
 pub mod data_lens;
 pub mod dialogs;
 pub mod doctext;
+pub mod file_dialog;
 pub mod file_lego;
 pub mod filediff;
 pub mod find;
