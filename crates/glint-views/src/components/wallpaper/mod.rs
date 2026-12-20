@@ -2,7 +2,7 @@
 //!
 //! The settings say what shows (`glint_model::wallpaper`): pictures and folders of them, one at a time, each for as
 //! long as chosen, and what is done to it. [`Wallpaper`] makes that so. It lists the pictures, reads the one whose
-//! turn it is off the UI thread ([`prepare`]), and holds it as GPUI draws it, with a blurred copy for under the
+//! turn it is off the UI thread (`prepare`), and holds it as GPUI draws it, with a blurred copy for under the
 //! panes. Any kind of picture the preview shows can be one, and a GIF, an animated WebP or an animated PNG plays.
 //!
 //! The window's root puts [`backdrop`] under everything, and each pane over it holds a [`pane`]. The picture is made
