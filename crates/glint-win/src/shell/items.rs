@@ -1,10 +1,12 @@
 //! Several items of the shell in one array, as its handlers for more than one item take them.
 
 use super::IdList;
+use super::open::folder_of;
 use crate::error::{CallError, Named};
 use std::path::PathBuf;
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{IShellItemArray, SHCreateShellItemArrayFromIDLists};
+use windows::core::HSTRING;
 
 /// Why the shell's items couldn't be had for paths.
 #[derive(Debug, thiserror::Error)]
@@ -19,7 +21,10 @@ pub enum ItemsError {
 
 /// Items of the shell in one array.
 #[derive(Clone, Debug)]
-pub struct ShellItems(IShellItemArray);
+pub struct ShellItems {
+    array: IShellItemArray,
+    folder: Option<HSTRING>,
+}
 
 impl ShellItems {
     /// The items at `paths`, by their ID lists down from their drives.
@@ -34,13 +39,21 @@ impl ShellItems {
             .collect::<Result<Vec<_>, _>>()?;
         let list: Vec<*const ITEMIDLIST> = id_lists.iter().map(IdList::as_ptr).collect();
         // SAFETY: valid ID lists, alive until the call returns. The array keeps copies of its own.
-        let items = unsafe { SHCreateShellItemArrayFromIDLists(&list) }.named("SHCreateShellItemArrayFromIDLists")?;
-        Ok(Self(items))
+        let array = unsafe { SHCreateShellItemArrayFromIDLists(&list) }.named("SHCreateShellItemArrayFromIDLists")?;
+        Ok(Self {
+            array,
+            folder: paths.first().and_then(|first| folder_of(first)),
+        })
     }
 
     /// The array as windows-rs takes it.
     pub(crate) fn get(&self) -> &IShellItemArray {
-        &self.0
+        &self.array
+    }
+
+    /// The folder that the first item is in, if it is in one.
+    pub(super) fn folder(&self) -> Option<&HSTRING> {
+        self.folder.as_ref()
     }
 }
 

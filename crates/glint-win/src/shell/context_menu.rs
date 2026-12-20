@@ -1,6 +1,7 @@
 //! The shell's right-click menu of items: showing it, and running its verbs.
 
 use super::ShellItems;
+use super::open::pointer_to;
 use crate::error::{CallError, Named};
 use crate::menu::{Beside, Filler, Place, PopupMenu};
 use crate::message::Window;
@@ -17,7 +18,7 @@ use windows::Win32::UI::Shell::{
     IContextMenu3, SEE_MASK_NOASYNC,
 };
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-use windows::core::{Interface, PCSTR, PCWSTR, PSTR};
+use windows::core::{HSTRING, Interface, PCSTR, PCWSTR, PSTR};
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod stage;
@@ -30,7 +31,11 @@ const CMIC_MASK_UNICODE: u32 = 0x0000_4000;
 
 /// The shell's right-click menu of items.
 #[derive(Clone, Debug)]
-pub struct ContextMenu(IContextMenu);
+pub struct ContextMenu {
+    handler: IContextMenu,
+    /// The folder that the items are in, where what a command starts begins.
+    folder: Option<HSTRING>,
+}
 
 /// What the shell puts in a menu besides its usual items.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,9 +88,12 @@ impl ContextMenu {
     /// When the shell can't make it.
     pub fn of(items: &ShellItems) -> Result<Self, CallError> {
         // SAFETY: a method of a live array, with no bind context and the id of a handler.
-        unsafe { items.get().BindToHandler(None::<&IBindCtx>, &BHID_SFUIObject) }
-            .map(Self)
-            .named("IShellItemArray::BindToHandler")
+        let handler = unsafe { items.get().BindToHandler(None::<&IBindCtx>, &BHID_SFUIObject) }
+            .named("IShellItemArray::BindToHandler")?;
+        Ok(Self {
+            handler,
+            folder: items.folder().cloned(),
+        })
     }
 
     /// Runs `verb` as choosing it in the menu does, for `owner`. With `wait` it returns once the verb has done its
@@ -99,7 +107,10 @@ impl ContextMenu {
         // Some handlers set themselves up only when they fill a menu, even for a verb run by name. A menu they can't
         // fill shows as the verb's failure.
         // SAFETY: a method of the menu, given a live popup menu and numbers.
-        let _ = unsafe { self.0.QueryContextMenu(popup.handle(), 0, FIRST, LAST, CMF_NORMAL) };
+        let _ = unsafe {
+            self.handler
+                .QueryContextMenu(popup.handle(), 0, FIRST, LAST, CMF_NORMAL)
+        };
         let info = CMINVOKECOMMANDINFO {
             cbSize: size_u32::<CMINVOKECOMMANDINFO>(),
             // CMIC_MASK_NOASYNC, the same bit as SEE_MASK_NOASYNC.
@@ -110,7 +121,7 @@ impl ContextMenu {
             ..Default::default()
         };
         // SAFETY: a method of the menu, given `info`, whose verb is a NUL-terminated string that outlives the call.
-        unsafe { self.0.InvokeCommand(&raw const info) }.named("IContextMenu::InvokeCommand")
+        unsafe { self.handler.InvokeCommand(&raw const info) }.named("IContextMenu::InvokeCommand")
     }
 
     /// The menu with the usual items in it and `items` besides. Every program that adds items to it is loaded and asked
@@ -122,7 +133,7 @@ impl ContextMenu {
     pub fn fill(self, items: MenuItems) -> Result<FilledMenu, CallError> {
         let popup = PopupMenu::new()?;
         // SAFETY: a method of the menu, given a live popup menu and numbers.
-        unsafe { self.0.QueryContextMenu(popup.handle(), 0, FIRST, LAST, items.0) }
+        unsafe { self.handler.QueryContextMenu(popup.handle(), 0, FIRST, LAST, items.0) }
             .ok()
             .named("IContextMenu::QueryContextMenu")?;
         Ok(FilledMenu { menu: self, popup })
@@ -167,8 +178,8 @@ impl FilledMenu {
     /// What has the shell fill in the submenus that are empty until they open, and draw the items with a picture of their
     /// own.
     fn filler(&self) -> Filler {
-        let third: Option<IContextMenu3> = self.menu.0.cast().ok();
-        let second: Option<IContextMenu2> = self.menu.0.cast().ok();
+        let third: Option<IContextMenu3> = self.menu.handler.cast().ok();
+        let second: Option<IContextMenu2> = self.menu.handler.cast().ok();
         Rc::new(move |message| {
             let (id, wparam, lparam) = (message.id(), WPARAM(message.wparam()), LPARAM(message.lparam()));
             if let Some(menu) = &third {
@@ -198,7 +209,7 @@ impl FilledMenu {
         // SAFETY: `name` is 128 UTF-16 units long and the call is told so (`GCS_VERBW` counts in those); the `PSTR`
         // cast is the parameter's type.
         unsafe {
-            self.menu.0.GetCommandString(
+            self.menu.handler.GetCommandString(
                 chosen.offset,
                 GCS_VERBW,
                 None,
@@ -217,6 +228,20 @@ impl FilledMenu {
     ///
     /// When the item fails.
     pub fn run(&self, owner: Hwnd, chosen: Chosen, shift: bool, control: bool) -> Result<(), CallError> {
+        let info = self.command(owner, chosen, shift, control);
+        // SAFETY: a method of the menu, given `info`, a local whose two verb fields hold the item's offset, as the call
+        // reads a small number there, and whose folder is null or a NUL-terminated `HSTRING` that `self` keeps. It is
+        // the `EX` form of the structure the call is declared with, which its size and mask say.
+        unsafe {
+            self.menu
+                .handler
+                .InvokeCommand((&raw const info).cast::<CMINVOKECOMMANDINFO>())
+        }
+        .named("IContextMenu::InvokeCommand")
+    }
+
+    /// What the shell is given to run the chosen item. It points to the folder in `self`.
+    fn command(&self, owner: Hwnd, chosen: Chosen, shift: bool, control: bool) -> CMINVOKECOMMANDINFOEX {
         let Chosen { offset, at } = chosen;
         let mut mask = CMIC_MASK_UNICODE | CMIC_MASK_PTINVOKE;
         if shift {
@@ -226,31 +251,56 @@ impl FilledMenu {
             mask |= CMIC_MASK_CONTROL_DOWN;
         }
         // The item by its offset, which the shell reads from the verb's place.
-        let info = CMINVOKECOMMANDINFOEX {
+        CMINVOKECOMMANDINFOEX {
             cbSize: size_u32::<CMINVOKECOMMANDINFOEX>(),
             fMask: mask,
             hwnd: owner.get(),
             lpVerb: PCSTR(offset as *const u8),
             lpVerbW: PCWSTR(offset as *const u16),
+            lpDirectoryW: pointer_to(self.menu.folder.as_ref()),
             nShow: SW_SHOWNORMAL.0,
             ptInvoke: at.into(),
             ..Default::default()
-        };
-        // SAFETY: a method of the menu, given `info`, a local whose two verb fields hold the item's offset, as the call
-        // reads a small number there. It is the `EX` form of the structure the call is declared with, which its size
-        // and mask say.
-        unsafe {
-            self.menu
-                .0
-                .InvokeCommand((&raw const info).cast::<CMINVOKECOMMANDINFO>())
         }
-        .named("IContextMenu::InvokeCommand")
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::com::Sta;
+    use std::path::PathBuf;
+
+    #[test]
+    fn a_command_starts_in_the_folder_its_items_are_in() {
+        let _apartment = Sta::enter().expect("the test thread enters an apartment");
+        let windows = PathBuf::from(std::env::var_os("SystemRoot").expect("SystemRoot is set"));
+        let drive = windows.parent().expect("Windows is in a folder of a drive");
+        for (item, folder) in [
+            (windows.join("explorer.exe"), Some(HSTRING::from(windows.as_os_str()))),
+            (drive.to_path_buf(), None),
+        ] {
+            let items = ShellItems::from_paths(&[item]).expect("the shell finds the item");
+            let filled = FilledMenu {
+                menu: ContextMenu::of(&items).expect("the item's menu"),
+                popup: PopupMenu::new().expect("a menu with nothing in it"),
+            };
+            let chosen = Chosen {
+                offset: 0,
+                at: Point { x: 0, y: 0 },
+            };
+            let info = filled.command(Hwnd::from_raw(0), chosen, false, false);
+            assert_eq!(
+                info.fMask & CMIC_MASK_UNICODE,
+                CMIC_MASK_UNICODE,
+                "the folder is UTF-16"
+            );
+            let given = info.lpDirectoryW;
+            // SAFETY: the NUL-terminated text that `filled` keeps, or none, for which nothing is read.
+            let given = (!given.is_null()).then(|| unsafe { given.to_hstring() });
+            assert_eq!(given, folder);
+        }
+    }
 
     #[test]
     fn items_combine_into_the_flags_the_shell_reads() {

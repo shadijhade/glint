@@ -18,25 +18,62 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::{SW_SHOW, SW_SHOWNORMAL};
 use windows::core::{HSTRING, PCWSTR, w};
 
-/// Runs `path`'s default action, as a double-click in File Explorer does, and returns once it has started. Windows
-/// shows no message of its own when it fails.
+/// An item to start, in the text that `ShellExecuteExW` reads.
+struct Start {
+    file: HSTRING,
+    folder: Option<HSTRING>,
+}
+
+impl Start {
+    /// `path`, started in the folder that it is in.
+    fn of(path: &Path) -> Self {
+        Self {
+            file: HSTRING::from(path.as_os_str()),
+            folder: folder_of(path),
+        }
+    }
+
+    /// What `ShellExecuteExW` is given to start the item for `owner`, with `mask` besides. It points to the text in
+    /// `self`.
+    fn info(&self, owner: Option<Hwnd>, mask: u32) -> SHELLEXECUTEINFOW {
+        SHELLEXECUTEINFOW {
+            cbSize: size_u32::<SHELLEXECUTEINFOW>(),
+            // Started before the call returns, and what goes wrong comes back from it.
+            fMask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI | mask,
+            hwnd: owner.map(Hwnd::get).unwrap_or_default(),
+            lpFile: PCWSTR(self.file.as_ptr()),
+            lpDirectory: pointer_to(self.folder.as_ref()),
+            nShow: SW_SHOWNORMAL.0,
+            ..Default::default()
+        }
+    }
+}
+
+/// The folder that `path` is in, where what opens it starts, as from File Explorer. Without it a script would start in
+/// this process's own folder and find nothing that lies beside it. None for what is in no folder, as a drive.
+pub(super) fn folder_of(path: &Path) -> Option<HSTRING> {
+    path.parent()
+        .filter(|folder| !folder.as_os_str().is_empty())
+        .map(|folder| HSTRING::from(folder.as_os_str()))
+}
+
+/// `folder` as the shell's calls take it, null when there is none. With an empty text the menu's commands fail.
+pub(super) fn pointer_to(folder: Option<&HSTRING>) -> PCWSTR {
+    folder.map_or(PCWSTR::null(), |folder| PCWSTR(folder.as_ptr()))
+}
+
+/// Runs `path`'s default action in the folder that it is in, as a double-click in File Explorer does, and returns once
+/// it has started. Windows shows no message of its own when it fails.
 ///
 /// # Errors
 ///
 /// When Windows can't run it, such as `ERROR_NO_ASSOCIATION` when no app opens the file, or `ERROR_CANCELLED` when
 /// the user declines an approval.
 pub fn by_default(owner: Option<Hwnd>, path: &Path) -> Result<(), CallError> {
-    let file = HSTRING::from(path.as_os_str());
-    let mut info = SHELLEXECUTEINFOW {
-        cbSize: size_u32::<SHELLEXECUTEINFOW>(),
-        // The item's default action, as File Explorer runs it; what goes wrong comes back here.
-        fMask: SEE_MASK_INVOKEIDLIST | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
-        hwnd: owner.map(Hwnd::get).unwrap_or_default(),
-        lpFile: PCWSTR(file.as_ptr()),
-        nShow: SW_SHOWNORMAL.0,
-        ..Default::default()
-    };
-    // SAFETY: `info` has its size set and points to `file`, a NUL-terminated `HSTRING` that outlives the call.
+    let start = Start::of(path);
+    // The item's default action, as File Explorer runs it.
+    let mut info = start.info(owner, SEE_MASK_INVOKEIDLIST);
+    // SAFETY: `info` has its size set and points to the NUL-terminated `HSTRING`s of `start`, which outlives the call.
     unsafe { ShellExecuteExW(&raw mut info) }.named("ShellExecuteExW")
 }
 
@@ -63,27 +100,20 @@ pub fn with_open_verb(place: &OsStr) -> Result<(), CallError> {
     unsafe { ShellExecuteExW(&raw mut info) }.named("ShellExecuteExW")
 }
 
-/// Runs `path` as administrator, from `folder`, once the user approves, and returns once it has started. Windows
-/// shows no message of its own when it fails.
+/// Runs `path` as administrator, in the folder that it is in, once the user approves, and returns once it has started.
+/// Windows shows no message of its own when it fails.
 ///
 /// # Errors
 ///
 /// When Windows can't start it, or `ERROR_CANCELLED` when the user declines.
-pub fn as_admin(owner: Option<Hwnd>, path: &Path, folder: &Path) -> Result<(), CallError> {
-    let file = HSTRING::from(path.as_os_str());
-    let folder = HSTRING::from(folder.as_os_str());
+pub fn as_admin(owner: Option<Hwnd>, path: &Path) -> Result<(), CallError> {
+    let start = Start::of(path);
     let mut info = SHELLEXECUTEINFOW {
-        cbSize: size_u32::<SHELLEXECUTEINFOW>(),
-        fMask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
-        hwnd: owner.map(Hwnd::get).unwrap_or_default(),
         lpVerb: w!("runas"),
-        lpFile: PCWSTR(file.as_ptr()),
-        lpDirectory: PCWSTR(folder.as_ptr()),
-        nShow: SW_SHOWNORMAL.0,
-        ..Default::default()
+        ..start.info(owner, 0)
     };
-    // SAFETY: `info` has its size set and points to a NUL-terminated literal and to `file` and `folder`,
-    // NUL-terminated `HSTRING`s that outlive the call.
+    // SAFETY: `info` has its size set and points to a NUL-terminated literal and to the NUL-terminated `HSTRING`s of
+    // `start`, which outlives the call.
     unsafe { ShellExecuteExW(&raw mut info) }.named("ShellExecuteExW")
 }
 
@@ -167,6 +197,27 @@ pub fn add_to_recent(path: &Path) {
 mod tests {
     use super::*;
     use crate::com::Sta;
+
+    #[test]
+    fn an_item_starts_in_the_folder_it_is_in() {
+        let given = |path: &str| {
+            let start = Start::of(Path::new(path));
+            let info = start.info(None, SEE_MASK_INVOKEIDLIST);
+            // SAFETY: the two point to the NUL-terminated text of `start`, or to none, for which nothing is read.
+            unsafe {
+                let folder = (!info.lpDirectory.is_null()).then(|| info.lpDirectory.to_hstring());
+                (info.lpFile.to_hstring(), folder)
+            }
+        };
+        for (path, folder) in [
+            (r"C:\Demo\my tools\build.cmd", r"C:\Demo\my tools"),
+            (r"C:\build.cmd", r"C:\"),
+            (r"\\nas\tools\build.cmd", r"\\nas\tools\"),
+        ] {
+            assert_eq!(given(path), (path.into(), Some(folder.into())));
+        }
+        assert_eq!(given(r"C:\"), (r"C:\".into(), None), "a drive is in no folder");
+    }
 
     #[test]
     fn an_answer_above_32_is_a_start_and_any_other_a_failure() {

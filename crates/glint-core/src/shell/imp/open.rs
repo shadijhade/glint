@@ -98,13 +98,10 @@ pub(crate) fn open_item(owner: isize, path: PathBuf) -> Result<Option<PathBuf>, 
 ///
 /// When the thread for it can't be made, or Windows can't start it (declining the approval isn't an error).
 pub(crate) fn run_as_admin(owner: isize, path: PathBuf) -> Result<(), Error> {
-    in_sta(move || {
-        let folder = path.parent().unwrap_or_else(|| Path::new(""));
-        match open::as_admin(Some(Hwnd::from_raw(owner)), &path, folder) {
-            // Declined at Windows' approval prompt.
-            Err(e) if e.code() != ERROR_CANCELLED.to_hresult() => Err(e.into()),
-            _ => Ok(()),
-        }
+    in_sta(move || match open::as_admin(Some(Hwnd::from_raw(owner)), &path) {
+        // Declined at Windows' approval prompt.
+        Err(e) if e.code() != ERROR_CANCELLED.to_hresult() => Err(e.into()),
+        _ => Ok(()),
     })?
 }
 

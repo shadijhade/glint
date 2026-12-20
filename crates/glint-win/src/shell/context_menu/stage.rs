@@ -30,7 +30,10 @@ pub fn menu(items: &[Item], ran: Sender<&'static str>) -> ContextMenu {
         items: items.to_vec(),
         ran,
     };
-    ContextMenu(played.into())
+    ContextMenu {
+        handler: played.into(),
+        folder: None,
+    }
 }
 
 #[implement(IContextMenu)]
