@@ -2858,6 +2858,16 @@ msgstr "Ekstra büyük"
 msgid "Huge"
 msgstr "Devasa"
 
+#: crates/glint-model/src/grid.rs
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Enormous"
+msgstr "Muazzam"
+
+#: crates/glint-model/src/grid.rs
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Gigantic"
+msgstr "En büyük"
+
 #: crates/glint-model/src/groups.rs
 msgid "Nothing"
 msgstr "Hiçbir şey"

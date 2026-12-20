@@ -170,6 +170,19 @@ impl Env {
         self.explorer.read_with(&self.visual, |e, cx| e.tile_size(None, cx))
     }
 
+    /// The square a tile's picture is drawn in.
+    fn thumb(&self) -> f32 {
+        self.grid.read_with(&self.visual, |grid, _| grid.thumb)
+    }
+
+    /// Makes the window `width` wide, and draws the grid for that.
+    fn widen(&mut self, width: f32) {
+        self.visual.simulate_resize(size(px(width), px(700.)));
+        self.frame();
+        self.visual.run_until_parked();
+        self.frame();
+    }
+
     fn act(&mut self, action: &impl Action) {
         self.visual
             .update(|window, cx| window.dispatch_action(action.boxed_clone(), cx));
@@ -668,31 +681,34 @@ fn thumbnails_are_asked_for_files_only_at_the_tile_size_and_drawn_when_they_arri
         .iter()
         .map(|a| (a.path.clone(), a.size, a.lane.clone()))
         .collect();
-    // Medium tiles are 6 rem = 96 px; the folder isn't asked for; the tab is the lane.
+    // At the size of the square it is drawn in; the folder isn't asked for; the tab is the lane.
+    let medium = env.thumb();
     assert!(
-        asked.contains(&("C:\\x\\a.jpg".to_string(), step(96.0), "tab1".to_string())),
+        asked.contains(&("C:\\x\\a.jpg".to_string(), step(medium), "tab1".to_string())),
         "{asked:?}"
     );
     assert!(asked.iter().all(|(path, _, _)| !path.ends_with("docs")), "{asked:?}");
     // The picture is the file's look now; the folder keeps its icon.
     let (a, docs) = (file("C:\\x", "a.jpg", 2_000, 1), folder("C:\\x", "docs"));
     env.service.read_with(&env.visual, |t, _| {
-        assert!(matches!(t.look(&a, 96.0, scale), thumbnail::Look::Picture(_)));
-        assert!(matches!(t.look(&docs, 96.0, scale), thumbnail::Look::Icon));
+        assert!(matches!(t.look(&a, medium, scale), thumbnail::Look::Picture(_)));
+        assert!(matches!(t.look(&docs, medium, scale), thumbnail::Look::Icon));
     });
 
-    // Zoomed to Large (128 px), the new size is asked for, and the 96 px picture stands in meanwhile.
+    // Zoomed to Large, the new size is asked for, and the picture that is there stands in meanwhile.
     env.click(0);
     env.act(&GridLarger);
     env.frame();
+    let large = env.thumb();
+    assert!(large > medium);
     assert!(
         fake.asked
             .borrow()
             .iter()
-            .any(|a| a.path.ends_with("a.jpg") && a.size == step(128.0))
+            .any(|a| a.path.ends_with("a.jpg") && a.size == step(large))
     );
     env.service.read_with(&env.visual, |t, _| {
-        assert!(matches!(t.look(&a, 128.0, scale), thumbnail::Look::StandIn(_)));
+        assert!(matches!(t.look(&a, large, scale), thumbnail::Look::StandIn(_)));
     });
 
     // Another folder: everything the tab waited for is cancelled.
@@ -705,6 +721,55 @@ fn thumbnails_are_asked_for_files_only_at_the_tile_size_and_drawn_when_they_arri
             .any(|(lane, paths, _)| lane == "tab1" && paths.is_none()),
         "{:?}",
         fake.cancelled.borrow()
+    );
+}
+
+/// The tiles fill their row, so they are another size at each step of a pane being resized, and a thumbnail is made for
+/// one size.
+#[gpui_kit::test]
+fn a_pane_being_resized_asks_for_thumbnails_once_it_rests(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = plain();
+    fake.answers.borrow_mut().insert(
+        "C:\\x\\a.jpg".into(),
+        answer(300, 200, [7, 7, 7, 255], true, Origin::Cache),
+    );
+    let mut env = env(cx, &disk(0), fake.clone());
+    let scale = env.visual.update(|window, _| window.scale_factor());
+    let photo = file("C:\\x", "a.jpg", 2_000, 1);
+    let asked = || std::mem::take(&mut *fake.asked.borrow_mut());
+    let step = |square: f32| glint_model::grid::thumb_step(square, scale);
+    env.widen(1000.);
+    env.settle(|env| env.service.read_with(&env.visual, |t, _| t.pending_count() == 0));
+    let at_first = env.thumb();
+    assert!(asked().iter().all(|ask| ask.size == step(at_first)));
+
+    let mut sizes = vec![at_first];
+    for width in [980., 960., 940., 920.] {
+        env.widen(width);
+        sizes.push(env.thumb());
+        // The picture that is there is drawn at the size the tiles have now.
+        env.service.read_with(&env.visual, |t, _| {
+            let (thumbnail::Look::Picture(drawn) | thumbnail::Look::StandIn(drawn)) =
+                t.look(&photo, env.thumb(), scale)
+            else {
+                panic!("no picture at {width}");
+            };
+            assert!((drawn.width - env.thumb()).abs() < 1., "{} at {width}", drawn.width);
+        });
+    }
+    sizes.dedup();
+    assert!(sizes.len() > 2, "{sizes:?}");
+    assert_eq!(asked().len(), 0);
+
+    env.visual.executor().advance_clock(Duration::from_secs(1));
+    env.visual.run_until_parked();
+    env.frame();
+    let last = env.thumb();
+    let sizes: Vec<u32> = asked().iter().map(|ask| ask.size).collect();
+    assert!(
+        !sizes.is_empty() && sizes.iter().all(|size| *size == step(last)),
+        "{sizes:?} at {last}"
     );
 }
 
@@ -1871,19 +1936,22 @@ fn events_of(env: &mut Env) -> Rc<RefCell<Vec<FileGridEvent>>> {
 
 #[gpui_kit::test]
 fn the_zoom_ends_at_the_biggest_tiles_and_never_goes_into_the_folder_under_the_pointer(cx: &mut TestAppContext) {
-    use glint_model::grid::TileSize;
     let _guard = testing::lock();
     let mut env = env(cx, &disk(0), plain());
     let events = events_of(&mut env);
-    // One size under the biggest (Medium, Large, Extra large). The grid has the keyboard first.
+    // One size under the biggest there is in this window. The grid has the keyboard first.
     env.click(1);
-    env.act(&GridLarger);
-    env.act(&GridLarger);
-    assert_eq!(env.tile_size(), TileSize::XLarge);
+    for _ in glint_model::grid::TILE_SIZES {
+        env.act(&GridLarger);
+    }
+    let biggest = env.tile_size();
+    env.act(&GridSmaller);
+    let under = env.tile_size();
+    assert_ne!(under, biggest);
     // A spin over the folder's tile: a notch to the biggest, and there the zoom ends. The pane is told to give,
     // once a spin; the folder under the pointer is not gone into, however far the wheel turns.
     zoom_over(&mut env, 0, 3.);
-    assert_eq!(env.tile_size(), TileSize::Huge);
+    assert_eq!(env.tile_size(), biggest);
     zoom_over(&mut env, 0, 3.);
     zoom_over(&mut env, 0, 3.);
     assert_eq!(env.path(), "C:\\x");
@@ -1894,11 +1962,36 @@ fn the_zoom_ends_at_the_biggest_tiles_and_never_goes_into_the_folder_under_the_p
     );
     // Another spin (the other way and back is one) says so again, and goes nowhere either.
     zoom_over(&mut env, 0, -3.);
-    assert_eq!(env.tile_size(), TileSize::XLarge);
+    assert_eq!(env.tile_size(), under);
     zoom_over(&mut env, 0, 3.);
     zoom_over(&mut env, 0, 3.);
-    assert_eq!((env.path().as_str(), env.tile_size()), ("C:\\x", TileSize::Huge));
+    assert_eq!((env.path().as_str(), env.tile_size()), ("C:\\x", biggest));
     assert_eq!(events.borrow().len(), 2);
+}
+
+/// In a narrow pane several sizes come to the same tiles: a notch goes on to the next that looks different.
+#[gpui_kit::test]
+fn every_notch_of_a_zoom_shows_until_the_tiles_are_at_their_biggest(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(0), plain());
+    let events = events_of(&mut env);
+    env.widen(520.);
+    zoom_over(&mut env, 0, -3.);
+    let mut pictures = vec![env.thumb()];
+    for _ in glint_model::grid::TILE_SIZES {
+        zoom_over(&mut env, 0, 3.);
+        if !events.borrow().is_empty() {
+            break;
+        }
+        pictures.push(env.thumb());
+    }
+    assert!(
+        matches!(events.borrow().as_slice(), [FileGridEvent::Limit { inward: true }]),
+        "{:?}",
+        events.borrow()
+    );
+    assert!(pictures.is_sorted_by(|a, b| a < b), "{pictures:?}");
+    assert!(pictures.len() > 2 && pictures.len() < glint_model::grid::TILE_SIZES.len());
 }
 
 #[gpui_kit::test]

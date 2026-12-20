@@ -21,7 +21,7 @@ use glint_core::shell::Mover;
 use glint_model::columns::{ColumnId, FolderKind, FolderPlace, folder_kind_of, in_order};
 use glint_model::entries::{FileEntry, Sort};
 use glint_model::format::now_ms;
-use glint_model::grid::TileSize;
+use glint_model::grid::{GridRoom, TileSize};
 use glint_model::groups::GroupBy;
 use glint_model::location::{Location, Place};
 use glint_model::paths::{into_text, same_path};
@@ -200,6 +200,8 @@ pub struct Explorer {
     pub(super) gallery_sent: Option<Vec<String>>,
     /// Settings' tile size, as the tabs follow it ([`Explorer::follow_tile_setting`]).
     pub(super) tile_setting: TileSize,
+    /// The room each pane's grid has, as it last said.
+    pub(super) grid_rooms: HashMap<usize, GridRoom>,
     /// Whether each folder keeps its own view, as the tabs follow it ([`Explorer::follow_view_setting`]).
     pub(super) view_setting: bool,
     /// The address bar is being typed in (reset by anything that changes the folder shown).
@@ -269,6 +271,7 @@ impl Explorer {
             known_reading: None,
             gallery_sent: None,
             tile_setting: Prefs::one(cx, |settings| settings.tile_size),
+            grid_rooms: HashMap::new(),
             view_setting: super::view_mode::views_per_folder(cx),
             editing_address: false,
             quick_look: false,

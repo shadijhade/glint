@@ -2,7 +2,7 @@
 //! gathered once in a [`Frame`] when the grid renders, so the list callback that draws the visible rows only reads it.
 
 use super::covers::{FolderCovers, PrintSize};
-use super::thumbnail::{Thumbnails, Want, thumbnail_square};
+use super::thumbnail::{Look, Thumbnails, Want, lowered, thumbnail_square};
 use crate::art::Print;
 use crate::components::file_list::diff;
 use crate::components::menus::tooltip_under;
@@ -28,9 +28,6 @@ use std::sync::Arc;
 /// A listener made by the grid for its tiles' elements: they get the tile's index with the event.
 pub(super) type Handler<E> = Rc<dyn Fn(&E, &mut Window, &mut App)>;
 
-/// Rows of tiles asked for above and below the visible ones, so their thumbnails are in before they scroll in.
-const OVERSCAN_ROWS: usize = 2;
-
 /// Everything the visible tiles need, gathered when the grid renders.
 pub(super) struct Frame {
     pub rows: crate::explorer::Rows,
@@ -55,14 +52,19 @@ pub(super) struct Frame {
     /// badge.
     pub lego_arming: Option<(PathBuf, u64)>,
     pub tile: GridTile,
+    /// The square their thumbnails are asked for at: the tiles' own, but while the pane is being resized.
+    pub square: f32,
     /// A name under every picture. Without, a name lies over the foot of its tile, and over a picture only while the
     /// tile is pointed at.
     pub names: bool,
     pub cols: usize,
     /// How many rows of tiles there are.
     pub lines: usize,
-    /// One column's width, pixels.
-    pub col_w: f32,
+    /// Rows asked for above and below the visible ones, so that their thumbnails are in before they scroll in. None while
+    /// the tiles' size is a guess, when nothing is asked for.
+    pub beyond: Option<usize>,
+    /// The space at either end of a row, pixels.
+    pub pad: f32,
     /// Where the folder is: items from many folders (search results, the Recycle Bin's) say where each is, under
     /// its name, and the Gallery's tiles are its photos alone.
     pub place: super::SortScope,
@@ -186,18 +188,12 @@ pub(super) fn rows_in(frame: &Rc<Frame>, range: Range<usize>, window: &mut Windo
     // service about it would make it drop the real ones and ask for them again every frame.
     let measuring = range == (0..1) && frame.lines > 1;
     if !measuring {
-        show_thumbnails(
-            frame,
-            range.start.saturating_sub(OVERSCAN_ROWS).saturating_mul(cols).min(len)
-                ..range.end.saturating_add(OVERSCAN_ROWS).saturating_mul(cols).min(len),
-            cx,
-        );
-        ask_tags(
-            frame,
-            range.start.saturating_sub(OVERSCAN_ROWS).saturating_mul(cols).min(len)
-                ..range.end.saturating_add(OVERSCAN_ROWS).saturating_mul(cols).min(len),
-            cx,
-        );
+        if let Some(beyond) = frame.beyond {
+            let items = range.start.saturating_sub(beyond).saturating_mul(cols).min(len)
+                ..range.end.saturating_add(beyond).saturating_mul(cols).min(len);
+            show_thumbnails(frame, items.clone(), cx);
+            ask_tags(frame, items, cx);
+        }
         release_images(window, frame.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()));
     }
     let rows = range
@@ -212,7 +208,7 @@ pub(super) fn rows_in(frame: &Rc<Frame>, range: Range<usize>, window: &mut Windo
                 .id(("file-grid-row", r))
                 .w_full()
                 .h(px(frame.tile.height))
-                .px(px(frame.tile.pad))
+                .px(px(frame.pad))
                 .items_start()
                 .children(tiles)
                 .into_any_element()
@@ -225,8 +221,8 @@ pub(super) fn rows_in(frame: &Rc<Frame>, range: Range<usize>, window: &mut Windo
     rows
 }
 
-/// Asks for the tags of the tiles in `items` (the ones on screen and two rows either side), unless that is what was
-/// asked for last: reading them costs lookups, so a frame that draws the same tiles asks nothing.
+/// Asks for the tags of the tiles in `items` (the ones on screen and those just beyond), unless that is what was asked
+/// for last: reading them costs lookups, so a frame that draws the same tiles asks nothing.
 fn ask_tags(frame: &Frame, items: Range<usize>, cx: &mut App) {
     if items.is_empty() {
         return;
@@ -267,7 +263,7 @@ impl Frame {
     /// The size its tiles' pictures are asked for at.
     fn print_size(&self) -> PrintSize {
         PrintSize {
-            square: self.tile.thumb,
+            square: self.square,
             scale: self.scale,
         }
     }
@@ -288,7 +284,7 @@ impl Frame {
 fn show_thumbnails(frame: &Frame, items: Range<usize>, cx: &mut App) {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     frame.lane.hash(&mut hasher);
-    frame.tile.thumb.to_bits().hash(&mut hasher);
+    frame.square.to_bits().hash(&mut hasher);
     frame.scale.to_bits().hash(&mut hasher);
     for entry in frame.items(items.clone()) {
         (&entry.path, entry.modified, entry.size).hash(&mut hasher);
@@ -308,7 +304,7 @@ fn show_thumbnails(frame: &Frame, items: Range<usize>, cx: &mut App) {
     let wants: Vec<Want> = frame
         .items(items.clone())
         .chain(frame.files_in_folders(items, cx))
-        .filter_map(|entry| Want::for_entry(entry, frame.tile.thumb, frame.scale))
+        .filter_map(|entry| Want::for_entry(entry, frame.square, frame.scale))
         .collect();
     let (viewer, lane) = (frame.viewer, frame.lane.clone());
     frame
@@ -443,7 +439,7 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
 
     let cell = div()
         // A cell of the row's grid; the tile inside is inset by 2 px (`m-0.5`).
-        .w(px(frame.col_w))
+        .w(px(frame.tile.width))
         .h_full()
         .flex_none()
         .p(space(0.5))
@@ -538,7 +534,7 @@ fn picture_square(
             .flex()
             .items_center()
             .justify_center()
-            .child(picture)
+            .child(picture.relative().top(lowered(true, thumb, icon_px, cx)))
     };
     let mut square = match (known, prints_in(frame, entry, cx).as_slice()) {
         // Documents, Pictures…: the folder in the place's own color, its sign on it.
@@ -670,14 +666,11 @@ impl Plate {
         if frame.names {
             return Plate::None;
         }
-        let (thumb, thumbs) = (frame.tile.thumb, frame.thumbs.read(cx));
+        let thumbs = frame.thumbs.read(cx);
         let pictured = !entry.dir
             && (frame.scrubs(entry, cx)
-                || thumbs.is_coming(entry, thumb, frame.scale)
-                || matches!(
-                    thumbs.look(entry, thumb, frame.scale),
-                    super::thumbnail::Look::Picture(_)
-                ));
+                || thumbs.is_coming(entry, frame.square, frame.scale)
+                || !matches!(thumbs.look(entry, frame.tile.thumb, frame.scale), Look::Icon));
         if pictured && !told {
             Plate::Pointed
         } else {

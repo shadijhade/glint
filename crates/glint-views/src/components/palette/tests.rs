@@ -9,6 +9,7 @@ use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
 use crate::explorer::{Drive, DriveKind, Explorer, KnownFolder, KnownId, init_with};
 use crate::testing::{self, Board};
 use glint_model::aware::Clip;
+use glint_model::grid::TileSize;
 use glint_model::location::Place;
 use glint_model::rank::Visit;
 use glint_model::store::AppState;
@@ -140,6 +141,8 @@ fn the_commands_of_a_normal_folder_keep_their_order() {
         "tiles-large",
         "tiles-xlarge",
         "tiles-huge",
+        "tiles-enormous",
+        "tiles-gigantic",
         "hidden",
         "preview",
         "refresh",
@@ -311,6 +314,20 @@ fn what_is_offered_follows_the_tab() {
         assert!(ids(&many).contains(&id), "{id}");
     }
     assert!(!ids(&many).contains(&"view-grid"));
+    // At the biggest size that looks any different in the pane.
+    let zoomed = commands::actions(&Inputs {
+        view: View {
+            mode: glint_model::store::ViewMode::Grid,
+            ..View::default()
+        },
+        tiles: Tiles {
+            size: TileSize::XLarge,
+            smaller: TileSize::Large,
+            bigger: TileSize::XLarge,
+        },
+        ..inputs()
+    });
+    assert!(ids(&zoomed).contains(&"zoom-out") && !ids(&zoomed).contains(&"zoom-in"));
     // The Recycle Bin is a place, not a folder.
     let bin = commands::actions(&Inputs {
         path: Location::Place(Place::RecycleBin),

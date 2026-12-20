@@ -160,7 +160,14 @@ pub fn setting_row(
         .items_center();
     with_mark(row, &label, t)
         .child(label_block(label, hint, false, t).flex_1().min_w(space(48.)))
-        .child(row_start().flex_none().flex_wrap().gap(space(1.5)).children(controls))
+        .child(
+            row_start()
+                .flex_none()
+                .max_w_full()
+                .flex_wrap()
+                .gap(space(1.5))
+                .children(controls),
+        )
         .into_any_element()
 }
 

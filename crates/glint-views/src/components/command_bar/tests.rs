@@ -784,7 +784,9 @@ fn the_tile_size_menu_sets_the_size_and_shows_the_grid(cx: &mut TestAppContext) 
             "Medium",
             "Large",
             "Extra large",
-            "Huge"
+            "Huge",
+            "Enormous",
+            "Gigantic"
         ]
     );
     // Medium is the one chosen; Ctrl+0 resets to it.
@@ -798,6 +800,35 @@ fn the_tile_size_menu_sets_the_size_and_shows_the_grid(cx: &mut TestAppContext) 
     let f = rig.facts();
     assert_eq!(f.tile_size, TileSize::Large);
     assert_eq!(f.view, ViewMode::Grid);
+    testing::set_rtl(false);
+}
+
+/// In a pane this narrow a tile fills the row from Extra large on.
+#[gpui_kit::test]
+fn a_size_that_would_look_the_same_is_no_larger_tiles(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, WIDE);
+    rig.go("C:\\Work");
+    rig.click("view-grid");
+    let explorer = rig.cx.update(|_, cx| explorer::explorer(cx));
+    explorer.update(&mut rig.cx, |e, cx| {
+        let room = glint_model::grid::GridRoom {
+            width: 240.,
+            height: None,
+            rem: 16.,
+            scale: 1.,
+            names: true,
+        };
+        e.set_grid_room(0, room);
+        e.set_tile_size(TileSize::XLarge, None, cx);
+    });
+    rig.settle();
+    rig.click("tile-sizes");
+    let nodes = rig
+        .bar
+        .read_with(&rig.cx, |bar, cx| bar.menu_view().map(|v| v.read(cx).nodes().to_vec()))
+        .expect("the menu is open");
+    assert_eq!(labels(&nodes)[..3], ["Smaller tiles", "-", "Small"]);
     testing::set_rtl(false);
 }
 
@@ -2188,7 +2219,7 @@ fn no_menu_of_the_dock_has_a_greyed_row_where_nothing_is_selected() {
     }
     assert!(!greyed(&menus::new_menu(&[], Vec::new())));
     // The tile sizes at either end offer only the step that exists.
-    let smallest = labels(&menus::sizes_menu(TileSize::Small));
+    let smallest = labels(&menus::sizes_menu(TileSize::Small, TileSize::Small, TileSize::Medium));
     assert!(smallest.contains(&"Larger tiles".to_string()) && !smallest.contains(&"Smaller tiles".to_string()));
     let tools = menus::tools_menu(&f, &[], Fold::Open, false);
     assert!(

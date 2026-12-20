@@ -693,7 +693,7 @@ fn frecency_weights_by_age() {
 #[test]
 fn unknown_enum_values_and_wrong_types_cost_only_their_field() {
     let text = r#"{"state":{"query":"keep","pinned":["C:/a"],
-            "settings":{"tileSize":"gigantic","theme":"dark","language":"fr","groupBy":"git","maxHistoryItems":"many",
+            "settings":{"tileSize":"colossal","theme":"dark","language":"fr","groupBy":"git","maxHistoryItems":"many",
                 "listColumns":["modified","bogus"],"showHidden":true,"sort":{"key":"name","desc":true}},
             "mode":"video",
             "visits":{"C:/a":{"count":3},"C:/b":{"last":9},"C:/c":{"count":2,"last":7}}},"version":0}"#;

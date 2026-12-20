@@ -5,7 +5,7 @@ use super::{
     Arc, ContentPoint, Context, DRAG_AFTER, FileEntry, FileGrid, FileGridEvent, Instant, MARQUEE_AFTER, MARQUEE_EDGE,
     MARQUEE_TICK, Marquee, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Path, PathBuf, PinchEvent,
     Pixels, Point, Press, ScrollEvent, Window, i18n, is_archive_file, is_archived, is_recycled, marquee_hits,
-    nearest_f32, scrub, zoom_tiles,
+    nearest_f32, scrub,
 };
 
 impl FileGrid {
@@ -383,9 +383,9 @@ impl FileGrid {
             return;
         }
         let explorer = self.explorer.read(cx);
-        let size = explorer.tile_size(Some(explorer.pane_tab_id(self.pane)), cx);
+        let tab = Some(explorer.pane_tab_id(self.pane));
         let inward = turn.steps > 0;
-        if zoom_tiles(size.as_str(), turn.steps) != size {
+        if explorer.zoomed_size(turn.steps, tab, cx) != explorer.tile_size(tab, cx) {
             self.zoom_tiles(turn.steps, cx);
         } else if !inward {
             let anchor = self.anchor_at(Some(at));

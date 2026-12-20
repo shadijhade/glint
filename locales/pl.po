@@ -2970,6 +2970,16 @@ msgstr "Bardzo duży"
 msgid "Huge"
 msgstr "Ogromny"
 
+#: crates/glint-model/src/grid.rs
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Enormous"
+msgstr "Olbrzymi"
+
+#: crates/glint-model/src/grid.rs
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Gigantic"
+msgstr "Gigantyczny"
+
 #: crates/glint-model/src/groups.rs
 msgid "Nothing"
 msgstr "Brak"

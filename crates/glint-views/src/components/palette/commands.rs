@@ -294,6 +294,27 @@ pub struct Look {
     pub wallpapers: bool,
 }
 
+/// The tiles of the tab's grid.
+#[derive(Clone, Copy, Debug)]
+pub struct Tiles {
+    /// How big they are.
+    pub size: TileSize,
+    /// The sizes a step from that, either way: the same one where there is no such step.
+    pub smaller: TileSize,
+    /// See `smaller`.
+    pub bigger: TileSize,
+}
+
+impl Default for Tiles {
+    fn default() -> Self {
+        Tiles {
+            size: TileSize::Medium,
+            smaller: TileSize::Small,
+            bigger: TileSize::Large,
+        }
+    }
+}
+
 /// The state the list is built from, read once when the palette opens.
 #[derive(Clone, Debug, Default)]
 pub struct Inputs {
@@ -327,8 +348,8 @@ pub struct Inputs {
     pub remotes: Vec<RemoteConnection>,
     /// How often and how lately folders were opened.
     pub visits: Vec<(Location, Visit)>,
-    /// The grid's tile size now.
-    pub tile_size: Option<TileSize>,
+    /// The grid's tiles now.
+    pub tiles: Tiles,
     /// Now, in Unix milliseconds (for frecency).
     pub now: i64,
     /// The selected items, in the order the rows show them.

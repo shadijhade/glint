@@ -33,7 +33,7 @@ use crate::theme::{self, Tokens};
 use crate::{aware, i18n, state, t};
 use glint_model::aware::Clip;
 use glint_model::format::now_ms;
-use glint_model::grid::{TileSize, zoom_tiles};
+use glint_model::grid::TileSize;
 use glint_model::location::Location;
 use glint_model::num::saturating_u32;
 use glint_model::paths::into_text;
@@ -393,6 +393,11 @@ impl CommandBar {
         explorer.update(cx, |e, cx| e.set_view(view, None, cx));
     }
 
+    /// The tile size `steps` bigger than the active tab's, or smaller below zero.
+    fn zoomed_size(&self, steps: i64, cx: &App) -> TileSize {
+        self.explorer.read(cx).zoomed_size(steps, None, cx)
+    }
+
     /// A tile size for the active tab, shown as a grid.
     fn choose_tiles(&self, size: TileSize, cx: &mut App) {
         self.explorer.update(cx, |e, cx| e.set_tile_size(size, None, cx));
@@ -424,14 +429,8 @@ impl CommandBar {
             Pick::ComparePanes => self.toggle_compare_panes(cx),
             Pick::View(view) => self.choose_view(view, cx),
             Pick::Tiles(size) => self.choose_tiles(size, cx),
-            Pick::Larger => {
-                let size = zoom_tiles(self.facts.tile_size.as_str(), 1);
-                self.choose_tiles(size, cx);
-            }
-            Pick::Smaller => {
-                let size = zoom_tiles(self.facts.tile_size.as_str(), -1);
-                self.choose_tiles(size, cx);
-            }
+            Pick::Larger => self.choose_tiles(self.zoomed_size(1, cx), cx),
+            Pick::Smaller => self.choose_tiles(self.zoomed_size(-1, cx), cx),
             Pick::Palette => action(Box::new(actions::CommandPalette), self, window, cx),
             Pick::DiskUsage => action(Box::new(actions::DiskUsage), self, window, cx),
             Pick::FolderSizes => {
@@ -555,7 +554,7 @@ impl CommandBar {
     }
 
     fn show_sizes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let nodes = menus::sizes_menu(self.facts.tile_size);
+        let nodes = menus::sizes_menu(self.facts.tile_size, self.zoomed_size(-1, cx), self.zoomed_size(1, cx));
         self.open_menu("sizes", nodes, t!("Tile size in the grid"), window, cx);
     }
 

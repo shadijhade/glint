@@ -28,14 +28,14 @@ mod lru;
 mod source;
 
 use look::ARRIVE;
-pub use look::{Drawn, Look, fit, kind_icon_filled, thumbnail_square};
+pub use look::{Drawn, Look, fit, kind_icon_filled, lowered, thumbnail_square};
 pub(crate) use lru::Lru;
 #[cfg(test)]
 pub(crate) use source::Fut;
 pub use source::{Ask, CoreThumbs, NoThumbs, Origin, ThumbSource, Thumbnail};
 
-/// A decoded picture's budget: about 1,100 tiles' worth at the grid's medium size and 150 at its biggest, ten
-/// screenfuls or more either way. Pictures on screen are always kept (`HELD_BUDGET`).
+/// A decoded picture's budget: about 1,100 tiles' worth at the grid's medium size, ten screenfuls or more, and 40 at its
+/// biggest, a few. Pictures on screen are always kept (`HELD_BUDGET`).
 const HELD_BUDGET: usize = 48 << 20;
 
 /// How many files' latest picture (at whatever size) is remembered as a stand-in for a tile's new size.
@@ -791,15 +791,28 @@ impl Thumbnails {
         }
     }
 
-    /// Lets go of the least recently shown pictures while over budget; the ones on screen stay.
+    /// Lets go of the least recently shown pictures while over budget; the ones on screen stay, and so do those that
+    /// stand in for one on screen that is still to come.
     fn evict(&mut self) {
-        while self.held_bytes > self.budget {
-            let showing = &self.showing;
-            let Some((_, gone)) = self.held.pop_oldest(|key, _| showing.contains_key(key)) else {
-                break;
+        if self.held_bytes > self.budget {
+            let real = self.wanted.iter().filter(|(_, request)| !request.ahead);
+            let coming: HashSet<&str> = real
+                .map(|(key, _)| key)
+                .chain(&self.drawing)
+                .map(|key| key.path.as_str())
+                .collect();
+            let stands_in = |key: &Key| {
+                coming.contains(key.path.as_str())
+                    && self.latest.get(&key.path).is_some_and(|latest| latest.key == *key)
             };
-            self.held_bytes = self.held_bytes.saturating_sub(gone.cost);
-            self.evicted.extend(gone.image);
+            while self.held_bytes > self.budget {
+                let kept = |key: &Key, _: &Held| self.showing.contains_key(key) || stands_in(key);
+                let Some((_, gone)) = self.held.pop_oldest(kept) else {
+                    break;
+                };
+                self.held_bytes = self.held_bytes.saturating_sub(gone.cost);
+                self.evicted.extend(gone.image);
+            }
         }
         while self.latest.len() > LATEST_FILES {
             let Some(_) = self.latest.pop_oldest(|_, _| false) else {

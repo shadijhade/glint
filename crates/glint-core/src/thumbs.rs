@@ -14,6 +14,7 @@
 
 use crate::host::State;
 use crate::host::async_runtime::{JoinError, Sender, channel, spawn_blocking};
+use glint_model::grid::LARGEST_THUMB;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::num::NonZero;
 use std::path::Path;
@@ -54,9 +55,8 @@ pub enum Error {
     Task(#[from] JoinError),
 }
 
-/// Thumbnails kept here once made: about 800 tiles' worth at the grid's medium size and 100 at its
-/// biggest, some ten screenfuls either way (bigger tiles, fewer on screen). The UI keeps the latest ones
-/// too, and Windows' cache has them all a few milliseconds away.
+/// Thumbnails kept here once made: about 800 tiles' worth at the grid's medium size, some ten screenfuls, and 30 at its
+/// biggest, some three. The UI keeps the latest ones too, and Windows' cache has them all a few milliseconds away.
 const MEMORY_BUDGET: usize = 32 << 20;
 
 /// The sizes Windows' thumbnail cache keeps thumbnails at (`thumbcache_16.db` … `thumbcache_2560.db`).
@@ -81,12 +81,12 @@ struct Key {
 }
 
 impl Key {
-    /// The key of a request for `path` at `size` (16 to 1,024 pixels), as the file is: `modified` and `bytes` as its
-    /// listing gives them, exactly.
+    /// The key of a request for `path` at `size` (16 pixels to `LARGEST_THUMB`), as the file is: `modified` and `bytes`
+    /// as its listing gives them, exactly.
     fn of(path: &str, size: u32, modified: i64, bytes: u64) -> Key {
         Key {
             path: path.to_lowercase(),
-            size: size.clamp(16, 1024),
+            size: size.clamp(16, LARGEST_THUMB),
             modified,
             bytes,
         }

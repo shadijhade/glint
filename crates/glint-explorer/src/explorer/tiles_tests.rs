@@ -3,7 +3,7 @@
 use super::fake::*;
 use super::*;
 use crate::testing;
-use glint_model::grid::TileSize;
+use glint_model::grid::{GridRoom, TileSize};
 use glint_model::location::Location;
 use glint_model::store::Workspace;
 use gpui_kit::{Entity, TestAppContext};
@@ -59,7 +59,7 @@ fn zooming_steps_the_tabs_own_size_and_leaves_settings_alone(cx: &mut TestAppCon
     h.run(cx, |e, cx| e.zoom_grid(1, None, cx));
     assert_eq!(h.tiles(cx), TileSize::Large);
     h.run(cx, |e, cx| e.zoom_grid(10, None, cx));
-    assert_eq!(h.tiles(cx), TileSize::Huge, "clamped at the biggest");
+    assert_eq!(h.tiles(cx), TileSize::Gigantic, "clamped at the biggest");
     h.run(cx, |e, cx| e.zoom_grid(0, None, cx));
     assert_eq!(h.tiles(cx), TileSize::Medium, "0 is medium again");
     assert_eq!(setting(cx), TileSize::Medium);
@@ -67,6 +67,43 @@ fn zooming_steps_the_tabs_own_size_and_leaves_settings_alone(cx: &mut TestAppCon
         h.read(cx, |e| e.active_tab().and_then(|t| t.tiles)),
         None,
         "it follows Settings again"
+    );
+}
+
+/// In a pane 400 px wide Medium and Large both have three tiles to a row, and the three biggest sizes one: a zoom from
+/// one to another of those would show nothing.
+#[gpui_kit::test]
+fn a_zoom_passes_over_the_sizes_that_look_the_same_in_its_pane(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.run(cx, Explorer::toggle_dual);
+    h.run(cx, |e, _| {
+        for (pane, width) in [(0, 400.0), (1, 1900.0)] {
+            let room = GridRoom {
+                width,
+                height: None,
+                rem: 16.0,
+                scale: 1.0,
+                names: true,
+            };
+            e.set_grid_room(pane, room);
+        }
+    });
+    let zoom = |cx: &mut TestAppContext, steps: i64| {
+        h.run(cx, |e, cx| {
+            for pane in [0, 1] {
+                e.zoom_grid(steps, Some(e.pane_tab_id(pane)), cx);
+            }
+        });
+        h.panes(cx)
+    };
+    assert_eq!(zoom(cx, 1), [TileSize::XLarge, TileSize::Large]);
+    assert_eq!(zoom(cx, -1), [TileSize::Large, TileSize::Medium]);
+    assert_eq!(zoom(cx, 4), [TileSize::Huge, TileSize::Enormous]);
+    assert_eq!(
+        zoom(cx, 1),
+        [TileSize::Huge, TileSize::Gigantic],
+        "no bigger on the left"
     );
 }
 

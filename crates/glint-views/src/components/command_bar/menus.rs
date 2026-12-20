@@ -13,7 +13,7 @@ use crate::kit::prelude::*;
 use crate::{i18n, t};
 use glint_model::entries::FileEntry;
 use glint_model::format::plural;
-use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
+use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::paths::{base_name, into_text};
 use glint_model::store::ViewMode;
 
@@ -125,10 +125,9 @@ pub(super) fn new_menu(kinds: &[NewKind], quick: Vec<Node>) -> Vec<Node> {
     items
 }
 
-/// The grid's tile sizes, under the arrow by the view buttons: larger, smaller, then each size.
-pub(super) fn sizes_menu(tile: TileSize) -> Vec<Node> {
-    let bigger = zoom_tiles(tile.as_str(), 1);
-    let smaller = zoom_tiles(tile.as_str(), -1);
+/// The grid's tile sizes, under the arrow by the view buttons: larger, smaller, then each size. `smaller` and `bigger`
+/// are the sizes a step from `tile` either way.
+pub(super) fn sizes_menu(tile: TileSize, smaller: TileSize, bigger: TileSize) -> Vec<Node> {
     let mut nodes = Vec::new();
     // A step that can't be taken is not offered.
     if bigger != tile {

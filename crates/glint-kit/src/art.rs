@@ -408,6 +408,15 @@ const POCKET: f32 = 23.5;
 const POCKET_FOOT: f32 = 40.5;
 const CLOSED_POCKET: f32 = 17.;
 
+/// Where a file's page ends.
+const PAGE_FOOT: f32 = 45.;
+
+/// How much of a picture's square is empty under a folder, or under a file's page: 0 for nothing, 1 for all of it.
+#[must_use]
+pub fn under(folder: bool) -> f32 {
+    1. - if folder { POCKET_FOOT } else { PAGE_FOOT } / 48.
+}
+
 /// How far what is behind something reaches under it. No further, since one picture shows through another on a tile that
 /// is drawn faint (a cut or a hidden item).
 const LAP: f32 = 0.6;
@@ -854,8 +863,14 @@ mod tests {
                 assert_eq!((size.width.0, size.height.0), (30, 30), "{shape:?}");
                 // The corners are clear and the middle is filled.
                 let bytes = first.as_bytes(0).expect("one frame");
-                assert_eq!(bytes[3], 0, "{shape:?}: the corner is see-through");
-                assert_eq!(bytes[(15 * 30 + 15) * 4 + 3], 255, "{shape:?}: the middle is solid");
+                let alpha = |col: usize, row: usize| bytes[(row * 30 + col) * 4 + 3];
+                assert_eq!(alpha(0, 0), 0, "{shape:?}: the corner is see-through");
+                assert_eq!(alpha(15, 15), 255, "{shape:?}: the middle is solid");
+                if let Shape::Folder | Shape::Page = shape {
+                    let empty = nearest_f32((0..30).rev().take_while(|row| alpha(15, *row) == 0).count());
+                    let under = under(shape == Shape::Folder) * 30.;
+                    assert!((empty - under).abs() < 1., "{shape:?}: {empty} rows, not {under}");
+                }
                 let again = picture(key, amber, cx).expect("kept");
                 assert!(Arc::ptr_eq(&first, &again), "{shape:?}: made once");
             }

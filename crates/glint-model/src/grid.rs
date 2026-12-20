@@ -18,8 +18,12 @@ pub enum TileSize {
     Large,
     /// A 12 rem thumbnail.
     XLarge,
-    /// The biggest tiles: a 16 rem thumbnail.
+    /// A 16 rem thumbnail.
     Huge,
+    /// A 24 rem thumbnail.
+    Enormous,
+    /// The biggest tiles: a 32 rem thumbnail.
+    Gigantic,
 }
 
 impl TileSize {
@@ -32,7 +36,14 @@ impl TileSize {
             TileSize::Large => "large",
             TileSize::XLarge => "xlarge",
             TileSize::Huge => "huge",
+            TileSize::Enormous => "enormous",
+            TileSize::Gigantic => "gigantic",
         }
+    }
+
+    /// The square its thumbnail fits in, in rem, as `TILE_SIZES` has it.
+    fn rem(self) -> f32 {
+        TILE_SIZES[tile_index(self.as_str())].rem
     }
 }
 
@@ -43,13 +54,13 @@ pub struct TileSpec {
     pub size: TileSize,
     /// The name shown to the user for this size, in English (the UI translates it).
     pub label: &'static str,
-    /// The square each thumbnail fits in, in rem. Multiply by the pixel size of one rem (the `rem`
-    /// argument of `tile_layout`) to get pixels; at the usual 16 px text, 1 rem is 16 px.
+    /// The square each thumbnail fits in, in rem, where a whole number of tiles fills the row. Elsewhere it is the
+    /// nearest to this that does ([`GridRoom::fit`]). At the usual 16 px text, 1 rem is 16 px.
     pub rem: f32,
 }
 
 /// The grid's tile sizes, smallest first: the square each thumbnail fits in, in rem (it scales with the text size).
-pub const TILE_SIZES: [TileSpec; 5] = [
+pub const TILE_SIZES: [TileSpec; 7] = [
     TileSpec {
         size: TileSize::Small,
         label: crate::english!("Small"),
@@ -75,6 +86,16 @@ pub const TILE_SIZES: [TileSpec; 5] = [
         label: crate::english!("Huge"),
         rem: 16.0,
     },
+    TileSpec {
+        size: TileSize::Enormous,
+        label: crate::english!("Enormous"),
+        rem: 24.0,
+    },
+    TileSpec {
+        size: TileSize::Gigantic,
+        label: crate::english!("Gigantic"),
+        rem: 32.0,
+    },
 ];
 
 /// Where a size is in `TILE_SIZES`; medium for one this version doesn't know (a setting saved by a newer one).
@@ -95,43 +116,103 @@ pub fn zoom_tiles(size: &str, steps: i64) -> TileSize {
     TILE_SIZES[moved.min(TILE_SIZES.len() - 1)].size
 }
 
-/// A grid tile's measurements.
+/// A grid tile's measurements, in pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GridTile {
-    /// The narrowest a tile gets (tiles widen to fill the row).
+    /// A tile's width: its share of the row.
     pub width: f32,
     /// A tile's height.
     pub height: f32,
     /// The square its thumbnail or icon fits in.
     pub thumb: f32,
-    /// The grid's side padding.
-    pub pad: f32,
 }
 
-/// A grid tile at `size`, in pixels for a rem of `rem` pixels: the narrowest it gets (tiles widen to
-/// fill the row), its height, the square its thumbnail or icon fits in, and the grid's side padding.
-/// Its name, size and margins take the same room at every size.
-#[must_use]
-pub fn tile_layout(rem: f32, size: &str) -> GridTile {
-    let thumb = rem * TILE_SIZES[tile_index(size)].rem;
-    GridTile {
-        width: (thumb + rem * 1.5).round(),
-        height: (thumb + rem * 4.25).round(),
-        thumb,
-        pad: rem * 0.5,
-    }
+/// The room a pane has for its grid.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GridRoom {
+    /// How wide a row is, in pixels, the space at either end of it included.
+    pub width: f32,
+    /// How tall the view is, where that is known.
+    pub height: Option<f32>,
+    /// The pixels of one rem.
+    pub rem: f32,
+    /// The screen's pixels to one of these.
+    pub scale: f32,
+    /// Whether a name stands under every picture.
+    pub names: bool,
 }
 
-impl GridTile {
-    /// The tile with no room for a name under its picture, which then has as much room below it as above it. `rem` is
-    /// the one it was made for.
+/// A grid's tiles, as they fill the room there is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GridFit {
+    /// How many stand in a row.
+    pub cols: usize,
+    /// One of them.
+    pub tile: GridTile,
+}
+
+impl GridRoom {
+    /// The space at either end of a row, in pixels.
     #[must_use]
-    pub fn without_name(self, rem: f32) -> GridTile {
-        GridTile {
-            height: (self.thumb + rem * 1.25 + 2.0).round(),
-            ..self
+    pub fn pad(&self) -> f32 {
+        self.rem * 0.5
+    }
+
+    /// Tiles of `size` in this room. As many go to a row as bring their pictures nearest to that size, and the pictures
+    /// then fill the row: they grow or shrink a little, so that all that is empty between them is their margins, the
+    /// same at every size. One never grows past what is in view at once with its name, or past the largest thumbnail.
+    #[must_use]
+    pub fn fit(&self, size: TileSize) -> GridFit {
+        // Beside a picture: its tile's margins, border and padding.
+        let beside = self.rem * 1.5;
+        // Above and under it: the same, with two lines for the name and one for the size, or without names as much
+        // under it as above it.
+        let above_and_under = if self.names {
+            self.rem * 4.25
+        } else {
+            self.rem * 1.25 + 2.0
+        };
+        let in_view = self.height.map_or(f32::MAX, |height| height - above_and_under);
+        let most = in_view.min(nearest_f32(LARGEST_THUMB) / self.scale).max(self.rem);
+        let row = (self.width - 2.0 * self.pad()).max(0.0);
+        let cols = columns(row, (self.rem * size.rem()).min(most) + beside);
+        let width = row / nearest_f32(cols);
+        let thumb = whole_step((width - beside).min(most), self.scale);
+        GridFit {
+            cols,
+            tile: GridTile {
+                width,
+                height: (thumb + above_and_under).round(),
+                thumb,
+            },
         }
     }
+
+    /// The size `steps` up from `size` (down when negative), as far as the smallest and the biggest. Only the sizes that
+    /// look different here count as steps: in a narrow pane two of them can come to the same tiles.
+    #[must_use]
+    pub fn zoom(&self, size: TileSize, steps: i64) -> TileSize {
+        let mut at = size;
+        for _ in 0..steps.unsigned_abs() {
+            let shown = self.fit(at);
+            let next = |from: TileSize| {
+                let to = zoom_tiles(from.as_str(), steps.signum());
+                (to != from).then_some(to)
+            };
+            let Some(seen) = std::iter::successors(next(at), |to| next(*to)).find(|to| self.fit(*to) != shown) else {
+                break;
+            };
+            at = seen;
+        }
+        at
+    }
+}
+
+/// `side` pixels, less what makes it no whole step of the sizes thumbnails are asked for at ([`thumb_step`]), so that a
+/// picture is drawn one pixel of it to one of the screen's.
+fn whole_step(side: f32, scale: f32) -> f32 {
+    // A hair more, so that a size that is a whole step already isn't taken for a little less by its rounding.
+    ((side * scale + 0.01) / 4.0).floor().max(4.0) * 4.0 / scale
 }
 
 /// A point in the list's content pixels.
@@ -261,6 +342,9 @@ pub fn keep_place(was: GridLayout, now: GridLayout, top: f32, height: f32, rows:
     next.min(nearest_f32(rows) * now.row_height - height).max(0.0)
 }
 
+/// The largest thumbnail there is, in the screen's pixels: what Windows makes one of at the most.
+pub const LARGEST_THUMB: u32 = 1024;
+
 /// The thumbnail size to ask for, in device pixels, for a square of `logical` pixels at the window's scale factor
 /// `scale`: what the screen shows one to one, so it's sharp (rounded up to a multiple of 4, so a few sizes cover every
 /// text size and scale).
@@ -271,16 +355,15 @@ pub fn thumb_step(logical: f32, scale: f32) -> u32 {
     if stepped.is_nan() {
         return 16;
     }
-    crate::num::saturating_u32(stepped.clamp(16.0, 1024.0))
+    crate::num::saturating_u32(stepped.clamp(16.0, nearest_f32(LARGEST_THUMB)))
 }
 
-/// How many tiles at least `tile` pixels wide fit across `width`: one at the least.
-#[must_use]
-pub fn grid_columns(width: f32, tile: f32) -> usize {
+/// How many tiles go across `width` so that each comes nearest to `tile` pixels: one at the least.
+fn columns(width: f32, tile: f32) -> usize {
     if tile.is_nan() || tile <= 0.0 || width.is_nan() {
         return 1;
     }
-    crate::num::saturating_usize((width / tile).floor().max(1.0))
+    crate::num::saturating_usize((width / tile).round().max(1.0))
 }
 
 /// A key that moves the cursor through items laid out in rows: a list, one item to a row, or a grid.
@@ -416,15 +499,9 @@ mod tests {
     }
 
     #[test]
-    fn grid_columns_fit_at_least_one() {
-        assert_eq!(
-            [
-                grid_columns(1000.0, 120.0),
-                grid_columns(100.0, 120.0),
-                grid_columns(0.0, 120.0)
-            ],
-            [8, 1, 1]
-        );
+    fn columns_are_the_nearest_whole_number_and_at_least_one() {
+        let got = [1000.0, 1030.0, 100.0, 0.0, f32::NAN].map(|width| columns(width, 120.0));
+        assert_eq!(got, [8, 9, 1, 1, 1]);
     }
 
     #[test]
@@ -447,15 +524,15 @@ mod tests {
             zoom_tiles("medium", 1),
             zoom_tiles("medium", -1),
             zoom_tiles("small", -1),
-            zoom_tiles("huge", 1),
+            zoom_tiles("gigantic", 1),
             zoom_tiles("small", 3),
-            zoom_tiles("huge", -9),
+            zoom_tiles("gigantic", -9),
         ];
         let want = [
             TileSize::Large,
             TileSize::Small,
             TileSize::Small,
-            TileSize::Huge,
+            TileSize::Gigantic,
             TileSize::XLarge,
             TileSize::Small,
         ];
@@ -465,62 +542,144 @@ mod tests {
     #[test]
     fn zoom_tiles_unknown_size_is_medium() {
         assert_eq!(
-            [zoom_tiles("enormous", 0), zoom_tiles("enormous", 1)],
+            [zoom_tiles("boundless", 0), zoom_tiles("boundless", 1)],
             [TileSize::Medium, TileSize::Large]
         );
     }
 
+    /// A room `width` pixels wide and as tall as need be, at 16 px text on a screen that isn't scaled.
+    fn room(width: f32) -> GridRoom {
+        GridRoom {
+            width,
+            height: None,
+            rem: 16.0,
+            scale: 1.0,
+            names: true,
+        }
+    }
+
     #[test]
-    fn tile_layout_medium_is_the_original_tile() {
-        assert_eq!(
-            tile_layout(16.0, "medium"),
-            GridTile {
-                width: 120.0,
-                height: 164.0,
-                thumb: 96.0,
-                pad: 8.0
+    fn a_row_of_a_whole_number_of_tiles_has_them_at_their_size() {
+        // Ten across, between 8 px at either end.
+        let tile = |size: TileSize, width: f32| {
+            let fit = room(width * 10.0 + 16.0).fit(size);
+            assert_eq!(fit.cols, 10, "{size:?}");
+            [fit.tile.width, fit.tile.height, fit.tile.thumb]
+        };
+        assert_eq!(tile(TileSize::Small, 88.0), [88.0, 132.0, 64.0]);
+        assert_eq!(tile(TileSize::Medium, 120.0), [120.0, 164.0, 96.0]);
+        assert_eq!(tile(TileSize::Huge, 280.0), [280.0, 324.0, 256.0]);
+        assert_eq!(tile(TileSize::Gigantic, 536.0), [536.0, 580.0, 512.0]);
+    }
+
+    #[test]
+    fn between_the_pictures_there_is_only_their_margin_whatever_the_width() {
+        for width in (200u16..3000).map(f32::from) {
+            for spec in TILE_SIZES {
+                let GridFit { cols, tile } = room(width).fit(spec.size);
+                let filled = tile.width * nearest_f32(cols);
+                assert!((filled - (width - 16.0)).abs() < 0.1, "{filled} of {width}");
+                // Less than a step of the thumbnails' sizes more than the margin itself.
+                let beside = tile.width - tile.thumb;
+                assert!((23.9..28.0).contains(&beside), "{beside} at {width}, {:?}", spec.size);
+                // And each is about as big as its size says, the nearer the more there are.
+                let meant = spec.rem * 16.0 + 24.0;
+                let off = (tile.width / meant - 1.0).abs();
+                let most = 0.501 / nearest_f32(cols);
+                assert!(cols == 1 || off < most, "{off} with {cols} at {width}, {:?}", spec.size);
             }
-        );
+        }
+    }
+
+    #[test]
+    fn a_picture_is_a_whole_number_of_thumbnail_steps_on_any_screen() {
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 3.0] {
+            for width in (300u16..1500).step_by(7).map(f32::from) {
+                for spec in TILE_SIZES {
+                    let room = GridRoom { scale, ..room(width) };
+                    let drawn = room.fit(spec.size).tile.thumb * scale;
+                    let asked = thumb_step(room.fit(spec.size).tile.thumb, scale);
+                    assert!(
+                        (nearest_f32(asked) - drawn).abs() < 0.01,
+                        "{drawn} drawn and {asked} asked for at {width}, scale {scale}"
+                    );
+                    assert!(asked <= LARGEST_THUMB);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_tile_is_never_taller_than_the_view() {
+        let low = |width: f32, height: f32| GridRoom {
+            height: Some(height),
+            ..room(width)
+        };
+        // One picture to a row: as large as the view holds with its name, and not as wide as the row.
+        let one = low(600.0, 500.0).fit(TileSize::Gigantic);
+        assert_eq!((one.cols, one.tile.thumb, one.tile.height), (1, 432.0, 500.0));
+        // A wider row has more of them instead of wider gaps.
+        let two = low(900.0, 500.0).fit(TileSize::Gigantic);
+        assert_eq!((two.cols, two.tile.thumb), (2, 416.0));
+        // What fits anyway is as it was, and a view with no height to speak of still has tiles.
+        assert_eq!(low(900.0, 500.0).fit(TileSize::Large), room(900.0).fit(TileSize::Large));
+        assert_eq!(low(900.0, 10.0).fit(TileSize::Small).tile.thumb, 16.0);
     }
 
     #[test]
     fn a_tile_without_a_name_is_as_wide_and_not_as_tall() {
-        let named = tile_layout(16.0, "medium");
-        let bare = named.without_name(16.0);
+        let named = room(1216.0).fit(TileSize::Medium);
+        let bare = GridRoom {
+            names: false,
+            ..room(1216.0)
+        }
+        .fit(TileSize::Medium);
         assert_eq!(
-            (bare.width, bare.thumb, bare.pad),
-            (named.width, named.thumb, named.pad)
+            (bare.cols, bare.tile.width, bare.tile.thumb),
+            (named.cols, named.tile.width, named.tile.thumb)
         );
-        assert_eq!(bare.height, 118.0);
+        assert_eq!((named.tile.height, bare.tile.height), (164.0, 118.0));
     }
 
     #[test]
-    fn tile_layout_rounds_like_js() {
-        let (a, b) = (tile_layout(14.0, "medium"), tile_layout(18.0, "medium"));
-        assert_eq!([a.width, a.height, b.height], [105.0, 144.0, 185.0]);
-    }
-
-    #[test]
-    fn tile_layout_other_sizes() {
-        assert_eq!(
-            tile_layout(16.0, "small"),
-            GridTile {
-                width: 88.0,
-                height: 132.0,
-                thumb: 64.0,
-                pad: 8.0
+    fn a_zoom_steps_over_the_sizes_that_look_the_same() {
+        let cols = |room: GridRoom| TILE_SIZES.map(|spec| room.fit(spec.size).cols);
+        let narrow = room(520.0);
+        assert_eq!(cols(narrow), [6, 4, 3, 2, 2, 1, 1]);
+        let got = [
+            narrow.zoom(TileSize::Large, 1),
+            narrow.zoom(TileSize::XLarge, 1),
+            narrow.zoom(TileSize::Enormous, 1),
+            narrow.zoom(TileSize::Gigantic, -1),
+            narrow.zoom(TileSize::Huge, -1),
+            narrow.zoom(TileSize::Small, 4),
+            narrow.zoom(TileSize::Gigantic, -99),
+            narrow.zoom(TileSize::Huge, 0),
+        ];
+        let want = [
+            TileSize::XLarge,
+            TileSize::Enormous,
+            TileSize::Enormous,
+            TileSize::Huge,
+            TileSize::Large,
+            TileSize::Enormous,
+            TileSize::Small,
+            TileSize::Huge,
+        ];
+        assert_eq!(got, want);
+        // With room for all of them each is a step, as it is where the room isn't known.
+        let wide = room(1900.0);
+        assert_eq!(cols(wide), [21, 16, 12, 9, 7, 5, 4]);
+        for spec in TILE_SIZES {
+            for steps in -7..=7 {
+                let size = spec.size;
+                assert_eq!(
+                    wide.zoom(size, steps),
+                    zoom_tiles(size.as_str(), steps),
+                    "{size:?} {steps}"
+                );
             }
-        );
-        assert_eq!(
-            tile_layout(16.0, "huge"),
-            GridTile {
-                width: 280.0,
-                height: 324.0,
-                thumb: 256.0,
-                pad: 8.0
-            }
-        );
-        assert_eq!(tile_layout(16.0, "?"), tile_layout(16.0, "medium"));
+        }
     }
 
     #[test]

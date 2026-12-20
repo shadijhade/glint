@@ -1095,6 +1095,8 @@ fn tile_label(size: TileSize) -> SharedString {
         TileSize::Large => t!("Large"),
         TileSize::XLarge => t!("Extra large"),
         TileSize::Huge => t!("Huge"),
+        TileSize::Enormous => t!("Enormous"),
+        TileSize::Gigantic => t!("Gigantic"),
     }
 }
 

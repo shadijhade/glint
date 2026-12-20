@@ -16,6 +16,7 @@ mod empty;
 mod header;
 mod keys;
 mod pane;
+mod picture_size;
 mod pointer;
 mod rename;
 mod scrub;
@@ -41,8 +42,7 @@ use covers::FolderCovers;
 use glint_model::columns::DESCENDING;
 use glint_model::entries::{FileEntry, Sort, SortKey, is_archive_file, is_archived, is_recycled};
 use glint_model::grid::{
-    GridLayout, GridTile, Point as ContentPoint, grid_columns, grid_move, keep_place, marquee_hits, place_of,
-    tile_layout, top_of, zoom_tiles,
+    GridLayout, GridRoom, GridTile, Point as ContentPoint, grid_move, keep_place, marquee_hits, place_of, top_of,
 };
 use glint_model::num::{nearest_f32, saturating_usize};
 use std::cell::{Cell, RefCell};
@@ -66,8 +66,8 @@ const MARQUEE_EDGE: f32 = 1.5;
 const MARQUEE_TICK: Duration = Duration::from_millis(30);
 
 thread_local! {
-    /// How wide each pane's grid was last, so the next folder's grid has its columns in its first frame.
-    static LAST_WIDTH: RefCell<HashMap<usize, f32>> = RefCell::new(HashMap::new());
+    /// How big each pane's grid was last, so the next folder's grid has its tiles in its first frame.
+    static LAST_SIZE: RefCell<HashMap<usize, Size<Pixels>>> = RefCell::new(HashMap::new());
 }
 
 /// Things the grid tells whoever places it. The grid has done its own part (the selection) already.
@@ -269,6 +269,10 @@ pub struct FileGrid {
     scroll_ahead: ahead::ScrollAhead,
     /// The thumbnail size drawn last, logical pixels.
     thumb: f32,
+    /// The size thumbnails are asked for at.
+    picture_size: picture_size::PictureSize,
+    /// The room for the tiles, as the explorer was last told.
+    room: Option<GridRoom>,
     /// The "Sort by" bar scrolls sideways when the pane is too narrow for every key, and is brought to the sort in
     /// force when that changes or the bar's width does (the key and the width it was last brought into view at:
     /// the first frame is laid out before the window has its size, where every key may fit).
@@ -382,6 +386,8 @@ impl FileGrid {
             scrub: scrub::ScrubSlot::default(),
             rename: None,
             thumb: 0.,
+            picture_size: picture_size::PictureSize::default(),
+            room: None,
             sort_bar: ScrollHandle::new(),
             sort_bar_shows: None,
             _subscriptions: subscriptions,
@@ -664,19 +670,22 @@ impl PaneView {
     }
 }
 
-/// How one frame lays the tiles out: the window's measures, the tile, and the columns the width holds.
+/// How one frame lays the tiles out: the room there is for them, and the tiles as they fill it.
 struct Measured {
-    rem: f32,
-    scale: f32,
-    tile: GridTile,
+    /// The body's width.
     width: f32,
     /// The scroll bar's gutter at the end of the list.
     gutter: f32,
+    body_height: f32,
+    room: GridRoom,
+    /// The room is a guess: the pane hasn't been drawn yet.
+    guessed: bool,
     cols: usize,
-    col_w: f32,
+    tile: GridTile,
+    /// The square that thumbnails are asked for at.
+    square: f32,
     layout: GridLayout,
     line_count: usize,
-    body_height: f32,
 }
 
 impl Measured {
@@ -697,7 +706,7 @@ impl Render for FileGrid {
         if let Some(empty::Empty::Recent { off }) = &mut pane.empty {
             *off = crate::components::file_list::asks::recent_is_off(cx);
         }
-        let measured = self.measure(&pane, window);
+        let measured = self.measure(&pane, window, cx);
         self.keep_scroll(&pane, &measured, cx);
         self.follow_focus(&pane, &measured);
         self.track_scroll(&pane, &measured, cx);

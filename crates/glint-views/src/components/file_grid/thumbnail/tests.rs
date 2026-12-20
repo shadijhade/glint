@@ -574,6 +574,42 @@ fn pictures_over_the_budget_go_oldest_first_and_the_ones_shown_stay(cx: &mut Tes
     assert_eq!(evicted.len(), 1);
 }
 
+/// At the biggest sizes a screenful is over the budget by itself, and a zoom must not turn its pictures into icons.
+#[gpui_kit::test]
+fn a_picture_stays_over_the_budget_while_it_stands_in_for_one_to_come(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    for name in ["a", "b", "c"] {
+        fake.answers.borrow_mut().insert(
+            format!("C:\\x\\{name}.jpg"),
+            answer(16, 16, [1, 2, 3, 255], true, Origin::Cache),
+        );
+    }
+    let (mut visual, service) = service(cx, &fake);
+    // Room for one 16 x 16 picture.
+    service.update(&mut visual, |t, _| t.set_budget(1024));
+    let viewer = EntityId::from(9u64);
+    let mut show = |names: &[&str], step: u16, coming: usize| {
+        let wants = names.iter().map(|name| Want {
+            step: step.into(),
+            square: step.into(),
+            ..want(&format!("C:\\x\\{name}.jpg"))
+        });
+        service.update(&mut visual, |t, cx| t.show(viewer, "tab1", wants.collect(), cx));
+        settle(&mut visual, |cx| {
+            service.read_with(cx, |t, _| t.pending_count() == coming)
+        });
+        let photo = file("C:\\x", "a.jpg", 2, 1);
+        service.read_with(&visual, |t, _| t.look(&photo, 128.0, 1.0))
+    };
+    show(&["a"], 96, 0);
+    // Zoomed: b's bigger picture is in before a's.
+    fake.held_back.borrow_mut().insert("C:\\x\\a.jpg".into());
+    assert!(matches!(show(&["a", "b"], 128, 1), Look::StandIn(_)));
+    // Nobody waits for a's once it has scrolled away.
+    assert!(matches!(show(&["b", "c"], 128, 0), Look::Icon));
+}
+
 #[gpui_kit::test]
 fn a_burst_is_timed_from_its_first_ask_to_its_last_answer(cx: &mut TestAppContext) {
     let _guard = testing::lock();

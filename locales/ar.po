@@ -3014,6 +3014,16 @@ msgstr "كبير جدًا"
 msgid "Huge"
 msgstr "ضخم"
 
+#: crates/glint-model/src/grid.rs
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Enormous"
+msgstr "هائل"
+
+#: crates/glint-model/src/grid.rs
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Gigantic"
+msgstr "عملاق"
+
 #: crates/glint-model/src/groups.rs
 msgid "Nothing"
 msgstr "لا شيء"

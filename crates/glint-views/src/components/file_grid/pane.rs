@@ -2,9 +2,9 @@
 //! tiles gathered.
 
 use super::{
-    App, Cell, Context, DropOver, FileGrid, GridLayout, LAST_WIDTH, Measured, Metrics, MouseDownEvent, MouseUpEvent,
-    PaneView, Path, Rc, SortPlace, SortScope, Window, ahead, empty, grid_columns, handler, keep_place, lego,
-    nearest_f32, place_of, state, theme, tile, tile_layout, top_of,
+    App, Cell, Context, DropOver, FileGrid, GridLayout, GridRoom, LAST_SIZE, Measured, Metrics, MouseDownEvent,
+    MouseUpEvent, PaneView, Path, Rc, Size, SortPlace, SortScope, Window, ahead, empty, handler, keep_place, lego,
+    nearest_f32, place_of, px, size, state, theme, tile, top_of,
 };
 use glint_model::paths::RelativeTo;
 
@@ -87,59 +87,57 @@ impl FileGrid {
         })
     }
 
-    /// The layout of this frame: tiles from the tab's tile size and the text size, as many to a row as the width holds.
-    pub(super) fn measure(&mut self, pane: &PaneView, window: &Window) -> Measured {
-        let scale = window.scale_factor();
+    /// The layout of this frame: tiles of the tab's size, as they fill the room the pane has.
+    pub(super) fn measure(&mut self, pane: &PaneView, window: &Window, cx: &mut Context<Self>) -> Measured {
+        let body = self.body.get().size;
+        let last = LAST_SIZE.with_borrow_mut(|last| {
+            if body.width > px(0.) {
+                last.insert(self.pane, body);
+            }
+            last.get(&self.pane).copied()
+        });
+        let guess = || size(window.viewport_size().width, px(0.));
+        let Size { width, height } = last.unwrap_or_else(guess).map(f32::from);
         let rem = f32::from(window.rem_size());
-        let tile_size = pane.tile_size;
-        let named = tile_layout(rem, tile_size.as_str());
-        let tile = if pane.names { named } else { named.without_name(rem) };
+        // The scroll bar sits over a gutter at the end of the list, so the tiles never run under it.
+        let gutter = rem * 0.75;
+        let room = GridRoom {
+            width: (width - gutter).max(0.0),
+            height: (height > 0.0).then_some(height),
+            rem,
+            scale: window.scale_factor(),
+            names: pane.names,
+        };
+        let fit = room.fit(pane.tile_size);
         // Another size than the one drawn last, in the same folder: the tiles zoom to it about the pointer (the old
         // size grows, or shrinks, into the new one) instead of jumping.
         let same_place = self.placed_for.as_ref() == Some(&(pane.tab_id, pane.grid_key()));
-        if let Some(was) = self
-            .zoomed_to
-            .replace(tile_size)
-            .filter(|was| *was != tile_size && same_place)
-        {
+        let drawn = self.zoomed_to.replace(pane.tile_size).filter(|_| same_place);
+        if let Some(was) = drawn.map(|size| room.fit(size)).filter(|was| *was != fit) {
             self.zooms += 1;
             self.zoom_cue = Some(crate::stage::Cue {
                 serial: self.zooms,
                 plan: crate::stage::Plan::Resize {
-                    ratio: tile.width / tile_layout(rem, was.as_str()).width.max(1.),
+                    ratio: fit.tile.width / was.tile.width.max(1.),
                     pivot: Some(window.mouse_position()),
                 },
             });
         }
-        self.thumb = tile.thumb;
-        let body = self.body.get();
-        let measured_width = f32::from(body.size.width);
-        let width = if measured_width > 0.0 {
-            LAST_WIDTH.with(|last| last.borrow_mut().insert(self.pane, measured_width));
-            measured_width
-        } else {
-            LAST_WIDTH
-                .with(|last| last.borrow().get(&self.pane).copied())
-                .unwrap_or_else(|| f32::from(window.viewport_size().width))
-        };
-        // The scroll bar sits over a gutter at the end of the list, so the tiles never run under it.
-        let gutter = rem * 0.75;
-        let inner = (width - gutter - 2.0 * tile.pad).max(0.0);
-        let cols = grid_columns(inner, tile.width);
+        self.thumb = fit.tile.thumb;
         Measured {
-            rem,
-            scale,
-            tile,
             width,
             gutter,
-            cols,
-            col_w: inner / nearest_f32(cols),
+            body_height: f32::from(body.height),
+            room,
+            guessed: last.is_none(),
+            cols: fit.cols,
+            tile: fit.tile,
+            square: self.settled_size(pane, room, fit.tile.thumb, last.is_some(), cx),
             layout: GridLayout {
-                cols,
-                row_height: tile.height,
+                cols: fit.cols,
+                row_height: fit.tile.height,
             },
-            line_count: pane.rows.len().div_ceil(cols),
-            body_height: f32::from(body.size.height),
+            line_count: pane.rows.len().div_ceil(fit.cols),
         }
     }
 
@@ -176,11 +174,11 @@ impl FileGrid {
         self.metrics = Some(Metrics {
             cols: m.cols,
             row_height: m.layout.row_height,
-            pad: m.tile.pad,
-            col_w: m.col_w,
-            content_w: (m.width - m.gutter).max(0.0),
-            inset: m.rem * 0.125,
-            rem: m.rem,
+            pad: m.room.pad(),
+            col_w: m.tile.width,
+            content_w: m.room.width,
+            inset: m.room.rem * 0.125,
+            rem: m.room.rem,
         });
     }
 
@@ -216,7 +214,7 @@ impl FileGrid {
     }
 
     /// Where the scroll is heading, one screenful of thumbnails is asked for ahead of it; and the place is
-    /// remembered for the next visit.
+    /// remembered for the next visit, and the room there is for the next zoom.
     pub(super) fn track_scroll(&mut self, pane: &PaneView, m: &Measured, cx: &mut Context<Self>) {
         let scroll_top = self.scroll_top();
         self.scroll_ahead.follow(
@@ -228,15 +226,15 @@ impl FileGrid {
                     &pane.view_key,
                     pane.rows.len(),
                     m.cols,
-                    m.tile.thumb,
-                    m.scale,
+                    m.square,
+                    m.room.scale,
                 ),
                 rows: &pane.rows,
                 layout: m.layout,
                 top: scroll_top,
                 body_height: m.body_height,
-                square: m.tile.thumb,
-                scale: m.scale,
+                square: m.square,
+                scale: m.room.scale,
             },
             cx,
         );
@@ -247,6 +245,10 @@ impl FileGrid {
             self.explorer.update(cx, |explorer, _| {
                 explorer.save_scroll(pane.tab_id, &pane.grid_key(), place);
             });
+        }
+        if !m.guessed && self.room.replace(m.room) != Some(m.room) {
+            self.explorer
+                .update(cx, |explorer, _| explorer.set_grid_room(self.pane, m.room));
         }
     }
 
@@ -271,9 +273,11 @@ impl FileGrid {
             self.morph = Some(flying.clone());
             window.request_animation_frame();
         }
+        // One more row is a lot where a row is over half the view: fewer, larger thumbnails.
+        let tall = m.room.height.is_some_and(|height| m.layout.row_height * 2. > height);
         Rc::new(tile::Frame {
             morph,
-            rem: m.rem,
+            rem: m.room.rem,
             peeks,
             focus: pane.selection.focus().map(Path::to_path_buf),
             rows: pane.rows,
@@ -298,17 +302,19 @@ impl FileGrid {
                 .filter(|hover| !hover.ready && cx.has_active_drag())
                 .map(|hover| (hover.path.clone(), hover.turn)),
             tile: m.tile,
+            square: m.square,
             names: pane.names,
             cols: m.cols,
             lines: m.line_count,
-            col_w: m.col_w,
+            beyond: (!m.guessed).then_some(if tall { 1 } else { 2 }),
+            pad: m.room.pad(),
             place: pane.scope,
             sizes: pane.sizes,
             measuring: pane.measuring,
             diffs: pane.diffs,
             scope: RelativeTo::new(&pane.searched),
             lane: pane.lane,
-            scale: m.scale,
+            scale: m.room.scale,
             tokens: tokens.clone(),
             thumbs: self.thumbs.clone(),
             covers: state::settings(cx).grid.folder_pictures.then(|| self.covers.clone()),

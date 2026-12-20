@@ -13,7 +13,7 @@ mod keys;
 #[cfg(test)]
 mod tests;
 
-use self::commands::{Closed, Command, History, Inputs, Kind, Listing, Look, Panes, Run, Selection, View};
+use self::commands::{Closed, Command, History, Inputs, Kind, Listing, Look, Panes, Run, Selection, Tiles, View};
 use self::keys::{PaletteAccept, PaletteCancel, PaletteDown, PaletteKeep, PaletteUp};
 use crate::aware::{self, Aware};
 use crate::components::command_bar::Facts;
@@ -700,7 +700,11 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
             wallpaper: (!settings.wallpaper.pictures.is_empty()).then_some(settings.wallpaper.on),
             wallpapers: crate::components::wallpaper::showing(cx).is_some_and(|showing| showing.of > 1),
         },
-        tile_size: Some(e.tile_size(None, cx)),
+        tiles: Tiles {
+            size: e.tile_size(None, cx),
+            smaller: e.zoomed_size(-1, None, cx),
+            bigger: e.zoomed_size(1, None, cx),
+        },
         files_on_clipboard: aware::try_shared(cx)
             .is_some_and(|aware| matches!(aware.read(cx).clip(), glint_model::aware::Clip::Files { .. })),
         basket: e.basket().len(),

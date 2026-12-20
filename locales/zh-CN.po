@@ -2736,6 +2736,16 @@ msgstr "特大"
 msgid "Huge"
 msgstr "巨大"
 
+#: crates/glint-model/src/grid.rs
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Enormous"
+msgstr "极大"
+
+#: crates/glint-model/src/grid.rs
+#: crates/glint-views/src/components/settings/general.rs
+msgid "Gigantic"
+msgstr "最大"
+
 #: crates/glint-model/src/groups.rs
 msgid "Nothing"
 msgstr "无"

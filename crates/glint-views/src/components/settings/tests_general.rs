@@ -4,7 +4,7 @@
 use super::tests::*;
 use super::*;
 use crate::explorer::fake::path_with_unit;
-use crate::kit::prelude::{WindowExt as _, point};
+use crate::kit::prelude::{WindowExt as _, point, size};
 use crate::platform::pickers::PickerError;
 use crate::testing;
 use async_channel::RecvError;
@@ -86,6 +86,39 @@ fn the_interfaces_size_is_the_windows_at_once_and_settings_can_still_set_it_back
     click(&mut visual, "settings-choice-interface-size-0");
     assert_eq!(settings(&mut visual).interface_size.percent(), 100);
     assert_eq!(seen(&mut visual), (scale, room));
+}
+
+#[gpui_kit::test]
+fn a_choice_too_long_for_its_row_takes_another_line(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    visual.simulate_resize(size(px(520.), px(600.)));
+    go_to(&mut visual, "files");
+    reveal(&mut visual, &view, "settings-choice-tile-size");
+    let (row, choice, options) = visual.update(|window, cx| {
+        window.render_frame(cx);
+        let options: Vec<_> = (0..glint_model::grid::TILE_SIZES.len())
+            .map(|i| window.find(format!("settings-choice-tile-size-{i}")).bounds())
+            .collect();
+        (
+            window.find("settings-row-Tile size in the grid").bounds(),
+            window.find("settings-choice-tile-size").bounds(),
+            options,
+        )
+    });
+    assert!(
+        choice.left() >= row.left() && choice.right() <= row.right(),
+        "{choice:?} in {row:?}"
+    );
+    for option in &options {
+        assert!(
+            option.left() >= choice.left() && option.right() <= choice.right() && option.bottom() <= choice.bottom(),
+            "{option:?} in {choice:?}"
+        );
+    }
+    let (first, last) = (options[0], options[options.len() - 1]);
+    assert!(last.top() >= first.bottom(), "the sizes don't fit on one line here");
 }
 
 #[gpui_kit::test]

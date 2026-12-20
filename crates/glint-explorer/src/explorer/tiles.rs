@@ -6,7 +6,7 @@
 
 use super::model::{Explorer, Prefs};
 use super::types::{ExplorerEvent, TabId};
-use glint_model::grid::{TileSize, zoom_tiles};
+use glint_model::grid::{GridRoom, TileSize, zoom_tiles};
 use glint_model::store::Settings;
 use gpui_kit::{App, Context};
 
@@ -40,9 +40,24 @@ impl Explorer {
         let size = if steps == 0 {
             Settings::default().tile_size
         } else {
-            zoom_tiles(self.tile_size(tab, cx).as_str(), steps)
+            self.zoomed_size(steps, tab, cx)
         };
         self.set_tile_size(size, tab, cx);
+    }
+
+    /// The size that [`Self::zoom_grid`] by `steps` gives a tab's tiles: the one they have when there is no bigger one,
+    /// or no smaller one, in its pane. Sizes that come to the same tiles there are passed over.
+    #[must_use]
+    pub fn zoomed_size(&self, steps: i64, tab: Option<TabId>, cx: &App) -> TileSize {
+        let id = tab.unwrap_or_else(|| self.active_tab_id());
+        let size = self.tile_size(Some(id), cx);
+        let room = self.pane_of(id).and_then(|pane| self.grid_rooms.get(&pane));
+        room.map_or_else(|| zoom_tiles(size.as_str(), steps), |room| room.zoom(size, steps))
+    }
+
+    /// The grid of `pane` says what room it has.
+    pub fn set_grid_room(&mut self, pane: usize, room: GridRoom) {
+        self.grid_rooms.insert(pane, room);
     }
 
     /// Another size was chosen in Settings (or came with imported ones): every tab follows it, the zoomed ones too, so

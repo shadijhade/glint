@@ -2,6 +2,7 @@
 //! drawn.
 
 use super::{App, Arc, Div, FluentBuilder, Kind, ParentElement, Pixels, RenderImage, Styled, div, img, px, theme};
+use glint_model::file_types::Icon as KindIcon;
 
 /// A picture, sized for the square it goes in, in logical pixels.
 #[derive(Clone)]
@@ -54,6 +55,13 @@ pub fn fit(w: f32, h: f32, picture_box: f32, box_: f32, stand_in: bool) -> (f32,
     (w * scale, h * scale)
 }
 
+/// How far below the middle of its `box_px` square a tile draws Glint's own picture of a folder, or of a file,
+/// `icon_px` across: so far that it stands no more than a rem over the name, however big the tile is.
+pub fn lowered(folder: bool, box_px: f32, icon_px: f32, cx: &App) -> Pixels {
+    let under = (box_px - icon_px) / 2. + icon_px * crate::art::under(folder);
+    (px(under) - theme::rem_size(cx)).max(px(0.))
+}
+
 /// A kind's picture, `icon_px` square: Glint's folder, or the kind's page ([`crate::art`]).
 pub fn kind_icon_filled(kind: &Kind, icon_px: Pixels, cx: &App) -> Div {
     crate::art::kind(kind, icon_px, cx)
@@ -61,8 +69,17 @@ pub fn kind_icon_filled(kind: &Kind, icon_px: Pixels, cx: &App) -> Div {
 
 /// A tile's thumbnail square: the kind's icon, `icon_px` square, until the picture is in; then the picture, centred and
 /// (with `bottom`) sitting on the bottom of its square as in File Explorer, so names line up under pictures of any
-/// shape.
+/// shape ([`lowered`] for the icon).
 pub fn thumbnail_square(look: &Look, kind: &Kind, box_px: f32, icon_px: f32, bottom: bool, cx: &App) -> Div {
+    let icon = || {
+        let icon = kind_icon_filled(kind, px(icon_px), cx);
+        if bottom {
+            let lower = lowered(kind.icon == KindIcon::Folder, box_px, icon_px, cx);
+            icon.relative().top(lower)
+        } else {
+            icon
+        }
+    };
     let square = div()
         .relative()
         .flex_none()
@@ -71,32 +88,28 @@ pub fn thumbnail_square(look: &Look, kind: &Kind, box_px: f32, icon_px: f32, bot
         .items_center()
         .justify_center();
     match look {
-        Look::Icon => square.child(kind_icon_filled(kind, px(icon_px), cx)),
+        Look::Icon => square.child(icon()),
         Look::Picture(drawn) | Look::StandIn(drawn) => {
             // A picture that has just come in fades in over the icon it takes the place of.
             let arriving = drawn.shown < 1.;
             let square = if arriving {
-                square.child(
-                    div()
-                        .opacity(1. - drawn.shown)
-                        .child(kind_icon_filled(kind, px(icon_px), cx)),
-                )
+                square.child(div().opacity(1. - drawn.shown).child(icon()))
             } else {
                 square
             };
-            // A tile's own picture is a small print: rounded, lifted off the sheet. A row's stays a plain square
-            // with its corners just taken off; a stand-in (a kind's icon as a picture) gets neither.
-            let print = !matches!(look, Look::StandIn(_));
             let picture = img(drawn.image.clone())
                 .w(px(drawn.width))
                 .h(px(drawn.height))
-                .flex_none()
-                .when(print && bottom, |picture| {
-                    picture
-                        .rounded(theme::size::RADIUS)
-                        .shadow(theme::elevation::raised(cx))
-                })
-                .when(print && !bottom, |picture| picture.rounded(px(2.)));
+                .flex_none();
+            // A tile's own picture is a small print: rounded, lifted off the sheet. A row's stays a plain square
+            // with its corners just taken off.
+            let picture = if bottom {
+                picture
+                    .rounded(theme::size::RADIUS)
+                    .shadow(theme::elevation::raised(cx))
+            } else {
+                picture.rounded(px(2.))
+            };
             square.child(
                 div()
                     .absolute()

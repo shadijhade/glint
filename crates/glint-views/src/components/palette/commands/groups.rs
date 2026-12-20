@@ -10,7 +10,7 @@ use crate::explorer::{QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
 use glint_model::entries::{SortKey, is_closed};
-use glint_model::grid::{TILE_SIZES, TileSize, zoom_tiles};
+use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::location::{self, Location};
 use glint_model::paths::into_text;
@@ -165,15 +165,15 @@ fn sort_rows(shape: Shape, push: &mut impl FnMut(bool, Command)) {
 /// Zoom, and each tile size (found once something is typed).
 pub(super) fn tile_commands(inputs: &Inputs, can_grid: bool, grid: bool, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
-    let tile = inputs.tile_size.unwrap_or(TileSize::Medium);
+    let tile = inputs.tiles.size;
     push(
-        grid && zoom_tiles(tile.as_str(), 1) != tile,
+        grid && inputs.tiles.bigger != tile,
         Command::action("zoom-in", t!("Zoom in: larger tiles"), I::ZoomIn, || {
             Box::new(actions::GridLarger)
         }),
     );
     push(
-        grid && zoom_tiles(tile.as_str(), -1) != tile,
+        grid && inputs.tiles.smaller != tile,
         Command::action("zoom-out", t!("Zoom out: smaller tiles"), I::ZoomOut, || {
             Box::new(actions::GridSmaller)
         }),
