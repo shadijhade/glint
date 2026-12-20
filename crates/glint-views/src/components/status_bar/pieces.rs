@@ -93,11 +93,11 @@ impl StatusBar {
             let head = sentence::words(pieces.get(..1).unwrap_or(&[]));
             let rest = sentence::words(pieces.get(1..).unwrap_or(&[]));
             two_lines(
-                div().truncate().child(head).into_any_element(),
-                (!rest.is_empty()).then(|| div().truncate().child(rest).into_any_element()),
+                div().truncate().child(crate::kit::rtl_line(head)).into_any_element(),
+                (!rest.is_empty()).then(|| div().truncate().child(crate::kit::rtl_line(rest)).into_any_element()),
             )
         } else {
-            div().truncate().child(text.clone()).into_any_element()
+            div().truncate().child(crate::kit::rtl_line(text.clone())).into_any_element()
         };
         // An archive's items, a remote's, a closed folder's and the Recycle Bin's aren't files to look into or
         // rename here.
@@ -208,7 +208,7 @@ impl StatusBar {
                 )
                 .children(find.running.then(|| spinner(t)))
                 .children(crate::kit::set_apart(
-                    std::iter::once(div().child(summary::search_text(find)).into_any_element())
+                    std::iter::once(div().child(crate::kit::rtl_line(summary::search_text(find))).into_any_element())
                         .chain(thumbs.and_then(|th| thumbs_piece(th, wide, t))),
                     i18n::Separator::Dot,
                 ))

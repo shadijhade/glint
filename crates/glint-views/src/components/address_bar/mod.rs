@@ -358,7 +358,10 @@ impl AddressBar {
         };
         let seen = Rc::new(Seen::of(explorer.read(cx)));
         let edit = cx.new(|cx| InputState::new(window, cx));
-        let placeholder = t!("Search {folder}", folder = seen.folder_name);
+        let placeholder = crate::kit::rtl_line(t!(
+            "Search {folder}",
+            folder = crate::kit::isolate_name(seen.folder_name.clone())
+        ));
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder.clone()));
         let mut subscriptions = vec![
             cx.observe_in(&explorer, window, |this, _, window, cx| this.sync(window, cx)),

@@ -128,7 +128,10 @@ impl AddressBar {
             self.plain = self.read_plain(&filter, cx);
             self.search.update(cx, |input, cx| input.set_value(filter, window, cx));
         }
-        let placeholder = t!("Search {folder}", folder = self.seen.folder_name);
+        let placeholder = crate::kit::rtl_line(t!(
+            "Search {folder}",
+            folder = crate::kit::isolate_name(self.seen.folder_name.clone())
+        ));
         if self.placeholder != placeholder {
             self.placeholder = placeholder.clone();
             self.search

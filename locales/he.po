@@ -493,8 +493,7 @@ msgstr "Glint לא יכול לקרוא אותו: {why}."
 
 #: crates/glint-core/src/archive/mod.rs
 msgid "Glint can't read it: it's a sparse file (GNU tar's --sparse)."
-msgstr ""
-"Glint לא יכול לקרוא אותו: זהו קובץ דליל (sparse, ‏‎--sparse‎ של GNU tar)."
+msgstr "Glint לא יכול לקרוא אותו: זהו קובץ דליל (sparse, --sparse של GNU tar)."
 
 #: crates/glint-core/src/archive/mod.rs
 msgid "Glint can't read it: it's split across several tar volumes."
@@ -829,7 +828,7 @@ msgid ""
 "No file is all of that: width:, height:, taken: and camera: go with photos "
 "and videos, artist: and album: with songs, duration: with videos and songs."
 msgstr ""
-"אין קובץ שמתאים להכל: width:, ‏height:, ‏taken: ו-camera: מתאימים לתמונות "
+"אין קובץ שמתאים להכל: width:, height:, taken: ו-camera: מתאימים לתמונות "
 "וסרטונים, artist: ו-album: לשירים, duration: לסרטונים ושירים."
 
 #: crates/glint-core/src/find.rs
@@ -1827,8 +1826,7 @@ msgid ""
 "jq filters over JSON, YAML and TOML files, in their preview (jq, rewritten "
 "in Rust)"
 msgstr ""
-"מסנני jq על קבצי JSON, ‏YAML ו-TOML בתצוגה המקדימה שלהם (jq, כתוב מחדש "
-"ב-Rust)"
+"מסנני jq על קבצי JSON, YAML ו-TOML בתצוגה המקדימה שלהם (jq, כתוב מחדש ב-Rust)"
 
 #. what Glint uses a program for, under its name in Settings → Tools.
 #: crates/glint-core/src/tools.rs
@@ -1836,8 +1834,8 @@ msgid ""
 "Disk images and installers opened like folders: ISO, VHD and VHDX, VMDK, "
 "DMG, WIM, ext4 and APFS images, installers, Debian and RPM packages"
 msgstr ""
-"קובצי תמונת דיסק ומתקינים שנפתחים כמו תיקיות: ISO, ‏VHD ו-VHDX, ‏VMDK, ‏DMG, "
-"‏WIM, תמונות ext4 ו-APFS, מתקינים, חבילות Debian ו-RPM"
+"קובצי תמונת דיסק ומתקינים שנפתחים כמו תיקיות: ISO, VHD ו-VHDX, VMDK, DMG, "
+"WIM, תמונות ext4 ו-APFS, מתקינים, חבילות Debian ו-RPM"
 
 #. what Glint uses a program for, under its name in Settings → Tools.
 #: crates/glint-core/src/tools.rs
@@ -4184,7 +4182,7 @@ msgstr "מה שנמחק, לשחזור או למחיקה לצמיתות"
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/address_bar/mod.rs
 msgid "Search {folder}"
-msgstr "חיפוש ב-{folder}"
+msgstr "חיפוש בתוך {folder}"
 
 #: crates/glint-views/src/components/address_bar/find.rs
 msgid "Filter this folder, or press Enter to search subfolders (Ctrl+F)"
@@ -4213,7 +4211,7 @@ msgstr "ביטוי רגולרי, בתוך קבצים (Alt+R)"
 
 #: crates/glint-views/src/components/address_bar/find.rs
 msgid "Search {folder} and its subfolders."
-msgstr "חיפוש ב-{folder} ובתיקיות המשנה שלה."
+msgstr "חיפוש בתוך {folder} ובתיקיות המשנה."
 
 #: crates/glint-views/src/components/address_bar/find.rs
 msgid "Search filters"
@@ -4320,11 +4318,11 @@ msgstr "הבא (Alt+Right)"
 
 #: crates/glint-views/src/components/address_bar/navigate.rs
 msgid "Back to every file in {place} (Alt+Left)"
-msgstr "חזרה לכל הקבצים ב-{place} (Alt+Left)"
+msgstr "חזרה לכל הקבצים בתוך {place} (Alt+Left)"
 
 #: crates/glint-views/src/components/address_bar/navigate.rs
 msgid "Forward to every file in {place} (Alt+Right)"
-msgstr "קדימה לכל הקבצים ב-{place} (Alt+Right)"
+msgstr "קדימה לכל הקבצים בתוך {place} (Alt+Right)"
 
 #: crates/glint-views/src/components/address_bar/navigate.rs
 msgid "Back to the results for “{query}” (Alt+Left)"
@@ -5488,7 +5486,7 @@ msgstr "קפוא (>1y)"
 
 #: crates/glint-views/src/components/disk_usage/mod.rs
 msgid "pdu · measuring…"
-msgstr "pdu · מודד…"
+msgstr "מודד… · pdu"
 
 #: crates/glint-views/src/components/disk_usage/mod.rs
 msgid "{engine} · mapping…"
@@ -5590,7 +5588,7 @@ msgstr "(ככל שהסימונים מגיעים לאחור)"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
 msgid "Measuring “{title}” with pdu…"
-msgstr "מודד את \"{title}\" עם pdu…"
+msgstr "מודד את \"{title}\" באמצעות pdu…"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
 msgid "Mapping “{title}”…"
@@ -5957,7 +5955,7 @@ msgstr "תיקייה זו"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 msgid "Nothing in {place} matches “{filter}”."
-msgstr "אין פריטים ב-{place} שתואמים ל-\"{filter}\"."
+msgstr "אין פריטים בתוך {place} שתואמים ל-\"{filter}\"."
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
@@ -7723,7 +7721,7 @@ msgstr "כל הכוננים"
 
 #: crates/glint-views/src/components/palette/commands.rs
 msgid "Saved search in {place}"
-msgstr "חיפוש שמור ב-{place}"
+msgstr "חיפוש שמור בתוך {place}"
 
 #: crates/glint-views/src/components/palette/commands.rs
 msgid "Go to {path}"
@@ -9393,19 +9391,19 @@ msgstr "ללא הדגשה: בחר שפה"
 
 #: crates/glint-views/src/components/preview/text/status.rs
 msgid "Unix line endings (LF)"
-msgstr "סיומות שורה של Unix ‏(LF)"
+msgstr "סיומות שורה של Unix (LF)"
 
 #: crates/glint-views/src/components/preview/text/status.rs
 msgid "Windows line endings (CRLF)"
-msgstr "סיומות שורה של Windows ‏(CRLF)"
+msgstr "סיומות שורה של Windows (CRLF)"
 
 #: crates/glint-views/src/components/preview/text/status.rs
 msgid "Old Mac line endings (CR)"
-msgstr "סיומות שורה של Mac ישן ‏(CR)"
+msgstr "סיומות שורה של Mac ישן (CR)"
 
 #: crates/glint-views/src/components/preview/text/status.rs
 msgid "Both Windows and Unix line endings (CRLF and LF)"
-msgstr "סיומות שורה של Windows ושל Unix ‏(CRLF ו-LF)"
+msgstr "סיומות שורה של Windows ושל Unix (CRLF ו-LF)"
 
 #: crates/glint-views/src/components/preview/text.rs
 msgid "Wrap long lines"
@@ -11681,7 +11679,7 @@ msgstr "כל הכוננים"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Search for “{query}” in {place}"
-msgstr "חפש את \"{query}\" ב-{place}"
+msgstr "חפש את \"{query}\" בתוך {place}"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Found now, by instant search"
@@ -12388,7 +12386,7 @@ msgstr "גלריה: התמונות והסרטונים שלך"
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Search results for “{query}” in {place}"
-msgstr "תוצאות חיפוש עבור \"{query}\" ב-{place}"
+msgstr "תוצאות חיפוש עבור \"{query}\" בתוך {place}"
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Move the tab here"
@@ -14103,7 +14101,7 @@ msgstr "הועברו ושמם שונה"
 
 #: crates/glint-views/src/dialogs/history/rows.rs
 msgid "now in {folder}"
-msgstr "כעת ב-{folder}"
+msgstr "כעת בתוך {folder}"
 
 #: crates/glint-views/src/dialogs/history/rows.rs
 msgid "Show it where it is now: {now}"
@@ -14139,7 +14137,7 @@ msgstr "לסל המיחזור מתוך {folder}"
 
 #: crates/glint-views/src/dialogs/history/words.rs
 msgid "Back in {folder}"
-msgstr "חזרה ב-{folder}"
+msgstr "חזרה אל {folder}"
 
 #: crates/glint-views/src/dialogs/history/words.rs
 msgid "Deleted from the Recycle Bin"
@@ -14147,11 +14145,11 @@ msgstr "נמחק מסל המיחזור"
 
 #: crates/glint-views/src/dialogs/history/words.rs
 msgid "Deleted from the Recycle Bin; it was in {folder}"
-msgstr "נמחק מסל המיחזור; היה ב-{folder}"
+msgstr "נמחק מסל המיחזור; היה בתוך {folder}"
 
 #: crates/glint-views/src/dialogs/history/words.rs
 msgid "Deleted in {folder}"
-msgstr "נמחק ב-{folder}"
+msgstr "נמחק בתוך {folder}"
 
 #: crates/glint-views/src/dialogs/history.rs
 msgid "Loading"

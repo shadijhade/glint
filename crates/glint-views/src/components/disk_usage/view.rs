@@ -363,8 +363,8 @@ impl DiskUsage {
                     row_start()
                         .gap(space(1.))
                         .text_color(t.foreground)
-                        .child(t!("Measuring “{title}” with pdu…", title = title_text))
-                        .child(div().child(t!("{n} s", n = seconds))),
+                        .child(crate::kit::rtl_line(t!("Measuring “{title}” with pdu…", title = title_text)))
+                        .child(div().child(crate::kit::rtl_line(t!("{n} s", n = seconds)))),
                 )
                 .child(div().max_w(rems(24.)).text_size(theme::size::XS).child(t!(
                     "Big folders take a while. With instant search on (in Settings), folders on indexed drives are mapped in milliseconds."
@@ -378,7 +378,7 @@ impl DiskUsage {
                         .on_click(move |_, _, cx| usage.update(cx, |usage, cx| usage.stop(tab, cx))),
                 )
         } else {
-            busy.child(div().child(t!("Mapping “{title}”…", title = title_text)))
+            busy.child(div().child(crate::kit::rtl_line(t!("Mapping “{title}”…", title = title_text))))
         };
         busy.into_any_element()
     }
