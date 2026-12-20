@@ -217,6 +217,7 @@ impl SettingsView {
         Some(match slot {
             "appearance" => Self::appearance(&s, t, cx),
             "text" => self.text.clone().into_any_element(),
+            "wallpaper" => self.wallpaper.clone().into_any_element(),
             "files" => self.files(&s, t, cx),
             "context-menu" => self.custom_menu.clone().into_any_element(),
             "labels" => labels::panels(cx).0.into_any_element(),

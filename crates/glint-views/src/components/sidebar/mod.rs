@@ -708,9 +708,9 @@ impl Sidebar {
     }
 
     /// The edge over the last visible row while more rows are below: a delicate hairline over translucent
-    /// Mica/aurora, or a soft gradient fade on opaque chrome.
+    /// Mica/aurora or a picture, or a soft gradient fade on opaque chrome.
     fn fade_below(t: &Tokens, cx: &App) -> AnyElement {
-        if theme::backdrop_on(cx) {
+        if theme::chrome_clear(cx) {
             div()
                 .id("places-fade")
                 .absolute()

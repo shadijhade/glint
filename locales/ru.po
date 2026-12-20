@@ -2351,6 +2351,7 @@ msgstr "Удалить навсегда"
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
+#: crates/glint-views/src/components/wallpaper/set.rs
 #: crates/glint-views/src/dialogs/action_run.rs
 #: crates/glint-views/src/dialogs/batch_rename/model.rs
 #: crates/glint-views/src/dialogs/marks_import/run.rs
@@ -2482,7 +2483,7 @@ msgstr ""
 "Заморозить порядок: сохранять список этой папки на месте, пока файлы "
 "меняются (повторно: отсортировать один раз)"
 
-#: crates/glint-kit/src/actions.rs
+#: crates/glint-kit/src/actions.rs crates/glint-model/src/wallpaper.rs
 msgid "Grid"
 msgstr "Сетка"
 
@@ -2732,6 +2733,8 @@ msgstr "Любая папка"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Pictures"
@@ -3157,6 +3160,70 @@ msgstr "Метки"
 msgid "Searches"
 msgstr "Поиски"
 
+#: crates/glint-model/src/wallpaper.rs
+msgid "Fill"
+msgstr "Заполнение"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Fit"
+msgstr "По размеру"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Stretch"
+msgstr "Растянуть"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Center"
+msgstr "По центру"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Tile"
+msgstr "Замостить"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "No texture"
+msgstr "Без текстуры"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Scanlines"
+msgstr "Строки развёртки"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Dots"
+msgstr "Точки"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Linen"
+msgstr "Лён"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Paper"
+msgstr "Бумага"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Glass"
+msgstr "Стекло"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Frosted"
+msgstr "Матовое стекло"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Cinema"
+msgstr "Кино"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Noir"
+msgstr "Нуар"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Neon"
+msgstr "Неон"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Hologram"
+msgstr "Голограмма"
+
 #: crates/glint-query/src/parse.rs
 msgid "“label:”: give a label, like label:important or label:red;orange"
 msgstr "«label:»: укажите метку, например label:important или label:red;orange"
@@ -3432,6 +3499,7 @@ msgstr "Вернуть все параметры выше к значениям 
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "Reset"
@@ -5341,6 +5409,7 @@ msgid "{h} h {m} min left"
 msgstr "осталось {h} ч {m} мин"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
 msgid "{n} min"
 msgstr "{n} мин"
 
@@ -5842,6 +5911,7 @@ msgstr "0%"
 #: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/preview/toolbar.rs
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/level.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/components/this_pc/tiles.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
@@ -6041,6 +6111,7 @@ msgstr ""
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
 msgid "Add a folder"
 msgstr "Добавить папку"
 
@@ -7096,6 +7167,14 @@ msgid "Extract here"
 msgstr "Распаковать сюда"
 
 #: crates/glint-views/src/components/menus/item/more.rs
+msgid "Set as Glint's wallpapers"
+msgstr "Сделать сменяющимися обоями Glint"
+
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Set as Glint's wallpaper"
+msgstr "Сделать обоями Glint"
+
+#: crates/glint-views/src/components/menus/item/more.rs
 msgid "Open in new window"
 msgstr "Открыть в новом окне"
 
@@ -7840,6 +7919,22 @@ msgstr "Включить светлую тему"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Switch to dark theme"
 msgstr "Включить тёмную тему"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Choose a wallpaper for Glint"
+msgstr "Выбрать обои для Glint"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Hide the wallpaper"
+msgstr "Скрыть обои"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Show the wallpaper"
+msgstr "Показать обои"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Next wallpaper"
+msgstr "Следующие обои"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/general.rs
@@ -9616,6 +9711,7 @@ msgid "Show more"
 msgstr "Показать ещё"
 
 #: crates/glint-views/src/components/preview/text/status.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/dialogs/marks_import.rs
 msgid "Reading…"
 msgstr "Чтение…"
@@ -11142,6 +11238,11 @@ msgid "Search"
 msgstr "Поиск"
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Wallpapers"
+msgstr "Обои"
+
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Find files"
 msgstr "Поиск файлов"
 
@@ -11152,6 +11253,11 @@ msgstr "Как настроен Glint и что можно улучшить"
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Theme, colors, and the font, size and weight of text"
 msgstr "Тема, цвета, а также шрифт, размер и насыщенность текста"
+
+#: crates/glint-views/src/components/settings/pages.rs
+msgid ""
+"Pictures behind Glint's window, when they change and the effects over them"
+msgstr "Изображения за окном Glint, когда они сменяются и эффекты поверх них"
 
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "What folders show, how they open, and copying"
@@ -11214,6 +11320,91 @@ msgstr "Шрифт для кода"
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Line numbers in preview"
 msgstr "Номера строк в предпросмотре"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Show a wallpaper"
+msgstr "Показывать обои"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Change the picture every"
+msgstr "Менять изображение через"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Shuffle"
+msgstr "Случайный порядок"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Picture fit"
+msgstr "Положение изображения"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Play animations"
+msgstr "Воспроизводить анимацию"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Style"
+msgstr "Стиль"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Opacity"
+msgstr "Непрозрачность"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Dim"
+msgstr "Приглушение"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Keep text readable"
+msgstr "Сохранять читаемость текста"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Blur"
+msgstr "Размытие"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Black and white"
+msgstr "Чёрно-белое"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Accent tint"
+msgstr "Оттенок контрастного цвета"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Faded edges"
+msgstr "Затухающие края"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Film grain"
+msgstr "Плёночное зерно"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Texture"
+msgstr "Текстура"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Frosted panes"
+msgstr "Матовые панели"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Pane opacity"
+msgstr "Непрозрачность панелей"
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add a folder or pattern"
@@ -11293,6 +11484,7 @@ msgid "Find a font"
 msgstr "Найти шрифт"
 
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
 msgid "Sample"
 msgstr "Образец"
 
@@ -11702,6 +11894,151 @@ msgstr "Glint {app}, {date}"
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "There's nothing in it to take."
 msgstr "В нём нечего взять."
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Never"
+msgstr "Никогда"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "1 hour"
+msgstr "1 час"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "3 hours"
+msgstr "3 часа"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "1 day"
+msgstr "1 день"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Not all of them were added"
+msgstr "Добавлены не все"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "The list is full: add a folder of pictures instead"
+msgstr "Список заполнен: добавьте вместо этого папку с изображениями"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Texture strength"
+msgstr "Сила текстуры"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "A folder of pictures for the wallpaper"
+msgstr "Папка с изображениями для обоев"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Pictures for the wallpaper"
+msgstr "Изображения для обоев"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "There are no pictures in what was chosen"
+msgstr "В выбранном нет изображений"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "{name} couldn't be shown as a picture"
+msgstr "Не удалось показать как изображение: {name}"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "The wallpaper is off"
+msgstr "Обои выключены"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Choose a picture, or a folder of them"
+msgstr "Выберите изображение или папку с изображениями"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Next picture"
+msgstr "Следующее изображение"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Take it out of the wallpapers"
+msgstr "Убрать из обоев"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Take {name} out of the wallpapers"
+msgstr "Убрать из обоев: {name}"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Add pictures"
+msgstr "Добавить изображения"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "A picture behind Glint's window"
+msgstr "Изображение за окном Glint"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid ""
+"One picture stays, several take turns, and a folder gives every picture in it"
+msgstr ""
+"Одно изображение остаётся, несколько сменяют друг друга, а папка даёт все "
+"изображения из неё"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "The next one comes while Glint is the window in use"
+msgstr "Следующее появляется, пока Glint — активное окно"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "A new order every round"
+msgstr "Новый порядок на каждом круге"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Fill covers the window and crops the rest, Fit shows the whole picture"
+msgstr ""
+"«Заполнение» закрывает окно и обрезает лишнее, «По размеру» показывает "
+"изображение целиком"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid ""
+"GIFs and animated WebP and PNG pictures move while Glint is the window in use"
+msgstr ""
+"GIF и анимированные изображения WebP и PNG движутся, пока Glint — активное "
+"окно"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "A whole look in one press"
+msgstr "Готовый вид одним нажатием"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "How much of the picture shows"
+msgstr "Насколько видно изображение"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "How much of the window's own color lies over the picture"
+msgstr "Сколько собственного цвета окна лежит поверх изображения"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Dims a picture more when the window's text would be hard to read on it"
+msgstr ""
+"Сильнее приглушает изображение, если текст окна на нём было бы трудно читать"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "A wash of the accent color"
+msgstr "Лёгкий слой контрастного цвета"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "The picture fades out toward the window's edges"
+msgstr "Изображение затухает к краям окна"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Effects"
+msgstr "Эффекты"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid ""
+"The picture is blurred under the file list and the preview, as behind "
+"frosted glass"
+msgstr ""
+"Под списком файлов и предпросмотром изображение размыто, как за матовым "
+"стеклом"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "How much of the picture the file list and the preview cover"
+msgstr "Насколько список файлов и предпросмотр закрывают изображение"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Panes"
+msgstr "Панели"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Quick access as a list"
@@ -12816,6 +13153,14 @@ msgstr "Не удалось восстановить"
 #: crates/glint-views/src/components/time_machine/view.rs
 msgid "Couldn't open historical version"
 msgstr "Не удалось открыть прежнюю версию"
+
+#: crates/glint-views/src/components/wallpaper/set.rs
+msgid "These pictures take turns as Glint's wallpaper now"
+msgstr "Эти изображения теперь сменяют друг друга как обои Glint"
+
+#: crates/glint-views/src/components/wallpaper/set.rs
+msgid "This picture is Glint's wallpaper now"
+msgstr "Это изображение теперь обои Glint"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "1. Find and replace"

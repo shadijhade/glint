@@ -1,8 +1,8 @@
 //! The rows of an item's More menu, and the rows that end the menu.
 
 use super::{
-    Command, Entry, Facts, IconName, MenuEvent, Node, Task, closed_note, is_archive_file, is_browsable, is_recycled,
-    marks_menu, on_a_drive, open_in_menu, path_text, quick, read_only_note, separator, shell_menu_fits, t,
+    Command, Entry, Facts, IconName, MenuEvent, Node, Task, can_backdrop, closed_note, is_archive_file, is_browsable,
+    is_recycled, marks_menu, on_a_drive, open_in_menu, path_text, quick, read_only_note, separator, shell_menu_fits, t,
 };
 use crate::components::menus::{NoCleanup, why_not_clean_up};
 use glint_model::location::Location;
@@ -19,6 +19,7 @@ impl Facts<'_> {
     /// inside a zip, and extracting.
     fn more_open_rows(&self, more: &mut Vec<Option<Node>>) {
         let Facts {
+            targets,
             one,
             closed,
             fixed,
@@ -66,6 +67,24 @@ impl Facts<'_> {
                     t!("Extract here"),
                     IconName::ArchiveRestore,
                     MenuEvent::ExtractHere { path: e.path.clone() },
+                )
+                .node(),
+            ));
+        }
+        // A picture, or several that take turns, behind Glint's own window. Asked for rarely, so here and not
+        // beside the desktop's; a folder of pictures is chosen in Settings.
+        if !targets.is_empty() && targets.iter().all(can_backdrop) {
+            more.push(Some(
+                Entry::ask(
+                    if targets.len() > 1 {
+                        t!("Set as Glint's wallpapers")
+                    } else {
+                        t!("Set as Glint's wallpaper")
+                    },
+                    IconName::Images,
+                    MenuEvent::SetOwnWallpaper {
+                        paths: self.target_paths(),
+                    },
                 )
                 .node(),
             ));

@@ -71,6 +71,12 @@ pub enum Change {
     Tiles(TileSize),
     /// Dark or light theme.
     Theme(Theme),
+    /// Settings, at the wallpapers.
+    ChooseWallpaper,
+    /// Glint's wallpaper shown (true) or hidden.
+    Wallpaper(bool),
+    /// The next of the wallpapers that take turns.
+    NextWallpaper,
     /// Every pane the same width again.
     EvenPanes,
     /// What isn't selected, and only that.
@@ -282,6 +288,10 @@ pub struct Look {
     pub preview: Option<PreviewPlace>,
     /// The dark theme is showing.
     pub dark: bool,
+    /// Whether Glint's wallpaper is on; none while no picture is chosen for it.
+    pub wallpaper: Option<bool>,
+    /// Several wallpapers take turns.
+    pub wallpapers: bool,
 }
 
 /// The state the list is built from, read once when the palette opens.

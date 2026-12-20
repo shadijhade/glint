@@ -129,6 +129,8 @@ pub enum MenuEvent {
     CompressWithPassword { paths: Vec<String> },
     /// "Set as desktop background".
     SetWallpaper { path: PathBuf },
+    /// "Set as Glint's wallpaper": these pictures, and no others, behind Glint's own window.
+    SetOwnWallpaper { paths: Vec<PathBuf> },
     /// "Rotate right" / "Rotate left".
     Rotate { paths: Vec<PathBuf>, turn: QuarterTurn },
     /// "Always keep on this device" / "Free up space".

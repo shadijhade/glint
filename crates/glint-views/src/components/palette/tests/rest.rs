@@ -172,6 +172,21 @@ fn new_window_opens_the_folder_shown() {
 }
 
 #[test]
+fn glints_wallpaper_is_chosen_and_one_that_is_chosen_is_shown_hidden_and_turned() {
+    let mut inputs = in_folder();
+    assert!(matches!(change(&inputs, "wallpaper"), Change::ChooseWallpaper));
+    assert!(!listed(&inputs, "wallpaper-shown"), "no picture is chosen");
+    assert!(!listed(&inputs, "wallpaper-next"));
+    inputs.look.wallpaper = Some(true);
+    assert!(matches!(change(&inputs, "wallpaper-shown"), Change::Wallpaper(false)));
+    inputs.look.wallpaper = Some(false);
+    assert!(matches!(change(&inputs, "wallpaper-shown"), Change::Wallpaper(true)));
+    assert!(!listed(&inputs, "wallpaper-next"), "one picture has no next");
+    inputs.look.wallpapers = true;
+    assert!(matches!(change(&inputs, "wallpaper-next"), Change::NextWallpaper));
+}
+
+#[test]
 fn moving_a_tab_and_evening_out_panes_need_two_panes() {
     let mut inputs = in_folder();
     inputs.tabs = 2;

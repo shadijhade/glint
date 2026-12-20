@@ -169,7 +169,6 @@ pub fn open_file(options: Options) -> Fut<Result<Option<String>, PickerError>> {
 }
 
 /// Several existing files (one or more), or none when cancelled.
-#[cfg(test)]
 pub fn open_files(options: Options) -> Fut<Result<Vec<String>, PickerError>> {
     pick(Request {
         kind: Kind::OpenFiles { multiple: true },

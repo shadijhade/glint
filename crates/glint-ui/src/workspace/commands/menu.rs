@@ -191,6 +191,7 @@ impl Workspace {
             MenuEvent::Unblock { paths } => Self::unblock(paths.clone(), window, cx),
             MenuEvent::CopyTextIn { path } => Self::copy_text_in(path, window, cx),
             MenuEvent::SetWallpaper { path } => Self::explorer(cx, |e, cx| e.set_wallpaper(path, cx).detach()),
+            MenuEvent::SetOwnWallpaper { paths } => crate::components::wallpaper::set(paths.clone(), window, cx),
             MenuEvent::Rotate { paths, turn } => {
                 Self::explorer(cx, |e, cx| e.rotate_pictures(paths.clone(), *turn, cx).detach());
             }

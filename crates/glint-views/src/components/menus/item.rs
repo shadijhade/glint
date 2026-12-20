@@ -16,7 +16,7 @@ use submenus::{marks_menu, recycled_menu, swatches};
 use super::data::MenuData;
 
 use super::event::MenuEvent;
-use super::kinds::{can_rotate, on_a_drive, on_disk};
+use super::kinds::{can_backdrop, can_rotate, on_a_drive, on_disk};
 use super::quick;
 use super::spec::{Command, Entry, Node, Task, separator, visible_items};
 use crate::explorer::is_disk_image;

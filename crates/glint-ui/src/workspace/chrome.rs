@@ -16,6 +16,7 @@ use crate::components::menus::{self, Entry, MenuHost, Node};
 use crate::components::palette;
 use crate::components::preview;
 use crate::components::tab_strip::menu as tab_menu;
+use crate::components::wallpaper;
 use crate::explorer;
 use crate::explorer::{Explorer, KnownFolder, Tab};
 use crate::kit::prelude::*;
@@ -284,8 +285,12 @@ impl Render for Workspace {
             .text_size(theme::size::SM)
             // Text starts at the reading direction's start edge (text alignment is inherited by everything below).
             .text_start()
-            // Under everything: the light, in the color of the place shown.
-            .child(self.light(window, cx));
+            // Under everything: the wallpaper, when one shows, and else the light, in the color of the place shown. A
+            // picture is the window's light: the place's color over it would only muddy it.
+            .child({
+                let light = self.light(window, cx).into_any_element();
+                wallpaper::backdrop(window, cx).unwrap_or(light)
+            });
         let root = Self::window_actions(root, cx);
         let root = Self::tab_actions(root, cx);
         let root = Self::moving_actions(root, cx);

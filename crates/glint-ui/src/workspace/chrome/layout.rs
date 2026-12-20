@@ -5,7 +5,7 @@ use crate::components::menus::tooltip_under;
 use crate::components::preview::PreviewPane;
 use crate::components::shown::{Shown, shown_in};
 use crate::components::tab_strip::PaneDropZone;
-use crate::components::{frequent_folders, preview};
+use crate::components::{frequent_folders, preview, wallpaper};
 use crate::kit::prelude::*;
 use crate::workspace::{
     ACTIVE_PANE_LINE, DOCK_HEIGHT, RAIL_FOOT, SHEET_EDGE, SIDEBAR, SIDEBAR_GRIP, SIDEBAR_GRIP_PILL, SIDEBAR_START,
@@ -128,7 +128,7 @@ impl Workspace {
         let rail = self.rail(window, cx);
         let files = self.panes(window, preview_w, rtl, cx);
         let files = self.with_preview(files, window, rtl, cx);
-        let sheet = Self::sheet(t, rtl, files, self.dock(cx));
+        let sheet = Self::sheet(t, rtl, wallpaper::pane(cx), files, self.dock(cx));
         row_start()
             .relative()
             .size_full()
@@ -262,6 +262,7 @@ impl Workspace {
             .border_color(t.stroke)
             .bg(t.sheet)
             .overflow_hidden()
+            .children(wallpaper::pane(cx))
             .child(preview);
         let foot = resizable_panel()
             .size(px(height))
@@ -338,7 +339,14 @@ impl Workspace {
     /// The sheet: the files and the dock, a step forward of the chrome and part of the window: it runs to
     /// the window's end and bottom edges, and where it meets the bar and the rail it has a hairline and one
     /// rounded corner. No shadow and no gap round it: it is the window's own floor, not a card lying on it.
-    fn sheet(t: &theme::Tokens, rtl: bool, files: AnyElement, dock: impl IntoElement) -> impl IntoElement {
+    /// `frost` is what blurs a wallpaper under it, when one shows.
+    fn sheet(
+        t: &theme::Tokens,
+        rtl: bool,
+        frost: Option<AnyElement>,
+        files: AnyElement,
+        dock: impl IntoElement,
+    ) -> impl IntoElement {
         let sheet = div()
             .id("content")
             .role(Role::Main)
@@ -357,6 +365,7 @@ impl Workspace {
                 }
             })
             .overflow_hidden()
+            .children(frost)
             .child(
                 col()
                     .size_full()

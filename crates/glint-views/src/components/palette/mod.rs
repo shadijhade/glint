@@ -632,6 +632,12 @@ fn apply(change: commands::Change, window: &mut Window, cx: &mut App) {
             });
         }
         C::Theme(theme) => state::update(cx, |settings| settings.theme = theme),
+        // Settings opens once the palette's layer is gone.
+        C::ChooseWallpaper => window.defer(cx, |window, cx| {
+            crate::components::settings::open_at(window, cx, Some("wallpaper"));
+        }),
+        C::Wallpaper(on) => state::update(cx, |settings| settings.wallpaper.on = on),
+        C::NextWallpaper => crate::components::wallpaper::next(cx),
         C::EvenPanes => state::update(cx, |settings| settings.dual_split = None),
         C::InvertSelection => {
             explorer(cx).update(cx, |e, cx| {
@@ -691,6 +697,8 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
             show_hidden: settings.show_hidden,
             preview: settings.preview.show_preview_pane.then_some(settings.preview_place),
             dark: theme::tokens(cx).dark,
+            wallpaper: (!settings.wallpaper.pictures.is_empty()).then_some(settings.wallpaper.on),
+            wallpapers: crate::components::wallpaper::showing(cx).is_some_and(|showing| showing.of > 1),
         },
         tile_size: Some(e.tile_size(None, cx)),
         files_on_clipboard: aware::try_shared(cx)

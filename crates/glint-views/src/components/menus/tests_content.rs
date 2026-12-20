@@ -375,6 +375,42 @@ fn the_rows_that_open_or_show_an_item_carry_its_exact_path() {
 }
 
 #[test]
+fn pictures_go_behind_glints_own_window_from_more_one_or_several_that_take_turns() {
+    let _guard = english();
+    let run = |nodes: &[Node], label: &str| find(nodes, label).map(|e| e.run.clone());
+    // A GIF too: Windows' desktop takes fewer kinds than Glint shows.
+    let one = item_menu(&[text("a.gif")], &ctx());
+    assert_eq!(
+        run(submenu(&one, "More"), "Set as Glint's wallpaper"),
+        Some(Run::Ask(MenuEvent::SetOwnWallpaper {
+            paths: vec![text("a.gif").path]
+        }))
+    );
+    assert!(find(&one, "Set as Glint's wallpapers").is_none());
+    let two = item_menu(&[text("a.jpg"), text("b.webp")], &ctx());
+    assert_eq!(
+        run(submenu(&two, "More"), "Set as Glint's wallpapers"),
+        Some(Run::Ask(MenuEvent::SetOwnWallpaper {
+            paths: vec![text("a.jpg").path, text("b.webp").path]
+        }))
+    );
+    assert!(find(&two, "Set as Glint's wallpaper").is_none());
+    // Not for what isn't a picture, a mix, a folder, or a picture that would be downloaded each time it comes.
+    let away = with_attrs(text("a.png"), attr::RECALL_ON_DATA_ACCESS);
+    for others in [
+        vec![text("a.txt")],
+        vec![text("a.jpg"), text("b.txt")],
+        vec![folder("C:\\x", "Photos")],
+        vec![away],
+    ] {
+        let menu = item_menu(&others, &ctx());
+        for label in ["Set as Glint's wallpaper", "Set as Glint's wallpapers"] {
+            assert!(find(&menu, label).is_none(), "{}: {label}", others[0].name);
+        }
+    }
+}
+
+#[test]
 fn the_rows_for_a_picture_carry_its_exact_path() {
     let _guard = english();
     let run = |nodes: &[Node], label: &str| find(nodes, label).map(|e| e.run.clone());

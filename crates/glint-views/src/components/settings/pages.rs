@@ -16,6 +16,7 @@ use crate::t;
 pub enum Page {
     Overview,
     Appearance,
+    Wallpaper,
     Files,
     History,
     Cleanup,
@@ -53,9 +54,10 @@ impl Group {
 
 impl Page {
     /// Every page, in the list's order.
-    pub const ALL: [Page; 11] = [
+    pub const ALL: [Page; 12] = [
         Page::Overview,
         Page::Appearance,
+        Page::Wallpaper,
         Page::Files,
         Page::History,
         Page::Cleanup,
@@ -73,6 +75,7 @@ impl Page {
         match self {
             Page::Overview => "overview",
             Page::Appearance => "appearance",
+            Page::Wallpaper => "wallpaper",
             Page::Files => "files",
             Page::History => "history",
             Page::Cleanup => "cleanup",
@@ -91,6 +94,7 @@ impl Page {
         match self {
             Page::Overview => t!("Overview"),
             Page::Appearance => t!("Appearance"),
+            Page::Wallpaper => t!("Wallpapers"),
             Page::Files => t!("Files"),
             Page::History => t!("History"),
             Page::Cleanup => t!("Clean up"),
@@ -109,6 +113,7 @@ impl Page {
         match self {
             Page::Overview => IconName::LayoutDashboard,
             Page::Appearance => IconName::Palette,
+            Page::Wallpaper => IconName::Wallpaper,
             Page::Files => IconName::Files,
             Page::History => IconName::ClockArrowLeft,
             Page::Cleanup => IconName::BrushCleaning,
@@ -127,6 +132,7 @@ impl Page {
         match self {
             Page::Overview => t!("How Glint is set up, and what could make it better"),
             Page::Appearance => t!("Theme, colors, and the font, size and weight of text"),
+            Page::Wallpaper => t!("Pictures behind Glint's window, when they change and the effects over them"),
             Page::Files => t!("What folders show, how they open, and copying"),
             Page::History => t!("Where you've been, and what Glint remembers of it"),
             Page::Cleanup => t!("What Clean up asks, looks ahead at and leaves out"),
@@ -143,7 +149,7 @@ impl Page {
     pub fn group(self) -> Group {
         match self {
             Page::Overview => Group::Start,
-            Page::Appearance => Group::Look,
+            Page::Appearance | Page::Wallpaper => Group::Look,
             Page::Files | Page::History | Page::Cleanup => Group::Browse,
             Page::Instant | Page::Find | Page::Quick | Page::Inside => Group::Search,
             Page::Tools | Page::About => Group::Glint,
@@ -156,6 +162,7 @@ impl Page {
         match self {
             Page::Overview => &["overview"],
             Page::Appearance => &["appearance", "text"],
+            Page::Wallpaper => &["wallpaper"],
             Page::Files => &["files", "context-menu", "labels", "marks", "quick-names"],
             Page::History => &["history"],
             Page::Cleanup => &["cleanup"],
@@ -244,6 +251,97 @@ pub const SEARCH: &[Entry] = &[
         Page::Appearance,
         glint_model::english!("Line numbers in preview"),
         "code lines numbers",
+    ),
+    // Wallpapers
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Show a wallpaper"),
+        "background picture image photo gif animated personalize slideshow",
+    ),
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Pictures"),
+        "wallpaper background add images photos folder gif webp several",
+    ),
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Change the picture every"),
+        "wallpaper slideshow timer interval minutes hours rotate cycle next",
+    ),
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Shuffle"),
+        "wallpaper random order mix",
+    ),
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Picture fit"),
+        "wallpaper fill stretch center tile placing position size",
+    ),
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Play animations"),
+        "wallpaper gif animated webp apng motion moving",
+    ),
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Style"),
+        "wallpaper preset look glass frosted cinema noir neon hologram",
+    ),
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Opacity"),
+        "wallpaper transparency transparent see-through alpha",
+    ),
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Dim"),
+        "wallpaper dimmer brightness shade overlay",
+    ),
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Keep text readable"),
+        "wallpaper contrast legible readability",
+    ),
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Blur"),
+        "wallpaper soften gaussian out of focus",
+    ),
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Black and white"),
+        "wallpaper grayscale greyscale monochrome colorless",
+    ),
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Accent tint"),
+        "wallpaper color wash colorize hue",
+    ),
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Faded edges"),
+        "wallpaper vignette corners shadow",
+    ),
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Film grain"),
+        "wallpaper noise grainy",
+    ),
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Texture"),
+        "wallpaper scanlines dots grid linen paper pattern overlay",
+    ),
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Frosted panes"),
+        "wallpaper frost glass acrylic blur file list preview",
+    ),
+    entry(
+        Page::Wallpaper,
+        glint_model::english!("Pane opacity"),
+        "wallpaper transparency cover file list preview sheet",
     ),
     // Files
     entry(

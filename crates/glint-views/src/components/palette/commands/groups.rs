@@ -846,6 +846,45 @@ pub(super) fn basket_and_properties(
             Command::change("theme", t!("Switch to dark theme"), I::Moon, Change::Theme(Theme::Dark))
         },
     );
+    wallpaper_rows(inputs, push);
+}
+
+/// Glint's wallpaper: choosing one, and for one that is chosen showing or hiding it and the next of several.
+fn wallpaper_rows(inputs: &Inputs, push: &mut impl FnMut(bool, Command)) {
+    use IconName as I;
+    push(
+        true,
+        Command::change(
+            "wallpaper",
+            t!("Choose a wallpaper for Glint"),
+            I::Wallpaper,
+            Change::ChooseWallpaper,
+        ),
+    );
+    if let Some(on) = inputs.look.wallpaper {
+        push(
+            true,
+            if on {
+                Command::change(
+                    "wallpaper-shown",
+                    t!("Hide the wallpaper"),
+                    I::EyeOff,
+                    Change::Wallpaper(false),
+                )
+            } else {
+                Command::change(
+                    "wallpaper-shown",
+                    t!("Show the wallpaper"),
+                    I::Eye,
+                    Change::Wallpaper(true),
+                )
+            },
+        );
+    }
+    push(
+        inputs.look.wallpapers,
+        Command::change("wallpaper-next", t!("Next wallpaper"), I::Images, Change::NextWallpaper),
+    );
 }
 
 /// Undo, Settings, shortcuts, remote connections and workspaces.

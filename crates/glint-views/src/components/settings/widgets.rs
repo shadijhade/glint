@@ -315,6 +315,8 @@ pub fn segmented<T: PartialEq + Clone + 'static>(
         .role(Role::RadioGroup)
         .aria_label(name)
         .test_support()
+        // Many choices take a second line where one has no room for them.
+        .flex_wrap()
         .p(space(0.5))
         .gap(space(0.5))
         .rounded(theme::size::RADIUS)

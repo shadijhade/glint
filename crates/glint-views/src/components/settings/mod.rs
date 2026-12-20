@@ -16,6 +16,7 @@ mod general;
 pub mod instant;
 pub mod integration;
 mod labels;
+mod level;
 mod overview;
 pub mod pages;
 pub mod pattern;
@@ -26,6 +27,7 @@ mod text;
 pub(crate) use shortcut::PRESETS as QUICK_SHORTCUT_PRESETS;
 pub mod tools;
 pub mod transfer;
+mod wallpaper;
 pub mod widgets;
 
 #[cfg(any(test, feature = "test-support"))]
@@ -129,6 +131,7 @@ pub struct SettingsView {
     pub(crate) quick_folders: Entity<pattern::PatternEditor>,
     pub(crate) custom_menu: Entity<custom_menu::CommandRows>,
     pub(crate) text: Entity<text::TextPanel>,
+    pub(crate) wallpaper: Entity<wallpaper::WallpaperPanel>,
     pub(crate) instant: Entity<instant::InstantSearch>,
     pub(crate) tools: Entity<tools::Tools>,
     pub(crate) integration: Entity<integration::FileExplorerRows>,
@@ -303,6 +306,7 @@ impl SettingsView {
             quick_folders,
             custom_menu: cx.new(|cx| custom_menu::CommandRows::new(scroll, window, cx)),
             text,
+            wallpaper: cx.new(wallpaper::WallpaperPanel::new),
             instant,
             tools,
             integration,

@@ -2239,6 +2239,7 @@ msgstr "Kalıcı olarak sil"
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/labels.rs
 #: crates/glint-views/src/components/sidebar/hidden.rs
+#: crates/glint-views/src/components/wallpaper/set.rs
 #: crates/glint-views/src/dialogs/action_run.rs
 #: crates/glint-views/src/dialogs/batch_rename/model.rs
 #: crates/glint-views/src/dialogs/marks_import/run.rs
@@ -2371,7 +2372,7 @@ msgstr ""
 "Sırayı dondur: dosyalar değişirken bu klasörün listesini olduğu yerde tutun "
 "(tekrar: bir kez sıralayın)"
 
-#: crates/glint-kit/src/actions.rs
+#: crates/glint-kit/src/actions.rs crates/glint-model/src/wallpaper.rs
 msgid "Grid"
 msgstr "Izgara"
 
@@ -2621,6 +2622,8 @@ msgstr "Herhangi bir klasör"
 #: crates/glint-model/src/columns.rs crates/glint-model/src/paths.rs
 #: crates/glint-views/src/components/address_bar/find.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Pictures"
@@ -3046,6 +3049,70 @@ msgstr "Renk etiketleri"
 msgid "Searches"
 msgstr "Aramalar"
 
+#: crates/glint-model/src/wallpaper.rs
+msgid "Fill"
+msgstr "Doldur"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Fit"
+msgstr "Sığdır"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Stretch"
+msgstr "Uzat"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Center"
+msgstr "Ortala"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Tile"
+msgstr "Döşe"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "No texture"
+msgstr "Doku yok"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Scanlines"
+msgstr "Tarama çizgileri"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Dots"
+msgstr "Noktalar"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Linen"
+msgstr "Keten"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Paper"
+msgstr "Kağıt"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Glass"
+msgstr "Cam"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Frosted"
+msgstr "Buzlu cam"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Cinema"
+msgstr "Sinema"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Noir"
+msgstr "Noir"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Neon"
+msgstr "Neon"
+
+#: crates/glint-model/src/wallpaper.rs
+msgid "Hologram"
+msgstr "Hologram"
+
 #: crates/glint-query/src/parse.rs
 msgid "“label:”: give a label, like label:important or label:red;orange"
 msgstr ""
@@ -3325,6 +3392,7 @@ msgstr "Yukarıdaki her seçeneği varsayılana geri yükleyin"
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/components/sidebar/edit.rs
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "Reset"
@@ -5178,6 +5246,7 @@ msgid "{h} h {m} min left"
 msgstr "{h} saat {m} dakika kaldı"
 
 #: crates/glint-views/src/components/copy_queue/job.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
 msgid "{n} min"
 msgstr "{n} dakika"
 
@@ -5668,6 +5737,7 @@ msgstr "0%"
 #: crates/glint-views/src/components/preview/player/draw.rs
 #: crates/glint-views/src/components/preview/toolbar.rs
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/level.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 #: crates/glint-views/src/components/this_pc/tiles.rs
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
@@ -5856,6 +5926,7 @@ msgstr ""
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
 #: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
 msgid "Add a folder"
 msgstr "Klasör ekle"
 
@@ -6867,6 +6938,14 @@ msgid "Extract here"
 msgstr "Buraya çıkar"
 
 #: crates/glint-views/src/components/menus/item/more.rs
+msgid "Set as Glint's wallpapers"
+msgstr "Glint duvar kağıtları olarak ayarla"
+
+#: crates/glint-views/src/components/menus/item/more.rs
+msgid "Set as Glint's wallpaper"
+msgstr "Glint duvar kağıdı olarak ayarla"
+
+#: crates/glint-views/src/components/menus/item/more.rs
 msgid "Open in new window"
 msgstr "Yeni pencerede aç"
 
@@ -7571,6 +7650,22 @@ msgstr "Açık temaya geç"
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Switch to dark theme"
 msgstr "Koyu temaya geç"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Choose a wallpaper for Glint"
+msgstr "Glint için duvar kağıdı seç"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Hide the wallpaper"
+msgstr "Duvar kağıdını gizle"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Show the wallpaper"
+msgstr "Duvar kağıdını göster"
+
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Next wallpaper"
+msgstr "Sonraki duvar kağıdı"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/general.rs
@@ -9211,6 +9306,7 @@ msgid "Show more"
 msgstr "Daha fazlasını göster"
 
 #: crates/glint-views/src/components/preview/text/status.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
 #: crates/glint-views/src/dialogs/marks_import.rs
 msgid "Reading…"
 msgstr "Okunuyor…"
@@ -10722,6 +10818,11 @@ msgid "Search"
 msgstr "Arama"
 
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Wallpapers"
+msgstr "Duvar kağıtları"
+
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Find files"
 msgstr "Dosya arama"
 
@@ -10732,6 +10833,13 @@ msgstr "Glint’in mevcut ayarları ve öneriler"
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Theme, colors, and the font, size and weight of text"
 msgstr "Tema, renkler, yazı tipi, boyut ve kalınlık"
+
+#: crates/glint-views/src/components/settings/pages.rs
+msgid ""
+"Pictures behind Glint's window, when they change and the effects over them"
+msgstr ""
+"Glint'in penceresinin arkasındaki resimler, ne zaman değiştikleri ve "
+"üzerlerindeki efektler"
 
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "What folders show, how they open, and copying"
@@ -10794,6 +10902,91 @@ msgstr "Kod için yazı tipi"
 #: crates/glint-views/src/components/settings/text.rs
 msgid "Line numbers in preview"
 msgstr "Önizlemede satır numaraları"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Show a wallpaper"
+msgstr "Duvar kağıdı göster"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Change the picture every"
+msgstr "Resmi değiştirme sıklığı"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Shuffle"
+msgstr "Karıştır"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Picture fit"
+msgstr "Resim sığdırma"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Play animations"
+msgstr "Animasyonları oynat"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Style"
+msgstr "Stil"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Opacity"
+msgstr "Opaklık"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Dim"
+msgstr "Soldurma"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Keep text readable"
+msgstr "Metni okunaklı tut"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Blur"
+msgstr "Bulanıklık"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Black and white"
+msgstr "Siyah beyaz"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Accent tint"
+msgstr "Vurgu rengi tonu"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Faded edges"
+msgstr "Solan kenarlar"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Film grain"
+msgstr "Film greni"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Texture"
+msgstr "Doku"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Frosted panes"
+msgstr "Buzlu cam bölmeler"
+
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Pane opacity"
+msgstr "Bölme opaklığı"
 
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add a folder or pattern"
@@ -10873,6 +11066,7 @@ msgid "Find a font"
 msgstr "Yazı tipi bul"
 
 #: crates/glint-views/src/components/settings/text.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
 msgid "Sample"
 msgstr "Örnek"
 
@@ -11205,6 +11399,149 @@ msgstr "Glint {app}, {date}"
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "There's nothing in it to take."
 msgstr "İçinde alınacak bir şey yok."
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Never"
+msgstr "Asla"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "1 hour"
+msgstr "1 saat"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "3 hours"
+msgstr "3 saat"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "1 day"
+msgstr "1 gün"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Not all of them were added"
+msgstr "Hepsi eklenmedi"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "The list is full: add a folder of pictures instead"
+msgstr "Liste dolu: bunun yerine bir resim klasörü ekleyin"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Texture strength"
+msgstr "Doku yoğunluğu"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "A folder of pictures for the wallpaper"
+msgstr "Duvar kağıdı için bir resim klasörü"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Pictures for the wallpaper"
+msgstr "Duvar kağıdı için resimler"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "There are no pictures in what was chosen"
+msgstr "Seçilenlerde resim yok"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "{name} couldn't be shown as a picture"
+msgstr "{name} resim olarak gösterilemedi"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "The wallpaper is off"
+msgstr "Duvar kağıdı kapalı"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Choose a picture, or a folder of them"
+msgstr "Bir resim veya resim klasörü seçin"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Next picture"
+msgstr "Sonraki resim"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Take it out of the wallpapers"
+msgstr "Duvar kağıtlarından çıkar"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Take {name} out of the wallpapers"
+msgstr "{name} öğesini duvar kağıtlarından çıkar"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Add pictures"
+msgstr "Resim ekle"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "A picture behind Glint's window"
+msgstr "Glint'in penceresinin arkasında bir resim"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid ""
+"One picture stays, several take turns, and a folder gives every picture in it"
+msgstr ""
+"Tek resim kalır, birden çok resim sırayla gösterilir, klasör ise içindeki "
+"tüm resimleri verir"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "The next one comes while Glint is the window in use"
+msgstr "Sıradaki, Glint etkin pencereyken gelir"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "A new order every round"
+msgstr "Her turda yeni bir sıra"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Fill covers the window and crops the rest, Fit shows the whole picture"
+msgstr ""
+"Doldur pencereyi kaplar ve taşanı kırpar, Sığdır resmin tamamını gösterir"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid ""
+"GIFs and animated WebP and PNG pictures move while Glint is the window in use"
+msgstr ""
+"GIF'ler ile animasyonlu WebP ve PNG resimleri, Glint etkin pencereyken "
+"hareket eder"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "A whole look in one press"
+msgstr "Tek basışta bütün bir görünüm"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "How much of the picture shows"
+msgstr "Resmin ne kadarının göründüğü"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "How much of the window's own color lies over the picture"
+msgstr "Pencerenin kendi renginin resmi ne kadar örttüğü"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Dims a picture more when the window's text would be hard to read on it"
+msgstr "Pencerenin metni üzerinde zor okunacaksa resmi daha fazla soldurur"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "A wash of the accent color"
+msgstr "Vurgu renginden ince bir katman"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "The picture fades out toward the window's edges"
+msgstr "Resim pencerenin kenarlarına doğru solar"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Effects"
+msgstr "Efektler"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid ""
+"The picture is blurred under the file list and the preview, as behind "
+"frosted glass"
+msgstr ""
+"Resim, dosya listesinin ve önizlemenin altında buzlu camın ardındaymış gibi "
+"bulanıklaşır"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "How much of the picture the file list and the preview cover"
+msgstr "Dosya listesinin ve önizlemenin resmi ne kadar örttüğü"
+
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Panes"
+msgstr "Bölmeler"
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Quick access as a list"
@@ -12215,6 +12552,14 @@ msgstr "Geri yüklenemedi"
 #: crates/glint-views/src/components/time_machine/view.rs
 msgid "Couldn't open historical version"
 msgstr "Geçmiş sürüm açılamadı"
+
+#: crates/glint-views/src/components/wallpaper/set.rs
+msgid "These pictures take turns as Glint's wallpaper now"
+msgstr "Bu resimler artık Glint duvar kağıdı olarak sırayla gösteriliyor"
+
+#: crates/glint-views/src/components/wallpaper/set.rs
+msgid "This picture is Glint's wallpaper now"
+msgstr "Bu resim artık Glint'in duvar kağıdı"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "1. Find and replace"
