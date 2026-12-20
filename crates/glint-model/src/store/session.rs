@@ -16,7 +16,7 @@ pub enum ViewMode {
     Columns,
 }
 
-/// One pane of the session: its tabs' folders, the active one, and each tab's view.
+/// One pane of the session: its tabs' folders, the active one, and how each tab shows folders.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionPane {
@@ -24,7 +24,9 @@ pub struct SessionPane {
     pub paths: Vec<Location>,
     /// The index of the active tab in `paths`.
     pub active: usize,
-    /// Each tab's view. The field was added later, so a missing one means lists.
+    /// How each tab shows the folders that have no view of their own
+    /// ([`AppState::folder_views`](super::AppState::folder_views)). The field was added later, so a missing one means
+    /// lists.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub views: Option<Vec<ViewMode>>,
     /// Each tab's own tile size in the grid; none for a tab that follows [`Settings::tile_size`](super::Settings). Left

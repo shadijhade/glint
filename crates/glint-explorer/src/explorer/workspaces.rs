@@ -1,6 +1,6 @@
-//! A workspace's layout, taken from the explorer and put back: its panes, their tabs and folders, each tab's view and
-//! tile size, and where it was scrolled. Named workspaces are kept in the saved state
-//! (`glint_model::store::Workspace`); the sidebar's Workspaces control and the palette do the asking.
+//! A workspace's layout, taken from the explorer and put back: its panes, their tabs and folders, how each tab shows
+//! the folders without a view of their own, its tile size, and where it was scrolled. Named workspaces are kept in the
+//! saved state (`glint_model::store::Workspace`); the sidebar's Workspaces control and the palette do the asking.
 //!
 //! Switching is not a restart. A tab that already shows the folder a workspace names keeps its listing, its
 //! selection and its history and just moves to its place in the new layout, so a folder open in both layouts is
@@ -10,6 +10,7 @@
 use super::model::Explorer;
 use super::tab::{ScrollMemo, Tab};
 use super::types::{ExplorerEvent, Pane, TabId, ViewMode};
+use super::view_mode::Usual;
 use glint_model::location::Location;
 use glint_model::store::{Session, SessionPane, TabScroll, Workspace};
 use gpui_kit::Context;
@@ -81,8 +82,9 @@ impl Explorer {
                     .copied()
                     .find(|id| old.get(id).is_some_and(|t| reusable(t, location)));
                 let id = if let Some(mut tab) = kept.and_then(|id| old.remove(&id)) {
-                    if (tab.view, tab.tiles) != (view, tiles) {
-                        tab.view = view;
+                    let usual = Usual::of(view);
+                    if (tab.usual, tab.tiles) != (usual, tiles) {
+                        tab.usual = usual;
                         tab.tiles = tiles;
                         changed_view.push(tab.id);
                     }
@@ -119,6 +121,7 @@ impl Explorer {
             self.let_tab_go(id, Some(tab), cx);
         }
         for id in changed_view {
+            self.show_as_kept(id, None, cx);
             self.rebuild_rows(id, cx);
             cx.emit(ExplorerEvent::ViewChanged(id));
         }

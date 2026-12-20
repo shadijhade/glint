@@ -21,8 +21,9 @@ fn neighbour(tabs: &[TabId], at: usize) -> Option<TabId> {
 }
 
 impl Explorer {
-    /// Adds a tab for `location` to `pane`, after `after` (default: the pane's active tab), with the view and the tile
-    /// size of `like` (default: the active tab) and `select` selected once it opens. Does not show it.
+    /// Adds a tab for `location` to `pane`, after `after` (default: the pane's active tab), with `select` selected once
+    /// it opens. Its folders are shown as in `like` (default: the active tab), but for those with a view of their own,
+    /// and its tiles are that one's size. Does not show it.
     pub(super) fn add_tab(
         &mut self,
         location: Location,
@@ -34,7 +35,7 @@ impl Explorer {
         let (view, tiles) = self
             .tabs
             .get(&like.unwrap_or_else(|| self.active_tab_id()))
-            .map_or((ViewMode::List, None), |t| (t.view, t.tiles));
+            .map_or((ViewMode::List, None), |t| (t.usual.view(), t.tiles));
         let id = self.new_tab_id();
         let pane = if pane < self.panes.len() { pane } else { 0 };
         if let Some(p) = self.panes.get_mut(pane) {
@@ -231,7 +232,7 @@ impl Explorer {
         };
         self.closed_tabs.push(ClosedTab {
             location: tab.location.clone(),
-            view: tab.view,
+            view: tab.usual.view(),
             tiles: tab.tiles,
             pane,
             index,
@@ -512,7 +513,7 @@ impl Explorer {
         if self.dual_view.shown || self.pane_of(id) != Some(0) {
             return;
         }
-        let (location, view, tiles) = (tab.location.clone(), tab.view, tab.tiles);
+        let (location, view, tiles) = (tab.location.clone(), tab.usual.view(), tab.tiles);
         let Some(left) = self.panes.first().cloned() else {
             return;
         };
@@ -606,7 +607,9 @@ impl Explorer {
             // A new right pane starts on the folder you're in.
             let id = self.new_tab_id();
             let location = self.current_location().clone();
-            let (view, tiles) = self.active_tab().map_or((ViewMode::List, None), |t| (t.view, t.tiles));
+            let (view, tiles) = self
+                .active_tab()
+                .map_or((ViewMode::List, None), |t| (t.usual.view(), t.tiles));
             self.tabs
                 .insert(id, Tab::blank(id, location, view, None).with_tiles(tiles));
             self.panes.push(Pane {

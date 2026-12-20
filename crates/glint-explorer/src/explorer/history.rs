@@ -1,10 +1,10 @@
 //! Back and Forward: a tab's history of places, each kept as it was left.
 //!
 //! A place is a folder (or This PC) or a search's results. Each [`Visit`] keeps what the tab showed there: the
-//! search box's text, what was selected and which item the keyboard was on, how far the list was scrolled, and
-//! for a search its results. Back and Forward (Alt+Left and Alt+Right, the mouse's side buttons, the toolbar's
-//! arrows and their menus, Backspace) bring a place back as it was: a search's results come back at once, with
-//! the folder you opened from them selected.
+//! search box's text, what was selected and which item the keyboard was on, whether it was a list or a grid and how
+//! far that was scrolled, and for a search its results. Back and Forward (Alt+Left and Alt+Right, the mouse's side
+//! buttons, the toolbar's arrows and their menus, Backspace) bring a place back as it was: a search's results come
+//! back at once, with the folder you opened from them selected.
 //!
 //! # How searches fit in
 //!
@@ -25,7 +25,7 @@
 use super::model::Explorer;
 use super::nav::{Landed, failure_notice, same_item};
 use super::tab::{PathSet, ScrollMemo, Selection, Step, Tab};
-use super::types::{ExplorerEvent, FindRun, NavOptions, Notice, TabId};
+use super::types::{ExplorerEvent, FindRun, NavOptions, Notice, TabId, ViewMode};
 use glint_model::entries::FileEntry;
 use glint_model::location::Location;
 use gpui_kit::{Context, Task};
@@ -68,6 +68,8 @@ pub struct Visit {
     pub filter: String,
     /// What was selected, the item Shift-selection grows from, and the one the keyboard was on.
     pub selection: Selection,
+    /// How it was shown: a search's results come back so, and a folder that has no view of its own.
+    pub(super) view: ViewMode,
     /// How far the list (or the grid) was scrolled.
     pub(super) scroll: Option<ScrollMemo>,
     pub(super) id: u64,
@@ -173,6 +175,7 @@ impl Tab {
                 _ => self.filter.clone(),
             },
             selection: self.selection.clone(),
+            view: self.view,
             scroll: self.scroll_of(&self.view_key()),
             id: NEXT_VISIT.fetch_add(1, Ordering::Relaxed),
         }
@@ -186,6 +189,7 @@ impl Tab {
             search: None,
             filter: String::new(),
             selection: self.selection.clone(),
+            view: self.view,
             scroll: self.scroll_of(&self.folder_key()),
             id: NEXT_VISIT.fetch_add(1, Ordering::Relaxed),
         }
@@ -494,6 +498,7 @@ impl Explorer {
             }
             t.arrive(left, visit.id);
         });
+        self.show_as_kept(id, Some(visit), cx);
         if self.resolve_view(id, cx) {
             cx.emit(ExplorerEvent::ViewChanged(id));
         }
@@ -603,7 +608,6 @@ impl Explorer {
 
 #[cfg(test)]
 mod tests {
-    use super::super::types::ViewMode;
     use super::*;
     use glint_model::entries::{RawEntry, with_details};
     use glint_model::paths::THIS_PC;
@@ -614,6 +618,7 @@ mod tests {
             search: None,
             filter: String::new(),
             selection: Selection::default(),
+            view: ViewMode::List,
             scroll: None,
             id: NEXT_VISIT.fetch_add(1, Ordering::Relaxed),
         }

@@ -84,6 +84,7 @@
 //! | `rename.rs` | rename (F2) |
 //! | `create.rs` | New folder, New file and the New menu's kinds |
 //! | `view.rs` | focus, marquee selection, columns, the address bar's editing flag, eject |
+//! | `view_mode.rs` | list, grid or columns: the folder's own, or the tab's |
 //! | `find_types.rs` | searching's types: `FindOptions`, `Found`, [`Wider`], `SearchIndex`, [`FindNotice`] |
 //! | `find.rs` | searching by name: run, as typed, stop, leave, clear, saved searches |
 //! | `inside.rs` | searching inside files in a search: the engines, core's events, the files and their matching lines |
@@ -134,6 +135,7 @@ mod types;
 mod undo;
 mod undo_types;
 mod view;
+mod view_mode;
 mod workspaces;
 
 #[cfg(test)]
@@ -169,6 +171,8 @@ mod tests;
 mod tiles_tests;
 #[cfg(test)]
 mod up_tests;
+#[cfg(test)]
+mod view_mode_tests;
 
 pub use actions_types::*;
 pub use archive_types::*;

@@ -11,7 +11,6 @@ use super::tab::{PathSet, Step};
 use super::types::{
     Engine, ExplorerEvent, FindRun, ListError, ListKind, Listed, LoadState, Loaded, NavOptions, NoAccess, Notice, TabId,
 };
-use glint_model::columns::FolderKind;
 use glint_model::location::Location;
 use gpui_kit::{Context, Task};
 use std::path::{Path, PathBuf};
@@ -575,14 +574,13 @@ impl Explorer {
         if !same {
             self.remember_arrival(id, &location, cx);
         }
-        // The kind of folder decides its default columns, and a folder whose own view is a grid or a list
-        // opens as it (the Gallery as a grid, until it has its own): only as the folder opens, since
-        // choosing the other one there changes what it keeps.
+        // The kind of folder decides its default columns. Whether it is a list or a grid is asked only as the place
+        // opens: a re-read leaves the view on screen alone.
         let kind = self.kind_of(id);
         self.update_tab(id, |t| t.kind = kind);
         self.resolve_view(id, cx);
-        if !same {
-            self.apply_wanted_view(id, kind, cx);
+        if !same || restore.is_some() {
+            self.show_as_kept(id, restore, cx);
         }
         self.rebuild_rows(id, cx);
         cx.emit(ExplorerEvent::ListingChanged { tab: id, same });
@@ -631,26 +629,6 @@ impl Explorer {
             .is_some_and(|tab| std::mem::take(&mut tab.nav.reload_waiting));
         if waiting && still {
             self.reload(Some(id), cx).detach();
-        }
-    }
-
-    /// A folder whose own view is a grid or a list opens as it.
-    fn apply_wanted_view(&mut self, id: TabId, kind: FolderKind, cx: &mut Context<Self>) {
-        let per_folder = super::model::Prefs::one(cx, |s| s.folder.per_folder_views);
-        let Some(tab) = self.tabs.get(&id) else {
-            return;
-        };
-        let own = (per_folder && tab.find.is_none() && !tab.location.is_this_pc())
-            .then(|| self.memory.folder_view(&tab.location).and_then(|v| v.view))
-            .flatten();
-        let by_place = (per_folder && matches!(kind, FolderKind::Recent | FolderKind::Gallery | FolderKind::Downloads))
-            .then(|| kind.def().view)
-            .flatten();
-        if let Some(wanted) = own.or(by_place)
-            && wanted != tab.view
-        {
-            self.update_tab(id, |t| t.view = wanted);
-            cx.emit(ExplorerEvent::ViewChanged(id));
         }
     }
 

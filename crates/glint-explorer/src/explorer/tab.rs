@@ -8,6 +8,7 @@ use super::history::Visit;
 use super::nav::match_text;
 use super::rows::{RowFileMarks, RowFileMedia, RowSpec, Rows};
 use super::types::{FindRun, Listed, LoadState, NoAccess, TabId, ViewMode};
+use super::view_mode::Usual;
 use glint_model::columns::{ColumnId, FolderKind};
 use glint_model::entries::{FileEntry, Sort, SortKey};
 use glint_model::grid::TileSize;
@@ -433,8 +434,10 @@ pub struct Tab {
     pub renaming: Option<PathBuf>,
     /// A rename started with Tab is being done (the box stays open until it is known whether it worked).
     pub rename_busy: bool,
-    /// A list with columns, or a grid of thumbnails.
+    /// How its items are shown now: a list, a grid of thumbnails, or columns of folders.
     pub view: ViewMode,
+    /// How it shows the folders that have no list or grid of their own (`view_mode.rs`).
+    pub(super) usual: Usual,
     /// The size its grid's tiles were zoomed to. `None` follows Settings ([`Tab::tile_size`]).
     pub tiles: Option<TileSize>,
     /// The sort in force here: the folder's own, else its kind's, else Settings' (resolved, not stored).
@@ -476,7 +479,8 @@ impl Tab {
         self.find.is_none() && self.location.is_folder_path()
     }
 
-    /// A tab that opens `location` when it's first shown, as `view`, with `select` selected.
+    /// A tab that opens `location` when it's first shown, as `view` unless the folder has its own, with `select`
+    /// selected.
     #[must_use]
     pub fn blank(id: TabId, location: Location, view: ViewMode, select: Option<&Path>) -> Tab {
         Tab {
@@ -499,6 +503,7 @@ impl Tab {
             renaming: None,
             rename_busy: false,
             view,
+            usual: Usual::of(view),
             tiles: None,
             sort: Sort {
                 key: SortKey::Name,

@@ -102,6 +102,7 @@ impl Explorer {
     pub fn reset_folder_view(&mut self, folder: &Location, cx: &mut Context<Self>) {
         self.memory.set_folder_view(folder, None, now_ms());
         cx.emit(ExplorerEvent::MemoryChanged);
+        self.forget_view_of(folder, cx);
         self.refresh_views(cx);
         cx.notify();
     }

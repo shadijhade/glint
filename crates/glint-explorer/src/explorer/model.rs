@@ -200,6 +200,8 @@ pub struct Explorer {
     pub(super) gallery_sent: Option<Vec<String>>,
     /// Settings' tile size, as the tabs follow it ([`Explorer::follow_tile_setting`]).
     pub(super) tile_setting: TileSize,
+    /// Whether each folder keeps its own view, as the tabs follow it ([`Explorer::follow_view_setting`]).
+    pub(super) view_setting: bool,
     /// The address bar is being typed in (reset by anything that changes the folder shown).
     pub editing_address: bool,
     quick_look: bool,
@@ -267,6 +269,7 @@ impl Explorer {
             known_reading: None,
             gallery_sent: None,
             tile_setting: Prefs::one(cx, |settings| settings.tile_size),
+            view_setting: super::view_mode::views_per_folder(cx),
             editing_address: false,
             quick_look: false,
             flashed: Arc::new(HashSet::new()),
@@ -560,19 +563,6 @@ impl Explorer {
         self.changed(cx);
     }
 
-    /// Shows a tab's items (the active tab's by default) as a list, or as a grid.
-    pub fn set_view(&mut self, view: ViewMode, tab: Option<TabId>, cx: &mut Context<Self>) {
-        let id = tab.unwrap_or_else(|| self.active_tab_id());
-        if self.tabs.get(&id).is_none_or(|t| t.view == view) {
-            return;
-        }
-        self.update_tab(id, |t| t.view = view);
-        // Only the list has group headers: the rows change with the view.
-        self.rebuild_rows(id, cx);
-        cx.emit(ExplorerEvent::ViewChanged(id));
-        self.tab_changed(id, cx);
-    }
-
     /// Sorts the active tab's list by `sort` (a click on a column header). With Settings → "Each folder keeps
     /// its own view" the folder keeps it; otherwise every folder sorts so.
     pub fn set_sort(&mut self, sort: Sort, cx: &mut Context<Self>) {
@@ -671,6 +661,7 @@ impl Explorer {
     pub(super) fn on_settings_changed(&mut self, cx: &mut Context<Self>) {
         self.push_gallery_folders(cx);
         self.follow_tile_setting(cx);
+        self.follow_view_setting(cx);
         self.refresh_views(cx);
         // Show hidden items changes what is compared.
         self.refresh_comparison(cx);

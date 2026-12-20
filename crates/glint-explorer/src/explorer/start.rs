@@ -111,7 +111,7 @@ impl Explorer {
         } else if let Some((first, rest)) = launch.split_first() {
             // The first one instead of the start folder.
             let id = self.active_tab_id();
-            let view = self.tabs.get(&id).map_or(ViewMode::List, |t| t.view);
+            let view = self.tabs.get(&id).map_or(ViewMode::List, |t| t.usual.view());
             self.tabs
                 .insert(id, Tab::blank(id, first.path.clone(), view, first.select.as_deref()));
             let last = self.place_outside_tabs(rest, false);
@@ -174,6 +174,10 @@ impl Explorer {
     /// attempt starts at once, so a navigation the caller starts right after wins over it.
     #[must_use = "dropping the task cancels the navigation; `.detach()` it to let it run"]
     pub(super) fn open_tab(&mut self, id: TabId, cx: &mut Context<Self>) -> Task<()> {
+        // Shown as the folder is kept from the first frame on: a grid doesn't begin as an empty list.
+        let kind = self.kind_of(id);
+        self.update_tab(id, |t| t.kind = kind);
+        self.show_as_kept(id, None, cx);
         let location = self.tabs.get(&id).map(|t| t.location.clone()).unwrap_or_default();
         let home = self.home_folder();
         let first = (!location.is_this_pc()).then(|| self.begin_walk(id, location.clone(), silently(id), cx));
@@ -200,7 +204,7 @@ impl Explorer {
                     .map(|t| t.map_or_else(Location::default, |t| t.location.clone()))
                     .collect(),
                 active: pane.tabs.iter().position(|&t| t == pane.active).unwrap_or(0),
-                views: Some(tabs().map(|t| t.map_or(ViewMode::List, |t| t.view)).collect()),
+                views: Some(tabs().map(|t| t.map_or(ViewMode::List, |t| t.usual.view())).collect()),
                 tiles: tiles.iter().any(Option::is_some).then_some(tiles),
             }
         };
