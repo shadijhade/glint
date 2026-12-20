@@ -319,6 +319,23 @@ pub static TOOLS: &[Tool] = &[
             "Disk images and installers opened like folders: ISO, VHD and VHDX, VMDK, DMG, WIM, ext4 and APFS images, installers, Debian and RPM packages"
         ),
     },
+    // A PostScript interpreter, which isn't in winget. Everything it needs is in the one program.
+    Tool {
+        id: "stet",
+        name: "stet",
+        exe: "stet",
+        package: "andycappdev.stet",
+        bundled: false,
+        winget: "",
+        release: release(
+            "0.13.0",
+            "https://github.com/AndyCappDev/stet/releases/download/v0.13.0/stet-0.13.0-x86_64-pc-windows-msvc.zip",
+            "b5f9f1ff622374ff262626558b931ec7c57120516ff1f96cd00a956a13450994",
+            "stet-0.13.0-x86_64-pc-windows-msvc/stet.exe",
+        ),
+        // For translators: what Glint uses a program for, under its name in Settings → Tools.
+        used_for: english!("EPS drawings, such as Illustrator's, in previews and thumbnails"),
+    },
 ];
 
 /// The tool in [`TOOLS`] with this `id`. None when there is none.

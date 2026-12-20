@@ -486,7 +486,7 @@ pub const SEARCH: &[Entry] = &[
     entry(
         Page::Tools,
         glint_model::english!("Tools"),
-        "ffmpeg 7-zip difftastic jaq install update programs",
+        "ffmpeg 7-zip difftastic jaq stet eps install update programs",
     ),
     entry(
         Page::About,

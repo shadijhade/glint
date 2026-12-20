@@ -66,6 +66,18 @@ impl<K: Hash + Eq + Clone, V> Lru<K, V> {
         Some(value)
     }
 
+    /// Removes the entries `gone` says it of, and hands them over.
+    pub(crate) fn remove_where(&mut self, gone: impl Fn(&K, &V) -> bool) -> Vec<(K, V)> {
+        let order = &mut self.order;
+        let removed = self.map.extract_if(|key, (value, _)| gone(key, value));
+        removed
+            .map(|(key, (value, tick))| {
+                order.remove(&tick);
+                (key, value)
+            })
+            .collect()
+    }
+
     /// Removes the least recently used entry `keep` doesn't want kept.
     pub(crate) fn pop_oldest(&mut self, keep: impl Fn(&K, &V) -> bool) -> Option<(K, V)> {
         let victim = self

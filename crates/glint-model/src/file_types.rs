@@ -557,8 +557,9 @@ pub fn preview_kind(entry: &FileEntry) -> Option<PreviewKind> {
 const CODEC_PICTURES: &str =
     "avif heic heif hif jxl jxr wdp raw dng cr2 cr3 nef nrw arw srf sr2 raf orf rw2 pef iiq srw eps";
 
-/// A picture that only Windows' codecs read (HEIC, AVIF, JPEG XL, a camera's RAW), or an EPS drawing, which shows the
-/// small picture saved in it. The preview shows the thumbnail there is of it; what reads a picture's pixels itself can't read this one.
+/// A picture that only Windows' codecs read (HEIC, AVIF, JPEG XL, a camera's RAW), or an EPS drawing
+/// ([`is_postscript`]). The preview shows the thumbnail there is of it; what reads a picture's pixels itself can't read
+/// this one.
 #[must_use]
 pub fn is_codec_picture(entry: &FileEntry) -> bool {
     !entry.dir && CODEC_PICTURES.split(' ').any(|ext| ext == entry.ext())
@@ -574,7 +575,7 @@ pub fn is_photoshop(entry: &FileEntry) -> bool {
     !entry.dir && PHOTOSHOP.split(' ').any(|ext| ext == entry.ext())
 }
 
-/// An EPS drawing, which nothing here draws: what shows of it is the small picture saved in it.
+/// An EPS drawing. Only stet draws it, an optional tool: without that, what shows of it is the small picture saved in it.
 #[must_use]
 pub fn is_postscript(entry: &FileEntry) -> bool {
     !entry.dir && entry.ext() == "eps"

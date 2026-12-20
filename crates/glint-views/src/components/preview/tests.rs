@@ -31,6 +31,7 @@ use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, CompressFormat, Explorer, Measured, NavOptions};
 use crate::kit::prelude::*;
 use crate::platform::preview_host::{Event, Options, PreviewError, Token};
+use crate::testing::pictures::Stet;
 use crate::testing::{self, Scratch, read_of};
 use glint_core::archive::{Failure, Unreadable};
 use glint_core::doctext::Reading;
@@ -43,6 +44,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 /// A 24-bit BMP of one color: the simplest picture to make by hand, and one GPUI decodes.
@@ -74,7 +76,7 @@ pub(crate) fn bmp(width: u32, height: u32, rgb: [u8; 3]) -> Vec<u8> {
 pub(crate) fn thumbnail_answer(width: u32, height: u32, rgb: [u8; 3]) -> glint_core::thumbs::Thumbnail {
     let [r, g, b] = rgb;
     glint_core::thumbs::Thumbnail {
-        pixels: Some(std::sync::Arc::new(glint_core::thumbs::Pixels {
+        pixels: Some(Arc::new(glint_core::thumbs::Pixels {
             width,
             height,
             bgra: [b, g, r, 255].repeat((width * height) as usize),
@@ -104,6 +106,8 @@ pub(crate) struct Fake {
     /// The next read of a photo's details waits for a message on this (None: answers at once).
     pub media_gate: RefCell<Option<async_channel::Receiver<()>>>,
     pub thumbnail: RefCell<Option<glint_core::thumbs::Thumbnail>>,
+    /// What draws EPS files: not installed, to begin with.
+    pub stet: Arc<Stet>,
     pub lines: RefCell<Vec<String>>,
     /// The next read of a picture's text waits for a message on this (None: answers at once).
     pub ocr_gate: RefCell<Option<async_channel::Receiver<()>>>,
@@ -198,6 +202,11 @@ impl Fake {
                     Box::pin(async move { answer })
                 })
             },
+            drawing: {
+                let stet = self.stet.clone();
+                Arc::new(move |_| Ok(stet.open()))
+            },
+            tools: None,
             why_locked: {
                 let fake = fake.clone();
                 Rc::new(move |path| {

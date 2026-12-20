@@ -1732,6 +1732,11 @@ msgid ""
 "DMG, WIM, ext4 and APFS images, installers, Debian and RPM packages"
 msgstr ""
 
+#. what Glint uses a program for, under its name in Settings → Tools.
+#: crates/glint-core/src/tools.rs
+msgid "EPS drawings, such as Illustrator's, in previews and thumbnails"
+msgstr ""
+
 #: crates/glint-core/src/verbs.rs
 msgid "Only a copy installed with the setup program or Scoop can do this."
 msgstr ""
@@ -2496,7 +2501,6 @@ msgstr ""
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
 #: crates/glint-model/src/paths.rs
-#: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Videos"
 msgstr ""
@@ -8445,6 +8449,12 @@ msgstr ""
 msgid "Zoom {n}%, {w} × {h}"
 msgstr ""
 
+#: crates/glint-views/src/components/preview/picture/stet.rs
+msgid ""
+"stet draws EPS files like this one: a 16 MB program from its GitHub release, "
+"checked before it's used."
+msgstr ""
+
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Picture tools"
 msgstr ""
@@ -8536,6 +8546,14 @@ msgstr ""
 msgid ""
 "Glint shows the small picture saved in an EPS file, and this one has none. "
 "Illustrator and Photoshop save one with “Preview” set to TIFF."
+msgstr ""
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "It takes too long to draw."
+msgstr ""
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Glint couldn't run stet, the program that draws EPS files."
 msgstr ""
 
 #: crates/glint-views/src/components/preview/picture.rs
@@ -9555,6 +9573,19 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Copy and move faster"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Glint copies small files and folders between this PC's SSDs itself, several "
+"at a time, and moves files to another place on their drive at once. Big "
+"copies, folders to move, and what needs a question are left to Windows. Off, "
+"Windows does all of it"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Check each copy the queue makes"
 msgstr ""
 
@@ -10422,6 +10453,10 @@ msgstr ""
 msgid ""
 "Downloads {name} {version} from its own release and checks it before "
 "anything runs"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/tools.rs
+msgid "Pictures and videos"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/tools.rs

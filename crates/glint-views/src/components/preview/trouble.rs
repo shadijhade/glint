@@ -30,6 +30,8 @@ pub struct Trouble {
     raw: Option<SharedString>,
     /// It may be over by another try.
     passing: bool,
+    /// The optional tool that would show it and isn't here, by its id.
+    lacks: Option<&'static str>,
 }
 
 impl Trouble {
@@ -40,6 +42,7 @@ impl Trouble {
             why: why.into(),
             raw: None,
             passing: false,
+            lacks: None,
         }
     }
 
@@ -60,6 +63,19 @@ impl Trouble {
     pub fn passing(mut self) -> Self {
         self.passing = true;
         self
+    }
+
+    /// The same, where the optional `tool` would show the file if it were here.
+    #[must_use]
+    pub fn lacking(mut self, tool: &'static str) -> Self {
+        self.lacks = Some(tool);
+        self
+    }
+
+    /// The optional tool that would show the file and isn't here, by its id.
+    #[must_use]
+    pub fn lacks(&self) -> Option<&'static str> {
+        self.lacks
     }
 
     /// The same, with what doesn't work said as `headline`.

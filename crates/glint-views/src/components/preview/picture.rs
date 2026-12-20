@@ -2,16 +2,18 @@
 //! Rotate and Wallpaper.
 //!
 //! The file is read and decoded on a background thread, one in an archive from a temp copy of it. A picture that can't
-//! be read here (HEIC, AVIF, RAW…) is shown from Windows' own thumbnail of it, large. Only as many of its pixels
-//! are held as it is drawn on: zoomed in past those it is read again for more, which are let go of when it is zoomed
-//! out (`PictureView::keep_sharp`). What isn't shown any more is let go of the GPU's atlas by the next frame
-//! ([`release_retired`]). A picture read before is kept (up to a budget) so going back to it is not read again.
+//! be read here (HEIC, AVIF, RAW…) is shown from Windows' own thumbnail of it, large, and an EPS drawing as stet draws
+//! it, where that tool is installed. Only as many of its pixels are held as it is drawn on: zoomed in past those it is
+//! read again for more, which are let go of when it is zoomed out (`PictureView::keep_sharp`). What isn't shown any more
+//! is let go of the GPU's atlas by the next frame ([`release_retired`]). A picture read before is kept (up to a budget)
+//! so going back to it is not read again.
 
 mod decode;
 mod draw;
 mod loupe;
 mod moves;
 mod reduce;
+pub(crate) mod stet;
 mod tools;
 mod viewport;
 
@@ -30,7 +32,8 @@ use crate::kit::prelude::*;
 use crate::{clipboard, t};
 use decode::{Decoded, NoPicture, OwnSize, pixels_of};
 pub(crate) use decode::{MAX_BYTES, drawing, sniff, svg_text};
-pub(super) use decode::{Permits, Whole, open};
+pub(super) use decode::{Permits, Whole, open, while_waited_for};
+use glint_core::postscript;
 use glint_model::entries::{FileEntry, is_archived};
 use glint_model::format::plural;
 use glint_model::num::saturating_u64;
@@ -39,6 +42,7 @@ use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use stet::Stet;
 use tools::InRow;
 use viewport::{Viewport, Zoom};
 
@@ -276,6 +280,14 @@ impl KeptPictures {
             retire(let_go.image);
         }
     }
+
+    /// Forgets all of them: there may be more to show of a file than when it was read.
+    fn clear(&mut self) {
+        while let Some((_, let_go)) = self.pictures.pop_oldest(|_, _| false) {
+            self.bytes -= let_go.bytes();
+            retire(let_go.image);
+        }
+    }
 }
 
 enum Load {
@@ -294,8 +306,19 @@ impl From<&NoPicture> for Trouble {
             )),
             NoPicture::NoneInside => Self::new(t!(
                 "Glint shows the small picture saved in an EPS file, and this one has none. Illustrator and Photoshop save one with “Preview” set to TIFF."
-            )),
-            NoPicture::Unknown => Self::new(t!("It's damaged, or Glint doesn't read its kind of picture.")),
+            ))
+            .lacking(postscript::TOOL),
+            NoPicture::NotDrawn(postscript::Error::TooSlow) => {
+                Self::new(t!("It takes too long to draw.")).passing()
+            }
+            NoPicture::NotDrawn(
+                error @ (postscript::Error::Tool(_) | postscript::Error::Io(_) | postscript::Error::Windows(_)),
+            ) => Self::new(t!("Glint couldn't run stet, the program that draws EPS files."))
+                .passing()
+                .with_raw(error),
+            NoPicture::NotDrawn(postscript::Error::Failed | postscript::Error::Stopped) | NoPicture::Unknown => {
+                Self::new(t!("It's damaged, or Glint doesn't read its kind of picture."))
+            }
         }
     }
 }
@@ -326,6 +349,8 @@ pub struct PictureView {
     in_row: InRow,
     /// The menu with the rest, while it is open.
     menu: Option<OpenMenu>,
+    /// What draws it, when it is an EPS file.
+    stet: Stet,
     loading: Keep<Task<()>>,
     /// While it is read again for more of its pixels.
     sharpening: Option<Task<()>>,
@@ -354,9 +379,11 @@ impl PictureView {
             room: Room::new(cx),
             in_row: InRow::default(),
             menu: None,
+            stet: Stet::default(),
             loading: Keep::default(),
             sharpening: None,
         };
+        view.wait_for_stet(window, cx);
         view.load(window, cx);
         view
     }
@@ -390,13 +417,18 @@ impl PictureView {
             self.loading.hold(None);
             return;
         }
-        let loading = self.read(1., window, cx, |this, read| {
+        let loading = self.read(1., window, cx, |this, read, cx| {
             this.load = match read {
                 Ok(reading) => {
                     KEPT.with_borrow_mut(|kept| kept.remember(KeptKey::of(&this.entry), Kept::of(&reading)));
                     Load::Ready(Ready::new(reading))
                 }
-                Err(trouble) => Load::Failed(trouble),
+                Err(trouble) => {
+                    if trouble.lacks().is_some() {
+                        this.offer_stet(cx);
+                    }
+                    Load::Failed(trouble)
+                }
             };
         });
         self.loading.hold(loading);
@@ -421,7 +453,7 @@ impl PictureView {
         })
     }
 
-    /// Reads the picture anew, after it couldn't be shown.
+    /// Reads the picture anew, after it couldn't be shown or when there may be more to show of it.
     fn again(&mut self, window: &Window, cx: &mut Context<Self>) {
         self.load = Load::Loading;
         self.load(window, cx);
@@ -439,7 +471,7 @@ impl PictureView {
                 ready.sharper = None;
             }
         } else if !ready.held().is_enough_for(useful) && self.sharpening.is_none() {
-            self.sharpening = Some(self.read(HEADROOM, window, cx, |this, read| {
+            self.sharpening = Some(self.read(HEADROOM, window, cx, |this, read, _| {
                 this.sharpening = None;
                 let Load::Ready(ready) = &mut this.load else { return };
                 match read {
@@ -464,19 +496,19 @@ impl PictureView {
         headroom: f32,
         window: &Window,
         cx: &mut Context<Self>,
-        done: impl FnOnce(&mut Self, Result<Reading, Trouble>) + 'static,
+        done: impl FnOnce(&mut Self, Result<Reading, Trouble>, &mut Context<Self>) + 'static,
     ) -> Task<()> {
         let whole = self.whole(cx);
         cx.spawn_in(window, async move |this, cx| {
             let read = match whole.await {
                 Ok(whole) => {
                     let made = Self::make(&this, whole, headroom, cx).await;
-                    made.ok_or_else(|| Trouble::from(&NoPicture::Unknown))
+                    made.map_err(|why| Trouble::from(&why))
                 }
                 Err(trouble) => Err(trouble),
             };
             this.update(cx, |this, cx| {
-                done(this, read);
+                done(this, read, cx);
                 cx.notify();
             })
             .ok();
@@ -484,22 +516,27 @@ impl PictureView {
     }
 
     /// Makes of the `whole` picture the one to draw, `headroom` times as large as it is drawn now: only once it was read
-    /// is it known how large it is, and so where. None when there is none, or the view has gone.
+    /// is it known how large it is, and so where.
+    ///
+    /// # Errors
+    ///
+    /// Why there is none. Nobody hears it when the view has gone.
     async fn make(
         this: &WeakEntity<Self>,
         whole: Whole,
         headroom: f32,
         cx: &mut AsyncWindowContext,
-    ) -> Option<Reading> {
+    ) -> Result<Reading, NoPicture> {
         let own = whole.own_size();
         let placed = this.update_in(cx, |this, window, _| {
             let viewport = this.viewport_of(own, window);
             (viewport, this.useful(own, viewport))
         });
-        let (viewport, useful) = placed.ok()?;
+        let (viewport, useful) = placed.map_err(|_| NoPicture::Unknown)?;
         let drawn = useful.map(|side| side * headroom);
-        let decoded = cx.background_spawn(async move { whole.at(drawn) }).await?;
-        Some(Reading { own, viewport, decoded })
+        let background = cx.background_executor().clone();
+        let decoded = while_waited_for(&background, move |waited_for| whole.at(drawn, waited_for)).await?;
+        Ok(Reading { own, viewport, decoded })
     }
 
     /// The whole picture, read from its file.

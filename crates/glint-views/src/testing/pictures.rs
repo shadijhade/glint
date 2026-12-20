@@ -1,7 +1,89 @@
-//! Pictures made byte by byte, for the tests of what reads them.
+//! Pictures made byte by byte, for the tests of what reads them, and a stand-in for stet, which draws EPS files.
 
+use crate::components::preview::sources::Drawable;
+use glint_core::postscript;
+use glint_core::thumbs::Pixels;
+use glint_model::num::saturating_u32;
 use image::{DynamicImage, Rgb, RgbImage, Rgba, RgbaImage};
 use std::io::Cursor;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+
+/// A stand-in for stet. Every drawing is 300 x 150 points, and white.
+#[derive(Default)]
+pub struct Stet {
+    installed: AtomicBool,
+    fails: Mutex<Option<fn() -> postscript::Error>>,
+    small: Mutex<Option<(u32, u32)>>,
+    asked: Mutex<Vec<u32>>,
+}
+
+impl Stet {
+    /// It is installed from now on.
+    pub fn install(&self) {
+        self.installed.store(true, Ordering::SeqCst);
+    }
+
+    /// A drawing, when it is installed.
+    #[must_use]
+    pub fn open(self: &Arc<Self>) -> Option<Box<dyn Drawable>> {
+        self.installed.load(Ordering::SeqCst).then(|| self.drawing())
+    }
+
+    #[must_use]
+    pub fn drawing(self: &Arc<Self>) -> Box<dyn Drawable> {
+        Box::new(Eps(self.clone()))
+    }
+
+    /// It can't draw anything from now on, and this is why.
+    pub fn fail(&self, why: fn() -> postscript::Error) {
+        *self.fails.lock().unwrap_or_else(PoisonError::into_inner) = Some(why);
+    }
+
+    /// The files have a small picture of this size saved in them.
+    pub fn save_small(&self, size: Option<(u32, u32)>) {
+        *self.small.lock().unwrap_or_else(PoisonError::into_inner) = size;
+    }
+
+    /// How wide it was asked to draw since the last look, in pixels.
+    #[must_use]
+    pub fn asked(&self) -> Vec<u32> {
+        std::mem::take(&mut *self.asked.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+}
+
+struct Eps(Arc<Stet>);
+
+impl Eps {
+    fn white(width: u32, height: u32) -> Pixels {
+        Pixels {
+            width,
+            height,
+            bgra: vec![255; width as usize * height as usize * 4],
+        }
+    }
+}
+
+impl Drawable for Eps {
+    fn size(&self) -> (f64, f64) {
+        (300., 150.)
+    }
+
+    fn drawn(&self, scale: f64, _: &dyn Fn() -> bool) -> Result<Pixels, postscript::Error> {
+        let pixels = |points: f64| saturating_u32((points * scale).round());
+        let (width, height) = (pixels(self.size().0), pixels(self.size().1));
+        self.0.asked.lock().unwrap_or_else(PoisonError::into_inner).push(width);
+        match *self.0.fails.lock().unwrap_or_else(PoisonError::into_inner) {
+            Some(why) => Err(why()),
+            None => Ok(Self::white(width, height)),
+        }
+    }
+
+    fn small(&self) -> Option<Pixels> {
+        let small = *self.0.small.lock().unwrap_or_else(PoisonError::into_inner);
+        small.map(|(width, height)| Self::white(width, height))
+    }
+}
 
 /// A PNG of `width` x `height` whose pixels have the red, green, blue and opacity that `color` gives for their place.
 #[must_use]

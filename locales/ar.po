@@ -1960,6 +1960,11 @@ msgstr ""
 "فتح صور الأقراص وبرامج التثبيت كأنها مجلدات: ISO، وVHD وVHDX، وVMDK، وDMG، "
 "وWIM، وصور ext4 وAPFS، وبرامج التثبيت، وحزم Debian وRPM"
 
+#. what Glint uses a program for, under its name in Settings → Tools.
+#: crates/glint-core/src/tools.rs
+msgid "EPS drawings, such as Illustrator's, in previews and thumbnails"
+msgstr "رسومات EPS، مثل رسومات Illustrator، في المعاينات والصور المصغرة"
+
 #: crates/glint-core/src/verbs.rs
 msgid "Only a copy installed with the setup program or Scoop can do this."
 msgstr "لا تستطيع ذلك إلا نسخة مثبتة باستخدام برنامج الإعداد أو Scoop."
@@ -2779,7 +2784,6 @@ msgstr "الصور"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
 #: crates/glint-model/src/paths.rs
-#: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Videos"
 msgstr "مقاطع الفيديو"
@@ -9264,6 +9268,14 @@ msgstr "صورة: {name}"
 msgid "Zoom {n}%, {w} × {h}"
 msgstr "التكبير {n}%، {w} × {h}"
 
+#: crates/glint-views/src/components/preview/picture/stet.rs
+msgid ""
+"stet draws EPS files like this one: a 16 MB program from its GitHub release, "
+"checked before it's used."
+msgstr ""
+"يرسم stet ملفات EPS مثل هذا الملف: برنامج حجمه 16 MB من إصداره على GitHub، "
+"يُتحقق منه قبل استخدامه."
+
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Picture tools"
 msgstr "أدوات الصورة"
@@ -9359,7 +9371,17 @@ msgstr ""
 msgid ""
 "Glint shows the small picture saved in an EPS file, and this one has none. "
 "Illustrator and Photoshop save one with “Preview” set to TIFF."
-msgstr "يعرض Glint الصورة الصغيرة المحفوظة في ملف EPS، وهذا الملف لا يحتوي على واحدة. يحفظها Illustrator وPhotoshop عند ضبط «معاينة» على TIFF."
+msgstr ""
+"يعرض Glint الصورة الصغيرة المحفوظة في ملف EPS، وهذا الملف لا يحتوي على "
+"واحدة. يحفظها Illustrator وPhotoshop عند ضبط «معاينة» على TIFF."
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "It takes too long to draw."
+msgstr "يستغرق رسمه وقتًا طويلًا جدًا."
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Glint couldn't run stet, the program that draws EPS files."
+msgstr "تعذر على Glint تشغيل stet، وهو البرنامج الذي يرسم ملفات EPS."
 
 #: crates/glint-views/src/components/preview/picture.rs
 msgid "It's damaged, or Glint doesn't read its kind of picture."
@@ -10447,7 +10469,9 @@ msgstr "مسار فوق كل جزء"
 msgid ""
 "With two panes side by side, each has its own line of folders to press, "
 "whichever pane the keyboard is in"
-msgstr "مع جزأين جنبًا إلى جنب، لكل منهما سطر مجلدات خاص به للضغط عليه، أيًا كان الجزء الذي فيه لوحة المفاتيح"
+msgstr ""
+"مع جزأين جنبًا إلى جنب، لكل منهما سطر مجلدات خاص به للضغط عليه، أيًا كان "
+"الجزء الذي فيه لوحة المفاتيح"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Alt+P"
@@ -10479,7 +10503,8 @@ msgstr "تشغيل الموسيقى والفيديو بمفتاح المسافة
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Quick Look starts them as it opens. The preview pane waits for Play."
-msgstr "تبدؤها النظرة السريعة عند فتحها. أما جزء المعاينة فينتظر الضغط على «تشغيل»."
+msgstr ""
+"تبدؤها النظرة السريعة عند فتحها. أما جزء المعاينة فينتظر الضغط على «تشغيل»."
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -10562,6 +10587,23 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Copy and move faster"
+msgstr "نسخ ونقل أسرع"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Glint copies small files and folders between this PC's SSDs itself, several "
+"at a time, and moves files to another place on their drive at once. Big "
+"copies, folders to move, and what needs a question are left to Windows. Off, "
+"Windows does all of it"
+msgstr ""
+"ينسخ Glint بنفسه الملفات والمجلدات الصغيرة بين أقراص SSD في هذا الكمبيوتر، "
+"عدة منها في آنٍ واحد، وينقل الملفات إلى مكان آخر على محرك الأقراص نفسه "
+"فورًا. أما عمليات النسخ الكبيرة ونقل المجلدات وما يحتاج إلى سؤال فتُترك "
+"لنظام Windows. عند إيقافه، يتولى Windows كل ذلك"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Check each copy the queue makes"
 msgstr "التحقق من كل نسخة تنشئها قائمة الانتظار"
 
@@ -10605,7 +10647,9 @@ msgstr "الأسماء في الشبكة"
 msgid ""
 "Off, a picture stands alone and says its name while the pointer is on it. "
 "Folders and other files keep theirs, over the foot of the tile."
-msgstr "عند الإيقاف، تظهر الصورة وحدها ويظهر اسمها ما دام المؤشر عليها. وتحتفظ المجلدات والملفات الأخرى بأسمائها أسفل المربع."
+msgstr ""
+"عند الإيقاف، تظهر الصورة وحدها ويظهر اسمها ما دام المؤشر عليها. وتحتفظ "
+"المجلدات والملفات الأخرى بأسمائها أسفل المربع."
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -11518,6 +11562,10 @@ msgid ""
 "Downloads {name} {version} from its own release and checks it before "
 "anything runs"
 msgstr "ينزّل {name} {version} من إصداره الرسمي ويتحقق منه قبل تشغيل أي شيء"
+
+#: crates/glint-views/src/components/settings/tools.rs
+msgid "Pictures and videos"
+msgstr "الصور ومقاطع الفيديو"
 
 #: crates/glint-views/src/components/settings/tools.rs
 msgid "For developers"
@@ -17908,13 +17956,15 @@ msgstr "هل تريد حذف {what} نهائيًا؟ لا يمكن استعاد�
 msgid ""
 "“{name}” is there already. If you replace it, the one there goes to the "
 "Recycle Bin."
-msgstr "«{name}» موجود هناك بالفعل. إذا استبدلته، ينتقل الموجود إلى سلة المحذوفات."
+msgstr ""
+"«{name}» موجود هناك بالفعل. إذا استبدلته، ينتقل الموجود إلى سلة المحذوفات."
 
 #: crates/glint-views/src/notices.rs
 msgid ""
 "{names} are there already. If you replace them, the ones there go to the "
 "Recycle Bin."
-msgstr "{names} موجودة هناك بالفعل. إذا استبدلتها، تنتقل الموجودة إلى سلة المحذوفات."
+msgstr ""
+"{names} موجودة هناك بالفعل. إذا استبدلتها، تنتقل الموجودة إلى سلة المحذوفات."
 
 #: crates/glint-views/src/notices.rs
 msgid "Skip them"

@@ -6,7 +6,10 @@
 //! 2. Making: for those Windows hasn't seen yet (or has only at a smaller size), the file type's thumbnail handler
 //!    decodes the file (20–35 ms for a photo), on lower-priority threads; Windows caches the result for next time.
 //!
-//! Both run on worker threads of their own (each a COM apartment), never on the UI thread or the async runtime.
+//! Both run on worker threads of their own (each a COM apartment), never on the UI thread or the async runtime. An EPS
+//! drawing without a picture in it is drawn by stet, if it is installed ([`crate::postscript`]): a few more threads wait
+//! for that, so that nothing else does.
+//!
 //! Requests wait in their tab's lane and are dropped when that tab scrolls them out of view or moves on.
 
 use crate::host::State;
@@ -136,6 +139,8 @@ impl Thumb {
 enum Phase {
     Lookup,
     Make,
+    /// Only stet can draw it.
+    Draw,
 }
 
 /// Whether a worker has a job, and how it counts against `Queue::ahead_cap`.
@@ -191,6 +196,12 @@ pub(crate) enum Outcome {
     Nothing {
         lasting: bool,
     },
+    /// The file has no picture in it, and stet can draw one (only from making it).
+    Undrawn,
+    /// The same, and stet isn't installed.
+    NeedsStet,
+    /// Nobody waited for the drawing any more (only from drawing it).
+    Stopped,
 }
 
 /// The next thing for a worker to do.
@@ -262,6 +273,8 @@ struct Queue<R> {
     /// The prefetch lane: lookups, then makes, behind everything above.
     ahead_lookups: VecDeque<Key>,
     ahead_makes: VecDeque<Key>,
+    /// What stet is to draw. Nothing is drawn ahead of need.
+    draws: VecDeque<Key>,
     /// How many prefetches are being made at once at the most, so that real requests find a free thread.
     ahead_cap: usize,
     ahead_making: usize,
@@ -276,6 +289,7 @@ impl<R> Queue<R> {
             makes: VecDeque::new(),
             ahead_lookups: VecDeque::new(),
             ahead_makes: VecDeque::new(),
+            draws: VecDeque::new(),
             ahead_cap: 1,
             ahead_making: 0,
             memory: Memory::new(budget),
@@ -294,6 +308,7 @@ impl<R> Queue<R> {
                     match job.phase {
                         Phase::Lookup => self.lookups.push_back(key),
                         Phase::Make => self.makes.push_back(key),
+                        Phase::Draw => self.draws.push_back(key),
                     }
                 }
             }
@@ -366,9 +381,37 @@ impl<R> Queue<R> {
         }
     }
 
+    /// The oldest drawing for stet. Requests dropped meanwhile are skipped.
+    fn next_drawing(&mut self) -> Option<Task> {
+        loop {
+            let key = self.draws.pop_front()?;
+            if let Some(job) = self
+                .jobs
+                .get_mut(&key)
+                .filter(|job| job.run == Run::Idle && job.phase == Phase::Draw)
+            {
+                job.run = Run::Running;
+                return Some(Task {
+                    path: job.path.clone(),
+                    size: job.size,
+                    key,
+                    phase: Phase::Draw,
+                });
+            }
+        }
+    }
+
+    /// Whether `key` is on the screen: a request waits for it that isn't a prefetch.
+    fn is_wanted(&self, key: &Key) -> bool {
+        self.jobs
+            .get(key)
+            .is_some_and(|job| job.waiters.iter().any(|waiter| !waiter.ahead))
+    }
+
     /// Records what a worker found for `key`. Returns the answer and who gets it, or None when the job
-    /// goes on to be made (or nobody waits any more).
+    /// goes on to be made or drawn (or nobody waits any more).
     fn finish(&mut self, key: &Key, outcome: Outcome) -> Option<(Arc<Thumb>, Vec<R>)> {
+        let wanted = self.is_wanted(key);
         let job = self.jobs.get_mut(key)?;
         if std::mem::replace(&mut job.run, Run::Idle) == Run::MakingAhead {
             self.ahead_making = self.ahead_making.saturating_sub(1);
@@ -388,6 +431,12 @@ impl<R> Queue<R> {
             }
             return None;
         }
+        // A drawing stopped for want of anyone waiting may be asked for again by now.
+        if wanted && matches!(outcome, Outcome::Undrawn | Outcome::Stopped) {
+            job.phase = Phase::Draw;
+            self.draws.push_back(key.clone());
+            return None;
+        }
         let thumb = match outcome {
             Outcome::Found { pixels, ms } => {
                 let source = if job.phase == Phase::Lookup {
@@ -403,6 +452,10 @@ impl<R> Queue<R> {
             // download the file), at whatever size it has; that's not kept for once they're downloaded.
             Outcome::Smaller { pixels, ms } => Arc::new(Thumb::found(pixels, ThumbFrom::Cache, ms)),
             Outcome::NotCached => Thumb::none(false),
+            // Nothing is drawn for a prefetch: it is asked for again once it is shown.
+            Outcome::Undrawn | Outcome::Stopped => job.smaller.take().map_or_else(|| Thumb::none(false), Arc::new),
+            // That isn't remembered, for the file to be looked at again when stet is there.
+            Outcome::NeedsStet => job.smaller.take().map_or_else(|| Thumb::none(true), Arc::new),
             // Making a bigger one failed: the smaller one Windows has will do (kept unless it may work later).
             Outcome::Nothing { lasting } => {
                 let thumb = job.smaller.take().map_or_else(|| Thumb::none(lasting), Arc::new);
@@ -471,6 +524,9 @@ struct Shared {
     makers: Condvar,
     idle_lookups: std::sync::atomic::AtomicUsize,
     started: Once,
+    /// Wakes the threads that wait for stet.
+    drawers: Condvar,
+    drawers_started: Once,
 }
 
 /// The thumbnail service: its queue, memory and worker threads.
@@ -493,6 +549,8 @@ impl Default for Thumbs {
             makers: Condvar::new(),
             idle_lookups: std::sync::atomic::AtomicUsize::new(0),
             started: Once::new(),
+            drawers: Condvar::new(),
+            drawers_started: Once::new(),
         }))
     }
 }
@@ -535,7 +593,60 @@ fn start(shared: &Arc<Shared>) {
     });
 }
 
-fn work(shared: &Shared, makes: bool) -> ! {
+/// Starts the threads that wait for stet, the first time there is a drawing for it: a few, as each has one running.
+fn start_drawers(shared: &Arc<Shared>) {
+    shared.drawers_started.call_once(|| {
+        let cores = std::thread::available_parallelism().map_or(4, NonZero::get);
+        for n in 0..(cores / 4).clamp(1, 4) {
+            let shared = shared.clone();
+            crate::spawn_or_note(&format!("thumbs-draw-{n}"), move || draw(&shared));
+        }
+    });
+}
+
+fn draw(shared: &Arc<Shared>) -> ! {
+    let _ = glint_win::thread::below_normal_priority();
+    loop {
+        let task = {
+            let mut queue = shared.lock();
+            loop {
+                if let Some(task) = queue.next_drawing() {
+                    break task;
+                }
+                queue = shared.drawers.wait(queue).unwrap_or_else(PoisonError::into_inner);
+            }
+        };
+        let is_wanted = || shared.lock().is_wanted(&task.key);
+        settle(shared, &task.key, || {
+            own::drawn(Path::new(&task.path), task.size, is_wanted)
+        });
+    }
+}
+
+/// Finds out what there is for `key` and tells those who wait for it, or leaves what is still to do to the threads that
+/// can.
+fn settle(shared: &Arc<Shared>, key: &Key, find: impl FnOnce() -> Outcome) {
+    // A bug here mustn't take the thread down with its job left running (its tiles would wait for good).
+    let outcome =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(find)).unwrap_or(Outcome::Nothing { lasting: false });
+    let for_stet = matches!(outcome, Outcome::Undrawn | Outcome::Stopped);
+    let answer = shared.lock().finish(key, outcome);
+    match answer {
+        Some((thumb, replies)) => {
+            for reply in replies {
+                let _ = reply.try_send(thumb.clone());
+            }
+        }
+        None if for_stet => {
+            start_drawers(shared);
+            shared.drawers.notify_one();
+        }
+        // On to a single thread that makes thumbnails (never waking lookup-only threads).
+        None => shared.makers.notify_one(),
+    }
+}
+
+fn work(shared: &Arc<Shared>, makes: bool) -> ! {
     win::init_thread(makes);
     win::warm_up();
     loop {
@@ -554,21 +665,9 @@ fn work(shared: &Shared, makes: bool) -> ! {
                 }
             }
         };
-        // A bug here mustn't take the thread down with its job left running (its tiles would wait for good).
-        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        settle(shared, &task.key, || {
             win::outcome(Path::new(&task.path), task.size, task.phase == Phase::Lookup)
-        }))
-        .unwrap_or(Outcome::Nothing { lasting: false });
-        let answer = shared.lock().finish(&task.key, outcome);
-        match answer {
-            Some((thumb, replies)) => {
-                for reply in replies {
-                    let _ = reply.try_send(thumb.clone());
-                }
-            }
-            // On to a single thread that makes thumbnails (never waking lookup-only threads).
-            None => shared.makers.notify_one(),
-        }
+        });
     }
 }
 
@@ -743,6 +842,7 @@ pub fn straighten_alpha(bgra: &mut [u8]) {
 }
 
 mod own;
+pub(crate) use own::{decoded_png, postscript};
 pub(crate) mod win;
 
 #[cfg(test)]

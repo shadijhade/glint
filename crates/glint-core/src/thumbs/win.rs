@@ -2,6 +2,7 @@
 //! Windows' PDF renderer.
 
 use super::{Outcome, Pixels, from_smaller_size, own, straighten_alpha};
+use crate::postscript;
 use glint_model::num::{nearest_f32, saturating_u32};
 use glint_model::paths::into_text;
 use glint_win::CallError;
@@ -116,7 +117,9 @@ fn own_outcome(own: Own, path: &Path, size: u32) -> Outcome {
             pixels,
             ms: nearest_f32(started.elapsed().as_secs_f64() * 1000.0),
         },
-        None => Outcome::Nothing { lasting: true },
+        None if own != Own::PostScript => Outcome::Nothing { lasting: true },
+        None if postscript::is_installed() => Outcome::Undrawn,
+        None => Outcome::NeedsStet,
     }
 }
 

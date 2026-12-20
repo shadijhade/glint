@@ -1737,6 +1737,11 @@ msgstr ""
 "像文件夹一样打开磁盘映像和安装程序：ISO、VHD 和 VHDX、VMDK、DMG、WIM、ext4 和 APFS 映像、安装程序、Debian 和 "
 "RPM 包"
 
+#. what Glint uses a program for, under its name in Settings → Tools.
+#: crates/glint-core/src/tools.rs
+msgid "EPS drawings, such as Illustrator's, in previews and thumbnails"
+msgstr "预览和缩略图中的 EPS 图稿，例如 Illustrator 的图稿"
+
 #: crates/glint-core/src/verbs.rs
 msgid "Only a copy installed with the setup program or Scoop can do this."
 msgstr "只有通过安装程序或 Scoop 安装的副本才能执行此操作。"
@@ -2501,7 +2506,6 @@ msgstr "图片"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
 #: crates/glint-model/src/paths.rs
-#: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Videos"
 msgstr "视频"
@@ -8457,6 +8461,12 @@ msgstr "图片：{name}"
 msgid "Zoom {n}%, {w} × {h}"
 msgstr "缩放 {n}%，{w} × {h}"
 
+#: crates/glint-views/src/components/preview/picture/stet.rs
+msgid ""
+"stet draws EPS files like this one: a 16 MB program from its GitHub release, "
+"checked before it's used."
+msgstr "stet 可以绘制像这样的 EPS 文件：一个来自其 GitHub 发布的 16 MB 程序，使用前会校验。"
+
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Picture tools"
 msgstr "图片工具"
@@ -8548,7 +8558,16 @@ msgstr "保存时没有包含各图层合成的图片。在 Photoshop 中启用�
 msgid ""
 "Glint shows the small picture saved in an EPS file, and this one has none. "
 "Illustrator and Photoshop save one with “Preview” set to TIFF."
-msgstr "Glint 显示保存在 EPS 文件中的小图，而此文件没有。在 Illustrator 和 Photoshop 中将“预览”设为 TIFF 即可保存小图。"
+msgstr ""
+"Glint 显示保存在 EPS 文件中的小图，而此文件没有。在 Illustrator 和 Photoshop 中将“预览”设为 TIFF 即可保存小图。"
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "It takes too long to draw."
+msgstr "绘制时间过长。"
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Glint couldn't run stet, the program that draws EPS files."
+msgstr "Glint 无法运行 stet（绘制 EPS 文件的程序）。"
 
 #: crates/glint-views/src/components/preview/picture.rs
 msgid "It's damaged, or Glint doesn't read its kind of picture."
@@ -9574,6 +9593,22 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Copy and move faster"
+msgstr "更快地复制和移动"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Glint copies small files and folders between this PC's SSDs itself, several "
+"at a time, and moves files to another place on their drive at once. Big "
+"copies, folders to move, and what needs a question are left to Windows. Off, "
+"Windows does all of it"
+msgstr ""
+"Glint 会自行在此电脑的 SSD "
+"之间复制小文件和文件夹，一次多个，并立即将文件移动到同一驱动器上的其他位置。大型复制、文件夹的移动以及需要询问的操作交由 Windows "
+"处理。关闭后，全部由 Windows 完成"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Check each copy the queue makes"
 msgstr "检查队列所做的每个副本"
 
@@ -10446,6 +10481,10 @@ msgid ""
 "Downloads {name} {version} from its own release and checks it before "
 "anything runs"
 msgstr "从自己的发布下载 {name} {version}，并在任何内容运行前校验"
+
+#: crates/glint-views/src/components/settings/tools.rs
+msgid "Pictures and videos"
+msgstr "图片和视频"
 
 #: crates/glint-views/src/components/settings/tools.rs
 msgid "For developers"

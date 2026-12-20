@@ -1,9 +1,13 @@
 //! Pictures: how sharp they are held, zooming and moving them, their tools, and the ones nobody can draw.
 
 use super::*;
+use crate::components::preview::MIN_WIDTH;
+use crate::components::preview::picture::stet;
 use crate::components::preview::trouble::Trouble;
+use crate::components::settings::tests::Fake as Installs;
 use crate::testing::around::{Around, turn_wheel};
 use crate::testing::pictures::{png, psd};
+use glint_core::postscript;
 use gpui_kit::{PinchEvent, ScrollEvent};
 use std::sync::LazyLock;
 
@@ -736,6 +740,186 @@ fn a_photoshop_document_is_shown_by_the_picture_in_it(cx: &mut TestAppContext) {
     assert!(env.has(
         "Can't show this file · It was saved without the picture its layers make. Photoshop saves one with “Maximize compatibility” turned on."
     ));
+}
+
+/// An EPS file, which only the stand-in for stet draws.
+const EPS: &[u8] = b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 300 150\n";
+/// The size of a drawing of the stand-in, in logical pixels.
+const EPS_SIZE: (f32, f32) = (400., 200.);
+
+/// A folder of two EPS files, and what installs tools.
+fn eps_files(cx: &mut TestAppContext) -> (Env, Arc<Installs>) {
+    let mut env = setup(cx);
+    let installs = Arc::new(Installs::new());
+    let sources = Sources {
+        tools: Some(installs.clone()),
+        ..env.fake.sources()
+    };
+    env.visual.update(|_, cx| sources::init_with(cx, sources));
+    env.open_files("art", &[("logo.eps", EPS), ("mark.eps", EPS)]);
+    (env, installs)
+}
+
+fn size_shown(env: &mut Env) -> Option<(f32, f32)> {
+    env.picture().read_with(&env.visual, |picture, _| picture.dimensions())
+}
+
+#[gpui_kit::test]
+fn an_eps_file_with_nothing_to_show_offers_stet_and_is_drawn_once_that_is_here(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, installs) = eps_files(cx);
+    env.select("logo.eps");
+    assert!(env.has(
+        "Can't show this file · Glint shows the small picture saved in an EPS file, and this one has none. Illustrator and Photoshop save one with “Preview” set to TIFF."
+    ));
+    assert!(env.has("Install stet"));
+    // Installed from Quick Look, it draws the file in the pane under it as well.
+    env.look();
+    env.fake.stet.install();
+    env.click_in_look("settings-button-needed-stet-install");
+    let looked = env.looked_as::<PictureView>();
+    env.until("it is drawn in both", |env| {
+        let in_look = looked.read_with(&env.visual, |picture, _| picture.dimensions());
+        [in_look, size_shown(env)] == [Some(EPS_SIZE); 2]
+    });
+    assert!(!env.has("Install stet"));
+    assert_eq!(installs.calls(), ["tool_install stet"]);
+}
+
+/// Such a picture shows without a word about stet. It isn't what there is to show any more once that is here, which may
+/// be installed from Settings.
+#[gpui_kit::test]
+fn the_small_picture_in_an_eps_file_gives_way_to_the_drawing(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, _) = eps_files(cx);
+    *env.fake.thumbnail.borrow_mut() = Some(thumbnail_answer(60, 30, [1, 2, 3]));
+    for name in ["mark.eps", "logo.eps"] {
+        env.select(name);
+        assert_eq!(size_shown(&mut env), Some((60., 30.)), "{name}");
+        assert!(!env.has("Install stet"));
+    }
+    env.fake.stet.install();
+    env.visual.update(|_, cx| stet::came(cx));
+    env.until("it is drawn", |env| size_shown(env) == Some(EPS_SIZE));
+    // The one shown before isn't shown from what was kept of it.
+    env.select("mark.eps");
+    assert_eq!(size_shown(&mut env), Some(EPS_SIZE));
+}
+
+#[gpui_kit::test]
+fn an_eps_drawing_is_drawn_for_the_size_it_is_shown_at(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, _) = eps_files(cx);
+    env.fake.stet.install();
+    env.select("logo.eps");
+    let view = env.picture();
+    let mut picture = Picture { env, view };
+    let (fitted, drawn) = picture.held_and_drawn();
+    assert!(
+        fitted.width >= drawn.width && fitted.width < drawn.width + 2.,
+        "{fitted:?} for {drawn:?}"
+    );
+    assert_eq!(picture.env.fake.stet.asked().len(), 1);
+    let middle = picture.space().center();
+    picture.wheel(middle, point(0., 4.), Modifiers::control());
+    let (closer, drawn) = picture.held_and_drawn();
+    assert!(
+        closer.width >= drawn.width && closer.width > fitted.width * 1.5,
+        "{closer:?} for {drawn:?}"
+    );
+    assert_eq!(picture.env.fake.stet.asked().len(), 1);
+    // The first drawing was kept for when it is fitted again.
+    picture.env.focus(&picture.view);
+    picture.press("0");
+    assert_eq!(picture.held_and_drawn().0, fitted);
+    assert_eq!(picture.env.fake.stet.asked().len(), 0);
+}
+
+#[gpui_kit::test]
+fn an_eps_drawing_that_stet_cant_draw_says_why(cx: &mut TestAppContext) {
+    type Why = fn() -> postscript::Error;
+    let _guard = testing::lock();
+    let (mut env, _) = eps_files(cx);
+    env.fake.stet.install();
+    let cases: [(Why, &str, bool); 3] = [
+        (
+            || postscript::Error::Failed,
+            "It's damaged, or Glint doesn't read its kind of picture.",
+            false,
+        ),
+        (|| postscript::Error::TooSlow, "It takes too long to draw.", true),
+        (
+            || postscript::Error::Io(std::io::ErrorKind::PermissionDenied.into()),
+            "Glint couldn't run stet, the program that draws EPS files.",
+            true,
+        ),
+    ];
+    for (why, said, again) in cases {
+        env.fake.stet.fail(why);
+        env.select("logo.eps");
+        assert!(env.has(&format!("Can't show this file · {said}")), "{said}");
+        assert_eq!(env.has_id("preview-try-again"), again, "{said}");
+        assert!(!env.has("Install stet"), "it is here: {said}");
+        env.select("mark.eps");
+    }
+}
+
+/// The pane as the window has it: beside the sidebar and the files, as wide as it was dragged. What is in it is measured
+/// in another order than in a pane that is the whole window.
+struct BesideFiles {
+    pane: Entity<PreviewPane>,
+    width: f32,
+}
+
+impl Render for BesideFiles {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let files_and_pane = h_resizable("files-preview")
+            .child(resizable_panel().child(div().size_full()))
+            .child(resizable_panel().size(px(self.width)).child(self.pane.clone()));
+        let sheet = div().flex_1().min_w_0().h_full().child(files_and_pane);
+        let sidebar = div().flex_none().w(px(240.));
+        col()
+            .size_full()
+            .child(div().flex_none().h(px(48.)))
+            .child(row_start().flex_1().min_h_0().child(sidebar).child(sheet))
+    }
+}
+
+#[gpui_kit::test]
+fn the_offer_of_stet_fits_the_pane(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, _) = eps_files(cx);
+    env.select("logo.eps");
+    let widths = [false, true].map(|rtl| [MIN_WIDTH, 320., 448.].map(|width| (rtl, width)));
+    for (rtl, width) in widths.into_iter().flatten() {
+        testing::set_rtl(rtl);
+        let (mut visual, _) = testing::open_window(cx, |window, cx| {
+            let pane = cx.new(|cx| PreviewPane::new(window, cx));
+            cx.new(|_| BesideFiles { pane, width })
+        });
+        env.settle();
+        let [pane, message, card, install] = visual.update(|window, cx| {
+            window.render_frame(cx);
+            [
+                "preview-pane",
+                "preview-trouble",
+                "settings-needed-stet",
+                "settings-button-needed-stet-install",
+            ]
+            .map(|id| window.find(id).bounds())
+        });
+        assert!(
+            message.bottom() <= card.top(),
+            "the message, then what helps: {message:?} {card:?}"
+        );
+        for (what, bounds) in [("the card", card), ("its button", install)] {
+            assert!(
+                bounds.left() >= pane.left() && bounds.right() <= pane.right(),
+                "{what} is at {bounds:?} in {pane:?}, right to left: {rtl}"
+            );
+        }
+    }
+    testing::set_rtl(false);
 }
 
 #[gpui_kit::test]

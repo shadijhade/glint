@@ -1,15 +1,15 @@
-//! Reading a picture: its format from its first bytes, then its pixels or its shapes, and Windows' thumbnail of what
-//! can't be read here.
+//! Reading a picture: its format from its first bytes, then its pixels or its shapes, an EPS drawing as stet draws it,
+//! and Windows' thumbnail of what can't be read here.
 //!
 //! A picture is read [`Whole`] and then made as large as it is drawn, which is all the GPU has to hold of it.
 
 use super::reduce::Reduced;
-use crate::components::preview::sources::Sources;
+use crate::components::preview::sources::{Drawable, Sources};
 use crate::core_bridge;
 use crate::kit::Picture;
 use async_channel::{Receiver, Sender};
 use glint_core::archive::gunzip;
-use glint_core::psd;
+use glint_core::{postscript, psd};
 use glint_model::entries::FileEntry;
 use glint_model::file_types::{is_photoshop, is_postscript};
 use glint_model::num::{nearest_f32, saturating_i32, saturating_u32, usize_from_u64};
@@ -33,6 +33,10 @@ const MAX_DECODED: u64 = 512 << 20;
 const MAX_HELD: u64 = 256 << 20;
 /// The longest side GPUI draws shapes at.
 const MAX_SHAPES_SIDE: f32 = 8192.;
+/// The longest side stet draws an EPS drawing at, which takes it longer the larger it is.
+const MAX_DRAWING_SIDE: f64 = 4096.;
+/// How many logical pixels there are to a point: 96 of those are an inch, and 72 of these.
+const TO_A_POINT: f64 = 96. / 72.;
 /// How many pictures are decoded at once ([`Permits`]).
 const AT_ONCE: usize = 2;
 
@@ -108,6 +112,8 @@ enum MadeOf {
         shapes: Box<ParsedSvg>,
         renderer: SvgRenderer,
     },
+    /// An EPS drawing, which stet draws.
+    Drawing(Box<dyn Drawable>),
     /// Windows' thumbnail of it, which is all there is.
     Thumbnail(Arc<RenderImage>),
 }
@@ -124,9 +130,12 @@ pub(crate) enum NoPicture {
     /// It is a Photoshop document that was saved without the picture its layers make.
     #[error("the document was saved without its flattened picture")]
     NotFlattened,
-    /// It is an EPS drawing that was saved without a small picture of itself.
+    /// It is an EPS drawing that was saved without a small picture of itself, and stet isn't here to draw it.
     #[error("the drawing was saved without a small picture of itself")]
     NoneInside,
+    /// It is an EPS drawing that stet can't draw, and it was saved without a small picture too.
+    #[error(transparent)]
+    NotDrawn(#[from] postscript::Error),
     /// It is broken, or of a kind read neither here nor by Windows.
     #[error("the file has no picture that can be read")]
     Unknown,
@@ -154,7 +163,7 @@ pub(super) struct Decoded {
 /// Reads the picture `entry` whole from `path` (a temp copy for one in an archive), off the UI thread and until the
 /// future is dropped. What can't be read here (HEIC, AVIF, RAW…), or is bigger than [`MAX_BYTES`], comes from Windows'
 /// own thumbnail of it, large. A Photoshop document is read whatever its size: most of it is its layers, which are
-/// passed over.
+/// passed over. An EPS drawing is not read here: stet does that, and without it there is the small picture saved in it.
 ///
 /// # Errors
 ///
@@ -168,34 +177,32 @@ pub(crate) async fn open(
     background: &BackgroundExecutor,
 ) -> Result<Whole, NoPicture> {
     let is_photoshop = is_photoshop(entry);
-    let why = if is_photoshop || entry.size <= MAX_BYTES {
+    let why = if is_postscript(entry) {
         let permit = permits.take().await;
-        // It goes with this future, which tells the reading that nobody waits for it any more.
-        let waiting = Arc::new(());
-        let waited_for = Arc::downgrade(&waiting);
+        let (path, drawing) = (path.to_path_buf(), sources.drawing.clone());
+        if let Some(drawing) = background.spawn(async move { drawing(&path) }).await? {
+            return Ok(Whole {
+                made_of: MadeOf::Drawing(drawing),
+                permit: Some(permit),
+            });
+        }
+        NoPicture::NoneInside
+    } else if is_photoshop || entry.size <= MAX_BYTES {
+        let permit = permits.take().await;
         let (path, ext) = (path.to_path_buf(), entry.ext().to_string());
-        let whole = background
-            .spawn(async move {
-                let waited_for = || waited_for.strong_count() > 0;
-                if is_photoshop {
-                    return Whole::flattened(&path, renderer, permit, waited_for);
-                }
-                let bytes = read_file(&path, waited_for)?;
-                Whole::of(bytes, &ext, renderer, permit).ok_or(NoPicture::Unknown)
-            })
-            .await;
-        drop(waiting);
-        match whole {
+        let reading = while_waited_for(background, move |waited_for| {
+            if is_photoshop {
+                return Whole::flattened(&path, renderer, permit, waited_for);
+            }
+            let bytes = read_file(&path, waited_for)?;
+            Whole::of(bytes, &ext, renderer, permit).ok_or(NoPicture::Unknown)
+        });
+        match reading.await {
             Ok(whole) => return Ok(whole),
             Err(why) => why,
         }
     } else {
         NoPicture::TooBig
-    };
-    let why = if is_postscript(entry) {
-        NoPicture::NoneInside
-    } else {
-        why
     };
     let Ok(answer) = (sources.thumbnail)(path, entry.modified, entry.size).await else {
         return Err(why);
@@ -280,6 +287,13 @@ impl Whole {
                 size: shapes.size(),
                 shapes: true,
             },
+            MadeOf::Drawing(drawing) => {
+                let (width, height) = drawing.size();
+                OwnSize {
+                    size: size(nearest_f32(width * TO_A_POINT), nearest_f32(height * TO_A_POINT)),
+                    shapes: true,
+                }
+            }
             MadeOf::Thumbnail(image) => OwnSize {
                 size: pixels_of(image),
                 shapes: false,
@@ -289,24 +303,30 @@ impl Whole {
 
     /// The picture to draw at `drawn`, in the screen's own pixels. It has at least as many as that, while there are so
     /// many, and fewer than twice as many each way: the GPU looks at no more of them for each it draws. Work for a
-    /// background thread. None when the picture has no size, or its shapes can't be drawn.
-    pub(super) fn at(self, drawn: Size<f32>) -> Option<Decoded> {
+    /// background thread, which may wait for stet there, for as long as `waited_for` says somebody waits for the picture.
+    ///
+    /// # Errors
+    ///
+    /// When the picture has no size, or what it is made of can't be drawn.
+    pub(super) fn at(self, drawn: Size<f32>, waited_for: &dyn Fn() -> bool) -> Result<Decoded, NoPicture> {
         let Self {
             made_of,
             permit: _until_it_is_made,
         } = self;
         match made_of {
-            MadeOf::Pixels { picture, turn, .. } => reduced(picture, turn, drawn),
+            MadeOf::Pixels { picture, turn, .. } => reduced(picture, turn, drawn).ok_or(NoPicture::Unknown),
             MadeOf::Shapes { shapes, renderer } => {
                 let pixels = drawn.map(|side| DevicePixels(saturating_i32(side.round()).max(1)));
-                let image = renderer.render_parsed(&shapes, SvgSize::ExactSize(pixels)).ok()?;
-                Some(Decoded {
+                let image = renderer.render_parsed(&shapes, SvgSize::ExactSize(pixels));
+                let image = image.map_err(|_| NoPicture::Unknown)?;
+                Ok(Decoded {
                     see_through: is_see_through(&image),
                     image,
                     sharpest: drawn.width.max(drawn.height) >= MAX_SHAPES_SIDE,
                 })
             }
-            MadeOf::Thumbnail(image) => Some(Decoded {
+            MadeOf::Drawing(drawing) => drawn_by_stet(&*drawing, drawn, waited_for),
+            MadeOf::Thumbnail(image) => Ok(Decoded {
                 see_through: is_see_through(&image),
                 image,
                 sharpest: true,
@@ -316,13 +336,54 @@ impl Whole {
 
     /// The picture as a document has it. A document gives a picture the room its size asks for, up to the width of a
     /// line, so this one is no smaller than it was up to `widest` pixels, which no line is wider than. Work for a
-    /// background thread.
-    pub(crate) fn in_text(self, widest: f32) -> Option<Arc<RenderImage>> {
+    /// background thread, as [`Self::at`] is.
+    pub(crate) fn in_text(self, widest: f32, waited_for: &dyn Fn() -> bool) -> Option<Arc<RenderImage>> {
         if let MadeOf::Shapes { shapes, renderer } = &self.made_of {
             return renderer.render_parsed(shapes, SvgSize::ScaleFactor(1.)).ok();
         }
-        self.at(size(widest, 0.)).map(|decoded| decoded.image)
+        let widest = widest.min(self.own_size().size.width);
+        self.at(size(widest, 0.), waited_for).ok().map(|decoded| decoded.image)
     }
+}
+
+/// Does `work` on a background thread, and lets it ask whether somebody waits for it: nobody does once this future was
+/// dropped, as a view that closes does with its own.
+pub(crate) async fn while_waited_for<T: Send + 'static>(
+    background: &BackgroundExecutor,
+    work: impl FnOnce(&dyn Fn() -> bool) -> T + Send + 'static,
+) -> T {
+    let waiting = Arc::new(());
+    let waited_for = Arc::downgrade(&waiting);
+    let working = background.spawn(async move { work(&|| waited_for.strong_count() > 0) });
+    let done = working.await;
+    drop(waiting);
+    done
+}
+
+/// The EPS `drawing` on at least as many pixels as `drawn`, up to a limit, or else the small picture in its file.
+///
+/// # Errors
+///
+/// Why stet can't draw it, when it has no small picture either.
+fn drawn_by_stet(
+    drawing: &dyn Drawable,
+    drawn: Size<f32>,
+    waited_for: &dyn Fn() -> bool,
+) -> Result<Decoded, NoPicture> {
+    let (width, height) = drawing.size();
+    let wanted = (f64::from(drawn.width) / width).max(f64::from(drawn.height) / height);
+    let most = MAX_DRAWING_SIDE / width.max(height);
+    let (pixels, sharpest) = match drawing.drawn(wanted.min(most), waited_for) {
+        Ok(pixels) => (pixels, wanted >= most),
+        Err(stopped @ postscript::Error::Stopped) => return Err(stopped.into()),
+        Err(why) => (drawing.small().ok_or(why)?, true),
+    };
+    let image = core_bridge::picture(&pixels).ok_or(NoPicture::Unknown)?;
+    Ok(Decoded {
+        see_through: is_see_through(&image),
+        image,
+        sharpest,
+    })
 }
 
 /// `picture` made smaller for `drawn` when it has that many more pixels, and turned as its file says.
@@ -454,11 +515,12 @@ fn read_file(path: &Path, waited_for: impl Fn() -> bool) -> Result<Vec<u8>, NoPi
 mod tests {
     use super::*;
     use crate::testing::Scratch;
-    use crate::testing::pictures::{gif, gzip, of_every_kind, webp};
+    use crate::testing::pictures::{Stet, gif, gzip, of_every_kind, webp};
     use image::{ExtendedColorType, ImageEncoder as _, Rgb, RgbImage, Rgba};
     use std::cell::Cell;
     use std::fmt::Write as _;
-    use std::pin::pin;
+    use std::pin::{Pin, pin};
+    use std::sync::Mutex;
     use std::task::{Context, Poll, Waker};
 
     /// What `future` has, asked once.
@@ -495,7 +557,8 @@ mod tests {
     /// How many pixels are held of a picture drawn at `drawn`, and whether that is the sharpest it gets.
     fn held(bytes: Vec<u8>, drawn: Size<f32>) -> (Size<f32>, bool) {
         let decoded = whole(bytes)
-            .and_then(|whole| whole.at(drawn))
+            .expect("the picture is read")
+            .at(drawn, &|| true)
             .expect("the picture is shown");
         (pixels_of(&decoded.image), decoded.sharpest)
     }
@@ -513,7 +576,7 @@ mod tests {
         };
         let own = read.own_size().size;
         assert_eq!(own, size(3000., 4000.));
-        let decoded = read.at(own).expect("it is drawn");
+        let decoded = read.at(own, &|| true).expect("it is drawn");
         assert_eq!((pixels_of(&decoded.image), decoded.sharpest), (size(30., 40.), true));
     }
 
@@ -595,7 +658,7 @@ mod tests {
         let picture = RgbImage::from_fn(40, 20, |x, _| Rgb(if x < 20 { [255, 0, 0] } else { [0, 0, 255] }));
         let upright = whole(png(&picture, Orientation::Rotate90)).expect("the photo is read");
         assert_eq!(upright.own_size().size, size(20., 40.));
-        let decoded = upright.at(size(10., 20.)).expect("the photo is shown");
+        let decoded = upright.at(size(10., 20.), &|| true).expect("the photo is shown");
         assert_eq!(pixels_of(&decoded.image), size(10., 20.));
         let pixels = decoded.image.as_bytes(0).expect("it has a frame");
         assert_eq!(pixels[..4], [0, 0, 255, 255], "its left is its top now");
@@ -616,7 +679,7 @@ mod tests {
         let own = drawing.own_size();
         assert_eq!((own.size, own.shapes), (size(24., 12.), true));
         assert_eq!(own.on_screen(1.5), size(px(24.), px(12.)));
-        let decoded = drawing.at(size(360.4, 179.6)).expect("the drawing is drawn");
+        let decoded = drawing.at(size(360.4, 179.6), &|| true).expect("the drawing is drawn");
         assert_eq!(pixels_of(&decoded.image), size(360., 180.));
         assert!(decoded.see_through, "its right half is empty");
         assert!(!decoded.sharpest);
@@ -629,6 +692,75 @@ mod tests {
         let line =
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="9000" height="1"><rect width="9000" height="1"/></svg>"#;
         assert_eq!(held(line.into(), size(500., 0.06)), (size(500., 1.), false));
+    }
+
+    /// An EPS file of 300 x 150 points.
+    fn eps(stet: &Arc<Stet>) -> Whole {
+        Whole {
+            made_of: MadeOf::Drawing(stet.drawing()),
+            permit: None,
+        }
+    }
+
+    #[test]
+    fn an_eps_drawing_is_drawn_for_the_size_it_has_on_screen() {
+        let stet = Arc::new(Stet::default());
+        // 300 points are 400 logical pixels.
+        let own = eps(&stet).own_size();
+        assert_eq!((own.size, own.shapes), (size(400., 200.), true));
+        let held = |drawn| {
+            let decoded = eps(&stet).at(drawn, &|| true).expect("it is drawn");
+            (pixels_of(&decoded.image), decoded.sharpest)
+        };
+        assert_eq!(held(size(600., 300.)), (size(600., 300.), false));
+        // As its space is cut to whole pixels, one side may be a little longer than the drawing's shape has it.
+        assert_eq!(held(size(101., 51.)), (size(102., 51.), false));
+        assert_eq!(held(size(9000., 4500.)), (size(4096., 2048.), true));
+        // A document has it as large as it is, up to the widest line.
+        for (widest, wide) in [(1000., 400.), (300., 300.)] {
+            let image = eps(&stet).in_text(widest, &|| true).expect("the document shows it");
+            assert_eq!(pixels_of(&image).width, wide);
+        }
+    }
+
+    #[test]
+    fn an_eps_drawing_stet_cant_draw_shows_the_small_picture_in_its_file() {
+        let at = |fails: fn() -> postscript::Error, small| {
+            let stet = Arc::new(Stet::default());
+            stet.fail(fails);
+            stet.save_small(small);
+            eps(&stet).at(size(600., 300.), &|| true)
+        };
+        let shown = at(|| postscript::Error::Failed, Some((30, 15))).expect("the small picture is shown");
+        assert_eq!((pixels_of(&shown.image), shown.sharpest), (size(30., 15.), true));
+        let none = at(|| postscript::Error::TooSlow, None);
+        assert!(matches!(none, Err(NoPicture::NotDrawn(postscript::Error::TooSlow))));
+        // Nobody waits for that one any more, and nothing is read for nobody.
+        let stopped = at(|| postscript::Error::Stopped, Some((30, 15)));
+        assert!(matches!(stopped, Err(NoPicture::NotDrawn(postscript::Error::Stopped))));
+    }
+
+    /// A test's background work runs on the test's own thread, so here the work itself drops what waits for it, as a
+    /// view that closes does meanwhile.
+    #[gpui_kit::test]
+    fn work_hears_when_nobody_waits_for_it_any_more(cx: &mut gpui_kit::TestAppContext) {
+        type Waiting = Pin<Box<dyn Future<Output = ()> + Send>>;
+        let (waiting, heard) = (Arc::new(Mutex::new(None::<Waiting>)), Arc::new(Mutex::new(Vec::new())));
+        let (theirs, told) = (waiting.clone(), heard.clone());
+        let background = cx.executor();
+        let mut waits: Waiting = Box::pin(async move {
+            let work = move |waited_for: &dyn Fn() -> bool| {
+                let before = waited_for();
+                drop(theirs.lock().unwrap().take());
+                told.lock().unwrap().extend([before, waited_for()]);
+            };
+            while_waited_for(&background, work).await;
+        });
+        let asked = waits.as_mut().poll(&mut Context::from_waker(Waker::noop()));
+        assert!(asked.is_pending());
+        *waiting.lock().unwrap() = Some(waits);
+        cx.run_until_parked();
+        assert_eq!(*heard.lock().unwrap(), [true, false]);
     }
 
     #[test]
@@ -655,7 +787,8 @@ mod tests {
             }
             outer.push_str(r#""/></svg>"#);
             let decoded = whole(outer.into())
-                .and_then(|whole| whole.at(size(24., 12.)))
+                .expect("the drawing is read")
+                .at(size(24., 12.), &|| true)
                 .expect("the drawing is drawn");
             let pixels = decoded.image.as_bytes(0).expect("it has a frame");
             pixels.iter().any(|byte| *byte != 0)
@@ -668,7 +801,7 @@ mod tests {
     fn a_picture_in_a_document_fills_the_widest_line_if_it_did_before() {
         let in_text = |bytes, widest| {
             whole(bytes)
-                .and_then(|whole| whole.in_text(widest))
+                .and_then(|whole| whole.in_text(widest, &|| true))
                 .expect("the document shows it")
         };
         assert_eq!(pixels_of(&in_text(photo(3000, 300), 1000.)), size(1000., 100.));
@@ -701,7 +834,7 @@ mod tests {
         ] {
             let animation = whole(animation).expect("its first frame is read");
             assert_eq!(animation.own_size().size, own);
-            let decoded = animation.at(own).expect("its first frame is shown");
+            let decoded = animation.at(own, &|| true).expect("its first frame is shown");
             assert_eq!(decoded.image.frame_count(), 1);
         }
     }

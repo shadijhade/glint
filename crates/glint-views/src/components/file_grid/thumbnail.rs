@@ -12,7 +12,7 @@ use crate::explorer::{self, ExplorerEvent};
 use crate::kit::prelude::*;
 use crate::theme;
 use glint_model::entries::{FileEntry, is_archived, is_locked, is_online_only};
-use glint_model::file_types::Kind;
+use glint_model::file_types::{Kind, is_postscript};
 use glint_model::grid::thumb_step;
 use glint_model::num::{nearest_f32, saturating_i32};
 use std::collections::{HashMap, HashSet};
@@ -185,6 +185,8 @@ pub struct Want {
     pub square: f32,
     /// An SVG file the service draws itself instead of asking Windows ([`is_vector`]).
     pub vector: bool,
+    /// An EPS file: one without a picture has one once stet is installed, which draws it ([`ask_for_undrawn`]).
+    pub eps: bool,
 }
 
 impl Want {
@@ -201,6 +203,7 @@ impl Want {
             step: thumb_step(square, scale),
             square,
             vector: is_vector(entry),
+            eps: is_postscript(entry),
         })
     }
 
@@ -288,6 +291,8 @@ struct Held {
     px: (u32, u32),
     /// The square it was asked for, in logical pixels.
     square: f32,
+    /// What was asked, for an EPS file that has no picture as long as stet isn't here to draw one.
+    undrawn: Option<Box<Want>>,
     cost: usize,
 }
 
@@ -405,6 +410,13 @@ pub fn init_with(cx: &mut App, source: Rc<dyn ThumbSource>) -> Entity<Thumbnails
     let service = cx.new(|cx| Thumbnails::new(source, cx));
     cx.set_global(ThumbnailsHandle(service.clone()));
     service
+}
+
+/// Asks again for the EPS files that had no picture, as stet was installed, which draws them.
+pub fn ask_for_undrawn(cx: &mut App) {
+    if let Some(service) = cx.try_global::<ThumbnailsHandle>().map(|handle| handle.0.clone()) {
+        service.update(cx, Thumbnails::ask_for_undrawn);
+    }
 }
 
 impl Thumbnails {
@@ -573,6 +585,23 @@ impl Thumbnails {
         cx.notify();
     }
 
+    /// Asks again for the EPS files that had no picture: at once for those a view shows, and for the others when one
+    /// shows them next.
+    fn ask_for_undrawn(&mut self, cx: &mut Context<Self>) {
+        for (key, held) in self.held.remove_where(|_, held| held.undrawn.is_some()) {
+            self.held_bytes = self.held_bytes.saturating_sub(held.cost);
+            if let Some((want, lane)) = held.undrawn.zip(self.lane_showing(&key)) {
+                self.ask(key, &want, &lane, 0, cx);
+            }
+        }
+    }
+
+    /// The lane of a view that shows `key`, if one does.
+    fn lane_showing(&self, key: &Key) -> Option<String> {
+        let shown = self.viewers.values().find(|shown| shown.keys.contains(key));
+        shown.map(|shown| shown.lane.clone())
+    }
+
     fn stop_showing(&mut self, key: &Key) {
         if let Some(n) = self.showing.get_mut(key) {
             *n = n.saturating_sub(1);
@@ -657,7 +686,7 @@ impl Thumbnails {
                 this.drawing.remove(&key);
                 // A drawing that failed keeps the file's icon.
                 if !this.held.contains(&key) {
-                    this.hold(key, drawn, square);
+                    this.hold(key, drawn, square, None);
                 }
                 this.evict();
                 this.arrived(cx);
@@ -682,13 +711,16 @@ impl Thumbnails {
         }
         match answer {
             Ok((header, image)) => {
-                if let Some(request) = self.wanted.remove(&key) {
-                    self.count(&request, Some((&header, image.is_some())));
+                let request = self.wanted.remove(&key);
+                if let Some(request) = &request {
+                    self.count(request, Some((&header, image.is_some())));
                 }
                 // A file with no thumbnail yet (online-only, or its handler timed out) is asked again next time
                 // it is shown.
                 if !self.held.contains(&key) && (image.is_some() || header.lasting) {
-                    self.hold(key, image, square);
+                    let want = request.map(|request| request.want);
+                    let undrawn = want.filter(|want| image.is_none() && want.eps);
+                    self.hold(key, image, square, undrawn);
                 }
             }
             Err(error) => {
@@ -699,19 +731,14 @@ impl Thumbnails {
                 if error == CallError::Cancelled {
                     // Dropped with the tab that asked (it closed or moved on) while a view in another pane
                     // waits: asked again, in that view's tab.
-                    if let Some(request) = request.filter(|request| request.retries < MAX_RETRIES) {
-                        let lane = self
-                            .viewers
-                            .values()
-                            .find(|shown| shown.keys.contains(&key))
-                            .map(|shown| shown.lane.clone());
-                        if let Some(lane) = lane {
-                            self.ask(key, &request.want, &lane, request.retries + 1, cx);
-                        }
+                    if let Some(request) = request.filter(|request| request.retries < MAX_RETRIES)
+                        && let Some(lane) = self.lane_showing(&key)
+                    {
+                        self.ask(key, &request.want, &lane, request.retries + 1, cx);
                     }
                 } else {
                     // A thumbnail that failed isn't asked for again.
-                    self.hold(key, None, square);
+                    self.hold(key, None, square, None);
                 }
             }
         }
@@ -737,8 +764,8 @@ impl Thumbnails {
         .detach();
     }
 
-    /// Keeps a picture (`hold`), as the file's latest.
-    fn hold(&mut self, key: Key, image: Option<Arc<RenderImage>>, square: f32) {
+    /// Keeps a picture (`hold`), as the file's latest, or that there is none: until stet comes for an `undrawn` one.
+    fn hold(&mut self, key: Key, image: Option<Arc<RenderImage>>, square: f32, undrawn: Option<Want>) {
         let px = image.as_deref().map_or((0, 0), pixels_of);
         let bytes = (px.0 as usize).saturating_mul(px.1 as usize).saturating_mul(4);
         let cost = if bytes == 0 { NONE_COST } else { bytes };
@@ -755,6 +782,7 @@ impl Thumbnails {
                 image,
                 px,
                 square,
+                undrawn: undrawn.map(Box::new),
                 cost,
             },
         ) {

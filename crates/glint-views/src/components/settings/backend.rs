@@ -136,6 +136,19 @@ pub struct ToolInfo {
 }
 
 impl ToolInfo {
+    /// The tool `id` where it isn't installed, as far as that is known without looking for it.
+    pub(super) fn missing(id: &str) -> Option<ToolInfo> {
+        let tool = glint_core::tools::get(id)?;
+        Some(ToolInfo {
+            id: tool.id.to_string(),
+            name: tool.name.to_string(),
+            used_for: tool.used_for,
+            source: "release".to_string(),
+            pinned: Some(tool.release.version.to_string()),
+            ..ToolInfo::default()
+        })
+    }
+
     fn of(tool: &glint_core::tools::ToolStatus) -> ToolInfo {
         ToolInfo {
             id: tool.id.to_string(),

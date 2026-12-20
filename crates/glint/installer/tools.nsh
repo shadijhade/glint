@@ -26,6 +26,9 @@
   !insertmacro ${ROW} 4 7zip "7-Zip" 3 tool 7z 7zip.7zip \
     "Disk images and installers opened like folders" \
     "7-Zip reads ISO, VHD and VHDX, VMDK, DMG, WIM, ext4 and APFS images, installers and Linux packages. Glint opens them like folders, so you see what an installer holds without running it."
+  !insertmacro ${ROW} 5 stet "stet" 3 tool stet andycappdev.stet \
+    "EPS drawings in previews and thumbnails" \
+    "stet runs PostScript, the language EPS drawings are written in. Glint then shows the drawing itself, sharp at any size, and not only the small picture that some of them have in them."
 !macroend
 
 !macro GLINT_TOOL_GROUPS GROUP

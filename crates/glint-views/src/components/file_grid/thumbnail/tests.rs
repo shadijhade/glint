@@ -88,6 +88,7 @@ fn want(path: &str) -> Want {
         step: 96,
         square: 96.0,
         vector: false,
+        eps: false,
     }
 }
 
@@ -195,6 +196,20 @@ fn only_files_windows_can_make_thumbnails_of_are_asked_for() {
     assert!(Want::for_entry(&folder, 96.0, 1.0).is_none());
     let asked = Want::for_entry(&file("C:\\x", "a.jpg", 5, 7), 96.0, 1.25).expect("a file");
     assert_eq!((asked.step, asked.modified, asked.bytes), (120, 7, 5));
+}
+
+#[test]
+fn the_lru_forgets_what_it_is_told_to_and_its_order_too() {
+    let mut lru = Lru::new();
+    for n in 1..=4 {
+        lru.insert(n, n * 10);
+    }
+    let mut gone = lru.remove_where(|key, value| *key == 1 || *value == 30);
+    gone.sort_unstable();
+    assert_eq!(gone, [(1, 10), (3, 30)]);
+    assert_eq!(lru.pop_oldest(|_, _| false), Some((2, 20)));
+    assert_eq!(lru.pop_oldest(|_, _| false), Some((4, 40)));
+    assert_eq!((lru.pop_oldest(|_, _| false), lru.len()), (None, 0));
 }
 
 #[test]
@@ -445,6 +460,59 @@ fn a_file_without_a_thumbnail_keeps_its_icon_and_is_only_asked_again_when_it_com
     service.update(&mut visual, |t, cx| t.show(viewer, "tab1", both(), cx));
     assert_eq!(fake.asked.borrow().len(), 3);
     assert_eq!(fake.asked.borrow()[2].path, "C:\\x\\a.txt");
+}
+
+/// Without stet such a file has no picture for good, and is not asked about again and again. Once stet is installed it
+/// is, and at once where it shows.
+#[gpui_kit::test]
+fn drawings_without_a_picture_are_asked_for_again_once_stet_is_here(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Rc::new(Fake::default());
+    let (mut cx, service) = service(cx, &fake);
+    let (logo, photo, other) = ("C:\\a\\Logo.eps", "C:\\a\\photo.jpg", "C:\\a\\other.eps");
+    for path in [logo, photo, other] {
+        fake.answers.borrow_mut().insert(path.into(), none(true));
+    }
+    let drawing = |path| Want {
+        eps: true,
+        ..want(path)
+    };
+    let viewer = cx.update(|_, cx| cx.new(|_| ()).entity_id());
+    let show = |cx: &mut VisualTestContext, wants: Vec<Want>| {
+        service.update(cx, |thumbs, cx| thumbs.show(viewer, "1", wants, cx));
+        settle(cx, |cx| service.read_with(cx, |thumbs, _| thumbs.pending_count() == 0));
+    };
+    let asked = || {
+        std::mem::take(&mut *fake.asked.borrow_mut())
+            .into_iter()
+            .map(|ask| ask.path)
+            .collect::<Vec<_>>()
+    };
+    show(&mut cx, vec![drawing(other)]);
+    show(&mut cx, vec![drawing(logo), want(photo)]);
+    show(&mut cx, vec![drawing(other), drawing(logo), want(photo)]);
+    show(&mut cx, vec![drawing(logo), want(photo)]);
+    assert_eq!(asked(), [other, logo, photo], "each once");
+    let bytes = service.read_with(&cx, |thumbs, _| thumbs.held_bytes());
+
+    for path in [logo, photo, other] {
+        let picture = answer(8, 4, [1, 2, 3, 255], true, Origin::Made);
+        fake.answers.borrow_mut().insert(path.into(), picture);
+    }
+    cx.update(|_, cx| ask_for_undrawn(cx));
+    settle(&mut cx, |cx| {
+        service.read_with(cx, |thumbs, _| thumbs.pending_count() == 0)
+    });
+    assert_eq!(asked(), [logo], "the drawing that shows, as it was asked for first");
+    service.read_with(&cx, |thumbs, _| {
+        assert_eq!(thumbs.held_count(), 2, "the other one is forgotten");
+        assert_eq!(thumbs.held_bytes(), bytes - 2 * NONE_COST + 8 * 4 * 4);
+    });
+    show(&mut cx, vec![drawing(other), drawing(logo), want(photo)]);
+    assert_eq!(asked(), [other]);
+    // They all have what there is of them now.
+    cx.update(|_, cx| ask_for_undrawn(cx));
+    assert_eq!(asked(), [""; 0]);
 }
 
 #[gpui_kit::test]

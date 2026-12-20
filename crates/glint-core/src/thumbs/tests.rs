@@ -202,6 +202,79 @@ fn a_prefetch_a_worker_has_is_finished_and_kept_after_its_cancel() {
     );
 }
 
+/// Looks `name` up and tries to make it, as a file that only stet can draw.
+fn left_to_stet(q: &mut Queue<u32>, name: &str) -> Option<(Arc<Thumb>, Vec<u32>)> {
+    let lookup = q.next(false).unwrap();
+    assert!(q.finish(&lookup.key, Outcome::NotCached).is_none());
+    let make = q.next(true).unwrap();
+    assert_eq!((make.path.as_str(), make.phase), (name, Phase::Make));
+    q.finish(&make.key, Outcome::Undrawn)
+}
+
+#[test]
+fn what_only_stet_can_draw_holds_up_no_other_thumbnail() {
+    let mut q: Queue<u32> = Queue::new(1 << 20);
+    q.want(key("a"), "A".into(), false, waiter("t", 1, 1));
+    assert!(left_to_stet(&mut q, "A").is_none());
+    assert!(q.next(true).is_none(), "it isn't for the threads that make thumbnails");
+    let a = q.next_drawing().unwrap();
+    assert_eq!((a.path.as_str(), a.phase), ("A", Phase::Draw));
+    assert!(q.next_drawing().is_none(), "one thread has it");
+    assert!(q.is_wanted(&a.key));
+    let (thumb, replies) = q.finish(&a.key, found()).unwrap();
+    assert_eq!((thumb.source, replies), (ThumbFrom::Made, vec![1]));
+    assert_eq!(bgra(&q.memory.get(&a.key).unwrap()), [1, 2, 3]);
+}
+
+#[test]
+fn nothing_is_drawn_ahead_of_need() {
+    let mut q: Queue<u32> = Queue::new(1 << 20);
+    q.want(key("a"), "A".into(), false, ahead_waiter("t", 1, 1));
+    let (thumb, replies) = left_to_stet(&mut q, "A").unwrap();
+    assert_eq!((thumb.pixels.is_none(), thumb.lasting, replies), (true, false, vec![1]));
+    assert!(q.next_drawing().is_none());
+    assert!(q.memory.get(&key("a")).is_none(), "it is drawn once it is shown");
+}
+
+#[test]
+fn a_drawing_without_stet_is_looked_at_again_when_it_is_asked_for_again() {
+    let mut q: Queue<u32> = Queue::new(1 << 20);
+    q.want(key("a"), "A".into(), false, waiter("t", 1, 1));
+    let lookup = q.next(false).unwrap();
+    q.finish(&lookup.key, Outcome::NotCached);
+    let make = q.next(true).unwrap();
+    let (thumb, replies) = q.finish(&make.key, Outcome::NeedsStet).unwrap();
+    assert_eq!((thumb.pixels.is_none(), thumb.lasting, replies), (true, true, vec![1]));
+    assert!(q.memory.get(&key("a")).is_none(), "stet may be there by then");
+}
+
+#[test]
+fn a_drawing_is_stopped_once_it_is_out_of_sight_and_begun_again_when_it_is_back() {
+    let mut q: Queue<u32> = Queue::new(1 << 20);
+    q.want(key("a"), "A".into(), false, waiter("t", 1, 1));
+    assert!(left_to_stet(&mut q, "A").is_none());
+    let a = q.next_drawing().unwrap();
+    // A prefetch of another pane's doesn't count.
+    q.want(key("a"), "A".into(), false, ahead_waiter("u", 2, 2));
+    assert_eq!(q.cancel("t", None, 1), vec![1]);
+    assert!(!q.is_wanted(&a.key));
+    // It came back before its drawing had stopped.
+    q.want(key("a"), "A".into(), false, waiter("t", 3, 3));
+    assert!(q.finish(&a.key, Outcome::Stopped).is_none());
+    let again = q.next_drawing().unwrap();
+    assert_eq!(again.path, "A");
+    // This time it is gone for good.
+    assert_eq!(q.cancel("t", None, 3), vec![3]);
+    let (thumb, replies) = q.finish(&again.key, Outcome::Stopped).unwrap();
+    assert_eq!((thumb.pixels.is_none(), thumb.lasting, replies), (true, false, vec![2]));
+    assert!(q.jobs.is_empty() && q.next_drawing().is_none());
+    // One that waits for its turn just goes.
+    q.want(key("b"), "B".into(), false, waiter("t", 4, 4));
+    assert!(left_to_stet(&mut q, "B").is_none());
+    assert_eq!(q.cancel("t", None, 4), vec![4]);
+    assert!(q.next_drawing().is_none());
+}
+
 #[test]
 fn shares_one_job_between_panes() {
     let mut q: Queue<u32> = Queue::new(1 << 20);

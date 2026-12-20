@@ -8,16 +8,19 @@
 
 use super::on_core::{self, TaskError};
 use crate::components::menus::{self, MenuEvent};
+use crate::components::settings::{Backend, CoreBackend};
 use crate::core_bridge;
 use crate::platform::preview_host::{self, Event, Options, PreviewError, Token};
 use glint_core::archive::{self, ExtractPurpose};
 use glint_core::doctext::{self, Reading};
 use glint_core::fsx::TextPreview as TextRead;
+use glint_core::postscript;
 use glint_core::shell::QuarterTurn;
 use glint_model::entries::{FileEntry, is_archived};
 use glint_model::paths::into_text;
 use gpui_kit::{App, Bounds, Global, Pixels, Window};
 use std::future::Future;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::rc::Rc;
@@ -37,6 +40,45 @@ pub type TextFn = Rc<dyn Fn(&Path, usize, Option<String>) -> Fut<Result<TextRead
 
 /// Windows' thumbnail of a picture, as core answers: the path, its date and its size.
 pub type ThumbFn = Rc<dyn Fn(&Path, i64, u64) -> Fut<Result<glint_core::thumbs::Thumbnail, ThumbnailError>>>;
+
+/// An EPS drawing, to be drawn at any size: by stet in the app.
+pub trait Drawable: Send {
+    /// How wide and high it is, in points: 72 of them are an inch.
+    fn size(&self) -> (f64, f64);
+
+    /// It with `scale` pixels to each of its points. This waits for stet, for as long as `waited_for` says that somebody
+    /// waits for the drawing.
+    ///
+    /// # Errors
+    ///
+    /// When stet can't draw it, or was stopped.
+    fn drawn(&self, scale: f64, waited_for: &dyn Fn() -> bool)
+    -> Result<glint_core::thumbs::Pixels, postscript::Error>;
+
+    /// The small picture of it that may be saved in its file.
+    fn small(&self) -> Option<glint_core::thumbs::Pixels>;
+}
+
+impl Drawable for postscript::Drawing {
+    fn size(&self) -> (f64, f64) {
+        self.size()
+    }
+
+    fn drawn(
+        &self,
+        scale: f64,
+        waited_for: &dyn Fn() -> bool,
+    ) -> Result<glint_core::thumbs::Pixels, postscript::Error> {
+        self.drawn(scale, postscript::Limits::PREVIEW, waited_for)
+    }
+
+    fn small(&self) -> Option<glint_core::thumbs::Pixels> {
+        self.small()
+    }
+}
+
+/// The EPS drawing at a path, or None without stet to draw it. It looks for both, which is work for a background thread.
+pub type DrawingFn = Arc<dyn Fn(&Path) -> io::Result<Option<Box<dyn Drawable>>> + Send + Sync>;
 
 /// `preview_host::show`: the window, the box's bounds, the file, and what else the preview depends on.
 pub type ShowFn = Rc<
@@ -203,6 +245,10 @@ pub struct Sources {
     /// Windows' own thumbnail of a picture the preview can't decode itself, large: core's answer (the 8-byte
     /// header, then a BMP). Arguments: the path, its date and size.
     pub thumbnail: ThumbFn,
+    /// An EPS drawing, where there is something to draw it.
+    pub drawing: DrawingFn,
+    /// What installs the tools that a preview needs; `None` without core.
+    pub tools: Option<Arc<dyn Backend>>,
     /// Why a file in an archive can't be read, as the archive says (a missing volume, a method Glint lacks…).
     pub why_locked: Ask<Option<glint_core::fsx::Error>>,
     /// Turns a picture a quarter clockwise, in place.
@@ -221,6 +267,7 @@ impl Sources {
     /// glint-core and the real preview host.
     pub fn core(cx: &App) -> Self {
         let app = cx.try_global::<core_bridge::Core>().map(|core| core.app.clone());
+        let tools = app.clone().map(CoreBackend::new);
         Sources {
             text: Rc::new(|path, bytes, encoding| {
                 Box::pin(on_core::try_run(glint_core::fsx::read_text_preview(
@@ -259,6 +306,13 @@ impl Sources {
                     Ok::<_, ThumbnailError>(glint_core::thumbs::thumbnail(state, ask).await?)
                 }))
             }),
+            drawing: Arc::new(|path| {
+                if !postscript::is_installed() {
+                    return Ok(None);
+                }
+                Ok(Some(Box::new(postscript::Drawing::open(path)?)))
+            }),
+            tools: tools.map(|tools| Arc::new(tools) as Arc<dyn Backend>),
             why_locked: Rc::new(|path| {
                 let running = on_core::run(glint_core::fsx::read_text_preview(into_text(path), 1, None));
                 Box::pin(async move {

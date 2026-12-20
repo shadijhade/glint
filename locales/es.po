@@ -1887,6 +1887,11 @@ msgstr ""
 "Imágenes de disco e instaladores abiertos como carpetas: ISO, VHD y VHDX, "
 "VMDK, DMG, WIM, imágenes ext4 y APFS, instaladores y paquetes Debian y RPM"
 
+#. what Glint uses a program for, under its name in Settings → Tools.
+#: crates/glint-core/src/tools.rs
+msgid "EPS drawings, such as Illustrator's, in previews and thumbnails"
+msgstr "Dibujos EPS, como los de Illustrator, en vistas previas y miniaturas"
+
 #: crates/glint-core/src/verbs.rs
 msgid "Only a copy installed with the setup program or Scoop can do this."
 msgstr ""
@@ -2682,7 +2687,6 @@ msgstr "Imágenes"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
 #: crates/glint-model/src/paths.rs
-#: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Videos"
 msgstr "Videos"
@@ -8848,6 +8852,14 @@ msgstr "Imagen: {name}"
 msgid "Zoom {n}%, {w} × {h}"
 msgstr "Zoom {n} %, {w} × {h}"
 
+#: crates/glint-views/src/components/preview/picture/stet.rs
+msgid ""
+"stet draws EPS files like this one: a 16 MB program from its GitHub release, "
+"checked before it's used."
+msgstr ""
+"stet dibuja archivos EPS como este: un programa de 16 MB de su lanzamiento "
+"en GitHub, verificado antes de usarse."
+
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Picture tools"
 msgstr "Herramientas de imagen"
@@ -8945,7 +8957,17 @@ msgstr ""
 msgid ""
 "Glint shows the small picture saved in an EPS file, and this one has none. "
 "Illustrator and Photoshop save one with “Preview” set to TIFF."
-msgstr "Glint muestra la imagen pequeña guardada en un archivo EPS, y este no tiene ninguna. Illustrator y Photoshop guardan una si «Vista previa» está en TIFF."
+msgstr ""
+"Glint muestra la imagen pequeña guardada en un archivo EPS, y este no tiene "
+"ninguna. Illustrator y Photoshop guardan una si «Vista previa» está en TIFF."
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "It takes too long to draw."
+msgstr "Tarda demasiado en dibujarse."
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Glint couldn't run stet, the program that draws EPS files."
+msgstr "Glint no pudo ejecutar stet, el programa que dibuja los archivos EPS."
 
 #: crates/glint-views/src/components/preview/picture.rs
 msgid "It's damaged, or Glint doesn't read its kind of picture."
@@ -9902,7 +9924,9 @@ msgstr "Una ruta sobre cada panel"
 msgid ""
 "With two panes side by side, each has its own line of folders to press, "
 "whichever pane the keyboard is in"
-msgstr "Con dos paneles uno al lado del otro, cada uno tiene su propia línea de carpetas para pulsar, sea cual sea el panel que tiene el teclado"
+msgstr ""
+"Con dos paneles uno al lado del otro, cada uno tiene su propia línea de "
+"carpetas para pulsar, sea cual sea el panel que tiene el teclado"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Alt+P"
@@ -9936,7 +9960,9 @@ msgstr "Reproducir música y vídeos con Espacio"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Quick Look starts them as it opens. The preview pane waits for Play."
-msgstr "La vista rápida los inicia al abrirse. El panel de vista previa espera a que pulse Reproducir."
+msgstr ""
+"La vista rápida los inicia al abrirse. El panel de vista previa espera a que "
+"pulse Reproducir."
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -10020,6 +10046,24 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Copy and move faster"
+msgstr "Copiar y mover más rápido"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Glint copies small files and folders between this PC's SSDs itself, several "
+"at a time, and moves files to another place on their drive at once. Big "
+"copies, folders to move, and what needs a question are left to Windows. Off, "
+"Windows does all of it"
+msgstr ""
+"Glint copia por sí mismo los archivos y carpetas pequeños entre los SSD de "
+"este equipo, varios a la vez, y mueve al instante los archivos a otro lugar "
+"de su unidad. Las copias grandes, las carpetas que se mueven y lo que "
+"requiere una pregunta quedan a cargo de Windows. Si está desactivado, "
+"Windows lo hace todo"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Check each copy the queue makes"
 msgstr "Comprobar cada copia que hace la cola"
 
@@ -10064,7 +10108,10 @@ msgstr "Nombres en la cuadrícula"
 msgid ""
 "Off, a picture stands alone and says its name while the pointer is on it. "
 "Folders and other files keep theirs, over the foot of the tile."
-msgstr "Si está desactivado, la imagen aparece sola y muestra su nombre mientras el puntero está encima. Las carpetas y los demás archivos conservan el suyo, al pie del mosaico."
+msgstr ""
+"Si está desactivado, la imagen aparece sola y muestra su nombre mientras el "
+"puntero está encima. Las carpetas y los demás archivos conservan el suyo, al "
+"pie del mosaico."
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -10952,6 +10999,10 @@ msgid ""
 msgstr ""
 "Descarga {name} {version} desde su lanzamiento oficial y lo verifica antes "
 "de ejecutar nada"
+
+#: crates/glint-views/src/components/settings/tools.rs
+msgid "Pictures and videos"
+msgstr "Imágenes y videos"
 
 #: crates/glint-views/src/components/settings/tools.rs
 msgid "For developers"
@@ -15562,13 +15613,17 @@ msgstr "¿Eliminar permanentemente {what}? No se podrán restaurar después."
 msgid ""
 "“{name}” is there already. If you replace it, the one there goes to the "
 "Recycle Bin."
-msgstr "«{name}» ya está ahí. Si lo reemplaza, el que hay irá a la papelera de reciclaje."
+msgstr ""
+"«{name}» ya está ahí. Si lo reemplaza, el que hay irá a la papelera de "
+"reciclaje."
 
 #: crates/glint-views/src/notices.rs
 msgid ""
 "{names} are there already. If you replace them, the ones there go to the "
 "Recycle Bin."
-msgstr "{names} ya están ahí. Si los reemplaza, los que hay irán a la papelera de reciclaje."
+msgstr ""
+"{names} ya están ahí. Si los reemplaza, los que hay irán a la papelera de "
+"reciclaje."
 
 #: crates/glint-views/src/notices.rs
 msgid "Skip them"

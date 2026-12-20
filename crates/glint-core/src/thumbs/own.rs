@@ -1,12 +1,15 @@
 //! Thumbnails Glint makes itself, of files that have their picture in them and that Windows has no handler for that
-//! works: a Photoshop document's layers together, and the small picture saved in an EPS drawing.
+//! works: a Photoshop document's layers together, and the small picture saved in an EPS drawing, or else the drawing
+//! itself.
 
-use super::Pixels;
+use super::{Outcome, Pixels};
+use crate::postscript::{self, Drawing, Limits};
 use crate::psd::{self, Flattened};
-use glint_model::num::{nearest_f64, saturating_u32};
+use glint_model::num::{nearest_f32, nearest_f64, saturating_u32};
 use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io::{self, Seek};
 use std::path::Path;
+use std::time::Instant;
 use windows::Graphics::Imaging::{
     BitmapAlphaMode, BitmapDecoder, BitmapInterpolationMode, BitmapPixelFormat, BitmapTransform, ColorManagementMode,
     ExifOrientationMode,
@@ -17,10 +20,6 @@ use windows::Win32::Foundation::E_FAIL;
 /// The small JPEG in a Photoshop document has 160 pixels on its long side at most: enough for a thumbnail up to this
 /// size, without reading the picture itself.
 const SMALL: u32 = 160;
-/// The most bytes of an EPS drawing's small picture.
-const MAX_INSIDE: u32 = 64 << 20;
-/// What an EPS file with a small picture starts with, before where each of its parts is.
-const WITH_PICTURE: [u8; 4] = [0xC5, 0xD0, 0xD3, 0xC6];
 
 /// Why there is no thumbnail.
 #[derive(Debug, thiserror::Error)]
@@ -58,43 +57,40 @@ pub(crate) fn photoshop(path: &Path, size: u32) -> Result<Pixels, Error> {
     }
 }
 
-/// The small picture saved in the EPS drawing at `path`, at most `size` pixels on its long side. The drawing itself is
-/// a program, which only a PostScript interpreter could draw.
+/// The small picture saved in the EPS drawing at `path`, at most `size` pixels on its long side.
 ///
 /// # Errors
 ///
 /// When the file can't be read, or has no small picture in it that Windows reads.
 pub(crate) fn postscript(path: &Path, size: u32) -> Result<Pixels, Error> {
-    let tiff = picture_inside(&mut File::open(path)?)?.ok_or(Error::NoPicture)?;
-    Ok(decoded(&tiff, Kind::Tiff, size)?)
+    let mut file = File::open(path)?;
+    if let Some(tiff) = postscript::file::tiff(&mut file)?
+        && let Ok(pixels) = decoded(&tiff, Kind::Tiff, size)
+    {
+        return Ok(pixels);
+    }
+    let jpeg = postscript::file::jpeg(&mut file)?.ok_or(Error::NoPicture)?;
+    Ok(decoded(&jpeg, Kind::Jpeg, size)?)
 }
 
-/// The TIFF in an EPS file, if it has one.
-///
-/// # Errors
-///
-/// When the file can't be read, or ends before what it says is in it.
-fn picture_inside(file: &mut (impl Read + Seek)) -> io::Result<Option<Vec<u8>>> {
-    // Where the drawing is and its length, then the same of a metafile and of a TIFF.
-    let mut head = [0; 28];
-    if let Err(error) = file.read_exact(&mut head) {
-        return match error.kind() {
-            io::ErrorKind::UnexpectedEof => Ok(None),
-            _ => Err(error),
-        };
+/// The EPS drawing at `path` itself, `size` pixels on its long side: stet draws it, for as long as `wanted` says that
+/// somebody waits for it.
+pub(crate) fn drawn(path: &Path, size: u32, wanted: impl Fn() -> bool) -> Outcome {
+    let started = Instant::now();
+    let drawn = Drawing::open(path)
+        .map_err(postscript::Error::from)
+        .and_then(|drawing| drawing.fitted(size, Limits::THUMBNAIL, wanted));
+    match drawn {
+        Ok(pixels) => Outcome::Found {
+            pixels,
+            ms: nearest_f32(started.elapsed().as_secs_f64() * 1000.0),
+        },
+        Err(postscript::Error::Stopped) => Outcome::Stopped,
+        Err(error) => Outcome::Nothing {
+            // These would end the same way the next time.
+            lasting: matches!(error, postscript::Error::Failed | postscript::Error::TooSlow),
+        },
     }
-    let (words, _) = head.as_chunks::<4>();
-    let [start, .., at, length] = words else {
-        return Ok(None);
-    };
-    let (at, length) = (u32::from_le_bytes(*at), u32::from_le_bytes(*length));
-    if *start != WITH_PICTURE || length == 0 || length > MAX_INSIDE {
-        return Ok(None);
-    }
-    file.seek(SeekFrom::Start(at.into()))?;
-    let mut tiff = Vec::new();
-    file.take(length.into()).read_to_end(&mut tiff)?;
-    Ok(Some(tiff))
 }
 
 /// `picture` with its long side at most `size`: each pixel is the average of those it stands for, as opaque as they are.
@@ -146,7 +142,17 @@ fn scaled(width: u32, height: u32, size: u32) -> (u32, u32) {
 #[derive(Clone, Copy, Debug)]
 enum Kind {
     Jpeg,
+    Png,
     Tiff,
+}
+
+/// The picture that `png` is, at most `size` pixels on its long side.
+///
+/// # Errors
+///
+/// When Windows can't read it.
+pub(crate) fn decoded_png(png: &[u8], size: u32) -> windows::core::Result<Pixels> {
+    decoded(png, Kind::Png, size)
 }
 
 /// The picture that `bytes` are, at most `size` pixels on its long side, read by Windows' own codec for its kind, on a
@@ -165,6 +171,7 @@ fn decoded(bytes: &[u8], kind: Kind, size: u32) -> windows::core::Result<Pixels>
         writer.FlushAsync()?.join()?;
         let codec = match kind {
             Kind::Jpeg => BitmapDecoder::JpegDecoderId()?,
+            Kind::Png => BitmapDecoder::PngDecoderId()?,
             Kind::Tiff => BitmapDecoder::TiffDecoderId()?,
         };
         let decoder = BitmapDecoder::CreateWithIdAsync(codec, &stream)?.join()?;
@@ -204,7 +211,12 @@ mod tests {
     use super::testing::document;
     use super::*;
     use crate::archive::extract::testing::Scratch;
-    use std::io::Cursor;
+    use crate::postscript::file::testing::{in_parts, with_metadata};
+
+    /// A JPEG of 16 x 8 pixels, all of one gray, in base64.
+    const JPEG: &str = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4\
+        UG1RV19iZ2hnPk1xeXBkeFxlZ2P/wAALCAAIABABAREA/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEB\
+        AAA/AJg//9k=";
 
     /// A TIFF of `width` x `height` pixels, all `color`.
     fn tiff(width: u16, height: u16, color: [u8; 3]) -> Vec<u8> {
@@ -235,31 +247,20 @@ mod tests {
         file
     }
 
-    /// An EPS file with `tiff` as its small picture.
-    fn eps(tiff: &[u8]) -> Vec<u8> {
-        let drawing = b"%!PS-Adobe-3.0 EPSF-3.0\n";
-        let length = |bytes: &[u8]| u32::try_from(bytes.len()).expect("it is small");
-        let mut file = WITH_PICTURE.to_vec();
-        for word in [30, length(drawing), 0, 0, 30 + length(drawing), length(tiff)] {
-            file.extend(word.to_le_bytes());
-        }
-        file.extend([0xFF, 0xFF]);
-        file.extend(drawing);
-        file.extend(tiff);
-        file
-    }
-
     #[test]
     fn an_eps_drawing_shows_the_small_picture_saved_in_it() {
         let dir = Scratch::new("thumbs-eps");
         let path = dir.join("logo.eps");
-        std::fs::write(&path, eps(&tiff(40, 20, [200, 100, 50]))).expect("it is written");
+        let drawing = b"%!PS-Adobe-3.0 EPSF-3.0\n";
+        std::fs::write(&path, in_parts(drawing, &tiff(40, 20, [200, 100, 50]))).expect("it is written");
         let small = postscript(&path, 20).expect("it has a picture");
         assert_eq!((small.width, small.height), (20, 10));
         assert_eq!(small.bgra, [50, 100, 200, 255].repeat(200));
         // It is never made larger than it is.
         let whole = postscript(&path, 256).expect("it has a picture");
         assert_eq!((whole.width, whole.height), (40, 20));
+        let of_the_drawing = Drawing::open(&path).expect("it is read").small();
+        assert_eq!(of_the_drawing.map(|small| small.bgra), Some(whole.bgra));
     }
 
     #[test]
@@ -280,20 +281,21 @@ mod tests {
         }
     }
 
+    /// Illustrator writes one in the drawing's metadata too, which is all there is in one saved without a "Preview".
     #[test]
-    fn an_eps_drawing_without_a_small_picture_has_none() {
-        let inside = |bytes: &[u8]| picture_inside(&mut Cursor::new(bytes)).expect("it is read");
-        assert_eq!(inside(b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 10\n"), None);
-        assert_eq!(
-            inside(b"%!PS"),
-            None,
-            "shorter than the start of one that has a picture"
-        );
-        assert_eq!(inside(&eps(&[])), None);
-        assert_eq!(inside(&eps(b"II*")), Some(b"II*".to_vec()));
-        let mut huge = eps(b"II*");
-        huge[24..28].copy_from_slice(&u32::MAX.to_le_bytes());
-        assert_eq!(inside(&huge), None, "it says it has 4 GB of it");
+    fn an_eps_drawing_shows_the_small_picture_in_its_metadata() {
+        let dir = Scratch::new("thumbs-eps-metadata");
+        let path = dir.join("logo.eps");
+        let drawing = with_metadata(JPEG);
+        // A picture beside the drawing that can't be read is as good as none.
+        for file in [drawing.clone(), in_parts(&drawing, b"II* and no more")] {
+            std::fs::write(&path, file).expect("it is written");
+            let small = postscript(&path, 256).expect("it has a picture");
+            assert_eq!((small.width, small.height), (16, 8));
+            assert!(small.bgra.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255));
+        }
+        std::fs::write(&path, b"%!PS-Adobe-3.0 EPSF-3.0\n").expect("it is written");
+        assert!(matches!(postscript(&path, 256), Err(Error::NoPicture)));
     }
 
     #[test]

@@ -39,6 +39,7 @@ pub mod media_tools;
 pub mod newmenu;
 pub mod ocr;
 pub mod openers;
+pub mod postscript;
 pub mod proc;
 #[cfg(test)]
 mod proptests;

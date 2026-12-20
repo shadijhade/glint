@@ -1925,6 +1925,13 @@ msgstr ""
 "Obrazy dysków i instalatory otwierane jak foldery: ISO, VHD i VHDX, VMDK, "
 "DMG, WIM, obrazy ext4 i APFS, instalatory, pakiety Debian i RPM"
 
+#. what Glint uses a program for, under its name in Settings → Tools.
+#: crates/glint-core/src/tools.rs
+msgid "EPS drawings, such as Illustrator's, in previews and thumbnails"
+msgstr ""
+"Rysunki EPS, na przykład z programu Illustrator, w podglądzie i na "
+"miniaturach"
+
 #: crates/glint-core/src/verbs.rs
 msgid "Only a copy installed with the setup program or Scoop can do this."
 msgstr ""
@@ -2733,7 +2740,6 @@ msgstr "Obrazy"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
 #: crates/glint-model/src/paths.rs
-#: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Videos"
 msgstr "Wideo"
@@ -9026,6 +9032,14 @@ msgstr "Obraz: {name}"
 msgid "Zoom {n}%, {w} × {h}"
 msgstr "Powiększenie {n}%, {w} × {h}"
 
+#: crates/glint-views/src/components/preview/picture/stet.rs
+msgid ""
+"stet draws EPS files like this one: a 16 MB program from its GitHub release, "
+"checked before it's used."
+msgstr ""
+"stet rysuje pliki EPS takie jak ten: to 16 MB program z wydania na GitHubie, "
+"weryfikowany przed użyciem."
+
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Picture tools"
 msgstr "Narzędzia obrazu"
@@ -9127,6 +9141,14 @@ msgstr ""
 "Glint wyświetla mały obraz podglądu zapisany w pliku EPS, ale ten plik go "
 "nie zawiera. Programy Illustrator i Photoshop zapisują go po ustawieniu "
 "opcji „Podgląd” na TIFF."
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "It takes too long to draw."
+msgstr "Rysowanie trwa zbyt długo."
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Glint couldn't run stet, the program that draws EPS files."
+msgstr "Nie udało się uruchomić programu stet, który rysuje pliki EPS."
 
 #: crates/glint-views/src/components/preview/picture.rs
 msgid "It's damaged, or Glint doesn't read its kind of picture."
@@ -10244,6 +10266,23 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Copy and move faster"
+msgstr "Szybsze kopiowanie i przenoszenie"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Glint copies small files and folders between this PC's SSDs itself, several "
+"at a time, and moves files to another place on their drive at once. Big "
+"copies, folders to move, and what needs a question are left to Windows. Off, "
+"Windows does all of it"
+msgstr ""
+"Glint sam kopiuje małe pliki i foldery między dyskami SSD tego komputera, po "
+"kilka naraz, i od razu przenosi pliki w inne miejsce na tym samym dysku. "
+"Duże kopie, przenoszenie folderów i operacje wymagające pytania pozostawia "
+"systemowi Windows. Po wyłączeniu wszystkim zajmuje się Windows"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Check each copy the queue makes"
 msgstr "Weryfikuj każdą kopię w kolejce"
 
@@ -11190,6 +11229,10 @@ msgid ""
 msgstr ""
 "Pobiera {name} {version} z oficjalnego wydania i weryfikuje przed "
 "uruchomieniem"
+
+#: crates/glint-views/src/components/settings/tools.rs
+msgid "Pictures and videos"
+msgstr "Obrazy i wideo"
 
 #: crates/glint-views/src/components/settings/tools.rs
 msgid "For developers"

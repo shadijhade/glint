@@ -154,7 +154,8 @@ impl Render for PictureView {
         let (picture, tools) = match &self.load {
             Load::Failed(trouble) => {
                 let told = Told::new(trouble).or_again(cx.listener(|this, _, window, cx| this.again(window, cx)));
-                return cant_show(&self.entry, told, cx).into_any_element();
+                let offer = trouble.lacks().and_then(|_| self.stet_offer(cx));
+                return cant_show(&self.entry, told, cx).children(offer).into_any_element();
             }
             Load::Loading => (self.waiting.clone().into_any_element(), None),
             Load::Ready(ready) => {

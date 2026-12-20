@@ -6,7 +6,7 @@
 
 use super::links::{LinkAction, Links};
 use crate::components::preview::choose::{Body, View, choose};
-use crate::components::preview::picture::{Permits, Whole, open};
+use crate::components::preview::picture::{Permits, Whole, open, while_waited_for};
 use crate::components::preview::sources::{Fut, Sources, sources};
 use crate::core_bridge::entry_at;
 use crate::kit::MissingImage;
@@ -143,7 +143,7 @@ impl Reader {
         let whole = open(&entry.path, &entry, &permits, &sources, renderer, &background)
             .await
             .ok()?;
-        background.spawn(async move { whole.in_text(widest) }).await
+        while_waited_for(&background, move |waited_for| whole.in_text(widest, waited_for)).await
     }
 
     /// The picture that is `part` of the document in `file`.
@@ -152,7 +152,7 @@ impl Reader {
         let reading = self.background.spawn(async move {
             let ext = split_extension(&part, false).1.to_ascii_lowercase();
             let bytes = doctext::picture(&file, &part).ok()?;
-            Whole::of(bytes, &ext, self.renderer, permit)?.in_text(self.widest)
+            Whole::of(bytes, &ext, self.renderer, permit)?.in_text(self.widest, &|| true)
         });
         reading.await
     }
@@ -162,7 +162,7 @@ impl Reader {
         let permit = self.permits.take().await;
         let reading = self.background.spawn(async move {
             let (bytes, ext) = data_image(&address)?;
-            Whole::of(bytes, ext, self.renderer, permit)?.in_text(self.widest)
+            Whole::of(bytes, ext, self.renderer, permit)?.in_text(self.widest, &|| true)
         });
         reading.await
     }

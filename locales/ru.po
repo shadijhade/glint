@@ -1927,6 +1927,11 @@ msgstr ""
 "Образы дисков и установщики, открываемые как папки: образы ISO, VHD и VHDX, "
 "VMDK, DMG, WIM, ext4 и APFS, установщики, пакеты Debian и RPM"
 
+#. what Glint uses a program for, under its name in Settings → Tools.
+#: crates/glint-core/src/tools.rs
+msgid "EPS drawings, such as Illustrator's, in previews and thumbnails"
+msgstr "Рисунки EPS, например из Illustrator, в предпросмотре и на эскизах"
+
 #: crates/glint-core/src/verbs.rs
 msgid "Only a copy installed with the setup program or Scoop can do this."
 msgstr ""
@@ -2734,7 +2739,6 @@ msgstr "Изображения"
 
 #: crates/glint-model/src/columns.rs crates/glint-model/src/file_types.rs
 #: crates/glint-model/src/paths.rs
-#: crates/glint-views/src/components/settings/tools.rs
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Videos"
 msgstr "Видео"
@@ -9092,6 +9096,14 @@ msgstr "Изображение: {name}"
 msgid "Zoom {n}%, {w} × {h}"
 msgstr "Масштаб {n}%, {w} × {h}"
 
+#: crates/glint-views/src/components/preview/picture/stet.rs
+msgid ""
+"stet draws EPS files like this one: a 16 MB program from its GitHub release, "
+"checked before it's used."
+msgstr ""
+"Файлы EPS, такие как этот, рисует stet: программа на 16 МБ из своего релиза "
+"на GitHub, которую Glint проверяет перед использованием."
+
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Picture tools"
 msgstr "Инструменты изображения"
@@ -9191,7 +9203,18 @@ msgstr ""
 msgid ""
 "Glint shows the small picture saved in an EPS file, and this one has none. "
 "Illustrator and Photoshop save one with “Preview” set to TIFF."
-msgstr "Glint показывает маленькое изображение, сохранённое в файле EPS, а в этом его нет. Illustrator и Photoshop сохраняют его, если для «Просмотр» выбрано TIFF."
+msgstr ""
+"Glint показывает маленькое изображение, сохранённое в файле EPS, а в этом "
+"его нет. Illustrator и Photoshop сохраняют его, если для «Просмотр» выбрано "
+"TIFF."
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "It takes too long to draw."
+msgstr "Рисунок строится слишком долго."
+
+#: crates/glint-views/src/components/preview/picture.rs
+msgid "Glint couldn't run stet, the program that draws EPS files."
+msgstr "Не удалось запустить stet — программу, которая рисует файлы EPS."
 
 #: crates/glint-views/src/components/preview/picture.rs
 msgid "It's damaged, or Glint doesn't read its kind of picture."
@@ -10218,7 +10241,9 @@ msgstr "Путь над каждой панелью"
 msgid ""
 "With two panes side by side, each has its own line of folders to press, "
 "whichever pane the keyboard is in"
-msgstr "Когда две панели стоят рядом, у каждой есть своя строка папок для нажатия, в какой бы панели ни была клавиатура"
+msgstr ""
+"Когда две панели стоят рядом, у каждой есть своя строка папок для нажатия, в "
+"какой бы панели ни была клавиатура"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Alt+P"
@@ -10251,7 +10276,9 @@ msgstr "Воспроизводить музыку и видео по пробе�
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "Quick Look starts them as it opens. The preview pane waits for Play."
-msgstr "Быстрый просмотр запускает их при открытии. Панель предпросмотра ждёт нажатия «Воспроизвести»."
+msgstr ""
+"Быстрый просмотр запускает их при открытии. Панель предпросмотра ждёт "
+"нажатия «Воспроизвести»."
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -10334,6 +10361,23 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Copy and move faster"
+msgstr "Быстрое копирование и перемещение"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Glint copies small files and folders between this PC's SSDs itself, several "
+"at a time, and moves files to another place on their drive at once. Big "
+"copies, folders to move, and what needs a question are left to Windows. Off, "
+"Windows does all of it"
+msgstr ""
+"Glint сам копирует небольшие файлы и папки между SSD этого компьютера, по "
+"несколько сразу, и мгновенно перемещает файлы в другое место на том же "
+"диске. Большие копии, перемещение папок и всё, что требует вопроса, "
+"выполняет Windows. Если выключено, всё делает Windows"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Check each copy the queue makes"
 msgstr "Проверять каждую копию, которую делает очередь"
 
@@ -10377,7 +10421,9 @@ msgstr "Имена в сетке"
 msgid ""
 "Off, a picture stands alone and says its name while the pointer is on it. "
 "Folders and other files keep theirs, over the foot of the tile."
-msgstr "Если выключено, изображение показано само по себе, а его имя видно, пока на нём указатель. У папок и других файлов имена остаются внизу плитки."
+msgstr ""
+"Если выключено, изображение показано само по себе, а его имя видно, пока на "
+"нём указатель. У папок и других файлов имена остаются внизу плитки."
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -11280,6 +11326,10 @@ msgid ""
 msgstr ""
 "Загружает {name} {version} из его собственного релиза и проверяет, прежде "
 "чем что-либо запустить"
+
+#: crates/glint-views/src/components/settings/tools.rs
+msgid "Pictures and videos"
+msgstr "Изображения и видео"
 
 #: crates/glint-views/src/components/settings/tools.rs
 msgid "For developers"

@@ -8,9 +8,11 @@
 
 use super::backend::{Backend, Fetch, Origin, ToolInfo};
 use super::widgets::{self, bad, good};
+use crate::components::preview::picture::stet;
 use crate::core_bridge::CallError;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
+use glint_core::postscript;
 use glint_model::format::format_size;
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -75,7 +77,7 @@ impl Group {
     pub fn of(id: &str) -> Group {
         match id {
             "ripgrep" | "fd" => Group::BuiltIn,
-            "ffmpeg" => Group::Media,
+            "ffmpeg" | postscript::TOOL => Group::Media,
             "7zip" => Group::Files,
             _ => Group::Developers,
         }
@@ -92,7 +94,7 @@ impl Group {
 
     fn name(self) -> SharedString {
         match self {
-            Group::Media => t!("Videos"),
+            Group::Media => t!("Pictures and videos"),
             Group::Files => t!("Archives"),
             Group::Developers => t!("For developers"),
             Group::BuiltIn => t!("Comes with Glint"),
@@ -131,15 +133,25 @@ pub struct Tools {
 impl Tools {
     /// Looks for every tool at once.
     pub fn new(backend: Arc<dyn Backend>, cx: &mut Context<Self>) -> Self {
-        let mut this = Self {
+        let mut this = Self::knowing(Vec::new(), backend);
+        this.refresh(cx);
+        this
+    }
+
+    /// The tool `id` alone, which is known not to be installed: none is looked for until it was.
+    #[must_use]
+    pub fn without(id: &str, backend: Arc<dyn Backend>) -> Self {
+        Self::knowing(ToolInfo::missing(id).into_iter().collect(), backend)
+    }
+
+    fn knowing(known: Vec<ToolInfo>, backend: Arc<dyn Backend>) -> Self {
+        Self {
             backend,
-            known: Vec::new(),
+            known,
             busy: HashMap::new(),
             checking: false,
             checking_again: false,
-        };
-        this.refresh(cx);
-        this
+        }
     }
 
     /// A tool's status once known.
@@ -230,6 +242,10 @@ impl Tools {
         cx.spawn_in(window, async move |this, cx| {
             let answer = asked.await;
             finished.set(true);
+            // Those who wait for it hear of it even when what had it installed is gone by now.
+            if answer.is_ok() && id == postscript::TOOL {
+                AsyncApp::update(cx, stet::came);
+            }
             this.update_in(cx, |this, window, cx| {
                 this.busy.remove(&id);
                 match answer {
@@ -680,8 +696,8 @@ mod tests {
     use glint_core::host::async_runtime::JoinError;
     use glint_core::{openers, verbs};
     use glint_win::window::Hwnd;
-    use gpui_kit::TestAppContext;
     use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+    use gpui_kit::{TestAppContext, VisualTestContext};
     use std::sync::Mutex;
 
     /// A program's line says what Glint uses it for in the interface's language, set apart by the separator the
@@ -884,6 +900,33 @@ mod tests {
             tools.read_with(&visual, |tools, _| tools.busy("jaq").is_none()),
             "a finished install's progress can't come back"
         );
+    }
+
+    /// Settings may be closed while a tool it had installed is still on its way.
+    #[gpui_kit::test]
+    fn stets_coming_is_heard_though_what_installed_it_is_gone(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let heard = |visual: &mut VisualTestContext| visual.update(|_, cx| cx.has_global::<stet::Came>());
+        for (id, comes) in [("jaq", false), (postscript::TOOL, true)] {
+            let (release, released) = async_channel::bounded(1);
+            let slow: Arc<dyn Backend> = Arc::new(SlowInstall {
+                inner: Fake::new(),
+                progress: Mutex::new(None),
+                release: Mutex::new(Some(released)),
+            });
+            let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| testing::Host));
+            let tools = visual.update(|_, cx| cx.new(|cx| Tools::new(slow, cx)));
+            visual.update(|window, cx| tools.update(cx, |tools, cx| tools.install(id.into(), window, cx)));
+            visual.run_until_parked();
+            let gone = tools.downgrade();
+            drop(tools);
+            visual.run_until_parked();
+            assert!(gone.upgrade().is_none() && !heard(&mut visual), "{id} is on its way");
+            release.try_send(()).unwrap();
+            visual.run_until_parked();
+            assert_eq!(heard(&mut visual), comes, "{id}");
+        }
     }
 
     /// A refresh asked while the tools are being checked runs once that check is answered.
