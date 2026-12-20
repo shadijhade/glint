@@ -11171,6 +11171,24 @@ msgid "Needs Glint installed with its setup program or Scoop"
 msgstr "يتطلب تثبيت Glint باستخدام برنامج الإعداد أو Scoop"
 
 #: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"While Glint is running, Win+E opens This PC here instead of File Explorer. "
+"To have it at any time, turn on Keep running in the tray and Start with "
+"Windows."
+msgstr ""
+"أثناء تشغيل Glint، يفتح Win+E «هذا الكمبيوتر» هنا بدلًا من مستكشف الملفات. "
+"ليعمل في أي وقت، شغّل «مواصلة التشغيل في منطقة الإعلامات» و«البدء مع "
+"Windows»."
+
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"Win+E opens This PC here instead of File Explorer. Turning it off, or "
+"uninstalling Glint, gives Win+E back to File Explorer."
+msgstr ""
+"يفتح Win+E «هذا الكمبيوتر» هنا بدلًا من مستكشف الملفات. ويؤدي إيقافه، أو "
+"إلغاء تثبيت Glint، إلى إعادة Win+E إلى مستكشف الملفات."
+
+#: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Open in Glint from File Explorer"
 msgstr "الفتح في Glint من مستكشف الملفات"
@@ -11201,14 +11219,6 @@ msgstr ""
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Win+E opens Glint"
 msgstr "يفتح Win+E برنامج Glint"
-
-#: crates/glint-views/src/components/settings/integration.rs
-msgid ""
-"Win+E opens This PC here instead of File Explorer. Turning it off, or "
-"uninstalling Glint, gives Win+E back to File Explorer."
-msgstr ""
-"يفتح Win+E «هذا الكمبيوتر» هنا بدلًا من مستكشف الملفات. ويؤدي إيقافه، أو "
-"إلغاء تثبيت Glint، إلى إعادة Win+E إلى مستكشف الملفات."
 
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Red"

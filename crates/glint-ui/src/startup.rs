@@ -660,6 +660,7 @@ fn hear_later_launches(cx: &mut App) {
         }
     })
     .detach();
+    launch::hear_win_e();
 }
 
 /// Settings in the main window, at `section` when one is named.

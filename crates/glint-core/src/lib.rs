@@ -71,6 +71,7 @@ pub mod usage;
 pub mod verbs;
 pub mod versions;
 pub mod watch;
+pub mod win_e;
 pub mod xray;
 
 pub(crate) use fsx::through_temp;

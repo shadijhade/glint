@@ -1,7 +1,7 @@
-//! The state of the mouse's buttons and of the Shift and Ctrl keys.
+//! The state of the mouse's buttons and of the Shift, Ctrl, Alt and Windows keys.
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_RBUTTON, VK_SHIFT,
+    GetAsyncKeyState, GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_LBUTTON, VK_LWIN, VK_MENU, VK_RBUTTON, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
 
@@ -35,6 +35,18 @@ pub fn shift_held() -> bool {
 #[must_use]
 pub fn control_held() -> bool {
     key_held(VK_CONTROL)
+}
+
+/// Whether Alt is down now, for a thread that reads no keyboard messages of its own.
+#[must_use]
+pub fn alt_held() -> bool {
+    key_held(VK_MENU)
+}
+
+/// Whether a Windows key is down now, for a thread that reads no keyboard messages of its own.
+#[must_use]
+pub fn win_held() -> bool {
+    key_held(VK_LWIN) || key_held(VK_RWIN)
 }
 
 fn key_held(key: VIRTUAL_KEY) -> bool {

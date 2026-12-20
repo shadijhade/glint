@@ -871,6 +871,24 @@ pub fn init(cx: &mut App) -> Entity<LaunchEvents> {
     events
 }
 
+/// Win+E opens This PC here where Windows itself no longer lets it ([`glint_core::win_e`]), as a later launch asking
+/// for it would. Call after [`init`], in the main instance.
+pub fn hear_win_e() {
+    let Some(sender) = lock(&INSTANCE).as_ref().map(|endpoint| endpoint.sender.clone()) else {
+        return;
+    };
+    // The channel is unbounded, so a send fails only as Glint quits.
+    glint_core::win_e::listen(move || unheard(sender.try_send(this_pc()), Unheard::Left));
+}
+
+/// What a launch with `this-pc:` asks for.
+fn this_pc() -> Request {
+    Request {
+        open: resolve_virtual_location("this-pc:").into_iter().collect(),
+        ..Request::default()
+    }
+}
+
 /// What a second launch does on the UI thread: quick search, or the window forward and the folders.
 fn deliver(request: Request, cx: &mut Context<LaunchEvents>) {
     if request.quick_search {
@@ -1065,6 +1083,12 @@ mod tests {
                 }]
             );
         }
+    }
+
+    #[test]
+    fn win_e_asks_for_what_its_entry_in_the_registry_does() {
+        assert_eq!(this_pc(), Request::parse(["this-pc:".to_owned()], Path::new(r"C:\")));
+        assert_eq!(this_pc().open.len(), 1);
     }
 
     #[test]

@@ -10126,6 +10126,20 @@ msgid "Needs Glint installed with its setup program or Scoop"
 msgstr "需要 Glint 通过其安装程序或 Scoop 安装"
 
 #: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"While Glint is running, Win+E opens This PC here instead of File Explorer. "
+"To have it at any time, turn on Keep running in the tray and Start with "
+"Windows."
+msgstr ""
+"Glint 运行时，Win+E 在此打开“此电脑”而非文件资源管理器。若要随时可用，请打开“在托盘中保持运行”和“随 Windows 启动”。"
+
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
+"Win+E opens This PC here instead of File Explorer. Turning it off, or "
+"uninstalling Glint, gives Win+E back to File Explorer."
+msgstr "Win+E 在此打开“此电脑”而非文件资源管理器。关闭它，或卸载 Glint，Win+E 会归还给文件资源管理器。"
+
+#: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Open in Glint from File Explorer"
 msgstr "从文件资源管理器在 Glint 中打开"
@@ -10151,12 +10165,6 @@ msgstr "在文件资源管理器或桌面双击文件夹会在此打开它。驱
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Win+E opens Glint"
 msgstr "Win+E 打开 Glint"
-
-#: crates/glint-views/src/components/settings/integration.rs
-msgid ""
-"Win+E opens This PC here instead of File Explorer. Turning it off, or "
-"uninstalling Glint, gives Win+E back to File Explorer."
-msgstr "Win+E 在此打开“此电脑”而非文件资源管理器。关闭它，或卸载 Glint，Win+E 会归还给文件资源管理器。"
 
 #: crates/glint-views/src/components/settings/labels.rs
 msgid "Red"

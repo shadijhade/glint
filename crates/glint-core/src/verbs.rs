@@ -81,7 +81,10 @@ pub async fn set_explorer_integration(
     win_e: Option<bool>,
 ) -> Result<Integration, Error> {
     spawn_blocking(move || {
-        imp::set(&app, menu, by_default, win_e)?;
+        let set = imp::set(&app, menu, by_default, win_e);
+        // Also when an entry couldn't be written: Win+E's may have changed before that.
+        crate::win_e::follow();
+        set?;
         Ok(imp::status(&app))
     })
     .await?
@@ -92,6 +95,7 @@ pub async fn set_explorer_integration(
 /// otherwise.
 pub fn repair(app: &AppHandle) {
     imp::repair(app);
+    crate::win_e::follow();
 }
 
 /// The current user's registry and the exe its entries run, for the Run key too (Start with Windows), the Jump
@@ -103,6 +107,13 @@ pub use imp::{installed_exe, launch_exe};
 #[must_use]
 pub fn folders_open_here() -> bool {
     imp::folders_open_here()
+}
+
+/// Whether Win+E opens this copy, as its entry in the registry says. Newer builds of Windows 11 don't read the entry
+/// ([`crate::win_e`]).
+#[must_use]
+pub fn win_e_opens_here() -> bool {
+    imp::win_e_opens_here()
 }
 
 mod imp {
@@ -156,7 +167,11 @@ mod imp {
     impl Verbs {
         /// Running the installed exe, or else this one (whose verbs are only ever taken out).
         fn for_app(app: &AppHandle) -> Option<Verbs> {
-            let name = app.package_info().name;
+            Self::named(app.package_info().name)
+        }
+
+        /// As [`for_app`](Self::for_app), for the app's `name`.
+        fn named(name: String) -> Option<Verbs> {
             let exe = installed_exe().or_else(|| std::env::current_exe().ok())?;
             Some(Verbs {
                 classes: CLASSES.into(),
@@ -469,6 +484,10 @@ mod imp {
     /// The folders' default verb is the app's: its name, as `Verbs::for_app` gives it (`AppHandle::package_info`).
     pub(super) fn folders_open_here() -> bool {
         opens_folders(CLASSES, "Glint")
+    }
+
+    pub(super) fn win_e_opens_here() -> bool {
+        Verbs::named("Glint".into()).is_some_and(|verbs| verbs.is_win_e())
     }
 
     /// The folders' default verb under `classes` is `name`.

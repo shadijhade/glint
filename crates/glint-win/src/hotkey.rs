@@ -1,4 +1,4 @@
-//! Keyboard input: system-wide shortcuts.
+//! Keyboard input: system-wide shortcuts, and those another program holds ([`taken`]).
 
 use crate::error::{CallError, Named};
 use std::marker::PhantomData;
@@ -9,6 +9,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{HOT_KEY_MODIFIERS, MOD_NOREPEA
 use windows::Win32::UI::WindowsAndMessaging::{
     GetMessageW, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW, WM_HOTKEY, WM_QUIT, WM_USER,
 };
+
+pub mod taken;
 
 /// The next shortcut's id. Ids are unique in the process, and a program may use those up to 0xBFFF.
 static NEXT_ID: AtomicI32 = AtomicI32::new(1);

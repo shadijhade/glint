@@ -6,7 +6,7 @@ use std::marker::PhantomData;
 use windows::Win32::System::Threading::{
     GetCurrentThread, SetThreadInformation, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN,
     THREAD_MODE_BACKGROUND_END, THREAD_POWER_THROTTLING_CURRENT_VERSION, THREAD_POWER_THROTTLING_EXECUTION_SPEED,
-    THREAD_POWER_THROTTLING_STATE, THREAD_PRIORITY_BELOW_NORMAL, ThreadPowerThrottling,
+    THREAD_POWER_THROTTLING_STATE, THREAD_PRIORITY_BELOW_NORMAL, THREAD_PRIORITY_HIGHEST, ThreadPowerThrottling,
 };
 
 /// Runs the calling thread below normal priority.
@@ -17,6 +17,16 @@ use windows::Win32::System::Threading::{
 pub fn below_normal_priority() -> Result<(), CallError> {
     // SAFETY: the handle is the calling thread's own pseudo-handle.
     unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL) }.named("SetThreadPriority")
+}
+
+/// Runs the calling thread above the rest of this program, for one that must answer Windows at once and does little.
+///
+/// # Errors
+///
+/// When Windows refuses.
+pub fn highest_priority() -> Result<(), CallError> {
+    // SAFETY: the handle is the calling thread's own pseudo-handle.
+    unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST) }.named("SetThreadPriority")
 }
 
 /// Puts the calling thread in background mode, which lowers the priority of its disk and memory use with its CPU's.

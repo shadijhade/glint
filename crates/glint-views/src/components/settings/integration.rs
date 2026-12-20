@@ -6,6 +6,7 @@ use super::widgets::{self, bad};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_core::verbs::Integration;
+use glint_core::win_e::needs_glint_running;
 use std::sync::Arc;
 
 /// The three switches, divided like rows of the card they sit in.
@@ -84,6 +85,15 @@ impl Render for FileExplorerRows {
         } else {
             t!("Needs Glint installed with its setup program or Scoop")
         };
+        let win_e_hint = if needs_glint_running() {
+            t!(
+                "While Glint is running, Win+E opens This PC here instead of File Explorer. To have it at any time, turn on Keep running in the tray and Start with Windows."
+            )
+        } else {
+            t!(
+                "Win+E opens This PC here instead of File Explorer. Turning it off, or uninstalling Glint, gives Win+E back to File Explorer."
+            )
+        };
         let hint = |text: SharedString| Some(if available { text } else { unavailable.clone() });
         let rows = [
             widgets::switch_row(
@@ -115,9 +125,7 @@ impl Render for FileExplorerRows {
             widgets::switch_row(
                 "file-explorer-win-e",
                 t!("Win+E opens Glint"),
-                hint(t!(
-                    "Win+E opens This PC here instead of File Explorer. Turning it off, or uninstalling Glint, gives Win+E back to File Explorer."
-                )),
+                hint(win_e_hint),
                 win_e,
                 disabled,
                 widgets::toggler(cx, move |this, on, window, cx| {

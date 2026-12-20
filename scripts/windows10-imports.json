@@ -616,6 +616,7 @@
         "user32.dll": [
             "AllowSetForegroundWindow",
             "AppendMenuW",
+            "CallNextHookEx",
             "CharLowerW",
             "CharToOemA",
             "CharToOemBuffW",
@@ -724,6 +725,7 @@
             "SetWindowPlacement",
             "SetWindowPos",
             "SetWindowTextW",
+            "SetWindowsHookExW",
             "ShowWindow",
             "ShowWindowAsync",
             "SystemParametersInfoW",
@@ -733,6 +735,7 @@
             "TrackPopupMenuEx",
             "TranslateMessage",
             "UnhookWinEvent",
+            "UnhookWindowsHookEx",
             "UnregisterHotKey",
             "UnregisterPowerSettingNotification",
             "UnregisterSuspendResumeNotification",
