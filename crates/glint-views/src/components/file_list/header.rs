@@ -3,7 +3,6 @@
 
 use super::{FileList, FileListEvent, Frame, Resize, Source, TabView, Track, layout};
 use crate::components::menus::{Entry, MenuViewEvent, Node, OpenMenu, Opens, visible_items};
-use crate::explorer;
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
 use crate::{i18n, state, t};
@@ -356,7 +355,14 @@ impl FileList {
                 cx.emit(FileListEvent::SetColumns { columns: next });
             }
             HeaderPick::LikeOthers => cx.emit(FileListEvent::ResetFolderView),
-            HeaderPick::Group(by) => explorer::set_group(by, cx),
+            HeaderPick::Group(by) => {
+                let pane = self.pane;
+                self.explorer.update(cx, |explorer, cx| {
+                    // As a sort does: it acts on the pane the keyboard is in.
+                    explorer.focus_pane(pane, cx);
+                    explorer.set_group(by, cx);
+                });
+            }
             HeaderPick::Sort { key, column } => {
                 if data.sort.key != key {
                     self.sort_by(key, cx);

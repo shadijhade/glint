@@ -548,6 +548,7 @@ impl Explorer {
                 (Some(visit), left) => {
                     tab.filter = visit.filter.clone();
                     tab.find = restored_run;
+                    tab.results_group = visit.search.as_ref().and_then(|search| search.group);
                     if visit.scroll.is_some() {
                         tab.scroll = visit.scroll.clone();
                     }

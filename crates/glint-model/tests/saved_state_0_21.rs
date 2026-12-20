@@ -351,6 +351,7 @@ fn expected() -> AppState {
                         key: SortKey::Size,
                         desc: true,
                     }),
+                    group_by: None,
                     view: Some(ViewMode::List),
                     at: 1_765_100_000_000,
                 },
@@ -360,6 +361,7 @@ fn expected() -> AppState {
                 FolderView {
                     columns: None,
                     sort: None,
+                    group_by: None,
                     view: Some(ViewMode::Grid),
                     at: 1_765_050_000_000,
                 },
@@ -372,6 +374,7 @@ fn expected() -> AppState {
                         key: SortKey::Modified,
                         desc: true,
                     }),
+                    group_by: None,
                     view: None,
                     at: 1_764_990_000_000,
                 },

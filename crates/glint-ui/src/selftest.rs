@@ -312,7 +312,7 @@ fn fly_explorer_step(step: &str, cx: &mut App) {
         }
         Some(("group", by)) => {
             if let Some(by) = named(by) {
-                explorer::set_group(by, cx);
+                e.set_group(by, cx);
             }
         }
         Some(("select", nth)) => {

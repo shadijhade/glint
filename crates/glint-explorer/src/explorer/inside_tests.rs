@@ -741,8 +741,7 @@ fn the_rows_keep_a_grouping_and_put_the_lines_under_their_files(cx: &mut TestApp
         )]),
     );
     r.say(cx, glint_core::TextSaid::Finished);
-    cx.update(|cx| set_group(glint_model::groups::GroupBy::Type, cx));
-    cx.run_until_parked();
+    r.run(cx, |e, cx| e.set_group(glint_model::groups::GroupBy::Type, cx));
     let lines = r.lines(cx);
     // Grouped by type, there are no "Names" and "Inside files" parts; the line still follows its file.
     assert!(

@@ -9475,10 +9475,10 @@ msgstr "每个文件夹保留自己的视图"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"Its columns, sort and list or grid, as you last set them there; until then, "
-"its kind's (a folder of pictures shows dimensions and when each was taken). "
-"Right-click the list's header for the columns"
-msgstr "其列、排序和列表或网格，如你上次在那里设置；在此之前，按其类型（图片文件夹显示尺寸和拍摄时间）。右键列表头可设置列"
+"Its columns, sort, grouping and list or grid, as you last set them there; "
+"until then, its kind's (a folder of pictures shows dimensions and when each "
+"was taken). Right-click the list's header for the columns"
+msgstr "其列、排序、分组和列表或网格，如你上次在那里设置；在此之前，按其类型（图片文件夹显示尺寸和拍摄时间）。右键列表头可设置列"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -10590,8 +10590,8 @@ msgid "without their passwords"
 msgstr "不含其密码"
 
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "their columns, sort and list or grid"
-msgstr "其列、排序和列表或网格"
+msgid "their columns, sort, grouping and list or grid"
+msgstr "其列、排序、分组和列表或网格"
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "with the tags used lately"

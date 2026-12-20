@@ -241,7 +241,8 @@ pub struct Settings {
     pub show_hidden: bool,
     /// Whether folders sort before files whatever the sort key, on by default.
     pub folders_first: bool,
-    /// Group by in the list: headers over each kind, date, size, type or label.
+    /// Group by in the list, headers over each kind, date, size, type or label, in a folder that has no grouping of
+    /// its own. Nothing by default.
     pub group_by: GroupBy,
     /// The columns the list shows after the name, in order. The default is Modified, Type and Size.
     pub list_columns: Vec<ColumnId>,
@@ -353,7 +354,8 @@ pub struct StripSettings {
 /// What a folder keeps and shows of its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FolderSettings {
-    /// Each folder keeps its own columns, sort and view; off, every folder has `list_columns` and `sort`.
+    /// Each folder keeps its own columns, sort, grouping and view; off, every folder has `list_columns`, `sort` and
+    /// `group_by`.
     pub per_folder_views: bool,
     /// A folder's README.md above its list, and whether it's open (or folded to its title).
     pub show_readme: bool,

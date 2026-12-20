@@ -1237,9 +1237,7 @@ fn grouping_gives_the_list_headers_and_the_grid_none(cx: &mut TestAppContext) {
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
-    // A setting: the explorer follows it without being asked.
-    cx.update(|cx| set_group(GroupBy::Kind, cx));
-    cx.run_until_parked();
+    h.run(cx, |e, cx| e.set_group(GroupBy::Kind, cx));
     h.read(cx, |e| {
         let tab = e.active_tab().expect("a tab");
         assert_eq!(tab.group, GroupBy::Kind);

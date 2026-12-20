@@ -2,9 +2,9 @@
 //!
 //! A place is a folder (or This PC) or a search's results. Each [`Visit`] keeps what the tab showed there: the
 //! search box's text, what was selected and which item the keyboard was on, whether it was a list or a grid and how
-//! far that was scrolled, and for a search its results. Back and Forward (Alt+Left and Alt+Right, the mouse's side
-//! buttons, the toolbar's arrows and their menus, Backspace) bring a place back as it was: a search's results come
-//! back at once, with the folder you opened from them selected.
+//! far that was scrolled, and for a search its results and the grouping chosen for them. Back and Forward (Alt+Left
+//! and Alt+Right, the mouse's side buttons, the toolbar's arrows and their menus, Backspace) bring a place back as it
+//! was: a search's results come back at once, with the folder you opened from them selected.
 //!
 //! # How searches fit in
 //!
@@ -27,6 +27,7 @@ use super::nav::{Landed, failure_notice, same_item};
 use super::tab::{PathSet, ScrollMemo, Selection, Step, Tab};
 use super::types::{ExplorerEvent, FindRun, NavOptions, Notice, TabId, ViewMode};
 use glint_model::entries::FileEntry;
+use glint_model::groups::GroupBy;
 use glint_model::location::Location;
 use gpui_kit::{Context, Task};
 use std::collections::HashSet;
@@ -81,6 +82,8 @@ pub struct SearchVisit {
     pub query: String,
     /// The folder searched, with its subfolders (This PC searches every drive).
     pub scope: Location,
+    /// The grouping chosen for the results, if one was ([`Tab::results_group`]).
+    pub(super) group: Option<GroupBy>,
     /// The results as they were left, brought back at once; `None` once the search is too far back to keep them
     /// (it is searched for again).
     pub(super) run: Option<FindRun>,
@@ -167,6 +170,7 @@ impl Tab {
             search: self.find.as_ref().map(|find| SearchVisit {
                 query: find.query.clone(),
                 scope: find.scope.clone(),
+                group: self.results_group,
                 run: Some(find.clone()),
             }),
             // Emptying the box ends a search: the results come back with their words in it.
@@ -490,6 +494,7 @@ impl Explorer {
             t.nav.overtake();
             t.loading = false;
             t.find = run;
+            t.results_group = visit.search.as_ref().and_then(|search| search.group);
             t.filter = visit.filter.clone();
             t.selection = selection;
             t.renaming = None;
@@ -637,6 +642,7 @@ mod tests {
             search: Some(SearchVisit {
                 query: query.to_string(),
                 scope: Location::parse(path),
+                group: None,
                 run: Some(FindRun {
                     query: query.to_string(),
                     scope: Location::parse(path),

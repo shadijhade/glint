@@ -212,7 +212,7 @@ pub(crate) struct TabView {
     /// Dual-pane view, and the keyboard is in the other pane.
     pub inactive: bool,
     pub show_hidden: bool,
-    /// The folder has a view of its own (columns, sort) that "like other folders again" gives up.
+    /// The folder has a view of its own (columns, sort, grouping) that "like other folders again" gives up.
     pub own_view: bool,
     /// The folder's subfolders measured by "Folder sizes" (none for search results).
     pub sizes: Option<Sizes>,

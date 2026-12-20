@@ -1351,10 +1351,33 @@ fn the_headers_menu_chooses_columns_group_by_and_what_to_sort_by(cx: &mut TestAp
         .explorer
         .read_with(&ui.visual, |e, _| e.active_tab().map(|t| t.group));
     assert_eq!(group, Some(GroupBy::Kind));
+    let shared = ui.visual.update(|_, cx| state::settings(cx).group_by);
+    assert_eq!(shared, GroupBy::None, "this folder's, not every one's");
     // Sort by Type (item 20), which isn't a column of the descending kind.
     ui.header_menu(&["Sort by", "Type"]);
     let sort = ui.explorer.read_with(&ui.visual, |e, _| e.active_tab().map(|t| t.sort));
     assert_eq!(sort.map(|s| (s.key, s.desc)), Some((SortKey::Type, false)));
+}
+
+#[gpui_kit::test]
+fn the_headers_group_by_is_for_its_own_pane(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = small_disk();
+    disk.folder("C:\\y", vec![file("C:\\y", "other.txt", 1, 1)]);
+    let mut ui = open(cx, &disk, "C:\\x");
+    ui.explorer.update(&mut ui.visual, Explorer::toggle_dual);
+    let there = ui.explorer.update(&mut ui.visual, |e, cx| {
+        e.navigate_task(Location::parse("C:\\y"), NavOptions::default(), cx)
+    });
+    ui.visual.foreground_executor().block_test(there);
+    let panes = |ui: &Ui| {
+        ui.explorer.read_with(&ui.visual, |e, _| {
+            (e.active_pane(), [0, 1].map(|pane| e.pane_tab(pane).map(|t| t.group)))
+        })
+    };
+    assert_eq!(panes(&ui), (1, [Some(GroupBy::None); 2]));
+    ui.header_menu(&["Group by", "Kind"]);
+    assert_eq!(panes(&ui), (0, [Some(GroupBy::Kind), Some(GroupBy::None)]));
 }
 
 #[test]

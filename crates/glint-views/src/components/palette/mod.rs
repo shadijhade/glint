@@ -602,7 +602,7 @@ fn apply(change: commands::Change, window: &mut Window, cx: &mut App) {
         }
         C::TogglePin(place) => crate::components::sidebar::pins::toggle(&place, window, cx),
         C::Group(by) => {
-            state::update(cx, |settings| settings.group_by = by);
+            explorer(cx).update(cx, |e, cx| e.set_group(by, cx));
         }
         C::Sort(key) => {
             explorer(cx).update(cx, |e, cx| {

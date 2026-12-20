@@ -1,12 +1,15 @@
 //! What the views ask of the explorer besides opening and selecting one item: the keyboard's focus on its own, the
-//! marquee's selection, the list's columns, a folder's own view, the address bar's editing flag, and ejecting a drive.
+//! marquee's selection, the list's columns and grouping, a folder's own view, the address bar's editing flag, and
+//! ejecting a drive.
 
 use super::errors::EjectError;
 use super::model::{Explorer, Prefs};
-use super::tab::{PathSet, Selection};
-use super::types::ExplorerEvent;
+use super::tab::{PathSet, Selection, Tab};
+use super::types::{ExplorerEvent, TabId};
+use super::view_mode::views_per_folder;
 use glint_model::columns::ColumnId;
 use glint_model::format::now_ms;
+use glint_model::groups::GroupBy;
 use glint_model::location::Location;
 use glint_model::store::FolderViewPatch;
 use gpui_kit::{Context, Task};
@@ -74,23 +77,11 @@ impl Explorer {
     /// Chooses the columns the active tab's list shows (the header menu's Columns): a folder keeps its own
     /// (with Settings → "Each folder keeps its own view"), otherwise every folder shows these.
     pub fn set_columns(&mut self, columns: Vec<ColumnId>, cx: &mut Context<Self>) {
-        let id = self.active_tab_id();
-        let prefs = Prefs::read(cx);
-        let own = self
-            .tabs
-            .get(&id)
-            .filter(|t| prefs.list.per_folder_views && t.find.is_none() && !t.is_this_pc());
-        if let Some(tab) = own {
-            self.memory.set_folder_view(
-                &tab.location,
-                Some(FolderViewPatch {
-                    columns: Some(columns),
-                    ..Default::default()
-                }),
-                now_ms(),
-            );
-            cx.emit(ExplorerEvent::MemoryChanged);
-        } else {
+        let own = FolderViewPatch {
+            columns: Some(columns.clone()),
+            ..Default::default()
+        };
+        if !self.keep_in_folder(self.active_tab_id(), own, cx) {
             crate::state::update(cx, |settings| settings.list_columns = columns);
         }
         self.refresh_views(cx);
@@ -98,7 +89,43 @@ impl Explorer {
         cx.notify();
     }
 
-    /// "Like other folders again": clears the columns, sort and view kept for `folder`.
+    /// Groups the active tab's list by `group` (Group by in the header's menu, the folder's and the palette): a folder
+    /// keeps its own grouping (with Settings → "Each folder keeps its own view"), otherwise every folder is grouped so.
+    /// What is chosen for a search's results is theirs alone.
+    pub fn set_group(&mut self, group: GroupBy, cx: &mut Context<Self>) {
+        let id = self.active_tab_id();
+        if views_per_folder(cx) && self.tabs.get(&id).is_some_and(|t| t.find.is_some()) {
+            self.update_tab(id, |t| t.results_group = Some(group));
+        } else {
+            let own = FolderViewPatch {
+                group_by: Some(group),
+                ..Default::default()
+            };
+            let kept = self.keep_in_folder(id, own, cx);
+            // The folders without a grouping of their own share Settings'. It is left from when there was one for every
+            // folder, and each would have to be ungrouped by itself: Nothing, chosen in any of them, is for all these.
+            let shared = Prefs::one(cx, |settings| settings.group_by);
+            if group != shared && (!kept || group == GroupBy::None) {
+                crate::state::update(cx, |settings| settings.group_by = group);
+            }
+        }
+        self.refresh_views(cx);
+        cx.notify();
+    }
+
+    /// Keeps `change` in the own view of the folder that tab `id` shows. Returns false, having changed nothing, where
+    /// no folder keeps one: without Settings → "Each folder keeps its own view", on This PC and in a search's results.
+    pub(super) fn keep_in_folder(&mut self, id: TabId, change: FolderViewPatch, cx: &mut Context<Self>) -> bool {
+        let keeps = |t: &&Tab| t.find.is_none() && !t.is_this_pc() && views_per_folder(cx);
+        let Some(tab) = self.tabs.get(&id).filter(keeps) else {
+            return false;
+        };
+        self.memory.set_folder_view(&tab.location, Some(change), now_ms());
+        cx.emit(ExplorerEvent::MemoryChanged);
+        true
+    }
+
+    /// "Like other folders again": clears the columns, sort, grouping and view kept for `folder`.
     pub fn reset_folder_view(&mut self, folder: &Location, cx: &mut Context<Self>) {
         self.memory.set_folder_view(folder, None, now_ms());
         cx.emit(ExplorerEvent::MemoryChanged);

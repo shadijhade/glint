@@ -628,6 +628,43 @@ fn folder_views_merge_by_lower_case_path_and_forget_the_oldest() {
     assert!(s.folder_views.contains_key("c:\\f3"));
 }
 
+/// Nothing is a grouping a folder can have as much as any other, and is not the same as having none of its own.
+#[test]
+fn a_folders_grouping_is_kept_beside_its_sort_and_nothing_is_one_too() {
+    let mut s = AppState::default();
+    let set = |s: &mut AppState, group_by: GroupBy, at: i64| {
+        let change = FolderViewPatch {
+            group_by: Some(group_by),
+            ..Default::default()
+        };
+        s.set_folder_view(&place("C:\\Downloads"), Some(change), at);
+    };
+    let sort = Sort {
+        key: SortKey::Modified,
+        desc: true,
+    };
+    set(&mut s, GroupBy::Date, 10);
+    let sorted = FolderViewPatch {
+        sort: Some(sort),
+        ..Default::default()
+    };
+    s.set_folder_view(&place("C:\\Downloads"), Some(sorted), 20);
+    let kept = |s: &AppState| s.folder_view(&place("c:\\downloads")).cloned().expect("a view");
+    assert_eq!((kept(&s).group_by, kept(&s).sort), (Some(GroupBy::Date), Some(sort)));
+    let read = |text: &str| serde_json::from_str::<FolderView>(text).expect("a view");
+    let text = serde_json::to_string(&kept(&s)).expect("JSON");
+    assert!(text.contains(r#""groupBy":"date""#), "{text}");
+    assert_eq!(read(&text), kept(&s));
+    set(&mut s, GroupBy::None, 30);
+    let text = serde_json::to_string(&kept(&s)).expect("JSON");
+    assert!(text.contains(r#""groupBy":"none""#), "{text}");
+    assert_eq!(read(&text).group_by, Some(GroupBy::None));
+    // A view from before there were any, and a grouping of a version after this one.
+    assert_eq!(read(r#"{"view":"grid","at":5}"#).group_by, None);
+    let newer = read(r#"{"view":"grid","groupBy":"project","at":5}"#);
+    assert_eq!((newer.group_by, newer.view), (None, Some(ViewMode::Grid)));
+}
+
 #[test]
 fn visits_count_and_forget_the_least_used() {
     let mut s = AppState::default();

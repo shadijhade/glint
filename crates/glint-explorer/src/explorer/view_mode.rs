@@ -1,9 +1,9 @@
 //! Whether a tab shows its folder as a list, as a grid or in columns.
 //!
-//! With Settings → "Each folder keeps its own view" a list or a grid is the folder's, as its sort and its columns are:
-//! chosen in a folder, it is how that one opens from then on, in any tab, and the other folders stay as they are. A
-//! folder with none of its own opens as its kind does, the Gallery as a grid and the others as lists. Two things are
-//! the tab's all the same ([`Usual`]):
+//! With Settings → "Each folder keeps its own view" a list or a grid is the folder's, as its sort, its grouping and its
+//! columns are: chosen in a folder, it is how that one opens from then on, in any tab, and the other folders stay as
+//! they are. A folder with none of its own opens as its kind does, the Gallery as a grid and the others as lists. Two
+//! things are the tab's all the same ([`Usual`]):
 //!
 //! - Columns are a way to walk from folder to folder, so they stay from one to the next until a list or a grid is
 //!   chosen.

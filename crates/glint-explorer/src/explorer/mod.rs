@@ -156,6 +156,8 @@ mod flat_tests;
 #[cfg(test)]
 mod freeze_tests;
 #[cfg(test)]
+mod group_tests;
+#[cfg(test)]
 mod history_tests;
 #[cfg(test)]
 mod inside_tests;
@@ -185,7 +187,7 @@ pub use freeze::FrozenInfo;
 pub use history::Visit;
 pub use memory::Memory;
 pub use model::Explorer;
-pub use model::{let_go, set_group};
+pub use model::let_go;
 pub use nav::Refresh;
 pub use nav::same_item;
 pub use open::{OPENED_UNASKED, is_disk_image};

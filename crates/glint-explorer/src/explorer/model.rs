@@ -569,21 +569,11 @@ impl Explorer {
         let id = self.active_tab_id();
         // Asking for an order is asking for the list sorted: the freeze ends (and the list sorts once).
         self.set_frozen(Some(id), false, cx);
-        let prefs = Prefs::read(cx);
-        let own = self
-            .tabs
-            .get(&id)
-            .filter(|t| prefs.list.per_folder_views && t.find.is_none() && !t.location.is_this_pc());
-        if let Some(tab) = own {
-            self.memory.set_folder_view(
-                &tab.location,
-                Some(FolderViewPatch {
-                    sort: Some(sort),
-                    ..Default::default()
-                }),
-                now_ms(),
-            );
-            cx.emit(ExplorerEvent::MemoryChanged);
+        let own = FolderViewPatch {
+            sort: Some(sort),
+            ..Default::default()
+        };
+        if self.keep_in_folder(id, own, cx) {
             self.refresh_views(cx);
             // What draws from the explorer as a whole, such as a bar that says the order, draws it again, as
             // `on_settings_changed` has it do for the shared sort.
@@ -721,10 +711,11 @@ impl Explorer {
         };
         let find = tab.find.is_some();
         let per_folder = prefs.list.per_folder_views;
-        // The folder's own columns and sort (and list or grid), or, until it has its own, its kind's.
-        let own = (per_folder && !find && !tab.location.is_this_pc())
+        let kept = (per_folder && !tab.location.is_this_pc())
             .then(|| self.memory.folder_view(&tab.location))
             .flatten();
+        // The folder's own columns and sort (and list or grid), or, until it has its own, its kind's.
+        let own = kept.filter(|_| !find);
         let bin = tab.location.is_recycle_bin() && !find;
         let columns = if find || bin {
             vec![ColumnId::Modified, ColumnId::Size]
@@ -740,7 +731,12 @@ impl Explorer {
             .then(|| own.and_then(|v| v.sort).or_else(|| tab.kind.def().sort))
             .flatten()
             .unwrap_or(prefs.list.sort);
-        let group = prefs.list.group_by;
+        // A search's results are grouped as the folder is, until a grouping is chosen for them.
+        let group = tab
+            .results_group
+            .filter(|_| find && per_folder)
+            .or_else(|| kept.and_then(|v| v.group_by))
+            .unwrap_or(prefs.list.group_by);
         let changed = tab.sort != sort || tab.group != group || tab.columns != columns;
         self.update_tab(id, |t| {
             t.sort = sort;
@@ -1004,13 +1000,6 @@ impl Explorer {
             CoreEvent::CopyQueue(jobs) => self.on_queue_event(jobs, cx),
         }
     }
-}
-
-/// Group by in the list (Settings → Files → Group by). It changes a setting, which the explorer follows, so it needs no
-/// explorer.
-pub fn set_group(group: GroupBy, cx: &mut App) {
-    // `state::update` notifies `UiState` observers (`on_settings_changed` → `refresh_views`).
-    crate::state::update(cx, |settings| settings.group_by = group);
 }
 
 /// About how many of a big folder's entries are looked at to say what kind of folder it is.

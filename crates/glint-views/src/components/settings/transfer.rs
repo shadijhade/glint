@@ -37,7 +37,7 @@ pub fn part_note(part: Part) -> Option<SharedString> {
     match part {
         Part::Settings => Some(t!("every option here")),
         Part::Remotes => Some(t!("without their passwords")),
-        Part::FolderViews => Some(t!("their columns, sort and list or grid")),
+        Part::FolderViews => Some(t!("their columns, sort, grouping and list or grid")),
         Part::Labels => Some(t!("with the tags used lately")),
         Part::Pinned | Part::SavedSearches | Part::History | Part::Visits => None,
     }

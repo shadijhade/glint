@@ -10224,13 +10224,14 @@ msgstr "Каждая папка помнит свой вид"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"Its columns, sort and list or grid, as you last set them there; until then, "
-"its kind's (a folder of pictures shows dimensions and when each was taken). "
-"Right-click the list's header for the columns"
+"Its columns, sort, grouping and list or grid, as you last set them there; "
+"until then, its kind's (a folder of pictures shows dimensions and when each "
+"was taken). Right-click the list's header for the columns"
 msgstr ""
-"Столбцы, сортировка, список или сетка — какими вы в последний раз их там "
-"задали; до этого — как у папок её вида (папка с изображениями показывает "
-"размеры и дату съёмки). Столбцы выбираются правым кликом по заголовку списка"
+"Столбцы, сортировка, группировка, список или сетка — какими вы в последний "
+"раз их там задали; до этого — как у папок её вида (папка с изображениями "
+"показывает размеры и дату съёмки). Столбцы выбираются правым кликом по "
+"заголовку списка"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -11438,8 +11439,8 @@ msgid "without their passwords"
 msgstr "без паролей"
 
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "their columns, sort and list or grid"
-msgstr "их столбцы, сортировка, список или сетка"
+msgid "their columns, sort, grouping and list or grid"
+msgstr "их столбцы, сортировка, группировка, список или сетка"
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "with the tags used lately"

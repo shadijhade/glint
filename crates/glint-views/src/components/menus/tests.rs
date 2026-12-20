@@ -1875,6 +1875,29 @@ fn a_menu_taller_than_the_window_still_fits_in_it(cx: &mut TestAppContext) {
     );
 }
 
+/// The folder's own grouping is the one ticked, whatever the others have.
+#[gpui_kit::test]
+fn the_folder_menu_ticks_and_chooses_what_the_folder_is_grouped_by(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &disk(), "C:\\x");
+    let ticked = |ui: &mut Ui| {
+        ui.open_background(at(100., 10.));
+        submenu(&ui.nodes(), "Group by")
+            .iter()
+            .filter_map(|node| match node {
+                Node::Item(entry) if entry.check == Some(true) => Some(entry.label.to_string()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ticked(&mut ui), ["Nothing"]);
+    ui.click("Group by");
+    ui.click("Size");
+    assert_eq!(ticked(&mut ui), ["Size"]);
+    let shared = ui.visual.update(|_, cx| crate::state::settings(cx).group_by);
+    assert_eq!(shared, glint_model::groups::GroupBy::None);
+}
+
 #[gpui_kit::test]
 fn the_folder_menus_undo_says_what_the_explorer_would_take_back(cx: &mut TestAppContext) {
     let _guard = testing::lock();

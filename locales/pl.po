@@ -10127,14 +10127,14 @@ msgstr "Każdy folder zachowuje własny widok"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid ""
-"Its columns, sort and list or grid, as you last set them there; until then, "
-"its kind's (a folder of pictures shows dimensions and when each was taken). "
-"Right-click the list's header for the columns"
+"Its columns, sort, grouping and list or grid, as you last set them there; "
+"until then, its kind's (a folder of pictures shows dimensions and when each "
+"was taken). Right-click the list's header for the columns"
 msgstr ""
-"Jego kolumny, sortowanie oraz listę lub siatkę — dokładnie tak, jak ostatnio "
-"ustawiono; wcześniej używany jest widok dla typu folderu (folder z obrazami "
-"pokazuje wymiary i datę wykonania). Kliknij prawym przyciskiem nagłówek "
-"listy, aby wybrać kolumny"
+"Jego kolumny, sortowanie, grupowanie oraz listę lub siatkę — dokładnie tak, "
+"jak ostatnio ustawiono; wcześniej używany jest widok dla typu folderu "
+"(folder z obrazami pokazuje wymiary i datę wykonania). Kliknij prawym "
+"przyciskiem nagłówek listy, aby wybrać kolumny"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -11342,8 +11342,8 @@ msgid "without their passwords"
 msgstr "bez haseł"
 
 #: crates/glint-views/src/components/settings/transfer.rs
-msgid "their columns, sort and list or grid"
-msgstr "ich kolumny, sortowanie oraz widok listy lub siatki"
+msgid "their columns, sort, grouping and list or grid"
+msgstr "ich kolumny, sortowanie, grupowanie oraz widok listy lub siatki"
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "with the tags used lately"

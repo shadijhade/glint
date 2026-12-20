@@ -50,10 +50,11 @@ pub const MAX_VISITS: usize = 300;
 
 use crate::columns::ColumnId;
 use crate::entries::Sort;
+use crate::groups::GroupBy;
 use crate::location::Location;
 use crate::rank::{Visit, frecency};
 
-/// A folder's own view as last set there: its columns, sort, list or grid, and when it was set. The least
+/// A folder's own view as last set there: its columns, sort, grouping, list or grid, and when it was set. The least
 /// recently set views are forgotten first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -64,6 +65,9 @@ pub struct FolderView {
     /// The sort. `None` means the folder uses `Settings::sort`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sort: Option<Sort>,
+    /// What the list is grouped by, `GroupBy::None` for no headers. `None` means the folder uses `Settings::group_by`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group_by: Option<GroupBy>,
     /// The way the folder is shown. `None` means it was never set for this folder.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub view: Option<ViewMode>,
@@ -78,6 +82,8 @@ pub struct FolderViewPatch {
     pub columns: Option<Vec<ColumnId>>,
     /// The sort to set, or `None` to leave the folder's as it is.
     pub sort: Option<Sort>,
+    /// The grouping to set, or `None` to leave the folder's as it is.
+    pub group_by: Option<GroupBy>,
     /// The view to set, or `None` to leave the folder's as it is.
     pub view: Option<ViewMode>,
 }
@@ -161,7 +167,13 @@ impl Default for AppState {
     }
 }
 
-lenient_deserialize!(FolderView { "columns" => columns, "sort" => sort, "view" => view, "at" => at });
+lenient_deserialize!(FolderView {
+    "columns" => columns,
+    "sort" => sort,
+    "groupBy" => group_by,
+    "view" => view,
+    "at" => at,
+});
 lenient_deserialize!(SavedSearch { "query" => query, "folder" => folder });
 lenient_deserialize!(AppState {
     "query" => query,
@@ -403,6 +415,9 @@ impl AppState {
                 }
                 if change.sort.is_some() {
                     next.sort = change.sort;
+                }
+                if change.group_by.is_some() {
+                    next.group_by = change.group_by;
                 }
                 if change.view.is_some() {
                     next.view = change.view;

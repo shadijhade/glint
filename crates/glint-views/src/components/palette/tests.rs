@@ -466,6 +466,21 @@ fn a_sort_choice_sorts_the_tab(cx: &mut TestAppContext) {
     }
 }
 
+#[gpui_kit::test]
+fn a_grouping_chosen_in_the_palette_is_the_folders(cx: &mut TestAppContext) {
+    use glint_model::groups::GroupBy;
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.open();
+    w.type_text("group by kind");
+    assert_eq!(w.results()[0], "Group by kind: headers in the list");
+    w.press("enter");
+    let group = w.explorer.read_with(&w.cx, |e, _| e.active_tab().map(|tab| tab.group));
+    assert_eq!(group, Some(GroupBy::Kind));
+    let shared = w.cx.update(|_, cx| state::settings(cx).group_by);
+    assert_eq!(shared, GroupBy::None);
+}
+
 /// Each view leads to the other two. From the columns there was no way to the list.
 #[gpui_kit::test]
 fn the_palette_leads_from_each_view_to_the_other_two(cx: &mut TestAppContext) {

@@ -442,8 +442,11 @@ pub struct Tab {
     pub tiles: Option<TileSize>,
     /// The sort in force here: the folder's own, else its kind's, else Settings' (resolved, not stored).
     pub sort: Sort,
-    /// Group by in force (the list only; Settings → Files).
+    /// Group by in force (the list only): the folder's own, else Settings' (resolved like [`Tab::sort`]).
     pub group: GroupBy,
+    /// The grouping chosen for its search's results, if one was: else they are grouped as the folder is. The next search
+    /// begins without it.
+    pub(super) results_group: Option<GroupBy>,
     /// The columns the list shows, in order (resolved like [`Tab::sort`]).
     pub columns: Vec<ColumnId>,
     /// What kind of folder this looks like (pictures, music, Downloads…), which decides its default columns.
@@ -510,6 +513,7 @@ impl Tab {
                 desc: false,
             },
             group: GroupBy::None,
+            results_group: None,
             columns: Vec::new(),
             kind: FolderKind::General,
             rows: Rows::empty(),
