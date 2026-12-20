@@ -312,6 +312,8 @@ pub struct Settings {
     pub panes: PanesSettings,
     /// How Glint starts and stays.
     pub startup: StartupSettings,
+    /// Glint's icon in the tray.
+    pub tray: TraySettings,
     /// The sidebar.
     pub sidebar: SidebarSettings,
     /// Copying and deleting.
@@ -418,6 +420,14 @@ pub struct StartupSettings {
     /// Whether Glint starts when the user signs in to Windows, off by default. It takes effect only with
     /// `keep_in_tray`.
     pub start_with_windows: bool,
+}
+
+/// Glint's icon in the tray.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TraySettings {
+    /// Whether Glint keeps running without its icon, off by default. It takes effect only with
+    /// [`StartupSettings::keep_in_tray`].
+    pub hide_icon: bool,
 }
 
 /// The sidebar.
@@ -638,6 +648,7 @@ impl Default for Settings {
                 keep_in_tray: false,
                 start_with_windows: false,
             },
+            tray: TraySettings::default(),
             sidebar: SidebarSettings {
                 folder_tree: true,
                 tree_follows: false,
@@ -666,6 +677,18 @@ impl Default for Settings {
 /// Whether a setting isn't at its default any more.
 fn is_chosen<T: Default + PartialEq>(value: &T) -> bool {
     *value != T::default()
+}
+
+/// Writes a switch that is on by default, and that the file says nothing of while it is on.
+///
+/// # Errors
+///
+/// When `out` can't take the field.
+fn write_switched_off<S>(out: &mut S, name: &'static str, on: bool) -> Result<(), S::Error>
+where
+    S: serde::ser::SerializeStruct,
+{
+    if on { Ok(()) } else { out.serialize_field(name, &on) }
 }
 
 /// Writes a setting that the file says nothing of while it is at its default.
@@ -706,6 +729,7 @@ impl Serialize for Settings {
             self.list.stripes,
             !self.quick_look.plays,
             self.panes.paths,
+            self.tray.hide_icon,
         ];
         let fields = 52 + chosen.iter().filter(|chosen| **chosen).count();
         let mut out = serializer.serialize_struct("Settings", fields)?;
@@ -736,22 +760,14 @@ impl Serialize for Settings {
         out.serialize_field("listColumns", &self.list_columns)?;
         out.serialize_field("galleryFolders", &PathsOut(&self.gallery_folders))?;
         out.serialize_field("copyQueue", &self.file_ops.copy_queue)?;
-        if !self.transfers.fast {
-            out.serialize_field("fastMoves", &self.transfers.fast)?;
-        }
+        write_switched_off(&mut out, "fastMoves", self.transfers.fast)?;
         out.serialize_field("verifyCopies", &self.file_ops.verify_copies)?;
         out.serialize_field("listThumbnails", &self.preview.list_thumbnails)?;
         out.serialize_field("tileSize", &self.tile_size)?;
-        if !self.grid.folder_pictures {
-            out.serialize_field("folderPictures", &self.grid.folder_pictures)?;
-        }
-        if !self.grid.names {
-            out.serialize_field("tileNames", &self.grid.names)?;
-        }
+        write_switched_off(&mut out, "folderPictures", self.grid.folder_pictures)?;
+        write_switched_off(&mut out, "tileNames", self.grid.names)?;
         write_chosen(&mut out, "listStripes", &self.list.stripes)?;
-        if !self.quick_look.plays {
-            out.serialize_field("quickLookPlays", &self.quick_look.plays)?;
-        }
+        write_switched_off(&mut out, "quickLookPlays", self.quick_look.plays)?;
         write_chosen(&mut out, "panePaths", &self.panes.paths)?;
         out.serialize_field("confirmDelete", &self.file_ops.confirm_delete)?;
         write_chosen(&mut out, "cleanup", &self.cleanup)?;
@@ -761,6 +777,7 @@ impl Serialize for Settings {
         out.serialize_field("findExclusions", &self.find_exclusions)?;
         out.serialize_field("quickShortcut", &self.quick_shortcut)?;
         out.serialize_field("keepInTray", &self.startup.keep_in_tray)?;
+        write_chosen(&mut out, "hideTrayIcon", &self.tray.hide_icon)?;
         out.serialize_field("startWithWindows", &self.startup.start_with_windows)?;
         out.serialize_field("compareSubfolders", &self.compare.subfolders)?;
         out.serialize_field("compareContents", &self.compare.contents)?;
@@ -855,6 +872,7 @@ lenient_deserialize!(Settings {
     "findExclusions" => find_exclusions,
     "quickShortcut" => quick_shortcut,
     "keepInTray" => startup.keep_in_tray,
+    "hideTrayIcon" => tray.hide_icon,
     "startWithWindows" => startup.start_with_windows,
     "compareSubfolders" => compare.subfolders,
     "compareContents" => compare.contents,

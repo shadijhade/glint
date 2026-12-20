@@ -10260,6 +10260,18 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the tray icon"
+msgstr "Bildirim alanı simgesini gizle"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Glint keeps running without it. To bring the window back, start Glint again"
+msgstr ""
+"Glint simge olmadan çalışmaya devam eder. Pencereyi geri getirmek için "
+"Glint'i yeniden başlatın"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Start with Windows"
 msgstr "Windows ile başlat"
 

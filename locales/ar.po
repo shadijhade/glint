@@ -10884,6 +10884,16 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the tray icon"
+msgstr "إخفاء أيقونة منطقة الإعلامات"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Glint keeps running without it. To bring the window back, start Glint again"
+msgstr "يواصل Glint العمل من دونها. لإعادة النافذة، شغّل Glint مرة أخرى"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Start with Windows"
 msgstr "البدء مع Windows"
 

@@ -693,6 +693,43 @@ fn a_tray_icon_that_cant_be_made_keeps_the_window_closing_to_a_quit_and_says_so(
     assert_eq!(w.notifications(), 1, "and the person is told why");
 }
 
+#[gpui_kit::test]
+fn a_hidden_tray_icon_leaves_glint_running_and_is_wanted_again_once_shown(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    // No tray window is made in a test, so asking for the icon is an error the person is told of.
+    w.cx.update(|cx| {
+        state::update(cx, |settings| {
+            settings.startup.keep_in_tray = true;
+            settings.tray.hide_icon = true;
+        });
+        configure_tray(cx, false);
+    });
+    assert!(tray::keep_running(), "closing the window still hides it");
+    assert_eq!(w.notifications(), 0, "no icon was asked for");
+    w.cx.update(|cx| {
+        state::update(cx, |settings| settings.tray.hide_icon = false);
+        configure_tray(cx, false);
+    });
+    assert_eq!(w.notifications(), 1, "the icon is asked for again");
+    tray::set_keep_running(false);
+}
+
+#[gpui_kit::test]
+fn a_start_in_the_tray_shows_the_icon_while_keep_running_is_off(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.cx.update(|cx| {
+        state::update(cx, |settings| settings.tray.hide_icon = true);
+        configure_tray(cx, true);
+    });
+    assert_eq!(
+        w.notifications(),
+        1,
+        "hiding the icon counts only with Keep running in the tray"
+    );
+}
+
 #[test]
 fn a_closed_folders_notice_joins_its_sentences_as_the_language_does() {
     use glint_model::i18n::{Language, Separator, join, speaking};

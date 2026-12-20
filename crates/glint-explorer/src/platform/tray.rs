@@ -141,7 +141,7 @@ thread_local! {
 static POSTER: Mutex<Option<Poster>> = Mutex::new(None);
 /// Windows' `TaskbarCreated` message (Explorer restarted), registered by [`init`].
 static TASKBAR_CREATED: OnceLock<AppMessage> = OnceLock::new();
-/// Whether the tray is turned on in Settings (the icon is wanted).
+/// Whether the icon is wanted, as Settings says: Glint keeps running in the tray and its icon isn't hidden.
 static TRAY_WANTED: AtomicBool = AtomicBool::new(false);
 /// Whether closing the main window hides it in the tray instead of quitting.
 static KEEP_RUNNING: AtomicBool = AtomicBool::new(false);
@@ -263,8 +263,8 @@ fn show_menu(at: Option<Point>) {
     }
 }
 
-/// Settings → Quick search → keep running in the tray: shows or removes the icon. UI thread. An error if the
-/// window or the icon couldn't be made.
+/// Shows or removes the icon, as Settings → Quick search says. Whether Glint keeps running is apart from it
+/// ([`set_keep_running`]), as the icon can be hidden. UI thread. An error if the window or the icon couldn't be made.
 ///
 /// # Errors
 ///

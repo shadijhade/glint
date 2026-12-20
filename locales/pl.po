@@ -10565,6 +10565,17 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the tray icon"
+msgstr "Ukryj ikonę w zasobniku systemowym"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Glint keeps running without it. To bring the window back, start Glint again"
+msgstr ""
+"Glint działa dalej bez niej. Aby przywrócić okno, uruchom Glint ponownie"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Start with Windows"
 msgstr "Uruchamiaj z systemem Windows"
 

@@ -16,8 +16,8 @@ use glint_model::store::{
     FolderSettings, FolderView, FontSize, GridSettings, HistoryItem, InterfaceSize, ListSettings, MatchOptions, Mode,
     OrderedMap, PanesSettings, PreviewPlace, PreviewSettings, QuickLookSettings, RemoteConnection, SavedSearch,
     SearchOptions, Session, SessionPane, Settings, SidebarSettings, StartFolder, StartupSettings, StripSettings,
-    TabScroll, TextSearchSettings, TextWeight, Theme, TransferSettings, ViewMode, Workspace, parse_persisted,
-    persisted_json,
+    TabScroll, TextSearchSettings, TextWeight, Theme, TransferSettings, TraySettings, ViewMode, Workspace,
+    parse_persisted, persisted_json,
 };
 use glint_model::{Location, Place};
 use serde::{Deserialize, Serialize};
@@ -204,6 +204,8 @@ fn expected() -> AppState {
                 keep_in_tray: true,
                 start_with_windows: true,
             },
+            // Newer than the file.
+            tray: TraySettings::default(),
             sidebar: SidebarSettings {
                 folder_tree: false,
                 tree_follows: true,

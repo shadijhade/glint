@@ -566,6 +566,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Quick,
+        glint_model::english!("Hide the tray icon"),
+        "notification area system background",
+    ),
+    entry(
+        Page::Quick,
         glint_model::english!("Start with Windows"),
         "startup sign in boot autostart login",
     ),
@@ -645,7 +650,7 @@ mod tests {
     #[test]
     fn search_matches_the_start_of_words_and_puts_names_first() {
         let labels = |q: &str| find(q).iter().map(|e| e.label).collect::<Vec<_>>();
-        assert_eq!(labels("tray"), ["Keep running in the tray"]);
+        assert_eq!(labels("tray"), ["Keep running in the tray", "Hide the tray icon"]);
         assert_eq!(labels("dark"), ["Theme"]);
         assert_eq!(labels("startup"), ["Reopen my tabs", "Start with Windows"]);
         assert!(labels("hid").contains(&"Show hidden items"));

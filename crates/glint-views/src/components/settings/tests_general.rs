@@ -37,12 +37,16 @@ fn a_dependent_switch_is_disabled_until_what_it_needs_is_on(cx: &mut TestAppCont
         settings(&mut visual).sidebar.tree_follows,
         "it works once the tree is back"
     );
-    // Start with Windows needs the tray, and shows off without it.
+    // Start with Windows and hiding the icon need the tray, and show off without it.
     go_to(&mut visual, "quick-search");
+    click(&mut visual, "settings-switch-hide-tray-icon");
+    assert!(!settings(&mut visual).tray.hide_icon);
     click(&mut visual, "settings-switch-start-with-windows");
     assert!(!settings(&mut visual).startup.start_with_windows);
     click(&mut visual, "settings-switch-keep-in-tray");
     assert!(settings(&mut visual).startup.keep_in_tray);
+    click(&mut visual, "settings-switch-hide-tray-icon");
+    assert!(settings(&mut visual).tray.hide_icon);
     click(&mut visual, "settings-switch-start-with-windows");
     assert!(settings(&mut visual).startup.start_with_windows);
     // Turning the tray off turns it off with Windows, as far as anyone can see.

@@ -13,8 +13,15 @@ enum TrayAsk {
     Quit,
 }
 
-/// The tray settings last applied: `(shortcut, keep running in the tray)`.
-struct TrayApplied(Option<String>, bool);
+/// The tray settings last applied.
+#[derive(PartialEq)]
+struct TrayApplied {
+    shortcut: Option<String>,
+    /// Closing the window leaves Glint running.
+    keep: bool,
+    /// The icon is in the tray.
+    icon: bool,
+}
 
 impl Global for TrayApplied {}
 
@@ -32,8 +39,8 @@ struct StartupAsks {
 impl Global for StartupAsks {}
 
 /// The tray icon and the shortcut, as Settings → Quick search says, at start and whenever they change.
-/// `in_tray` (a `--tray` start) keeps the icon for the session even with the setting off: it is the only way
-/// back to the window.
+/// `in_tray` (a `--tray` start) keeps the icon for the session even with Keep running in the tray off, when nothing
+/// else says that Glint runs. With it on, the icon can be hidden: starting Glint again brings the window back.
 pub(super) fn start_tray(cx: &mut App, in_tray: bool) {
     let (asks, heard) = async_channel::unbounded::<TrayAsk>();
     let quick = asks.clone();
@@ -77,23 +84,26 @@ pub(super) fn start_tray(cx: &mut App, in_tray: bool) {
 pub(super) fn configure_tray(cx: &mut App, in_tray: bool) {
     let settings = state::settings(cx);
     let shortcut = settings.quick_shortcut.clone();
+    let hidden = settings.startup.keep_in_tray && settings.tray.hide_icon;
     let keep = settings.startup.keep_in_tray || in_tray;
-    if let Some(TrayApplied(s, k)) = cx.try_global::<TrayApplied>()
-        && *s == shortcut
-        && *k == keep
-    {
+    let wanted = TrayApplied {
+        shortcut: shortcut.clone(),
+        keep,
+        icon: keep && !hidden,
+    };
+    let applied = cx.try_global::<TrayApplied>();
+    if applied == Some(&wanted) {
         return;
     }
-    let shortcut_changed = cx
-        .try_global::<TrayApplied>()
-        .is_none_or(|applied| applied.0 != shortcut);
-    cx.set_global(TrayApplied(shortcut.clone(), keep));
+    let shortcut_changed = applied.is_none_or(|applied| applied.shortcut != shortcut);
+    let icon = wanted.icon;
+    cx.set_global(wanted);
 
     tray::set_keep_running(keep);
-    if let Err(error) = tray::set_tray(keep) {
+    if let Err(error) = tray::set_tray(icon) {
         glint_core::crash::note(format_args!("the tray icon wasn't made: {error}"));
-        // Without the icon, a hidden window has no way back: closing it quits, as it would with
-        // Keep running off, and the person is told instead of finding the window gone.
+        // The person counts on the icon to find a hidden window again: closing it quits, as it would with
+        // Keep running off, and they are told instead of finding the window gone.
         tray::set_keep_running(false);
         notify(
             cx,

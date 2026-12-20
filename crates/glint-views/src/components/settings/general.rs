@@ -863,6 +863,18 @@ impl SettingsView {
                 t,
             ),
             widgets::switch_row(
+                "hide-tray-icon",
+                t!("Hide the tray icon"),
+                Some(t!(
+                    "Glint keeps running without it. To bring the window back, start Glint again"
+                )),
+                s.tray.hide_icon && s.startup.keep_in_tray,
+                !s.startup.keep_in_tray,
+                |on, _, cx| state::update(cx, |s| s.tray.hide_icon = on),
+                t,
+            )
+            .into_any_element(),
+            widgets::switch_row(
                 "start-with-windows",
                 t!("Start with Windows"),
                 Some(t!("In the tray, when you sign in")),

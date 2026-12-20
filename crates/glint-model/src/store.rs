@@ -37,7 +37,7 @@ pub use settings::{
     Accent, AppSettings, Backdrop, CleanupSettings, Column, ColumnWidths, CompareSettings, FileOpSettings,
     FolderSettings, FontSize, GridSettings, InterfaceSize, ListSettings, PanesSettings, PreviewPlace, PreviewSettings,
     QuickLookSettings, Settings, SidebarSettings, StartFolder, StartupSettings, StripSettings, TextSearchSettings,
-    TextWeight, Theme, TransferSettings,
+    TextWeight, Theme, TransferSettings, TraySettings,
 };
 
 /// The saved wrapper's version, always 0. A file of another version is not read.

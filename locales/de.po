@@ -10399,6 +10399,18 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
+msgid "Hide the tray icon"
+msgstr "Symbol im Infobereich ausblenden"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"Glint keeps running without it. To bring the window back, start Glint again"
+msgstr ""
+"Glint läuft ohne das Symbol weiter. Um das Fenster zurückzuholen, starten "
+"Sie Glint erneut"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
 msgid "Start with Windows"
 msgstr "Mit Windows starten"
 
