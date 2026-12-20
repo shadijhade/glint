@@ -54,5 +54,6 @@ pub mod store;
 pub mod text;
 pub mod time_machine;
 pub mod usage;
+pub mod wallpaper;
 
 pub use location::{Location, Place};

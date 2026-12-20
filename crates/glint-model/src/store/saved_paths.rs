@@ -16,7 +16,7 @@ impl Serialize for PathOut<'_> {
 }
 
 /// A list of paths, each as [`path_json`] writes it.
-pub(super) struct PathsOut<'a>(pub(super) &'a [PathBuf]);
+pub(crate) struct PathsOut<'a>(pub(crate) &'a [PathBuf]);
 
 impl Serialize for PathsOut<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -29,7 +29,7 @@ impl Serialize for PathsOut<'_> {
 /// # Errors
 ///
 /// When the value isn't a list, or one of its items is neither form of a path.
-pub(super) fn read_paths(value: Value) -> Result<Vec<PathBuf>, serde_json::Error> {
+pub(crate) fn read_paths(value: Value) -> Result<Vec<PathBuf>, serde_json::Error> {
     Vec::<Value>::deserialize(value)?
         .into_iter()
         .map(path_json::deserialize)

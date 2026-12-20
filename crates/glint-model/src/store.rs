@@ -26,6 +26,7 @@ pub(crate) use lenient::lenient_deserialize;
 pub use ordered::OrderedMap;
 pub use persist::{load_persisted, parse_persisted, persisted_json};
 pub use remote::RemoteConnection;
+pub(crate) use saved_paths::{PathsOut, read_paths};
 pub use search::{HistoryItem, MatchOptions, Mode, SearchOptionKey, SearchOptions};
 pub(crate) use session::clean_name;
 pub use session::{

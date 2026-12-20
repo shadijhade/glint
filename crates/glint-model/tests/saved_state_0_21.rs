@@ -123,6 +123,7 @@ fn expected() -> AppState {
             font: String::new(),
             code_font: String::new(),
             interface_size: InterfaceSize::default(),
+            wallpaper: glint_model::wallpaper::WallpaperSettings::default(),
             max_results: Some(2500),
             editor_path: PathBuf::from(r"C:\Program Files\Notepad++\notepad++.exe"),
             exclusions: strings(&["node_modules", "target"]),

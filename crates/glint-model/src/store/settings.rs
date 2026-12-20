@@ -1,6 +1,7 @@
 //! Glint's settings: their types, defaults and the order they are saved in.
 
-use super::saved_paths::{PathOut, PathsOut, read_paths};
+use super::saved_paths::PathOut;
+use super::{PathsOut, read_paths};
 use crate::columns::ColumnId;
 use crate::custom::{CustomCommand, read_commands};
 use crate::entries::{Sort, SortKey};
@@ -8,6 +9,7 @@ use crate::grid::TileSize;
 use crate::groups::GroupBy;
 use crate::marks::{Label, default_labels};
 use crate::path_json;
+use crate::wallpaper::WallpaperSettings;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::path::PathBuf;
 
@@ -225,6 +227,8 @@ pub struct Settings {
     pub code_font: String,
     /// How large the interface is drawn, text included, 100 percent by default.
     pub interface_size: InterfaceSize,
+    /// The picture behind the window, off until chosen.
+    pub wallpaper: WallpaperSettings,
     /// The most matching lines a text search returns, 10 000 by default. `None` means no limit.
     pub max_results: Option<u64>,
     /// Program used to open files; empty = system default.
@@ -567,6 +571,7 @@ impl Default for Settings {
             font: String::new(),
             code_font: String::new(),
             interface_size: InterfaceSize::default(),
+            wallpaper: WallpaperSettings::default(),
             max_results: Some(10000),
             editor_path: PathBuf::new(),
             exclusions: default_exclusions(),
@@ -688,6 +693,7 @@ impl Serialize for Settings {
             is_chosen(&self.font),
             is_chosen(&self.code_font),
             is_chosen(&self.interface_size),
+            is_chosen(&self.wallpaper),
             is_chosen(&self.cleanup),
             is_chosen(&self.preview_place),
             is_chosen(&self.preview_height),
@@ -711,6 +717,7 @@ impl Serialize for Settings {
         write_chosen(&mut out, "font", &self.font)?;
         write_chosen(&mut out, "codeFont", &self.code_font)?;
         write_chosen(&mut out, "interfaceSize", &self.interface_size)?;
+        write_chosen(&mut out, "wallpaper", &self.wallpaper)?;
         out.serialize_field("showLineNumbers", &self.text_search.show_line_numbers)?;
         out.serialize_field("maxResults", &self.max_results)?;
         out.serialize_field("editorPath", &PathOut(&self.editor_path))?;
@@ -812,6 +819,7 @@ lenient_deserialize!(Settings {
     "font" => font,
     "codeFont" => code_font,
     "interfaceSize" => interface_size,
+    "wallpaper" => wallpaper,
     "showLineNumbers" => text_search.show_line_numbers,
     "maxResults" => max_results,
     "editorPath" => editor_path with path_json::deserialize,
