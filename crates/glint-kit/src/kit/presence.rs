@@ -1,8 +1,22 @@
-//! How things arrive: once for what arrived, and readable from the first frame ([`arrives`]).
+//! How things come and go: an arrival that plays once ([`arrives`]), and a leaving that nobody has to keep
+//! anything for ([`leaves`]).
+//!
+//! Something that closes is gone from its view at once: the view draws what is true now, and no view keeps a
+//! menu alive to watch it go. What closed is instead what the last frame painted of it, kept and painted again
+//! as it fades ([`Window::snapshot_painted`], as the stage keeps a pane's view that leaves). The window's root
+//! holds the one layer that paints these ([`afterimages`]).
 
 use crate::theme::motion;
-use gpui_kit::{Animation, AnimationExt as _, AnyElement, ElementId, IntoElement, Styled, px};
-use std::time::Duration;
+use gpui_kit::{
+    Animation, AnimationExt as _, AnyElement, App, Bounds, Element, ElementId, Global, GlobalElementId,
+    InspectorElementId, IntoElement, LayoutId, PaintPosition, PaintSnapshot, PaintTransform, Pixels, Point, Styled,
+    Window, WindowId, canvas, deferred, px,
+};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::ops::Range;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 /// How something arrives: see [`arrives`].
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -68,6 +82,15 @@ impl Arrival {
         self
     }
 
+    /// The point of its box it grows about: its middle, unless told otherwise.
+    #[must_use]
+    pub const fn origin(self) -> (f32, f32) {
+        match self.pop {
+            Some(about) => about,
+            None => (0.5, 0.5),
+        }
+    }
+
     /// How it is drawn at `delta` (0 to 1, eased) of its way: its opacity, its scale and how far off it is.
     fn at(self, delta: f32) -> (f32, f32, (f32, f32)) {
         let left = 1. - delta;
@@ -115,9 +138,307 @@ where
         .into_any_element()
 }
 
+/// Over every menu, pop-up and tooltip: what has left is painted last.
+const Z_LEFT: usize = 1000;
+
+/// What a window's [`leaves`] elements painted, and what of it is on its way out.
+#[derive(Default)]
+struct Images {
+    /// Counts the frames the layer has painted: what was seen in this one is there, what was last seen in the
+    /// one before has just left.
+    frame: u64,
+    seen: HashMap<ElementId, Seen>,
+    going: Vec<Ghost>,
+}
+
+struct Seen {
+    frame: u64,
+    painted: Range<PaintPosition>,
+    /// The point it draws back toward as it goes.
+    about: Point<Pixels>,
+}
+
+/// Something that has left, as its last frame painted it.
+struct Ghost {
+    snapshot: PaintSnapshot,
+    about: Point<Pixels>,
+    left_at: Instant,
+}
+
+/// Every window's [`Images`]. Only a window whose root holds the [`afterimages`] layer has any. Shared, not
+/// changed through the app, so that painting notifies nobody.
+#[derive(Default)]
+struct Afterimages(Rc<RefCell<HashMap<WindowId, Images>>>);
+
+impl Global for Afterimages {}
+
+/// `child`, which fades out where it was once it is no longer drawn. See [`leaves`].
+pub struct Leaves {
+    id: ElementId,
+    child: AnyElement,
+    toward: (f32, f32),
+}
+
+impl Leaves {
+    /// Drawing back toward this point of its box as it goes, instead of its middle: the one it grew from
+    /// ([`Arrival::origin`]), so that it leaves the way it came.
+    #[must_use]
+    pub fn toward(mut self, (x, y): (f32, f32)) -> Self {
+        self.toward = (x, y);
+        self
+    }
+}
+
+/// `element`, which fades out where it was when a frame comes that no longer draws it: a menu that closed, a
+/// card whose pointer went away. Nothing has to be kept for it: what leaves is what the last frame painted.
+/// Something drawn under the same `id` in that frame has taken its place, and then it is simply gone (a flyout
+/// that gives way to the next one). It must be the thing itself, inside any `deferred` or `anchored` that puts
+/// it over the window: those paint later and elsewhere than whatever holds them. Nothing in a view that is
+/// drawn from a cache may be wrapped: it isn't painted in every frame, and would be taken to have left. In a
+/// window without the [`afterimages`] layer, and with motion reduced, it is `element` and nothing more.
+#[must_use]
+pub fn leaves(id: impl Into<ElementId>, element: impl IntoElement) -> Leaves {
+    Leaves {
+        id: id.into(),
+        child: element.into_any_element(),
+        toward: (0.5, 0.5),
+    }
+}
+
+impl IntoElement for Leaves {
+    type Element = Self;
+
+    fn into_element(self) -> Self::Element {
+        self
+    }
+}
+
+impl Element for Leaves {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        (self.child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self::PrepaintState {
+        self.child.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        (): &mut Self::RequestLayoutState,
+        (): &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let from = window.paint_position();
+        self.child.paint(window, cx);
+        let painted = from..window.paint_position();
+        if cx.reduce_motion() {
+            return;
+        }
+        let Some(all) = cx.try_global::<Afterimages>() else {
+            return;
+        };
+        if let Some(images) = all.0.borrow_mut().get_mut(&window.window_handle().window_id()) {
+            let frame = images.frame;
+            let about =
+                bounds.origin + gpui_kit::point(bounds.size.width * self.toward.0, bounds.size.height * self.toward.1);
+            images.seen.insert(self.id.clone(), Seen { frame, painted, about });
+        }
+    }
+}
+
+/// The layer that paints what has left ([`leaves`]), for a window's root: one, anywhere in it. It is drawn over
+/// everything and takes no room and no pointer.
+#[must_use]
+pub fn afterimages() -> impl IntoElement {
+    deferred(
+        canvas(|_, _, _| (), |_, (), window, cx| paint_what_left(window, cx))
+            .absolute()
+            .size_0(),
+    )
+    .with_priority(Z_LEFT)
+}
+
+/// Finds what the last frame drew that this one didn't, and paints all that is on its way out.
+fn paint_what_left(window: &mut Window, cx: &mut App) {
+    let now = cx.background_executor().now();
+    let still = cx.reduce_motion();
+    let window_id = window.window_handle().window_id();
+    if !cx.has_global::<Afterimages>() {
+        cx.set_global(Afterimages::default());
+    }
+    let all = cx.global::<Afterimages>().0.clone();
+    let mut all = all.borrow_mut();
+    // A window that closed takes nothing with it by itself: looked for when a window is new here, and now and
+    // then.
+    if all.get(&window_id).is_none_or(|images| images.frame % 512 == 0) {
+        let open: Vec<WindowId> = cx.windows().iter().map(gpui_kit::AnyWindowHandle::window_id).collect();
+        all.retain(|id, _| open.contains(id));
+    }
+    let images = all.entry(window_id).or_default();
+    let frame = images.frame;
+    images.frame += 1;
+    let Images { seen, going, .. } = images;
+    let leave = motion::LEAVE.mul_f32(motion::slowed());
+    seen.retain(|id, seen| {
+        if seen.frame == frame {
+            return true;
+        }
+        // Drawn in the frame on screen and not in this one: it leaves as that frame painted it. (A snapshot of
+        // anything older can't be had, and is refused.)
+        if !still
+            && seen.frame + 1 == frame
+            && let Some(snapshot) = window
+                .snapshot_painted(seen.painted.clone())
+                .filter(|snapshot| !snapshot.is_empty())
+        {
+            crate::perf::say(|| format!("leaving {id:?}"));
+            going.push(Ghost {
+                snapshot,
+                about: seen.about,
+                left_at: now.checked_sub(motion::HEAD_START).unwrap_or(now),
+            });
+        }
+        false
+    });
+    going.retain(|ghost| !still && now.saturating_duration_since(ghost.left_at) < leave);
+    for ghost in going.iter() {
+        let t = now.saturating_duration_since(ghost.left_at).as_secs_f32() / leave.as_secs_f32();
+        let (scale, opacity) = leaving_at(t);
+        window.with_paint_transform(Some(PaintTransform::scale_about(scale, ghost.about)), |window| {
+            window.paint_snapshot(&ghost.snapshot, opacity);
+        });
+    }
+    if !going.is_empty() {
+        window.request_animation_frame();
+    }
+}
+
+/// How something that left is drawn at `t` (0 to 1) of its way out: how large, and how much of it is there.
+/// It draws back the few percent an arrival grows by.
+fn leaving_at(t: f32) -> (f32, f32) {
+    let t = t.clamp(0., 1.);
+    (1. - (1. - motion::POP) * t, motion::going(t))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing;
+    use glint_model::num::nearest_f32;
+    use gpui_kit::prelude::*;
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{Context, Entity, Render, TestAppContext, VisualTestContext, div};
+
+    /// A page with a card that can go (drawn under the name it has), and the layer that shows it going.
+    struct Page {
+        card: Option<&'static str>,
+    }
+
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let card = self
+                .card
+                .map(|name| leaves(name, div().size(px(40.)).bg(gpui_kit::red())));
+            div().size_full().children(card).child(afterimages())
+        }
+    }
+
+    fn frame(cx: &mut VisualTestContext) {
+        cx.run_until_parked();
+        cx.update(TestWindowExt::render_frame);
+    }
+
+    /// The page with its card drawn, with motion reduced (`still`) or not.
+    fn open(cx: &mut TestAppContext, still: bool) -> (VisualTestContext, Entity<Page>) {
+        cx.update(testing::init);
+        let (mut visual, page) = testing::open_window(cx, |_, cx| cx.new(|_| Page { card: Some("card") }));
+        visual.update(|_, cx| cx.set_reduce_motion(still));
+        frame(&mut visual);
+        frame(&mut visual);
+        (visual, page)
+    }
+
+    /// The card under another name, or none.
+    fn show(cx: &mut VisualTestContext, page: &Entity<Page>, card: Option<&'static str>) {
+        page.update(cx, |page, cx| {
+            page.card = card;
+            cx.notify();
+        });
+        frame(cx);
+    }
+
+    /// How many things are being painted on their way out.
+    fn going(cx: &mut VisualTestContext) -> usize {
+        cx.update(|_, cx| {
+            cx.try_global::<Afterimages>()
+                .map_or(0, |all| all.0.borrow().values().map(|images| images.going.len()).sum())
+        })
+    }
+
+    #[gpui_kit::test]
+    fn what_is_no_longer_drawn_is_painted_on_its_way_out_and_then_let_go(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, page) = open(cx, false);
+        // While it is drawn nothing of it is kept.
+        assert_eq!(going(&mut visual), 0);
+        show(&mut visual, &page, None);
+        assert_eq!(going(&mut visual), 1);
+        // It is the same one in the frames after, not one more each frame.
+        frame(&mut visual);
+        assert_eq!(going(&mut visual), 1);
+        visual.executor().advance_clock(motion::LEAVE);
+        frame(&mut visual);
+        assert_eq!(going(&mut visual), 0);
+    }
+
+    #[gpui_kit::test]
+    fn what_is_drawn_again_under_its_name_has_not_left(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, page) = open(cx, false);
+        // The same name in the next frame, whatever is drawn under it: it has only changed.
+        show(&mut visual, &page, Some("card"));
+        assert_eq!(going(&mut visual), 0);
+        // Another name is another thing: the first one leaves as the second comes.
+        show(&mut visual, &page, Some("another"));
+        assert_eq!(going(&mut visual), 1);
+    }
+
+    #[gpui_kit::test]
+    fn with_motion_reduced_what_goes_is_gone(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let (mut visual, page) = open(cx, true);
+        show(&mut visual, &page, None);
+        assert_eq!(going(&mut visual), 0);
+    }
 
     #[test]
     fn an_arrival_starts_readable_near_its_place_and_ends_as_it_is() {
@@ -133,5 +454,26 @@ mod tests {
         assert!((Arrival::pop().solid().at(0.).0 - 1.).abs() < 1e-6);
         assert!((Arrival::pop().at(0.).1 - motion::POP).abs() < 1e-6);
         assert_eq!(Arrival::fade().over(motion::SLOW).over, motion::SLOW);
+        assert_eq!(Arrival::pop().about(0., 1.).origin(), (0., 1.));
+        assert_eq!(Arrival::fade().origin(), (0.5, 0.5));
+    }
+
+    #[test]
+    fn what_leaves_is_going_from_its_first_frame_and_only_ever_goes() {
+        let (scale, opacity) = leaving_at(0.);
+        assert!((scale - 1.).abs() < 1e-6 && (opacity - 1.).abs() < 1e-6);
+        // The first frame that shows it going still shows what it was.
+        let first = motion::HEAD_START.as_secs_f32() / motion::LEAVE.as_secs_f32();
+        let (scale, opacity) = leaving_at(first);
+        assert!(scale < 1. && (0.5..0.9).contains(&opacity), "{scale} {opacity}");
+        let (scale, opacity) = leaving_at(1.);
+        assert!((scale - motion::POP).abs() < 1e-6 && opacity.abs() < 1e-6);
+        // Never back toward the eye, never more there than before.
+        let mut last = leaving_at(0.);
+        for step in 1..=10 {
+            let now = leaving_at(nearest_f32(step) / 10.);
+            assert!(now.0 <= last.0 && now.1 <= last.1, "{now:?} after {last:?}");
+            last = now;
+        }
     }
 }

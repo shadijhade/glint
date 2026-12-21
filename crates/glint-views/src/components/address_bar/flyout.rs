@@ -580,7 +580,10 @@ impl AddressBar {
                 )
             })
             .child(body);
-        let menu = arrives(("address-flyout-in", self.flyout_seq), menu, Arrival::pop());
+        let menu = leaves(
+            "address-flyout",
+            arrives(("address-flyout-in", self.flyout_seq), menu, Arrival::pop()),
+        );
 
         Some(
             deferred(

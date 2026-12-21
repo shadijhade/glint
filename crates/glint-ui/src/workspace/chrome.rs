@@ -343,6 +343,8 @@ impl Render for Workspace {
             .when_some(self.mark_menu.as_ref(), |root, menu| root.child(menu.element()))
             // Above all of it: hop mode's badges, while the mode is on.
             .child(self.hop.clone())
+            // And last, what has just closed, on its way out.
+            .child(afterimages())
     }
 }
 

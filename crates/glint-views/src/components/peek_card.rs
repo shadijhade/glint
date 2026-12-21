@@ -526,7 +526,8 @@ impl Render for PeekHost {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.forget_undrawn(cx);
         if suppressed(cx) {
-            return div().hidden().into_any_element();
+            // A menu has come up where the card was, or a drag has begun: nothing of the card is left over it.
+            return leaves("peek-card", div().hidden()).into_any_element();
         }
         let Some(shown) = self.shown.as_ref() else {
             return div().hidden().into_any_element();
@@ -535,7 +536,11 @@ impl Render for PeekHost {
         let rtl = i18n::is_rtl();
         let (anchor, dx, dy) = placement(rtl, shown.target.element.starts_with("tab-"));
         let reduce = cx.reduce_motion();
-        let card = arriving(card(shown, rtl, reduce, &t, cx), shown.arrival, reduce);
+        // It fades out where it was when the pointer has gone; going to the next thing, it is the next card.
+        let card = leaves(
+            "peek-card",
+            arriving(card(shown, rtl, reduce, &t, cx), shown.arrival, reduce),
+        );
         deferred(
             anchored()
                 .position(shown.at)

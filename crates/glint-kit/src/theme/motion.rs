@@ -18,6 +18,8 @@ pub const FAST: Duration = Duration::from_millis(110);
 pub const BASE: Duration = Duration::from_millis(170);
 /// Big surfaces: dialogs, sheets sliding in.
 pub const SLOW: Duration = Duration::from_millis(240);
+/// Things leaving: a menu closing, a card going. Over before it is looked at.
+pub const LEAVE: Duration = Duration::from_millis(90);
 /// How far along a move already is in the first frame that shows it. That frame is the answer to what was
 /// asked for, so it isn't spent on showing things as they were.
 pub const HEAD_START: Duration = Duration::from_millis(16);
@@ -57,8 +59,8 @@ pub fn glide(t: f32) -> f32 {
     bezier(0.2, 0.0, 0.0, 1.0, t)
 }
 
-/// How many times as long the stage's flights take: one, unless a debug build is asked to slow them for a look
-/// (`GLINT_SLOW_MOTION=8`).
+/// How many times as long the stage's flights and what leaves take: one, unless a debug build is asked to slow
+/// them for a look (`GLINT_SLOW_MOTION=8`).
 #[must_use]
 pub fn slowed() -> f32 {
     // Read once: the environment is set when the process starts.
@@ -227,7 +229,7 @@ mod tests {
 
     #[test]
     fn leaving_is_quicker_than_arriving() {
-        assert!(HOVER_IN < HOVER_OUT && FAST < BASE && BASE < SLOW);
+        assert!(HOVER_IN < HOVER_OUT && LEAVE < FAST && FAST < BASE && BASE < SLOW);
         // What leaves is whole at first, gone at the end, and more than half gone a third of the way.
         assert!((going(0.) - 1.).abs() < 1e-6 && going(1.).abs() < 1e-6);
         assert!(going(0.33) < 0.5, "{}", going(0.33));

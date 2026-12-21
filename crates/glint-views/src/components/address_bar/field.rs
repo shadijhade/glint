@@ -242,7 +242,10 @@ impl AddressBar {
                     .overflow_y_scroll()
                     .children(rows),
             );
-        let panel = arrives("address-suggestions-in", panel, Arrival::pop());
+        let panel = leaves(
+            "address-suggestions",
+            arrives("address-suggestions-in", panel, Arrival::pop()),
+        );
         deferred(
             div()
                 .absolute()

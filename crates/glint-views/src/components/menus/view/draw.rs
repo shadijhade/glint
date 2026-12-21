@@ -984,9 +984,12 @@ impl MenuView {
             .child(scroller)
             .child(note)
             .children(extras);
-        // It arrives once, when it opens: it grows the last few percent from where it hangs.
+        // It arrives once, when it opens, and what closes fades out where it was. A flyout that gives way to
+        // another is simply gone: the next one is in its place.
         let (key, how) = arrival;
-        arrives(key, column, how)
+        leaves(("menu-column", lv), arrives(key, column, how))
+            .toward(how.origin())
+            .into_any_element()
     }
 
     /// The frame of the menu or flyout at level `lv`, with the look, the mouse handling and, for the menu itself,

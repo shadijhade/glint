@@ -80,9 +80,9 @@ fn field_width(viewport_width: Pixels, rem: Pixels, open: bool) -> Pixels {
     }
 }
 
-/// A panel under the search field, over everything, growing in.
+/// A panel under the search field, over everything: it grows in, and fades out where it was when it goes.
 fn hint_overlay(id: &'static str, content: AnyElement, rtl: bool) -> impl IntoElement {
-    let content = arrives(id, div().child(content), Arrival::pop());
+    let content = leaves(id, arrives(id, div().child(content), Arrival::pop()));
     deferred(
         div()
             .absolute()
