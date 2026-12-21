@@ -114,7 +114,7 @@ fn search_text(rest: &str, cx: &mut App) {
 /// `select:<n>` selects the n-th item, `up`, `back`, `forward`, `thispc`, `grid`, `list`, `bigger`, `smaller`,
 /// `bump` (the zoom with nowhere to go), `palette` (Ctrl+K), `look` (Quick Look, and again to close it), `wait`,
 /// `quit`; the marks: `menu` (the item menu, as the menu key opens it), `tags` and `comment`
-/// (Alt+T, Alt+N), `filter:<text>`, `sort:<key>`, `group:<by>` (as settings name them: `label`, `tags`…); and
+/// (Alt+T, Alt+N), `hold:<path>;<x>;<y>` and `letgo:<path>;<x>;<y>` (a drag of files from another app), `filter:<text>`, `sort:<key>`, `group:<by>` (as settings name them: `label`, `tags`…); and
 /// the pointer, made up (the real one is left
 /// alone): `point:<x>;<y>` moves it there, `wheel:<lines>` turns the wheel with Ctrl held (3 is a notch toward
 /// bigger), `pinch:<by>` spreads the fingers (0.5 is half as far again). `GLINT_SELFTEST_PAUSE` is the moment,
@@ -179,6 +179,10 @@ fn fly_step(step: &str, cx: &mut App) {
     let head: (&str, &str) = step.split_once(':').unwrap_or((step, ""));
     if matches!(head.0, "import" | "export" | "settings" | "key" | "rename") {
         fly_dialog_step(head, cx);
+        return;
+    }
+    if let ("hold" | "letgo", by) = head {
+        fly_files_step(head.0 == "letgo", by, cx);
         return;
     }
     if matches!(step, "bump" | "palette" | "look" | "menu" | "tags" | "comment") {
@@ -250,6 +254,56 @@ fn fly_pointer_step(what: &str, by: &str, cx: &mut App) {
             }),
         };
         window.dispatch_event(event, cx);
+    })
+    .ok();
+}
+
+/// A step of a drag of files from another app, made up as the pointer is: `hold:<path>;x;y` holds the item over the
+/// window at a point (the next one moves it there), and `letgo:<path>;x;y` drops it.
+fn fly_files_step(dropped: bool, by: &str, cx: &mut App) {
+    use crate::platform::dragdrop::{DropAnswers, DropEvent};
+    use glint_win::shell::drag::DropEffect;
+    use glint_win::window::Point;
+    use glint_win::window::drop::{Drag, Keys};
+    thread_local! {
+        /// What is held, once it has come over the window, and where the views answer.
+        static HELD: std::cell::RefCell<Option<(PathBuf, DropAnswers)>> = const { std::cell::RefCell::new(None) };
+    }
+    let mut parts = by.split(';');
+    let item = PathBuf::from(parts.next().unwrap_or_default());
+    let mut number = || parts.next().and_then(|part| part.parse().ok()).unwrap_or(0.);
+    let (x, y): (f32, f32) = (number(), number());
+    let Some(main) = startup::main_window(cx) else {
+        return;
+    };
+    let held = HELD.with_borrow(Clone::clone).filter(|(held, _)| *held == item);
+    let entered = held.is_none();
+    let answers = held.map(|(_, answers)| answers).unwrap_or_default();
+    HELD.set((!dropped).then(|| (item.clone(), answers.clone())));
+    let paths = vec![item];
+    let mut events = Vec::new();
+    if entered {
+        events.push(DropEvent::Enter {
+            paths: paths.clone(),
+            x,
+            y,
+        });
+    }
+    events.push(DropEvent::Over { x, y });
+    if dropped {
+        let drag = Drag {
+            at: Point { x: 0, y: 0 },
+            keys: Keys::default(),
+            right_button: false,
+            allowed: DropEffect::COPY,
+            preferred: DropEffect::NONE,
+        };
+        events.push(DropEvent::Drop { paths, x, y, drag });
+    }
+    main.update(cx, |_, window, cx| {
+        for event in events {
+            crate::drops::dispatch(event, &answers, window, cx);
+        }
     })
     .ok();
 }
