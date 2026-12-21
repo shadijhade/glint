@@ -216,10 +216,13 @@ impl FileDialog {
         self.kinds.map_or_else(|| Ok(Vec::new()), lines)
     }
 
-    /// The kind of file chosen, counted from zero.
-    #[must_use]
-    pub fn kind(&self) -> Option<usize> {
-        self.kinds.and_then(chosen)
+    /// The kind of file chosen, counted from zero. `None` when the program gave no kinds.
+    ///
+    /// # Errors
+    ///
+    /// When the dialog has gone, or its program doesn't answer.
+    pub fn kind(&self) -> Result<Option<usize>, CallError> {
+        self.kinds.map_or(Ok(None), chosen)
     }
 
     /// Chooses the kind of file `index`. The dialog then shows the files of that kind and gives the name its extension.
@@ -457,7 +460,7 @@ fn control(window: Hwnd) -> Option<Control> {
         }
         "ComboBox" => ControlKind::List {
             lines: lines(window).ok()?,
-            chosen: chosen(window),
+            chosen: chosen(window).ok()?,
         },
         "Edit" => ControlKind::Field { text: text_of(window) },
         "Static" => ControlKind::Words(text_of(window)),
@@ -608,9 +611,13 @@ fn is_on(button: Hwnd) -> bool {
 }
 
 /// The line chosen in the drop-down list `list`, counted from zero.
-fn chosen(list: Hwnd) -> Option<usize> {
+///
+/// # Errors
+///
+/// When the list has gone, or its program doesn't answer.
+fn chosen(list: Hwnd) -> Result<Option<usize>, CallError> {
     // `CB_ERR`, for none, is -1 in 32 bits or in 64.
-    ask(list, CB_GETCURSEL, 0, 0).ok().filter(|&line| line < MOST_LINES)
+    ask(list, CB_GETCURSEL, 0, 0).map(|line| Some(line).filter(|&line| line < MOST_LINES))
 }
 
 /// The lines of the drop-down list `list`.

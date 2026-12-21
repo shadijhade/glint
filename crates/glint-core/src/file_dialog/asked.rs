@@ -3,6 +3,7 @@
 use super::{Dialog, LOOK_EVERY, asking_program};
 use glint_model::file_dialog::{FileKind, Label, Named, Wants, address};
 use glint_model::paths::into_text;
+use glint_win::CallError;
 use glint_win::file_dialog::{Asks, FileDialog, Group};
 use glint_win::shell::associations::program_title;
 use glint_win::shell::{KnownFolder, ShellItem};
@@ -13,6 +14,9 @@ use std::time::{Duration, Instant};
 
 /// How long a dialog has to be laid out.
 const LAID_OUT_WITHIN: Duration = Duration::from_secs(3);
+/// How long its program has to answer what is asked of the name and the kinds, all told. A dialog answers nothing while
+/// it goes to its first folder, which on a busy PC can take longer than one question waits.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(2);
 /// How long it has to show its folder, once it is laid out.
 const IN_FOLDER_WITHIN: Duration = Duration::from_millis(250);
 
@@ -66,7 +70,10 @@ impl Asked {
             Asks::Folder => Wants::Folder,
             Asks::Save => Wants::Save,
         };
-        let kinds = dialog.kinds().unwrap_or_default();
+        let since = Instant::now();
+        let name = answer(&dialog, since, FileDialog::name).unwrap_or_default();
+        let kinds = answer(&dialog, since, FileDialog::kinds).unwrap_or_default();
+        let kind = answer(&dialog, since, FileDialog::kind).flatten();
         let program = asking_program(window);
         Some(Self {
             dialog: Arc::new(dialog),
@@ -74,9 +81,9 @@ impl Asked {
             wants,
             title: into_text(dialog.title()),
             button: Label::read(&into_text(dialog.button())),
-            name: into_text(dialog.name().unwrap_or_default()),
+            name: into_text(name),
             kinds: kinds.into_iter().map(|kind| FileKind::read(&into_text(kind))).collect(),
-            kind: dialog.kind(),
+            kind,
             folder: wait(IN_FOLDER_WITHIN, || folder_shown(&dialog)),
             program_title: program.as_deref().map(title_of).unwrap_or_default(),
             program,
@@ -88,6 +95,19 @@ impl Asked {
 /// What `program` calls itself, or its file's name when it says nothing.
 fn title_of(program: &Path) -> String {
     program_title(program).unwrap_or_else(|| program.file_stem().map(into_text).unwrap_or_default())
+}
+
+/// Asks `dialog` again until its program answers, for as long as it has since `since`. `None` when it doesn't, or the
+/// dialog has gone.
+fn answer<T>(dialog: &FileDialog, since: Instant, question: impl Fn(&FileDialog) -> Result<T, CallError>) -> Option<T> {
+    wait(ANSWERS_WITHIN.saturating_sub(since.elapsed()), || {
+        match question(dialog) {
+            Ok(answer) => Some(Some(answer)),
+            Err(_) if dialog.window().is_window() => None,
+            Err(_) => Some(None),
+        }
+    })
+    .flatten()
 }
 
 /// Asks `there` until it gives something, for as long as `limit`.
