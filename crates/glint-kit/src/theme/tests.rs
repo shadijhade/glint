@@ -191,10 +191,12 @@ fn notices_can_stand_at_the_head_of_the_windows(cx: &mut gpui_kit::TestAppContex
         apply(cx);
         let at_foot = |cx: &App| Theme::global(cx).notification.placement.is_bottom();
         assert!(at_foot(cx));
-        assert_eq!(Theme::global(cx).notification.margins.bottom, px(72.));
+        // One with a place of its own is clear of the title bar as well as of the foot.
+        let margins = Theme::global(cx).notification.margins.clone();
+        assert_eq!((margins.top, margins.bottom), (px(64.), px(72.)));
         set_notices_at(cx, NoticesAt::Head);
         assert!(!at_foot(cx));
-        assert_eq!(Theme::global(cx).notification.margins.top, px(64.));
+        assert_eq!(Theme::global(cx).notification.margins, margins);
         // Applying the theme again leaves them there.
         apply(cx);
         assert!(!at_foot(cx));

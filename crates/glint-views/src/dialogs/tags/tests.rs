@@ -8,6 +8,8 @@ use glint_model::marks::Home;
 use glint_model::store::AppState;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 /// A refusal that says `why` in words.
@@ -134,7 +136,7 @@ fn dialog_input(cx: &mut VisualTestContext) -> Entity<InputState> {
 }
 
 thread_local! {
-    static DIALOG: std::cell::RefCell<Option<Entity<TagsDialog>>> = const { std::cell::RefCell::new(None) };
+    static DIALOG: RefCell<Option<Entity<TagsDialog>>> = const { RefCell::new(None) };
 }
 
 /// [`open`], keeping the view so the test can reach its box.
@@ -339,7 +341,7 @@ fn enter_saves_escape_closes_and_a_failure_is_said(cx: &mut TestAppContext) {
     visual.run_until_parked();
     visual.update(|window, cx| assert!(!window.has_active_dialog(cx)));
     // Typing then Enter saves.
-    let changed: std::rc::Rc<std::cell::RefCell<Vec<TagsChanged>>> = std::rc::Rc::default();
+    let changed: Rc<RefCell<Vec<TagsChanged>>> = Rc::default();
     let heard = changed.clone();
     let _subscription = visual.update(|_, cx| {
         let tags = hub(cx);
@@ -767,7 +769,7 @@ struct Rig {
     visual: VisualTestContext,
     explorer: Option<Entity<Explorer>>,
     runner: Arc<FakeUndoRunner>,
-    changed: std::rc::Rc<std::cell::RefCell<Vec<TagsChanged>>>,
+    changed: Rc<RefCell<Vec<TagsChanged>>>,
     _heard: Subscription,
     _disk: FakeDisk,
 }
@@ -792,7 +794,7 @@ fn rig(cx: &mut TestAppContext, backend: Arc<dyn Backend>, with_explorer: bool) 
         explorer
     });
     let mut visual = testing::open_window(cx, |_, cx| cx.new(|_| Host)).0;
-    let changed: std::rc::Rc<std::cell::RefCell<Vec<TagsChanged>>> = std::rc::Rc::default();
+    let changed: Rc<RefCell<Vec<TagsChanged>>> = Rc::default();
     let heard = changed.clone();
     let subscription = visual.update(|_, cx| {
         let tags = hub(cx);
@@ -892,6 +894,29 @@ fn only_what_changed_is_put_back_and_a_change_that_changed_nothing_leaves_no_ste
             (C.to_string(), Marks::default())
         ]]
     );
+}
+
+#[gpui_kit::test]
+fn a_change_that_is_told_in_place_leaves_its_step_and_no_notice(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = rig(cx, MarksFake::with(&[]), true);
+    let (taken, words) = (Rc::new(Cell::new(None)), Rc::new(RefCell::new(Vec::new())));
+    let (answer, said) = (taken.clone(), words.clone());
+    let in_place = Told::InPlace(Rc::new(move |words, _| said.borrow_mut().push(words)));
+    rig.visual.update(|window, cx| {
+        let tags = Change::Tags {
+            add: strings(&["trip"]),
+            remove: Vec::new(),
+        };
+        change_marks(window, cx, strings(&[A]), tags, in_place, move |all, _, _| {
+            answer.set(Some(all));
+        });
+    });
+    settle(&mut rig.visual, |_| taken.get().is_some());
+    assert_eq!(taken.get(), Some(true));
+    assert_eq!(*words.borrow(), ["Changed the tags of 1 item"]);
+    assert_eq!(rig.next().map(|(_, what)| what), Some(UndoWhat::Tags(1)));
+    assert_eq!(rig.notices(), 0);
 }
 
 #[gpui_kit::test]

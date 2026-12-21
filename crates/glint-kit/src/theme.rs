@@ -469,18 +469,16 @@ pub fn set_notices_at(cx: &mut App, at: NoticesAt) {
 fn place_notices(theme: &mut Theme, at: NoticesAt) {
     let rtl = crate::i18n::is_rtl();
     let settings = &mut theme.notification;
-    match at {
-        NoticesAt::Foot => {
-            settings.placement = if rtl { Anchor::BottomLeft } else { Anchor::BottomRight };
-            // Clear of the status bar, which says how a copy or a search went.
-            settings.margins.bottom = px(72.);
-        }
-        NoticesAt::Head => {
-            settings.placement = if rtl { Anchor::TopLeft } else { Anchor::TopRight };
-            // Clear of Glint's title bar, which is taller than the kit's.
-            settings.margins.top = px(64.);
-        }
-    }
+    settings.placement = match at {
+        NoticesAt::Foot if rtl => Anchor::BottomLeft,
+        NoticesAt::Foot => Anchor::BottomRight,
+        NoticesAt::Head if rtl => Anchor::TopLeft,
+        NoticesAt::Head => Anchor::TopRight,
+    };
+    // Both, as one notice can ask for a place of its own. Clear of Glint's title bar, which is taller than the kit's,
+    // and of the status bar, which says how a copy or a search went.
+    settings.margins.top = px(64.);
+    settings.margins.bottom = px(72.);
 }
 
 /// Stores the settings the theme reads, and returns whether they changed. [`apply`] shows them.

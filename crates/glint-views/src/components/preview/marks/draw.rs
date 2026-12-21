@@ -285,6 +285,18 @@ impl MarksBlock {
             .into_any_element()
     }
 
+    /// What was changed here last, which a screen reader says as it comes. The others see the marks.
+    fn news(&self) -> Option<impl IntoElement + use<>> {
+        let (nth, said) = self.news.clone()?;
+        let news = div()
+            .id((self.id("news"), nth))
+            .role(Role::Status)
+            .aria_label(said)
+            .aria_live(Live::Polite)
+            .test_support();
+        Some(news.absolute().size(px(1.)))
+    }
+
     /// Whether the comment's box is drawn: it has the keyboard, or holds what the items don't have and couldn't be
     /// sent to them.
     fn writes(&self, window: &Window, cx: &App) -> bool {
@@ -478,9 +490,11 @@ impl Render for MarksBlock {
             .enumerate()
             .map(|(at, tag)| self.chip(at, tag, &t, cx))
             .collect();
+        let measured = self.add_tag.update(cx, |add_tag, cx| add_tag.over_its_row(cx));
         let row = row_start()
             .id(self.id("row"))
             .test_support()
+            .relative()
             .flex_wrap()
             .items_center()
             .gap(space(1.))
@@ -490,7 +504,8 @@ impl Render for MarksBlock {
             .children(chips)
             .child(self.tag_adder(wordy, &t, window, cx))
             .children(adds_comment.then(|| self.comment_button(wordy, &t, cx)))
-            .children(beside.map(|note| self.said(&note, &t, cx)).unwrap_or_default());
+            .children(beside.map(|note| self.said(&note, &t, cx)).unwrap_or_default())
+            .child(measured);
         let line = line.map(|line| self.comment_line(line, of_comment.as_ref(), &t, cx));
         col()
             .id(self.id("block"))
@@ -517,6 +532,7 @@ impl Render for MarksBlock {
                 }
             }))
             .child(row)
+            .children(self.news())
             .children(line)
             .children(writes.then(|| self.comment_box(of_comment.as_ref(), &t, cx)))
     }

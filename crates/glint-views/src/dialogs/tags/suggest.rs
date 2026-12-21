@@ -18,7 +18,7 @@ const MOST_ROWS_LOOKED_AT: usize = 2000;
 #[derive(Default)]
 pub struct Suggesting {
     /// Every tag in use, each with how many items have it. Empty until that is known, and when there are none or they
-    /// couldn't be read: the tags used lately stand in then.
+    /// couldn't be read.
     in_use: Vec<(String, u64)>,
     /// The tags the rows of this folder have, in lower case.
     here: HashSet<String>,
@@ -80,8 +80,8 @@ impl Suggesting {
     }
 
     /// The tags for `typed`, in any case: those that start with it, then those that contain it. Within each, this
-    /// folder's come first, then the most used; `recent` (the tags used lately) keep their order. Nothing typed,
-    /// nothing suggested.
+    /// folder's come first, then the most used, and then those of `recent` (the tags used lately) that no item is known
+    /// to have, in their order: the items may be on a drive that isn't there now. Nothing typed, nothing suggested.
     pub fn matching(&self, typed: &str, recent: &[String], left_out: impl Fn(&str) -> bool) -> Vec<String> {
         let needle = typed.trim().to_lowercase();
         if needle.is_empty() {
@@ -92,16 +92,21 @@ impl Suggesting {
             let at = lower.find(&needle)?;
             (!left_out(tag)).then(|| (at > 0, !self.here.contains(&lower), Reverse(count)))
         };
-        let mut hits: Vec<_> = if self.in_use.is_empty() {
-            let of = |tag: &String| Some((ranked(tag, 0)?, tag.clone()));
-            recent.iter().filter_map(of).collect()
-        } else {
-            let of = |(tag, count): &(String, u64)| Some((ranked(tag, *count)?, tag.clone()));
-            self.in_use.iter().filter_map(of).collect()
-        };
+        let in_use = self.in_use.iter().map(|(tag, count)| (tag, *count));
+        let mut hits: Vec<_> = in_use
+            .chain(recent.iter().map(|tag| (tag, 0)))
+            .filter_map(|(tag, count)| Some((ranked(tag, count)?, tag)))
+            .collect();
         // Stable, so tags that tie keep their order.
         hits.sort_by_key(|(rank, _)| *rank);
-        hits.into_iter().take(MOST_SUGGESTED).map(|(_, tag)| tag).collect()
+        let mut found = Vec::new();
+        for (_, tag) in hits {
+            // One used lately that items have comes a second time, after itself.
+            if found.len() < MOST_SUGGESTED && !has_tag(&found, tag) {
+                found.push(tag.clone());
+            }
+        }
+        found
     }
 }
 
@@ -163,16 +168,16 @@ mod tests {
     }
 
     #[test]
-    fn the_tags_used_lately_stand_in_until_those_in_use_are_known() {
-        let recent = strings(&["work", "netflix", "net"]);
+    fn the_tags_used_lately_are_suggested_too_after_those_that_items_have() {
+        let recent = strings(&["work", "netflix", "Net"]);
         let mut from = Suggesting::default();
         assert_eq!(
             from.matching("net", &recent, |_| false),
-            ["netflix", "net"],
+            ["netflix", "Net"],
             "the latest first"
         );
-        from.learn(vec![("netplan".to_string(), 1)]);
-        assert_eq!(from.matching("net", &recent, |_| false), ["netplan"]);
+        from.learn(vec![("netplan".to_string(), 1), ("net".to_string(), 7)]);
+        assert_eq!(from.matching("net", &recent, |_| false), ["net", "netplan", "netflix"]);
     }
 
     #[test]

@@ -6,6 +6,7 @@
 //! selected, in the order the rows show them. With no selection (or no explorer) they do nothing, quietly.
 
 use crate::components::row_facts;
+use crate::dialogs::tags::Told;
 use crate::dialogs::{comment, tags};
 use crate::explorer;
 use crate::kit::prelude::*;
@@ -88,13 +89,20 @@ pub fn set_label(paths: Vec<String>, label: Option<String>, window: &mut Window,
         {
             tags::set_marks(window, cx, paths, Change::Label(Some(name)));
         }
-        _ => take_label_off(paths, &marks, &labels, window, cx),
+        _ => take_label_off(paths, &marks, &labels, &Told::ByNotice, window, cx),
     }
 }
 
-/// Takes the label off `paths`. An item whose "label" is a 0.16 color tag has no label stream: `Label(None)` would
-/// change nothing, so that tag goes instead (one change for each such tag).
-pub(crate) fn take_label_off(paths: Vec<String>, marks: &[Marks], labels: &[Label], window: &mut Window, cx: &mut App) {
+/// Takes the label off `paths`, as `told` says. An item whose "label" is a 0.16 color tag has no label stream:
+/// `Label(None)` would change nothing, so that tag goes instead (one change for each such tag).
+pub(crate) fn take_label_off(
+    paths: Vec<String>,
+    marks: &[Marks],
+    labels: &[Label],
+    told: &Told,
+    window: &mut Window,
+    cx: &mut App,
+) {
     let mut plain = Vec::new();
     let mut by_tag: Vec<(String, Vec<String>)> = Vec::new();
     for (path, marks) in paths.into_iter().zip(marks) {
@@ -113,19 +121,13 @@ pub(crate) fn take_label_off(paths: Vec<String>, marks: &[Marks], labels: &[Labe
             },
         }
     }
+    let mut change = |paths, change| tags::change_marks(window, cx, paths, change, told.clone(), |_, _, _| {});
     if !plain.is_empty() {
-        tags::set_marks(window, cx, plain, Change::Label(None));
+        change(plain, Change::Label(None));
     }
     for (tag, group) in by_tag {
-        tags::set_marks(
-            window,
-            cx,
-            group,
-            Change::Tags {
-                add: Vec::new(),
-                remove: vec![tag],
-            },
-        );
+        let (add, remove) = (Vec::new(), vec![tag]);
+        change(group, Change::Tags { add, remove });
     }
 }
 

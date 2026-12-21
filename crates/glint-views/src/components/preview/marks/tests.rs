@@ -580,10 +580,10 @@ fn typing_a_tag_suggests_those_in_use_and_enter_adds_what_is_typed_or_the_one_pi
     assert_eq!(env.suggested(), ["bond", "book", "turbo"], "not the tag it has");
     let list = env.element("Suggested tags");
     assert_eq!(list.role(), Some(Role::ListBox));
-    // Nothing picked: Enter adds what is typed.
+    // Nothing picked: Enter adds what is typed, and the list is there for the next one.
     env.press("enter");
     env.sets_reach(1);
-    assert_eq!(env.suggested(), Vec::<String>::new());
+    assert_eq!(env.suggested(), ["turbo", "netplan", "bond", "book"]);
     env.type_tag("bo");
     env.press("down");
     env.press("down");
@@ -707,12 +707,14 @@ fn the_tag_box_says_that_its_list_is_open_and_a_click_on_a_tag_in_it_adds_that(c
     let _guard = testing::lock();
     let mut env = with_tags_in_use(cx);
     assert_eq!(env.element("Add a tag").role(), Some(Role::Button), "folded away");
-    env.enter_tag_box();
+    env.type_tag("nothing like it");
+    env.until("no suggestion", |env| env.suggested().is_empty());
     let field = env.element("Add a tag");
     assert_eq!(
         (field.role(), field.expanded()),
         (Some(Role::EditableComboBox), Some(false))
     );
+    env.press("escape");
     env.type_tag("net");
     env.until("the suggestion", |env| env.suggested() == ["netplan"]);
     assert_eq!(env.element("Add a tag").expanded(), Some(true));
@@ -730,33 +732,38 @@ fn the_tag_box_says_that_its_list_is_open_and_a_click_on_a_tag_in_it_adds_that(c
         remove: vec![],
     };
     assert_eq!(env.rec.sets(), [(vec![A.to_string()], add)]);
-    assert_eq!(env.element("Add a tag").expanded(), Some(false));
-    // The box still has the keyboard, for the next tag.
+    // The box still has the keyboard, for the next tag, and the list has the others.
+    assert_eq!(env.suggested(), ["turbo", "bond", "book"]);
     env.visual.update(|window, cx| window.input("x", cx));
     assert_eq!(env.tag_text(), "x");
 }
 
+/// [#49](https://github.com/shadijhade/glint/issues/49)
 #[gpui_kit::test]
-fn down_in_the_empty_tag_box_offers_the_tags_used_lately_then_the_others_and_the_list_goes_with_the_keyboard(
-    cx: &mut TestAppContext,
-) {
+fn the_tag_box_offers_the_tags_used_lately_then_the_others_for_as_long_as_it_has_the_keyboard(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut env = with_tags_in_use(cx);
     env.visual.update(|_, cx| {
         let lately = ["netplan", "Red", "bone", "vlan"].map(String::from);
         tags::hub(cx).update(cx, |tags, _| tags.remember(&lately));
     });
+    let offered = ["netplan", "vlan", "turbo", "bond", "book"];
     env.enter_tag_box();
-    assert_eq!(env.suggested(), Vec::<String>::new(), "nothing opens by itself");
-    env.press("up");
-    assert_eq!(env.suggested(), Vec::<String>::new());
-    env.press("down");
+    env.until("the tags in use", |env| env.suggested().len() > 2);
+    assert_eq!(env.suggested(), offered, "neither a label's name nor the tag it has");
+    // None is picked, so Enter adds nothing, and the list stays.
+    env.press("enter");
     assert_eq!(
-        env.suggested(),
-        ["netplan", "vlan", "turbo", "bond", "book"],
-        "neither a label's name nor the tag it has"
+        (env.rec.sets(), env.suggested()),
+        (Vec::new(), offered.map(String::from).to_vec())
     );
+    env.press("down");
     assert_eq!(env.element("netplan").selected(), Some(true));
+    // What was typed and taken back again gives the same ones.
+    env.type_tag("v");
+    assert_eq!(env.suggested(), ["vlan"]);
+    env.press("backspace");
+    assert_eq!(env.suggested(), offered);
     env.leave();
     assert_eq!(env.suggested(), Vec::<String>::new());
     // Escape empties the box, and closes the list with it.
@@ -769,11 +776,68 @@ fn down_in_the_empty_tag_box_offers_the_tags_used_lately_then_the_others_and_the
 fn the_list_is_above_a_box_at_the_windows_bottom_and_covers_windows_previewers_there(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut env, field, list) = suggested_in_a_corner(cx, px(300.), false);
-    let apart = field.top() - list.bottom();
+    let apart = env.part("t-marks-row").top() - list.bottom();
     assert!(apart > px(0.) && apart < px(10.), "{list:?} {field:?}");
     assert!(super::super::cover::is_covered());
     env.press("escape");
     assert!(!super::super::cover::is_covered());
+}
+
+/// The chips of the tags that are added take more and more room, and the row grows up from the window's bottom.
+#[gpui_kit::test]
+fn the_tags_that_are_added_stay_in_sight_under_the_list(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut env, _, before) = suggested_in_a_corner(cx, px(300.), false);
+    env.press("escape");
+    for (sets, tag) in ["one of two words", "another of two", "a third one"]
+        .into_iter()
+        .enumerate()
+    {
+        env.type_tag(tag);
+        env.press("enter");
+        env.sets_reach(sets + 1);
+        let chip = format!("Tag: {tag}");
+        env.until("the tag's chip", |env| env.has(&chip));
+        env.visual.run_until_parked();
+        let row = env.part("t-marks-row");
+        let list = env.element("Suggested tags").bounds();
+        let apart = row.top() - list.bottom();
+        assert!(apart > px(0.) && apart < px(10.), "{list:?} {row:?}");
+        let field = env.element("Add a tag").bounds();
+        assert!((list.left() - field.left()).abs() < px(10.), "{list:?} {field:?}");
+    }
+    assert!(env.element("Suggested tags").bounds().bottom() < before.bottom() - px(20.));
+    assert!(super::super::cover::is_covered());
+}
+
+/// No notice comes up for it, which a screen reader would say.
+#[gpui_kit::test]
+fn the_block_has_a_screen_reader_say_what_was_changed_of_its_one_item(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = block(cx, &[A], &[]);
+    let words = "Changed the tags of 1 item";
+    // The same words are news again: each time another element comes with them.
+    for (nth, tag) in ["bond", "turbo"].into_iter().enumerate() {
+        env.type_tag(tag);
+        env.press("enter");
+        env.until("the answer", |env| {
+            let news = env.block.read_with(&env.visual, |block, _| block.news.clone());
+            news.is_some_and(|(changes, _)| changes == nth + 1)
+        });
+        let said = testing::by_id(&mut env.visual, ("t-marks-news", nth + 1));
+        assert_eq!(
+            (said.label(), said.role(), said.live()),
+            (Some(words), Some(Role::Status), Some(Live::Polite))
+        );
+    }
+    env.give(&[B]);
+    assert!(!env.has(words));
+    // Of several items it shows only what they share: a notice says it.
+    env.give(&[A, B]);
+    env.type_tag("book");
+    env.press("enter");
+    env.until("the tag's chip", |env| env.has("Tag: book"));
+    assert!(!env.has(words) && !env.has("Changed the tags of 2 items"));
 }
 
 #[gpui_kit::test]
