@@ -15,6 +15,8 @@ use crate::workspace::{
 /// The copy queue's panel stands 40 px above the foot of what holds it: the window, over the dock. In a window that
 /// answers a dialog the files hold it, in room that reaches this far below them, so that it ends 8 px above the strip.
 const QUEUE_OVER_DOCK: Rems = Rems(2.);
+/// How far off its place a pane that comes beside the files starts ([`Arrival::from`]).
+const PANE_COMES_FROM: f32 = 10.;
 use crate::{explorer, stage, state, t, theme};
 use gpui_kit::base::ResizeHandleState;
 use std::rc::Rc;
@@ -88,7 +90,7 @@ impl Workspace {
         let view = stage::stage(&self.stages[pane].hand, self.stages[pane].cue.clone(), view);
         let explorer = explorer::explorer(cx).read(cx);
         let active_rail = explorer.is_dual() && explorer.active_pane() == pane;
-        div()
+        let framed = div()
             .id(("pane", pane))
             .test_support()
             .relative()
@@ -117,8 +119,19 @@ impl Workspace {
                         .bg(theme::tokens(cx).primary),
                 )
             })
-            .child(PaneDropZone::new(pane))
-            .into_any_element()
+            .child(PaneDropZone::new(pane));
+        // The second pane a person opens comes from the end edge.
+        if pane == 1 && self.beside.pane_came {
+            arrives("pane-in", framed, Self::from_the_end(crate::i18n::is_rtl()))
+        } else {
+            framed.into_any_element()
+        }
+    }
+
+    /// How a pane comes that the person opened beside the files: from the window's end edge, where it is.
+    fn from_the_end(rtl: bool) -> Arrival {
+        let away = if rtl { -PANE_COMES_FROM } else { PANE_COMES_FROM };
+        Arrival::from(away, 0.).over(theme::motion::BASE)
     }
 
     pub(super) fn body(&self, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -237,7 +250,13 @@ impl Workspace {
                 let container = (f32::from(window.viewport_size().width) - f32::from(self.sidebar_width)).max(0.);
                 let width = preview::pane_width(state::settings(cx).preview_width, container, rem, false);
                 let shown = resizable_panel().child(files);
-                let side = resizable_panel().size(px(width)).child(pane.clone());
+                let pane = div().size_full().child(pane.clone());
+                let pane = if self.beside.preview_came {
+                    arrives("preview-in", pane, Self::from_the_end(rtl))
+                } else {
+                    pane.into_any_element()
+                };
+                let side = resizable_panel().size(px(width)).child(pane);
                 // The preview is the last panel from the start, or the first when the window is mirrored.
                 let side_index = usize::from(!rtl);
                 let group = h_resizable("files-preview").on_resize(move |sizes, _, cx| {
@@ -262,7 +281,7 @@ impl Workspace {
         let places = div().size_full().min_h_0().child(self.sidebar.clone());
         let preview = self.preview.as_ref().filter(|_| preview::is_in_sidebar(cx));
         let places = match preview {
-            Some(preview) => Self::over_preview(places, preview.clone(), window, cx),
+            Some(preview) => Self::over_preview(places, preview.clone(), self.beside.preview_came, window, cx),
             None => places.into_any_element(),
         };
         col()
@@ -280,8 +299,8 @@ impl Workspace {
     }
 
     /// The sidebar's `places` over the preview pane, a card on the chrome. The line between them drags its height, which
-    /// the settings keep.
-    fn over_preview(places: Div, preview: Entity<PreviewPane>, window: &Window, cx: &App) -> AnyElement {
+    /// the settings keep. `came`: the person has just asked for the card, and it comes up from the rail's foot.
+    fn over_preview(places: Div, preview: Entity<PreviewPane>, came: bool, window: &Window, cx: &App) -> AnyElement {
         let t = theme::tokens(cx);
         let tall = f32::from(window.viewport_size().height - TITLE_BAR_HEIGHT);
         let height = preview::pane_height(state::settings(cx).preview_height, tall, f32::from(theme::rem_size(cx)));
@@ -296,6 +315,12 @@ impl Workspace {
             .overflow_hidden()
             .children(wallpaper::pane(cx))
             .child(preview);
+        let card = if came {
+            let rising = Arrival::from(0., PANE_COMES_FROM).over(theme::motion::BASE);
+            arrives("sidebar-preview-in", card, rising)
+        } else {
+            card.into_any_element()
+        };
         let foot = resizable_panel()
             .size(px(height))
             .size_range(px(preview::MIN_HEIGHT)..px(0.7 * tall))

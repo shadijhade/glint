@@ -2541,3 +2541,52 @@ fn the_second_panes_views_are_let_go_when_dual_view_closes(cx: &mut TestAppConte
         "closing dual view let the second pane go"
     );
 }
+
+/// A pane the person opens in a window that shows a folder arrives. What the window opens with, and what a
+/// change of folder brings, is simply there.
+#[gpui_kit::test]
+fn a_pane_the_person_opens_arrives_and_what_the_window_opens_with_is_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    let came = |visual: &mut VisualTestContext| {
+        visual.run_until_parked();
+        visual.update(TestWindowExt::render_frame);
+        workspace.read_with(visual, |w, _| (w.beside.pane_came, w.beside.preview_came))
+    };
+    let act = |visual: &mut VisualTestContext, action: &dyn Action| {
+        visual.update(|window, cx| window.dispatch_action(action.boxed_clone(), cx));
+    };
+    let go = |visual: &mut VisualTestContext, to: &str| {
+        let to = Location::parse(to);
+        visual.update(|_, cx| {
+            Workspace::explorer(cx, |e, cx| e.navigate(to, explorer::NavOptions::default(), cx));
+        });
+    };
+    // The window opened with its preview pane.
+    assert_eq!(came(&mut visual), (false, false));
+    let beside = bounds_of(&mut visual, "preview-pane");
+    // Hidden and asked for again, it comes, to where it was.
+    act(&mut visual, &actions::TogglePreview);
+    came(&mut visual);
+    assert!(workspace.read_with(&visual, |w, _| w.preview.is_none()));
+    act(&mut visual, &actions::TogglePreview);
+    assert_eq!(came(&mut visual), (false, true));
+    assert_eq!(bounds_of(&mut visual, "preview-pane"), beside);
+    // This PC has none, and the one the next folder brings is there, where it was.
+    go(&mut visual, glint_model::paths::THIS_PC);
+    came(&mut visual);
+    assert!(workspace.read_with(&visual, |w, _| w.preview.is_none()));
+    go(&mut visual, "C:\\Work");
+    assert_eq!(came(&mut visual), (false, false));
+    assert_eq!(bounds_of(&mut visual, "preview-pane"), beside);
+    // Asked for while This PC shows, it is not what the next folder is about.
+    go(&mut visual, glint_model::paths::THIS_PC);
+    came(&mut visual);
+    act(&mut visual, &actions::TogglePreview);
+    act(&mut visual, &actions::TogglePreview);
+    go(&mut visual, "C:\\Work");
+    assert_eq!(came(&mut visual), (false, false));
+    // The second pane comes when dual view opens.
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
+    assert_eq!(came(&mut visual), (true, false));
+}

@@ -115,6 +115,18 @@ struct Showing {
     ready: bool,
 }
 
+/// The panes beside the files that came into a window which already showed a folder: those arrive. What a
+/// window opens with, and what a change of folder brings, is simply there.
+#[derive(Clone, Copy, Debug, Default)]
+struct Beside {
+    /// The second pane came as dual view opened.
+    pane_came: bool,
+    /// The preview pane came as its setting was turned on.
+    preview_came: bool,
+    /// The preview pane's setting as last seen, to tell when it is turned on.
+    preview_wanted: bool,
+}
+
 /// A pane's stage (`crate::stage`): what the pane showed last, and the cue for where it went from there.
 #[derive(Default)]
 struct Staged {
@@ -210,6 +222,8 @@ pub(crate) struct Workspace {
     dual_split_seen: Rc<Cell<Option<f64>>>,
     /// Generation counter for `h_resizable("panes", ...)` when `dual_split` changes externally.
     dual_split_gen: u64,
+    /// Which of the panes beside the files arrive.
+    beside: Beside,
     /// The strip and the rest of what the window has of its own while it answers another program's file dialog.
     dialog: Option<dialog::ForDialog>,
     /// Files dragged over the window from File Explorer and other apps arrive here, as long as it lives
@@ -298,6 +312,10 @@ impl Workspace {
             mark_bounds: Rc::default(),
             dual_split_seen: Rc::new(Cell::new(state::settings(cx).dual_split)),
             dual_split_gen: 0,
+            beside: Beside {
+                preview_wanted: state::settings(cx).preview.show_preview_pane,
+                ..Beside::default()
+            },
             dialog,
             _drop_target: Self::take_drops(window, cx),
             _subscriptions: subscriptions,
@@ -471,7 +489,13 @@ impl Workspace {
     fn ensure_pane(&mut self, pane: usize, window: &mut Window, cx: &mut Context<Self>) {
         if self.panes[pane].is_none() {
             self.panes[pane] = Some(Self::build_pane(pane, window, cx));
+            self.beside.pane_came = self.has_shown();
         }
+    }
+
+    /// Whether the window has drawn a folder that was read.
+    fn has_shown(&self) -> bool {
+        self.stages[0].showing.as_ref().is_some_and(|showing| showing.ready)
     }
 
     /// Whether the copy queue still has a copy or move going (quitting asks first).
@@ -598,9 +622,12 @@ impl Workspace {
 
     /// Makes or drops the preview pane as its setting and the folder shown say (`preview::should_show`).
     fn sync_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let wanted = state::settings(cx).preview.show_preview_pane;
+        let asked = !std::mem::replace(&mut self.beside.preview_wanted, wanted) && wanted;
         match (preview::should_show(cx), self.preview.is_some()) {
             (true, false) => {
                 self.preview = Some(cx.new(|cx| PreviewPane::new(window, cx)));
+                self.beside.preview_came = asked && self.has_shown();
                 cx.notify();
             }
             (false, true) => {
