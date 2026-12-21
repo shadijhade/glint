@@ -616,7 +616,8 @@ pub const SEARCH: &[Entry] = &[
 ];
 
 /// What search found: each entry whose name or words have every word typed at the start of one of theirs, the
-/// ones named by the words first. Nothing for nothing typed.
+/// ones named by the words first. In another language than English an entry is found by the name it has on screen as
+/// well. Nothing for nothing typed.
 pub fn find(query: &str) -> Vec<&'static Entry> {
     let wanted: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
     if wanted.is_empty() {
@@ -629,12 +630,17 @@ pub fn find(query: &str) -> Vec<&'static Entry> {
     };
     let mut found: Vec<(bool, &'static Entry)> = SEARCH
         .iter()
-        .filter(|entry| {
+        .filter_map(|entry| {
+            // The name on screen, when it isn't the English one. A word is looked for anywhere in it: Chinese puts no
+            // spaces between words, German joins them, and Arabic puts the article on them.
+            let shown = Some(crate::i18n::translate(entry.label)).filter(|shown| *shown != entry.label);
+            let shown = shown.as_deref().map(str::to_lowercase).unwrap_or_default();
+            let names = |word: &String| starts(entry.label, word) || shown.contains(word.as_str());
             wanted
                 .iter()
-                .all(|word| starts(entry.label, word) || starts(entry.words, word))
+                .all(|word| names(word) || starts(entry.words, word))
+                .then(|| (wanted.iter().all(names), entry))
         })
-        .map(|entry| (wanted.iter().all(|word| starts(entry.label, word)), entry))
         .collect();
     // Named by it first; otherwise as the pages come.
     found.sort_by_key(|(named, entry)| (!*named, Page::ALL.iter().position(|p| *p == entry.page).unwrap_or(0)));
@@ -672,5 +678,41 @@ mod tests {
         // A word that names an entry outranks one that's only among its other words.
         let shortcut = labels("shortcut");
         assert_eq!(shortcut.first(), Some(&"Keyboard shortcut"));
+    }
+
+    /// Search knew the settings' English names only, whatever language they were shown in.
+    #[test]
+    fn a_setting_is_found_by_the_name_it_has_on_screen() {
+        use glint_model::i18n::{Language, speaking};
+
+        for language in [Language::De, Language::ZhHans, Language::Ar, Language::Ru] {
+            speaking(language, || {
+                for entry in SEARCH {
+                    let shown = crate::i18n::translate(entry.label);
+                    let found = find(&shown);
+                    assert!(
+                        found.iter().any(|other| other.label == entry.label),
+                        "{language:?}: {shown} ({})",
+                        entry.label
+                    );
+                }
+                assert!(find("zzzz").is_empty());
+                assert_eq!(
+                    find("dark").first().map(|entry| entry.label),
+                    Some("Theme"),
+                    "English too"
+                );
+            });
+        }
+        // Inside a joined word, whatever its case.
+        speaking(Language::De, || {
+            let shown = crate::i18n::translate("Show hidden items");
+            let inside: String = shown.chars().skip(2).collect();
+            assert!(
+                find(&inside.to_uppercase())
+                    .iter()
+                    .any(|entry| entry.label == "Show hidden items")
+            );
+        });
     }
 }
