@@ -973,6 +973,56 @@ fn a_narrow_bar_folds_the_first_folders_into_a_menu(cx: &mut TestAppContext) {
     assert_eq!(rig.path(), "C:\\");
 }
 
+/// Going on down a path that folds: the frame that first draws the crumbs has them folded for the folder gone
+/// into. At the fold of the folder left, it would show a name cut at its start and count again after it.
+#[gpui_kit::test]
+fn crumbs_no_frame_has_shown_are_folded_in_their_first_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let mut rig = rig(cx, rtl, 700., "C:\\Users");
+        let mut path = String::from("C:\\Users");
+        for part in [
+            "me",
+            "Documents",
+            "a long folder name to fill the bar",
+            "another long name here",
+            "in",
+        ] {
+            let parent = path.clone();
+            rig.disk.folder(&parent, vec![folder(&parent, part)]);
+            path = format!("{parent}\\{part}");
+            rig.disk.folder(&path, vec![]);
+        }
+        let above = path.rsplit_once('\\').expect("a folder above").0.to_string();
+        let fold = |rig: &mut Rig| {
+            rig.bar.read_with(&rig.visual, |bar, _| {
+                let measure = bar.measure.borrow();
+                (measure.layout.folded, measure.corrected)
+            })
+        };
+        rig.go(&above);
+        let (folded, corrected) = fold(&mut rig);
+        assert!(folded > 0, "rtl {rtl}: the path folds");
+        // One more folder at the end, and one more gives way to it.
+        rig.go(&path);
+        let (deeper, after) = fold(&mut rig);
+        assert!(deeper > folded, "rtl {rtl}: {deeper} after {folded}");
+        assert_eq!(
+            after, corrected,
+            "rtl {rtl}: a frame was drawn at the fold of the folder left"
+        );
+        // And up again: the one that gave way is back in the frame that has room for it.
+        rig.go(&above);
+        assert_eq!(fold(&mut rig), (folded, corrected), "rtl {rtl}");
+        // To a path with nothing to fold, and back to one that folds: the "…" goes and comes with its room.
+        rig.go("C:\\Users");
+        assert_eq!(fold(&mut rig), (0, corrected), "rtl {rtl}");
+        rig.go(&path);
+        assert_eq!(fold(&mut rig), (deeper, corrected), "rtl {rtl}");
+        testing::set_rtl(false);
+    }
+}
+
 /// The name of the folder you are in is cut at its end, where it has no room: its start is what says which one it is.
 #[gpui_kit::test]
 fn the_folder_shown_begins_where_the_crumbs_do_when_it_is_wider_than_they_are(cx: &mut TestAppContext) {

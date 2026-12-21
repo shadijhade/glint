@@ -336,6 +336,24 @@ struct Measure {
     shift: Pixels,
     /// Where each crumb's cell was painted (window coordinates), for the crumb under dragged files.
     cells: Vec<Bounds<Pixels>>,
+    /// The room the crumbs had in the last frame, for the fold of crumbs not drawn yet (`fold_ahead`).
+    room: Option<Room>,
+    /// The crumbs the fold was last worked out for ahead of their frame: a hash of their names.
+    fold_for: u64,
+    /// How many frames were drawn at a fold their own paint found wrong.
+    #[cfg(test)]
+    corrected: usize,
+}
+
+/// The most the crumbs' row could be given in a frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Room {
+    /// The row's width and what the empty part after it had to spare.
+    wide: Pixels,
+    /// Whether the "…" was before the row: it takes its room from the crumbs.
+    dots: bool,
+    /// What else was in the bar: "This PC", its name on it, the copy button. With others, the room is another.
+    beside: [bool; 3],
 }
 
 impl EventEmitter<AddressBarEvent> for AddressBar {}

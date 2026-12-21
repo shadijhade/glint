@@ -1,8 +1,8 @@
 //! Drawing the field: the crumbs at its start, where a path is typed with its suggestions, and the search at its end.
 
 use super::{
-    AddressBar, AddressBarEvent, CrumbView, DRAG_THRESHOLD, Look, Suggestion, crumb_folder, crumb_takes_files, flyout,
-    keys, look_icon, suggestion_name, tip,
+    AddressBar, AddressBarEvent, CrumbView, DRAG_THRESHOLD, Look, Room, Suggestion, crumb_folder, crumb_takes_files,
+    flyout, keys, look_icon, suggestion_name, tip,
 };
 use super::{ListCancel, ListComplete, ListDown, ListUp};
 use crate::actions::GoToCopied;
@@ -15,6 +15,9 @@ use crate::{i18n, t, theme};
 use glint_model::location::Location;
 use std::path::{Path, PathBuf};
 
+/// The least width of the empty part after the crumbs, which a click types a path in.
+const TYPE_AREA: Rems = rems(1.);
+
 impl AddressBar {
     /// One field for where you are and what you look for: the crumbs at its start, the search at its end.
     pub(super) fn omni(
@@ -24,7 +27,7 @@ impl AddressBar {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let seen = self.seen.clone();
-        let field = self.address_field(t, cx);
+        let field = self.address_field(t, window, cx);
         let search = self.search_box(t, window, cx);
         // One field for where you are and what you look for: the crumbs at its start, the search at its end,
         // a hairline between them. It lights (and shows the glint under it) while either half is typed in.
@@ -80,13 +83,18 @@ impl AddressBar {
     }
 
     /// The start of the bar's field: the crumbs, or the path being typed.
-    fn address_field(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn address_field(
+        &mut self,
+        t: &theme::Tokens,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let seen = self.seen.clone();
         let editing = seen.editing && self.editing;
         let inner = if editing {
             self.edit_area(t, cx).into_any_element()
         } else {
-            self.crumb_bar(t, cx).into_any_element()
+            self.crumb_bar(t, window, cx).into_any_element()
         };
         row_start()
             .id("address-field")
@@ -258,16 +266,75 @@ impl AddressBar {
         .with_priority(Z_HINTS)
     }
 
-    /// The crumbs: "This PC", its chevron, the folded "…", each folder and its chevron, the copy button.
-    fn crumb_bar(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The fold of crumbs no frame has shown, worked out before they are drawn: their cells are laid out and
+    /// not drawn, and the room is what the last frame's crumbs had. Drawn at the fold of the folder left, a
+    /// frame shows a name cut at its start, and only then counts again. The count after the paint
+    /// (`fold_counter`) still has the last word: it corrects this when the room is not what it was.
+    fn fold_ahead(&mut self, beside: [bool; 3], t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) {
+        use std::hash::{Hash as _, Hasher as _};
         let seen = self.seen.clone();
-        let layout = self.measure.borrow().layout;
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        for crumb in &seen.crumbs {
+            (&crumb.name, crumb.place, crumb.archive).hash(&mut hasher);
+        }
+        let crumbs = hasher.finish();
+        let (room, tiny) = {
+            let mut m = self.measure.borrow_mut();
+            if std::mem::replace(&mut m.fold_for, crumbs) == crumbs {
+                return;
+            }
+            (m.room, m.layout.tiny)
+        };
+        // Beside other things (from This PC to a folder) the room is not the last frame's: left to the count.
+        let (Some(room), n @ 1..) = (room.filter(|room| room.beside == beside), seen.crumbs.len()) else {
+            return;
+        };
+        let all = size(AvailableSpace::MaxContent, AvailableSpace::MaxContent);
+        let wide: Vec<Pixels> = seen
+            .crumbs
+            .iter()
+            .enumerate()
+            .map(|(i, crumb)| {
+                let cell = self.crumb_cell(i, crumb, i + 1 == n, true, t, cx);
+                cell.into_any_element().layout_as_root(all, window, cx).width
+            })
+            .collect();
+        // What the crumbs from `first` on need.
+        let from = |first: usize| wide[first..].iter().fold(px(0.), |sum, &cell| sum + cell);
+        let dots = if tiny {
+            px(0.)
+        } else {
+            let dots = self.folded_crumbs(1, t, cx);
+            dots.into_any_element().layout_as_root(all, window, cx).width
+        };
+        // Without the "…" the row has its room too.
+        let open = room.wide + if room.dots { dots } else { px(0.) };
+        let (folded, shift) = if from(0) <= open + px(0.5) {
+            (0, px(0.))
+        } else {
+            let left = open - dots;
+            let folded = (1..n).find(|&first| from(first) <= left + px(0.5)).unwrap_or(n - 1);
+            // The crumbs are packed against the row's end: the first one shown starts this far into it.
+            (folded, (left - from(folded)).max(px(0.)))
+        };
+        let mut m = self.measure.borrow_mut();
+        m.layout.folded = folded;
+        m.shift = shift;
+    }
+
+    /// The crumbs: "This PC", its chevron, the folded "…", each folder and its chevron, the copy button.
+    fn crumb_bar(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let seen = self.seen.clone();
         let on_this_pc = seen.location.is_this_pc();
         let n = seen.crumbs.len();
+        // This PC, with its chevron: a narrow bar leaves them out for the folder you're in.
+        let show_root = !self.measure.borrow().layout.narrow || on_this_pc;
+        let has_copy = !on_this_pc && !seen.crumbs.first().is_some_and(|c| c.place);
+        let beside = [show_root, on_this_pc, has_copy];
+        self.fold_ahead(beside, t, window, cx);
+        let layout = self.measure.borrow().layout;
         let folded = layout.folded.min(n.saturating_sub(1));
 
-        // This PC, with its chevron: a narrow bar leaves them out for the folder you're in.
-        let show_root = !layout.narrow || on_this_pc;
         let this_pc = show_root.then(|| Self::this_pc_button(on_this_pc, t, cx));
         let roots_chevron = show_root.then(|| {
             let chevron = flyout::Chevron {
@@ -289,9 +356,28 @@ impl AddressBar {
 
         let empty = Self::type_area(t, cx);
 
-        let copy = (!on_this_pc && !seen.crumbs.first().is_some_and(|c| c.place)).then(|| self.copy_button(t, cx));
+        let copy = has_copy.then(|| self.copy_button(t, cx));
+
+        // The room the crumbs have in this frame: their row's and what the empty part after it could give up.
+        let row_at = 2 + [this_pc.is_some(), roots_chevron.is_some(), dots.is_some()]
+            .into_iter()
+            .filter(|&there| there)
+            .count();
+        let (measure, has_dots) = (self.measure.clone(), dots.is_some());
+        let note_room = move |bounds: Vec<Bounds<Pixels>>, window: &mut Window, _: &mut App| {
+            let (Some(row), Some(empty)) = (bounds.get(row_at), bounds.get(row_at + 1)) else {
+                return;
+            };
+            let spare = (empty.size.width - TYPE_AREA.to_pixels(window.rem_size())).max(px(0.));
+            measure.borrow_mut().room = Some(Room {
+                wide: row.size.width + spare,
+                dots: has_dots,
+                beside,
+            });
+        };
 
         row_start()
+            .on_children_prepainted(note_room)
             .id("address-crumb-bar")
             .test_support()
             .group("address-bar-row")
@@ -438,6 +524,10 @@ impl AddressBar {
             if m.layout.folded != folded || (m.shift - gap).abs() > px(0.5) {
                 m.layout.folded = folded;
                 m.shift = gap;
+                #[cfg(test)]
+                {
+                    m.corrected += 1;
+                }
                 drop(m);
                 let entity = entity.clone();
                 cx.defer(move |cx| {
@@ -562,7 +652,7 @@ impl AddressBar {
             .test_support()
             .tab_index(0)
             .h_full()
-            .min_w(space(4.))
+            .min_w(TYPE_AREA)
             .flex_1()
             .rounded(theme::size::RADIUS_SM)
             .border_1()
