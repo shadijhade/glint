@@ -283,6 +283,17 @@ struct DragChip {
     glyph: Glyph,
 }
 
+/// The chip of the tab dragged last, which GPUI holds until that drag is over.
+struct TabDrag(WeakEntity<DragChip>);
+
+impl Global for TabDrag {}
+
+/// Whether a tab is being dragged, and not files or a row of the places.
+fn tab_is_dragged(cx: &App) -> bool {
+    cx.try_global::<TabDrag>()
+        .is_some_and(|drag| drag.0.upgrade().is_some())
+}
+
 impl Render for DragChip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
@@ -360,8 +371,7 @@ impl PaneDropZone {
 
 impl RenderOnce for PaneDropZone {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let dragged = cx.has_active_drag();
-        if !dragged {
+        if !tab_is_dragged(cx) {
             return div().into_any_element();
         }
         let pane = self.pane;
@@ -384,6 +394,7 @@ impl RenderOnce for PaneDropZone {
                 .id(SharedString::from(format!("pane-drop-{pane}")))
                 .role(Role::Group)
                 .aria_label(label.clone())
+                .test_support()
                 .absolute()
                 .top_0()
                 .bottom_0()

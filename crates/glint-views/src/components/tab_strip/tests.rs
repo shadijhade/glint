@@ -8,7 +8,7 @@ use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::platform::dragdrop::Answer;
 use crate::testing::{self, bounds_of as bounds, card};
 use glint_model::location::Location;
-use gpui_kit::test::{ClickOptions, TestQueryExt as _, TestWindowExt};
+use gpui_kit::test::{ClickOptions, TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 /// A fake disk with a few folders, one of them with an Arabic name.
@@ -519,6 +519,52 @@ fn files_held_where_a_tab_is_scrolled_out_of_sight_leave_it_shut(cx: &mut TestAp
     assert_eq!(answers.get(), Answer::Refuse);
     rest(&mut cx, 500);
     assert_eq!(active(&mut cx), TabId(10), "the tab shown stays");
+}
+
+/// The strip over a pane's files with their drop zone, as the window has them.
+struct OverFiles(Entity<TabStrip>);
+
+impl Render for OverFiles {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let files = div().flex_1().relative().child(PaneDropZone::new(0));
+        col().size_full().child(self.0.clone()).child(files)
+    }
+}
+
+/// Bug: files dragged over the window had "Open side by side" over half the list too, though only a tab opens there.
+#[gpui_kit::test]
+fn the_drop_zone_over_the_files_shows_for_a_dragged_tab_and_not_for_dragged_files(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    cx.update(testing::init);
+    cx.update(|cx| explorer::init_with(cx, disk().source()));
+    let (mut cx, _) = testing::open_window(cx, |window, cx| {
+        let strip = cx.new(|cx| TabStrip::new(window, cx));
+        cx.new(|_| OverFiles(strip))
+    });
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\a")), cx));
+    let shown = |cx: &mut VisualTestContext| testing::has(cx, "Open side by side");
+    let (x, y) = middle(&mut cx, "tab-2");
+    let at = point(px(x), px(y));
+    let files_come = |cx: &mut VisualTestContext| {
+        let paths = vec!["C:\\b\\two.txt".into()];
+        drag_event(cx, &DropAnswers::default(), DropEvent::Enter { paths, x, y });
+        assert!(cx.update(|_, cx| cx.has_active_drag()));
+    };
+    files_come(&mut cx);
+    assert!(!shown(&mut cx), "files open nothing beside the pane");
+    drag_event(&mut cx, &DropAnswers::default(), DropEvent::Leave);
+
+    cx.update(|window, cx| {
+        window.pointer_down(at, MouseButton::Left, cx);
+        window.pointer_move(at + point(px(20.), px(0.)), Some(MouseButton::Left), cx);
+    });
+    assert!(shown(&mut cx), "a tab does");
+    cx.update(|window, cx| window.pointer_up(at, MouseButton::Left, cx));
+    cx.run_until_parked();
+    assert!(!shown(&mut cx));
+    // The tab dragged before says nothing about the files dragged now.
+    files_come(&mut cx);
+    assert!(!shown(&mut cx));
 }
 
 #[gpui_kit::test]

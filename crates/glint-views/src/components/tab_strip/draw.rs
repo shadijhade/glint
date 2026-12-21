@@ -1,8 +1,8 @@
 //! Drawing the strip: a tab with its icon and close button, the list of tabs, and the buttons at its end.
 
 use super::{
-    DragChip, DraggedTab, Edge, MOST_SHOWN, PaneData, SPRING_DELAY, Seat, Slot, TAB_HEIGHT, TabData, TabStrip, menu,
-    slot_at,
+    DragChip, DraggedTab, Edge, MOST_SHOWN, PaneData, SPRING_DELAY, Seat, Slot, TAB_HEIGHT, TabData, TabDrag, TabStrip,
+    menu, slot_at,
 };
 use crate::components::command_bar::keyed;
 use crate::components::peek_card::{self, PeekHost};
@@ -282,10 +282,12 @@ impl TabStrip {
             glyph: d.glyph,
         };
         tab.on_drag(drag, |drag, _, _, cx| {
-            cx.new(|_| DragChip {
+            let chip = cx.new(|_| DragChip {
                 name: drag.name.clone(),
                 glyph: drag.glyph,
-            })
+            });
+            cx.set_global(TabDrag(chip.downgrade()));
+            chip
         })
         // Files dragged over it: the tab under the pointer lights and, if it isn't showing, opens after a
         // moment; a drop there goes into its folder (the drag's words say so). Every tab hears every move, also
