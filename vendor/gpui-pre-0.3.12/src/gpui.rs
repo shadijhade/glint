@@ -151,7 +151,7 @@ pub use text_system::*;
 pub use util::{FutureExt, Timeout};
 pub use view::*;
 // Glint: the wheel's glide, for elements that scroll themselves.
-pub use wheel_glide::{wheel_glide_advance, wheel_notch_glides};
+pub use wheel_glide::{wheel_end, wheel_glide_advance, wheel_notch_glides, wheel_rest};
 pub use window::*;
 
 #[cfg(not(target_family = "wasm"))]

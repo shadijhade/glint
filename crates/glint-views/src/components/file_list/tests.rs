@@ -2425,9 +2425,10 @@ fn the_menu_key_follows_the_focused_row_when_the_list_is_scrolled(cx: &mut TestA
     let Some(FileListEvent::ContextMenu { at: Some(at), .. }) = events.last() else {
         panic!("{events:?}")
     };
-    // The last row sits at the bottom of the list.
     assert!(at.y > area.origin.y && at.y <= area.bottom(), "{at:?} in {area:?}");
-    assert!(f32::from(area.bottom() - at.y) < 2., "{at:?} in {area:?}");
+    // On the last row, at the end of the list.
+    let last = ui.row_at(299);
+    assert!(at.y > last.top() && at.y <= last.bottom(), "{at:?} in {last:?}");
 }
 
 impl Ui {
@@ -2888,6 +2889,69 @@ fn ctrl_and_the_wheel_ask_for_the_grid_and_never_change_the_folder(cx: &mut Test
     ui.frame();
     assert_eq!(ui.path(), "C:\\x");
     assert!(ui.events().is_empty(), "{:?}", ui.events());
+}
+
+/// Issue #67: a notch went three rows and an eighth, and the header cut the row at the top.
+#[gpui_kit::test]
+fn the_wheel_never_leaves_the_row_at_the_top_cut(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &big_disk(300), "C:\\big");
+    let area = ui.area();
+    let row = ui
+        .visual
+        .update(|window, _| f32::from(ROW_HEIGHT.to_pixels(window.rem_size())));
+    let part = f32::from(area.size.height) % row;
+    assert!(part > 1. && part < row - 1., "whole rows in view: {part} px over");
+    // Turns the wheel, and says how many rows are above the ones in view then.
+    let mut turn = |delta: ScrollDelta| {
+        ui.visual.update(|window, cx| {
+            let event = ScrollEvent {
+                position: area.center(),
+                delta,
+                ..Default::default()
+            };
+            window.dispatch_event(event.to_platform_input(), cx);
+        });
+        ui.frame();
+        ui.list.read_with(&ui.visual, |list, _| list.scroll_top()) / row
+    };
+    let notches = |notches: f32| ScrollDelta::Lines(point(0., notches * 3.));
+    let near = |rows: f32, to: f32| (rows - to).abs() < 0.01;
+    let once = turn(notches(-1.));
+    assert!(near(once, 3.), "{once}");
+    let twice = turn(notches(-1.));
+    assert!(near(twice, 6.), "{twice}");
+    // At the end too, where the last row is whole as well.
+    let end = turn(notches(-1000.));
+    assert!(near(end, end.round()) && end > 200., "{end}");
+    let up = turn(notches(1.));
+    assert!(near(up, end - 3.), "{end} -> {up}");
+    // A touchpad goes as far as the fingers do, and the next notch ends on a row's edge again.
+    let touched = turn(ScrollDelta::Pixels(point(px(0.), px(-10.))));
+    assert!(near(touched, up + 10. / row), "{up} -> {touched}");
+    let back = turn(notches(1.));
+    assert!(near(back, up - 3.), "{touched} -> {back}");
+    // The End key goes as far as the wheel, with the last row in view.
+    ui.press("end");
+    ui.frame();
+    let by_key = ui.list.read_with(&ui.visual, |list, _| list.scroll_top()) / row;
+    assert!(near(by_key, end), "{by_key}, the wheel {end}");
+    // A rectangle held at the bottom edge leaves it there.
+    let list = ui.list.clone();
+    let from = point(area.center().x, area.origin.y + px(40.));
+    list.update(&mut ui.visual, |list, cx| list.begin_marquee(from, false, cx));
+    let edge = point(from.x, area.bottom() - px(4.));
+    ui.drag_to(edge);
+    ui.visual
+        .update(|window, cx| list.update(cx, |list, cx| assert!(list.scroll_tick(window, cx))));
+    ui.frame();
+    let held = list.read_with(&ui.visual, |list, _| list.scroll_top()) / row;
+    assert!(near(held, end), "{held}, the end {end}");
+    ui.up(edge);
+    ui.visual.update(|window, _| {
+        let bottom = window.find(("file-row", 299usize)).bounds().bottom();
+        assert!(bottom <= area.bottom(), "{bottom:?} in {area:?}");
+    });
 }
 
 #[gpui_kit::test]

@@ -373,13 +373,22 @@ impl Element for UniformList {
         } else {
             padded_bounds.size.width
         };
-        let content_size = Size {
+        let item_height = longest_item_size.height;
+        let mut content_size = Size {
             width: content_width,
-            height: longest_item_size.height * self.item_count,
+            height: item_height * self.item_count,
         };
+        // Glint: a notch of the wheel goes by whole rows where they are short, and comes to rest on a row's edge, the
+        // list's end included (see `wheel_glide`).
+        let list_height = padded_bounds.size.height;
+        self.interactivity.wheel_row = crate::wheel_glide::whole_rows(item_height, window)
+            .filter(|row| list_height >= *row);
+        if let Some(row) = self.interactivity.wheel_row {
+            content_size.height +=
+                crate::wheel_glide::wheel_end(content_size.height, list_height, row);
+        }
 
         let shared_scroll_offset = self.interactivity.scroll_offset.clone().unwrap();
-        let item_height = longest_item_size.height;
         let shared_scroll_to_item = self.scroll_handle.as_mut().and_then(|handle| {
             let mut handle = handle.0.borrow_mut();
             handle.last_item_size = Some(ItemSize {
@@ -405,7 +414,7 @@ impl Element for UniformList {
                 };
 
                 if self.item_count > 0 {
-                    let content_height = item_height * self.item_count;
+                    let content_height = content_size.height;
 
                     let is_scrolled_vertically = !scroll_offset.y.is_zero();
                     let max_scroll_offset = padded_bounds.size.height - content_height;
@@ -470,8 +479,14 @@ impl Element for UniformList {
                                         -target_scroll_top.clamp(Pixels::ZERO, max_scroll_offset);
                                 }
                                 ScrollStrategy::Bottom => {
-                                    updated_scroll_offset.y = -(item_bottom - list_height)
-                                        .clamp(Pixels::ZERO, max_scroll_offset);
+                                    // Glint: the last item is at the list's end, with the room there is under it.
+                                    let scroll_top = if item_index >= self.item_count - 1 {
+                                        max_scroll_offset
+                                    } else {
+                                        item_bottom - list_height
+                                    };
+                                    updated_scroll_offset.y =
+                                        -scroll_top.clamp(Pixels::ZERO, max_scroll_offset);
                                 }
                                 ScrollStrategy::Nearest => {
                                     // Nearest, but the item is visible -> no scroll is required

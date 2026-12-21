@@ -2216,6 +2216,8 @@ pub struct Interactivity {
     pub(crate) scroll_anchor: Option<ScrollAnchor>,
     pub(crate) scroll_offset: Option<Rc<RefCell<Point<Pixels>>>>,
     pub(crate) ongoing_scroll: Option<Rc<RefCell<OngoingScroll>>>,
+    /// Glint: how high the rows are that a notch of the wheel goes by, in a list of short ones (see `wheel_glide`).
+    pub(crate) wheel_row: Option<Pixels>,
     pub(crate) group: Option<SharedString>,
     /// The base style of the element, before any modifications are applied
     /// by focus, active, etc.
@@ -3424,6 +3426,7 @@ impl Interactivity {
             let restrict_scroll_to_axis = style.restrict_scroll_to_axis;
             // Glint: a wheel's line is a third of 100 px, not the window's text line (see `wheel_glide`).
             let line_height = crate::wheel_glide::line_height(window);
+            let wheel_row = self.wheel_row;
             let hitbox = hitbox.clone();
             let current_view = window.current_view();
             window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
@@ -3473,13 +3476,21 @@ impl Interactivity {
                         crate::wheel_glide::push(
                             shared_scroll_offset,
                             point(delta_x, delta_y),
+                            wheel_row,
                             current_view,
                             window,
                             cx,
                         );
                         return;
                     }
-                    scroll_offset.y += delta_y;
+                    // Glint: with motion reduced, it is there at once.
+                    match wheel_row.filter(|_| crate::wheel_glide::is_notch(&event.delta)) {
+                        Some(row) => {
+                            scroll_offset.y =
+                                crate::wheel_glide::wheel_rest(scroll_offset.y, delta_y, row)
+                        }
+                        None => scroll_offset.y += delta_y,
+                    }
                     scroll_offset.x += delta_x;
                     if *scroll_offset != old_scroll_offset {
                         cx.notify(current_view);

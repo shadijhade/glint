@@ -170,6 +170,32 @@ mod tests {
     }
 
     #[test]
+    fn a_wheel_notch_over_short_rows_ends_on_a_rows_edge() {
+        use gpui_kit::{px, wheel_end, wheel_rest};
+        let row = px(32.);
+        // Three lines are 100 px, three rows and an eighth: it goes three, down and up.
+        assert_eq!(wheel_rest(px(0.), px(-100.), row), px(-96.));
+        assert_eq!(wheel_rest(px(-96.), px(-100.), row), px(-192.));
+        assert_eq!(wheel_rest(px(-192.), px(100.), row), px(-96.));
+        // From within a row, where a touchpad or the scroll bar left the list.
+        assert_eq!(wheel_rest(px(-110.), px(-100.), row), px(-192.));
+        assert_eq!(wheel_rest(px(-110.), px(100.), row), px(0.));
+        // A line a notch (a setting of Windows), over rows higher than a line: a row all the same.
+        assert_eq!(wheel_rest(px(-44.), px(-33.3), px(44.)), px(-88.));
+        // Sideways: up and down it stays.
+        assert_eq!(wheel_rest(px(-110.), px(0.), row), px(-110.));
+        // A million rows down, where an f32 can't tell every pixel apart.
+        assert_eq!(wheel_rest(px(-32_000_000.), px(-100.), row), px(-32_000_096.));
+        // 500 px show fifteen rows and 20 px of another: with that much room under the last row, the first one in
+        // view is whole.
+        assert_eq!(wheel_end(px(3200.), px(500.), row), px(20.));
+        // Fifteen rows in view, give or take what a layout loses, or all of them: no room.
+        assert_eq!(wheel_end(px(3200.), px(480.), row), px(0.));
+        assert_eq!(wheel_end(px(3200.), px(479.9), row), px(0.));
+        assert_eq!(wheel_end(px(320.), px(500.), row), px(0.));
+    }
+
+    #[test]
     fn leaving_is_quicker_than_arriving() {
         assert!(HOVER_IN < HOVER_OUT && FAST < BASE && BASE < SLOW);
     }
