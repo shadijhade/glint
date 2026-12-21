@@ -394,6 +394,11 @@ impl EntryView {
         self.built.previewer.page(page, cx)
     }
 
+    /// Goes on by so many seconds in what plays, or back below zero. Returns whether something does.
+    pub fn seek_by(&self, seconds: f64, cx: &mut App) -> bool {
+        self.built.previewer.seek_by(seconds, cx)
+    }
+
     /// Keys that nothing inside took: Escape takes the find bar away, and Page Down and Page Up scroll the preview.
     fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let keystroke = &event.keystroke;

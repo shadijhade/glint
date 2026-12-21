@@ -108,6 +108,8 @@ mod commands {
             QuickLookLast,
             QuickLookScrollUp,
             QuickLookScrollDown,
+            QuickLookSeekLeft,
+            QuickLookSeekRight,
             // A preview, in the pane or in Quick Look
             FindInPreview,
             GoToLine,
@@ -435,6 +437,18 @@ pub static BINDINGS: &[Binding] = &[
     bind!("end", "QuickLook", QuickLookLast, "The first or the last item"),
     bind!("pageup", "QuickLook", QuickLookScrollUp, "Scroll it up"),
     bind!("pagedown", "QuickLook", QuickLookScrollDown, "Scroll it down"),
+    bind!(
+        "ctrl-left",
+        "QuickLook",
+        QuickLookSeekLeft,
+        "Go back or on in a video or a song"
+    ),
+    bind!(
+        "ctrl-right",
+        "QuickLook",
+        QuickLookSeekRight,
+        "Go back or on in a video or a song"
+    ),
     // A preview, in the pane or in Quick Look
     bind!(
         "shift-f10",

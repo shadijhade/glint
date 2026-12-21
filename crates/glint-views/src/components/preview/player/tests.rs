@@ -210,6 +210,25 @@ fn play_and_pause_follow_the_engine_and_click_on_the_picture_toggles(cx: &mut Te
     assert_eq!(after, before + 1);
 }
 
+/// Issue #78: in Quick Look the arrows go to another item, so Ctrl goes with them to seek. What asks for it is told
+/// whether there is anything to seek in.
+#[gpui_kit::test]
+fn what_holds_the_player_can_seek_in_it(cx: &mut TestAppContext) {
+    use crate::components::preview::previewer::Previewer;
+
+    let _guard = testing::lock();
+    let mut env = open(cx, "song.mp3", Kind::Audio);
+    env.say([Event::Loaded(fake::film(65., 0, 0)), Event::Time(12.)]);
+    let by = |env: &mut Env, seconds: f64| {
+        let view = env.view.clone();
+        view.update(&mut env.visual, |view, cx| Previewer::seek_by(view, seconds, cx))
+    };
+    assert!(by(&mut env, 5.));
+    assert_eq!(env.last_seek(), Some(17.));
+    assert!(by(&mut env, -20.));
+    assert_eq!(env.last_seek(), Some(0.), "not before the start");
+}
+
 #[gpui_kit::test]
 fn the_keys_seek_change_the_volume_and_mute(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -232,6 +232,25 @@ fn the_next_item_in_a_maximized_quick_look_offers_to_restore_it(cx: &mut TestApp
     assert!(env.has("Restore size") && !env.has("Maximize preview"));
 }
 
+/// Ctrl and an arrow seek in what plays (issue #78): neither goes to another item, whatever is shown.
+#[gpui_kit::test]
+fn ctrl_and_the_arrows_stay_on_the_item(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select("notes.txt");
+    env.look();
+    let shown = |env: &mut Env| env.looked().read_with(&env.visual, |view, _| view.entry().name.clone());
+    let before = shown(&mut env);
+    for key in ["ctrl-right", "ctrl-left"] {
+        env.press(key);
+        testing::frames(&mut env.visual);
+        assert_eq!(shown(&mut env), before, "{key}");
+    }
+    env.press("right");
+    testing::frames(&mut env.visual);
+    assert_ne!(shown(&mut env), before, "the arrow alone does");
+}
+
 #[gpui_kit::test]
 fn quick_look_can_be_maximized_and_closed_with_its_buttons(cx: &mut TestAppContext) {
     let _guard = testing::lock();

@@ -25,6 +25,14 @@ impl Previewer for PlayerView {
     fn suspend(&mut self, cx: &mut Context<Self>) {
         self.pause(cx);
     }
+
+    fn seek_by(&mut self, seconds: f64, cx: &mut Context<Self>) -> bool {
+        let plays = matches!(self.phase, Phase::Playing);
+        if plays {
+            self.go_by(seconds, cx);
+        }
+        plays
+    }
 }
 
 impl Render for PlayerView {
@@ -88,13 +96,13 @@ impl Render for PlayerView {
             .text_color(t.muted_foreground)
             .on_action(cx.listener(|this, _: &TogglePlay, _, cx| this.toggle_play(cx)))
             .on_action(cx.listener(|this, _: &SeekLeft, _, cx| {
-                this.seek_by(if i18n::is_rtl() { SEEK_SMALL } else { -SEEK_SMALL }, cx);
+                this.go_by(if i18n::is_rtl() { SEEK_SMALL } else { -SEEK_SMALL }, cx);
             }))
             .on_action(cx.listener(|this, _: &SeekRight, _, cx| {
-                this.seek_by(if i18n::is_rtl() { -SEEK_SMALL } else { SEEK_SMALL }, cx);
+                this.go_by(if i18n::is_rtl() { -SEEK_SMALL } else { SEEK_SMALL }, cx);
             }))
-            .on_action(cx.listener(|this, _: &SeekBack10, _, cx| this.seek_by(-SEEK_BIG, cx)))
-            .on_action(cx.listener(|this, _: &SeekForward10, _, cx| this.seek_by(SEEK_BIG, cx)))
+            .on_action(cx.listener(|this, _: &SeekBack10, _, cx| this.go_by(-SEEK_BIG, cx)))
+            .on_action(cx.listener(|this, _: &SeekForward10, _, cx| this.go_by(SEEK_BIG, cx)))
             .on_action(cx.listener(|this, _: &VolumeUp, _, cx| this.set_volume(this.volume.level + VOLUME_STEP, cx)))
             .on_action(cx.listener(|this, _: &VolumeDown, _, cx| this.set_volume(this.volume.level - VOLUME_STEP, cx)))
             .on_action(cx.listener(|this, _: &VolumeLeft, _, cx| {

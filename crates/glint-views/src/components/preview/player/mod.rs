@@ -60,8 +60,8 @@ actions!(
     ]
 );
 
-/// The seconds the arrows seek.
-const SEEK_SMALL: f64 = 5.;
+/// The seconds the arrows seek, and Ctrl with them where the arrows go to another item (Quick Look).
+pub(super) const SEEK_SMALL: f64 = 5.;
 /// And J and L.
 const SEEK_BIG: f64 = 10.;
 /// How much the volume keys change the volume.
@@ -595,7 +595,8 @@ impl PlayerView {
         cx.notify();
     }
 
-    fn seek_by(&mut self, delta: f64, cx: &mut Context<Self>) {
+    /// Goes on by `delta` seconds, or back below zero.
+    fn go_by(&mut self, delta: f64, cx: &mut Context<Self>) {
         let now = self.position();
         self.seek(now + delta, cx);
     }
