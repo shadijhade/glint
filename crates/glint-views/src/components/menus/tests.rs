@@ -610,6 +610,82 @@ fn in_a_folder_windows_keeps_closed_only_folders_open_and_a_note_says_so() {
     assert_eq!(find(&menu, "Cut").map(|e| e.disabled), Some(true));
 }
 
+/// Why what would change `\\nas`'s shared folders is greyed out.
+const ON_NAS: &str = "Shared folders are added, renamed and removed on nas itself";
+
+#[test]
+fn a_share_opens_and_copies_and_only_its_server_changes_it() {
+    let _guard = english();
+    let mut c = ItemCtx {
+        folder: "\\\\nas".into(),
+        dual: true,
+        other_folder: Some("b".into()),
+        ..ItemCtx::default()
+    };
+    c.data.labels = default_labels();
+    let menu = item_menu(&[folder("\\\\nas", "photos")], &c);
+    for off in ["Cut", "Rename", "Delete", "Move to “b” in the other pane"] {
+        let row = find(&menu, off).map(|e| (e.disabled, e.why_not.as_deref()));
+        assert_eq!(row, Some((true, Some(ON_NAS))), "{off}");
+    }
+    for on in [
+        "Open",
+        "Open in new tab",
+        "Open in Terminal",
+        "Copy",
+        "Paste into folder",
+        "Copy to “b” in the other pane",
+        "Search here",
+        "Properties",
+    ] {
+        assert_eq!(find(&menu, on).map(|e| e.disabled), Some(false), "{on}");
+    }
+    // Moving it to a folder that is chosen is off too, and copying it there isn't.
+    let send_to = submenu(&menu, "Move or copy to").iter().filter_map(|node| match node {
+        Node::Item(choose) => Some(choose.disabled),
+        _ => None,
+    });
+    assert_eq!(send_to.collect::<Vec<_>>(), [true, false]);
+    // There is no folder over it that could keep its marks.
+    assert!(!has_submenu(&menu, "Marks") && !menu.iter().any(|node| matches!(node, Node::Swatches(_))));
+    assert!(!has_submenu(&menu, "Compress to") && find(&menu, "Rename items in this folder…").is_none());
+    assert_eq!(labels(&menu).last().map(String::as_str), Some("Shared by nas"));
+
+    // What is in a share changes as anywhere else.
+    let menu = item_menu(&[folder("\\\\nas\\photos", "2024")], &c);
+    assert_eq!(find(&menu, "Delete").map(|e| e.disabled), Some(false));
+    assert!(has_submenu(&menu, "Marks") && find(&menu, "Shared by nas").is_none());
+}
+
+#[test]
+fn a_servers_list_of_shares_takes_nothing_new_and_says_why() {
+    let _guard = english();
+    let nas = Location::from_path("\\\\nas");
+    let menu = folder_menu(&nas, true, &shown_folder());
+    for off in ["Paste", "New folder"] {
+        let row = find(&menu, off).map(|e| (e.disabled, e.why_not.as_deref()));
+        assert_eq!(row, Some((true, Some(ON_NAS))), "{off}");
+    }
+    // Windows has no properties for a server.
+    for gone in ["Folder sizes", "Open in Terminal", "Search here", "Properties"] {
+        assert!(find(&menu, gone).is_none(), "{gone}");
+    }
+    assert_eq!(find(&menu, "Select all").map(|e| e.disabled), Some(false));
+    assert_eq!(labels(&menu).last().map(String::as_str), Some("Shared by nas"));
+
+    // In the sidebar it can be a connection's top, whose rows it has like a share's.
+    let c = FolderCtx {
+        remote: Some(Connection {
+            id: "nas".into(),
+            name: "My NAS".into(),
+        }),
+        ..FolderCtx::default()
+    };
+    let menu = folder_menu(&nas, false, &c);
+    assert!(find(&menu, "Edit the connection…").is_some());
+    assert_eq!(find(&menu, "Paste into folder").map(|e| e.disabled), Some(true));
+}
+
 #[test]
 fn in_the_recycle_bin_items_go_back_or_for_good() {
     let _guard = english();

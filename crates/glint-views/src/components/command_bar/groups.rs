@@ -11,7 +11,7 @@ use crate::components::menus::MenuEvent;
 use crate::components::viz;
 use crate::kit::prelude::*;
 use crate::theme::{self, Tokens};
-use crate::{actions, i18n, t};
+use crate::{actions, i18n, notices, t};
 use glint_model::format::plural;
 use glint_model::store::ViewMode;
 use gpui_kit::{Anchor, Stateful, anchored, deferred};
@@ -163,8 +163,8 @@ impl CommandBar {
         let f = &self.facts;
         let labels = fold < Fold::Words;
         let mut tools = Vec::new();
-        // In an archive, or a folder Windows keeps closed, where the tools would be (they're for folders on disk
-        // you may read): why the rest is greyed out.
+        // In an archive, a folder Windows keeps closed, or a server's list of shares, where the tools would be (they're
+        // for folders on disk you may read): why the rest is greyed out.
         if f.access.read_only {
             tools.push(self.read_only_note(labels, t, cx).into_any_element());
             if let Some(archive) = f.whole_archive.clone() {
@@ -260,7 +260,7 @@ impl CommandBar {
                 t,
                 "copy",
                 IconName::Copy,
-                if f.access.read_only && !f.access.closed {
+                if f.access.read_only && !f.access.closed && f.server.is_none() {
                     keyed("Copy ({0}): extracted, to paste anywhere", &[&actions::Copy])
                 } else {
                     keyed("Copy ({0})", &[&actions::Copy])
@@ -530,16 +530,25 @@ impl CommandBar {
         Some(fade("copied-in", 0, div().flex_none().child(button)))
     }
 
-    /// "Read-only archive" or "No access": why the rest is greyed out.
+    /// "Read-only archive", "No access" or "Shared by nas": why the rest is greyed out.
     fn read_only_note(&self, labels: bool, t: &Tokens, _cx: &mut Context<Self>) -> impl IntoElement {
-        let closed = self.facts.access.closed;
-        let (icon_name, words, tip) = if closed {
+        let warning = (t.warning, t.warning.opacity(0.1));
+        let (icon_name, words, tip, (ink, fill)) = if self.facts.access.closed {
             (
                 IconName::FolderLock,
                 t!("No access"),
                 t!(
                     "Windows keeps this folder closed to your account: nothing in it can be opened or changed here. Get access from the folder itself, or its right-click menu."
                 ),
+                warning,
+            )
+        } else if let Some(server) = &self.facts.server {
+            (
+                IconName::Server,
+                t!("Shared by {server}", server = server),
+                notices::on_server_only(server),
+                // That a server looks after its own shares is no warning.
+                (t.muted_foreground, t.muted),
             )
         } else {
             (
@@ -548,6 +557,7 @@ impl CommandBar {
                 t!(
                     "Glint opens archives read-only. Copy (Ctrl+C), copy to the other pane or drag items to get them out; to change what's in the archive, copy it out first."
                 ),
+                warning,
             )
         };
         let name = words.clone();
@@ -563,13 +573,16 @@ impl CommandBar {
             .gap(space(1.))
             .px(space(2.))
             .rounded(theme::size::RADIUS)
-            .bg(t.warning.opacity(0.1))
-            .text_color(t.warning)
+            .bg(fill)
+            .text_color(ink)
             .text_size(theme::size::XS)
             .font_weight(FontWeight::MEDIUM)
             .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
             .child(icon(icon_name).small())
-            .when(labels, |note| note.child(div().whitespace_nowrap().child(words)))
+            // A server can have a long name.
+            .when(labels, |note| {
+                note.child(div().max_w(space(60.)).truncate().child(words))
+            })
     }
 
     /// List, grid and columns, with the arrow for the grid's tile sizes.

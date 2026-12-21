@@ -217,7 +217,7 @@ fn nothing_is_read_of_an_item_that_is_not_here_to_be_read(cx: &mut TestAppContex
         e.set_selection(paths.iter().map(String::as_str), None, None, cx);
     });
     env.settle();
-    assert!(matches!(env.shown(), Shown::Many(ref many) if many.writable && !many.readable));
+    assert!(matches!(env.shown(), Shown::Many(ref many) if many.writable && !many.takes_marks));
     // One that is here has both.
     env.select("here.jpg");
     assert!(marks(&mut env));

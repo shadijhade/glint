@@ -168,8 +168,8 @@ impl FolderCard {
     }
 
     /// The folder's size when it has been measured here (the explorer's folder sizes), else a Recycle Bin item's own,
-    /// as Windows noted it; and whether "Calculate folder sizes" is offered (the folder is in the one on screen) and is
-    /// running now.
+    /// as Windows noted it; and whether "Calculate folder sizes" is offered (the folder is in the one on screen, and no
+    /// share, as a server's list of them isn't measured) and is running now.
     fn size(&self, cx: &App) -> (Option<u64>, bool, bool) {
         let recycled = self.entry.attrs & attr::RECYCLED != 0;
         let Some(explorer) = explorer::try_explorer(cx) else {
@@ -180,7 +180,7 @@ impl FolderCard {
         let measured = explorer.folder_size(&parent, &self.entry.name);
         (
             measured.or_else(|| recycled.then_some(self.entry.size)),
-            parent.same(explorer.current_location()),
+            parent.same(explorer.current_location()) && parent.server().is_none(),
             explorer.is_sizing(),
         )
     }

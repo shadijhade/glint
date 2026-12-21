@@ -1,10 +1,11 @@
 //! A folder's own last-write time, what it holds counted, and its folders for the sidebar's tree, each without a
 //! listing.
 
-use super::Error;
+use super::network::shares_at;
 use super::paths::normalize_exact;
 use super::sort::sort_entries;
 use super::win::{self, has_subfolder};
+use super::{Entry, Error};
 use crate::host::async_runtime::{JoinError, spawn_blocking};
 use glint_win::text::exact_path;
 use std::ffi::OsString;
@@ -83,7 +84,7 @@ pub struct Subfolder {
 
 /// The folders in `path` for the sidebar's tree, in the list's order (hidden and system ones only when
 /// asked), each with whether it has folders of its own: told within a fifth of a second for the first
-/// ones, as File Explorer's tree does.
+/// ones, as File Explorer's tree does. For a server on its own, what it shares.
 ///
 /// # Errors
 ///
@@ -91,6 +92,14 @@ pub struct Subfolder {
 pub async fn list_subfolders(path: String, hidden: bool) -> Result<Vec<Subfolder>, Error> {
     spawn_blocking(move || {
         let path = normalize_exact(&path)?;
+        if let Some(shared) = shares_at(&path, hidden, &[]) {
+            // Looking in each might ask the server for a sign-in, or keep the tree waiting.
+            let unread = |share: Entry| Subfolder {
+                name: share.name,
+                children: None,
+            };
+            return Ok(shared?.into_iter().map(unread).collect());
+        }
         // On a share reached by another name of its server, its folders are read there (the names are the same).
         let path = PathBuf::from(crate::remote::smb::ensure(&path)?.unwrap_or(path));
         let mut entries = win::read_subdirs(&path, hidden).map_err(Error::Folder)?;

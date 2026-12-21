@@ -4,6 +4,7 @@ use super::search::text_match;
 use super::walk::{glob, is_document, walk};
 use super::*;
 use glint_model::cut::Cut;
+use glint_model::paths::into_text;
 use glint_model::store::MatchOptions;
 use std::io::Write;
 use std::sync::mpsc;
@@ -273,7 +274,7 @@ fn walks_to_documents_only() {
     let found = |everything| {
         let run = begin();
         let (tx, rx) = mpsc::sync_channel(64);
-        walk(&dir, &request(everything), run, &tx);
+        walk(&[into_text(&dir)], &request(everything), run, &tx);
         drop(tx);
         let mut names: Vec<String> = rx
             .iter()

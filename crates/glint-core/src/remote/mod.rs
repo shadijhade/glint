@@ -1,6 +1,6 @@
-//! Remote connections: Windows shares (`\\nas\photos`), signed in to with Windows' own SMB client (smb.rs). The app
-//! sends its connections, without their passwords, at start and whenever they change ([`remote_configure`]);
-//! Windows Credential Manager keeps the passwords (`"<app>/remote/<id>"`).
+//! Remote connections: Windows shares (`\\nas\photos`) and servers (`\\nas`, which lists its shares), signed in to with
+//! Windows' own SMB client (smb.rs). The app sends its connections, without their passwords, at start and whenever they
+//! change ([`remote_configure`]); Windows Credential Manager keeps the passwords (`"<app>/remote/<id>"`).
 
 pub mod smb;
 
@@ -9,12 +9,12 @@ use crate::shell::WindowsError;
 use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
 use windows::Win32::Foundation::ERROR_NOT_FOUND;
 
-/// A connection to a Windows share, as the app's settings have it (no password).
+/// A connection to a Windows share, or to a whole server, as the app's settings have it (no password).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Connection {
     /// The connection's identifier. Names its secret in Credential Manager.
     pub id: String,
-    /// The share's address, as typed (`\\nas\photos`, `smb://nas/photos`).
+    /// The share's or the server's address, as typed (`\\nas\photos`, `smb://nas/photos`, `\\nas`).
     pub endpoint: String,
     /// The user name to sign in with: "" for this account, or what Windows keeps for the server.
     pub user: String,
@@ -35,7 +35,7 @@ pub fn remote_configure(now: Vec<Connection>) {
         *kept = now;
         gone
     };
-    // A share whose connection went or now names another share or user is signed out of (outside the lock: Windows
+    // A place whose connection went or now names another one or another user is signed out of (outside the lock: Windows
     // may take a moment), so its next use signs in as it says now.
     smb::forget(&gone);
 }
@@ -56,7 +56,7 @@ fn with_id(id: &str) -> Vec<Connection> {
 /// When Credential Manager can't keep the password.
 pub fn remote_secret_set(id: &str, secret: &str) -> Result<(), WindowsError> {
     secrets::write(id, secret)?;
-    // The share signs in again with the new password.
+    // It signs in again with the new password.
     smb::forget(&with_id(id));
     Ok(())
 }
@@ -111,12 +111,12 @@ pub fn remote_secret_saved(id: &str) -> Result<bool, SecretError> {
 }
 
 /// Tries a connection as it's typed (with `secret`, or the one kept when there's none): counts what's at its top, or
-/// says why it didn't connect. Windows' sign-in waits on the network: off the async threads.
+/// what the server shares, or says why it didn't connect. Windows' sign-in waits on the network: off the async threads.
 ///
 /// # Errors
 ///
-/// When the connection names no share, the kept secret can't be read, Windows refuses the sign-in or can't read the
-/// share's top (see `smb::test`), or the task fails.
+/// When the connection names no server, the kept secret can't be read, Windows refuses the sign-in or can't read what's
+/// there (see `smb::test`), or the task fails.
 pub async fn remote_test(connection: Connection, secret: Option<String>) -> Result<smb::Connected, smb::TestError> {
     let secret = match secret {
         Some(typed) => typed,

@@ -211,6 +211,8 @@ pub struct Outcome {
 pub enum NotMarked {
     /// A drive's root has no marks.
     Drive,
+    /// Nor has a whole share, a root like a drive's to Windows.
+    Share,
     /// The label's name is longer than [`LABEL_CAP`] bytes.
     LongLabel,
     /// The tags don't fit in a file's 4 KB.
@@ -260,6 +262,17 @@ pub enum NotMarked {
     },
 }
 
+impl NotMarked {
+    /// Why the root `path` has no marks: it is a whole share, else a drive.
+    #[must_use]
+    pub fn root(path: &std::path::Path) -> NotMarked {
+        match crate::paths::share_name(path) {
+            Some(_) => NotMarked::Share,
+            None => NotMarked::Drive,
+        }
+    }
+}
+
 impl std::fmt::Display for NotMarked {
     /// Why, in the interface's language; Windows' own text as Windows gives it.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -268,6 +281,7 @@ impl std::fmt::Display for NotMarked {
         let said = |text, vars: &[(&str, &str)]| crate::i18n::t(language, text, vars);
         let why = match self {
             NotMarked::Drive => said(english!("A drive itself can't be marked"), &[]),
+            NotMarked::Share => said(english!("A shared folder itself can't be marked"), &[]),
             NotMarked::LongLabel => said(
                 english!("A label's name can be {max} bytes at most"),
                 &[("max", &crate::format::format_count(LABEL_CAP))],
@@ -348,7 +362,9 @@ mod tests {
             ledger.to_string(),
             "Couldn't keep the marks on this PC: Access is denied."
         );
-        assert_eq!(NotMarked::Drive.to_string(), "A drive itself can't be marked");
+        let root = |path: &str| NotMarked::root(std::path::Path::new(path)).to_string();
+        assert_eq!(root("C:\\"), "A drive itself can't be marked");
+        assert_eq!(root(r"\\nas\photos"), "A shared folder itself can't be marked");
         let beside = NotMarked::Beside {
             kind: std::io::ErrorKind::PermissionDenied,
             message: "Access is denied.".into(),
@@ -392,6 +408,7 @@ mod tests {
         let (kind, message) = windows(std::io::ErrorKind::PermissionDenied);
         let all = [
             NotMarked::Drive,
+            NotMarked::Share,
             NotMarked::LongLabel,
             NotMarked::TooManyTags,
             NotMarked::LongComment,

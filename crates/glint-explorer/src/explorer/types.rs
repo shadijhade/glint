@@ -424,6 +424,11 @@ pub enum Notice {
     InRecycleBin,
     /// `Archives are read-only`.
     ReadOnly,
+    /// `Shared by {server}`: only the server adds, renames and removes the folders it shares.
+    SharedBy {
+        /// The server, as its address names it.
+        server: String,
+    },
     /// `Couldn't open “{name}”` for a file that wouldn't open.
     CouldNotOpenFile {
         /// The file that wouldn't open.

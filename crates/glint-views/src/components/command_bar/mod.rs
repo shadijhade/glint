@@ -351,6 +351,7 @@ impl CommandBar {
             f.access.closed,
             f.access.bin,
             f.whole_archive.is_some(),
+            &f.server,
             self.sizing,
             i18n::language(),
             saturating_u32(f32::from(window.rem_size()) * 10.),

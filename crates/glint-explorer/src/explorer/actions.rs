@@ -12,6 +12,7 @@ use super::actions_types::{ActionFailure, ActionNotice, PinState, QuarterTurn, R
 use super::archive_types::OpenHow;
 use super::model::Explorer;
 use super::open::open_with;
+use super::tab::Tab;
 use super::types::{ExplorerEvent, NavOptions, TabId};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
@@ -131,7 +132,8 @@ impl Explorer {
     }
 
     /// "Rename items in this folder…": the batch rename opens with every row of the folder shown
-    /// ([`ExplorerEvent::BatchRename`]). Archives, closed folders and the Recycle Bin say they can't be changed.
+    /// ([`ExplorerEvent::BatchRename`]). Archives, closed folders, the Recycle Bin and a server's list of shares say they
+    /// can't be changed.
     pub fn batch_rename_folder(&mut self, cx: &mut Context<Self>) {
         let id = self.active_tab_id();
         if self.archive_of(Some(id)).is_some() {
@@ -144,6 +146,9 @@ impl Explorer {
         }
         if self.recycle_bin_of(Some(id)) {
             Self::recycled_notice(cx);
+            return;
+        }
+        if Self::shared_notice(self.tab(id).and_then(Tab::server), cx) {
             return;
         }
         // The batch rename takes its paths as text.

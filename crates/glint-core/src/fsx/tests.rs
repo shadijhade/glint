@@ -2,7 +2,7 @@
 use super::drives::ask_each;
 use super::listing::{link_target, read_listing};
 use super::lossy::resolve;
-use super::network::{server_of, shares};
+use super::network::shares;
 use super::paths::normalize_path;
 use super::sort::natural_cmp;
 use super::text_preview::decode_text;
@@ -529,19 +529,11 @@ fn a_copied_path_is_offered_when_something_is_there() {
 }
 
 #[test]
-fn knows_a_server_from_its_shares() {
-    assert_eq!(server_of(r"\\nas"), Some("nas"));
-    assert_eq!(server_of(r"\\nas\"), Some("nas"));
-    for not in [
-        r"\\nas\media",
-        r"\\nas\media\films",
-        r"\\?\C:\Windows",
-        r"\\.\pipe",
-        r"\\",
-        r"C:\",
-    ] {
-        assert_eq!(server_of(not), None, "{not}");
-    }
+fn a_server_on_its_own_opens_as_what_it_shares() {
+    use crate::host::async_runtime::block_on;
+    // Windows has no item at `\\server`, so the address opens and the listing says what is wrong with it.
+    let opened = block_on(resolve_path(r"\\no such server.invalid\".into())).unwrap();
+    assert_eq!((opened.path.as_str(), opened.dir), (r"\\no such server.invalid", true));
     // This PC's own shares (where its Server service runs): folders, the administrative ones hidden.
     if let Ok(shares) = shares("localhost") {
         assert!(
@@ -550,6 +542,14 @@ fn knows_a_server_from_its_shares() {
                 .all(|s| s.dir && (s.attrs & 0x2 != 0) == s.name.to_string_lossy().ends_with('$')),
             "{:?}",
             shares.iter().map(|s| &s.name).collect::<Vec<_>>()
+        );
+        // The sidebar's tree has them too, the administrative ones only with hidden folders.
+        let tree = |hidden| block_on(list_subfolders(r"\\localhost".into(), hidden)).unwrap();
+        assert_eq!(tree(true).len(), shares.len());
+        assert!(
+            tree(false).iter().all(|s| !s.name.to_string_lossy().ends_with('$')),
+            "{:?}",
+            tree(false)
         );
     }
 }
@@ -816,6 +816,7 @@ fn what_went_wrong_with_a_file_or_folder_is_said_in_the_interfaces_language() {
                 error: archive::Failure::NotFound,
             },
             Error::ReadOnlyArchive,
+            Error::OnlyOnServer("nas".into()),
             Error::BadName,
             Error::NoFreeName,
             Error::File(io::Error::from_raw_os_error(32)),

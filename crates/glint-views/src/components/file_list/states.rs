@@ -8,7 +8,7 @@ use crate::{i18n, state, t, theme};
 use glint_core::remote::smb::Trouble;
 use glint_model::format::plural;
 use glint_model::location::{Location, Place};
-use glint_model::paths::base_name;
+use glint_model::paths::{base_name, server_alone};
 use std::time::{Duration, Instant};
 
 use super::asks::{add_gallery_folder, recent_is_off};
@@ -540,11 +540,7 @@ impl FileList {
             Trouble::SignIn => (
                 IconName::KeyRound,
                 t!("Sign in to {server}", server = server),
-                t!(
-                    "{server} wants a user name and password for “{share}”. Glint keeps them in Windows Credential Manager and signs in by itself from then on.",
-                    server = server,
-                    share = share
-                ),
+                sign_in_words(server, share, server_alone(&buttons.path).is_some()),
                 vec![buttons.sign_in(t!("Sign in…"), true, cx), buttons.open_in_explorer(cx)],
             ),
             Trouble::WrongPassword => (
@@ -675,11 +671,15 @@ impl FileList {
         (
             IconName::Moon,
             t!("{server} isn't answering", server = server),
-            t!(
-                "It may be asleep, switched off, or on another network. “{share}” opens as soon as {server} answers.",
-                server = server,
-                share = share
-            ),
+            if server_alone(&buttons.path).is_some() {
+                t!("It may be asleep, switched off, or on another network. What it shares shows as soon as it answers.")
+            } else {
+                t!(
+                    "It may be asleep, switched off, or on another network. “{share}” opens as soon as {server} answers.",
+                    server = server,
+                    share = share
+                )
+            },
             actions,
         )
     }
@@ -743,6 +743,22 @@ impl ShareButtons {
                 this.explorer.update(cx, |e, cx| e.reload(Some(tab), cx).detach());
             }))
             .into_any_element()
+    }
+}
+
+/// What signing in to `share`, or to `server` on its own for everything it shares, takes.
+fn sign_in_words(server: &str, share: &str, alone: bool) -> SharedString {
+    if alone {
+        t!(
+            "{server} wants a user name and password. Glint keeps them in Windows Credential Manager and signs in by itself from then on.",
+            server = server
+        )
+    } else {
+        t!(
+            "{server} wants a user name and password for “{share}”. Glint keeps them in Windows Credential Manager and signs in by itself from then on.",
+            server = server,
+            share = share
+        )
     }
 }
 

@@ -23,10 +23,12 @@ pub use drives::{Drive, DriveKind, list_drives};
 pub use folders::{DirCounts, Subfolder, count_dir, folder_modified, folder_stamp, list_subfolders};
 use glint_model::english;
 pub(crate) use glint_model::natural::natural_key;
+use glint_model::paths::{server_alone, share_root};
 pub use listing::{InArchive, ListError, ListKind, Listing, list_folder};
 pub(crate) use lossy::all_real_paths;
 pub use lossy::real_paths;
 pub use network::on_other_computer;
+pub(crate) use network::shares_at;
 pub use paths::{Resolved, as_there, normalize, normalize_exact, peek_path, resolve_path};
 pub(crate) use paths::{expand_vars, expand_vars_os, lowercase, trim_end_separators};
 pub use sort::sort_entries;
@@ -88,6 +90,9 @@ pub enum Error {
     /// The archive is opened read-only, so nothing can be written into it.
     #[error("{}", said(READ_ONLY, &[]))]
     ReadOnlyArchive,
+    /// A share would be added, renamed, moved or deleted, which only its server does. Holds the server.
+    #[error("{}", only_on_server(.0))]
+    OnlyOnServer(String),
     /// The name has a character Windows doesn't allow, or is empty.
     #[error("{}", said(english!("That name isn't allowed"), &[]))]
     BadName,
@@ -144,6 +149,27 @@ impl Error {
 
 /// What a change inside an archive is answered with.
 pub const READ_ONLY: &str = english!("Archives open read-only in Glint. Copy items out of the archive to change them.");
+
+/// What a change to a share itself, rather than to what is in it, is answered with.
+pub(crate) fn only_on_server(server: &str) -> String {
+    said(
+        english!("Shared folders are added, renamed and removed on {server} itself"),
+        &[("server", server)],
+    )
+}
+
+/// The server that alone may do an operation on the paths `touched`, which would put something beside its shares, or
+/// rename, move or delete one of them (`leaving`). Windows' copy engine can do neither, but it may empty the share before
+/// it says so, and waits without end for an answer about an item put beside one.
+pub(crate) fn server_that_must<'a>(touched: &'a [String], leaving: &'a [String]) -> Option<&'a str> {
+    let beside = touched.iter().find_map(|path| server_alone(path));
+    beside.or_else(|| {
+        leaving
+            .iter()
+            .find_map(|path| share_root(path))
+            .map(|(server, _)| server)
+    })
+}
 
 /// Why a file couldn't be read, as a sentence in the interface's language. None where only Windows has words for it.
 #[must_use]

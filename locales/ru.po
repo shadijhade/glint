@@ -920,6 +920,10 @@ msgstr ""
 "Архивы открываются в Glint только для чтения. Скопируйте элементы из архива, "
 "чтобы изменить их."
 
+#: crates/glint-core/src/fsx.rs crates/glint-views/src/notices.rs
+msgid "Shared folders are added, renamed and removed on {server} itself"
+msgstr "Общие папки добавляют, переименовывают и удаляют на самом {server}"
+
 #: crates/glint-core/src/fsx.rs
 #: crates/glint-explorer/src/platform/preview_host.rs
 msgid "This file doesn't exist (anymore)."
@@ -1138,6 +1142,7 @@ msgstr ""
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
+#: crates/glint-views/src/dialogs/remote.rs
 msgid "{n} folder"
 msgstr "{n} папка"
 
@@ -1151,6 +1156,7 @@ msgstr "{n} папка"
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
+#: crates/glint-views/src/dialogs/remote.rs
 msgid "{n} folders"
 msgstr "{n} папок"
 
@@ -1434,9 +1440,12 @@ msgid "Moved, but its marks didn't come along: {why}"
 msgstr "Перемещено, но отметки не перенеслись: {why}"
 
 #: crates/glint-core/src/remote/smb.rs
-msgid "Which share? Its address goes in the connection, as \\\\server\\share"
+msgid ""
+"Which server or share? Its address goes in the connection, as \\\\server or "
+"\\\\server\\share"
 msgstr ""
-"Какой ресурс? Его адрес указывается в подключении, как \\\\server\\share"
+"Какой сервер или ресурс? Его адрес указывается в подключении, как \\\\server "
+"или \\\\server\\share"
 
 #: crates/glint-core/src/remote/smb.rs
 msgid ""
@@ -1457,6 +1466,10 @@ msgstr ""
 #: crates/glint-core/src/remote/smb.rs
 msgid "{server} didn't take that user name and password"
 msgstr "{server} не принял это имя пользователя и пароль"
+
+#: crates/glint-core/src/remote/smb.rs
+msgid "{server} doesn't show that account what it shares"
+msgstr "{server} не показывает этой учётной записи свои общие ресурсы"
 
 #: crates/glint-core/src/remote/smb.rs
 msgid "{server} doesn't let that account into “{name}”"
@@ -3099,6 +3112,10 @@ msgid "A drive itself can't be marked"
 msgstr "Сам диск нельзя пометить"
 
 #: crates/glint-model/src/marks/mod.rs
+msgid "A shared folder itself can't be marked"
+msgstr "Саму общую папку нельзя пометить"
+
+#: crates/glint-model/src/marks/mod.rs
 msgid "A label's name can be {max} bytes at most"
 msgstr "Имя метки может быть не длиннее {max} байт"
 
@@ -3624,6 +3641,12 @@ msgstr ""
 #: crates/glint-ui/src/startup/toasts.rs
 msgid "Archives are read-only"
 msgstr "Архивы доступны только для чтения"
+
+#: crates/glint-ui/src/startup/toasts.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/menus/item.rs
+msgid "Shared by {server}"
+msgstr "Общий доступ на {server}"
 
 #: crates/glint-ui/src/startup/toasts.rs
 #: crates/glint-views/src/dialogs/versions.rs
@@ -6713,14 +6736,6 @@ msgid "Sign in to {server}"
 msgstr "Вход на {server}"
 
 #: crates/glint-views/src/components/file_list/states.rs
-msgid ""
-"{server} wants a user name and password for “{share}”. Glint keeps them in "
-"Windows Credential Manager and signs in by itself from then on."
-msgstr ""
-"{server} запрашивает имя пользователя и пароль для «{share}». Glint сохранит "
-"их в диспетчере учётных данных Windows и дальше будет входить сам."
-
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Sign in…"
 msgstr "Войти…"
 
@@ -6843,11 +6858,35 @@ msgstr "{server} не отвечает"
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid ""
+"It may be asleep, switched off, or on another network. What it shares shows "
+"as soon as it answers."
+msgstr ""
+"Возможно, он спит, выключен или в другой сети. Его общие ресурсы появятся, "
+"как только он ответит."
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
 "It may be asleep, switched off, or on another network. “{share}” opens as "
 "soon as {server} answers."
 msgstr ""
 "Возможно, он спит, выключен или в другой сети. «{share}» откроется, как "
 "только {server} ответит."
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{server} wants a user name and password. Glint keeps them in Windows "
+"Credential Manager and signs in by itself from then on."
+msgstr ""
+"{server} запрашивает имя пользователя и пароль. Glint сохранит их в "
+"диспетчере учётных данных Windows и дальше будет входить сам."
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{server} wants a user name and password for “{share}”. Glint keeps them in "
+"Windows Credential Manager and signs in by itself from then on."
+msgstr ""
+"{server} запрашивает имя пользователя и пароль для «{share}». Glint сохранит "
+"их в диспетчере учётных данных Windows и дальше будет входить сам."
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid ""
@@ -7033,6 +7072,22 @@ msgid "Star"
 msgstr "Звезда"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item.rs
+#: crates/glint-views/src/components/menus/mod.rs
+msgid "Nothing changes inside an archive"
+msgstr "Внутри архива ничего не меняется"
+
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item.rs
+#: crates/glint-views/src/components/menus/mod.rs
+msgid "Windows keeps this folder closed"
+msgstr "Windows держит эту папку закрытой"
+
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Not while a search's results are shown"
+msgstr "Недоступно, пока показаны результаты поиска"
+
+#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Unpin from sidebar"
 msgstr "Открепить от боковой панели"
@@ -7153,22 +7208,6 @@ msgstr "По возрастанию"
 #: crates/glint-views/src/components/menus/folder.rs
 msgid "Descending"
 msgstr "По убыванию"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item.rs
-#: crates/glint-views/src/components/menus/mod.rs
-msgid "Nothing changes inside an archive"
-msgstr "Внутри архива ничего не меняется"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item.rs
-#: crates/glint-views/src/components/menus/mod.rs
-msgid "Windows keeps this folder closed"
-msgstr "Windows держит эту папку закрытой"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Not while a search's results are shown"
-msgstr "Недоступно, пока показаны результаты поиска"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
@@ -15338,6 +15377,14 @@ msgid "Connected: {items} at its top"
 msgstr "Подключено: на верхнем уровне {items}"
 
 #: crates/glint-views/src/dialogs/remote.rs
+msgid "Connected: it shares no folders"
+msgstr "Подключено: общих папок нет"
+
+#: crates/glint-views/src/dialogs/remote.rs
+msgid "Connected: it shares {folders}"
+msgstr "Подключено: в общем доступе {folders}"
+
+#: crates/glint-views/src/dialogs/remote.rs
 msgid ""
 "Remove the connection “{name}”? Its secret goes from Credential Manager; "
 "nothing on it changes."
@@ -15366,8 +15413,12 @@ msgid "Kept in Credential Manager: type to change it"
 msgstr "Хранится в диспетчере учётных данных: введите новый, чтобы изменить"
 
 #: crates/glint-views/src/dialogs/remote.rs
-msgid "The share, or a folder in it, as File Explorer's address bar takes it."
-msgstr "Общий ресурс или папка в нём, как в адресной строке Проводника."
+msgid ""
+"The server, to see everything it shares, or one share or folder on it, as "
+"File Explorer's address bar takes it."
+msgstr ""
+"Сервер, чтобы видеть все его общие ресурсы, либо один ресурс или папка на "
+"нём, как в адресной строке Проводника."
 
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "User name"
@@ -17729,6 +17780,15 @@ msgstr "Убрано из недавних: «{name}»"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "Убрано из недавних: {what}"
+
+#~ msgid ""
+#~ "Which share? Its address goes in the connection, as \\\\server\\share"
+#~ msgstr ""
+#~ "Какой ресурс? Его адрес указывается в подключении, как \\\\server\\share"
+
+#~ msgid ""
+#~ "The share, or a folder in it, as File Explorer's address bar takes it."
+#~ msgstr "Общий ресурс или папка в нём, как в адресной строке Проводника."
 
 #~ msgid "Move what's dropped (a plain drop copies)"
 #~ msgstr "Переместить перетаскиваемое (без клавиши оно копируется)"

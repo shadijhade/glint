@@ -2,7 +2,7 @@
 
 use super::Error;
 use crate::host::async_runtime::spawn_blocking;
-use glint_model::paths::into_text;
+use glint_model::paths::{into_text, server_alone};
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
@@ -31,8 +31,8 @@ pub async fn create_entry(parent: String, name: String, item: NewItem) -> Result
 ///
 /// # Errors
 ///
-/// When `name` isn't a valid name ([`Error::BadName`]), `parent` is a read-only archive, no free name is left, or
-/// Windows can't create it.
+/// When `name` isn't a valid name ([`Error::BadName`]), `parent` is a read-only archive or a server's list of shares, no
+/// free name is left, or Windows can't create it.
 pub fn create_numbered(parent: &str, name: &str, item: NewItem) -> Result<String, Error> {
     // Made of text, so the text loses nothing.
     create_numbered_in(Path::new(parent), OsStr::new(name), item).map(into_text)
@@ -48,9 +48,13 @@ pub(crate) fn create_numbered_in(parent: &Path, name: &OsStr, item: NewItem) -> 
     if name.is_empty() || name.encode_wide().any(separator) || name == "." || name == ".." {
         return Err(Error::BadName);
     }
-    // A path inside an archive is text.
-    if crate::archive::is_read_only(&into_text(parent)) {
+    // A path inside an archive is text, and so is a server's.
+    let text = into_text(parent);
+    if crate::archive::is_read_only(&text) {
         return Err(Error::ReadOnlyArchive);
+    }
+    if let Some(server) = server_alone(&text) {
+        return Err(Error::OnlyOnServer(server.to_owned()));
     }
     for n in 1..10_000 {
         let path = parent.join(numbered(name, item, n));

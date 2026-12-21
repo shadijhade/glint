@@ -853,6 +853,10 @@ msgid ""
 "them."
 msgstr ""
 
+#: crates/glint-core/src/fsx.rs crates/glint-views/src/notices.rs
+msgid "Shared folders are added, renamed and removed on {server} itself"
+msgstr ""
+
 #: crates/glint-core/src/fsx.rs
 #: crates/glint-explorer/src/platform/preview_host.rs
 msgid "This file doesn't exist (anymore)."
@@ -1022,6 +1026,7 @@ msgstr ""
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
+#: crates/glint-views/src/dialogs/remote.rs
 msgid "{n} folder"
 msgstr ""
 
@@ -1034,6 +1039,7 @@ msgstr ""
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
+#: crates/glint-views/src/dialogs/remote.rs
 msgid "{n} folders"
 msgstr ""
 
@@ -1289,7 +1295,9 @@ msgid "Moved, but its marks didn't come along: {why}"
 msgstr ""
 
 #: crates/glint-core/src/remote/smb.rs
-msgid "Which share? Its address goes in the connection, as \\\\server\\share"
+msgid ""
+"Which server or share? Its address goes in the connection, as \\\\server or "
+"\\\\server\\share"
 msgstr ""
 
 #: crates/glint-core/src/remote/smb.rs
@@ -1306,6 +1314,10 @@ msgstr ""
 
 #: crates/glint-core/src/remote/smb.rs
 msgid "{server} didn't take that user name and password"
+msgstr ""
+
+#: crates/glint-core/src/remote/smb.rs
+msgid "{server} doesn't show that account what it shares"
 msgstr ""
 
 #: crates/glint-core/src/remote/smb.rs
@@ -2861,6 +2873,10 @@ msgid "A drive itself can't be marked"
 msgstr ""
 
 #: crates/glint-model/src/marks/mod.rs
+msgid "A shared folder itself can't be marked"
+msgstr ""
+
+#: crates/glint-model/src/marks/mod.rs
 msgid "A label's name can be {max} bytes at most"
 msgstr ""
 
@@ -3351,6 +3367,12 @@ msgstr ""
 
 #: crates/glint-ui/src/startup/toasts.rs
 msgid "Archives are read-only"
+msgstr ""
+
+#: crates/glint-ui/src/startup/toasts.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/menus/item.rs
+msgid "Shared by {server}"
 msgstr ""
 
 #: crates/glint-ui/src/startup/toasts.rs
@@ -6253,12 +6275,6 @@ msgid "Sign in to {server}"
 msgstr ""
 
 #: crates/glint-views/src/components/file_list/states.rs
-msgid ""
-"{server} wants a user name and password for “{share}”. Glint keeps them in "
-"Windows Credential Manager and signs in by itself from then on."
-msgstr ""
-
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Sign in…"
 msgstr ""
 
@@ -6366,8 +6382,26 @@ msgstr ""
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid ""
+"It may be asleep, switched off, or on another network. What it shares shows "
+"as soon as it answers."
+msgstr ""
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
 "It may be asleep, switched off, or on another network. “{share}” opens as "
 "soon as {server} answers."
+msgstr ""
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{server} wants a user name and password. Glint keeps them in Windows "
+"Credential Manager and signs in by itself from then on."
+msgstr ""
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{server} wants a user name and password for “{share}”. Glint keeps them in "
+"Windows Credential Manager and signs in by itself from then on."
 msgstr ""
 
 #: crates/glint-views/src/components/file_list/states.rs
@@ -6544,6 +6578,22 @@ msgid "Star"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item.rs
+#: crates/glint-views/src/components/menus/mod.rs
+msgid "Nothing changes inside an archive"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item.rs
+#: crates/glint-views/src/components/menus/mod.rs
+msgid "Windows keeps this folder closed"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Not while a search's results are shown"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Unpin from sidebar"
 msgstr ""
@@ -6663,22 +6713,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/menus/folder.rs
 msgid "Descending"
-msgstr ""
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item.rs
-#: crates/glint-views/src/components/menus/mod.rs
-msgid "Nothing changes inside an archive"
-msgstr ""
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item.rs
-#: crates/glint-views/src/components/menus/mod.rs
-msgid "Windows keeps this folder closed"
-msgstr ""
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Not while a search's results are shown"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/folder.rs
@@ -14007,6 +14041,14 @@ msgid "Connected: {items} at its top"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/remote.rs
+msgid "Connected: it shares no folders"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/remote.rs
+msgid "Connected: it shares {folders}"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/remote.rs
 msgid ""
 "Remove the connection “{name}”? Its secret goes from Credential Manager; "
 "nothing on it changes."
@@ -14033,7 +14075,9 @@ msgid "Kept in Credential Manager: type to change it"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/remote.rs
-msgid "The share, or a folder in it, as File Explorer's address bar takes it."
+msgid ""
+"The server, to see everything it shares, or one share or folder on it, as "
+"File Explorer's address bar takes it."
 msgstr ""
 
 #: crates/glint-views/src/dialogs/remote.rs

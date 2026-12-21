@@ -4,6 +4,7 @@
 //! them.
 
 use glint_model::entries::{FileEntry, is_archived, is_closed, is_online_only, is_recycled};
+use glint_model::paths::share_root;
 use std::path::Path;
 
 /// Pictures, by their extensions.
@@ -37,6 +38,21 @@ pub(crate) fn on_a_drive(path: &Path) -> bool {
 /// There to be read: on disk, and not a cloud placeholder, which would be downloaded to be.
 pub(crate) fn readable(e: &FileEntry) -> bool {
     on_disk(e) && !is_online_only(e)
+}
+
+/// The server that shares it, when it is a shared folder itself (`\\nas\photos`): only that server renames, moves and
+/// deletes it, or puts something beside it.
+pub(crate) fn shared_by(e: &FileEntry) -> Option<&str> {
+    // Asked of every item of a selection, however big: a file is never a share.
+    if !e.dir {
+        return None;
+    }
+    e.path.to_str().and_then(share_root).map(|(server, _)| server)
+}
+
+/// Its marks can be read where it is. A share has none: the folder an item is in keeps what the item itself can't.
+pub(crate) fn takes_marks(e: &FileEntry) -> bool {
+    readable(e) && shared_by(e).is_none()
 }
 
 /// A picture, there to be read.
@@ -90,6 +106,23 @@ mod tests {
             !is_picture_file(&placeholder),
             "a cloud placeholder would be downloaded to be read"
         );
+    }
+
+    #[test]
+    fn a_share_is_its_servers_and_takes_no_marks() {
+        let share = folder(r"\\nas", "photos");
+        assert_eq!(share.path, Path::new(r"\\nas\photos"));
+        assert_eq!(shared_by(&share), Some("nas"));
+        assert!(readable(&share) && !takes_marks(&share));
+        // What is in it is like anything on a disk.
+        for item in [
+            folder(r"\\nas\photos", "2026"),
+            file(r"\\nas\photos", "a.png", 1, 0),
+            folder("C:\\x", "y"),
+        ] {
+            assert_eq!(shared_by(&item), None, "{}", item.name);
+            assert!(takes_marks(&item), "{}", item.name);
+        }
     }
 
     #[test]

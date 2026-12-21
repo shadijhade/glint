@@ -180,6 +180,15 @@ impl Ui {
         testing::role_of(&mut self.visual, label)
     }
 
+    /// What a screen reader says of what `label` names, after its name.
+    fn described(&mut self, label: &str) -> Option<String> {
+        self.visual.update(|window, cx| {
+            window.render_frame(cx);
+            let element = window.try_find_by_label(label)?;
+            element.description().map(str::to_owned)
+        })
+    }
+
     fn events(&self) -> Vec<FileListEvent> {
         self.events.borrow().clone()
     }
@@ -762,6 +771,38 @@ fn a_share_that_wants_a_password_offers_a_sign_in_right_there(cx: &mut TestAppCo
         }
     }
     assert_eq!(ui.labels(), ["beach.jpg"]);
+}
+
+#[gpui_kit::test]
+fn a_server_that_wants_a_password_is_signed_in_to_for_all_it_shares(cx: &mut TestAppContext) {
+    use glint_core::remote::smb::Trouble;
+    let _guard = testing::lock();
+    let disk = FakeDisk::new();
+    let server = "\\\\nas-alone-for-glint";
+    disk.refuse_share(server, Trouble::SignIn);
+    let mut ui = open(cx, &disk, server);
+    // It names no share: it is the server that is signed in to.
+    assert_eq!(
+        ui.described("Sign in to nas-alone-for-glint").as_deref(),
+        Some(
+            "nas-alone-for-glint wants a user name and password. Glint keeps them in Windows Credential Manager and signs in by itself from then on."
+        )
+    );
+    ui.visual
+        .update(|window, cx| window.click("file-list-share-sign-in", cx));
+    ui.frame();
+    assert!(
+        matches!(ui.events.borrow().last(), Some(FileListEvent::SignInToShare { path }) if path == server),
+        "{:?}",
+        ui.events.borrow()
+    );
+    disk.refuse_share(server, Trouble::Asleep { wakeable: false });
+    ui.explorer.update(&mut ui.visual, |e, cx| e.reload(None, cx).detach());
+    ui.frame();
+    assert_eq!(
+        ui.described("nas-alone-for-glint isn't answering").as_deref(),
+        Some("It may be asleep, switched off, or on another network. What it shares shows as soon as it answers.")
+    );
 }
 
 #[gpui_kit::test]

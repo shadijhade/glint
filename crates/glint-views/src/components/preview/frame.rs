@@ -25,7 +25,7 @@ use super::toolbar::ZoomCommand;
 use crate::components::command_bar::{Facts, Pair};
 #[cfg(test)]
 use crate::components::menus::Node;
-use crate::components::menus::kinds::readable;
+use crate::components::menus::kinds::takes_marks;
 use crate::components::menus::{OpenMenu, Opens, on_disk};
 use crate::dialogs::compare_files;
 use crate::dialogs::password::{Unlocks, unlocks};
@@ -212,7 +212,7 @@ impl EntryView {
         let sources = sources(cx);
         let explorer = explorer::explorer(cx);
         // Marks are kept by the path as text.
-        let marks = readable(&entry)
+        let marks = takes_marks(&entry)
             .then(|| cx.new(|cx| MarksBlock::new(vec![into_text(entry.path.clone())], place.prefix(), window, cx)));
         let mut subscriptions = vec![
             cx.observe_in(&chosen, window, |this, _, window, cx| this.rebuild(window, cx)),

@@ -169,7 +169,8 @@ pub(super) struct Begun {
 /// # Errors
 ///
 /// When Windows' copy engine can't be started or fails, a path doesn't exist, an item is too big for the Recycle Bin or
-/// its name is taken where it goes back to, a share refuses the sign-in, or the task fails.
+/// its name is taken where it goes back to, a share refuses the sign-in or would itself be renamed, moved, deleted or
+/// given a neighbor, or the task fails.
 pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Performed, Error> {
     let owner = owner(&window);
     spawn_blocking(move || {
@@ -238,6 +239,9 @@ pub async fn file_op(window: Window, op: FileOp, mover: Mover) -> Result<Perform
             } => items.iter().map(|b| text(&b.place())).collect(),
             FileOp::Copy { .. } | FileOp::Restore { .. } | FileOp::CopyInto { .. } => Vec::new(),
         };
+        if let Some(server) = fsx::server_that_must(&touched, &leaving) {
+            return Err(fsx::Error::OnlyOnServer(server.to_owned()).into());
+        }
         let _freed = crate::host::previews::release(&leaving);
         match op {
             FileOp::Delete {

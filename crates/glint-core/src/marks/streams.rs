@@ -56,7 +56,8 @@ fn read_within(path: &Path, patience: Duration) -> Option<Marks> {
 /// # Errors
 ///
 /// `NotMarked::LongLabel`, `TooManyTags` or `LongComment` when a mark is over its limit, `Drive` for a drive's root,
-/// `Streams` when a stream can't be written, and `Partly` when the streams written before it can't all be put back.
+/// `Share` for a whole share, `Streams` when a stream can't be written, and `Partly` when the streams written before it
+/// can't all be put back.
 pub fn write(path: &Path, marks: &Marks) -> Result<(), NotMarked> {
     write_within(path, marks, HOLD_WAIT)
 }
@@ -89,7 +90,7 @@ fn write_within(path: &Path, marks: &Marks, patience: Duration) -> Result<(), No
         return Err(NotMarked::LongComment);
     }
     if is_root(path) {
-        return Err(NotMarked::Drive);
+        return Err(NotMarked::root(path));
     }
     // What is written always reads back: a label is one line, a comment has plain line ends.
     let label_text = marks
@@ -809,6 +810,6 @@ mod tests {
     fn a_drive_itself_is_not_marked() {
         assert_eq!(read(Path::new("C:\\")), None);
         assert_eq!(write(Path::new("C:\\"), &all()), Err(NotMarked::Drive));
-        assert_eq!(write(Path::new(r"\\server\share\"), &all()), Err(NotMarked::Drive));
+        assert_eq!(write(Path::new(r"\\server\share\"), &all()), Err(NotMarked::Share));
     }
 }

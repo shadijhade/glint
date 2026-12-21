@@ -58,6 +58,17 @@ impl Explorer {
         cx.emit(ExplorerEvent::Notice(Notice::ReadOnly));
     }
 
+    /// Says that `server`, when there is one, changes what it shares itself, as something would add to its shared folders
+    /// or rename, move or delete one. Whether it said so, for the caller to leave them alone.
+    pub(super) fn shared_notice(server: Option<&str>, cx: &mut Context<Self>) -> bool {
+        let Some(server) = server else {
+            return false;
+        };
+        let server = server.to_owned();
+        cx.emit(ExplorerEvent::Notice(Notice::SharedBy { server }));
+        true
+    }
+
     /// Opens a file with its app, as a double-click in File Explorer does; a shortcut to a folder opens the
     /// folder in `tab` (the active one by default). Resolves whether it opened.
     #[must_use = "dropping the task cancels opening; `.detach()` it to let it run"]

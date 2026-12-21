@@ -49,6 +49,9 @@ pub enum Error {
         )
     )]
     Protected(String),
+    /// A share would be moved, or something put beside it, which only its server does. Holds the server.
+    #[error("{}", crate::fsx::only_on_server(.0))]
+    OnlyOnServer(String),
     /// The id names no job, or the job was cleared from the list.
     #[error("{}", crate::said(english!("That job isn't in the queue any more"), &[]))]
     NoJob,

@@ -5,7 +5,7 @@ use super::network::on_other_computer;
 use super::win::stat;
 use crate::archive;
 use crate::host::async_runtime::spawn_blocking;
-use glint_model::paths::into_text;
+use glint_model::paths::{into_text, server_alone};
 use glint_win::text::{absolute, exact_path};
 use glint_win::volumes::NoDiskDialogs;
 use std::ffi::{OsStr, OsString};
@@ -24,7 +24,7 @@ pub struct Resolved {
 
 /// Checks a typed or pasted location. The dots and spaces that end it count when an item has them in its name, and
 /// otherwise are dropped, as Windows drops them. A file resolves too, so the caller can open its folder. An
-/// archive is a folder, as are the folders in it.
+/// archive is a folder, as are the folders in it, and a server on its own (`\\nas`), which lists what it shares.
 ///
 /// # Errors
 ///
@@ -38,9 +38,10 @@ pub async fn resolve_path(path: String) -> Result<Resolved, Error> {
             });
         }
         let path = as_there(&path)?;
-        // On a server Glint noted before that doesn't answer now: a folder at once, which says it's asleep and can wake
-        // it (remote/smb.rs), rather than Windows' half-minute wait to say the path isn't there.
-        if crate::remote::smb::asleep(&path).is_some() {
+        // A server on its own is no item Windows can look at: it opens as the list of what it shares, which says why when
+        // it can't. On a server Glint noted before that doesn't answer now: a folder at once, which says it's asleep and
+        // can wake it (remote/smb.rs), rather than Windows' half-minute wait to say the path isn't there.
+        if server_alone(&path).is_some() || crate::remote::smb::asleep(&path).is_some() {
             return Ok(Resolved { path, dir: true });
         }
         let archive_error = |error| match error {

@@ -6,6 +6,8 @@
 
 use crate::text::is_line_break;
 use std::collections::HashMap;
+use std::ffi::OsStr;
+use std::path::{Component, Path, Prefix};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 /// A name or path as text: unchanged and not copied when it's valid Unicode, and with U+FFFD for each unpaired
@@ -116,6 +118,33 @@ pub fn share_root(path: &str) -> Option<(&str, &str)> {
     let rest = rest.strip_suffix('\\').unwrap_or(rest);
     let (server, share) = rest.split_once('\\')?;
     (!share.is_empty() && !share.contains('\\')).then_some((server, share))
+}
+
+/// The server a path names on its own, as the list of what it shares: `\\nas` (with or without a closing backslash)
+/// gives `nas`. None for a share, a folder in one, and anything on this PC.
+#[must_use]
+pub fn server_alone(path: &str) -> Option<&str> {
+    let server = path.strip_prefix("\\\\")?.trim_end_matches(is_separator);
+    (is_network_path(path) && !server.contains(is_separator)).then_some(server)
+}
+
+/// The name of a whole share (`photos` for `\\nas\photos`), which [`Path::file_name`] has none for. None for any other
+/// path.
+#[must_use]
+pub fn share_name(path: &Path) -> Option<&OsStr> {
+    let Component::Prefix(root) = path.components().next()? else {
+        return None;
+    };
+    let (Prefix::UNC(_, share) | Prefix::VerbatimUNC(_, share)) = root.kind() else {
+        return None;
+    };
+    (path.parent().is_none() && !share.is_empty()).then_some(share)
+}
+
+/// The name `path` goes by in a folder it is copied into: its own, or a whole share's. None for a drive.
+#[must_use]
+pub fn name_there(path: &Path) -> Option<&OsStr> {
+    path.file_name().or_else(|| share_name(path))
 }
 
 /// The start of a shadow copy's device name, as Windows spells it (compared in any case).
@@ -628,9 +657,12 @@ fn split_server(path: &str) -> Option<(&str, &str)> {
 }
 
 /// Of `paths`, those a drop on `dest` would do something with: not already in it, nor it or a folder
-/// above it.
+/// above it. None for a server's list of shares, which only the server adds to.
 #[must_use]
 pub(crate) fn droppable(paths: &[String], dest: &str) -> Vec<String> {
+    if server_alone(dest).is_some() {
+        return Vec::new();
+    }
     let dest_lower = dest.to_lowercase();
     let below = |p: &str| dest_lower.starts_with(&format!("{}\\", trim_separators(p).to_lowercase()));
     paths
@@ -783,6 +815,37 @@ mod tests {
         ] {
             assert_eq!(share_root(not_a_share), None, "{not_a_share}");
         }
+        // Only a server on its own is the list of what it shares.
+        assert_eq!(server_alone("\\\\nas"), Some("nas"));
+        assert_eq!(server_alone("\\\\192.168.1.6\\"), Some("192.168.1.6"));
+        for not_a_server in [
+            "\\\\nas\\photos",
+            "\\\\nas/photos",
+            "\\\\wsl.localhost",
+            "\\\\?\\C:\\Windows",
+            "\\\\.\\pipe",
+            "\\\\",
+            "C:\\",
+        ] {
+            assert_eq!(server_alone(not_a_server), None, "{not_a_server}");
+        }
+    }
+
+    #[test]
+    fn a_whole_share_goes_by_its_name_where_it_is_copied_to() {
+        let names = |path: &'static str| {
+            let path = Path::new(path);
+            [name_there(path), share_name(path)].map(|name| name.and_then(OsStr::to_str))
+        };
+        for share in [r"\\nas\photos", r"\\nas\photos\", r"\\?\UNC\nas\photos"] {
+            assert_eq!(names(share), [Some("photos"); 2], "{share}");
+        }
+        for item in [r"\\nas\photos\2026", r"C:\photos\2026"] {
+            assert_eq!(names(item), [Some("2026"), None], "{item}");
+        }
+        // A drive has no name to go by, and a server on its own is no share.
+        assert_eq!(names(r"C:\"), [None; 2]);
+        assert_eq!(share_name(Path::new(r"\\nas")), None);
     }
 
     #[test]
@@ -890,6 +953,9 @@ mod tests {
         assert_eq!(droppable(&strings(&["C:\\a"]), "C:\\a\\sub"), Vec::<String>::new());
         assert_eq!(droppable(&strings(&["C:\\ab"]), "C:\\a\\sub"), strings(&["C:\\ab"]));
         assert_eq!(droppable(&strings(&["D:\\photos"]), "C:\\"), strings(&["D:\\photos"]));
+        // A share takes a drop, the list of what a server shares doesn't.
+        assert_eq!(droppable(&strings(&["C:\\a"]), "\\\\nas\\photos"), strings(&["C:\\a"]));
+        assert_eq!(droppable(&strings(&["C:\\a"]), "\\\\nas"), Vec::<String>::new());
     }
 
     #[test]

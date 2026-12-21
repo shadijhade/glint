@@ -10,7 +10,7 @@ fn paths() -> Vec<PathBuf> {
 }
 
 fn menu_items() -> Vec<Node> {
-    match send_to::menu(&paths()) {
+    match send_to::menu(&paths(), None) {
         Node::Menu { items, .. } => items,
         other => panic!("not a submenu: {other:?}"),
     }

@@ -1,6 +1,6 @@
 //! One pass of a search: an archive's list, or the index then fd, with the threads that check what they find.
 
-use super::fd::{fd_side, search_fd};
+use super::fd::{fd_side, openable, search_fd};
 use super::index::{Ask, search_index};
 use super::marks::MarkedBy;
 use super::{Engine, Error, FindEvent, FindOptions, IndexCancel, Out, Run, tell};
@@ -219,24 +219,31 @@ impl Pass<'_> {
         {
             (fd_roots, limited, fuzzy) = (answered.skipped, answered.limited, answered.fuzzy);
         }
-        let left = options
-            .max_results
-            .filter(|&m| m > 0)
-            .map(|m| m.saturating_sub(out.count));
-        if !fd_roots.is_empty() && !stop.load(Ordering::SeqCst) && left != Some(0) {
+        let most = options.max_results.filter(|&m| m > 0);
+        let left = |count: usize| most.map(|m| m.saturating_sub(count));
+        if !fd_roots.is_empty() && !stop.load(Ordering::SeqCst) && left(out.count) != Some(0) {
             out.started(Engine::Fd);
             // fd doesn't read marks: it gets the rest of the query, and what it finds is checked.
             let (fd_query, _) = fd_side(self.query);
             out.marks = marks;
-            let options = FindOptions {
-                max_results: left,
-                ..options
-            };
-            limited |= search_fd(slot, &fd_roots, &fd_query, &options, stop, out)?;
-        } else if !fd_roots.is_empty() {
-            limited = true;
+            let shares;
+            (fd_roots, shares) = openable(fd_roots, &fd_query, &options)?;
+            for share in shares.into_iter().take(left(out.count).unwrap_or(usize::MAX)) {
+                out.push(share);
+            }
+            if !fd_roots.is_empty() && left(out.count) != Some(0) {
+                let options = FindOptions {
+                    max_results: left(out.count),
+                    ..options
+                };
+                return Ok((
+                    limited | search_fd(slot, &fd_roots, &fd_query, &options, stop, out)?,
+                    fuzzy,
+                ));
+            }
         }
-        Ok((limited, fuzzy))
+        // What is left wasn't searched: the limit came first, or a stop.
+        Ok((limited | !fd_roots.is_empty(), fuzzy))
     }
 
     /// Adds what the ledger knows of to the count; the count and whether the limit was hit, after it.

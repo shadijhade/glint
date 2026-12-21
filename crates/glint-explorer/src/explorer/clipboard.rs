@@ -7,14 +7,14 @@
 
 use super::model::Explorer;
 use super::nav::same_item;
-use super::ops::{notify_failed, run_op_busy};
+use super::ops::{listed_server, notify_failed, run_op_busy, sharing};
 use super::ops_types::{ArchiveJob, ClipboardMode, Failing, FileOp, JobKind, OpNotice, Working};
 use super::queue::queue_take;
 use super::types::{ExplorerEvent, TabId};
 use super::undo_types::{UndoAction, UndoWhat};
 use glint_core::fsx::{Unreported, unreported};
 use glint_model::entries::child_path;
-use glint_model::paths::{base_name, into_text, is_folder_path};
+use glint_model::paths::{base_name, into_text, is_folder_path, name_there};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -42,8 +42,8 @@ impl Explorer {
     }
 
     /// Ctrl+C and Ctrl+X: puts `paths` on the clipboard, copied or cut as `mode` says. Cut items show dimmed. From
-    /// an archive, files are extracted first ([`ArchiveJob::ToClipboard`]); they can't be cut. The Recycle Bin and
-    /// folders Windows keeps closed say so instead.
+    /// an archive, files are extracted first ([`ArchiveJob::ToClipboard`]); they can't be cut, and neither can a share
+    /// itself. The Recycle Bin and folders Windows keeps closed say so instead.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn copy_to_clipboard(&mut self, paths: Vec<PathBuf>, mode: ClipboardMode, cx: &mut Context<Self>) -> Task<()> {
         if paths.is_empty() {
@@ -51,6 +51,9 @@ impl Explorer {
         }
         if mode == ClipboardMode::Cut && self.closed_of(None) {
             self.closed_notice(None, cx);
+            return Task::ready(());
+        }
+        if mode == ClipboardMode::Cut && Self::shared_notice(sharing(&paths), cx) {
             return Task::ready(());
         }
         if self.recycle_bin_of(None) {
@@ -139,7 +142,7 @@ impl Explorer {
             let select: Vec<PathBuf> = files
                 .paths
                 .iter()
-                .map(|path| child_path(&dest, path.file_name().unwrap_or_default()))
+                .map(|path| child_path(&dest, name_there(path).unwrap_or_default()))
                 .collect();
             let (op, working) = match files.mode {
                 ClipboardMode::Cut => (
@@ -183,7 +186,7 @@ impl Explorer {
     /// Checks that `dest` can be pasted into, saying why not if it can't; the active tab's id if it can.
     pub(super) fn paste_target(&mut self, dest: &Path, cx: &mut Context<Self>) -> Option<TabId> {
         let tab = self.active_tab_id();
-        if !pastes_into(dest) {
+        if !pastes_into(dest) || Self::shared_notice(listed_server(dest), cx) {
             return None;
         }
         let here = self
@@ -206,7 +209,7 @@ impl Explorer {
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn paste_queued(&mut self, dest: Option<&Path>, cx: &mut Context<Self>) -> Task<()> {
         let dest = dest.map_or_else(|| self.current_dest(), Path::to_path_buf);
-        if !pastes_into(&dest) {
+        if !pastes_into(&dest) || Self::shared_notice(listed_server(&dest), cx) {
             return Task::ready(());
         }
         let reading = self.source.clipboard_get_files();

@@ -25,11 +25,13 @@ impl Facts<'_> {
             n,
             fixed,
             ref why_fixed,
+            kept,
+            ref why_kept,
             ..
         } = *self;
         let pinned = self.pinned();
         let mut strip: Vec<Entry> = vec![
-            Entry::command(t!("Cut"), IconName::Scissors, Command::Cut).disabled_because(fixed, why_fixed.as_ref()),
+            Entry::command(t!("Cut"), IconName::Scissors, Command::Cut).disabled_because(kept, why_kept.as_ref()),
             Entry::command(t!("Copy"), IconName::Copy, Command::Copy),
         ];
         if let Some(e) = one.filter(|e| e.dir) {
@@ -48,7 +50,7 @@ impl Facts<'_> {
             } else {
                 rename_many(n)
             }
-            .disabled_because(fixed, why_fixed.as_ref()),
+            .disabled_because(kept, why_kept.as_ref()),
         );
         strip.push(Entry::command(
             if n == 1 { t!("Copy path") } else { t!("Copy paths") },
@@ -79,8 +81,8 @@ impl Facts<'_> {
         }
         strip.push(
             Entry::command(t!("Delete"), IconName::Trash, Command::Delete)
-                .danger(!fixed)
-                .disabled_because(fixed, why_fixed.as_ref()),
+                .danger(!kept)
+                .disabled_because(kept, why_kept.as_ref()),
         );
         strip
     }
@@ -462,14 +464,15 @@ impl Facts<'_> {
         let Facts {
             c,
             fixed,
-            ref why_fixed,
+            kept,
+            ref why_kept,
             ref why_no_other,
             ..
         } = *self;
         let other = self.other();
         // Not in the Recycle Bin's menu (it has its own), and not for what can't be moved or copied from here.
         if !fixed {
-            m.push(Some(send_to::menu(&self.target_paths())));
+            m.push(Some(send_to::menu(&self.target_paths(), why_kept.as_ref())));
         }
         if c.dual {
             let name = c.other_folder.as_deref();
@@ -504,7 +507,7 @@ impl Facts<'_> {
                     },
                 )
                 .in_full(in_full)
-                .disabled_because(!other || fixed, if other { why_fixed } else { why_no_other }.as_ref())
+                .disabled_because(!other || kept, if other { why_kept } else { why_no_other }.as_ref())
                 .node(),
             ));
         }
@@ -517,13 +520,14 @@ impl Facts<'_> {
             targets,
             one,
             n,
-            fixed,
+            kept,
             pair,
             other_chosen,
             namesake,
             ..
         } = *self;
-        if !fixed {
+        // The archive goes beside what is in it.
+        if !kept {
             m.push(Some(self.compress_menu()));
         }
         if let Some((a, b)) = pair {
@@ -584,7 +588,7 @@ impl Facts<'_> {
                 .node(),
             ));
         }
-        if one.is_none() && !fixed {
+        if one.is_none() && !kept {
             m.push(Some(rename_many(n).node()));
             // Beside it, as renaming many is what the menu is for; one item's is under More.
             m.push(quick::rename_as_menu(targets, &c.data));

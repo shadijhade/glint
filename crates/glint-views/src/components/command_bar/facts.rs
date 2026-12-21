@@ -54,7 +54,8 @@ pub struct FolderFacts {
 /// Whether a tab's items can be changed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Access {
-    /// Nothing in it can be changed: an archive, a remote, the Recycle Bin, a folder Windows keeps closed.
+    /// Nothing in it can be changed: an archive, the Recycle Bin, a folder Windows keeps closed, a server's list of
+    /// shares.
     pub read_only: bool,
     /// Windows keeps the folder closed to this account.
     pub closed: bool,
@@ -90,6 +91,8 @@ pub struct Facts {
     pub access: Access,
     /// At the top of an archive on disk, which can be extracted whole: the archive's file.
     pub whole_archive: Option<PathBuf>,
+    /// In the list of the folders a server shares, which it alone changes: the server.
+    pub server: Option<String>,
     /// How many items are selected.
     pub selected: usize,
     /// The two files Ctrl+M would compare.
@@ -116,6 +119,7 @@ impl Facts {
             view: ViewMode::List,
             access: Access::default(),
             whole_archive: None,
+            server: None,
             selected: 0,
             pair: None,
             panes: Panes::default(),
@@ -135,6 +139,7 @@ impl Facts {
         let archive = tab.archive();
         let bin = tab.is_recycle_bin() && tab.find.is_none();
         let closed = tab.is_closed();
+        let server = tab.server().filter(|_| tab.find.is_none() && !closed);
         Facts {
             tab: Some(tab.id),
             location: tab.location.clone(),
@@ -150,7 +155,7 @@ impl Facts {
             },
             view: tab.view,
             access: Access {
-                read_only: archive.is_some() || closed || bin,
+                read_only: archive.is_some() || closed || bin || server.is_some(),
                 closed,
                 bin,
             },
@@ -158,6 +163,7 @@ impl Facts {
             whole_archive: archive
                 .filter(|a| tab.location.same(&a.path) && a.path.same(&Location::from_path(&a.outer)))
                 .map(|a| a.outer.clone()),
+            server: server.map(str::to_owned),
             selected: tab.selection.len(),
             pair: compare_pair(explorer),
             panes: Panes {

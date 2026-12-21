@@ -1,4 +1,5 @@
-//! Adding and editing a connection to a Windows share (`\\nas\photos`), and removing one.
+//! Adding and editing a connection to a Windows share (`\\nas\photos`) or to everything a server shares (`\\nas`), and
+//! removing one.
 //!
 //! [`open_add`], [`open_edit`] (by id), [`remove_remote`] and [`sign_in_to_share`] open the dialogs. [`Form`] is the
 //! form's model, [`RemoteDialog`] its view, and [`Backend`] the test and the secrets in Credential Manager.
@@ -25,8 +26,8 @@ use std::sync::Arc;
 
 /// What the dialog asks of the PC. [`CoreBackend`] is the real one; tests give a fake.
 pub trait Backend: Send + Sync {
-    /// Tries a connection as it is typed: `secret` is what was typed, or (`None`) the one kept; how many items are
-    /// at its top, or why it didn't connect (`remote_test`).
+    /// Tries a connection as it is typed: `secret` is what was typed, or (`None`) the one kept; what is there, or why
+    /// it didn't connect (`remote_test`).
     fn test(&self, connection: RemoteConnection, secret: Option<String>) -> Fut<Connected, CoreError>;
     /// Whether a connection has a secret kept in Credential Manager (`remote_secret_saved`).
     fn secret_saved(&self, id: String) -> Fut<bool, CoreError>;
@@ -100,9 +101,11 @@ pub fn push_to_core(cx: &App) {
 
 /// What a test that connected found, in words.
 fn connected_text(connected: Connected) -> SharedString {
-    match connected.items {
-        0 => t!("Connected: there's nothing there yet"),
-        n => t!("Connected: {items} at its top", items = plural(n, "item")),
+    match connected {
+        Connected::Share { items: 0 } => t!("Connected: there's nothing there yet"),
+        Connected::Share { items } => t!("Connected: {items} at its top", items = plural(items, "item")),
+        Connected::Server { shares: 0 } => t!("Connected: it shares no folders"),
+        Connected::Server { shares } => t!("Connected: it shares {folders}", folders = plural(shares, "folder")),
     }
 }
 
@@ -223,7 +226,7 @@ impl Field {
 pub enum Test {
     /// Connecting…
     Running,
-    /// Connected, with this at its top.
+    /// Connected, and found this.
     Ok(Connected),
     /// Why it didn't connect.
     Failed(CoreError),
@@ -338,10 +341,10 @@ impl Form {
         cx.notify();
     }
 
-    /// A new connection for the share `share` (`\\nas\photos`), named after it.
-    pub fn preset_share(&mut self, share: &str) {
-        self.texts[Field::Endpoint as usize] = share.to_string();
-        self.texts[Field::Name as usize] = base_name(share).to_string();
+    /// A new connection for `place`, a share (`\\nas\photos`) or a server (`\\nas`), named after it.
+    pub fn preset_place(&mut self, place: &str) {
+        self.texts[Field::Endpoint as usize] = place.to_string();
+        self.texts[Field::Name as usize] = base_name(place).to_string();
     }
 
     /// A save is under way.
@@ -350,7 +353,7 @@ impl Form {
         self.saving
     }
 
-    /// A name, and an address that names a share (`ready`).
+    /// A name, and an address that names a share or a server (`ready`).
     #[must_use]
     pub fn ready(&self) -> bool {
         !self.text(Field::Name).trim().is_empty()
@@ -499,8 +502,8 @@ fn field(label: SharedString, hint: Option<SharedString>, content: impl IntoElem
 pub struct RemoteDialog {
     form: Entity<Form>,
     boxes: Vec<Entity<InputState>>,
-    /// Opened from a share's folder (to sign in): saved, it opens there, edited or new.
-    open_after: bool,
+    /// The folder it was opened from, to sign in there: saved, that folder opens again.
+    signs_in_for: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -555,7 +558,7 @@ impl RemoteDialog {
         Self {
             form,
             boxes,
-            open_after: false,
+            signs_in_for: None,
             _subscriptions: subscriptions,
         }
     }
@@ -569,8 +572,8 @@ impl RemoteDialog {
     fn placeholder(field: Field, form: &Form) -> SharedString {
         match field {
             Field::Name => t!("My NAS"),
-            // A share's address is a path, the same in every language.
-            Field::Endpoint => r"\\192.168.1.6\share".into(),
+            // A server's address is a path, the same in every language.
+            Field::Endpoint => r"\\192.168.1.6".into(),
             Field::Secret if form.kept() => t!("Kept in Credential Manager: type to change it"),
             _ => SharedString::default(),
         }
@@ -582,18 +585,21 @@ impl RemoteDialog {
         &self.boxes[field as usize]
     }
 
-    /// Closes the dialog once a connection is saved, and opens a new one's folder (the share's own path).
+    /// Closes the dialog once a connection is saved, and opens the folder it was opened from to sign in, or the address
+    /// of a new one.
     fn finish_save(&mut self, window: &mut Window, cx: &mut Context<Self>, made: &RemoteConnection, new: bool) {
         window.close_dialog(cx);
         if new {
             hidden::show_section(SidebarSection::Network, cx);
         }
-        if (new || self.open_after)
+        let back = self.signs_in_for.as_deref();
+        if (new || back.is_some())
             && let Some(tabs) = explorer::try_explorer(cx)
         {
-            // A connection keeps its share's path as text.
-            let share = Location::parse(&made.endpoint);
-            tabs.update(cx, |e, cx| e.navigate(share, explorer::NavOptions::default(), cx));
+            // The address may have been changed to another one since. A connection keeps its path as text.
+            let folder = back.filter(|folder| lies_in(folder, &made.endpoint));
+            let folder = Location::parse(folder.unwrap_or(&made.endpoint));
+            tabs.update(cx, |e, cx| e.navigate(folder, explorer::NavOptions::default(), cx));
         }
     }
 
@@ -610,7 +616,9 @@ impl RemoteDialog {
             .child(field(t!("Name"), None, self.text_box(Field::Name, t!("Name")), t))
             .child(field(
                 t!("Address"),
-                Some(t!("The share, or a folder in it, as File Explorer's address bar takes it.")),
+                Some(t!(
+                    "The server, to see everything it shares, or one share or folder on it, as File Explorer's address bar takes it."
+                )),
                 self.text_box(Field::Endpoint, t!("Address")),
                 t,
             ))
@@ -815,28 +823,34 @@ pub fn open_edit(window: &mut Window, cx: &mut App, id: &str) {
     open_with(window, cx, backend, Some(remote));
 }
 
-/// The saved connection of the share `path` is on (compared in any case), when there's one.
-fn share_connection(cx: &App, path: &str) -> Option<RemoteConnection> {
-    use glint_core::remote::smb::{address, share_of};
-    let share = share_of(path)?;
-    persistence::app(cx)?
-        .remotes
-        .iter()
-        .find(|r| {
-            address(&r.endpoint)
-                .and_then(|a| share_of(&a))
-                .is_some_and(|s| s.eq_ignore_ascii_case(&share))
+/// The saved connection that signs in to `path` (compared in any case): the one of its share, else of its server.
+fn connection_of(cx: &App, path: &str) -> Option<RemoteConnection> {
+    use glint_core::remote::smb::{address, place_of, places_of};
+    let remotes = &persistence::app(cx)?.remotes;
+    let made_for = |place: String| {
+        remotes.iter().find(|r| {
+            let its = address(&r.endpoint).and_then(|a| place_of(&a));
+            its.is_some_and(|its| its.eq_ignore_ascii_case(&place))
         })
-        .cloned()
+    };
+    places_of(path).find_map(made_for).cloned()
 }
 
-/// "Sign in…" on a share that needs a user name and password (or another one): the dialog of the connection it has,
-/// to type them again, or of a new one made for it. Saved, the share opens.
+/// Whether `folder` is `address` or a folder below it (compared in any case).
+fn lies_in(folder: &str, address: &str) -> bool {
+    let (folder, address) = (folder.to_lowercase(), address.to_lowercase());
+    folder
+        .strip_prefix(address.as_str())
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('\\'))
+}
+
+/// "Sign in…" on a share or a server that needs a user name and password (or another one): the dialog of the connection
+/// that signs in to it, to type them again, or of a new one made for it. Saved, the folder `path` opens again.
 pub fn sign_in_to_share(window: &mut Window, cx: &mut App, path: &str) {
-    let editing = share_connection(cx, path);
-    let share = editing
+    let editing = connection_of(cx, path);
+    let place = editing
         .is_none()
-        .then(|| glint_core::remote::smb::share_of(path))
+        .then(|| glint_core::remote::smb::place_of(path))
         .flatten();
     let address = editing
         .as_ref()
@@ -846,33 +860,34 @@ pub fn sign_in_to_share(window: &mut Window, cx: &mut App, path: &str) {
         server = glint_core::remote::smb::server_of(&address)
     );
     let backend = backend(cx);
-    let (_, view) = open_share(window, cx, backend, editing, share.as_deref(), title);
+    let (_, view) = open_to_sign_in(window, cx, backend, editing, place.as_deref(), path, title);
     // The user name is what's typed first.
     let user = view.read(cx).input(Field::User).clone();
     window.focus(&user.focus_handle(cx), cx);
 }
 
-/// The connection dialog for a share's folder: `editing` the share's connection, or a new one for `share`; once saved
-/// it opens the share.
-fn open_share(
+/// The connection dialog for the folder `path` on a server: `editing` the connection that signs in to it, or a new one for
+/// `place`; once saved it opens the folder.
+fn open_to_sign_in(
     window: &mut Window,
     cx: &mut App,
     backend: Arc<dyn Backend>,
     editing: Option<RemoteConnection>,
-    share: Option<&str>,
+    place: Option<&str>,
+    path: &str,
     title: SharedString,
 ) -> (Entity<Form>, Entity<RemoteDialog>) {
     let taken = taken_ids(cx);
     let form = cx.new(|cx| {
         let mut form = Form::new(backend, editing, taken, cx);
-        if let Some(share) = share {
-            form.preset_share(share);
+        if let Some(place) = place {
+            form.preset_place(place);
         }
         form
     });
     let view = cx.new(|cx| {
         let mut dialog = RemoteDialog::new(form.clone(), window, cx);
-        dialog.open_after = true;
+        dialog.signs_in_for = Some(path.to_owned());
         dialog
     });
     super::show(window, cx, title, px(576.), view.clone());
@@ -933,7 +948,7 @@ mod tests {
     impl Fake {
         fn new() -> Arc<Fake> {
             Arc::new(Fake(Mutex::new(Log {
-                test: vec![Ok(Connected { items: 3 })],
+                test: vec![Ok(Connected::Share { items: 3 })],
                 ..Default::default()
             })))
         }
@@ -1106,8 +1121,8 @@ mod tests {
             )
         });
         type_into(&mut visual, &name, "nShare");
-        type_into(&mut visual, &address, "nas");
-        assert!(!form.read_with(&visual, |f, _| f.ready()), "a server alone is no share");
+        type_into(&mut visual, &address, r"\\");
+        assert!(!form.read_with(&visual, |f, _| f.ready()), "it names no server");
         type_into(&mut visual, &address, "smb://192.168.1.6/share/");
         type_into(&mut visual, &user, r"NAS\helius");
         type_into(&mut visual, &secret, "pa55");
@@ -1150,6 +1165,35 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_server_on_its_own_is_an_address_too(cx: &mut TestAppContext) {
+        // Issue #72: a NAS's address alone, to pick one of its shares once signed in.
+        let _guard = testing::lock();
+        let mut visual = window(cx, Vec::new());
+        let fake = Fake::new();
+        fake.with(|l| l.test = vec![Ok(Connected::Server { shares: 5 })]);
+        let (form, view) = open(&mut visual, &fake, None);
+        fill(&mut visual, &view, "NAS", "192.168.1.6", "pa55");
+        assert!(form.read_with(&visual, |f, _| f.ready()));
+        click(&mut visual, "remote-test-button");
+        settle(&mut visual, "the test", |cx| {
+            form.read_with(cx, |f, _| matches!(f.test(), Some(Test::Ok(_))))
+        });
+        assert_eq!(fake.calls(), [r"test nas \\192.168.1.6 secret=pa55"]);
+        assert_eq!(
+            role_of(&mut visual, "Connected: it shares 5 folders"),
+            Some(Role::Status)
+        );
+        click(&mut visual, "remote-save");
+        settle(&mut visual, "the save", |cx| stored(cx).len() == 1);
+        assert_eq!(stored(&mut visual)[0].endpoint, r"\\192.168.1.6");
+        visual.run_until_parked();
+        // It signs in to every share there: refused in one, it is the connection that is edited.
+        visual.update(|window, cx| sign_in_to_share(window, cx, r"\\192.168.1.6\films\2024"));
+        visual.run_until_parked();
+        assert_eq!(role_of(&mut visual, "Edit “NAS”"), Some(Role::Group));
+    }
+
+    #[gpui_kit::test]
     fn a_share_windows_refused_is_signed_in_to_from_its_folder(cx: &mut TestAppContext) {
         let _guard = testing::lock();
         let mut visual = window(cx, Vec::new());
@@ -1158,12 +1202,13 @@ mod tests {
         // "Sign in…" on a share with no connection: a new one, made for it and named after it.
         let (form, view) = visual.update(|window, cx| {
             init_with(cx, backend.clone());
-            open_share(
+            open_to_sign_in(
                 window,
                 cx,
                 backend.clone(),
                 None,
                 Some(r"\\nas\photos"),
+                r"\\nas\photos\2024",
                 "Sign in to nas".into(),
             )
         });
@@ -1439,14 +1484,29 @@ mod tests {
     #[test]
     fn what_a_test_that_connected_found_is_worded_in_the_interface_language() {
         let _guard = testing::lock();
-        let said = |items| connected_text(Connected { items });
+        let said = |items| connected_text(Connected::Share { items });
         assert_eq!(said(0), "Connected: there's nothing there yet");
         assert_eq!(said(1), "Connected: 1 item at its top");
         assert_eq!(said(1200), "Connected: 1,200 items at its top");
+        let shared = |shares| connected_text(Connected::Server { shares });
+        assert_eq!(shared(0), "Connected: it shares no folders");
+        assert_eq!(shared(1), "Connected: it shares 1 folder");
+        assert_eq!(shared(12), "Connected: it shares 12 folders");
         // The count takes the language's forms, such as Arabic's for two.
         let (arabic, two) =
             glint_model::i18n::speaking(glint_model::i18n::Language::Ar, || (said(2), plural(2, "item")));
         assert!(arabic.contains(&two), "{arabic}");
+    }
+
+    #[test]
+    fn a_folder_signed_in_for_opens_again_when_the_connection_leads_to_it() {
+        assert!(lies_in(r"\\nas\photos\2024", r"\\NAS\Photos"));
+        assert!(lies_in(r"\\nas\photos", r"\\nas"));
+        assert!(lies_in(r"\\nas", r"\\nas"));
+        // Another server, or another share, was typed in its place.
+        assert!(!lies_in(r"\\nas\photos", r"\\nas2"));
+        assert!(!lies_in(r"\\nas2\photos", r"\\nas"));
+        assert!(!lies_in(r"\\nas\photos-old", r"\\nas\photos"));
     }
 
     #[test]

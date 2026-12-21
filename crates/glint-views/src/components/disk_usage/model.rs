@@ -434,7 +434,8 @@ impl Usage {
         let Some(before) = self.runs.get(&tab).cloned() else {
             return;
         };
-        if !folder.is_folder_path() {
+        // Nor a server's list of shares, which is no folder to measure.
+        if !folder.is_folder_path() || folder.server().is_some() {
             return;
         }
         self.seq += 1;

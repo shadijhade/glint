@@ -479,6 +479,32 @@ fn an_archive_is_read_only_copies_out_and_can_be_extracted_whole_at_its_top(cx: 
 }
 
 #[gpui_kit::test]
+fn a_servers_list_of_shares_is_its_servers_to_change(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = open(cx, false, WIDE);
+    rig.disk.folder("\\\\nas", vec![folder("\\\\nas", "photos")]);
+    rig.disk
+        .folder("\\\\nas\\photos", vec![folder("\\\\nas\\photos", "2024")]);
+    rig.go("\\\\nas");
+    let f = rig.facts();
+    assert!(f.access.read_only && !f.access.closed && !f.access.bin);
+    assert_eq!(f.server.as_deref(), Some("nas"));
+    assert!(rig.present("Shared by nas") && !rig.present("Tools"));
+    assert!(!rig.enabled("New folder") && !rig.enabled("Paste (Ctrl+V)"));
+    rig.select(&["\\\\nas\\photos"]);
+    // A share is copied like any folder: nothing is extracted.
+    assert!(rig.enabled("Copy (Ctrl+C)"));
+    assert!(!rig.enabled("Cut (Ctrl+X)"));
+    assert!(!rig.enabled("Rename (F2) · Ctrl+Shift+R renames many"));
+    assert!(!rig.enabled("Delete (Del) · Shift+Del deletes permanently"));
+
+    rig.go("\\\\nas\\photos");
+    assert!(!rig.facts().access.read_only && rig.facts().server.is_none());
+    assert!(!rig.present("Shared by nas") && rig.enabled("New folder"));
+    testing::set_rtl(false);
+}
+
+#[gpui_kit::test]
 fn extract_all_extracts_the_archive_beside_itself(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = open(cx, false, WIDE);

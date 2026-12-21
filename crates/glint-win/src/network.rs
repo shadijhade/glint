@@ -1,6 +1,6 @@
-//! Network shares: the folders a server shares, the share a drive letter is mapped to, and signing in to a share and
-//! out of it. Also the network card that answers for an address on this PC's network, and what the internet
-//! connection costs.
+//! Network shares: the folders a server shares, the share a drive letter is mapped to, and signing in to a share, or to
+//! a whole server, and out of it. Also the network card that answers for an address on this PC's network, and what the
+//! internet connection costs.
 
 mod cost;
 
@@ -130,14 +130,15 @@ fn name_read_whole(units: usize, mut call: impl FnMut(&mut [u16], &mut u32) -> W
     None
 }
 
-/// Signs in to `share` (`\\server\share`) for this session, deviceless and not remembered at the next logon. A `user`
-/// or `password` that is `None` is Windows' own: this account's, or what Windows keeps for the server.
+/// Signs in to `place` for this session, deviceless and not remembered at the next logon. `place` is a share
+/// (`\\server\share`), or a server (`\\server`), whose every share then opens as that account. A `user` or `password`
+/// that is `None` is Windows' own: this account's, or what Windows keeps for the server.
 ///
 /// # Errors
 ///
 /// When Windows doesn't sign in. The error's code is the one `WNetAddConnection2W` gave.
-pub fn connect(share: &str, user: Option<&str>, password: Option<&str>) -> io::Result<()> {
-    let remote = wide(share);
+pub fn connect(place: &str, user: Option<&str>, password: Option<&str>) -> io::Result<()> {
+    let remote = wide(place);
     let resource = NETRESOURCEW {
         dwType: RESOURCETYPE_DISK,
         lpRemoteName: PWSTR(remote.as_ptr().cast_mut()),
@@ -157,15 +158,16 @@ pub fn connect(share: &str, user: Option<&str>, password: Option<&str>) -> io::R
     win32_result(status)
 }
 
-/// Signs out of the deviceless connections to `share` in this session. A drive letter mapped to it stays, and so does
-/// anything open there, which Windows keeps the connection for until it's closed.
+/// Signs out of the deviceless connections to `place` in this session, a share or a server as [`connect`] was given it.
+/// A drive letter mapped to it stays, and so does anything open there, which Windows keeps the connection for until it's
+/// closed.
 ///
 /// # Errors
 ///
 /// When there is no such connection, or Windows can't end it. The error's code is the one `WNetCancelConnection2W`
 /// gave.
-pub fn disconnect(share: &str) -> io::Result<()> {
-    let remote = wide(share);
+pub fn disconnect(place: &str) -> io::Result<()> {
+    let remote = wide(place);
     // SAFETY: the name ends in a zero and outlives the call.
     let status = unsafe { WNetCancelConnection2W(PCWSTR(remote.as_ptr()), NET_CONNECT_FLAGS(0), false) };
     win32_result(status)

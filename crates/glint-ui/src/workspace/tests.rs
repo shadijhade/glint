@@ -1274,6 +1274,39 @@ fn disk_usage_shows_the_map_in_the_pane_and_the_list_again(cx: &mut TestAppConte
     assert!(!visual.update(|_, cx| disk_usage::shows(cx, tab)));
 }
 
+/// A server's list of shares is no folder to measure: up from a share's map is the list, which no key turns into a map.
+#[gpui_kit::test]
+fn a_servers_list_of_shares_is_never_drawn_as_a_map(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (nas, films) = (r"\\nas", r"\\nas\films");
+    let (mut visual, _workspace) = open_workspace_on(cx, false, |disk| {
+        disk.folder(nas, vec![folder(nas, "films")]);
+        disk.folder(films, vec![file(films, "a.mkv", 10, 0)]);
+    });
+    visual.update(|_, cx| {
+        Workspace::explorer(cx, |e, cx| {
+            e.navigate(Location::from_path(films), explorer::NavOptions::default(), cx);
+        });
+    });
+    settle(&mut visual);
+    visual.dispatch_action(actions::DiskUsage);
+    settle(&mut visual);
+    assert_eq!(place_shown(&mut visual).1, Some(Shown::DiskUsage));
+    visual.dispatch_action(actions::Up);
+    settle(&mut visual);
+    let listed = |visual: &mut VisualTestContext| {
+        let (path, shown, _) = place_shown(visual);
+        path == nas && shown == Some(Shown::List)
+    };
+    assert!(listed(&mut visual), "the list of what the server shares");
+    visual.dispatch_action(actions::DiskUsage);
+    settle(&mut visual);
+    assert!(listed(&mut visual), "Disk usage");
+    visual.dispatch_action(actions::ToggleTimeMachine);
+    settle(&mut visual);
+    assert!(listed(&mut visual), "Time Machine");
+}
+
 #[gpui_kit::test]
 fn toggle_time_machine_shows_scrubber_and_list_view_returns_to_files(cx: &mut TestAppContext) {
     let _guard = testing::lock();
@@ -2471,17 +2504,24 @@ fn the_readme_card_follows_its_setting_at_once(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn properties_at_a_place_with_nothing_selected_asks_for_nothing(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let mut visual = open(cx, false);
-    let said = |visual: &mut VisualTestContext| visual.update(|window, cx| window.notifications(cx).len());
-    visual.update(|_, cx| {
-        explorer::explorer(cx).update(cx, |e, cx| {
-            e.navigate(Location::Place(Place::ThisPc), explorer::NavOptions::default(), cx);
-        });
+    let nas = r"\\nas";
+    let (mut visual, _workspace) = open_workspace_on(cx, false, |disk| {
+        disk.folder(nas, vec![folder(nas, "films")]);
     });
-    settle(&mut visual);
-    visual.dispatch_action(actions::Properties);
-    settle(&mut visual);
-    assert_eq!(said(&mut visual), 0, "a place is no path to show the properties of");
+    let said = |visual: &mut VisualTestContext| visual.update(|window, cx| window.notifications(cx).len());
+    // A place is no path to show the properties of, and Windows has none for a server on its own.
+    for place in [Location::Place(Place::ThisPc), Location::from_path(nas)] {
+        visual.update(|_, cx| {
+            explorer::explorer(cx).update(cx, |e, cx| {
+                e.navigate(place.clone(), explorer::NavOptions::default(), cx);
+            });
+        });
+        settle(&mut visual);
+        assert_eq!(place_shown(&mut visual).0, place.text());
+        visual.dispatch_action(actions::Properties);
+        settle(&mut visual);
+        assert_eq!(said(&mut visual), 0, "{}", place.text());
+    }
 }
 
 #[gpui_kit::test]

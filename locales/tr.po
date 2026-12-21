@@ -896,6 +896,12 @@ msgstr ""
 "Arşivler Glint'te salt okunur olarak açılır. Değiştirmek için öğeleri "
 "arşivden dışarı kopyalayın."
 
+#: crates/glint-core/src/fsx.rs crates/glint-views/src/notices.rs
+msgid "Shared folders are added, renamed and removed on {server} itself"
+msgstr ""
+"Paylaşılan klasörler yalnızca {server} üzerinde eklenir, yeniden "
+"adlandırılır ve kaldırılır"
+
 #: crates/glint-core/src/fsx.rs
 #: crates/glint-explorer/src/platform/preview_host.rs
 msgid "This file doesn't exist (anymore)."
@@ -1083,6 +1089,7 @@ msgstr ""
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
+#: crates/glint-views/src/dialogs/remote.rs
 msgid "{n} folder"
 msgstr "{n} klasör"
 
@@ -1095,6 +1102,7 @@ msgstr "{n} klasör"
 #: crates/glint-views/src/dialogs/cleanup/dialog/lines.rs
 #: crates/glint-views/src/dialogs/cleanup/dialog/notices.rs
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
+#: crates/glint-views/src/dialogs/remote.rs
 msgid "{n} folders"
 msgstr "{n} klasör"
 
@@ -1357,8 +1365,12 @@ msgid "Moved, but its marks didn't come along: {why}"
 msgstr "Taşındı, ancak işaretleri aktarılamadı: {why}"
 
 #: crates/glint-core/src/remote/smb.rs
-msgid "Which share? Its address goes in the connection, as \\\\server\\share"
-msgstr "Hangi paylaşım? Adresi bağlantıya \\\\sunucu\\paylaşım biçiminde yazın"
+msgid ""
+"Which server or share? Its address goes in the connection, as \\\\server or "
+"\\\\server\\share"
+msgstr ""
+"Hangi sunucu veya paylaşım? Adresi bağlantıya \\\\sunucu veya "
+"\\\\sunucu\\paylaşım biçiminde yazın"
 
 #: crates/glint-core/src/remote/smb.rs
 msgid ""
@@ -1379,6 +1391,10 @@ msgstr ""
 #: crates/glint-core/src/remote/smb.rs
 msgid "{server} didn't take that user name and password"
 msgstr "{server} bu kullanıcı adını ve parolayı kabul etmedi"
+
+#: crates/glint-core/src/remote/smb.rs
+msgid "{server} doesn't show that account what it shares"
+msgstr "{server} bu hesaba neleri paylaştığını göstermiyor"
 
 #: crates/glint-core/src/remote/smb.rs
 msgid "{server} doesn't let that account into “{name}”"
@@ -2988,6 +3004,10 @@ msgid "A drive itself can't be marked"
 msgstr "Bir sürücünün kendisi işaretlenemez"
 
 #: crates/glint-model/src/marks/mod.rs
+msgid "A shared folder itself can't be marked"
+msgstr "Paylaşılan bir klasörün kendisi işaretlenemez"
+
+#: crates/glint-model/src/marks/mod.rs
 msgid "A label's name can be {max} bytes at most"
 msgstr "Bir etiketin adı en fazla {max} bayt olabilir"
 
@@ -3505,6 +3525,12 @@ msgstr ""
 #: crates/glint-ui/src/startup/toasts.rs
 msgid "Archives are read-only"
 msgstr "Arşivler salt okunurdur"
+
+#: crates/glint-ui/src/startup/toasts.rs
+#: crates/glint-views/src/components/command_bar/groups.rs
+#: crates/glint-views/src/components/menus/item.rs
+msgid "Shared by {server}"
+msgstr "{server} tarafından paylaşılıyor"
 
 #: crates/glint-ui/src/startup/toasts.rs
 #: crates/glint-views/src/dialogs/versions.rs
@@ -6507,15 +6533,6 @@ msgid "Sign in to {server}"
 msgstr "{server}'te oturum açın"
 
 #: crates/glint-views/src/components/file_list/states.rs
-msgid ""
-"{server} wants a user name and password for “{share}”. Glint keeps them in "
-"Windows Credential Manager and signs in by itself from then on."
-msgstr ""
-"{server}, “{share}” için kullanıcı adı ve parola istiyor. Glint bunları "
-"Windows Kimlik Bilgileri Yöneticisi'nde tutar ve bundan sonra kendi kendine "
-"oturum açar."
-
-#: crates/glint-views/src/components/file_list/states.rs
 msgid "Sign in…"
 msgstr "Oturum aç…"
 
@@ -6638,11 +6655,36 @@ msgstr "{server} yanıt vermiyor"
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid ""
+"It may be asleep, switched off, or on another network. What it shares shows "
+"as soon as it answers."
+msgstr ""
+"Uykuda, kapalı veya başka bir ağda olabilir. Yanıt verir vermez "
+"paylaştıkları görünür."
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
 "It may be asleep, switched off, or on another network. “{share}” opens as "
 "soon as {server} answers."
 msgstr ""
 "Uykuda, kapalı veya başka bir ağda olabilir. {server} cevap verir vermez "
 "“{share}” açılır."
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{server} wants a user name and password. Glint keeps them in Windows "
+"Credential Manager and signs in by itself from then on."
+msgstr ""
+"{server} kullanıcı adı ve parola istiyor. Glint bunları Windows Kimlik "
+"Bilgileri Yöneticisi'nde tutar ve bundan sonra kendi kendine oturum açar."
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{server} wants a user name and password for “{share}”. Glint keeps them in "
+"Windows Credential Manager and signs in by itself from then on."
+msgstr ""
+"{server}, “{share}” için kullanıcı adı ve parola istiyor. Glint bunları "
+"Windows Kimlik Bilgileri Yöneticisi'nde tutar ve bundan sonra kendi kendine "
+"oturum açar."
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid ""
@@ -6828,6 +6870,22 @@ msgid "Star"
 msgstr "Yıldız"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item.rs
+#: crates/glint-views/src/components/menus/mod.rs
+msgid "Nothing changes inside an archive"
+msgstr "Arşivin içinde hiçbir şey değişmez"
+
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item.rs
+#: crates/glint-views/src/components/menus/mod.rs
+msgid "Windows keeps this folder closed"
+msgstr "Windows bu klasörü kapalı tutuyor"
+
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Not while a search's results are shown"
+msgstr "Bir aramanın sonuçları gösterilirken değil"
+
+#: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Unpin from sidebar"
 msgstr "Kenar çubuğundaki sabitlemeyi kaldır"
@@ -6948,22 +7006,6 @@ msgstr "Artan"
 #: crates/glint-views/src/components/menus/folder.rs
 msgid "Descending"
 msgstr "Azalan"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item.rs
-#: crates/glint-views/src/components/menus/mod.rs
-msgid "Nothing changes inside an archive"
-msgstr "Arşivin içinde hiçbir şey değişmez"
-
-#: crates/glint-views/src/components/menus/folder.rs
-#: crates/glint-views/src/components/menus/item.rs
-#: crates/glint-views/src/components/menus/mod.rs
-msgid "Windows keeps this folder closed"
-msgstr "Windows bu klasörü kapalı tutuyor"
-
-#: crates/glint-views/src/components/menus/folder.rs
-msgid "Not while a search's results are shown"
-msgstr "Bir aramanın sonuçları gösterilirken değil"
 
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/more.rs
@@ -14582,6 +14624,14 @@ msgid "Connected: {items} at its top"
 msgstr "Bağlandı: en üst düzeyinde {items}"
 
 #: crates/glint-views/src/dialogs/remote.rs
+msgid "Connected: it shares no folders"
+msgstr "Bağlandı: paylaştığı klasör yok"
+
+#: crates/glint-views/src/dialogs/remote.rs
+msgid "Connected: it shares {folders}"
+msgstr "Bağlandı: {folders} paylaşıyor"
+
+#: crates/glint-views/src/dialogs/remote.rs
 msgid ""
 "Remove the connection “{name}”? Its secret goes from Credential Manager; "
 "nothing on it changes."
@@ -14610,10 +14660,12 @@ msgid "Kept in Credential Manager: type to change it"
 msgstr "Kimlik Bilgisi Yöneticisi'nde tutuluyor: değiştirmek için yazın"
 
 #: crates/glint-views/src/dialogs/remote.rs
-msgid "The share, or a folder in it, as File Explorer's address bar takes it."
+msgid ""
+"The server, to see everything it shares, or one share or folder on it, as "
+"File Explorer's address bar takes it."
 msgstr ""
-"Dosya Gezgini'nin adres çubuğuna yazıldığı biçimde paylaşım veya içindeki "
-"bir klasör."
+"Paylaştığı her şeyi görmek için sunucu ya da üzerindeki bir paylaşım veya "
+"klasör; Dosya Gezgini'nin adres çubuğuna yazıldığı biçimde."
 
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "User name"
@@ -16342,6 +16394,17 @@ msgstr "“{name}” son öğelerden çıkarıldı"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "{what} son öğelerden çıkarıldı"
+
+#~ msgid ""
+#~ "Which share? Its address goes in the connection, as \\\\server\\share"
+#~ msgstr ""
+#~ "Hangi paylaşım? Adresi bağlantıya \\\\sunucu\\paylaşım biçiminde yazın"
+
+#~ msgid ""
+#~ "The share, or a folder in it, as File Explorer's address bar takes it."
+#~ msgstr ""
+#~ "Dosya Gezgini'nin adres çubuğuna yazıldığı biçimde paylaşım veya içindeki "
+#~ "bir klasör."
 
 #~ msgid "Move what's dropped (a plain drop copies)"
 #~ msgstr "Bırakılanı taşı (normal bırakma kopyalar)"

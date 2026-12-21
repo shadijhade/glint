@@ -52,8 +52,9 @@ pub(super) fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
             MenuEvent::Share { paths: all.clone() },
         ),
     );
+    // The zip file goes beside what is in it, where a server's shares have no room for one.
     add(
-        on_disk_only && !entries.is_empty(),
+        on_disk_only && !entries.is_empty() && !place.shares.chosen,
         menu(
             "compress",
             t!("Compress the selection to a zip file"),
@@ -92,7 +93,7 @@ pub(super) fn share_and_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
 /// the menus' own events, which the workspace hands to `marking`.
 pub(super) fn marks(inputs: &Inputs, place: &Place, labels: &[String]) -> Vec<Command> {
     use IconName as I;
-    if !inputs.selection.chosen || inputs.listing.in_archive || place.bin {
+    if !inputs.selection.chosen || inputs.listing.in_archive || place.bin || place.shares.chosen {
         return Vec::new();
     }
     // These commands' events carry paths as text.
@@ -201,7 +202,7 @@ pub(super) fn marks_files(inputs: &Inputs, place: &Place) -> Vec<Command> {
     );
     import.detail = Some(t!("From XYplorer's tag.dat or a Glint marks file"));
     let mut out = vec![import];
-    if place.in_folder && !inputs.listing.in_archive && !place.bin && !inputs.listing.finding {
+    if place.writable() && !place.bin && !inputs.listing.finding {
         // Marks are kept by the path as text.
         let folder = match inputs.chosen_entries.as_slice() {
             [only] if only.dir && !is_archived(only) => into_text(only.path.clone()),
@@ -236,7 +237,7 @@ pub(super) fn to_the_other_pane(inputs: &Inputs, place: &Place) -> Vec<Command> 
             },
         ));
     }
-    if !inputs.listing.in_archive && !place.shut() && !place.bin {
+    if !inputs.listing.in_archive && !place.shut() && !place.bin && !place.shares.chosen {
         out.push(menu(
             "move-other",
             t!("Move the selection to the other pane"),
@@ -289,7 +290,8 @@ pub(super) fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
             },
         ));
     }
-    if place.writable() {
+    // File Explorer lists a server's shares too.
+    if place.writable() || place.shares.listed {
         out.push(Command::new(
             "explorer",
             t!("Open in File Explorer"),

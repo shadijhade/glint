@@ -24,7 +24,7 @@ use super::types::{ExplorerEvent, Handoff, NavOptions, TabId};
 use super::undo_types::{UndoAction, UndoWhat};
 use glint_model::entries::{FileEntry, is_archived, is_closed};
 use glint_model::location::Location;
-use glint_model::paths::{base_name, into_text, parent_path, same_path};
+use glint_model::paths::{base_name, into_text, parent_path, same_path, server_alone};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -347,6 +347,9 @@ impl Explorer {
             return Task::ready(());
         }
         let folder = parent_path(&first_path);
+        if Self::shared_notice(server_alone(&folder), cx) {
+            return Task::ready(());
+        }
         let (first_name, first_dir) = match entries.first().and_then(Option::as_ref) {
             Some(first) => (first.name.clone(), first.dir),
             None => (base_name(&first_path).to_string(), false),

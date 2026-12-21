@@ -8,7 +8,7 @@ use crate::explorer::ops_types::{
 use glint_core::shell::Mover;
 use glint_model::cut::Cut;
 use glint_model::entries::{FileEntry, RawEntry, attr, with_details};
-use glint_model::paths::{RECYCLE_BIN, into_text};
+use glint_model::paths::{RECYCLE_BIN, into_text, name_there, parent_path};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
@@ -136,9 +136,13 @@ impl FakeDisk {
 
 pub(super) fn entry_of(state: &State, path: impl AsRef<Path>) -> Option<FileEntry> {
     let path = path.as_ref();
+    // A share is in its server, which is no folder to `Path`.
+    let folder = path
+        .parent()
+        .map_or_else(|| PathBuf::from(parent_path(&into_text(path))), Path::to_path_buf);
     state
         .folders
-        .get(&key(path.parent()?))?
+        .get(&key(&folder))?
         .entries
         .iter()
         .find(|e| same_item(&e.path, path))
@@ -147,7 +151,7 @@ pub(super) fn entry_of(state: &State, path: impl AsRef<Path>) -> Option<FileEntr
 
 /// The last part of the entry's path: its name with every unit (a recycled item's path is its `$R` copy).
 pub(super) fn own_name(entry: &FileEntry) -> &OsStr {
-    entry.path.file_name().unwrap_or_default()
+    name_there(&entry.path).unwrap_or_default()
 }
 
 pub(super) fn taken(state: &State, folder: &Path, name: &OsStr) -> bool {

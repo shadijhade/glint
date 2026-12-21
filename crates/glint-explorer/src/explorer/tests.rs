@@ -1881,6 +1881,10 @@ fn only_the_folders_on_screen_are_watched_and_a_missing_window_is_retried(cx: &m
     let calls = h.disk.watch_calls();
     h.run(cx, |e, cx| e.select_only(Some(Path::new("C:\\a\\notes.md")), cx));
     assert_eq!(h.disk.watch_calls(), calls, "nothing changed: nothing re-asked");
+    // Windows tells no changes of the folders a server shares.
+    h.disk.folder("\\\\nas", vec![folder("\\\\nas", "photos")]);
+    assert!(h.go(cx, "\\\\nas"));
+    assert_eq!(h.disk.watched(), [Path::new("C:\\b")]);
 }
 
 #[gpui_kit::test]

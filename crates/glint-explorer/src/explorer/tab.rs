@@ -477,9 +477,10 @@ pub struct Tab {
 }
 
 impl Tab {
-    /// Whether it shows a real folder: not This PC, the Recycle Bin, Recent, a remote, or a search's results.
+    /// Whether it shows a real folder: not This PC, the Recycle Bin, Recent, a server's list of shares, or a search's
+    /// results.
     pub fn shows_a_folder(&self) -> bool {
-        self.find.is_none() && self.location.is_folder_path()
+        self.find.is_none() && self.location.is_folder_path() && self.server().is_none()
     }
 
     /// A tab that opens `location` when it's first shown, as `view` unless the folder has its own, with `select`
@@ -618,6 +619,11 @@ impl Tab {
         }
     }
 
+    /// The server whose shared folders the tab lists (`\\nas`). It alone adds to them, renames them and removes them.
+    pub fn server(&self) -> Option<&str> {
+        self.location.server()
+    }
+
     /// Whether the tab shows the Recycle Bin.
     pub fn is_recycle_bin(&self) -> bool {
         self.location.is_recycle_bin()
@@ -649,14 +655,15 @@ impl Tab {
         format!("dir:{}", self.location.map_key())
     }
 
-    /// The folder on disk to watch for this tab: its own, or the one its archive is in. `None` for a place.
+    /// The folder on disk to watch for this tab: its own, or the one its archive is in. `None` for a place, and for a
+    /// server's list of shares, whose changes Windows doesn't tell.
     pub fn watched_folder(&self) -> Option<&Path> {
         // The listing names the archive file even when the location doesn't, as for a renamed zip.
         if let Some(archive) = self.archive() {
             return archive.outer.parent();
         }
         match &self.location {
-            Location::Disk(path) => Some(path),
+            Location::Disk(path) => self.server().is_none().then_some(path),
             Location::Archive { file, .. } => file.parent(),
             Location::Place(_) => None,
         }

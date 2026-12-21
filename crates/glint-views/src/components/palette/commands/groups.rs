@@ -5,7 +5,7 @@ use super::files::{custom_commands, inspect_and_clean, marks, marks_files, share
 use super::{Change, Closed, Command, Inputs, Kind, Listing, Run, WorkspaceDo, shortcut_of};
 use crate::actions;
 use crate::components::menus::MenuEvent;
-use crate::components::menus::kinds::{can_rotate, on_a_drive};
+use crate::components::menus::kinds::{can_rotate, on_a_drive, shared_by};
 use crate::explorer::{QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
@@ -30,14 +30,11 @@ pub(super) enum Shape {
 }
 
 /// Get access, Find, the Recycle Bin's selection, folder sizes, the list or grid, disk usage and Time Machine.
-pub(super) fn find_and_view(
-    inputs: &Inputs,
-    bin: bool,
-    in_folder: bool,
-    shape: Shape,
-    push: &mut impl FnMut(bool, Command),
-) {
+pub(super) fn find_and_view(inputs: &Inputs, place: &Place, shape: Shape, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
+    let bin = place.bin;
+    // What is measured or gone through is a folder on a disk, not a server's list of shares.
+    let on_disk = place.in_folder && !inputs.listing.finding && !place.shares.listed;
     if let Some(tab) = inputs.tab {
         push(
             inputs.closed.can_get_access,
@@ -80,7 +77,7 @@ pub(super) fn find_and_view(
         }),
     );
     push(
-        in_folder && !inputs.listing.finding && !inputs.closed.unlisted,
+        on_disk && !inputs.closed.unlisted,
         menu(
             "sizes",
             t!("Calculate folder sizes"),
@@ -105,7 +102,7 @@ pub(super) fn find_and_view(
     );
     sort_rows(shape, push);
     push(
-        in_folder && !inputs.listing.finding && !inputs.listing.in_archive,
+        on_disk && !inputs.listing.in_archive,
         Command::action(
             "disk-usage",
             if inputs.view.mapped {
@@ -118,7 +115,7 @@ pub(super) fn find_and_view(
         ),
     );
     push(
-        in_folder && !inputs.listing.finding && !inputs.listing.in_archive,
+        on_disk && !inputs.listing.in_archive,
         Command::action("time-machine", t!("Time Machine scrubber"), I::RotateCcwClock, || {
             Box::new(actions::ToggleTimeMachine)
         }),
@@ -827,7 +824,8 @@ pub(super) fn basket_and_properties(
         );
     }
     push(
-        writable,
+        // A server has none, but what it shares does.
+        writable || (place.shares.listed && inputs.selection.chosen),
         Command::action("properties", t!("Properties"), I::Info, || {
             Box::new(actions::Properties)
         }),
@@ -973,6 +971,15 @@ pub(super) fn app_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)
     }
 }
 
+/// Where a server's shares come in (`\\nas\photos`): only that server adds to them, renames, moves and deletes them.
+#[derive(Clone, Copy)]
+pub(super) struct Shares {
+    /// The tab is in the list of them, or searches it.
+    pub(super) listed: bool,
+    /// Something in the selection is one.
+    pub(super) chosen: bool,
+}
+
 /// Where the tab is, worked out once for every condition.
 pub(super) struct Place {
     /// In the Recycle Bin (not a search of it).
@@ -981,6 +988,8 @@ pub(super) struct Place {
     pub(super) in_folder: bool,
     /// Something in the selection is in a closed folder.
     pub(super) closed_items: bool,
+    /// Whether the folder, or the selection, is a server's to change.
+    pub(super) shares: Shares,
     /// What the tab lists.
     pub(super) listing: Listing,
     /// Whether Windows keeps this account out of the folder.
@@ -995,15 +1004,19 @@ impl Place {
             bin: inputs.path.is_recycle_bin() && !inputs.listing.finding,
             in_folder: inputs.path.is_folder_path(),
             closed_items: inputs.chosen_entries.iter().any(is_closed),
+            shares: Shares {
+                listed: inputs.path.server().is_some(),
+                chosen: inputs.chosen_entries.iter().any(|e| shared_by(e).is_some()),
+            },
             listing: inputs.listing,
             closed: inputs.closed,
             other: inputs.other_pane.clone(),
         }
     }
 
-    /// A folder where things can be made and changed: on disk, not inside an archive.
+    /// A folder where things can be made and changed: on disk, not inside an archive, nor a server's list of shares.
     pub(super) fn writable(&self) -> bool {
-        self.in_folder && !self.listing.in_archive
+        self.in_folder && !self.listing.in_archive && !self.shares.listed
     }
 
     /// Windows keeps this account out of the folder.

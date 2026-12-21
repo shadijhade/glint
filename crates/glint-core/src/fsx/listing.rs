@@ -1,7 +1,7 @@
 //! A folder listed for the explorer: on disk, a server's shares, a place such as the Recycle Bin, or a folder in an
 //! archive, and why one couldn't be listed.
 
-use super::network::{on_other_computer, server_of, shares};
+use super::network::{on_other_computer, shares};
 use super::paths::{normalize_exact, normalize_path};
 use super::sort::sort_entries;
 use super::win::{read_dir, stat};
@@ -9,6 +9,7 @@ use super::{Entry, describe, ms_since};
 use crate::remote::smb::{Refusal, Trouble};
 use crate::{archive, said};
 use glint_model::english;
+use glint_model::paths::server_alone;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -175,7 +176,7 @@ pub(super) fn read_listing(path: &str) -> Result<Listing, ListError> {
         Ok(moved) => moved.unwrap_or(path),
         Err(refusal) => return Err(share_error(&path, refusal)),
     };
-    if let Some(server) = server_of(&path) {
+    if let Some(server) = server_alone(&path) {
         let mut entries = shares(server).map_err(|e| match refused_share(&path, &e) {
             Some(refused) => refused,
             None => ListError {

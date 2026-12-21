@@ -10,7 +10,7 @@ use crate::t;
 use std::path::PathBuf;
 
 /// "Choose a folder…" under one heading, to move or copy as `kind` says.
-fn choose(paths: &[PathBuf], kind: JobKind) -> Node {
+fn choose(paths: &[PathBuf], kind: JobKind) -> Entry {
     Entry::ask(
         t!("Choose a folder…"),
         IconName::FolderSearch,
@@ -19,17 +19,17 @@ fn choose(paths: &[PathBuf], kind: JobKind) -> Node {
             kind,
         },
     )
-    .node()
 }
 
-/// The "Move or copy to" submenu for `paths`.
+/// The "Move or copy to" submenu for `paths`. `why_kept` is why they can only be copied, if that's so.
 #[must_use]
-pub fn menu(paths: &[PathBuf]) -> Node {
+pub fn menu(paths: &[PathBuf], why_kept: Option<&SharedString>) -> Node {
+    let moves = choose(paths, JobKind::Move).disabled_because(why_kept.is_some(), why_kept);
     let items = vec![
         Some(Node::Heading(t!("Move to"))),
-        Some(choose(paths, JobKind::Move)),
+        Some(moves.node()),
         Some(Node::Heading(t!("Copy to"))),
-        Some(choose(paths, JobKind::Copy)),
+        Some(choose(paths, JobKind::Copy).node()),
     ];
     Node::menu(t!("Move or copy to"), IconName::FolderOutput, items)
 }

@@ -86,10 +86,10 @@ pub async fn show_properties(window: Window, path: PathBuf) -> Result<(), Error>
 pub(crate) fn reached(paths: Vec<PathBuf>) -> Result<Vec<PathBuf>, Refusal> {
     let mut found = HashSet::new();
     let reached = |path: PathBuf| {
-        // A share is told by its path's text.
+        // A share, or a server on its own, is told by its path's text.
         let text = into_text(&path);
-        let moved = match smb::share_of(&text) {
-            Some(share) if found.insert(share.to_lowercase()) => smb::find(&text)?,
+        let moved = match smb::place_of(&text) {
+            Some(place) if found.insert(place.to_lowercase()) => smb::find(&text)?,
             Some(_) => smb::ensure(&text)?,
             None => None,
         };

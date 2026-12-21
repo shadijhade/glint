@@ -307,6 +307,23 @@ fn the_folders_above_a_folder_end_at_this_pc() {
     assert!(above(paths::THIS_PC).is_empty(), "nothing is above This PC");
 }
 
+/// Only a server on its own is the list of what it shares: its shares and the folders in them are folders.
+#[test]
+fn a_server_on_its_own_is_told_from_the_folders_it_shares() {
+    assert_eq!(Location::parse(r"\\nas").server(), Some("nas"));
+    assert_eq!(Location::parse(r"\\nas\media").parent().server(), Some("nas"));
+    for other in [
+        r"\\nas\media",
+        r"\\nas\media\tv",
+        r"\\nas\media\a.zip",
+        r"C:\",
+        "",
+        "recycle-bin:",
+    ] {
+        assert_eq!(Location::parse(other).server(), None, "{other}");
+    }
+}
+
 #[test]
 fn a_place_is_its_own_trail_and_this_pc_has_none() {
     assert_eq!(Location::Place(Place::ThisPc).crumbs(), Vec::<Crumb>::new());

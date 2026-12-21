@@ -3,7 +3,7 @@
 use super::DOCUMENTS;
 use super::search::{DocSearch, current};
 use glint_model::paths::into_text;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
@@ -84,21 +84,22 @@ impl Skips {
     }
 }
 
-/// Sends the documents under `folder` to `paths` as it finds them, not going into links, hidden
+/// Sends the documents under `roots` to `paths` as it finds them, not going into links, hidden
 /// folders or the excluded ones, unless `everything`. File patterns among the exclusions (*.pdf, there
 /// to keep binary files out of text searches) don't apply to documents; their exact names do. Cloud
 /// placeholders are left, so the search downloads nothing. Other files cost a name check each. Four
 /// threads read folders, as fd does (a single one takes three times as long on a big folder).
-pub(super) fn walk(folder: &Path, search: &DocSearch, run: u64, paths: &mpsc::SyncSender<PathBuf>) {
+pub(super) fn walk(roots: &[String], search: &DocSearch, run: u64, paths: &mpsc::SyncSender<PathBuf>) {
     let skips = Skips::of(search);
-    if folder.is_file() {
-        if folder.file_name().is_some_and(|n| is_document(&into_text(n), search)) {
-            let _ = paths.send(folder.to_path_buf());
+    let (files, folders): (Vec<PathBuf>, Vec<PathBuf>) =
+        roots.iter().map(PathBuf::from).partition(|root| root.is_file());
+    for file in files {
+        if file.file_name().is_some_and(|n| is_document(&into_text(n), search)) {
+            let _ = paths.send(file);
         }
-        return;
     }
     // The folders still to read, and how many are being read: the walk is done when both are none.
-    let work = Mutex::new((vec![folder.to_path_buf()], 0usize));
+    let work = Mutex::new((folders, 0usize));
     let changed = std::sync::Condvar::new();
     let next = || {
         let mut work = work.lock().unwrap_or_else(PoisonError::into_inner);

@@ -67,6 +67,9 @@ pub enum Error {
     /// What fd printed.
     #[error("{0}")]
     Fd(String),
+    /// What a server shares couldn't be listed, to search it.
+    #[error(transparent)]
+    Shares(crate::fsx::Error),
     /// A folder in an archive was searched with photo, video or music filters, which read files on disk.
     #[error(
         "{}",

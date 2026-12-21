@@ -4,6 +4,11 @@
 //! in File Explorer, and Windows doesn't bring it back at the next logon, so Glint signs in again, once a session, the
 //! first time it lists, opens or changes something there ([`ensure`]).
 //!
+//! A connection may also be for a whole server (`\\nas`, [#72](https://github.com/shadijhade/glint/issues/72)): it opens
+//! as the list of what the server shares, and its account opens every share there that has no connection of its own.
+//! Such a sign-in is one for the server (`WNetAddConnection2` with its name alone), which Windows then uses for each
+//! share. "Place" below is either of the two, a share or a server.
+//!
 //! The user name is the connection's; the password is in Windows Credential Manager (`"<app>/remote/<id>"`), never in
 //! Glint's settings. Where Windows' client stops, Glint goes on: another account on the same server through another
 //! name of it ([`aliases`]), a refused password not tried again until it changes, why a share won't open ([`Trouble`]),
@@ -14,6 +19,7 @@ use crate::host::async_runtime::JoinError;
 use crate::said;
 use glint_model::cut::after_prefix;
 use glint_model::english;
+use glint_model::paths::is_network_path;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
@@ -63,15 +69,15 @@ mod win {
         w::STATUS_SMB_NO_SIGNING_ALGORITHM_OVERLAP.0.cast_unsigned();
 }
 
-/// A share Glint signed in to this session: the connection's id, and the share as it was reached (itself, or the
-/// same share on another name of its server).
+/// A place Glint signed in to this session: the connection's id, and the place as it was reached (itself, or the same
+/// place on another name of its server).
 #[derive(Clone, Debug)]
 struct Signed {
     id: String,
     reached: String,
 }
 
-/// The shares Glint signed in to this session, by the share asked for (lower case).
+/// The places Glint signed in to this session, by the place asked for (lower case).
 /// Process-wide, as Windows keeps a sign-in for the whole logon session, whichever tab made it.
 static SIGNED_IN: LazyLock<Mutex<HashMap<String, Signed>>> = LazyLock::new(Default::default);
 
@@ -79,20 +85,20 @@ static SIGNED_IN: LazyLock<Mutex<HashMap<String, Signed>>> = LazyLock::new(Defau
 /// were tried (a fingerprint, in memory only), and the answer.
 type Tried = (String, u64, Refusal);
 
-/// What was refused, by the share asked for (lower case), kept because a NAS may lock an account after a few
+/// What was refused, by the place asked for (lower case), kept because a NAS may lock an account after a few
 /// wrong passwords.
 static REFUSED: LazyLock<Mutex<HashMap<String, Tried>>> = LazyLock::new(Default::default);
 
-/// A sign-in under way, and its answer once there: the share as reached, or why not.
+/// A sign-in under way, and its answer once there: the place as reached, or why not.
 type Flight = Arc<OnceLock<Result<String, Refusal>>>;
 
-/// The sign-ins under way, by the share asked for (lower case) and the user name and password tried (a
-/// fingerprint). Tabs opening one share together sign in once: those that come while it runs wait for its answer,
+/// The sign-ins under way, by the place asked for (lower case) and the user name and password tried (a
+/// fingerprint). Tabs opening one place together sign in once: those that come while it runs wait for its answer,
 /// so a wrong password is tried once, not once a tab.
 static FLIGHTS: LazyLock<Mutex<HashMap<(String, u64), Flight>>> = LazyLock::new(Default::default);
 
-/// Why Glint couldn't sign in to a share or open it, said for people in the interface's language (Windows' words in
-/// it as Windows gives them), and the kind of trouble it is when the folder view can do something about it.
+/// Why Glint couldn't sign in to a share or a server, or open it, said for people in the interface's language (Windows'
+/// words in it as Windows gives them), and the kind of trouble it is when the folder view can do something about it.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("{message}")]
 pub struct Refusal {
@@ -111,13 +117,19 @@ impl Refusal {
 /// Why a connection that was tried doesn't work ([`test()`]).
 #[derive(Debug, thiserror::Error)]
 pub enum TestError {
-    /// The connection names no share.
-    #[error("{}", said(english!("Which share? Its address goes in the connection, as \\\\server\\share"), &[]))]
-    NoShare,
-    /// The share refused the sign-in, or the password kept for it couldn't be read.
+    /// The connection names no server.
+    #[error(
+        "{}",
+        said(
+            english!("Which server or share? Its address goes in the connection, as \\\\server or \\\\server\\share"),
+            &[]
+        )
+    )]
+    NoAddress,
+    /// The share or the server refused the sign-in, or the password kept for it couldn't be read.
     #[error(transparent)]
     Refused(#[from] Refusal),
-    /// Windows signed in, but the folder couldn't be read.
+    /// Windows signed in, but the folder or the server's list of shares couldn't be read.
     #[error("{}", crate::fsx::describe(.0))]
     Folder(#[source] io::Error),
     /// The blocking task panicked or ended without an answer.
@@ -132,7 +144,7 @@ pub enum Trouble {
     SignIn,
     /// The user name and password Glint keeps for it were refused.
     WrongPassword,
-    /// The account is known there, but may not open the share.
+    /// The account is known there, but may not open the share, or see what the server shares.
     NotAllowed,
     /// The account is locked out: too many wrong passwords.
     Locked,
@@ -217,63 +229,80 @@ fn unanswered(code: u32) -> bool {
 /// on its own included, and for this PC's `\\?\` and `\\.\` paths and WSL's.
 #[must_use]
 pub fn share_of(path: &str) -> Option<String> {
-    let rest = path.strip_prefix("\\\\")?;
-    let mut parts = rest.split('\\');
-    let (server, share) = (parts.next()?, parts.next()?);
-    let local = matches!(server, "" | "?" | ".")
-        || server.eq_ignore_ascii_case("wsl.localhost")
-        || server.eq_ignore_ascii_case("wsl$");
-    (!local && !share.is_empty()).then(|| format!("\\\\{server}\\{share}"))
+    let name = name_of(path);
+    (is_network_path(path) && !name.is_empty()).then(|| format!(r"\\{}\{name}", server_of(path)))
 }
 
-/// A share's address as it's typed (`\\nas\photos`, `//nas/photos`, `smb://nas/photos/2024`, `nas\photos\`) as
-/// Glint's path for it (`\\nas\photos\2024`); None when it names no share.
+/// The places whose sign-in opens `path`, in the order their connections count: the share it's on, then the whole of
+/// its server. Only the server for one on its own, and nothing for a path that isn't on another computer.
+pub fn places_of(path: &str) -> impl Iterator<Item = String> {
+    let server = is_network_path(path).then(|| format!(r"\\{}", server_of(path)));
+    share_of(path).into_iter().chain(server)
+}
+
+/// The place a path is at: its share (`\\nas\photos` for `\\nas\photos\2024`), or the server it names on its own
+/// (`\\nas`). None for a path that isn't on another computer.
+#[must_use]
+pub fn place_of(path: &str) -> Option<String> {
+    places_of(path).next()
+}
+
+/// An address as it's typed as Glint's path for it: a server's (`nas`, `\\192.168.1.6`), or a share's or a folder's in
+/// one (`\\nas\photos`, `//nas/photos`, `smb://nas/photos/2024`, `nas\photos\`). None when it names no server.
 pub fn address(typed: &str) -> Option<String> {
     let typed = typed.trim();
     let rest = after_prefix(typed, "smb://").unwrap_or(typed);
     let names: Vec<&str> = rest
         .split(['\\', '/'])
-        .filter(|n| !n.trim().is_empty())
         .map(str::trim)
+        .filter(|name| !name.is_empty())
         .collect();
     // A server is a name or an address; "C:" is a drive (an IPv6 address is written as Windows' literal, with dashes).
-    if names.len() < 2 || names[0].contains(':') {
-        return None;
-    }
-    let path = format!("\\\\{}", names.join("\\"));
-    share_of(&path).map(|_| path)
+    let server = names.first().filter(|server| !server.contains(':'));
+    let path = server.map(|_| format!(r"\\{}", names.join(r"\")))?;
+    is_network_path(&path).then_some(path)
 }
 
-/// The server of a share or a path on one (`nas` for `\\nas\photos\a`).
+/// The server of a place or a path on one (`nas` for `\\nas` and for `\\nas\photos\a`).
 #[must_use]
-pub fn server_of(share: &str) -> &str {
-    share.trim_start_matches('\\').split('\\').next().unwrap_or(share)
+pub fn server_of(path: &str) -> &str {
+    path.trim_start_matches('\\').split('\\').next().unwrap_or(path)
 }
 
-/// The share's own name (`photos` for `\\nas\photos`), for messages.
-fn name_of(share: &str) -> &str {
-    share.trim_start_matches('\\').split('\\').nth(1).unwrap_or(share)
+/// The share's own name (`photos` for `\\nas\photos`), and nothing for a server on its own.
+fn name_of(path: &str) -> &str {
+    path.trim_start_matches('\\').split('\\').nth(1).unwrap_or_default()
 }
 
-/// The share of a connection's address.
-fn share_of_connection(connection: &Connection) -> Option<String> {
-    address(&connection.endpoint).and_then(|a| share_of(&a))
+/// The place of a connection's address.
+fn place_of_connection(connection: &Connection) -> Option<String> {
+    address(&connection.endpoint).and_then(|a| place_of(&a))
 }
 
-/// The connection that's for `share` (compared in any case): the one added for it, else one for
-/// the share of that name on another name of its server (an address it has, or the name it has): a tab left there
-/// after Windows was signed in to the server as someone else, or the address typed for a share added by name.
-fn connection_for(share: &str) -> Option<Connection> {
-    let connections: Vec<Connection> = connections().clone();
-    if let Some(found) = connections
-        .iter()
-        .find(|c| share_of_connection(c).is_some_and(|s| s.eq_ignore_ascii_case(share)))
-    {
-        return Some(found.clone());
-    }
-    connections.into_iter().find(|c| {
-        share_of_connection(c).is_some_and(|s| {
-            name_of(&s).eq_ignore_ascii_case(name_of(share)) && same_server(server_of(&s), server_of(share))
+/// The connection that's for `place` (compared in any case): the one added for it, else one for the same place on
+/// another name of its server (an address it has, or the name it has): a tab left there after Windows was signed in to
+/// the server as someone else, or the address typed for a share added by name.
+fn connection_for(place: &str) -> Option<Connection> {
+    // Copied: whether two names are one server may be asked of the network, with nothing locked.
+    let connections = connections().clone();
+    connection_among(&connections, place).cloned()
+}
+
+/// [`connection_for`] among `connections`.
+fn connection_among<'a>(connections: &'a [Connection], place: &str) -> Option<&'a Connection> {
+    let for_it = |is_it: &dyn Fn(&str) -> bool| {
+        connections
+            .iter()
+            .find(|c| place_of_connection(c).is_some_and(|its| is_it(&its)))
+    };
+    // Two names of a server are the same one when they have an address in common, which can take seconds to find out: a
+    // connection for a whole server is asked about for every path on another one, so there one of the two is an address.
+    let (server, name) = (server_of(place), name_of(place));
+    let worth_asking = |its: &str| !name.is_empty() || ip_of(its).is_some() != ip_of(server).is_some();
+    for_it(&|its| its.eq_ignore_ascii_case(place)).or_else(|| {
+        for_it(&|its| {
+            let theirs = server_of(its);
+            name_of(its).eq_ignore_ascii_case(name) && worth_asking(theirs) && same_server(theirs, server)
         })
     })
 }
@@ -285,31 +314,53 @@ fn fingerprint(user: &str, password: &str) -> u64 {
     hasher.finish()
 }
 
-/// `path` on the share reached instead of the one it names; None when it's the same.
-fn rebase(path: &str, share: &str, reached: &str) -> Option<String> {
-    (!share.eq_ignore_ascii_case(reached)).then(|| format!("{reached}{}", path.get(share.len()..).unwrap_or_default()))
+/// `path` with `server` in place of the server it names.
+fn on_server(path: &str, server: &str) -> String {
+    format!(
+        r"\\{server}{}",
+        path.get(2 + server_of(path).len()..).unwrap_or_default()
+    )
 }
 
-/// Before Glint reads or changes `path`: when it's on a share a connection is for, signs in to that share with the
-/// connection's user name and password, once a session. Nothing for any other path, nor for a share no connection
-/// is for (Windows answers those as it would File Explorer). Returns `path` as it's reached when that's on another
-/// name of its server (Windows was signed in to it as someone else), else None.
+/// `path` on the server of the place that was reached; None when that's the server it names.
+fn rebase(path: &str, reached: &str) -> Option<String> {
+    let server = server_of(reached);
+    (!server.eq_ignore_ascii_case(server_of(path))).then(|| on_server(path, server))
+}
+
+/// Before Glint reads or changes `path`: when a connection is for its share, or for the whole of its server, signs in
+/// there with the connection's user name and password, once a session. Nothing for any other path (Windows answers
+/// those as it would File Explorer). Returns `path` as it's reached when that's on another name of its server (Windows
+/// was signed in to it as someone else), else None.
 ///
 /// # Errors
 ///
-/// A `Refusal` when Windows doesn't let this account into the share (a wrong user name or password, say) or can't reach
-/// it, or the password kept for it can't be read.
+/// A `Refusal` when Windows doesn't let this account in (a wrong user name or password, say) or can't reach the server,
+/// or the password kept for it can't be read.
 pub fn ensure(path: &str) -> Result<Option<String>, Refusal> {
-    let Some(share) = share_of(path) else { return Ok(None) };
-    if let Some(signed) = lock(&SIGNED_IN).get(&share.to_lowercase()) {
-        return Ok(rebase(path, &share, &signed.reached));
+    for place in places_of(path) {
+        if let Some(reached) = reach(&place)? {
+            return Ok(rebase(path, &reached));
+        }
     }
-    // A path on another name of the connection's server signs in at that name.
-    let Some(connection) = connection_for(&share) else {
+    Ok(None)
+}
+
+/// Signs in to `place` with the connection that's for it, once a session, and returns it as reached. None when no
+/// connection is for it.
+///
+/// # Errors
+///
+/// As [`ensure`].
+fn reach(place: &str) -> Result<Option<String>, Refusal> {
+    if let Some(signed) = lock(&SIGNED_IN).get(&place.to_lowercase()) {
+        return Ok(Some(signed.reached.clone()));
+    }
+    // A place on another name of the connection's server signs in at that name.
+    let Some(connection) = connection_for(place) else {
         return Ok(None);
     };
-    let reached = sign_in(&share, &connection, secrets::read(&connection.id), connect)?;
-    Ok(rebase(path, &share, &reached))
+    sign_in(place, &connection, secrets::read(&connection.id), connect).map(Some)
 }
 
 /// The password kept for `connection`, or an empty one when Credential Manager keeps none.
@@ -318,46 +369,46 @@ pub fn ensure(path: &str) -> Result<Option<String>, Refusal> {
 ///
 /// A `Refusal` ([`Trouble::PasswordUnreadable`]) when Credential Manager has one it can't give.
 pub(crate) fn kept_password(connection: &Connection) -> Result<String, Refusal> {
-    let share = share_of_connection(connection).unwrap_or_else(|| connection.endpoint.clone());
-    password_of(&share, secrets::read(&connection.id))
+    let place = place_of_connection(connection).unwrap_or_else(|| connection.endpoint.clone());
+    password_of(&place, secrets::read(&connection.id))
 }
 
-/// The password `kept` holds for `share`, or an empty one when none is kept.
+/// The password `kept` holds for `place`, or an empty one when none is kept.
 ///
 /// # Errors
 ///
 /// A `Refusal` ([`Trouble::PasswordUnreadable`]) when it couldn't be read.
-fn password_of(share: &str, kept: Result<Option<String>, SecretError>) -> Result<String, Refusal> {
+fn password_of(place: &str, kept: Result<Option<String>, SecretError>) -> Result<String, Refusal> {
     kept.map(Option::unwrap_or_default).map_err(|error| {
         let message = match error {
             SecretError::NotText => said(
                 english!("Glint couldn't read the password it keeps for {share} in Credential Manager: it isn't text"),
-                &[("share", share)],
+                &[("share", place)],
             ),
             SecretError::Unreadable(error) => said(
                 english!("Glint couldn't read the password it keeps for {share} in Credential Manager: {error}"),
-                &[("share", share), ("error", &error.to_string())],
+                &[("share", place), ("error", &error.to_string())],
             ),
         };
         Refusal::of(Some(Trouble::PasswordUnreadable), message)
     })
 }
 
-/// Signs in to `share` with `connection`'s user name and the password in `kept` (what Credential Manager gave) through
-/// `connect`, and returns the share as reached. A user name and password refused before aren't tried again, and while
+/// Signs in to `place` with `connection`'s user name and the password in `kept` (what Credential Manager gave) through
+/// `connect`, and returns the place as reached. A user name and password refused before aren't tried again, and while
 /// a sign-in with them runs, the same sign-in asked for again waits for its answer.
 ///
 /// # Errors
 ///
 /// A `Refusal` when the password can't be read or the sign-in is refused.
 fn sign_in(
-    share: &str,
+    place: &str,
     connection: &Connection,
     kept: Result<Option<String>, SecretError>,
     connect: impl FnOnce(&str, &str, &str) -> Result<String, Refusal>,
 ) -> Result<String, Refusal> {
-    let password = password_of(share, kept)?;
-    let key = share.to_lowercase();
+    let password = password_of(place, kept)?;
+    let key = place.to_lowercase();
     let tried = fingerprint(&connection.user, &password);
     let flight = {
         let mut flights = lock(&FLIGHTS);
@@ -379,7 +430,7 @@ fn sign_in(
         }
     };
     let answer = flight
-        .get_or_init(|| attempt(share, connection, &password, tried, connect))
+        .get_or_init(|| attempt(place, connection, &password, tried, connect))
         .clone();
     // Its answer is kept above: the next sign-in asked for is a new one.
     let mut flights = lock(&FLIGHTS);
@@ -392,22 +443,22 @@ fn sign_in(
     answer
 }
 
-/// One sign-in to `share` through `connect`, with `connection`'s user name and `password` (`tried` is their
+/// One sign-in to `place` through `connect`, with `connection`'s user name and `password` (`tried` is their
 /// fingerprint): what it reached is kept as signed in, and a refusal of the account as refused.
 ///
 /// # Errors
 ///
 /// A `Refusal` when the sign-in is refused.
 fn attempt(
-    share: &str,
+    place: &str,
     connection: &Connection,
     password: &str,
     tried: u64,
     connect: impl FnOnce(&str, &str, &str) -> Result<String, Refusal>,
 ) -> Result<String, Refusal> {
-    let key = share.to_lowercase();
+    let key = place.to_lowercase();
     let kept = !connection.user.trim().is_empty() || !password.is_empty();
-    match connect(share, &connection.user, password) {
+    match connect(place, &connection.user, password) {
         Ok(reached) => {
             lock(&REFUSED).remove(&key);
             lock(&SIGNED_IN).insert(
@@ -425,10 +476,10 @@ fn attempt(
                 key,
                 Signed {
                     id: connection.id.clone(),
-                    reached: share.to_owned(),
+                    reached: place.to_owned(),
                 },
             );
-            Ok(share.to_owned())
+            Ok(place.to_owned())
         }
         Err(mut refusal) => {
             if refusal.trouble == Some(Trouble::SignIn) && kept {
@@ -443,7 +494,7 @@ fn attempt(
     }
 }
 
-/// [`ensure`] for each share among `paths`, once each.
+/// [`ensure`] for each place among `paths`, once each.
 ///
 /// # Errors
 ///
@@ -451,8 +502,8 @@ fn attempt(
 pub fn ensure_all<'a>(paths: impl IntoIterator<Item = &'a str>) -> Result<(), Refusal> {
     let mut seen = HashSet::new();
     for path in paths {
-        if let Some(share) = share_of(path)
-            && seen.insert(share.to_lowercase())
+        if let Some(place) = place_of(path)
+            && seen.insert(place.to_lowercase())
         {
             ensure(path)?;
         }
@@ -460,7 +511,7 @@ pub fn ensure_all<'a>(paths: impl IntoIterator<Item = &'a str>) -> Result<(), Re
     Ok(())
 }
 
-/// Forgets that Glint signed in to the shares of these connections and signs out of them (Windows' connection, not
+/// Forgets that Glint signed in to the places of these connections and signs out of them (Windows' connection, not
 /// anything open there), so the next use signs in with what they say now; and forgets what was refused.
 pub(crate) fn forget(connections: &[Connection]) {
     let ids: HashSet<&str> = connections.iter().map(|c| c.id.as_str()).collect();
@@ -476,12 +527,12 @@ pub(crate) fn forget(connections: &[Connection]) {
         }
         keep
     });
-    for share in gone {
-        disconnect(&share);
+    for place in gone {
+        disconnect(&place);
     }
 }
 
-/// The connections that are gone from `now`, or changed in it (another share or user name).
+/// The connections that are gone from `now`, or changed in it (another address or user name).
 pub(crate) fn changed(before: &[Connection], now: &[Connection]) -> Vec<Connection> {
     before
         .iter()
@@ -495,53 +546,77 @@ pub(crate) fn changed(before: &[Connection], now: &[Connection]) -> Vec<Connecti
 
 /// What a connection that was tried found ([`test()`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Connected {
-    /// How many items are at its top: the share's, or the folder in it that the connection names.
-    pub items: usize,
+pub enum Connected {
+    /// A share: how many items are at its top, or in the folder in it that the connection names.
+    Share {
+        /// How many there are.
+        items: usize,
+    },
+    /// A whole server.
+    Server {
+        /// How many folders it shares, without the ones File Explorer hides (`C$`, `ADMIN$`).
+        shares: usize,
+    },
 }
 
-/// Tries a share's connection as typed: signs in with `password` (Glint's own earlier sign-in to it signed out
-/// first, so these are the ones tried) and counts what's at its top, or says why it didn't connect.
+/// Tries a connection as typed: signs in with `password` (Glint's own earlier sign-in there signed out first, so these
+/// are the ones tried) and counts what's at the share's top, or what the server shares, or says why it didn't connect.
 ///
 /// # Errors
 ///
-/// `TestError::NoShare` when the connection names no share, `Refused` when Windows doesn't sign in to it, and `Folder`
-/// when its top can't be read.
+/// `TestError::NoAddress` when the connection names no server, `Refused` when Windows doesn't sign in there (or the
+/// server doesn't say what it shares), and `Folder` when its top can't be read.
 pub fn test(connection: &Connection, password: &str) -> Result<Connected, TestError> {
-    let path = address(&connection.endpoint).ok_or(TestError::NoShare)?;
-    let share = share_of(&path).ok_or(TestError::NoShare)?;
+    let path = address(&connection.endpoint).ok_or(TestError::NoAddress)?;
+    let place = place_of(&path).ok_or(TestError::NoAddress)?;
     if !connection.id.is_empty() {
         forget(std::slice::from_ref(connection));
     }
-    // A sign-in to the share for a connection as it was named before (a new one's id follows its name).
-    let earlier = lock(&SIGNED_IN).remove(&share.to_lowercase());
+    // A sign-in there for a connection as it was named before (a new one's id follows its name).
+    let earlier = lock(&SIGNED_IN).remove(&place.to_lowercase());
     if let Some(earlier) = earlier {
         disconnect(&earlier.reached);
     }
-    lock(&REFUSED).remove(&share.to_lowercase());
-    let reached = connect(&share, &connection.user, password)?;
+    lock(&REFUSED).remove(&place.to_lowercase());
+    let reached = connect(&place, &connection.user, password)?;
     lock(&SIGNED_IN).insert(
-        share.to_lowercase(),
+        place.to_lowercase(),
         Signed {
             id: connection.id.clone(),
             reached: reached.clone(),
         },
     );
-    let at = rebase(&path, &share, &reached).unwrap_or(path);
-    let items = std::fs::read_dir(&at).map_err(TestError::Folder)?.count();
-    Ok(Connected { items })
+    let at = rebase(&path, &reached).unwrap_or(path);
+    if share_of(&at).is_some() {
+        let items = std::fs::read_dir(&at).map_err(TestError::Folder)?.count();
+        return Ok(Connected::Share { items });
+    }
+    let shares = glint_win::network::shares(server_of(&at)).map_err(|error| {
+        // Signed in, so "access denied" is about this account.
+        let code = error.raw_os_error().map(i32::cast_unsigned);
+        match code.filter(|&code| trouble_of(code).is_some()) {
+            Some(code) => TestError::Refused(refusal(&at, code)),
+            None => TestError::Folder(error),
+        }
+    })?;
+    Ok(Connected::Server {
+        shares: shares.iter().filter(|share| !share.hidden).count(),
+    })
 }
 
-/// What Glint says when Windows answered `code` to signing in to (or opening) `share`; a server that doesn't answer
+/// What Glint says when Windows answered `code` to signing in to (or opening) `place`; a server that doesn't answer
 /// is asked once more (a quick knock) to tell asleep from not found.
 #[must_use]
-pub fn refusal(share: &str, code: u32) -> Refusal {
-    let (server, name) = (server_of(share), name_of(share));
+pub fn refusal(place: &str, code: u32) -> Refusal {
+    let (server, name) = (server_of(place), name_of(place));
     let trouble = trouble_of(code);
     let on_server = |text| said(text, &[("server", server)]);
     let message = match trouble {
         Some(Trouble::SignIn | Trouble::WrongPassword) => {
             on_server(english!("{server} didn't take that user name and password"))
+        }
+        Some(Trouble::NotAllowed) if name.is_empty() => {
+            on_server(english!("{server} doesn't show that account what it shares"))
         }
         Some(Trouble::NotAllowed) => said(
             english!("{server} doesn't let that account into “{name}”"),
@@ -561,7 +636,7 @@ pub fn refusal(share: &str, code: u32) -> Refusal {
         )),
         // `trouble_of` never gives these two.
         Some(Trouble::Asleep { .. } | Trouble::PasswordUnreadable) | None => match code {
-            win::ERROR_BAD_NET_NAME => said(
+            win::ERROR_BAD_NET_NAME if !name.is_empty() => said(
                 english!("{server} has no share named “{name}”"),
                 &[("server", server), ("name", name)],
             ),
@@ -588,7 +663,7 @@ pub fn refusal(share: &str, code: u32) -> Refusal {
             }
             code => said(
                 english!("Windows couldn't open {share}: {error}"),
-                &[("share", share), ("error", &message_of(code))],
+                &[("share", place), ("error", &message_of(code))],
             ),
         },
     };
@@ -607,21 +682,19 @@ fn message_of(code: u32) -> String {
 /// folder view can help with, or None to say it as before.
 #[must_use]
 pub fn listing_refused(path: &str, code: u32) -> Option<Refusal> {
-    let share = share_of(path).or_else(|| path.strip_prefix(r"\\").map(|_| format!(r"\\{}\", server_of(path))))?;
+    let place = place_of(path)?;
     // A folder that isn't there (anymore) and the like keep their own words.
     if trouble_of(code).is_none() && !unanswered(code) && code != win::ERROR_BAD_NET_NAME {
         return None;
     }
-    let refusal = refusal(&share, code);
-    // A server on its own lists its shares, which needs no sign-in of a share: only "not answering" is said for it.
-    match (share_of(path).is_some(), refusal.trouble) {
-        (_, Some(Trouble::Asleep { .. })) | (true, _) => Some(refusal),
-        (false, _) => None,
-    }
+    // "Access denied" is also what Windows says of a server that doesn't know this account. With no connection for the
+    // server, nobody signed in there yet, and that's what helps.
+    let unknown = code == win::ERROR_ACCESS_DENIED && name_of(&place).is_empty() && connection_for(&place).is_none();
+    Some(refusal(&place, if unknown { win::ERROR_LOGON_FAILURE } else { code }))
 }
 
 /// Before the shell is given `path`, which doesn't say why it can't find something, and takes most of a minute where a
-/// server doesn't answer: signs in to the share that `path` is on, as [`ensure`] does, and has Windows find `path` there.
+/// server doesn't answer: signs in where `path` is, as [`ensure`] does, and has Windows find `path` there.
 /// Returns `path` as it's reached when that's on another name of its server, else None.
 ///
 /// # Errors
@@ -643,53 +716,54 @@ pub(crate) fn find(path: &str) -> Result<Option<String>, Refusal> {
     Ok(moved)
 }
 
-/// Signs in to `share` (`\\server\share`) with Windows' SMB client, deviceless and not remembered: with `user` and
-/// `password`, or with neither as this account (or what Windows keeps for the server). Returns the share as reached:
-/// itself, or the same share on another name of its server when Windows was signed in there as someone else.
+/// Signs in to `place` (`\\server\share`, or `\\server` for everything it shares) with Windows' SMB client, deviceless
+/// and not remembered: with `user` and `password`, or with neither as this account (or what Windows keeps for the
+/// server). Returns the place as reached: itself, or the same place on another name of its server when Windows was
+/// signed in there as someone else.
 ///
 /// # Errors
 ///
-/// A `Refusal` when Windows doesn't sign in to the share.
-pub fn connect(share: &str, user: &str, password: &str) -> Result<String, Refusal> {
+/// A `Refusal` when Windows doesn't sign in to the place.
+pub fn connect(place: &str, user: &str, password: &str) -> Result<String, Refusal> {
     let user = user.trim();
     // Neither: this account's sign-in, or what Windows keeps for the server.
     let own = user.is_empty() && password.is_empty();
-    match add(share, user, password, own) {
-        win::NO_ERROR => Ok(share.to_string()),
+    match add(place, user, password, own) {
+        win::NO_ERROR => Ok(place.to_string()),
         // Signed in already as someone else; with nothing of our own to sign in with, that's the one to use.
-        win::ERROR_SESSION_CREDENTIAL_CONFLICT if own => Ok(share.to_string()),
+        win::ERROR_SESSION_CREDENTIAL_CONFLICT if own => Ok(place.to_string()),
         // Windows' client tells servers apart by name: the same server by another name has no sign-in yet.
         win::ERROR_SESSION_CREDENTIAL_CONFLICT => {
-            for alias in aliases(server_of(share)) {
-                let other = format!(r"\\{alias}\{}", name_of(share));
+            for alias in aliases(server_of(place)) {
+                let other = on_server(place, &alias);
                 match add(&other, user, password, own) {
                     win::NO_ERROR => return Ok(other),
                     win::ERROR_SESSION_CREDENTIAL_CONFLICT => {}
                     code => return Err(refusal(&other, code)),
                 }
             }
-            Err(refusal(share, win::ERROR_SESSION_CREDENTIAL_CONFLICT))
+            Err(refusal(place, win::ERROR_SESSION_CREDENTIAL_CONFLICT))
         }
-        code => Err(refusal(share, code)),
+        code => Err(refusal(place, code)),
     }
 }
 
-/// `WNetAddConnection2` for `share`, deviceless and not remembered: Windows' answer.
-fn add(share: &str, user: &str, password: &str, own: bool) -> u32 {
+/// `WNetAddConnection2` for `place`, deviceless and not remembered: Windows' answer.
+fn add(place: &str, user: &str, password: &str, own: bool) -> u32 {
     let user = (!user.is_empty()).then_some(user);
     // None asks Windows for its own; a user name with an empty password is an empty one.
     let password = (!own).then_some(password);
-    match glint_win::network::connect(share, user, password) {
+    match glint_win::network::connect(place, user, password) {
         Ok(()) => win::NO_ERROR,
         // Each error `connect` gives has Windows' code.
         Err(error) => error.raw_os_error().map_or(u32::MAX, i32::cast_unsigned),
     }
 }
 
-/// Signs out of `share`'s deviceless connections in this session; a drive letter mapped to it stays, and so does
+/// Signs out of `place`'s deviceless connections in this session; a drive letter mapped to it stays, and so does
 /// anything open there (Windows then keeps the connection until it's closed).
-pub fn disconnect(share: &str) {
-    let _ = glint_win::network::disconnect(share);
+pub fn disconnect(place: &str) {
+    let _ = glint_win::network::disconnect(place);
 }
 
 /// The addresses names resolved to this session (with their IPv6 zones), and when: a name that doesn't resolve can
@@ -1140,6 +1214,16 @@ mod tests {
         ] {
             assert_eq!(share_of(not_one), None, "{not_one}");
         }
+        for (path, place) in [
+            (r"\\nas\Photos\2024", Some(r"\\nas\Photos")),
+            (r"\\nas\", Some(r"\\nas")),
+            (r"\\192.168.1.6", Some(r"\\192.168.1.6")),
+            (r"\\?\C:\x", None),
+            (r"\\wsl.localhost\Ubuntu", None),
+            (r"C:\Users", None),
+        ] {
+            assert_eq!(place_of(path).as_deref(), place, "{path}");
+        }
         for (typed, path) in [
             (r"\\192.168.1.6\share", r"\\192.168.1.6\share"),
             (r"  \\nas\photos\  ", r"\\nas\photos"),
@@ -1147,21 +1231,80 @@ mod tests {
             ("smb://nas/photos/2024/", r"\\nas\photos\2024"),
             ("SMB://nas/photos", r"\\nas\photos"),
             (r"nas\photos", r"\\nas\photos"),
+            // A server on its own, which lists what it shares (issue #72).
+            ("nas", r"\\nas"),
+            (r"\\nas", r"\\nas"),
+            (r" \\192.168.1.6\ ", r"\\192.168.1.6"),
+            ("192.168.1.6", r"\\192.168.1.6"),
+            ("smb://nas.local/", r"\\nas.local"),
         ] {
             assert_eq!(address(typed).as_deref(), Some(path), "{typed}");
         }
         for nothing in [
             "",
-            "nas",
-            r"\\nas",
+            r"\\",
             "smb://",
+            "C:",
             r"C:\x",
             "D:/photos",
             r"\\?\C:\x",
             r"\\wsl$\Ubuntu",
+            "wsl.localhost",
         ] {
             assert_eq!(address(nothing), None, "{nothing}");
         }
+    }
+
+    #[test]
+    fn a_share_is_opened_by_its_own_connection_and_else_by_its_servers() {
+        let to = |id: &str, endpoint: &str| Connection {
+            id: id.into(),
+            endpoint: endpoint.into(),
+            user: String::new(),
+        };
+        let all = [
+            to("server", r"\\localhost"),
+            to("photos", r"\\localhost\photos"),
+            to("typed", "smb://nas/films/2024"),
+        ];
+        let found = |place: &str| connection_among(&all, place).map(|c| c.id.as_str());
+        assert_eq!(found(r"\\LOCALHOST\Photos"), Some("photos"));
+        assert_eq!(found(r"\\localhost"), Some("server"));
+        assert_eq!(found(r"\\nas\films"), Some("typed"));
+        // By an address of the server, each for the same place there.
+        assert_eq!(found(r"\\127.0.0.1"), Some("server"));
+        assert_eq!(found(r"\\127.0.0.1\photos"), Some("photos"));
+        assert_eq!(found(r"\\192.0.2.1"), None);
+        // A share with none is signed in to by its server's, which is asked for next.
+        assert_eq!(found(r"\\localhost\music"), None);
+        let places = |path: &str| places_of(path).collect::<Vec<_>>();
+        assert_eq!(
+            places(r"\\localhost\music\a.mp3"),
+            [r"\\localhost\music", r"\\localhost"]
+        );
+        assert_eq!(places(r"\\localhost\"), [r"\\localhost"]);
+        assert_eq!(places(r"C:\Users"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_server_signed_in_to_opens_its_shares_where_it_was_reached() {
+        let server = r"\\nas-whole-for-glint";
+        let signed = |id: &str, reached: &str| Signed {
+            id: id.into(),
+            reached: reached.into(),
+        };
+        lock(&SIGNED_IN).insert(server.into(), signed("whole", r"\\192.0.2.7"));
+        assert_eq!(ensure(server), Ok(Some(r"\\192.0.2.7".into())));
+        assert_eq!(
+            ensure(r"\\NAS-whole-for-glint\photos\2024"),
+            Ok(Some(r"\\192.0.2.7\photos\2024".into()))
+        );
+        // A share its own connection signed in to stays where that one reached it.
+        let films = format!(r"{server}\films");
+        lock(&SIGNED_IN).insert(films.clone(), signed("films", &films));
+        assert_eq!(ensure(&format!(r"{films}\a.mkv")), Ok(None));
+        lock(&SIGNED_IN).remove(&films);
+        lock(&SIGNED_IN).remove(server);
     }
 
     #[test]
@@ -1243,25 +1386,40 @@ mod tests {
         );
         assert_eq!(listing_refused(r"\\nas\photos\gone", 3), None);
         assert_eq!(listing_refused(r"C:\Users", 1326), None, "only a share's path");
-        assert_eq!(
-            listing_refused(r"\\nas", 1326),
-            None,
-            "a server's list of shares needs no sign-in of a share"
-        );
+    }
+
+    #[test]
+    fn a_server_that_does_not_say_what_it_shares_wants_a_sign_in() {
+        let refused = |code| listing_refused(r"\\nas-without-connection", code).and_then(|r| r.trouble);
+        assert_eq!(refused(1326), Some(Trouble::SignIn));
+        assert_eq!(refused(1272), Some(Trouble::GuestOnly));
+        // Windows' answer to listing the shares of a server that doesn't know this account.
+        assert_eq!(refused(5), Some(Trouble::SignIn));
+        assert_eq!(refused(2), None, "said in Windows' words");
+        // Signed in, the same answer is about the account.
+        let said = refusal(r"\\nas", 5);
+        assert_eq!(said.trouble, Some(Trouble::NotAllowed));
+        assert_eq!(said.message, "nas doesn't show that account what it shares");
     }
 
     #[test]
     fn a_path_on_a_share_reached_by_another_name_moves_there() {
         assert_eq!(
-            rebase(r"\\nas\photos\2024\a.jpg", r"\\nas\photos", r"\\192.168.1.6\photos").as_deref(),
+            rebase(r"\\nas\photos\2024\a.jpg", r"\\192.168.1.6\photos").as_deref(),
             Some(r"\\192.168.1.6\photos\2024\a.jpg")
         );
         assert_eq!(
-            rebase(r"\\nas\photos", r"\\nas\photos", r"\\192.168.1.6\photos").as_deref(),
+            rebase(r"\\nas\photos", r"\\192.168.1.6\photos").as_deref(),
             Some(r"\\192.168.1.6\photos")
         );
         assert_eq!(
-            rebase(r"\\NAS\Photos\x", r"\\NAS\Photos", r"\\nas\photos"),
+            rebase(r"\\nas\photos", r"\\192.168.1.6").as_deref(),
+            Some(r"\\192.168.1.6\photos"),
+            "the whole server was signed in to"
+        );
+        assert_eq!(rebase(r"\\nas", r"\\192.168.1.6").as_deref(), Some(r"\\192.168.1.6"));
+        assert_eq!(
+            rebase(r"\\NAS\Photos\x", r"\\nas\photos"),
             None,
             "the same share in another case stays"
         );
@@ -1319,7 +1477,10 @@ mod tests {
             ..Default::default()
         };
         let connected = test(&connection, "").expect("signed in as this account");
-        assert!(connected.items > 0, "a drive's top holds something: {connected:?}");
+        assert!(
+            matches!(connected, Connected::Share { items: 1.. }),
+            "a drive's top holds something: {connected:?}"
+        );
         let missing = connect(r"\\localhost\no-such-share-for-glint", "", "").expect_err("no such share");
         assert_eq!(
             missing.message,
@@ -1342,7 +1503,7 @@ mod tests {
         let said = test(&Connection::default(), "").unwrap_err().to_string();
         assert_eq!(
             said,
-            r"Which share? Its address goes in the connection, as \\server\share"
+            r"Which server or share? Its address goes in the connection, as \\server or \\server\share"
         );
         let said = wake("no-such-server-for-glint").unwrap_err().to_string();
         assert_eq!(said, "Glint hasn't seen no-such-server-for-glint's network card yet");
@@ -1366,7 +1527,8 @@ mod tests {
                 said.push(password_of(share, kept).expect_err("unreadable").message);
             }
             said.extend([
-                TestError::NoShare.to_string(),
+                TestError::NoAddress.to_string(),
+                refusal(r"\\nas", 5).message,
                 WakeError::NoCard("nas".into()).to_string(),
                 WakeError::NoAddress("nas".into()).to_string(),
                 WakeError::Socket(io::Error::other("The network is unreachable.")).to_string(),

@@ -4,7 +4,8 @@
 //! the menu as data. Choosing an item is [`Run`](super::spec::Run)'s business.
 //!
 //! "fixed" below means inside an archive or listed from the index in a folder Windows keeps closed: nothing changes
-//! there, so what would is greyed out or left off, and the menu ends with a note saying why.
+//! there, so what would is greyed out or left off, and the menu ends with a note saying why. "kept" adds a server's
+//! shares: what is in one changes, but only the server renames, moves and deletes the share itself.
 
 mod more;
 mod rows;
@@ -16,13 +17,13 @@ use submenus::{marks_menu, recycled_menu, swatches};
 use super::data::MenuData;
 
 use super::event::MenuEvent;
-use super::kinds::{can_backdrop, can_rotate, on_a_drive, on_disk};
+use super::kinds::{can_backdrop, can_rotate, on_a_drive, on_disk, shared_by};
 use super::quick;
 use super::spec::{Command, Entry, Node, Task, separator, visible_items};
 use crate::explorer::is_disk_image;
 use crate::explorer::same_item;
 use crate::kit::prelude::*;
-use crate::t;
+use crate::{notices, t};
 use glint_model::entries::{
     CloudState, FileEntry, InArchive, attr, cloud_state, is_archive_file, is_archived, is_browsable, is_closed,
     is_cloud_file, is_recycled,
@@ -80,6 +81,10 @@ struct Facts<'a> {
     closed: bool,
     fixed: bool,
     why_fixed: Option<SharedString>,
+    /// The server that shares one of the items.
+    server: Option<&'a str>,
+    kept: bool,
+    why_kept: Option<SharedString>,
     why_no_other: Option<SharedString>,
     rotatable: Vec<&'a FileEntry>,
     /// The files whose "downloaded from the internet" mark can be taken off.
@@ -126,6 +131,9 @@ impl<'a> Facts<'a> {
         } else {
             None
         };
+        let server = targets.iter().find_map(shared_by);
+        let kept = fixed || server.is_some();
+        let why_kept = why_fixed.clone().or_else(|| server.map(notices::on_server_only));
         let why_no_other = Some(t!("The other pane shows nothing that can take items"));
         let rotatable: Vec<&FileEntry> = if fixed {
             Vec::new()
@@ -180,6 +188,9 @@ impl<'a> Facts<'a> {
             closed,
             fixed,
             why_fixed,
+            server,
+            kept,
+            why_kept,
             why_no_other,
             rotatable,
             blocked,
@@ -247,7 +258,7 @@ pub fn item_menu(targets: &[FileEntry], c: &ItemCtx) -> Vec<Node> {
     let mut m: Vec<Option<Node>> = Vec::new();
     m.push(Some(Node::Strip(strip)));
     // The labels' dots, right under the strip; an item that can't be marked has none, nor has a PC with no labels.
-    if !f.fixed && !c.data.labels.is_empty() {
+    if !f.kept && !c.data.labels.is_empty() {
         m.push(Some(swatches(&f.paths, &c.data)));
     }
 
@@ -296,6 +307,11 @@ pub(super) fn read_only_note() -> Node {
 /// In a folder listed from the index: why nothing opens or changes.
 pub(super) fn closed_note() -> Node {
     Entry::note(t!("Read-only: Windows keeps this folder closed"), IconName::FolderLock).node()
+}
+
+/// The note that ends the menu of a server's shares, and of the list of them: why what changes them is greyed out.
+pub(super) fn shared_note(server: &str) -> Node {
+    Entry::note(t!("Shared by {server}", server = server), IconName::Server).node()
 }
 
 /// Whether Windows' own menu has these: on disk (not in an archive or the Recycle Bin), and all

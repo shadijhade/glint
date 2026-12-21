@@ -68,6 +68,15 @@ fn undo_offer(message: SharedString, undo: UndoId) -> Notification {
         .hide_after(OFFER_FOR)
 }
 
+/// Why a shared folder isn't renamed, moved or deleted here, and nothing is put beside it: `server` does that itself.
+#[must_use]
+pub fn on_server_only(server: &str) -> SharedString {
+    t!(
+        "Shared folders are added, renamed and removed on {server} itself",
+        server = server
+    )
+}
+
 /// Why nothing can be copied into the other pane.
 fn other_pane(why: OtherPane) -> SharedString {
     match why {

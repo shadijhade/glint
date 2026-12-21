@@ -243,6 +243,14 @@ fn a_disc_image_before_7zip_offers_to_install_it_and_opens_again_once_it_is_ther
 }
 
 #[gpui_kit::test]
+fn a_change_that_only_a_server_can_make_is_told(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.say(&Notice::SharedBy { server: "nas".into() });
+    assert_eq!(w.notifications(), 1);
+}
+
+#[gpui_kit::test]
 fn an_archive_with_a_password_is_asked_for_in_a_dialog_not_told_in_a_notice(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);

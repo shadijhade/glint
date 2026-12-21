@@ -8,7 +8,7 @@ use crate::said;
 use glint_model::english;
 use glint_model::entries::attr::REPARSE_POINT;
 use glint_model::format::format_size;
-use glint_model::paths::into_text;
+use glint_model::paths::{into_text, name_there};
 use glint_win::security::inheritance::{FolderRights, inherit};
 use std::path::{Path, PathBuf};
 
@@ -23,7 +23,7 @@ pub(super) fn plan(
     let mut folders = Vec::new();
     for (item, source) in sources.iter().enumerate() {
         let from = source.clone();
-        let Some(name) = from.file_name() else {
+        let Some(name) = name_there(&from) else {
             failures.push(Failure::not_done(
                 into_text(source),
                 said(
@@ -170,5 +170,5 @@ pub(super) fn clones_blocks(sources: &[PathBuf], dest: &Path) -> bool {
 
 /// Where an item goes in `dest`: its own name.
 pub(super) fn item_root(dest: &Path, source: &Path) -> PathBuf {
-    dest.join(source.file_name().unwrap_or_default())
+    dest.join(name_there(source).unwrap_or_default())
 }

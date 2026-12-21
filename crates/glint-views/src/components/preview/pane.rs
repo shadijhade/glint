@@ -272,7 +272,7 @@ impl PreviewPane {
                 self.deck_watch = Some(cx.observe(&self.thumbs, |_, _, cx| cx.notify()));
             }
             // The Marks block of all of them, up to `MARKS_FOR`: it reads the marks of every item it is about.
-            if !many.readable || many.count > MARKS_FOR {
+            if !many.takes_marks || many.count > MARKS_FOR {
                 self.marks = None;
             } else if let Some(marks) = &self.marks {
                 marks.update(cx, |marks, cx| marks.set_paths(&many.paths, window, cx));

@@ -42,7 +42,7 @@ pub fn shows(cx: &App, tab: TabId) -> bool {
 }
 
 /// Whether the tab's pane should draw its map: the tab shows it and its folder is a real folder (not This PC, the
-/// Recycle Bin, Recent, a remote, or a search's results).
+/// Recycle Bin, Recent, a server's list of shares, or a search's results).
 pub fn visible(cx: &App, tab: TabId) -> bool {
     shows(cx, tab) && explorer(cx).read(cx).tab(tab).is_some_and(Tab::shows_a_folder)
 }

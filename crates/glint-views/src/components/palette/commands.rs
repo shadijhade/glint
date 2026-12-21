@@ -535,13 +535,11 @@ pub fn actions(inputs: &Inputs) -> Vec<Command> {
 /// Files → Labels, in their order (`Label: Red`…).
 #[must_use]
 pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
+    let place = Place::of(inputs);
     // The Recycle Bin is a place, not a folder: what's done to folders isn't done to it.
-    let bin = inputs.path.is_recycle_bin() && !inputs.listing.finding;
-    let in_folder = inputs.path.is_folder_path();
-    let writable = in_folder && !inputs.listing.in_archive;
+    let (bin, in_folder, writable) = (place.bin, place.in_folder, place.writable());
     let can_grid = in_folder || bin || inputs.listing.finding;
     let grid = can_grid && inputs.view.mode == ViewMode::Grid;
-    let place = Place::of(inputs);
     let mut out: Vec<Command> = Vec::new();
     let mut push = |condition: bool, command: Command| {
         if condition && (!inputs.in_dialog || helps_to_choose(&command.id)) {
@@ -555,7 +553,7 @@ pub fn actions_with(inputs: &Inputs, labels: &[String]) -> Vec<Command> {
         (true, ViewMode::Grid) => Shape::Grid,
         (true, ViewMode::Columns) => Shape::Columns,
     };
-    find_and_view(inputs, bin, in_folder, shape, &mut push);
+    find_and_view(inputs, &place, shape, &mut push);
     tile_commands(inputs, can_grid, grid, &mut push);
     toggles_and_navigation(inputs, in_folder, &mut push);
     places_and_windows(inputs, bin, &mut push);

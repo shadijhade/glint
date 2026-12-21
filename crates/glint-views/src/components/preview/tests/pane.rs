@@ -177,6 +177,35 @@ fn what_cannot_be_done_with_several_items_is_off_and_says_why(cx: &mut TestAppCo
     }
 }
 
+/// A server's shares have no marks to show, there is no measuring them all, and the server itself renames them.
+#[gpui_kit::test]
+fn a_servers_shares_have_no_marks_or_sizes_and_say_who_changes_them(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let nas = r"\\nas";
+    env.folder = nas.to_owned();
+    env.disk.folder(nas, vec![folder(nas, "films"), folder(nas, "photos")]);
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.navigate(Location::from_path(nas), NavOptions::default(), cx);
+    });
+    env.settle();
+    env.select("films");
+    let share = env.entry_view().expect("a share has a preview");
+    assert!(share.read_with(&env.visual, |v, _| v.marks().is_none()));
+    assert!(!env.has("Calculate folder sizes"));
+    env.select_all_of(&["films", "photos"]);
+    assert!(matches!(env.shown(), Shown::Many(ref many) if !many.takes_marks));
+    let why = "Shared folders are added, renamed and removed on nas itself";
+    for name in ["Rename", "Zip"] {
+        let button = env.element(name);
+        assert_eq!(
+            (button.disabled(), button.description()),
+            (Some(true), Some(why)),
+            "{name}"
+        );
+    }
+}
+
 /// The deck fans out from where its line starts: in Arabic the first item's card is at the right.
 #[gpui_kit::test]
 fn the_deck_is_mirrored_for_arabic(cx: &mut TestAppContext) {
@@ -627,7 +656,8 @@ fn several_items_join_their_count_and_size_as_the_language_does() {
         deck: Vec::new(),
         paths: Vec::new(),
         writable: true,
-        readable: true,
+        server: None,
+        takes_marks: true,
     };
     let (english, span) = speaking(Language::En, || many_totals(&many));
     assert!(english.starts_with("1 folder and 2 files · "), "{english}");
@@ -653,7 +683,8 @@ fn several_items_span_their_dates_as_the_language_words_it() {
         deck: Vec::new(),
         paths: Vec::new(),
         writable: true,
-        readable: true,
+        server: None,
+        takes_marks: true,
     };
     let dates = |language| {
         let (_, span) = speaking(language, || many_totals(&many));

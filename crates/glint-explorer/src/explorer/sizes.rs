@@ -63,7 +63,7 @@ impl Explorer {
     }
 
     /// "Folder sizes": measures the open folder's subfolders. Nothing for This PC, the Recycle Bin, Recent, the Gallery
-    /// or a remote's top. A failure says `Couldn't calculate folder sizes`.
+    /// or a server's list of shares. A failure says `Couldn't calculate folder sizes`.
     pub fn calc_sizes(&mut self, cx: &mut Context<Self>) {
         let tab = self.active_tab_id();
         self.size_folder(tab, false, cx);
@@ -169,8 +169,8 @@ impl Explorer {
         let Some(location) = self
             .tabs
             .get(&tab)
+            .filter(|t| t.location.is_folder_path() && t.server().is_none())
             .map(|t| t.location.clone())
-            .filter(Location::is_folder_path)
         else {
             return;
         };

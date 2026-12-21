@@ -191,6 +191,16 @@ impl Location {
         paths::is_root(&self.text())
     }
 
+    /// The server this names alone (`\\nas`), as [`paths::server_alone`] tells: a list of the folders that server shares,
+    /// which is no folder on a disk.
+    #[must_use]
+    pub fn server(&self) -> Option<&str> {
+        match self {
+            Location::Disk(path) => path.to_str().and_then(paths::server_alone),
+            Location::Archive { .. } | Location::Place(_) => None,
+        }
+    }
+
     /// The folder above, as [`paths::parent_path`] finds it. A root's parent is This PC.
     #[must_use]
     pub fn parent(&self) -> Location {

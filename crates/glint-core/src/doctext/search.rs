@@ -180,12 +180,12 @@ pub(super) fn text_match(
     }
 }
 
-/// Runs Documents search `run` (from `begin`): finds the documents under `folder`, reads them, and sends what
+/// Runs Documents search `run` (from `begin`): finds the documents under `roots`, reads them, and sends what
 /// matches (`send`, in batches), then how long it took; until all are read, `max` matches came, or another search
 /// started.
 pub fn search(
     run: u64,
-    folder: &Path,
+    roots: &[String],
     request: &DocSearch,
     pattern: &regex::Regex,
     max: usize,
@@ -198,7 +198,7 @@ pub fn search(
     let mut batch = Vec::new();
     let mut matches = 0usize;
     std::thread::scope(|scope| {
-        scope.spawn(move || walk(folder, request, run, &paths));
+        scope.spawn(move || walk(roots, request, run, &paths));
         let readers = scope.spawn(move || read_all(queue, run, &found));
         let mut last_sent = Instant::now();
         for document in documents {

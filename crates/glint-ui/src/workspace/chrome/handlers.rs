@@ -217,12 +217,13 @@ impl Workspace {
             Self::explorer(cx, |_, cx| Explorer::recycled_notice(cx));
         } else {
             // With nothing selected, the folder shown: a place's name is no path, so only a folder on a disk
-            // (or in an archive, which the branch above takes) has properties to show.
+            // (or in an archive, which the branch above takes) has properties to show. Windows has none for a server
+            // on its own.
             let target = Self::selection(cx).into_iter().next().or_else(|| {
                 let explorer = explorer::explorer(cx);
                 let explorer = explorer.read(cx);
                 let tab = explorer.active_tab()?;
-                (tab.find.is_none() && tab.location.is_folder_path()).then(|| explorer.current_location().to_path_buf())
+                tab.shows_a_folder().then(|| explorer.current_location().to_path_buf())
             });
             if let Some(path) = target {
                 menus::show_properties(&path, window, cx);
