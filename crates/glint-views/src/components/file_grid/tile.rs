@@ -748,32 +748,34 @@ fn name_label(
                 .flex()
                 .justify_center()
                 .child(
-                    div()
+                    two_lines(isolate(name.to_string()))
                         .id(("file-grid-pill", i))
                         .test_support()
                         .min_w_0()
                         .max_w_full()
                         .px(space(1.))
                         .rounded(theme::size::RADIUS_SM)
-                        .bg(wash)
-                        .text_size(theme::size::XS)
-                        .line_height(rems(1.))
-                        .line_clamp(2)
-                        .overflow_hidden()
-                        .child(isolate(name.to_string())),
+                        .bg(wash),
                 )
                 .into_any_element(),
-            None => div()
+            None => two_lines(isolate(name.to_string()))
                 .mt(space(1.5))
                 .w_full()
-                .text_size(theme::size::XS)
-                .line_height(rems(1.))
-                .line_clamp(2)
-                .overflow_hidden()
-                .child(isolate(name.to_string()))
                 .into_any_element(),
         },
     }
+}
+
+/// A name on the two lines a tile has for it. A longer one ends in "…": without it, all that is left would go on the
+/// second line, which is centered, and be cut off at both ends.
+pub(super) fn two_lines(name: impl IntoElement) -> Div {
+    div()
+        .text_size(theme::size::XS)
+        .line_height(rems(1.))
+        .text_ellipsis()
+        .line_clamp(2)
+        .overflow_hidden()
+        .child(name)
 }
 
 /// The tile's box: its look for the state it is in, and what a screen reader says of it.
