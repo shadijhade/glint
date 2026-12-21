@@ -1146,11 +1146,11 @@ pub enum Place {
     RecycleBin,
 }
 
-/// A place's color. Home is the accent (it is the place the others are in); the rest are fixed.
-pub fn place_tone(place: Place, cx: &App) -> Hsla {
+/// A place's color: each known folder and special place has a distinct hue (This PC owns the window's accent).
+pub fn place_tone(place: Place, _cx: &App) -> Hsla {
     use glint_model::paths::KnownId as K;
     let hex: u32 = match place {
-        Place::Known(K::Home) => return tokens(cx).primary,
+        Place::Known(K::Home) => 0x00e5_a02c,
         Place::Recent => 0x008b_5cf6,
         Place::Gallery => 0x00d9_46ef,
         Place::Known(K::Desktop) => 0x000e_a5e9,

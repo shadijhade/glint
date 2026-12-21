@@ -1,11 +1,15 @@
-//! Glint's own pictures: a folder, a file's page, a place's chip, and the light behind the window.
+//! Glint's own pictures: a folder, a file's page, a place's emblem, and the light behind the window.
 //!
-//! Each is an SVG with a gradient of its own color and a glyph from the icon set, rasterized once at the exact pixel
-//! size it covers and cached, so a frame costs a lookup. Sizes are logical pixels; [`set_scale`] gives the device
-//! pixels per logical one.
+//! Each is an SVG rasterized once at the exact pixel size it covers and cached, so a frame costs a lookup. Sizes are
+//! logical pixels; [`set_scale`] gives the device pixels per logical one.
 //!
-//! [`folder`], [`page`], [`page_with`] (a page with a picture on it), [`chip`] (the rail, This PC, the palette),
-//! [`kind`] (a folder or a page by file kind) and [`aurora`] (the light under the window).
+//! [`folder`], [`page`], [`page_with`] (a page with a picture on it), [`emblem()`] (the rail, tabs, This PC, the
+//! address bar and the preview pane), [`kind`] (a folder or a page by file kind) and [`aurora`] (the light under
+//! the window).
+
+mod emblem;
+
+pub use emblem::{Emblem, drive_letter, is_system_drive};
 
 use crate::kit::IconName;
 use crate::theme;
@@ -27,7 +31,12 @@ enum Shape {
     /// Its pocket, in front.
     FolderFront,
     Page,
-    Chip,
+    /// A sculpted place or hardware emblem, themed and optionally lit as the active place.
+    Emblem {
+        emblem: Emblem,
+        dark: bool,
+        active: bool,
+    },
 }
 
 /// One picture: the drawing, how many device pixels square, its color, its glyph.
@@ -331,20 +340,6 @@ fn page_svg(px: u16, color: Hsla, mark: Option<&str>) -> String {
     )
 }
 
-fn chip_svg(px: u16, color: Hsla, mark: Option<&str>) -> String {
-    let fill = fill_of(color);
-    let defs = gradient("g", 0.6, shade(fill, 0.10, -8.), shade(fill, -0.05, 8.));
-    let mark = mark
-        .map(|inside| placed(inside, 11., 11., 26., 2.2, 1.))
-        .unwrap_or_default();
-    format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{px}\" height=\"{px}\" viewBox=\"0 0 48 48\"><defs>{defs}</defs>\
-         <rect x=\"3\" y=\"3\" width=\"42\" height=\"42\" rx=\"12\" fill=\"url(#g)\"/>\
-         <path d=\"M14 4.1H34\" stroke=\"#fff\" stroke-opacity=\".35\" stroke-width=\"1\" stroke-linecap=\"round\"/>\
-         {mark}</svg>"
-    )
-}
-
 /// The picture for `key`, made on first use.
 fn picture(key: Key, color: Hsla, cx: &App) -> Option<Arc<RenderImage>> {
     match MADE.with(|made| made.borrow_mut().get(key)) {
@@ -358,7 +353,7 @@ fn picture(key: Key, color: Hsla, cx: &App) -> Option<Arc<RenderImage>> {
         Shape::FolderBack => folder_back_svg(key.device, color),
         Shape::FolderFront => folder_front_svg(key.device, color),
         Shape::Page => page_svg(key.device, color, inside.as_deref()),
-        Shape::Chip => chip_svg(key.device, color, inside.as_deref()),
+        Shape::Emblem { emblem, dark, active } => emblem::svg(key.device, emblem, color, dark, active),
     };
     let renderer = cx.svg_renderer();
     let side = DevicePixels(i32::from(key.device));
@@ -565,9 +560,18 @@ pub fn page_with(across: Pixels, color: Hsla, image: Arc<RenderImage>, size: Siz
     )
 }
 
-/// A place: a rounded square in `color` with `mark` on it.
-pub fn chip(across: Pixels, color: Hsla, mark: IconName, cx: &App) -> Div {
-    shown(Shape::Chip, across, color, Some(mark), mark, cx)
+/// A place or hardware emblem, `across` wide, in `color` (a jewel highlight at rest; waking into a tinted metallic
+/// body when `active`).
+pub fn emblem(emblem: Emblem, across: Pixels, color: Hsla, active: bool, cx: &App) -> Div {
+    let dark = theme::tokens(cx).dark;
+    shown(
+        Shape::Emblem { emblem, dark, active },
+        across,
+        color,
+        None,
+        emblem.fallback_icon(),
+        cx,
+    )
 }
 
 /// What a kind of file carries on its page: the kind's own sign, without the page the icon set draws round it.
@@ -826,12 +830,11 @@ mod tests {
         assert!(!plain.contains("<g transform"));
         let marked = folder_svg(64, amber, Some("<path d=\"M1 1\"/>"));
         assert!(marked.contains("<g transform") && marked.contains("M1 1"));
-        for svg in [
-            page_svg(20, amber, Some("<circle/>")),
-            chip_svg(22, amber, Some("<circle/>")),
-        ] {
-            assert!(svg.contains("url(#g)") && svg.contains("<circle/>"), "{svg}");
-        }
+        let page = page_svg(20, amber, Some("<circle/>"));
+        assert!(page.contains("url(#g)") && page.contains("<circle/>"), "{page}");
+        let lit = emblem::svg(24, Emblem::Downloads, amber, true, true);
+        let rest = emblem::svg(24, Emblem::Downloads, amber, true, false);
+        assert!(lit.starts_with("<svg") && lit.ends_with("</svg>") && lit != rest);
     }
 
     #[test]
@@ -870,7 +873,15 @@ mod tests {
         let _guard = crate::testing::lock();
         cx.update(|cx| {
             let amber = hsla(38. / 360., 0.92, 0.5, 1.);
-            for shape in [Shape::Folder, Shape::Page, Shape::Chip] {
+            for shape in [
+                Shape::Folder,
+                Shape::Page,
+                Shape::Emblem {
+                    emblem: Emblem::ThisPc,
+                    dark: true,
+                    active: true,
+                },
+            ] {
                 let key = Key {
                     shape,
                     device: 30,
@@ -935,5 +946,213 @@ mod tests {
         assert_eq!(kind_mark(KindIcon::File), None);
         assert_eq!(kind_mark(KindIcon::FileImage), Some(IconName::Image));
         assert_eq!(kind_mark(KindIcon::FileVideo), Some(IconName::Play));
+    }
+
+    #[gpui_kit::test]
+    fn every_emblem_renders_cleanly_in_both_themes(cx: &mut gpui_kit::TestAppContext) {
+        let _guard = crate::testing::lock();
+        let all = [
+            Emblem::ThisPc,
+            Emblem::Workspaces,
+            Emblem::Search,
+            Emblem::Recent,
+            Emblem::Gallery,
+            Emblem::Home,
+            Emblem::Desktop,
+            Emblem::Documents,
+            Emblem::Downloads,
+            Emblem::Pictures,
+            Emblem::Music,
+            Emblem::Videos,
+            Emblem::Drive {
+                letter: Some('C'),
+                system: true,
+                nearly_full: false,
+            },
+            Emblem::Drive {
+                letter: Some('D'),
+                system: false,
+                nearly_full: false,
+            },
+            Emblem::Drive {
+                letter: Some('E'),
+                system: false,
+                nearly_full: true,
+            },
+            Emblem::Drive {
+                letter: None,
+                system: false,
+                nearly_full: false,
+            },
+            Emblem::Removable { nearly_full: false },
+            Emblem::Removable { nearly_full: true },
+            Emblem::Network,
+            Emblem::Disc,
+            Emblem::Wsl,
+            Emblem::RecycleBin,
+        ];
+        cx.update(|cx| {
+            let tone = hsla(330. / 360., 0.81, 0.60, 1.);
+            for emblem in all {
+                for dark in [true, false] {
+                    for active in [false, true] {
+                        let key = Key {
+                            shape: Shape::Emblem { emblem, dark, active },
+                            device: 24,
+                            rgb: rgb_of(tone),
+                            mark: None,
+                        };
+                        let image = picture(key, tone, cx).expect("emblem parses and renders");
+                        let size = image.size(0);
+                        assert_eq!((size.width.0, size.height.0), (24, 24), "{emblem:?}");
+                        let bytes = image.as_bytes(0).expect("one frame");
+                        assert!(
+                            bytes.as_chunks::<4>().0.iter().any(|px| px[3] > 200),
+                            "{emblem:?} dark={dark} active={active} drew visible pixels"
+                        );
+                    }
+                }
+            }
+            // Every ASCII drive letter A–Z parses and renders cleanly too.
+            for ch in 'A'..='Z' {
+                let key = Key {
+                    shape: Shape::Emblem {
+                        emblem: Emblem::Drive {
+                            letter: Some(ch),
+                            system: ch == 'C',
+                            nearly_full: false,
+                        },
+                        dark: true,
+                        active: false,
+                    },
+                    device: 22,
+                    rgb: rgb_of(tone),
+                    mark: None,
+                };
+                assert!(picture(key, tone, cx).is_some(), "drive letter {ch}");
+            }
+        });
+    }
+
+    fn blit_bgra(sheet: &mut image::RgbaImage, bytes: &[u8], side: u32, ox: u32, oy: u32) {
+        for py in 0..side {
+            for px_i in 0..side {
+                let at = usize::try_from((py * side + px_i) * 4).expect("idx");
+                let (blue, green, red, alpha) = (bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]);
+                let share = f32::from(alpha) / 255.;
+                let under = sheet.get_pixel(ox + px_i, oy + py).0;
+                let mix = |src: u8, dst: u8| saturating_u8((f32::from(src) + f32::from(dst) * (1. - share)).round());
+                sheet.put_pixel(
+                    ox + px_i,
+                    oy + py,
+                    image::Rgba([mix(red, under[0]), mix(green, under[1]), mix(blue, under[2]), 255]),
+                );
+            }
+        }
+    }
+
+    fn emblem_samples(cx: &App) -> Vec<(Emblem, Hsla)> {
+        use glint_model::paths::KnownId as K;
+        use theme::Place;
+        let pink = hsla(330. / 360., 0.81, 0.60, 1.);
+        let red = hsla(0., 0.72, 0.60, 1.);
+        let drive_tone = theme::place_tone(Place::Drive, cx);
+        vec![
+            (Emblem::ThisPc, pink),
+            (Emblem::Workspaces, pink),
+            (Emblem::Search, pink),
+            (Emblem::Recent, theme::place_tone(Place::Recent, cx)),
+            (Emblem::Gallery, theme::place_tone(Place::Gallery, cx)),
+            (Emblem::Home, theme::place_tone(Place::Known(K::Home), cx)),
+            (Emblem::Desktop, theme::place_tone(Place::Known(K::Desktop), cx)),
+            (Emblem::Documents, theme::place_tone(Place::Known(K::Documents), cx)),
+            (Emblem::Downloads, theme::place_tone(Place::Known(K::Downloads), cx)),
+            (Emblem::Pictures, theme::place_tone(Place::Known(K::Pictures), cx)),
+            (Emblem::Music, theme::place_tone(Place::Known(K::Music), cx)),
+            (Emblem::Videos, theme::place_tone(Place::Known(K::Videos), cx)),
+            (
+                Emblem::Drive {
+                    letter: Some('C'),
+                    system: true,
+                    nearly_full: false,
+                },
+                drive_tone,
+            ),
+            (
+                Emblem::Drive {
+                    letter: Some('D'),
+                    system: false,
+                    nearly_full: false,
+                },
+                drive_tone,
+            ),
+            (
+                Emblem::Drive {
+                    letter: Some('E'),
+                    system: false,
+                    nearly_full: true,
+                },
+                red,
+            ),
+            (Emblem::Removable { nearly_full: false }, drive_tone),
+            (Emblem::Network, drive_tone),
+            (Emblem::Disc, drive_tone),
+            (Emblem::Wsl, theme::place_tone(Place::Wsl, cx)),
+            (Emblem::RecycleBin, theme::place_tone(Place::RecycleBin, cx)),
+        ]
+    }
+
+    /// Writes a PNG contact sheet of every emblem (resting and active, dark and light, at 18px, 23px and 44px)
+    /// into `GLINT_ART_DUMP`: `GLINT_ART_DUMP=<folder> cargo test -p glint-kit --lib dump_emblems -- --ignored`.
+    #[gpui_kit::test]
+    #[ignore = "writes a contact sheet of every emblem for visual review"]
+    fn dump_emblems(cx: &mut gpui_kit::TestAppContext) {
+        let Ok(folder) = std::env::var("GLINT_ART_DUMP") else {
+            return;
+        };
+        let _guard = crate::testing::lock();
+        cx.update(|cx| {
+            let items = emblem_samples(cx);
+            let cols = u32::try_from(items.len()).expect("cols");
+            let (cell, rows, pad) = (64u32, 6u32, 16u32);
+            let (panel_w, panel_h) = (cols * cell + pad * 2, rows * cell + pad * 2);
+            let mut sheet = image::RgbaImage::new(panel_w, panel_h * 2);
+            let specs: [(u16, bool); 6] = [
+                (18, false),
+                (18, true),
+                (23, false),
+                (23, true),
+                (44, false),
+                (44, true),
+            ];
+            for (panel_ix, dark) in [true, false].into_iter().enumerate() {
+                let bg: [u8; 4] = if dark { [19, 18, 22, 255] } else { [243, 243, 246, 255] };
+                let y0 = u32::try_from(panel_ix).expect("panel") * panel_h;
+                for row in y0..(y0 + panel_h) {
+                    for col in 0..panel_w {
+                        sheet.put_pixel(col, row, image::Rgba(bg));
+                    }
+                }
+                for (row_ix, (dev, active)) in specs.into_iter().enumerate() {
+                    let side = u32::from(dev);
+                    for (col_ix, &(emblem, tone)) in items.iter().enumerate() {
+                        let key = Key {
+                            shape: Shape::Emblem { emblem, dark, active },
+                            device: dev,
+                            rgb: rgb_of(tone),
+                            mark: None,
+                        };
+                        let rendered = picture(key, tone, cx).expect("emblem renders");
+                        let bytes = rendered.as_bytes(0).expect("frame");
+                        let ox = pad + u32::try_from(col_ix).expect("col") * cell + (cell - side) / 2;
+                        let oy = y0 + pad + u32::try_from(row_ix).expect("row") * cell + (cell - side) / 2;
+                        blit_bgra(&mut sheet, bytes, side, ox, oy);
+                    }
+                }
+            }
+            sheet
+                .save(format!("{folder}/emblems.png"))
+                .expect("writes contact sheet");
+        });
     }
 }

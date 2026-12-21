@@ -468,31 +468,32 @@ impl Sidebar {
         )
     }
 
-    fn glyph_icon(glyph: &Glyph) -> IconName {
-        match glyph {
-            Glyph::Recent => IconName::Clock,
-            Glyph::Gallery => IconName::Images,
-            Glyph::Known(id) => known_icon(*id),
-            Glyph::Folder => IconName::Folder,
-            Glyph::Drive(kind) => drive_icon(*kind),
-            Glyph::RecycleBin => IconName::Trash,
-        }
-    }
-
-    /// A place's picture: a folder for a pinned folder, else a chip in the place's own color with its glyph.
-    pub(super) fn glyph_art(&self, glyph: &Glyph, across: Pixels, t: &Tokens, cx: &App) -> Div {
+    /// A place's picture: a folder for a pinned folder, else its sculpted emblem in its place color.
+    pub(super) fn glyph_art(&self, place: &Place, across: Pixels, active: bool, t: &Tokens, cx: &App) -> Div {
+        use crate::art::{Emblem, emblem};
         use crate::explorer::DriveKind;
-        use theme::Place;
-        let place = match glyph {
+        use theme::Place as Tone;
+        let nearly = place.capacity.is_some_and(|(total, free)| is_nearly_full(total, free));
+        let (mark, tone) = match &place.glyph {
             Glyph::Folder => return crate::art::folder(across, self.folder_color(t), None, cx),
-            Glyph::Recent => Place::Recent,
-            Glyph::Gallery => Place::Gallery,
-            Glyph::Known(id) => Place::Known(*id),
-            Glyph::Drive(DriveKind::Wsl) => Place::Wsl,
-            Glyph::Drive(_) => Place::Drive,
-            Glyph::RecycleBin => Place::RecycleBin,
+            Glyph::Recent => (Emblem::Recent, theme::place_tone(Tone::Recent, cx)),
+            Glyph::Gallery => (Emblem::Gallery, theme::place_tone(Tone::Gallery, cx)),
+            Glyph::Known(id) => (Emblem::for_known(*id), theme::place_tone(Tone::Known(*id), cx)),
+            Glyph::Drive(kind) => {
+                let path = place.location.text();
+                let mark = Emblem::for_drive(*kind, &path, nearly);
+                let tone = if nearly {
+                    t.destructive
+                } else if *kind == DriveKind::Wsl {
+                    theme::place_tone(Tone::Wsl, cx)
+                } else {
+                    theme::place_tone(Tone::Drive, cx)
+                };
+                (mark, tone)
+            }
+            Glyph::RecycleBin => (Emblem::RecycleBin, theme::place_tone(Tone::RecycleBin, cx)),
         };
-        crate::art::chip(across, theme::place_tone(place, cx), Self::glyph_icon(glyph), cx)
+        emblem(mark, across, tone, active || nearly, cx)
     }
 
     /// A place's name, how much room a drive has left, and the bar of it.
@@ -652,7 +653,7 @@ impl Sidebar {
                 cx.listener(move |this, files: &ExternalPaths, window, cx| this.drop_on(ix, files, window, cx)),
             )
             .tooltip(tip)
-            .child(self.glyph_art(&p.glyph, theme::rem_size(cx) * 1.125, t, cx))
+            .child(self.glyph_art(p, theme::rem_size(cx) * 1.125, p.active, t, cx))
             .child(text);
         let button = Self::hop(button, ix, label, cx);
         let button = match self.rows.get(ix) {

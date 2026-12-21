@@ -154,19 +154,22 @@ impl ThisPc {
             .children(used)
     }
 
-    /// The drive's chip: red when it is nearly full, as its bar is.
+    /// The drive's emblem: engraved with its letter and a status LED that turns red when nearly full.
     fn drive_glyph(tile: &DriveTile, nearly: bool, cx: &App) -> Div {
-        let chip_tone = if nearly {
+        let tone = if nearly {
             theme::tokens(cx).destructive
         } else if tile.kind == DriveKind::Wsl {
             theme::place_tone(theme::Place::Wsl, cx)
         } else {
             theme::place_tone(theme::Place::Drive, cx)
         };
-        div().mt(space(0.5)).child(crate::art::chip(
+        let path = tile.path.text();
+        let mark = crate::art::Emblem::for_drive(tile.kind, &path, nearly);
+        div().mt(space(0.5)).child(crate::art::emblem(
+            mark,
             (theme::rem_size(cx) * 2.5).round(),
-            chip_tone,
-            drive_icon(tile.kind),
+            tone,
+            nearly,
             cx,
         ))
     }

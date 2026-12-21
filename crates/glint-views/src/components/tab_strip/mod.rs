@@ -104,43 +104,60 @@ pub(crate) enum Glyph {
     Recent,
     Gallery,
     Folder,
-    /// Home, Documents…: the folder in the place's own color.
+    /// Home, Documents…: the known folder's emblem in the rail, or its sculpted folder at header sizes.
     Known(explorer::KnownId),
-    Drive(DriveKind),
+    Drive {
+        kind: DriveKind,
+        letter: Option<char>,
+        nearly_full: bool,
+    },
 }
 
 impl Glyph {
-    fn icon(self) -> IconName {
-        match self {
-            Glyph::Known(id) => known_icon(id),
-            Glyph::Search => IconName::Search,
-            Glyph::ThisPc => IconName::Monitor,
-            Glyph::RecycleBin => IconName::Trash,
-            Glyph::Recent => IconName::Clock,
-            Glyph::Gallery => IconName::Images,
-            Glyph::Folder => IconName::Folder,
-            Glyph::Drive(kind) => drive_icon(kind),
-        }
-    }
-
-    /// The tab's picture: a folder (a known one in its own color, with its sign where there is room), or the
-    /// place's chip in its own color.
-    pub(crate) fn picture(self, across: Pixels, cx: &App) -> Div {
+    /// The tab's picture: a folder, or the place's sculpted emblem (waking into its place's color when `active`).
+    pub(crate) fn picture(self, across: Pixels, active: bool, cx: &App) -> Div {
+        use crate::art::{Emblem, emblem, is_system_drive};
         use theme::Place;
-        let tone = match self {
+        let (mark, tone, lit) = match self {
             Glyph::Folder => return crate::art::folder(across, theme::folder_tone(cx), None, cx),
             Glyph::Known(id) => {
-                let tone = theme::place_tone(Place::Known(id), cx);
-                return crate::art::folder(across, tone, Some(known_icon(id)), cx);
+                if across >= px(28.) {
+                    return crate::art::known_folder(id, across, cx);
+                }
+                (Emblem::for_known(id), theme::place_tone(Place::Known(id), cx), active)
             }
-            Glyph::Search | Glyph::ThisPc => theme::tokens(cx).primary,
-            Glyph::RecycleBin => theme::place_tone(Place::RecycleBin, cx),
-            Glyph::Recent => theme::place_tone(Place::Recent, cx),
-            Glyph::Gallery => theme::place_tone(Place::Gallery, cx),
-            Glyph::Drive(DriveKind::Wsl) => theme::place_tone(Place::Wsl, cx),
-            Glyph::Drive(_) => theme::place_tone(Place::Drive, cx),
+            Glyph::Search => (Emblem::Search, theme::tokens(cx).primary, active),
+            Glyph::ThisPc => (Emblem::ThisPc, theme::tokens(cx).primary, active),
+            Glyph::RecycleBin => (Emblem::RecycleBin, theme::place_tone(Place::RecycleBin, cx), active),
+            Glyph::Recent => (Emblem::Recent, theme::place_tone(Place::Recent, cx), active),
+            Glyph::Gallery => (Emblem::Gallery, theme::place_tone(Place::Gallery, cx), active),
+            Glyph::Drive {
+                kind,
+                letter,
+                nearly_full,
+            } => {
+                let mark = match kind {
+                    DriveKind::Fixed | DriveKind::Ram | DriveKind::Unknown => Emblem::Drive {
+                        letter,
+                        system: letter.is_some_and(is_system_drive),
+                        nearly_full,
+                    },
+                    DriveKind::Removable => Emblem::Removable { nearly_full },
+                    DriveKind::Network => Emblem::Network,
+                    DriveKind::Cdrom => Emblem::Disc,
+                    DriveKind::Wsl => Emblem::Wsl,
+                };
+                let tone = if nearly_full {
+                    theme::tokens(cx).destructive
+                } else if kind == DriveKind::Wsl {
+                    theme::place_tone(Place::Wsl, cx)
+                } else {
+                    theme::place_tone(Place::Drive, cx)
+                };
+                (mark, tone, active || nearly_full)
+            }
         };
-        crate::art::chip(across, tone, self.icon(), cx)
+        emblem(mark, across, tone, lit, cx)
     }
 }
 
@@ -215,8 +232,15 @@ pub(crate) fn glyph_of(explorer: &Explorer, tab: Option<&Tab>) -> Glyph {
             } else if !location.is_root() {
                 Glyph::Folder
             } else {
-                let kind = explorer::drive_at(explorer.drives(), location).map_or(DriveKind::Fixed, |d| d.kind);
-                Glyph::Drive(kind)
+                let drive = explorer::drive_at(explorer.drives(), location);
+                let kind = drive.map_or(DriveKind::Fixed, |d| d.kind);
+                let letter = crate::art::drive_letter(&location.text());
+                let nearly_full = drive.is_some_and(|d| is_nearly_full(d.total, d.free));
+                Glyph::Drive {
+                    kind,
+                    letter,
+                    nearly_full,
+                }
             }
         }
     }
@@ -313,7 +337,7 @@ impl Render for DragChip {
             .text_color(t.foreground)
             .text_size(theme::size::SM)
             .shadow(theme::elevation::floating(cx))
-            .child(self.glyph.picture(theme::rem_size(cx) * 1.125, cx))
+            .child(self.glyph.picture(theme::rem_size(cx) * 1.125, true, cx))
             .child(div().min_w_0().truncate().child(isolate(self.name.clone())))
     }
 }

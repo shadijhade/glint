@@ -340,8 +340,8 @@ impl PreviewPane {
         }
         let this_pc = summary.path == THIS_PC || base_name(&summary.path).is_empty();
         let (name, picture) = if this_pc {
-            let chip = crate::art::chip(px(56.), t.primary, IconName::Monitor, cx);
-            (t!("This PC"), chip)
+            let mark = crate::art::emblem(crate::art::Emblem::ThisPc, px(56.), t.primary, true, cx);
+            (t!("This PC"), mark)
         } else {
             let folder = crate::art::folder(px(56.), theme::folder_tone(cx), None, cx);
             (base_name(&summary.path).to_string().into(), folder)

@@ -37,9 +37,9 @@ pub mod prelude {
     };
     pub use super::{
         CapacityTone, Logical, Page, Picture, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, bring_into_view,
-        capacity_bar, clears_on_escape, col, drive_icon, focus_ring, forward_icon, free_of, icon, isolate, keeps_wheel,
-        kind_icon, known_icon, loading_sweep, menu_max_height, release_images, release_returned, row, row_start, space,
-        tooltip,
+        capacity_bar, clears_on_escape, col, drive_icon, focus_ring, forward_icon, free_of, icon, is_nearly_full,
+        isolate, keeps_wheel, kind_icon, known_icon, loading_sweep, menu_max_height, release_images, release_returned,
+        row, row_start, space, tooltip,
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{h_resizable, resizable_panel, v_resizable};
@@ -199,6 +199,16 @@ pub enum CapacityTone {
     Accent,
 }
 
+/// Whether a drive's used share rounds to 90% or more (its bar and status LED turn destructive red).
+#[must_use]
+pub fn is_nearly_full(total: u64, free: u64) -> bool {
+    if total == 0 {
+        return false;
+    }
+    let used = (nearest_f64(total.saturating_sub(free)) / nearest_f64(total)).clamp(0., 1.);
+    (used * 100. + 0.5).floor() >= 90.
+}
+
 /// The used-space bar of a drive (or a cloud), red when nearly full like Explorer's, else in `tone`: `height` tall,
 /// filling from the reading direction's start. None when the total isn't known.
 pub fn capacity_bar(total: u64, free: u64, height: Rems, tone: CapacityTone, cx: &App) -> Option<Div> {
@@ -209,7 +219,7 @@ pub fn capacity_bar(total: u64, free: u64, height: Rems, tone: CapacityTone, cx:
     let used = (nearest_f64(total.saturating_sub(free)) / nearest_f64(total)).clamp(0., 1.);
     // One even color for a drive with room; plain red for one nearly full (matching
     // `this_pc::model::nearly_full`), whatever the tone.
-    let fill = if (used * 100. + 0.5).floor() >= 90. {
+    let fill = if is_nearly_full(total, free) {
         t.destructive
     } else {
         match tone {

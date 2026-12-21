@@ -15,13 +15,13 @@ use gpui_kit::base::Scrollbar;
 
 impl TabStrip {
     /// The tab's icon, pulsing while it loads or searches.
-    fn tab_glyph(d: &TabData, cx: &App) -> AnyElement {
+    fn tab_glyph(d: &TabData, active: bool, cx: &App) -> AnyElement {
         let busy_id = SharedString::from(format!("tab-busy-{}", d.id.0));
         let glyph = div()
             .id(busy_id.clone())
             .test_support()
             .flex_shrink_0()
-            .child(d.glyph.picture(theme::rem_size(cx) * 1.125, cx));
+            .child(d.glyph.picture(theme::rem_size(cx) * 1.125, active, cx));
         if d.busy {
             // The busy pulse.
             glyph
@@ -117,7 +117,7 @@ impl TabStrip {
             mark,
             ..
         } = *seat;
-        let glyph = Self::tab_glyph(d, cx);
+        let glyph = Self::tab_glyph(d, current, cx);
         let close = seat.can_close.then(|| self.close_button(d, selected, &group, cx));
         let (here, accent, pressed, primary) = (t.current, t.accent, t.pressed, t.primary);
         let passive_selected = selected && !current;

@@ -238,7 +238,7 @@ impl PaneHead {
                 row_start()
                     .items_center()
                     .gap(space(0.5))
-                    .child(head.glyph.picture(across, cx))
+                    .child(head.glyph.picture(across, true, cx))
                     .child(
                         icon(IconName::ChevronDown)
                             .size_3()

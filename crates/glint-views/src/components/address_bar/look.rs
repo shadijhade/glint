@@ -36,9 +36,19 @@ fn sample_archive() -> &'static FileEntry {
 
 /// The icon and art badge of a [`Look`].
 pub(super) fn look_icon(look: Look, across: Pixels, cx: &App) -> AnyElement {
+    use crate::art::{Emblem, emblem};
+    use crate::explorer::DriveKind;
     let t = theme::tokens(cx);
     match look {
-        Look::Known(id) => crate::art::known_folder(id, across, cx).flex_none().into_any_element(),
+        Look::Known(id) => emblem(
+            Emblem::for_known(id),
+            across,
+            theme::place_tone(theme::Place::Known(id), cx),
+            false,
+            cx,
+        )
+        .flex_none()
+        .into_any_element(),
         Look::Folder => {
             let color = theme::kind_tone(glint_model::file_types::kind_of(sample_folder()), cx).color;
             crate::art::folder(across, color, None, cx)
@@ -48,24 +58,39 @@ pub(super) fn look_icon(look: Look, across: Pixels, cx: &App) -> AnyElement {
         Look::Archive => crate::art::kind(glint_model::file_types::kind_of(sample_archive()), across, cx)
             .flex_none()
             .into_any_element(),
-        Look::Drive(kind) => crate::art::chip(across, theme::place_tone(theme::Place::Drive, cx), drive_icon(kind), cx)
-            .flex_none()
-            .into_any_element(),
-        Look::Recent => crate::art::chip(across, theme::place_tone(theme::Place::Recent, cx), IconName::Clock, cx)
-            .flex_none()
-            .into_any_element(),
-        Look::Gallery => crate::art::chip(
+        Look::Drive(kind) => {
+            let tone = if kind == DriveKind::Wsl {
+                theme::place_tone(theme::Place::Wsl, cx)
+            } else {
+                theme::place_tone(theme::Place::Drive, cx)
+            };
+            emblem(Emblem::for_drive(kind, "", false), across, tone, false, cx)
+                .flex_none()
+                .into_any_element()
+        }
+        Look::Recent => emblem(
+            Emblem::Recent,
             across,
-            theme::place_tone(theme::Place::Gallery, cx),
-            IconName::Images,
+            theme::place_tone(theme::Place::Recent, cx),
+            false,
             cx,
         )
         .flex_none()
         .into_any_element(),
-        Look::RecycleBin => crate::art::chip(
+        Look::Gallery => emblem(
+            Emblem::Gallery,
+            across,
+            theme::place_tone(theme::Place::Gallery, cx),
+            false,
+            cx,
+        )
+        .flex_none()
+        .into_any_element(),
+        Look::RecycleBin => emblem(
+            Emblem::RecycleBin,
             across,
             theme::place_tone(theme::Place::RecycleBin, cx),
-            IconName::Trash,
+            false,
             cx,
         )
         .flex_none()
@@ -75,15 +100,11 @@ pub(super) fn look_icon(look: Look, across: Pixels, cx: &App) -> AnyElement {
             .flex_none()
             .text_color(t.muted_foreground)
             .into_any_element(),
-        Look::ThisPc => icon(IconName::Monitor)
-            .size(across)
+        Look::ThisPc => emblem(Emblem::ThisPc, across, t.primary, false, cx)
             .flex_none()
-            .text_color(t.muted_foreground)
             .into_any_element(),
-        Look::Search => icon(IconName::Search)
-            .size(across)
+        Look::Search => emblem(Emblem::Search, across, t.primary, false, cx)
             .flex_none()
-            .text_color(t.primary)
             .into_any_element(),
         Look::Copied => icon(IconName::FolderInput)
             .size(across)

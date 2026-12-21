@@ -171,7 +171,7 @@ impl Sidebar {
     }
 
     fn picture(&self, place: &Place, t: &Tokens, cx: &App) -> Div {
-        self.glyph_art(&place.glyph, theme::rem_size(cx) * 1.125, t, cx)
+        self.glyph_art(place, theme::rem_size(cx) * 1.125, false, t, cx)
     }
 
     /// The last row of the edit, while there is something to put back.

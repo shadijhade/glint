@@ -472,16 +472,13 @@ impl Sidebar {
                 this.open_workspaces_menu(at, window, cx);
             }))
             .child(measure)
-            .child(
-                icon(IconName::Layers)
-                    .size_4()
-                    .flex_none()
-                    .text_color(if active.is_some() {
-                        t.primary
-                    } else {
-                        t.muted_foreground
-                    }),
-            )
+            .child(crate::art::emblem(
+                crate::art::Emblem::Workspaces,
+                theme::rem_size(cx) * 1.125,
+                t.primary,
+                active.is_some(),
+                cx,
+            ))
             .child(div().flex_1().min_w_0().truncate().child(isolate(shown)))
             .child(
                 icon(IconName::ChevronsUpDown)

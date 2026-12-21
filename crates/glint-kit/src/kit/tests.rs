@@ -47,6 +47,15 @@ fn space_is_a_quarter_rem_a_unit() {
     assert_eq!(space(0.5), rems(0.125));
 }
 
+#[test]
+fn nearly_full_rounds_at_ninety_percent() {
+    assert!(!is_nearly_full(0, 0));
+    assert!(!is_nearly_full(1000, 106)); // 89.4% -> 89%
+    assert!(is_nearly_full(1000, 105)); // 89.5% -> 90%
+    assert!(is_nearly_full(1000, 100)); // 90%
+    assert!(is_nearly_full(1000, 0));
+}
+
 /// Every icon the views draw.
 const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::Activity,
