@@ -290,8 +290,9 @@ impl PaneHead {
             row_start()
                 .items_center()
                 .gap(space(2.5))
-                .child(title.flex_none().max_w(relative(0.7)))
-                .child(facts.flex_shrink(1.).min_w_0())
+                // The facts give way first: a name is cut only where it doesn't fit on its own.
+                .child(title.flex_shrink(1.))
+                .child(facts.flex_shrink(1000.).min_w_0())
         } else {
             col().child(title).child(facts)
         }
