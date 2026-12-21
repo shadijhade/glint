@@ -1,6 +1,6 @@
 //! Windows' own dialogs, read and answered from another thread ([`testing`]).
 
-use super::testing::{Folder, answered, used, wait};
+use super::testing::{Folder, answered, shown_by, used, wait};
 use super::*;
 use crate::dialogs::{FileType, Pick};
 use std::path::{Path, PathBuf};
@@ -43,7 +43,8 @@ fn a_save_dialog_is_read_and_answered() {
         assert_eq!(dialog.asks(), Asks::Save);
         assert_eq!(dialog.title(), "A test of Glint");
         assert!(!dialog.button().is_empty());
-        assert_eq!(dialog.name().unwrap(), "report.txt");
+        let shown = shown_by(&dialog);
+        assert_eq!(dialog.name().unwrap(), *shown("report.txt"));
         let kinds = dialog.kinds().unwrap();
         assert_eq!(kinds.len(), 2);
         assert!(kinds[0].to_str().unwrap().starts_with("Text"), "{kinds:?}");
@@ -54,7 +55,7 @@ fn a_save_dialog_is_read_and_answered() {
         dialog.choose_kind(1).unwrap();
         assert_eq!(dialog.kind(), Some(1));
         wait("the new extension", || {
-            (dialog.name().unwrap() == "report.png").then_some(())
+            (dialog.name().unwrap() == *shown("report.png")).then_some(())
         });
         dialog.choose_kind(0).unwrap();
         // Over a file that is there: Windows asks, and No leaves the dialog as it was.

@@ -1,7 +1,7 @@
 //! Windows' own dialogs for tests: one thread shows them on a desktop that nobody sees, as a program does, and another
 //! uses them, as Glint uses another program's.
 
-use super::FileDialog;
+use super::{FileDialog, press_button};
 use crate::desktop::leave_the_screen;
 use crate::dialogs::{Pick, Picker};
 use crate::window::each_top_level;
@@ -9,6 +9,7 @@ use std::ops::ControlFlow;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use windows::Win32::UI::WindowsAndMessaging::{IDCANCEL, IDOK};
 
 /// How long a dialog has to come, to change or to go: far more than it takes on a busy PC.
 const SOON: Duration = Duration::from_secs(20);
@@ -86,7 +87,7 @@ pub fn used<T: Send>(program: impl FnOnce() -> T + Send, user: impl FnOnce(FileD
                 });
                 // A test that fails closes its dialog, whose program waits for that.
                 if let Err(failed) = catch_unwind(AssertUnwindSafe(|| user(dialog))) {
-                    let _ = dialog.cancel();
+                    close(&dialog);
                     resume_unwind(failed);
                 }
             });
@@ -97,6 +98,35 @@ pub fn used<T: Send>(program: impl FnOnce() -> T + Send, user: impl FnOnce(FileD
             Err(failed) => resume_unwind(failed),
         }
     })
+}
+
+/// Closes `dialog` without an answer, and first what it says in a box in front of it, which keeps it from closing.
+fn close(dialog: &FileDialog) {
+    let since = Instant::now();
+    while dialog.window().is_window() && since.elapsed() < SOON {
+        // These fail only for a window that has gone. A box that only says something may have no Cancel.
+        if let Some(said) = dialog.question() {
+            let _ = press_button(said.window(), IDCANCEL.0);
+            let _ = press_button(said.window(), IDOK.0);
+        }
+        let _ = dialog.cancel();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// How `dialog` shows a name, told by the one its program gave it, which has an extension and is still in its box:
+/// without the extension on a PC that hides those of the types it knows, as Windows does unless told not to.
+///
+/// # Panics
+///
+/// When the dialog has gone, or its program doesn't answer.
+pub fn shown_by(dialog: &FileDialog) -> impl Fn(&str) -> String + use<> {
+    let given = dialog.name().expect("the name its program gave");
+    let hides = Path::new(&given).extension().is_none();
+    move |name| {
+        let stem = Path::new(name).file_stem().filter(|_| hides);
+        stem.and_then(|stem| stem.to_str()).unwrap_or(name).to_owned()
+    }
 }
 
 /// Shows the dialog for `pick` in `folder`, titled "A test of Glint", has `user` use it, and gives what it answered its

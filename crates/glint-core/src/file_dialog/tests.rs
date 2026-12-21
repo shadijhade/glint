@@ -3,7 +3,7 @@
 use super::*;
 use glint_model::file_dialog::{Answer, Asks, FileKind, Label, Refused, SaveAs, Typed, Wants};
 use glint_win::dialogs::{FileType, Pick};
-use glint_win::file_dialog::testing::{Folder, answered, wait};
+use glint_win::file_dialog::testing::{Folder, answered, shown_by, wait};
 use std::ffi::OsStr;
 use std::os::windows::process::CommandExt as _;
 use std::sync::Arc;
@@ -32,12 +32,13 @@ fn save(name: &str) -> Pick<'_> {
 fn what_a_program_asks_for_is_read_from_its_dialog() {
     let at = Folder::new("asked");
     answered(save("report.txt"), &at.0, |dialog| {
+        let name = shown_by(&dialog)("report.txt");
         let asked = Asked::read(dialog.window()).expect("the dialog is laid out");
         assert_eq!(asked.window, dialog.window());
         let stands = asked.dialog.stands().expect("it is there");
-        assert_eq!((stands.name.as_str(), &stands.folder), ("report.txt", &asked.folder));
+        assert_eq!((&stands.name, &stands.folder), (&name, &asked.folder));
         assert_eq!((asked.wants, asked.title.as_str()), (Wants::Save, "A test of Glint"));
-        assert_eq!((asked.name.as_str(), asked.kind), ("report.txt", Some(0)));
+        assert_eq!((&asked.name, asked.kind), (&name, Some(0)));
         assert_ne!(asked.button, Label::default());
         assert!(!asked.button.text.contains('&'), "{:?}", asked.button);
         assert_eq!(asked.folder.as_deref(), Some(at.0.as_path()));
@@ -143,11 +144,12 @@ fn a_typed_name_is_looked_up_on_the_disk() {
 fn a_kind_gives_the_name_to_save_under_its_extension() {
     let at = Folder::new("kind");
     let saved = answered(save("report.txt"), &at.0, |dialog| {
+        let shown = shown_by(&dialog);
         let name = |index, name: &str| Dialog::choose_kind(&dialog, index, name).unwrap();
-        assert_eq!(name(1, "my own.txt"), "my own.png");
-        assert_eq!(name(0, "my own.png"), "my own.txt");
+        assert_eq!(name(1, "my own.txt"), shown("my own.png"));
+        assert_eq!(name(0, "my own.png"), shown("my own.txt"));
         // What the dialog leaves as it is comes back as it is.
-        assert_eq!(name(0, "my own.txt"), "my own.txt");
+        assert_eq!(name(0, "my own.txt"), shown("my own.txt"));
         let new = save_at(at.0.join("my own.txt"), None);
         assert_eq!(dialog.give(&new).unwrap(), Outcome::Closed);
     });
