@@ -119,6 +119,48 @@ struct Marquee {
     last: Option<(usize, Option<usize>, Option<usize>)>,
 }
 
+/// Where a grid drew its tiles, kept apart from it. A grid that gives way to the list lets go of what it drew at
+/// once ([`FileGrid::pause`]), and the list asks where its rows' tiles were only in the frame after.
+#[derive(Clone)]
+pub struct Tiles {
+    metrics: Metrics,
+    rows: Rows,
+    body: Bounds<Pixels>,
+    /// A picture's side.
+    side: f32,
+    scroll_top: f32,
+}
+
+impl Tiles {
+    /// Where the picture of `path`'s tile was drawn: on screen or not (a tile further down is where it would
+    /// be). Where a row's picture flies from when the grid gives way to the list.
+    #[must_use]
+    pub fn picture_of(&self, path: &Path) -> Option<Bounds<Pixels>> {
+        let (metrics, body, side) = (self.metrics, self.body, self.side);
+        let at = self.rows.position_of(path)?;
+        let cols = metrics.cols.max(1);
+        let (row, col) = (at / cols, at % cols);
+        // The picture is in the middle of its cell, across (from the body's start edge: its right in Arabic).
+        let along = metrics.pad + (nearest_f32(col) + 0.5) * metrics.col_w - side / 2.;
+        let left = if i18n::is_rtl() {
+            f32::from(body.origin.x) + metrics.content_w - along - side
+        } else {
+            f32::from(body.origin.x) + along
+        };
+        let top = f32::from(body.origin.y) + nearest_f32(row) * metrics.row_height + tile::picture_top(metrics.rem)
+            - self.scroll_top;
+        Some(Bounds::new(point(px(left), px(top)), size(px(side), px(side))))
+    }
+
+    /// The first tile that was on screen: what the list is asked to show at its top.
+    #[must_use]
+    pub fn first(&self) -> Option<crate::stage::Anchor> {
+        // The scroll is not negative and a row's height is above zero: the row's number is whole.
+        let row = saturating_usize((self.scroll_top / self.metrics.row_height.max(1.)).floor());
+        Some((self.rows.get(row * self.metrics.cols.max(1))?.path.clone(), None))
+    }
+}
+
 /// Where the tiles are, as last drawn: what the marquee, the drops and the keyboard menu need to turn a pointer
 /// into a tile and a tile into a corner.
 #[derive(Clone, Copy, Debug)]
@@ -438,42 +480,28 @@ impl FileGrid {
         (!spot.is_empty()).then_some(spot)
     }
 
-    /// Where the picture of `path`'s tile is drawn, among the tiles drawn last: on screen or not (a tile further
-    /// down is where it would be). Where a row's picture flies from when the grid gives way to the list.
-    pub fn picture_of(&self, path: &Path) -> Option<Bounds<Pixels>> {
-        let (metrics, rows) = (self.metrics?, self.drawn.as_ref()?);
-        let at = rows.position_of(path)?;
-        let cols = metrics.cols.max(1);
-        let (row, col) = (at / cols, at % cols);
-        let body = self.body.get();
-        let side = self.thumb;
-        // The picture is in the middle of its cell, across (from the body's start edge: its right in Arabic).
-        let along = metrics.pad + (nearest_f32(col) + 0.5) * metrics.col_w - side / 2.;
-        let left = if i18n::is_rtl() {
-            f32::from(body.origin.x) + metrics.content_w - along - side
-        } else {
-            f32::from(body.origin.x) + along
-        };
-        let top = f32::from(body.origin.y) + nearest_f32(row) * metrics.row_height + tile::picture_top(metrics.rem)
-            - self.scroll_top();
-        Some(Bounds::new(point(px(left), px(top)), size(px(side), px(side))))
+    /// Where the tiles are drawn, as of the last frame: to answer for them after the grid has let go of them.
+    #[must_use]
+    pub fn tiles(&self) -> Option<Tiles> {
+        Some(Tiles {
+            metrics: self.metrics?,
+            rows: self.drawn.clone()?,
+            body: self.body.get(),
+            side: self.thumb,
+            scroll_top: self.scroll_top(),
+        })
     }
 
     /// The item the zoom is over, and how far below the tiles' top the pointer is: the tile under `at`, or with
     /// no pointer (or none on a tile) the first tile on screen, which goes at the top. What the list is asked to
     /// show in the same place.
     pub fn anchor_at(&self, at: Option<Point<Pixels>>) -> Option<crate::stage::Anchor> {
-        let (metrics, rows) = (self.metrics?, self.drawn.as_ref()?);
-        let under = at.and_then(|at| Some((self.tile_at(at, rows.len())?, at)));
-        let (index, under) = match under {
-            Some((index, at)) => (index, Some(f32::from(at.y - self.body.get().origin.y))),
-            // The scroll is not negative and a row's height is above zero: the row's number is whole.
-            None => (
-                saturating_usize((self.scroll_top() / metrics.row_height.max(1.)).floor()) * metrics.cols.max(1),
-                None,
-            ),
+        let tiles = self.tiles()?;
+        let Some((index, at)) = at.and_then(|at| Some((self.tile_at(at, tiles.rows.len())?, at))) else {
+            return tiles.first();
         };
-        Some((rows.get(index)?.path.clone(), under))
+        let under = f32::from(at.y - tiles.body.origin.y);
+        Some((tiles.rows.get(index)?.path.clone(), Some(under)))
     }
 
     /// The list has given way to the grid, in the same folder: `anchor` is shown where the list had it, and

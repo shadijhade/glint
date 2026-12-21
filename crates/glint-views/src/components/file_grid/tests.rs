@@ -2025,7 +2025,7 @@ fn a_tiles_picture_is_where_it_is_drawn_and_the_list_is_asked_to_show_what_the_g
     let grid = env.grid.clone();
     let picture = env
         .visual
-        .update(|_, cx| grid.read(cx).picture_of(Path::new("C:\\x\\b.txt")))
+        .update(|_, cx| grid.read(cx).tiles()?.picture_of(Path::new("C:\\x\\b.txt")))
         .expect("the tile is drawn");
     // Where a row's picture flies from is the square the tile's picture is drawn in.
     let near = |a: Pixels, b: Pixels| (f32::from(a) - f32::from(b)).abs() < 1.5;
@@ -2039,12 +2039,22 @@ fn a_tiles_picture_is_where_it_is_drawn_and_the_list_is_asked_to_show_what_the_g
     );
     assert_eq!(
         env.visual
-            .update(|_, cx| grid.read(cx).picture_of(Path::new("C:\\x\\nothing"))),
+            .update(|_, cx| grid.read(cx).tiles()?.picture_of(Path::new("C:\\x\\nothing"))),
         None
     );
     // With no pointer on a tile, the first tile on screen is what the next view shows first.
     let anchor = env.visual.update(|_, cx| grid.read(cx).anchor_at(None));
     assert_eq!(anchor, Some((PathBuf::from("C:\\x\\docs"), None)));
+    // The grid goes out of sight and lets go of what it drew. Where its tiles were, taken before that, still
+    // answers: the list that takes its place asks only in the frame after.
+    let tiles = env
+        .visual
+        .update(|_, cx| grid.read(cx).tiles())
+        .expect("the tiles are drawn");
+    env.grid.update(&mut env.visual, FileGrid::pause);
+    assert!(env.visual.update(|_, cx| grid.read(cx).tiles()).is_none());
+    assert_eq!(tiles.picture_of(Path::new("C:\\x\\b.txt")), Some(picture));
+    assert_eq!(tiles.first(), Some((PathBuf::from("C:\\x\\docs"), None)));
 }
 
 #[gpui_kit::test]

@@ -582,9 +582,61 @@ fn a_pane_is_cued_into_a_folder_out_of_it_and_over_to_somewhere_else(cx: &mut Te
     // The same place laid out another way: its items go from the list's rows to the grid's tiles.
     visual.update(|_, cx| Workspace::choose_view(ViewMode::Grid, cx));
     assert_eq!(cue(&mut visual), (start + 6, "morph"));
+    // And back: the list's rows from the grid's tiles.
+    visual.update(|_, cx| Workspace::choose_view(ViewMode::List, cx));
+    assert_eq!(cue(&mut visual), (start + 7, "morph"));
     // The zoom with nowhere to go: the view gives.
     visual.update(|window, cx| workspace.update(cx, |workspace, cx| workspace.bump(0, true, window, cx)));
-    assert_eq!(cue(&mut visual), (start + 7, "bump"));
+    assert_eq!(cue(&mut visual), (start + 8, "bump"));
+}
+
+/// The grid lets go of what it drew as soon as it is out of sight, which is before the list's first frame:
+/// where its tiles were is taken first, so the list knows what the grid showed.
+#[gpui_kit::test]
+fn the_list_that_takes_the_grids_place_shows_first_what_the_grid_did(cx: &mut TestAppContext) {
+    use gpui_kit::InputEvent as _;
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| {
+        let files = (0..400).map(|at| file("D:\\Many", &format!("{at:03}.txt"), 10, 0));
+        disk.folder("D:\\Many", files.collect());
+    });
+    let frame = |visual: &mut VisualTestContext| {
+        visual.run_until_parked();
+        visual.update(TestWindowExt::render_frame);
+    };
+    // What the pane's grid, or its list, shows first.
+    let first = |visual: &mut VisualTestContext, grid: bool| {
+        let anchor = visual.update(|window, cx| {
+            let views = workspace.read(cx).panes[0].as_ref()?;
+            if grid {
+                views.grid.read(cx).anchor_at(None)
+            } else {
+                views.list.read(cx).anchor_at(None, window)
+            }
+        });
+        anchor.map(|(path, _)| path)
+    };
+    let many = Location::parse("D:\\Many");
+    visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.navigate(many, explorer::NavOptions::default(), cx)));
+    frame(&mut visual);
+    visual.update(|_, cx| Workspace::choose_view(ViewMode::Grid, cx));
+    frame(&mut visual);
+    // The grid, scrolled well down.
+    visual.update(|window, cx| {
+        let turn = ScrollEvent {
+            position: window.find("file-grid-body").bounds().center(),
+            delta: ScrollDelta::Lines(point(0., -40.)),
+            ..Default::default()
+        };
+        window.dispatch_event(turn.to_platform_input(), cx);
+    });
+    frame(&mut visual);
+    let shown = first(&mut visual, true).expect("the grid's first tile");
+    assert_ne!(shown, PathBuf::from("D:\\Many\\000.txt"), "the grid is scrolled");
+    visual.update(|_, cx| Workspace::choose_view(ViewMode::List, cx));
+    frame(&mut visual);
+    frame(&mut visual);
+    assert_eq!(first(&mut visual, false), Some(shown));
 }
 
 #[gpui_kit::test]

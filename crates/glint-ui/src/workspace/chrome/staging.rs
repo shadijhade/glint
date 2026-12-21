@@ -35,6 +35,8 @@ impl Workspace {
             let before = std::mem::replace(&mut self.stages[pane].showing, now.clone());
             // Where the zoom asked the next view to be: for the view this frame brings, or nobody.
             let anchor = self.anchors[pane].take();
+            // And where the grid that went out of sight had its tiles: for this frame's list, or nobody.
+            let tiles = self.tiles_left[pane].take();
             let (Some(before), Some(now)) = (before, now) else {
                 continue;
             };
@@ -44,7 +46,7 @@ impl Workspace {
             }
             if let Some(plan) = self.plan(pane, &before, &now, window, cx) {
                 if matches!(plan, stage::Plan::Morph) {
-                    self.morph(pane, now.shown == Some(Shown::Grid), anchor, window, cx);
+                    self.morph(pane, now.shown == Some(Shown::Grid), anchor, tiles, window, cx);
                 }
                 self.cue(pane, plan);
             }
@@ -53,12 +55,14 @@ impl Workspace {
 
     /// Pane `pane`'s list has given way to its grid (`to_grid`) or its grid to its list, in the same folder: the
     /// view that arrives shows the same items (`anchor`: the one the zoom was over and how far down the view it
-    /// was; else the first one the old view showed), and flies each from where the old view drew it.
+    /// was; else the first one the old view showed), and flies each from where the old view drew it. The grid
+    /// has let go of its tiles by now: `tiles` is where it had them.
     fn morph(
         &mut self,
         pane: usize,
         to_grid: bool,
         anchor: Option<stage::Anchor>,
+        tiles: Option<crate::components::file_grid::Tiles>,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
@@ -75,9 +79,10 @@ impl Workspace {
             let morph = flies.then(|| stage::Morph::new(move |path, cx| from.read(cx).picture_of(path, rem), now));
             grid.update(cx, |grid, cx| grid.arrive(anchor, morph, cx));
         } else {
-            let anchor = anchor.or_else(|| grid.read(cx).anchor_at(None));
-            let from = grid.clone();
-            let morph = flies.then(|| stage::Morph::new(move |path, cx| from.read(cx).picture_of(path), now));
+            let anchor = anchor.or_else(|| tiles.as_ref()?.first());
+            let morph = tiles
+                .filter(|_| flies)
+                .map(|tiles| stage::Morph::new(move |path, _| tiles.picture_of(path), now));
             list.update(cx, |list, cx| list.arrive(anchor, morph, cx));
         }
     }
