@@ -10,7 +10,7 @@ use super::find::{FindCommand, FindStatus, Searched};
 use super::frame::Place;
 use super::previewer::{AnyPreviewer, Previewer};
 use super::sources::{Native, UnblockFn, sources};
-use super::states::{Middle, Waiting, big_icon};
+use super::states::{Middle, Waiting, before_waiting, big_icon};
 use super::trouble::{Told, Trouble, cant_show, no_preview};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
@@ -24,7 +24,8 @@ use std::time::Duration;
 
 /// A box smaller than this isn't worth a preview (`r.width < 8`).
 const TOO_SMALL: f32 = 8.;
-/// How long the host has to answer. It stops a previewer that hangs itself, so this is for a disk that doesn't answer.
+/// How long the host has to answer. It stops a previewer that hangs itself, so this is for one whose program doesn't
+/// start, and for a disk that doesn't answer.
 pub(super) const PATIENCE: Duration = Duration::from_secs(30);
 
 thread_local! {
@@ -100,8 +101,9 @@ impl State {
 enum Under {
     /// The file's bytes. They are something to see, so why there is no more than that goes unsaid.
     Bytes(AnyPreviewer),
-    /// The file's kind, with this spinner while its previewer starts, and why there is no preview once that is known.
-    Kind(Entity<Waiting>),
+    /// The file's kind, with this spinner from when its previewer was asked for until it is there, and why there is no
+    /// preview once that is known.
+    Kind(Option<Entity<Waiting>>),
 }
 
 /// Windows' previewer for one file, over a box.
@@ -140,7 +142,7 @@ impl ShellHost {
         ShellHost {
             entry: entry.clone(),
             place,
-            under: bytes.map_or_else(|| Under::Kind(cx.new(|cx| Waiting::new(entry, None, cx))), Under::Bytes),
+            under: bytes.map_or(Under::Kind(None), Under::Bytes),
             native: sources.native,
             unblock: sources.unblock,
             state: State::Waiting,
@@ -193,11 +195,16 @@ impl ShellHost {
     /// The preview `token` doesn't come, as its previewer or the host itself is `lost`. One that Quick Look took is asked
     /// for again once Quick Look is gone ([`Self::follow`]).
     fn given_up(&mut self, token: Token, lost: Lost, cx: &mut Context<Self>) {
-        if self.state == State::Starting(token) && !self.overtaken() {
-            (self.native.unload)(token);
-            self.state = State::Unavailable(Reason::Stopped(lost));
-            cx.notify();
+        if self.state != State::Starting(token) {
+            return;
         }
+        self.state = if self.overtaken() {
+            State::Waiting
+        } else {
+            (self.native.unload)(token);
+            State::Unavailable(Reason::Stopped(lost))
+        };
+        cx.notify();
     }
 
     /// Has the preview asked for on the next frame, as if it never was.
@@ -231,6 +238,11 @@ impl ShellHost {
             return;
         };
         self.state = State::Starting(token);
+        if let Under::Kind(waiting) = &mut self.under {
+            *waiting = Some(cx.new(|cx| Waiting::new(&self.entry, None, cx)));
+            // This frame was drawn before that, and the window may ask for no other until the previewer is there.
+            window.request_animation_frame();
+        }
         self.events.hold(cx.spawn(async move |this, cx| {
             let answer = events.recv().with_timeout(PATIENCE, cx.background_executor()).await;
             let Ok(mut next) = answer else {
@@ -289,12 +301,15 @@ impl ShellHost {
         }
     }
 
-    /// The kind's card, with why there is no preview when there is none.
-    fn card(&self, waiting: &Entity<Waiting>, cx: &Context<Self>) -> AnyElement {
+    /// The kind's card, `waiting` while the previewer starts, and with why there is no preview when there is none.
+    fn card(&self, waiting: Option<&Entity<Waiting>>, cx: &Context<Self>) -> AnyElement {
+        if let (State::Starting(_), Some(waiting)) = (&self.state, waiting) {
+            return waiting.clone().into_any_element();
+        }
         let entry = &self.entry;
         let card = match &self.state {
-            State::Starting(_) => return waiting.clone().into_any_element(),
-            State::Waiting | State::Ready(_) | State::Released => big_icon(entry, cx),
+            State::Waiting | State::Starting(_) => before_waiting(entry, cx),
+            State::Ready(_) | State::Released => big_icon(entry, cx),
             State::Downloaded => cant_show(entry, Told::new(&downloaded()).child(self.unblock_button()), cx),
             State::Unavailable(reason) => match reason {
                 Reason::NoPreviewer => no_preview(entry, t!("There is no preview for this type of file."), cx),
@@ -395,7 +410,7 @@ impl Render for ShellHost {
         .size_full();
         let under = match &self.under {
             Under::Bytes(bytes) => bytes.view().into_any_element(),
-            Under::Kind(waiting) => self.card(waiting, cx),
+            Under::Kind(waiting) => self.card(waiting.as_ref(), cx),
         };
         div()
             .id("preview-shell")

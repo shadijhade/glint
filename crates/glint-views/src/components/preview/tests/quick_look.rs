@@ -264,6 +264,9 @@ fn quick_look_borrows_windows_previewer(cx: &mut TestAppContext, the_panes_was_r
     assert_eq!(env.fake.count(&format!("show 2 {path}")), 1, "{:?}", env.fake.logged());
     // The pane's own is covered by the dialog and doesn't fight for the host.
     assert_eq!(env.fake.count("show"), 2);
+    if !the_panes_was_ready {
+        assert_eq!(env.host(), State::Waiting, "no spinner turns where nobody sees it");
+    }
     env.press("space");
     testing::frames(&mut env.visual);
     let log = env.fake.logged();

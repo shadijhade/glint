@@ -10,7 +10,7 @@ use glint_model::store::{Settings, Theme};
 
 impl Env {
     /// How the host stands for the preview that is the body.
-    fn host(&mut self) -> State {
+    pub(super) fn host(&mut self) -> State {
         self.visual.run_until_parked();
         let host = self.body_as::<ShellHost>().expect("the host is the body");
         host.read_with(&self.visual, |host, _| host.state().clone())
@@ -355,6 +355,42 @@ impl Render for Boxed {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         col().w(px(self.width)).h(px(480.)).child(self.host.clone())
     }
+}
+
+/// Excel's previewer is Excel, which takes a while to start (#75). The window draws what it asks for itself, and nothing
+/// else asks for a frame.
+#[gpui_kit::test]
+fn the_file_is_said_to_load_until_windows_previewer_is_over_it(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    cx.update(testing::init);
+    let fake = Rc::new(Fake::default());
+    cx.update(|cx| sources::init_with(cx, fake.sources()));
+    let entry = file("C:\\x", "report.doc", 4096, 3);
+    let (mut visual, _) = testing::open_window(cx, |_, cx| {
+        cx.new(|cx| Boxed {
+            host: cx.new(|cx| ShellHost::new(&entry, Place::Pane, None, cx)),
+            width: 448.,
+        })
+    });
+    // Has the next frame come, and tells how many wanted it, and whether the file is said to load on it.
+    let mut next = || {
+        let wanted = visual.update(Window::simulate_next_frame);
+        visual.run_until_parked();
+        let loads = visual.update(|window, _| window.try_find("preview-waiting").is_some());
+        (wanted, loads)
+    };
+    assert_eq!(fake.count("show"), 1);
+    assert_eq!(next(), (1, true), "the previewer was asked for while a frame was drawn");
+    // Not before now, as it has the window drawn anew.
+    cx.update(|cx| cx.set_reduce_motion(false));
+    assert_eq!(next(), (0, true), "it may be there in a moment");
+    cx.executor().advance_clock(Duration::from_millis(300));
+    cx.run_until_parked();
+    assert_eq!(next(), (1, true), "a spinner turns, and nothing else does");
+    fake.say(Event::Ready);
+    cx.run_until_parked();
+    assert!(!next().1);
+    assert_eq!(next(), (0, false), "the previewer is over the box");
 }
 
 #[gpui_kit::test]

@@ -11,10 +11,12 @@
 //!
 //! While a handler is called, the window handles what other threads and programs send it, so the calls are made from
 //! jobs posted to the UI thread, never inside a GPUI callback. A watchdog cancels a call that hangs for 15 seconds, and
-//! that handler isn't used again this session.
+//! that handler isn't used again this session. The program a handler is in can take seconds to start, so that is waited
+//! for on another thread (`programs`).
 
 mod claims;
 mod held;
+mod programs;
 #[cfg(test)]
 mod tests;
 mod watch;
@@ -39,6 +41,7 @@ use glint_win::subclass::{self, Message, Next, Subclass};
 use glint_win::window::{Hwnd, Point, Rect, Show};
 use gpui_kit::{Bounds, Pixels, SharedString, Window};
 use held::Hold;
+use programs::{Programs, Use};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::io;
@@ -63,7 +66,7 @@ const HUNG: Duration = if cfg!(test) {
 } else {
     Duration::from_secs(15)
 };
-/// How long a handler has to let go of its file as Glint ends.
+/// How long a handler has to let go of its file as Glint ends, and then the programs that run for handlers to end.
 const LEAVING: Duration = Duration::from_secs(1);
 /// The first of the zones that File Explorer previews nothing from: the internet, and restricted sites after it.
 const INTERNET: u32 = 3;
@@ -160,10 +163,13 @@ pub fn init() {
     HOOK.call_once(|| glint_core::host::previews::set_release_hook(release));
 }
 
-/// Call once the app has ended, on the UI thread: the handler lets go of the file on screen, which it would otherwise
-/// keep open after Glint until Windows notices.
+/// Call once the app has ended, on the UI thread: the handler lets go of the file on screen, and the programs that run
+/// for handlers end. Otherwise both would last after Glint until Windows notices.
 pub fn shutdown() {
-    serialized(|| close_current(LEAVING));
+    serialized(|| {
+        close_current(LEAVING);
+        HOST.with(|host| host.borrow_mut().programs.end(LEAVING));
+    });
 }
 
 /// Shows `path` over `bounds` (the pane's rectangle in the window's client area, in logical pixels; None
@@ -399,6 +405,8 @@ struct Drawing {
     previewer: Previewer,
     handler: PreviewHandler,
     popup: Popup,
+    /// Keeps the handler's program for the next preview too.
+    program: Use,
 }
 
 impl Drawing {
@@ -425,16 +433,19 @@ impl Drawing {
             previewer,
             handler,
             popup,
+            program,
         } = self;
         popup.handle().show(Show::Hidden);
         // One that fails to let go of the file has nothing more to be asked.
         let _ = watched(previewer, patience, || handler.unload());
+        drop(program);
     }
 }
 
 struct Host {
     claims: Claims,
     shown: Option<Shown>,
+    programs: Programs,
     /// Handlers that hung this session: not tried again, as each time would cost the window [`HUNG`]. A handler whose
     /// process ended is tried again: Word's is Word itself, which ends when the person quits it.
     hung: Vec<Previewer>,
@@ -446,6 +457,7 @@ thread_local! {
     static HOST: RefCell<Host> = const { RefCell::new(Host {
         claims: Claims::new(),
         shown: None,
+        programs: Programs::new(),
         hung: Vec::new(),
     }) };
     /// Jobs that arrived while another was inside a handler call.
@@ -524,10 +536,11 @@ fn watched<T>(
         && Lost::from_error(error) == Some(Lost::Hung)
     {
         HOST.with(|host| {
-            let hung = &mut host.borrow_mut().hung;
-            if !hung.contains(&previewer) {
-                hung.push(previewer);
+            let host = &mut *host.borrow_mut();
+            if !host.hung.contains(&previewer) {
+                host.hung.push(previewer);
             }
+            host.programs.forget(previewer);
         });
     }
     result
@@ -743,7 +756,8 @@ fn set_owned(window: Hwnd, owned: bool) {
     }
 }
 
-/// Puts the preview that `request` asks for on screen, or tells its view why there is none.
+/// Puts the preview that `request` asks for on screen once its handler's program runs, or tells its view why there is
+/// none.
 fn open_job(request: Request, previewer: Result<Previewer, Refusal>) {
     if request.still_wanted().is_err() {
         return;
@@ -753,20 +767,48 @@ fn open_job(request: Request, previewer: Result<Previewer, Refusal>) {
         host.shown
             .take_if(|shown| previewer.is_ok() && shown.request.looks_like(&request) && shown.request.hold.is_held())
     });
-    let shown = if let Some(shown) = same {
+    if let Some(shown) = same {
         // For another view, as when Quick Look opens on the file in the pane: it moves to this one.
-        Shown { request, ..shown }
-    } else {
-        close_current(HUNG);
-        match previewer.and_then(|previewer| open(&request, previewer)) {
-            Ok((drawing, area)) => {
-                // A handler can take the keyboard (Office does): the list keeps it.
-                request.owner.focus();
-                Shown { request, drawing, area }
-            }
-            Err(refusal) => return refusal.tell(&request.hold),
+        return put_up(Shown { request, ..shown });
+    }
+    close_current(HUNG);
+    match previewer.and_then(not_hung) {
+        Ok(previewer) => HOST.with(|host| {
+            host.borrow_mut().programs.run(previewer, move |program| {
+                core_bridge::post_to_ui(move || serialized(move || program_job(request, previewer, program)));
+            });
+        }),
+        Err(refusal) => refusal.tell(&request.hold),
+    }
+}
+
+/// Gives `previewer` back, to be used.
+///
+/// # Errors
+///
+/// [`Refusal::Unavailable`] when it hung before.
+fn not_hung(previewer: Previewer) -> Result<Previewer, Refusal> {
+    if HOST.with(|host| host.borrow().hung.contains(&previewer)) {
+        return Err(Refusal::Unavailable(Reason::Stopped(Lost::Hung)));
+    }
+    Ok(previewer)
+}
+
+/// Puts the preview that `request` asks for on screen now that its handler's `program` runs, or tells its view why there
+/// is none.
+fn program_job(request: Request, previewer: Previewer, program: Result<Use, CallError>) {
+    match open(&request, previewer, program) {
+        Ok((drawing, area)) => {
+            // A handler can take the keyboard (Office does): the list keeps it.
+            request.owner.focus();
+            put_up(Shown { request, drawing, area });
         }
-    };
+        Err(refusal) => refusal.tell(&request.hold),
+    }
+}
+
+/// Has `shown` on screen, and tells its view.
+fn put_up(shown: Shown) {
     // A new one has no owner yet, and the view that had this one may have let go of it.
     shown.drawing.popup.handle().set_owner(Some(shown.request.owner));
     HOST.with(|host| host.borrow_mut().shown = Some(shown));
@@ -774,19 +816,17 @@ fn open_job(request: Request, previewer: Result<Previewer, Refusal>) {
     tell_shown(Event::Ready);
 }
 
-/// Starts the handler of `previewer` and has it draw the file of `request` in a pop-up, which [`apply`] then shows.
-/// Returns the area it drew in too.
+/// Has a handler of `previewer` draw the file of `request` in a pop-up, which [`apply`] then shows. Returns the area it
+/// drew in too.
 ///
 /// # Errors
 ///
-/// [`Refusal::Unavailable`] when the handler hung before, or fails now, and [`Refusal::Unwanted`] as soon as no view
-/// waits for it.
-fn open(request: &Request, previewer: Previewer) -> Result<(Drawing, Rect), Refusal> {
-    // Closing the preview before this one may have taken long.
+/// [`Refusal::Unavailable`] when its `program` didn't start or the handler fails, and [`Refusal::Unwanted`] as soon as
+/// no view waits for it.
+fn open(request: &Request, previewer: Previewer, program: Result<Use, CallError>) -> Result<(Drawing, Rect), Refusal> {
+    // The program may have taken long to start.
     request.still_wanted()?;
-    if HOST.with(|host| host.borrow().hung.contains(&previewer)) {
-        return Err(Refusal::Unavailable(Reason::Stopped(Lost::Hung)));
-    }
+    let program = program?;
     let handler = watched(previewer, HUNG, || PreviewHandler::start(previewer))?;
     let place = HOST.with(|host| host.borrow().claims.get(request.token).and_then(|claim| claim.rect));
     let place = place.map_or(NO_PLACE, |rect| rect.on_screen(request.owner));
@@ -801,6 +841,7 @@ fn open(request: &Request, previewer: Previewer) -> Result<(Drawing, Rect), Refu
         previewer,
         handler,
         popup,
+        program,
     };
     let area = at_origin(place);
     match drawing.draw(request, area) {

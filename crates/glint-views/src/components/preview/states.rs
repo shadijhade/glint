@@ -131,8 +131,35 @@ pub fn icon_and_text(id: &'static str, name: IconName, color: Hsla, text: Shared
         .child(sentence(text))
 }
 
-/// A file still being read: its kind and its name at once, and a spinner once it takes a moment. The spinner's line has
-/// its place from the start, so nothing moves when it comes.
+/// What a [`Waiting`] shows: the kind and the name, and once it is `late` a spinner beside `what` is being done. Their
+/// line has its place from the start, so nothing moves when they come.
+fn loading(kind: &Kind, name: SharedString, what: Option<SharedString>, late: bool, cx: &App) -> Middle {
+    let color = theme::tokens(cx).primary;
+    middle(
+        "preview-waiting",
+        Role::Status,
+        t!("Loading {name}", name = name.clone()),
+        cx,
+    )
+    .child(crate::art::kind(kind, ART, cx))
+    .child(sentence(isolate(name)).truncate())
+    .child(
+        row_start()
+            .h(space(5.))
+            .flex_none()
+            .items_center()
+            .gap(space(2.))
+            .children(late.then(|| Spinner::new().color(color)))
+            .children(what.filter(|_| late)),
+    )
+}
+
+/// What a [`Waiting`] shows before its spinner, for a file whose turn hasn't come yet.
+pub fn before_waiting(entry: &FileEntry, cx: &App) -> Middle {
+    loading(kind_of(entry), entry.name.clone().into(), None, false, cx)
+}
+
+/// A file still being read: its kind and its name at once, and a spinner once it takes a moment.
 pub struct Waiting {
     kind: &'static Kind,
     name: SharedString,
@@ -172,20 +199,6 @@ impl Waiting {
 
 impl Render for Waiting {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
-        let late = self.late.then(|| Spinner::new().color(t.primary));
-        let loading = t!("Loading {name}", name = self.name.clone());
-        middle("preview-waiting", Role::Status, loading, cx)
-            .child(crate::art::kind(self.kind, ART, cx))
-            .child(sentence(isolate(self.name.clone())).truncate())
-            .child(
-                row_start()
-                    .h(space(5.))
-                    .flex_none()
-                    .items_center()
-                    .gap(space(2.))
-                    .children(late)
-                    .children(self.what.clone().filter(|_| self.late)),
-            )
+        loading(self.kind, self.name.clone(), self.what.clone(), self.late, cx)
     }
 }

@@ -36,6 +36,7 @@ The UI thread draws and takes input, and never waits. Everything that can wait (
 | `glint-launch` | At start | Hears later launches and hands them to the running Glint. |
 | `glint-persist` | At start | Writes the saved state when it changes. |
 | `glint-preview-watchdog` | When the preview host is first used | Cancels a call into a preview handler that hangs. |
+| `glint-previewer` | With the first preview by a handler, one for each handler | Starts the program the handler is in (Excel, for one), and keeps it running for the next files. It ends two minutes after the last of them. |
 | `glint-shortcut` | When a global shortcut is set | The shortcut's hot key. |
 | `glint-haptics` | At the first cue | Plays haptic cues. |
 | `dialog-hotkey` | Once the first folder is shown, in every window's process | Ctrl+Alt+G and Ctrl+G: hears which window comes to the front (a WinEvent hook) and holds the keys while a file dialog is, when the window used last is this process's; a press puts the dialog in the folder it shows. In the main Glint it also hands each dialog box that comes to the front to `file-dialog`, when Glint's dialogs are on. |

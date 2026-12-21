@@ -7,6 +7,7 @@ use glint_model::paths::into_text;
 use glint_win::message::{pump, send_close};
 use glint_win::preview::stage::{Answer, Call, Stage};
 use std::collections::HashSet;
+use std::sync::MutexGuard;
 use std::time::Instant;
 use windows::Win32::Foundation::E_FAIL;
 
@@ -18,18 +19,25 @@ const PANE: Logical = Logical {
     height: 90.0,
 };
 
+/// The handler that never gets a file, and keeps the program running for the next one from the first preview on.
+const SPARE: usize = 1;
+
 /// A window with a pane, and a handler that the test plays.
 struct Scene {
     stage: Stage,
     window: Popup,
+    /// The thread of the handler's program posts its jobs to this one.
+    _jobs: MutexGuard<'static, ()>,
 }
 
 impl Scene {
     fn new() -> Self {
+        let jobs = take_message_window();
         ui_ready();
         let scene = Self {
             stage: Stage::new(),
             window: window(),
+            _jobs: jobs,
         };
         install_subclass(scene.window.handle());
         scene
@@ -45,16 +53,18 @@ impl Scene {
         (Request::new(self.owner(), Some(PANE), path, false, view), events)
     }
 
+    /// Runs the job that opens a preview, up to the start of its handler's program.
     fn open(&self, request: Request) {
         let previewer = self.stage.previewer();
         serialized(move || open_job(request, Ok(previewer)));
     }
 
-    /// Opens a preview of `path` for a view.
+    /// Opens a preview of `path` for a view, up to the first thing the view hears.
     fn show(&self, path: &Path) -> (Token, Receiver<Event>) {
         let (request, events) = self.request(path);
         let token = request.token;
         self.open(request);
+        hears(&events);
         (token, events)
     }
 }
@@ -62,7 +72,14 @@ impl Scene {
 impl Drop for Scene {
     fn drop(&mut self) {
         close_current(HUNG);
+        HOST.with(|host| host.borrow_mut().programs.end(HUNG));
     }
+}
+
+/// Waits until a view hears of its preview, or that it gets none.
+fn hears(events: &Receiver<Event>) {
+    let heard = pump_until(|| !events.is_empty() || events.is_closed());
+    assert!(heard, "the view hears of its preview");
 }
 
 /// A window to the right of and below every monitor. It is a pop-up, which has no taskbar button and leaves the user's
@@ -104,13 +121,14 @@ fn stopped(lost: Lost) -> Event {
 
 #[test]
 fn a_preview_is_laid_out_once_over_its_pane_and_ends_with_its_view() {
-    let _window = take_message_window();
     let scene = Scene::new();
     let (token, events) = scene.show(&file("once.docx"));
     assert_eq!(events.try_recv(), Ok(Event::Ready));
     assert_eq!(
         scene.stage.asked(),
         [
+            // The spare one, before that for the file.
+            Call::Create,
             Call::Create,
             Call::Initialize,
             Call::SetWindow,
@@ -124,14 +142,13 @@ fn a_preview_is_laid_out_once_over_its_pane_and_ends_with_its_view() {
 
     unload(token);
     assert!(!shown.is_visible(), "it is out of sight at once");
-    assert!(pump_until(|| scene.stage.alive() == 0), "the handler is let go of");
+    assert!(pump_until(|| scene.stage.alive() == SPARE), "the handler is let go of");
     assert!(!shown.is_window());
     assert_eq!(events.try_recv(), Err(TryRecvError::Closed));
 }
 
 #[test]
 fn what_an_older_view_asks_for_leaves_the_newer_ones_preview_alone() {
-    let _window = take_message_window();
     let scene = Scene::new();
     let (before, heard_before) = scene.show(&file("before.docx"));
     let (_now, heard_now) = scene.show(&file("now.docx"));
@@ -146,7 +163,7 @@ fn what_an_older_view_asks_for_leaves_the_newer_ones_preview_alone() {
     hide(before);
     unload(before);
     pump();
-    assert_eq!(scene.stage.alive(), 1);
+    assert_eq!(scene.stage.alive(), SPARE + 1);
     assert!(popup().is_some_and(Hwnd::is_visible));
     assert_eq!(heard_now.try_recv(), Err(TryRecvError::Empty));
 }
@@ -169,11 +186,12 @@ fn another_view_of_the_same_file_takes_the_preview_over_unless_the_file_changed(
     let (mut request, saved) = scene.request(&path);
     request.written = Some(SystemTime::now());
     scene.open(request);
+    hears(&saved);
     assert!(
         scene.stage.asked().contains(&Call::DoPreview),
         "its new content is drawn"
     );
-    assert_eq!(scene.stage.alive(), 1);
+    assert_eq!(scene.stage.alive(), SPARE + 1);
     assert_eq!(saved.try_recv(), Ok(Event::Ready));
 }
 
@@ -186,11 +204,68 @@ fn a_request_that_was_overtaken_before_its_turn_starts_no_handler() {
     assert_eq!(scene.stage.asked(), []);
     assert_eq!(heard_before.try_recv(), Err(TryRecvError::Closed));
     scene.open(now);
+    hears(&heard_now);
     assert_eq!(heard_now.try_recv(), Ok(Event::Ready));
 }
 
-/// What a host calls to open a preview. Other threads go on meanwhile, and what they send to a window is handled.
-const CALLS: [Call; 4] = [Call::Create, Call::Initialize, Call::SetWindow, Call::DoPreview];
+/// Excel's previewer is Excel, which takes a while to start and ends with the last handler it gave out (#75).
+#[test]
+fn the_next_file_finds_the_program_running() {
+    let scene = Scene::new();
+    let (first, events) = scene.show(&file("first.xlsx"));
+    assert_eq!(events.try_recv(), Ok(Event::Ready));
+    let (second, events) = scene.show(&file("second.xlsx"));
+    assert_eq!(events.try_recv(), Ok(Event::Ready));
+    unload(first);
+    // As when a file that needs no handler is selected between two that do.
+    unload(second);
+    assert!(pump_until(|| popup().is_none()));
+    let (_, events) = scene.show(&file("third.xlsx"));
+    assert_eq!(events.try_recv(), Ok(Event::Ready));
+    assert_eq!(scene.stage.ended(), 0, "it was started once");
+}
+
+#[test]
+fn the_window_goes_on_while_a_program_starts_and_a_view_that_goes_gets_nothing() {
+    let scene = Scene::new();
+    let slow = || {
+        let (go, starts) = channel::<()>();
+        // The program starts once this thread, which would wait for it, says so.
+        scene.stage.during(Call::Create, move || {
+            let _ = starts.recv();
+        });
+        go
+    };
+    let go = slow();
+    let (request, events) = scene.request(&file("slow.xlsx"));
+    scene.open(request);
+    assert_eq!(events.try_recv(), Err(TryRecvError::Empty));
+    drop(go);
+    hears(&events);
+    assert_eq!(events.try_recv(), Ok(Event::Ready));
+
+    let _ = scene.stage.asked();
+    let go = slow();
+    let (request, events) = scene.request(&file("slow-and-gone.xlsx"));
+    let token = request.token;
+    scene.open(request);
+    unload(token);
+    drop(go);
+    hears(&events);
+    assert_eq!(events.try_recv(), Err(TryRecvError::Closed));
+    assert!(!scene.stage.asked().contains(&Call::Initialize));
+    assert_eq!((popup(), scene.stage.alive()), (None, SPARE));
+}
+
+/// What a host calls to open a preview, and which time in a row: the first handler is the spare one. Other threads go on
+/// meanwhile, and what they send to a window is handled.
+const CALLS: [(Call, usize); 5] = [
+    (Call::Create, 1),
+    (Call::Create, 2),
+    (Call::Initialize, 1),
+    (Call::SetWindow, 1),
+    (Call::DoPreview, 1),
+];
 
 #[test]
 fn a_file_that_core_takes_back_is_let_go_of_after_whichever_call_the_handler_is_in() {
@@ -198,10 +273,10 @@ fn a_file_that_core_takes_back_is_let_go_of_after_whichever_call_the_handler_is_
     for call in CALLS {
         let scene = Scene::new();
         let paths = [into_text(&path)];
-        scene.stage.during(call, move || drop(held::take_back(&paths)));
+        scene.stage.during_nth(call, move || drop(held::take_back(&paths)));
         let (_, events) = scene.show(&path);
         assert_eq!(popup(), None, "{call:?}");
-        assert_eq!(scene.stage.alive(), 0, "{call:?}");
+        assert_eq!(scene.stage.alive(), SPARE, "{call:?}");
         assert_eq!(events.try_recv(), Ok(Event::Released), "{call:?}");
         assert_eq!(events.try_recv(), Err(TryRecvError::Closed), "{call:?}");
     }
@@ -209,13 +284,12 @@ fn a_file_that_core_takes_back_is_let_go_of_after_whichever_call_the_handler_is_
 
 #[test]
 fn a_window_that_closes_takes_its_preview_along_even_one_that_opens() {
-    let _window = take_message_window();
     let scene = Scene::new();
     let (_, events) = scene.show(&file("closes.docx"));
     let shown = popup().expect("a pop-up");
     send_close(scene.owner());
     assert!(pump_until(|| popup().is_none()), "the preview goes with its window");
-    assert_eq!(scene.stage.alive(), 0);
+    assert_eq!(scene.stage.alive(), SPARE);
     assert!(!shown.is_window() && !scene.owner().is_window());
     assert_eq!(events.try_recv(), Ok(Event::Ready));
     assert_eq!(events.try_recv(), Err(TryRecvError::Closed));
@@ -224,11 +298,11 @@ fn a_window_that_closes_takes_its_preview_along_even_one_that_opens() {
     for call in CALLS {
         let scene = Scene::new();
         let owner = scene.owner();
-        scene.stage.during(call, move || send_close(owner));
+        scene.stage.during_nth(call, move || send_close(owner));
         let (_, events) = scene.show(&file("closes-early.docx"));
         assert!(!owner.is_window(), "{call:?}");
         assert_eq!(popup(), None, "{call:?}");
-        assert_eq!(scene.stage.alive(), 0, "{call:?}");
+        assert_eq!(scene.stage.alive(), SPARE, "{call:?}");
         assert_eq!(events.try_recv(), Err(TryRecvError::Closed), "{call:?}");
     }
 }
@@ -255,7 +329,6 @@ fn a_handler_that_hangs_is_waited_for_once_and_not_used_again() {
 /// Windows destroys a window's pop-ups with it, and waits for the program that draws in them.
 #[test]
 fn a_window_closes_at_once_over_a_handler_that_hangs() {
-    let _window = take_message_window();
     let close = |owner: Hwnd| {
         let began = Instant::now();
         send_close(owner);
@@ -315,7 +388,7 @@ fn a_handler_that_refuses_a_file_says_why_and_shows_the_next_one() {
         error.contains("Initialize") && error.contains("0x80004005"),
         "the call, and Windows' words for what went wrong: {error}"
     );
-    assert_eq!(scene.stage.alive(), 0);
+    assert_eq!(scene.stage.alive(), SPARE);
     let _ = scene.stage.asked();
     let _ = scene.show(&file("refused-too.docx"));
     assert_eq!(scene.stage.asked().first(), Some(&Call::Create));
@@ -337,7 +410,6 @@ fn the_codes_that_only_handlers_give_have_words_of_their_own() {
 
 #[test]
 fn core_gets_a_file_back_before_it_changes_it_and_the_view_hears_once_it_is_done() {
-    let _window = take_message_window();
     let scene = Scene::new();
     let path = file("renamed.docx");
     std::fs::write(&path, "x").expect("the file is made");
@@ -347,7 +419,7 @@ fn core_gets_a_file_back_before_it_changes_it_and_the_view_hears_once_it_is_done
     let paths = [into_text(&path)];
     let core = std::thread::spawn(move || release(&paths));
     assert!(pump_until(|| core.is_finished()));
-    assert_eq!(scene.stage.alive(), 0, "the handler let go of it first");
+    assert_eq!(scene.stage.alive(), SPARE, "the handler let go of it first");
     assert_eq!(popup(), None);
     assert_eq!(events.try_recv(), Ok(Event::Released));
     assert_eq!(events.try_recv(), Err(TryRecvError::Empty), "core has it still");
@@ -358,7 +430,7 @@ fn core_gets_a_file_back_before_it_changes_it_and_the_view_hears_once_it_is_done
     let (_, events) = scene.show(&path);
     assert_eq!(events.try_recv(), Ok(Event::Ready));
     let freed = release(&[into_text(&path)]);
-    assert_eq!(scene.stage.alive(), 0);
+    assert_eq!(scene.stage.alive(), SPARE);
     std::fs::remove_file(&path).expect("the file goes");
     drop(freed);
     assert_eq!(events.try_recv(), Ok(Event::Released));
@@ -367,7 +439,6 @@ fn core_gets_a_file_back_before_it_changes_it_and_the_view_hears_once_it_is_done
 
 #[test]
 fn core_waits_for_a_preview_that_is_being_opened_on_the_file() {
-    let _window = take_message_window();
     let scene = Scene::new();
     let path = file("renamed-early.docx");
     let paths = [into_text(&path)];
@@ -382,8 +453,9 @@ fn core_waits_for_a_preview_that_is_being_opened_on_the_file() {
         asks.send(core).expect("the test waits");
     });
     scene.open(request);
+    hears(&events);
     let core = asked.recv().expect("core asked for the file");
-    assert_eq!(scene.stage.alive(), 0);
+    assert_eq!(scene.stage.alive(), SPARE);
     assert!(pump_until(|| core.is_finished()));
     assert_eq!(events.try_recv(), Ok(Event::Released));
     assert_eq!(popup(), None);
@@ -429,7 +501,6 @@ fn the_pop_up_follows_its_window_and_hides_with_it_or_under_a_cover() {
 
 #[test]
 fn another_scale_has_the_handler_told_of_its_new_size() {
-    let _window = take_message_window();
     let scene = Scene::new();
     let (_, _events) = scene.show(&file("scaled.docx"));
     let _ = scene.stage.asked();
@@ -445,7 +516,7 @@ fn another_scale_has_the_handler_told_of_its_new_size() {
 }
 
 #[test]
-fn the_handler_lets_go_of_the_file_as_glint_ends() {
+fn the_handler_lets_go_of_the_file_as_glint_ends_and_its_program_ends_too() {
     let scene = Scene::new();
     let _ = scene.show(&file("ended.docx"));
     let _ = scene.stage.asked();
@@ -494,7 +565,6 @@ fn files_from_the_internet_and_those_whose_mark_cannot_be_read_are_kept_from_han
 
 #[test]
 fn a_preview_on_screen_goes_when_its_file_is_refused() {
-    let _window = take_message_window();
     let scene = Scene::new();
     let path = file("turned-off.docx");
     let (_, before) = scene.show(&path);
@@ -502,7 +572,7 @@ fn a_preview_on_screen_goes_when_its_file_is_refused() {
     let (request, events) = scene.request(&path);
     serialized(move || open_job(request, Err(Refusal::Downloaded)));
     assert_eq!(events.try_recv(), Ok(Event::Downloaded));
-    assert_eq!(scene.stage.alive(), 0);
+    assert_eq!(scene.stage.alive(), SPARE);
     assert_eq!(popup(), None);
     assert_eq!(before.try_recv(), Err(TryRecvError::Closed));
 }
