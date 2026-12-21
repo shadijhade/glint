@@ -590,9 +590,10 @@ impl FileList {
         // the row the keyboard is on. The folder was read ahead when either came to it, so this is said before it
         // is opened.
         // Only a row that shows it builds it: a folder the pointer is not on, or the keyboard, has no cell.
+        // Nor has one whose name is being typed: the box has the cell's whole width.
         if let Some(peek) = entry
             .dir
-            .then(|| shows_peek(frame, entry, row.focused))
+            .then(|| !renaming && shows_peek(frame, entry, row.focused))
             .filter(|&shows| shows)
             .and_then(|_| frame.peeks.iter().find(|peek| peek.is_for(&entry.path)))
         {

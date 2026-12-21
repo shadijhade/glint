@@ -2559,6 +2559,32 @@ fn a_folder_read_ahead_says_what_it_holds_in_its_row(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_folder_being_renamed_gives_its_names_whole_cell_to_the_box(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let disk = small_disk();
+    let mut ui = open(cx, &disk, "C:\\x");
+    let peek = |ui: &mut Ui| -> bool {
+        ui.visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.try_find(("file-list-peek", 0usize)).is_some()
+        })
+    };
+    // The keyboard is on the folder: its row says what it holds, after the name.
+    ui.press("down");
+    ui.visual.executor().advance_clock(Duration::from_millis(300));
+    ui.frame();
+    assert!(peek(&mut ui));
+    // Its name is typed: the words would leave the box a third of the cell, and are not there.
+    ui.begin_rename("C:\\x\\docs");
+    ui.frame();
+    assert!(!peek(&mut ui), "the box shares its cell with what the folder holds");
+    // The typing is over: they are back.
+    ui.press("escape");
+    ui.frame();
+    assert!(peek(&mut ui));
+}
+
+#[gpui_kit::test]
 fn a_folder_row_builds_its_words_only_while_the_pointer_or_the_keyboard_is_on_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let disk = small_disk();
