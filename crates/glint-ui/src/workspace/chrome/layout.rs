@@ -94,8 +94,6 @@ impl Workspace {
             .child(div().flex_1().min_h_0().child(view));
         // On its stage: going into a folder, out of one, or anywhere else flies there.
         let view = stage::stage(&self.stages[pane].hand, self.stages[pane].cue.clone(), view);
-        let explorer = explorer::explorer(cx).read(cx);
-        let active_rail = explorer.is_dual() && explorer.active_pane() == pane;
         let framed = div()
             .id(("pane", pane))
             .test_support()
@@ -111,23 +109,11 @@ impl Workspace {
                 Self::side_button(Some(pane), NavigationDirection::Forward, cx);
             })
             .child(view)
-            .when(active_rail, |pane_el| {
-                pane_el.child(
-                    div()
-                        .id(("pane-active-rail", pane))
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .right_0()
-                        .mx(space(4.))
-                        .h(ACTIVE_PANE_LINE)
-                        .rounded_full()
-                        .bg(theme::tokens(cx).primary),
-                )
-            })
+            .children(self.active_line(pane, cx))
             .child(PaneDropZone::new(pane));
         if pane == 1 {
-            self.comes_and_goes(framed, explorer.mosaic().along(pane))
+            let side = explorer::explorer(cx).read(cx).mosaic().along(pane);
+            self.comes_and_goes(framed, side)
         } else {
             framed.into_any_element()
         }
@@ -170,6 +156,83 @@ impl Workspace {
         };
         let across = if rtl { -across } else { across };
         Arrival::from(across, down).over(theme::motion::BASE)
+    }
+
+    /// Notes the pane the keyboard is in, and the one it left when it changed panes with both on show.
+    pub(super) fn follow_active_pane(&mut self, cx: &App) {
+        let explorer = explorer::explorer(cx).read(cx);
+        let over = explorer.is_dual().then(|| explorer.active_pane());
+        let line = &mut self.active_line;
+        if line.over == over {
+            return;
+        }
+        // Dual view opening or closing takes the line nowhere: it comes and goes with its pane.
+        line.left = line.over.filter(|_| over.is_some());
+        line.turns += 1;
+        line.over = over;
+    }
+
+    /// The line over the pane the keyboard is in, as pane `pane` draws it. When the keyboard has changed panes
+    /// it runs out of the pane it left, toward the other, and into that one from the same side: one line going
+    /// across, each pane drawing the part that is over it. Between panes that lie one above the other it has
+    /// nowhere to run: it clears over the one as it comes over the other.
+    fn active_line(&self, pane: usize, cx: &App) -> Option<AnyElement> {
+        use gpui_kit::{Animation, AnimationExt as _};
+        let line = self.active_line;
+        // The side of the panes' room this one lies along, when they are beside each other.
+        let side = explorer::explorer(cx)
+            .read(cx)
+            .mosaic()
+            .along(pane)
+            .filter(|side| matches!(side, Side::Start | Side::End));
+        let (here, leaving) = (line.over == Some(pane), line.left == Some(pane));
+        let goes = line.left.is_some() && !cx.reduce_motion();
+        // Drawn by the pane it is over, and for the time it takes by the one it leaves.
+        let drawn = here || (leaving && goes);
+        if !drawn {
+            return None;
+        }
+        let bar = div()
+            .id(("pane-active-line", pane))
+            .test_support()
+            .h_full()
+            .rounded_full()
+            .bg(theme::tokens(cx).primary);
+        let bar = if goes {
+            let over = theme::motion::BASE.mul_f32(theme::motion::slowed());
+            let across = Animation::new(over).with_easing(theme::motion::glide);
+            bar.with_animation(
+                ("pane-active-line", line.turns * 2 + pane),
+                across,
+                move |bar, along| {
+                    let part = if here { along } else { 1. - along };
+                    if side.is_some() {
+                        bar.w(relative(part))
+                    } else {
+                        bar.w_full().opacity(part)
+                    }
+                },
+            )
+            .into_any_element()
+        } else {
+            bar.w_full().into_any_element()
+        };
+        let track = div()
+            .id(("pane-active-rail", pane))
+            .absolute()
+            .top_0()
+            .left_0()
+            .right_0()
+            .mx(space(4.))
+            .h(ACTIVE_PANE_LINE)
+            .flex();
+        // Its part is kept against the side the other pane is on: the right for the pane at the start, in English.
+        let track = if (side == Some(Side::Start)) == crate::i18n::is_rtl() {
+            track.justify_start()
+        } else {
+            track.justify_end()
+        };
+        Some(track.child(bar).into_any_element())
     }
 
     /// How a pane comes that the person opened beside the files: from the window's end edge, where it is.

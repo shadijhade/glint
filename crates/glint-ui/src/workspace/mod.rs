@@ -126,6 +126,17 @@ struct Beside {
     preview_wanted: bool,
 }
 
+/// The line over the pane the keyboard is in, with two panes on show, and where it came from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct ActiveLine {
+    /// The pane it is over. None with one pane.
+    over: Option<usize>,
+    /// The pane the keyboard left for that one while both stayed on show: the line goes from it to the other.
+    left: Option<usize>,
+    /// Counts the times it went anywhere, so each is drawn once.
+    turns: usize,
+}
+
 /// A pane's stage (`crate::stage`): what the pane showed last, and the cue for where it went from there.
 #[derive(Default)]
 struct Staged {
@@ -224,6 +235,7 @@ pub(crate) struct Workspace {
     mosaic: MosaicHand,
     /// Which of the panes beside the files arrive.
     beside: Beside,
+    active_line: ActiveLine,
     /// The strip and the rest of what the window has of its own while it answers another program's file dialog.
     dialog: Option<dialog::ForDialog>,
     /// Files dragged over the window from File Explorer and other apps arrive here, as long as it lives
@@ -312,6 +324,7 @@ impl Workspace {
             mark_bounds: Rc::default(),
             dual_split_seen: Rc::new(Cell::new(state::settings(cx).dual_split)),
             mosaic: MosaicHand::default(),
+            active_line: ActiveLine::default(),
             beside: Beside {
                 preview_wanted: state::settings(cx).preview.show_preview_pane,
                 ..Beside::default()

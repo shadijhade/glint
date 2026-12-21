@@ -2622,6 +2622,92 @@ fn a_pane_the_person_opens_arrives_and_what_the_window_opens_with_is_there(cx: &
     assert_eq!(came(&mut visual), (true, false));
 }
 
+/// The line over the pane the keyboard is in goes across when the keyboard changes panes: out of the one, into
+/// the other. With one pane coming or going it stays with its pane, and with motion reduced it is simply there.
+/// Panes that lie one above the other each draw it whole, the one left for as long as it takes to clear.
+#[gpui_kit::test]
+fn the_line_over_the_active_pane_goes_across_to_the_other(cx: &mut TestAppContext) {
+    use glint_model::mosaic::{Side, Spot};
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    // How wide each pane draws the line; None for a pane that draws none.
+    let lines = |visual: &mut VisualTestContext| {
+        visual.run_until_parked();
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            [0usize, 1].map(|pane| {
+                window
+                    .try_find(("pane-active-line", pane))
+                    .map(|line| f32::from(line.bounds().size.width))
+            })
+        })
+    };
+    let other = |visual: &mut VisualTestContext| {
+        visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::switch_pane));
+    };
+    let a_moment = std::time::Duration::from_millis(400);
+    visual.update(|_, cx| cx.set_reduce_motion(false));
+    assert_eq!(lines(&mut visual), [None, None], "one pane has no line");
+    // The second pane opens with the keyboard in it: its line is there, whole, and came from nowhere.
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
+    let [None, Some(whole)] = lines(&mut visual) else {
+        panic!("the second pane has the line");
+    };
+    assert!(whole > 100., "{whole}");
+    assert_eq!(workspace.read_with(&visual, |w, _| w.active_line.left), None);
+    // The keyboard goes to the first pane: both draw their part, and after a moment only the first has any.
+    other(&mut visual);
+    let [Some(coming), Some(going)] = lines(&mut visual) else {
+        panic!("each pane draws its part of the line");
+    };
+    assert!(coming < whole && going <= whole, "{coming} {going} of {whole}");
+    visual.executor().advance_clock(a_moment);
+    let [Some(first), Some(second)] = lines(&mut visual) else {
+        panic!("the line has arrived");
+    };
+    assert!(first > 100. && second < 0.5, "{first} {second}");
+    // The second pane is carried under the first: the line has nowhere to run, and each draws it whole.
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            let mut stacked = e.mosaic();
+            assert!(stacked.move_to(1, &Spot::Edge(Side::Bottom)));
+            e.set_mosaic(stacked, cx);
+        });
+    });
+    for _ in 0..3 {
+        lines(&mut visual);
+        visual.executor().advance_clock(a_moment);
+    }
+    other(&mut visual);
+    let [Some(left), Some(came)] = lines(&mut visual) else {
+        panic!("each pane draws the line");
+    };
+    assert!(left > 100. && (left - came).abs() < 0.5, "{left} {came}");
+    visual.executor().advance_clock(a_moment);
+    visual.update(|_, cx| {
+        explorer::explorer(cx).update(cx, |e, cx| {
+            let mut beside = e.mosaic();
+            assert!(beside.move_to(1, &Spot::Edge(Side::End)));
+            e.set_mosaic(beside, cx);
+        });
+    });
+    for _ in 0..3 {
+        lines(&mut visual);
+        visual.executor().advance_clock(a_moment);
+    }
+    // With motion reduced it is over the pane the keyboard is in, and the other draws none.
+    visual.update(|_, cx| cx.set_reduce_motion(true));
+    other(&mut visual);
+    other(&mut visual);
+    let [None, Some(there)] = lines(&mut visual) else {
+        panic!("only the second pane has the line");
+    };
+    assert!(there > 100., "{there}");
+    // Closing the second pane takes the line with it.
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
+    assert_eq!(lines(&mut visual), [None, None]);
+}
+
 /// A pane that is no longer beside the files is painted on its way out for a moment, where it was. With motion
 /// reduced it is gone.
 #[gpui_kit::test]
