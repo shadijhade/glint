@@ -199,6 +199,43 @@ fn plain() -> Rc<Fake> {
     Rc::new(Fake::default())
 }
 
+/// A frame that draws the grid in less room lays its tiles out for that room, not for the room its body was
+/// drawn in last: it is never drawn once in the rows of the wider grid.
+#[gpui_kit::test]
+fn a_grid_given_less_room_at_once_is_laid_out_for_it_in_the_same_frame(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = env(cx, &disk(40), plain());
+    env.frame();
+    // The layout of a frame whose box is this wide, with the body as it was drawn last.
+    let across = |env: &mut Env, wide: f32| {
+        let grid = env.grid.clone();
+        env.visual.update(|window, cx| {
+            grid.update(cx, |grid, cx| {
+                let pane = grid.pane_view(cx).expect("a tab");
+                grid.measure(&pane, px(wide), window, cx).cols
+            })
+        })
+    };
+    let (drawn, body) = env.grid.read_with(&env.visual, |grid, _| {
+        (
+            grid.metrics.map_or(0, |metrics| metrics.cols),
+            grid.body.get().size.width,
+        )
+    });
+    // The body under the header is as wide as the view, which is what the layout goes by.
+    assert_eq!(body, px(1000.));
+    assert_eq!(across(&mut env, 1000.), drawn);
+    let narrow = across(&mut env, 500.);
+    assert!(narrow > 0 && narrow < drawn, "{narrow} across, of {drawn}");
+    // Drawn that wide, it is laid out the same.
+    env.visual.simulate_resize(size(px(500.), px(700.)));
+    env.frame();
+    let drawn = env
+        .grid
+        .read_with(&env.visual, |grid, _| grid.metrics.map_or(0, |metrics| metrics.cols));
+    assert_eq!(drawn, narrow);
+}
+
 #[gpui_kit::test]
 fn without_names_the_tiles_are_lower_and_still_say_what_they_are(cx: &mut TestAppContext) {
     let _guard = testing::lock();

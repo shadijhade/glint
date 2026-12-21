@@ -475,6 +475,8 @@ pub struct FileList {
     frame: Rc<Frame>,
     /// The width the list was last laid out at, measured by the canvas under it.
     width: Rc<Cell<f32>>,
+    /// And the width of the box the whole view was drawn in.
+    box_width: f32,
     resizing: Option<Resize>,
     /// Which rows were selected just now: their fill eases in.
     eased: calm::Eased,
@@ -558,6 +560,7 @@ impl FileList {
             dirty: true,
             frame: Rc::new(Frame::blank(cx)),
             width: Rc::new(Cell::new(0.)),
+            box_width: 0.,
             resizing: None,
             eased: calm::Eased::default(),
             header_menu: None,
@@ -1425,8 +1428,33 @@ impl FileList {
 }
 
 impl Render for FileList {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Built once its box is laid out, for the width it has in this frame.
+        let list = cx.entity();
+        fitted(move |bounds, window, cx| list.update(cx, |list, cx| list.drawn(bounds.size.width, window, cx)))
+            .size_full()
+            .min_h_0()
+    }
+}
+
+impl FileList {
+    /// The view's box is `wide` in this frame. The width the list was measured at in the last one changes by as
+    /// much as the box did: when the room changes at once (a pane opens beside this one), this frame already has
+    /// the columns that fit it, not the last frame's with the names squeezed out.
+    fn fit(&mut self, wide: f32) {
+        let was = std::mem::replace(&mut self.box_width, wide);
+        let list = self.width.get();
+        if list <= 0. {
+            self.width.set(wide);
+        } else if was > 0. && (wide - was).abs() > 0.5 {
+            self.width.set((list + wide - was).max(1.));
+        }
+    }
+
+    /// The view, in a box `wide`.
+    fn drawn(&mut self, wide: Pixels, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let _span = crate::perf::span("file list");
+        self.fit(f32::from(wide));
         let t: Tokens = theme::tokens(cx).clone();
         let root = col()
             .id(("file-list", self.pane))

@@ -31,9 +31,27 @@ pub fn init(cx: &mut App) {
     gpui_kit::component::input::set_context_menu(edit_menu::of, cx);
 }
 
+/// What `build` makes for the box it is given, built once that box is laid out: in the same frame, so it is
+/// made for the room it has now. A view that reads its own size back from the frame before is a frame late
+/// when its room changes at once (a pane opens beside it), and shows that one frame laid out for the room it
+/// had. The box itself is laid out like any other (give it a size), and what is built fills it.
+#[must_use]
+pub fn fitted(
+    build: impl FnOnce(Bounds<Pixels>, &mut Window, &mut App) -> gpui_kit::AnyElement + 'static,
+) -> Canvas<gpui_kit::AnyElement> {
+    canvas(
+        move |bounds, window, cx| {
+            let mut made = build(bounds, window, cx);
+            made.prepaint_as_root(bounds.origin, bounds.size.into(), window, cx);
+            made
+        },
+        |_, mut made, window, cx| made.paint(window, cx),
+    )
+}
+
 /// Everything a view imports.
 pub mod prelude {
-    pub use super::{Arrival, afterimages, arrives, fold_arrow, leaves, settling, uncovered};
+    pub use super::{Arrival, afterimages, arrives, fitted, fold_arrow, leaves, settling, uncovered};
     pub use super::{
         Button, ButtonCustomVariant, ButtonVariants, Checkbox, Column, DataTable, DialogFooter, Disableable, Icon,
         IconName, Input, InputEvent, InputState, Kbd, Notification, ScrollableElement, Selectable, Sizable, Spinner,
@@ -435,8 +453,8 @@ pub use gpui_kit::component::{h_resizable, resizable_panel, v_resizable};
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Div, ElementId, EntityId, FocusHandle, InteractiveText, IntoElement, Pixels, Rems, ScrollHandle, SharedString,
-    StyledText, TestSupportExt as _, TextLayout, Window, div, px, rems,
+    App, Bounds, Canvas, Div, ElementId, EntityId, FocusHandle, InteractiveText, IntoElement, Pixels, Rems,
+    ScrollHandle, SharedString, StyledText, TestSupportExt as _, TextLayout, Window, canvas, div, px, rems,
 };
 
 /// A horizontal flex row, children centred vertically (`flex items-center`).

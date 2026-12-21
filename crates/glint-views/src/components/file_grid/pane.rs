@@ -3,8 +3,8 @@
 
 use super::{
     App, Cell, Context, DropOver, FileGrid, GridLayout, GridRoom, LAST_SIZE, Measured, Metrics, MouseDownEvent,
-    MouseUpEvent, PaneView, Path, Rc, Size, SortPlace, SortScope, Window, ahead, empty, handler, keep_place, lego,
-    nearest_f32, place_of, px, settle, size, state, theme, tile, top_of,
+    MouseUpEvent, PaneView, Path, Pixels, Rc, Size, SortPlace, SortScope, Window, ahead, empty, handler, keep_place,
+    lego, nearest_f32, place_of, px, settle, size, state, theme, tile, top_of,
 };
 use crate::components::file_list::calm::LeftOut;
 use glint_model::paths::RelativeTo;
@@ -126,12 +126,28 @@ impl FileGrid {
             .map(Rc::new);
     }
 
-    /// The layout of this frame: tiles of the tab's size, as they fill the room the pane has.
-    pub(super) fn measure(&mut self, pane: &PaneView, window: &Window, cx: &mut Context<Self>) -> Measured {
-        let body = self.body.get().size;
+    /// The layout of this frame: tiles of the tab's size, as they fill the room the pane has. The view's box is
+    /// `wide` in this frame, and so is the body under the header: the tiles are laid out for the width there is
+    /// now, not for the one the body was drawn at last (a pane opened beside this one would show one frame of
+    /// tiles in the rows of the wider grid).
+    pub(super) fn measure(
+        &mut self,
+        pane: &PaneView,
+        wide: Pixels,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Measured {
+        let mut body = self.body.get().size;
+        if body.width > px(0.) && wide > px(0.) {
+            body.width = wide;
+        }
         let last = LAST_SIZE.with_borrow_mut(|last| {
             if body.width > px(0.) {
                 last.insert(self.pane, body);
+            } else if wide > px(0.) {
+                // Not drawn yet: as high as the pane's grid was last.
+                let height = last.get(&self.pane).map_or(px(0.), |size| size.height);
+                last.insert(self.pane, size(wide, height));
             }
             last.get(&self.pane).copied()
         });

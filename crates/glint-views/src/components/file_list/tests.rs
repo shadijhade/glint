@@ -1133,6 +1133,36 @@ fn a_narrow_list_leaves_columns_out_as_the_web_did(cx: &mut TestAppContext) {
     });
 }
 
+/// The first frame that draws the list in less room has the columns that fit it. It is not drawn once with the
+/// columns it had, and the names squeezed out between them.
+#[gpui_kit::test]
+fn a_list_given_less_room_at_once_has_the_columns_for_it_in_its_first_frame(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    // The columns of the frame drawn last, after the name's.
+    let columns = |ui: &Ui| {
+        ui.list.read_with(&ui.visual, |list, _| {
+            let column = |track: &Track| match track {
+                Track::Column { id, .. } => Some(*id),
+                _ => None,
+            };
+            list.frame.tracks.iter().filter_map(column).collect::<Vec<_>>()
+        })
+    };
+    ui.frame();
+    let all = columns(&ui);
+    assert!(
+        all.contains(&ColumnId::Modified) && all.contains(&ColumnId::Type),
+        "{all:?}"
+    );
+    // The resize draws one frame: no other is asked for here.
+    ui.visual.simulate_resize(size(px(400.), px(700.)));
+    assert_eq!(columns(&ui), [ColumnId::Size]);
+    // With its room back, so are they.
+    ui.visual.simulate_resize(size(px(1000.), px(700.)));
+    assert_eq!(columns(&ui), all);
+}
+
 /// `C:\big` with this many files, named so they sort in order.
 fn big_disk(n: usize) -> FakeDisk {
     let disk = FakeDisk::new();

@@ -730,7 +730,18 @@ impl Measured {
 }
 
 impl Render for FileGrid {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Built once its box is laid out, for the width it has in this frame.
+        let grid = cx.entity();
+        fitted(move |bounds, window, cx| grid.update(cx, |grid, cx| grid.drawn(bounds.size.width, window, cx)))
+            .size_full()
+            .min_h_0()
+    }
+}
+
+impl FileGrid {
+    /// The view, in a box `wide`.
+    fn drawn(&mut self, wide: Pixels, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let _span = crate::perf::span("file grid");
         let tokens = theme::tokens(cx).clone();
         let Some(mut pane) = self.pane_view(cx) else {
@@ -739,7 +750,7 @@ impl Render for FileGrid {
         if let Some(empty::Empty::Recent { off }) = &mut pane.empty {
             *off = crate::components::file_list::asks::recent_is_off(cx);
         }
-        let measured = self.measure(&pane, window, cx);
+        let measured = self.measure(&pane, wide, window, cx);
         self.settle_tiles(&pane, &measured, cx);
         self.keep_scroll(&pane, &measured, cx);
         self.follow_focus(&pane, &measured);
