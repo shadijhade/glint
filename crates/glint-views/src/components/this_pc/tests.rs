@@ -414,34 +414,26 @@ fn drop_at(visual: &mut VisualTestContext, paths: &[&str], (x, y): (f32, f32), e
                 paths: files.clone(),
                 x,
                 y,
-                effect: DropEffect::Copy,
             },
             &answers,
             window,
             cx,
         );
-        dispatch(DropEvent::Over { x, y, effect }, &answers, window, cx);
+        dispatch(DropEvent::Over { x, y }, &answers, window, cx);
     });
     let answer = answers.get();
-    // What the target sends with the drop: none where the tile refused it.
-    let effect = if matches!(answer, Answer::Accept(_)) {
-        effect
+    // What the target sends for the drop: the drag has left where the tile refused it.
+    let dropped = if matches!(answer, Answer::Accept(_)) {
+        DropEvent::Drop {
+            paths: files,
+            x,
+            y,
+            drag: testing::drag_for(effect),
+        }
     } else {
-        DropEffect::None
+        DropEvent::Leave
     };
-    visual.update(|window, cx| {
-        dispatch(
-            DropEvent::Drop {
-                paths: files.clone(),
-                x,
-                y,
-                effect,
-            },
-            &answers,
-            window,
-            cx,
-        );
-    });
+    visual.update(|window, cx| dispatch(dropped, &answers, window, cx));
     settle(visual);
     answer
 }
@@ -538,22 +530,12 @@ fn the_tile_under_the_files_lights_up_and_lets_go_when_they_leave(cx: &mut TestA
                 paths: files.clone(),
                 x,
                 y,
-                effect: DropEffect::Copy,
             },
             &answers,
             window,
             cx,
         );
-        dispatch(
-            DropEvent::Over {
-                x,
-                y,
-                effect: DropEffect::Copy,
-            },
-            &answers,
-            window,
-            cx,
-        );
+        dispatch(DropEvent::Over { x, y }, &answers, window, cx);
     });
     assert_eq!(
         view.read_with(&visual, |v, _| v.drop_over.get()),
@@ -562,16 +544,7 @@ fn the_tile_under_the_files_lights_up_and_lets_go_when_they_leave(cx: &mut TestA
     );
     // The pointer goes to the page's padding, where no tile is: the tile lets go.
     visual.update(|window, cx| {
-        dispatch(
-            DropEvent::Over {
-                x: 5.,
-                y: 5.,
-                effect: DropEffect::Copy,
-            },
-            &answers,
-            window,
-            cx,
-        );
+        dispatch(DropEvent::Over { x: 5., y: 5. }, &answers, window, cx);
     });
     assert_eq!(view.read_with(&visual, |v, _| v.drop_over.get()), None);
 }

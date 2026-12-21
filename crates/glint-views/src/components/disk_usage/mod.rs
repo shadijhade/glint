@@ -593,10 +593,7 @@ impl DiskUsage {
 
     /// The words on the drag's picture for a drop into `dest`.
     fn drop_words(&self, dest: &Path, cx: &App) -> Under {
-        drops::into_folder(
-            self.explorer.read(cx).tab_name(&Location::from_path(dest)),
-            is_bin(dest),
-        )
+        drops::into_folder(self.explorer.read(cx).tab_name(&Location::from_path(dest)), dest)
     }
 
     /// Files dragged over the window moved (every listener hears every move): when the pointer is over the map,
@@ -624,7 +621,7 @@ impl DiskUsage {
         let Some(dest) = self.drop_target(drop.paths(), cx) else {
             return;
         };
-        let Some(action) = drops::action(cx) else {
+        let Some(action) = drops::action(drop.paths(), &dest, cx) else {
             return;
         };
         let paths = drop.paths().to_vec();

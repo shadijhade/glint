@@ -969,10 +969,9 @@ impl Render for CommandBar {
                     crate::drops::answer(
                         cx,
                         Answer::Accept(Under {
-                            name: String::new(),
                             copy: t!("Add to the basket").to_string(),
                             moves: t!("Add to the basket").to_string(),
-                            always_move: false,
+                            ..Under::default()
                         }),
                     );
                 }

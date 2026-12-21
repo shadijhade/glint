@@ -8,7 +8,7 @@ use crate::dialogs::action_run::CoreError;
 use crate::dialogs::tags::set_tags;
 use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, NavOptions, init_with};
-use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
+use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent, DropPlace};
 use crate::platform::file_dialog::testing::{FakeDialog, asked_with};
 use crate::testing;
 use glint_model::file_dialog::Wants;
@@ -1519,14 +1519,14 @@ impl World {
     }
 
     /// Drags `files` over the middle of element `id` (entering, then moving), as File Explorer would.
-    fn drag_over(&mut self, answers: &DropAnswers, files: &[PathBuf], id: impl Into<ElementId>, effect: DropEffect) {
+    fn drag_over(&mut self, answers: &DropAnswers, files: &[PathBuf], id: impl Into<ElementId>) {
         let at = self.bounds_of(id).center();
         let (x, y) = (f32::from(at.x), f32::from(at.y));
         let paths = files.to_vec();
         self.cx.update(|window, cx| {
             crate::drops::dispatch(DropEvent::Leave, answers, window, cx);
-            crate::drops::dispatch(DropEvent::Enter { paths, x, y, effect }, answers, window, cx);
-            crate::drops::dispatch(DropEvent::Over { x, y, effect }, answers, window, cx);
+            crate::drops::dispatch(DropEvent::Enter { paths, x, y }, answers, window, cx);
+            crate::drops::dispatch(DropEvent::Over { x, y }, answers, window, cx);
         });
         self.frame();
     }
@@ -1534,9 +1534,9 @@ impl World {
     fn drop_at(&mut self, answers: &DropAnswers, files: &[PathBuf], id: impl Into<ElementId>, effect: DropEffect) {
         let at = self.bounds_of(id).center();
         let (x, y) = (f32::from(at.x), f32::from(at.y));
-        let paths = files.to_vec();
+        let (paths, drag) = (files.to_vec(), testing::drag_for(effect));
         self.cx.update(|window, cx| {
-            crate::drops::dispatch(DropEvent::Drop { paths, x, y, effect }, answers, window, cx);
+            crate::drops::dispatch(DropEvent::Drop { paths, x, y, drag }, answers, window, cx);
         });
         self.cx.run_until_parked();
     }
@@ -1638,13 +1638,13 @@ fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mu
     let answers = DropAnswers::default();
     let docs = w.row_of(&format!("p:{DOCS}"));
     // Over Documents: the drag says where it goes, and the row is lit.
-    w.drag_over(&answers, &files, ("place", docs), DropEffect::Copy);
+    w.drag_over(&answers, &files, ("place", docs));
     match answers.get() {
         Answer::Accept(under) => {
             assert_eq!(under.name, "Documents");
             assert_eq!(under.copy, "Copy to %1");
             assert_eq!(under.moves, "Move to %1");
-            assert!(!under.always_move);
+            assert_eq!(under.place, DropPlace::Folder { drive: "C:".into() });
         }
         other => panic!("expected Accept, got {other:?}"),
     }
@@ -1657,7 +1657,7 @@ fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mu
     // Shift moves them.
     w.disk.folder("D:\\Box", vec![file("D:\\Box", "b.txt", 3, 1)]);
     let moved = vec![PathBuf::from("D:\\Box\\b.txt")];
-    w.drag_over(&answers, &moved, ("place", docs), DropEffect::Move);
+    w.drag_over(&answers, &moved, ("place", docs));
     w.drop_at(&answers, &moved, ("place", docs), DropEffect::Move);
     w.settle(|w| w.disk.names(DOCS).contains(&"b.txt".to_string()));
     assert_eq!(w.disk.names("D:\\Box"), Vec::<String>::new());
@@ -1666,11 +1666,11 @@ fn files_dropped_on_a_place_or_a_tree_folder_are_copied_or_moved_into_it(cx: &mu
     w.press("right");
     w.settle(|w| w.names().contains(&"> Pictures".to_string()));
     let pictures = w.row_of(&format!("f:{HOME}\\Pictures"));
-    w.drag_over(&answers, &files, ("folder", pictures), DropEffect::Copy);
+    w.drag_over(&answers, &files, ("folder", pictures));
     assert!(matches!(answers.get(), Answer::Accept(u) if u.name == "Pictures"));
     let home_files = vec![PathBuf::from(format!("{HOME}\\readme.txt"))];
     let home = w.row_of(&format!("p:{HOME}"));
-    w.drag_over(&answers, &home_files, ("place", home), DropEffect::Copy);
+    w.drag_over(&answers, &home_files, ("place", home));
     assert_eq!(answers.get(), Answer::Refuse, "already in Home");
     assert_eq!(w.lit(), None);
 }
@@ -1689,16 +1689,16 @@ fn views_and_titles_refuse_files_and_the_bin_takes_them(cx: &mut TestAppContext)
         ("h:This PC", "heading"),
     ] {
         let ix = w.row_of(key);
-        w.drag_over(&answers, &files, (id, ix), DropEffect::Copy);
+        w.drag_over(&answers, &files, (id, ix));
         assert_eq!(answers.get(), Answer::Refuse, "{key}");
         assert_eq!(w.lit(), None, "{key}");
     }
     // The Recycle Bin always moves.
     let bin = w.row_of(&format!("p:{}", glint_model::paths::RECYCLE_BIN));
-    w.drag_over(&answers, &files, ("place", bin), DropEffect::Copy);
-    assert!(matches!(answers.get(), Answer::Accept(u) if u.always_move && u.name == "Recycle Bin"));
+    w.drag_over(&answers, &files, ("place", bin));
+    assert!(matches!(answers.get(), Answer::Accept(u) if u.place == DropPlace::RecycleBin && u.name == "Recycle Bin"));
     // A drop on the Recycle Bin recycles them.
-    w.drag_over(&answers, &files, ("place", bin), DropEffect::Move);
+    w.drag_over(&answers, &files, ("place", bin));
     w.drop_at(&answers, &files, ("place", bin), DropEffect::Move);
     w.settle(|w| !w.disk.names("D:\\Inbox").contains(&"a.txt".to_string()));
     assert_eq!(w.disk.bin_names(), ["a.txt"]);

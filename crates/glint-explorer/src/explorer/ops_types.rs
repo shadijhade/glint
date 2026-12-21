@@ -55,14 +55,15 @@ pub use glint_core::shell::Confirmation;
 pub use glint_core::shell::Taken;
 
 /// What a drop does with the items dropped on a folder ([`Explorer::drop_files`](super::Explorer::drop_files)), as
-/// the keys held at the drop decide.
+/// the drives they are on and the keys held at the drop decide
+/// ([`effect_for`](crate::platform::dragdrop::effect_for)).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DropAction {
-    /// A plain drop: copies them in.
+    /// Copies them in.
     Copy,
-    /// Shift: moves them in.
+    /// Moves them in.
     Move,
-    /// Alt or Ctrl+Shift: links them in.
+    /// Links them in.
     Link,
 }
 

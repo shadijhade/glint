@@ -295,8 +295,8 @@ impl TabStrip {
             let inside = event.bounds.contains(&at) && this.scrolls[pane].bounds().contains(&at);
             if inside {
                 this.spring_to(Some(id), cx);
-                if drop_into.is_some() {
-                    crate::drops::answer(cx, Answer::Accept(crate::drops::into_folder(&over_name, false)));
+                if let Some(folder) = &drop_into {
+                    crate::drops::answer(cx, Answer::Accept(crate::drops::into_folder(&over_name, folder)));
                 }
             } else if this.spring == Some(id) {
                 this.spring_to(None, cx);

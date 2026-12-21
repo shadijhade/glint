@@ -10532,7 +10532,11 @@ msgid ""
 "while Glint is running. To have it at any time, turn on Keep running in the "
 "tray and Start with Windows. Programs that run as administrator keep "
 "Windows' dialogs."
-msgstr "أثناء تشغيل Glint، تعرض مربعات حوار الفتح والحفظ باسم واختيار المجلد في البرامج الأخرى Glint مكانها. ليعمل في أي وقت، شغّل «مواصلة التشغيل في منطقة الإعلامات» و«البدء مع Windows». وتبقى البرامج التي تعمل كمسؤول على مربعات حوار Windows."
+msgstr ""
+"أثناء تشغيل Glint، تعرض مربعات حوار الفتح والحفظ باسم واختيار المجلد في "
+"البرامج الأخرى Glint مكانها. ليعمل في أي وقت، شغّل «مواصلة التشغيل في منطقة "
+"الإعلامات» و«البدء مع Windows». وتبقى البرامج التي تعمل كمسؤول على مربعات "
+"حوار Windows."
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Programs that keep Windows' dialogs"
@@ -10540,7 +10544,9 @@ msgstr "البرامج التي تبقى على مربعات حوار Windows"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Added with Always use Windows' dialog, in the dialog's More menu"
-msgstr "يُضاف البرنامج بالأمر «استخدام مربع حوار Windows دائمًا» في قائمة «المزيد» بمربع الحوار"
+msgstr ""
+"يُضاف البرنامج بالأمر «استخدام مربع حوار Windows دائمًا» في قائمة «المزيد» "
+"بمربع الحوار"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Open and Save dialogs"
@@ -15939,8 +15945,12 @@ msgid "Move a section or a pin of the sidebar"
 msgstr "نقل قسم أو عنصر مثبت في الشريط الجانبي"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Move what's dropped (a plain drop copies)"
-msgstr "نقل ما يُفلت (الإفلات العادي ينسخ)"
+msgid "Copy what's dropped (a plain drop moves on the same drive)"
+msgstr "نسخ ما يُفلت (الإفلات العادي ينقل ضمن محرك الأقراص نفسه)"
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Move what's dropped (a plain drop copies to another drive)"
+msgstr "نقل ما يُفلت (الإفلات العادي ينسخ إلى محرك أقراص آخر)"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Search below the folder: names, and inside the files"
@@ -18805,6 +18815,9 @@ msgstr "تمت إزالة «{name}» من الأخيرة"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "تمت إزالة {what} من الأخيرة"
+
+#~ msgid "Move what's dropped (a plain drop copies)"
+#~ msgstr "نقل ما يُفلت (الإفلات العادي ينسخ)"
 
 #~ msgid ""
 #~ "Pictures and videos show a small one in place of their icon. The grid "

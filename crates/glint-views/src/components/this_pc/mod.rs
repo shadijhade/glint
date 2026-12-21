@@ -3,8 +3,8 @@
 //! [`ThisPc`] is shown while the pane's tab is This PC. The drives and known folders are the explorer model's; tiles
 //! are `KnownTile` and `DriveTile` (titles in [`drive_title`]). Every tile is a tab stop; the arrows move by tile
 //! and row (reversed in Arabic) and Enter opens one. A click opens it in this pane, a middle click in a new tab, a
-//! right click emits [`ThisPcEvent::ContextMenu`]. Files dragged over a tile light it and a drop copies them in, or
-//! moves with Shift. The instant search card reads the service's state from `IndexModel`. The disk-usage map, recent
+//! right click emits [`ThisPcEvent::ContextMenu`]. Files dragged over a tile light it and a drop copies, moves
+//! or links them in. The instant search card reads the service's state from `IndexModel`. The disk-usage map, recent
 //! changes and duplicates are the window's; this view only says which drive was asked for.
 
 mod model;
@@ -421,7 +421,7 @@ impl ThisPc {
             return;
         }
         if model::drop_accepted(drops::dragged(event), dest, disc) {
-            drops::answer(cx, Answer::Accept(drops::into_folder(name, false)));
+            drops::answer(cx, Answer::Accept(drops::into_folder(name, &dest.to_path_buf())));
             self.drop_over.enter(index, cx);
         } else {
             drops::answer(cx, Answer::Refuse);
@@ -437,14 +437,12 @@ impl ThisPc {
         if !model::drop_accepted(dropped.paths(), dest, disc) {
             return;
         }
-        let Some(action) = drops::action(cx) else {
+        let (dest, paths) = (dest.to_path_buf(), dropped.paths().to_vec());
+        let Some(action) = drops::action(&paths, &dest, cx) else {
             return;
         };
-        let paths = dropped.paths().to_vec();
         let explorer = crate::explorer::explorer(cx);
-        explorer.update(cx, |_, cx| {
-            Explorer::drop_files(paths, Path::new(&*dest.os_text()), action, cx).detach();
-        });
+        explorer.update(cx, |_, cx| Explorer::drop_files(paths, &dest, action, cx).detach());
     }
 
     /// Keys on the tiles: the arrows move, Home and End jump, Enter and Space open the tile under the focus.

@@ -4492,7 +4492,9 @@ msgstr "{program} no lo aceptó"
 
 #: crates/glint-views/src/components/answer_bar/controls.rs
 msgid "{program} has something here that only Windows' dialog can show"
-msgstr "{program} tiene aquí algo que solo el cuadro de diálogo de Windows puede mostrar"
+msgstr ""
+"{program} tiene aquí algo que solo el cuadro de diálogo de Windows puede "
+"mostrar"
 
 #: crates/glint-views/src/components/answer_bar/controls.rs
 msgid "More in Windows' dialog"
@@ -9984,7 +9986,12 @@ msgid ""
 "while Glint is running. To have it at any time, turn on Keep running in the "
 "tray and Start with Windows. Programs that run as administrator keep "
 "Windows' dialogs."
-msgstr "Mientras Glint se ejecuta, los cuadros de diálogo Abrir, Guardar como y de carpetas de otros programas muestran Glint en su lugar. Para tenerlo siempre, activa «Seguir ejecutándose en la bandeja» e «Iniciar con Windows». Los programas que se ejecutan como administrador conservan los cuadros de diálogo de Windows."
+msgstr ""
+"Mientras Glint se ejecuta, los cuadros de diálogo Abrir, Guardar como y de "
+"carpetas de otros programas muestran Glint en su lugar. Para tenerlo "
+"siempre, activa «Seguir ejecutándose en la bandeja» e «Iniciar con Windows». "
+"Los programas que se ejecutan como administrador conservan los cuadros de "
+"diálogo de Windows."
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Programs that keep Windows' dialogs"
@@ -9992,7 +9999,9 @@ msgstr "Programas que conservan los cuadros de diálogo de Windows"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Added with Always use Windows' dialog, in the dialog's More menu"
-msgstr "Se añaden con «Usar siempre el cuadro de diálogo de Windows», en el menú Más del cuadro de diálogo"
+msgstr ""
+"Se añaden con «Usar siempre el cuadro de diálogo de Windows», en el menú Más "
+"del cuadro de diálogo"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Open and Save dialogs"
@@ -14772,8 +14781,12 @@ msgid "Move a section or a pin of the sidebar"
 msgstr "Mover una sección o un elemento anclado de la barra lateral"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Move what's dropped (a plain drop copies)"
-msgstr "Mover lo soltado (soltar normalmente copia)"
+msgid "Copy what's dropped (a plain drop moves on the same drive)"
+msgstr "Copiar lo soltado (soltar normalmente mueve en la misma unidad)"
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Move what's dropped (a plain drop copies to another drive)"
+msgstr "Mover lo soltado (soltar normalmente copia a otra unidad)"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Search below the folder: names, and inside the files"
@@ -16436,6 +16449,9 @@ msgstr "Se quitó “{name}” de Recientes"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "Quitado de Recientes: {what}"
+
+#~ msgid "Move what's dropped (a plain drop copies)"
+#~ msgstr "Mover lo soltado (soltar normalmente copia)"
 
 #~ msgid ""
 #~ "Pictures and videos show a small one in place of their icon. The grid "

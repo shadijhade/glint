@@ -457,14 +457,15 @@ impl Sidebar {
         if paths.is_empty() {
             return;
         }
-        let Some(action) = drops::action(cx) else {
-            return;
-        };
         match target {
             drop::Target::Pins => self.pin_dropped(&paths, window, cx),
-            drop::Target::Folder(dest) => self.explorer.update(cx, |_, cx| {
-                Explorer::drop_files(paths, &dest, action, cx).detach();
-            }),
+            drop::Target::Folder(dest) => {
+                let Some(action) = drops::action(&paths, &dest, cx) else {
+                    return;
+                };
+                self.explorer
+                    .update(cx, |_, cx| Explorer::drop_files(paths, &dest, action, cx).detach());
+            }
             drop::Target::Bin => self.explorer.update(cx, |_, cx| {
                 Explorer::drop_files(paths, Path::new(RECYCLE_BIN), DropAction::Move, cx).detach();
             }),

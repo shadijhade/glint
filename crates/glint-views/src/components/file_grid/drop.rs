@@ -76,13 +76,10 @@ impl FileGrid {
         (!nothing).then_some((dest, over))
     }
 
-    /// The words on the drag's picture for a drop into `dest`, and whether it always moves.
+    /// The words on the drag's picture for a drop into `dest`.
     pub(super) fn drop_words(&self, dest: &Path, cx: &App) -> Under {
         // The fixed names ("This PC", "Recycle Bin"...) are translated; a folder's name is as it is.
-        drops::into_folder(
-            self.explorer.read(cx).tab_name(&Location::from_path(dest)),
-            is_bin(dest),
-        )
+        drops::into_folder(self.explorer.read(cx).tab_name(&Location::from_path(dest)), dest)
     }
 
     /// Files dragged over the grid moved (every grid hears every move): answer what a drop at the pointer would
@@ -139,9 +136,6 @@ impl FileGrid {
         };
         self.lego_hover = None;
         cx.notify();
-        let Some(action) = drops::action(cx) else {
-            return;
-        };
         let paths = drop.paths();
         if let Some(lego_path) = lego {
             let entry = {
@@ -159,6 +153,9 @@ impl FileGrid {
             }
         }
         let Some((dest, _)) = self.drop_under(at, paths, cx) else {
+            return;
+        };
+        let Some(action) = drops::action(paths, &dest, cx) else {
             return;
         };
         let paths = paths.to_vec();

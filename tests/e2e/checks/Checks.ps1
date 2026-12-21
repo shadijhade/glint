@@ -224,22 +224,22 @@ Add-Check 'smart-menu' "an archive's menu starts with its head, then Open with E
 
 # ------------------------------------------------------------------------------------------------ dragging files
 
-Add-Check 'drag-copy' 'a real mouse drag of a file onto a folder row copies it (the original stays)' {
+Add-Check 'drag-copy-ctrl' 'a real mouse drag of a file onto a folder row with Ctrl held copies it (the original stays)' {
     $src = Get-ArenaPath 'dragme.txt'
     $before = Get-Content -LiteralPath $src -Raw
-    Invoke-Drag (Get-Row 'dragme.txt') (Get-Row 'target')
+    Invoke-Drag (Get-Row 'dragme.txt') (Get-Row 'target') -Ctrl
     Assert-Eventually { Test-Path -LiteralPath (Get-ArenaPath 'target\dragme.txt') } 'the file arrived in target' 8
-    Assert-True (Test-Path -LiteralPath $src) 'the original is still where it was (a drag copies by default)'
+    Assert-True (Test-Path -LiteralPath $src) 'the original is still where it was (Ctrl copies)'
     Assert-Equal (Get-Content -LiteralPath (Get-ArenaPath 'target\dragme.txt') -Raw) $before 'the copy has the same contents'
     Assert-True (Test-RowsShown @('dragme.txt')) 'the list still shows the original'
 }
 
-Add-Check 'drag-move-shift' 'the same drag with Shift held moves the file' {
+Add-Check 'drag-move' 'the same drag with no key held moves the file, as both folders are on one drive' {
     $src = Get-ArenaPath 'moveme.txt'
     $before = Get-Content -LiteralPath $src -Raw
-    Invoke-Drag (Get-Row 'moveme.txt') (Get-Row 'target2') -Shift
+    Invoke-Drag (Get-Row 'moveme.txt') (Get-Row 'target2')
     Assert-Eventually { Test-Path -LiteralPath (Get-ArenaPath 'target2\moveme.txt') } 'the file arrived in target2' 8
-    Assert-Eventually { -not (Test-Path -LiteralPath $src) } 'and left its folder (Shift moves)'
+    Assert-Eventually { -not (Test-Path -LiteralPath $src) } 'and left its folder (a drag on one drive moves)'
     Assert-Equal (Get-Content -LiteralPath (Get-ArenaPath 'target2\moveme.txt') -Raw) $before 'with its contents'
     Assert-Eventually { Test-RowGone 'moveme.txt' } 'the list no longer shows it'
 }
@@ -251,6 +251,8 @@ Add-Check 'drag-move-shift' 'the same drag with Shift held moves the file' {
 function Invoke-ExplorerDrop {
     param([ValidateSet('mouse', 'key')][string]$Prep)
     $source = Join-Path $script:E2E.Scratch 'from-explorer'
+    # Made for each drop, which takes it away.
+    Set-Content -LiteralPath (Join-Path $source 'fromexplorer.txt') -Value 'dropped from File Explorer' -Encoding UTF8
     Assert-Eventually { Get-Row 'target' } "Glint lists the 'target' folder"
     if ($Prep -eq 'key') { Send-Key 'home'; Start-Sleep -Milliseconds 300 }
     else {
@@ -283,12 +285,12 @@ function Invoke-ExplorerDrop {
     return $arrived
 }
 
-Add-Check 'drop-from-explorer' 'a file dragged out of a real File Explorer window onto a folder row is copied in' {
+Add-Check 'drop-from-explorer' 'a file dragged out of a real File Explorer window onto a folder row on its drive is moved in' {
     $arrived = Invoke-ExplorerDrop -Prep mouse
     if ($null -eq $arrived) { return }
     Assert-True $arrived 'the file dropped from File Explorer arrived in the target folder'
     Assert-Equal (Get-Content -LiteralPath (Get-ArenaPath 'target\fromexplorer.txt') -Raw).Trim() 'dropped from File Explorer' 'with its contents'
-    Assert-True (Test-Path -LiteralPath (Join-Path $script:E2E.Scratch 'from-explorer\fromexplorer.txt')) 'and it is still in the Explorer folder (a drop copies by default)'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $script:E2E.Scratch 'from-explorer\fromexplorer.txt'))) 'and it left the Explorer folder (a drop on one drive moves)'
     Assert-Eventually { (Get-OpenMenu) -eq $null } 'no menu or dialog opened by the drop'
 }
 

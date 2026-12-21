@@ -7,7 +7,7 @@ use crate::{t, theme};
 
 impl ThisPc {
     /// A folder tile: a click opens it, a middle click opens it in a new tab, a right click asks for the menu.
-    /// Files dragged over it light it, and a drop copies them into it.
+    /// Files dragged over it light it, and a drop puts them into it.
     pub(super) fn render_folder(
         &self,
         index: usize,
@@ -256,7 +256,7 @@ impl ThisPc {
     }
 
     /// A drive tile: its icon, name, file system, health, used share, capacity bar, free space and quick actions.
-    /// Files dragged over it light it, and a drop copies them into it, unless it is a CD or DVD drive.
+    /// Files dragged over it light it, and a drop puts them into it, unless it is a CD or DVD drive.
     pub(super) fn render_drive(
         &self,
         index: usize,

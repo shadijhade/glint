@@ -414,18 +414,9 @@ fn files_held_over_a_hidden_tab_open_it_after_a_moment_and_a_drop_goes_into_its_
             paths: files.clone(),
             x,
             y,
-            effect: DropEffect::Copy,
         },
     );
-    drag_event(
-        &mut cx,
-        &answers,
-        DropEvent::Over {
-            x,
-            y,
-            effect: DropEffect::Copy,
-        },
-    );
+    drag_event(&mut cx, &answers, DropEvent::Over { x, y });
     match answers.get() {
         Answer::Accept(under) => assert_eq!(under.name, "a"),
         other => panic!("the tab under the pointer should take the drop, got {other:?}"),
@@ -437,15 +428,7 @@ fn files_held_over_a_hidden_tab_open_it_after_a_moment_and_a_drop_goes_into_its_
 
     // Dropped on the tab for B (now hidden): the files are copied into its folder.
     let (x, y) = middle(&mut cx, "tab-3");
-    drag_event(
-        &mut cx,
-        &answers,
-        DropEvent::Over {
-            x,
-            y,
-            effect: DropEffect::Copy,
-        },
-    );
+    drag_event(&mut cx, &answers, DropEvent::Over { x, y });
     drag_event(
         &mut cx,
         &answers,
@@ -453,7 +436,7 @@ fn files_held_over_a_hidden_tab_open_it_after_a_moment_and_a_drop_goes_into_its_
             paths: files.clone(),
             x,
             y,
-            effect: DropEffect::Copy,
+            drag: testing::drag_for(DropEffect::Copy),
         },
     );
     assert!(
@@ -480,18 +463,9 @@ fn files_dropped_on_a_tab_with_an_arabic_folder_move_there_with_the_move_effect_
             paths: files.clone(),
             x,
             y,
-            effect: DropEffect::Move,
         },
     );
-    drag_event(
-        &mut cx,
-        &answers,
-        DropEvent::Over {
-            x,
-            y,
-            effect: DropEffect::Move,
-        },
-    );
+    drag_event(&mut cx, &answers, DropEvent::Over { x, y });
     assert!(matches!(answers.get(), Answer::Accept(under) if under.name == "تقارير"));
     drag_event(
         &mut cx,
@@ -500,7 +474,7 @@ fn files_dropped_on_a_tab_with_an_arabic_folder_move_there_with_the_move_effect_
             paths: files,
             x,
             y,
-            effect: DropEffect::Move,
+            drag: testing::drag_for(DropEffect::Move),
         },
     );
     assert!(
@@ -526,18 +500,9 @@ fn the_first_tab_of_this_pc_refuses_files(cx: &mut TestAppContext) {
             paths: vec!["C:\\a\\one.txt".into()],
             x,
             y,
-            effect: DropEffect::Copy,
         },
     );
-    drag_event(
-        &mut cx,
-        &answers,
-        DropEvent::Over {
-            x,
-            y,
-            effect: DropEffect::Copy,
-        },
-    );
+    drag_event(&mut cx, &answers, DropEvent::Over { x, y });
     assert_eq!(answers.get(), Answer::Refuse);
 }
 
@@ -548,10 +513,9 @@ fn files_held_where_a_tab_is_scrolled_out_of_sight_leave_it_shut(cx: &mut TestAp
     let answers = DropAnswers::default();
     // Over the list's top edge, on the header: the second tab is there, unseen.
     let (x, y) = middle(&mut cx, "tab-2");
-    let effect = DropEffect::Copy;
     let paths = vec!["C:\\a\\one.txt".into()];
-    drag_event(&mut cx, &answers, DropEvent::Enter { paths, x, y, effect });
-    drag_event(&mut cx, &answers, DropEvent::Over { x, y, effect });
+    drag_event(&mut cx, &answers, DropEvent::Enter { paths, x, y });
+    drag_event(&mut cx, &answers, DropEvent::Over { x, y });
     assert_eq!(answers.get(), Answer::Refuse);
     rest(&mut cx, 500);
     assert_eq!(active(&mut cx), TabId(10), "the tab shown stays");

@@ -10304,7 +10304,11 @@ msgid ""
 "while Glint is running. To have it at any time, turn on Keep running in the "
 "tray and Start with Windows. Programs that run as administrator keep "
 "Windows' dialogs."
-msgstr "Пока Glint запущен, диалоги «Открыть», «Сохранить как» и выбора папки в других программах показывают вместо себя Glint. Чтобы это работало всегда, включите «Оставаться в области уведомлений» и «Запускать вместе с Windows». Программы, запущенные от имени администратора, сохраняют диалоги Windows."
+msgstr ""
+"Пока Glint запущен, диалоги «Открыть», «Сохранить как» и выбора папки в "
+"других программах показывают вместо себя Glint. Чтобы это работало всегда, "
+"включите «Оставаться в области уведомлений» и «Запускать вместе с Windows». "
+"Программы, запущенные от имени администратора, сохраняют диалоги Windows."
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Programs that keep Windows' dialogs"
@@ -10312,7 +10316,9 @@ msgstr "Программы, которые сохраняют диалоги Win
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Added with Always use Windows' dialog, in the dialog's More menu"
-msgstr "Добавляются командой «Всегда использовать диалог Windows» в меню «Ещё» диалога"
+msgstr ""
+"Добавляются командой «Всегда использовать диалог Windows» в меню «Ещё» "
+"диалога"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Open and Save dialogs"
@@ -15423,8 +15429,14 @@ msgid "Move a section or a pin of the sidebar"
 msgstr "Переместить раздел или закреплённый элемент боковой панели"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Move what's dropped (a plain drop copies)"
-msgstr "Переместить перетаскиваемое (без клавиши оно копируется)"
+msgid "Copy what's dropped (a plain drop moves on the same drive)"
+msgstr ""
+"Скопировать перетаскиваемое (без клавиши на том же диске оно перемещается)"
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Move what's dropped (a plain drop copies to another drive)"
+msgstr ""
+"Переместить перетаскиваемое (без клавиши на другой диск оно копируется)"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Search below the folder: names, and inside the files"
@@ -17717,6 +17729,9 @@ msgstr "Убрано из недавних: «{name}»"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "Убрано из недавних: {what}"
+
+#~ msgid "Move what's dropped (a plain drop copies)"
+#~ msgstr "Переместить перетаскиваемое (без клавиши оно копируется)"
 
 #~ msgid ""
 #~ "Pictures and videos show a small one in place of their icon. The grid "

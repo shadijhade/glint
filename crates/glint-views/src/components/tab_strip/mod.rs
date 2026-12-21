@@ -678,7 +678,7 @@ impl TabStrip {
         let Some(dest) = dest else {
             return;
         };
-        let Some(action) = crate::drops::action(cx) else {
+        let Some(action) = crate::drops::action(&paths, dest, cx) else {
             return;
         };
         self.explorer.update(cx, |_, cx| {

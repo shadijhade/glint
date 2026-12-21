@@ -17,7 +17,7 @@
 
 .EXAMPLE
   powershell -STA -File tests\e2e\run.ps1
-  powershell -STA -File tests\e2e\run.ps1 -Only drag-copy,drag-move-shift
+  powershell -STA -File tests\e2e\run.ps1 -Only drag-copy-ctrl,drag-move
 #>
 param(
     [string]$Exe = (Join-Path $PSScriptRoot '..\..\target\ui\debug\Glint.exe'),

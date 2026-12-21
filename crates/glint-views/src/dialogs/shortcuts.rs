@@ -113,8 +113,14 @@ const DOCUMENTED: &[(Group, &str, &str, &str)] = &[
     ),
     (
         Group::Tabs,
+        "Ctrl+drop",
+        glint_model::english!("Copy what's dropped (a plain drop moves on the same drive)"),
+        "The terminal, under the files (it follows the folder shown)",
+    ),
+    (
+        Group::Tabs,
         "Shift+drop",
-        glint_model::english!("Move what's dropped (a plain drop copies)"),
+        glint_model::english!("Move what's dropped (a plain drop copies to another drive)"),
         "The terminal, under the files (it follows the folder shown)",
     ),
     (

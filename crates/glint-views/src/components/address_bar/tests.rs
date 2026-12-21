@@ -1355,17 +1355,9 @@ fn files_dropped_on_a_crumb_go_into_its_folder_with_the_drag_words(cx: &mut Test
             paths: files.clone(),
             x,
             y,
-            effect: DropEffect::Copy,
         },
     );
-    rig.drop_event(
-        &answers,
-        DropEvent::Over {
-            x,
-            y,
-            effect: DropEffect::Copy,
-        },
-    );
+    rig.drop_event(&answers, DropEvent::Over { x, y });
     match answers.get() {
         Answer::Accept(under) => {
             assert_eq!(under.name, "me");
@@ -1382,7 +1374,7 @@ fn files_dropped_on_a_crumb_go_into_its_folder_with_the_drag_words(cx: &mut Test
             paths: files.clone(),
             x,
             y,
-            effect: DropEffect::Move,
+            drag: testing::drag_for(DropEffect::Move),
         },
     );
     assert!(
@@ -1397,7 +1389,7 @@ fn files_dropped_on_a_crumb_go_into_its_folder_with_the_drag_words(cx: &mut Test
 
 #[gpui_kit::test]
 fn the_recycle_bin_crumb_takes_no_drop_in_arabic(cx: &mut TestAppContext) {
-    use crate::platform::dragdrop::{Answer, DropAnswers, DropEffect, DropEvent};
+    use crate::platform::dragdrop::{Answer, DropAnswers, DropEvent};
     let _guard = testing::lock();
     let mut rig = rig(cx, true, 1400., "shell:RecycleBinFolder");
     let answers = DropAnswers::default();
@@ -1408,17 +1400,9 @@ fn the_recycle_bin_crumb_takes_no_drop_in_arabic(cx: &mut TestAppContext) {
             paths: vec!["C:\\Users\\readme.txt".into()],
             x,
             y,
-            effect: DropEffect::Copy,
         },
     );
-    rig.drop_event(
-        &answers,
-        DropEvent::Over {
-            x,
-            y,
-            effect: DropEffect::Copy,
-        },
-    );
+    rig.drop_event(&answers, DropEvent::Over { x, y });
     assert_eq!(answers.get(), Answer::Refuse);
 }
 

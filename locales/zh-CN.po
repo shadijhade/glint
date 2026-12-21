@@ -9566,7 +9566,9 @@ msgid ""
 "while Glint is running. To have it at any time, turn on Keep running in the "
 "tray and Start with Windows. Programs that run as administrator keep "
 "Windows' dialogs."
-msgstr "Glint 运行时，其他程序的“打开”“另存为”和文件夹对话框会改为显示 Glint。若要随时可用，请打开“在托盘中保持运行”和“随 Windows 启动”。以管理员身份运行的程序仍使用 Windows 对话框。"
+msgstr ""
+"Glint 运行时，其他程序的“打开”“另存为”和文件夹对话框会改为显示 Glint。若要随时可用，请打开“在托盘中保持运行”和“随 Windows "
+"启动”。以管理员身份运行的程序仍使用 Windows 对话框。"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Programs that keep Windows' dialogs"
@@ -14126,8 +14128,12 @@ msgid "Move a section or a pin of the sidebar"
 msgstr "移动侧边栏中的分区或固定项"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Move what's dropped (a plain drop copies)"
-msgstr "移动拖放的内容（普通拖放为复制）"
+msgid "Copy what's dropped (a plain drop moves on the same drive)"
+msgstr "复制拖放的内容（普通拖放在同一驱动器上为移动）"
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Move what's dropped (a plain drop copies to another drive)"
+msgstr "移动拖放的内容（普通拖放到其他驱动器时为复制）"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Search below the folder: names, and inside the files"
@@ -15754,6 +15760,9 @@ msgstr "已将“{name}”从“最近”移除"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "已将 {what} 从“最近”移除"
+
+#~ msgid "Move what's dropped (a plain drop copies)"
+#~ msgstr "移动拖放的内容（普通拖放为复制）"
 
 #~ msgid ""
 #~ "Pictures and videos show a small one in place of their icon. The grid "

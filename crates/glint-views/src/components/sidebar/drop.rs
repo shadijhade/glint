@@ -9,8 +9,9 @@ use crate::explorer::droppable;
 use crate::platform::dragdrop::Under;
 use crate::t;
 use glint_model::location::{Location, Place};
+use glint_model::paths::RECYCLE_BIN;
 use glint_model::sidebar::SidebarSection;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Where a drop on a row goes.
 #[derive(Clone, Debug, PartialEq)]
@@ -51,8 +52,8 @@ pub(super) fn under(row: &Row, name: &str, dragged: &[PathBuf], folders: bool) -
         Target::Folder(dest) => dragged
             .iter()
             .any(|path| droppable(path, &dest))
-            .then(|| into_folder(name, false)),
-        Target::Bin => Some(into_folder(name, true)),
+            .then(|| into_folder(name, &dest)),
+        Target::Bin => Some(into_folder(name, Path::new(RECYCLE_BIN))),
         // Nothing is copied or moved, whichever the keys say.
         Target::Pins => folders.then(|| Under {
             copy: t!("Pin to sidebar").to_string(),
@@ -66,7 +67,8 @@ pub(super) fn under(row: &Row, name: &str, dragged: &[PathBuf], folders: bool) -
 mod tests {
     use super::super::rows::{Folder, Glyph, Label, Place};
     use super::*;
-    use glint_model::paths::{GALLERY, RECENT, RECYCLE_BIN};
+    use crate::platform::dragdrop::DropPlace;
+    use glint_model::paths::{GALLERY, RECENT};
 
     fn place(glyph: Glyph, path: &str) -> Row {
         Row::Place(Place {
@@ -133,7 +135,7 @@ mod tests {
             let row = title(section);
             let says = under(&row, "Pinned", &dragged, true).expect("a folder is pinned");
             assert!(
-                says.copy == says.moves && !says.always_move,
+                says.copy == says.moves && says.place == DropPlace::Aside,
                 "nothing is moved: {says:?}"
             );
             assert_eq!(under(&row, "Pinned", &dragged, false), None, "a file isn't");
@@ -147,8 +149,8 @@ mod tests {
         let under = |row: &Row, name| under(row, name, &dragged, false);
         assert_eq!(under(&folder("D:\\Work"), "Work"), None, "already there");
         let into = under(&folder("D:\\Other"), "Other");
-        assert!(matches!(&into, Some(u) if u.name == "Other" && !u.always_move));
+        assert!(matches!(&into, Some(u) if u.name == "Other" && u.place == DropPlace::Folder { drive: "D:".into() }));
         let bin = under(&place(Glyph::RecycleBin, RECYCLE_BIN), "Recycle Bin");
-        assert!(matches!(&bin, Some(u) if u.always_move));
+        assert!(matches!(&bin, Some(u) if u.place == DropPlace::RecycleBin));
     }
 }

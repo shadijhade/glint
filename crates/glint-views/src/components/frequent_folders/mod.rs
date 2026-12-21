@@ -2,7 +2,7 @@
 //!
 //! [`MOST`] and [`frequent`] rank the visits (pure, tested). [`FrequentFolders`] is the view, one per pane, placed
 //! above the list or grid where [`shown_for`] says so. A click opens the folder in the pane's tab, a middle click in
-//! a new tab, and each tile takes dropped files (copy, Shift moves, Alt links). A right-click emits
+//! a new tab, and each tile takes dropped files (copied, moved or linked, as the drop says). A right-click emits
 //! [`FrequentFoldersEvent::ContextMenu`] for the shared place menu.
 //!
 //! The visits come from the explorer's memory, and the view rebuilds whenever the explorer changes. The tiles are tab
@@ -181,7 +181,8 @@ impl FrequentFolders {
             return;
         }
         if Self::drop_accepted(drops::dragged(event), &tile.path) {
-            drops::answer(cx, Answer::Accept(drops::into_folder(tile.name.to_string(), false)));
+            let dest = tile.path.to_path_buf();
+            drops::answer(cx, Answer::Accept(drops::into_folder(tile.name.to_string(), &dest)));
             self.drop_over.enter(index, cx);
         } else {
             drops::answer(cx, Answer::Refuse);
@@ -199,13 +200,11 @@ impl FrequentFolders {
         if !Self::drop_accepted(dropped.paths(), &dest) {
             return;
         }
-        let Some(action) = drops::action(cx) else {
+        let (dest, paths) = (dest.to_path_buf(), dropped.paths().to_vec());
+        let Some(action) = drops::action(&paths, &dest, cx) else {
             return;
         };
-        let paths = dropped.paths().to_vec();
-        explorer(cx).update(cx, |_, cx| {
-            Explorer::drop_files(paths, Path::new(&*dest.os_text()), action, cx).detach();
-        });
+        explorer(cx).update(cx, |_, cx| Explorer::drop_files(paths, &dest, action, cx).detach());
     }
 
     /// Keys on the tiles: the arrows move (left and right along the reading direction), Home and End jump, Enter

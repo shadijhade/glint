@@ -1,36 +1,38 @@
 //! Glint's own drop target and drag-out on GPUI windows.
 //!
 //! It takes the place of GPUI's own target, through glint-win's drop target (`glint_win::window::drop`).
-//! GPUI's own target only hands over paths and always copies; Glint's decides the effect itself (copy by default, Shift
-//! moves, Alt or Ctrl+Shift makes a shortcut, the Recycle Bin always moves), shows the words on the dragged picture
-//! ("Move to Documents") as File Explorer does, and tells the UI.
+//! GPUI's own target only hands over paths and always copies; Glint's decides the effect itself, by File Explorer's rule
+//! ([`effect_for`]), shows the words on the dragged picture ("Move to Documents") as File Explorer does, and tells the UI.
 //!
 //! OLE calls the target on the UI thread and needs an answer at once, so the
 //! target never waits for GPUI:
 //!
-//! - It sends typed [`DropEvent`]s (paths, the effect, the pointer in the window's *logical* pixels) down an
-//!   unbounded channel that a GPUI task reads ([`DropTarget::events`]).
+//! - It sends typed [`DropEvent`]s (paths, the pointer in the window's *logical* pixels, how the files were dragged)
+//!   down an unbounded channel that a GPUI task reads ([`DropTarget::events`]).
 //! - The views decide what is under the pointer (a folder row, a tab, the address bar) and say so through
 //!   [`DropAnswers::set`] when they handle an `Enter` or `Over`. The target keeps the last [`Answer`] and uses it for
-//!   the next callback, so the effect lags the pointer by one step at most.
+//!   the next callback, so the picture lags the pointer by one step at most. What a drop does is worked out again for the
+//!   folder that takes it, from the same rule.
 //!
 //! Drag-out is [`start_drag_out`]. It hands glint-core's `shell::start_drag` (the shell's data object, the drag
 //! picture, `SHDoDragDrop`) to the UI thread through `core_bridge::post_to_ui`, so its modal loop runs from
 //! the message pump and never inside a GPUI callback.
 
+use crate::explorer::is_bin;
 use crate::kit::prelude::{Notification, WindowExt as _};
 use crate::unheard::{Unheard, unheard};
 use crate::{core_bridge, interface_size, t};
 use glint_core::host::async_runtime::{self, JoinError};
 use glint_core::shell::DragOutcome;
+use glint_model::paths::{into_text, volume_of};
 use glint_win::CallError;
 use glint_win::shell::drag::DropEffect as Effects;
 use glint_win::window::drop::{Description, Drag, DropHandler, DropIcon, DropTarget as Registration, Keys, Reply};
 use glint_win::window::{Hwnd, Point};
 use gpui_kit::{App, Window};
 use std::borrow::BorrowMut;
-use std::cell::Cell;
-use std::path::PathBuf;
+use std::cell::{Cell, RefCell};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// What a drop does.
@@ -68,14 +70,55 @@ pub struct Under {
     pub copy: String,
     /// The words for a move.
     pub moves: String,
-    /// A drop there always moves, whatever the keys: the Recycle Bin.
-    pub always_move: bool,
+    /// The kind of place it is, which decides what a drop does there.
+    pub place: DropPlace,
+}
+
+/// The kind of place a drop goes into, as far as it decides what the drop does ([`effect_for`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum DropPlace {
+    /// No folder: the files stay where they are (the basket, the sidebar's pins, a File Lego recipe).
+    #[default]
+    Aside,
+    /// A folder.
+    Folder {
+        /// The drive ("C:") or share it is on, "" for neither.
+        drive: String,
+    },
+    /// The Recycle Bin, where a drop always moves.
+    RecycleBin,
+}
+
+impl DropPlace {
+    /// What the folder `dest` is to a drop.
+    #[must_use]
+    pub fn of(dest: &Path) -> Self {
+        if is_bin(dest) {
+            Self::RecycleBin
+        } else {
+            Self::Folder { drive: drive_of(dest) }
+        }
+    }
+}
+
+/// The drive ("C:") or share `path` is on, "" for neither.
+fn drive_of(path: &Path) -> String {
+    volume_of(&into_text(path)).to_owned()
+}
+
+/// The drive or share that all of `files` are on. `None` when they are on several, as a search's results can be.
+#[must_use]
+pub fn drive_of_all(files: &[PathBuf]) -> Option<String> {
+    let (first, rest) = files.split_first()?;
+    let drive = drive_of(first);
+    let on_it = |file: &PathBuf| volume_of(&into_text(file)).eq_ignore_ascii_case(&drive);
+    (!drive.is_empty() && rest.iter().all(on_it)).then_some(drive)
 }
 
 /// What the UI last said about the region under the pointer.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Answer {
-    /// Nothing said yet about this drag: a drop is let through with Glint's key rules.
+    /// Nothing said yet about this drag: a drop is let through.
     #[default]
     Unknown,
     /// Nothing can be dropped here.
@@ -118,8 +161,6 @@ pub enum DropEvent {
         x: f32,
         /// The pointer's distance from the window's top edge, in logical pixels.
         y: f32,
-        /// What a drop would do, from the keys held and what the source allows.
-        effect: DropEffect,
     },
     /// The pointer moved with the drag over the window.
     Over {
@@ -127,14 +168,11 @@ pub enum DropEvent {
         x: f32,
         /// The pointer's distance from the window's top edge, in logical pixels.
         y: f32,
-        /// What a drop would do, from the keys held and what the source allows.
-        effect: DropEffect,
     },
-    /// The drag left the window (or was cancelled).
+    /// The drag left the window, was cancelled, or was dropped where nothing takes it (the last answer was
+    /// [`Answer::Refuse`]).
     Leave,
-    /// The files were dropped. `effect` is what the drop does (`Move` with Shift, into the Recycle Bin…).
-    /// `effect` [`DropEffect::None`] means the place under the pointer refused it (its last answer was
-    /// [`Answer::Refuse`]): do nothing with the files.
+    /// The files were dropped.
     Drop {
         /// The dropped items' paths.
         paths: Vec<PathBuf>,
@@ -142,33 +180,51 @@ pub enum DropEvent {
         x: f32,
         /// The pointer's distance from the window's top edge, in logical pixels.
         y: f32,
-        /// What the drop does.
-        effect: DropEffect,
+        /// How they were dragged, which [`effect_for`] turns into what the drop does.
+        drag: Drag,
     },
 }
 
-/// The effect Glint's rules give for the `keys` held, what the source `allowed` and whether the place
-/// `always_move`s. Copy by default; Shift moves where the source lets it; Alt or Ctrl+Shift makes a shortcut; a source
-/// that only moves, or the Recycle Bin, moves.
+/// What a drop into `place` does, by File Explorer's rule: files that are all on the folder's drive move there, and any
+/// others are copied. `from` is the drive all of them are on ([`drive_of_all`]). Ctrl copies and Shift moves whatever the
+/// drives, and Alt or both of them make shortcuts. The Recycle Bin always moves.
+///
+/// A source that doesn't allow that gets what it does allow, a copy before anything else.
 #[must_use]
-pub fn effect_for(keys: Keys, allowed: Effects, always_move: bool) -> DropEffect {
-    let (can_copy, can_move, can_link) = (
-        allowed.contains(Effects::COPY),
-        allowed.contains(Effects::MOVE),
-        allowed.contains(Effects::LINK),
-    );
-    let link_keys = keys.alt || (keys.control && keys.shift);
-    if link_keys && can_link && !always_move {
-        DropEffect::Link
-    } else if can_move && (keys.shift || always_move || !can_copy) {
+pub fn effect_for(drag: &Drag, from: Option<&str>, place: &DropPlace) -> DropEffect {
+    let Keys { shift, control, alt } = drag.keys;
+    let wanted = if *place == DropPlace::RecycleBin {
         DropEffect::Move
-    } else if can_copy {
-        DropEffect::Copy
-    } else if can_link {
+    } else if alt || (control && shift) {
         DropEffect::Link
+    } else if shift {
+        DropEffect::Move
+    } else if control {
+        DropEffect::Copy
     } else {
-        DropEffect::None
-    }
+        plain_effect(drag, from, place)
+    };
+    [wanted, DropEffect::Copy, DropEffect::Move, DropEffect::Link]
+        .into_iter()
+        .find(|effect| drag.allowed.contains(effect.to_win()))
+        .unwrap_or_default()
+}
+
+/// [`effect_for`] with no key held: what the source asks for, else what the drives say. With the right button File
+/// Explorer asks with a menu, which Glint doesn't have, so there it copies: that loses nothing.
+fn plain_effect(drag: &Drag, from: Option<&str>, place: &DropPlace) -> DropEffect {
+    let asked = [DropEffect::Copy, DropEffect::Move, DropEffect::Link]
+        .into_iter()
+        .find(|effect| drag.preferred.contains(effect.to_win()));
+    asked.unwrap_or_else(|| {
+        let on_one_drive = matches!(place, DropPlace::Folder { drive }
+            if from.is_some_and(|from| from.eq_ignore_ascii_case(drive)));
+        if on_one_drive && !drag.right_button {
+            DropEffect::Move
+        } else {
+            DropEffect::Copy
+        }
+    })
 }
 
 /// A pixel position in logical pixels, for a window at `scale` ([`interface_size::scale_at`]).
@@ -283,6 +339,7 @@ fn handler(window: Hwnd) -> (Handler, async_channel::Receiver<DropEvent>, DropAn
         sender,
         answers: answers.clone(),
         files: Cell::new(false),
+        from: RefCell::new(None),
         sent: Cell::new(None),
     };
     (handler, events, answers)
@@ -297,6 +354,8 @@ struct Handler {
     answers: DropAnswers,
     /// Whether what is dragged carries files (only files are taken).
     files: Cell<bool>,
+    /// The drive or share that all of those files are on.
+    from: RefCell<Option<String>>,
     /// Where the UI was last told the pointer is.
     sent: Cell<Option<(i32, i32)>>,
 }
@@ -317,8 +376,8 @@ impl Handler {
             Answer::Accept(into) => Some(into),
             Answer::Unknown => None,
         };
-        let always = into.as_ref().is_some_and(|u| u.always_move);
-        (effect_for(drag.keys, drag.allowed, always), into)
+        let place = into.as_ref().map_or(&DropPlace::Aside, |into| &into.place);
+        (effect_for(&drag, self.from.borrow().as_deref(), place), into)
     }
 
     /// The pointer in logical pixels from the window's corner, and in physical ones.
@@ -332,6 +391,7 @@ impl Handler {
     fn done(&self) {
         self.sent.set(None);
         self.files.set(false);
+        self.from.replace(None);
         self.answers.set(Answer::Unknown);
     }
 }
@@ -341,6 +401,7 @@ impl DropHandler for Handler {
         // The UI says anew what is under the pointer.
         self.done();
         self.files.set(!files.is_empty());
+        self.from.replace(drive_of_all(&files));
         let (effect, into) = self.effect(drag);
         let reply = Reply {
             effect: effect.to_win(),
@@ -349,12 +410,7 @@ impl DropHandler for Handler {
         if !files.is_empty() {
             let (x, y, physical) = self.point(drag.at);
             self.sent.set(Some(physical));
-            self.tell(DropEvent::Enter {
-                paths: files,
-                x,
-                y,
-                effect,
-            });
+            self.tell(DropEvent::Enter { paths: files, x, y });
         }
         reply
     }
@@ -369,7 +425,7 @@ impl DropHandler for Handler {
             let (x, y, physical) = self.point(drag.at);
             if self.sent.get() != Some(physical) {
                 self.sent.set(Some(physical));
-                self.tell(DropEvent::Over { x, y, effect });
+                self.tell(DropEvent::Over { x, y });
             }
         }
         reply
@@ -384,16 +440,18 @@ impl DropHandler for Handler {
 
     fn dropped(&self, files: Vec<PathBuf>, drag: Drag) -> Effects {
         let (effect, _) = self.effect(drag);
-        if !files.is_empty() {
+        if effect == DropEffect::None {
+            self.leave();
+        } else {
             let (x, y, _) = self.point(drag.at);
             self.tell(DropEvent::Drop {
                 paths: files,
                 x,
                 y,
-                effect,
+                drag,
             });
+            self.done();
         }
-        self.done();
         effect.to_win()
     }
 }
@@ -459,6 +517,8 @@ pub fn finish_drag<C: BorrowMut<App>>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::plain_drag;
+    use glint_model::paths::RECYCLE_BIN;
     use glint_win::message::{AppMessage, Procedure, Window as MessageWindow};
     use gpui_kit::AppContext as _;
 
@@ -471,45 +531,146 @@ mod tests {
     const CONTROL: Keys = Keys { control: true, ..PLAIN };
     const ALT: Keys = Keys { alt: true, ..PLAIN };
 
-    fn all() -> Effects {
-        Effects::COPY | Effects::MOVE | Effects::LINK
+    /// A drag with the `keys` held, from a source that allows everything and asks for nothing.
+    fn holding(keys: Keys) -> Drag {
+        Drag { keys, ..plain_drag() }
+    }
+
+    /// A folder on `drive`.
+    fn folder_on(drive: &str) -> DropPlace {
+        DropPlace::Folder { drive: drive.into() }
+    }
+
+    /// What dropping files of C: in a folder on `drive` does.
+    fn dropped_on(drive: &str, drag: Drag) -> DropEffect {
+        effect_for(&drag, Some("C:"), &folder_on(drive))
     }
 
     #[test]
-    fn a_plain_drop_copies_and_shift_moves() {
-        assert_eq!(effect_for(PLAIN, all(), false), DropEffect::Copy);
-        assert_eq!(effect_for(SHIFT, all(), false), DropEffect::Move);
-        assert_eq!(effect_for(CONTROL, all(), false), DropEffect::Copy);
+    fn a_plain_drop_moves_on_the_same_drive_and_copies_from_another() {
+        let plain = holding(PLAIN);
+        assert_eq!(dropped_on("C:", plain), DropEffect::Move);
+        assert_eq!(
+            dropped_on("c:", plain),
+            DropEffect::Move,
+            "the letter's case says nothing"
+        );
+        assert_eq!(dropped_on("D:", plain), DropEffect::Copy);
+        assert_eq!(dropped_on(r"\\nas\photos", plain), DropEffect::Copy);
+        // Files on several drives, and a place that keeps no files.
+        assert_eq!(effect_for(&plain, None, &folder_on("C:")), DropEffect::Copy);
+        assert_eq!(effect_for(&plain, Some("C:"), &DropPlace::Aside), DropEffect::Copy);
+    }
+
+    #[test]
+    fn ctrl_copies_and_shift_moves_whatever_the_drives() {
+        for drive in ["C:", "D:"] {
+            assert_eq!(dropped_on(drive, holding(CONTROL)), DropEffect::Copy, "{drive}");
+            assert_eq!(dropped_on(drive, holding(SHIFT)), DropEffect::Move, "{drive}");
+        }
     }
 
     #[test]
     fn alt_or_ctrl_shift_makes_a_shortcut() {
-        assert_eq!(effect_for(ALT, all(), false), DropEffect::Link);
+        assert_eq!(dropped_on("C:", holding(ALT)), DropEffect::Link);
         assert_eq!(
-            effect_for(Keys { control: true, ..SHIFT }, all(), false),
+            dropped_on("C:", holding(Keys { control: true, ..SHIFT })),
             DropEffect::Link
         );
-        // A source that offers no shortcut falls back to the other rules.
-        let no_link = Effects::COPY | Effects::MOVE;
-        assert_eq!(effect_for(ALT, no_link, false), DropEffect::Copy);
+        // From a source that offers no shortcut it is a copy.
+        let no_link = Drag {
+            allowed: Effects::COPY | Effects::MOVE,
+            ..holding(ALT)
+        };
+        assert_eq!(dropped_on("C:", no_link), DropEffect::Copy);
     }
 
     #[test]
-    fn the_source_limits_what_the_keys_can_do() {
-        // Out of an archive the source only copies: Shift can't make it a move.
-        assert_eq!(effect_for(SHIFT, Effects::COPY, false), DropEffect::Copy);
-        // A source that only moves.
-        assert_eq!(effect_for(PLAIN, Effects::MOVE, false), DropEffect::Move);
-        assert_eq!(effect_for(PLAIN, Effects::NONE, false), DropEffect::None);
-        assert_eq!(effect_for(PLAIN, Effects::LINK, false), DropEffect::Link);
+    fn the_source_limits_what_a_drop_can_do() {
+        let from_a_source_of = |allowed, keys| Drag {
+            allowed,
+            ..holding(keys)
+        };
+        // Out of an archive the source only copies: neither the drive nor Shift can make it a move.
+        for keys in [PLAIN, SHIFT] {
+            assert_eq!(
+                dropped_on("C:", from_a_source_of(Effects::COPY, keys)),
+                DropEffect::Copy
+            );
+        }
+        // Sources that only move, only make shortcuts, or allow nothing.
+        for (allowed, does) in [
+            (Effects::MOVE, DropEffect::Move),
+            (Effects::LINK, DropEffect::Link),
+            (Effects::NONE, DropEffect::None),
+        ] {
+            assert_eq!(dropped_on("D:", from_a_source_of(allowed, PLAIN)), does);
+        }
+    }
+
+    #[test]
+    fn what_the_source_asks_for_is_done_while_no_key_says_otherwise() {
+        let asking = |preferred, keys| Drag {
+            preferred,
+            ..holding(keys)
+        };
+        assert_eq!(dropped_on("C:", asking(Effects::COPY, PLAIN)), DropEffect::Copy);
+        assert_eq!(dropped_on("D:", asking(Effects::MOVE, PLAIN)), DropEffect::Move);
+        assert_eq!(dropped_on("C:", asking(Effects::LINK, PLAIN)), DropEffect::Link);
+        assert_eq!(dropped_on("C:", asking(Effects::COPY, SHIFT)), DropEffect::Move);
+        // One that would take a copy or a move gets the copy.
+        let either = Effects::COPY | Effects::MOVE;
+        assert_eq!(dropped_on("C:", asking(either, PLAIN)), DropEffect::Copy);
+    }
+
+    #[test]
+    fn a_drag_with_the_right_button_copies_until_a_key_says_otherwise() {
+        let right = |keys| Drag {
+            right_button: true,
+            ..holding(keys)
+        };
+        assert_eq!(dropped_on("C:", right(PLAIN)), DropEffect::Copy);
+        assert_eq!(dropped_on("C:", right(SHIFT)), DropEffect::Move);
     }
 
     #[test]
     fn the_recycle_bin_always_moves() {
-        assert_eq!(effect_for(PLAIN, all(), true), DropEffect::Move);
-        assert_eq!(effect_for(ALT, all(), true), DropEffect::Move);
+        for keys in [PLAIN, CONTROL, ALT] {
+            let drag = holding(keys);
+            assert_eq!(effect_for(&drag, Some("C:"), &DropPlace::RecycleBin), DropEffect::Move);
+        }
         // ...unless the source can't move.
-        assert_eq!(effect_for(PLAIN, Effects::COPY, true), DropEffect::Copy);
+        let copies = Drag {
+            allowed: Effects::COPY,
+            ..holding(PLAIN)
+        };
+        assert_eq!(
+            effect_for(&copies, Some("C:"), &DropPlace::RecycleBin),
+            DropEffect::Copy
+        );
+    }
+
+    #[test]
+    fn a_place_is_the_bin_or_a_folder_on_its_drive() {
+        let of = |dest: &str| DropPlace::of(Path::new(dest));
+        assert_eq!(of(RECYCLE_BIN), DropPlace::RecycleBin);
+        assert_eq!(of(r"D:\"), folder_on("D:"));
+        assert_eq!(of(r"C:\Users\me\مجلد"), folder_on("C:"));
+        assert_eq!(of(r"\\nas\photos\2026"), folder_on(r"\\nas\photos"));
+    }
+
+    #[test]
+    fn files_are_on_one_drive_only_when_all_of_them_are() {
+        let on = |files: &[&str]| drive_of_all(&files.iter().map(PathBuf::from).collect::<Vec<_>>());
+        assert_eq!(on(&[r"C:\a.txt", r"c:\Work\ملف.txt"]).as_deref(), Some("C:"));
+        assert_eq!(
+            on(&[r"\\nas\photos\1.jpg", r"\\NAS\Photos\2.jpg"]).as_deref(),
+            Some(r"\\nas\photos")
+        );
+        assert_eq!(on(&[r"C:\a.txt", r"D:\b.txt"]), None);
+        assert_eq!(on(&[r"\\nas\photos\1.jpg", r"\\nas\music\1.mp3"]), None);
+        assert_eq!(on(&["a.txt", "b.txt"]), None, "on no drive that can be told");
+        assert_eq!(on(&[]), None);
     }
 
     #[test]
@@ -527,7 +688,7 @@ mod tests {
             name: "Docs".into(),
             copy: "Copy to %1".into(),
             moves: "Move to %1".into(),
-            always_move: false,
+            place: folder_on("C:"),
         };
         answers.set(Answer::Accept(docs.clone()));
         assert_eq!(answers.clone().get(), Answer::Accept(docs));
@@ -541,7 +702,7 @@ mod tests {
             name: "Docs".into(),
             copy: "Copy to %1".into(),
             moves: "Move to %1".into(),
-            always_move: false,
+            place: folder_on("C:"),
         };
         assert_eq!(
             description(DropEffect::Move, Some(&docs)),
@@ -593,9 +754,16 @@ mod tests {
     fn drag(x: i32, keys: Keys) -> Drag {
         Drag {
             at: Point { x, y: 30 },
-            keys,
-            allowed: all(),
+            ..holding(keys)
         }
+    }
+
+    /// The answer of a view whose place is `place`.
+    fn into(place: DropPlace) -> Answer {
+        Answer::Accept(Under {
+            place,
+            ..Under::default()
+        })
     }
 
     #[test]
@@ -604,32 +772,30 @@ mod tests {
         let (handler, events, answers) = handler(window.handle());
         let file = PathBuf::from(r"C:\Docs\report.txt");
         assert_eq!(handler.enter(vec![file.clone()], drag(20, PLAIN)).effect, Effects::COPY);
-        // The UI answers that the pointer is over the Recycle Bin: a move, whatever the keys.
-        answers.set(Answer::Accept(Under {
-            name: "Recycle Bin".into(),
-            always_move: true,
-            ..Under::default()
-        }));
+        // The UI answers what the pointer is over: a folder on the file's drive, then one on another drive.
+        answers.set(into(folder_on("C:")));
         assert_eq!(handler.over(drag(40, PLAIN)).effect, Effects::MOVE);
-        // A region that takes nothing.
+        assert_eq!(handler.over(drag(40, CONTROL)).effect, Effects::COPY);
+        answers.set(into(folder_on("D:")));
+        assert_eq!(handler.over(drag(60, PLAIN)).effect, Effects::COPY);
+        // The Recycle Bin, where it moves whatever the keys, and a region that takes nothing.
+        answers.set(into(DropPlace::RecycleBin));
+        assert_eq!(handler.over(drag(60, CONTROL)).effect, Effects::MOVE);
         answers.set(Answer::Refuse);
         assert_eq!(handler.over(drag(60, PLAIN)).effect, Effects::NONE);
         // Back to "not said": Shift moves.
         answers.set(Answer::Unknown);
-        assert_eq!(handler.dropped(vec![file.clone()], drag(20, SHIFT)), Effects::MOVE);
+        let last = drag(20, SHIFT);
+        assert_eq!(handler.dropped(vec![file.clone()], last), Effects::MOVE);
 
         let heard: Vec<DropEvent> = std::iter::from_fn(|| events.try_recv().ok()).collect();
         let [
-            DropEvent::Enter {
-                paths: entered,
-                effect: first,
-                ..
-            },
-            DropEvent::Over { effect: second, .. },
-            DropEvent::Over { effect: third, .. },
+            DropEvent::Enter { paths: entered, .. },
+            DropEvent::Over { .. },
+            DropEvent::Over { .. },
             DropEvent::Drop {
                 paths: dropped,
-                effect: last,
+                drag: told,
                 ..
             },
         ] = heard.as_slice()
@@ -637,11 +803,22 @@ mod tests {
             panic!("unexpected events: {heard:?}");
         };
         assert_eq!((entered, dropped), (&vec![file.clone()], &vec![file]));
-        assert_eq!(
-            (*first, *second, *third, *last),
-            (DropEffect::Copy, DropEffect::Move, DropEffect::None, DropEffect::Move)
-        );
+        assert_eq!(told, &last);
         // The drag ended, so the answer is forgotten.
+        assert_eq!(answers.get(), Answer::Unknown);
+    }
+
+    #[test]
+    fn a_drop_where_nothing_takes_it_is_told_as_a_drag_that_left() {
+        let window = test_window();
+        let (handler, events, answers) = handler(window.handle());
+        let files = vec![PathBuf::from(r"C:\Docs\report.txt")];
+        let _ = handler.enter(files.clone(), drag(20, PLAIN));
+        answers.set(Answer::Refuse);
+        assert_eq!(handler.dropped(files, drag(20, PLAIN)), Effects::NONE);
+        assert!(matches!(events.try_recv(), Ok(DropEvent::Enter { .. })));
+        assert_eq!(events.try_recv(), Ok(DropEvent::Leave));
+        assert!(events.try_recv().is_err());
         assert_eq!(answers.get(), Answer::Unknown);
     }
 

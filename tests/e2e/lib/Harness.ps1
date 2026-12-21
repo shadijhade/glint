@@ -114,7 +114,6 @@ function New-Scratch {
     New-Item -ItemType Directory -Force -Path $script:E2E.Results | Out-Null
     $script:E2E.Log = Join-Path $script:E2E.Results 'run.log'
     New-Item -ItemType Directory -Force -Path (Join-Path $scratch 'from-explorer') | Out-Null
-    Set-Content -LiteralPath (Join-Path $scratch 'from-explorer\fromexplorer.txt') -Value 'dropped from File Explorer' -Encoding UTF8
     Write-Log "scratch folder: $scratch"
 }
 
@@ -134,8 +133,8 @@ function Reset-Arena {
     [IO.File]::WriteAllText((Join-Path $arena 'inbox\inner.txt'), "inner file`r`n", $utf8)
     [IO.File]::WriteAllText((Join-Path $arena 'alpha.txt'), "alpha line one`r`nthe needle is in this file`r`nalpha line three`r`n", $utf8)
     [IO.File]::WriteAllText((Join-Path $arena 'beta.txt'), "beta`r`n", $utf8)
-    [IO.File]::WriteAllText((Join-Path $arena 'dragme.txt'), "copy me by dragging`r`n", $utf8)
-    [IO.File]::WriteAllText((Join-Path $arena 'moveme.txt'), "move me with Shift`r`n", $utf8)
+    [IO.File]::WriteAllText((Join-Path $arena 'dragme.txt'), "copy me with Ctrl`r`n", $utf8)
+    [IO.File]::WriteAllText((Join-Path $arena 'moveme.txt'), "move me by dragging`r`n", $utf8)
     [IO.File]::WriteAllText((Join-Path $arena 'gamma.md'), "# Gamma`r`n`r`nA small Markdown file.`r`n", $utf8)
     [IO.File]::WriteAllText((Join-Path $arena $script:ArabicName), "arabic name`r`n", $utf8)
 }
@@ -497,11 +496,12 @@ function Invoke-Click {
     else { [GlintE2E.Win]::Click($pt.X, $pt.Y, [bool]$Right) }
 }
 
-# A real drag with the left button from one point to another (screen pixels). `-Shift` holds Shift once the drag is
-# under way, which is how Glint (as Explorer does) turns a drop into a move.
+# A real drag with the left button from one point to another (screen pixels). `-Ctrl` and `-Shift` hold that key once the
+# drag is under way, which is how Glint (as Explorer does) makes a drop a copy or a move whatever the drives.
 function Invoke-DragPoints {
-    param([int]$X1, [int]$Y1, [int]$X2, [int]$Y2, [switch]$Shift, [int]$Steps = 18, [int]$HoldMs = 500)
+    param([int]$X1, [int]$Y1, [int]$X2, [int]$Y2, [switch]$Ctrl, [switch]$Shift, [int]$Steps = 18, [int]$HoldMs = 500)
     $key = [uint16]0
+    if ($Ctrl) { $key = [uint16]0x11 }
     if ($Shift) { $key = [uint16]0x10 }
     [GlintE2E.Win]::Drag($X1, $Y1, $X2, $Y2, $Steps, 18, $HoldMs, $key)
 }
@@ -509,11 +509,11 @@ function Invoke-DragPoints {
 # Drags one element onto another: from `-FromStart` pixels inside the source (its name, not the empty middle of a
 # wide row) to the target's centre.
 function Invoke-Drag {
-    param($From, $To, [switch]$Shift, [int]$FromStart = 70, [int]$ToStart = 70, $Window)
+    param($From, $To, [switch]$Ctrl, [switch]$Shift, [int]$FromStart = 70, [int]$ToStart = 70, $Window)
     Set-Foreground $Window
     $a = Get-Point $From -FromStart $FromStart
     $b = Get-Point $To -FromStart $ToStart
-    Invoke-DragPoints -X1 $a.X -Y1 $a.Y -X2 $b.X -Y2 $b.Y -Shift:$Shift
+    Invoke-DragPoints -X1 $a.X -Y1 $a.Y -X2 $b.X -Y2 $b.Y -Ctrl:$Ctrl -Shift:$Shift
 }
 
 # The mouse's Back (or, with -Forward, Forward) side button over a point (screen pixels).

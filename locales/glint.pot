@@ -14088,7 +14088,11 @@ msgid "Move a section or a pin of the sidebar"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Move what's dropped (a plain drop copies)"
+msgid "Copy what's dropped (a plain drop moves on the same drive)"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Move what's dropped (a plain drop copies to another drive)"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/shortcuts.rs

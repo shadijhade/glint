@@ -9,11 +9,11 @@
 )]
 
 use super::{Hwnd, Point};
-use crate::clipboard::{Format, dropped, global_copy};
+use crate::clipboard::{Format, copy_of, dropped, global_copy};
 use crate::com::OnThread;
 use crate::error::{CallError, Named};
 use crate::shell::drag::DropEffect;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::mem::{ManuallyDrop, size_of};
 use std::path::PathBuf;
 use windows::Win32::Foundation::{HGLOBAL, POINT, POINTL};
@@ -29,10 +29,15 @@ use windows::Win32::UI::Shell::{
 };
 use windows::core::{Owned, Ref, create_instance, implement};
 
-/// Modifier-key bits in the key state OLE passes (the windows crate leaves `MK_ALT` out).
+/// The bits of the right button and the modifier keys in the key state OLE passes (the windows crate leaves `MK_ALT`
+/// out).
+const MK_RBUTTON: u32 = 0x02;
 const MK_SHIFT: u32 = 0x04;
 const MK_CONTROL: u32 = 0x08;
 const MK_ALT: u32 = 0x20;
+
+/// The shell's name of the format in which a source asks for an effect (`CFSTR_PREFERREDDROPEFFECT`).
+const PREFERRED_DROP_EFFECT: &str = "Preferred DropEffect";
 
 /// The shell's names of the formats put on what is dragged (`CFSTR_DROPDESCRIPTION`, `CFSTR_PERFORMEDDROPEFFECT` and
 /// `CFSTR_LOGICALPERFORMEDDROPEFFECT`).
@@ -51,15 +56,20 @@ pub struct Keys {
     pub alt: bool,
 }
 
-/// One of OLE's calls about a drag over the window: where the pointer is, the keys held and what the source allows.
+/// One of OLE's calls about a drag over the window: where the pointer is, what is held, and what the source allows and
+/// asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Drag {
     /// The pointer, on the screen.
     pub at: Point,
     /// The modifier keys held.
     pub keys: Keys,
+    /// Whether the right button drags. File Explorer asks with a menu what such a drop does.
+    pub right_button: bool,
     /// What the source lets a drop do.
     pub allowed: DropEffect,
+    /// What the source asks a drop to do while no key says. [`DropEffect::NONE`] when it doesn't ask.
+    pub preferred: DropEffect,
 }
 
 /// The icon beside the words on the dragged picture.
@@ -174,6 +184,8 @@ fn target(window: Hwnd, handler: Box<dyn DropHandler>, helper: Option<IDropTarge
             helper,
             data: RefCell::new(None),
             said: RefCell::new(None),
+            preferred: Cell::new(DropEffect::NONE),
+            right_button: Cell::new(false),
         }),
     }
     .into()
@@ -197,9 +209,24 @@ struct State {
     data: RefCell<Option<IDataObject>>,
     /// The words last put on it.
     said: RefCell<Option<Description>>,
+    /// What its source asks a drop to do.
+    preferred: Cell<DropEffect>,
+    /// Whether the right button drags it: a drop comes once the button is up, so its own key state doesn't say.
+    right_button: Cell<bool>,
 }
 
 impl State {
+    /// One of OLE's calls, as the handler gets it.
+    fn drag(&self, pt: POINTL, keys: MODIFIERKEYS_FLAGS, allowed: DROPEFFECT) -> Drag {
+        Drag {
+            at: Point { x: pt.x, y: pt.y },
+            keys: keys_of(keys),
+            right_button: self.right_button.get(),
+            allowed: DropEffect::from_ole(allowed),
+            preferred: self.preferred.get(),
+        }
+    }
+
     /// Puts `description` on what is dragged, when it changed.
     fn describe(&self, description: &Description) {
         let data = self.data.borrow();
@@ -211,10 +238,12 @@ impl State {
         *self.said.borrow_mut() = Some(description.clone());
     }
 
-    /// Forgets what was dragged and the words put on it.
+    /// Forgets what was dragged, the words put on it, and how it was dragged.
     fn forget(&self) {
         self.data.replace(None);
         self.said.replace(None);
+        self.preferred.set(DropEffect::NONE);
+        self.right_button.set(false);
     }
 }
 
@@ -233,7 +262,9 @@ impl IDropTarget_Impl for Target_Impl {
         let data = data.as_ref();
         let files = data.map(files).unwrap_or_default();
         *state.data.borrow_mut() = data.cloned();
-        let reply = state.handler.enter(files, drag(*pt, keys, allowed));
+        state.preferred.set(data.map_or(DropEffect::NONE, preferred));
+        state.right_button.set(keys.0 & MK_RBUTTON != 0);
+        let reply = state.handler.enter(files, state.drag(*pt, keys, allowed));
         state.describe(&reply.description);
         let chosen = reply.effect.to_ole();
         // SAFETY: as above, the pointer is valid for the call.
@@ -251,7 +282,8 @@ impl IDropTarget_Impl for Target_Impl {
         let state = self.state.get()?;
         // SAFETY: OLE passes a valid pointer to the effects the source allows.
         let allowed = unsafe { *effect };
-        let reply = state.handler.over(drag(*pt, keys, allowed));
+        state.right_button.set(keys.0 & MK_RBUTTON != 0);
+        let reply = state.handler.over(state.drag(*pt, keys, allowed));
         state.describe(&reply.description);
         let chosen = reply.effect.to_ole();
         // SAFETY: as above, the pointer is valid for the call.
@@ -291,7 +323,7 @@ impl IDropTarget_Impl for Target_Impl {
         let allowed = unsafe { *effect };
         let data = data.as_ref();
         let files = data.map(files).unwrap_or_default();
-        let done = state.handler.dropped(files, drag(*pt, keys, allowed));
+        let done = state.handler.dropped(files, state.drag(*pt, keys, allowed));
         let chosen = done.to_ole();
         if let (Some(helper), Some(data)) = (&state.helper, data) {
             let at = POINT { x: pt.x, y: pt.y };
@@ -314,15 +346,6 @@ impl IDropTarget_Impl for Target_Impl {
         unsafe { *effect = result };
         state.forget();
         Ok(())
-    }
-}
-
-/// One of OLE's calls, as the handler gets it.
-fn drag(pt: POINTL, keys: MODIFIERKEYS_FLAGS, allowed: DROPEFFECT) -> Drag {
-    Drag {
-        at: Point { x: pt.x, y: pt.y },
-        keys: keys_of(keys),
-        allowed: DropEffect::from_ole(allowed),
     }
 }
 
@@ -351,6 +374,32 @@ fn files(data: &IDataObject) -> Vec<PathBuf> {
     // SAFETY: the medium GetData handed out, released once.
     unsafe { ReleaseStgMedium(&raw mut medium) };
     paths
+}
+
+/// What the source of `data` asks a drop to do. [`DropEffect::NONE`] when it doesn't say.
+fn preferred(data: &IDataObject) -> DropEffect {
+    number(data, PREFERRED_DROP_EFFECT).map_or(DropEffect::NONE, |bits| DropEffect::from_ole(DROPEFFECT(bits)))
+}
+
+/// The number `data` holds in the format registered as `name`.
+fn number(data: &IDataObject, name: &str) -> Option<u32> {
+    read(data, name)?.first_chunk().copied().map(u32::from_ne_bytes)
+}
+
+/// What `data` holds in the format registered as `name`. `None` when it has nothing there, or hands it over in anything
+/// but global memory.
+fn read(data: &IDataObject, name: &str) -> Option<Vec<u8>> {
+    let format = in_memory(u16::try_from(Format::registered(name).ok()?.0).ok()?);
+    // SAFETY: a method of a live data object, given a format that lives until the call returns.
+    let mut medium = unsafe { data.GetData(&raw const format) }.ok()?;
+    let bytes = global_block(&medium).and_then(|block| {
+        // SAFETY: `global_block` checked that the medium is global memory and holds a block, which stays valid until the
+        // medium is released below.
+        unsafe { copy_of(block) }
+    });
+    // SAFETY: the medium GetData handed out, released once.
+    unsafe { ReleaseStgMedium(&raw mut medium) };
+    bytes
 }
 
 /// The memory block of a medium in global memory. `None` for a medium without one, or of another kind: a data object
@@ -430,7 +479,7 @@ fn put_words(data: &IDataObject, words: &Description) {
 #[expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 mod tests {
     use super::*;
-    use crate::clipboard::{copy_of, files_block};
+    use crate::clipboard::files_block;
     use crate::message::{AppMessage, Procedure, Window};
     use crate::shell::ShellItems;
     use std::ffi::OsString;
@@ -445,6 +494,7 @@ mod tests {
     use windows::Win32::System::Ole::{DROPEFFECT_COPY, OleInitialize};
     use windows::Win32::UI::Shell::{
         BHID_DataObject, CFSTR_DROPDESCRIPTION, CFSTR_LOGICALPERFORMEDDROPEFFECT, CFSTR_PERFORMEDDROPEFFECT,
+        CFSTR_PREFERREDDROPEFFECT,
     };
     use windows::core::{BOOL, HRESULT, Interface};
 
@@ -535,21 +585,6 @@ mod tests {
         .expect("the shell's data object")
     }
 
-    /// What `data` holds in the format registered as `name`.
-    fn read(data: &IDataObject, name: &str) -> Option<Vec<u8>> {
-        let format = in_memory(u16::try_from(Format::registered(name).ok()?.0).ok()?);
-        // SAFETY: a method of a live data object, given a format that lives until the call returns.
-        let mut medium = unsafe { data.GetData(&raw const format) }.ok()?;
-        let bytes = global_block(&medium).and_then(|block| {
-            // SAFETY: `global_block` checked that the medium is global memory and holds a block, which stays valid
-            // until the medium is released below.
-            unsafe { copy_of(block) }
-        });
-        // SAFETY: the medium GetData handed out, released once.
-        unsafe { ReleaseStgMedium(&raw mut medium) };
-        bytes
-    }
-
     /// The icon and the words of the description on `data`.
     fn words_on(data: &IDataObject) -> Option<(i32, String)> {
         let bytes = read(data, DROP_DESCRIPTION)?;
@@ -563,11 +598,6 @@ mod tests {
             .take_while(|&unit| unit != 0)
             .collect();
         Some((kind, String::from_utf16_lossy(&message)))
-    }
-
-    /// The number on `data` in the format registered as `name`.
-    fn number_on(data: &IDataObject, name: &str) -> Option<u32> {
-        Some(u32::from_ne_bytes(read(data, name)?.get(..4)?.try_into().ok()?))
     }
 
     /// Whether `a` and `b` are the same file. Temporary folders can have 8.3 paths, and the shell names the long ones.
@@ -648,7 +678,9 @@ mod tests {
                     shift: true,
                     ..Keys::default()
                 },
+                right_button: false,
                 allowed: all(),
+                preferred: DropEffect::NONE,
             }
         );
         assert_eq!(words_on(&data), Some((DROPIMAGE_COPY.0, "Copy to %1".into())));
@@ -690,7 +722,7 @@ mod tests {
         // SAFETY: called as OLE calls it, with a live data object and a valid pointer to the effects.
         unsafe { target.Drop(&data, MODIFIERKEYS_FLAGS(0), at, &raw mut effect) }.expect("Drop");
         assert_eq!(effect, DROPEFFECT_COPY, "a copy is said as it is");
-        assert_eq!(number_on(&data, PERFORMED_DROP_EFFECT), None);
+        assert_eq!(number(&data, PERFORMED_DROP_EFFECT), None);
         let calls = handler.take();
         let [Call::Dropped(files, _)] = calls.as_slice() else {
             panic!("unexpected calls: {calls:?}")
@@ -705,21 +737,62 @@ mod tests {
         // SAFETY: as above.
         unsafe { target.Drop(&data, MODIFIERKEYS_FLAGS(MK_SHIFT), at, &raw mut effect) }.expect("Drop");
         assert_eq!(effect, DROPEFFECT_NONE, "the source deletes nothing");
-        assert_eq!(number_on(&data, PERFORMED_DROP_EFFECT), Some(DROPEFFECT_NONE.0));
-        assert_eq!(number_on(&data, LOGICAL_PERFORMED_DROP_EFFECT), Some(DROPEFFECT_MOVE.0));
+        assert_eq!(number(&data, PERFORMED_DROP_EFFECT), Some(DROPEFFECT_NONE.0));
+        assert_eq!(number(&data, LOGICAL_PERFORMED_DROP_EFFECT), Some(DROPEFFECT_MOVE.0));
     }
 
     #[test]
     fn the_format_names_are_the_shells() {
         let shells = [
             CFSTR_DROPDESCRIPTION,
+            CFSTR_PREFERREDDROPEFFECT,
             CFSTR_PERFORMEDDROPEFFECT,
             CFSTR_LOGICALPERFORMEDDROPEFFECT,
         ]
         // SAFETY: the shell's constant names, which end in a NUL.
         .map(|name| unsafe { name.to_string() }.ok());
-        let ours = [DROP_DESCRIPTION, PERFORMED_DROP_EFFECT, LOGICAL_PERFORMED_DROP_EFFECT];
+        let ours = [
+            DROP_DESCRIPTION,
+            PREFERRED_DROP_EFFECT,
+            PERFORMED_DROP_EFFECT,
+            LOGICAL_PERFORMED_DROP_EFFECT,
+        ];
         assert_eq!(shells, ours.map(|name| Some(name.to_owned())));
+    }
+
+    #[test]
+    fn what_the_source_asks_for_and_the_button_that_drags_are_told_until_the_drop() {
+        let scratch = Scratch::new("asked", &"asked.txt".into());
+        let data = data_object(&scratch.file);
+        put_number(&data, PREFERRED_DROP_EFFECT, DROPEFFECT_COPY.0);
+        let handler = Recorder::new(DropEffect::COPY, Description::default());
+        let target = target(Hwnd::from_raw(0), Box::new(handler.clone()), None);
+        let (right, up) = (MODIFIERKEYS_FLAGS(MK_RBUTTON), MODIFIERKEYS_FLAGS(0));
+        let mut effect = all().to_ole();
+        // SAFETY: called as OLE calls it, with a live data object and a valid pointer to the effects.
+        unsafe { target.DragEnter(&data, right, POINTL::default(), &raw mut effect) }.expect("DragEnter");
+        effect = all().to_ole();
+        // SAFETY: as above.
+        unsafe { target.DragOver(right, POINTL::default(), &raw mut effect) }.expect("DragOver");
+        effect = all().to_ole();
+        // The button is up by the time of the drop.
+        // SAFETY: as above.
+        unsafe { target.Drop(&data, up, POINTL::default(), &raw mut effect) }.expect("Drop");
+        let calls = handler.take();
+        let [Call::Enter(_, entered), Call::Over(over), Call::Dropped(_, dropped)] = calls.as_slice() else {
+            panic!("unexpected calls: {calls:?}")
+        };
+        for drag in [entered, over, dropped] {
+            assert_eq!((drag.preferred, drag.right_button), (DropEffect::COPY, true));
+        }
+        // The next drag, with the left button and a source that asks for nothing, starts anew.
+        let plain = data_object(&scratch.file);
+        effect = all().to_ole();
+        // SAFETY: as above.
+        unsafe { target.DragEnter(&plain, up, POINTL::default(), &raw mut effect) }.expect("DragEnter");
+        assert!(
+            matches!(handler.take().as_slice(), [Call::Enter(_, drag)] if drag.preferred == DropEffect::NONE && !drag.right_button)
+        );
     }
 
     #[test]

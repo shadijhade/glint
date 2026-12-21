@@ -1346,14 +1346,9 @@ impl Dragging {
                     paths: self.files.clone(),
                     x,
                     y,
-                    effect: DropEffect::Copy,
                 }
             } else {
-                DropEvent::Over {
-                    x,
-                    y,
-                    effect: DropEffect::Copy,
-                }
+                DropEvent::Over { x, y }
             };
             drops::dispatch(event, &self.answers, window, cx);
             window.render_frame(cx);
@@ -1370,7 +1365,7 @@ impl Dragging {
                     paths: self.files.clone(),
                     x,
                     y,
-                    effect,
+                    drag: testing::drag_for(effect),
                 },
                 &self.answers,
                 window,
@@ -1384,7 +1379,7 @@ impl Dragging {
 #[gpui_kit::test]
 fn files_dropped_on_the_map_go_into_the_folder_mapped(cx: &mut TestAppContext) {
     use crate::explorer::FileOp;
-    use crate::platform::dragdrop::Answer;
+    use crate::platform::dragdrop::{Answer, DropPlace};
     let _guard = testing::lock();
     let mut env = setup(cx, false, Fake::with(vec![data_map(UsageEngine::Pdu)]));
     env.show_map();
@@ -1399,10 +1394,8 @@ fn files_dropped_on_the_map_go_into_the_folder_mapped(cx: &mut TestAppContext) {
     let Answer::Accept(under) = files.over(&mut env, on_a_tile, true) else {
         panic!("the map takes files")
     };
-    assert_eq!(
-        (under.name.as_str(), under.copy.as_str(), under.always_move),
-        ("data", "Copy to %1", false)
-    );
+    assert_eq!((under.name.as_str(), under.copy.as_str()), ("data", "Copy to %1"));
+    assert_eq!(under.place, DropPlace::Folder { drive: "C:".into() });
     assert!(env.view.read_with(&env.visual, |v, _| v.drop_over));
     assert!(env.has_id("disk-usage-drop"));
     files.drop_at(&mut env, on_a_tile, DropEffect::Copy);

@@ -18,7 +18,7 @@ cargo build -p glint
 # 2. run every check (about 100 s). From any shell; the runner re-starts itself under Windows PowerShell 5.1, STA.
 powershell -STA -NoProfile -ExecutionPolicy Bypass -File tests\e2e\run.ps1
 #    a different build, or only some checks:
-powershell -STA -File tests\e2e\run.ps1 -Exe C:\path\to\Glint.exe -Only drag-copy,drag-move-shift
+powershell -STA -File tests\e2e\run.ps1 -Exe C:\path\to\Glint.exe -Only drag-copy-ctrl,drag-move
 powershell -STA -File tests\e2e\run.ps1 -List        # what each check proves
 #    why did it fail? keep the app's own log of the run (every press, navigation and frame):
 $env:GLINT_FRAME_LOG = "1"; $env:GLINT_E2E_STDERR = "C:\path\to\run.stderr.txt"
@@ -79,9 +79,9 @@ lines say which.
 | `rename-cancel-focus` | After Escape closes the rename box, Ctrl+L still opens the address box |
 | `rename-enter` | Enter in the rename box commits the name and does nothing else |
 | `smart-menu` | An archive's *Item menu* starts with a head named after it and puts **Extract here** above Open; typing "ren" in the open menu leaves the rows that match, and Enter runs the first (the rename box opens) |
-| `drag-copy` | A real mouse drag of a file onto a folder row copies it into the folder; the original stays, the contents match |
-| `drag-move-shift` | The same drag with Shift held moves it |
-| `drop-from-explorer` | A file dragged out of a real File Explorer window (opened on the scratch folder) onto a folder row of Glint is copied in, and stays in the Explorer folder |
+| `drag-copy-ctrl` | A real mouse drag of a file onto a folder row with Ctrl held copies it into the folder; the original stays, the contents match |
+| `drag-move` | The same drag with no key held moves it, as both folders are on one drive |
+| `drop-from-explorer` | A file dragged out of a real File Explorer window (opened on the scratch folder) onto a folder row of Glint is moved in, and leaves the Explorer folder |
 | `drop-after-key` | The same drop also works after a key was pressed in Glint |
 | `quick-look` | Space opens Quick Look named after the file and showing its text, the right arrow moves to the next item, Space and Escape close it |
 | `command-bar` | The buttons: New folder, Copy (onto the real clipboard) and Paste (Windows names the copy), Rename (and Escape), Grid and List (the layout really changes), the palette opened from the dock and a command run from it, the View and Tools menus |

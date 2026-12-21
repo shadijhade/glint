@@ -4704,7 +4704,8 @@ msgstr "Dieser Ort ist kein Ordner, den {program} verwenden kann"
 
 #: crates/glint-views/src/components/answer_bar/naming.rs
 msgid "A file can't be saved here: choose a folder first"
-msgstr "Hier kann keine Datei gespeichert werden: Wählen Sie zuerst einen Ordner"
+msgstr ""
+"Hier kann keine Datei gespeichert werden: Wählen Sie zuerst einen Ordner"
 
 #: crates/glint-views/src/components/answer_bar/naming.rs
 msgid "The program"
@@ -10038,7 +10039,11 @@ msgid ""
 "while Glint is running. To have it at any time, turn on Keep running in the "
 "tray and Start with Windows. Programs that run as administrator keep "
 "Windows' dialogs."
-msgstr "Solange Glint läuft, zeigen die Dialoge „Öffnen“, „Speichern unter“ und zur Ordnerauswahl anderer Programme Glint an ihrer Stelle. Damit das jederzeit klappt, schalten Sie „Im Infobereich weiterlaufen“ und „Mit Windows starten“ ein. Programme, die als Administrator laufen, behalten die Windows-Dialoge."
+msgstr ""
+"Solange Glint läuft, zeigen die Dialoge „Öffnen“, „Speichern unter“ und zur "
+"Ordnerauswahl anderer Programme Glint an ihrer Stelle. Damit das jederzeit "
+"klappt, schalten Sie „Im Infobereich weiterlaufen“ und „Mit Windows starten“ "
+"ein. Programme, die als Administrator laufen, behalten die Windows-Dialoge."
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Programs that keep Windows' dialogs"
@@ -10046,7 +10051,9 @@ msgstr "Programme, die die Windows-Dialoge behalten"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Added with Always use Windows' dialog, in the dialog's More menu"
-msgstr "Hinzugefügt mit „Immer den Windows-Dialog verwenden“ im Menü „Mehr“ des Dialogs"
+msgstr ""
+"Hinzugefügt mit „Immer den Windows-Dialog verwenden“ im Menü „Mehr“ des "
+"Dialogs"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Open and Save dialogs"
@@ -14848,8 +14855,16 @@ msgstr ""
 "Einen Abschnitt oder angehefteten Ordner in der Seitenleiste verschieben"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
-msgid "Move what's dropped (a plain drop copies)"
-msgstr "Das Abgelegte verschieben (beim einfachen Ablegen wird kopiert)"
+msgid "Copy what's dropped (a plain drop moves on the same drive)"
+msgstr ""
+"Das Abgelegte kopieren (beim einfachen Ablegen wird auf demselben Laufwerk "
+"verschoben)"
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Move what's dropped (a plain drop copies to another drive)"
+msgstr ""
+"Das Abgelegte verschieben (beim einfachen Ablegen wird auf ein anderes "
+"Laufwerk kopiert)"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Search below the folder: names, and inside the files"
@@ -16518,6 +16533,9 @@ msgstr "„{name}“ aus „Zuletzt verwendet“ entfernt"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "{what} aus „Zuletzt verwendet“ entfernt"
+
+#~ msgid "Move what's dropped (a plain drop copies)"
+#~ msgstr "Das Abgelegte verschieben (beim einfachen Ablegen wird kopiert)"
 
 #~ msgid ""
 #~ "Pictures and videos show a small one in place of their icon. The grid "

@@ -163,20 +163,20 @@ fn a_folder_dropped_on_the_title_of_pinned_or_quick_access_is_pinned(cx: &mut Te
     let title = w.row_of("h:Quick access");
     let hold = |w: &mut World, files: &[PathBuf]| {
         // What is dragged is looked at once, and the next move knows.
-        w.drag_over(&answers, files, ("heading", title), DropEffect::Copy);
+        w.drag_over(&answers, files, ("heading", title));
         w.settle(|w| {
             w.sidebar.read_with(&w.cx, |s, _| {
                 s.dragged_folders.as_ref().is_some_and(|(of, _)| of == files)
             })
         });
-        w.drag_over(&answers, files, ("heading", title), DropEffect::Copy);
+        w.drag_over(&answers, files, ("heading", title));
         answers.get()
     };
     assert_eq!(hold(&mut w, std::slice::from_ref(&file)), Answer::Refuse);
     assert_eq!(w.lit(), None);
 
     let both = [folder.clone(), file];
-    w.drag_over(&answers, &both, ("heading", title), DropEffect::Copy);
+    w.drag_over(&answers, &both, ("heading", title));
     testing::until(
         &mut w,
         "the folder to be told from the file",
@@ -198,7 +198,7 @@ fn a_folder_dropped_on_the_title_of_pinned_or_quick_access_is_pinned(cx: &mut Te
     assert!(folder.is_dir(), "it stays where it is");
     // Once more: it is pinned already, and isn't taken out.
     let title = w.row_of("h:Pinned");
-    w.drag_over(&answers, &both, ("heading", title), DropEffect::Copy);
+    w.drag_over(&answers, &both, ("heading", title));
     w.settle(|w| w.sidebar.read_with(&w.cx, |s, _| s.dragged_folders.is_some()));
     w.drop_at(&answers, &both, ("heading", title), DropEffect::Copy);
     assert_eq!(w.pinned().len(), 1);

@@ -517,9 +517,11 @@ impl AddressBar {
                     None
                 }
                 .filter(|&i| this.seen.crumbs.get(i).is_some_and(crumb_takes_files));
-                if let Some(i) = under {
-                    let name = this.seen.crumbs[i].name.clone();
-                    crate::drops::answer(cx, dragdrop::Answer::Accept(crate::drops::into_folder(&name, false)));
+                if let Some(crumb) = under.and_then(|i| this.seen.crumbs.get(i))
+                    && let Some(folder) = crumb_folder(crumb)
+                {
+                    let words = crate::drops::into_folder(crumb.name.clone(), folder);
+                    crate::drops::answer(cx, dragdrop::Answer::Accept(words));
                 }
                 if this.drop_over != under {
                     this.drop_over = under;
@@ -534,10 +536,10 @@ impl AddressBar {
                 let Some(dest) = this.seen.crumbs.get(i).and_then(crumb_folder).map(Path::to_path_buf) else {
                     return;
                 };
-                let Some(action) = crate::drops::action(cx) else {
+                let paths = drop.paths().to_vec();
+                let Some(action) = crate::drops::action(&paths, &dest, cx) else {
                     return;
                 };
-                let paths = drop.paths().to_vec();
                 this.explorer.update(cx, |_, cx| {
                     Explorer::drop_files(paths, &dest, action, cx).detach();
                 });
