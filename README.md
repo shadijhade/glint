@@ -64,16 +64,18 @@ Glint needs Windows 10 or 11, 64-bit, and nothing else: it draws its own window,
 
 ## What's new
 
-**0.25.0** (December 19, 2026) deletes and restores files in a blink, plays media on `Space`, and speaks Turkish and Polish.
+**0.26.0** (December 21, 2026) shows Glint in other programs' Open and Save dialogs, puts a wallpaper behind the window, and gives programs and shortcuts their own icon.
 
--   **Much faster deleting and undoing:** a thousand files go to the Recycle Bin in 0.25 s instead of 1.7 s, and `Ctrl+Z` brings them back in 0.2 s.
--   **`Space` plays** music and videos, and PSD, AI and EPS files have thumbnails ([#25](https://github.com/shadijhade/glint/issues/25)).
--   **Drives and places** open from the picture at the top of each pane ([#40](https://github.com/shadijhade/glint/issues/40)).
--   **New in Settings:** a path over each of two panes ([#41](https://github.com/shadijhade/glint/issues/41)), stripes in the list ([#43](https://github.com/shadijhade/glint/issues/43)) and a grid without names ([#49](https://github.com/shadijhade/glint/issues/49)).
--   **Fixes** for resizing columns, `Esc` in an empty search box, notices that stayed, a tab's × and video tiles ([#42](https://github.com/shadijhade/glint/issues/42), [#44](https://github.com/shadijhade/glint/issues/44), [#46](https://github.com/shadijhade/glint/issues/46), [#47](https://github.com/shadijhade/glint/issues/47), [#48](https://github.com/shadijhade/glint/issues/48)).
--   **Turkish and Polish.** Thank you [@alkank](https://github.com/alkank) ([#50](https://github.com/shadijhade/glint/pull/50)) and [@uxandai](https://github.com/uxandai) ([#52](https://github.com/shadijhade/glint/pull/52)) for the translations!
+-   **Glint in Open and Save dialogs:** turn it on in **Settings → Files**, and while Glint runs it takes the place of other programs' dialogs ([#38](https://github.com/shadijhade/glint/issues/38)).
+-   **Wallpapers** behind the window: one picture, a GIF that plays, or a folder of pictures that take turns, with styles from Glass to Hologram ([#54](https://github.com/shadijhade/glint/issues/54)).
+-   **Programs and shortcuts show their own icon** in the list and the grid ([#53](https://github.com/shadijhade/glint/issues/53)).
+-   **A denser grid:** the pictures fill their row, and there are two larger sizes, up to 512 px ([#60](https://github.com/shadijhade/glint/issues/60)).
+-   **Each folder keeps** its own list or grid ([#57](https://github.com/shadijhade/glint/issues/57)) and its own **Group by** ([#55](https://github.com/shadijhade/glint/issues/55)).
+-   **EPS drawings** show whole and sharp at any zoom once you install [stet](https://github.com/AndyCappDev/stet) from **Settings → Tools** ([#25](https://github.com/shadijhade/glint/issues/25)).
+-   **Hide the tray icon** in **Settings → Quick search**, and Glint keeps running without it.
+-   **Fixes** for `Win+E` on newer builds of Windows 11, scripts that started in System32, folders whose names end in a space or a dot, a path that repeated the pane's head, and long names cut off in the grid ([#62](https://github.com/shadijhade/glint/issues/62), [#58](https://github.com/shadijhade/glint/issues/58), [#63](https://github.com/shadijhade/glint/issues/63), [#64](https://github.com/shadijhade/glint/issues/64), [#71](https://github.com/shadijhade/glint/issues/71)).
 
-**0.24** added larger text and icons, your own font, and a sidebar you arrange ([release notes](https://github.com/shadijhade/glint/releases/tag/v0.24.0)).
+**0.25** made deleting and undoing much faster, played media on `Space`, and added Turkish and Polish ([release notes](https://github.com/shadijhade/glint/releases/tag/v0.25.0)).
 
 <p align="center"><img src="screenshots/preview.gif" alt="Quick Look on a Markdown plan with a picture in it, a search inside it with Ctrl+F, then a spreadsheet whose cells show several lines, a PDF and a photo" width="100%"></p>
 
@@ -81,7 +83,7 @@ Glint needs Windows 10 or 11, 64-bit, and nothing else: it draws its own window,
 
 <p align="center"><img src="screenshots/languages.gif" alt="The same folder in English, Chinese, German and Arabic, the Arabic window mirrored from right to left" width="76%"></p>
 
-Release notes: [0.25.0](https://github.com/shadijhade/glint/releases/tag/v0.25.0) · [Every release](https://github.com/shadijhade/glint/releases) · 0.24 added [larger text and a sidebar you arrange](https://github.com/shadijhade/glint/releases/tag/v0.24.0), 0.23 made [the preview a place to work](https://github.com/shadijhade/glint/releases/tag/v0.23.0), 0.22 [added to archives and opened odd names](https://github.com/shadijhade/glint/releases/tag/v0.22.0), 0.21 made [the right-click menu tell you more](https://github.com/shadijhade/glint/releases/tag/v0.21.0), 0.20 made [everyday moves easier](https://github.com/shadijhade/glint/releases/tag/v0.20.0), 0.19 made Glint [smaller and simpler](https://github.com/shadijhade/glint/releases/tag/v0.19.0), 0.18 [speaks Chinese, German and Arabic](https://github.com/shadijhade/glint/releases/tag/v0.18.0), 0.17 gave files [a label, tags and a comment that stay with them](https://github.com/shadijhade/glint/releases/tag/v0.17.0), 0.16 made Glint [calmer and quicker to get around](https://github.com/shadijhade/glint/releases/tag/v0.16.0), 0.15 gave files [a past, a place on the map and links that follow them](https://github.com/shadijhade/glint/releases/tag/v0.15.0), 0.14 made Glint [quicker, sharper and lighter](https://github.com/shadijhade/glint/releases/tag/v0.14.0), 0.13 made it [pay attention](https://github.com/shadijhade/glint/releases/tag/v0.13.0), 0.12 made it [smaller and quieter](https://github.com/shadijhade/glint/releases/tag/v0.12.0), 0.11 gave it [a window of its own](https://github.com/shadijhade/glint/releases/tag/v0.11.0), and 0.10 made it [a native app](https://github.com/shadijhade/glint/releases/tag/v0.10.0).
+Release notes: [0.26.0](https://github.com/shadijhade/glint/releases/tag/v0.26.0) · [Every release](https://github.com/shadijhade/glint/releases) · 0.25 made [deleting and undoing much faster](https://github.com/shadijhade/glint/releases/tag/v0.25.0), 0.24 added [larger text and a sidebar you arrange](https://github.com/shadijhade/glint/releases/tag/v0.24.0), 0.23 made [the preview a place to work](https://github.com/shadijhade/glint/releases/tag/v0.23.0), 0.22 [added to archives and opened odd names](https://github.com/shadijhade/glint/releases/tag/v0.22.0), 0.21 made [the right-click menu tell you more](https://github.com/shadijhade/glint/releases/tag/v0.21.0), 0.20 made [everyday moves easier](https://github.com/shadijhade/glint/releases/tag/v0.20.0), 0.19 made Glint [smaller and simpler](https://github.com/shadijhade/glint/releases/tag/v0.19.0), 0.18 [speaks Chinese, German and Arabic](https://github.com/shadijhade/glint/releases/tag/v0.18.0), 0.17 gave files [a label, tags and a comment that stay with them](https://github.com/shadijhade/glint/releases/tag/v0.17.0), 0.16 made Glint [calmer and quicker to get around](https://github.com/shadijhade/glint/releases/tag/v0.16.0), 0.15 gave files [a past, a place on the map and links that follow them](https://github.com/shadijhade/glint/releases/tag/v0.15.0), 0.14 made Glint [quicker, sharper and lighter](https://github.com/shadijhade/glint/releases/tag/v0.14.0), 0.13 made it [pay attention](https://github.com/shadijhade/glint/releases/tag/v0.13.0), 0.12 made it [smaller and quieter](https://github.com/shadijhade/glint/releases/tag/v0.12.0), 0.11 gave it [a window of its own](https://github.com/shadijhade/glint/releases/tag/v0.11.0), and 0.10 made it [a native app](https://github.com/shadijhade/glint/releases/tag/v0.10.0).
 
 ## Benchmarks
 
@@ -146,7 +148,7 @@ A tour of what Glint does. **Every feature, in detail: [docs/features.md](docs/f
 -   **Disk usage map.** A treemap like WizTree's, six levels deep, colored by kind of file, by age, or by what grew in the last day, week or month.
 -   **A head on every folder.** What's in it (*6 folders · 15 files · 13 MB*), a chip for each kind of file to show only those, **History** when it would show something, and a soft wash of light behind the window in the color of the place you're in.
 -   **It answers before you ask.** Rest the pointer on a folder and its row says what's in it: Glint has read it by then, so opening it takes a frame.
--   **List, grid, columns and gallery.** Windows' own thumbnails in five tile sizes, a Columns view (`Ctrl+Shift+9`), **Group by** kind, date, size, type or label, and a Gallery of your photos and videos by month.
+-   **List, grid, columns and gallery.** Windows' own thumbnails in seven tile sizes, a Columns view (`Ctrl+Shift+9`), **Group by** kind, date, size, type or label, and a Gallery of your photos and videos by month.
 
 [More about browsing →](docs/features.md#browsing)
 
