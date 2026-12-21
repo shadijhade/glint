@@ -18,6 +18,7 @@ pub(crate) mod lego;
 pub(crate) mod pointer;
 mod press;
 mod rename;
+mod settle;
 mod states;
 #[cfg(test)]
 mod tests;
@@ -338,6 +339,10 @@ pub(crate) struct Frame {
     pub hovered_folder: Option<PathBuf>,
     /// The grid has just given way to the list: each row's picture is on its way from its tile, this far along.
     pub morph: Option<(crate::stage::Morph, f32)>,
+    /// A few rows have just come or gone: the lines in view are on their way to their places, this far along.
+    pub settle: Option<(Rc<settle::Settle>, f32)>,
+    /// The order the rows are in and how they are grouped (none before the first frame).
+    pub order: Option<(Sort, GroupBy)>,
     /// Whether assistive technology (or tests inspecting descriptions) needs per-row `aria_description`.
     pub a11y_active: bool,
     /// Theme tokens snapshotted once in `FileList::render` so `render_lines` does not re-clone them.
@@ -514,6 +519,8 @@ pub struct FileList {
     landing: Option<crate::stage::Anchor>,
     /// And the rows' pictures on their way from their tiles, while that lasts.
     morph: Option<crate::stage::Morph>,
+    /// The lines on their way to their places since a few rows came or went, while that lasts (`settle.rs`).
+    settle: Option<Rc<settle::Settle>>,
     /// A press or a marquee is under way: the window-level mouse listeners act.
     tracking: Rc<Cell<bool>>,
     /// A rectangle being dragged over the empty part.
@@ -574,6 +581,7 @@ impl FileList {
             wheel: crate::stage::Notches::default(),
             landing: None,
             morph: None,
+            settle: None,
             tracking: Rc::new(Cell::new(false)),
             marquee: None,
             autoscroll: None,
@@ -1016,8 +1024,20 @@ impl FileList {
         let frame = self.frame.clone();
         self.show_thumbnails(&frame, &range, window, cx);
         self.ask_facts(&frame, &range, cx);
+        let row = ROW_HEIGHT.to_pixels(window.rem_size());
         range
-            .map(|line| self.line_element(&frame, &frame.tokens, line, cx))
+            .map(|line| {
+                let drawn = self.line_element(&frame, &frame.tokens, line, cx);
+                // A few rows have just come or gone: the line is on its way to its place.
+                let way = frame
+                    .settle
+                    .as_ref()
+                    .and_then(|(settle, along)| settle.way(line, *along));
+                match way {
+                    Some(way) => settle::drawn(drawn, way, row),
+                    None => drawn,
+                }
+            })
             .collect()
     }
 
@@ -1129,6 +1149,8 @@ impl Frame {
             peeks: Rc::new(Vec::new()),
             hovered_folder: None,
             morph: None,
+            settle: None,
+            order: None,
             a11y_active: cfg!(any(test, feature = "test-support")),
             tokens: theme::tokens(cx).clone(),
         }
@@ -1149,6 +1171,39 @@ impl Focusable for FileList {
 }
 
 impl FileList {
+    /// The rows are not the ones drawn last. Where they are the same list with a few rows more or fewer, the
+    /// lines in view go to their places from where they were (`settle.rs`); anything else is simply shown.
+    fn settle_rows(&mut self, view: &TabView, window: &Window, cx: &App) {
+        let old = self.frame.clone();
+        if old.rows.same_lists(&view.rows) {
+            return;
+        }
+        let same_list =
+            old.tab == view.id && old.facts_key == view.facts_key && old.order == Some((view.sort, view.group));
+        let coming = view.listing.loading || view.find.as_ref().is_some_and(|find| find.running);
+        self.settle = (same_list && !coming && !cx.reduce_motion())
+            .then(|| {
+                let row = f32::from(ROW_HEIGHT.to_pixels(window.rem_size())).max(1.);
+                // What the list was last laid out with: how high its view is, and how high all of it was, the
+                // room it keeps under its last row included (its end is on a row's edge).
+                let last = self.scroll.0.borrow().last_item_size?;
+                let (tall, was) = (f32::from(last.item.height), f32::from(last.contents.height));
+                let room = (was - nearest_f32(layout_rows::line_count(&old.rows)) * row).max(0.);
+                let all = nearest_f32(layout_rows::line_count(&view.rows)) * row;
+                // A list scrolled to its end is scrolled back when it has fewer lines.
+                let end = if all > tall { all + room - tall } else { 0. };
+                let (top, back) = (self.scroll_top().min(end), (self.scroll_top() - end).max(0.));
+                // The lines in view, and the ones a turn of the wheel brings in before they are in their places.
+                let first = saturating_usize((top / row).floor());
+                let seen = first.saturating_sub(settle::MOST)
+                    ..first + saturating_usize((tall / row).ceil()) + 1 + settle::MOST;
+                let (before, now) = (self.settle.as_deref(), cx.background_executor().now());
+                settle::Settle::between(&old.rows, &view.rows, seen, back / row, before, now)
+            })
+            .flatten()
+            .map(Rc::new);
+    }
+
     /// What this frame's lines are drawn from.
     fn frame_for(
         &mut self,
@@ -1176,8 +1231,19 @@ impl FileList {
             self.morph = Some(flying.clone());
             window.request_animation_frame();
         }
+        // And the lines on their way to their places.
+        let settle = self.settle.take().and_then(|settle| {
+            let along = settle.progress(cx.background_executor().now())?;
+            Some((settle, along))
+        });
+        if let Some((settling, _)) = &settle {
+            self.settle = Some(settling.clone());
+            window.request_animation_frame();
+        }
         Rc::new(Frame {
             morph,
+            settle,
+            order: Some((view.sort, view.group)),
             rows: view.rows.clone(),
             selected: view.selection.clone(),
             focus_path: view.selection.focus().map(Path::to_path_buf),
@@ -1375,6 +1441,7 @@ impl Render for FileList {
         drop(reading);
         let syncing = crate::perf::span("list sync");
         self.sync(&view, window, cx);
+        self.settle_rows(&view, window, cx);
         drop(syncing);
 
         // Files being dragged over the list light the folder under them; nothing once the drag has left.

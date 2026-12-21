@@ -3310,6 +3310,123 @@ fn a_row_selected_just_now_eases_its_fill_in_until_it_has_eased(cx: &mut TestApp
     assert!(ui.frame_of().fresh.is_empty());
 }
 
+/// The folder `C:\\x` holds `names` now (and its folder), and the list has read it again: `names` in the order
+/// the list shows them.
+fn now_holds(ui: &mut Ui, disk: &FakeDisk, names: &[&str]) {
+    let mut entries = vec![folder("C:\\x", "docs")];
+    entries.extend(names.iter().map(|name| file("C:\\x", name, 100, 0)));
+    disk.folder("C:\\x", entries);
+    ui.explorer.update(&mut ui.visual, |e, cx| e.reload(None, cx).detach());
+    let mut want = vec!["docs".to_string()];
+    want.extend(names.iter().map(ToString::to_string));
+    until(ui, "the folder read again", |ui| ui.labels() == want);
+}
+
+/// How line `line` is drawn in this frame, while the rows are on their way to their places.
+fn way_of(ui: &mut Ui, line: usize) -> Option<settle::Way> {
+    let frame = ui.frame_of();
+    frame
+        .settle
+        .as_ref()
+        .and_then(|(settle, along)| settle.way(line, *along))
+}
+
+#[gpui_kit::test]
+fn the_rows_under_a_file_that_went_come_up_and_one_that_came_is_uncovered(cx: &mut TestAppContext) {
+    use settle::Way;
+    let _guard = testing::lock();
+    let disk = small_disk();
+    let mut ui = open(cx, &disk, "C:\\x");
+    ui.visual.update(|_, cx| cx.set_reduce_motion(false));
+    now_holds(&mut ui, &disk, &["alpha.txt", "berry.png", "beta.md"]);
+    ui.visual.executor().advance_clock(Duration::from_millis(400));
+    assert!(ui.frame_of().settle.is_none(), "nothing came or went");
+    // A file goes: the rows that were under it are drawn where they were, and come up.
+    now_holds(&mut ui, &disk, &["berry.png", "beta.md"]);
+    assert_eq!(way_of(&mut ui, 0), None, "the folder over it stays");
+    for line in [1, 2] {
+        let way = way_of(&mut ui, line);
+        assert!(
+            matches!(way, Some(Way::Off(off)) if off > 0. && off <= 1.),
+            "line {line}: {way:?}"
+        );
+    }
+    // They get there, and the list is still.
+    ui.visual.executor().advance_clock(Duration::from_millis(400));
+    assert!(ui.frame_of().settle.is_none());
+    // One comes: the rows under its place go down, and uncover it as they do.
+    now_holds(&mut ui, &disk, &["apple.txt", "berry.png", "beta.md"]);
+    let (came, under) = (way_of(&mut ui, 1), way_of(&mut ui, 2));
+    assert!(
+        matches!(came, Some(Way::Shown(from, to)) if from == 0. && to < 0.5),
+        "{came:?}"
+    );
+    assert!(
+        matches!(under, Some(Way::Off(off)) if (-1. ..0.).contains(&off)),
+        "{under:?}"
+    );
+    ui.visual.executor().advance_clock(Duration::from_millis(400));
+    assert!(ui.frame_of().settle.is_none());
+    // Another order is another list: it is simply shown.
+    ui.explorer.update(&mut ui.visual, |e, cx| {
+        e.set_sort(
+            Sort {
+                key: SortKey::Name,
+                desc: true,
+            },
+            cx,
+        );
+    });
+    assert!(ui.frame_of().settle.is_none(), "sorted the other way");
+    // And so is every change with motion reduced.
+    ui.visual.update(|_, cx| cx.set_reduce_motion(true));
+    now_holds(&mut ui, &disk, &["beta.md", "apple.txt"]);
+    assert!(ui.frame_of().settle.is_none());
+}
+
+#[gpui_kit::test]
+fn at_its_end_the_list_stays_there_and_the_rows_over_a_file_that_went_come_down(cx: &mut TestAppContext) {
+    use settle::Way;
+    let _guard = testing::lock();
+    let disk = big_disk(60);
+    let mut ui = open(cx, &disk, "C:\\big");
+    ui.visual.update(|_, cx| cx.set_reduce_motion(false));
+    ui.press("end");
+    ui.frame();
+    ui.visual.executor().advance_clock(Duration::from_millis(600));
+    ui.frame();
+    let row = ui
+        .visual
+        .update(|window, _| f32::from(ROW_HEIGHT.to_pixels(window.rem_size())));
+    let top = |ui: &Ui| ui.list.read_with(&ui.visual, |list, _| list.scroll_top()) / row;
+    let end = top(&ui);
+    assert!(end > 20., "at the end: {end}");
+    // The file six from the end goes.
+    let left = (0..60u64)
+        .filter(|i| *i != 54)
+        .map(|i| file("C:\\big", &format!("file{i:06}.txt"), i, 0))
+        .collect();
+    disk.folder("C:\\big", left);
+    ui.explorer.update(&mut ui.visual, |e, cx| e.reload(None, cx).detach());
+    until(&mut ui, "the folder read again", |ui| {
+        let rows = ui
+            .explorer
+            .read_with(&ui.visual, |e, _| e.active_tab().map(|t| t.rows.len()));
+        rows == Some(59)
+    });
+    // The rows under it are where they were: the list is a line shorter and still at its end. The rows over it
+    // were a line higher up, and come down.
+    let (over, under) = (way_of(&mut ui, 53), way_of(&mut ui, 54));
+    assert!(
+        matches!(over, Some(Way::Off(off)) if (-1. ..0.).contains(&off)),
+        "{over:?}"
+    );
+    assert_eq!(under, None);
+    assert_eq!(way_of(&mut ui, 58), None);
+    let now = top(&ui);
+    assert!((now - (end - 1.)).abs() < 0.01, "{end} -> {now}");
+}
+
 #[gpui_kit::test]
 fn nothing_eases_in_under_reduced_motion(cx: &mut TestAppContext) {
     let _guard = testing::lock();
