@@ -116,7 +116,7 @@ where
     element
         .with_animation(
             id,
-            Animation::new(how.over).with_easing(motion::enter),
+            Animation::new(how.over.mul_f32(motion::slowed())).with_easing(motion::enter),
             move |element, delta| {
                 if delta >= 1. {
                     return element;
@@ -235,7 +235,7 @@ impl RenderOnce for FoldArrow {
         let turn = transition(
             TransitionId::from(self.id),
             if self.open { 1. } else { 0. },
-            Transition::new(motion::FAST).ease(motion::enter),
+            Transition::new(motion::FAST.mul_f32(motion::slowed())).ease(motion::enter),
             window,
             cx,
         );

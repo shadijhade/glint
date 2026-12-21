@@ -169,7 +169,7 @@ fn run_ops_script(script: &str, cx: &mut App) {
 
 /// One step of the `fly` script (see [`start`]).
 fn fly_step(step: &str, cx: &mut App) {
-    if let Some((what @ ("point" | "wheel" | "pinch" | "scroll"), by)) = step.split_once(':') {
+    if let Some((what @ ("point" | "press" | "wheel" | "pinch" | "scroll"), by)) = step.split_once(':') {
         fly_pointer_step(what, by, cx);
         return;
     }
@@ -188,8 +188,8 @@ fn fly_step(step: &str, cx: &mut App) {
     fly_explorer_step(step, cx);
 }
 
-/// A made-up pointer event: `point:x;y` moves it, `wheel:n` and `scroll:n` turn the wheel with and without Ctrl,
-/// `pinch:n` pinches.
+/// A made-up pointer event: `point:x;y` moves it, `press:x;y` moves it and presses its left button there,
+/// `wheel:n` and `scroll:n` turn the wheel with and without Ctrl, `pinch:n` pinches.
 fn fly_pointer_step(what: &str, by: &str, cx: &mut App) {
     let Some(main) = startup::main_window(cx) else {
         return;
@@ -200,15 +200,36 @@ fn fly_pointer_step(what: &str, by: &str, cx: &mut App) {
     }
     main.update(cx, |_, window, cx| {
         let event = match what {
-            "point" => {
+            "point" | "press" => {
                 let (x, y) = by.split_once(';').unwrap_or((by, "0"));
                 let at = point(px(x.parse().unwrap_or(0.)), px(y.parse().unwrap_or(0.)));
                 POINTER.set(at);
-                PlatformInput::MouseMove(MouseMoveEvent {
+                let moved = PlatformInput::MouseMove(MouseMoveEvent {
                     position: at,
                     pressed_button: None,
                     modifiers: Modifiers::default(),
-                })
+                });
+                if what == "point" {
+                    moved
+                } else {
+                    window.dispatch_event(moved, cx);
+                    window.dispatch_event(
+                        PlatformInput::MouseDown(MouseDownEvent {
+                            button: MouseButton::Left,
+                            position: at,
+                            modifiers: Modifiers::default(),
+                            click_count: 1,
+                            first_mouse: false,
+                        }),
+                        cx,
+                    );
+                    PlatformInput::MouseUp(MouseUpEvent {
+                        button: MouseButton::Left,
+                        position: at,
+                        modifiers: Modifiers::default(),
+                        click_count: 1,
+                    })
+                }
             }
             "wheel" => PlatformInput::Scroll(ScrollEvent {
                 position: POINTER.get(),

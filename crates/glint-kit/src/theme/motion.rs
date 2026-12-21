@@ -59,8 +59,8 @@ pub fn glide(t: f32) -> f32 {
     bezier(0.2, 0.0, 0.0, 1.0, t)
 }
 
-/// How many times as long the stage's flights and what leaves take: one, unless a debug build is asked to slow
-/// them for a look (`GLINT_SLOW_MOTION=8`).
+/// How many times as long the stage's flights, what arrives and what leaves take: one, unless a debug build is
+/// asked to slow them for a look (`GLINT_SLOW_MOTION=8`).
 #[must_use]
 pub fn slowed() -> f32 {
     // Read once: the environment is set when the process starts.
