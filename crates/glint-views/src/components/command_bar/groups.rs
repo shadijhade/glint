@@ -586,7 +586,7 @@ impl CommandBar {
     }
 
     /// List, grid and columns, with the arrow for the grid's tile sizes.
-    fn view_switch(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+    fn view_switch(&self, fold: Fold, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let f = &self.facts;
         // While the tab shows its disk usage map, neither is pressed and each goes back to the files.
         let mapped = f.shows.mapped && !f.shows.find;
@@ -637,7 +637,7 @@ impl CommandBar {
                     .on_click(cx.listener(move |this, _, _, cx| this.choose_view(view, cx)))
             }))
             // The tile sizes are the grid's: the arrow is there while the grid is the view.
-            .children((f.view == ViewMode::Grid && !mapped).then(|| {
+            .children((fold < Fold::Sizes && f.view == ViewMode::Grid && !mapped).then(|| {
                 self.anchored(
                     "sizes",
                     arrow(cx, t, "tile-sizes", sizes)
@@ -849,7 +849,7 @@ impl CommandBar {
         let f = &self.facts;
         let mut group = row_start().id("command-bar-end").relative().flex_none().gap(space(0.5));
         if fold < Fold::Views && f.can_view() {
-            group = group.child(self.view_switch(t, cx));
+            group = group.child(self.view_switch(fold, t, cx));
         }
         let mut tools = Vec::new();
         if fold < Fold::Disk {

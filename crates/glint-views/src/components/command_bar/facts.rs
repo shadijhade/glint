@@ -358,6 +358,9 @@ pub enum Fold {
     Panes,
     /// Disk usage and Folder sizes are in the Tools menu.
     Disk,
+    /// The grid's tile sizes are in the View menu. Before the views, or choosing the grid could take them all off the bar,
+    /// from under the pointer.
+    Sizes,
     /// List, grid and columns are in the View menu.
     Views,
     /// The copied path, the other pane's two and Compare are in a "…" menu.
@@ -372,11 +375,12 @@ pub enum Fold {
 
 impl Fold {
     /// All of them, in order.
-    pub const ALL: [Fold; 9] = [
+    pub const ALL: [Fold; 10] = [
         Fold::Open,
         Fold::Toggles,
         Fold::Panes,
         Fold::Disk,
+        Fold::Sizes,
         Fold::Views,
         Fold::More,
         Fold::Words,
@@ -434,7 +438,7 @@ mod tests {
             Fold::Open => 800.,
             Fold::Toggles => 700.,
             Fold::Panes => 600.,
-            Fold::Disk => 500.,
+            Fold::Disk | Fold::Sizes => 500.,
             Fold::Views | Fold::More => 400.,
             Fold::Words => 300.,
             Fold::Pictures => 200.,
@@ -482,7 +486,7 @@ mod tests {
                 need(fold)
             });
         }
-        assert_eq!(asked, [Fold::Disk, Fold::Views], "the others are known");
+        assert_eq!(asked, [Fold::Disk, Fold::Sizes, Fold::Views], "the others are known");
     }
 
     #[test]

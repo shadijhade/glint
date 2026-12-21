@@ -199,15 +199,17 @@ pub(super) fn view_menu(f: &Facts, fold: Fold) -> Vec<Node> {
             entry.icon = None;
             nodes.push(Node::Item(entry));
         }
-        // The grid's sizes, which the arrow by the views holds while the bar is wider.
-        if f.view == ViewMode::Grid && !f.shows.mapped {
-            nodes.push(Node::Menu {
-                label: t!("Tile size"),
-                icon: Some(IconName::LayoutGrid),
-                disabled: false,
-                items: tile_rows(f.tile_size),
-            });
-        }
+    }
+    // The grid's sizes, which the arrow by the views holds while the bar is wider.
+    if fold >= Fold::Sizes && f.can_view() && f.view == ViewMode::Grid && !f.shows.mapped {
+        nodes.push(Node::Menu {
+            label: t!("Tile size"),
+            icon: Some(IconName::LayoutGrid),
+            disabled: false,
+            items: tile_rows(f.tile_size),
+        });
+    }
+    if !nodes.is_empty() {
         nodes.push(Node::Separator);
     }
     nodes.extend(toggle_rows(f));
