@@ -20,6 +20,7 @@ mod picture_size;
 mod pointer;
 mod rename;
 mod scrub;
+mod settle;
 mod tile;
 
 pub mod thumbnail;
@@ -270,6 +271,8 @@ pub struct FileGrid {
     landing: Option<crate::stage::Anchor>,
     /// And the tiles on their way from their rows, while that lasts.
     morph: Option<crate::stage::Morph>,
+    /// The tiles on their way to their places since a few items came or went (`settle.rs`).
+    settle: settle::Kept,
     /// The tab and view whose scroll position was restored last.
     placed_for: Option<(TabId, String)>,
     /// The last place saved for it, so it is saved when it changes.
@@ -406,6 +409,7 @@ impl FileGrid {
             zooms: 0,
             landing: None,
             morph: None,
+            settle: settle::Kept::default(),
             placed_for: None,
             saved_place: None,
             scrolled_to: None,
@@ -542,6 +546,7 @@ impl FileGrid {
         self.scroll_ahead.release(&self.thumbs, cx);
         self.shown.set(0);
         self.drawn = None;
+        self.settle.tiles = None;
         self.stop_pointer();
         self.autoscroll = None;
         self.dragging = None;
@@ -735,6 +740,7 @@ impl Render for FileGrid {
             *off = crate::components::file_list::asks::recent_is_off(cx);
         }
         let measured = self.measure(&pane, window, cx);
+        self.settle_tiles(&pane, &measured, cx);
         self.keep_scroll(&pane, &measured, cx);
         self.follow_focus(&pane, &measured);
         self.track_scroll(&pane, &measured, cx);

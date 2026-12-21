@@ -4,7 +4,7 @@
 use super::{
     App, Cell, Context, DropOver, FileGrid, GridLayout, GridRoom, LAST_SIZE, Measured, Metrics, MouseDownEvent,
     MouseUpEvent, PaneView, Path, Rc, Size, SortPlace, SortScope, Window, ahead, empty, handler, keep_place, lego,
-    nearest_f32, place_of, px, size, state, theme, tile, top_of,
+    nearest_f32, place_of, px, settle, size, state, theme, tile, top_of,
 };
 use crate::components::file_list::calm::LeftOut;
 use glint_model::paths::RelativeTo;
@@ -90,6 +90,40 @@ impl FileGrid {
             empty,
             view_key,
         })
+    }
+
+    /// The tiles are not the ones drawn last. Where they are the same ones with a few more or fewer, in the
+    /// same layout, the tiles in view go to their places from where they were (`settle.rs`); anything else is
+    /// simply shown. Before the scroll is kept: it is told from what was drawn last.
+    pub(super) fn settle_tiles(&mut self, pane: &PaneView, m: &Measured, cx: &App) {
+        let same_place = self.placed_for.as_ref() == Some(&(pane.tab_id, pane.grid_key()));
+        let same_order = self.settle.order.replace(pane.sort) == Some(pane.sort);
+        let same_layout = self.layout == Some(m.layout);
+        let Some(old) = self.drawn.as_ref().filter(|old| !old.same_lists(&pane.rows)) else {
+            // The same tiles, laid out anew: they are where that puts them.
+            if !same_layout {
+                self.settle.tiles = None;
+            }
+            return;
+        };
+        // A folder being read and a search still finding bring their tiles in as they come.
+        let tab = self.explorer.read(cx).pane_tab(self.pane);
+        let coming = tab.is_none_or(|tab| tab.loading || tab.find.as_ref().is_some_and(|find| find.running));
+        let settles = same_place && same_order && same_layout && !coming && !cx.reduce_motion();
+        self.settle.tiles = settles
+            .then(|| {
+                let view = settle::View {
+                    top: self.scroll_top(),
+                    tall: m.body_height,
+                    row: m.layout.row_height,
+                    cols: m.cols,
+                    lines: m.line_count,
+                };
+                let (before, now) = (self.settle.tiles.as_deref(), cx.background_executor().now());
+                settle::Settle::between(old, &pane.rows, &view, before, now)
+            })
+            .flatten()
+            .map(Rc::new);
     }
 
     /// The layout of this frame: tiles of the tab's size, as they fill the room the pane has.
@@ -278,10 +312,20 @@ impl FileGrid {
             self.morph = Some(flying.clone());
             window.request_animation_frame();
         }
+        // And the ones on their way to their places since a few items came or went, unless they are flying.
+        let settle = self.settle.tiles.take().filter(|_| morph.is_none()).and_then(|settle| {
+            let along = settle.progress(cx.background_executor().now())?;
+            Some((settle, along))
+        });
+        if let Some((settling, _)) = &settle {
+            self.settle.tiles = Some(settling.clone());
+            window.request_animation_frame();
+        }
         // One more row is a lot where a row is over half the view: fewer, larger thumbnails.
         let tall = m.room.height.is_some_and(|height| m.layout.row_height * 2. > height);
         Rc::new(tile::Frame {
             morph,
+            settle,
             rem: m.room.rem,
             peeks,
             focus: pane.selection.focus().map(Path::to_path_buf),

@@ -193,6 +193,7 @@ mod ahead;
 mod covers;
 mod marks;
 mod names;
+mod settling;
 
 fn plain() -> Rc<Fake> {
     Rc::new(Fake::default())

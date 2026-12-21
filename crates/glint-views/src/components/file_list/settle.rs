@@ -17,7 +17,7 @@ use std::time::Instant;
 
 /// The most rows that may have come at once, and the furthest a row may have moved (in rows), for the list to
 /// settle: past that it is another list, and is simply shown.
-pub(super) const MOST: usize = 8;
+pub(crate) const MOST: usize = 8;
 
 /// How a line is drawn while the list settles.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -77,56 +77,102 @@ impl Settle {
         now: Instant,
     ) -> Option<Self> {
         let end = seen.end.min(layout_rows::line_count(new));
-        if old.is_empty() || new.is_empty() || old.len().abs_diff(new.len()) > MOST || seen.start >= end {
+        if unlike(old, new) || seen.start >= end {
             return None;
         }
         let mut near = Near::default();
-        let (mut came, mut moved) = (0, back != 0.);
-        let mut found = Vec::with_capacity(end - seen.start);
-        for line in seen.start..end {
-            let was_on = match new.line(line) {
+        let mut came = 0;
+        let found: Vec<Option<usize>> = (seen.start..end)
+            .map(|line| match new.line(line) {
                 Line::Row(row) => {
-                    let was_on = near.row(old, new, row);
+                    let was_on = near.line(old, new, row);
                     came += usize::from(was_on.is_none());
                     was_on
                 }
                 // A line under a row (what a search found inside the file) is as far under it as it was.
                 Line::Hit(hit) => usize::try_from(hit.row).ok().and_then(|row| {
                     let under = line.checked_sub(layout_rows::line_of_row(new, row))?;
-                    Some(near.row(old, new, row)? + under)
+                    Some(near.line(old, new, row)? + under)
                 }),
                 Line::Header(_, header) => near.header(old, &header.label, line),
                 Line::Blank => Some(line),
-            };
-            moved |= was_on != Some(line);
-            found.push(was_on.map(|was_on| {
-                let off = nearest_f32(was_on) - nearest_f32(line) - back;
-                off + before.map_or(0., |before| before.left(was_on, now))
-            }));
+            })
+            .collect();
+        Self::from_where(&found, seen.start, came, back, before, now)
+    }
+
+    /// The same for a view in which every row has a place of its own, one after another (the grid's tiles):
+    /// how the rows `seen` of `new` got to their places from `old`, a place counting as a line. `scrolled`
+    /// says the view itself is moved by the change, which the view draws: that alone is a change to settle.
+    pub(crate) fn of_rows(
+        old: &Rows,
+        new: &Rows,
+        seen: Range<usize>,
+        scrolled: bool,
+        before: Option<&Settle>,
+        now: Instant,
+    ) -> Option<Self> {
+        let end = seen.end.min(new.len());
+        if unlike(old, new) || seen.start >= end {
+            return None;
         }
+        let mut near = Near::default();
+        let found: Vec<Option<usize>> = (seen.start..end).map(|row| near.row(old, new, row)).collect();
+        let came = found.iter().filter(|was_on| was_on.is_none()).count();
+        let settle = Self::from_where(&found, seen.start, came, 0., before, now);
+        // Nothing in view has another place, and the view is moved: every row is told, at rest.
+        settle.or_else(|| {
+            scrolled.then(|| Self {
+                began: now.checked_sub(motion::HEAD_START).unwrap_or(now),
+                from: seen.start,
+                lines: vec![Was::Off(0.); found.len()],
+            })
+        })
+    }
+
+    /// The lines from `from` on, `found` saying where each was (None for one that came, of which there are
+    /// `came` rows).
+    fn from_where(
+        found: &[Option<usize>],
+        from: usize,
+        came: usize,
+        back: f32,
+        before: Option<&Settle>,
+        now: Instant,
+    ) -> Option<Self> {
         if came > MOST {
             return None;
         }
-        if !moved {
+        let stayed = |(nth, was_on): (usize, &Option<usize>)| *was_on == Some(from + nth);
+        if back == 0. && found.iter().enumerate().all(stayed) {
             // Something out of view changed: what is in view goes on as it was.
             return before.filter(|before| before.progress(now).is_some()).cloned();
         }
+        let offs: Vec<Option<f32>> = found
+            .iter()
+            .enumerate()
+            .map(|(nth, was_on)| {
+                let was_on = (*was_on)?;
+                let off = nearest_f32(was_on) - nearest_f32(from + nth) - back;
+                Some(off + before.map_or(0., |before| before.left(was_on, now)))
+            })
+            .collect();
         Some(Self {
             began: now.checked_sub(motion::HEAD_START).unwrap_or(now),
-            from: seen.start,
-            lines: uncovered(&found),
+            from,
+            lines: uncovered(&offs),
         })
     }
 
     /// How far along it is at `now` (0 to 1, eased), or None once every line is in its place.
-    pub(super) fn progress(&self, now: Instant) -> Option<f32> {
+    pub(crate) fn progress(&self, now: Instant) -> Option<f32> {
         let gone = now.saturating_duration_since(self.began).as_secs_f32();
         let t = gone / (motion::BASE.as_secs_f32() * motion::slowed()).max(0.001);
         (t < 1.).then(|| motion::glide(t))
     }
 
     /// How line `line` is drawn `along` the way (see [`Settle::progress`]), or None when it is in its place.
-    pub(super) fn way(&self, line: usize, along: f32) -> Option<Way> {
+    pub(crate) fn way(&self, line: usize, along: f32) -> Option<Way> {
         let left = 1. - along.clamp(0., 1.);
         match *self.lines.get(line.checked_sub(self.from)?)? {
             Was::Off(off) => Some(off * left).filter(|off| *off != 0.).map(Way::Off),
@@ -169,6 +215,11 @@ pub(super) fn drawn(line: AnyElement, way: Way, row: Pixels) -> AnyElement {
     }
 }
 
+/// Whether `new` is too unlike `old` to have come of it by a few rows coming or going.
+fn unlike(old: &Rows, new: &Rows) -> bool {
+    old.is_empty() || new.is_empty() || old.len().abs_diff(new.len()) > MOST
+}
+
 /// Where the row found last was, for the next line to be looked for there.
 #[derive(Default)]
 struct Near {
@@ -179,7 +230,7 @@ struct Near {
 }
 
 impl Near {
-    /// The line the row `row` of `new` was on in `old`: looked for [`MOST`] rows either side of where the row
+    /// Which of `old`'s rows the row `row` of `new` was: looked for [`MOST`] rows either side of where the row
     /// found last says it would be.
     fn row(&mut self, old: &Rows, new: &Rows, row: usize) -> Option<usize> {
         let path = new.get(row)?.path.as_os_str();
@@ -187,8 +238,13 @@ impl Near {
         let last = around.saturating_add(MOST).min(old.len().saturating_sub(1));
         let at = (around.saturating_sub(MOST)..=last)
             .find(|&at| old.get(at).is_some_and(|entry| entry.path.as_os_str() == path))?;
-        let was_on = layout_rows::line_of_row(old, at);
         self.rows = signed(at) - signed(row);
+        Some(at)
+    }
+
+    /// The line the row `row` of `new` was on in `old`.
+    fn line(&mut self, old: &Rows, new: &Rows, row: usize) -> Option<usize> {
+        let was_on = layout_rows::line_of_row(old, self.row(old, new, row)?);
         self.lines = signed(was_on) - signed(layout_rows::line_of_row(new, row));
         Some(was_on)
     }
@@ -414,6 +470,30 @@ mod tests {
         assert_eq!(settle.way(34, 0.), Some(Way::Off(-1.)));
         assert_eq!(settle.way(35, 0.), None);
         assert_eq!(settle.way(38, 0.), None);
+    }
+
+    #[test]
+    fn rows_with_places_of_their_own_go_from_the_place_each_had() {
+        // The grid's tiles: one went, and the ones after it come a place nearer.
+        let old = named(&many(12));
+        let mut fewer = many(12);
+        fewer.remove(3);
+        let now = Instant::now();
+        let settle = Settle::of_rows(&old, &named(&fewer), 0..11, false, None, now).expect("a tile went");
+        assert_eq!(settle.way(2, 0.), None);
+        assert_eq!(settle.way(3, 0.), Some(Way::Off(1.)));
+        assert_eq!(settle.way(10, 0.), Some(Way::Off(1.)));
+        // One came: it is uncovered as the one on its place goes a place on.
+        let mut more = many(12);
+        more.insert(5, "f00004a.txt".to_string());
+        let settle = Settle::of_rows(&old, &named(&more), 0..13, false, None, now).expect("a tile came");
+        assert_eq!(settle.way(5, 0.), Some(Way::Shown(0., 0.)));
+        assert_eq!(settle.way(6, 0.), Some(Way::Off(-1.)));
+        // Nothing in view has another place: there is nothing to settle, unless the view itself is moved.
+        assert!(Settle::of_rows(&old, &named(&fewer), 0..3, false, None, now).is_none());
+        let moved = Settle::of_rows(&old, &named(&fewer), 0..3, true, None, now).expect("the view is moved");
+        assert_eq!(moved.way(1, 0.), None);
+        assert!(moved.progress(now).is_some());
     }
 
     #[test]

@@ -105,6 +105,8 @@ pub(super) struct Frame {
     pub rem: f32,
     /// The list has just given way to the grid: each tile is on its way from its row, this far along.
     pub morph: Option<(crate::stage::Morph, f32)>,
+    /// A few items came or went: the tiles are on their way to their places, this far along.
+    pub settle: Option<(Rc<super::settle::Settle>, f32)>,
 }
 
 /// What was last asked of the facts, so a frame that draws the same tiles asks nothing again.
@@ -196,12 +198,18 @@ pub(super) fn rows_in(frame: &Rc<Frame>, range: Range<usize>, window: &mut Windo
         }
         release_images(window, frame.thumbs.update(cx, |thumbs, _| thumbs.take_evicted()));
     }
+    let rtl = i18n::is_rtl();
     let rows = range
         .map(|r| {
             let mut tiles = Vec::with_capacity(cols);
             for i in (r * cols).max(first)..((r + 1) * cols).min(end) {
                 if let Some(entry) = frame.rows.get(i) {
-                    tiles.push(tile(frame, i, entry, cx));
+                    let cell = tile(frame, i, entry, cx);
+                    let way = frame.settle.as_ref().and_then(|(settle, along)| settle.way(i, *along));
+                    tiles.push(match way {
+                        Some(way) => super::settle::drawn(cell, way, frame.tile.width, frame.tile.height, rtl),
+                        None => cell,
+                    });
                 }
             }
             row_start()

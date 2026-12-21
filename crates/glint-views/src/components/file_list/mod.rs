@@ -18,7 +18,7 @@ pub(crate) mod lego;
 pub(crate) mod pointer;
 mod press;
 mod rename;
-mod settle;
+pub(crate) mod settle;
 mod states;
 #[cfg(test)]
 mod tests;
