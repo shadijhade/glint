@@ -15,6 +15,9 @@ use std::time::{Duration, Instant};
 
 /// How long a dialog has to close or to ask something, once its button is pressed, before it is taken to stay.
 const SETTLED_WITHIN: Duration = Duration::from_millis(1500);
+/// How long it has when a file of the name is there, so it asks or closes for certain: on a busy PC it can take longer
+/// than [`SETTLED_WITHIN`] to ask.
+const ASKS_WITHIN: Duration = Duration::from_secs(8);
 /// How long it has to go to a folder, which can be on a share.
 const GOES_WITHIN: Duration = Duration::from_secs(8);
 /// How long a dialog that has just gone to a folder is left before its button is pressed. One pressed at once missed
@@ -347,12 +350,13 @@ fn go_to(dialog: &FileDialog, folder: &Path) -> Result<Option<Outcome>, CallErro
 
 /// Waits for what the dialog does once its button was pressed.
 fn outcome(dialog: &FileDialog, taken: bool) -> Outcome {
+    let within = if taken { ASKS_WITHIN } else { SETTLED_WITHIN };
     let since = Instant::now();
     loop {
         if let Some(outcome) = now(dialog, taken) {
             return outcome;
         }
-        if since.elapsed() > SETTLED_WITHIN {
+        if since.elapsed() > within {
             return Outcome::Stays;
         }
         std::thread::sleep(LOOK_EVERY);
