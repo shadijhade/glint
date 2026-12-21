@@ -573,8 +573,15 @@ impl WindowsWindowInner {
                 .get(),
         };
 
+        // Glint: with Ctrl a notch is a step of a zoom, however far the wheel scrolls. And Windows says "one screen at
+        // a time" with a number of its own (WHEEL_PAGESCROLL).
+        let wheel_scroll_amount = match wheel_scroll_amount {
+            _ if modifiers.control => 3.0,
+            u32::MAX => gpui::WHEEL_SCREEN,
+            lines => lines as f32,
+        };
         let wheel_distance =
-            (wparam.signed_hiword() as f32 / WHEEL_DELTA as f32) * wheel_scroll_amount as f32;
+            (wparam.signed_hiword() as f32 / WHEEL_DELTA as f32) * wheel_scroll_amount;
         let mut cursor_point = POINT {
             x: lparam.signed_loword().into(),
             y: lparam.signed_hiword().into(),

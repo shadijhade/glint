@@ -1655,7 +1655,7 @@ impl Element for List {
                 // Glint: a notch of a mouse wheel glides to its place over the next frames.
                 let line = crate::wheel_glide::line_height(window);
                 if crate::wheel_glide::wants(&event.delta, cx) {
-                    let delta = event.delta.pixel_delta(line);
+                    let delta = crate::wheel_glide::over(&event.delta, line, bounds.size);
                     crate::wheel_glide::push_list(
                         &list_state,
                         height,
@@ -1667,7 +1667,8 @@ impl Element for List {
                     return;
                 }
                 accumulated_scroll_delta = accumulated_scroll_delta.coalesce(event.delta);
-                let pixel_delta = accumulated_scroll_delta.pixel_delta(line);
+                let pixel_delta =
+                    crate::wheel_glide::over(&accumulated_scroll_delta, line, bounds.size);
                 list_state.0.borrow_mut().scroll(
                     &scroll_top,
                     height,

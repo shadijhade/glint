@@ -622,6 +622,15 @@ impl Deref for PinchEvent {
     }
 }
 
+/// Glint: a notch of a wheel that Windows has go "one screen at a time", in the lines of a [`ScrollDelta`]. How far it
+/// goes depends on the view it is over.
+pub const WHEEL_SCREEN: f32 = 1.0e9;
+
+/// Glint: how many screens so many lines of a wheel are, when the wheel goes by screens ([`WHEEL_SCREEN`]).
+pub(crate) fn wheel_screens(lines: f32) -> Option<f32> {
+    (lines.abs() >= WHEEL_SCREEN / 1_000.).then(|| lines / WHEEL_SCREEN)
+}
+
 impl ScrollDelta {
     /// Returns true if this is a precise scroll delta in pixels.
     pub fn precise(&self) -> bool {
@@ -635,7 +644,11 @@ impl ScrollDelta {
     pub fn pixel_delta(&self, line_height: Pixels) -> Point<Pixels> {
         match self {
             ScrollDelta::Pixels(delta) => *delta,
-            ScrollDelta::Lines(delta) => point(line_height * delta.x, line_height * delta.y),
+            ScrollDelta::Lines(delta) => {
+                // Glint: a wheel that goes by screens, where how high the view is isn't known.
+                let lines = |lines: f32| wheel_screens(lines).map_or(lines, |screens| screens * 18.);
+                point(line_height * lines(delta.x), line_height * lines(delta.y))
+            }
         }
     }
 

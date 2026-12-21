@@ -22,7 +22,9 @@
 //! This crate's own tests don't build as published, so the steps are tested from Glint, through
 //! [`wheel_glide_advance`] (glint-ui's `theme::motion` tests).
 
-use crate::{App, EntityId, ListState, Pixels, Point, ScrollDelta, Window, px};
+use crate::{
+    App, EntityId, ListState, Pixels, Point, ScrollDelta, Size, Window, point, px, wheel_screens,
+};
 use std::{
     cell::RefCell,
     collections::HashMap,
@@ -159,9 +161,24 @@ fn on_grid(value: Pixels, scale: f32) -> Pixels {
     px((f32::from(value) * scale).round() / scale)
 }
 
+/// How far `delta` goes over a view of `size`. A wheel that goes by screens ([`crate::WHEEL_SCREEN`]) goes by what the
+/// view shows, less a line to read on from.
+pub(crate) fn over(delta: &ScrollDelta, line: Pixels, size: Size<Pixels>) -> Point<Pixels> {
+    let ScrollDelta::Lines(lines) = delta else {
+        return delta.pixel_delta(line);
+    };
+    let along = |lines: f32, view: Pixels| match wheel_screens(lines) {
+        Some(screens) => (view - line).max(line) * screens,
+        None => line * lines,
+    };
+    point(along(lines.x, size.width), along(lines.y, size.height))
+}
+
 /// Whether a scroll is a wheel notch: whole lines, not a touchpad's or a free-spinning wheel's fine steps.
 pub(crate) fn is_notch(delta: &ScrollDelta) -> bool {
-    matches!(delta, ScrollDelta::Lines(lines) if lines.x.abs().max(lines.y.abs()) >= 0.9)
+    // By screens, a third of a notch is what a line is by lines.
+    let whole = |lines: f32| wheel_screens(lines).map_or(lines, |screens| screens * 3.).abs() >= 0.9;
+    matches!(delta, ScrollDelta::Lines(lines) if whole(lines.x) || whole(lines.y))
 }
 
 /// Whether a scroll is a wheel notch that should glide: whole lines, and motion not reduced.

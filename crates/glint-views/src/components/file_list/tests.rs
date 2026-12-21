@@ -2998,6 +2998,39 @@ fn a_touchpads_pinch_asks_for_the_grid_once_the_fingers_are_a_notch_apart(cx: &m
     let _guard = testing::lock();
     let mut ui = open(cx, &small_disk(), "C:\\x");
     let docs = ui.middle_of(0);
+/// Windows' wheel can be set to "one screen at a time", which took a list to its end in one notch.
+#[gpui_kit::test]
+fn a_wheel_that_goes_by_screens_goes_by_what_the_list_shows(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &big_disk(300), "C:\\big");
+    let area = ui.area();
+    let row = ui
+        .visual
+        .update(|window, _| f32::from(ROW_HEIGHT.to_pixels(window.rem_size())));
+    let mut turn = |screens: f32| {
+        ui.visual.update(|window, cx| {
+            let event = ScrollEvent {
+                position: area.center(),
+                delta: ScrollDelta::Lines(point(0., screens * WHEEL_SCREEN)),
+                ..Default::default()
+            };
+            window.dispatch_event(event.to_platform_input(), cx);
+        });
+        ui.frame();
+        ui.list.read_with(&ui.visual, |list, _| list.scroll_top()) / row
+    };
+    let shows = f32::from(area.size.height) / row;
+    let once = turn(-1.);
+    assert!(
+        (once - once.round()).abs() < 0.01 && once > shows - 2.5 && once <= shows,
+        "{once} rows of the {shows} in view"
+    );
+    let twice = turn(-1.);
+    assert!((twice - once * 2.).abs() < 0.01, "{twice} after {once}");
+    let back = turn(1.);
+    assert!((back - once).abs() < 0.01, "{back}");
+}
+
     // The fingers a little apart: not yet a notch.
     ui.pinch_at(docs, 0.1);
     assert!(ui.events().is_empty(), "{:?}", ui.events());

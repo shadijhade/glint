@@ -3434,7 +3434,8 @@ impl Interactivity {
                     let shared_scroll_offset = &scroll_offset;
                     let mut scroll_offset = scroll_offset.borrow_mut();
                     let old_scroll_offset = *scroll_offset;
-                    let mut delta = event.delta.pixel_delta(line_height);
+                    let mut delta =
+                        crate::wheel_glide::over(&event.delta, line_height, hitbox.bounds.size);
 
                     if restrict_scroll_to_axis
                         && event.delta.precise()
