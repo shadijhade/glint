@@ -82,7 +82,7 @@ pub struct PaneHead {
     last_place: Option<(TabId, Location)>,
     /// What is to be worked out again.
     stale: Stale,
-    /// How wide the chips' and buttons' place was when last drawn, in pixels (0 until it has been).
+    /// How wide the chips' and buttons' place was when last drawn, in pixels (below 0 until it has been).
     room: Rc<Cell<f32>>,
     /// The chip or the part of the band that the pointer is on.
     pointed: Option<band::Pointed>,
@@ -166,7 +166,7 @@ impl PaneHead {
                 head: true,
                 labels: true,
             },
-            room: Rc::default(),
+            room: Rc::new(Cell::new(-1.)),
             pointed: None,
             rest: rest::Rest::default(),
             places: Dropdown::default(),
@@ -489,9 +489,9 @@ impl PaneHead {
             .collect()
     }
 
-    /// One smart button: a pill with the lens's icon and word, lit while its panel is open, fading in when it has
-    /// just become known.
-    fn lens_pill(&self, lens: Lens, open: bool, head: &Head, cx: &mut Context<Self>) -> AnyElement {
+    /// One smart button: a pill with the lens's icon and word (the icon alone unless `whole`: a narrow pane),
+    /// lit while its panel is open, fading in when it has just become known.
+    fn lens_pill(&self, lens: Lens, open: bool, whole: bool, head: &Head, cx: &mut Context<Self>) -> AnyElement {
         let tab = head.tab;
         let (icon, label, tip) = (
             match lens {
@@ -500,9 +500,9 @@ impl PaneHead {
             lens.label(),
             lens.tip(),
         );
-        let button = pill::pill((lens.id(), self.pane), open, cx)
-            .icon(Icon::new(icon))
-            .label(label)
+        let button = pill::pill((lens.id(), self.pane), open, cx).icon(Icon::new(icon));
+        let button = if whole { button.label(label) } else { button };
+        let button = button
             .accessibility_label(tip.clone())
             .tooltip(tip)
             .on_click(cx.listener(move |_, _, _, cx| {
@@ -546,8 +546,9 @@ impl Render for PaneHead {
         let short = window.viewport_size().height < SHORT_WINDOW;
         let name = Self::name_block(&head, short, &t);
         let lenses = self.lenses_now(&head, cx);
-        let fit = self.fit(&head, &lenses, window);
-        let end = self.end_block(&head, fit, &lenses, &t, cx);
+        let pills = self.pills(&lenses, window);
+        let fit = self.fit(&head, &lenses, pills, window);
+        let end = self.end_block(&head, fit, &lenses, pills, &t, cx);
         let name_row = row_start()
             .w_full()
             .items_center()

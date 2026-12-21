@@ -606,6 +606,50 @@ fn a_panel_that_is_open_keeps_its_pill_lit(cx: &mut TestAppContext) {
     );
 }
 
+/// Two panes beside a preview leave a head little room: the button gives way before it would run out of it.
+#[gpui_kit::test]
+fn in_a_narrow_pane_a_smart_button_loses_its_word_then_goes_and_never_leaves_the_head(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (head, mut visual, _) = open_photos(cx);
+    go(&mut visual, "C:\\Repo");
+    assert_eq!(lenses_of(&head, &mut visual), [Lens::History]);
+    let pill = |visual: &mut VisualTestContext| {
+        testing::frames(visual);
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            let head = window.find(("pane-head", 0usize)).bounds();
+            window
+                .try_find((Lens::History.id(), 0usize))
+                .map(|pill| (pill.bounds(), head))
+        })
+    };
+    let (whole, _) = pill(&mut visual).expect("a wide pane shows it");
+    let (mut icon, mut gone) = (false, false);
+    for width in (160..=700u16).rev().step_by(20) {
+        visual.simulate_resize(size(px(f32::from(width)), px(600.)));
+        match pill(&mut visual) {
+            Some((pill, head)) => {
+                assert!(
+                    pill.left() >= head.left() && pill.right() <= head.right(),
+                    "at {width}: {pill:?} in {head:?}"
+                );
+                assert!(
+                    !gone,
+                    "at {width}: left out of a wider pane, it is not back in a narrower one"
+                );
+                icon |= pill.size.width < whole.size.width;
+            }
+            None => gone = true,
+        }
+    }
+    assert!(icon, "its icon alone, where its word had no room");
+    assert!(gone, "and not drawn where not even that had");
+    // Wide again, it is whole again.
+    visual.simulate_resize(size(px(900.), px(600.)));
+    let (again, _) = pill(&mut visual).expect("it is back");
+    assert_eq!(again.size.width, whole.size.width);
+}
+
 #[gpui_kit::test]
 fn an_arrival_is_a_different_place_not_a_refresh_or_a_search(cx: &mut TestAppContext) {
     let _guard = testing::lock();

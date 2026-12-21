@@ -10,6 +10,12 @@ use crate::components::status_bar::summary::{Category, chip_active, chip_title};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::format::{format_count, plural, plural_sentence};
+use glint_model::num::nearest_f32;
+
+/// What is round a smart button's word, in rem: the button's padding and border, its icon and the gap after it.
+const PILL_ROUND: f32 = 2.625;
+/// How wide a smart button is with its icon alone, in rem.
+const ICON_PILL: f32 = 2.;
 
 impl PaneHead {
     /// A label's chip: its color is its dot's alone; lit (the box holds its filter) is the kit's own state.
@@ -187,6 +193,28 @@ pub(super) fn split_room(kinds: &[f32], rest: f32, all: f32, labels: &[f32], gap
     fit
 }
 
+/// How the smart buttons stand in the room there is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Pills {
+    /// Each with its icon and its word.
+    Whole,
+    /// Its icon alone: the word had no room (it is still the tooltip, and what a screen reader says).
+    Icons,
+    /// Not drawn: not even the icons have room.
+    Gone,
+}
+
+/// How buttons that are `whole` wide with their words, and `icons` wide without, stand in `room`.
+pub(super) fn pills_in(whole: f32, icons: f32, room: f32) -> Pills {
+    if whole <= room {
+        Pills::Whole
+    } else if icons <= room {
+        Pills::Icons
+    } else {
+        Pills::Gone
+    }
+}
+
 impl PaneHead {
     /// The folder's picture, `across` pixels wide, with a small arrow: it opens the drives and places, and what is
     /// chosen opens in this pane, whichever one the keyboard is in.
@@ -272,14 +300,46 @@ impl PaneHead {
         .min_w_0()
     }
 
+    /// How the smart buttons stand in the width the end block was last drawn at: whole, until it has been
+    /// drawn. A pane too narrow for a button's word shows its icon, and one too narrow for that leaves it out,
+    /// so a button never runs out of its pane.
+    pub(super) fn pills(&self, lenses: &[(Lens, bool)], window: &Window) -> Pills {
+        let room = self.room.get();
+        if room < 0. || lenses.is_empty() {
+            return Pills::Whole;
+        }
+        let rem = window.rem_size();
+        let style = window.text_style();
+        let size = theme::size::SM.to_pixels(rem);
+        let words: f32 = lenses
+            .iter()
+            .map(|(lens, _)| {
+                let word = lens.label();
+                let run = style.to_run(word.len());
+                f32::from(window.text_system().shape_line(word, size, &[run], None).width.ceil())
+            })
+            .sum();
+        let (rem, count) = (f32::from(rem), nearest_f32(lenses.len()));
+        let between = rem * 0.375 * (count - 1.);
+        pills_in(
+            words + PILL_ROUND * rem * count + between,
+            ICON_PILL * rem * count + between,
+            room,
+        )
+    }
+
     /// What has a chip now: what fits beside the smart buttons in the width the end block was last drawn at.
-    pub(super) fn fit(&self, head: &Head, lenses: &[(Lens, bool)], window: &Window) -> Fit {
+    pub(super) fn fit(&self, head: &Head, lenses: &[(Lens, bool)], pills: Pills, window: &Window) -> Fit {
         let rem = f32::from(window.rem_size());
         let gap = rem * 0.375;
-        let pills_room: f32 = lenses.iter().map(|(lens, _)| lens.width_rems() * rem + gap).sum();
+        let pills_room: f32 = match pills {
+            Pills::Whole => lenses.iter().map(|(lens, _)| lens.width_rems() * rem + gap).sum(),
+            Pills::Icons => (ICON_PILL * rem + gap) * nearest_f32(lenses.len()),
+            Pills::Gone => 0.,
+        };
         // Never measured: the whole window is the most there can be (what doesn't fit wraps out of sight).
         let room = match self.room.get() {
-            measured if measured > 0. => measured,
+            measured if measured >= 0. => measured,
             _ => f32::from(window.viewport_size().width),
         };
         let width = |name: SharedString, count: usize| chip_width(&[name, format_count(count).into()], window);
@@ -308,6 +368,7 @@ impl PaneHead {
         head: &Head,
         fit: Fit,
         lenses: &[(Lens, bool)],
+        pills: Pills,
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -339,7 +400,8 @@ impl PaneHead {
             );
         let pills = lenses
             .iter()
-            .map(|&(lens, open)| self.lens_pill(lens, open, head, cx))
+            .filter(|_| pills != Pills::Gone)
+            .map(|&(lens, open)| self.lens_pill(lens, open, pills == Pills::Whole, head, cx))
             .collect::<Vec<_>>();
         row_start()
             .id("pane-head-end")
