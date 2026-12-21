@@ -157,21 +157,13 @@ impl TabStrip {
             .child(glyph)
             .child(div().flex_1().min_w_0().truncate().child(d.shown.clone()))
             .children(close);
-        if cx.reduce_motion() {
-            return fill.into_any_element();
-        }
-        // A tab that has just been made slides into its place from the start edge.
-        let rtl = i18n::is_rtl();
-        fill.with_animation(
+        // A tab that has just been made comes the last pixels into its place from the start edge.
+        let away = if i18n::is_rtl() { 10. } else { -10. };
+        arrives(
             SharedString::from(format!("tab-enter-{}", id.0)),
-            Animation::new(theme::motion::BASE).with_easing(theme::motion::enter),
-            move |fill, delta| {
-                let away = px(10. * (1. - delta));
-                let dx = if rtl { away } else { -away };
-                fill.opacity(0.35 + 0.65 * delta).paint_offset(dx, px(0.))
-            },
+            fill,
+            Arrival::from(away, 0.).over(theme::motion::BASE),
         )
-        .into_any_element()
     }
 
     /// A tab that isn't the one shown says what its folder holds when the pointer rests on it, in a card that
@@ -215,7 +207,9 @@ impl TabStrip {
             .flex_none()
             .h(TAB_HEIGHT)
             .py(px(1.))
-            .child(self.tab_fill(seat, d, t, cx))
+            // The tab above it closed, or one opened there: it glides the row to its place.
+            .when(seat.off != px(0.), |tab| tab.paint_offset(px(0.), seat.off))
+            .child(Self::uncovered(seat.under, self.tab_fill(seat, d, t, cx)))
             // Hop mode (Alt+J): a tab is a target, and a hint on it shows it, as a press does.
             .map(|tab| crate::components::hop::mark(tab, || self.hop_mark(pane, d)))
             .track_focus(&self.focus[&id])
@@ -224,6 +218,30 @@ impl TabStrip {
             .when(peek_target.is_none(), |tab| tab.tooltip(menu::tip(tip.clone())))
             .when_some(peek_target, |tab, target| peek_card::hover(tab, &self.peek, target, cx));
         Self::drag_and_drop(Self::presses(tab, seat, id, cx), seat, d, cx)
+    }
+
+    /// A tab's `fill`, shown as far as nothing is drawn over it: a tab that has just come to its place is there
+    /// before the one it took the place of is out of it, and two names would be read through each other.
+    fn uncovered((top, bottom): (Pixels, Pixels), fill: AnyElement) -> AnyElement {
+        if top <= px(0.) && bottom <= px(0.) {
+            return fill;
+        }
+        let seen = div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .top(top)
+            .bottom(bottom)
+            .overflow_hidden();
+        // The fill keeps its own place and size under the cut.
+        let whole = div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .top(-top)
+            .bottom(-bottom)
+            .child(fill);
+        div().relative().size_full().child(seen.child(whole)).into_any_element()
     }
 
     /// What marks the tab as a target in hop mode.
@@ -320,12 +338,21 @@ impl TabStrip {
         dual: bool,
         slot: Option<Slot>,
         t: &Tokens,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
         let index = pane.index;
         let count = pane.tabs.len();
         let scroll = self.scrolls[index].clone();
         let scrolls = glint_model::num::nearest_f32(count) > MOST_SHOWN;
+        // A list that scrolls moves its tabs itself (it scrolls back to give up a closed tab's room), and one
+        // that is past its edge isn't drawn on its way in or out: there the tabs are simply in their places.
+        let glides = !scrolls && scroll.offset().y > px(-1.);
+        // The list is a row taller or shorter at once, and what is under it would jump: it goes there as its
+        // tabs do. `more` is how many rows more than it has it is drawn with, on the way.
+        let rows = count.min(glint_model::num::saturating_usize(MOST_SHOWN));
+        let more = settling(("tab-rows", index), rows, glides, window, cx);
+        let tall = TAB_HEIGHT * (glint_model::num::nearest_f32(rows) + more);
         let list = Self::drag_gap(
             div()
                 .id(SharedString::from(format!("tablist-{index}")))
@@ -340,6 +367,9 @@ impl TabStrip {
                 // Beside the scrollbar, not under it: it hid a tab's × and took its presses (#47). The bar is on the
                 // right in Arabic too, over the tabs' icons there.
                 .when(scrolls, |list| list.pr(Scrollbar::width()))
+                // A tab closed: the room it had is given up as the tabs under it come up, and they are drawn
+                // in it meanwhile.
+                .when(more > 0., |list| list.h(tall))
                 .overflow_y_scroll()
                 .track_scroll(&scroll),
             index,
@@ -347,10 +377,16 @@ impl TabStrip {
             &scroll,
             cx,
         )
-        .children(self.tabs_of(pane, dual, slot, t, cx));
+        .children({
+            let ways = Self::ways(pane, glides.then_some(more), window, cx);
+            self.tabs_of(pane, dual, slot, t, &ways, cx)
+        });
         div()
             .relative()
             .w_full()
+            // A tab opened: the list has its room at once (nothing in it is cut on its way), and takes it from
+            // what is under it as the tabs under the new one go down.
+            .when(more < 0., |wrap| wrap.h(tall))
             .when(crate::components::hop::active(), |wrap| {
                 wrap.child(
                     canvas(
@@ -367,13 +403,46 @@ impl TabStrip {
             .when(scrolls, |wrap| wrap.vertical_scrollbar(&scroll))
     }
 
-    /// The pane's tabs, each seated with the drop marker it takes while a tab is dragged over the list.
+    /// For each of the pane's tabs, how far from its place it is drawn while the tabs glide to their places, and
+    /// how much of it at rest is still under a neighbor on its way from there, at its top and at its bottom.
+    /// `more` is how many rows more than it has the list is drawn with; None where its tabs don't glide.
+    fn ways(pane: &PaneData, more: Option<f32>, window: &mut Window, cx: &mut App) -> Vec<(Pixels, (Pixels, Pixels))> {
+        let row = TAB_HEIGHT.to_pixels(window.rem_size());
+        // In rows. By what it is in this pane: a tab moved to the other pane arrives there.
+        let offs: Vec<f32> = pane
+            .tabs
+            .iter()
+            .enumerate()
+            .map(|(i, d)| {
+                let id = SharedString::from(format!("tab-slot-{}-{}", pane.index, d.id.0));
+                settling(id, i, more.is_some(), window, cx)
+            })
+            .collect();
+        // Past the last tab is the list's own edge, which a new last tab is shown up to.
+        let off_at = |i: usize| offs.get(i).copied().unwrap_or_else(|| more.unwrap_or(0.).min(0.));
+        (0..offs.len())
+            .map(|i| {
+                // One that is in its place while a neighbor is still on its way from there.
+                let under = if off_at(i) == 0. {
+                    let above = i.checked_sub(1).map_or(0., off_at);
+                    (row * above.clamp(0., 1.), row * (-off_at(i + 1)).clamp(0., 1.))
+                } else {
+                    (px(0.), px(0.))
+                };
+                (row * off_at(i), under)
+            })
+            .collect()
+    }
+
+    /// The pane's tabs, each seated with the drop marker it takes while a tab is dragged over the list, and drawn
+    /// as `ways` has it ([`Self::ways`]).
     fn tabs_of(
         &self,
         pane: &PaneData,
         dual: bool,
         slot: Option<Slot>,
         t: &Tokens,
+        ways: &[(Pixels, (Pixels, Pixels))],
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let count = pane.tabs.len();
@@ -382,6 +451,7 @@ impl TabStrip {
             .iter()
             .enumerate()
             .map(|(i, d)| {
+                let (off, under) = ways.get(i).copied().unwrap_or_default();
                 let seat = Seat {
                     pane: pane.index,
                     index: i,
@@ -390,6 +460,8 @@ impl TabStrip {
                     selected: d.id == pane.active,
                     current: d.id == pane.active && pane.current,
                     can_close,
+                    off,
+                    under,
                 };
                 self.tab(&seat, d, t, cx).into_any_element()
             })

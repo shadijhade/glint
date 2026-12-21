@@ -337,6 +337,10 @@ struct Seat {
     current: bool,
     /// A tab can be closed: the pane has others, or there is a second pane.
     can_close: bool,
+    /// How far below its place it is drawn, on its way there: a tab above it has just closed, or opened.
+    off: Pixels,
+    /// How much of it, from its top and from its bottom, is still under a tab on its way out of its place.
+    under: (Pixels, Pixels),
 }
 
 /// Which edge of a tab the drop marker is drawn on: above it, or below the last one.
@@ -389,7 +393,6 @@ impl RenderOnce for PaneDropZone {
             } else {
                 t!("Move the tab here")
             };
-            let reduce = cx.reduce_motion();
             let card = div()
                 .id(SharedString::from(format!("pane-drop-{pane}")))
                 .role(Role::Group)
@@ -445,16 +448,7 @@ impl RenderOnce for PaneDropZone {
                         });
                     }
                 });
-            if reduce {
-                card.into_any_element()
-            } else {
-                card.with_animation(
-                    ("pane-drop-in", pane),
-                    Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
-                    |el, delta| el.opacity(0.35 + 0.65 * delta),
-                )
-                .into_any_element()
-            }
+            arrives(("pane-drop-in", pane), card, Arrival::fade())
         };
         if dual {
             if from_len_ok {
@@ -806,7 +800,7 @@ impl TabStrip {
 }
 
 impl Render for TabStrip {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _span = crate::perf::span("tab strip");
         let t = theme::tokens(cx).clone();
         let panes = self.collect(cx);
@@ -827,12 +821,13 @@ impl Render for TabStrip {
                     self.scrolls[index].scroll_to_item(at);
                 }
             }
-            let list = self.tab_list(pane, dual, slot, &t, cx);
+            let list = self.tab_list(pane, dual, slot, &t, window, cx);
             let header_group = SharedString::from(format!("tab-section-{index}"));
             let header = self.pane_header(pane, dual, dragging, header_group.clone(), &t, cx);
             strips.push(
                 col()
                     .id(SharedString::from(format!("tab-strip-{index}")))
+                    .test_support()
                     .group(header_group)
                     .w_full()
                     .child(header)

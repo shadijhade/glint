@@ -1,5 +1,5 @@
-//! How things come and go: an arrival that plays once ([`arrives`]), and a leaving that nobody has to keep
-//! anything for ([`leaves`]).
+//! How things come and go: an arrival that plays once ([`arrives`]), a leaving that nobody has to keep
+//! anything for ([`leaves`]), and the step to the next place in a row ([`settling`]).
 //!
 //! Something that closes is gone from its view at once: the view draws what is true now, and no view keeps a
 //! menu alive to watch it go. What closed is instead what the last frame painted of it, kept and painted again
@@ -7,6 +7,7 @@
 //! holds the one layer that paints these ([`afterimages`]).
 
 use crate::theme::motion;
+use glint_model::num::nearest_f32;
 use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, App, Bounds, Element, ElementId, Global, GlobalElementId,
     InspectorElementId, IntoElement, LayoutId, PaintPosition, PaintSnapshot, PaintTransform, Pixels, Point, Styled,
@@ -136,6 +137,69 @@ where
             },
         )
         .into_any_element()
+}
+
+/// Where something with a place in a row of equal slots was told it is, and its way there. See [`settling`].
+struct Settling {
+    slot: usize,
+    /// How far from its slot it was drawn when the slot last changed, in slots.
+    from: f32,
+    began: Instant,
+}
+
+impl Settling {
+    /// Told its slot at `now`: how far from it it is drawn, in slots, and whether it is still on its way.
+    fn told(&mut self, slot: usize, now: Instant, still: bool) -> (f32, bool) {
+        let over = motion::BASE.mul_f32(motion::slowed());
+        if slot != self.slot {
+            // It goes on from where it is drawn. Further than a step at once is no glide: it is there.
+            let step = nearest_f32(self.slot) - nearest_f32(slot);
+            self.from = if slot.abs_diff(self.slot) > 1 {
+                0.
+            } else {
+                self.off(now, over) + step
+            };
+            self.slot = slot;
+            self.began = now.checked_sub(motion::HEAD_START).unwrap_or(now);
+        }
+        if still {
+            self.from = 0.;
+        }
+        let off = self.off(now, over);
+        (off, off != 0.)
+    }
+
+    /// How far from its slot it is drawn at `now`, of a way that takes `over`.
+    fn off(&self, now: Instant, over: Duration) -> f32 {
+        let t = now.saturating_duration_since(self.began).as_secs_f32() / over.as_secs_f32();
+        if t >= 1. {
+            0.
+        } else {
+            self.from * (1. - motion::glide(t))
+        }
+    }
+}
+
+/// How far something with a place in a row of equal slots (a tab in its list) is drawn from `slot`, in slots,
+/// now that its slot has changed: paint it that far off (`.paint_offset`) and it glides the step to its place,
+/// while the layout, and what the pointer hits, are there already. A step is all it glides: moved further at
+/// once it is simply there, as it is in its first frame, with motion reduced, and without `glides`: that is
+/// for a frame in which the row itself is moved under it (a scroller at its end giving up the room), which
+/// no glide of its own would follow. Key it by what it is (a tab's id, not its place), in the view that draws
+/// it.
+pub fn settling(id: impl Into<ElementId>, slot: usize, glides: bool, window: &mut Window, cx: &mut App) -> f32 {
+    let now = cx.background_executor().now();
+    let still = !glides || cx.reduce_motion();
+    let state = window.use_keyed_state(id.into(), cx, |_, _| Settling {
+        slot,
+        from: 0.,
+        began: now,
+    });
+    let (off, moving) = state.update(cx, |state, _| state.told(slot, now, still));
+    if moving {
+        window.request_animation_frame();
+    }
+    off
 }
 
 /// Over every menu, pop-up and tooltip: what has left is painted last.
@@ -456,6 +520,37 @@ mod tests {
         assert_eq!(Arrival::fade().over(motion::SLOW).over, motion::SLOW);
         assert_eq!(Arrival::pop().about(0., 1.).origin(), (0., 1.));
         assert_eq!(Arrival::fade().origin(), (0.5, 0.5));
+    }
+
+    #[test]
+    fn a_step_to_the_next_slot_is_a_glide_and_a_longer_one_is_not() {
+        let start = Instant::now();
+        let mut tab = Settling {
+            slot: 3,
+            from: 0.,
+            began: start,
+        };
+        // Where it is, it is.
+        assert_eq!(tab.told(3, start, false), (0., false));
+        // The tab above it closed: it is drawn most of a slot below its new place, and on its way.
+        let (off, moving) = tab.told(2, start, false);
+        assert!(moving && (0.5..1.).contains(&off), "{off}");
+        // Half way through, the one above that closed too: it goes on from where it is, not from a slot off.
+        let half = start + motion::BASE / 2;
+        let (before, _) = tab.told(2, half, false);
+        let (after, moving) = tab.told(1, half, false);
+        assert!(
+            moving && before < 0.5 && (after - before - 1.).abs() < 0.2,
+            "{before} {after}"
+        );
+        // And then it is there.
+        assert_eq!(tab.told(1, half + motion::BASE, false), (0., false));
+        // The other way is the same glide.
+        let (off, moving) = tab.told(2, half + motion::BASE, false);
+        assert!(moving && (-1. ..-0.5).contains(&off), "{off}");
+        // Further than a step at once, and with motion reduced, it is there.
+        assert_eq!(tab.told(7, half + motion::BASE * 2, false), (0., false));
+        assert_eq!(tab.told(6, half + motion::BASE * 2, true), (0., false));
     }
 
     #[test]

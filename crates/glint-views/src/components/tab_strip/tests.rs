@@ -891,3 +891,53 @@ fn the_tab_menu_is_a_menu_view_that_keeps_tooltips_away_and_does_its_rows(cx: &m
     );
     testing::set_rtl(false);
 }
+
+/// How tall pane 0's strip is: its header and its list of tabs.
+fn strip_height(cx: &mut VisualTestContext) -> f32 {
+    f32::from(bounds(cx, "tab-strip-0").size.height)
+}
+
+#[gpui_kit::test]
+fn the_list_gives_up_a_closed_tabs_room_and_takes_a_new_ones_as_its_tabs_get_there(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, _) = open(cx, false);
+    for folder in ["C:\\a", "C:\\b", "C:\\a"] {
+        act(&mut cx, |e, cx| e.new_tab(Some(Location::parse(folder)), cx));
+    }
+    let row = f32::from(bounds(&mut cx, "tab-1").size.height);
+    let four = strip_height(&mut cx);
+    cx.update(|_, cx| cx.set_reduce_motion(false));
+
+    // A tab closes: the tabs under it are on their way up, and the list still has most of its room.
+    act(&mut cx, |e, cx| e.close_tab(Some(TabId(2)), cx));
+    assert_eq!(order(&mut cx, 0), [1, 3, 4]);
+    let closing = strip_height(&mut cx);
+    assert!(closing > four - row * 0.5 && closing < four, "{closing} of {four}");
+    rest(&mut cx, 400);
+    assert!((strip_height(&mut cx) - (four - row)).abs() < 0.5);
+
+    // A tab opens over two others: they are on their way down, and the list is shown as far as they are.
+    act(&mut cx, |e, cx| e.activate_tab(TabId(1), cx));
+    act(&mut cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
+    assert_eq!(order(&mut cx, 0), [1, 5, 3, 4]);
+    let opening = strip_height(&mut cx);
+    assert!(
+        opening < four - row * 0.5 && opening > four - row,
+        "{opening} of {four}"
+    );
+    // The new tab is cut where the one it took the place of still is, and under the cut it is whole: its ×
+    // is where it will be.
+    let (tab, close) = (bounds(&mut cx, "tab-5"), bounds(&mut cx, "tab-close-5"));
+    assert!(
+        (f32::from(close.center().y) - f32::from(tab.center().y)).abs() < 1.,
+        "{close:?} in {tab:?}"
+    );
+    rest(&mut cx, 400);
+    assert!((strip_height(&mut cx) - four).abs() < 0.5);
+
+    // With motion reduced, the room is given up at once.
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    act(&mut cx, |e, cx| e.close_tab(Some(TabId(5)), cx));
+    assert!((strip_height(&mut cx) - (four - row)).abs() < 0.5);
+    testing::set_rtl(false);
+}
