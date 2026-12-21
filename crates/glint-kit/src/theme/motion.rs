@@ -18,6 +18,9 @@ pub const FAST: Duration = Duration::from_millis(110);
 pub const BASE: Duration = Duration::from_millis(170);
 /// Big surfaces: dialogs, sheets sliding in.
 pub const SLOW: Duration = Duration::from_millis(240);
+/// How far along a move already is in the first frame that shows it. That frame is the answer to what was
+/// asked for, so it isn't spent on showing things as they were.
+pub const HEAD_START: Duration = Duration::from_millis(16);
 /// The step into a folder or out of one (`crate::stage`): over before it is noticed as a wait, and the folder
 /// is usable from its first frame.
 pub const DIVE: Duration = Duration::from_millis(190);
@@ -49,6 +52,30 @@ pub fn enter(t: f32) -> f32 {
 #[must_use]
 pub fn glide(t: f32) -> f32 {
     bezier(0.2, 0.0, 0.0, 1.0, t)
+}
+
+/// How many times as long the stage's flights take: one, unless a debug build is asked to slow them for a look
+/// (`GLINT_SLOW_MOTION=8`).
+#[must_use]
+pub fn slowed() -> f32 {
+    // Read once: the environment is set when the process starts.
+    static BY: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *BY.get_or_init(|| {
+        std::env::var("GLINT_SLOW_MOTION")
+            .ok()
+            .filter(|_| cfg!(debug_assertions))
+            .and_then(|by| by.parse::<f32>().ok())
+            .filter(|by| by.is_finite() && *by >= 1.)
+            .unwrap_or(1.)
+    })
+}
+
+/// How much of something that leaves is still there at `t` (0 to 1) of its way out: most of it goes at once,
+/// the last of it gently. What takes its place comes as `1. - going(t)`, so the two are never both in full.
+#[must_use]
+pub fn going(t: f32) -> f32 {
+    let left = 1. - t.clamp(0., 1.);
+    left * left
 }
 
 /// A CSS cubic-bezier timing curve at `t` (0 to 1): solved for the curve's parameter with a few Newton steps.
@@ -198,5 +225,8 @@ mod tests {
     #[test]
     fn leaving_is_quicker_than_arriving() {
         assert!(HOVER_IN < HOVER_OUT && FAST < BASE && BASE < SLOW);
+        // What leaves is whole at first, gone at the end, and more than half gone a third of the way.
+        assert!((going(0.) - 1.).abs() < 1e-6 && going(1.).abs() < 1e-6);
+        assert!(going(0.33) < 0.5, "{}", going(0.33));
     }
 }
