@@ -641,7 +641,7 @@ impl BasketDrawer {
 }
 
 impl Render for BasketDrawer {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.is_open() || self.paths.is_empty() {
             return div().into_any_element();
         }
@@ -658,7 +658,8 @@ impl Render for BasketDrawer {
             cx.processor(|this, range: Range<usize>, window, cx| this.rows(range, window, cx)),
         )
         .track_scroll(&self.scroll)
-        .h(space(ROW) * glint_model::num::nearest_f32(rows));
+        .h(space(ROW) * glint_model::num::nearest_f32(rows))
+        .min_h_0();
 
         let hint = div()
             .px(space(2.))
@@ -676,6 +677,8 @@ impl Render for BasketDrawer {
             .occlude()
             .w(space(96.))
             .max_w(relative(1.))
+            // In a low window the rows give way, and scroll: its foot was under the window's.
+            .max_h(menu_max_height(window))
             .gap(space(1.5))
             .py(space(2.))
             .rounded(theme::size::RADIUS_SHEET)
@@ -719,10 +722,11 @@ impl Render for BasketDrawer {
                     this.press = None;
                 }),
             )
-            .child(header)
-            .child(jobs)
+            .child(div().flex_none().child(header))
+            .child(div().flex_none().child(jobs))
             .child(
-                div()
+                col()
+                    .min_h_0()
                     .id("basket-list")
                     .role(Role::ListBox)
                     .aria_label(t!("In the basket ({n})", n = format_count(count)))
@@ -730,7 +734,7 @@ impl Render for BasketDrawer {
                     .px(space(1.))
                     .child(list),
             )
-            .child(hint)
+            .child(hint.flex_none())
             .into_any_element()
     }
 }
