@@ -475,7 +475,7 @@ impl Render for CompressPasswordDialog {
             })
             .child(
                 row_start()
-                    .justify_end()
+                    .pack_end()
                     .gap(space(2.))
                     .child(
                         Button::new("compress-cancel")

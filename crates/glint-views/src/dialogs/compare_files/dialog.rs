@@ -433,6 +433,7 @@ pub fn open_with(
         let closing = shown.clone();
         dialog
             .title(shown.read(cx).title())
+            .right_to_left(i18n::is_rtl())
             .w(width)
             .centered()
             // Enter belongs to the dialog's own boxes and buttons, not to the dialog layer (which would close it).

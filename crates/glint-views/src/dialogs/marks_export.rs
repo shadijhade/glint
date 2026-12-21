@@ -298,7 +298,7 @@ impl ExportDialog {
     /// The buttons: Stop while it runs, Close when it is done, else Cancel and Export.
     fn footer(running: bool, finished: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         row_start()
-            .justify_end()
+            .pack_end()
             .gap(space(2.))
             .pt(space(3.))
             .border_t_1()

@@ -531,7 +531,7 @@ impl CommandRows {
             .child(head)
             .children(editing.map(|editing| {
                 Self::editor(editing, command, t, cx).child(
-                    row_start().justify_end().px(space(4.)).py(space(1.5)).child(
+                    row_start().pack_end().px(space(4.)).py(space(1.5)).child(
                         widgets::button(&format!("command-done-{id}"), t!("Done"), None).on_click(does(Self::done)),
                     ),
                 )

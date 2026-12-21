@@ -108,7 +108,7 @@ impl Render for RenameTag {
             }))
             .child(
                 row_start()
-                    .justify_end()
+                    .pack_end()
                     .gap(space(2.))
                     .child(
                         Button::new("rename-tag-cancel")
@@ -190,7 +190,7 @@ impl Render for TakeOffTag {
             )
             .child(
                 row_start()
-                    .justify_end()
+                    .pack_end()
                     .gap(space(2.))
                     .child(
                         Button::new("take-off-tag-cancel")

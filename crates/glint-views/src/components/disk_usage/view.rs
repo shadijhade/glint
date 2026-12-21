@@ -255,7 +255,7 @@ impl DiskUsage {
             .min_w_0()
             .h_full()
             .flex_wrap()
-            .justify_end()
+            .pack_end()
             .items_center()
             .gap_x(space(1.))
             .overflow_hidden()

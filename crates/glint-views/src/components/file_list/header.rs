@@ -73,7 +73,7 @@ impl FileList {
                         Self::sort_cell(def.sort, &label, sort, t, cx)
                             .w(width)
                             .flex_none()
-                            .when(def.end, Styled::justify_end)
+                            .when(def.end, Logical::pack_end)
                             .child(edge)
                             .test_support()
                             .into_any_element(),

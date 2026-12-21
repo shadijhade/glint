@@ -772,7 +772,7 @@ fn frame() -> Div {
         .right_0()
         .bottom(space(10.))
         .px(space(4.))
-        .justify_end()
+        .pack_end()
         .items_end()
 }
 

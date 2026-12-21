@@ -242,7 +242,7 @@ impl Render for CommentDialog {
             )
             .when_some(said, |this, (line, color, role)| {
                 this.child(
-                    row_start().justify_end().child(
+                    row_start().pack_end().child(
                         div()
                             .id("comment-size")
                             .role(role)

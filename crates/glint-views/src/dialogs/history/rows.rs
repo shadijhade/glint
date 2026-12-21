@@ -60,7 +60,7 @@ impl HistoryDialog {
         row_start()
             .w(space(14.))
             .flex_none()
-            .justify_end()
+            .pack_end()
             .children(jump.map(|(folder, select, title)| {
                 Button::new(("history-open", index))
                     .ghost()

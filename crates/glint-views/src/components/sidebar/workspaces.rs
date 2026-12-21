@@ -397,7 +397,7 @@ impl Render for NameDialog {
             }))
             .child(
                 row_start()
-                    .justify_end()
+                    .pack_end()
                     .gap(space(2.))
                     .child(
                         Button::new("workspace-cancel")

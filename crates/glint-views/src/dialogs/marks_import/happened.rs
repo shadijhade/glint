@@ -105,7 +105,7 @@ impl Render for WhatHappened {
             )
             .child(
                 row_start()
-                    .justify_end()
+                    .pack_end()
                     .gap(space(2.))
                     .child(
                         Button::new("marks-happened-copy")

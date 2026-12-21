@@ -29,7 +29,7 @@ pub(in crate::components::preview) fn bar(t: &Tokens) -> Div {
 
 /// The end of the bar.
 pub(in crate::components::preview) fn bar_end() -> Div {
-    align_row(1.).ms(0.).flex_1().justify_end()
+    align_row(1.).ms(0.).flex_1().pack_end()
 }
 
 /// How many columns and rows `table` has ("3 columns · 1,200 rows"), and how many of those the filter leaves, `shown`,

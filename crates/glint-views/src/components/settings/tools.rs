@@ -650,7 +650,7 @@ pub fn needed(tools: &Entity<Tools>, id: &str, why: SharedString, icon_name: Ico
                 row_start()
                     .w_full()
                     .flex_wrap()
-                    .justify_end()
+                    .pack_end()
                     .gap(space(3.))
                     .child(icon(icon_name).size_4().flex_none().text_color(t.primary))
                     .child(

@@ -148,7 +148,7 @@ impl Render for PinName {
             )
             .child(
                 row_start()
-                    .justify_end()
+                    .pack_end()
                     .gap(space(2.))
                     .child(
                         Button::new("pin-name-cancel")

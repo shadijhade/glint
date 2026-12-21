@@ -325,7 +325,7 @@ fn sheet_row(group: Group, index: usize, row: &Row, t: &theme::Tokens) -> impl I
             row_start()
                 .w(space(36.))
                 .flex_none()
-                .justify_end()
+                .pack_end()
                 .child(key_cap(&row.keys, t)),
         )
         .child(div().flex_1().min_w_0().text_color(t.muted_foreground).child(what))

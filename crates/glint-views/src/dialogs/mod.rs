@@ -8,6 +8,7 @@
 //! 4. A headless test opens it with fake data from a `Source` the model takes, so no test touches the real core.
 //! 5. An action (`ShowRecentChanges`), and where it makes sense a button, opens it; the workspace handles the action.
 
+use crate::i18n;
 use crate::kit::prelude::*;
 use std::path::Path;
 
@@ -166,7 +167,7 @@ fn show_with<V: Render>(
         // Out of the row or tile of the item it is about, when that is on screen.
         let spot = from.as_deref().and_then(|path| {
             let explorer = crate::explorer::try_explorer(cx)?;
-            let pane = explorer.read(cx).active_pane().min(1);
+            let pane = explorer.read(cx).active_pane();
             crate::stage::spot_of(pane, Path::new(path), window, cx)
         });
         let dialog = match spot {
@@ -177,6 +178,7 @@ fn show_with<V: Render>(
         // dialog it is the main button. Returning false keeps the dialog open: the main action closes it itself.
         dialog
             .title(title.clone())
+            .right_to_left(i18n::is_rtl())
             .w(width)
             .on_cancel({
                 let busy = busy.clone();
@@ -272,6 +274,7 @@ pub fn choose(
         };
         dialog
             .title(title.clone())
+            .right_to_left(i18n::is_rtl())
             .w(px(440.))
             // Enter is the main button, unless that button destroys something that can't be taken back: then
             // only a deliberate click does it, and Enter does nothing (Escape still cancels).
@@ -293,6 +296,8 @@ pub fn choose(
             )
             .footer(
                 DialogFooter::new()
+                    .when(i18n::is_rtl(), Styled::flex_row_reverse)
+                    .pack_end()
                     .children(others.iter().map(Choice::button))
                     .child(main_button),
             )

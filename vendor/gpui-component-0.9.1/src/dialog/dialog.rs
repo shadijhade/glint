@@ -215,6 +215,8 @@ pub(crate) struct DialogProps {
     entrance: DialogEntrance,
     /// Glint: what the dialog opens out of, in window pixels (see [`Dialog::opens_from`]).
     opens_from: Option<gpui::Bounds<Pixels>>,
+    /// Glint: it is read from right to left (see [`Dialog::right_to_left`]).
+    right_to_left: bool,
 }
 
 impl Default for DialogProps {
@@ -231,6 +233,7 @@ impl Default for DialogProps {
             overlay_closable: true,
             entrance: DialogEntrance::default(),
             opens_from: None,
+            right_to_left: false,
         }
     }
 }
@@ -563,6 +566,13 @@ impl Dialog {
         self
     }
 
+    /// Glint: lays the dialog's own parts out for a language that is read from right to left: the title begins at the
+    /// right, and the button that closes it is at the left. What it holds is laid out by whoever fills it.
+    pub fn right_to_left(mut self, right_to_left: bool) -> Self {
+        self.props.right_to_left = right_to_left;
+        self
+    }
+
     /// How long the exit transition runs; `Duration::ZERO` closes in one frame.
     ///
     /// Mirrors the entrance: [`DialogEntrance::None`], reduced motion, and a
@@ -821,6 +831,10 @@ impl RenderOnce for Dialog {
                                                         DialogTitle::new()
                                                             .pl(paddings.left)
                                                             .pr(paddings.right)
+                                                            .when(
+                                                                self.props.right_to_left,
+                                                                |title| title.text_right(),
+                                                            )
                                                             .child(title),
                                                     )
                                                 })
@@ -860,10 +874,14 @@ impl RenderOnce for Dialog {
                                             let top = (paddings.top - px(10.)).max(px(8.));
                                             let right = (paddings.right - px(10.)).max(px(8.));
 
-                                            gpui_base::DialogClose::new()
-                                                .absolute()
+                                            let close = gpui_base::DialogClose::new().absolute();
+                                            let close = if self.props.right_to_left {
+                                                close.left(right)
+                                            } else {
+                                                close.right(right)
+                                            };
+                                            close
                                                 .top(top)
-                                                .right(right)
                                                 .trigger(|button| {
                                                     Button::new("close")
                                                         .with_base(button)

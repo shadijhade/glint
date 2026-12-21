@@ -296,7 +296,7 @@ impl Render for ImportDialog {
                         .child(reason.clone()),
                 )
                 .child(
-                    row_start().justify_end().child(
+                    row_start().pack_end().child(
                         Button::new("marks-import-close")
                             .primary()
                             .label(t!("Close"))
@@ -310,7 +310,7 @@ impl Render for ImportDialog {
                 main_action(cx, can, ImportDialog::apply);
                 root.child(self.preview(&plan, &t, cx)).child(
                     row_start()
-                        .justify_end()
+                        .pack_end()
                         .gap(space(2.))
                         .child(
                             Button::new("marks-import-cancel")

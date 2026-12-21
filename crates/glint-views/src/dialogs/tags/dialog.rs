@@ -362,7 +362,7 @@ impl TagsDialog {
     /// Cancel and Save.
     fn buttons(loading: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         row_start()
-            .justify_end()
+            .pack_end()
             .gap(space(2.))
             .child(
                 Button::new("tags-cancel")
