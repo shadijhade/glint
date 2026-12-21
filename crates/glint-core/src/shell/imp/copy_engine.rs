@@ -12,12 +12,14 @@ use glint_model::paths::into_text;
 use glint_win::shell::ShellItem;
 use glint_win::shell::copy_engine::{self, CopyEngine, Flags};
 use glint_win::shell::recycle_bin;
+use glint_win::text::is_misread;
 use glint_win::window::{self, Hwnd};
 use std::collections::{HashMap, HashSet};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
+use windows::Win32::Foundation::ERROR_INVALID_NAME;
 
 /// Visible top-level windows of this process.
 fn visible_windows() -> HashSet<Hwnd> {
@@ -76,8 +78,15 @@ impl Drop for Raising {
 ///
 /// # Errors
 ///
-/// `Error::Item` when Windows can't make an item of `path` (it isn't there, say).
+/// `Error::Item` when Windows can't make an item of `path` (it isn't there, say), or would make one of another item: it
+/// drops the dots and spaces that end a name.
 fn item(path: &Path) -> Result<ShellItem, Error> {
+    if is_misread(path) {
+        return Err(Error::Item {
+            path: into_text(path),
+            error: windows::core::Error::from_hresult(ERROR_INVALID_NAME.to_hresult()).into(),
+        });
+    }
     ShellItem::from_path(path).map_err(|e| Error::Item {
         path: into_text(path),
         error: e.into(),

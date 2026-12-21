@@ -6,6 +6,7 @@ use super::win::stat;
 use crate::archive;
 use crate::host::async_runtime::spawn_blocking;
 use glint_model::paths::into_text;
+use glint_win::text::{absolute, exact_path};
 use glint_win::volumes::NoDiskDialogs;
 use std::ffi::{OsStr, OsString};
 use std::io;
@@ -21,7 +22,8 @@ pub struct Resolved {
     pub dir: bool,
 }
 
-/// Checks a typed or pasted location; a file resolves too, so the caller can open its folder. An
+/// Checks a typed or pasted location. The dots and spaces that end it count when an item has them in its name, and
+/// otherwise are dropped, as Windows drops them. A file resolves too, so the caller can open its folder. An
 /// archive is a folder, as are the folders in it.
 ///
 /// # Errors
@@ -35,7 +37,7 @@ pub async fn resolve_path(path: String) -> Result<Resolved, Error> {
                 dir: true,
             });
         }
-        let path = normalize(&path)?;
+        let path = as_there(&path)?;
         // On a server Glint noted before that doesn't answer now: a folder at once, which says it's asleep and can wake
         // it (remote/smb.rs), rather than Windows' half-minute wait to say the path isn't there.
         if crate::remote::smb::asleep(&path).is_some() {
@@ -51,7 +53,7 @@ pub async fn resolve_path(path: String) -> Result<Resolved, Error> {
         if let Some(found) = archive::resolve(&path) {
             return found.map_err(archive_error);
         }
-        match std::fs::metadata(&path) {
+        match std::fs::metadata(exact_path(Path::new(&path))) {
             Ok(meta) => Ok(Resolved {
                 dir: meta.is_dir(),
                 path,
@@ -93,8 +95,21 @@ pub async fn peek_path(path: String) -> Option<String> {
     .ok()?
 }
 
+/// [`normalize`], or [`normalize_exact`] when that is another path and something is there.
+///
+/// # Errors
+///
+/// As [`normalize`].
+pub fn as_there(input: &str) -> Result<String, Error> {
+    let typed = normalize(input)?;
+    let exact = normalize_exact(input)?;
+    let there = exact != typed && crate::remote::smb::asleep(&exact).is_none() && stat(Path::new(&exact)).is_some();
+    Ok(if there { exact } else { typed })
+}
+
 /// Turns what someone typed or pasted into an absolute path: quotes trimmed, %VARS% and ~ expanded,
-/// "c:" made "C:\", slashes flipped, and no trailing separator except on drive roots.
+/// "c:" made "C:\", slashes flipped, and no trailing separator except on drive roots. The dots and spaces that end it are
+/// dropped, as Windows drops them: a path Glint has from the disk goes through [`normalize_exact`].
 ///
 /// # Errors
 ///
@@ -104,7 +119,30 @@ pub fn normalize(input: &str) -> Result<String, Error> {
     if trimmed.is_empty() {
         return Err(Error::NoFolder);
     }
-    let mut text = expand_vars(trimmed);
+    // Windows' own clean-up, which drops them.
+    let path = std::path::absolute(expand(trimmed))?;
+    Ok(into_text(normalize_path(&path)?))
+}
+
+/// [`normalize`] for a path that names an item as it is on the disk: every name keeps the dots and spaces at its end.
+///
+/// # Errors
+///
+/// As [`normalize`].
+pub fn normalize_exact(input: &str) -> Result<String, Error> {
+    if input.trim().trim_matches('"').trim().is_empty() {
+        return Err(Error::NoFolder);
+    }
+    let text = match input.trim() {
+        quoted if quoted.starts_with('"') => quoted.trim_matches('"'),
+        _ => input,
+    };
+    Ok(into_text(normalize_path(Path::new(&expand(text.trim_start())))?))
+}
+
+/// `text` with %VARS% and ~ expanded, its slashes flipped, and "c:" made "c:\".
+fn expand(text: &str) -> String {
+    let mut text = expand_vars(text);
     if let Some(below) = text.strip_prefix('~')
         && (below.is_empty() || below.starts_with(['/', '\\']))
         && let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))
@@ -117,7 +155,7 @@ pub fn normalize(input: &str) -> Result<String, Error> {
     if text.len() == 2 && text.ends_with(':') {
         text.push('\\');
     }
-    Ok(into_text(normalize_path(Path::new(&text))?))
+    text
 }
 
 /// A path made absolute, with no trailing separator except on a drive root and the drive's letter in upper case. Every
@@ -134,7 +172,7 @@ pub(super) fn normalize_path(path: &Path) -> io::Result<PathBuf> {
         return Ok(format!("{}\\", text.trim_end_matches('\\')).into());
     }
     let (backslash, slash, colon) = (u16::from(b'\\'), u16::from(b'/'), u16::from(b':'));
-    let mut units: Vec<u16> = std::path::absolute(path)?.as_os_str().encode_wide().collect();
+    let mut units: Vec<u16> = absolute(path)?.as_os_str().encode_wide().collect();
     let drive_root = |units: &[u16]| units.len() == 3 && units.get(1) == Some(&colon);
     while units.len() > 1 && units.last().is_some_and(|&unit| unit == backslash || unit == slash) && !drive_root(&units)
     {

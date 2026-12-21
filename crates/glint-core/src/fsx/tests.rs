@@ -449,6 +449,9 @@ fn normalizes_paths() {
     assert_eq!(normalize("C:\\Windows\\System32\\..").unwrap(), "C:\\Windows");
     assert_eq!(normalize("C:\\").unwrap(), "C:\\");
     assert!(matches!(normalize("  "), Err(Error::NoFolder)));
+    assert!(matches!(normalize_exact("  "), Err(Error::NoFolder)));
+    assert_eq!(normalize("C:\\Windows. ").unwrap(), "C:\\Windows");
+    assert_eq!(normalize_exact("c:/Windows. /").unwrap(), "C:\\Windows. ");
     let shadow = r"\\?\GLOBALROOT\Device\HarddiskVolumeShadowCopy3\";
     assert_eq!(normalize(shadow).unwrap(), shadow);
     assert_eq!(normalize(shadow.trim_end_matches('\\')).unwrap(), shadow);
@@ -456,6 +459,45 @@ fn normalizes_paths() {
         normalize(&format!("{shadow}Users\\")).unwrap(),
         format!("{shadow}Users")
     );
+}
+
+/// Each opens as itself, beside a folder that Windows would open in its place.
+#[test]
+fn a_folder_whose_name_ends_in_a_space_or_a_dot_opens() {
+    let dir = archive::extract::testing::Scratch::new("exact");
+    let top = dir.to_string_lossy().into_owned();
+    std::fs::create_dir(dir.join("foo")).unwrap();
+    let resolve = |path: &str| {
+        let found = crate::host::async_runtime::block_on(resolve_path(path.to_owned())).unwrap();
+        assert!(found.dir);
+        found.path
+    };
+    for name in ["foo ", "foo."] {
+        let path = format!("{top}\\{name}");
+        assert_eq!(
+            resolve(&path),
+            format!("{top}\\foo"),
+            "not there yet, so as Windows reads it"
+        );
+        let on_disk = PathBuf::from(format!(r"\\?\{path}"));
+        std::fs::create_dir_all(on_disk.join("sub")).unwrap();
+        std::fs::write(on_disk.join("in.txt"), name).unwrap();
+        let Ok(Listing::Folder {
+            path: listed, entries, ..
+        }) = read_listing(&path)
+        else {
+            panic!("{name:?} is listed");
+        };
+        assert_eq!(listed, path);
+        let names: Vec<_> = entries.iter().map(|entry| entry.name.to_str().unwrap()).collect();
+        assert_eq!(names, ["sub", "in.txt"]);
+        assert_eq!(resolve(&path), path);
+        assert_eq!(resolve(&format!("\"{path}\"")), path);
+        assert!(folder_modified(&path).is_ok());
+        assert_eq!(stat(&Path::new(&path).join("in.txt")).map(|found| found.size), Some(4));
+        std::fs::remove_dir_all(on_disk).unwrap();
+        assert!(read_listing(&path).is_err(), "gone, though the other folder is there");
+    }
 }
 
 /// A path that leads nowhere is not offered. One on another computer is, and no server is asked about it: this one's

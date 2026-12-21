@@ -102,7 +102,7 @@ impl Request {
                 }
                 continue;
             }
-            match target(arg, cwd) {
+            match target(&raw, cwd) {
                 Goes::Here(target) => request.open.push(target),
                 Goes::ToExplorer(other) => request.explorer.push(other),
             }
@@ -197,7 +197,7 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Goes {
     } else {
         cwd.join(arg).to_string_lossy().into_owned()
     };
-    let Ok(path) = fsx::normalize(&text) else {
+    let Ok(path) = fsx::as_there(&text) else {
         return Goes::ToExplorer(arg.to_string());
     };
     let Some(info) = fsx::stat(Path::new(&path)) else {
@@ -223,7 +223,7 @@ fn target_with_mode(arg: &str, cwd: &Path, force_select: bool) -> Goes {
         .unwrap_or_default();
     if !folder.is_empty() && opens_here(&folder) {
         Goes::Here(Target {
-            path: fsx::normalize(&folder).unwrap_or(folder),
+            path: fsx::normalize_exact(&folder).unwrap_or(folder),
             select: Some(path),
         })
     } else {

@@ -159,7 +159,7 @@ pub async fn stream_moments(folder: String, sink: MomentSink) -> Result<(), Join
 /// what it found, once `unwanted` is set.
 fn vss_moments(folder: &str, unwanted: &AtomicBool) -> Vec<Moment> {
     let mut moments = Vec::new();
-    if let Ok(norm) = fsx::normalize(folder)
+    if let Ok(norm) = fsx::normalize_exact(folder)
         && let Some((drive, rest)) = norm.split_at_checked(2).filter(|(drive, _)| drive.ends_with(':'))
     {
         let rest = rest.trim_start_matches('\\');

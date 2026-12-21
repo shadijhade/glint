@@ -154,7 +154,7 @@ impl Drop for Ended {
 /// When `path` can't be resolved, isn't on a drive that has shadow copies, or the task fails.
 pub async fn previous_versions(path: String) -> Result<Vec<Version>, Error> {
     spawn_blocking(move || {
-        let path = crate::fsx::normalize(&path)?;
+        let path = crate::fsx::normalize_exact(&path)?;
         let (drive, rest) = path
             .split_at_checked(2)
             .filter(|(drive, _)| drive.ends_with(':'))

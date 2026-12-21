@@ -75,7 +75,7 @@ pub enum Access {
 pub async fn grant_access(window: Window, path: String) -> Result<Access, Error> {
     let owner = window.hwnd().ok().map(|h| h.0 as isize);
     spawn_blocking(move || {
-        let path = fsx::normalize(&path)?;
+        let path = fsx::normalize_exact(&path)?;
         let bundled = || crate::index::bundled().map_err(std::io::Error::other);
         match access::request(bundled, Path::new(&path), owner) {
             Ok(()) => Ok(if fsx::probe(Path::new(&path)).is_ok() {

@@ -117,8 +117,8 @@ pub enum SearchError {
 ///
 /// When `path` can't be resolved or no folder is there ([`SearchError::NotFound`]).
 pub fn text_folder(path: &str) -> Result<String, SearchError> {
-    let folder = fsx::normalize(path)?;
-    if std::fs::metadata(&folder).is_err() {
+    let folder = fsx::normalize_exact(path)?;
+    if std::fs::metadata(glint_win::text::exact_path(folder.as_ref())).is_err() {
         return Err(SearchError::NotFound(folder));
     }
     Ok(folder)

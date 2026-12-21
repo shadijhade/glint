@@ -1521,6 +1521,11 @@ fn typed_locations_open_places_folders_and_files(cx: &mut TestAppContext) {
     assert!(go_to(&h, cx, "  C:\\a\\notes.md "));
     assert_eq!(h.path(cx), "C:\\a");
     assert_eq!(h.selected(cx), ["notes.md"]);
+    // A name that ends in a space is asked for as it is.
+    h.disk.folder("C:\\foo ", vec![]);
+    h.disk.on_resolve("C:\\foo ", "C:\\foo ", true);
+    assert!(go_to(&h, cx, "C:\\foo "));
+    assert_eq!(h.path(cx), "C:\\foo ");
     assert!(go_to(&h, cx, "This PC"));
     assert_eq!(h.path(cx), "");
     assert!(go_to(&h, cx, "recycle bin"));

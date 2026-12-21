@@ -60,7 +60,7 @@ pub trait Source {
     fn drives(&self) -> Fut<Result<Vec<Drive>, JoinError>>;
     /// Home, Desktop, Documents… with their paths (the ones this PC has).
     fn known_folders(&self) -> Fut<Vec<KnownFolder>>;
-    /// Checks a typed location.
+    /// Checks a typed location, given with the spaces typed around it: a name on the disk may end in one.
     fn resolve(&self, text: &str) -> Fut<Result<Resolved, ResolveError>>;
     /// Opens a file as a double-click in File Explorer does; a shortcut to a folder comes back as that folder.
     fn open_item(&self, path: &Path) -> Fut<Result<Option<PathBuf>, OpenError>>;

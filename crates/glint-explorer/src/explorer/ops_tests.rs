@@ -1586,6 +1586,28 @@ fn renaming_to_nothing_the_same_name_or_a_bad_one_renames_nothing(cx: &mut TestA
     assert!(!h.task(cx, |e, cx| e.commit_rename("x.txt", cx)));
 }
 
+/// A name that ends in a space or a dot is left alone by Enter, and is changed by another name.
+#[gpui_kit::test]
+fn a_folder_whose_name_ends_in_a_space_or_a_dot_is_renamed_only_to_another_name(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    h.disk
+        .folder("C:\\b", vec![folder("C:\\b", "foo "), folder("C:\\b", "foo.")]);
+    assert!(h.go(cx, "C:\\b"));
+    for (name, new) in [("foo ", "space"), ("foo.", "dot")] {
+        let path = Path::new("C:\\b").join(name);
+        h.run(cx, |e, cx| e.begin_rename(Some(&path), cx));
+        assert!(!h.task(cx, |e, cx| e.commit_rename(name, cx)));
+        assert_eq!(h.renaming(cx), None);
+        assert_eq!(h.disk.ops().len(), usize::from(name == "foo."), "nothing to rename");
+        h.run(cx, |e, cx| e.begin_rename(Some(&path), cx));
+        assert!(h.task(cx, |e, cx| e.commit_rename(new, cx)));
+        assert!(
+            matches!(h.disk.ops().last(), Some(FileOp::Rename { path: from, name }) if *from == path && name == new)
+        );
+    }
+}
+
 #[gpui_kit::test]
 fn escape_cancels_renaming_and_f2_on_several_items_opens_the_batch_rename(cx: &mut TestAppContext) {
     let _guard = testing::lock();

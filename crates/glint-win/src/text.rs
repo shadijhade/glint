@@ -1,8 +1,10 @@
 //! Text as Windows takes it, UTF-16 ending in a zero, and as Windows gives it.
 
+use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
+use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The length from which a path gets the `\\?\` prefix: `MAX_PATH` (260) less room for an 8.3 name, the most a
 /// folder's path may have without it.
@@ -11,6 +13,7 @@ const LONG_PATH: usize = 248;
 const BACKSLASH: u16 = b'\\' as u16;
 const SLASH: u16 = b'/' as u16;
 const DOT: u16 = b'.' as u16;
+const SPACE: u16 = b' ' as u16;
 
 /// `text` as UTF-16 ending in a zero, every unit kept: a name may hold an unpaired surrogate, which a `String` can't.
 #[must_use]
@@ -18,9 +21,10 @@ pub fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
     text.as_ref().encode_wide().chain(Some(0)).collect()
 }
 
-/// `path` as [`wide`] gives it, with the `\\?\` prefix (`\\?\UNC\` for a share) when it is long. This process isn't
-/// long-path aware, so Windows' calls take a path past `MAX_PATH` only with the prefix. A long path is cleaned up first
-/// (separators, `.` and `..`), as Windows cleans up a short one, but its names keep the dots and spaces at their end. A
+/// `path` as [`wide`] gives it, with the `\\?\` prefix (`\\?\UNC\` for a share) when it is long or a name in it ends
+/// in a dot or a space. This process isn't long-path aware, so Windows' calls take a path past `MAX_PATH` only with the
+/// prefix, and without it they drop those dots and spaces and act on another item. Such a path is cleaned up first
+/// (separators, `.` and `..`), as Windows cleans up any other, but its names keep the dots and spaces at their end. A
 /// device path (`\\.\`) keeps its own prefix.
 #[must_use]
 pub fn wide_path(path: &Path) -> Vec<u16> {
@@ -36,11 +40,11 @@ pub fn wide_path(path: &Path) -> Vec<u16> {
     }
 }
 
-/// A path's `units` ending in a zero, with the `\\?\` prefix when they are long and have no prefix of their own. A long
-/// path given here is absolute.
+/// A path's `units` ending in a zero, with the `\\?\` prefix when they are long, or a name in them ends in a dot
+/// or a space, and they have no prefix of their own. A long path given here is absolute.
 fn prefixed(units: Vec<u16>) -> Vec<u16> {
     let has_prefix = starts_with(&units, r"\\?\") || starts_with(&units, r"\\.\");
-    let mut wide: Vec<u16> = if units.len() < LONG_PATH || has_prefix {
+    let mut wide: Vec<u16> = if has_prefix || (units.len() < LONG_PATH && !has_loose_ending(&units)) {
         units
     } else {
         // Windows doesn't clean up a path with the prefix. `GetFullPathNameW` would, but it drops the dots and spaces
@@ -54,6 +58,60 @@ fn prefixed(units: Vec<u16>) -> Vec<u16> {
     };
     wide.push(0);
     wide
+}
+
+/// Whether a name in the absolute path of `units` ends in a dot or a space. `false` for a path that isn't absolute, or
+/// that has the `\\?\` or `\\.\` prefix.
+fn has_loose_ending(units: &[u16]) -> bool {
+    let absolute = match units {
+        [first, second, ..] if is_separator(*first) && is_separator(*second) => true,
+        [_, colon, separator, ..] => *colon == u16::from(b':') && is_separator(*separator),
+        _ => false,
+    };
+    absolute
+        && !starts_with(units, r"\\?\")
+        && !starts_with(units, r"\\.\")
+        && units
+            .get(root_length(units)..)
+            .unwrap_or_default()
+            .split(|&unit| is_separator(unit))
+            .any(|name| !matches!(name, [DOT] | [DOT, DOT]) && matches!(name.last(), Some(&(DOT | SPACE))))
+}
+
+/// `path` for a call that takes a path as it is, such as the standard library's: with the `\\?\` prefix when a name in
+/// it ends in a dot or a space, which Windows would drop.
+#[must_use]
+pub fn exact_path(path: &Path) -> Cow<'_, Path> {
+    let units: Vec<u16> = path.as_os_str().encode_wide().collect();
+    if !has_loose_ending(&units) {
+        return Cow::Borrowed(path);
+    }
+    let wide = prefixed(units);
+    Cow::Owned(PathBuf::from(from_wide(until_zero(&wide))))
+}
+
+/// `path` made absolute as [`std::path::absolute`] makes it, but its names keep the dots and spaces at their end.
+///
+/// # Errors
+///
+/// When the absolute path can't be made, as when `path` is empty.
+pub fn absolute(path: &Path) -> io::Result<PathBuf> {
+    let units: Vec<u16> = path.as_os_str().encode_wide().collect();
+    if has_loose_ending(&units) {
+        Ok(PathBuf::from(from_wide(&cleaned(&units))))
+    } else {
+        std::path::absolute(path)
+    }
+}
+
+/// Whether Windows, given `path` without the `\\?\` prefix, looks for another item: it drops the dots and spaces that
+/// end the path, and a dot that ends the name of a folder in it. The shell takes no path with the prefix, so it can't be
+/// given such a path.
+#[must_use]
+pub fn is_misread(path: &Path) -> bool {
+    let units: Vec<u16> = path.as_os_str().encode_wide().collect();
+    has_loose_ending(&units)
+        && std::path::absolute(path).map_or(true, |read| !read.as_os_str().encode_wide().eq(cleaned(&units)))
 }
 
 /// `units` as an `OsString`, every unit kept, as `OsString::from_wide` gives it but faster for the names Windows lists.
@@ -300,6 +358,51 @@ mod tests {
         assert_eq!(found.ok(), Some(4));
         assert!(dotted.is_ok(), "{dotted:?}");
         assert!(undotted.is_err(), "the dot isn't dropped");
+    }
+
+    #[test]
+    fn a_name_that_ends_in_a_dot_or_a_space_gets_the_prefix() {
+        for (path, exact) in [
+            (r"C:\a\foo ", r"\\?\C:\a\foo "),
+            (r"C:\a\foo.", r"\\?\C:\a\foo."),
+            ("C:/a/./foo /*", r"\\?\C:\a\foo \*"),
+            (r"\\server\share\foo.\b", r"\\?\UNC\server\share\foo.\b"),
+        ] {
+            assert_eq!(wide_path(Path::new(path)), wide(exact));
+            assert_eq!(exact_path(Path::new(path)), Path::new(exact));
+        }
+        for path in [
+            r"C:\",
+            r"C:\a b\.c\d.txt",
+            r"C:\a\..\b\.",
+            r"\\server\share",
+            r"\\?\C:\foo ",
+            r"\\.\C:\foo ",
+            "foo ",
+        ] {
+            assert_eq!(wide_path(Path::new(path)), wide(path));
+            assert_eq!(exact_path(Path::new(path)), Path::new(path));
+        }
+    }
+
+    #[test]
+    fn an_absolute_path_keeps_the_ends_of_its_names() {
+        assert_eq!(
+            absolute(Path::new("C:/a/../foo ")).ok(),
+            Some(PathBuf::from(r"C:\foo "))
+        );
+        assert_eq!(absolute(Path::new("C:/a/../foo")).ok(), Some(PathBuf::from(r"C:\foo")));
+    }
+
+    #[test]
+    fn a_path_windows_reads_as_another_is_told() {
+        for misread in [r"C:\a\foo ", r"C:\a\foo.", r"C:\a\foo.\b"] {
+            assert!(is_misread(Path::new(misread)), "{misread}");
+        }
+        // Windows keeps a space that ends a folder's name inside the path.
+        for read in [r"C:\a\foo \b", r"C:\a\foo", r"C:\a\..\b", r"\\?\C:\foo "] {
+            assert!(!is_misread(Path::new(read)), "{read}");
+        }
     }
 
     #[test]

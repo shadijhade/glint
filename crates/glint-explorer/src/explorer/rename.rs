@@ -253,7 +253,9 @@ impl Explorer {
             Self::recycled_notice(cx);
             return refused(self);
         }
-        let trimmed = match clean_name(name) {
+        // The name it has may end in a dot or a space: left as it is, it is no other name.
+        let typed = if name == entry.name { None } else { clean_name(name) };
+        let trimmed = match typed {
             Some(Ok(trimmed)) if trimmed != entry.name => trimmed.to_string(),
             Some(Err(())) => {
                 cx.emit(ExplorerEvent::Operation(OpNotice::InvalidName));

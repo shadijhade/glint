@@ -1,4 +1,5 @@
 use super::clipboard::*;
+use super::file_op::transfer;
 use super::*;
 
 /// A 2 by 2 DIB: red and green on top, blue and white below, as a 40-byte header (or a V5 one with
@@ -364,4 +365,69 @@ fn properties_that_windows_cant_show_are_said_not_to_be() {
     let missing = std::env::temp_dir().join(format!("glint-no-properties-{}", std::process::id()));
     let shown = block_on(show_properties(window, missing));
     assert!(matches!(shown, Err(Error::NoProperties)), "{shown:?}");
+}
+
+/// A folder for a test with a folder of each of `names` in it, made as they are written. Deleted at the end.
+struct Named(PathBuf);
+
+impl Named {
+    fn new(test: &str, names: &[&str]) -> Self {
+        let made = Self(std::env::temp_dir().join(format!("glint-exact-{test}-{}", std::process::id())));
+        for name in names {
+            std::fs::create_dir_all(glint_win::text::exact_path(&made.0.join(name))).unwrap();
+        }
+        made
+    }
+
+    /// The names in it now, in order.
+    fn names(&self) -> Vec<std::ffi::OsString> {
+        let mut names: Vec<std::ffi::OsString> = crate::fsx::read_dir(&self.0)
+            .unwrap()
+            .into_iter()
+            .map(|entry| entry.name)
+            .collect();
+        names.sort();
+        names
+    }
+}
+
+impl Drop for Named {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// The new name goes to the folder asked for, not to the one whose name has no space or dot at its end, and undoing
+/// the rename gives the old name back.
+#[test]
+fn a_folder_whose_name_ends_in_a_space_or_a_dot_is_renamed_itself() {
+    for old in ["foo ", "foo."] {
+        let top = Named::new(if old == "foo " { "space" } else { "dot" }, &["foo", old]);
+        let rename = |from: &str, to: &str| {
+            let op = FileOp::Rename {
+                path: top.0.join(from),
+                name: to.into(),
+            };
+            transfer(0, op, Mover::Glint)
+        };
+        let done = rename(old, "bar").unwrap();
+        assert!(done.completed && done.uncarried.is_empty());
+        assert_eq!(done.items[0].to, Some(top.0.join("bar")));
+        assert_eq!(top.names(), ["bar", "foo"]);
+        rename("bar", old).unwrap();
+        assert_eq!(top.names(), ["foo", old]);
+        assert!(rename(old, "foo").is_err(), "a name that is taken");
+        assert_eq!(top.names(), ["foo", old]);
+    }
+}
+
+/// The copy engine would delete the folder whose name has no space at its end.
+#[test]
+fn the_copy_engine_is_not_given_a_path_it_reads_as_another() {
+    let top = Named::new("engine", &["foo", "foo "]);
+    let op = FileOp::Purge {
+        paths: vec![top.0.join("foo ")],
+    };
+    assert!(matches!(transfer(0, op, Mover::Windows), Err(Error::Item { .. })));
+    assert_eq!(top.names(), ["foo", "foo "]);
 }
