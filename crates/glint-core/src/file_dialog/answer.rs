@@ -273,7 +273,18 @@ fn open(dialog: &FileDialog, files: &[PathBuf]) -> Result<Outcome, CallError> {
             .filter_map(|file| file.file_name())
             .map(PathBuf::from)
             .collect();
-        return enter_moved(dialog, &written(&names));
+        let names = written(&names);
+        let came = enter(dialog, &names, false)?;
+        if came != Outcome::Stays || dialog.name()? != names {
+            return Ok(came);
+        }
+        if shows(dialog, folder) {
+            // It missed the press ([`enter_moved`]).
+            dialog.accept()?;
+            return Ok(outcome(dialog, false));
+        }
+        // Taken to a folder from one inside it, a dialog selects that one a moment later. A press that comes after that
+        // opens it, and the names stay in the box, where they mean nothing. The whole paths do from any folder.
     }
     enter(dialog, &written(files), false)
 }
