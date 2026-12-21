@@ -757,16 +757,8 @@ fn arrow(cx: &App, t: &Tokens, id: &'static str, name: SharedString) -> Button {
 
 /// `el` fading in over a short moment when it first arrives (a button that comes with the selection or the place);
 /// it stays as it is while it is there, and is plain with reduce motion. `key` makes a fresh fade when it changes.
-fn fade(name: &'static str, key: usize, el: Div, cx: &App) -> AnyElement {
-    if cx.reduce_motion() {
-        return el.into_any_element();
-    }
-    el.with_animation(
-        (name, key),
-        Animation::new(theme::motion::FAST).with_easing(theme::motion::glide),
-        Styled::opacity,
-    )
-    .into_any_element()
+fn fade(name: &'static str, key: usize, el: Div) -> AnyElement {
+    arrives((name, key), el, Arrival::fade())
 }
 
 /// How the island's width moves from one size to the next: easing between the two, not jumping, while buttons

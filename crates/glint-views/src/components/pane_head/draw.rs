@@ -369,7 +369,7 @@ impl PaneHead {
             .into_any_element()
     }
 
-    /// Arriving: the name comes in from the start edge as it clears, and the band grows to its width.
+    /// Arriving: the name comes the last pixels to the start edge as it clears, and the band grows to its width.
     pub(super) fn arrive(&self, name_row: Div, band: Div, cx: &App) -> (AnyElement, AnyElement) {
         use gpui_kit::{Animation, AnimationExt as _};
         if cx.reduce_motion() {
@@ -380,19 +380,18 @@ impl PaneHead {
                 band.id(("pane-head-band", self.arrivals)).into_any_element(),
             );
         }
-        let rtl = crate::i18n::is_rtl();
+        let away = if crate::i18n::is_rtl() { -10. } else { 10. };
         let arriving = Animation::new(theme::motion::SLOW).with_easing(theme::motion::enter);
         (
-            name_row
-                .relative()
-                .with_animation(("pane-head-in", self.arrivals), arriving.clone(), move |row, delta| {
-                    let away = px(12. * (1. - delta));
-                    let row = row.opacity(0.35 + 0.65 * delta);
-                    if rtl { row.right(away) } else { row.left(away) }
-                })
-                .into_any_element(),
+            // The name is drawn off its place, not laid out there: its letters keep their pixels as it comes.
+            arrives(
+                ("pane-head-in", self.arrivals),
+                name_row,
+                Arrival::from(away, 0.).over(theme::motion::SLOW),
+            ),
             band.with_animation(("pane-head-band", self.arrivals), arriving, |band, delta| {
-                band.w(relative(0.25 + 0.75 * delta)).opacity(delta)
+                band.w(relative(0.25 + 0.75 * delta))
+                    .opacity(theme::motion::DIM + (1. - theme::motion::DIM) * delta)
             })
             .into_any_element(),
         )

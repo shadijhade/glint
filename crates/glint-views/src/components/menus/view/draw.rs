@@ -2,8 +2,8 @@
 //! flyout as a whole.
 
 use super::{
-    Arrival, Column, HEAD_WANTS, LEVEL_STEP, MenuRow, MenuView, MenuViewEvent, OVERLAP, Spot, Stop, Strip, TIP_AFTER,
-    fit, forward_chevron,
+    Column, HEAD_WANTS, LEVEL_STEP, MenuRow, MenuView, MenuViewEvent, OVERLAP, Spot, Stop, Strip, TIP_AFTER, fit,
+    forward_chevron,
 };
 use crate::components::menus::spec::{Badge, Entry, Head, HeadPicture, Node, Run, Tone};
 use crate::kit::prelude::*;
@@ -984,7 +984,9 @@ impl MenuView {
             .child(scroller)
             .child(note)
             .children(extras);
-        Self::arrive(column, arrival, cx)
+        // It arrives once, when it opens: it grows the last few percent from where it hangs.
+        let (key, how) = arrival;
+        arrives(key, column, how)
     }
 
     /// The frame of the menu or flyout at level `lv`, with the look, the mouse handling and, for the menu itself,
@@ -1028,31 +1030,6 @@ impl MenuView {
             })
     }
 
-    /// A column arrives once, when it opens: it fades in and grows the last few percent from where it hangs.
-    /// Reduced motion has it there at once.
-    fn arrive(column: impl IntoElement + Styled + 'static, arrival: Arrival, cx: &App) -> AnyElement {
-        if cx.reduce_motion() {
-            return column.into_any_element();
-        }
-        let Arrival {
-            key,
-            duration,
-            from: (grow_x, grow_y),
-        } = arrival;
-        column
-            .with_animation(
-                key,
-                Animation::new(duration).with_easing(theme::motion::enter),
-                move |menu, delta| {
-                    let pop = theme::motion::POP;
-                    menu.opacity(delta)
-                        .paint_origin(grow_x, grow_y)
-                        .paint_scale(pop + (1. - pop) * delta)
-                },
-            )
-            .into_any_element()
-    }
-
     /// A flyout: column `lv`, placed at the end side of the column before it, level with the row that opened
     /// it, and on the start side (or higher up) when there is no room, in a layer over everything.
     pub(super) fn render_flyout(
@@ -1088,11 +1065,10 @@ impl MenuView {
                 cap,
                 typing: false,
                 extras: Vec::new(),
-                arrival: Arrival {
-                    key: ("flyout-enter", level.born).into(),
-                    duration: theme::motion::FAST,
-                    from: (if i18n::is_rtl() { 1. } else { 0. }, 0.),
-                },
+                arrival: (
+                    ("flyout-enter", level.born).into(),
+                    Arrival::pop().about(if i18n::is_rtl() { 1. } else { 0. }, 0.),
+                ),
             },
             t,
             window,

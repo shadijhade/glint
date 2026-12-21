@@ -38,6 +38,9 @@ pub const PRESS: f32 = 0.97;
 pub const RECEDE: f32 = 0.988;
 /// How much smaller something that pops in (a menu, a dialog) starts.
 pub const POP: f32 = 0.97;
+/// How much of something that arrives is there in its first frame: enough to read, so no frame is spent on
+/// nothing.
+pub const DIM: f32 = 0.35;
 
 /// The spring the window's content stands back and comes forward on: quick, and it doesn't swing.
 pub const DEPTH_SPRING: gpui_kit::SpringConfig = gpui_kit::SpringConfig::new(420., 38., 1.);

@@ -178,13 +178,9 @@ impl Eased {
     }
 }
 
-/// The overlay that fades a just-selected row's fill in: `fill` painted at `along` (0 to 1) of its colour, under the
-/// row's text.
+/// The overlay that fades a just-selected row's fill in, under the row's text. It is there to be seen from its
+/// first frame: the selection stays in sight while the arrows move it down a list.
 pub(crate) fn easing_fill(id: (&'static str, usize), fill: impl Into<Background>, radius: Pixels) -> impl IntoElement {
     let fill = fill.into();
-    div().absolute().inset_0().rounded(radius).bg(fill).with_animation(
-        id,
-        Animation::new(theme::motion::FAST),
-        |overlay, delta| overlay.opacity(theme::motion::enter(delta)),
-    )
+    arrives(id, div().absolute().inset_0().rounded(radius).bg(fill), Arrival::fade())
 }

@@ -564,14 +564,11 @@ impl StatusBar {
         if cx.reduce_motion() {
             return pieces;
         }
-        div()
-            .child(pieces)
-            .with_animation(
-                ("status-work", glint_model::num::usize_from_u64(self.arrived)),
-                Animation::new(theme::motion::BASE).with_easing(theme::motion::glide),
-                Styled::opacity,
-            )
-            .into_any_element()
+        arrives(
+            ("status-work", glint_model::num::usize_from_u64(self.arrived)),
+            div().child(pieces),
+            Arrival::fade().over(theme::motion::BASE),
+        )
     }
 
     /// "index sized 1.2 GB in 3 ms", after the time to screen, once "Folder sizes" has measured the folder.

@@ -80,23 +80,9 @@ fn field_width(viewport_width: Pixels, rem: Pixels, open: bool) -> Pixels {
     }
 }
 
-/// A panel under the search field, over everything, growing in unless motion is reduced.
-fn hint_overlay(id: &'static str, content: AnyElement, reduce_motion: bool, rtl: bool) -> impl IntoElement {
-    let content = if reduce_motion {
-        content
-    } else {
-        div()
-            .with_animation(
-                id,
-                Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
-                |el, delta| {
-                    el.opacity(0.35 + 0.65 * delta)
-                        .paint_scale(theme::motion::POP + (1. - theme::motion::POP) * delta)
-                },
-            )
-            .child(content)
-            .into_any_element()
-    };
+/// A panel under the search field, over everything, growing in.
+fn hint_overlay(id: &'static str, content: AnyElement, rtl: bool) -> impl IntoElement {
+    let content = arrives(id, div().child(content), Arrival::pop());
     deferred(
         div()
             .absolute()
@@ -496,14 +482,14 @@ impl AddressBar {
                 )))
             })
             .child(input)
-            .children(plain.map(|p| hint_overlay("address-plain-in", p.into_any_element(), reduce_motion, rtl)))
-            .children(hints.map(|h| hint_overlay("address-hints-in", h.into_any_element(), reduce_motion, rtl)));
+            .children(plain.map(|p| hint_overlay("address-plain-in", p.into_any_element(), rtl)))
+            .children(hints.map(|h| hint_overlay("address-hints-in", h.into_any_element(), rtl)));
         if self.find_width_turn > 0 && !reduce_motion {
             let from = self.find_prev_width;
             search_div
                 .with_animation(
                     ("address-search-w", self.find_width_turn),
-                    Animation::new(theme::motion::FAST).with_easing(ease_in_out),
+                    Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
                     move |el, delta| el.w(from + (width - from) * delta),
                 )
                 .into_any_element()

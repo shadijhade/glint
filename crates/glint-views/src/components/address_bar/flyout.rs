@@ -580,19 +580,7 @@ impl AddressBar {
                 )
             })
             .child(body);
-        let menu = if cx.reduce_motion() {
-            menu.into_any_element()
-        } else {
-            menu.with_animation(
-                ("address-flyout-in", self.flyout_seq),
-                Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
-                |el, delta| {
-                    el.opacity(0.35 + 0.65 * delta)
-                        .paint_scale(theme::motion::POP + (1. - theme::motion::POP) * delta)
-                },
-            )
-            .into_any_element()
-        };
+        let menu = arrives(("address-flyout-in", self.flyout_seq), menu, Arrival::pop());
 
         Some(
             deferred(

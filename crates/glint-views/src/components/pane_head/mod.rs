@@ -492,7 +492,6 @@ impl PaneHead {
     /// One smart button: a pill with the lens's icon and word, lit while its panel is open, fading in when it has
     /// just become known.
     fn lens_pill(&self, lens: Lens, open: bool, head: &Head, cx: &mut Context<Self>) -> AnyElement {
-        use gpui_kit::{Animation, AnimationExt as _};
         let tab = head.tab;
         let (icon, label, tip) = (
             match lens {
@@ -516,12 +515,7 @@ impl PaneHead {
         if cx.reduce_motion() || !self.fresh.contains(&lens) {
             return slot.into_any_element();
         }
-        slot.with_animation(
-            (lens.id(), self.pane * 4 + lens.index()),
-            Animation::new(theme::motion::FAST).with_easing(theme::motion::enter),
-            Styled::opacity,
-        )
-        .into_any_element()
+        arrives((lens.id(), self.pane * 4 + lens.index()), slot, Arrival::fade())
     }
 
     /// A kind's chip: shows only that kind, or everything again when it already does.

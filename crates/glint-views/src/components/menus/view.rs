@@ -83,22 +83,14 @@ pub(super) fn inside_triangle(p: Point<Pixels>, a: Point<Pixels>, b: Point<Pixel
     !(negative && positive)
 }
 
-/// How a column arrives: what keys its animation, how long it takes, and the corner it grows from (0 to 1 of
-/// its box along each side).
-struct Arrival {
-    key: ElementId,
-    duration: Duration,
-    from: (f32, f32),
-}
-
 /// A column to draw: which, how tall it may be, whether a filter is being typed, the flyouts drawn over it, and how
-/// it arrives.
+/// it arrives (what keys its arrival, and the arrival: it grows from the corner it hangs from).
 struct Column {
     lv: usize,
     cap: Pixels,
     typing: bool,
     extras: Vec<AnyElement>,
-    arrival: Arrival,
+    arrival: (ElementId, Arrival),
 }
 
 /// A submenu's row to draw: its place in its column, its name and picture, and whether it can be opened.
@@ -985,11 +977,10 @@ impl Render for MenuView {
                 cap,
                 typing,
                 extras: flyouts,
-                arrival: Arrival {
-                    key: "menu-enter".into(),
-                    duration: theme::motion::BASE,
-                    from: (grow_x, grow_y),
-                },
+                arrival: (
+                    "menu-enter".into(),
+                    Arrival::pop().about(grow_x, grow_y).over(theme::motion::BASE),
+                ),
             },
             &t,
             window,

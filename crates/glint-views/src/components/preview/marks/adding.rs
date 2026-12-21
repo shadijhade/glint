@@ -357,7 +357,7 @@ impl AddTag {
                     .position(at)
                     .anchor(corner)
                     .snap_to_window_with_margin(MARGIN)
-                    .child(panel),
+                    .child(arrives(marks_id(&self.prefix, "suggestions-in"), panel, Arrival::pop())),
             )
             .with_priority(Z_POPUP),
         )

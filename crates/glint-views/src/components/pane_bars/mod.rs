@@ -339,16 +339,8 @@ fn ghost(id: &'static str, pane: usize, lit: bool, cx: &App) -> Button {
 }
 
 /// What comes and goes in the bar fades in (at once with reduce motion) instead of appearing in a frame.
-fn fade_in(id: impl Into<ElementId>, element: impl IntoElement + Styled + 'static, cx: &App) -> AnyElement {
-    use gpui_kit::{Animation, AnimationExt as _};
-    if cx.reduce_motion() {
-        return element.into_any_element();
-    }
-    element
-        .with_animation(id, Animation::new(theme::motion::FAST), |element, delta| {
-            element.opacity(delta)
-        })
-        .into_any_element()
+fn fade_in(id: impl Into<ElementId>, element: impl IntoElement + Styled + 'static) -> AnyElement {
+    arrives(id, element, Arrival::fade())
 }
 
 impl PaneBars {
@@ -356,7 +348,7 @@ impl PaneBars {
         let t = theme::tokens(cx).clone();
         let lead = self.search_lead(info, &t);
         let words = self.search_text(info);
-        let inside_failed = self.inside_failed_chip(info, &t, cx);
+        let inside_failed = self.inside_failed_chip(info, &t);
         let limit = self.limit_chip(info, &t, cx);
         let actions = self.search_actions(info, &t, cx);
         row_start()
@@ -436,7 +428,7 @@ impl PaneBars {
 
     /// "Couldn't search inside the files", with why in its tooltip, when the search of the files' contents failed.
     /// What the names found still shows.
-    fn inside_failed_chip(&self, info: &SearchInfo, t: &theme::Tokens, cx: &App) -> Option<AnyElement> {
+    fn inside_failed_chip(&self, info: &SearchInfo, t: &theme::Tokens) -> Option<AnyElement> {
         let pane = self.pane;
         let why = SharedString::from(info.inside_failed.clone()?);
         let said = t!("Couldn't search inside the files");
@@ -460,7 +452,7 @@ impl PaneBars {
             .child(icon(IconName::TriangleAlert).size_3().flex_none())
             .child(said)
             .tooltip(move |window, cx| tooltip(tip.clone(), window, cx));
-        Some(fade_in(("pane-search-inside-failed-in", pane), chip, cx))
+        Some(fade_in(("pane-search-inside-failed-in", pane), chip))
     }
 
     /// "Stopped at N" with Show all, when the result limit was hit.
@@ -501,7 +493,7 @@ impl PaneBars {
                         .tooltip(t!("Search again without the limit (Settings → Find files)"))
                         .on_click(cx.listener(move |this, _, _, cx| this.show_all(&chosen, cx))),
                 );
-            fade_in(("pane-search-limit-in", pane), chip, cx)
+            fade_in(("pane-search-limit-in", pane), chip)
         })
     }
 
@@ -518,7 +510,7 @@ impl PaneBars {
                     "Read what the files here hold as well. A whole drive takes a while, so it waits to be asked"
                 ))
                 .on_click(cx.listener(move |this, _, _, cx| this.search_inside(&chosen, cx)));
-            fade_in(("pane-search-inside-in", pane), button, cx)
+            fade_in(("pane-search-inside-in", pane), button)
         });
 
         // Save (Saved once it is in the sidebar), Stop while it runs, Close.
@@ -544,7 +536,7 @@ impl PaneBars {
                 .icon(icon(IconName::Square).size_3())
                 .label(t!("Stop"))
                 .on_click(cx.listener(|this, _, _, cx| this.stop(cx)));
-            fade_in(("pane-search-stop-in", pane), button, cx)
+            fade_in(("pane-search-stop-in", pane), button)
         });
         let tab = info.tab;
         let close = ghost("pane-search-close", pane, false, cx)

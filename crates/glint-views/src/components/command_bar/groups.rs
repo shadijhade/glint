@@ -410,7 +410,6 @@ impl CommandBar {
             "selection-in",
             0,
             row_start().flex_none().gap(space(0.5)).children(parts),
-            cx,
         )];
         cluster
     }
@@ -452,7 +451,6 @@ impl CommandBar {
                 MouseButton::Right,
                 cx.listener(|this, _, window, cx| this.show_basket(window, cx)),
             ),
-            cx,
         ))
     }
 
@@ -529,7 +527,7 @@ impl CommandBar {
             this.copied.pressed = true;
             this.pick(&Pick::GoToCopied, window, cx);
         }));
-        Some(fade("copied-in", 0, div().flex_none().child(button), cx))
+        Some(fade("copied-in", 0, div().flex_none().child(button)))
     }
 
     /// "Read-only archive" or "No access": why the rest is greyed out.
@@ -662,7 +660,7 @@ impl CommandBar {
                 },
             )
             .on_click(cx.listener(|this, _, window, cx| this.dispatch(Box::new(actions::DiskUsage), window, cx)));
-            group.push(fade("map-in", 0, div().flex_none().child(map), cx).into_any_element());
+            group.push(fade("map-in", 0, div().flex_none().child(map)).into_any_element());
         }
         if f.can_size(self.sizing) {
             let (icon, label, tip) = if self.sizing {
@@ -689,7 +687,7 @@ impl CommandBar {
                 },
             )
             .on_click(cx.listener(|this, _, window, cx| this.pick(&Pick::FolderSizes, window, cx)));
-            group.push(fade("sizes-in", 0, div().flex_none().child(sizes), cx).into_any_element());
+            group.push(fade("sizes-in", 0, div().flex_none().child(sizes)).into_any_element());
         }
         group
     }
@@ -771,7 +769,7 @@ impl CommandBar {
         }
         if all && (f.shows.flat || f.folder.can_flat) {
             let flat = div().flex_none().child(Self::switch(flat, t, cx));
-            switches.push(fade("flat-in", 0, flat, cx));
+            switches.push(fade("flat-in", 0, flat));
         }
         if fold < Fold::Panes {
             switches.push(Self::switch(preview, t, cx).into_any_element());
