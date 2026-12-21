@@ -51,7 +51,7 @@ use rows::{
     shown_tags,
 };
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -187,6 +187,7 @@ struct Seen {
     order: Vec<String>,
     pinned: Vec<Location>,
     pin_names: BTreeMap<String, String>,
+    quick_pins: BTreeSet<String>,
     saved: Vec<SavedSearch>,
     remotes: Vec<RemoteConnection>,
     labels: Vec<MarkLabel>,
@@ -465,11 +466,12 @@ impl Sidebar {
                 s.find_exclusions.clone(),
             )
         };
-        let (pinned, pin_names, saved, remotes) = persistence::app(cx)
+        let (pinned, pin_names, quick_pins, saved, remotes) = persistence::app(cx)
             .map(|a| {
                 (
                     a.pinned.clone(),
                     a.pin_names.clone(),
+                    a.quick_pins.clone(),
                     a.saved_searches.clone(),
                     a.remotes.clone(),
                 )
@@ -487,6 +489,7 @@ impl Sidebar {
             order,
             pinned,
             pin_names,
+            quick_pins,
             saved,
             remotes,
             labels,
@@ -525,12 +528,15 @@ impl Sidebar {
             if folder_tree && tree_follows {
                 // The places whose folders the sidebar draws: a tile hangs none, and a hidden place isn't there.
                 // The tree holds its folders as text.
+                let is_tile = |p: &Location| {
+                    now.tiles && SidebarSection::of_pin(p, &now.quick_pins) == SidebarSection::QuickAccess
+                };
                 let roots: Vec<String> = now
                     .known
                     .iter()
                     .filter(|k| !now.tiles && !SidebarPart::Known(k.id).is_hidden(&now.hidden))
                     .map(|k| into_text(&k.path))
-                    .chain(now.pinned.iter().map(|p| p.text().into_owned()))
+                    .chain(now.pinned.iter().filter(|p| !is_tile(p)).map(|p| p.text().into_owned()))
                     .chain(now.drives.iter().map(|d| d.path.clone()))
                     .collect();
                 self.reveal_in_tree(&now.location.text(), &roots, cx);
@@ -561,6 +567,7 @@ impl Sidebar {
             drives: &now.drives,
             pinned: &now.pinned,
             pin_names: &now.pin_names,
+            quick_pins: &now.quick_pins,
             saved: &now.saved,
             remotes: &now.remotes,
             labels: &label_rows,
@@ -599,6 +606,7 @@ impl Sidebar {
             Some(app) => {
                 seen.pinned == app.pinned
                     && seen.pin_names == app.pin_names
+                    && seen.quick_pins == app.quick_pins
                     && seen.saved == app.saved_searches
                     && seen.remotes == app.remotes
             }

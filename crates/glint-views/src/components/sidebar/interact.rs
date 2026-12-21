@@ -11,10 +11,10 @@ use crate::explorer::{DropAction, Explorer, NavOptions};
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
 use crate::platform::dragdrop::Answer;
-use crate::{core_bridge, drops, persistence, t};
+use crate::{core_bridge, drops, t};
 use glint_model::location::Location;
 use glint_model::paths::RECYCLE_BIN;
-use glint_model::sidebar::SidebarPart;
+use glint_model::sidebar::{SidebarPart, SidebarSection};
 use glint_model::store::SavedSearch;
 use std::path::{Path, PathBuf};
 
@@ -179,8 +179,11 @@ impl Sidebar {
                         Some(Movable::Section(_)) | None => None,
                     };
                     let (above, below) = self.beside(ix);
+                    let part = place.part();
                     let seat = SidebarSeat {
-                        part: place.part(),
+                        // What is there by itself stays there, also when it is pinned as well.
+                        elsewhere: pins::elsewhere(&path, cx).filter(|_| part.is_none()),
+                        part,
                         above: pin(above),
                         below: pin(below),
                     };
@@ -391,7 +394,7 @@ impl Sidebar {
         }
         let name = row_name(row);
         let files = drops::dragged(event);
-        let pins = drop::target_of(row) == Some(drop::Target::Pins);
+        let pins = matches!(drop::target_of(row), Some(drop::Target::Pins(_)));
         let row = row.clone();
         let folders = pins && self.has_folders(files, cx);
         let accepted = drop::under(&row, &name, files, folders);
@@ -432,15 +435,21 @@ impl Sidebar {
         false
     }
 
-    /// Pins the folders among the `files` that were dropped, the ones that aren't pinned yet.
-    fn pin_dropped(&mut self, files: &[PathBuf], window: &mut Window, cx: &mut Context<Self>) {
+    /// Pins the folders among the `files` that were dropped in `section`, or puts them there: the ones that aren't
+    /// there yet.
+    fn pin_dropped(&mut self, files: &[PathBuf], section: SidebarSection, window: &mut Window, cx: &mut Context<Self>) {
         let Some((_, folders)) = self.dragged_folders.take().filter(|(of, _)| of == files) else {
             return;
         };
         for folder in folders {
             let place = Location::from_path(&folder);
-            if !persistence::app(cx).is_some_and(|app| app.pinned.contains(&place)) {
-                pins::toggle(&place, window, cx);
+            // A share dropped on Pinned is in Network.
+            let there = match section {
+                SidebarSection::QuickAccess => section,
+                _ => SidebarSection::home_of_pin(&place),
+            };
+            if pins::section_of(&place, cx) != Some(there) {
+                pins::put_in(&place, there, None, window, cx);
             }
         }
     }
@@ -458,7 +467,7 @@ impl Sidebar {
             return;
         }
         match target {
-            drop::Target::Pins => self.pin_dropped(&paths, window, cx),
+            drop::Target::Pins(section) => self.pin_dropped(&paths, section, window, cx),
             drop::Target::Folder(dest) => {
                 let Some(action) = drops::action(&paths, &dest, cx) else {
                     return;

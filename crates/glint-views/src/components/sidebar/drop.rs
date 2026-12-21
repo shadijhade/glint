@@ -20,8 +20,8 @@ pub(super) enum Target {
     Folder(PathBuf),
     /// The Recycle Bin: the files are recycled, whatever the keys.
     Bin,
-    /// The sidebar itself: the folders among the files are pinned to it, and stay where they are.
-    Pins,
+    /// This section of the sidebar: the folders among the files are pinned in it, and stay where they are.
+    Pins(SidebarSection),
 }
 
 /// What a drop on `row` would do, or `None` for a row that takes no files: Recent and Gallery (views, not folders), a
@@ -32,9 +32,9 @@ pub(super) fn target_of(row: &Row) -> Option<Target> {
         Row::Place(p) => &p.location,
         Row::Folder(f) => &f.location,
         Row::Heading {
-            section: SidebarSection::Pinned | SidebarSection::QuickAccess,
+            section: section @ (SidebarSection::Pinned | SidebarSection::QuickAccess),
             ..
-        } => return Some(Target::Pins),
+        } => return Some(Target::Pins(*section)),
         _ => return None,
     };
     match place {
@@ -55,10 +55,17 @@ pub(super) fn under(row: &Row, name: &str, dragged: &[PathBuf], folders: bool) -
             .then(|| into_folder(name, &dest)),
         Target::Bin => Some(into_folder(name, Path::new(RECYCLE_BIN))),
         // Nothing is copied or moved, whichever the keys say.
-        Target::Pins => folders.then(|| Under {
-            copy: t!("Pin to sidebar").to_string(),
-            moves: t!("Pin to sidebar").to_string(),
-            ..Under::default()
+        Target::Pins(section) => folders.then(|| {
+            let says = if section == SidebarSection::QuickAccess {
+                t!("Pin to Quick access")
+            } else {
+                t!("Pin to sidebar")
+            };
+            Under {
+                copy: says.to_string(),
+                moves: says.to_string(),
+                ..Under::default()
+            }
         }),
     }
 }
@@ -131,11 +138,14 @@ mod tests {
             tiles: None,
         };
         let dragged = [PathBuf::from("D:\\Work")];
-        for section in [SidebarSection::Pinned, SidebarSection::QuickAccess] {
+        for (section, words) in [
+            (SidebarSection::Pinned, "Pin to sidebar"),
+            (SidebarSection::QuickAccess, "Pin to Quick access"),
+        ] {
             let row = title(section);
             let says = under(&row, "Pinned", &dragged, true).expect("a folder is pinned");
             assert!(
-                says.copy == says.moves && says.place == DropPlace::Aside,
+                says.copy == words && says.moves == words && says.place == DropPlace::Aside,
                 "nothing is moved: {says:?}"
             );
             assert_eq!(under(&row, "Pinned", &dragged, false), None, "a file isn't");

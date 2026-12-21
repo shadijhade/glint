@@ -8,7 +8,7 @@
 //! understand affects only its own field, which gets its default.
 
 use serde::{Deserialize, Deserializer, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[macro_use]
 mod lenient;
@@ -55,6 +55,7 @@ use crate::file_dialog::DialogMemory;
 use crate::groups::GroupBy;
 use crate::location::Location;
 use crate::rank::{Visit, frecency};
+use crate::sidebar::SidebarSection;
 
 /// A folder's own view as last set there: its columns, sort, grouping, list or grid, and when it was set. The least
 /// recently set views are forgotten first.
@@ -122,6 +123,10 @@ pub struct AppState {
     /// [`Location::map_key`] of the place in `pinned`. Other places use their own name. Not written while empty.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub pin_names: BTreeMap<String, String>,
+    /// The pinned places that are in Quick access instead of their home ([`SidebarSection::home_of_pin`]), each by the
+    /// [`Location::map_key`] of the place in `pinned`. Not written while empty.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub quick_pins: BTreeSet<String>,
     /// The name searches kept in the sidebar, in display order.
     pub saved_searches: Vec<SavedSearch>,
     /// The saved connections to Windows shares.
@@ -164,6 +169,7 @@ impl Default for AppState {
             mode: Mode::Files,
             pinned: Vec::new(),
             pin_names: BTreeMap::new(),
+            quick_pins: BTreeSet::new(),
             saved_searches: Vec::new(),
             remotes: Vec::new(),
             last_folder: None,
@@ -195,6 +201,7 @@ lenient_deserialize!(AppState {
     "mode" => mode,
     "pinned" => pinned,
     "pinNames" => pin_names,
+    "quickPins" => quick_pins,
     "savedSearches" => saved_searches,
     "remotes" => remotes,
     "lastFolder" => last_folder,
@@ -258,11 +265,13 @@ impl AppState {
         }
     }
 
-    /// Pins a folder, or unpins it if pinned, and forgets the sidebar name it was given.
+    /// Pins a folder, or unpins it if pinned, and forgets the sidebar name it was given and that it was in Quick
+    /// access.
     pub fn toggle_pin(&mut self, folder: &Location) {
         if self.pinned.contains(folder) {
             self.pinned.retain(|p| p != folder);
             self.pin_names.remove(&*folder.map_key());
+            self.quick_pins.remove(&*folder.map_key());
         } else {
             self.pinned.push(folder.clone());
         }
@@ -276,6 +285,30 @@ impl AppState {
             let moved = self.pinned.remove(from);
             self.pinned.insert(to, moved);
         }
+    }
+
+    /// The section of the sidebar that the pinned place `pin` is in.
+    #[must_use]
+    pub fn pin_section(&self, pin: &Location) -> SidebarSection {
+        SidebarSection::of_pin(pin, &self.quick_pins)
+    }
+
+    /// Puts the pinned place `pin` in `section`: Quick access, or any other for its home
+    /// ([`SidebarSection::home_of_pin`]). It goes where `before` stands, another pinned place, which makes room, and
+    /// without one after them all. Does nothing for a place that isn't pinned.
+    pub fn put_pin(&mut self, pin: &Location, section: SidebarSection, before: Option<&Location>) {
+        let Some(from) = self.pinned.iter().position(|p| p == pin) else {
+            return;
+        };
+        let moved = self.pinned.remove(from);
+        let key = moved.map_key().into_owned();
+        if section == SidebarSection::QuickAccess {
+            self.quick_pins.insert(key);
+        } else {
+            self.quick_pins.remove(&key);
+        }
+        let before = before.and_then(|before| self.pinned.iter().position(|p| p == before));
+        self.pinned.insert(before.unwrap_or(self.pinned.len()), moved);
     }
 
     /// The name a pinned place was given in the sidebar, if it was given one.

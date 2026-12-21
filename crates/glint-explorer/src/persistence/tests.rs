@@ -8,6 +8,7 @@ use glint_model::grid::TileSize;
 use glint_model::location::Location;
 use glint_model::marks::{Label, MAX_LABELS};
 use glint_model::rank::Visit;
+use glint_model::sidebar::SidebarSection;
 use glint_model::store::{
     CleanupSettings, FolderViewPatch, HistoryItem, RemoteConnection, SavedSearch, Settings, Theme, ViewMode,
     parse_persisted,
@@ -1016,6 +1017,35 @@ fn pinned_places_names_go_with_them_to_another_pc() {
 }
 
 #[test]
+fn a_pin_that_is_in_quick_access_is_there_on_another_pc_too() {
+    let [work, plans] = [r"D:\Work", r"D:\Plans"].map(Location::parse);
+    let mut here = AppState::default();
+    for place in [&work, &plans] {
+        here.toggle_pin(place);
+        here.put_pin(place, SidebarSection::QuickAccess, None);
+    }
+    let text = export_settings(&here, &[Part::Pinned], 0).expect("exports");
+    let file = SettingsFile::parse(&text).expect("parses");
+    for (state, parts) in [(&here, Part::Settings), (&AppState::default(), Part::Pinned)] {
+        let without = export_settings(state, &[parts], 0).expect("exports");
+        assert!(!without.contains("quickPins"), "{without}");
+    }
+
+    // Into a PC that has one of them pinned already, in other letters: that one stays where it is there.
+    let mut there = AppState::default();
+    there.toggle_pin(&Location::parse(r"d:\work"));
+    import_settings(&mut there, &file, &[Part::Pinned], false);
+    assert_eq!(there.quick_pins, [r"D:\Plans".to_string()].into());
+    // Replacing puts them as the file has them, and one that the file doesn't pin isn't taken.
+    import_settings(&mut there, &file, &[Part::Pinned], true);
+    assert_eq!(there.quick_pins, here.quick_pins);
+    let odd = r#"{"glint":"settings","version":1,"pinned":["D:\\a"],"quickPins":["D:\\b",7]}"#;
+    let odd = SettingsFile::parse(odd).expect("parses");
+    import_settings(&mut there, &odd, &[Part::Pinned], true);
+    assert!(there.quick_pins.is_empty());
+}
+
+#[test]
 fn the_exported_file_never_holds_a_secret_field() {
     let text = export_settings(&sample(), &ALL_PARTS, 0)
         .expect("exports")
@@ -1038,6 +1068,7 @@ fn paths_that_are_not_valid_unicode_go_through_export_and_import_whole() {
     let mut state = AppState::default();
     state.toggle_pin(&folder);
     assert!(state.name_pin(&folder, "Work"));
+    state.put_pin(&folder, SidebarSection::QuickAccess, None);
     state.toggle_saved_search(SavedSearch {
         query: "report".into(),
         folder: folder.clone(),
@@ -1070,6 +1101,7 @@ fn paths_that_are_not_valid_unicode_go_through_export_and_import_whole() {
         ),
         (&state.pinned, &state.pin_names, &state.saved_searches, &state.history)
     );
+    assert_eq!(target.pin_section(&folder), SidebarSection::QuickAccess);
     assert_eq!(
         (&target.visits, &target.folder_views),
         (&state.visits, &state.folder_views)

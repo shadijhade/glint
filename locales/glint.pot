@@ -6609,6 +6609,18 @@ msgid "Rename in sidebar…"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/folder.rs
+msgid "Move to Quick access"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Move to Pinned"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Move to Network"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/folder.rs
 msgid "Move up in sidebar"
 msgstr ""
 
@@ -11396,6 +11408,10 @@ msgstr ""
 
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Add a remote connection: a folder that a NAS or another PC shares"
+msgstr ""
+
+#: crates/glint-views/src/components/sidebar/drop.rs
+msgid "Pin to Quick access"
 msgstr ""
 
 #: crates/glint-views/src/components/sidebar/edit.rs

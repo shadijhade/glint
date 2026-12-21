@@ -11,7 +11,7 @@ use glint_model::entries::{RawEntry, attr, with_details};
 use glint_model::location::Place;
 use glint_model::marks::{Marks, default_labels};
 use glint_model::paths::{KnownId, RECYCLE_BIN};
-use glint_model::sidebar::SidebarPart;
+use glint_model::sidebar::{SidebarPart, SidebarSection};
 use glint_model::store::AppState;
 use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
 use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
@@ -1059,6 +1059,39 @@ fn a_pinned_place_takes_the_place_of_the_one_above_or_below_it_in_the_sidebar() 
     assert_eq!(moves(&on(Some(&work), None)), [put(&work), None]);
     assert_eq!(moves(&on(None, Some(&work))), [None, put(&work)]);
     assert_eq!(moves(&on(None, None)), [None, None], "nothing to change places with");
+}
+
+#[test]
+fn a_pinned_places_menu_puts_it_in_another_section_of_the_sidebar() {
+    let _guard = english();
+    let docs = Location::from_path(DOCS);
+    let rows = ["Move to Quick access", "Move to Pinned", "Move to Network"];
+    let on = |elsewhere: Option<SidebarSection>| {
+        let menu = folder_menu(
+            &docs,
+            false,
+            &FolderCtx {
+                seat: SidebarSeat {
+                    elsewhere,
+                    ..SidebarSeat::default()
+                },
+                ..FolderCtx::default()
+            },
+        );
+        rows.map(|row| find(&menu, row).map(|e| e.run.clone()))
+    };
+    let sections = [
+        SidebarSection::QuickAccess,
+        SidebarSection::Pinned,
+        SidebarSection::Network,
+    ];
+    for (at, section) in sections.into_iter().enumerate() {
+        let mut only = [None, None, None];
+        let place = docs.clone();
+        only[at] = Some(Run::Do(Task::PutPin { place, section }));
+        assert_eq!(on(Some(section)), only);
+    }
+    assert_eq!(on(None), [None, None, None], "it isn't pinned");
 }
 
 #[test]

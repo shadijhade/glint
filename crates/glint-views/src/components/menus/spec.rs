@@ -511,6 +511,11 @@ pub enum Task {
     NamePin(Location),
     /// Puts a pinned place where another one is in the sidebar ("Move up in sidebar", "Move down in sidebar").
     MovePin { place: Location, target: Location },
+    /// Puts a pinned place in another section of the sidebar ("Move to Quick access", "Move to Pinned").
+    PutPin {
+        place: Location,
+        section: glint_model::sidebar::SidebarSection,
+    },
     /// Hides a place Glint put in the sidebar ("Hide from sidebar"), with Undo.
     HideInSidebar(glint_model::sidebar::SidebarPart),
     /// Reads the drives again: This PC's Refresh.

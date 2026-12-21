@@ -6621,6 +6621,18 @@ msgid "Rename in sidebar…"
 msgstr "在侧边栏中重命名…"
 
 #: crates/glint-views/src/components/menus/folder.rs
+msgid "Move to Quick access"
+msgstr "移到快速访问"
+
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Move to Pinned"
+msgstr "移到“固定”"
+
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Move to Network"
+msgstr "移到“网络”"
+
+#: crates/glint-views/src/components/menus/folder.rs
 msgid "Move up in sidebar"
 msgstr "在侧边栏中上移"
 
@@ -11430,6 +11442,10 @@ msgstr "添加连接"
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Add a remote connection: a folder that a NAS or another PC shares"
 msgstr "添加远程连接：NAS 或其他电脑共享的文件夹"
+
+#: crates/glint-views/src/components/sidebar/drop.rs
+msgid "Pin to Quick access"
+msgstr "固定到快速访问"
 
 #: crates/glint-views/src/components/sidebar/edit.rs
 msgid "Alt+Shift+Up and Alt+Shift+Down move it"

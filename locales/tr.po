@@ -6901,6 +6901,18 @@ msgid "Rename in sidebar…"
 msgstr "Kenar çubuğunda yeniden adlandır…"
 
 #: crates/glint-views/src/components/menus/folder.rs
+msgid "Move to Quick access"
+msgstr "Hızlı erişime taşı"
+
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Move to Pinned"
+msgstr "“Sabitlenenler” bölümüne taşı"
+
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Move to Network"
+msgstr "“Ağ” bölümüne taşı"
+
+#: crates/glint-views/src/components/menus/folder.rs
 msgid "Move up in sidebar"
 msgstr "Kenar çubuğunda yukarı taşı"
 
@@ -11890,6 +11902,10 @@ msgstr "Bağlantı ekle"
 msgid "Add a remote connection: a folder that a NAS or another PC shares"
 msgstr ""
 "Uzak bağlantı ekle: bir NAS'ın veya başka bir bilgisayarın paylaştığı klasör"
+
+#: crates/glint-views/src/components/sidebar/drop.rs
+msgid "Pin to Quick access"
+msgstr "Hızlı erişime sabitle"
 
 #: crates/glint-views/src/components/sidebar/edit.rs
 msgid "Alt+Shift+Up and Alt+Shift+Down move it"

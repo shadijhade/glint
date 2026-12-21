@@ -21,7 +21,7 @@ use glint_model::grid::{TILE_SIZES, TileSize};
 use glint_model::groups::{GROUP_BYS, GroupBy};
 use glint_model::location::Location;
 use glint_model::paths::is_folder_path;
-use glint_model::sidebar::SidebarPart;
+use glint_model::sidebar::{SidebarPart, SidebarSection};
 use glint_model::store::ViewMode;
 use std::path::{Path, PathBuf};
 
@@ -106,6 +106,8 @@ pub struct SidebarSeat {
     pub above: Option<Location>,
     /// The one below it.
     pub below: Option<Location>,
+    /// The other section that it can be put in, when it is a pinned place: Quick access, or back from there.
+    pub elsewhere: Option<SidebarSection>,
 }
 
 /// "Undo", saying what it takes back.
@@ -286,16 +288,27 @@ fn name_pin_row(pinned: bool, current: bool, place: &Location) -> Option<Node> {
     })
 }
 
-/// A pinned place up or down among the others in the sidebar, from its own menu there.
-fn move_pin_rows(place: &Location, seat: &SidebarSeat) -> [Option<Node>; 2] {
+/// A pinned place up or down among the others in the sidebar, or to another section, from its own menu there.
+fn move_pin_rows(place: &Location, seat: &SidebarSeat) -> [Option<Node>; 3] {
     let row = |label, icon, target: &Option<Location>| {
         let target = target.clone()?;
         let place = place.clone();
         Some(Entry::task(label, icon, Task::MovePin { place, target }).node())
     };
+    let elsewhere = seat.elsewhere.and_then(|section| {
+        let label = match section {
+            SidebarSection::QuickAccess => t!("Move to Quick access"),
+            SidebarSection::Pinned => t!("Move to Pinned"),
+            SidebarSection::Network => t!("Move to Network"),
+            _ => return None,
+        };
+        let place = place.clone();
+        Some(Entry::task(label, IconName::PanelLeft, Task::PutPin { place, section }).node())
+    });
     [
         row(t!("Move up in sidebar"), IconName::ArrowUp, &seat.above),
         row(t!("Move down in sidebar"), IconName::ArrowDown, &seat.below),
+        elsewhere,
     ]
 }
 

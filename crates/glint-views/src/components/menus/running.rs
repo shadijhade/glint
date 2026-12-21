@@ -130,6 +130,9 @@ impl MenuHost {
             Task::MovePin { place, target } => {
                 crate::components::sidebar::pins::move_to(&place, &target, window, cx);
             }
+            Task::PutPin { place, section } => {
+                crate::components::sidebar::pins::put_in(&place, section, None, window, cx);
+            }
             Task::HideInSidebar(part) => crate::components::sidebar::hidden::hide(part, window, cx),
             Task::RefreshDrives => {
                 if let Some(explorer) = explorer {

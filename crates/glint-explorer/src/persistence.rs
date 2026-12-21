@@ -321,6 +321,7 @@ fn followed(base: &AppState, mine: AppState, theirs: AppState) -> AppState {
         mode,
         pinned,
         pin_names,
+        quick_pins,
         saved_searches,
         remotes,
         last_folder,
@@ -341,6 +342,7 @@ fn followed(base: &AppState, mine: AppState, theirs: AppState) -> AppState {
         mode: pick(&base.mode, mode, theirs.mode),
         pinned: pick(&base.pinned, pinned, theirs.pinned),
         pin_names: pick(&base.pin_names, pin_names, theirs.pin_names),
+        quick_pins: pick(&base.quick_pins, quick_pins, theirs.quick_pins),
         saved_searches: pick(&base.saved_searches, saved_searches, theirs.saved_searches),
         remotes: pick(&base.remotes, remotes, theirs.remotes),
         last_folder,
@@ -485,6 +487,7 @@ fn changes_what_main_keeps(before: &AppState, after: &AppState) -> bool {
         settings,
         pinned,
         pin_names,
+        quick_pins,
         saved_searches,
         remotes,
         workspaces,
@@ -496,6 +499,7 @@ fn changes_what_main_keeps(before: &AppState, after: &AppState) -> bool {
         || *settings != before.settings
         || *pinned != before.pinned
         || *pin_names != before.pin_names
+        || *quick_pins != before.quick_pins
         || *saved_searches != before.saved_searches
         || *remotes != before.remotes
         || *workspaces != before.workspaces

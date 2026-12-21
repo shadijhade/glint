@@ -75,6 +75,9 @@ pub struct SettingsFileOut<'a> {
     /// The names the pinned places were given in the sidebar, with the Pinned part (none while there are none).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pin_names: Option<&'a std::collections::BTreeMap<String, String>>,
+    /// The pinned places that are in Quick access, with the Pinned part (none while there are none).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quick_pins: Option<&'a std::collections::BTreeSet<String>>,
     /// The name searches kept in the sidebar.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub saved_searches: Option<&'a Vec<SavedSearch>>,
@@ -145,6 +148,7 @@ pub fn export_settings(state: &AppState, parts: &[Part], now_ms: i64) -> Result<
         settings,
         pinned: has(Part::Pinned).then_some(&state.pinned),
         pin_names: (has(Part::Pinned) && !state.pin_names.is_empty()).then_some(&state.pin_names),
+        quick_pins: (has(Part::Pinned) && !state.quick_pins.is_empty()).then_some(&state.quick_pins),
         saved_searches: has(Part::SavedSearches).then_some(&state.saved_searches),
         remotes: has(Part::Remotes).then_some(&state.remotes),
         history: has(Part::History).then_some(&state.history),
@@ -536,7 +540,7 @@ fn import_labels(
     Some(from_file.took(Part::Labels))
 }
 
-/// The Pinned part, with the names the sidebar shows for the pins.
+/// The Pinned part, with the names the sidebar shows for the pins and which of them are in Quick access.
 fn import_pinned(state: &mut AppState, file: &SettingsFile, replace: bool) -> Took {
     let (pins, left_out): (Vec<Location>, usize) = match file.part_value(Part::Pinned) {
         Some(Value::Array(items)) => {
@@ -557,6 +561,7 @@ fn import_pinned(state: &mut AppState, file: &SettingsFile, replace: bool) -> To
     // Their names in the sidebar come along: a pin this PC has already keeps the name it has here.
     if replace {
         state.pin_names.clear();
+        state.quick_pins.clear();
     }
     if let Some(Value::Object(names)) = file.root.get("pinNames") {
         for (key, name) in names {
@@ -572,10 +577,21 @@ fn import_pinned(state: &mut AppState, file: &SettingsFile, replace: bool) -> To
             }
         }
     }
+    // So does being in Quick access: a pin this PC has already stays in the section it is in here.
+    if let Some(Value::Array(quick)) = file.root.get("quickPins") {
+        for key in quick.iter().filter_map(Value::as_str) {
+            let pin = Location::from_map_key(key).lower_key();
+            if !lower.contains(&pin)
+                && let Some(here) = state.pinned.iter().find(|p| p.lower_key() == pin)
+            {
+                state.quick_pins.insert(here.map_key().into_owned());
+            }
+        }
+    }
     let pinned = &state.pinned;
-    state
-        .pin_names
-        .retain(|key, _| pinned.iter().any(|p| p.map_key() == key.as_str()));
+    let is_pinned = |key: &str| pinned.iter().any(|p| p.map_key() == key);
+    state.pin_names.retain(|key, _| is_pinned(key));
+    state.quick_pins.retain(|key| is_pinned(key));
     Took {
         part: Part::Pinned,
         count: pins.len(),

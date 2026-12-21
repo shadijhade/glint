@@ -189,17 +189,38 @@ fn a_folder_dropped_on_the_title_of_pinned_or_quick_access_is_pinned(cx: &mut Te
             })
         },
     );
-    assert!(matches!(hold(&mut w, &both), Answer::Accept(says) if says.copy == "Pin to sidebar"));
+    assert!(matches!(hold(&mut w, &both), Answer::Accept(says) if says.copy == "Pin to Quick access"));
     assert_eq!(w.lit().as_deref(), Some("h:Quick access"));
     w.drop_at(&answers, &both, ("heading", title), DropEffect::Copy);
     w.frame();
     let place = Location::from_path(&folder);
-    assert_eq!(w.pinned(), [place.text().into_owned()]);
+    let place = place.text().into_owned();
+    assert_eq!(w.pinned(), std::slice::from_ref(&place));
+    assert_eq!(
+        w.names()[..6],
+        ["# Quick access", "Recent", "Gallery", "Home", "Documents", "Plans"]
+    );
     assert!(folder.is_dir(), "it stays where it is");
-    // Once more: it is pinned already, and isn't taken out.
-    let title = w.row_of("h:Pinned");
-    w.drag_over(&answers, &both, ("heading", title));
-    w.settle(|w| w.sidebar.read_with(&w.cx, |s, _| s.dragged_folders.is_some()));
-    w.drop_at(&answers, &both, ("heading", title), DropEffect::Copy);
-    assert_eq!(w.pinned().len(), 1);
+    // On Pinned's title it goes there, as it is pinned already. Once more, and it isn't taken out.
+    w.pin(DOCS);
+    for _ in 0..2 {
+        let title = w.row_of("h:Pinned");
+        w.drag_over(&answers, &both, ("heading", title));
+        testing::until(
+            &mut w,
+            "the folder to be told from the file",
+            |w| w.cx.run_until_parked(),
+            |w| {
+                w.sidebar.read_with(&w.cx, |s, _| {
+                    s.dragged_folders
+                        .as_ref()
+                        .is_some_and(|(_, folders)| !folders.is_empty())
+                })
+            },
+        );
+        w.drop_at(&answers, &both, ("heading", title), DropEffect::Copy);
+        w.frame();
+        assert_eq!(w.names()[4..8], ["Documents", "# Pinned", "Documents", "Plans"]);
+        assert_eq!(w.pinned(), [DOCS.to_string(), place.clone()]);
+    }
 }

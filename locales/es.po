@@ -6980,6 +6980,18 @@ msgid "Rename in sidebar…"
 msgstr "Cambiar nombre en la barra lateral…"
 
 #: crates/glint-views/src/components/menus/folder.rs
+msgid "Move to Quick access"
+msgstr "Mover a Acceso rápido"
+
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Move to Pinned"
+msgstr "Mover a “Ancladas”"
+
+#: crates/glint-views/src/components/menus/folder.rs
+msgid "Move to Network"
+msgstr "Mover a “Red”"
+
+#: crates/glint-views/src/components/menus/folder.rs
 msgid "Move up in sidebar"
 msgstr "Subir en la barra lateral"
 
@@ -11983,6 +11995,10 @@ msgstr "Agregar una conexión"
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Add a remote connection: a folder that a NAS or another PC shares"
 msgstr "Agregar una conexión remota: una carpeta que comparte un NAS u otro PC"
+
+#: crates/glint-views/src/components/sidebar/drop.rs
+msgid "Pin to Quick access"
+msgstr "Anclar a Acceso rápido"
 
 #: crates/glint-views/src/components/sidebar/edit.rs
 msgid "Alt+Shift+Up and Alt+Shift+Down move it"

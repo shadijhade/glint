@@ -56,5 +56,9 @@ pub fn parse_persisted(text: &str) -> Option<AppState> {
     state
         .pin_names
         .retain(|key, name| !name.trim().is_empty() && pinned.iter().any(|p| p.map_key() == key.as_str()));
+    // And only a pinned place is in Quick access.
+    state
+        .quick_pins
+        .retain(|key| pinned.iter().any(|p| p.map_key() == key.as_str()));
     Some(state)
 }

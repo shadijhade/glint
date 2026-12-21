@@ -39,6 +39,26 @@ impl World {
         self.frame();
     }
 
+    /// Drags the place with the key `from` to the middle line of the title or the place with the key `to`, that share of
+    /// its width from the left.
+    fn drag_beside(&mut self, from: &str, to: &str, across: f32) {
+        let kind = if to.starts_with("h:") { "heading" } else { "place" };
+        let (from, to) = (self.drawn("place", from).center(), self.drawn(kind, to));
+        let at = point(to.left() + to.size.width * across, to.center().y);
+        self.cx.update(|window, cx| window.drag(from, at, cx));
+        self.cx.run_until_parked();
+        self.frame();
+    }
+
+    /// What the section with the title `title` lists.
+    fn places_in(&mut self, title: &str) -> Vec<String> {
+        let names = self
+            .names()
+            .into_iter()
+            .skip_while(|name| *name != format!("# {title}"));
+        names.skip(1).take_while(|name| !name.starts_with("# ")).collect()
+    }
+
     /// Where the place with the key `key` is in the sidebar, as its menu is told.
     fn seat_of(&mut self, key: &str) -> SidebarSeat {
         let ix = self.row_of(key);
@@ -215,6 +235,112 @@ fn a_pinned_place_is_put_elsewhere_among_those_of_its_section(cx: &mut TestAppCo
     w.drag_to("p:C:\\", "p:E:\\");
     assert_eq!(w.pinned(), [DOCS, WORK, MUSIC, PHOTOS]);
     assert_eq!(w.order(), Vec::<String>::new());
+}
+
+/// [#49](https://github.com/shadijhade/glint/issues/49)
+#[gpui_kit::test]
+fn a_pinned_place_is_dragged_to_quick_access_and_back_home(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut w = full(cx);
+    let pin = |path: &str| format!("p:{path}");
+    // Onto anything there that isn't pinned, it comes after them all.
+    w.drag_to(&pin(WORK), &pin(HOME));
+    assert_eq!(
+        w.places_in("Quick access"),
+        ["Recent", "Gallery", "Home", "Documents", "Work"]
+    );
+    assert_eq!(w.places_in("Pinned"), ["Documents"]);
+    w.drag_to(&pin(PHOTOS), "h:Quick access");
+    assert_eq!(w.places_in("Quick access")[4..], ["Work", r"photos (\\nas)"]);
+    // Onto one that is, it goes before it or after it, by the half of the tile that the pointer is on.
+    w.drag_beside(&pin(MUSIC), &pin(WORK), 0.75);
+    assert_eq!(w.pinned(), [DOCS, WORK, MUSIC, PHOTOS]);
+    assert_eq!(
+        w.titles(),
+        ["Quick access", "Pinned", "This PC", "Searches"],
+        "nothing is left in Network"
+    );
+    // Among them, it takes the place of the one it is dropped on.
+    w.drag_to(&pin(PHOTOS), &pin(WORK));
+    assert_eq!(
+        w.places_in("Quick access")[4..],
+        [r"photos (\\nas)", "Work", r"music (\\nas)"]
+    );
+
+    // Back home: a folder of this PC to Pinned, and one of another computer not.
+    w.drag_to(&pin(PHOTOS), "h:Pinned");
+    assert_eq!(w.places_in("Pinned"), ["Documents"]);
+    w.drag_beside(&pin(WORK), "h:Pinned", 0.5);
+    assert_eq!(w.places_in("Pinned"), ["Documents", "Work"]);
+    let documents = w.rows().iter().rposition(|r| r.key() == pin(DOCS)).expect("a row");
+    let (from, over) = (w.drawn("place", &pin(WORK)).center(), w.bounds_of(("place", documents)));
+    w.cx.update(|window, cx| window.drag(from, over.center(), cx));
+    assert_eq!(w.places_in("Pinned"), ["Work", "Documents"]);
+    assert_eq!(w.order(), Vec::<String>::new());
+
+    // As a list, the half is the upper or the lower one.
+    w.tiles(false);
+    let music = w.drawn("place", &pin(MUSIC));
+    let from = w.drawn("place", &pin(WORK)).center();
+    let upper = point(music.center().x, music.top() + px(3.));
+    w.cx.update(|window, cx| window.drag(from, upper, cx));
+    w.cx.run_until_parked();
+    assert_eq!(
+        w.places_in("Quick access")[4..],
+        [r"photos (\\nas)", "Work", r"music (\\nas)"]
+    );
+}
+
+#[gpui_kit::test]
+fn in_a_right_to_left_sidebar_the_tiles_first_half_is_its_right_one(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = full(cx);
+    let pin = |path: &str| format!("p:{path}");
+    w.drag_to(&pin(WORK), &pin(HOME));
+    testing::set_rtl(true);
+    w.frame();
+    w.drag_beside(&pin(PHOTOS), &pin(WORK), 0.75);
+    assert_eq!(w.places_in("Quick access")[4..], [r"photos (\\nas)", "Work"]);
+    w.drag_beside(&pin(MUSIC), &pin(WORK), 0.25);
+    assert_eq!(
+        w.places_in("Quick access")[4..],
+        [r"photos (\\nas)", "Work", r"music (\\nas)"]
+    );
+    testing::set_rtl(false);
+}
+
+#[gpui_kit::test]
+fn a_pinned_places_menu_puts_it_in_quick_access_or_back_and_shows_the_section(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut w = full(cx);
+    let pin = |path: &str| format!("p:{path}");
+    let quick = Some(SidebarSection::QuickAccess);
+    assert_eq!(w.seat_of(&pin(WORK)).elsewhere, quick);
+    assert_eq!(w.seat_of(&pin(PHOTOS)).elsewhere, quick);
+    // What isn't pinned stays where it is, and so does what is there by itself: Documents is pinned as well.
+    assert_eq!(w.seat_of("p:C:\\").elsewhere, None);
+    assert_eq!(w.seat_of(&pin(DOCS)).elsewhere, None);
+
+    let put = |w: &mut World, place: &str, section| {
+        let place = Location::parse(place);
+        w.cx.update(|window, cx| pins::put_in(&place, section, None, window, cx));
+        w.cx.run_until_parked();
+    };
+    w.cx.update(|_, cx| {
+        state::update(cx, |s| {
+            s.sidebar_hidden = ["quickAccess", "network"].map(String::from).to_vec();
+        });
+    });
+    put(&mut w, WORK, SidebarSection::QuickAccess);
+    assert_eq!(w.hidden(), ["network"], "it is seen where it was put");
+    assert_eq!(w.seat_of(&pin(WORK)).elsewhere, Some(SidebarSection::Pinned));
+    put(&mut w, PHOTOS, SidebarSection::QuickAccess);
+    assert_eq!(w.seat_of(&pin(PHOTOS)).elsewhere, Some(SidebarSection::Network));
+    put(&mut w, PHOTOS, SidebarSection::Network);
+    assert_eq!(w.hidden(), Vec::<String>::new());
+    assert_eq!(w.places_in("Network"), [r"music (\\nas)", r"photos (\\nas)"]);
 }
 
 /// A drag that is under way shows where it would land, and nothing is left of that after it.

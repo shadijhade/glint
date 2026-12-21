@@ -22,7 +22,7 @@ use glint_model::store::{
 use glint_model::{Location, Place};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 const SAVED: &str = include_str!("fixtures/saved_state_0_21_0.json");
@@ -242,6 +242,7 @@ fn expected() -> AppState {
             (r"D:\Projects".to_string(), "Work".to_string()),
             (r"\\192.168.1.6\share".to_string(), "nShare".to_string()),
         ]),
+        quick_pins: BTreeSet::new(),
         saved_searches: vec![
             SavedSearch {
                 query: "*.pdf".to_string(),

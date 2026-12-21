@@ -147,6 +147,52 @@ fn a_pinned_place_takes_the_place_of_another_and_both_stay_pinned() {
 }
 
 #[test]
+fn a_pinned_place_put_in_quick_access_is_kept_there_until_it_is_put_back_or_unpinned() {
+    use crate::sidebar::SidebarSection::{Network, Pinned, QuickAccess};
+    let [a, b, share] = ["C:\\a", "C:\\b", r"\\nas\photos"].map(Location::parse);
+    let mut state = AppState::default();
+    for place in [&a, &b, &share] {
+        state.toggle_pin(place);
+    }
+    assert!(!persisted_json(&state).unwrap().contains("quickPins"));
+    assert_eq!(
+        [&a, &b, &share].map(|p| state.pin_section(p)),
+        [Pinned, Pinned, Network]
+    );
+
+    // Last there, or before another one, wherever the two were in the list.
+    state.put_pin(&a, QuickAccess, None);
+    assert_eq!(state.pinned, [b.clone(), share.clone(), a.clone()]);
+    state.put_pin(&share, QuickAccess, Some(&a));
+    state.put_pin(&b, QuickAccess, Some(&a));
+    assert_eq!(state.pinned, [share.clone(), b.clone(), a.clone()]);
+    assert_eq!([&a, &b, &share].map(|p| state.pin_section(p)), [QuickAccess; 3]);
+    let json = persisted_json(&state).unwrap();
+    assert!(
+        json.contains(r#""quickPins":["C:\\a","C:\\b","\\\\nas\\photos"]"#),
+        "{json}"
+    );
+    assert_eq!(load_persisted(&json), state);
+
+    // Out of there, each goes home, whichever section is named.
+    state.put_pin(&share, Pinned, None);
+    state.put_pin(&b, Pinned, None);
+    assert_eq!([&share, &b].map(|p| state.pin_section(p)), [Network, Pinned]);
+
+    // Unpinned, it is forgotten that it was there, and what isn't pinned is put nowhere.
+    state.toggle_pin(&a);
+    state.toggle_pin(&a);
+    assert_eq!(state.pin_section(&a), Pinned);
+    state.put_pin(&Location::parse("C:\\d"), QuickAccess, None);
+    assert!(state.quick_pins.is_empty());
+    let unpinned_since = r#"{"state":{"pinned":["D:\\Work"],"quickPins":["D:\\Work","D:\\Gone"]},"version":0}"#;
+    assert_eq!(
+        load_persisted(unpinned_since).quick_pins,
+        [r"D:\Work".to_string()].into()
+    );
+}
+
+#[test]
 fn the_order_of_the_sidebar_is_kept_once_a_section_was_moved() {
     use crate::sidebar::SidebarSection;
     let mut state = AppState::default();
