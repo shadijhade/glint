@@ -239,7 +239,8 @@ impl<T: Copy + PartialEq> Mosaic<T> {
         let low = before + least(&first.node, split.axis, room) / free;
         let high = before + both - least(&second.node, split.axis, room) / free;
         // The middle of the line is half a gap after the part before it, and there is a gap after each part before that.
-        let line = (to - from - room.gap * (nearest_f32(seam.after) + 0.5)) / free;
+        let gap = gap_in(split, extent, room.gap);
+        let line = (to - from - gap * (nearest_f32(seam.after) + 0.5)) / free;
         if !(free > 0.0 && low <= high && line.is_finite()) {
             return false;
         }
@@ -315,9 +316,16 @@ fn overlap(a_from: f32, a_to: f32, b_from: f32, b_to: f32) -> f32 {
     a_to.min(b_to) - a_from.max(b_from)
 }
 
+/// The gap between two parts of `split` in `extent` along its axis: `gap`, or what of it there is room for.
+fn gap_in<T>(split: &Split<T>, extent: f32, gap: f32) -> f32 {
+    let gaps = nearest_f32(split.parts.len().saturating_sub(1).max(1));
+    gap.min((extent / gaps).floor())
+}
+
 /// The room the parts of `split` have among them along its axis, of `extent`: what the gaps between them leave.
 fn free_in<T>(split: &Split<T>, extent: f32, gap: f32) -> f32 {
-    (extent - gap * nearest_f32(split.parts.len().saturating_sub(1))).max(0.0)
+    let gaps = nearest_f32(split.parts.len().saturating_sub(1));
+    (extent - gap_in(split, extent, gap) * gaps).max(0.0)
 }
 
 /// How small `node` can get along `axis`: every pane in it keeps the room's least.
@@ -339,7 +347,7 @@ fn least<T>(node: &Node<T>, axis: Axis, room: &Room) -> f32 {
 /// room they share, so no pane is drawn half a pixel off.
 fn strips<T>(split: &Split<T>, rect: Rect, room: &Room) -> Vec<Strip> {
     let (from, extent) = rect.along(split.axis);
-    let free = free_in(split, extent, room.gap);
+    let (free, gap) = (free_in(split, extent, room.gap), gap_in(split, extent, room.gap));
     let last = split.parts.len().saturating_sub(1);
     let mut strips = Vec::with_capacity(split.parts.len());
     let (mut before, mut given) = (0.0, 0.0);
@@ -351,7 +359,7 @@ fn strips<T>(split: &Split<T>, rect: Rect, room: &Room) -> Vec<Strip> {
             (before * free).round().min(free)
         };
         strips.push(Strip {
-            from: from + given + room.gap * nearest_f32(index),
+            from: from + given + gap * nearest_f32(index),
             size: upto - given,
             least: least(&part.node, split.axis, room),
         });
@@ -386,16 +394,17 @@ fn lay<T: Copy>(node: &Node<T>, rect: Rect, room: &Room, path: &mut Vec<usize>, 
             continue;
         };
         let line = first.from + first.size;
-        let middle = line + room.gap / 2.0;
-        let low = first.from + first.least + room.gap / 2.0;
-        let high = second.from + second.size - second.least - room.gap / 2.0;
+        let gap = second.from - line;
+        let middle = line + gap / 2.0;
+        let low = first.from + first.least + gap / 2.0;
+        let high = second.from + second.size - second.least - gap / 2.0;
         laid.seams.push(SeamAt {
             seam: Seam {
                 split: path.clone(),
                 after,
             },
             axis: split.axis,
-            rect: rect.cut(split.axis, line, room.gap),
+            rect: rect.cut(split.axis, line, gap),
             reach: if low <= high { (low, high) } else { (middle, middle) },
         });
     }

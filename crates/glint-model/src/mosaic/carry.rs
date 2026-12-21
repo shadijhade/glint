@@ -41,6 +41,21 @@ impl<T: Copy + PartialEq> Carry<T> {
         })
     }
 
+    /// Something from outside is held over `mosaic`, to be tiled in it as `pane`, which it has none of yet. The panes keep
+    /// their places meanwhile.
+    #[must_use]
+    pub fn new_to(mosaic: &Mosaic<T>, pane: T) -> Self {
+        let mut from = mosaic.clone();
+        from.zoomed = None;
+        Self {
+            rest: from.clone(),
+            from,
+            pane,
+            would: None,
+            at_home: false,
+        }
+    }
+
     /// The pane that is carried.
     #[must_use]
     pub fn pane(&self) -> T {
@@ -62,6 +77,11 @@ impl<T: Copy + PartialEq> Carry<T> {
         } else {
             spot_under(&self.rest.laid(room), room, x, y)
         };
+        self.put(spot)
+    }
+
+    /// The pane would go to `spot` now, or nowhere. True when that is a change.
+    pub fn put(&mut self, spot: Option<Spot<T>>) -> bool {
         if spot.as_ref() == self.spot() {
             return false;
         }

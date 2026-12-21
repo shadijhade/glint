@@ -327,6 +327,26 @@ impl<T: Copy + PartialEq> Mosaic<T> {
         }
     }
 
+    /// The side of `pane` that `other` lies wholly beyond, at the start or at the end. None where they are one above the
+    /// other.
+    #[must_use]
+    pub fn across_from(&self, pane: T, other: T) -> Option<Side> {
+        let laid = self.laid(&Room {
+            rect: Rect::new(0.0, 0.0, 10_000.0, 10_000.0),
+            gap: 0.0,
+            least: 0.0,
+            rtl: false,
+        });
+        let (here, there) = laid.rect_of(pane).zip(laid.rect_of(other))?;
+        if here.right() <= there.x {
+            Some(Side::End)
+        } else if there.right() <= here.x {
+            Some(Side::Start)
+        } else {
+            None
+        }
+    }
+
     /// How much of the room of the split it is a part of `pane` has. None for the only pane, and for one that isn't in
     /// the mosaic.
     #[must_use]
@@ -347,6 +367,15 @@ impl<T: Copy + PartialEq> Mosaic<T> {
     pub fn opens_from(&self, pane: T, room: &Room) -> Option<Rect> {
         let mut before = self.clone();
         before.root.squeeze(pane).then(|| before.laid(room).rect_of(pane))?
+    }
+
+    /// The mosaic with all of its room given to `pane`: each of the others is next to nothing, at the edge it is beyond.
+    /// None for the only pane, and for one that isn't in the mosaic.
+    #[must_use]
+    pub fn alone(&self, pane: T) -> Option<Self> {
+        let mut alone = self.clone();
+        alone.zoomed = None;
+        (alone.count() > 1 && alone.root.give_all_to(pane)).then_some(alone)
     }
 
     /// Whether `other` has the same panes in the same splits. How the room is shared out doesn't count.
@@ -488,6 +517,22 @@ impl<T: Copy + PartialEq> Node<T> {
     /// stand to each other. False when it is not a part of a split in here.
     fn squeeze(&mut self, pane: T) -> bool {
         self.set_share_of(pane, NO_ROOM)
+    }
+
+    /// Gives `pane` all of the room in here, and the other panes next to none. False when it isn't in here.
+    fn give_all_to(&mut self, pane: T) -> bool {
+        let split = match self {
+            Node::Pane(here) => return *here == pane,
+            Node::Split(split) => split,
+        };
+        let Some(at) = split.parts.iter_mut().position(|part| part.node.give_all_to(pane)) else {
+            return false;
+        };
+        let others = NO_ROOM * nearest_f32(split.parts.len() - 1);
+        for (index, part) in split.parts.iter_mut().enumerate() {
+            part.share = if index == at { 1.0 - others } else { NO_ROOM };
+        }
+        true
     }
 
     fn share_of(&self, pane: T) -> Option<f32> {

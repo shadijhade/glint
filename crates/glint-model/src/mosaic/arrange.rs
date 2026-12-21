@@ -47,6 +47,16 @@ impl Arrangement {
         shapes.into_iter().map(|(how, _)| how).collect()
     }
 
+    /// So many panes laid out this way, by their numbers from 0: one at least.
+    #[must_use]
+    pub fn mosaic(self, panes: usize) -> Mosaic<usize> {
+        let numbers: Vec<usize> = (0..panes.max(1)).collect();
+        Mosaic {
+            root: self.of(&numbers),
+            zoomed: None,
+        }
+    }
+
     /// `panes` laid out this way, in their order: one at least.
     fn of<T: Copy + PartialEq>(self, panes: &[T]) -> Node<T> {
         let leaves = |panes: &[T]| panes.iter().map(|pane| Node::Pane(*pane)).collect::<Vec<_>>();

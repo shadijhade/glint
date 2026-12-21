@@ -556,6 +556,30 @@ fn the_other_panes_have_the_room_of_one_that_is_carried() {
 }
 
 #[test]
+fn something_new_is_held_over_a_mosaic_whose_panes_stay() {
+    let mut mosaic = columns(2);
+    assert!(mosaic.zoom(2));
+    let mut carry = Carry::new_to(&mosaic, 7);
+    assert_eq!((carry.pane(), carry.spot(), carry.landing(&ROOM)), (7, None, None));
+    assert_eq!(sizes(carry.rest()), [(1, 600.0, 800.0), (2, 600.0, 800.0)]);
+    assert!(carry.over(500.0, 780.0, &ROOM));
+    assert_eq!(shape(carry.would()), "[[1|2]/7]", "along the side of the window");
+    assert!(carry.over(300.0, 700.0, &ROOM));
+    assert_eq!(shape(carry.would()), "[[1/7]|2]");
+    assert_eq!(carry.landing(&ROOM), Some(Rect::new(0.0, 400.0, 600.0, 400.0)));
+    assert_eq!(shape(carry.rest()), "[1|2]", "nothing moves until it lands");
+    // It has no place to go back to: over none of them it lands nowhere.
+    assert!(carry.over(-5.0, 10.0, &ROOM));
+    assert_eq!((carry.spot(), carry.landing(&ROOM)), (None, None));
+    // The spot can come from elsewhere, as from a small picture of the mosaic.
+    assert!(carry.put(Some(Spot::Edge(Side::Start))));
+    assert!(!carry.put(Some(Spot::Edge(Side::Start))));
+    assert_eq!(shape(carry.would()), "[7|1|2]");
+    assert!(carry.put(Some(Spot::Beside(9, Side::Top))), "there is no such pane");
+    assert_eq!((carry.spot(), carry.landing(&ROOM)), (None, None));
+}
+
+#[test]
 fn the_panes_are_laid_out_all_at_once() {
     use Arrangement::{Columns, Grid, MainAndStack, Rows, Spiral};
     let arranged = |how, main| {
@@ -568,6 +592,9 @@ fn the_panes_are_laid_out_all_at_once() {
     assert_eq!(shape(&arranged(Rows, None)), "[1/2/3/4/5]");
     assert_eq!(shape(&arranged(Grid, None)), "[[1|2|3]/[4|5]]");
     assert_eq!(shape(&arranged(Spiral, None)), "[1|[2/[3|[4/5]]]]");
+    let of_count = |how: Arrangement, panes| shape(&how.mosaic(panes).map(|pane| u8::try_from(pane).unwrap_or(9)));
+    assert_eq!(of_count(Spiral, 3), "[0|[1/2]]");
+    assert_eq!(of_count(Grid, 0), "0", "one pane at least");
     assert_eq!(shape(&arranged(Columns, Some(3))), "[3|1|2|4|5]");
     let main = arranged(MainAndStack, Some(4));
     assert_eq!(shape(&main), "[4|[1/2/3/5]]");
@@ -686,6 +713,26 @@ fn a_pane_opens_from_the_line_between_the_panes_it_comes_between() {
 }
 
 #[test]
+fn a_pane_alone_has_all_the_room_and_the_others_are_at_the_edges_they_are_beyond() {
+    // [1|[2/3]|4]
+    let mut mosaic = columns(3);
+    assert!(mosaic.rename(3, 4) && mosaic.place(3, &Spot::Beside(2, Side::Bottom)));
+    let alone = mosaic.alone(3).expect("one of several");
+    assert!(alone.same_shape(&mosaic));
+    let rects: Vec<Rect> = [3, 1, 2, 4].map(|pane| rect_of(&alone, pane, &ROOM)).to_vec();
+    assert_eq!(
+        rects,
+        [
+            Rect::new(0.0, 0.0, 1200.0, 800.0),
+            Rect::new(0.0, 0.0, 0.0, 800.0),
+            Rect::new(0.0, 0.0, 1200.0, 0.0),
+            Rect::new(1200.0, 0.0, 0.0, 800.0),
+        ]
+    );
+    assert_eq!((mosaic.alone(9), Mosaic::of(1).alone(1)), (None, None));
+}
+
+#[test]
 fn a_pane_is_given_a_share_of_its_split() {
     let mut mosaic = columns(3);
     assert!(mosaic.share_of(1).is_some_and(|share| (share - 1.0 / 3.0).abs() < 1e-5));
@@ -757,6 +804,32 @@ fn a_pane_lies_along_a_whole_side_or_none() {
         (Some(Side::Start), None, None)
     );
     assert_eq!((Mosaic::of(1).along(1), row.along(9)), (None, None));
+}
+
+#[test]
+fn more_panes_than_there_is_room_for_stay_in_the_room() {
+    let room = Room { gap: 4.0, ..ROOM };
+    // Each has half of what the ones before it left: the last of forty have nothing, and neither have the gaps there.
+    let laid = Arrangement::Spiral.mosaic(40).laid(&room);
+    assert_eq!((laid.panes.len(), laid.seams.len()), (40, 39));
+    for (pane, rect) in laid.panes {
+        assert!(
+            rect.w >= 0.0 && rect.h >= 0.0 && rect.right() <= 1200.0 && rect.bottom() <= 800.0,
+            "{pane} is at {rect:?}"
+        );
+    }
+}
+
+#[test]
+fn a_pane_is_at_the_start_or_the_end_of_another_or_over_it() {
+    // [1|[2/3]]
+    let mut mosaic = columns(2);
+    assert!(mosaic.place(3, &Spot::Beside(2, Side::Bottom)));
+    assert_eq!(
+        (mosaic.across_from(1, 3), mosaic.across_from(3, 1)),
+        (Some(Side::End), Some(Side::Start))
+    );
+    assert_eq!((mosaic.across_from(2, 3), mosaic.across_from(2, 9)), (None, None));
 }
 
 #[test]
