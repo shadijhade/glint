@@ -898,6 +898,43 @@ fn strip_height(cx: &mut VisualTestContext) -> f32 {
 }
 
 #[gpui_kit::test]
+fn a_second_panes_list_unfolds_under_the_first_and_gives_up_its_room_as_it_goes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, _) = open(cx, false);
+    let whole = |cx: &mut VisualTestContext| f32::from(bounds(cx, "tab-strip").size.height);
+    // With motion reduced it is simply there, and simply gone.
+    let one = whole(&mut cx);
+    act(&mut cx, Explorer::toggle_dual);
+    let two = whole(&mut cx);
+    let part = bounds(&mut cx, "tab-strip-1");
+    assert!(two > one + 40., "{one} -> {two}");
+    act(&mut cx, Explorer::toggle_dual);
+    assert!((whole(&mut cx) - one).abs() < 0.5);
+
+    // It comes: the strip has little more than its room at first, and all of it in the end. The list is
+    // where it will be from the start, cut at the strip's end.
+    cx.update(|_, cx| cx.set_reduce_motion(false));
+    act(&mut cx, Explorer::toggle_dual);
+    let opening = whole(&mut cx);
+    assert!(
+        opening > one - 0.5 && opening < one + (two - one) * 0.5,
+        "{opening} of {one} to {two}"
+    );
+    assert_eq!(bounds(&mut cx, "tab-strip-1"), part);
+    rest(&mut cx, 400);
+    assert!((whole(&mut cx) - two).abs() < 0.5);
+    // It goes: its room is given up on the way.
+    act(&mut cx, Explorer::toggle_dual);
+    let closing = whole(&mut cx);
+    assert!(
+        closing < two + 0.5 && closing > one + (two - one) * 0.5,
+        "{closing} of {two} to {one}"
+    );
+    rest(&mut cx, 400);
+    assert!((whole(&mut cx) - one).abs() < 0.5);
+}
+
+#[gpui_kit::test]
 fn the_list_gives_up_a_closed_tabs_room_and_takes_a_new_ones_as_its_tabs_get_there(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut cx, _) = open(cx, false);

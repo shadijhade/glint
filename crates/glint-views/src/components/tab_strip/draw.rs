@@ -1,8 +1,8 @@
 //! Drawing the strip: a tab with its icon and close button, the list of tabs, and the buttons at its end.
 
 use super::{
-    DragChip, DraggedTab, Edge, MOST_SHOWN, PaneData, SPRING_DELAY, Seat, Slot, TAB_HEIGHT, TabData, TabDrag, TabStrip,
-    menu, slot_at,
+    DragChip, DraggedTab, Edge, HEADER_HEIGHT, MOST_SHOWN, PaneData, SPRING_DELAY, Seat, Slot, TAB_HEIGHT, TabData,
+    TabDrag, TabStrip, menu, slot_at,
 };
 use crate::components::command_bar::keyed;
 use crate::components::peek_card::{self, PeekHost};
@@ -586,7 +586,7 @@ impl TabStrip {
         row_start()
             .id(SharedString::from(format!("tab-header-{index}")))
             .w_full()
-            .h(space(7.))
+            .h(HEADER_HEIGHT)
             .ps(2.)
             .pe(0.5)
             .gap(space(0.5))

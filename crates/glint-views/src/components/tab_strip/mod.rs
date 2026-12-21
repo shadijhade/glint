@@ -30,6 +30,10 @@ const SPRING_DELAY: Duration = Duration::from_millis(450);
 const TAB_HEIGHT: Rems = rems(1.875);
 /// How many tabs a pane's list shows before it scrolls.
 const MOST_SHOWN: f32 = 8.;
+/// The height of the line over a list, that says whose it is (28 px).
+const HEADER_HEIGHT: Rems = rems(1.75);
+/// The room between one pane's part and the next one's.
+const BETWEEN: Rems = rems(0.25);
 
 /// How far from where a tab's drag began a release counts as pulling it out of the strip.
 const PULL_AWAY: Pixels = px(90.);
@@ -492,6 +496,9 @@ pub struct TabStrip {
     close_focus: HashMap<TabId, FocusHandle>,
     /// The card a background tab shows when the pointer rests on it: what its folder holds.
     peek: Entity<PeekHost>,
+    /// How tall the second pane's part was when last drawn, the room over it included: given up on the way
+    /// once that pane has closed.
+    beside: Rems,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -519,6 +526,7 @@ impl TabStrip {
             focus: HashMap::new(),
             close_focus: HashMap::new(),
             peek,
+            beside: rems(0.),
             _subscriptions: subscriptions,
         }
     }
@@ -811,6 +819,10 @@ impl Render for TabStrip {
             self.drag_from = None;
         }
 
+        // A second pane's list comes under the first one's, and what is under the strip would jump: the list
+        // unfolds, and its room is given up as it goes. `more` is how many lists more than there are the strip
+        // is drawn with, on the way.
+        let more = settling("tab-strips", panes.len(), true, window, cx);
         let mut strips = Vec::with_capacity(panes.len());
         for pane in &panes {
             let index = pane.index;
@@ -824,23 +836,41 @@ impl Render for TabStrip {
             let list = self.tab_list(pane, dual, slot, &t, window, cx);
             let header_group = SharedString::from(format!("tab-section-{index}"));
             let header = self.pane_header(pane, dual, dragging, header_group.clone(), &t, cx);
+            let strip = col()
+                .id(SharedString::from(format!("tab-strip-{index}")))
+                .test_support()
+                .group(header_group)
+                .w_full()
+                .flex_none()
+                .child(header)
+                .child(list);
+            if index == 0 {
+                strips.push(strip.into_any_element());
+                continue;
+            }
+            let rows = pane.tabs.len().min(glint_model::num::saturating_usize(MOST_SHOWN));
+            let tall = BETWEEN + HEADER_HEIGHT + TAB_HEIGHT * glint_model::num::nearest_f32(rows);
+            self.beside = tall;
             strips.push(
-                col()
-                    .id(SharedString::from(format!("tab-strip-{index}")))
-                    .test_support()
-                    .group(header_group)
+                div()
                     .w_full()
-                    .child(header)
-                    .child(list),
+                    .flex_none()
+                    .pt(BETWEEN)
+                    // Shown as far as it has unfolded: cut there, not squeezed.
+                    .when(more < 0., |part| part.h(tall * (1. + more)).overflow_hidden())
+                    .child(strip)
+                    .into_any_element(),
             );
         }
+        // The second pane has closed: the room its list had, as far as it is still to give up.
+        let closing = (!dual && more > 0.).then(|| div().w_full().flex_none().h(self.beside * more));
 
         let menu = self.popup.as_ref().map(menu::Popup::element);
         col()
             .id("tab-strip")
+            .test_support()
             .w_full()
             .flex_none()
-            .gap(space(1.))
             // Where a tab's drag began, and where it ended if that was outside the lists.
             .on_drag_move(cx.listener(|this, event: &DragMoveEvent<DraggedTab>, _, cx| {
                 if this.drag_from.is_none() {
@@ -852,6 +882,7 @@ impl Render for TabStrip {
                 cx.listener(|this, event: &MouseUpEvent, window, cx| this.released(event.position, window, cx)),
             )
             .children(strips)
+            .children(closing)
             .children(menu)
             .child(self.peek.clone())
     }
