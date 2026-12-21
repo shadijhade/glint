@@ -40,6 +40,7 @@ pub mod lines;
 pub mod location;
 pub mod markdown;
 pub mod marks;
+pub mod mosaic;
 pub mod natural;
 pub mod num;
 pub mod page_text;
