@@ -535,6 +535,29 @@ fn the_cached_labels_follow_the_day_of_the_now_given() {
 }
 
 #[test]
+fn a_day_without_its_time_is_the_time_alone_today() {
+    let now = now_ms();
+    let noon = local_midnight(now) + 12 * 3_600_000;
+    let said = |ms: i64| format_day_shared(ms, noon, Language::En).to_string();
+    let full = |ms: i64| format_date_shared(ms, noon, Language::En).to_string();
+    let this_morning = noon - 3 * 3_600_000;
+    assert_eq!(format!("Today {}", said(this_morning)), full(this_morning));
+    assert_eq!(said(noon - DAY), "Yesterday");
+    let older = noon - 40 * DAY;
+    let day = said(older);
+    assert!(
+        !day.is_empty() && full(older).starts_with(&format!("{day} ")),
+        "{day} of {}",
+        full(older)
+    );
+    assert_eq!(said(0), "");
+    assert_eq!(
+        &*format_day_shared(noon - DAY, noon, Language::De),
+        crate::i18n::translate(Language::De, "Yesterday")
+    );
+}
+
+#[test]
 fn the_short_date_picture_is_worked_out_once() {
     let first = user_short_picture();
     let date = local_datetime(local_ms(2026, 1, 2, 9, 5)).expect("2 January 2026 is a local date");

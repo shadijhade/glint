@@ -1122,10 +1122,10 @@ fn a_narrow_list_leaves_columns_out_as_the_web_did(cx: &mut TestAppContext) {
         ui.visual
             .update(|window, _| window.try_find("file-list-sort-Type").is_some())
     );
-    ui.visual.simulate_resize(size(px(400.), px(700.)));
+    ui.visual.simulate_resize(size(px(290.), px(700.)));
     ui.frame();
     ui.frame();
-    // 400 px is 25rem: names and sizes only.
+    // 290 px is 18rem: names and sizes only.
     ui.visual.update(|window, _| {
         assert!(window.try_find("file-list-sort-Type").is_none());
         assert!(window.try_find("file-list-sort-Modified").is_none());
@@ -1156,8 +1156,13 @@ fn a_list_given_less_room_at_once_has_the_columns_for_it_in_its_first_frame(cx: 
         "{all:?}"
     );
     // The resize draws one frame: no other is asked for here.
-    ui.visual.simulate_resize(size(px(400.), px(700.)));
+    ui.visual.simulate_resize(size(px(290.), px(700.)));
     assert_eq!(columns(&ui), [ColumnId::Size]);
+    // Issue #68: with a little more, the date is there without its time rather than not at all.
+    ui.visual.simulate_resize(size(px(400.), px(700.)));
+    assert_eq!(columns(&ui), [ColumnId::Modified, ColumnId::Size]);
+    let dates = ui.list.read_with(&ui.visual, |list, _| list.frame.dates);
+    assert_eq!(dates, layout::Dates::Short);
     // With its room back, so are they.
     ui.visual.simulate_resize(size(px(1000.), px(700.)));
     assert_eq!(columns(&ui), all);
@@ -2993,11 +2998,6 @@ fn the_wheel_never_leaves_the_row_at_the_top_cut(cx: &mut TestAppContext) {
     });
 }
 
-#[gpui_kit::test]
-fn a_touchpads_pinch_asks_for_the_grid_once_the_fingers_are_a_notch_apart(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let mut ui = open(cx, &small_disk(), "C:\\x");
-    let docs = ui.middle_of(0);
 /// Windows' wheel can be set to "one screen at a time", which took a list to its end in one notch.
 #[gpui_kit::test]
 fn a_wheel_that_goes_by_screens_goes_by_what_the_list_shows(cx: &mut TestAppContext) {
@@ -3031,6 +3031,11 @@ fn a_wheel_that_goes_by_screens_goes_by_what_the_list_shows(cx: &mut TestAppCont
     assert!((back - once).abs() < 0.01, "{back}");
 }
 
+#[gpui_kit::test]
+fn a_touchpads_pinch_asks_for_the_grid_once_the_fingers_are_a_notch_apart(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut ui = open(cx, &small_disk(), "C:\\x");
+    let docs = ui.middle_of(0);
     // The fingers a little apart: not yet a notch.
     ui.pinch_at(docs, 0.1);
     assert!(ui.events().is_empty(), "{:?}", ui.events());

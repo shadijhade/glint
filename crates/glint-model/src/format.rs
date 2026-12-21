@@ -243,6 +243,25 @@ pub fn format_date_shared(ms: i64, now: i64, language: Language) -> Arc<str> {
     cached_date(ms, now, None, language)
 }
 
+/// The day of [`format_date_shared`] without the time, for where there is no room for both: "Yesterday", "Oct 3, 2026".
+/// Today it is the time instead: "9:31 PM".
+#[must_use]
+pub fn format_day_shared(ms: i64, now: i64, language: Language) -> Arc<str> {
+    let Some(date) = local_datetime(ms).filter(|_| ms != 0) else {
+        return empty_text();
+    };
+    with_cache(|cache| {
+        let today = today_start_cached(cache, now);
+        if ms >= today && ms < cache.today_end {
+            Arc::from(time_cached(cache, &date).as_str())
+        } else if ms >= cache.yesterday_start && ms < today {
+            Arc::from(crate::i18n::translate(language, crate::english!("Yesterday")))
+        } else {
+            Arc::from(day_cached(cache, &date).as_str())
+        }
+    })
+}
+
 fn empty_text() -> Arc<str> {
     // One shared empty string, so each empty cell clones a pointer instead of allocating.
     static EMPTY: OnceLock<Arc<str>> = OnceLock::new();
@@ -374,28 +393,35 @@ fn format_date_with_today_cached(
     let Some(date) = local_datetime(ms) else {
         return String::new();
     };
-    let minute_of_day = u16::try_from(date.hour() * 60 + date.minute()).unwrap_or(u16::MAX);
-    let time = cache
-        .times
-        .entry(minute_of_day)
-        .or_insert_with(|| format_time(&date, None, Seconds::Hidden))
-        .clone();
+    let time = time_cached(cache, &date).clone();
     // The day's edges were found once for the cache; a label does not find them again.
     if ms >= today && ms < cache.today_end {
         crate::i18n::t(language, crate::english!("Today {time}"), &[("time", &time)]).into_owned()
     } else if ms >= cache.yesterday_start && ms < today {
         crate::i18n::t(language, crate::english!("Yesterday {time}"), &[("time", &time)]).into_owned()
     } else {
-        let day_key = (date.year(), date.month(), date.day());
-        if cache.days.len() >= MAX_CACHE_SIZE {
-            cache.days.clear();
-        }
-        let day = cache
-            .days
-            .entry(day_key)
-            .or_insert_with(|| format_short_date(&date, None));
-        format!("{day} {time}")
+        format!("{} {time}", day_cached(cache, &date))
     }
+}
+
+/// The time of day of `date` for the user's locale, made once for each minute of a day.
+fn time_cached<'a>(cache: &'a mut DateCache, date: &DateTime<Local>) -> &'a String {
+    let minute_of_day = u16::try_from(date.hour() * 60 + date.minute()).unwrap_or(u16::MAX);
+    cache
+        .times
+        .entry(minute_of_day)
+        .or_insert_with(|| format_time(date, None, Seconds::Hidden))
+}
+
+/// The day of `date` in the short form for the user's locale, made once for each day.
+fn day_cached<'a>(cache: &'a mut DateCache, date: &DateTime<Local>) -> &'a String {
+    if cache.days.len() >= MAX_CACHE_SIZE {
+        cache.days.clear();
+    }
+    cache
+        .days
+        .entry((date.year(), date.month(), date.day()))
+        .or_insert_with(|| format_short_date(date, None))
 }
 
 fn format_date_with_today(ms: i64, today: i64, locale: Option<&str>, language: Language) -> String {

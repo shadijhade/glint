@@ -292,6 +292,8 @@ pub(crate) struct Frame {
     pub focus_path: Option<PathBuf>,
     pub renaming: Option<PathBuf>,
     pub tracks: Vec<Track>,
+    /// How the dates in them are written.
+    pub dates: layout::Dates,
     /// What the rows' tags and media facts are kept under (`TabView::facts_key`).
     pub facts_key: String,
     /// What the shown columns need read of the media files (none unless one of their columns is shown).
@@ -1000,25 +1002,23 @@ impl FileList {
         }
     }
 
-    /// The tracks of a row for the width the list has now, with their widths in pixels.
-    fn tracks(&self, view: &TabView, window: &Window, cx: &App) -> Vec<Track> {
+    /// The tracks of a row for the width the list has now, with their widths in pixels, and how the dates in them are
+    /// written.
+    fn tracks(&self, view: &TabView, window: &Window, cx: &App) -> (Vec<Track>, layout::Dates) {
         let rem = f32::from(window.rem_size());
         let width = self.width.get();
         let rems_wide = if width > 0. { width / rem } else { FIRST_WIDTH / rem };
-        let mut tracks = layout::tracks_for(&view.columns, view.source.located(), rems_wide);
         let width_of = |id: ColumnId| f32::from(self.column_width(id.def().width, window, cx));
-        layout::leave_room(&mut tracks, width_of, rems_wide * rem, layout::NAME_ROOM * rem);
-        tracks
-            .into_iter()
-            .map(|track| match track {
-                GridTrack::Name => Track::Name,
-                GridTrack::Where => Track::Where,
-                GridTrack::Column(id) => Track::Column {
-                    id,
-                    width: self.column_width(id.def().width, window, cx),
-                },
-            })
-            .collect()
+        let (tracks, dates) = layout::fit(&view.columns, view.source.located(), rems_wide, |id| width_of(id) / rem);
+        let tracks = tracks.into_iter().map(|track| match track {
+            GridTrack::Name => Track::Name,
+            GridTrack::Where => Track::Where,
+            GridTrack::Column(id) => Track::Column {
+                id,
+                width: px(layout::drawn_width(id, dates, width_of(id), rem)),
+            },
+        });
+        (tracks.collect(), dates)
     }
 
     /// The lines of the list that are on screen.
@@ -1124,6 +1124,7 @@ impl Frame {
             focus_path: None,
             renaming: None,
             tracks: Vec::new(),
+            dates: layout::Dates::default(),
             facts_key: String::new(),
             media: Media::None,
             inactive: false,
@@ -1216,7 +1217,7 @@ impl FileList {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Rc<Frame> {
-        let tracks = self.tracks(view, window, cx);
+        let (tracks, dates) = self.tracks(view, window, cx);
         let (fresh, fresh_turn) = self.eased.read(view.id, &view.selection, cx);
         let explorer = self.explorer.read(cx);
         let (cut, flashed) = (explorer.cut_paths().clone(), explorer.flashed().clone());
@@ -1260,6 +1261,7 @@ impl FileList {
                 Media::None
             },
             tracks,
+            dates,
             facts_key: view.facts_key.clone(),
             inactive: view.inactive,
             source: view.source,

@@ -67,7 +67,7 @@ impl ColumnId {
 pub enum DropAt {
     /// Left out first in a narrow list (under 42rem).
     Md,
-    /// Left out only in a narrow pane (under 26rem).
+    /// Left out only in a narrow pane (under 19rem), and sooner where the name has no room beside it.
     Sm,
 }
 
@@ -490,12 +490,12 @@ pub struct GridTracks {
     pub full: Vec<GridTrack>,
     /// Narrow (under 42rem).
     pub md: Vec<GridTrack>,
-    /// In a narrow pane (under 26rem).
+    /// In a narrow pane (under 19rem).
     pub sm: Vec<GridTrack>,
 }
 
 /// The row's grid: the name, where each item is (in a list of items from many folders), then the columns;
-/// as wide as it is, narrow (under 42rem) and in a narrow pane (under 26rem).
+/// as wide as it is, narrow (under 42rem) and in a narrow pane (under 19rem).
 #[must_use]
 pub fn grid_tracks(columns: &[ColumnId], located: bool) -> GridTracks {
     let start = || {

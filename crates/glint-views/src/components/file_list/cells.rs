@@ -1,6 +1,7 @@
 //! One line of the list: a row of an item, or the header of a group. Built only for the lines on
 //! screen.
 
+use super::layout::Dates;
 use super::{FileList, Frame, InsideInfo, Track};
 use crate::components::file_grid::thumbnail::thumbnail_square;
 use crate::components::menus::{on_disk, tooltip_under};
@@ -13,7 +14,7 @@ use crate::{i18n, t};
 use glint_model::columns::ColumnId;
 use glint_model::entries::{CloudState, FileEntry, attr, cloud_state, is_hidden, is_locked};
 use glint_model::file_types::{kind_of, push_type_label, type_label};
-use glint_model::format::{format_date_shared, format_full_date, format_size, plural};
+use glint_model::format::{format_date_shared, format_day_shared, format_full_date, format_size, plural};
 use glint_model::groups::GroupHeader;
 use glint_model::marks::{Label, Marks, comment_brief, shown};
 use glint_model::num::{nearest_f32, nearest_f64, saturating_u32};
@@ -360,7 +361,11 @@ impl FileList {
         };
         // The date is the cache's own text, shared (the frame read the clock once); its full form, a tooltip's,
         // is made when the tooltip is shown.
-        let date_text: SharedString = format_date_shared(entry.modified, frame.now, i18n::language()).into();
+        let dated = match frame.dates {
+            Dates::Short => format_day_shared,
+            Dates::Whole => format_date_shared,
+        };
+        let date_text: SharedString = dated(entry.modified, frame.now, i18n::language()).into();
         let size_text = size_words(entry, size, frame.sizes.as_ref().is_some_and(|sizes| sizes.measuring));
         let text = RowText {
             percent: size_percent(size, frame.max_size),
@@ -443,7 +448,7 @@ impl FileList {
                 line.aria_description(describe_marked(
                     entry,
                     &text.size_text,
-                    &text.date_text,
+                    &format_date_shared(entry.modified, frame.now, i18n::language()),
                     &read.media,
                     read.marked.as_ref(),
                 ))
