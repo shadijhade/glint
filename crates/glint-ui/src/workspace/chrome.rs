@@ -61,7 +61,7 @@ impl Workspace {
     /// The light behind the window: a wash of the place's color from the top, fullest over the rail, under
     /// everything (the sheet is a veil over it, so nothing cuts it off). When the place changes the light turns to
     /// its color; while another window is in front it dims.
-    fn light(&mut self, window: &Window, cx: &App) -> impl IntoElement {
+    fn light(&mut self, window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         use gpui_kit::{Animation, AnimationExt as _};
         crate::art::set_scale(window.scale_factor());
         let (dark, rtl) = (theme::tokens(cx).dark, crate::i18n::is_rtl());
@@ -76,8 +76,6 @@ impl Workspace {
                         from: Some(now),
                         turn: self.light.turn + 1,
                         turned_at: Some(Instant::now()),
-                        was_active: self.light.was_active,
-                        active_turn: self.light.active_turn,
                     };
                 }
             }
@@ -89,10 +87,6 @@ impl Workspace {
             self.light.turned_at = None;
         }
         let active = window.is_window_active() || menus::has_windows_menu(cx);
-        if matches!(self.light.was_active, Some(prev) if prev != active) {
-            self.light.active_turn += 1;
-        }
-        self.light.was_active = Some(active);
 
         let picture = |hue: f32| {
             img(crate::art::aurora(hue, dark, rtl))
@@ -116,19 +110,16 @@ impl Workspace {
                 )),
             None => layer().child(picture(hue)),
         };
-        let target = if active { 1. } else { 0.5 };
-        if self.light.active_turn > 0 && !cx.reduce_motion() {
-            let from = if active { 0.5 } else { 1. };
-            lights
-                .with_animation(
-                    ("light-active", self.light.active_turn),
-                    Animation::new(theme::motion::BASE).with_easing(ease_in_out),
-                    move |el, delta| el.opacity(from + (target - from) * delta),
-                )
-                .into_any_element()
-        } else {
-            lights.opacity(target).into_any_element()
-        }
+        // While another window is in front the light is at half. It goes there, and comes back, from wherever
+        // it is: a window that is given the keyboard again half way through its dimming doesn't jump.
+        let lit = base::transition(
+            "light-active",
+            if active { 1. } else { 0.5 },
+            base::Transition::new(theme::motion::BASE).ease(ease_in_out),
+            window,
+            cx,
+        );
+        lights.opacity(lit).into_any_element()
     }
 
     pub(super) fn mark_nodes() -> Vec<Node> {

@@ -100,8 +100,6 @@ struct Light {
     /// Counts the turns, so each one's fade is its own animation.
     turn: usize,
     turned_at: Option<Instant>,
-    was_active: Option<bool>,
-    active_turn: usize,
 }
 
 /// What a pane showed at the last frame: when it changes, the pane's stage flies from the one to the other.
