@@ -31,6 +31,7 @@ use crate::components::frequent_folders::{FrequentFolders, FrequentFoldersEvent}
 use crate::components::gallery_months::GalleryMonths;
 use crate::components::hop::HopOverlay;
 use crate::components::menus::MenuHost;
+use crate::components::mosaic::MosaicHand;
 use crate::components::pane_bars::PaneBars;
 use crate::components::pane_head::PaneHead;
 use crate::components::pane_path::PanePath;
@@ -71,8 +72,6 @@ const ADDRESS_FIRST: f32 = 40.;
 const DOCK_HEIGHT: Pixels = crate::components::status_bar::HEIGHT;
 /// The room, in rems, the dock keeps at each side of the commands' island for the status bar's words.
 const DOCK_SIDE_ROOM: f32 = 10.;
-/// The hairline where the sheet meets the bar and the rail (it runs to the window's other two edges).
-const SHEET_EDGE: Pixels = px(1.);
 /// The air under the rail's last row, above the window's bottom edge.
 const RAIL_FOOT: Pixels = px(8.);
 /// Glint's mark in the bar.
@@ -218,10 +217,11 @@ pub(crate) struct Workspace {
     mark_dismissed: Option<Instant>,
     /// Where the mark sits, for anchoring its menu under it.
     mark_bounds: Rc<Cell<Bounds<Pixels>>>,
-    /// Last seen `dual_split` setting so external clears/changes reset the resizable state cleanly.
+    /// How two panes share their room as Settings last had it, to tell when something else changes it there: a
+    /// workspace that is opened, the panes evened out.
     dual_split_seen: Rc<Cell<Option<f64>>>,
-    /// Generation counter for `h_resizable("panes", ...)` when `dual_split` changes externally.
-    dual_split_gen: u64,
+    /// The panes' mosaic between frames: what is on its way, the seam that is held, the pane that is carried.
+    mosaic: MosaicHand,
     /// Which of the panes beside the files arrive.
     beside: Beside,
     /// The strip and the rest of what the window has of its own while it answers another program's file dialog.
@@ -311,7 +311,7 @@ impl Workspace {
             mark_dismissed: None,
             mark_bounds: Rc::default(),
             dual_split_seen: Rc::new(Cell::new(state::settings(cx).dual_split)),
-            dual_split_gen: 0,
+            mosaic: MosaicHand::default(),
             beside: Beside {
                 preview_wanted: state::settings(cx).preview.show_preview_pane,
                 ..Beside::default()
@@ -320,6 +320,9 @@ impl Workspace {
             _drop_target: Self::take_drops(window, cx),
             _subscriptions: subscriptions,
         };
+        // Two panes share their room as Settings kept it, also in a session from before the panes had a mosaic.
+        let split = state::settings(cx).dual_split;
+        explorer::explorer(cx).update(cx, |explorer, cx| explorer.set_first_share(split, cx));
         // A session restored in dual-pane view shows the second pane from the first frame.
         if explorer::explorer(cx).read(cx).shown_panes().len() > 1 {
             this.ensure_pane(1, window, cx);
@@ -638,18 +641,12 @@ impl Workspace {
         }
     }
 
-    /// Re-keys the dual-pane split group whenever `settings.dual_split` is cleared or changed externally.
+    /// Has two panes share their room as `settings.dual_split` says, whenever something else changed it there.
     fn sync_dual_split(&mut self, cx: &mut Context<Self>) {
         let now = state::settings(cx).dual_split;
-        let seen = self.dual_split_seen.get();
-        let changed = match (now, seen) {
-            (Some(a), Some(b)) => (a - b).abs() > 1e-4,
-            (None, None) => false,
-            _ => true,
-        };
-        if changed {
+        if !same_split(now, self.dual_split_seen.get()) {
             self.dual_split_seen.set(now);
-            self.dual_split_gen = self.dual_split_gen.wrapping_add(1);
+            explorer::explorer(cx).update(cx, |explorer, cx| explorer.set_first_share(now, cx));
             cx.notify();
         }
     }
@@ -767,4 +764,13 @@ pub(crate) fn open_main_window(cx: &mut App) -> Result<(AnyWindowHandle, Entity<
         interface_size::apply(window, cx);
         cx.new(|cx| Workspace::new(window, cx))
     })
+}
+
+/// Whether two splits of the panes, as Settings keep them, are the same one.
+pub(super) fn same_split(a: Option<f64>, b: Option<f64>) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => (a - b).abs() <= 1e-4,
+        (None, None) => true,
+        _ => false,
+    }
 }

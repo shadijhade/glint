@@ -113,6 +113,7 @@ mod in_comments;
 mod inside;
 mod memory;
 mod model;
+mod mosaic;
 mod nav;
 mod open;
 mod ops;
@@ -164,6 +165,8 @@ mod group_tests;
 mod history_tests;
 #[cfg(test)]
 mod inside_tests;
+#[cfg(test)]
+mod mosaic_tests;
 #[cfg(test)]
 mod ops_tests;
 #[cfg(test)]

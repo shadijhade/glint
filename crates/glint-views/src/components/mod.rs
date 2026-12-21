@@ -19,6 +19,7 @@ pub mod gallery_months;
 pub mod hop;
 pub mod marked;
 pub mod menus;
+pub mod mosaic;
 pub mod palette;
 pub mod pane_bars;
 pub mod pane_head;

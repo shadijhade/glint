@@ -223,6 +223,7 @@ mod tests {
         let session = Session {
             dual: true,
             active_pane: 1,
+            mosaic: None,
             panes: vec![
                 pane(&["D:\\Left", "", "D:\\Work"], 0),
                 pane(&["D:\\Work", "D:\\Photos"], 1),

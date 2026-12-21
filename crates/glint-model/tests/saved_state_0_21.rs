@@ -263,6 +263,7 @@ fn expected() -> AppState {
         session: Some(Session {
             dual: true,
             active_pane: 1,
+            mosaic: None,
             panes: vec![
                 SessionPane {
                     paths: locations(&[r"C:\Users\me\Downloads\photos.zip\2024\summer", "", "shell:Recent"]),
@@ -284,6 +285,7 @@ fn expected() -> AppState {
             session: Session {
                 dual: true,
                 active_pane: 1,
+                mosaic: None,
                 panes: vec![
                     SessionPane {
                         paths: locations(&["shell:Gallery", r"\\wsl.localhost\Ubuntu\home\me"]),

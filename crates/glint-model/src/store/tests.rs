@@ -404,6 +404,7 @@ fn optional_fields_round_trip_and_stay_out_when_unset() {
     state.session = Some(Session {
         dual: true,
         active_pane: 1,
+        mosaic: None,
         panes: vec![SessionPane {
             paths: vec![place("C:\\")],
             active: 0,
@@ -838,6 +839,7 @@ fn layout(paths: &[&str], dual_split: Option<f64>) -> Workspace {
         session: Session {
             dual: paths.len() > 1,
             active_pane: 0,
+            mosaic: None,
             panes: paths
                 .iter()
                 .map(|p| SessionPane {
@@ -1039,6 +1041,7 @@ fn paths_that_are_not_valid_unicode_are_saved_and_loaded_whole() {
     let session = Session {
         dual: false,
         active_pane: 0,
+        mosaic: None,
         panes: vec![SessionPane {
             paths: vec![folder.clone(), other.clone()],
             active: 1,

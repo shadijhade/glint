@@ -55,6 +55,7 @@ fn rig_restored(cx: &mut TestAppContext, tabs: &[(&str, ViewMode)]) -> Rig {
     let session = Session {
         dual: false,
         active_pane: 0,
+        mosaic: None,
         panes: vec![SessionPane {
             paths: tabs.iter().map(|(path, _)| Location::parse(path)).collect(),
             active: 0,

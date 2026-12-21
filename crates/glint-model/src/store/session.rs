@@ -2,6 +2,7 @@
 
 use crate::grid::TileSize;
 use crate::location::Location;
+use crate::mosaic::Saved;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// How a tab shows a folder: a list with columns, or a grid of thumbnails.
@@ -44,15 +45,19 @@ impl SessionPane {
 }
 
 /// The tabs open in each pane when the app closed, to reopen them.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
+#[derive(Debug, Clone, PartialEq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Session {
     /// Whether two panes were open.
     pub dual: bool,
     /// The index of the focused pane in `panes`.
     pub active_pane: usize,
-    /// The panes, left to right.
+    /// The panes, the first at the start edge unless `mosaic` says otherwise.
     pub panes: Vec<SessionPane>,
+    /// How the panes are laid out, each by its number in `panes`. The field was added later, and is left out for a
+    /// single pane: without it two panes are side by side.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mosaic: Option<Saved>,
 }
 
 /// A tab's list scroll position. `key` names the folder or search it applies to (`Tab::view_key`), and `top` is
@@ -129,7 +134,12 @@ pub(crate) fn clean_name(name: &str, longest: usize) -> String {
 }
 
 lenient_deserialize!(SessionPane { "paths" => paths, "active" => active, "views" => views, "tiles" => tiles });
-lenient_deserialize!(Session { "dual" => dual, "activePane" => active_pane, "panes" => panes });
+lenient_deserialize!(Session {
+    "dual" => dual,
+    "activePane" => active_pane,
+    "panes" => panes,
+    "mosaic" => mosaic,
+});
 lenient_deserialize!(TabScroll { "key" => key, "top" => top });
 lenient_deserialize!(Workspace {
     "id" => id,

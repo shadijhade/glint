@@ -113,6 +113,7 @@ impl Explorer {
             }
         }
         let dual = workspace.session.dual && panes.len() == 2;
+        self.arrange_as_saved(workspace.session.mosaic.as_ref(), panes.len());
         self.tabs = tabs;
         self.panes = panes;
         self.dual_view.shown = dual;

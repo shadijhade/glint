@@ -1158,6 +1158,7 @@ fn with_session() -> AppState {
     state.session = Some(Session {
         dual: false,
         active_pane: 0,
+        mosaic: None,
         panes: vec![glint_model::store::SessionPane {
             paths: vec![Location::from_path("C:\\One"), Location::from_path("C:\\Two")],
             active: 1,

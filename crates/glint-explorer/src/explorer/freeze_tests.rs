@@ -388,6 +388,7 @@ fn a_workspace_that_closes_a_frozen_tab_ends_its_freeze(cx: &mut TestAppContext)
         session: glint_model::store::Session {
             dual: false,
             active_pane: 0,
+            mosaic: None,
             panes: vec![glint_model::store::SessionPane {
                 paths: vec![glint_model::location::Location::parse(other)],
                 active: 0,

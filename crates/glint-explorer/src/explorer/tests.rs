@@ -1696,6 +1696,7 @@ fn start_restores_last_times_tabs_and_panes_and_opens_the_shown_ones(cx: &mut Te
     let session = Session {
         dual: true,
         active_pane: 1,
+        mosaic: None,
         panes: vec![
             SessionPane {
                 paths: vec![

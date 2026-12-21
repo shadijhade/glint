@@ -163,6 +163,7 @@ impl Explorer {
             return false;
         }
         let dual = session.dual && panes.len() == 2;
+        self.arrange_as_saved(session.mosaic.as_ref(), panes.len());
         self.tabs = tabs;
         self.panes = panes;
         self.dual_view.shown = dual;
@@ -212,6 +213,7 @@ impl Explorer {
             dual: self.dual_view.shown,
             active_pane: self.active_pane,
             panes: self.panes.iter().map(pane).collect(),
+            mosaic: self.arranged_saved(),
         }
     }
 

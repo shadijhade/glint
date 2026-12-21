@@ -25,6 +25,7 @@ use glint_model::format::now_ms;
 use glint_model::grid::{GridRoom, TileSize};
 use glint_model::groups::GroupBy;
 use glint_model::location::{Location, Place};
+use glint_model::mosaic::Mosaic;
 use glint_model::paths::{into_text, same_path};
 use glint_model::store::{FolderViewPatch, Settings, StartFolder};
 use gpui_kit::{App, AppContext as _, AsyncApp, Context, EventEmitter, Subscription, Task, WeakEntity};
@@ -192,6 +193,10 @@ pub struct Explorer {
     pub(super) active_pane: usize,
     /// Dual-pane view, and the comparison drawn across its panes.
     pub dual_view: DualView,
+    /// How the panes are laid out, as last arranged ([`Explorer::mosaic`]).
+    pub(super) arranged: Mosaic<usize>,
+    /// How much room the first of two panes has, as Settings last said ([`Explorer::set_first_share`]): none for half.
+    pub(super) first_share: Option<f64>,
     pub(super) drives: Arc<[Drive]>,
     pub(super) known: Arc<[KnownFolder]>,
     /// The known folders being read since [`Explorer::read_ahead_for_start`], for [`Explorer::init_explorer`]
@@ -269,6 +274,8 @@ impl Explorer {
             }],
             active_pane: 0,
             dual_view: DualView::default(),
+            arranged: Mosaic::of(0),
+            first_share: None,
             drives: Arc::from(Vec::new()),
             known: Arc::from(Vec::new()),
             known_reading: None,

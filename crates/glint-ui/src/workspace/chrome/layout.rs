@@ -2,15 +2,18 @@
 
 use super::dragged_preview_width;
 use crate::components::menus::tooltip_under;
+use crate::components::mosaic::{MosaicEvent, mosaic};
 use crate::components::preview::PreviewPane;
 use crate::components::shown::{Shown, shown_in};
 use crate::components::tab_strip::PaneDropZone;
 use crate::components::{frequent_folders, preview, wallpaper};
 use crate::kit::prelude::*;
 use crate::workspace::{
-    ACTIVE_PANE_LINE, DOCK_HEIGHT, RAIL_FOOT, SHEET_EDGE, SIDEBAR, SIDEBAR_GRIP, SIDEBAR_GRIP_PILL, SIDEBAR_START,
-    TITLE_BAR_HEIGHT, Workspace,
+    ACTIVE_PANE_LINE, DOCK_HEIGHT, PaneViews, RAIL_FOOT, SIDEBAR, SIDEBAR_GRIP, SIDEBAR_GRIP_PILL, SIDEBAR_START,
+    TITLE_BAR_HEIGHT, Workspace, same_split,
 };
+use glint_model::mosaic::Side;
+use std::cell::Cell;
 
 /// The copy queue's panel stands 40 px above the foot of what holds it: the window, over the dock. In a window that
 /// answers a dialog the files hold it, in room that reaches this far below them, so that it ends 8 px above the strip.
@@ -85,7 +88,7 @@ impl Workspace {
         let view = col()
             .size_full()
             .child(div().flex_none().child(views.path.clone()))
-            .when(headed, |view| view.child(div().flex_none().child(views.head.clone())))
+            .when(headed, |view| view.child(self.head(pane, views, cx)))
             .child(div().flex_none().child(views.bars.clone()))
             .child(div().flex_none().child(views.compare.clone()))
             .child(div().flex_1().min_h_0().child(view));
@@ -123,17 +126,50 @@ impl Workspace {
                 )
             })
             .child(PaneDropZone::new(pane));
-        if pane != 1 {
-            return framed.into_any_element();
-        }
-        // The second pane a person opens comes from the end edge, and one that is closed slides out under it.
-        let rtl = crate::i18n::is_rtl();
-        let framed = if self.beside.pane_came {
-            arrives("pane-in", framed, Self::from_the_end(rtl))
+        if pane == 1 {
+            self.comes_and_goes(framed, explorer.mosaic().along(pane))
         } else {
             framed.into_any_element()
+        }
+    }
+
+    /// The second pane as it comes and goes. One a person opens comes from the side it is at, and one that is closed
+    /// at the start or the end edge slides out under that edge.
+    fn comes_and_goes(&self, pane: impl IntoElement + Styled + 'static, side: Option<Side>) -> AnyElement {
+        let rtl = crate::i18n::is_rtl();
+        let pane = if self.beside.pane_came {
+            arrives("pane-in", pane, Self::from_the_side(side.unwrap_or(Side::End), rtl))
+        } else {
+            pane.into_any_element()
         };
-        leaves(PANE_OUT, framed).shuts(rtl).into_any_element()
+        match side {
+            Some(Side::End) => leaves(PANE_OUT, pane).shuts(rtl).into_any_element(),
+            Some(Side::Start) => leaves(PANE_OUT, pane).shuts(!rtl).into_any_element(),
+            _ => pane,
+        }
+    }
+
+    /// Pane `pane`'s head. A pane is carried to another place by it, while there is another pane to carry it past.
+    fn head(&self, pane: usize, views: &PaneViews, cx: &App) -> impl IntoElement + use<> {
+        let head = div().id(("pane-grip", pane)).flex_none().child(views.head.clone());
+        let explorer = explorer::explorer(cx).read(cx);
+        if explorer.shown_panes().len() < 2 {
+            return head.test_support();
+        }
+        let name = explorer.pane_tab(pane).map(|tab| explorer.tab_name(&tab.location));
+        self.mosaic.grip(pane, name.unwrap_or_default(), head).test_support()
+    }
+
+    /// How a pane comes that the person opened at `side` of the files: the last pixels from that side.
+    fn from_the_side(side: Side, rtl: bool) -> Arrival {
+        let (across, down) = match side {
+            Side::Start => (-PANE_COMES_FROM, 0.),
+            Side::End => (PANE_COMES_FROM, 0.),
+            Side::Top => (0., -PANE_COMES_FROM),
+            Side::Bottom => (0., PANE_COMES_FROM),
+        };
+        let across = if rtl { -across } else { across };
+        Arrival::from(across, down).over(theme::motion::BASE)
     }
 
     /// How a pane comes that the person opened beside the files: from the window's end edge, where it is.
@@ -144,15 +180,8 @@ impl Workspace {
 
     pub(super) fn body(&self, t: &theme::Tokens, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rtl = crate::i18n::is_rtl();
-        let rem = f32::from(theme::rem_size(cx));
-        let preview_w = if self.preview_beside(cx).is_some() {
-            let preview_container = (f32::from(window.viewport_size().width) - f32::from(self.sidebar_width)).max(0.);
-            preview::pane_width(state::settings(cx).preview_width, preview_container, rem, false)
-        } else {
-            0.
-        };
         let rail = self.rail(window, cx);
-        let files = self.panes(window, preview_w, rtl, cx);
+        let files = self.panes(cx);
         let files = self.with_preview(files, window, rtl, cx);
         // A window that answers a dialog has the strip in the dock's place.
         let (files, foot) = match &self.dialog {
@@ -191,54 +220,53 @@ impl Workspace {
             .into_any_element()
     }
 
-    /// The pane or the two panes side by side, which the sheet shows.
-    fn panes(&self, window: &Window, preview_w: f32, rtl: bool, cx: &mut Context<Self>) -> AnyElement {
-        let dual = explorer::explorer(cx).read(cx).is_dual();
-        if dual {
-            // The first pane at the start edge, the second beside it, the divider between them draggable.
-            let container = (f32::from(window.viewport_size().width)
-                - f32::from(self.sidebar_width)
-                - f32::from(SHEET_EDGE)
-                - preview_w)
-                .max(0.);
-            let share = state::settings(cx).dual_split.map(|s| s.clamp(0.2, 0.8));
-            let (first, second) = match share.filter(|_| container > 0.) {
-                Some(share) => (
-                    resizable_panel()
-                        .size(px(container * glint_model::num::nearest_f32(share)))
-                        .child(self.pane(0, cx)),
-                    resizable_panel()
-                        .size(px(container * glint_model::num::nearest_f32(1. - share)))
-                        .child(self.pane(1, cx)),
-                ),
-                None => (
-                    resizable_panel().child(self.pane(0, cx)),
-                    resizable_panel().child(self.pane(1, cx)),
-                ),
-            };
-            let first_idx = usize::from(rtl);
-            let second_idx = 1 - first_idx;
-            let seen = self.dual_split_seen.clone();
-            let group = h_resizable(("panes", self.dual_split_gen)).on_resize(move |sizes, _, cx| {
-                let sizes = sizes.read(cx).sizes();
-                if let (Some(w_first), Some(w_second)) = (sizes.get(first_idx), sizes.get(second_idx)) {
-                    let first = f64::from(f32::from(*w_first));
-                    let total = first + f64::from(f32::from(*w_second));
-                    if total > 0. {
-                        let share = (first / total).clamp(0.2, 0.8);
-                        seen.set(Some(share));
-                        state::update(cx, |s| s.dual_split = Some(share));
-                    }
-                }
-            });
-            let group = if rtl {
-                group.child(second).child(first)
-            } else {
-                group.child(first).child(second)
-            };
-            div().size_full().child(group).into_any_element()
+    /// The panes the sheet shows, each where their mosaic lays it.
+    fn panes(&self, cx: &mut Context<Self>) -> AnyElement {
+        let laid_out = explorer::explorer(cx).read(cx).mosaic();
+        let seen = self.dual_split_seen.clone();
+        let mut drawn = mosaic(&self.mosaic, &laid_out, move |event, _, cx| {
+            Self::rearrange(event, &seen, cx);
+        });
+        for pane in laid_out.panes() {
+            drawn = drawn.pane(pane, self.pane(pane, cx));
+        }
+        let drawn = div().size_full().child(drawn);
+        if laid_out.count() > 1 {
+            // A pane that is carried is in the hand: nothing of it is left behind to slide out.
+            let carried = self.mosaic.carried() == Some(1);
+            drawn
+                .children(carried.then(|| leaves(PANE_OUT, div())))
+                .into_any_element()
         } else {
-            uncovered(PANE_OUT, self.pane(0, cx)).into_any_element()
+            uncovered(PANE_OUT, drawn).into_any_element()
+        }
+    }
+
+    /// Does to the panes what a person did to their mosaic. Settings keep how two panes share their room, for what
+    /// reads it there: a workspace kept under a name, and "Even out the panes". `seen` is that share as this window
+    /// last had it.
+    fn rearrange(event: MosaicEvent, seen: &Cell<Option<f64>>, cx: &mut App) {
+        let explorer = explorer::explorer(cx);
+        let dragging = matches!(event, MosaicEvent::SeamDragged { .. });
+        explorer.update(cx, |explorer, cx| match event {
+            MosaicEvent::SeamDragged { seam, to, room } => explorer.drag_seam(&seam, to, &room, cx),
+            MosaicEvent::SeamReleased => explorer.seam_released(cx),
+            MosaicEvent::SeamEvened(seam) => explorer.even_out_seam(&seam, cx),
+            MosaicEvent::Rearranged(mosaic) => {
+                explorer.set_mosaic(mosaic, cx);
+            }
+        });
+        if dragging || explorer.read(cx).shown_panes().len() != 2 {
+            return;
+        }
+        // Half is no split to keep: nothing is uneven then.
+        let share = explorer
+            .read(cx)
+            .first_share()
+            .filter(|share| (share - 0.5).abs() > 0.002);
+        if !same_split(state::settings(cx).dual_split, share) {
+            seen.set(share);
+            state::update(cx, |settings| settings.dual_split = share);
         }
     }
 

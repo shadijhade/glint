@@ -2157,16 +2157,13 @@ fn hop_mode_jumps_to_a_row_of_the_second_pane_a_place_and_a_tab_with_their_hints
 #[gpui_kit::test]
 fn dual_split_setting_wires_pane_proportions_and_mark_menu_lists_shortcuts(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, workspace) = open_workspace(cx, false);
+    let (mut visual, _) = open_workspace(cx, false);
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, Explorer::toggle_dual);
     });
     settle(&mut visual);
-    let gen0 = workspace.read_with(&visual, |w, _| w.dual_split_gen);
     visual.update(|_, cx| state::update(cx, |s| s.dual_split = Some(0.3)));
     settle(&mut visual);
-    let gen1 = workspace.read_with(&visual, |w, _| w.dual_split_gen);
-    assert!(gen1 > gen0, "changing dual_split externally re-keys split layout");
     let (left, right) = visual.update(|window, cx| {
         window.render_frame(cx);
         (
@@ -2182,8 +2179,7 @@ fn dual_split_setting_wires_pane_proportions_and_mark_menu_lists_shortcuts(cx: &
     );
     visual.update(|_, cx| state::update(cx, |s| s.dual_split = None));
     settle(&mut visual);
-    let gen2 = workspace.read_with(&visual, |w, _| w.dual_split_gen);
-    assert!(gen2 > gen1, "clearing dual_split externally re-keys split layout");
+
     let (left_eq, right_eq) = visual.update(|window, cx| {
         window.render_frame(cx);
         (
