@@ -150,7 +150,9 @@ impl Workspace {
         use stage::Plan;
         let views = self.panes[pane].as_ref()?;
         if before.tab != now.tab {
-            return Some(Plan::Swap);
+            // Another tab on the same folder, shown the same way, draws most of what this one does.
+            let twin = before.key == now.key && before.shown == now.shown;
+            return Some(if twin { Plan::Twin } else { Plan::Swap });
         }
         if before.key != now.key {
             if before.find || now.find {

@@ -678,8 +678,24 @@ fn an_arrival_is_a_different_place_not_a_refresh_or_a_search(cx: &mut TestAppCon
     visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.clear_find_in(tab, cx)));
     visual.run_until_parked();
     assert_eq!(arrivals(&mut visual), first, "back from a search is the same place");
+    // Another tab on the folder draws the same head: the name does not come to its place a second time.
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.new_tab(None, cx)));
+    visual.run_until_parked();
+    assert_ne!(
+        visual.update(|_, cx| explorer::explorer(cx).read(cx).active_tab_id()),
+        tab
+    );
+    assert_eq!(
+        arrivals(&mut visual),
+        first,
+        "a tab on the same folder is the same place"
+    );
     go(&mut visual, "C:\\Three");
     assert_eq!(arrivals(&mut visual), first + 1);
+    // Back to the first tab, which shows another folder.
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.close_tab(None, cx)));
+    visual.run_until_parked();
+    assert_eq!(arrivals(&mut visual), first + 2);
 }
 
 #[gpui_kit::test]

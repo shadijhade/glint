@@ -68,6 +68,21 @@ impl Flight {
         }
     }
 
+    /// One view clearing over another that is wholly there from its first frame, neither of them moving: the
+    /// old one is gone by `gone_by` of the flight.
+    fn over(about: Point<Pixels>, duration: Duration, gone_by: f32) -> Self {
+        Self {
+            scale: 1.,
+            from: about,
+            to: about,
+            duration,
+            gone_by,
+            here_by: 0.01,
+            dim: 1.,
+            bump: false,
+        }
+    }
+
     /// The flight at `t`, the part of its time gone (0 to 1; later is its end).
     #[must_use]
     pub fn at(&self, t: f32) -> Moment {
@@ -122,6 +137,10 @@ pub enum Plan {
     Rise(Option<Spot>),
     /// Somewhere unrelated, or the same place seen another way: the old view gives way where it is.
     Swap,
+    /// The same place shown the same way by another tab: neither view moves, and the old one clears over the
+    /// new one. What the two draw alike stays as it is; only what differs (how far down the tab is, what is
+    /// selected in it) is seen to change.
+    Twin,
     /// The same items laid out another way (the list for the grid): the old view clears where it is while the
     /// new one's items fly to their places from where the old one drew them (the view flies them: [`Morph`]).
     Morph,
@@ -150,6 +169,7 @@ impl Plan {
             Plan::Dive(None) => "dive from the middle",
             Plan::Rise(_) => "rise",
             Plan::Swap => "swap",
+            Plan::Twin => "twin",
             Plan::Morph => "morph",
             Plan::Resize { .. } => "resize",
             Plan::Bump { .. } => "bump",
@@ -180,20 +200,12 @@ impl Plan {
                 let about = spot.map_or(middle, |spot| spot.center());
                 Flight::across(1. / STEP, about, theme::motion::DIVE)
             }
-            // Neither view moves: the old one clears over the new one, whose items are on their way.
-            Plan::Morph => Flight {
-                scale: 1.,
-                from: middle,
-                to: middle,
-                duration: theme::motion::MORPH,
-                // The old view is out of the way while the items have most of their way to go: they are what
-                // is watched.
-                gone_by: 0.25,
-                here_by: 0.01,
-                dim: 1.,
-                bump: false,
-            },
+            // The old view clears over the new one, whose items are on their way. It is out of the way while
+            // they have most of their way to go: they are what is watched.
+            Plan::Morph => Flight::over(middle, theme::motion::MORPH, 0.25),
             Plan::Swap => Flight::across(NUDGE, middle, theme::motion::BASE),
+            // A view that grew as it left would draw every name the two share twice, a little apart.
+            Plan::Twin => Flight::over(middle, theme::motion::BASE, 0.5),
             Plan::Resize { ratio, pivot } => {
                 let about = pivot.and_then(inside).unwrap_or(middle);
                 Flight {
@@ -797,15 +809,7 @@ mod tests {
 
     #[test]
     fn a_morph_clears_the_old_view_where_it_is_over_the_new_one() {
-        let flight = Flight {
-            scale: 1.,
-            from: point(px(400.), px(300.)),
-            to: point(px(400.), px(300.)),
-            gone_by: 0.5,
-            here_by: 0.01,
-            dim: 1.,
-            ..a_flight(1.)
-        };
+        let flight = Flight::over(point(px(400.), px(300.)), theme::motion::MORPH, 0.5);
         for step in 0..=10 {
             let moment = flight.at(nearest_f32(step) / 10.);
             // The new view is in its place and wholly there throughout: its items do the moving.

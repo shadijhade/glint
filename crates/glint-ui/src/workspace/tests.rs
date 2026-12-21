@@ -590,6 +590,41 @@ fn a_pane_is_cued_into_a_folder_out_of_it_and_over_to_somewhere_else(cx: &mut Te
     assert_eq!(cue(&mut visual), (start + 8, "bump"));
 }
 
+/// A tab opened on the folder shown draws the same rows where the other drew them. Were it to arrive as a view
+/// of somewhere else does, the one growing as it leaves, every name would be drawn twice a little apart.
+#[gpui_kit::test]
+fn a_tab_on_the_folder_shown_takes_the_others_place_without_a_step(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace_on(cx, false, |disk| {
+        disk.folder("D:\\Else", Vec::new());
+    });
+    let cue = |visual: &mut VisualTestContext| {
+        visual.run_until_parked();
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            let cue = workspace.read(cx).stages[0].cue.as_ref();
+            cue.map_or((0, "none"), |cue| (cue.serial, cue.plan.name()))
+        })
+    };
+    let tab = |visual: &mut VisualTestContext, path: Option<&str>| {
+        let location = path.map(Location::parse);
+        visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.new_tab(location, cx)));
+    };
+    let (start, _) = cue(&mut visual);
+    tab(&mut visual, None);
+    assert_eq!(cue(&mut visual), (start + 1, "twin"));
+    // A tab on another folder is somewhere else, and so is the way back from it.
+    tab(&mut visual, Some("D:\\Else"));
+    assert_eq!(cue(&mut visual), (start + 2, "swap"));
+    visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.close_tab(None, cx)));
+    assert_eq!(cue(&mut visual), (start + 3, "swap"));
+    // The same folder as tiles is not the same picture.
+    visual.update(|_, cx| Workspace::choose_view(ViewMode::Grid, cx));
+    assert_eq!(cue(&mut visual), (start + 4, "morph"));
+    visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.cycle_tab(-1, cx)));
+    assert_eq!(cue(&mut visual), (start + 5, "swap"));
+}
+
 /// The grid lets go of what it drew as soon as it is out of sight, which is before the list's first frame:
 /// where its tiles were is taken first, so the list knows what the grid showed.
 #[gpui_kit::test]

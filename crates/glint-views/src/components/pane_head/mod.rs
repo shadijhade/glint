@@ -201,7 +201,12 @@ impl PaneHead {
             if let Some(head) = head.as_mut() {
                 let place = (head.tab, head.location.clone());
                 if self.last_place.as_ref() != Some(&place) {
-                    self.arrivals += 1;
+                    // Nor another tab on the same folder: its head is this one, and what the index said of the
+                    // folder holds for it.
+                    if self.last_place.as_ref().is_none_or(|(_, folder)| *folder != place.1) {
+                        self.arrivals += 1;
+                        self.index = None;
+                    }
                     self.fresh.clear();
                     // What the pointer was on, and the menu, were the last place's.
                     self.pointed = None;
@@ -209,7 +214,6 @@ impl PaneHead {
                     self.places.close();
                     self.last_place = Some(place);
                     self.asked = None;
-                    self.index = None;
                 }
                 // The chips are kept while the same place is redrawn, and counted again for a new listing.
                 match self
