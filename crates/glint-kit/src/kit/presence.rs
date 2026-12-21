@@ -6,12 +6,14 @@
 //! as it fades ([`Window::snapshot_painted`], as the stage keeps a pane's view that leaves). The window's root
 //! holds the one layer that paints these ([`afterimages`]).
 
+use super::{IconName, icon};
 use crate::theme::motion;
 use glint_model::num::nearest_f32;
+use gpui_kit::base::{Transition, TransitionId, transition};
 use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, App, Bounds, Element, ElementId, Global, GlobalElementId,
-    InspectorElementId, IntoElement, LayoutId, PaintPosition, PaintSnapshot, PaintTransform, Pixels, Point, Styled,
-    Window, WindowId, canvas, deferred, px,
+    InspectorElementId, IntoElement, LayoutId, PaintPosition, PaintSnapshot, PaintTransform, Pixels, Point, Rems,
+    RenderOnce, Styled, Window, WindowId, canvas, deferred, px, radians,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -200,6 +202,61 @@ pub fn settling(id: impl Into<ElementId>, slot: usize, glides: bool, window: &mu
         window.request_animation_frame();
     }
     off
+}
+
+/// The arrow of something that folds. See [`fold_arrow`].
+#[derive(IntoElement)]
+pub struct FoldArrow {
+    id: ElementId,
+    open: bool,
+    across: Rems,
+}
+
+/// The arrow of something that folds, `across` wide and high: along the line while it is folded, down once it
+/// is open, turning from the one to the other. At rest it is the icon itself; a turned one is drawn only on
+/// the way. Key it by what it folds, not by its place in a list: an arrow first drawn is as it is.
+#[must_use]
+pub fn fold_arrow(id: impl Into<ElementId>, open: bool, across: Rems) -> FoldArrow {
+    FoldArrow {
+        id: id.into(),
+        open,
+        across,
+    }
+}
+
+impl RenderOnce for FoldArrow {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let rtl = crate::i18n::is_rtl();
+        let folded = if rtl {
+            IconName::ChevronLeft
+        } else {
+            IconName::ChevronRight
+        };
+        let turn = transition(
+            TransitionId::from(self.id),
+            if self.open { 1. } else { 0. },
+            Transition::new(motion::FAST).ease(motion::enter),
+            window,
+            cx,
+        );
+        let arrow = if turn <= 0. {
+            icon(folded)
+        } else if turn >= 1. {
+            icon(IconName::ChevronDown)
+        } else {
+            icon(folded).rotate(radians(quarter_turn(rtl) * turn))
+        };
+        arrow.size(self.across)
+    }
+}
+
+/// A quarter turn to pointing down: clockwise from the right, the other way from the left.
+fn quarter_turn(rtl: bool) -> f32 {
+    if rtl {
+        -std::f32::consts::FRAC_PI_2
+    } else {
+        std::f32::consts::FRAC_PI_2
+    }
 }
 
 /// Over every menu, pop-up and tooltip: what has left is painted last.
@@ -551,6 +608,8 @@ mod tests {
         // Further than a step at once, and with motion reduced, it is there.
         assert_eq!(tab.told(7, half + motion::BASE * 2, false), (0., false));
         assert_eq!(tab.told(6, half + motion::BASE * 2, true), (0., false));
+        // The arrow turns a quarter either way, to pointing down.
+        assert!((quarter_turn(false) + quarter_turn(true)).abs() < 1e-6 && quarter_turn(false) > 1.5);
     }
 
     #[test]

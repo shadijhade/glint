@@ -121,13 +121,7 @@ impl CleanupDialog {
         } else {
             t!("Fold {section}", section = group.title.clone())
         };
-        let sign = if !folded {
-            IconName::ChevronDown
-        } else if i18n::is_rtl() {
-            IconName::ChevronLeft
-        } else {
-            IconName::ChevronRight
-        };
+        let turn = SharedString::from(format!("cleanup-turn-{}", group.title));
         let (hover, strong) = (t.accent, t.foreground);
         let tip = say.clone();
         div()
@@ -151,7 +145,7 @@ impl CleanupDialog {
                 window.focus(&this.focus, cx);
                 this.toggle_fold(ix, cx);
             }))
-            .child(icon(sign).size_3())
+            .child(fold_arrow(turn, !folded, rems(0.75)))
             .into_any_element()
     }
 

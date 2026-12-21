@@ -7,6 +7,7 @@ use crate::kit::prelude::*;
 use crate::kit::{isolate_name, spoken};
 use crate::{t, theme};
 use glint_model::format::{format_size, plural};
+use glint_model::location::Location;
 use glint_model::sidebar::SidebarSection;
 use theme::Tokens;
 
@@ -317,13 +318,6 @@ impl Sidebar {
         } else {
             t!("Fold {section}", section = name.clone())
         };
-        let sign = if !folded {
-            IconName::ChevronDown
-        } else if crate::i18n::is_rtl() {
-            IconName::ChevronLeft
-        } else {
-            IconName::ChevronRight
-        };
         let (hover, pressed, strong) = (t.accent, t.pressed, t.foreground);
         div()
             .id(("fold", ix))
@@ -343,7 +337,11 @@ impl Sidebar {
             .active(move |s| s.bg(pressed))
             .tooltip(tooltip_of(say, ""))
             .on_click(cx.listener(move |_, _, _, cx| Self::toggle_fold(section, cx)))
-            .child(icon(sign).size_3())
+            .child(fold_arrow(
+                SharedString::from(format!("fold-turn-{}", section.title())),
+                !folded,
+                rems(0.75),
+            ))
             .into_any_element()
     }
 
@@ -358,19 +356,22 @@ impl Sidebar {
     }
 
     /// The arrow by a place or a folder that opens it: softened while collapsed, clear on hover, open, or focus.
-    fn arrow(ix: usize, opens: rows::Opens, offset: Rems, focused: bool, t: &Tokens, cx: &mut Context<Self>) -> Div {
-        let name = if opens.open {
-            IconName::ChevronDown
-        } else if crate::i18n::is_rtl() {
-            IconName::ChevronLeft
-        } else {
-            IconName::ChevronRight
-        };
+    fn arrow(
+        ix: usize,
+        folder: &Location,
+        opens: rows::Opens,
+        offset: Rems,
+        focused: bool,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let (hover, pressed) = (t.accent, t.pressed);
         let arrow_el = if opens.loading {
             Spinner::new().xsmall().into_any_element()
         } else {
-            icon(name).size_3p5().into_any_element()
+            // By the folder, not the row: the rows under an opened folder are other rows afterwards.
+            let turn = SharedString::from(format!("turn-{}", folder.map_key()));
+            fold_arrow(turn, opens.open, rems(0.875)).into_any_element()
         };
         Self::at_start(offset).child(
             div()
@@ -594,7 +595,7 @@ impl Sidebar {
 
         let mut cell = div().group("row").relative().w_full().pb(space(0.25)).child(button);
         if let Some(opens) = p.tree {
-            cell = cell.child(Self::arrow(ix, opens, space(1.), focused, t, cx));
+            cell = cell.child(Self::arrow(ix, &p.location, opens, space(1.), focused, t, cx));
         }
         if let (Some(name), Some((handle, on))) = (&p.eject, eject) {
             cell = cell.child(Self::eject_button(ix, p, name, (handle, on), t, cx));
@@ -665,7 +666,7 @@ impl Sidebar {
                 open: f.open,
                 loading: f.loading,
             };
-            cell = cell.child(Self::arrow(ix, opens, space(indent - 4.5), focused, t, cx));
+            cell = cell.child(Self::arrow(ix, &f.location, opens, space(indent - 4.5), focused, t, cx));
         }
         cell.into_any_element()
     }

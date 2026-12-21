@@ -11,7 +11,7 @@ use crate::components::preview::markdown::{Document, MarkdownPreview};
 use crate::components::preview::sources::{TEXT_BYTES, read_text};
 use crate::keep::Keep;
 use crate::kit::prelude::*;
-use crate::{i18n, state, t, theme};
+use crate::{state, t, theme};
 use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::{FileEntry, is_locked, is_online_only};
 use glint_model::markdown::markdown_title;
@@ -164,13 +164,11 @@ impl ReadmeCard {
             t!("Show the README")
         };
 
-        let chevron = if open {
-            IconName::ChevronDown
-        } else if i18n::is_rtl() {
-            IconName::ChevronLeft
-        } else {
-            IconName::ChevronRight
-        };
+        let chevron =
+            div()
+                .flex_none()
+                .text_color(t.muted_foreground)
+                .child(fold_arrow("readme-turn", open, rems(0.875)));
         let toggle = row_start()
             .id("readme-toggle")
             .role(Role::Button)
@@ -191,7 +189,7 @@ impl ReadmeCard {
             .focus_visible(|style| style.bg(t.accent))
             .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
             .on_click(cx.listener(|_, _, _, cx| Self::toggle(cx)))
-            .child(icon(chevron).size_3p5().flex_none().text_color(t.muted_foreground))
+            .child(chevron)
             .child(icon(IconName::BookOpen).size_3p5().flex_none().text_color(t.primary))
             .child(div().flex_none().font_weight(FontWeight::MEDIUM).child(isolate(name)))
             .children(title.map(|title| {
