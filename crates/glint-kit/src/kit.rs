@@ -19,7 +19,11 @@ use std::sync::Arc;
 mod edit_menu;
 mod presence;
 
-pub use presence::{Arrival, FoldArrow, Leaves, afterimages, arrives, fold_arrow, leaves, settling};
+#[cfg(any(test, feature = "test-support"))]
+pub use presence::leaving;
+pub use presence::{
+    Arrival, FoldArrow, Leaves, Uncovered, afterimages, arrives, fold_arrow, leaves, settling, uncovered,
+};
 
 /// Gives the kit's controls what they take from Glint: the menu of a text box, in the interface's language. It comes
 /// after `gpui_kit::init`.
@@ -29,7 +33,7 @@ pub fn init(cx: &mut App) {
 
 /// Everything a view imports.
 pub mod prelude {
-    pub use super::{Arrival, afterimages, arrives, fold_arrow, leaves, settling};
+    pub use super::{Arrival, afterimages, arrives, fold_arrow, leaves, settling, uncovered};
     pub use super::{
         Button, ButtonCustomVariant, ButtonVariants, Checkbox, Column, DataTable, DialogFooter, Disableable, Icon,
         IconName, Input, InputEvent, InputState, Kbd, Notification, ScrollableElement, Selectable, Sizable, Spinner,

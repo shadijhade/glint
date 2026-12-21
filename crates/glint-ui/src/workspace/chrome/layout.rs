@@ -17,6 +17,9 @@ use crate::workspace::{
 const QUEUE_OVER_DOCK: Rems = Rems(2.);
 /// How far off its place a pane that comes beside the files starts ([`Arrival::from`]).
 const PANE_COMES_FROM: f32 = 10.;
+/// What the second pane and the preview pane leave as (`leaves`): what has their room is `uncovered` by them.
+const PANE_OUT: &str = "pane-out";
+const PREVIEW_OUT: &str = "preview-out";
 use crate::{explorer, stage, state, t, theme};
 use gpui_kit::base::ResizeHandleState;
 use std::rc::Rc;
@@ -120,12 +123,17 @@ impl Workspace {
                 )
             })
             .child(PaneDropZone::new(pane));
-        // The second pane a person opens comes from the end edge.
-        if pane == 1 && self.beside.pane_came {
-            arrives("pane-in", framed, Self::from_the_end(crate::i18n::is_rtl()))
+        if pane != 1 {
+            return framed.into_any_element();
+        }
+        // The second pane a person opens comes from the end edge, and one that is closed slides out under it.
+        let rtl = crate::i18n::is_rtl();
+        let framed = if self.beside.pane_came {
+            arrives("pane-in", framed, Self::from_the_end(rtl))
         } else {
             framed.into_any_element()
-        }
+        };
+        leaves(PANE_OUT, framed).shuts(rtl).into_any_element()
     }
 
     /// How a pane comes that the person opened beside the files: from the window's end edge, where it is.
@@ -230,7 +238,7 @@ impl Workspace {
             };
             div().size_full().child(group).into_any_element()
         } else {
-            self.pane(0, cx)
+            uncovered(PANE_OUT, self.pane(0, cx)).into_any_element()
         }
     }
 
@@ -242,7 +250,7 @@ impl Workspace {
     /// `files` with the preview pane at the end edge, its width kept in the settings.
     fn with_preview(&self, files: AnyElement, window: &Window, rtl: bool, cx: &mut Context<Self>) -> AnyElement {
         match self.preview_beside(cx) {
-            None => files,
+            None => uncovered(PREVIEW_OUT, files).into_any_element(),
             Some(pane) => {
                 // At the end edge, its width kept in the settings: a drag of its handle saves the new width back to
                 // `preview_width`.
@@ -256,6 +264,7 @@ impl Workspace {
                 } else {
                     pane.into_any_element()
                 };
+                let pane = leaves(PREVIEW_OUT, pane).shuts(rtl);
                 let side = resizable_panel().size(px(width)).child(pane);
                 // The preview is the last panel from the start, or the first when the window is mirrored.
                 let side_index = usize::from(!rtl);

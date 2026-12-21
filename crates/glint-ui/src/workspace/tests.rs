@@ -2590,3 +2590,48 @@ fn a_pane_the_person_opens_arrives_and_what_the_window_opens_with_is_there(cx: &
     visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
     assert_eq!(came(&mut visual), (true, false));
 }
+
+/// A pane that is no longer beside the files is painted on its way out for a moment, where it was. With motion
+/// reduced it is gone.
+#[gpui_kit::test]
+fn a_pane_closed_beside_the_files_is_painted_on_its_way_out(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    let going = |visual: &mut VisualTestContext| {
+        visual.run_until_parked();
+        visual.update(TestWindowExt::render_frame);
+        visual.update(|_, cx| crate::kit::leaving(cx))
+    };
+    let dual = |visual: &mut VisualTestContext| {
+        visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
+    };
+    let preview = |visual: &mut VisualTestContext| {
+        visual.update(|window, cx| window.dispatch_action(actions::TogglePreview.boxed_clone(), cx));
+    };
+    let a_moment = std::time::Duration::from_millis(400);
+    visual.update(|_, cx| cx.set_reduce_motion(false));
+    assert_eq!(going(&mut visual), 0);
+    // The preview pane the window opened with is hidden.
+    preview(&mut visual);
+    assert_eq!(going(&mut visual), 1);
+    assert!(workspace.read_with(&visual, |w, _| w.preview.is_none()));
+    visual.executor().advance_clock(a_moment);
+    assert_eq!(going(&mut visual), 0);
+    // The second pane is opened, and closed.
+    dual(&mut visual);
+    going(&mut visual);
+    visual.executor().advance_clock(a_moment);
+    assert_eq!(going(&mut visual), 0);
+    dual(&mut visual);
+    assert_eq!(going(&mut visual), 1);
+    visual.executor().advance_clock(a_moment);
+    assert_eq!(going(&mut visual), 0);
+    // With motion reduced neither is painted again.
+    visual.update(|_, cx| cx.set_reduce_motion(true));
+    preview(&mut visual);
+    dual(&mut visual);
+    going(&mut visual);
+    preview(&mut visual);
+    dual(&mut visual);
+    assert_eq!(going(&mut visual), 0);
+}

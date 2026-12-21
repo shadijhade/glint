@@ -11,7 +11,7 @@ use crate::theme::motion;
 use glint_model::num::nearest_f32;
 use gpui_kit::base::{Transition, TransitionId, transition};
 use gpui_kit::{
-    Animation, AnimationExt as _, AnyElement, App, Bounds, Element, ElementId, Global, GlobalElementId,
+    Animation, AnimationExt as _, AnyElement, App, Bounds, ContentMask, Element, ElementId, Global, GlobalElementId,
     InspectorElementId, IntoElement, LayoutId, PaintPosition, PaintSnapshot, PaintTransform, Pixels, Point, Rems,
     RenderOnce, Styled, Window, WindowId, canvas, deferred, px, radians,
 };
@@ -270,20 +270,77 @@ struct Images {
     frame: u64,
     seen: HashMap<ElementId, Seen>,
     going: Vec<Ghost>,
+    /// The time of the frame `.0`, for all who ask while it is painted.
+    clock: Option<(u64, Instant)>,
+}
+
+impl Images {
+    /// The time of the frame being painted, the same for everyone who asks during it: a pane that shuts and
+    /// what it uncovers are cut along one line, not along two a millisecond apart.
+    fn now(&mut self, cx: &App) -> Instant {
+        match self.clock {
+            Some((frame, at)) if frame == self.frame => at,
+            _ => {
+                let at = cx.background_executor().now();
+                self.clock = Some((self.frame, at));
+                at
+            }
+        }
+    }
 }
 
 struct Seen {
     frame: u64,
     painted: Range<PaintPosition>,
-    /// The point it draws back toward as it goes.
-    about: Point<Pixels>,
+    way: Way,
 }
 
 /// Something that has left, as its last frame painted it.
 struct Ghost {
+    id: ElementId,
     snapshot: PaintSnapshot,
-    about: Point<Pixels>,
+    way: Way,
     left_at: Instant,
+}
+
+/// How something goes once it is no longer drawn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Way {
+    /// It fades, drawing back toward this point of the window.
+    Fades(Point<Pixels>),
+    /// It is a pane that closed, and had this box ([`Leaves::shuts`]): it slides out under its end edge, the
+    /// left one when `true`.
+    Shuts(Bounds<Pixels>, bool),
+}
+
+/// What still shows of a pane that had the box `was`, at `t` (0 to 1) of its way out, and how far it has gone:
+/// it slides out under its end edge, most of the way at once ([`motion::going`]).
+fn shut_at(was: Bounds<Pixels>, to_the_left: bool, t: f32) -> (Bounds<Pixels>, Pixels) {
+    let gone = was.size.width * (1. - motion::going(t));
+    let mut still = was;
+    still.size.width -= gone;
+    if to_the_left {
+        return (still, -gone);
+    }
+    still.origin.x += gone;
+    (still, gone)
+}
+
+/// What of the box `all` is beside `still`, the part of a pane that still shows at its left end
+/// (`at_the_left`) or its right one: all of it once nothing does.
+fn beside(all: Bounds<Pixels>, still: Bounds<Pixels>, at_the_left: bool) -> Bounds<Pixels> {
+    let mut rest = all;
+    if still.size.width <= px(0.) {
+        return rest;
+    }
+    if at_the_left {
+        let from = still.right().clamp(all.left(), all.right());
+        rest.size.width = all.right() - from;
+        rest.origin.x = from;
+    } else {
+        rest.size.width = still.left().clamp(all.left(), all.right()) - all.left();
+    }
+    rest
 }
 
 /// Every window's [`Images`]. Only a window whose root holds the [`afterimages`] layer has any. Shared, not
@@ -298,6 +355,7 @@ pub struct Leaves {
     id: ElementId,
     child: AnyElement,
     toward: (f32, f32),
+    shuts: Option<bool>,
 }
 
 impl Leaves {
@@ -306,6 +364,16 @@ impl Leaves {
     #[must_use]
     pub fn toward(mut self, (x, y): (f32, f32)) -> Self {
         self.toward = (x, y);
+        self
+    }
+
+    /// Going as a pane that closes at the window's end edge (`to_the_left`: in a mirrored window): it doesn't
+    /// fade, it slides out under that edge. What is beside it has its room at once: wrap that in [`uncovered`],
+    /// which is painted up to the pane's own edge for the moment the pane still shows. Where both would be
+    /// drawn, on top of each other, there is one of them.
+    #[must_use]
+    pub fn shuts(mut self, to_the_left: bool) -> Self {
+        self.shuts = Some(to_the_left);
         self
     }
 }
@@ -323,6 +391,7 @@ pub fn leaves(id: impl Into<ElementId>, element: impl IntoElement) -> Leaves {
         id: id.into(),
         child: element.into_any_element(),
         toward: (0.5, 0.5),
+        shuts: None,
     }
 }
 
@@ -389,11 +458,130 @@ impl Element for Leaves {
         };
         if let Some(images) = all.0.borrow_mut().get_mut(&window.window_handle().window_id()) {
             let frame = images.frame;
-            let about =
-                bounds.origin + gpui_kit::point(bounds.size.width * self.toward.0, bounds.size.height * self.toward.1);
-            images.seen.insert(self.id.clone(), Seen { frame, painted, about });
+            let (x, y) = self.toward;
+            let way = match self.shuts {
+                Some(to_the_left) => Way::Shuts(bounds, to_the_left),
+                None => Way::Fades(bounds.origin + gpui_kit::point(bounds.size.width * x, bounds.size.height * y)),
+            };
+            images.seen.insert(self.id.clone(), Seen { frame, painted, way });
         }
     }
+}
+
+/// `child`, cut where a pane that closed beside it still shows. See [`uncovered`].
+pub struct Uncovered {
+    beside: ElementId,
+    child: AnyElement,
+}
+
+/// `element`, which has the room of the pane drawn as `beside` now that the pane closed ([`Leaves::shuts`]).
+/// For the moment the pane still shows, this is cut where it does. Wrap it only in a frame that doesn't draw
+/// the pane.
+#[must_use]
+pub fn uncovered(beside: impl Into<ElementId>, element: impl IntoElement) -> Uncovered {
+    Uncovered {
+        beside: beside.into(),
+        child: element.into_any_element(),
+    }
+}
+
+impl IntoElement for Uncovered {
+    type Element = Self;
+
+    fn into_element(self) -> Self::Element {
+        self
+    }
+}
+
+impl Element for Uncovered {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        (self.child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self::PrepaintState {
+        self.child.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        (): &mut Self::RequestLayoutState,
+        (): &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        match still_shown(&self.beside, window, cx) {
+            Some((still, at_the_left)) => {
+                let mask = ContentMask {
+                    bounds: beside(bounds, still, at_the_left),
+                };
+                window.with_content_mask(Some(mask), |window| self.child.paint(window, cx));
+            }
+            None => self.child.paint(window, cx),
+        }
+    }
+}
+
+/// What a pane that closed ([`Leaves::shuts`]) still shows in the frame being painted, which hasn't drawn it,
+/// and whether that is its left end: None once it is gone, and for anything that doesn't go that way.
+fn still_shown(id: &ElementId, window: &Window, cx: &App) -> Option<(Bounds<Pixels>, bool)> {
+    if cx.reduce_motion() {
+        return None;
+    }
+    let all = cx.try_global::<Afterimages>()?.0.clone();
+    let mut all = all.borrow_mut();
+    let images = all.get_mut(&window.window_handle().window_id())?;
+    let leave = motion::LEAVE.mul_f32(motion::slowed()).as_secs_f32();
+    let now = images.now(cx);
+    if let Some(ghost) = images.going.iter().find(|ghost| ghost.id == *id) {
+        let Way::Shuts(was, to_the_left) = ghost.way else {
+            return None;
+        };
+        let t = now.saturating_duration_since(ghost.left_at).as_secs_f32() / leave;
+        return (t < 1.).then(|| (shut_at(was, to_the_left, t).0, to_the_left));
+    }
+    // Drawn in the frame on screen: it is on its way out from this frame on, a frame in already.
+    let seen = images.seen.get(id).filter(|seen| seen.frame + 1 == images.frame)?;
+    let Way::Shuts(was, to_the_left) = seen.way else {
+        return None;
+    };
+    let first = motion::HEAD_START.as_secs_f32() / leave;
+    Some((shut_at(was, to_the_left, first).0, to_the_left))
+}
+
+/// How many things are being painted on their way out ([`leaves`]), in every window: for tests.
+#[cfg(any(test, feature = "test-support"))]
+#[must_use]
+pub fn leaving(cx: &App) -> usize {
+    cx.try_global::<Afterimages>()
+        .map_or(0, |all| all.0.borrow().values().map(|images| images.going.len()).sum())
 }
 
 /// The layer that paints what has left ([`leaves`]), for a window's root: one, anywhere in it. It is drawn over
@@ -410,7 +598,6 @@ pub fn afterimages() -> impl IntoElement {
 
 /// Finds what the last frame drew that this one didn't, and paints all that is on its way out.
 fn paint_what_left(window: &mut Window, cx: &mut App) {
-    let now = cx.background_executor().now();
     let still = cx.reduce_motion();
     let window_id = window.window_handle().window_id();
     if !cx.has_global::<Afterimages>() {
@@ -425,6 +612,7 @@ fn paint_what_left(window: &mut Window, cx: &mut App) {
         all.retain(|id, _| open.contains(id));
     }
     let images = all.entry(window_id).or_default();
+    let now = images.now(cx);
     let frame = images.frame;
     images.frame += 1;
     let Images { seen, going, .. } = images;
@@ -443,20 +631,38 @@ fn paint_what_left(window: &mut Window, cx: &mut App) {
         {
             crate::perf::say(|| format!("leaving {id:?}"));
             going.push(Ghost {
+                id: id.clone(),
                 snapshot,
-                about: seen.about,
+                way: seen.way,
                 left_at: now.checked_sub(motion::HEAD_START).unwrap_or(now),
             });
         }
         false
     });
-    going.retain(|ghost| !still && now.saturating_duration_since(ghost.left_at) < leave);
+    going.retain(|ghost| {
+        // A pane that is open again is there, whole: nothing of the one that shut is cut into it.
+        let back = matches!(ghost.way, Way::Shuts(..)) && seen.contains_key(&ghost.id);
+        !still && !back && now.saturating_duration_since(ghost.left_at) < leave
+    });
     for ghost in going.iter() {
         let t = now.saturating_duration_since(ghost.left_at).as_secs_f32() / leave.as_secs_f32();
-        let (scale, opacity) = leaving_at(t);
-        window.with_paint_transform(Some(PaintTransform::scale_about(scale, ghost.about)), |window| {
-            window.paint_snapshot(&ghost.snapshot, opacity);
-        });
+        match ghost.way {
+            Way::Fades(about) => {
+                let (scale, opacity) = leaving_at(t);
+                window.with_paint_transform(Some(PaintTransform::scale_about(scale, about)), |window| {
+                    window.paint_snapshot(&ghost.snapshot, opacity);
+                });
+            }
+            Way::Shuts(was, to_the_left) => {
+                // What has gone past its edge is cut by the transform's clip: a snapshot is painted with the
+                // masks it was painted with.
+                let (shown, gone) = shut_at(was, to_the_left, t);
+                let moved = PaintTransform::moved(gpui_kit::point(gone, px(0.)));
+                window.with_content_mask(Some(ContentMask { bounds: shown }), |window| {
+                    window.with_paint_transform(Some(moved), |window| window.paint_snapshot(&ghost.snapshot, 1.));
+                });
+            }
+        }
     }
     if !going.is_empty() {
         window.request_animation_frame();
@@ -519,10 +725,7 @@ mod tests {
 
     /// How many things are being painted on their way out.
     fn going(cx: &mut VisualTestContext) -> usize {
-        cx.update(|_, cx| {
-            cx.try_global::<Afterimages>()
-                .map_or(0, |all| all.0.borrow().values().map(|images| images.going.len()).sum())
-        })
+        cx.update(|_, cx| leaving(cx))
     }
 
     #[gpui_kit::test]
@@ -610,6 +813,119 @@ mod tests {
         assert_eq!(tab.told(6, half + motion::BASE * 2, true), (0., false));
         // The arrow turns a quarter either way, to pointing down.
         assert!((quarter_turn(false) + quarter_turn(true)).abs() < 1e-6 && quarter_turn(false) > 1.5);
+    }
+
+    /// Files beside a pane that can close: where the files were painted is kept.
+    struct Split {
+        pane: bool,
+        painted: Rc<std::cell::Cell<Bounds<Pixels>>>,
+    }
+
+    const PANE: f32 = 200.;
+
+    impl Render for Split {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let painted = self.painted.clone();
+            let files = canvas(
+                |_, _, _| (),
+                move |_, (), window, _| painted.set(window.content_mask().bounds),
+            )
+            .size_full();
+            let row = div().flex().size_full();
+            let row = if self.pane {
+                let pane = div().flex_none().w(px(PANE)).h_full().bg(gpui_kit::red());
+                row.child(div().flex_1().h_full().child(files))
+                    .child(leaves("pane", pane).shuts(false))
+            } else {
+                row.child(uncovered("pane", files))
+            };
+            div().size_full().child(row).child(afterimages())
+        }
+    }
+
+    #[gpui_kit::test]
+    fn what_has_the_room_of_a_pane_that_shut_is_cut_where_the_pane_still_shows(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let painted = Rc::new(std::cell::Cell::new(Bounds::default()));
+        let kept = painted.clone();
+        let (mut visual, page) = testing::open_window(cx, move |_, cx| {
+            cx.new(|_| Split {
+                pane: true,
+                painted: kept,
+            })
+        });
+        let shut = |visual: &mut VisualTestContext, pane: bool| {
+            page.update(visual, |page, cx| {
+                page.pane = pane;
+                cx.notify();
+            });
+            frame(visual);
+        };
+        visual.update(|_, cx| cx.set_reduce_motion(false));
+        frame(&mut visual);
+        frame(&mut visual);
+        let wide = visual.update(|window, _| window.viewport_size().width);
+        shut(&mut visual, false);
+        assert_eq!(going(&mut visual), 1);
+        // The files have the pane's room, and in the first frame are painted up to what still shows of it.
+        let first = painted.get().right();
+        assert!(first > wide - px(PANE) && first < wide, "{first:?} of {wide:?}");
+        visual.executor().advance_clock(motion::LEAVE / 2);
+        frame(&mut visual);
+        let then = painted.get().right();
+        assert!(then > first && then < wide, "{then:?} after {first:?}");
+        // The pane is open again before it has gone: it is drawn whole, and nothing of the old one over it.
+        shut(&mut visual, true);
+        assert_eq!(going(&mut visual), 0);
+        // Shut, and left to go: the files are painted whole.
+        shut(&mut visual, false);
+        assert_eq!(going(&mut visual), 1);
+        visual.executor().advance_clock(motion::LEAVE);
+        frame(&mut visual);
+        assert_eq!((going(&mut visual), painted.get().right()), (0, wide));
+        // With motion reduced it is gone at once, and nothing is cut.
+        shut(&mut visual, true);
+        visual.update(|_, cx| cx.set_reduce_motion(true));
+        shut(&mut visual, false);
+        assert_eq!((going(&mut visual), painted.get().right()), (0, wide));
+    }
+
+    #[test]
+    fn a_pane_that_shuts_slides_out_under_its_edge_and_what_is_beside_it_has_the_rest() {
+        let at = |x: f32, wide: f32| Bounds::new(gpui_kit::point(px(x), px(40.)), gpui_kit::size(px(wide), px(500.)));
+        let near = |a: Pixels, b: Pixels| (f32::from(a) - f32::from(b)).abs() < 0.01;
+        // The files' box, and a pane that was at its right end, or at its left one in a mirrored window: a
+        // little inside it either way.
+        let (all, right, left) = (at(100., 900.), at(596., 400.), at(104., 400.));
+        assert_eq!(shut_at(right, false, 0.), (right, px(0.)));
+        let mut last = right.size.width;
+        for step in 1..=9 {
+            let t = nearest_f32(step) / 10.;
+            // Less of it shows every time, up to the edge it goes under: it has gone as far as it gave up.
+            let (still, gone) = shut_at(right, false, t);
+            assert!(near(still.right(), right.right()) && still.size.width < last, "{t}");
+            assert!(near(gone, right.size.width - still.size.width), "{t}: {gone:?}");
+            last = still.size.width;
+            // What is beside it is painted up to it.
+            let rest = beside(all, still, false);
+            assert!(near(rest.left(), all.left()) && near(rest.right(), still.left()), "{t}");
+            // Mirrored, it is the same from the other side.
+            let (mirrored, other) = shut_at(left, true, t);
+            assert!(near(mirrored.left(), left.left()) && near(mirrored.size.width, still.size.width));
+            assert!(near(other, -gone));
+            let rest = beside(all, mirrored, true);
+            assert!(
+                near(rest.left(), mirrored.right()) && near(rest.right(), all.right()),
+                "{t}"
+            );
+        }
+        // It is well on its way in the first frame, and at the end all of its room is given up.
+        let first = motion::HEAD_START.as_secs_f32() / motion::LEAVE.as_secs_f32();
+        assert!(shut_at(right, false, first).0.size.width < right.size.width * 0.75);
+        let (still, _) = shut_at(right, false, 1.);
+        assert!(still.size.width < px(0.5));
+        assert_eq!(beside(all, at(996., 0.), false), all);
     }
 
     #[test]
