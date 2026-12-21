@@ -480,6 +480,52 @@ fn open_at_a_section_after_a_pages_first_scrolls_to_it(cx: &mut TestAppContext) 
     assert_ne!(offset.y, px(0.), "the last section is shown, not the page's top");
 }
 
+/// The scrollbar went away with the page that it scrolls ([#77]). It stays beside it: a press under its thumb takes the
+/// page further down, also from its middle.
+///
+/// [#77]: https://github.com/shadijhade/glint/issues/77
+#[gpui_kit::test]
+fn the_scrollbar_stays_where_it_is_as_the_page_scrolls(cx: &mut TestAppContext) {
+    use gpui_kit::base::ScrollbarMode;
+    use gpui_kit::component::Theme;
+
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "files");
+    visual.update(|_, cx| {
+        Theme::set_scrollbar_mode(ScrollbarMode::Always, cx);
+        view.read(cx).scroll_by(px(600.));
+    });
+    frame(&mut visual);
+    let page_at = |visual: &VisualTestContext| view.read_with(visual, |v, _| v.scroll_offset().y);
+    assert_eq!(page_at(&visual), px(-600.));
+    let body = visual.update(|window, _| window.find("settings-body").bounds());
+    let under_the_thumb = point(body.right() - px(5.), body.bottom() - px(30.));
+    testing::press_at(&mut visual, under_the_thumb, 1);
+    assert!(page_at(&visual) < px(-900.), "{:?}", page_at(&visual));
+}
+
+/// A page with room for all of it has nowhere to scroll: the scrollbar's own layer counted as a part of it.
+#[gpui_kit::test]
+fn a_page_that_fits_does_not_scroll(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let mut fit = Vec::new();
+    for page in Page::ALL {
+        go_to(&mut visual, page.slot());
+        let (room, further) = view.read_with(&visual, |v, _| (v.scroll.bounds(), v.scroll.max_offset().y));
+        let last = view.read_with(&visual, |v, _| v.scroll.bounds_for_item(v.order.len()));
+        let ends = last.expect("the page's last part is drawn").bottom();
+        if ends < room.bottom() {
+            assert_eq!(further, px(0.), "{}", page.slot());
+            fit.push(page);
+        }
+    }
+    assert!(!fit.is_empty(), "no page fits the window of the tests");
+}
+
 /// The page and a list of chips taller than its room both scroll, one inside the other: a turn of the wheel over the
 /// chips moved the two at once.
 #[gpui_kit::test]

@@ -334,8 +334,9 @@ pub use gpui_kit::component::kbd::Kbd;
 pub use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 pub use gpui_kit::component::notification::Notification;
 /// A scrolling element's scrollbar: `.overflow_y_scrollbar()` makes an element scroll with one, and
-/// `.vertical_scrollbar(&handle)` lays one over an element whose list scrolls by `handle`. Never the base `Scrollbar`
-/// as a plain child: a `div()` lays that out after its other children, below the list, where nobody sees it (#14).
+/// `.vertical_scrollbar(&handle)` lays one over an element whose list scrolls by `handle`. Never over the element that
+/// scrolls, as its bar would go away with what it scrolls (#77). And never the base `Scrollbar` as a plain child: a
+/// `div()` lays that out after its other children, below the list, where nobody sees it (#14).
 pub use gpui_kit::component::scroll::ScrollableElement;
 
 /// Keeps the mouse wheel for a list inside another scrolling area. One of the kit's (a dialog's body, which scrolls

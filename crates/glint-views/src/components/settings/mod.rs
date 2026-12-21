@@ -835,36 +835,42 @@ impl Render for SettingsView {
                     .min_h_0()
                     .when(wide, |this| this.child(self.side(&t, cx)))
                     .child(
-                        col()
-                            .id("settings-body")
-                            .role(Role::Group)
-                            .aria_label(t!("Settings page"))
-                            .test_support()
-                            .track_focus(&self.focus)
-                            .key_context("SettingsBody")
-                            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                                let page = this.scroll.bounds().size.height - px(40.);
-                                let step = match event.keystroke.key.as_str() {
-                                    "pagedown" => page,
-                                    "pageup" => -page,
-                                    "down" => px(48.),
-                                    "up" => px(-48.),
-                                    "home" => px(-1.0e6),
-                                    "end" => px(1.0e6),
-                                    _ => return,
-                                };
-                                this.scroll_by(step);
-                                cx.notify();
-                            }))
+                        // The scrollbar is this one's, not the page's own: it would scroll away with the page.
+                        div()
+                            .relative()
                             .min_w_0()
                             .flex_1()
                             .h_full()
-                            .px(space(6.))
-                            .py(space(5.))
-                            .gap(space(5.))
-                            .overflow_y_scroll()
-                            .track_scroll(&self.scroll)
-                            .children(body)
+                            .child(
+                                col()
+                                    .id("settings-body")
+                                    .role(Role::Group)
+                                    .aria_label(t!("Settings page"))
+                                    .test_support()
+                                    .track_focus(&self.focus)
+                                    .key_context("SettingsBody")
+                                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                                        let page = this.scroll.bounds().size.height - px(40.);
+                                        let step = match event.keystroke.key.as_str() {
+                                            "pagedown" => page,
+                                            "pageup" => -page,
+                                            "down" => px(48.),
+                                            "up" => px(-48.),
+                                            "home" => px(-1.0e6),
+                                            "end" => px(1.0e6),
+                                            _ => return,
+                                        };
+                                        this.scroll_by(step);
+                                        cx.notify();
+                                    }))
+                                    .size_full()
+                                    .px(space(6.))
+                                    .py(space(5.))
+                                    .gap(space(5.))
+                                    .overflow_y_scroll()
+                                    .track_scroll(&self.scroll)
+                                    .children(body),
+                            )
                             .vertical_scrollbar(&self.scroll),
                     ),
             )
