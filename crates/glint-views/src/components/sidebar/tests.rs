@@ -2580,6 +2580,59 @@ fn the_tree_follows_the_folder_below_its_drive_where_the_closer_places_hang_no_f
 }
 
 #[gpui_kit::test]
+fn dots_that_do_not_all_fit_after_their_title_go_under_it_together(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let names = ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray"];
+    let colors = [
+        0x00ef_4444,
+        0x00f9_7316,
+        0x00ea_b308,
+        0x0022_c55e,
+        0x003b_82f6,
+        0x00a8_55f7,
+        0x009c_a3af,
+    ];
+    w.set_labels(
+        names
+            .iter()
+            .zip(colors)
+            .map(|(name, color)| mark_label(name, color, &[]))
+            .collect(),
+    );
+    let dots = |w: &mut World| {
+        w.frame();
+        let title = w.drawn("heading", "h:Labels");
+        (title, names.map(|name| w.drawn("label", &format!("l:{name}"))))
+    };
+    // In a rail wide enough they follow their title, on its line.
+    w.cx.simulate_resize(size(px(300.), px(900.)));
+    let (title, line) = dots(&mut w);
+    assert!(line.iter().all(|dot| dot.top() == line[0].top()), "{line:?}");
+    assert!(
+        title.top() < line[0].bottom() && line[0].top() < title.bottom(),
+        "on its line"
+    );
+    // Narrower, until the last has no room there (as after a longer word for "Labels" in another language):
+    // they all go under the title, not the last of them alone.
+    let narrow = (180..300u16).rev().step_by(4).find(|&width| {
+        w.cx.simulate_resize(size(px(f32::from(width)), px(900.)));
+        let (title, line) = dots(&mut w);
+        line[6].top() >= title.bottom()
+    });
+    let (title, line) = dots(&mut w);
+    assert!(narrow.is_some(), "never too narrow: {title:?} {line:?}");
+    assert!(
+        line.iter().all(|dot| dot.top() == line[0].top()),
+        "at {narrow:?}: {line:?}"
+    );
+    assert!(
+        line[0].left() < title.right(),
+        "from the line's start: {title:?} {line:?}"
+    );
+}
+
+#[gpui_kit::test]
 fn the_labels_are_one_line_of_dots_and_the_tags_a_line_of_chips(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut w = world(cx);

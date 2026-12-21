@@ -11,6 +11,9 @@ use glint_model::location::Location;
 use glint_model::sidebar::SidebarSection;
 use theme::Tokens;
 
+/// How wide and high the place of a label's dot is (`space`).
+const DOT: f32 = 5.;
+
 /// The room over a section's title: the one at the rail's top has less than one between two sections.
 pub(super) fn title_gap(first: bool) -> Rems {
     space(if first { 0.5 } else { 3. })
@@ -92,6 +95,23 @@ impl Sidebar {
                 let cells: Vec<AnyElement> = (from..to).map(|ix| self.draw_row(ix, window, cx)).collect();
                 // Dots stand close, as one mark of several colors; chips need air between their edges.
                 let dots = matches!(line, Line::Dots { .. });
+                let cells = if dots {
+                    // And they stay together: where they don't all fit after their title (a longer word in
+                    // another language, a narrow rail) they all go under it, never the last of them alone.
+                    let count = glint_model::num::nearest_f32(cells.len());
+                    let together = row_start()
+                        .flex_wrap()
+                        .gap_x(space(0.5))
+                        .gap_y(space(1.))
+                        .flex_grow(1.)
+                        .flex_shrink(1.)
+                        .min_w_0()
+                        .flex_basis(space(DOT * count + 0.5 * (count - 1.).max(0.)))
+                        .children(cells);
+                    vec![together.into_any_element()]
+                } else {
+                    cells
+                };
                 row_start()
                     .group("heading")
                     .w_full()
@@ -875,8 +895,8 @@ impl Sidebar {
             .aria_description(title)
             .test_support()
             .flex_none()
-            // Seven of them and their title fit the rail's narrowest line.
-            .size(space(5.))
+            // Seven of them and their title ("Labels") fit the rail's narrowest line.
+            .size(space(DOT))
             .flex()
             .items_center()
             .justify_center()
