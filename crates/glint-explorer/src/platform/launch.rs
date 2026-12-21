@@ -23,7 +23,7 @@ use std::cell::RefCell;
 use std::ffi::{OsStr, OsString};
 use std::path::Path;
 use std::sync::atomic::{AtomicIsize, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 /// A folder to open in a new tab, and the file to select in it when a file was given.
@@ -440,9 +440,15 @@ fn secondary_startup(
     Ok(Some((window, Startup::Run(Request::default()))))
 }
 
-/// The name this build's instances are known by: debug builds have a name of their own.
+/// The name this build's instances are known by: debug builds have a name of their own. `GLINT_INSTANCE` gives a debug
+/// build another one, so that it runs beside a debug build that is open already, with its own Settings and tray icon.
 fn instance_name() -> &'static str {
-    if cfg!(debug_assertions) { "debug" } else { "v1" }
+    static NAME: OnceLock<String> = OnceLock::new();
+    if cfg!(debug_assertions) {
+        NAME.get_or_init(|| std::env::var("GLINT_INSTANCE").unwrap_or_else(|_| "debug".into()))
+    } else {
+        "v1"
+    }
 }
 
 /// From a secondary window: asks the main instance to open Settings (at `section` when given) and come to the
