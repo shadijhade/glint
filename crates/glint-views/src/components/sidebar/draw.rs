@@ -1,7 +1,7 @@
 //! Drawing the sidebar's lines: rows, headings, places, the tree's folders, saved searches, labels and tags.
 
 use super::rows::{self, Glyph, Label, LabelRow, Line, Place, Row, Why};
-use super::{ROW_PAD, Sidebar, TREE_INDENT, TREE_STEP, TREE_TEXT, drop, ring};
+use super::{ROW_PAD, Shift, Sidebar, TREE_INDENT, TREE_STEP, TREE_TEXT, drop, ring};
 use crate::dialogs::tags;
 use crate::kit::prelude::*;
 use crate::kit::{isolate_name, spoken};
@@ -22,7 +22,54 @@ impl Sidebar {
         let Some(line) = self.lines.get(at).cloned() else {
             return div().into_any_element();
         };
-        match line {
+        let drawn = self.draw_whole_line(&line, window, cx);
+        self.on_its_way(at, drawn, cx)
+    }
+
+    /// Line `at` as a fold or an opening has it at this moment: shown as far as it has come in, or drawn as
+    /// far down as it still is. The list isn't read here: it holds its own state while it draws.
+    fn on_its_way(&self, at: usize, line: AnyElement, cx: &App) -> AnyElement {
+        let Some(shift) = &self.shift else {
+            return line;
+        };
+        let along = shift.along(cx.background_executor().now());
+        match shift {
+            Shift::In { from, tall, .. } => {
+                let count = tall.borrow().len();
+                let Some(nth) = at.checked_sub(*from).filter(|nth| *nth < count) else {
+                    return line;
+                };
+                let (count, before) = (glint_model::num::nearest_f32(count), glint_model::num::nearest_f32(nth));
+                let shown = (along * count - before).clamp(0., 1.);
+                if shown >= 1. {
+                    return line;
+                }
+                let full = tall.borrow().get(nth).copied().flatten();
+                let tall = tall.clone();
+                div()
+                    .w_full()
+                    .overflow_hidden()
+                    .h(full.map_or(px(0.), |full| full * shown))
+                    .on_children_prepainted(move |lines, _, _| {
+                        if let (Some(line), Some(full)) = (lines.first(), tall.borrow_mut().get_mut(nth)) {
+                            *full = Some(line.size.height);
+                        }
+                    })
+                    .child(line)
+                    .into_any_element()
+            }
+            Shift::Out { from, by, .. } if at >= *from && along < 1. => div()
+                .w_full()
+                .paint_offset(px(0.), *by * (1. - along))
+                .child(line)
+                .into_any_element(),
+            Shift::Out { .. } => line,
+        }
+    }
+
+    /// A line as it is at rest: a row across the rail, two tiles, the labels' dots or the tags' chips.
+    fn draw_whole_line(&mut self, line: &Line, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        match *line {
             Line::One(ix) => self.draw_row(ix, window, cx),
             Line::Pair(first, second) => {
                 let first = self.draw_row(first, window, cx);
@@ -277,7 +324,7 @@ impl Sidebar {
             words
                 .cursor_pointer()
                 .hover(move |s| s.text_color(strong))
-                .on_click(cx.listener(move |_, _, _, cx| Self::toggle_fold(section, cx)))
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(section, cx)))
         })
     }
 
@@ -336,7 +383,7 @@ impl Sidebar {
             .hover(move |s| s.bg(hover).text_color(strong))
             .active(move |s| s.bg(pressed))
             .tooltip(tooltip_of(say, ""))
-            .on_click(cx.listener(move |_, _, _, cx| Self::toggle_fold(section, cx)))
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(section, cx)))
             .child(fold_arrow(
                 SharedString::from(format!("fold-turn-{}", section.title())),
                 !folded,

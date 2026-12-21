@@ -79,7 +79,7 @@ impl Sidebar {
                 section,
                 folded: Some(_),
                 ..
-            } => Self::toggle_fold(section, cx),
+            } => self.toggle_fold(section, cx),
             Row::Heading { .. } | Row::Offer { .. } | Row::Note { .. } => {}
         }
     }
