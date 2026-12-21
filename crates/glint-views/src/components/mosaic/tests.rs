@@ -4,7 +4,7 @@ use super::*;
 use crate::testing;
 use glint_model::mosaic::{Side, Spot};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
+use gpui_kit::{Modifiers, TestAppContext, VisualTestContext, red};
 use std::time::Duration;
 
 /// A mosaic of empty panes as a window draws it: it keeps the mosaic, and does to it what it is told.
@@ -41,7 +41,9 @@ impl Render for Board {
         for pane in self.mosaic.panes() {
             let grip = div().id(GRIPS[pane]).w_full().h(px(40.));
             let grip = self.hand.grip(pane, format!("Pane {pane}"), grip).test_support();
-            drawn = drawn.pane(pane, div().id(PANES[pane]).test_support().size_full().child(grip));
+            // Of a color: what has closed is painted once more only if there was anything of it.
+            let shows = div().id(PANES[pane]).test_support().size_full().bg(red());
+            drawn = drawn.pane(pane, shows.child(grip));
         }
         div().size_full().child(drawn)
     }
@@ -115,6 +117,63 @@ fn the_panes_fill_the_room_with_a_line_between_them(cx: &mut TestAppContext) {
         assert!(mosaic.zoom(0));
     });
     assert_eq!(drawn(&mut cx, 1), (0., 0., 1000., 350.));
+}
+
+/// How many panes that have closed are still painted.
+fn closing(cx: &VisualTestContext, board: &Entity<Board>) -> usize {
+    board.read_with(cx, |board, _| board.hand.0.borrow().closing.len())
+}
+
+/// Two lists drawn through each other read as a fault, however short: at every step the panes tile the room.
+#[gpui_kit::test]
+fn the_panes_take_the_room_of_one_that_closes_from_edge_to_edge(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, board) = open(cx, 3);
+    cx.update(|_, cx| cx.set_reduce_motion(false));
+    assert_eq!((drawn(&mut cx, 0), drawn(&mut cx, 2).0), ((0., 0., 333., 700.), 667.));
+    change(&mut cx, &board, |mosaic| {
+        assert!(mosaic.take_out(1));
+    });
+    let (mut first, mut last) = (333., 667.);
+    for _ in 0..200 {
+        let (one, two) = (drawn(&mut cx, 0), drawn(&mut cx, 2));
+        assert!(one.2 >= first && two.0 <= last && one.2 <= two.0, "{one:?} and {two:?}");
+        (first, last) = (one.2, two.0);
+        if closing(&cx, &board) == 0 {
+            break;
+        }
+        cx.executor().advance_clock(Duration::from_millis(16));
+    }
+    assert_eq!((first, last), (500., 501.));
+    assert_eq!(closing(&cx, &board), 0, "nothing of it is left");
+
+    // One of two at the window's edge leaves all the room at once: what is seen of it on its way out is not drawn here.
+    change(&mut cx, &board, |mosaic| {
+        assert!(mosaic.take_out(2));
+    });
+    assert_eq!(drawn(&mut cx, 0).2, 1000.);
+    assert_eq!(closing(&cx, &board), 0);
+}
+
+#[gpui_kit::test]
+fn the_others_go_to_the_edges_as_a_pane_takes_the_whole_room(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut cx, board) = open(cx, 3);
+    drawn(&mut cx, 0);
+    cx.update(|_, cx| cx.set_reduce_motion(false));
+    change(&mut cx, &board, |mosaic| {
+        assert!(mosaic.zoom(1));
+    });
+    drawn(&mut cx, 1);
+    cx.executor().advance_clock(Duration::from_millis(60));
+    let (one, two, three) = (drawn(&mut cx, 0), drawn(&mut cx, 1), drawn(&mut cx, 2));
+    assert!(two.2 > 340. && two.2 < 990., "on its way: {two:?}");
+    // They keep their size, and go with the edges of the one that grows.
+    assert_eq!((one.2, three.2), (333., 333.));
+    assert!(
+        (one.0 + one.2 - two.0).abs() <= 2. && (three.0 - two.0 - two.2).abs() <= 2.,
+        "{one:?} {two:?} {three:?}"
+    );
 }
 
 #[gpui_kit::test]

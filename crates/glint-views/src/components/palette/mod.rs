@@ -638,7 +638,8 @@ fn apply(change: commands::Change, window: &mut Window, cx: &mut App) {
         }),
         C::Wallpaper(on) => state::update(cx, |settings| settings.wallpaper.on = on),
         C::NextWallpaper => crate::components::wallpaper::next(cx),
-        C::EvenPanes => state::update(cx, |settings| settings.dual_split = None),
+        C::EvenPanes => explorer(cx).update(cx, Explorer::even_out),
+        C::PinGroup(group) => crate::components::sidebar::groups::pin(group, cx),
         C::InvertSelection => {
             explorer(cx).update(cx, |e, cx| {
                 if let Some(rows) = e.active_tab().map(|tab| tab.rows.clone()) {
@@ -670,7 +671,10 @@ pub fn read_inputs(cx: &mut App) -> Inputs {
         tabs: e.panes().get(e.active_pane()).map_or(0, |pane| pane.tabs.len()),
         panes: Panes {
             dual: e.is_dual(),
-            uneven: settings.dual_split.is_some(),
+            split: e.is_split(),
+            group: Some(e.lead_of(e.active_tab_id()))
+                .filter(|&lead| e.set_of(lead).is_some_and(|set| set.pin.is_none())),
+            uneven: e.is_uneven(),
         },
         history: History {
             can_reopen: e.can_reopen_tab(),

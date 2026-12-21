@@ -240,7 +240,7 @@ impl Workspace {
                 menus.open_background_menu(pane, Some(*position), window, cx);
             }),
             FileGridEvent::DragStart { paths, from_archive } => {
-                let Some(grid) = self.panes[pane].as_ref().map(|views| views.grid.clone()) else {
+                let Some(grid) = self.views(pane).map(|views| views.grid.clone()) else {
                     return;
                 };
                 if *from_archive {

@@ -410,6 +410,7 @@ fn optional_fields_round_trip_and_stay_out_when_unset() {
             active: 0,
             views: None,
             tiles: None,
+            sets: None,
         }],
     });
     let json = persisted_json(&state).unwrap();
@@ -427,6 +428,7 @@ fn a_tabs_own_tile_size_round_trips_and_stays_out_while_no_tab_has_one() {
         active: 0,
         views: Some(vec![ViewMode::Grid, ViewMode::Grid]),
         tiles: Some(vec![None, Some(TileSize::Huge)]),
+        sets: None,
     };
     let json = serde_json::to_string(&pane).unwrap();
     assert!(json.contains(r#""tiles":[null,"huge"]"#), "{json}");
@@ -847,6 +849,7 @@ fn layout(paths: &[&str], dual_split: Option<f64>) -> Workspace {
                     active: 0,
                     views: Some(vec![ViewMode::Grid]),
                     tiles: None,
+                    sets: None,
                 })
                 .collect(),
         },
@@ -1047,6 +1050,7 @@ fn paths_that_are_not_valid_unicode_are_saved_and_loaded_whole() {
             active: 1,
             views: None,
             tiles: None,
+            sets: None,
         }],
     };
     s.session = Some(session.clone());

@@ -3,7 +3,7 @@
 use super::band::{Pointed, tone};
 use super::head::{Head, LabelChip, label_query};
 use super::lenses::Lens;
-use super::{CHIPS, PaneHead};
+use super::{CHIPS, PaneHead, measured};
 use crate::components::menus::{MenuViewEvent, Opens};
 use crate::components::places;
 use crate::components::status_bar::summary::{Category, chip_active, chip_title};
@@ -373,7 +373,6 @@ impl PaneHead {
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let (measure, id) = (self.room.clone(), cx.entity_id());
         let chips = row_start()
             .id("pane-head-kinds")
             .flex_1()
@@ -413,22 +412,7 @@ impl PaneHead {
             .gap(space(1.5))
             .child(chips)
             .children(pills)
-            // The box's width, for the next frame (asked for when it changed: a redraw asked for while drawing is
-            // dropped).
-            .child(
-                canvas(
-                    move |bounds, window, _| {
-                        let width = f32::from(bounds.size.width);
-                        if (measure.get() - width).abs() > 0.5 {
-                            measure.set(width);
-                            window.on_next_frame(move |_, cx| cx.notify(id));
-                        }
-                    },
-                    |_, (), _, _| {},
-                )
-                .absolute()
-                .size_full(),
-            )
+            .child(measured(&self.room, cx.entity_id()))
             .into_any_element()
     }
 

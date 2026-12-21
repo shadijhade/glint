@@ -66,11 +66,11 @@ pub struct Access {
 /// The panes showing.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Panes {
-    /// Two panes are showing.
+    /// Dual-pane view is on.
     pub dual: bool,
-    /// Differences between the panes are highlighted (only while two panes show).
+    /// Differences between two panes are highlighted.
     pub compare: bool,
-    /// The other pane shows a folder that can take items.
+    /// There is another pane, and it shows a folder that can take items.
     pub other: bool,
 }
 
@@ -168,7 +168,7 @@ impl Facts {
             pair: compare_pair(explorer),
             panes: Panes {
                 dual: explorer.is_dual(),
-                compare: explorer.is_dual() && explorer.dual_view.compare,
+                compare: explorer.compared_panes().is_some(),
                 // An archive in the other pane is read-only, and Windows may keep its folder closed: nothing goes
                 // into either.
                 other: explorer.other_pane_folder().is_some(),
@@ -294,11 +294,11 @@ pub(super) fn selected_entries(explorer: &Explorer) -> Vec<FileEntry> {
 const MOST_TO_COMPARE: usize = 64;
 
 /// The two files Ctrl+M compares: the two selected here, the one selected here against the one selected in the other
-/// pane, or its namesake in the other pane's folder. The first pane's is on the left.
+/// pane, or its namesake in the other pane's folder. The one of the pane that reads first is on the left.
 // The workspace's compare_pair picks the same two, as paths; this one keeps the entries and looks at no more than
 // MOST_TO_COMPARE selected.
 fn compare_pair(explorer: &Explorer) -> Option<Pair> {
-    let here = explorer.active_pane().min(1);
+    let here = explorer.active_pane();
     let tab = explorer.active_tab()?;
     let files_chosen = |tab: &crate::explorer::Tab| -> Vec<FileEntry> {
         // Two files, or one: a big selection is never a pair, and the bar doesn't scan a big folder for it.
@@ -326,11 +326,10 @@ fn compare_pair(explorer: &Explorer) -> Option<Pair> {
         return Some(pair(a, b));
     }
     let [one] = own.as_slice() else { return None };
-    if !explorer.is_dual() {
-        return None;
-    }
-    let other = explorer.pane_tab(1 - here)?;
-    let ordered = |a: &FileEntry, b: &FileEntry| if here == 0 { pair(a, b) } else { pair(b, a) };
+    let beside = explorer.other_pane(here)?;
+    let other = explorer.pane_tab(beside)?;
+    let first = explorer.reads_before(here, beside);
+    let ordered = |a: &FileEntry, b: &FileEntry| if first { pair(a, b) } else { pair(b, a) };
     if let [theirs] = files_chosen(other).as_slice()
         && !same_item(&one.path, &theirs.path)
     {

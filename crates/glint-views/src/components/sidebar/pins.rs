@@ -11,7 +11,7 @@
 //! [`Task::NamePin`]: crate::components::menus::Task::NamePin
 //! [`Task::PutPin`]: crate::components::menus::Task::PutPin
 
-use super::{hidden, rows};
+use super::{groups, hidden, rows};
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
 use crate::{persistence, t, theme};
@@ -67,24 +67,56 @@ pub fn move_to(pin: &Location, target: &Location, window: &mut Window, cx: &mut 
 /// name, gives it back its own.
 pub fn ask_name(window: &mut Window, cx: &mut App, place: Location) {
     let given = persistence::app(cx).and_then(|app| app.pin_name(&place).map(str::to_string));
-    let view = cx.new(|cx| PinName::new(place, given, window, cx));
+    let (own, path) = (rows::own_name(&place), place.text().into_owned());
+    ask(Named::Place(place), own, given, path, window, cx);
+}
+
+/// The same for the pinned group `id`, which is otherwise called by its folders.
+pub(super) fn ask_group_name(window: &mut Window, cx: &mut App, id: &str) {
+    let Some(kept) = persistence::pinned_sets(cx).iter().find(|kept| kept.id == id) else {
+        return;
+    };
+    let (own, given) = (groups::own_name(kept), kept.name.clone());
+    ask(Named::Group(id.to_string()), own.clone(), given, own, window, cx);
+}
+
+/// Shows the box that asks for the name of `what`, which is `given` or else its `own`. `which` tells which one it is.
+fn ask(what: Named, own: String, given: Option<String>, which: String, window: &mut Window, cx: &mut App) {
+    let view = cx.new(|cx| PinName::new(what, own, given, which, window, cx));
     let input = view.read(cx).input.clone();
     crate::dialogs::show(window, cx, t!("Rename in sidebar"), px(420.), view);
     window.focus(&input.focus_handle(cx), cx);
 }
 
+/// What is given a name in the sidebar.
+#[derive(Clone)]
+enum Named {
+    /// A pinned place.
+    Place(Location),
+    /// A pinned group, by its id.
+    Group(String),
+}
+
 /// The box that asks for the name.
 struct PinName {
-    place: Location,
-    /// What the place is called without a name of its own.
+    what: Named,
+    /// The place's path, or the group's folders.
+    which: String,
+    /// What it is called without a name of its own.
     own: String,
     input: Entity<InputState>,
     _subscription: Subscription,
 }
 
 impl PinName {
-    fn new(place: Location, given: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let own = rows::own_name(&place);
+    fn new(
+        what: Named,
+        own: String,
+        given: Option<String>,
+        which: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let shown = given.unwrap_or_else(|| own.clone());
         let placeholder = own.clone();
         let input = cx.new(|cx| {
@@ -99,21 +131,25 @@ impl PinName {
             }
         });
         PinName {
-            place,
+            what,
+            which,
             own,
             input,
             _subscription: subscription,
         }
     }
 
-    /// Keeps the name typed and closes the box. The place's own name is no name of its own.
+    /// Keeps the name typed and closes the box. What it is called anyway is no name of its own.
     fn accept(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let typed = glint_model::store::clean_pin_name(&self.input.read(cx).value());
         let name = if typed == self.own { String::new() } else { typed };
-        let place = self.place.clone();
+        let what = self.what.clone();
         window.close_dialog(cx);
-        kept::make(Change::RenamePin, window, cx, |app| {
-            app.name_pin(&place, &name);
+        kept::make(Change::RenamePin, window, cx, |app| match what {
+            Named::Place(place) => {
+                app.name_pin(&place, &name);
+            }
+            Named::Group(id) => app.name_pinned_set(&id, &name),
         });
     }
 }
@@ -130,14 +166,17 @@ impl Render for PinName {
             .text_size(theme::size::SM)
             .text_start()
             .pt(space(1.))
-            // Which place it is: its path, as its tooltip says it.
+            // Which one it is, as its tooltip says it.
             .child(
                 div()
                     .id("pin-name-path")
                     .text_size(theme::size::XS)
                     .text_color(t.muted_foreground)
                     .truncate()
-                    .child(crate::kit::ltr_unit(self.place.text().into_owned())),
+                    .child(match self.what {
+                        Named::Place(_) => crate::kit::ltr_unit(self.which.clone()),
+                        Named::Group(_) => isolate(self.which.clone()),
+                    }),
             )
             .child(Input::new(&self.input).aria_label(t!("Name in the sidebar")))
             .child(

@@ -15,6 +15,7 @@
 mod draw;
 mod drop;
 mod edit;
+pub mod groups;
 pub mod hidden;
 mod interact;
 mod keys;
@@ -44,8 +45,9 @@ use glint_model::location::Location;
 use glint_model::marks::Label as MarkLabel;
 use glint_model::paths::into_text;
 use glint_model::sidebar::{SidebarPart, SidebarSection};
-use glint_model::store::{RemoteConnection, SavedSearch};
+use glint_model::store::{PinnedSet, RemoteConnection, SavedSearch};
 use order::Landing;
+pub use order::{DraggedPlace, place_is_dragged};
 use rows::{
     Inputs, Label, LabelRow, Line, Offer, Row, build_edit_rows, build_rows, is_label, lines as lay_out, shown_labels,
     shown_tags,
@@ -188,6 +190,9 @@ struct Seen {
     pinned: Vec<Location>,
     pin_names: BTreeMap<String, String>,
     quick_pins: BTreeSet<String>,
+    /// The pinned groups, and the one that is on screen.
+    groups: Vec<PinnedSet>,
+    front_group: Option<String>,
     saved: Vec<SavedSearch>,
     remotes: Vec<RemoteConnection>,
     labels: Vec<MarkLabel>,
@@ -490,6 +495,8 @@ impl Sidebar {
             pinned,
             pin_names,
             quick_pins,
+            groups: persistence::pinned_sets(cx).to_vec(),
+            front_group: groups::front(self.explorer.read(cx)).map(str::to_string),
             saved,
             remotes,
             labels,
@@ -568,6 +575,7 @@ impl Sidebar {
             pinned: &now.pinned,
             pin_names: &now.pin_names,
             quick_pins: &now.quick_pins,
+            groups: &groups::listed(&now.groups, now.front_group.as_deref()),
             saved: &now.saved,
             remotes: &now.remotes,
             labels: &label_rows,
@@ -607,6 +615,7 @@ impl Sidebar {
                 seen.pinned == app.pinned
                     && seen.pin_names == app.pin_names
                     && seen.quick_pins == app.quick_pins
+                    && seen.groups == app.pinned_sets
                     && seen.saved == app.saved_searches
                     && seen.remotes == app.remotes
             }
@@ -619,6 +628,7 @@ impl Sidebar {
         };
         kept && same_listing
             && seen.labels == s.labels
+            && seen.front_group.as_deref() == groups::front(e)
             && seen.location == *e.current_location()
             && Arc::ptr_eq(&seen.known, e.known_folders())
             && Arc::ptr_eq(&seen.drives, e.drives())
@@ -865,6 +875,7 @@ fn row_name(row: &Row) -> String {
             Label::Plain(text) => text.to_string(),
         },
         Row::Folder(f) => f.name.to_string(),
+        Row::Group(group) => group.name.clone(),
         _ => String::new(),
     }
 }

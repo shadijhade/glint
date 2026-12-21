@@ -832,7 +832,7 @@ impl FileList {
             no_access: tab.no_access().copied(),
             source,
             scope,
-            inactive: explorer.is_dual() && explorer.active_pane() != self.pane,
+            inactive: explorer.is_split() && explorer.active_pane() != self.pane,
             show_hidden: settings.show_hidden,
             own_view,
             sizes: sizes.map(|run| Sizes {

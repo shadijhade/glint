@@ -1164,6 +1164,7 @@ fn with_session() -> AppState {
             active: 1,
             views: None,
             tiles: None,
+            sets: None,
         }],
     });
     state

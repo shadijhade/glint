@@ -23,6 +23,7 @@ use std::rc::Rc;
 use std::sync::Mutex;
 
 mod edit;
+mod groups;
 mod order;
 
 const HOME: &str = "C:\\Users\\me";
@@ -317,6 +318,7 @@ impl World {
                 Row::Tag(t) => format!("# {}", t.name),
                 Row::AddConnection => "+ add".to_string(),
                 Row::Edit(edit) => format!("{} {}", if edit.shown { "+" } else { "-" }, row_name(&edit.row)),
+                Row::Group(group) => format!("[{}]", group.name),
                 Row::Reset => "reset".to_string(),
             })
             .collect()

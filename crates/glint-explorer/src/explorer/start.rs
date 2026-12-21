@@ -6,14 +6,16 @@
 //! folders go to core from the model.) `init_explorer` takes the folders the app was started with as an argument; the
 //! launch module reads them.
 
-use super::model::{Explorer, Prefs};
+use super::model::{DualView, Explorer, Prefs};
 use super::nav::{Walk, Walking, navigate_in};
+use super::saved_sets::open_list;
+use super::sets::TabSet;
 use super::source::Effect;
 use super::tab::Tab;
 use super::types::{ExplorerEvent, LaunchTarget, NavOptions, Pane, TabId, ViewMode};
 use glint_model::location::{Location, Place};
 use glint_model::paths::into_text;
-use glint_model::store::{Session, SessionPane, StartFolder};
+use glint_model::store::{Session, StartFolder};
 use gpui_kit::{AsyncApp, Context, Task, WeakEntity};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -139,35 +141,25 @@ impl Explorer {
     /// Puts back last time's tabs and panes; each folder opens when its tab is first shown. `false` if there's
     /// nothing to restore.
     pub(super) fn restore_session(&mut self, session: &Session) -> bool {
-        let mut tabs = HashMap::new();
+        let (mut tabs, mut sets) = (HashMap::new(), HashMap::new());
         let mut panes = Vec::new();
-        for pane in session.panes.iter().filter(|p| !p.paths.is_empty()).take(2) {
-            let mut ids = Vec::new();
-            for (i, location) in pane.paths.iter().enumerate() {
+        for saved in session.panes.iter().filter(|p| !p.paths.is_empty()).take(2) {
+            let opened = open_list(saved, |wanted| {
                 let id = self.new_tab_id();
-                let view = match pane.views.as_ref().and_then(|v| v.get(i)) {
-                    Some(&ViewMode::Grid) => ViewMode::Grid,
-                    Some(&ViewMode::Columns) => ViewMode::Columns,
-                    _ => ViewMode::List,
-                };
-                let tab = Tab::blank(id, location.clone(), view, None).with_tiles(pane.tiles_of(i));
+                let tab = Tab::blank(id, wanted.location.clone(), wanted.view, None).with_tiles(wanted.tiles);
                 tabs.insert(id, tab);
-                ids.push(id);
-            }
-            let at = pane.active.min(ids.len().saturating_sub(1));
-            if let Some(&active) = ids.get(at) {
-                panes.push(Pane { tabs: ids, active });
+                id
+            });
+            if let Some((pane, its)) = opened {
+                panes.push(pane);
+                sets.extend(its);
             }
         }
         if panes.is_empty() {
             return false;
         }
-        let dual = session.dual && panes.len() == 2;
-        self.arrange_as_saved(session.mosaic.as_ref(), panes.len());
         self.tabs = tabs;
-        self.panes = panes;
-        self.dual_view.shown = dual;
-        self.active_pane = if dual { session.active_pane.min(1) } else { 0 };
+        self.put_lists_back(panes, sets, session);
         true
     }
 
@@ -193,28 +185,46 @@ impl Explorer {
         if self.memory.set_session(self.session_now()) {
             cx.emit(ExplorerEvent::MemoryChanged);
         }
+        self.keep_pinned(cx);
     }
 
     /// The panes and their tabs as they are now, for the next start or a workspace.
     pub(super) fn session_now(&self) -> Session {
-        let pane = |pane: &Pane| {
-            let tabs = || pane.tabs.iter().map(|id| self.tabs.get(id));
-            let tiles: Vec<_> = tabs().map(|t| t.and_then(|t| t.tiles)).collect();
-            SessionPane {
-                paths: tabs()
-                    .map(|t| t.map_or_else(Location::default, |t| t.location.clone()))
-                    .collect(),
-                active: pane.tabs.iter().position(|&t| t == pane.active).unwrap_or(0),
-                views: Some(tabs().map(|t| t.map_or(ViewMode::List, |t| t.usual.view())).collect()),
-                tiles: tiles.iter().any(Option::is_some).then_some(tiles),
-            }
-        };
+        let lists = self.lists.iter().filter_map(|&list| self.panes.get(list));
+        let list = self.list_of(self.active_pane);
         Session {
             dual: self.dual_view.shown,
-            active_pane: self.active_pane,
-            panes: self.panes.iter().map(pane).collect(),
+            active_pane: self.lists.iter().position(|&here| here == list).unwrap_or(0),
+            panes: lists.map(|pane| self.saved_list(pane)).collect(),
             mosaic: self.arranged_saved(),
         }
+    }
+
+    /// Takes the lists of tabs of a session or a workspace, `panes` with the `sets` among them, and puts on screen what
+    /// it has there. The tabs are there already.
+    pub(super) fn put_lists_back(&mut self, panes: Vec<Pane>, sets: HashMap<TabId, TabSet>, session: &Session) {
+        self.lists = (0..panes.len()).collect();
+        self.panes = panes;
+        self.sets = sets;
+        self.visited.clear();
+        self.dual_view = DualView {
+            shown: session.dual && self.lists.len() == 2,
+            ..self.dual_view
+        };
+        self.arrange_as_saved(session.mosaic.as_ref());
+        for list in self.lists().to_vec() {
+            self.bring_out(list);
+        }
+        self.lay_out();
+        let list = self
+            .lists()
+            .get(session.active_pane)
+            .copied()
+            .unwrap_or_else(|| self.main_list());
+        let front = self.panes.get(list).map_or(TabId(0), |pane| pane.active);
+        let active = self.sets.get(&front).map_or(front, |set| set.active);
+        let pane = self.pane_showing(active).unwrap_or(list);
+        self.give_keyboard(pane);
     }
 
     /// Watches the folders on screen, and only those: a tab out of sight is re-read when it's
@@ -257,9 +267,9 @@ impl Explorer {
     pub(super) fn hint_startup(&mut self, cx: &mut Context<Self>) {
         // glint-core reads the folders ahead by their text.
         let paths: Vec<String> = self
-            .shown_panes()
-            .iter()
-            .filter_map(|p| self.tabs.get(&p.active))
+            .visible_tabs()
+            .into_iter()
+            .filter_map(|id| self.tabs.get(&id))
             .filter_map(|t| match &t.location {
                 Location::Disk(path) => Some(into_text(path)),
                 Location::Archive { .. } | Location::Place(_) => None,

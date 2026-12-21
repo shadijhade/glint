@@ -176,7 +176,7 @@ impl FrequentFolders {
         let Some(tile) = self.tiles.get(index) else {
             return;
         };
-        if !event.bounds.contains(&event.event.position) {
+        if !drops::are_over(event, cx) {
             self.drop_over.leave(index, cx);
             return;
         }

@@ -53,6 +53,7 @@ fn task_key(task: &Task) -> String {
         Task::Navigate(_) => "task:navigate",
         Task::OpenInNewTabs(_) => "task:open-in-new-tabs",
         Task::OpenInOtherPane { .. } => "task:open-in-other-pane",
+        Task::OpenSideBySide { .. } => "task:open-side-by-side",
         Task::CopyText { .. } => "task:copy-text",
         Task::TogglePin(_) => "task:toggle-pin",
         Task::NamePin(_) => "task:name-pin",

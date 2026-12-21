@@ -11,8 +11,8 @@ use crate::platform::dragdrop::{
 use crate::t;
 use glint_win::window::drop::Drag;
 use gpui_kit::{
-    App, Context, DragMoveEvent, ExternalPaths, FileDropEvent, Global, Hsla, PlatformInput, StyleRefinement, Styled,
-    Window, point, px,
+    App, AppContext as _, Bounds, Context, DragMoveEvent, ExternalPaths, FileDropEvent, Global, Hsla, Pixels,
+    PlatformInput, StyleRefinement, Styled, Window, point, px,
 };
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
@@ -25,6 +25,83 @@ struct Drops {
 }
 
 impl Global for Drops {}
+
+/// The most folders that are opened side by side at once.
+pub(crate) const MOST_FOLDERS: usize = 8;
+
+/// The folders that are dragged over a window now, while they are all that is.
+#[derive(Default)]
+struct FolderDrag {
+    /// Which drag it is, to know the one a look at the disk was for.
+    serial: usize,
+    folders: Vec<PathBuf>,
+    /// Where something over the lists takes the folders, which the lists then leave alone.
+    covered: Option<Bounds<Pixels>>,
+}
+
+impl Global for FolderDrag {}
+
+/// The folders being dragged over a window from File Explorer, another app or a list of Glint's: empty when anything
+/// else is dragged with them, and until the disk has said that they are folders.
+pub fn folders(cx: &App) -> &[PathBuf] {
+    cx.try_global::<FolderDrag>()
+        .map(|drag| drag.folders.as_slice())
+        .unwrap_or_default()
+}
+
+/// Has `bounds` of the window take the folders that are dragged, over whatever list is under it (None: nothing does).
+pub fn cover(bounds: Option<Bounds<Pixels>>, cx: &mut App) {
+    if cx.has_global::<FolderDrag>() {
+        cx.global_mut::<FolderDrag>().covered = bounds;
+    }
+}
+
+/// Whether the files that are dragged are over the element that hears `event`, with nothing over it there that takes
+/// them ([`cover`]): only then does it light and answer.
+#[must_use]
+pub fn are_over(event: &DragMoveEvent<ExternalPaths>, cx: &App) -> bool {
+    let at = event.event.position;
+    let covered = cx.try_global::<FolderDrag>().and_then(|drag| drag.covered);
+    event.bounds.contains(&at) && !covered.is_some_and(|bounds| bounds.contains(&at))
+}
+
+/// A drag of `files` has come over a window: whether they are folders is found out off the UI thread, as a share that is
+/// asleep can take its time to say.
+fn look_for_folders(files: &[PathBuf], cx: &mut App) {
+    let serial = cx.default_global::<FolderDrag>().serial.wrapping_add(1);
+    cx.set_global(FolderDrag {
+        serial,
+        ..FolderDrag::default()
+    });
+    if files.is_empty() || files.len() > MOST_FOLDERS {
+        return;
+    }
+    let files = files.to_vec();
+    let looking = cx.background_spawn(async move { files.iter().all(|path| path.is_dir()).then_some(files) });
+    cx.spawn(async move |cx| {
+        let Some(folders) = looking.await else {
+            return;
+        };
+        cx.update(|cx| {
+            let now = cx.default_global::<FolderDrag>();
+            if now.serial == serial {
+                now.folders = folders;
+                cx.refresh_windows();
+            }
+        });
+    })
+    .detach();
+}
+
+/// The drag has left the window, or was dropped.
+fn forget_folders(cx: &mut App) {
+    let over = cx.default_global::<FolderDrag>();
+    over.serial = over.serial.wrapping_add(1);
+    over.covered = None;
+    if !std::mem::take(&mut over.folders).is_empty() {
+        cx.refresh_windows();
+    }
+}
 
 /// What the drop being made does with `files` in the folder `dest`: copy, move or link them. It is worked out for the
 /// folder that takes them, as the dragged picture may still be of the place the pointer was over just before. `None`
@@ -69,6 +146,7 @@ pub fn dispatch(event: DropEvent, answers: &DropAnswers, window: &mut Window, cx
                 dropped: None,
             });
             answers.set(Answer::Refuse);
+            look_for_folders(&paths, cx);
             let paths = ExternalPaths(paths.into_iter().collect());
             FileDropEvent::Entered {
                 position: at(x, y),
@@ -80,7 +158,10 @@ pub fn dispatch(event: DropEvent, answers: &DropAnswers, window: &mut Window, cx
             answers.set(Answer::Refuse);
             FileDropEvent::Pending { position: at(x, y) }
         }
-        DropEvent::Leave => FileDropEvent::Exited,
+        DropEvent::Leave => {
+            forget_folders(cx);
+            FileDropEvent::Exited
+        }
         DropEvent::Drop { x, y, drag, .. } => {
             if cx.has_global::<Drops>() {
                 cx.global_mut::<Drops>().dropped = Some(drag);
@@ -89,6 +170,7 @@ pub fn dispatch(event: DropEvent, answers: &DropAnswers, window: &mut Window, cx
                 PlatformInput::FileDrop(FileDropEvent::Submit { position: at(x, y) }),
                 cx,
             );
+            forget_folders(cx);
             FileDropEvent::Exited
         }
     };

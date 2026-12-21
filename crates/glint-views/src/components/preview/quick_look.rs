@@ -218,7 +218,7 @@ pub fn open(window: &mut Window, cx: &mut App) {
     let from = |window: &Window, cx: &App| {
         let explorer = explorer::try_explorer(cx)?.read(cx);
         let shown = looked(explorer)?;
-        crate::stage::spot_of(explorer.active_pane().min(1), &shown.path, window, cx)
+        crate::stage::spot_of(explorer.active_pane(), &shown.path, window, cx)
     };
     Look::open(&look, view, from, window, cx);
 }

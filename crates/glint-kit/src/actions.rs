@@ -7,6 +7,7 @@
 //! the tooltips read the same table, so what they show is what is bound. The views handle the actions, and an action
 //! nothing handles does nothing.
 
+use glint_model::mosaic::Side;
 use gpui_kit::{Action, App, KeyBinding, KeyBindingContextPredicate};
 use std::rc::Rc;
 
@@ -34,6 +35,9 @@ mod commands {
             ComparePanes,
             OtherPane,
             SwapPanes,
+            // The next way to lay the panes out; and the pane in the whole room, or back in its place
+            ArrangePanes,
+            ZoomPane,
             // Navigation and search
             CommandPalette,
             // Alt+J: badges of letters on everything in sight, typed to jump there.
@@ -128,6 +132,22 @@ pub use commands::*;
 pub struct GoToTab {
     /// The tab's position, counting from 0.
     pub index: usize,
+}
+
+/// Go to the pane next to the active one, on the side an arrow key points to (Ctrl+Alt+arrows).
+#[derive(Clone, PartialEq, Eq, Debug, Action)]
+#[action(namespace = glint, no_json)]
+pub struct GoToPane {
+    /// The side of the window as it is seen: [`Side::Start`] is the left one, whichever way the language is read.
+    pub side: Side,
+}
+
+/// Move the active pane to the side that an arrow key points to (Ctrl+Alt+Shift+arrows).
+#[derive(Clone, PartialEq, Eq, Debug, Action)]
+#[action(namespace = glint, no_json)]
+pub struct MovePane {
+    /// The side of the window as it is seen: [`Side::Start`] is the left one, whichever way the language is read.
+    pub side: Side,
 }
 
 /// Give the selection the label at `index` (0-based; Alt+1…9), or take it off when every selected item has it.
@@ -412,6 +432,66 @@ pub static BINDINGS: &[Binding] = &[
     bind!("ctrl-shift-m", "Workspace", ComparePanes, "Compare the panes"),
     bind!("f6", "Workspace", OtherPane, "The other pane"),
     bind!("ctrl-shift-u", "Workspace", SwapPanes, "Swap the panes"),
+    bind!(
+        "ctrl-alt-left",
+        "Workspace",
+        GoToPane { side: Side::Start },
+        "The pane on that side"
+    ),
+    bind!(
+        "ctrl-alt-right",
+        "Workspace",
+        GoToPane { side: Side::End },
+        "The pane on that side"
+    ),
+    bind!(
+        "ctrl-alt-up",
+        "Workspace",
+        GoToPane { side: Side::Top },
+        "The pane on that side"
+    ),
+    bind!(
+        "ctrl-alt-down",
+        "Workspace",
+        GoToPane { side: Side::Bottom },
+        "The pane on that side"
+    ),
+    bind!(
+        "ctrl-alt-shift-left",
+        "Workspace",
+        MovePane { side: Side::Start },
+        "Move the pane to that side"
+    ),
+    bind!(
+        "ctrl-alt-shift-right",
+        "Workspace",
+        MovePane { side: Side::End },
+        "Move the pane to that side"
+    ),
+    bind!(
+        "ctrl-alt-shift-up",
+        "Workspace",
+        MovePane { side: Side::Top },
+        "Move the pane to that side"
+    ),
+    bind!(
+        "ctrl-alt-shift-down",
+        "Workspace",
+        MovePane { side: Side::Bottom },
+        "Move the pane to that side"
+    ),
+    bind!(
+        "ctrl-shift-enter",
+        "Workspace",
+        ZoomPane,
+        "Give the pane the whole room (again: put it back)"
+    ),
+    bind!(
+        "ctrl-shift-g",
+        "Workspace",
+        ArrangePanes,
+        "Arrange the panes another way"
+    ),
     // The search box: how its words are matched inside files
     bind!("alt-c", "AddressFind", TextMatchCase, "Match case, inside files"),
     bind!("alt-w", "AddressFind", TextWholeWord, "Whole words, inside files"),

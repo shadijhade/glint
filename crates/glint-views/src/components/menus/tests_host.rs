@@ -803,7 +803,7 @@ fn a_greyed_row_says_why() {
 fn a_dual_panes_rows_say_what_the_other_pane_cannot_do() {
     let _guard = english();
     let mut c = ctx();
-    c.dual = true;
+    c.split = true;
     let menu = item_menu(&[text("a.txt")], &c);
     let copy = find(&menu, "Copy to the other pane").expect("the row");
     assert_eq!(

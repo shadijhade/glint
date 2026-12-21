@@ -359,7 +359,7 @@ pub(super) fn places_and_windows(inputs: &Inputs, bin: bool, push: &mut impl FnM
 pub(super) fn tab_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
     push(
-        inputs.tabs > 1 || inputs.panes.dual,
+        inputs.tabs > 1 || inputs.panes.split,
         Command::action("close-tab", t!("Close tab"), I::X, || Box::new(actions::CloseTab)),
     );
     if let Some(tab) = inputs.tab {
@@ -408,7 +408,7 @@ pub(super) fn tab_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)
     );
 }
 
-/// The second pane: opening it, grouping, comparing, switching, swapping and sizing.
+/// The panes: opening a second one, grouping, comparing, switching, swapping, laying out and sizing.
 pub(super) fn pane_commands(inputs: &Inputs, in_folder: bool, place: &Place, push: &mut impl FnMut(bool, Command)) {
     use IconName as I;
     push(
@@ -453,13 +453,13 @@ pub(super) fn pane_commands(inputs: &Inputs, in_folder: bool, place: &Place, pus
         ),
     );
     push(
-        inputs.panes.dual,
+        inputs.panes.split,
         Command::action("switch-pane", t!("Switch to the other pane"), I::ArrowRightLeft, || {
             Box::new(actions::OtherPane)
         }),
     );
     push(
-        inputs.panes.dual,
+        inputs.panes.split,
         Command::action("swap-panes", t!("Swap panes"), I::ArrowLeftRight, || {
             Box::new(actions::SwapPanes)
         }),
@@ -468,7 +468,7 @@ pub(super) fn pane_commands(inputs: &Inputs, in_folder: bool, place: &Place, pus
         in_folder && !inputs.listing.finding,
         Command::change(
             "open-other",
-            if inputs.panes.dual {
+            if inputs.panes.split {
                 t!("Show this folder in the other pane")
             } else {
                 t!("Show this folder side by side")
@@ -487,10 +487,37 @@ pub(super) fn pane_commands(inputs: &Inputs, in_folder: bool, place: &Place, pus
             Run::Navigate(place.other.clone().unwrap_or_default()),
         ),
     );
+    layout_commands(inputs, push);
+}
+
+/// How several panes are laid out, and keeping the group they are.
+fn layout_commands(inputs: &Inputs, push: &mut impl FnMut(bool, Command)) {
+    use IconName as I;
     push(
-        inputs.panes.dual && inputs.panes.uneven,
+        inputs.panes.split && inputs.panes.uneven,
         Command::change("even-panes", t!("Even out the panes"), I::Columns2, Change::EvenPanes),
     );
+    push(
+        inputs.panes.split,
+        Command::action(
+            "arrange-panes",
+            t!("Arrange the panes another way"),
+            I::LayoutGrid,
+            || Box::new(actions::ArrangePanes),
+        ),
+    );
+    push(
+        inputs.panes.split,
+        Command::action("zoom-pane", t!("Zoom this pane, or put it back"), I::Maximize2, || {
+            Box::new(actions::ZoomPane)
+        }),
+    );
+    if let Some(group) = inputs.panes.group {
+        push(
+            true,
+            Command::change("pin-group", t!("Pin group"), I::Pin, Change::PinGroup(group)),
+        );
+    }
 }
 
 /// What is done to the files: share, extract, copy to the other pane, marks, tools.

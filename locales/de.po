@@ -1120,6 +1120,7 @@ msgstr ""
 #. a count of one: {n} is 1
 #: crates/glint-core/src/marks/export.rs
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/mosaic/island.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
@@ -1133,6 +1134,7 @@ msgstr "{n} Ordner"
 #. a count other than one: {n} is the number
 #: crates/glint-core/src/marks/export.rs
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/mosaic/island.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
@@ -2255,6 +2257,7 @@ msgstr "Glint beenden"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/components/tab_strip/draw.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
@@ -2470,6 +2473,7 @@ msgstr ""
 "Dateien ändern (erneut: einmal sortieren)"
 
 #: crates/glint-kit/src/actions.rs crates/glint-model/src/wallpaper.rs
+#: crates/glint-views/src/components/address_bar/panes.rs
 msgid "Grid"
 msgstr "Raster"
 
@@ -2567,6 +2571,23 @@ msgid "Swap the panes"
 msgstr "Bereiche tauschen"
 
 #: crates/glint-kit/src/actions.rs
+msgid "The pane on that side"
+msgstr "Der Bereich auf dieser Seite"
+
+#: crates/glint-kit/src/actions.rs
+msgid "Move the pane to that side"
+msgstr "Den Bereich auf diese Seite verschieben"
+
+#: crates/glint-kit/src/actions.rs
+msgid "Give the pane the whole room (again: put it back)"
+msgstr "Dem Bereich den ganzen Platz geben (noch einmal: zurücksetzen)"
+
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Arrange the panes another way"
+msgstr "Die Bereiche anders anordnen"
+
+#: crates/glint-kit/src/actions.rs
 msgid "Match case, inside files"
 msgstr "Groß-/Kleinschreibung beachten, in Dateien"
 
@@ -2616,6 +2637,10 @@ msgstr "Nach oben scrollen"
 #: crates/glint-kit/src/actions.rs
 msgid "Scroll it down"
 msgstr "Nach unten scrollen"
+
+#: crates/glint-kit/src/actions.rs
+msgid "Go back or on in a video or a song"
+msgstr "In einem Video oder Lied zurück- oder vorspringen"
 
 #: crates/glint-kit/src/actions.rs
 msgid "The menu of what's previewed (or the menu key)"
@@ -2919,6 +2944,11 @@ msgstr "Dateiordner"
 msgid "File"
 msgstr "Datei"
 
+#: crates/glint-model/src/format.rs crates/glint-model/src/groups.rs
+#: crates/glint-views/src/dialogs/history/words.rs
+msgid "Yesterday"
+msgstr "Gestern"
+
 #: crates/glint-model/src/format.rs
 msgid "Today {time}"
 msgstr "Heute {time}"
@@ -2982,11 +3012,6 @@ msgstr "Später"
 #: crates/glint-views/src/dialogs/history/words.rs
 msgid "Today"
 msgstr "Heute"
-
-#: crates/glint-model/src/groups.rs
-#: crates/glint-views/src/dialogs/history/words.rs
-msgid "Yesterday"
-msgstr "Gestern"
 
 #: crates/glint-model/src/groups.rs
 msgid "Earlier this week"
@@ -4276,14 +4301,6 @@ msgid "Copied"
 msgstr "Kopiert"
 
 #: crates/glint-views/src/components/address_bar/field.rs
-msgid "The left pane: F6 for the right one"
-msgstr "Der linke Bereich: F6 für den rechten"
-
-#: crates/glint-views/src/components/address_bar/field.rs
-msgid "The right pane: F6 for the left one"
-msgstr "Der rechte Bereich: F6 für den linken"
-
-#: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Address"
 msgstr "Adresse"
@@ -4500,6 +4517,71 @@ msgstr "Zurück zu {place} (Alt+Left)"
 #: crates/glint-views/src/components/address_bar/navigate.rs
 msgid "Forward to {place} (Alt+Right)"
 msgstr "Vorwärts zu {place} (Alt+Right)"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
+#: crates/glint-views/src/dialogs/compare_files/text/body.rs
+msgid "Side by side"
+msgstr "Nebeneinander"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+msgid "One above the other"
+msgstr "Übereinander"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+msgid "One large, the others beside it"
+msgstr "Einer groß, die anderen daneben"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+msgid "Spiral"
+msgstr "Spirale"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Even out the panes"
+msgstr "Bereiche angleichen"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/pane_head/tiled.rs
+msgid "Show all the panes"
+msgstr "Alle Bereiche zeigen"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/pane_head/tiled.rs
+msgid "Zoom this pane"
+msgstr "Diesen Bereich vergrößern"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/sidebar/groups.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Unpin group"
+msgstr "Gruppe lösen"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Pin group"
+msgstr "Gruppe anheften"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Ungroup"
+msgstr "Gruppe auflösen"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/address_bar/panes.rs
+msgid "Arrange the panes ({0})"
+msgstr "Bereiche anordnen ({0})"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+msgid "Arrange the panes"
+msgstr "Bereiche anordnen"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Panes"
+msgstr "Bereiche"
 
 #: crates/glint-views/src/components/address_bar/search.rs
 msgid "of a type (ext:jpg,png for more)"
@@ -7020,6 +7102,7 @@ msgid "Pin to sidebar"
 msgstr "An die Seitenleiste anheften"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/groups.rs
 msgid "Rename in sidebar…"
 msgstr "In der Seitenleiste umbenennen…"
 
@@ -7064,6 +7147,14 @@ msgstr "Nichts rückgängig zu machen"
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Paste into folder"
 msgstr "In Ordner einfügen"
+
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/mosaic/island.rs
+#: crates/glint-views/src/components/mosaic/zone.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Open side by side"
+msgstr "Nebeneinander öffnen"
 
 #: crates/glint-views/src/components/menus/folder.rs
 msgid "Edit the connection…"
@@ -7388,11 +7479,6 @@ msgid "Open in the other pane"
 msgstr "Im anderen Bereich öffnen"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Open side by side"
-msgstr "Nebeneinander öffnen"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Open with {editor}"
 msgstr "Mit {editor} öffnen"
 
@@ -7675,6 +7761,10 @@ msgstr "Schnellaktionen"
 msgid "Nothing in this menu matches"
 msgstr "Nichts in diesem Menü passt"
 
+#: crates/glint-views/src/components/mosaic/mod.rs
+msgid "Resize the panes"
+msgstr "Größe der Bereiche ändern"
+
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Compress the selection to a zip file"
 msgstr "Auswahl in eine ZIP-Datei komprimieren"
@@ -7917,9 +8007,8 @@ msgid "Open the other pane's folder here"
 msgstr "Den Ordner des anderen Bereichs hier öffnen"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Even out the panes"
-msgstr "Bereiche angleichen"
+msgid "Zoom this pane, or put it back"
+msgstr "Diesen Bereich vergrößern oder zurücksetzen"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Extract the file next to the archive"
@@ -8273,6 +8362,21 @@ msgstr "Die Markierungen von {n} in die Dateien verschoben"
 #: crates/glint-views/src/components/pane_head/mod.rs
 msgid "About this folder"
 msgstr "Über diesen Ordner"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/pane_head/tiled.rs
+msgid "Show all the panes ({0})"
+msgstr "Alle Bereiche zeigen ({0})"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/pane_head/tiled.rs
+msgid "Zoom this pane ({0})"
+msgstr "Diesen Bereich vergrößern ({0})"
+
+#: crates/glint-views/src/components/pane_head/tiled.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Close this pane"
+msgstr "Diesen Bereich schließen"
 
 #: crates/glint-views/src/components/pane_path/mod.rs
 msgid "Path of this pane"
@@ -11967,10 +12071,6 @@ msgstr ""
 msgid "How much of the picture the file list and the preview cover"
 msgstr "Wie viel vom Bild die Dateiliste und die Vorschau verdecken"
 
-#: crates/glint-views/src/components/settings/wallpaper.rs
-msgid "Panes"
-msgstr "Bereiche"
-
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Quick access as a list"
 msgstr "Schnellzugriff als Liste anzeigen"
@@ -12674,13 +12774,22 @@ msgid "Click to filter to fonts"
 msgstr "Klicken, um nach Schriftarten zu filtern"
 
 #: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Close {name}"
-msgstr "{name} schließen"
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Close group"
+msgstr "Gruppe schließen"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Close tab ({0})"
 msgstr "Registerkarte schließen ({0})"
+
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Close {name}"
+msgstr "{name} schließen"
+
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Add to the group"
+msgstr "Zur Gruppe hinzufügen"
 
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Tabs"
@@ -12693,6 +12802,14 @@ msgstr "Registerkarten des linken Bereichs"
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Right pane tabs"
 msgstr "Registerkarten des rechten Bereichs"
+
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Top pane tabs"
+msgstr "Registerkarten des oberen Bereichs"
+
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Bottom pane tabs"
+msgstr "Registerkarten des unteren Bereichs"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/tab_strip/draw.rs
@@ -12709,13 +12826,21 @@ msgstr ""
 "Dieser Bereich: tauschen, Ordner im anderen Bereich zeigen, angleichen, "
 "schließen"
 
-#: crates/glint-views/src/components/tab_strip/draw.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Left pane"
 msgstr "Linker Bereich"
 
-#: crates/glint-views/src/components/tab_strip/draw.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Right pane"
 msgstr "Rechter Bereich"
+
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Top pane"
+msgstr "Oberer Bereich"
+
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Bottom pane"
+msgstr "Unterer Bereich"
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Gallery: your photos and videos"
@@ -12726,10 +12851,6 @@ msgid "Search results for “{query}” in {place}"
 msgstr "Suchergebnisse für „{query}“ in {place}"
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Move the tab here"
-msgstr "Registerkarte hierher verschieben"
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Tab"
 msgstr "Registerkarte"
 
@@ -12738,12 +12859,12 @@ msgid "Pane"
 msgstr "Bereich"
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Close other tabs"
-msgstr "Andere Registerkarten schließen"
+msgid "Duplicate group"
+msgstr "Gruppe duplizieren"
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Close this pane"
-msgstr "Diesen Bereich schließen"
+msgid "Close other tabs"
+msgstr "Andere Registerkarten schließen"
 
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Not ready"
@@ -14047,11 +14168,6 @@ msgstr "Mehr: {what}"
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "This image can't be shown here"
 msgstr "Dieses Bild kann hier nicht angezeigt werden"
-
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-#: crates/glint-views/src/dialogs/compare_files/text/body.rs
-msgid "Side by side"
-msgstr "Nebeneinander"
 
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Swipe"
@@ -16601,6 +16717,15 @@ msgstr "„{name}“ aus „Zuletzt verwendet“ entfernt"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "{what} aus „Zuletzt verwendet“ entfernt"
+
+#~ msgid "The left pane: F6 for the right one"
+#~ msgstr "Der linke Bereich: F6 für den rechten"
+
+#~ msgid "The right pane: F6 for the left one"
+#~ msgstr "Der rechte Bereich: F6 für den linken"
+
+#~ msgid "Move the tab here"
+#~ msgstr "Registerkarte hierher verschieben"
 
 #~ msgid ""
 #~ "Which share? Its address goes in the connection, as \\\\server\\share"

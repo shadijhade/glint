@@ -13,7 +13,7 @@
 //! in [`Persistence`].
 
 use crate::unheard::{Unheard, unheard};
-use glint_model::store::{AppState, Session, Settings, parse_persisted};
+use glint_model::store::{AppState, PinnedSet, Session, Settings, parse_persisted};
 use gpui_kit::{App, Global};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -327,6 +327,7 @@ fn followed(base: &AppState, mine: AppState, theirs: AppState) -> AppState {
         last_folder,
         session,
         workspaces,
+        pinned_sets,
         visits,
         folder_views,
         recent_tags,
@@ -348,6 +349,7 @@ fn followed(base: &AppState, mine: AppState, theirs: AppState) -> AppState {
         last_folder,
         session,
         workspaces: pick(&base.workspaces, workspaces, theirs.workspaces),
+        pinned_sets: pick(&base.pinned_sets, pinned_sets, theirs.pinned_sets),
         visits: pick(&base.visits, visits, theirs.visits),
         folder_views: pick(&base.folder_views, folder_views, theirs.folder_views),
         recent_tags: pick(&base.recent_tags, recent_tags, theirs.recent_tags),
@@ -491,6 +493,7 @@ fn changes_what_main_keeps(before: &AppState, after: &AppState) -> bool {
         saved_searches,
         remotes,
         workspaces,
+        pinned_sets,
         recent_tags,
         notices,
         file_dialogs,
@@ -503,6 +506,7 @@ fn changes_what_main_keeps(before: &AppState, after: &AppState) -> bool {
         || *saved_searches != before.saved_searches
         || *remotes != before.remotes
         || *workspaces != before.workspaces
+        || *pinned_sets != before.pinned_sets
         || *recent_tags != before.recent_tags
         || *notices != before.notices
         || *file_dialogs != before.file_dialogs
@@ -527,6 +531,27 @@ pub fn first_notice(cx: &mut App, key: &str, value: &str) -> bool {
         Err(NotChanged::NoSavedState) => true,
         Err(NotChanged::SecondaryWindow) => false,
     }
+}
+
+/// The sets of folders pinned in the sidebar, in their order.
+pub fn pinned_sets(cx: &App) -> &[PinnedSet] {
+    app(cx).map_or(&[], |app| &app.pinned_sets)
+}
+
+/// Changes the pinned sets with `change` (saved soon), which gives what came of it. None where a window can't: a
+/// secondary one keeps the main window's.
+pub fn change_pinned_sets<T>(cx: &mut App, change: impl FnOnce(&mut AppState) -> T) -> Option<T> {
+    let mut came = None;
+    let changed = try_update_app_if(cx, |app| {
+        let before = app.pinned_sets.clone();
+        came = Some(change(app));
+        app.pinned_sets != before
+    });
+    if let Err(why) = changed {
+        note_refused(why);
+        return None;
+    }
+    came
 }
 
 /// The tags used lately, most recent first, as kept between runs.

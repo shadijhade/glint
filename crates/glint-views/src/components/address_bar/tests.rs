@@ -8,6 +8,7 @@ use crate::testing::{self, Board};
 use glint_kit::testing::passes_on;
 use glint_model::aware::Clip;
 use glint_model::entries::{RawEntry, with_details};
+use glint_model::mosaic::{Arrangement, Side, Spot};
 use glint_model::store::AppState;
 use gpui_kit::test::{TestEventExt as _, TestQueryExt as _, TestWindowExt};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -1045,17 +1046,40 @@ fn the_folder_shown_begins_where_the_crumbs_do_when_it_is_wider_than_they_are(cx
 }
 
 #[gpui_kit::test]
-fn dual_pane_view_shows_which_pane_the_bar_follows(cx: &mut TestAppContext) {
+fn the_panes_button_shows_for_several_panes_and_its_menu_lays_them_out(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut rig = rig(cx, false, 900., "C:\\Users");
-    assert!(!rig.has("The left pane: F6 for the right one"));
-    rig.visual
-        .update(|_, cx| rig.explorer.update(cx, Explorer::toggle_dual));
+    assert!(!rig.has("Arrange the panes"));
+    rig.visual.update(|_, cx| {
+        rig.explorer.update(cx, |e, cx| {
+            for _ in 0..2 {
+                e.tile_folder(Location::parse("C:\\"), &Spot::Edge(Side::End), cx);
+            }
+        });
+    });
     rig.settle();
-    // The new pane has the keyboard.
-    assert!(rig.has("The right pane: F6 for the left one"));
-    rig.click("address-pane");
-    assert!(rig.has("The left pane: F6 for the right one"));
+    rig.click("address-panes");
+    for row in [
+        "Side by side",
+        "One above the other",
+        "Grid",
+        "Zoom this pane",
+        "Pin group",
+        "Ungroup",
+    ] {
+        assert!(rig.has(row), "{row}");
+    }
+    assert!(!rig.has("Even out the panes"), "they are even");
+    testing::click_label(&mut rig.visual, "One above the other");
+    let now = |rig: &Rig| rig.explorer.read_with(&rig.visual, |e, _| e.mosaic().arrangement());
+    assert_eq!(now(&rig), Some(Arrangement::Rows));
+    assert!(!rig.has("Ungroup"), "the menu is gone");
+    rig.click("address-panes");
+    testing::click_label(&mut rig.visual, "Zoom this pane");
+    rig.click("address-panes");
+    assert!(rig.has("Show all the panes"));
+    testing::click_label(&mut rig.visual, "Ungroup");
+    assert!(!rig.has("Arrange the panes"), "one pane");
 }
 
 #[gpui_kit::test]

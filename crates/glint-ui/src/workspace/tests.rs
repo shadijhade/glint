@@ -553,7 +553,7 @@ fn a_pane_is_cued_into_a_folder_out_of_it_and_over_to_somewhere_else(cx: &mut Te
         visual.run_until_parked();
         visual.update(|window, cx| {
             window.render_frame(cx);
-            let cue = workspace.read(cx).stages[0].cue.as_ref();
+            let cue = workspace.read(cx).panes[0].stage.cue.as_ref();
             cue.map_or((0, "none"), |cue| (cue.serial, cue.plan.name()))
         })
     };
@@ -602,7 +602,7 @@ fn a_tab_on_the_folder_shown_takes_the_others_place_without_a_step(cx: &mut Test
         visual.run_until_parked();
         visual.update(|window, cx| {
             window.render_frame(cx);
-            let cue = workspace.read(cx).stages[0].cue.as_ref();
+            let cue = workspace.read(cx).panes[0].stage.cue.as_ref();
             cue.map_or((0, "none"), |cue| (cue.serial, cue.plan.name()))
         })
     };
@@ -642,7 +642,7 @@ fn the_list_that_takes_the_grids_place_shows_first_what_the_grid_did(cx: &mut Te
     // What the pane's grid, or its list, shows first.
     let first = |visual: &mut VisualTestContext, grid: bool| {
         let anchor = visual.update(|window, cx| {
-            let views = workspace.read(cx).panes[0].as_ref()?;
+            let views = workspace.read(cx).views(0)?;
             if grid {
                 views.grid.read(cx).anchor_at(None)
             } else {
@@ -711,7 +711,13 @@ fn the_zoom_goes_from_the_list_to_the_grids_tiles_and_back_and_the_folder_stays(
     // A notch in over a folder's row: the same folder as tiles, at their smallest (not the folder's inside).
     zoom(&mut visual, ("file-row", 0), 3.);
     assert_eq!(state(&mut visual), (Some(Shown::Grid), TileSize::Small, folder.clone()));
-    let cue = visual.update(|_, cx| workspace.read(cx).stages[0].cue.as_ref().map(|cue| cue.plan.name()));
+    let cue = visual.update(|_, cx| {
+        workspace.read(cx).panes[0]
+            .stage
+            .cue
+            .as_ref()
+            .map(|cue| cue.plan.name())
+    });
     assert_eq!(cue, Some("morph"));
     // On in: bigger tiles.
     zoom(&mut visual, ("file-grid-tile", 0), 3.);
@@ -863,7 +869,7 @@ fn grid_of(visual: &mut VisualTestContext, workspace: &Entity<Workspace>) -> Ent
     visual.run_until_parked();
     workspace
         .read_with(visual, |workspace, _| {
-            workspace.panes[0].as_ref().map(|views| views.grid.clone())
+            workspace.views(0).map(|views| views.grid.clone())
         })
         .expect("the first pane has its views")
 }
@@ -2394,8 +2400,9 @@ fn a_rename_waits_while_time_machine_has_the_pane(cx: &mut TestAppContext) {
     testing::settle(&mut visual, "the keyboard in Time Machine", |visual| {
         visual.update(|window, cx| {
             window.render_frame(cx);
-            workspace.read(cx).panes[0]
-                .as_ref()
+            workspace
+                .read(cx)
+                .views(0)
                 .is_some_and(|views| views.time_machine.read(cx).focus_handle().contains_focused(window, cx))
         })
     });
@@ -2470,7 +2477,8 @@ fn the_second_panes_files_have_the_keyboard_once_dual_view_opens(cx: &mut TestAp
 /// The title of pane 0's README card, once it is read.
 fn readme_title(workspace: &Entity<Workspace>, visual: &VisualTestContext) -> Option<String> {
     workspace.read_with(visual, |workspace, cx| {
-        workspace.readmes[0]
+        workspace.panes[0]
+            .readme
             .as_ref()
             .and_then(|(_, card)| card.read(cx).title().map(ToString::to_string))
     })
@@ -2521,8 +2529,9 @@ fn the_readme_card_follows_its_setting_at_once(cx: &mut TestAppContext) {
     disk.folder("C:\\Work", vec![file("C:\\Work", "README.md", 10, 1)]);
     visual.update(|_, cx| explorer::explorer(cx).update(cx, |e, cx| e.reload(None, cx).detach()));
     settle(&mut visual);
-    let has_card =
-        |visual: &mut VisualTestContext| workspace.read_with(visual, |workspace, _| workspace.readmes[0].is_some());
+    let has_card = |visual: &mut VisualTestContext| {
+        workspace.read_with(visual, |workspace, _| workspace.panes[0].readme.is_some())
+    };
     assert!(has_card(&mut visual), "the folder has a README");
     visual.update(|_, cx| state::update(cx, |settings| settings.folder.show_readme = false));
     settle(&mut visual);
@@ -2562,13 +2571,13 @@ fn the_second_panes_views_are_let_go_when_dual_view_closes(cx: &mut TestAppConte
     visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
     settle(&mut visual);
     assert!(
-        workspace.read_with(&visual, |workspace, _| workspace.panes[1].is_some()),
+        workspace.read_with(&visual, |workspace, _| workspace.views(1).is_some()),
         "dual view made the second pane"
     );
     visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
     settle(&mut visual);
     assert!(
-        workspace.read_with(&visual, |workspace, _| workspace.panes[1].is_none()),
+        workspace.read_with(&visual, |workspace, _| workspace.views(1).is_none()),
         "closing dual view let the second pane go"
     );
 }
@@ -2582,7 +2591,12 @@ fn a_pane_the_person_opens_arrives_and_what_the_window_opens_with_is_there(cx: &
     let came = |visual: &mut VisualTestContext| {
         visual.run_until_parked();
         visual.update(TestWindowExt::render_frame);
-        workspace.read_with(visual, |w, _| (w.beside.pane_came, w.beside.preview_came))
+        workspace.read_with(visual, |w, _| {
+            (
+                w.panes.get(1).is_some_and(|pane| pane.came.is_some()),
+                w.beside.preview_came,
+            )
+        })
     };
     let act = |visual: &mut VisualTestContext, action: &dyn Action| {
         visual.update(|window, cx| window.dispatch_action(action.boxed_clone(), cx));
@@ -2669,7 +2683,7 @@ fn the_line_over_the_active_pane_goes_across_to_the_other(cx: &mut TestAppContex
     // The second pane is carried under the first: the line has nowhere to run, and each draws it whole.
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
-            let mut stacked = e.mosaic();
+            let mut stacked = e.mosaic().clone();
             assert!(stacked.move_to(1, &Spot::Edge(Side::Bottom)));
             e.set_mosaic(stacked, cx);
         });
@@ -2686,7 +2700,7 @@ fn the_line_over_the_active_pane_goes_across_to_the_other(cx: &mut TestAppContex
     visual.executor().advance_clock(a_moment);
     visual.update(|_, cx| {
         explorer::explorer(cx).update(cx, |e, cx| {
-            let mut beside = e.mosaic();
+            let mut beside = e.mosaic().clone();
             assert!(beside.move_to(1, &Spot::Edge(Side::End)));
             e.set_mosaic(beside, cx);
         });

@@ -61,7 +61,7 @@ impl PanePath {
     /// Whether there is a line to draw: two panes, and Settings asks for it.
     fn shows(&self, cx: &App) -> bool {
         let explorer = self.explorer.read(cx);
-        state::settings(cx).panes.paths && explorer.is_dual() && self.pane < explorer.shown_panes().len()
+        state::settings(cx).panes.paths && explorer.is_split() && explorer.is_on_screen(self.pane)
     }
 
     /// The folder the pane shows.

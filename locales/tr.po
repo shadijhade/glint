@@ -1083,6 +1083,7 @@ msgstr ""
 #. a count of one: {n} is 1
 #: crates/glint-core/src/marks/export.rs
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/mosaic/island.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
@@ -1096,6 +1097,7 @@ msgstr "{n} klasör"
 #. a count other than one: {n} is the number
 #: crates/glint-core/src/marks/export.rs
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/mosaic/island.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
@@ -2178,6 +2180,7 @@ msgstr "Glint'ten çık"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/components/tab_strip/draw.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
@@ -2391,6 +2394,7 @@ msgstr ""
 "(tekrar: bir kez sıralayın)"
 
 #: crates/glint-kit/src/actions.rs crates/glint-model/src/wallpaper.rs
+#: crates/glint-views/src/components/address_bar/panes.rs
 msgid "Grid"
 msgstr "Izgara"
 
@@ -2488,6 +2492,23 @@ msgid "Swap the panes"
 msgstr "Bölmelerin yerini değiştir"
 
 #: crates/glint-kit/src/actions.rs
+msgid "The pane on that side"
+msgstr "O taraftaki bölme"
+
+#: crates/glint-kit/src/actions.rs
+msgid "Move the pane to that side"
+msgstr "Bölmeyi o tarafa taşı"
+
+#: crates/glint-kit/src/actions.rs
+msgid "Give the pane the whole room (again: put it back)"
+msgstr "Bölmeye tüm alanı ver (yeniden: yerine koy)"
+
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Arrange the panes another way"
+msgstr "Bölmeleri başka türlü düzenle"
+
+#: crates/glint-kit/src/actions.rs
 msgid "Match case, inside files"
 msgstr "Büyük/küçük harf eşleştir, dosyaların içinde"
 
@@ -2537,6 +2558,10 @@ msgstr "Yukarı kaydır"
 #: crates/glint-kit/src/actions.rs
 msgid "Scroll it down"
 msgstr "Aşağı kaydır"
+
+#: crates/glint-kit/src/actions.rs
+msgid "Go back or on in a video or a song"
+msgstr "Bir videoda veya şarkıda geri ya da ileri git"
 
 #: crates/glint-kit/src/actions.rs
 msgid "The menu of what's previewed (or the menu key)"
@@ -2840,6 +2865,11 @@ msgstr "Dosya klasörü"
 msgid "File"
 msgstr "Dosya"
 
+#: crates/glint-model/src/format.rs crates/glint-model/src/groups.rs
+#: crates/glint-views/src/dialogs/history/words.rs
+msgid "Yesterday"
+msgstr "Dün"
+
 #: crates/glint-model/src/format.rs
 msgid "Today {time}"
 msgstr "Bugün {time}"
@@ -2903,11 +2933,6 @@ msgstr "Daha sonra"
 #: crates/glint-views/src/dialogs/history/words.rs
 msgid "Today"
 msgstr "Bugün"
-
-#: crates/glint-model/src/groups.rs
-#: crates/glint-views/src/dialogs/history/words.rs
-msgid "Yesterday"
-msgstr "Dün"
 
 #: crates/glint-model/src/groups.rs
 msgid "Earlier this week"
@@ -4171,14 +4196,6 @@ msgid "Copied"
 msgstr "Kopyalandı"
 
 #: crates/glint-views/src/components/address_bar/field.rs
-msgid "The left pane: F6 for the right one"
-msgstr "Sol bölme: Sağdaki için F6"
-
-#: crates/glint-views/src/components/address_bar/field.rs
-msgid "The right pane: F6 for the left one"
-msgstr "Sağ bölme: Sol bölme için F6"
-
-#: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Address"
 msgstr "Adres"
@@ -4393,6 +4410,71 @@ msgstr "{place}'e geri dön (Alt+Sol)"
 #: crates/glint-views/src/components/address_bar/navigate.rs
 msgid "Forward to {place} (Alt+Right)"
 msgstr "{place} konumuna ileri git (Alt+Sağ)"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
+#: crates/glint-views/src/dialogs/compare_files/text/body.rs
+msgid "Side by side"
+msgstr "Yan yana"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+msgid "One above the other"
+msgstr "Üst üste"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+msgid "One large, the others beside it"
+msgstr "Biri büyük, diğerleri yanında"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+msgid "Spiral"
+msgstr "Sarmal"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Even out the panes"
+msgstr "Bölmeleri eşitle"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/pane_head/tiled.rs
+msgid "Show all the panes"
+msgstr "Tüm bölmeleri göster"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/pane_head/tiled.rs
+msgid "Zoom this pane"
+msgstr "Bu bölmeyi büyüt"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/sidebar/groups.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Unpin group"
+msgstr "Grubun sabitlemesini kaldır"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Pin group"
+msgstr "Grubu sabitle"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Ungroup"
+msgstr "Grubu çöz"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/address_bar/panes.rs
+msgid "Arrange the panes ({0})"
+msgstr "Bölmeleri düzenle ({0})"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+msgid "Arrange the panes"
+msgstr "Bölmeleri düzenle"
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Panes"
+msgstr "Bölmeler"
 
 #: crates/glint-views/src/components/address_bar/search.rs
 msgid "of a type (ext:jpg,png for more)"
@@ -6897,6 +6979,7 @@ msgid "Pin to sidebar"
 msgstr "Kenar çubuğuna sabitle"
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/groups.rs
 msgid "Rename in sidebar…"
 msgstr "Kenar çubuğunda yeniden adlandır…"
 
@@ -6941,6 +7024,14 @@ msgstr "Geri alınacak bir şey yok"
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Paste into folder"
 msgstr "Klasöre yapıştır"
+
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/mosaic/island.rs
+#: crates/glint-views/src/components/mosaic/zone.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Open side by side"
+msgstr "Yan yana aç"
 
 #: crates/glint-views/src/components/menus/folder.rs
 msgid "Edit the connection…"
@@ -7265,11 +7356,6 @@ msgid "Open in the other pane"
 msgstr "Diğer bölmede aç"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Open side by side"
-msgstr "Yan yana aç"
-
-#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Open with {editor}"
 msgstr "{editor} ile aç"
 
@@ -7553,6 +7639,10 @@ msgstr "Hızlı eylemler"
 msgid "Nothing in this menu matches"
 msgstr "Bu menüdeki hiçbir şey eşleşmiyor"
 
+#: crates/glint-views/src/components/mosaic/mod.rs
+msgid "Resize the panes"
+msgstr "Bölmeleri yeniden boyutlandır"
+
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Compress the selection to a zip file"
 msgstr "Seçimi bir zip dosyasına sıkıştırın"
@@ -7795,9 +7885,8 @@ msgid "Open the other pane's folder here"
 msgstr "Diğer bölmenin klasörünü burada açın"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Even out the panes"
-msgstr "Bölmeleri eşitle"
+msgid "Zoom this pane, or put it back"
+msgstr "Bu bölmeyi büyüt ya da yerine koy"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Extract the file next to the archive"
@@ -8147,6 +8236,21 @@ msgstr "{n}'nin işaretleri dosyalara taşındı"
 #: crates/glint-views/src/components/pane_head/mod.rs
 msgid "About this folder"
 msgstr "Bu klasör hakkında"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/pane_head/tiled.rs
+msgid "Show all the panes ({0})"
+msgstr "Tüm bölmeleri göster ({0})"
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/pane_head/tiled.rs
+msgid "Zoom this pane ({0})"
+msgstr "Bu bölmeyi büyüt ({0})"
+
+#: crates/glint-views/src/components/pane_head/tiled.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Close this pane"
+msgstr "Bu bölmeyi kapat"
 
 #: crates/glint-views/src/components/pane_path/mod.rs
 msgid "Path of this pane"
@@ -11814,10 +11918,6 @@ msgstr ""
 msgid "How much of the picture the file list and the preview cover"
 msgstr "Dosya listesinin ve önizlemenin resmi ne kadar örttüğü"
 
-#: crates/glint-views/src/components/settings/wallpaper.rs
-msgid "Panes"
-msgstr "Bölmeler"
-
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Quick access as a list"
 msgstr "Hızlı erişimi liste olarak göster"
@@ -12512,13 +12612,22 @@ msgid "Click to filter to fonts"
 msgstr "Yalnızca yazı tiplerini göstermek için tıklayın"
 
 #: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Close {name}"
-msgstr "Kapat: {name}"
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Close group"
+msgstr "Grubu kapat"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Close tab ({0})"
 msgstr "Sekmeyi kapat ({0})"
+
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Close {name}"
+msgstr "Kapat: {name}"
+
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Add to the group"
+msgstr "Gruba ekle"
 
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Tabs"
@@ -12531,6 +12640,14 @@ msgstr "Sol bölme sekmeleri"
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Right pane tabs"
 msgstr "Sağ bölme sekmeleri"
+
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Top pane tabs"
+msgstr "Üst bölme sekmeleri"
+
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Bottom pane tabs"
+msgstr "Alt bölme sekmeleri"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/tab_strip/draw.rs
@@ -12545,13 +12662,21 @@ msgstr "Bölme menüsü"
 msgid "This pane: swap, show a folder in the other pane, even out, close"
 msgstr "Bu bölme: yer değiştir, diğer bölmedeki klasörü göster, eşitle, kapat"
 
-#: crates/glint-views/src/components/tab_strip/draw.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Left pane"
 msgstr "Sol bölme"
 
-#: crates/glint-views/src/components/tab_strip/draw.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Right pane"
 msgstr "Sağ bölme"
+
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Top pane"
+msgstr "Üst bölme"
+
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Bottom pane"
+msgstr "Alt bölme"
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Gallery: your photos and videos"
@@ -12562,10 +12687,6 @@ msgid "Search results for “{query}” in {place}"
 msgstr "{place} içinde “{query}” için arama sonuçları"
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Move the tab here"
-msgstr "Sekmeyi buraya taşı"
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Tab"
 msgstr "Sekme"
 
@@ -12574,12 +12695,12 @@ msgid "Pane"
 msgstr "Bölme"
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Close other tabs"
-msgstr "Diğer sekmeleri kapat"
+msgid "Duplicate group"
+msgstr "Grubu kopyala"
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Close this pane"
-msgstr "Bu bölmeyi kapat"
+msgid "Close other tabs"
+msgstr "Diğer sekmeleri kapat"
 
 #: crates/glint-views/src/components/this_pc/mod.rs
 msgid "Not ready"
@@ -13883,11 +14004,6 @@ msgstr "Daha fazla: {what}"
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "This image can't be shown here"
 msgstr "Bu resim burada gösterilemiyor"
-
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-#: crates/glint-views/src/dialogs/compare_files/text/body.rs
-msgid "Side by side"
-msgstr "Yan yana"
 
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Swipe"
@@ -16410,6 +16526,15 @@ msgstr "“{name}” son öğelerden çıkarıldı"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "{what} son öğelerden çıkarıldı"
+
+#~ msgid "The left pane: F6 for the right one"
+#~ msgstr "Sol bölme: Sağdaki için F6"
+
+#~ msgid "The right pane: F6 for the left one"
+#~ msgstr "Sağ bölme: Sol bölme için F6"
+
+#~ msgid "Move the tab here"
+#~ msgstr "Sekmeyi buraya taşı"
 
 #~ msgid ""
 #~ "Which share? Its address goes in the connection, as \\\\server\\share"

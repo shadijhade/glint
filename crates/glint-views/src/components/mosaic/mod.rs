@@ -10,16 +10,33 @@
 //! window's depth moves by. The panes are laid out where they are drawn in every frame, as when a seam is dragged, so
 //! two panes never lie over each other and nothing is stretched. A pane that comes in opens from the line between the
 //! panes it comes between ([`Mosaic::opens_from`]): it is drawn at its full size from the first frame, and uncovered
-//! as they make room. When a pane is closed the others have its room at once: how it goes is its own to draw (the
-//! kit's `leaves`). What a person moves by hand, a seam or the window's edge, doesn't glide: it is under the pointer.
+//! as they make room. One that is closed goes the same way: they glide into its room, over what was last seen of it. (One
+//! of two that is at the window's start or end edge slides out under that instead, over the other, which has all the room
+//! at once: [`shuts`].) A pane that takes the whole room pushes the others to the edges they are beyond. What a person moves by hand, a seam or the window's edge, doesn't glide: it is under the pointer. Nor
+//! does anything when another tab comes in front with panes of its own ([`MosaicEl::shows`]).
+//!
+//! **What comes from outside.** A tab or a folder that is held over the panes is shown where it would land the same way
+//! ([`MosaicHand::visit`]), but the panes keep their places until it does. [`TileZone`] is what takes tabs and places of
+//! the sidebar anywhere on the panes, and [`TileIsland`] what takes the folders of a file drag, which a list under it
+//! would copy or move. [`miniature()`] is a mosaic in small.
 
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
-use glint_model::mosaic::{Axis, Carry, Mosaic, Rect, Room, Seam, SeamAt};
+use glint_model::mosaic::{Axis, Carry, Mosaic, Rect, Room, Seam, SeamAt, Side, Spot, spot_under};
+use gpui_kit::{PaintPosition, PaintSnapshot, PaintTransform};
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::ops::Range;
 use std::rc::Rc;
 use std::time::Instant;
+
+pub mod island;
+pub mod miniature;
+pub mod zone;
+
+pub use island::TileIsland;
+pub use miniature::miniature;
+pub use zone::TileZone;
 
 #[cfg(test)]
 mod tests;
@@ -36,6 +53,8 @@ const PILL: (f32, f32) = (3., 28.);
 const LIGHT_INSET: f32 = 8.;
 /// How near where it belongs an edge is there, in pixels.
 const THERE: f32 = 0.5;
+/// The number that what is held over the panes has meanwhile, which no pane has.
+const VISITOR: usize = usize::MAX;
 /// The spring the panes move on: the one the window's depth moves by.
 const SPRING: SpringConfig = theme::motion::DEPTH_SPRING;
 
@@ -114,28 +133,50 @@ impl Glide {
     }
 
     /// The box a pane's content is laid out in while the pane is drawn in `cut` on its way to `to`. That is `cut`, but
-    /// for a pane that is opening: it has its full size, and comes with the edge that moves.
+    /// for a pane that is opening ([`kept`]).
     fn laid(&self, cut: Rect, to: Rect) -> Rect {
-        let Some(line) = self.opens_from else {
-            return cut;
-        };
-        // Where along the pane the line is: 0 at its start, 1 at its end.
-        let along = |from: f32, extent: f32, at: f32| {
-            if extent > 0. {
-                ((at - from) / extent).clamp(0., 1.)
-            } else {
-                0.
-            }
-        };
-        let across = along(to.x, to.w, line.x + line.w / 2.);
-        let down = along(to.y, to.h, line.y + line.h / 2.);
-        Rect::new(
-            (cut.x + (cut.w - to.w) * (1. - across)).round(),
-            (cut.y + (cut.h - to.h) * (1. - down)).round(),
-            to.w,
-            to.h,
-        )
+        self.opens_from.map_or(cut, |line| kept(line, cut, to))
     }
+}
+
+/// The box of a pane that has its `full` size while `cut` is what is seen of it, on its way from `line` or to it: it
+/// goes with the edge that moves.
+fn kept(line: Rect, cut: Rect, full: Rect) -> Rect {
+    // Where along the pane the line is: 0 at its start, 1 at its end.
+    let along = |from: f32, extent: f32, at: f32| {
+        if extent > 0. {
+            ((at - from) / extent).clamp(0., 1.)
+        } else {
+            0.
+        }
+    };
+    let across = along(full.x, full.w, line.x + line.w / 2.);
+    let down = along(full.y, full.h, line.y + line.h / 2.);
+    Rect::new(
+        (cut.x + (cut.w - full.w) * (1. - across)).round(),
+        (cut.y + (cut.h - full.h) * (1. - down)).round(),
+        full.w,
+        full.h,
+    )
+}
+
+/// A pane that has closed, as the last frame with it painted it. While the others take its room, what is seen of it goes
+/// with the edge that comes over it, as a pane that opens is uncovered by the edge that leaves it.
+struct Closing {
+    painted: PaintSnapshot,
+    /// Where it was.
+    was: Rect,
+    /// What the others leave of its room.
+    line: Rect,
+    glide: Glide,
+}
+
+/// Whether `pane` of `mosaic` goes under the window's edge when it is closed: one of two, at the start or at the end. The
+/// other one has all the room at once then, and what is left of the pane slides out over it, which is the pane's own to
+/// do (the kit's `leaves`).
+#[must_use]
+pub fn shuts(mosaic: &Mosaic<usize>, pane: usize) -> bool {
+    mosaic.count() == 2 && matches!(mosaic.along(pane), Some(Side::Start | Side::End))
 }
 
 /// What goes on in a mosaic between frames.
@@ -143,17 +184,27 @@ impl Glide {
 struct Held {
     /// The mosaic as it was last drawn, and the room it was laid out in.
     last: Option<(Mosaic<usize>, Room)>,
+    /// What it showed then ([`MosaicEl::shows`]).
+    shows: Vec<u64>,
     /// Where each pane is drawn.
     drawn: HashMap<usize, Glide>,
+    /// What the last frame painted of each.
+    painted: HashMap<usize, Range<PaintPosition>>,
+    /// The panes that have closed and are still seen.
+    closing: Vec<Closing>,
     /// When they last went on their way.
     stepped: Option<Instant>,
     /// The pane that is carried over the others.
     carry: Option<Carry<usize>>,
+    /// It is carried outside the mosaic, where something else may take it: no place in here is lit.
+    outside: bool,
+    /// Something from outside that is held over them.
+    visit: Option<Carry<usize>>,
     /// The light of the place it would land in.
     light: Option<Glide>,
     /// The seam that is held.
     seam: Option<Seam>,
-    /// The pane that had the whole room last, until it is back in its place: the others clear as it comes and goes.
+    /// The pane that had the whole room last, until it is back in its place: the others go to the edges as it grows.
     over: Option<usize>,
 }
 
@@ -164,8 +215,8 @@ struct Place {
     laid: Rect,
     /// What is seen of it.
     cut: Rect,
-    /// How clear it is: 1 for wholly there.
-    clear: f32,
+    /// It is at the edge while another pane has the whole room, with nothing of it seen.
+    away: bool,
 }
 
 /// Where everything of a mosaic is in a frame.
@@ -186,21 +237,24 @@ struct Plan {
 #[derive(Clone, Default)]
 pub struct MosaicHand(Rc<RefCell<Held>>);
 
-/// A pane that is carried, as GPUI's drag has it.
-struct Carried {
-    pane: usize,
+/// A pane that is carried, as GPUI's drag has it: the list of tabs takes it too, to give its folder a tab of its own.
+pub(crate) struct Carried {
+    pub(crate) pane: usize,
     name: SharedString,
 }
 
 /// What follows the pointer while a pane is carried: its name on a chip.
 struct CarriedChip {
     name: SharedString,
+    /// How far into the head the pointer took hold of it. GPUI draws the chip that far before the pointer, as if it were
+    /// the head.
+    hold: Point<Pixels>,
 }
 
 impl Render for CarriedChip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        row_start()
+        let chip = row_start()
             .gap(space(1.5))
             .h(space(8.))
             .px(space(2.5))
@@ -213,7 +267,13 @@ impl Render for CarriedChip {
             .text_size(theme::size::SM)
             .shadow(theme::elevation::floating(cx))
             .child(icon(IconName::Columns2).size_4().text_color(t.muted_foreground))
-            .child(div().min_w_0().truncate().child(isolate(self.name.clone())))
+            .child(div().min_w_0().truncate().child(isolate(self.name.clone())));
+        // Beside the pointer, so that it hides nothing of where it points.
+        div()
+            .flex()
+            .pl(self.hold.x + px(12.))
+            .pt(self.hold.y + px(12.))
+            .child(chip)
     }
 }
 
@@ -222,6 +282,12 @@ impl MosaicHand {
     #[must_use]
     pub fn carried(&self) -> Option<usize> {
         self.0.borrow().carry.as_ref().map(Carry::pane)
+    }
+
+    /// Whether a seam is held now.
+    #[must_use]
+    pub fn is_resizing(&self) -> bool {
+        self.0.borrow().seam.is_some()
     }
 
     /// Makes `grip` what pane `pane` is carried by: a drag that begins on it takes the pane along, with `name` on the
@@ -233,11 +299,11 @@ impl MosaicHand {
             pane,
             name: name.into(),
         };
-        grip.on_drag(carried, move |carried, _, window, cx| {
+        grip.on_drag(carried, move |carried, hold, window, cx| {
             hand.take_hold(carried.pane);
             window.refresh();
             let name = carried.name.clone();
-            cx.new(|_| CarriedChip { name })
+            cx.new(|_| CarriedChip { name, hold })
         })
     }
 
@@ -245,6 +311,7 @@ impl MosaicHand {
     fn take_hold(&self, pane: usize) {
         let mut held = self.0.borrow_mut();
         held.carry = held.last.as_ref().and_then(|(mosaic, _)| Carry::of(mosaic, pane));
+        held.outside = false;
         held.light = None;
     }
 
@@ -254,12 +321,16 @@ impl MosaicHand {
         let Held {
             carry: Some(carry),
             last: Some((_, room)),
+            outside,
             ..
         } = &mut *held
         else {
             return false;
         };
-        carry.over(f32::from(at.x), f32::from(at.y), room)
+        let (x, y) = (f32::from(at.x), f32::from(at.y));
+        let now = !room.rect.has(x, y);
+        let crossed = std::mem::replace(outside, now) != now;
+        carry.over(x, y, room) || crossed
     }
 
     /// Lets go of the carried pane: the mosaic with it where it landed, if that is another place.
@@ -270,71 +341,170 @@ impl MosaicHand {
         carry.spot().is_some().then(|| carry.would().clone())
     }
 
-    /// Where everything of `mosaic` is in `room` at `now`. `still` is for no motion at all, and `dragging` says that
-    /// GPUI has something dragged: a pane is carried only as long as that.
-    fn plan(&self, mosaic: &Mosaic<usize>, room: Room, now: Instant, still: bool, dragging: bool) -> Plan {
+    /// Where something from outside that is held at `at` would go in the mosaic that was drawn last.
+    #[must_use]
+    pub fn spot_at(&self, at: Point<Pixels>) -> Option<Spot<usize>> {
+        let held = self.0.borrow();
+        let (mosaic, room) = held.last.as_ref()?;
+        let visit = Carry::new_to(mosaic, VISITOR);
+        spot_under(&visit.rest().laid(room), room, f32::from(at.x), f32::from(at.y))
+    }
+
+    /// Something from outside is held where it would go to `spot`, or nowhere: that place is lit, for as long as it is
+    /// dragged. True when that is a change.
+    #[must_use]
+    pub fn visit(&self, spot: Option<Spot<usize>>) -> bool {
+        let mut held = self.0.borrow_mut();
+        let held = &mut *held;
+        if spot.is_none() {
+            return held.visit.take().is_some();
+        }
+        let Some((mosaic, _)) = &held.last else {
+            return false;
+        };
+        // Over the panes as they are now: another tab may have come in front since the last time.
+        let mut now = Carry::new_to(mosaic, VISITOR);
+        now.put(spot);
+        let changed = held.visit.as_ref().and_then(Carry::spot) != now.spot();
+        held.visit = Some(now);
+        changed
+    }
+
+    /// What was held over the panes is let go of: where it goes, if it goes anywhere.
+    #[must_use]
+    pub fn visit_lands(&self) -> Option<Spot<usize>> {
+        let mut held = self.0.borrow_mut();
+        held.light = None;
+        held.visit.take()?.spot().cloned()
+    }
+
+    /// Where what is held over the panes would go now.
+    fn visiting(&self) -> Option<Spot<usize>> {
+        self.0.borrow().visit.as_ref()?.spot().cloned()
+    }
+
+    /// The mosaic as it was drawn last, and the shape of its room.
+    fn last(&self) -> Option<(Mosaic<usize>, Rect)> {
+        let held = self.0.borrow();
+        held.last.as_ref().map(|(mosaic, room)| (mosaic.clone(), room.rect))
+    }
+
+    /// Keeps what the last frame painted of the panes that have closed since, where others take their room. `mosaic` is
+    /// what is there now, in `room`, and `fronts` what it shows.
+    fn keep_what_closed(&self, mosaic: &Mosaic<usize>, room: Room, fronts: &[u64], window: &Window) {
+        let mut held = self.0.borrow_mut();
+        let held = &mut *held;
+        let painted = std::mem::take(&mut held.painted);
+        let same_tab = held.shows.iter().zip(fronts).all(|(before, now)| before == now);
+        let Some((before, _)) = held.last.as_ref().filter(|(_, before)| same_tab && *before == room) else {
+            held.closing.clear();
+            return;
+        };
+        let gone = before.panes().into_iter();
+        for pane in gone.filter(|pane| !mosaic.has(*pane) && !shuts(before, *pane)) {
+            let snapshot = painted
+                .get(&pane)
+                .and_then(|range| window.snapshot_painted(range.clone()));
+            let place = held.drawn.get(&pane).zip(before.opens_from(pane, &room));
+            if let Some((painted, (glide, line))) = snapshot.filter(|snapshot| !snapshot.is_empty()).zip(place) {
+                let was = glide.rect();
+                held.closing.push(Closing {
+                    painted,
+                    was,
+                    line,
+                    glide: Glide::new(None, was),
+                });
+            }
+        }
+    }
+
+    /// Paints what is still seen of the panes that have closed.
+    fn paint_closing(&self, window: &mut Window) {
+        for closing in &self.0.borrow().closing {
+            let cut = closing.glide.rect();
+            let at = kept(closing.line, cut, closing.was);
+            let moved = PaintTransform::moved(point(px(at.x - closing.was.x), px(at.y - closing.was.y)));
+            window.with_content_mask(Some(ContentMask { bounds: bounds_of(cut) }), |window| {
+                window.with_paint_transform(Some(moved), |window| window.paint_snapshot(&closing.painted, 1.));
+            });
+        }
+    }
+
+    /// Where everything of `mosaic` is in `room` at `now`. `fronts` is what it shows ([`MosaicEl::shows`]), `still` is
+    /// for no motion at all, and `dragging` says that GPUI has something dragged: a pane is carried only as long as that.
+    fn plan(
+        &self,
+        mosaic: &Mosaic<usize>,
+        room: Room,
+        fronts: &[u64],
+        now: Instant,
+        still: bool,
+        dragging: bool,
+    ) -> Plan {
         let mut held = self.0.borrow_mut();
         let held = &mut *held;
         if !dragging {
             held.carry = None;
+            held.visit = None;
         }
+        // Another tab in front of a list: those are other folders, and nothing of them was anywhere before.
+        let others = held.shows.iter().zip(fronts).any(|(before, now)| before != now);
+        held.shows = fronts.to_vec();
         let shown = held.carry.as_ref().map_or(mosaic, Carry::rest).clone();
         let laid = shown.laid(&room);
-        // Nothing glides in the first frame, nor while the room itself changes or a seam is under the pointer. Nor when
-        // a pane is closed: the others have its room at once, and what is left of it slides out under its edge, which
-        // is its own to do (the kit's `leaves`).
+        // Nothing glides in the first frame, nor while the room itself changes or a seam is under the pointer. Nor when a
+        // pane goes under the window's edge ([`shuts`]).
         let resized = held.last.as_ref().is_none_or(|(_, before)| *before != room);
-        let closed = held
-            .last
-            .as_ref()
-            .is_some_and(|(before, _)| before.panes().into_iter().any(|pane| !mosaic.has(pane)));
-        let there = still || resized || closed || held.seam.is_some();
+        let shut = held.last.as_ref().is_some_and(|(before, _)| {
+            let mut gone = before.panes().into_iter().filter(|pane| !mosaic.has(*pane));
+            gone.any(|pane| shuts(before, pane))
+        });
+        let there = still || resized || shut || others || held.seam.is_some();
         let seconds = held
             .stepped
             .map_or(0., |at| now.saturating_duration_since(at).as_secs_f32())
             / theme::motion::slowed().max(0.001);
+
+        // While one pane has the whole room, each of the others is at the edge it is beyond.
         let zoomed = shown.zoomed();
-        held.over = zoomed.or(held.over);
+        held.over = zoomed.or(held.over).filter(|over| shown.has(*over));
+        let alone = held
+            .over
+            .and_then(|over| shown.alone(over))
+            .map(|alone| alone.laid(&room));
+        let edge_of = |pane: usize| alone.as_ref().filter(|_| held.over != Some(pane))?.rect_of(pane);
 
         let mut moving = false;
         let mut panes = Vec::with_capacity(laid.panes.len());
         for &(pane, tile) in &laid.panes {
-            let to = if zoomed == Some(pane) { room.rect } else { tile };
+            let edge = edge_of(pane);
+            let to = match (zoomed, edge) {
+                (Some(zoomed), _) if zoomed == pane => room.rect,
+                (Some(_), Some(edge)) => edge,
+                _ => tile,
+            };
             let glide = held.drawn.entry(pane).or_insert_with(|| {
                 let line = if there { None } else { shown.opens_from(pane, &room) };
                 Glide::new(line, to)
             });
             moving |= glide.step(to, seconds, there);
             let cut = glide.rect();
-            let laid = glide.laid(cut, to);
-            panes.push(Place {
-                pane,
-                laid,
-                cut,
-                clear: 1.,
-            });
+            let laid = edge.map_or_else(|| glide.laid(cut, to), |edge| kept(edge, cut, tile));
+            let away = edge.is_some() && (cut.w < 1. || cut.h < 1.);
+            panes.push(Place { pane, laid, cut, away });
         }
         held.drawn.retain(|pane, _| laid.rect_of(*pane).is_some());
-
-        // The others clear as one pane takes the whole room, and come back as it gives it up.
-        if let Some(over) = held.over {
-            let grown = panes
-                .iter()
-                .find(|place| place.pane == over)
-                .zip(laid.rect_of(over))
-                .map_or(0., |(place, tile)| grown(tile, place.cut, room.rect));
-            if zoomed.is_none() && grown <= 0. {
-                held.over = None;
-            }
-            for place in &mut panes {
-                if place.pane != over {
-                    place.clear = 1. - grown;
-                }
-            }
-            panes.sort_by_key(|place| place.pane == over);
+        held.closing.retain_mut(|closing| {
+            let goes = closing.glide.step(closing.line, seconds, there);
+            moving |= goes;
+            goes
+        });
+        if zoomed.is_none() && !moving {
+            held.over = None;
         }
 
-        let landing = held.carry.as_ref().and_then(|carry| carry.landing(&room));
+        let carried = held.carry.as_ref().filter(|_| !held.outside);
+        let landing = carried.or(held.visit.as_ref()).and_then(|carry| carry.landing(&room));
         let light = landing.map(|to| {
             let glide = held.light.get_or_insert_with(|| Glide::new(None, to));
             moving |= glide.step(to, seconds, there);
@@ -355,17 +525,6 @@ impl MosaicHand {
             light,
             moving,
         }
-    }
-}
-
-/// How far a pane drawn in `cut` is on its way from its `tile` to the whole `room`: 0 in its tile, 1 with the room.
-fn grown(tile: Rect, cut: Rect, room: Rect) -> f32 {
-    let area = |rect: Rect| rect.w * rect.h;
-    let all = area(room) - area(tile);
-    if all > 0. {
-        ((area(cut) - area(tile)) / all).clamp(0., 1.)
-    } else {
-        0.
     }
 }
 
@@ -393,11 +552,14 @@ pub struct MosaicEl {
     hand: MosaicHand,
     mosaic: Mosaic<usize>,
     tell: Tell,
+    /// The room between two panes, and whether the line in it can be taken hold of.
+    gap: f32,
+    seams: bool,
+    shows: Vec<u64>,
     /// The panes it was given, by their numbers in the mosaic.
     panes: Vec<(usize, AnyElement)>,
-    /// The panes that are drawn in this frame, in the order they are painted, with what is seen of each and how clear
-    /// it is.
-    placed: Vec<(AnyElement, Bounds<Pixels>, f32)>,
+    /// The panes that are drawn in this frame, by their numbers, with what is seen of each.
+    placed: Vec<(usize, AnyElement, Bounds<Pixels>)>,
     /// Over them: the seams, the light of a landing place, and what keeps the pointer while a seam is held.
     over: Vec<AnyElement>,
     /// The room and the seam that is held, for what the pointer does.
@@ -415,6 +577,9 @@ pub fn mosaic(
         hand: hand.clone(),
         mosaic: laid_out.clone(),
         tell: Rc::new(tell),
+        gap: GAP,
+        seams: true,
+        shows: Vec::new(),
         panes: Vec::new(),
         placed: Vec::new(),
         over: Vec::new(),
@@ -423,6 +588,23 @@ pub fn mosaic(
 }
 
 impl MosaicEl {
+    /// What the panes are of: a number for each tab in front of a list. When one of them is another, the mosaic is another
+    /// one, which is there at once instead of its panes opening among those of the one before.
+    #[must_use]
+    pub fn shows(mut self, fronts: impl IntoIterator<Item = u64>) -> Self {
+        self.shows.extend(fronts);
+        self
+    }
+
+    /// Draws it as a picture of a mosaic, with `gap` pixels between the panes: they glide to their places like any, but
+    /// nothing of it can be taken hold of.
+    #[must_use]
+    fn in_small(mut self, gap: f32) -> Self {
+        self.gap = gap;
+        self.seams = false;
+        self
+    }
+
     /// What pane `pane` of the mosaic shows: it fills the pane's place.
     #[must_use]
     pub fn pane(mut self, pane: usize, shows: impl IntoElement) -> Self {
@@ -543,34 +725,34 @@ impl Element for MosaicEl {
     ) -> Self::PrepaintState {
         let room = Room {
             rect: rect_of(bounds),
-            gap: GAP,
+            gap: self.gap,
             least: LEAST * f32::from(window.rem_size()),
             rtl: i18n::is_rtl(),
         };
         let now = cx.background_executor().now();
-        let plan = self
-            .hand
-            .plan(&self.mosaic, room, now, cx.reduce_motion(), cx.has_active_drag());
+        let (still, dragging) = (cx.reduce_motion(), cx.has_active_drag());
+        self.hand.keep_what_closed(&self.mosaic, room, &self.shows, window);
+        let plan = self.hand.plan(&self.mosaic, room, &self.shows, now, still, dragging);
         if plan.moving {
             window.request_animation_frame();
         }
 
         let mut panes: HashMap<usize, AnyElement> = self.panes.drain(..).collect();
         for place in &plan.panes {
-            // A pane wholly cleared is not there to be pressed either.
-            let Some(mut pane) = panes.remove(&place.pane).filter(|_| place.clear > 0.01) else {
+            // One that is away is not there to be pressed either.
+            let Some(mut pane) = panes.remove(&place.pane).filter(|_| !place.away) else {
                 continue;
             };
             let (cut, laid) = (bounds_of(place.cut), bounds_of(place.laid));
             window.with_content_mask(Some(ContentMask { bounds: cut }), |window| {
                 pane.prepaint_as_root(laid.origin, laid.size.map(AvailableSpace::Definite), window, cx);
             });
-            self.placed.push((pane, cut, place.clear));
+            self.placed.push((place.pane, pane, cut));
         }
 
         let mut over = Vec::new();
         let mut held = None;
-        for (index, at) in plan.seams.iter().enumerate() {
+        for (index, at) in plan.seams.iter().enumerate().filter(|_| self.seams) {
             let is_held = plan.held.as_ref() == Some(&at.seam);
             if is_held {
                 held = Some(at.clone());
@@ -619,14 +801,12 @@ impl Element for MosaicEl {
         window: &mut Window,
         cx: &mut App,
     ) {
-        for (pane, cut, clear) in &mut self.placed {
-            window.with_content_mask(Some(ContentMask { bounds: *cut }), |window| {
-                if *clear < 1. {
-                    window.with_element_opacity(Some(*clear), |window| pane.paint(window, cx));
-                } else {
-                    pane.paint(window, cx);
-                }
-            });
+        self.hand.paint_closing(window);
+        for (number, pane, cut) in &mut self.placed {
+            let from = window.paint_position();
+            window.with_content_mask(Some(ContentMask { bounds: *cut }), |window| pane.paint(window, cx));
+            let painted = from..window.paint_position();
+            self.hand.0.borrow_mut().painted.insert(*number, painted);
         }
         for element in &mut self.over {
             element.paint(window, cx);

@@ -47,8 +47,10 @@ pub struct ItemCtx {
     pub find: bool,
     /// The archive the folder is in.
     pub archive: Option<InArchive>,
-    /// Two panes are shown.
-    pub dual: bool,
+    /// Another pane is shown beside this one.
+    pub split: bool,
+    /// A folder is opened side by side in this tab. False in dual-pane view, where that is the other pane.
+    pub tiles: bool,
     /// The other pane's folder, when there is one to copy or move into: its display name.
     pub other_folder: Option<String>,
     /// The files chosen in the other pane, on disk.
@@ -163,10 +165,10 @@ impl<'a> Facts<'a> {
             _ => None,
         };
         let other_chosen = match (one, c.other_selected.as_slice()) {
-            (Some(e), [chosen]) if c.dual && !e.dir && !fixed && !same_item(&e.path, &chosen.path) => Some(chosen),
+            (Some(e), [chosen]) if c.split && !e.dir && !fixed && !same_item(&e.path, &chosen.path) => Some(chosen),
             _ => None,
         };
-        let namesake_entry = one.filter(|e| !e.dir && !fixed && c.dual).and_then(|e| {
+        let namesake_entry = one.filter(|e| !e.dir && !fixed && c.split).and_then(|e| {
             let (other_path, entries) = c.other_listing.as_ref()?;
             if same_path(&c.folder, other_path) {
                 return None;

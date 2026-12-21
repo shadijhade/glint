@@ -63,7 +63,7 @@ fn rect(x: f32, y: f32, w: f32, h: f32) -> Rect {
 fn two_panes_are_side_by_side_until_they_are_arranged(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
-    assert_eq!(h.read(cx, Explorer::mosaic), Mosaic::of(0));
+    assert_eq!(h.read(cx, |e| e.mosaic().clone()), Mosaic::of(0));
     h.run(cx, Explorer::toggle_dual);
     assert_eq!(
         h.laid(cx),
@@ -81,13 +81,13 @@ fn two_panes_are_side_by_side_until_they_are_arranged(cx: &mut TestAppContext) {
     for other in [Mosaic::of(0), three] {
         assert!(!h.run(cx, |e, cx| e.set_mosaic(other, cx)));
     }
-    assert_eq!(h.read(cx, Explorer::mosaic), stacked());
+    assert_eq!(h.read(cx, |e| e.mosaic().clone()), stacked());
 
     // The second pane out of sight and back: as it was arranged.
     h.run(cx, Explorer::toggle_dual);
-    assert_eq!(h.read(cx, Explorer::mosaic), Mosaic::of(0));
+    assert_eq!(h.read(cx, |e| e.mosaic().clone()), Mosaic::of(0));
     h.run(cx, Explorer::toggle_dual);
-    assert_eq!(h.read(cx, Explorer::mosaic), stacked());
+    assert_eq!(h.read(cx, |e| e.mosaic().clone()), stacked());
 }
 
 #[gpui_kit::test]
@@ -121,7 +121,7 @@ fn settings_split_is_the_first_panes_share_of_two(cx: &mut TestAppContext) {
     // Said before there are two panes, it holds for them once there are.
     h.run(cx, |e, cx| e.set_first_share(Some(0.3), cx));
     assert_eq!(
-        (h.read(cx, Explorer::mosaic), h.read(cx, Explorer::first_share)),
+        (h.read(cx, |e| e.mosaic().clone()), h.read(cx, Explorer::first_share)),
         (Mosaic::of(0), None)
     );
     h.run(cx, Explorer::toggle_dual);
@@ -135,12 +135,12 @@ fn settings_split_is_the_first_panes_share_of_two(cx: &mut TestAppContext) {
         [(0, rect(0., 0., 500., 600.)), (1, rect(500., 0., 500., 600.))]
     );
 
-    // Of whatever split the first pane is in: here it is under the second.
+    // The first is the one that reads first, whichever way they go.
     assert!(h.run(cx, |e, cx| e.set_mosaic(stacked(), cx)));
     h.run(cx, |e, cx| e.set_first_share(Some(0.25), cx));
     assert_eq!(
         h.laid(cx),
-        [(1, rect(0., 0., 1000., 450.)), (0, rect(0., 450., 1000., 150.))]
+        [(1, rect(0., 0., 1000., 150.)), (0, rect(0., 150., 1000., 450.))]
     );
 }
 
@@ -157,7 +157,7 @@ fn the_arrangement_is_kept_with_the_session_and_comes_back(cx: &mut TestAppConte
     // Another window's explorer takes it from the session.
     let other = harness(cx);
     assert!(other.run(cx, |e, _| e.restore_session(&session)));
-    assert_eq!(other.read(cx, Explorer::mosaic), stacked());
+    assert_eq!(other.read(cx, |e| e.mosaic().clone()), stacked());
     // A session kept before panes had a mosaic, and one whose mosaic is of other panes: side by side.
     for mosaic in [None, Some(Mosaic::of(0).saved())] {
         let older = glint_model::store::Session {

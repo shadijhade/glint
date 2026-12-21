@@ -28,13 +28,38 @@ impl fmt::Display for TabId {
     }
 }
 
-/// One side of the window: its tabs in order, and the one on screen.
+/// A pane of the window: its tabs in order, and the one on screen. A further folder of a set has a pane with one tab, its
+/// own ([`TabSet`](super::TabSet)).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pane {
-    /// The pane's tabs, left to right.
+    /// The pane's tabs, first to last.
     pub tabs: Vec<TabId>,
     /// The tab on screen, one of `tabs`.
     pub active: TabId,
+}
+
+impl Pane {
+    /// A pane with one tab.
+    pub(super) fn of(tab: TabId) -> Self {
+        Self {
+            tabs: vec![tab],
+            active: tab,
+        }
+    }
+
+    /// What is under a number that no pane has now.
+    pub(super) fn free() -> Self {
+        Self {
+            tabs: Vec::new(),
+            active: TabId(0),
+        }
+    }
+
+    /// Whether this is only a number that no pane has now.
+    #[must_use]
+    pub fn is_free(&self) -> bool {
+        self.tabs.is_empty()
+    }
 }
 
 /// A folder handed to Glint from outside (File Explorer's "open with Glint", a double-click, the command line):

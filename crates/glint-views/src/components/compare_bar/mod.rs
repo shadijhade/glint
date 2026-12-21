@@ -98,15 +98,12 @@ pub enum Bar {
 }
 
 /// The files selected in `pane` and in the other pane, one in each, when they are the pair to compare: both on disk,
-/// not the same file. A folder selected beside the file doesn't count. In the left pane's order: the left pane's file
-/// first.
+/// not the same file. A folder selected beside the file doesn't count. The file of the pane that reads first is first.
 #[must_use]
 pub fn cross_pair(explorer: &Explorer, pane: usize) -> Option<Pair> {
-    if !explorer.is_dual() || pane > 1 {
-        return None;
-    }
-    let own = explorer.pane_tab(pane)?;
-    let other = explorer.pane_tab(1 - pane)?;
+    let own = explorer.pane_tab(pane).filter(|_| explorer.is_on_screen(pane))?;
+    let beside = explorer.other_pane(pane)?;
+    let other = explorer.pane_tab(beside)?;
     if own.selection.is_empty() || other.selection.is_empty() {
         return None;
     }
@@ -135,7 +132,7 @@ pub fn cross_pair(explorer: &Explorer, pane: usize) -> Option<Pair> {
         name: e.name.clone(),
         path: into_text(e.path.clone()),
     };
-    Some(if pane == 0 {
+    Some(if explorer.reads_before(pane, beside) {
         Pair {
             left: file(a),
             right: file(b),
@@ -151,23 +148,24 @@ pub fn cross_pair(explorer: &Explorer, pane: usize) -> Option<Pair> {
 /// Which bar `pane` shows, and what is in it.
 #[must_use]
 pub fn bar_of(explorer: &Explorer, pane: usize) -> Bar {
-    if !explorer.is_dual() || pane > 1 {
+    if !explorer.is_split() || !explorer.is_on_screen(pane) {
         return Bar::Hidden;
     }
     let Some(tab) = explorer.pane_tab(pane) else {
         return Bar::Hidden;
     };
     let pair = cross_pair(explorer, pane);
-    if !explorer.dual_view.compare {
+    let sides = explorer.compared_panes();
+    let Some([one, two]) = sides.filter(|sides| sides.contains(&pane)) else {
         return match pair {
-            Some(pair) if explorer.active_pane() == pane => Bar::Pair(pair),
+            Some(pair) if sides.is_none() && explorer.active_pane() == pane => Bar::Pair(pair),
             _ => Bar::Hidden,
         };
-    }
+    };
     if tab.find.is_some() || !tab.location.is_folder_path() {
         return Bar::Hidden;
     }
-    let other = explorer.pane_tab(1 - pane);
+    let other = explorer.pane_tab(if pane == one { two } else { one });
     // The other pane has opened a folder and isn't showing a search.
     let other_ready = other.filter(|o| o.ready && o.location.is_folder_path() && o.find.is_none());
     let other_writable = other_ready.is_some_and(|o| o.archive().is_none() && !o.is_closed());

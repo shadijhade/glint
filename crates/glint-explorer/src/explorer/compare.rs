@@ -240,6 +240,9 @@ struct Key {
 /// The explorer's comparison state (a field of [`Explorer`]).
 #[derive(Default)]
 pub(super) struct CompareState {
+    /// The panes that are compared, or were last.
+    sides: Option<[usize; 2]>,
+    /// The answer for each of the two.
     panes: [Option<Compared>; 2],
     key: Option<Key>,
     /// Numbers the refreshes, so a background answer to an older one is dropped.
@@ -253,17 +256,50 @@ pub(super) struct CompareState {
 }
 
 impl Explorer {
-    /// Ctrl+Shift+M: compare the two panes, or stop. In one pane it opens the second pane (on the folder you're in)
+    /// The two panes that are compared, while a comparison is on.
+    #[must_use]
+    pub fn compared_panes(&self) -> Option<[usize; 2]> {
+        self.compare.sides.filter(|_| self.dual_view.compare)
+    }
+
+    /// Which side of the comparison `pane` is, 0 or 1, while one is on.
+    #[must_use]
+    pub fn compared_side(&self, pane: usize) -> Option<usize> {
+        self.compared_panes()?.iter().position(|&side| side == pane)
+    }
+
+    /// Whether `pane` is one of the two that a comparison would be of now: the panes on screen when there are two, and
+    /// of more than two the active one and the one used before it.
+    fn pair(&self) -> Option<[usize; 2]> {
+        let (one, other) = match *self.on_screen().as_slice() {
+            [first, second] => (first, second),
+            [] | [_] => return None,
+            _ => (self.active_pane, self.other_pane(self.active_pane)?),
+        };
+        Some([one.min(other), one.max(other)])
+    }
+
+    /// Ends the comparison when `pane`, which is going, is one of the two compared.
+    pub(super) fn stop_comparing(&mut self, pane: usize) {
+        if self.compare.sides.is_some_and(|sides| sides.contains(&pane)) {
+            self.compare.sides = None;
+            self.dual_view.compare = false;
+            self.dual_view.diff_only = false;
+        }
+    }
+
+    /// Ctrl+Shift+M: compare two panes, or stop. In one pane it opens the second pane (on the folder you're in)
     /// with the comparison on. Turning it on or off starts with every item shown.
     pub fn toggle_compare_panes(&mut self, cx: &mut Context<Self>) {
         if self.keeps_to_one_tab(None, cx) {
             return;
         }
-        if self.dual_view.shown {
-            self.dual_view.compare = !self.dual_view.compare;
-        } else {
+        if !self.is_split() {
             self.toggle_dual(cx);
-            self.dual_view.compare = true;
+        }
+        self.dual_view.compare = !self.dual_view.compare;
+        if self.dual_view.compare {
+            self.compare.sides = self.pair();
         }
         self.dual_view.diff_only = false;
         self.settle_comparison(cx);
@@ -282,10 +318,11 @@ impl Explorer {
         if self.keeps_to_one_tab(Some(then.clone()), cx) {
             return Task::ready(());
         }
-        if !self.dual_view.shown {
+        if !self.is_split() {
             self.toggle_dual(cx);
         }
-        let panes: Vec<TabId> = self.panes.iter().map(|p| p.active).collect();
+        let sides = self.pair();
+        let panes: Vec<TabId> = sides.iter().flatten().map(|&pane| self.pane_tab_id(pane)).collect();
         cx.spawn(async move |this, cx| {
             let Some(&left) = panes.first() else {
                 return;
@@ -313,9 +350,12 @@ impl Explorer {
                 }
             }
             this.update(cx, |this, cx| {
-                this.dual_view.compare = true;
+                this.dual_view.compare = sides.is_some();
+                this.compare.sides = sides;
                 this.dual_view.diff_only = false;
-                this.active_pane = 1.min(this.panes.len().saturating_sub(1));
+                if let Some([_, then]) = sides.filter(|sides| sides.iter().all(|&side| this.is_on_screen(side))) {
+                    this.give_keyboard(then);
+                }
                 this.settle_comparison(cx);
             })
             .ok();
@@ -345,12 +385,9 @@ impl Explorer {
     /// pane that moved keeps the answer for its last folders while a big pair is compared again in the background;
     /// that answer says nothing about the new ones, and Sync must not copy by it.
     fn answer_for(&self, tab: TabId) -> Option<&Compared> {
-        if !(self.dual_view.shown && self.dual_view.compare) {
-            return None;
-        }
-        let pane = self.pane_of(tab)?;
-        let compared = self.compare.panes.get(pane)?.as_ref().filter(|c| c.tab == tab)?;
-        let other = self.panes.get(1 - pane)?.active;
+        let side = self.compared_side(self.pane_of(tab)?)?;
+        let compared = self.compare.panes.get(side)?.as_ref().filter(|c| c.tab == tab)?;
+        let other = self.pane_tab_id(*self.compared_panes()?.get(1 - side)?);
         let shows = |tab: TabId, at: &Location| self.tabs.get(&tab).is_some_and(|t| t.location == *at);
         (shows(tab, &compared.at.0) && shows(other, &compared.at.1)).then_some(compared)
     }
@@ -367,19 +404,20 @@ impl Explorer {
     /// Makes the comparison again if anything it is made from changed. Called by `changed`; cheap when nothing did.
     pub(super) fn refresh_comparison(&mut self, cx: &mut Context<Self>) {
         let _span = crate::perf::span("refresh comparison");
-        if !(self.dual_view.shown && self.dual_view.compare) {
+        let Some(compared) = self
+            .compared_panes()
+            .filter(|sides| sides.iter().all(|&side| self.is_on_screen(side)))
+        else {
             self.stop_deep();
             self.clear_comparison(cx);
             return;
-        }
+        };
         let prefs = Prefs::read(cx);
         let show_hidden = prefs.list.show_hidden;
-        let sides: Vec<Side> = self.panes.iter().take(2).map(|p| self.side_of(p.active)).collect();
-        if sides.len() < 2 {
-            self.stop_deep();
-            self.clear_comparison(cx);
-            return;
-        }
+        let sides: Vec<Side> = compared
+            .iter()
+            .map(|&pane| self.side_of(self.pane_tab_id(pane)))
+            .collect();
         // The deeper comparison first: its answer is part of what the comparison is made from.
         self.refresh_deep(&sides, &prefs, cx);
         let deep: Vec<Option<Arc<HashMap<String, DiffStatus>>>> =

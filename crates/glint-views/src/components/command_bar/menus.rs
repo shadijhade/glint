@@ -298,7 +298,7 @@ pub(super) fn edits_menu(f: &Facts, fold: Fold, copied_path: bool) -> Vec<Node> 
             Some(&crate::actions::GoToCopied),
         )));
     }
-    if f.panes.dual && f.panes.other && some {
+    if f.panes.other && some {
         nodes.push(Node::Item(picked(
             t!("Copy to the other pane"),
             IconName::CopyPlus,

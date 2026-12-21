@@ -10,6 +10,7 @@ use super::types::{ExplorerEvent, LaunchTarget, ViewMode};
 use crate::testing;
 use glint_model::file_dialog::FileKind;
 use glint_model::location::Location;
+use glint_model::mosaic::{Side, Spot};
 use gpui_kit::{Entity, TestAppContext};
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -213,9 +214,10 @@ fn everything_opens_in_the_one_tab(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx, files("*.txt"));
     let sub = Location::from_path("C:\\a\\sub.txt");
-    let tabs = |cx: &TestAppContext| h.read(cx, |e| (e.tabs().count(), e.shown_panes().len()));
-    let ways: [(&str, Open); 6] = [
+    let tabs = |cx: &TestAppContext| h.read(cx, |e| (e.tabs().count(), e.on_screen().len()));
+    let ways: [(&str, Open); 7] = [
         ("a new tab", |e, to, cx| e.new_tab(Some(to), cx)),
+        ("tiled", |e, to, cx| e.tile_folder(to, &Spot::Edge(Side::End), cx)),
         ("a tab behind", |e, to, cx| e.open_in_new_tab(to, cx)),
         ("the other pane", |e, to, cx| {
             e.open_in_other_pane(to, None, cx).detach();
@@ -240,7 +242,7 @@ fn everything_opens_in_the_one_tab(cx: &mut TestAppContext) {
         e.new_tab(None, cx);
         e.duplicate_tab(tab, cx);
         e.reopen_closed_tab(cx);
-        e.split_with_tab(tab, cx);
+        e.tile_tab(tab, &Spot::Edge(Side::End), cx);
         e.toggle_dual(cx);
         e.toggle_compare_panes(cx);
         e.open_in_new_window(None, cx);

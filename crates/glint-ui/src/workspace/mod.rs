@@ -48,6 +48,7 @@ use crate::kit::prelude::*;
 use crate::platform::dragdrop;
 use crate::{core_bridge, dialogs, interface_size, notices, stage, state, theme};
 use glint_model::entries::FileEntry;
+use glint_model::mosaic::Mosaic;
 use std::cell::Cell;
 use std::ops::Range;
 use std::rc::Rc;
@@ -114,19 +115,17 @@ struct Showing {
     ready: bool,
 }
 
-/// The panes beside the files that came into a window which already showed a folder: those arrive. What a
-/// window opens with, and what a change of folder brings, is simply there.
+/// The preview pane beside the files. One that came into a window which already showed a folder arrives; what a window
+/// opens with, and what a change of folder brings, is simply there.
 #[derive(Clone, Copy, Debug, Default)]
 struct Beside {
-    /// The second pane came as dual view opened.
-    pane_came: bool,
     /// The preview pane came as its setting was turned on.
     preview_came: bool,
     /// The preview pane's setting as last seen, to tell when it is turned on.
     preview_wanted: bool,
 }
 
-/// The line over the pane the keyboard is in, with two panes on show, and where it came from.
+/// The line over the pane the keyboard is in, with several panes on show, and where it came from.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct ActiveLine {
     /// The pane it is over. None with one pane.
@@ -177,6 +176,45 @@ struct PaneViews {
 /// A pane's README as last looked for, with the listing it was looked for in (Weak so `let_go` frees it off-thread).
 type ReadmeFound = Option<(std::sync::Weak<[FileEntry]>, Option<FileEntry>)>;
 
+/// A pane of the window, by its number in the explorer: what it can show, and what the window keeps of it between frames.
+#[derive(Default)]
+struct PaneSlot {
+    /// Its views, made when it is first shown and let go of when it closes: each of them observes the explorer, and would
+    /// work at every key press with the pane out of sight.
+    views: Option<PaneViews>,
+    /// The README card above its files, with the README's path, while the folder has one.
+    readme: Option<(std::path::PathBuf, Entity<ReadmeCard>)>,
+    /// The README as last looked for: the explorer changes on every key press, its listings far less often.
+    readme_found: ReadmeFound,
+    /// What it showed at the last look, so a grid going out of sight lets its thumbnails go.
+    shown: Option<Shown>,
+    /// What it showed at the last frame and the flight from there.
+    stage: Staged,
+    /// Where the zoom asked its next view to be (the item it was over), until the frame that brings it.
+    anchor: Option<stage::Anchor>,
+    /// Where its grid drew its tiles when it went out of sight, until the next frame: the list that took its place flies
+    /// its rows from them.
+    tiles_left: Option<crate::components::file_grid::Tiles>,
+    /// Which arrival it is, for a pane that a person opened in a window which already showed a folder.
+    came: Option<usize>,
+}
+
+/// What the panes on screen were at the last frame, to tell how one comes and how one goes.
+#[derive(Default)]
+struct Tiled {
+    /// The tab in front of each list.
+    fronts: Vec<explorer::TabId>,
+    laid_out: Option<Mosaic<usize>>,
+    /// The pane that closed last, when it was one that slides out over the other (`shuts`).
+    closed: Option<usize>,
+    /// The panes that went in this frame and don't slide out: another tab came in front, or the others take their room.
+    gone: Vec<usize>,
+    /// The panes that weren't there at the frame before, or all of them when another tab came in front.
+    new: Vec<usize>,
+    /// Counts the panes that arrived.
+    arrivals: usize,
+}
+
 /// The main window's content.
 pub(crate) struct Workspace {
     focus: FocusHandle,
@@ -193,9 +231,10 @@ pub(crate) struct Workspace {
     /// The preview pane at the end edge, while the setting shows it: dropped while hidden, since Windows'
     /// previewers are windows of their own that go only with it.
     preview: Option<Entity<PreviewPane>>,
-    /// The first pane and, once dual-pane view first opens, the second: its views are made then, not at
-    /// start (each observes the explorer, and so worked on every key press with one pane shown).
-    panes: [Option<PaneViews>; 2],
+    /// The panes, by their numbers in the explorer: the first and, while several folders are on screen, the others.
+    panes: Vec<PaneSlot>,
+    /// What they were at the last frame.
+    tiled: Tiled,
     /// The commands' island over the middle of the dock.
     command_bar: Entity<CommandBar>,
     /// The sidebar's width, as dragged (within [`SIDEBAR`]); it starts at [`SIDEBAR_START`].
@@ -208,20 +247,6 @@ pub(crate) struct Workspace {
     known_place: chrome::KnownPlace,
     /// Whether the bar was last told folder sizes are being measured.
     sizing: bool,
-    /// Each pane's README card above its files, with the README's path, while the folder has one.
-    readmes: [Option<(std::path::PathBuf, Entity<ReadmeCard>)>; 2],
-    /// Each pane's README as last looked for, with the listing it was looked for in: the explorer changes on every
-    /// key press, its listings far less often.
-    readmes_found: [ReadmeFound; 2],
-    /// What each pane showed at the last look, so a grid going out of sight lets its thumbnails go.
-    shown: [Option<Shown>; 2],
-    /// Each pane's stage: what it showed at the last frame and the flight from there.
-    stages: [Staged; 2],
-    /// Where the zoom asked each pane's next view to be (the item it was over), until the frame that brings it.
-    anchors: [Option<stage::Anchor>; 2],
-    /// Where each pane's grid drew its tiles when it went out of sight, until the next frame: the list that took
-    /// its place flies its rows from them.
-    tiles_left: [Option<crate::components::file_grid::Tiles>; 2],
     /// The app's own menu opened from Glint's logo mark.
     mark_menu: Option<tab_menu::Popup>,
     /// When the mark menu last dismissed, so clicking its trigger closes it cleanly instead of reopening.
@@ -229,8 +254,8 @@ pub(crate) struct Workspace {
     /// Where the mark sits, for anchoring its menu under it.
     mark_bounds: Rc<Cell<Bounds<Pixels>>>,
     /// How two panes share their room as Settings last had it, to tell when something else changes it there: a
-    /// workspace that is opened, the panes evened out.
-    dual_split_seen: Rc<Cell<Option<f64>>>,
+    /// workspace that is opened.
+    dual_split_seen: Option<f64>,
     /// The panes' mosaic between frames: what is on its way, the seam that is held, the pane that is carried.
     mosaic: MosaicHand,
     /// Which of the panes beside the files arrive.
@@ -306,23 +331,21 @@ impl Workspace {
             menus,
             hop,
             preview: None,
-            panes: [Some(first), None],
+            panes: vec![PaneSlot {
+                views: Some(first),
+                ..PaneSlot::default()
+            }],
+            tiled: Tiled::default(),
             command_bar,
             sidebar_width: SIDEBAR_START,
             sidebar_drag: None,
             light: Light::default(),
             known_place: chrome::KnownPlace::default(),
             sizing: false,
-            readmes: [None, None],
-            readmes_found: [None, None],
-            shown: [None, None],
-            stages: Default::default(),
-            anchors: [None, None],
-            tiles_left: [None, None],
             mark_menu: None,
             mark_dismissed: None,
             mark_bounds: Rc::default(),
-            dual_split_seen: Rc::new(Cell::new(state::settings(cx).dual_split)),
+            dual_split_seen: state::settings(cx).dual_split,
             mosaic: MosaicHand::default(),
             active_line: ActiveLine::default(),
             beside: Beside {
@@ -336,10 +359,8 @@ impl Workspace {
         // Two panes share their room as Settings kept it, also in a session from before the panes had a mosaic.
         let split = state::settings(cx).dual_split;
         explorer::explorer(cx).update(cx, |explorer, cx| explorer.set_first_share(split, cx));
-        // A session restored in dual-pane view shows the second pane from the first frame.
-        if explorer::explorer(cx).read(cx).shown_panes().len() > 1 {
-            this.ensure_pane(1, window, cx);
-        }
+        // A session restored with several panes shows them from the first frame.
+        this.keep_panes(window, cx);
         this
     }
 
@@ -501,17 +522,50 @@ impl Workspace {
         views
     }
 
-    /// Makes pane `pane`'s views if they aren't made yet (the second pane's, the first time it is shown).
-    fn ensure_pane(&mut self, pane: usize, window: &mut Window, cx: &mut Context<Self>) {
-        if self.panes[pane].is_none() {
-            self.panes[pane] = Some(Self::build_pane(pane, window, cx));
-            self.beside.pane_came = self.has_shown();
+    /// Makes the views of the panes on screen that have none yet, and lets go of what the others have.
+    fn keep_panes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (shown, fronts) = {
+            let explorer = explorer::explorer(cx).read(cx);
+            (explorer.on_screen(), Self::fronts(explorer))
+        };
+        // Only a pane that comes beside what is there arrives. With another tab in front they are simply there.
+        let same_tab = self.tiled.fronts.iter().zip(&fronts).all(|(before, now)| before == now);
+        let arrives = self.has_shown() && same_tab;
+        for pane in (0..self.panes.len()).filter(|pane| !shown.contains(pane)) {
+            if self.panes[pane].views.is_some() {
+                // The views are let go of as they are at start, with what they observed (each of them follows the
+                // explorer). The pane's spotter holds them until it is replaced.
+                self.panes[pane] = PaneSlot::default();
+                stage::set_spotter(cx, pane, Rc::new(|_, _, _| None));
+            }
         }
+        for pane in shown {
+            if self.panes.len() <= pane {
+                self.panes.resize_with(pane + 1, PaneSlot::default);
+            }
+            if self.panes[pane].views.is_none() {
+                self.panes[pane].views = Some(Self::build_pane(pane, window, cx));
+                self.tiled.arrivals += 1;
+                self.panes[pane].came = arrives.then_some(self.tiled.arrivals);
+            }
+        }
+    }
+
+    /// The tab in front of each list of tabs that is on screen.
+    fn fronts(explorer: &explorer::Explorer) -> Vec<explorer::TabId> {
+        let front = |pane: &usize| explorer.panes().get(*pane).map(|pane| pane.active);
+        explorer.lists().iter().filter_map(front).collect()
     }
 
     /// Whether the window has drawn a folder that was read.
     fn has_shown(&self) -> bool {
-        self.stages[0].showing.as_ref().is_some_and(|showing| showing.ready)
+        let ready = |slot: &PaneSlot| slot.stage.showing.as_ref().is_some_and(|showing| showing.ready);
+        self.panes.iter().any(ready)
+    }
+
+    /// Pane `pane`'s views, while it is on screen.
+    fn views(&self, pane: usize) -> Option<&PaneViews> {
+        self.panes.get(pane)?.views.as_ref()
     }
 
     /// Whether the copy queue still has a copy or move going (quitting asks first).
@@ -526,35 +580,30 @@ impl Workspace {
 
     /// The explorer changed: a grid that went out of sight lets its thumbnails go, and the window redraws.
     fn follow_panes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if explorer::explorer(cx).read(cx).shown_panes().len() > 1 {
-            self.ensure_pane(1, window, cx);
-        } else if self.panes[1].take().is_some() {
-            // Dual view closed: the second pane's views are let go as they are at start, with what they
-            // observed (each of them follows the explorer). Its spotter holds them until it is replaced.
-            stage::set_spotter(cx, 1, Rc::new(|_, _, _| None));
-            self.shown[1] = None;
-            cx.notify();
-        }
-        let active = explorer::explorer(cx).read(cx).active_pane().min(1);
-        for pane in 0..2 {
-            let now = shown_in(pane, cx);
+        self.keep_panes(window, cx);
+        self.sync_dual_split(cx);
+        self.keep_dual_split(cx);
+        let active = explorer::explorer(cx).read(cx).active_pane();
+        for pane in 0..self.panes.len() {
+            let (before, now) = (self.panes[pane].shown, shown_in(pane, cx));
             // The view with the keyboard gave way to another (the list to its map, This PC to a folder): the new
             // one takes it, or the keys would go nowhere until a click.
-            if pane == active && now != self.shown[pane] && self.view_focused(pane, self.shown[pane], window, cx) {
+            if pane == active && now != before && self.view_focused(pane, before, window, cx) {
                 cx.defer_in(window, Workspace::focus_files);
             }
-            if let Some(views) = &self.panes[pane] {
-                if self.shown[pane] == Some(Shown::Grid) && now != Some(Shown::Grid) {
-                    self.tiles_left[pane] = views.grid.read(cx).tiles();
+            let slot = &mut self.panes[pane];
+            slot.shown = now;
+            if let Some(views) = &slot.views {
+                if before == Some(Shown::Grid) && now != Some(Shown::Grid) {
+                    slot.tiles_left = views.grid.read(cx).tiles();
                     views.grid.update(cx, FileGrid::pause);
                 }
                 // The Columns view draws the list too: going between the two keeps it.
                 let lists = |shown: Option<Shown>| shown.is_some_and(Shown::draws_list);
-                if lists(self.shown[pane]) && !lists(now) {
+                if lists(before) && !lists(now) {
                     views.list.update(cx, FileList::pause);
                 }
             }
-            self.shown[pane] = now;
         }
         self.sync_readmes(cx);
         // The command bar's Folder sizes says Stop while they are measured.
@@ -572,14 +621,14 @@ impl Workspace {
     /// index), no search, no map, and a README in it. A window that answers a dialog keeps its room for the files.
     fn sync_readmes(&mut self, cx: &mut Context<Self>) {
         let show = state::settings(cx).folder.show_readme && self.dialog.is_none();
-        for pane in 0..2 {
+        for (pane, slot) in self.panes.iter_mut().enumerate() {
             let listing = {
                 let explorer = explorer::explorer(cx);
                 let explorer = explorer.read(cx);
                 explorer
                     .pane_tab(pane)
                     .filter(|tab| {
-                        show && pane < explorer.shown_panes().len()
+                        show && explorer.is_on_screen(pane)
                             && tab.find.is_none()
                             && tab.location.is_folder_path()
                             && !disk_usage::shows(cx, tab.id)
@@ -588,7 +637,7 @@ impl Workspace {
                     .filter(|listing| !listing.from_index)
                     .map(|listing| listing.entries.clone())
             };
-            let wanted: Option<FileEntry> = listing.and_then(|entries| match &self.readmes_found[pane] {
+            let wanted: Option<FileEntry> = listing.and_then(|entries| match &slot.readme_found {
                 Some((seen, found))
                     if seen.strong_count() > 0
                         && std::ptr::addr_eq(std::sync::Weak::as_ptr(seen), std::sync::Arc::as_ptr(&entries)) =>
@@ -597,26 +646,26 @@ impl Workspace {
                 }
                 _ => {
                     let found = readme::readme_of(&entries).cloned();
-                    self.readmes_found[pane] = Some((std::sync::Arc::downgrade(&entries), found.clone()));
+                    slot.readme_found = Some((std::sync::Arc::downgrade(&entries), found.clone()));
                     found
                 }
             });
             match wanted {
                 Some(entry) => {
                     let path = entry.path.clone();
-                    match &self.readmes[pane] {
+                    match &slot.readme {
                         // The card re-reads only what changed: the path, or the file's date.
                         Some((_, card)) => card.update(cx, |card, cx| card.set_entry(entry, cx)),
                         None => {
-                            self.readmes[pane] = Some((path.clone(), cx.new(|cx| ReadmeCard::new(entry, cx))));
+                            slot.readme = Some((path.clone(), cx.new(|cx| ReadmeCard::new(entry, cx))));
                         }
                     }
                     // Kept in step with what the card shows, so the next look compares the same file.
-                    if let Some((kept, _)) = self.readmes[pane].as_mut() {
+                    if let Some((kept, _)) = slot.readme.as_mut() {
                         *kept = path;
                     }
                 }
-                None => self.readmes[pane] = None,
+                None => slot.readme = None,
             }
         }
     }
@@ -624,7 +673,7 @@ impl Workspace {
     /// Whether pane `pane`'s view `shown` has the keyboard. The window keeps it for This PC, and for a pane that has
     /// shown nothing yet (see `focus_files`).
     fn view_focused(&self, pane: usize, shown: Option<Shown>, window: &Window, cx: &App) -> bool {
-        let Some(views) = &self.panes[pane] else {
+        let Some(views) = self.views(pane) else {
             return false;
         };
         match shown {
@@ -657,17 +706,32 @@ impl Workspace {
     /// Has two panes share their room as `settings.dual_split` says, whenever something else changed it there.
     fn sync_dual_split(&mut self, cx: &mut Context<Self>) {
         let now = state::settings(cx).dual_split;
-        if !same_split(now, self.dual_split_seen.get()) {
-            self.dual_split_seen.set(now);
+        if !same_split(now, self.dual_split_seen) {
+            self.dual_split_seen = now;
             explorer::explorer(cx).update(cx, |explorer, cx| explorer.set_first_share(now, cx));
             cx.notify();
         }
     }
 
+    /// Has Settings keep how the two panes of dual-pane view share their room, for what reads it there: a workspace kept
+    /// under a name, and the next window. Not while the seam between them is held.
+    fn keep_dual_split(&mut self, cx: &mut Context<Self>) {
+        let explorer = explorer::explorer(cx).read(cx);
+        if self.mosaic.is_resizing() || !explorer.is_dual() || explorer.on_screen().len() != 2 {
+            return;
+        }
+        // Half is no split to keep: nothing is uneven then.
+        let share = explorer.first_share().filter(|share| (share - 0.5).abs() > 0.002);
+        if !same_split(state::settings(cx).dual_split, share) {
+            self.dual_split_seen = share;
+            state::update(cx, |settings| settings.dual_split = share);
+        }
+    }
+
     /// Gives the keyboard to the active pane's file view (the list, the grid, the map, or This PC's first tile).
     pub(crate) fn focus_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let pane = explorer::explorer(cx).read(cx).active_pane().min(1);
-        let Some(views) = &self.panes[pane] else {
+        let pane = explorer::explorer(cx).read(cx).active_pane();
+        let Some(views) = self.views(pane) else {
             window.focus(&self.focus, cx);
             return;
         };

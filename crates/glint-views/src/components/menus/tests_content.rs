@@ -289,7 +289,7 @@ fn nothing_the_old_menus_had_for_these_kinds_is_lost() {
                 "do:paste-into",
                 "task:toggle-pin",
                 "task:open-in-new-tabs",
-                "task:open-in-other-pane",
+                "task:open-side-by-side",
                 "task:open-terminal",
                 "do:open-in-new-window",
                 "do:search-text",

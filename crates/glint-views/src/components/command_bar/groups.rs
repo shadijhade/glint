@@ -286,7 +286,7 @@ impl CommandBar {
     fn other_pane_buttons(&self, t: &Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let f = &self.facts;
         let mut parts = Vec::new();
-        if f.panes.dual && f.panes.other {
+        if f.panes.other {
             parts.push(
                 word(
                     cx,

@@ -9,6 +9,7 @@ use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
 use glint_model::file_dialog::Offered;
 use glint_model::location::{self, Location};
 use glint_model::marks::{Label as MarkLabel, label_of};
+use glint_model::mosaic::Mosaic;
 use glint_model::paths::share_root;
 use glint_model::sidebar::{SidebarPart, SidebarSection};
 use glint_model::store::{RemoteConnection, SavedSearch};
@@ -114,6 +115,28 @@ pub(super) struct Folder {
     pub loading: bool,
     pub active: bool,
 }
+
+/// A pinned group of folders: a click opens all of them in one tab, as they were left.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Group {
+    /// Its id (`PinnedSet::id`).
+    pub id: String,
+    /// The name it was given, or its folders'.
+    pub name: String,
+    /// The same as it is drawn.
+    pub shown: SharedString,
+    /// The folders' paths, each on a line.
+    pub detail: String,
+    /// How they are laid out.
+    pub laid: Mosaic<usize>,
+    /// It is what is on screen.
+    pub active: bool,
+    /// It stands clear of the tree's arrows, as the places over it do.
+    pub gutter: bool,
+}
+
+/// How much room each folder has is a number like any other: none of them is NaN.
+impl Eq for Group {}
 
 /// A saved search, in the sidebar.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -239,6 +262,8 @@ pub(super) enum Row {
         first: bool,
     },
     Place(Place),
+    /// A pinned group of folders.
+    Group(Group),
     Folder(Folder),
     /// Why a folder's folders aren't listed ("Can't look inside"), with the reason.
     Note {
@@ -306,6 +331,7 @@ impl Row {
             // It may be a place of the sidebar's too.
             Row::Place(p) if p.added == Some(Added::Offered) => format!("o:{}", p.location.map_key()),
             Row::Place(p) => format!("p:{}", p.location.map_key()),
+            Row::Group(group) => format!("g:{}", group.id),
             Row::Folder(f) => format!("f:{}", f.location.map_key()),
             Row::Note { depth, .. } => format!("n:{depth}"),
             Row::Search(s) => format!("s:{}\n{}", s.folder.map_key(), s.query),
@@ -381,6 +407,8 @@ pub(super) struct Inputs<'a> {
     pub pin_names: &'a BTreeMap<String, String>,
     /// The pinned places that are in Quick access, by their map keys (`AppState::quick_pins`).
     pub quick_pins: &'a BTreeSet<String>,
+    /// The pinned groups, after the pinned folders.
+    pub groups: &'a [Group],
     pub saved: &'a [SavedSearch],
     pub remotes: &'a [RemoteConnection],
     /// The labels to list ([`shown_labels`]).
@@ -681,17 +709,26 @@ fn push_quick_access(rows: &mut Vec<Row>, i: &Inputs) {
     }
 }
 
-/// The pinned folders on this PC.
+/// The pinned folders on this PC, then the pinned groups.
 fn push_pinned(rows: &mut Vec<Row>, i: &Inputs) {
     let pinned = i.pins_of(SidebarSection::Pinned);
-    if pinned.is_empty() {
+    if pinned.is_empty() && i.groups.is_empty() {
         return;
     }
     let folded = i.is_folded(SidebarSection::Pinned);
     rows.push(heading(SidebarSection::Pinned, Some(folded)));
-    for p in pinned.into_iter().filter(|_| !folded) {
+    if folded {
+        return;
+    }
+    for p in pinned {
         push_pin(rows, i, p, false);
     }
+    rows.extend(i.groups.iter().map(|group| {
+        Row::Group(Group {
+            gutter: i.folder_tree,
+            ..group.clone()
+        })
+    }));
 }
 
 /// The pinned place `p`, as a tile or with the folders open in its tree, by the name it was given or its own.
@@ -1064,6 +1101,7 @@ mod tests {
         pinned: Vec<String>,
         pin_names: BTreeMap<String, String>,
         quick_pins: BTreeSet<String>,
+        groups: Vec<Group>,
         saved: Vec<SavedSearch>,
         remotes: Vec<RemoteConnection>,
         labels: Vec<LabelRow>,
@@ -1093,6 +1131,7 @@ mod tests {
                 pinned: vec!["D:\\Work\\تقارير".to_string()],
                 pin_names: BTreeMap::new(),
                 quick_pins: BTreeSet::new(),
+                groups: Vec::new(),
                 saved: vec![SavedSearch {
                     query: "invoice".into(),
                     folder: Location::Place(location::Place::ThisPc),
@@ -1128,6 +1167,7 @@ mod tests {
                 pinned: &pinned,
                 pin_names: &self.pin_names,
                 quick_pins: &self.quick_pins,
+                groups: &self.groups,
                 saved: &self.saved,
                 remotes: &self.remotes,
                 labels: &self.labels,
@@ -1159,6 +1199,7 @@ mod tests {
                 Row::Label(l) => format!("~ {}", l.name),
                 Row::Tag(t) => format!("# {}", t.name),
                 Row::AddConnection => "+ add".to_string(),
+                Row::Group(group) => format!("[{}]", group.name),
                 Row::Edit(_) | Row::Reset => unreachable!("only while the sidebar is edited"),
             })
             .collect()

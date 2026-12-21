@@ -51,6 +51,10 @@ pub fn parse_persisted(text: &str) -> Option<AppState> {
     state.remotes.retain(|remote| !remote.id.is_empty());
     // A workspace entry that wasn't one (damaged, or from a newer Glint) loads as an empty shell: it goes too.
     state.workspaces.retain(|w| !w.id.is_empty() && !w.name.is_empty());
+    // So does a pinned set of fewer than two folders.
+    state
+        .pinned_sets
+        .retain(|pin| !pin.id.is_empty() && pin.set.folders.paths.len() > 1);
     // A name is for a place that is pinned, and has something in it.
     let pinned = &state.pinned;
     state

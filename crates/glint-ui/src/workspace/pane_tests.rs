@@ -6,6 +6,7 @@ use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
 use crate::testing;
 use glint_model::location::Location;
+use glint_model::mosaic::{Arrangement, Side, Spot};
 use gpui_kit::test::TestWindowExt as _;
 
 /// A window on one folder of a fake disk.
@@ -54,16 +55,14 @@ fn the_second_panes_subscriptions_go_with_its_views(cx: &mut TestAppContext) {
         visual.run_until_parked();
         assert!(
             workspace.read_with(&visual, |workspace, _| {
-                workspace.panes[1]
-                    .as_ref()
-                    .is_some_and(|pane| !pane.subscriptions.is_empty())
+                workspace.views(1).is_some_and(|pane| !pane.subscriptions.is_empty())
             }),
             "round {round}: dual view made the second pane, which holds its subscriptions"
         );
         visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
         visual.run_until_parked();
         assert!(
-            workspace.read_with(&visual, |workspace, _| workspace.panes[1].is_none()),
+            workspace.read_with(&visual, |workspace, _| workspace.views(1).is_none()),
             "round {round}: closing dual view let the second pane go"
         );
         assert_eq!(
@@ -86,8 +85,6 @@ fn pane_at(visual: &mut VisualTestContext, id: &'static str, pane: usize) -> Bou
 /// and Settings' split, which is for two panes side by side or stacked alike, is their share still.
 #[gpui_kit::test]
 fn a_pane_carried_by_its_head_is_laid_out_where_it_lands(cx: &mut TestAppContext) {
-    use glint_model::mosaic::Side;
-
     let _guard = testing::lock();
     let (mut visual, _workspace) = open_workspace(cx);
     visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
@@ -126,4 +123,122 @@ fn a_pane_carried_by_its_head_is_laid_out_where_it_lands(cx: &mut TestAppContext
         first.size.height * 2. < second.size.height,
         "a quarter of the height: {first:?} and {second:?}"
     );
+}
+
+/// Runs `f` on the explorer and draws the frame after it.
+fn act(visual: &mut VisualTestContext, f: impl FnOnce(&mut Explorer, &mut Context<Explorer>)) {
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, f));
+    visual.run_until_parked();
+    visual.update(test::TestWindowExt::render_frame);
+}
+
+/// The panes that have views, by their numbers.
+fn with_views(visual: &VisualTestContext, workspace: &Entity<Workspace>) -> Vec<usize> {
+    workspace.read_with(visual, |workspace, _| {
+        let panes = 0..workspace.panes.len();
+        panes.filter(|&pane| workspace.views(pane).is_some()).collect()
+    })
+}
+
+/// The folders tiled in a tab each have a pane with a head to carry it by, and the views of all but the ones on screen
+/// are let go of: each of them follows the explorer.
+#[gpui_kit::test]
+fn a_tab_with_several_folders_has_a_pane_for_each_while_it_is_in_front(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx);
+    act(&mut visual, |e, cx| {
+        for side in [Side::End, Side::Bottom] {
+            e.tile_folder(Location::from_path("C:\\Work"), &Spot::Edge(side), cx);
+        }
+    });
+    assert_eq!(with_views(&visual, &workspace), [0, 1, 2]);
+    for pane in 0..3 {
+        let (head, whole) = (
+            pane_at(&mut visual, "pane-grip", pane),
+            pane_at(&mut visual, "pane", pane),
+        );
+        assert!(
+            whole.contains(&head.center()) && whole.size.height > head.size.height * 2.,
+            "{pane}"
+        );
+    }
+    // This PC has no head of its own: there is a line to carry the pane by, and to close it with.
+    act(&mut visual, |e, cx| {
+        e.navigate(Location::default(), explorer::NavOptions::default(), cx);
+    });
+    let line = pane_at(&mut visual, "pane-line", 2);
+    assert!(pane_at(&mut visual, "pane", 2).contains(&line.center()));
+
+    // Another tab in front: only its pane is there. The others come back with theirs.
+    act(&mut visual, |e, cx| e.new_tab(None, cx));
+    assert_eq!(with_views(&visual, &workspace), [0]);
+    act(&mut visual, |e, cx| e.cycle_tab(1, cx));
+    assert_eq!(with_views(&visual, &workspace), [0, 1, 2]);
+    let came = workspace.read_with(&visual, |workspace, _| {
+        workspace.panes.iter().map(|pane| pane.came).collect::<Vec<_>>()
+    });
+    assert_eq!(came, [None, None, None], "they were there before: nothing arrives");
+
+    // The pane whose number the list had closes, and the list goes on in another one's.
+    let first = visual.read(|cx| explorer::explorer(cx).read(cx).lists()[0]);
+    act(&mut visual, |e, cx| e.close_pane(first, cx));
+    assert!(!with_views(&visual, &workspace).contains(&first));
+    assert_eq!(with_views(&visual, &workspace).len(), 2);
+}
+
+#[gpui_kit::test]
+fn the_heads_buttons_zoom_and_close_a_pane(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx);
+    act(&mut visual, |e, cx| {
+        e.tile_folder(Location::from_path("C:\\Work"), &Spot::Edge(Side::End), cx);
+    });
+    let whole = {
+        let (one, two) = (pane_at(&mut visual, "pane", 0), pane_at(&mut visual, "pane", 1));
+        two.right() - one.left()
+    };
+    testing::click(&mut visual, ("pane-zoom", 1usize));
+    visual.update(|_, cx| cx.set_reduce_motion(true));
+    assert_eq!(pane_at(&mut visual, "pane", 1).size.width, whole);
+    testing::click(&mut visual, ("pane-zoom", 1usize));
+    assert!(pane_at(&mut visual, "pane", 1).size.width < whole * 0.6);
+    // A double-click on the name does the same.
+    let name = pane_at(&mut visual, "pane-head-name", 1).center();
+    for click in 1..=2 {
+        testing::press_at(&mut visual, name, click);
+    }
+    assert_eq!(pane_at(&mut visual, "pane", 1).size.width, whole);
+    testing::click(&mut visual, ("pane-close", 1usize));
+    visual.run_until_parked();
+    assert_eq!(with_views(&visual, &workspace), [0]);
+    assert_eq!(pane_at(&mut visual, "pane", 0).size.width, whole);
+}
+
+#[gpui_kit::test]
+fn the_keys_go_from_pane_to_pane_and_lay_them_out(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace) = open_workspace(cx);
+    act(&mut visual, |e, cx| {
+        for side in [Side::End, Side::End] {
+            e.tile_folder(Location::from_path("C:\\Work"), &Spot::Edge(side), cx);
+        }
+    });
+    let press = |visual: &mut VisualTestContext, keys: &str| {
+        testing::press(visual, keys);
+        visual.run_until_parked();
+        visual.read(|cx| {
+            let e = explorer::explorer(cx).read(cx);
+            (e.active_pane(), e.mosaic().panes(), e.mosaic().arrangement())
+        })
+    };
+    assert_eq!(
+        press(&mut visual, "ctrl-alt-left"),
+        (1, vec![0, 1, 2], Some(Arrangement::Columns))
+    );
+    assert_eq!(press(&mut visual, "ctrl-alt-shift-left").1, [1, 0, 2]);
+    assert_eq!(press(&mut visual, "ctrl-alt-right").0, 0);
+    assert_eq!(press(&mut visual, "ctrl-shift-g").2, Some(Arrangement::Rows));
+    press(&mut visual, "ctrl-shift-enter");
+    let zoomed = visual.read(|cx| explorer::explorer(cx).read(cx).mosaic().zoomed());
+    assert_eq!(zoomed, Some(0));
 }

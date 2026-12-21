@@ -97,10 +97,7 @@ fn known(explorer: &Explorer, location: &Location, show_hidden: bool) -> (Option
         .find(|k| location.same(&Location::from_path(&k.path)))
         .map(|k| k.id);
     let shown = explorer
-        .panes()
-        .iter()
-        .flat_map(|pane| pane.tabs.iter())
-        .filter_map(|id| explorer.tab(*id))
+        .tabs()
         .filter(|tab| tab.find.is_none())
         .filter_map(|tab| tab.listing.as_ref())
         .find(|listed| listed.path.same(location));

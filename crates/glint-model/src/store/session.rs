@@ -18,7 +18,7 @@ pub enum ViewMode {
 }
 
 /// One pane of the session: its tabs' folders, the active one, and how each tab shows folders.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
+#[derive(Debug, Clone, PartialEq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionPane {
     /// Each tab's folder, in tab order.
@@ -34,9 +34,66 @@ pub struct SessionPane {
     /// out when every tab does.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tiles: Option<Vec<Option<TileSize>>>,
+    /// The tabs that stand for several folders. Left out when none does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sets: Option<Vec<SessionSet>>,
 }
 
+/// Several folders tiled in one tab: which they are, how each is shown, and where each is.
+#[derive(Debug, Clone, PartialEq, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderSet {
+    /// The folders, as the tabs of a pane are kept. The active one is the one the keyboard was in.
+    pub folders: SessionPane,
+    /// How they are laid out, each by its number in `folders`. Without it they are side by side.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mosaic: Option<Saved>,
+}
+
+/// A tab of the session that stands for several folders. The tab's own folder is in the pane's `paths` as any other's
+/// is, so a version of Glint that doesn't know sets opens that one.
+#[derive(Debug, Clone, PartialEq, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionSet {
+    /// The tab's number in the pane's `paths`.
+    pub tab: usize,
+    /// The number of the tab's own folder among the set's.
+    pub own: usize,
+    /// The folders.
+    pub set: FolderSet,
+    /// The pinned set that it is ([`PinnedSet::id`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pin: Option<String>,
+}
+
+/// A set of folders pinned in the sidebar. It is kept as it was left: what is changed of it while it is open is
+/// changed here too.
+#[derive(Debug, Clone, PartialEq, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PinnedSet {
+    /// Assigned when it is pinned, for example "set-1", and kept from then on.
+    pub id: String,
+    /// The name it was given, as kept by [`clean_pin_name`]. Without one it is called by its folders.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The folders.
+    pub set: FolderSet,
+}
+
+/// The most sets that are pinned.
+pub const MOST_PINNED_SETS: usize = 40;
+
 impl SessionPane {
+    /// How the tab at `index` shows folders: as a list where that wasn't kept.
+    #[must_use]
+    pub fn view_of(&self, index: usize) -> ViewMode {
+        let views = self.views.as_ref();
+        views
+            .and_then(|views| views.get(index))
+            .copied()
+            .unwrap_or(ViewMode::List)
+    }
+
     /// The own tile size of the tab at `index`, if it had one.
     #[must_use]
     pub fn tiles_of(&self, index: usize) -> Option<TileSize> {
@@ -133,7 +190,16 @@ pub(crate) fn clean_name(name: &str, longest: usize) -> String {
     words.chars().take(longest).collect::<String>().trim_end().to_string()
 }
 
-lenient_deserialize!(SessionPane { "paths" => paths, "active" => active, "views" => views, "tiles" => tiles });
+lenient_deserialize!(SessionPane {
+    "paths" => paths,
+    "active" => active,
+    "views" => views,
+    "tiles" => tiles,
+    "sets" => sets,
+});
+lenient_deserialize!(FolderSet { "folders" => folders, "mosaic" => mosaic });
+lenient_deserialize!(SessionSet { "tab" => tab, "own" => own, "set" => set, "pin" => pin });
+lenient_deserialize!(PinnedSet { "id" => id, "name" => name, "set" => set });
 lenient_deserialize!(Session {
     "dual" => dual,
     "activePane" => active_pane,

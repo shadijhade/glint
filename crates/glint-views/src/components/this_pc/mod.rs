@@ -416,7 +416,7 @@ impl ThisPc {
         event: &DragMoveEvent<ExternalPaths>,
         cx: &mut Context<Self>,
     ) {
-        if !event.bounds.contains(&event.event.position) {
+        if !drops::are_over(event, cx) {
             self.drop_over.leave(index, cx);
             return;
         }

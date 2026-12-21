@@ -65,6 +65,7 @@ impl Sidebar {
                         .update(cx, |e, cx| e.navigate(target, NavOptions::default(), cx));
                 }
             }
+            Row::Group(group) => self.explorer.update(cx, |e, cx| e.open_pinned(&group.id, cx)),
             Row::Search(s) => cx.emit(SidebarEvent::RunSavedSearch(SavedSearch {
                 query: s.query,
                 folder: s.folder,
@@ -167,6 +168,10 @@ impl Sidebar {
                 self.open_tag_menu(name, position, window, cx);
             }
             Row::Heading { .. } => self.open_title_menu(ix, position, window, cx),
+            Row::Group(group) => {
+                let group = group.clone();
+                self.open_group_menu(&group, position, window, cx);
+            }
             Row::Label(_) => {
                 if let Some(title) = self.rows[..ix].iter().rposition(Row::is_title) {
                     self.open_title_menu(title, position, window, cx);

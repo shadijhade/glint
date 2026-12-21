@@ -242,11 +242,21 @@ fn moving_a_tab_and_evening_out_panes_need_two_panes() {
     assert!(matches!(change(&inputs, "move-tab"), Change::MoveTab(TabId(7))));
     inputs.tabs = 1;
     assert!(!listed(&inputs, "move-tab"), "a pane's only tab stays");
+    inputs.panes.split = true;
     assert!(!listed(&inputs, "even-panes"), "they are even");
     inputs.panes.uneven = true;
     assert!(matches!(change(&inputs, "even-panes"), Change::EvenPanes));
-    inputs.panes.dual = false;
-    assert!(!listed(&inputs, "even-panes"), "one pane has nothing to even out");
+    assert!(listed(&inputs, "arrange-panes") && listed(&inputs, "zoom-pane"));
+    assert!(!listed(&inputs, "pin-group"), "two lists of tabs are no group");
+    inputs.panes.group = Some(TabId(7));
+    assert!(matches!(change(&inputs, "pin-group"), Change::PinGroup(TabId(7))));
+    inputs.panes = crate::components::palette::Panes {
+        uneven: true,
+        ..Default::default()
+    };
+    for id in ["even-panes", "arrange-panes", "zoom-pane", "pin-group"] {
+        assert!(!listed(&inputs, id), "{id}: one pane has nothing to lay out");
+    }
 }
 
 #[test]

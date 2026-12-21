@@ -156,7 +156,7 @@ fn why_inside_failed(failure: &InsideFailure) -> String {
 /// Which bar `pane` shows now.
 #[must_use]
 pub fn bar_of(explorer: &Explorer, pane: usize, saved: &[SavedSearch], max_results: Option<u64>) -> Bar {
-    if pane >= explorer.shown_panes().len() {
+    if !explorer.is_on_screen(pane) {
         return Bar::Hidden;
     }
     match explorer.pane_tab(pane) {

@@ -821,10 +821,9 @@ fn dual_pane_view_keeps_the_right_panes_tabs_while_hidden(cx: &mut TestAppContex
     });
     h.run(cx, Explorer::toggle_dual);
     assert_eq!(h.path(cx), "C:\\b");
-    // The panes trade places; the keyboard stays with its folder.
+    // The panes trade places; each keeps its number, and the keyboard stays with its folder.
     h.run(cx, Explorer::swap_panes);
-    assert_eq!(h.tab_paths(cx, 0), ["C:\\b"]);
-    assert_eq!(h.read(cx, Explorer::active_pane), 0);
+    assert_eq!(h.read(cx, |e| e.mosaic().panes()), [1, 0]);
     assert_eq!(h.path(cx), "C:\\b");
     // Closing a pane's only tab closes the pane.
     h.run(cx, |e, cx| e.close_tab(None, cx));
@@ -859,54 +858,40 @@ fn tabs_move_between_panes_but_never_a_panes_only_tab(cx: &mut TestAppContext) {
     // Reordering inside a pane: drag `c` before `b`.
     h.run(cx, |e, cx| e.place_tab(left[1], 1, 0, cx));
     assert_eq!(h.tab_paths(cx, 1), ["C:\\c", "C:\\b"]);
-    // And drop it on the left pane's files.
-    h.run(cx, |e, cx| e.move_tab_to_pane(left[1], 0, cx));
+    // And back among the left pane's tabs.
+    h.run(cx, |e, cx| e.place_tab(left[1], 0, 1, cx));
     assert_eq!(h.tab_paths(cx, 0), ["C:\\a", "C:\\c"]);
     assert_eq!(h.tab_paths(cx, 1), ["C:\\b"]);
 }
 
 #[gpui_kit::test]
-fn opening_in_the_other_pane_turns_dual_view_on_and_keeps_the_keyboard_where_it_was(cx: &mut TestAppContext) {
+fn opening_in_the_other_pane_keeps_the_keyboard_where_it_was(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let h = harness(cx);
     standard_disk(&h.disk);
     assert!(h.go(cx, "C:\\a"));
-    let task = h
-        .explorer
-        .update(cx, |e, cx| e.open_in_other_pane(Location::from_path("C:\\b"), None, cx));
-    assert!(cx.foreground_executor().block_test(task));
-    h.read(cx, |e| {
-        assert!(e.is_dual());
-        assert_eq!(e.active_pane(), 0, "the keyboard stays");
-    });
-    assert_eq!(h.tab_paths(cx, 0), ["C:\\a"]);
-    assert_eq!(h.tab_paths(cx, 1), ["C:\\b"]);
-}
-
-#[gpui_kit::test]
-fn dragging_a_tab_onto_the_far_half_splits_the_window(cx: &mut TestAppContext) {
-    let _guard = testing::lock();
-    let h = harness(cx);
-    standard_disk(&h.disk);
-    assert!(h.go(cx, "C:\\a"));
-    let only = h.read(cx, Explorer::active_tab_id);
-    // A pane's only tab stays; the second pane opens on its folder.
-    h.run(cx, |e, cx| e.split_with_tab(only, cx));
-    h.read(cx, |e| {
-        assert!(e.is_dual());
-        assert_eq!(e.active_pane(), 1);
-    });
-    assert_eq!(h.tab_paths(cx, 0), ["C:\\a"]);
-    assert_eq!(h.tab_paths(cx, 1), ["C:\\a"]);
-    h.run(cx, Explorer::toggle_dual);
-    // With two tabs, the dragged one moves to the second pane.
-    h.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
-    let b = h.read(cx, Explorer::active_tab_id);
-    h.run(cx, Explorer::toggle_dual);
+    let open = |h: &Harness, cx: &mut TestAppContext, folder: &str| {
+        let folder = Location::from_path(folder);
+        let task = h.explorer.update(cx, |e, cx| e.open_in_other_pane(folder, None, cx));
+        assert!(cx.foreground_executor().block_test(task));
+        cx.run_until_parked();
+        assert_eq!(h.read(cx, Explorer::active_pane), 0, "the keyboard stays");
+    };
+    // Beside the only pane there is, in the same tab.
+    open(&h, cx, "C:\\b");
+    assert!(h.read(cx, |e| e.is_split() && !e.is_dual()));
+    assert_eq!(
+        (h.tab_paths(cx, 0), h.tab_paths(cx, 1)),
+        (vec!["C:\\a".into()], vec!["C:\\b".into()])
+    );
+    // From then on in the other pane, and so in dual-pane view.
+    open(&h, cx, "C:\\c");
+    assert_eq!(h.tab_paths(cx, 1), ["C:\\c"]);
     h.run(cx, |e, cx| e.close_pane(1, cx));
-    h.run(cx, |e, cx| e.split_with_tab(b, cx));
+    h.run(cx, Explorer::toggle_dual);
+    h.run(cx, |e, cx| e.focus_pane(0, cx));
+    open(&h, cx, "C:\\b");
     assert!(h.read(cx, Explorer::is_dual));
-    assert_eq!(h.read(cx, |e| e.pane_of(b)), Some(1));
     assert_eq!(h.tab_paths(cx, 1), ["C:\\b"]);
 }
 
@@ -1750,12 +1735,14 @@ fn start_restores_last_times_tabs_and_panes_and_opens_the_shown_ones(cx: &mut Te
                 active: 1,
                 views: Some(vec![ViewMode::List, ViewMode::Grid, ViewMode::Columns]),
                 tiles: Some(vec![None, Some(TileSize::Huge)]),
+                sets: None,
             },
             SessionPane {
                 paths: vec![Location::from_path("C:\\c")],
                 active: 7,
                 views: None,
                 tiles: None,
+                sets: None,
             },
         ],
     };

@@ -581,15 +581,19 @@ impl Element for Flown {
     }
 }
 
-/// Each pane's spotter, once its views are made.
+/// Each pane's spotter, by the pane's number, once its views are made.
 #[derive(Default)]
-struct Spotters([Option<Spotter>; 2]);
+struct Spotters(Vec<Option<Spotter>>);
 
 impl Global for Spotters {}
 
 /// Pane `pane`'s views are made: `spotter` says where they draw things.
 pub fn set_spotter(cx: &mut App, pane: usize, spotter: Spotter) {
-    if let Some(slot) = cx.default_global::<Spotters>().0.get_mut(pane) {
+    let spotters = &mut cx.default_global::<Spotters>().0;
+    if spotters.len() <= pane {
+        spotters.resize_with(pane + 1, || None);
+    }
+    if let Some(slot) = spotters.get_mut(pane) {
         *slot = Some(spotter);
     }
 }

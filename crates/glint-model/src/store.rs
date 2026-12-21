@@ -30,8 +30,8 @@ pub(crate) use saved_paths::{PathsOut, read_paths};
 pub use search::{HistoryItem, MatchOptions, Mode, SearchOptionKey, SearchOptions};
 pub(crate) use session::clean_name;
 pub use session::{
-    LONGEST_PIN_NAME, LONGEST_WORKSPACE_NAME, MOST_WORKSPACES, Session, SessionPane, TabScroll, ViewMode, Workspace,
-    WorkspaceNotSaved, clean_pin_name, clean_workspace_name,
+    FolderSet, LONGEST_PIN_NAME, LONGEST_WORKSPACE_NAME, MOST_PINNED_SETS, MOST_WORKSPACES, PinnedSet, Session,
+    SessionPane, SessionSet, TabScroll, ViewMode, Workspace, WorkspaceNotSaved, clean_pin_name, clean_workspace_name,
 };
 pub use settings::{
     Accent, AppSettings, Backdrop, CleanupSettings, Column, ColumnWidths, CompareSettings, FileOpSettings,
@@ -138,6 +138,9 @@ pub struct AppState {
     /// Layouts kept under a name, in the order they were first saved. Not written while empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub workspaces: Vec<Workspace>,
+    /// The sets of folders pinned in the sidebar, in display order. Not written while empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pinned_sets: Vec<PinnedSet>,
     /// Folders opened, for ranking in the command palette, by [`Location::map_key`].
     pub visits: OrderedMap<Visit>,
     /// Each folder's own view, by [`Location::lower_key`].
@@ -175,6 +178,7 @@ impl Default for AppState {
             last_folder: None,
             session: None,
             workspaces: Vec::new(),
+            pinned_sets: Vec::new(),
             visits: OrderedMap::new(),
             folder_views: OrderedMap::new(),
             recent_tags: Vec::new(),
@@ -207,12 +211,25 @@ lenient_deserialize!(AppState {
     "lastFolder" => last_folder,
     "session" => session,
     "workspaces" => workspaces,
+    "pinnedSets" => pinned_sets,
     "visits" => visits,
     "folderViews" => folder_views,
     "recentTags" => recent_tags,
     "notices" => notices,
     "fileDialogs" => file_dialogs,
 });
+
+/// An id that starts with `prefix` and that none of `ids` is: it counts on from the highest in use. A damaged id at u64's
+/// end can't go on, so the first free one is given instead: two things never share an id.
+fn next_id(prefix: &str, ids: &[&str]) -> String {
+    let number = |id: &str| id.strip_prefix(prefix).and_then(|n| n.parse::<u64>().ok());
+    let highest = ids.iter().filter_map(|id| number(id)).max();
+    let mut next = highest.and_then(|n| n.checked_add(1)).unwrap_or(1);
+    while ids.iter().any(|id| number(id) == Some(next)) {
+        next = next.checked_add(1).unwrap_or(1);
+    }
+    format!("{prefix}{next}")
+}
 
 impl AppState {
     /// Whether `value`, such as a version, is new for the notice `key`, and records it. A notice is shown once per
@@ -332,6 +349,56 @@ impl AppState {
         true
     }
 
+    /// Pins a set of folders at the end of those pinned, under `name` or by its folders' names, and gives its id. None,
+    /// with nothing pinned, for fewer than two folders and when [`MOST_PINNED_SETS`] are pinned already.
+    pub fn pin_set(&mut self, set: FolderSet, name: Option<&str>) -> Option<String> {
+        if set.folders.paths.len() < 2 || self.pinned_sets.len() >= MOST_PINNED_SETS {
+            return None;
+        }
+        let id = next_id(
+            "set-",
+            &self.pinned_sets.iter().map(|pin| pin.id.as_str()).collect::<Vec<_>>(),
+        );
+        let name = name.map(clean_pin_name).filter(|name| !name.is_empty());
+        self.pinned_sets.push(PinnedSet {
+            id: id.clone(),
+            name,
+            set,
+        });
+        Some(id)
+    }
+
+    /// The pinned set with this id.
+    #[must_use]
+    pub fn pinned_set(&self, id: &str) -> Option<&PinnedSet> {
+        self.pinned_sets.iter().find(|pin| pin.id == id && !pin.id.is_empty())
+    }
+
+    /// Keeps `set` as what the pinned set `id` is now. False when that changes nothing, or there is no such set.
+    pub fn keep_pinned_set(&mut self, id: &str, set: FolderSet) -> bool {
+        match self.pinned_sets.iter_mut().find(|pin| pin.id == id) {
+            Some(pin) if pin.set != set => {
+                pin.set = set;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Gives a pinned set a name, or takes it away with one that has nothing in it: it is called by its folders then.
+    pub fn name_pinned_set(&mut self, id: &str, name: &str) {
+        if let Some(pin) = self.pinned_sets.iter_mut().find(|pin| pin.id == id) {
+            pin.name = Some(clean_pin_name(name)).filter(|name| !name.is_empty());
+        }
+    }
+
+    /// Takes a set off the sidebar. False when it isn't there.
+    pub fn unpin_set(&mut self, id: &str) -> bool {
+        let before = self.pinned_sets.len();
+        self.pinned_sets.retain(|pin| pin.id != id);
+        self.pinned_sets.len() != before
+    }
+
     /// The workspace with this id.
     #[must_use]
     pub fn workspace(&self, id: &str) -> Option<&Workspace> {
@@ -365,18 +432,10 @@ impl AppState {
         if self.workspaces.len() >= MOST_WORKSPACES {
             return Err(WorkspaceNotSaved::TooMany);
         }
-        // The next id counts on from the highest in use. A damaged id at u64's end can't go on,
-        // so the first free id is used instead: two workspaces never share one.
-        let highest = self
-            .workspaces
-            .iter()
-            .filter_map(|w| w.id.strip_prefix("ws-").and_then(|n| n.parse::<u64>().ok()))
-            .max();
-        let mut next = highest.and_then(|n| n.checked_add(1)).unwrap_or(1);
-        while self.workspaces.iter().any(|w| w.id == format!("ws-{next}")) {
-            next = next.checked_add(1).unwrap_or(1);
-        }
-        layout.id = format!("ws-{next}");
+        layout.id = next_id(
+            "ws-",
+            &self.workspaces.iter().map(|w| w.id.as_str()).collect::<Vec<_>>(),
+        );
         let id = layout.id.clone();
         self.workspaces.push(layout);
         Ok(id)

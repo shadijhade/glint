@@ -75,10 +75,6 @@ impl Explorer {
         if shows(&active) {
             return Some(active);
         }
-        self.panes
-            .iter()
-            .flat_map(|pane| pane.tabs.iter().copied())
-            .filter(shows)
-            .max_by_key(|id| id.0)
+        self.tabs.keys().copied().filter(shows).max_by_key(|id| id.0)
     }
 }

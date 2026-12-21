@@ -356,11 +356,8 @@ impl Explorer {
     /// folder Windows keeps closed, nor a server's list of shares, nor the Recycle Bin.
     #[must_use]
     pub fn other_pane_folder(&self) -> Option<(TabId, PathBuf)> {
-        if !self.dual_view.shown {
-            return None;
-        }
-        let other = self.panes.get(usize::from(self.active_pane == 0))?;
-        let tab = self.tabs.get(&other.active)?;
+        let other = self.other_pane(self.active_pane)?;
+        let tab = self.pane_tab(other)?;
         let can_take = tab.ready && tab.shows_a_folder() && tab.archive().is_none() && !tab.is_closed();
         can_take.then(|| (tab.id, tab.location.to_path_buf()))
     }
@@ -382,11 +379,7 @@ impl Explorer {
                 .unwrap_or_default()
         });
         let Some((target_tab, target)) = self.other_pane_folder() else {
-            let other = self
-                .panes
-                .get(usize::from(self.active_pane == 0))
-                .map(|p| p.active)
-                .and_then(|id| self.tabs.get(&id));
+            let other = self.other_pane(self.active_pane).and_then(|other| self.pane_tab(other));
             let why = match other {
                 Some(other) if other.archive().is_some() => OtherPane::ReadOnly,
                 Some(other) if other.is_closed() => OtherPane::Closed,

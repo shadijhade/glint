@@ -502,7 +502,7 @@ fn copy_and_clear_marks_are_greyed_out_and_say_why_when_nothing_is_known_to_be_m
 fn in_the_other_pane_items_copy_move_and_compare() {
     let _guard = english();
     let mut c = ctx();
-    c.dual = true;
+    c.split = true;
     c.other_folder = Some("Docs".into());
     c.other_selected = vec![file("C:\\y", "alpha.txt", 1, 0)];
     c.other_listing = Some((
@@ -540,7 +540,7 @@ fn in_the_other_pane_items_copy_move_and_compare() {
     ));
     // With nothing to copy into, the commands are greyed out and keep their plain words.
     let mut none = ctx();
-    none.dual = true;
+    none.split = true;
     let menu = item_menu(&[text("alpha.txt")], &none);
     assert_eq!(find(&menu, "Copy to the other pane").map(|e| e.disabled), Some(true));
     assert_eq!(find(&menu, "Move to the other pane").map(|e| e.disabled), Some(true));
@@ -549,7 +549,7 @@ fn in_the_other_pane_items_copy_move_and_compare() {
     assert!(find(&menu, "Open in the other pane").is_some() && find(&menu, "Open side by side").is_none());
     // A file with a namesake in the other pane compares with it, and Ctrl+M is its key when it is the only way.
     let mut namesake = ctx();
-    namesake.dual = true;
+    namesake.split = true;
     namesake.other_listing = Some(("C:\\y".into(), vec![file("C:\\y", "alpha.txt", 1, 0)].into()));
     let menu = item_menu(&[text("alpha.txt")], &namesake);
     assert_eq!(
@@ -618,7 +618,7 @@ fn a_share_opens_and_copies_and_only_its_server_changes_it() {
     let _guard = english();
     let mut c = ItemCtx {
         folder: "\\\\nas".into(),
-        dual: true,
+        split: true,
         other_folder: Some("b".into()),
         ..ItemCtx::default()
     };
@@ -1285,7 +1285,7 @@ fn every_icon_the_menus_draw_is_in_the_embedded_assets() {
     }
     let _guard = english();
     let mut c = ctx();
-    c.dual = true;
+    c.split = true;
     c.other_folder = Some("Docs".into());
     c.editor_name = "Code".into();
     c.data.openers = vec![
@@ -1837,15 +1837,17 @@ fn open_in_new_tab_opens_a_tab(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn open_side_by_side_turns_on_two_panes(cx: &mut TestAppContext) {
+fn open_side_by_side_tiles_the_folder_in_the_same_tab(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut ui = open(cx, &disk(), "C:\\x");
     ui.select(&[DOCS]);
     ui.open_menu(Some(DOCS), Some(at(100., 10.)), false);
     ui.click("Open side by side");
     ui.frame();
-    let dual = ui.explorer.read_with(&ui.visual, |e, _| e.is_dual());
-    assert!(dual);
+    let shown = ui
+        .explorer
+        .read_with(&ui.visual, |e, _| (e.on_screen().len(), e.lists().len()));
+    assert_eq!(shown, (2, 1), "two panes, and one list of tabs");
 }
 
 #[gpui_kit::test]

@@ -366,7 +366,7 @@ impl CommandBar {
             f.folder.can_flat || f.shows.flat,
             f.view == ViewMode::Grid && !f.shows.mapped,
             f.shows.mapped,
-            f.panes.dual && f.panes.other,
+            f.panes.other,
             f.can_view(),
         )
             .hash(&mut hasher);

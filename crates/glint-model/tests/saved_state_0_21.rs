@@ -86,6 +86,7 @@ fn ordered<V>(entries: Vec<(&str, V)>) -> OrderedMap<V> {
 )]
 fn expected() -> AppState {
     AppState {
+        pinned_sets: Vec::new(),
         query: "invoice".to_string(),
         path: Location::parse(r"D:\Projects"),
         history: vec![
@@ -270,12 +271,14 @@ fn expected() -> AppState {
                     active: 2,
                     views: Some(vec![ViewMode::Grid, ViewMode::List, ViewMode::Columns]),
                     tiles: None,
+                    sets: None,
                 },
                 SessionPane {
                     paths: locations(&["shell:RecycleBinFolder", r"\\nas\photos\2024", r"D:\Projects"]),
                     active: 1,
                     views: Some(vec![ViewMode::List, ViewMode::Grid, ViewMode::List]),
                     tiles: None,
+                    sets: None,
                 },
             ],
         }),
@@ -292,12 +295,14 @@ fn expected() -> AppState {
                         active: 1,
                         views: Some(vec![ViewMode::Grid, ViewMode::List]),
                         tiles: None,
+                        sets: None,
                     },
                     SessionPane {
                         paths: locations(&[r"\\nas\photos\2024", r"D:\Camera\backup.7z"]),
                         active: 1,
                         views: Some(vec![ViewMode::Grid, ViewMode::Grid]),
                         tiles: None,
+                        sets: None,
                     },
                 ],
             },

@@ -95,6 +95,8 @@ pub struct FolderCtx {
     pub files_on_clipboard: bool,
     /// Where in the sidebar the menu was opened on it, if it was there.
     pub seat: SidebarSeat,
+    /// The pane that the folder can be opened beside, in the same tab: the active one.
+    pub beside: Option<usize>,
 }
 
 /// Where in the sidebar a place is, for what its menu can do with it there.
@@ -446,6 +448,17 @@ impl Facts<'_> {
             when(can_get, || Node::Separator),
             when(!current, || Node::Item(open_entry(place))),
             when(!current, || Node::Item(open_in_new_tab_entry(place))),
+            c.beside.filter(|_| !current).map(|from| {
+                Entry::task(
+                    t!("Open side by side"),
+                    IconName::Columns2,
+                    Task::OpenSideBySide {
+                        paths: vec![place.clone()],
+                        from,
+                    },
+                )
+                .node()
+            }),
             name_pin_row(pinned, current, place),
             hide_row(c.seat.part.as_ref()),
             connection_row(c, t!("Edit the connection…"), IconName::PlugZap, |id| {

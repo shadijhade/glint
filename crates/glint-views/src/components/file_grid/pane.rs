@@ -78,7 +78,7 @@ impl FileGrid {
                 .as_ref()
                 .map(|find| find.scope.text().into_owned())
                 .unwrap_or_default(),
-            inactive: explorer.is_dual() && explorer.active_pane() != self.pane,
+            inactive: explorer.is_split() && explorer.active_pane() != self.pane,
             tile_size: tab.tile_size(state::settings(cx)),
             names: state::settings(cx).grid.names,
             flashed: explorer.flashed().clone(),

@@ -288,6 +288,7 @@ fn what_is_offered_follows_the_tab() {
         tabs: 3,
         panes: Panes {
             dual: true,
+            split: true,
             ..Panes::default()
         },
         history: History {

@@ -123,7 +123,7 @@ impl FileList {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !event.bounds.contains(&event.event.position) {
+        if !drops::are_over(event, cx) {
             self.lego_hover = None;
             if self.drop_at.take().is_some() {
                 cx.notify();

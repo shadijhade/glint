@@ -169,6 +169,7 @@ impl Sidebar {
                 });
                 self.draw_place(ix, p, &t, Look { focused, dropping }, eject, cx)
             }
+            Row::Group(group) => Self::draw_group(ix, group, &t, focused, cx),
             Row::Folder(f) => self.draw_folder(ix, f, &t, Look { focused, dropping }, cx),
             Row::Note { depth, reason } => Self::draw_note(ix, *depth, reason, &t),
             Row::Search(s) => Self::draw_search(ix, s, &t, focused, cx),

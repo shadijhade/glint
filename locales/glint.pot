@@ -1020,6 +1020,7 @@ msgstr ""
 #. a count of one: {n} is 1
 #: crates/glint-core/src/marks/export.rs
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/mosaic/island.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
@@ -1033,6 +1034,7 @@ msgstr ""
 #. a count other than one: {n} is the number
 #: crates/glint-core/src/marks/export.rs
 #: crates/glint-views/src/components/menus/head.rs
+#: crates/glint-views/src/components/mosaic/island.rs
 #: crates/glint-views/src/components/pane_head/head.rs
 #: crates/glint-views/src/components/preview/cards.rs
 #: crates/glint-views/src/components/preview/pane/several.rs
@@ -2056,6 +2058,7 @@ msgstr ""
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/components/tab_strip/draw.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
@@ -2260,6 +2263,7 @@ msgid ""
 msgstr ""
 
 #: crates/glint-kit/src/actions.rs crates/glint-model/src/wallpaper.rs
+#: crates/glint-views/src/components/address_bar/panes.rs
 msgid "Grid"
 msgstr ""
 
@@ -2357,6 +2361,23 @@ msgid "Swap the panes"
 msgstr ""
 
 #: crates/glint-kit/src/actions.rs
+msgid "The pane on that side"
+msgstr ""
+
+#: crates/glint-kit/src/actions.rs
+msgid "Move the pane to that side"
+msgstr ""
+
+#: crates/glint-kit/src/actions.rs
+msgid "Give the pane the whole room (again: put it back)"
+msgstr ""
+
+#: crates/glint-kit/src/actions.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+msgid "Arrange the panes another way"
+msgstr ""
+
+#: crates/glint-kit/src/actions.rs
 msgid "Match case, inside files"
 msgstr ""
 
@@ -2405,6 +2426,10 @@ msgstr ""
 
 #: crates/glint-kit/src/actions.rs
 msgid "Scroll it down"
+msgstr ""
+
+#: crates/glint-kit/src/actions.rs
+msgid "Go back or on in a video or a song"
 msgstr ""
 
 #: crates/glint-kit/src/actions.rs
@@ -2709,6 +2734,11 @@ msgstr ""
 msgid "File"
 msgstr ""
 
+#: crates/glint-model/src/format.rs crates/glint-model/src/groups.rs
+#: crates/glint-views/src/dialogs/history/words.rs
+msgid "Yesterday"
+msgstr ""
+
 #: crates/glint-model/src/format.rs
 msgid "Today {time}"
 msgstr ""
@@ -2771,11 +2801,6 @@ msgstr ""
 #: crates/glint-model/src/groups.rs
 #: crates/glint-views/src/dialogs/history/words.rs
 msgid "Today"
-msgstr ""
-
-#: crates/glint-model/src/groups.rs
-#: crates/glint-views/src/dialogs/history/words.rs
-msgid "Yesterday"
 msgstr ""
 
 #: crates/glint-model/src/groups.rs
@@ -3989,14 +4014,6 @@ msgid "Copied"
 msgstr ""
 
 #: crates/glint-views/src/components/address_bar/field.rs
-msgid "The left pane: F6 for the right one"
-msgstr ""
-
-#: crates/glint-views/src/components/address_bar/field.rs
-msgid "The right pane: F6 for the left one"
-msgstr ""
-
-#: crates/glint-views/src/components/address_bar/field.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Address"
 msgstr ""
@@ -4204,6 +4221,71 @@ msgstr ""
 
 #: crates/glint-views/src/components/address_bar/navigate.rs
 msgid "Forward to {place} (Alt+Right)"
+msgstr ""
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
+#: crates/glint-views/src/dialogs/compare_files/text/body.rs
+msgid "Side by side"
+msgstr ""
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+msgid "One above the other"
+msgstr ""
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+msgid "One large, the others beside it"
+msgstr ""
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+msgid "Spiral"
+msgstr ""
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Even out the panes"
+msgstr ""
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/pane_head/tiled.rs
+msgid "Show all the panes"
+msgstr ""
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/pane_head/tiled.rs
+msgid "Zoom this pane"
+msgstr ""
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/sidebar/groups.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Unpin group"
+msgstr ""
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/palette/commands/groups.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Pin group"
+msgstr ""
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Ungroup"
+msgstr ""
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/address_bar/panes.rs
+msgid "Arrange the panes ({0})"
+msgstr ""
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+msgid "Arrange the panes"
+msgstr ""
+
+#: crates/glint-views/src/components/address_bar/panes.rs
+#: crates/glint-views/src/components/settings/wallpaper.rs
+msgid "Panes"
 msgstr ""
 
 #: crates/glint-views/src/components/address_bar/search.rs
@@ -6605,6 +6687,7 @@ msgid "Pin to sidebar"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/sidebar/groups.rs
 msgid "Rename in sidebar…"
 msgstr ""
 
@@ -6648,6 +6731,14 @@ msgstr ""
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Paste into folder"
+msgstr ""
+
+#: crates/glint-views/src/components/menus/folder.rs
+#: crates/glint-views/src/components/menus/item/rows.rs
+#: crates/glint-views/src/components/mosaic/island.rs
+#: crates/glint-views/src/components/mosaic/zone.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Open side by side"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/folder.rs
@@ -6971,11 +7062,6 @@ msgid "Open in the other pane"
 msgstr ""
 
 #: crates/glint-views/src/components/menus/item/rows.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Open side by side"
-msgstr ""
-
-#: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Open with {editor}"
 msgstr ""
 
@@ -7257,6 +7343,10 @@ msgstr ""
 msgid "Nothing in this menu matches"
 msgstr ""
 
+#: crates/glint-views/src/components/mosaic/mod.rs
+msgid "Resize the panes"
+msgstr ""
+
 #: crates/glint-views/src/components/palette/commands/files.rs
 msgid "Compress the selection to a zip file"
 msgstr ""
@@ -7493,8 +7583,7 @@ msgid "Open the other pane's folder here"
 msgstr ""
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
-#: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Even out the panes"
+msgid "Zoom this pane, or put it back"
 msgstr ""
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
@@ -7828,6 +7917,21 @@ msgstr ""
 
 #: crates/glint-views/src/components/pane_head/mod.rs
 msgid "About this folder"
+msgstr ""
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/pane_head/tiled.rs
+msgid "Show all the panes ({0})"
+msgstr ""
+
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/pane_head/tiled.rs
+msgid "Zoom this pane ({0})"
+msgstr ""
+
+#: crates/glint-views/src/components/pane_head/tiled.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Close this pane"
 msgstr ""
 
 #: crates/glint-views/src/components/pane_path/mod.rs
@@ -11322,10 +11426,6 @@ msgstr ""
 msgid "How much of the picture the file list and the preview cover"
 msgstr ""
 
-#: crates/glint-views/src/components/settings/wallpaper.rs
-msgid "Panes"
-msgstr ""
-
 #: crates/glint-views/src/components/sidebar/draw.rs
 msgid "Show Quick access as a list"
 msgstr ""
@@ -11995,12 +12095,21 @@ msgid "Click to filter to fonts"
 msgstr ""
 
 #: crates/glint-views/src/components/tab_strip/draw.rs
-msgid "Close {name}"
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Close group"
 msgstr ""
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Close tab ({0})"
+msgstr ""
+
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Close {name}"
+msgstr ""
+
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Add to the group"
 msgstr ""
 
 #: crates/glint-views/src/components/tab_strip/draw.rs
@@ -12013,6 +12122,14 @@ msgstr ""
 
 #: crates/glint-views/src/components/tab_strip/draw.rs
 msgid "Right pane tabs"
+msgstr ""
+
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Top pane tabs"
+msgstr ""
+
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Bottom pane tabs"
 msgstr ""
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
@@ -12028,12 +12145,20 @@ msgstr ""
 msgid "This pane: swap, show a folder in the other pane, even out, close"
 msgstr ""
 
-#: crates/glint-views/src/components/tab_strip/draw.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Left pane"
 msgstr ""
 
-#: crates/glint-views/src/components/tab_strip/draw.rs
+#: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Right pane"
+msgstr ""
+
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Top pane"
+msgstr ""
+
+#: crates/glint-views/src/components/tab_strip/mod.rs
+msgid "Bottom pane"
 msgstr ""
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
@@ -12045,10 +12170,6 @@ msgid "Search results for “{query}” in {place}"
 msgstr ""
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Move the tab here"
-msgstr ""
-
-#: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Tab"
 msgstr ""
 
@@ -12057,11 +12178,11 @@ msgid "Pane"
 msgstr ""
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Close other tabs"
+msgid "Duplicate group"
 msgstr ""
 
 #: crates/glint-views/src/components/tab_strip/mod.rs
-msgid "Close this pane"
+msgid "Close other tabs"
 msgstr ""
 
 #: crates/glint-views/src/components/this_pc/mod.rs
@@ -13324,11 +13445,6 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "This image can't be shown here"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-#: crates/glint-views/src/dialogs/compare_files/text/body.rs
-msgid "Side by side"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs

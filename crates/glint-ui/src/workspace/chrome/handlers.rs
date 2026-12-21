@@ -8,7 +8,15 @@ use super::{
 use crate::components::answer_bar::FocusName;
 use crate::components::menus;
 use crate::explorer::{ClipboardMode, NewItem};
+use crate::i18n;
 use crate::workspace::commands::Deleting;
+use glint_model::mosaic::Side;
+
+/// The side that is meant by one as it is seen, where [`Side::Start`] is the left one: the end of a line that is read from
+/// the right is there.
+fn read_side(seen: Side) -> Side {
+    if i18n::is_rtl() { seen.mirrored() } else { seen }
+}
 
 /// The notice that an archived item has no Properties.
 struct ArchivePropertiesToast;
@@ -61,6 +69,18 @@ impl Workspace {
             .on_action(cx.listener(|_, _: &actions::DualPane, _, cx| Self::explorer(cx, Explorer::toggle_dual)))
             .on_action(cx.listener(|_, _: &actions::OtherPane, _, cx| Self::explorer(cx, Explorer::switch_pane)))
             .on_action(cx.listener(|_, _: &actions::SwapPanes, _, cx| Self::explorer(cx, Explorer::swap_panes)))
+            .on_action(cx.listener(|_, _: &actions::ArrangePanes, _, cx| Self::explorer(cx, Explorer::arrange_next)))
+            .on_action(cx.listener(|_, _: &actions::ZoomPane, _, cx| {
+                Self::explorer(cx, |e, cx| e.zoom_pane(e.active_pane(), cx));
+            }))
+            .on_action(cx.listener(|_, action: &actions::GoToPane, _, cx| {
+                let side = read_side(action.side);
+                Self::explorer(cx, |e, cx| e.focus_toward(side, cx));
+            }))
+            .on_action(cx.listener(|_, action: &actions::MovePane, _, cx| {
+                let side = read_side(action.side);
+                Self::explorer(cx, |e, cx| e.move_pane(side, cx));
+            }))
     }
 
     /// The actions that move around: back, forward, up, the address and the search box.

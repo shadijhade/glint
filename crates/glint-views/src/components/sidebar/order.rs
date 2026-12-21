@@ -9,6 +9,8 @@
 //! A pinned place can also be dragged to Quick access, and back to the section it came from
 //! ([#49](https://github.com/shadijhade/glint/issues/49)): between the pinned places there, where the line shows, or on
 //! anything else of that section to come after them all.
+//!
+//! Dropped on the panes, a place or a folder of the tree is tiled there instead ([`DraggedPlace`]).
 
 use super::rows::{Line, Row};
 use super::{Sidebar, pins, row_name};
@@ -49,11 +51,36 @@ impl Movable {
     }
 }
 
-/// A title or a pinned place being dragged (GPUI's drag payload), and what it is called.
+/// A row of the sidebar being dragged (GPUI's drag payload): a title, a pinned place or any other folder. The sidebar
+/// takes what can stand elsewhere in it, and the panes take a folder, which is tiled among them
+/// ([`TileZone`](crate::components::mosaic::TileZone)).
 #[derive(Clone, Debug)]
-pub(super) struct Dragged {
-    what: Movable,
+pub struct DraggedPlace {
+    /// What can be put elsewhere in the sidebar. None for a place that Glint has there itself, and for a folder of the
+    /// tree.
+    what: Option<Movable>,
+    /// The folder that the row opens.
+    folder: Option<Location>,
     name: SharedString,
+}
+
+impl DraggedPlace {
+    /// The folder that is dragged, if it is one.
+    #[must_use]
+    pub fn folder(&self) -> Option<&Location> {
+        self.folder.as_ref()
+    }
+}
+
+/// What follows the pointer while a row is dragged, which GPUI holds until that drag is over.
+struct PlaceDrag(WeakEntity<Chip>);
+
+impl Global for PlaceDrag {}
+
+/// Whether a row of the sidebar is being dragged.
+pub fn place_is_dragged(cx: &App) -> bool {
+    cx.try_global::<PlaceDrag>()
+        .is_some_and(|drag| drag.0.upgrade().is_some())
 }
 
 /// What follows the pointer meanwhile.
@@ -88,16 +115,27 @@ pub(super) struct Landing {
 }
 
 impl Sidebar {
-    /// Has `el`, which draws `row`, be what the row is dragged by, where it can be put elsewhere.
+    /// Has `el`, which draws `row`, be what the row is dragged by, where it can be put elsewhere or opens a folder.
     pub(super) fn dragged_by<E: StatefulInteractiveElement>(el: E, row: &Row) -> E {
-        let Some(what) = Movable::of(row) else {
-            return el;
+        let what = Movable::of(row);
+        let folder = match row {
+            Row::Place(place) => Some(place.location.clone()),
+            Row::Folder(folder) => Some(folder.location.clone()),
+            _ => None,
         };
-        let dragged = Dragged {
+        if what.is_none() && folder.is_none() {
+            return el;
+        }
+        let dragged = DraggedPlace {
             what,
+            folder,
             name: row_name(row).into(),
         };
-        el.on_drag(dragged, |dragged, _, _, cx| cx.new(|_| Chip(dragged.name.clone())))
+        el.on_drag(dragged, |dragged, _, _, cx| {
+            let chip = cx.new(|_| Chip(dragged.name.clone()));
+            cx.set_global(PlaceDrag(chip.downgrade()));
+            chip
+        })
     }
 
     /// The rows that go with row `ix` when it is put elsewhere: all of a section, or a pinned place's open folders.
@@ -105,7 +143,7 @@ impl Sidebar {
         let section = self.rows.get(ix).is_some_and(Row::is_title);
         let goes_along = |row: &&Row| match row.plain() {
             Row::Folder(_) | Row::Note { .. } => true,
-            Row::Place(_) | Row::Search(_) | Row::Label(_) | Row::Tag(_) => section,
+            Row::Place(_) | Row::Group(_) | Row::Search(_) | Row::Label(_) | Row::Tag(_) => section,
             Row::Heading { .. } | Row::Offer { .. } | Row::AddConnection | Row::Edit(_) | Row::Reset => false,
         };
         let after = self.rows.iter().skip(ix + 1).take_while(goes_along).count();
@@ -229,10 +267,10 @@ impl Sidebar {
     }
 
     /// A title or a pinned place is dragged over the list: shows where it would land.
-    pub(super) fn reorder_over(&mut self, event: &DragMoveEvent<Dragged>, _: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn reorder_over(&mut self, event: &DragMoveEvent<DraggedPlace>, _: &mut Window, cx: &mut Context<Self>) {
         let at = event.event.position;
-        let what = event.drag(cx).what.clone();
-        let landing = event.bounds.contains(&at).then(|| self.landing(&what, at)).flatten();
+        let what = event.drag(cx).what.clone().filter(|_| event.bounds.contains(&at));
+        let landing = what.and_then(|what| self.landing(&what, at));
         if self.landing != landing {
             self.landing = landing;
             cx.notify();
@@ -240,15 +278,15 @@ impl Sidebar {
     }
 
     /// It was dropped on the list: it goes where the line was.
-    pub(super) fn reorder(&mut self, dragged: &Dragged, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn reorder(&mut self, dragged: &DraggedPlace, window: &mut Window, cx: &mut Context<Self>) {
         let landing = self.landing.take();
         cx.notify();
-        let Some(landing) = landing else {
+        let Some((landing, what)) = landing.zip(dragged.what.as_ref()) else {
             return;
         };
         // What the pointer is over moves from under it, and its tooltip was on the way.
         window.dismiss_tooltips();
-        match (&dragged.what, landing.into) {
+        match (what, landing.into) {
             (Movable::Pin(pin), Some(section)) => {
                 // The next one there makes room for it.
                 let from = landing.row + usize::from(landing.after);

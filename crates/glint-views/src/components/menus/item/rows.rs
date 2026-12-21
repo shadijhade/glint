@@ -6,7 +6,7 @@ use crate::components::menus::spec::{Command, Entry, Node, Task, separator, when
 use crate::components::menus::{CloudPin, CompressFormat, MenuEvent, custom, quick, send_to};
 use crate::explorer::{JobKind, QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
-use crate::t;
+use crate::{drops, t};
 use glint_model::entries::{FileEntry, is_archive_file, is_online_only, is_recycled};
 use glint_model::format::plural_sentence;
 use glint_model::location::Location;
@@ -163,7 +163,24 @@ impl Facts<'_> {
                 .hint_of(Command::OpenInNewTab)
                 .node(),
             ));
+            // As tiles of one tab: as many as there is room to see something in.
+            if !self.closed && folders.len() <= drops::MOST_FOLDERS && !folders.iter().any(|f| is_recycled(f)) {
+                m.push(Some(self.side_by_side(folders)));
+            }
         }
+    }
+
+    /// Open side by side: the folders are tiled beside the pane the menu is for.
+    fn side_by_side(&self, folders: &[&FileEntry]) -> Node {
+        Entry::task(
+            t!("Open side by side"),
+            IconName::Columns2,
+            Task::OpenSideBySide {
+                paths: folders.iter().map(|f| Location::from_path(&f.path)).collect(),
+                from: self.c.pane,
+            },
+        )
+        .node()
     }
 
     /// What an archive file offers: its extracted folder, extracting it here, and opening it with its app.
@@ -240,21 +257,22 @@ impl Facts<'_> {
             ));
         }
         if let Some(e) = folder_one.filter(|e| !closed && !is_recycled(e)) {
-            m.push(Some(
-                Entry::task(
-                    if c.dual {
-                        t!("Open in the other pane")
-                    } else {
-                        t!("Open side by side")
-                    },
-                    IconName::Columns2,
-                    Task::OpenInOtherPane {
-                        path: Location::from_path(&e.path),
-                        from: c.pane,
-                    },
-                )
-                .node(),
-            ));
+            if c.split {
+                m.push(Some(
+                    Entry::task(
+                        t!("Open in the other pane"),
+                        IconName::ArrowRightLeft,
+                        Task::OpenInOtherPane {
+                            path: Location::from_path(&e.path),
+                            from: c.pane,
+                        },
+                    )
+                    .node(),
+                ));
+            }
+            if !c.split || c.tiles {
+                m.push(Some(self.side_by_side(&[e])));
+            }
         }
         if let Some(e) = folder_one.filter(|_| !fixed) {
             m.push(Some(
@@ -474,7 +492,7 @@ impl Facts<'_> {
         if !fixed {
             m.push(Some(send_to::menu(&self.target_paths(), why_kept.as_ref())));
         }
-        if c.dual {
+        if c.split {
             let name = c.other_folder.as_deref();
             let (copy, in_full) = named(name, |name| match name {
                 Some(name) => t!("Copy to “{name}” in the other pane", name = name),

@@ -8,8 +8,9 @@
 //! layout has no place for close, as `close_tab` closes them.
 
 use super::model::Explorer;
+use super::saved_sets::open_list;
 use super::tab::{ScrollMemo, Tab};
-use super::types::{ExplorerEvent, Pane, TabId, ViewMode};
+use super::types::{ExplorerEvent, TabId};
 use super::view_mode::Usual;
 use glint_model::location::Location;
 use glint_model::store::{Session, SessionPane, TabScroll, Workspace};
@@ -22,8 +23,9 @@ impl Explorer {
     #[must_use]
     pub fn workspace_layout(&self) -> (Session, Vec<Vec<Option<TabScroll>>>) {
         let scrolls = self
-            .panes
+            .lists
             .iter()
+            .filter_map(|&list| self.panes.get(list))
             .map(|pane| {
                 pane.tabs
                     .iter()
@@ -58,25 +60,19 @@ impl Explorer {
         }
         let was_shown: HashSet<TabId> = self.visible_tabs().into_iter().collect();
         // The tabs open now, in the order of their panes: the first with a folder wanted is the one that stays.
-        let order: Vec<TabId> = self.panes.iter().flat_map(|p| p.tabs.iter().copied()).collect();
+        let folders = |id: &TabId| self.sets.get(id).map_or_else(|| vec![*id], |set| set.laid.panes());
+        let listed = self.panes.iter().flat_map(|p| p.tabs.iter());
+        let order: Vec<TabId> = listed.flat_map(folders).collect();
         let mut old = std::mem::take(&mut self.tabs);
         let mut tabs = std::collections::HashMap::new();
         let mut panes = Vec::new();
         let mut changed_view = Vec::new();
+        let mut sets = std::collections::HashMap::new();
         for (index, pane) in wanted {
-            let mut ids = Vec::new();
-            for (i, location) in pane.paths.iter().enumerate() {
-                let view = match pane.views.as_ref().and_then(|v| v.get(i)) {
-                    Some(&ViewMode::Grid) => ViewMode::Grid,
-                    Some(&ViewMode::Columns) => ViewMode::Columns,
-                    _ => ViewMode::List,
-                };
-                let tiles = pane.tiles_of(i);
-                let scroll = workspace
-                    .scrolls
-                    .get(index)
-                    .and_then(|tabs| tabs.get(i))
-                    .and_then(|s| s.as_ref())
+            let opened = open_list(pane, |wanted| {
+                let scroll = wanted
+                    .index
+                    .and_then(|tab| workspace.scrolls.get(index)?.get(tab)?.as_ref())
                     .map(|s| ScrollMemo {
                         key: s.key.clone(),
                         top: s.top,
@@ -84,12 +80,12 @@ impl Explorer {
                 let kept = order
                     .iter()
                     .copied()
-                    .find(|id| old.get(id).is_some_and(|t| reusable(t, location)));
-                let id = if let Some(mut tab) = kept.and_then(|id| old.remove(&id)) {
-                    let usual = Usual::of(view);
-                    if (tab.usual, tab.tiles) != (usual, tiles) {
+                    .find(|id| old.get(id).is_some_and(|t| reusable(t, wanted.location)));
+                if let Some(mut tab) = kept.and_then(|id| old.remove(&id)) {
+                    let usual = Usual::of(wanted.view);
+                    if (tab.usual, tab.tiles) != (usual, wanted.tiles) {
                         tab.usual = usual;
-                        tab.tiles = tiles;
+                        tab.tiles = wanted.tiles;
                         changed_view.push(tab.id);
                     }
                     if scroll.is_some() {
@@ -100,24 +96,19 @@ impl Explorer {
                     id
                 } else {
                     let id = self.new_tab_id();
-                    let mut tab = Tab::blank(id, location.clone(), view, None).with_tiles(tiles);
+                    let mut tab = Tab::blank(id, wanted.location.clone(), wanted.view, None).with_tiles(wanted.tiles);
                     tab.scroll = scroll;
                     tabs.insert(id, tab);
                     id
-                };
-                ids.push(id);
-            }
-            let at = pane.active.min(ids.len().saturating_sub(1));
-            if let Some(&active) = ids.get(at) {
-                panes.push(Pane { tabs: ids, active });
+                }
+            });
+            if let Some((pane, its)) = opened {
+                panes.push(pane);
+                sets.extend(its);
             }
         }
-        let dual = workspace.session.dual && panes.len() == 2;
-        self.arrange_as_saved(workspace.session.mosaic.as_ref(), panes.len());
         self.tabs = tabs;
-        self.panes = panes;
-        self.dual_view.shown = dual;
-        self.active_pane = if dual { workspace.session.active_pane.min(1) } else { 0 };
+        self.put_lists_back(panes, sets, &workspace.session);
         self.set_quick_look(false, cx);
         self.editing_address = false;
 

@@ -57,7 +57,7 @@ pub enum Change {
     CloseOthers(TabId),
     /// A second tab of this folder.
     Duplicate(TabId),
-    /// Show the folder in the other pane (opening the second pane first).
+    /// Show the folder in the other pane, or tiled beside this one while there is one pane.
     SideBySide(Location),
     /// Pin the folder to the sidebar, or take it off.
     TogglePin(Location),
@@ -77,8 +77,10 @@ pub enum Change {
     Wallpaper(bool),
     /// The next of the wallpapers that take turns.
     NextWallpaper,
-    /// Every pane the same width again.
+    /// Every pane the same room again.
     EvenPanes,
+    /// The group in front goes to the sidebar.
+    PinGroup(TabId),
     /// What isn't selected, and only that.
     InvertSelection,
     /// Get access to the tab's closed folder.
@@ -273,9 +275,13 @@ pub struct Selection {
 /// How the window's panes are laid out.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Panes {
-    /// Two panes are showing.
+    /// Dual-pane view is on.
     pub dual: bool,
-    /// The panes aren't of equal width.
+    /// Several panes are showing.
+    pub split: bool,
+    /// The tab whose folders they are, a group's, while that isn't pinned.
+    pub group: Option<TabId>,
+    /// Some panes have more room than they need have.
     pub uneven: bool,
 }
 

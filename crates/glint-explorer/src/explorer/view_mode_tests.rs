@@ -61,6 +61,7 @@ fn rig_restored(cx: &mut TestAppContext, tabs: &[(&str, ViewMode)]) -> Rig {
             active: 0,
             views: Some(tabs.iter().map(|(_, view)| *view).collect()),
             tiles: None,
+            sets: None,
         }],
     };
     r.run(cx, |e, cx| {

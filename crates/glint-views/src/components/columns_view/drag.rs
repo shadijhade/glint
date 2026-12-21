@@ -137,7 +137,7 @@ impl ColumnsView {
         cx: &mut Context<Self>,
     ) {
         self.side_mut(which).list_at = event.bounds;
-        let found = if event.bounds.contains(&event.event.position) {
+        let found = if drops::are_over(event, cx) {
             self.drop_target(which, event.event.position, event.bounds, drops::dragged(event), window)
         } else {
             None

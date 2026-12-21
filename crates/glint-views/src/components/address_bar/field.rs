@@ -105,34 +105,8 @@ impl AddressBar {
             .flex_1()
             .items_center()
             .overflow_hidden()
-            .children(seen.dual.then(|| self.pane_side(t, cx)))
+            .children(seen.panes.is_some().then(|| self.panes_button(cx)))
             .child(inner)
-    }
-
-    /// Dual-pane view: which pane the bar shows; a click shows the other one's (F6).
-    fn pane_side(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        // The first pane is on the left, or on the right in a right-to-left language.
-        let left = (self.seen.pane == 0) != i18n::is_rtl();
-        let label = if left {
-            t!("The left pane: F6 for the right one")
-        } else {
-            t!("The right pane: F6 for the left one")
-        };
-        Button::new("address-pane")
-            .ghost()
-            .xsmall()
-            .icon(
-                icon(if left {
-                    IconName::PanelLeft
-                } else {
-                    IconName::PanelRight
-                })
-                .size_4()
-                .text_color(t.primary),
-            )
-            .accessibility_label(label.clone())
-            .tooltip(label)
-            .on_click(cx.listener(|this, _, _, cx| this.switch_pane(cx)))
     }
 
     /// The path being typed, with the suggestions under it.

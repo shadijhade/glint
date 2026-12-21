@@ -394,6 +394,7 @@ fn a_workspace_that_closes_a_frozen_tab_ends_its_freeze(cx: &mut TestAppContext)
                 active: 0,
                 views: None,
                 tiles: None,
+                sets: None,
             }],
         },
         dual_split: None,
