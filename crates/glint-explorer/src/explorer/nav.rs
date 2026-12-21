@@ -341,6 +341,41 @@ impl Explorer {
         })
     }
 
+    /// Opens tab `id`, which has shown nothing yet, with what tab `like` has of the same folder: that listing
+    /// is its first, so the tab shows the folder in its first frame, with no read to wait for. The folder is
+    /// read again as the tab comes on screen, as any tab's is. Nothing when `like` has none of that folder.
+    pub(super) fn open_like(&mut self, id: TabId, like: TabId, cx: &mut Context<Self>) {
+        let Some(target) = self
+            .tabs
+            .get(&id)
+            .filter(|tab| !tab.ready)
+            .map(|tab| tab.location.clone())
+        else {
+            return;
+        };
+        let listing = self
+            .tabs
+            .get(&like)
+            .filter(|tab| tab.ready)
+            .and_then(|tab| tab.listing.clone())
+            .filter(|listing| super::history::same_location(&listing.path, &target));
+        let (Some(listing), Some(tab)) = (listing, self.tabs.get_mut(&id)) else {
+            return;
+        };
+        let options = NavOptions {
+            silent: true,
+            ..NavOptions::in_tab(id)
+        };
+        let nav = Navigation {
+            id,
+            seq: tab.nav.overtake(),
+            started: Instant::now(),
+            target: &target,
+            options: &options,
+        };
+        self.finish_navigation(&nav, Some(Ok(listing)), cx);
+    }
+
     /// [`Explorer::navigate_task`], detached: opens the folder and doesn't wait.
     pub fn navigate(&mut self, target: Location, options: NavOptions, cx: &mut Context<Self>) {
         self.navigate_task(target, options, cx).detach();

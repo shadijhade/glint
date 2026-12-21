@@ -722,6 +722,49 @@ fn cycling_and_numbered_tab_keys_stay_inside_the_active_pane(cx: &mut TestAppCon
     );
 }
 
+/// Ctrl+T and a duplicate show the folder the tab they come from has, before it is read again: a tab that
+/// began empty would show nothing for as long as the read takes.
+#[gpui_kit::test]
+fn a_new_tab_on_the_open_folder_has_its_files_before_the_folder_is_read_again(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let h = harness(cx);
+    standard_disk(&h.disk);
+    assert!(h.go(cx, "C:\\a"));
+    let first = h.read(cx, Explorer::active_tab_id);
+    let names = |h: &Harness, cx: &TestAppContext| {
+        h.read(cx, |e| {
+            let tab = e.active_tab().expect("a tab");
+            let names: Vec<String> = tab.rows.iter().map(|row| row.name.clone()).collect();
+            (tab.ready, tab.loading, names)
+        })
+    };
+    let (_, _, there) = names(&h, cx);
+    assert_eq!(there.len(), 4);
+    // The disk does not answer: whatever the new tabs show, they had from the first.
+    let gate = h.disk.hold("C:\\a");
+    h.run(cx, |e, cx| e.new_tab(None, cx));
+    let second = h.read(cx, Explorer::active_tab_id);
+    assert_ne!(second, first);
+    assert_eq!(names(&h, cx), (true, false, there.clone()));
+    h.run(cx, |e, cx| e.duplicate_tab(first, cx));
+    assert_ne!(h.read(cx, Explorer::active_tab_id), second);
+    assert_eq!(names(&h, cx), (true, false, there.clone()));
+    // A tab on another folder has nothing of this one's to show, and waits for its own.
+    let waits = h.disk.hold("C:\\b");
+    h.run(cx, |e, cx| e.new_tab(Some(Location::parse("C:\\b")), cx));
+    assert!(!names(&h, cx).0);
+    drop(waits);
+    cx.run_until_parked();
+    assert!(names(&h, cx).0);
+    // The folder is read again once the disk answers: a file that came meanwhile is in both new tabs.
+    h.disk.folder("C:\\a", vec![file("C:\\a", "new.txt", 1, 1)]);
+    drop(gate);
+    cx.run_until_parked();
+    h.run(cx, |e, cx| e.activate_tab(second, cx));
+    cx.run_until_parked();
+    assert_eq!(names(&h, cx).2, ["new.txt"]);
+}
+
 #[gpui_kit::test]
 fn duplicating_and_opening_in_new_tabs_place_tabs_like_a_browser(cx: &mut TestAppContext) {
     let _guard = testing::lock();

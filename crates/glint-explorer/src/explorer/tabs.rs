@@ -144,7 +144,9 @@ impl Explorer {
             return;
         }
         let location = location.unwrap_or_else(|| self.current_location().clone());
+        let shown = self.active_tab_id();
         let id = self.add_tab(location, self.active_pane, None, None, None);
+        self.open_like(id, shown, cx);
         self.activate_tab(id, cx);
     }
 
@@ -180,6 +182,7 @@ impl Explorer {
         };
         let location = tab.location.clone();
         let added = self.add_tab(location, pane, Some(id), Some(id), None);
+        self.open_like(added, id, cx);
         self.activate_tab(added, cx);
     }
 
