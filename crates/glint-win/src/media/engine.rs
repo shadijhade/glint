@@ -306,9 +306,13 @@ mod tests {
         None
     }
 
-    /// Waits up to five seconds for `thread` to end.
+    /// How many seconds a wait takes before it is taken for a hang: a loaded PC (GitHub's, with every core at a test) took
+    /// more than ten to start Media Foundation.
+    const HANGS: u64 = 60;
+
+    /// Waits for `thread` to end.
     fn ended(thread: &JoinHandle<()>) -> bool {
-        let until = Instant::now() + Duration::from_secs(5);
+        let until = Instant::now() + Duration::from_secs(HANGS);
         while !thread.is_finished() && Instant::now() < until {
             std::thread::sleep(Duration::from_millis(20));
         }
@@ -321,7 +325,7 @@ mod tests {
         let missing = std::env::temp_dir().join("glint-engine-test-no-such-file.mp3");
         let (_remote, events, thread) = play(&missing, Kind::Audio);
         let heard = events
-            .recv_timeout(Duration::from_secs(10))
+            .recv_timeout(Duration::from_secs(HANGS))
             .expect("the engine says why");
         let Event::Failed(EngineError::Call(error)) = heard else {
             panic!("expected a failed call, heard {heard:?}");
@@ -339,7 +343,7 @@ mod tests {
         let bad = dir.join("not really.mp3");
         std::fs::write(&bad, [0u8; 1024]).expect("a file");
         let (remote, events, thread) = play(&bad, Kind::Audio);
-        let heard = wait_for(&events, 10, |event| match event {
+        let heard = wait_for(&events, HANGS, |event| match event {
             // The engine's own error event, not a call that failed before the engine existed.
             Event::Failed(EngineError::Stopped { .. }) => Some(true),
             // A Windows without the media engine fails before it exists: nothing to prove there.
