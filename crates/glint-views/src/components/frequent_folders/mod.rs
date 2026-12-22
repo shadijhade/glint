@@ -11,6 +11,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::components::tab_strip::glyph_at;
 use crate::explorer::{Explorer, NavOptions, Tab, droppable, explorer};
 use crate::kit::prelude::*;
 use crate::platform::dragdrop::Answer;
@@ -243,7 +244,8 @@ impl FrequentFolders {
 
     fn tile(&self, index: usize, tile: &Tile, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        let folder = theme::Tailwind::Amber500.hsla();
+        let glyph = glyph_at(explorer(cx).read(cx), &tile.path);
+        let picture = glyph.picture(theme::rem_size(cx) * 1.5, true, cx);
         let (open_path, middle_path, menu_path, tip) = (
             tile.path.clone(),
             tile.path.clone(),
@@ -293,7 +295,7 @@ impl FrequentFolders {
                     });
                 }),
             )
-            .child(icon(IconName::Folder).size(rems(1.25)).text_color(folder).flex_none())
+            .child(picture)
             .child(
                 col()
                     .min_w_0()

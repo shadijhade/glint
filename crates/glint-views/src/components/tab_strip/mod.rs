@@ -260,11 +260,15 @@ pub(crate) fn name_of(explorer: &Explorer, tab: Option<&Tab>) -> String {
 
 /// The picture for what a tab shows: a search, a special place, a known folder, a drive, else a folder.
 pub(crate) fn glyph_of(explorer: &Explorer, tab: Option<&Tab>) -> Glyph {
-    if tab.is_some_and(|t| t.find.is_some()) {
-        return Glyph::Search;
+    match tab {
+        Some(tab) if tab.find.is_some() => Glyph::Search,
+        Some(tab) => glyph_at(explorer, &tab.location),
+        None => Glyph::ThisPc,
     }
-    let this_pc = Location::default();
-    let location = tab.map_or(&this_pc, |t| &t.location);
+}
+
+/// The picture for a place: a special one, a known folder, a drive, else a folder.
+pub(crate) fn glyph_at(explorer: &Explorer, location: &Location) -> Glyph {
     match location {
         Location::Place(Place::ThisPc) => Glyph::ThisPc,
         Location::Place(Place::RecycleBin) => Glyph::RecycleBin,

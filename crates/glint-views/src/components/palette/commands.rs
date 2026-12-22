@@ -10,7 +10,6 @@ use crate::actions::{self, Binding};
 use crate::components::menus::{MenuEvent, key_text};
 use crate::explorer::{Drive, KnownId, TabId, UndoWhat};
 use crate::kit::prelude::*;
-use crate::theme::Tailwind;
 use crate::{i18n, t};
 use glint_core::openers::Opener;
 use glint_model::custom::CustomCommand;
@@ -156,8 +155,6 @@ pub struct Command {
     pub shortcut: Option<SharedString>,
     /// Its icon.
     pub icon: IconName,
-    /// The icon's color, or (None) the muted text color.
-    pub tone: Option<Tailwind>,
     /// A place or a command.
     pub kind: Kind,
     /// Ranking boost, e.g. how often a folder is opened.
@@ -177,7 +174,6 @@ impl Command {
             detail: None,
             shortcut: None,
             icon,
-            tone: None,
             kind,
             weight: 0.,
             search_only: false,
@@ -445,7 +441,7 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
     let scores = UsedScores::new(inputs);
     let mut seen: HashSet<String> = HashSet::new();
     let mut out: Vec<Command> = Vec::new();
-    let mut add = |place: &Location, label: SharedString, icon: IconName, weight: f64, tone: Option<Tailwind>| {
+    let mut add = |place: &Location, label: SharedString, icon: IconName, weight: f64| {
         // A folder is offered once whatever the case of its text, which also names its row and is shown under it.
         let text = place.text();
         let key = text.to_lowercase();
@@ -460,12 +456,11 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
             Run::Navigate(place.clone()),
         );
         command.detail = Some(text.into_owned().into());
-        command.tone = tone;
         command.weight = weight + (1. + scores.of(place)).log2();
         out.push(command);
     };
     for place in &inputs.pinned {
-        add(place, place.base_name().into_owned().into(), IconName::Pin, 1.5, None);
+        add(place, place.base_name().into_owned().into(), IconName::Pin, 1.5);
     }
     for (id, path) in &inputs.known {
         add(
@@ -473,17 +468,10 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
             i18n::translate(id.name()),
             known_icon(*id),
             0.5,
-            None,
         );
     }
     for place in used_folders(inputs, &scores, USED_FOLDERS) {
-        add(
-            &place,
-            place.base_name().into_owned().into(),
-            IconName::Folder,
-            0.,
-            Some(Tailwind::Amber500),
-        );
+        add(&place, place.base_name().into_owned().into(), IconName::Folder, 0.);
     }
     for drive in &inputs.drives {
         add(
@@ -492,7 +480,6 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
             crate::explorer::drive_name(drive).into(),
             drive_icon(drive.kind),
             0.,
-            None,
         );
     }
     for remote in &inputs.remotes {
@@ -502,7 +489,6 @@ pub fn folders(inputs: &Inputs) -> Vec<Command> {
             remote.name.clone().into(),
             IconName::Server,
             0.5,
-            None,
         );
     }
     for saved in &inputs.saved_searches {
