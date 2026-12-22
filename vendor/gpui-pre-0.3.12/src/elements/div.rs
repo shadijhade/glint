@@ -1352,11 +1352,13 @@ pub trait InteractiveElement: Sized {
     }
 }
 
-/// Glint: `text` without the controls that set the direction of a part of it (embeddings, overrides and isolates). They
-/// are for text that is drawn: a screen reader reads a name in its logical order, and some pass each control on to a
-/// braille display as a cell of its own.
+/// Glint: `text` without the controls that set its direction (marks) or that of a part of it (embeddings, overrides and
+/// isolates). They are for text that is drawn: a screen reader reads a name in its logical order, and some pass each
+/// control on to a braille display as a cell of its own.
 fn without_direction_controls(text: SharedString) -> SharedString {
-    let is_control = |ch: char| matches!(ch, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}');
+    let is_control = |ch: char| {
+        matches!(ch, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+    };
     // All of them start with this byte, which most names don't have.
     if text.as_bytes().contains(&0xE2) && text.chars().any(is_control) {
         text.chars()

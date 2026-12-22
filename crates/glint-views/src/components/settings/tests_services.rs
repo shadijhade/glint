@@ -311,7 +311,8 @@ fn the_drives_lines_count_in_the_languages_forms_and_are_set_apart_by_its_separa
         ..Volume::default()
     };
     let (said, two) = speaking(Language::Ar, || (describe_volume(&ready("C:", 2)), plural(2, "item")));
-    assert!(said.contains(&two), "{said}");
+    // The line is read from the right though it begins with the drive, whose letter keeps its colon after it.
+    assert_eq!(said, format!("\u{200F}C:\u{200E} {two}"));
     let (hint, lines) = speaking(Language::Pseudo, || {
         let volumes = [ready("C:", 1), ready("D:", 3)];
         let lines: Vec<String> = volumes.iter().map(|v| describe_volume(v).to_string()).collect();

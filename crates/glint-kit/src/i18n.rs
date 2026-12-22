@@ -11,6 +11,7 @@
 
 use glint_model::i18n::{self as model, Language};
 use gpui_kit::SharedString;
+use std::borrow::Cow;
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -80,10 +81,13 @@ pub(crate) fn set_mirror(rtl: bool) {
 }
 
 /// `text` in the current language. The result borrows static data (the English, or the catalog's text) and
-/// costs no allocation.
+/// costs no allocation, except for an Arabic text that begins with a Latin word ([`model::from_its_side`]).
 #[must_use]
 pub fn translate(text: &'static str) -> SharedString {
-    SharedString::new_static(model::translate(language(), text))
+    match model::t(language(), text, &[]) {
+        Cow::Borrowed(text) => SharedString::new_static(text),
+        Cow::Owned(text) => text.into(),
+    }
 }
 
 /// [`translate`] with `{name}` placeholders filled in.
@@ -153,10 +157,19 @@ pub const PART: char = '\u{E000}';
 /// for it.
 #[must_use]
 pub fn put_part(worded: &str, part: &str) -> (String, Range<usize>) {
-    match worded.find(PART) {
-        Some(at) => (worded.replacen(PART, part, 1), at..at + part.len()),
-        None => (worded.to_owned(), 0..0),
-    }
+    let Some((before, after)) = worded.split_once(PART) else {
+        return (worded.to_owned(), 0..0);
+    };
+    let language = language();
+    let mut line = String::with_capacity(worded.len() + part.len());
+    line.push_str(before);
+    let at = model::put(language, &mut line, part);
+    line.push_str(after);
+    let unmarked = line.len();
+    // The part may be a name that begins the line. A mark in front moves it along.
+    let line = model::from_its_side(language, line.into()).into_owned();
+    let moved = line.len() - unmarked;
+    (line, at.start + moved..at.end + moved)
 }
 
 #[cfg(test)]
@@ -174,7 +187,7 @@ mod tests {
         let in_ = |language, items: &[&str]| model::speaking(language, || list(items));
         assert_eq!(in_(Language::De, &["a", "b", "c"]), "a, b und c");
         assert_eq!(in_(Language::ZhHans, &["a", "b", "c"]), "a、b 和 c");
-        assert_eq!(in_(Language::Ar, &["a", "b", "c"]), "a، b وc");
+        assert_eq!(in_(Language::Ar, &["a", "b", "c"]), "\u{200F}a، b وc");
         assert_eq!(in_(Language::Ru, &["a", "b", "c"]), "a, b и c");
         assert_eq!(in_(Language::Es, &["a", "b", "c"]), "a, b y c");
         assert_eq!(in_(Language::Pl, &["a", "b", "c"]), "a, b i c");
@@ -221,7 +234,12 @@ mod tests {
                 let (drawn, joined) = model::speaking(language, || {
                     (apart(separator).concat(), join(&["a", "b", "c"], separator))
                 });
-                assert_eq!(drawn, joined, "{language:?}, {separator:?}");
+                // The mark a joined line may begin with has no part to stand in: a row of parts goes the window's way.
+                assert_eq!(
+                    drawn,
+                    joined.trim_start_matches('\u{200F}'),
+                    "{language:?}, {separator:?}"
+                );
             }
         }
         // Words the caller leaves out are left out, and a part alone has none.
@@ -241,6 +259,36 @@ mod tests {
         assert_eq!(text.get(at), Some("“report”"));
         // Words that lost their place for it keep the part out.
         assert_eq!(put_part("Results", "“report”"), ("Results".to_string(), 0..0));
+    }
+
+    /// An Arabic line is read from the right whatever name is put at its start, and the name is still found in it.
+    #[test]
+    fn a_part_that_begins_an_arabic_line_is_found_after_its_mark() {
+        let put = |worded: &str, part| {
+            let (text, at) = model::speaking(Language::Ar, || put_part(worded, part));
+            (text.get(at).map(str::to_owned), text)
+        };
+        let marked = |name: &str, line: &str| (Some(name.to_owned()), line.to_owned());
+        let worded = format!("«{PART}» موجود بالفعل.");
+        assert_eq!(put(&worded, "a.txt"), marked("a.txt", "\u{200F}«a.txt» موجود بالفعل."));
+        assert_eq!(put(&worded, "تقرير"), marked("تقرير", "«تقرير» موجود بالفعل."));
+        // A sign at its edge is held there, and isn't of the part.
+        assert_eq!(
+            put(&worded, "Report (2)"),
+            marked("Report (2)", "\u{200F}«Report (2)\u{200E}» موجود بالفعل.")
+        );
+        // Words that are marked for what begins them stay so.
+        let worded = format!("\u{200F}Glint يفتح {PART}");
+        assert_eq!(put(&worded, "a.txt"), marked("a.txt", "\u{200F}Glint يفتح a.txt"));
+    }
+
+    #[test]
+    fn an_arabic_text_that_begins_with_a_latin_word_is_marked_to_read_from_the_right() {
+        let said = |text| model::speaking(Language::Ar, || translate(text));
+        assert_eq!(said("Glint: settings and more"), "\u{200F}Glint: الإعدادات والمزيد");
+        assert_eq!(said("Settings"), "الإعدادات");
+        assert_eq!(said("7-Zip"), "7-Zip");
+        assert_eq!(translate("Glint: settings and more"), "Glint: settings and more");
     }
 
     #[test]

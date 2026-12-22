@@ -341,6 +341,7 @@ fn spoken_text_has_no_direction_controls() {
         spoken("\u{202B}10 ملفات · \u{202A}8.7 MB\u{202C}\u{202C}"),
         "10 ملفات · 8.7 MB"
     );
+    assert_eq!(spoken("\u{200F}Glint متاح"), "Glint متاح");
     // Text without them is the same text, and other invisible characters are not direction controls.
     assert_eq!(spoken("6 folders · 13 MB"), "6 folders · 13 MB");
     assert_eq!(spoken("a\u{200D}b"), "a\u{200D}b");
@@ -925,6 +926,7 @@ mod names_have_no_direction_controls {
             div()
                 .child(div().id("size").aria_label(drawn).test_support())
                 .child(Button::new("button").label("x").accessibility_label(drawn))
+                .child(div().id("line").aria_label("\u{200F}Glint متاح").test_support())
         }
     }
 
@@ -936,6 +938,7 @@ mod names_have_no_direction_controls {
         visual.update(|window, cx| {
             window.render_frame(cx);
             assert_eq!(window.find_all_by_label("3 ملفات · 1.5 KB").len(), 2);
+            assert_eq!(window.find_all_by_label("Glint متاح").len(), 1);
         });
     }
 }

@@ -324,13 +324,14 @@ pub struct Rejected {
 /// The translations a catalog can use, sorted by key with each key once, and the entries it can't use with the
 /// reason. Unusable entries have placeholders that differ from the English, a context that isn't a count form,
 /// gettext plural forms, or a duplicate English text. An untranslated entry, or one marked `fuzzy`, is neither
-/// usable nor rejected. Its English shows, which is correct.
+/// usable nor rejected. Its English shows, which is correct. In a language written `right_to_left` each number in a
+/// translation stays before its unit, and a sign stays at the edge of its Latin word.
 ///
 /// The key is the English, and a count's form is keyed "few\u{4}{n} files" ([`FORM_SEPARATOR`]). A count's text
 /// for one (noted [`COUNT_ONE_NOTE`]) and the forms "zero" and "two" may leave `{n}` out ("ملفان" is "two
 /// files"): the number is known.
 #[must_use]
-pub fn usable(catalog: Catalog) -> (Vec<(String, String)>, Vec<Rejected>) {
+pub fn usable(catalog: Catalog, right_to_left: bool) -> (Vec<(String, String)>, Vec<Rejected>) {
     let mut rejected = Vec::new();
     let mut pairs: Vec<(String, String, usize)> = Vec::new();
     for entry in catalog.entries {
@@ -369,7 +370,12 @@ pub fn usable(catalog: Catalog) -> (Vec<(String, String)>, Vec<Rejected>) {
                 Some(form) => format!("{form}{FORM_SEPARATOR}{}", entry.english),
                 None => entry.english,
             };
-            pairs.push((key, entry.translation, entry.line));
+            let translation = if right_to_left {
+                signs_in_order(&units_in_order(&entry.translation))
+            } else {
+                entry.translation
+            };
+            pairs.push((key, translation, entry.line));
         }
     }
     pairs.sort_by(|a, b| a.0.cmp(&b.0));
@@ -387,6 +393,91 @@ pub fn usable(catalog: Catalog) -> (Vec<(String, String)>, Vec<Rejected>) {
     }
     rejected.sort_by_key(|r| r.line);
     (kept, rejected)
+}
+
+/// The units that a translation writes as the English does.
+const UNITS: &[&str] = &["KB", "MB", "GB", "ms", "mm", "px", "kbps", "kHz"];
+
+/// `translation` with each number and the unit after it ("{size} MB", "16 KB") as a left-to-right part of its own
+/// (LRE … PDF), as `format::format_size` gives the sizes it makes: among words read from the right the bidirectional
+/// algorithm sets a number apart from Latin letters, and "16 KB" was shown as "KB 16".
+fn units_in_order(translation: &str) -> String {
+    let mut words = translation.split(' ');
+    let mut text = words.next().unwrap_or_default().to_string();
+    for word in words {
+        if let (Some(number), Some((unit, rest))) = (number_at_end(&text), unit_and_rest(word)) {
+            text.insert(number, '\u{202A}');
+            text.extend([" ", unit, "\u{202C}", rest]);
+        } else {
+            text.extend([" ", word]);
+        }
+    }
+    text
+}
+
+/// Where the number that `text` ends in begins: its digits, or the placeholder that stands for it.
+fn number_at_end(text: &str) -> Option<usize> {
+    if text.ends_with('}') {
+        return text.rfind('{');
+    }
+    let digits = |c: char| c.is_ascii_digit() || matches!(c, '.' | ',');
+    text.ends_with(|c: char| c.is_ascii_digit())
+        .then(|| text.trim_end_matches(digits).len())
+}
+
+/// The unit that `word` begins with, and what comes right after it.
+fn unit_and_rest(word: &str) -> Option<(&str, &str)> {
+    UNITS.iter().find_map(|unit| {
+        let rest = word.strip_prefix(unit)?;
+        (!rest.starts_with(char::is_alphanumeric)).then_some((*unit, rest))
+    })
+}
+
+/// `translation` with a left-to-right mark (U+200E, a letter that is never seen) outside each sign that begins or ends
+/// a Latin word (".gitignore", "*.tmp", "Ctrl+="): among words read from the right the bidirectional algorithm shows
+/// such a sign at the word's other side, as "gitignore.". A colon after a word may be the word's ("label:") or the
+/// sentence's, so a translator puts the mark after the first kind (docs/translating.md).
+fn signs_in_order(translation: &str) -> String {
+    if !translation.contains(is_other_letter) {
+        return translation.to_string();
+    }
+    let mut text = String::with_capacity(translation.len());
+    for word in translation.split_inclusive(char::is_whitespace) {
+        let mut word = word.to_string();
+        // The end first, as a mark at the start moves it along.
+        for at in [sign_after(&word), sign_before(&word)].into_iter().flatten() {
+            word.insert(at, '\u{200E}');
+        }
+        text.push_str(&word);
+    }
+    text
+}
+
+/// Where the sign that a Latin word begins with is in `word`: after a bracket, a quotation mark or an Arabic word of
+/// one letter ("و.git").
+fn sign_before(word: &str) -> Option<usize> {
+    let word_and_more = word.trim_start_matches(['(', '[', '«', '“', '"']);
+    let own = word_and_more
+        .strip_prefix(is_other_letter)
+        .filter(|rest| !rest.starts_with(char::is_alphabetic))
+        .unwrap_or(word_and_more);
+    let is_sign = |c: char| c.is_ascii_punctuation() && !"()[]{}\"',;?%".contains(c);
+    let latin = own.trim_start_matches(is_sign);
+    let begins = latin.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '{');
+    (begins && latin.len() < own.len()).then(|| word.len() - own.len())
+}
+
+/// Where the sign that a Latin word ends with ends in `word`: before what closes a bracket or a sentence.
+fn sign_after(word: &str) -> Option<usize> {
+    let own = word.trim_end_matches(|c: char| c.is_whitespace() || ")]»”\".,:;?!،؛؟…".contains(c));
+    let latin = own.trim_end_matches(['+', '=', '-', '/', '*', '\\', '#']);
+    let ends = latin.ends_with(|c: char| c.is_ascii_alphabetic());
+    (ends && latin.len() < own.len()).then_some(own.len())
+}
+
+/// Whether `c` is a letter of the language and not of a Latin word in its text.
+fn is_other_letter(c: char) -> bool {
+    c.is_alphabetic() && !c.is_ascii()
 }
 
 /// Why a translation can't replace its English text, if it can't. It must keep every `{name}` and `%1` the
@@ -569,7 +660,7 @@ msgstr[0] "{n} 个文件"
         let text = format!(
             "{SAMPLE}\nmsgid \"Zip\"\nmsgstr \"压缩\"\n\nmsgid \"Copy to %1\"\nmsgstr \"复制到\"\n\nmsgid \"This PC\"\nmsgstr \"这台电脑\"\n"
         );
-        let (kept, rejected) = usable(parse(&text).unwrap());
+        let (kept, rejected) = usable(parse(&text).unwrap(), false);
         assert_eq!(
             kept,
             [
@@ -644,7 +735,7 @@ msgstr "один файл"
             .map(|e| e.english.as_str())
             .collect();
         assert_eq!(noted, ["{n} file", "{n} day ago"]);
-        let (kept, rejected) = usable(catalog);
+        let (kept, rejected) = usable(catalog, true);
         let keys: Vec<&str> = kept.iter().map(|(key, _)| key.as_str()).collect();
         assert_eq!(
             keys,
@@ -668,6 +759,69 @@ msgstr "один файл"
             ],
             "many and one need their number, a form needs a count, and only a text noted as a count of one is known"
         );
+    }
+
+    #[test]
+    fn a_sign_stays_at_the_edge_of_its_latin_word_among_words_read_from_the_right() {
+        for (text, held) in [
+            ("تخطي ما يدرجه .gitignore", "تخطي ما يدرجه \u{200E}.gitignore"),
+            ("مثل node_modules أو *.tmp.", "مثل node_modules أو \u{200E}*.tmp."),
+            ("لنسخه (#RRGGBB)", "لنسخه (\u{200E}#RRGGBB)"),
+            ("الدفق «:{name}»: {error}", "الدفق «\u{200E}:{name}»: {error}"),
+            (
+                "بالشكل \\\\server أو \\\\server\\share",
+                "بالشكل \u{200E}\\\\server أو \u{200E}\\\\server\\share",
+            ),
+            ("Thumbs.db و.DS_Store", "Thumbs.db و\u{200E}.DS_Store"),
+            (
+                "(Ctrl+= وCtrl+-، أو Ctrl+/)",
+                "(Ctrl+=\u{200E} وCtrl+-\u{200E}، أو Ctrl+/\u{200E})",
+            ),
+            ("برنامج notepad++\nأو غيره", "برنامج notepad++\u{200E}\nأو غيره"),
+        ] {
+            assert_eq!(signs_in_order(text), held);
+        }
+        for text in [
+            // The sentence's own signs.
+            "تعذر تشغيل fd: {error}",
+            "هل هو ملف zip؟",
+            "من النقر.{sized}",
+            "التكبير {n}%",
+            // A key and an Arabic one, a filter with a sign in it, a dash between words.
+            "أما Ctrl+عجلة الماوس",
+            "الحجم هكذا: size:>10mb",
+            "Glint - ملفاتك",
+            // Marked by its translator.
+            "تصنيف label:\u{200E} هنا، و\u{200E}~$\u{200E} هناك",
+            // Nothing here is read from the right.
+            ".gitignore",
+            "Ctrl+=",
+        ] {
+            assert_eq!(signs_in_order(text), text);
+        }
+    }
+
+    #[test]
+    fn a_number_stays_before_its_unit_among_words_read_from_the_right() {
+        assert_eq!(units_in_order("أقل من 16 KB"), "أقل من \u{202A}16 KB\u{202C}");
+        assert_eq!(
+            units_in_order("{mm} mm (يكافئ {full} mm بإطار كامل)"),
+            "\u{202A}{mm} mm\u{202C} (يكافئ \u{202A}{full} mm\u{202C} بإطار كامل)"
+        );
+        assert_eq!(
+            units_in_order("من 1 إلى 1.5 MB، ثم"),
+            "من 1 إلى \u{202A}1.5 MB\u{202C}، ثم"
+        );
+        for text in ["", "MB", "ملفات MB", "{n} ملف", "16 MBit", "{n}  MB"] {
+            assert_eq!(units_in_order(text), text, "no number with a unit after it");
+        }
+        // Only a language written right to left needs it.
+        let of = |right_to_left| {
+            let catalog = parse("msgid \".zip over {size} MB\"\nmsgstr \"ملف .zip أكبر من {size} MB\"\n").unwrap();
+            usable(catalog, right_to_left).0.remove(0).1
+        };
+        assert_eq!(of(false), "ملف .zip أكبر من {size} MB");
+        assert_eq!(of(true), "ملف \u{200E}.zip أكبر من \u{202A}{size} MB\u{202C}");
     }
 
     #[test]

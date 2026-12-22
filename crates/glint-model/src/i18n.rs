@@ -6,15 +6,18 @@
 //!
 //! The language is the first of Windows' display languages that has a catalog, otherwise English. `GLINT_LANGUAGE`
 //! or a catalog file ([`use_catalog_file`]) overrides it. The window sets it once at start ([`set_current`]), and
-//! a thread can temporarily use another ([`speaking`]). Arabic is written right to left ([`is_rtl`]).
+//! a thread can temporarily use another ([`speaking`]). Arabic is written right to left ([`is_rtl`]), and so is a
+//! line of it that begins with a Latin word ([`from_its_side`]).
 
 use crate::cut::Cut;
 use crate::english;
 use crate::po::ParseError;
+use crate::text::{is_direction_control, is_rtl_letter};
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::io;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{LazyLock, Mutex, OnceLock, PoisonError};
@@ -331,7 +334,7 @@ pub fn use_catalog_file(path: &Path) -> Result<CatalogFile, CatalogError> {
         .ok_or_else(|| CatalogError::Name(path.into()))?;
     let text = std::fs::read_to_string(path).map_err(|e| CatalogError::Read(path.into(), e))?;
     let catalog = crate::po::parse(&text).map_err(|e| CatalogError::Parse(path.into(), e))?;
-    let (kept, rejected) = crate::po::usable(catalog);
+    let (kept, rejected) = crate::po::usable(catalog, is_rtl(language));
     let table: Vec<(&'static str, &'static str)> = kept
         .into_iter()
         .map(|(english, translation)| -> (&'static str, &'static str) {
@@ -374,12 +377,11 @@ pub fn translated_count(language: Language) -> usize {
 /// `{other}` in a file's name stays as it is. Numbers are passed as text.
 #[must_use]
 pub fn t<'a>(language: Language, text: &'a str, vars: &[(&str, &str)]) -> Cow<'a, str> {
-    fill(translate(language, text), vars)
+    from_its_side(language, fill(language, translate(language, text), vars))
 }
 
-/// `out`, a text already in the interface's language, with its `{name}` parts filled from `vars` in one pass, as
-/// [`t`] fills them.
-pub(crate) fn fill<'a>(out: &'a str, vars: &[(&str, &str)]) -> Cow<'a, str> {
+/// `out`, a text already in `language`, with its `{name}` parts filled from `vars` in one pass, as [`t`] fills them.
+pub(crate) fn fill<'a>(language: Language, out: &'a str, vars: &[(&str, &str)]) -> Cow<'a, str> {
     if vars.is_empty() || !out.contains('{') {
         return Cow::Borrowed(out);
     }
@@ -397,7 +399,7 @@ pub(crate) fn fill<'a>(out: &'a str, vars: &[(&str, &str)]) -> Cow<'a, str> {
                 let key = out.cut(i + 1..end);
                 if let Some((_, value)) = vars.iter().find(|(name, _)| *name == key) {
                     filled.push_str(out.cut(last..i));
-                    filled.push_str(value);
+                    put(language, &mut filled, value);
                     i = end + 1;
                     last = i;
                     continue;
@@ -411,6 +413,76 @@ pub(crate) fn fill<'a>(out: &'a str, vars: &[(&str, &str)]) -> Cow<'a, str> {
     }
     filled.push_str(out.cut(last..));
     Cow::Owned(filled)
+}
+
+/// Puts `part`, a file's name or another value, at the end of `line`, a line in `language` that is being made, and
+/// gives the range `part` has in it. In a line read from the right, a sign at the edge of a Latin word is shown at the
+/// word's other side: ".gitignore" as "gitignore.", "C:" as ":C". A left-to-right mark outside the sign, a letter that
+/// is never seen, holds it where it was written.
+pub fn put(language: Language, line: &mut String, part: &str) -> Range<usize> {
+    let (before, after) = if is_rtl(language) {
+        signs_at_the_edges(part)
+    } else {
+        (false, false)
+    };
+    line.extend(before.then_some(LEFT_TO_RIGHT_MARK));
+    let begins = line.len();
+    line.push_str(part);
+    let ends = line.len();
+    line.extend(after.then_some(LEFT_TO_RIGHT_MARK));
+    begins..ends
+}
+
+/// Whether `part` begins with a sign, and whether it ends with one. Neither, if it has no word or number, or an order
+/// of its own already.
+fn signs_at_the_edges(part: &str) -> (bool, bool) {
+    let is_sign = |c: Option<char>| c.is_some_and(|c| !c.is_alphanumeric() && !c.is_whitespace());
+    let edges = (is_sign(part.chars().next()), is_sign(part.chars().next_back()));
+    let is_ordered = |c| is_rtl_letter(c) || is_direction_control(c);
+    if edges == (false, false) || part.contains(is_ordered) || !part.contains(char::is_alphanumeric) {
+        return (false, false);
+    }
+    edges
+}
+
+/// A letter without a shape that is written from left to right.
+const LEFT_TO_RIGHT_MARK: char = '\u{200E}';
+
+/// `line`, a whole line in `language`, so that it is read from the side the language is written from. A line is drawn
+/// from the side of its first letter, so an Arabic one that begins with a Latin word or a file's name ("Glint متاح",
+/// "a.txt موجود") was read from the left, with its words in the wrong order. Such a line gets a right-to-left mark in
+/// front, a letter that is never seen. Any other line comes back as it is.
+///
+/// Every line that [`t`], [`join`] and [`crate::format`]'s counts make has been through here, so neither a translator
+/// nor a view has to think of it. Only what changes how a finished line begins asks again.
+#[must_use]
+pub fn from_its_side(language: Language, line: Cow<'_, str>) -> Cow<'_, str> {
+    if is_rtl(language) && begins_from_the_left(&line) {
+        format!("{RIGHT_TO_LEFT_MARK}{line}").into()
+    } else {
+        line
+    }
+}
+
+/// A letter without a shape that is written from right to left.
+const RIGHT_TO_LEFT_MARK: char = '\u{200F}';
+
+/// Whether `line` has words or a comma of a language written right to left, and yet doesn't begin with one of its
+/// letters. A part with a direction of its own (a size, a time) says nothing about the line, as for what draws it.
+fn begins_from_the_left(line: &str) -> bool {
+    let mut parts = 0usize;
+    let mut own = line.chars().filter(move |c| {
+        match c {
+            '\u{202A}' | '\u{202B}' | '\u{202D}' | '\u{202E}' | '\u{2066}'..='\u{2068}' => parts += 1,
+            '\u{202C}' | '\u{2069}' => parts = parts.saturating_sub(1),
+            _ => return parts == 0,
+        }
+        false
+    });
+    match own.clone().find(|&c| c == RIGHT_TO_LEFT_MARK || c.is_alphabetic()) {
+        Some(first) if first == RIGHT_TO_LEFT_MARK || is_rtl_letter(first) => false,
+        _ => own.any(|c| is_rtl_letter(c) || matches!(c, '،' | '؛' | '؟')),
+    }
 }
 
 /// What sets apart the parts of one line that [`join`] puts together.
@@ -455,13 +527,15 @@ impl Separator {
 /// its comma is the one between the facts of one thing (Chinese "，"), not the one between items of one kind ("、").
 ///
 /// The catalog's words are looked up once and the parts copied in as they are, into one string, because rows and
-/// tiles say their facts this way on every frame. A `{part}` in a file's name stays as it is.
+/// tiles say their facts this way on every frame. A `{part}` in a file's name stays as it is. The line is read from the
+/// language's own side whatever its first part is ([`from_its_side`]).
 #[must_use]
 pub fn join<S: AsRef<str>>(parts: &[S], separator: Separator) -> String {
     let mut parts = parts.iter().map(AsRef::as_ref).filter(|part| !part.is_empty());
     let Some(first) = parts.next() else {
         return String::new();
     };
+    let language = current();
     let (before, between, after) = separator.words();
     let more: usize = parts
         .clone()
@@ -469,11 +543,13 @@ pub fn join<S: AsRef<str>>(parts: &[S], separator: Separator) -> String {
         .sum();
     let mut line = String::with_capacity(first.len() + more);
     line.extend(parts.clone().map(|_| before));
-    line.push_str(first);
+    put(language, &mut line, first);
     for part in parts {
-        line.extend([between, part, after]);
+        line.push_str(between);
+        put(language, &mut line, part);
+        line.push_str(after);
     }
-    line
+    from_its_side(language, line.into()).into_owned()
 }
 
 /// `items` as one phrase in the current language: "a", "a and b", "a, b and c". The catalog words both joins,
@@ -644,6 +720,187 @@ mod tests {
         assert_eq!(pseudo(Separator::Slash), "[[a / b ·] / c ·]");
         // A part is copied in as it is, whatever it holds.
         assert_eq!(join(&["{part}.txt", "{line}"], Separator::Comma), "{part}.txt, {line}");
+    }
+
+    /// Whether what draws `line` reads it from the right, as it goes by the first letter outside the parts that have a
+    /// direction of their own.
+    fn reads_from_the_right(line: &str) -> bool {
+        let mut parts = 0usize;
+        let first = line.chars().find(|&c| {
+            match c {
+                '\u{202A}' => parts += 1,
+                '\u{202C}' => parts -= 1,
+                _ => return parts == 0 && (c.is_alphabetic() || c == RIGHT_TO_LEFT_MARK),
+            }
+            false
+        });
+        first.is_some_and(|c| c == RIGHT_TO_LEFT_MARK || is_rtl_letter(c))
+    }
+
+    #[test]
+    fn an_arabic_line_that_begins_with_a_latin_word_is_read_from_the_right() {
+        let side = |line| from_its_side(Language::Ar, Cow::Borrowed(line));
+        for line in [
+            "Glint متاح",
+            "«a.txt» موجود",
+            "3 px مختلفة",
+            "a.txt، b.txt",
+            "1، 2، 3…",
+            // A mark that holds a sign at its word says nothing of the line.
+            "\u{200E}.gitignore موجود",
+            "\u{202A}1.5 KB\u{202C} · index · قُرئ",
+        ] {
+            assert_eq!(side(line), format!("{RIGHT_TO_LEFT_MARK}{line}"));
+        }
+        for line in [
+            // It begins with an Arabic letter, whatever stands before that.
+            "ملف a.txt",
+            "3 ملفات",
+            "\u{202A}1.5 KB\u{202C} من \u{202A}3 MB\u{202C}",
+            // Marked already.
+            "\u{200F}Glint متاح",
+            // Nothing in it is Arabic but a name that has its own direction.
+            "Glint 0.27.0",
+            "F5 / Ctrl+R",
+            "\u{2068}تقرير.pdf\u{2069} → b.pdf",
+            "",
+        ] {
+            assert_eq!(side(line), line);
+        }
+        // A language written from the left has an Arabic name in its lines too.
+        for language in [Language::En, Language::De, Language::ZhHans, Language::Pseudo] {
+            assert_eq!(from_its_side(language, "a.txt، تقرير".into()), "a.txt، تقرير");
+        }
+    }
+
+    #[test]
+    fn a_line_is_marked_however_it_was_made() {
+        let lines = speaking(Language::Ar, || {
+            [
+                t(current(), "{volume} unavailable", &[("volume", "D:")]).into_owned(),
+                join(&["index", "قُرئ"], Separator::Dot),
+                list(&["a.txt", "b.txt", "c.txt"]),
+                crate::format::plural_sentence(3, "{shown} of {n} row", "{shown} of {n} rows", &[("shown", "A")]),
+            ]
+        });
+        for line in &lines {
+            assert_eq!(line.matches(RIGHT_TO_LEFT_MARK).count(), 1, "{line:?}");
+            assert!(line.starts_with(RIGHT_TO_LEFT_MARK), "{line:?}");
+        }
+    }
+
+    #[test]
+    fn a_sign_at_the_edge_of_a_latin_name_stays_there_in_an_arabic_line() {
+        let put = |language, part: &str| {
+            let mut line = String::from("في ");
+            let range = put(language, &mut line, part);
+            assert_eq!(line.get(range), Some(part));
+            line
+        };
+        for (part, held) in [
+            (".gitignore", "\u{200E}.gitignore"),
+            ("C:", "C:\u{200E}"),
+            ("Report (2)", "Report (2)\u{200E}"),
+            (r"\\nas\photos\", "\u{200E}\\\\nas\\photos\\\u{200E}"),
+            ("“night”", "\u{200E}“night”\u{200E}"),
+            ("-5", "\u{200E}-5"),
+        ] {
+            assert_eq!(put(Language::Ar, part), format!("في {held}"));
+            assert_eq!(put(Language::En, part), format!("في {part}"));
+        }
+        for part in [
+            "a.txt",
+            // An Arabic name is read as the line is.
+            "تقرير (2)",
+            // These have an order of their own.
+            "≈ \u{202A}9:31 PM\u{202C}",
+            "\u{2068}(a) تقرير\u{2069}",
+            // No word that the sign belongs to.
+            "…",
+            "",
+        ] {
+            assert_eq!(put(Language::Ar, part), format!("في {part}"));
+        }
+        // However the line is made: a text's value, a count's, an item of a list, a fact beside others.
+        let lines = speaking(Language::Ar, || {
+            [
+                t(current(), "{volume} unavailable", &[("volume", "D:")]).into_owned(),
+                crate::format::plural_sentence(3, "{shown} of {n} row", "{shown} of {n} rows", &[("shown", "D:")]),
+                list(&["a", "D:"]),
+                join(&["D:", "قُرئ"], Separator::Dot),
+            ]
+        });
+        for line in &lines {
+            assert!(line.contains("D:\u{200E}"), "{line:?}");
+            assert!(line.starts_with(RIGHT_TO_LEFT_MARK), "{line:?}");
+        }
+    }
+
+    /// Checks every text of the Arabic catalog, with names in Latin letters for its values, so that a new one can't be
+    /// read from the wrong side.
+    #[test]
+    fn every_arabic_line_is_read_from_the_right_whatever_its_values_are() {
+        let wrong: Vec<String> = catalogs::AR
+            .iter()
+            .filter(|(_, arabic)| arabic.chars().any(is_rtl_letter))
+            .map(|(_, arabic)| {
+                let names = crate::po::placeholders(arabic);
+                let vars: Vec<(&str, &str)> = names
+                    .iter()
+                    .map(|name| (name.trim_matches(['{', '}']), "Report (1).pdf"))
+                    .collect();
+                from_its_side(Language::Ar, fill(Language::Ar, arabic, &vars)).into_owned()
+            })
+            .filter(|line| !reads_from_the_right(line))
+            .collect();
+        assert!(wrong.is_empty(), "read from the left:\n{}", wrong.join("\n"));
+    }
+
+    /// Checks the Arabic catalog for a number beside a Latin word that `po::usable` doesn't take for its unit, which
+    /// would be shown before the number.
+    #[test]
+    fn every_number_in_an_arabic_text_stays_before_its_unit() {
+        let apart: Vec<&str> = catalogs::AR
+            .iter()
+            .map(|(_, arabic)| *arabic)
+            .filter(|arabic| {
+                let words: Vec<&str> = arabic.split_whitespace().collect();
+                words.windows(2).any(|pair| {
+                    let ends_in_number = pair[0].ends_with(|c: char| c == '}' || c.is_ascii_digit());
+                    let is_a_part = pair[0].contains('\u{202A}');
+                    ends_in_number && !is_a_part && pair[1].starts_with(|c: char| c.is_ascii_alphabetic())
+                })
+            })
+            .collect();
+        assert!(apart.is_empty(), "add the unit to po.rs's UNITS:\n{}", apart.join("\n"));
+    }
+
+    /// Checks the Arabic catalog for a filter's name with its colon shown before it. Only a translator can tell that
+    /// colon from a sentence's own, so the mark that holds it is in locales/ar.po.
+    #[test]
+    fn every_filters_name_in_an_arabic_text_keeps_its_colon_after_it() {
+        use glint_query::{is_filter_term, is_marks_term, is_path_term, is_prop_term};
+        let names_a_filter = |word: &str| {
+            let word = word.trim_end_matches([')', '»', '”', '،', '.']);
+            let latin = word.rsplit(|c: char| !c.is_ascii_alphabetic() && c != ':').next();
+            latin.is_some_and(|name| {
+                let term = format!("{name}1");
+                name.ends_with(':')
+                    && [is_filter_term, is_marks_term, is_path_term, is_prop_term]
+                        .iter()
+                        .any(|reads| reads(&term))
+            })
+        };
+        let apart: Vec<&str> = catalogs::AR
+            .iter()
+            .map(|(_, arabic)| *arabic)
+            .filter(|arabic| arabic.split_whitespace().any(names_a_filter))
+            .collect();
+        assert!(
+            apart.is_empty(),
+            "put a left-to-right mark (U+200E) after the colon:\n{}",
+            apart.join("\n")
+        );
     }
 
     #[test]

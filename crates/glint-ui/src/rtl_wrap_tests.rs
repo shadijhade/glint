@@ -1,4 +1,5 @@
-//! Right-to-left paragraphs that wrap, through GPUI's text system with the real DirectWrite behind it.
+//! Right-to-left paragraphs that wrap, and Arabic lines that begin with a name in Latin letters, through GPUI's text
+//! system with the real DirectWrite behind it.
 //!
 //! The headless test platform shapes with a stand-in that knows nothing of bidirectional text, so these tests start
 //! the real platform once (no window is opened, as the text system is all they need), shape every paragraph inside
@@ -31,6 +32,22 @@ const ENGLISH: &str = "This is an English paragraph that is long enough to wrap 
 
 /// A short Arabic sentence that fits in one row.
 const SHORT: &str = "جملة قصيرة.";
+
+/// What the status bar says of a search in Arabic. Who answered has no translation, so the line begins with a
+/// right-to-left mark (`i18n::from_its_side`).
+const SEARCHED: &str = "\u{200F}index · عُثر على 48 خلال \u{202A}2.7 ms\u{202C}";
+
+/// The same line in an embedding in place of the mark.
+const SEARCHED_EMBEDDED: &str = "\u{202B}index · عُثر على 48 خلال \u{202A}2.7 ms\u{202C}\u{202C}";
+
+/// A notice that begins with a folder's name, which ends in a sign. A left-to-right mark holds it there (`i18n::put`).
+const NAME_TAKEN: &str = "\u{200F}«Report (2)\u{200E}» موجود بالفعل.";
+
+/// What the status bar says of a drive that is nearly full, its colon held in the same way.
+const NEARLY_FULL: &str = "\u{200F}C:\u{200E} ممتلئ تقريبًا";
+
+/// Latin words of a text itself with a sign at an edge, as the catalog has them.
+const SIGNS: &str = "اكتب label:\u{200E} لتخطي \u{200E}.gitignore هنا";
 
 /// One glyph of a row: the text index it shows, and where it is on the (concatenated) line.
 #[derive(Clone, Debug)]
@@ -305,6 +322,11 @@ struct Paragraphs {
     english_with_arabic: Shaped,
     english: Shaped,
     short: Shaped,
+    searched: Shaped,
+    searched_embedded: Shaped,
+    name_taken: Shaped,
+    nearly_full: Shaped,
+    signs: Shaped,
 }
 
 /// Starts the real platform once, shapes every paragraph, and shuts it down again.
@@ -325,12 +347,23 @@ fn paragraphs() -> &'static Paragraphs {
                 english_with_arabic: shape(&system, ENGLISH_WITH_ARABIC, 220., None, false),
                 english: shape(&system, ENGLISH, 200., None, false),
                 short: shape(&system, SHORT, 200., None, false),
+                searched: shape(&system, SEARCHED, 2000., None, false),
+                searched_embedded: shape(&system, SEARCHED_EMBEDDED, 2000., None, false),
+                name_taken: shape(&system, NAME_TAKEN, 2000., None, false),
+                nearly_full: shape(&system, NEARLY_FULL, 2000., None, false),
+                signs: shape(&system, SIGNS, 2000., None, false),
             });
             cx.quit();
         });
         let paragraphs = result.lock().unwrap().take();
         paragraphs.expect("the platform ran and shaped the paragraphs")
     })
+}
+
+/// Where the first character of `word` is drawn, among `glyphs` of the paragraph.
+fn x_of(shaped: &Shaped, glyphs: &[Glyph], word: &str) -> f32 {
+    let index = shaped.text.find(word).unwrap();
+    glyphs.iter().find(|glyph| glyph.index == index).unwrap().x
 }
 
 /// A row never starts inside a word: the text before it ends in a space (or a hyphen).
@@ -471,6 +504,52 @@ fn a_short_arabic_sentence_stays_one_row_and_reads_from_the_right() {
     // Wrapping didn't change a thing about its width.
     assert!(shaped.width <= shaped.wrap_width);
     assert!((shaped.rows[0].right - shaped.width).abs() < 0.5);
+}
+
+/// Checks that each of `words` is drawn left of the one before it, whether the line may wrap or not.
+fn assert_from_the_right(shaped: &Shaped, words: &[&str]) {
+    for glyphs in [&shaped.unwrapped, &shaped.rows[0].glyphs] {
+        let xs: Vec<f32> = words.iter().map(|word| x_of(shaped, glyphs, word)).collect();
+        assert!(xs.windows(2).all(|pair| pair[0] > pair[1]), "{words:?} are at {xs:?}");
+    }
+}
+
+/// Checks that each of `parts` is drawn right of the one before it, whether the line may wrap or not.
+fn assert_from_the_left(shaped: &Shaped, parts: &[&str]) {
+    for glyphs in [&shaped.unwrapped, &shaped.rows[0].glyphs] {
+        let xs: Vec<f32> = parts.iter().map(|part| x_of(shaped, glyphs, part)).collect();
+        assert!(xs.windows(2).all(|pair| pair[0] < pair[1]), "{parts:?} are at {xs:?}");
+    }
+}
+
+#[test]
+fn an_arabic_line_that_begins_with_a_latin_word_reads_from_the_right() {
+    let searched = &paragraphs().searched;
+    assert_from_the_right(searched, &["index", "عُثر", "على", "48", "خلال", "2.7"]);
+    let name_taken = &paragraphs().name_taken;
+    assert_from_the_right(name_taken, &["«", "Report", "» ", "موجود", "بالفعل"]);
+    let leftmost = name_taken.unwrapped.iter().min_by(|a, b| a.x.total_cmp(&b.x)).unwrap();
+    assert_eq!(
+        leftmost.index,
+        name_taken.text.len() - 1,
+        "the full stop ends the line on its left"
+    );
+    let nearly_full = &paragraphs().nearly_full;
+    assert_from_the_right(nearly_full, &["C:", "ممتلئ", "تقريبًا"]);
+    // The mark that does it is never seen: the line is as wide as in an embedding.
+    assert!((searched.width - paragraphs().searched_embedded.width).abs() < 0.5);
+}
+
+#[test]
+fn a_latin_part_of_an_arabic_line_keeps_its_own_order() {
+    let all = paragraphs();
+    assert_from_the_left(&all.searched, &["2.7", "ms"]);
+    assert_from_the_left(&all.name_taken, &["Report", "(", "2", ")"]);
+    assert_from_the_left(&all.nearly_full, &["C", ":"]);
+    // A sign stays at the edge of its word that a left-to-right mark holds it at.
+    assert_from_the_left(&all.signs, &["label", ":"]);
+    assert_from_the_left(&all.signs, &[".", "gitignore"]);
+    assert_from_the_right(&all.signs, &["اكتب", "label", "لتخطي", "gitignore", "هنا"]);
 }
 
 #[test]

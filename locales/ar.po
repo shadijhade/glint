@@ -858,8 +858,8 @@ msgid ""
 "No file is all of that: width:, height:, taken: and camera: go with photos "
 "and videos, artist: and album: with songs, duration: with videos and songs."
 msgstr ""
-"لا يوجد ملف يجمع كل ذلك: width: وheight: وtaken: وcamera: للصور ومقاطع "
-"الفيديو، وartist: وalbum: للأغاني، وduration: لمقاطع الفيديو والأغاني."
+"لا يوجد ملف يجمع كل ذلك: width:‎ وheight:‎ وtaken:‎ وcamera:‎ للصور ومقاطع "
+"الفيديو، وartist:‎ وalbum:‎ للأغاني، وduration:‎ لمقاطع الفيديو والأغاني."
 
 #: crates/glint-core/src/find.rs
 msgid "Failed to start fd: {error}"
@@ -2312,7 +2312,7 @@ msgid ""
 "{shortcut} is already used by another app: choose another one in Settings → "
 "Quick search"
 msgstr ""
-"{shortcut} مستخدم بالفعل من تطبيق آخر: اختر اختصارًا آخر في الإعدادات → "
+"{shortcut} مستخدم بالفعل من تطبيق آخر: اختر اختصارًا آخر في الإعدادات ← "
 "البحث السريع"
 
 #: crates/glint-explorer/src/platform/tray.rs
@@ -2323,7 +2323,7 @@ msgstr "تعذر تحديد مكان Glint"
 msgid ""
 "Glint is turned off in Windows' Startup apps (Settings → Apps → Startup)"
 msgstr ""
-"Glint متوقف في تطبيقات بدء التشغيل في Windows (الإعدادات → التطبيقات → بدء "
+"Glint متوقف في تطبيقات بدء التشغيل في Windows (الإعدادات ← التطبيقات ← بدء "
 "التشغيل)"
 
 #: crates/glint-explorer/src/platform/tray.rs
@@ -3361,24 +3361,25 @@ msgstr "هولوغرام"
 
 #: crates/glint-query/src/parse.rs
 msgid "“label:”: give a label, like label:important or label:red;orange"
-msgstr "«label:»: اكتب تصنيفًا، مثل label:important أو label:red;orange"
+msgstr "«label:‎»: اكتب تصنيفًا، مثل label:important أو label:red;orange"
 
 #: crates/glint-query/src/parse.rs
 msgid "“tag:”: give a tag, like tag:work or tag:red;blue"
-msgstr "«tag:»: اكتب وسمًا، مثل tag:work أو tag:red;blue"
+msgstr "«tag:‎»: اكتب وسمًا، مثل tag:work أو tag:red;blue"
 
 #: crates/glint-query/src/parse.rs
 msgid ""
 "“comment:”: give a word, like comment:invoice or comment:\"second draft\""
-msgstr "«comment:»: اكتب كلمة، مثل comment:invoice أو comment:\"second draft\""
+msgstr ""
+"«comment:‎»: اكتب كلمة، مثل comment:invoice أو comment:\"second draft\"‎"
 
 #: crates/glint-query/src/parse.rs
 msgid "“path:”: give part of a folder or file path, like path:Users\\me"
-msgstr "«path:»: اكتب جزءًا من مسار مجلد أو ملف، مثل path:Users\\me"
+msgstr "«path:‎»: اكتب جزءًا من مسار مجلد أو ملف، مثل path:Users\\me"
 
 #: crates/glint-query/src/parse.rs
 msgid "“{term}”: has: takes label, tag, comment or mark"
-msgstr "«{term}»: يقبل has: القيم label أو tag أو comment أو mark"
+msgstr "«{term}»: يقبل has:‎ القيم label أو tag أو comment أو mark"
 
 #: crates/glint-query/src/parse.rs
 msgid "“{term}”: a size goes like size:>10mb or size:<=1gb"
@@ -4789,7 +4790,7 @@ msgstr "أطول من 5 دقائق (1:30، 90s)، لمقاطع الفيديو و
 
 #: crates/glint-views/src/components/address_bar/search.rs
 msgid "songs by (album: too)"
-msgstr "أغانٍ للفنان (album: للألبوم)"
+msgstr "أغانٍ للفنان (album:‎ للألبوم)"
 
 #: crates/glint-views/src/components/answer_bar/answering.rs
 msgid "{program} doesn't answer"
@@ -6548,7 +6549,7 @@ msgid ""
 "items in Start, Jump Lists and File Explorer. Turned on, the files you open "
 "in any app come here."
 msgstr ""
-"ضُبط على عدم الاحتفاظ بها، في الإعدادات → التخصيص → ابدأ: إظهار العناصر "
+"ضُبط على عدم الاحتفاظ بها، في الإعدادات ← التخصيص ← ابدأ: إظهار العناصر "
 "المفتوحة مؤخرًا في ابدأ وقوائم الانتقال السريع ومستكشف الملفات. عند تشغيله، "
 "تظهر هنا الملفات التي تفتحها في أي تطبيق."
 
@@ -14452,7 +14453,7 @@ msgstr "عدّل هذا الصف لإزالة الالتباس"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/shared.rs
 msgid "Regex (e.g. ^IMG_(\\d+))"
-msgstr "تعبير عادي (مثل ^IMG_(\\d+))"
+msgstr "تعبير عادي (مثل ^IMG_(\\d+)‎)"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/shared.rs
 msgid "Find text…"
@@ -15074,8 +15075,8 @@ msgid ""
 "What programs leave behind: .tmp files, Office's ~$ owner files, Thumbs.db, "
 ".DS_Store. What a program still has open is left out."
 msgstr ""
-"ما تتركه البرامج وراءها: ملفات .tmp، وملفات المالك ~$ في Office، وThumbs.db، "
-"و.DS_Store. ويُستبعد ما لا يزال برنامج يبقيه مفتوحًا."
+"ما تتركه البرامج وراءها: ملفات .tmp، وملفات المالك ‎~$‎ في Office، "
+"وThumbs.db، و.DS_Store. ويُستبعد ما لا يزال برنامج يبقيه مفتوحًا."
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid ""

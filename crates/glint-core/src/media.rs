@@ -8,8 +8,8 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use chrono::{Local, NaiveDateTime, TimeZone};
 use glint_model::english;
 use glint_model::entries::{MediaFacts, Span};
-use glint_model::format::{format_number, plural};
-use glint_model::i18n::{Separator, join};
+use glint_model::format::{format_number, in_order, plural};
+use glint_model::i18n::{self, Separator, join};
 use glint_model::num::{nearest_f64, saturating_i64, saturating_u64};
 use glint_query::Prop;
 use lofty::prelude::*;
@@ -506,7 +506,7 @@ fn focal_length(mm: f64, full: Option<i64>) -> String {
             english!("{mm} mm ({full} mm full-frame)"),
             &[("mm", &mm), ("full", &full.to_string())],
         ),
-        None => format!("{mm} mm"),
+        None => in_order(format!("{mm} mm"), i18n::current()),
     }
 }
 

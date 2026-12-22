@@ -10,7 +10,7 @@
 
 use crate::{i18n, theme};
 use glint_model::num::nearest_f64;
-use glint_model::text::{self, is_line_break, is_rtl_letter};
+use glint_model::text::{self, is_direction_control, is_line_break, is_rtl_letter};
 use gpui_kit::component::{h_flex, v_flex};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -678,9 +678,10 @@ pub fn ltr_unit(text: impl Into<SharedString>) -> SharedString {
     }
 }
 
-/// `text` without the direction controls [`isolate`], [`rtl_line`] and [`ltr_unit`] put in, for an accessibility
-/// label made of drawn text. A screen reader reads text in its logical order, which needs none of them, and NVDA
-/// passes invisible direction characters on to a braille display, each in a cell of its own (nvaccess/nvda#10634).
+/// `text` without the direction controls [`isolate`], [`rtl_line`] and [`ltr_unit`] put in and the marks of an Arabic
+/// line ([`glint_model::i18n::from_its_side`], [`glint_model::i18n::put`]), for an accessibility label made of drawn
+/// text. A screen reader reads text in its logical order, which needs none of them, and NVDA passes invisible direction
+/// characters on to a braille display, each in a cell of its own (nvaccess/nvda#10634).
 #[must_use]
 pub fn spoken(text: impl Into<SharedString>) -> SharedString {
     let text = text.into();
@@ -700,11 +701,6 @@ pub fn spoken(text: impl Into<SharedString>) -> SharedString {
 pub fn label_and_value(label: &str, value: &str) -> SharedString {
     // For translators: an accessible name made of a label and its value, as "Size: 2 KB" or "SHA-256: 3a7f…".
     spoken(crate::t!("{label}: {value}", label = label, value = value))
-}
-
-/// Whether `ch` is one of the embeddings, overrides and isolates that set the direction of the text it encloses.
-fn is_direction_control(ch: char) -> bool {
-    matches!(ch, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
 }
 
 /// Which way Page Up or Page Down moves what scrolls.

@@ -451,6 +451,13 @@ mod tests {
     }
 
     #[test]
+    fn the_status_line_is_read_from_the_right_in_arabic_after_who_answered() {
+        use glint_model::i18n::{Language, speaking};
+        let said = speaking(Language::Ar, || status_line("index", false, 12, false, 3.2));
+        assert!(said.starts_with("\u{200F}index · "), "{said:?}");
+    }
+
+    #[test]
     fn used_folders_are_listed_once_and_the_most_used_first() {
         let now = 10 * 24 * 3_600_000;
         let day = |n: i64| now - n * 24 * 3_600_000;

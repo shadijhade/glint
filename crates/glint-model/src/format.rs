@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::i18n::{Language, count_text, fill};
+use crate::i18n::{Language, count_text, fill, from_its_side};
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone, Timelike};
 use glint_win::locale::{DatePicture, Locale, Moment, Seconds, Setting};
 
@@ -43,7 +43,8 @@ pub fn format_size(bytes: u64) -> String {
 /// right to left it is a left-to-right part of its own (LRE … PDF), as beside Arabic words the bidirectional algorithm
 /// sets the number apart from the letters after it. A time in Arabic's own letters is left as it is. An accessible name
 /// has none of these controls: GPUI's `aria_label` leaves them out.
-fn in_order(text: String, language: Language) -> String {
+#[must_use]
+pub fn in_order(text: String, language: Language) -> String {
     if crate::i18n::is_rtl(language) && text.bytes().any(|byte| byte.is_ascii_alphabetic()) {
         format!("\u{202A}{text}\u{202C}")
     } else {
@@ -167,7 +168,7 @@ fn plural_sentence_in(
         .into_iter()
         .chain(vars.iter().copied())
         .collect();
-    fill(count_text(language, n, one, other), &vars).into_owned()
+    from_its_side(language, fill(language, count_text(language, n, one, other), &vars)).into_owned()
 }
 
 /// 0.42 becomes "0.4 ms", 12.3 becomes "12 ms", 1234 becomes "1.23 s".

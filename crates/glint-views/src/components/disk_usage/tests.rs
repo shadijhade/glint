@@ -908,6 +908,28 @@ fn stop_ends_a_slow_measurement_and_measure_again_runs_it_again(cx: &mut TestApp
 }
 
 #[gpui_kit::test]
+fn the_status_line_is_read_from_the_right_in_arabic_after_the_engines_name(cx: &mut TestAppContext) {
+    use glint_model::i18n::{Language, speaking};
+    let _guard = testing::lock();
+    let fake = Fake::with(vec![data_map(UsageEngine::Pdu)]);
+    fake.hold("C:\\data");
+    let mut env = setup(cx, false, fake.clone());
+    let tab = env.tab;
+    env.visual.update(|_, cx| set(cx, tab, true));
+    env.settle();
+    let said =
+        |env: &mut Env| speaking(Language::Ar, || env.visual.update(|_, cx| status(cx, tab))).expect("a status line");
+    let measuring = said(&mut env);
+    fake.release("C:\\data");
+    env.wait_drawn();
+    let measured = said(&mut env);
+    assert!(measuring.busy && !measured.busy);
+    for line in [measuring, measured] {
+        assert!(line.text.starts_with("\u{200F}pdu · "), "{:?}", line.text);
+    }
+}
+
+#[gpui_kit::test]
 fn a_failed_measurement_says_why_and_try_again_works(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let fake = Fake::with(vec![data_map(UsageEngine::Pdu)]);

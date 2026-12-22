@@ -1105,6 +1105,26 @@ mod tests {
     }
 
     #[test]
+    fn a_searchs_facts_are_read_from_the_right_in_arabic_after_the_engines_name() {
+        use glint_model::i18n::{Language, speaking};
+        let running = FindInfo {
+            engine: Some(FindEngine::Index),
+            running: true,
+            found: 48,
+            ..Default::default()
+        };
+        let done = FindInfo {
+            running: false,
+            elapsed: Duration::from_millis(3),
+            ..running.clone()
+        };
+        for find in [running, done] {
+            let said = speaking(Language::Ar, || search_text(&find));
+            assert!(said.starts_with("\u{200F}index · "), "{said:?}");
+        }
+    }
+
+    #[test]
     fn how_segment_and_chip_titles_read() {
         let _guard = testing::lock();
         let folders = Category {
