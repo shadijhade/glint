@@ -229,7 +229,7 @@ impl StatusBar {
                 .into_any_element()
         } else if let Some(line) = self.usage_line(cx) {
             // The tab shows its disk usage map: how it was mapped, instead of how the folder was read.
-            line.element(cx)
+            line.element(wide.docked && !wide.reaches(Room::ExtraLarge), cx)
         } else if s.has_listing {
             // The folder's work, with its details one click away (the popover).
             let work = Work::of(s);

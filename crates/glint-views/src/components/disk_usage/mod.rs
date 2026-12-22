@@ -66,13 +66,16 @@ pub struct StatusLine {
     pub busy: bool,
     /// "pdu · measuring…", "index · mapped 12 GB in 3.2 ms · shown in 41 ms".
     pub text: SharedString,
+    /// The same in a word or two, for where there is little room: "mapped in 3.2 ms".
+    pub brief: Option<SharedString>,
     /// Who mapped it and how long it took, for the hover.
     pub tooltip: Option<SharedString>,
 }
 
 impl StatusLine {
-    /// The line as the status bar draws its work: a spinner or a bolt in the primary color, then the text.
-    pub fn element(&self, cx: &App) -> AnyElement {
+    /// The line as the status bar draws its work: a spinner or a bolt in the primary color, then the text, or the `brief`
+    /// one where it has it.
+    pub fn element(&self, brief: bool, cx: &App) -> AnyElement {
         let t = crate::theme::tokens(cx);
         let lead = if self.busy {
             Spinner::new().color(t.primary).into_any_element()
@@ -91,7 +94,14 @@ impl StatusLine {
             .items_center()
             .gap(space(1.))
             .child(lead)
-            .child(div().child(self.text.clone()));
+            .child(
+                div().child(
+                    self.brief
+                        .clone()
+                        .filter(|_| brief)
+                        .unwrap_or_else(|| self.text.clone()),
+                ),
+            );
         match self.tooltip.clone() {
             Some(tip) => line
                 .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
@@ -116,6 +126,7 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
         return Some(StatusLine {
             busy: true,
             text,
+            brief: None,
             tooltip: None,
         });
     }
@@ -157,6 +168,7 @@ pub fn status(cx: &App, tab: TabId) -> Option<StatusLine> {
     Some(StatusLine {
         busy: false,
         text,
+        brief: Some(t!("mapped in {duration}", duration = took)),
         tooltip,
     })
 }
