@@ -31,7 +31,19 @@ const MAX_CACHE_SIZE: usize = 4096;
 // A value of 10 or more in its unit is rounded to a whole number: 12345678 gives "12 MB", not "11.8 MB".
 #[must_use]
 pub fn format_size(bytes: u64) -> String {
-    format_size_in(bytes, None)
+    in_order(format_size_in(bytes, None), crate::i18n::current())
+}
+
+/// `text`, a number and its unit or a time ("1.5 KB", "9:31 PM"), in that order in every language: in one that is written
+/// right to left it is a left-to-right part of its own (LRE … PDF), as beside Arabic words the bidirectional algorithm
+/// sets the number apart from the letters after it. A time in Arabic's own letters is left as it is. An accessible name
+/// has none of these controls: GPUI's `aria_label` leaves them out.
+fn in_order(text: String, language: Language) -> String {
+    if crate::i18n::is_rtl(language) && text.bytes().any(|byte| byte.is_ascii_alphabetic()) {
+        format!("\u{202A}{text}\u{202C}")
+    } else {
+        text
+    }
 }
 
 // Every visible row and tile calls this on every frame, so it makes one allocation (the text) and no call into
@@ -138,13 +150,14 @@ fn plural_sentence_in(
 /// 0.42 becomes "0.4 ms", 12.3 becomes "12 ms", 1234 becomes "1.23 s".
 #[must_use]
 pub fn format_duration(ms: f64) -> String {
-    if ms < 10.0 {
+    let text = if ms < 10.0 {
         format!("{} ms", fixed(ms, 1))
     } else if ms < 1000.0 {
         format!("{} ms", ms.round())
     } else {
         format!("{} s", fixed(ms / 1000.0, 2))
-    }
+    };
+    in_order(text, crate::i18n::current())
 }
 
 /// `x`, which is 0 or more, with `digits` decimals. An exact half rounds up (0.25 becomes "0.3"), where `format!`
@@ -253,11 +266,11 @@ pub fn format_day_shared(ms: i64, now: i64, language: Language) -> Arc<str> {
     with_cache(|cache| {
         let today = today_start_cached(cache, now);
         if ms >= today && ms < cache.today_end {
-            Arc::from(time_cached(cache, &date).as_str())
+            Arc::from(in_order(time_cached(cache, &date).clone(), language))
         } else if ms >= cache.yesterday_start && ms < today {
             Arc::from(crate::i18n::translate(language, crate::english!("Yesterday")))
         } else {
-            Arc::from(day_cached(cache, &date).as_str())
+            Arc::from(in_order(day_cached(cache, &date).clone(), language))
         }
     })
 }
@@ -395,12 +408,14 @@ fn format_date_with_today_cached(
     };
     let time = time_cached(cache, &date).clone();
     // The day's edges were found once for the cache; a label does not find them again.
+    let near = ms >= cache.yesterday_start && ms < cache.today_end;
+    let time = if near { in_order(time, language) } else { time };
     if ms >= today && ms < cache.today_end {
         crate::i18n::t(language, crate::english!("Today {time}"), &[("time", &time)]).into_owned()
     } else if ms >= cache.yesterday_start && ms < today {
         crate::i18n::t(language, crate::english!("Yesterday {time}"), &[("time", &time)]).into_owned()
     } else {
-        format!("{} {time}", day_cached(cache, &date))
+        in_order(format!("{} {time}", day_cached(cache, &date)), language)
     }
 }
 
@@ -427,12 +442,14 @@ fn day_cached<'a>(cache: &'a mut DateCache, date: &DateTime<Local>) -> &'a Strin
 fn format_date_with_today(ms: i64, today: i64, locale: Option<&str>, language: Language) -> String {
     match dated_in(ms, today, locale) {
         Some(Dated::Today(time)) => {
+            let time = in_order(time, language);
             crate::i18n::t(language, crate::english!("Today {time}"), &[("time", &time)]).into_owned()
         }
         Some(Dated::Yesterday(time)) => {
+            let time = in_order(time, language);
             crate::i18n::t(language, crate::english!("Yesterday {time}"), &[("time", &time)]).into_owned()
         }
-        Some(Dated::Other(when)) => when,
+        Some(Dated::Other(when)) => in_order(when, language),
         None => String::new(),
     }
 }

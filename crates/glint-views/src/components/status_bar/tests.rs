@@ -328,10 +328,10 @@ fn the_bar_and_its_details_name_things_without_direction_controls(cx: &mut TestA
                 .map(str::to_string)
                 .collect()
         });
-        (named, glint_model::format::format_size(601))
+        (named, crate::kit::spoken(glint_model::format::format_size(601)))
     });
     assert!(
-        named.iter().any(|name| name.contains(&size)),
+        named.iter().any(|name| name.contains(size.as_str())),
         "the measured size is said: {named:?}"
     );
     let controlled: Vec<&String> = named

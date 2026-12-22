@@ -839,10 +839,10 @@ fn the_bars_labels_carry_no_direction_controls_in_arabic(cx: &mut TestAppContext
                 .try_find("status-counts")
                 .and_then(|e| e.label().map(str::to_string))
         });
-        (label, format_size(100))
+        (label, crate::kit::spoken(format_size(100)))
     });
     let label = label.expect("the bar's words");
-    assert!(label.contains(&size), "{label:?}");
+    assert!(label.contains(size.as_str()), "{label:?}");
     assert!(!label.contains(['\u{202A}', '\u{202C}']), "{label:?}");
 }
 

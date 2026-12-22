@@ -418,7 +418,7 @@ fn arabic_names_and_the_mirrored_layout_render_and_title_the_dialog(cx: &mut Tes
     testing::set_rtl(true);
     assert_eq!(
         title(&strings(&["C:\\ملفات\\تقرير.txt"])),
-        "Tags of “\u{2067}تقرير.txt\u{2069}”"
+        "Tags of “\u{202B}تقرير.txt\u{202C}”"
     );
     open_dialog_for_test(&mut visual, strings(&["C:\\ملفات\\تقرير.txt"]));
     settle(&mut visual, |cx| box_text(cx) == "مهم, Red");

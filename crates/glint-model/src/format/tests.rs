@@ -576,3 +576,20 @@ fn sizes_round_exactly_at_the_edges() {
     assert_eq!(format_size_in(u64::MAX, Some("en-US")), "16,384 PB");
     assert_eq!(format_size_in(1023u64 * 1024u64.pow(5), Some("de-DE")), "1.023 PB");
 }
+
+/// Beside Arabic words the unit would be drawn before its number.
+#[test]
+fn a_size_and_a_time_keep_their_unit_after_the_number_beside_arabic_words() {
+    use crate::i18n::speaking;
+    let said = |language| speaking(language, || (format_size(1536), format_duration(72.0)));
+    assert_eq!(
+        said(Language::Ar),
+        ("\u{202A}1.5 KB\u{202C}".into(), "\u{202A}72 ms\u{202C}".into())
+    );
+    assert_eq!(said(Language::En), ("1.5 KB".into(), "72 ms".into()));
+    // A time too, wherever its letters are Latin ones.
+    assert_eq!(in_order("9:31 PM".into(), Language::Ar), "\u{202A}9:31 PM\u{202C}");
+    for as_it_is in ["21:31", "9:31 م", ""] {
+        assert_eq!(in_order(as_it_is.into(), Language::Ar), as_it_is);
+    }
+}

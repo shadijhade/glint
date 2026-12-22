@@ -1352,6 +1352,22 @@ pub trait InteractiveElement: Sized {
     }
 }
 
+/// Glint: `text` without the controls that set the direction of a part of it (embeddings, overrides and isolates). They
+/// are for text that is drawn: a screen reader reads a name in its logical order, and some pass each control on to a
+/// braille display as a cell of its own.
+fn without_direction_controls(text: SharedString) -> SharedString {
+    let is_control = |ch: char| matches!(ch, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}');
+    // All of them start with this byte, which most names don't have.
+    if text.as_bytes().contains(&0xE2) && text.chars().any(is_control) {
+        text.chars()
+            .filter(|&ch| !is_control(ch))
+            .collect::<String>()
+            .into()
+    } else {
+        text
+    }
+}
+
 /// A trait for elements that want to use the standard GPUI interactivity features
 /// that require state.
 pub trait StatefulInteractiveElement: InteractiveElement {
@@ -1381,7 +1397,7 @@ pub trait StatefulInteractiveElement: InteractiveElement {
 
     /// Set the accessible label for this element.
     fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
-        self.interactivity().aria.label = Some(label.into());
+        self.interactivity().aria.label = Some(without_direction_controls(label.into()));
         self
     }
 
@@ -1390,7 +1406,8 @@ pub trait StatefulInteractiveElement: InteractiveElement {
     /// that assistive technology announces after the name, role, and value -
     /// for example a settings subtitle or a hint.
     fn aria_description(mut self, description: impl Into<SharedString>) -> Self {
-        self.interactivity().aria.description = Some(description.into());
+        self.interactivity().aria.description =
+            Some(without_direction_controls(description.into()));
         self
     }
 

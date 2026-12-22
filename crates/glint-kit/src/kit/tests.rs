@@ -907,3 +907,34 @@ mod a_box_reads_as_its_line_does {
         assert!(before > text && text > after, "{before} {text} {after}");
     }
 }
+
+/// The controls that set the direction of a drawn text never get into an element's name or description. GPUI is a
+/// vendored one: this holds what was changed in it.
+mod names_have_no_direction_controls {
+    use super::*;
+    use crate::testing;
+    use gpui_kit::TestAppContext;
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt};
+
+    struct Named;
+
+    impl Render for Named {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let drawn = "\u{202B}3 ملفات · \u{202A}1.5 KB\u{202C}\u{202C}";
+            div()
+                .child(div().id("size").aria_label(drawn).test_support())
+                .child(Button::new("button").label("x").accessibility_label(drawn))
+        }
+    }
+
+    #[gpui_kit::test]
+    fn in_an_element_and_in_a_button(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let (mut visual, _) = testing::open_window(cx, |_, cx| cx.new(|_| Named));
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            assert_eq!(window.find_all_by_label("3 ملفات · 1.5 KB").len(), 2);
+        });
+    }
+}

@@ -7,6 +7,7 @@ use crate::components::row_facts;
 use crate::components::shown::{Shown, shown_in};
 use crate::explorer::fake::{FakeDisk, file, folder};
 use crate::explorer::{self, Drive, DriveKind, Explorer, KnownFolder, KnownId, NavOptions, Wider};
+use crate::kit::spoken;
 use crate::testing::{self, Scratch};
 use crate::workspace::Workspace;
 use glint_model::format::{format_count, format_date, format_duration, format_size, plural};
@@ -739,6 +740,11 @@ fn cleanup_scan() -> cleanup::Scan {
     }
 }
 
+/// A size as a name says it: without the controls that keep a drawn one in order beside Arabic words.
+fn size_said(bytes: u64) -> String {
+    spoken(format_size(bytes)).to_string()
+}
+
 /// The dialog's frame: the kind list, the badge, the summary, the group headings and the footer's controls.
 fn assert_cleanup_chrome(cx: &mut VisualTestContext, name: &str, items: &[glint_core::cleanup::Found], total: u64) {
     use cleanup::Kind;
@@ -767,7 +773,8 @@ fn assert_cleanup_chrome(cx: &mut VisualTestContext, name: &str, items: &[glint_
     // The badge says what was found, as a status.
     let badge = element(cx, "cleanup-badge").unwrap_or_else(|| panic!("{name}: no badge"));
     assert_eq!(badge.role(), Some(Role::Status), "{name}: the badge is a status");
-    let said = crate::t!("{size} of developer junk", size = format_size(total)).to_string();
+    // A name has none of the controls that keep a drawn size in order.
+    let said = spoken(crate::t!("{size} of developer junk", size = format_size(total)));
     assert_eq!(
         badge.label(),
         Some(said.as_str()),
@@ -782,11 +789,11 @@ fn assert_cleanup_chrome(cx: &mut VisualTestContext, name: &str, items: &[glint_
         "{name}: the summary counts what was found: {said}"
     );
     assert!(
-        said.contains(&format_size(total)),
+        said.contains(&size_said(total)),
         "{name}: the summary says how much: {said}"
     );
     assert!(
-        said.contains(&format_duration(12.0)),
+        said.contains(spoken(format_duration(12.0)).as_str()),
         "{name}: the summary says how long it took: {said}"
     );
     // Each heading says how many it holds and what they take up.
@@ -802,7 +809,7 @@ fn assert_cleanup_chrome(cx: &mut VisualTestContext, name: &str, items: &[glint_
             "{name}: {title:?} doesn't count its {count}: {label}"
         );
         assert!(
-            label.contains(&format_size(*size)),
+            label.contains(&size_said(*size)),
             "{name}: {title:?} doesn't say its size: {label}"
         );
     }
@@ -848,12 +855,12 @@ fn assert_cleanup_rows(
         );
         let label = row.label().unwrap_or_default();
         assert!(
-            label.contains(&format_size(item.size)),
+            label.contains(&size_said(item.size)),
             "{name}: {shown:?}'s row doesn't say its size: {label}"
         );
-        let date = format_date(item.date, None, language);
+        let date = spoken(format_date(item.date, None, language));
         assert!(
-            label.contains(&date),
+            label.contains(date.as_str()),
             "{name}: {shown:?}'s row doesn't say its date ({date}): {label}"
         );
         assert!(
@@ -893,17 +900,17 @@ fn assert_cleanup_rows(
     let summary = element(cx, "cleanup-summary").unwrap_or_else(|| panic!("{name}: no summary line"));
     let said = summary.label().unwrap_or_default();
     assert!(
-        said.contains(&format_size(5 << 30)),
+        said.contains(&size_said(5 << 30)),
         "{name}: the summary says what is chosen: {said}"
     );
     assert!(
-        said.contains(&format_size(total)),
+        said.contains(&size_said(total)),
         "{name}: the summary says it against the whole: {said}"
     );
     let recycle = crate::t!(
         "Recycle {count} · {size}",
         count = format_count(1),
-        size = format_size(5 << 30)
+        size = size_said(5 << 30)
     )
     .to_string();
     let button = named(cx, &recycle);
