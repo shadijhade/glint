@@ -80,6 +80,7 @@ impl PaneHead {
             .id("pane-head-band")
             .role(Role::Group)
             .aria_label(t!("What's in this folder"))
+            .test_support()
             .w_full()
             .h(REACH)
             .gap(px(2.))

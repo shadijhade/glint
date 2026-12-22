@@ -2688,6 +2688,55 @@ fn a_pane_the_person_opens_arrives_and_what_the_window_opens_with_is_there(cx: &
     assert_eq!(came(&mut visual), (true, false));
 }
 
+/// The preview pane's coming and going leaves the panes where they are in the window's tree: nothing in them
+/// arrives a second time. The line under a head, which grows to its width as the head arrives, is whole in the
+/// first frame of the room the files have next.
+#[gpui_kit::test]
+fn nothing_in_the_panes_arrives_again_as_the_preview_pane_comes_and_goes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let (mut visual, workspace) = open_workspace(cx, rtl);
+        let a_moment = std::time::Duration::from_millis(600);
+        visual.update(|_, cx| cx.set_reduce_motion(false));
+        // How wide the line under the head is in the next frame, and how wide its pane.
+        let line = |visual: &mut VisualTestContext| {
+            visual.run_until_parked();
+            visual.update(|window, cx| {
+                window.render_frame(cx);
+                let line = window.find("pane-head-band").bounds().size.width;
+                (
+                    f32::from(line),
+                    f32::from(window.find(("pane", 0usize)).bounds().size.width),
+                )
+            })
+        };
+        let settled = |visual: &mut VisualTestContext| {
+            for _ in 0..3 {
+                line(visual);
+                visual.executor().advance_clock(a_moment);
+            }
+            line(visual)
+        };
+        let (whole, pane) = settled(&mut visual);
+        assert!(whole > pane / 2., "the line is as wide as its head: {whole} of {pane}");
+        for shown in [false, true] {
+            visual.update(|window, cx| window.dispatch_action(actions::TogglePreview.boxed_clone(), cx));
+            let first = line(&mut visual);
+            assert_eq!(workspace.read_with(&visual, |w, _| w.preview.is_some()), shown);
+            let then = settled(&mut visual);
+            assert!(
+                (first.1 - then.1).abs() < 0.5,
+                "the files have their room at once: {first:?} {then:?}"
+            );
+            assert!(
+                (first.0 - then.0).abs() < 0.5,
+                "rtl {rtl}, shown {shown}: {first:?} {then:?}"
+            );
+            assert!(shown == ((then.1 - pane).abs() < 0.5), "{then:?} of {pane}");
+        }
+    }
+}
+
 /// The line over the pane the keyboard is in goes across when the keyboard changes panes: out of the one, into
 /// the other. With one pane coming or going it stays with its pane, and with motion reduced it is simply there.
 /// Panes that lie one above the other each draw it whole, the one left for as long as it takes to clear.

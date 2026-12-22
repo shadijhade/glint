@@ -22,6 +22,8 @@ const PANE_COMES_FROM: f32 = 10.;
 /// What a pane, by its number, and the preview pane leave as (`leaves`): what has their room is `uncovered` by them.
 const PANE_OUT: &str = "pane-out";
 const PREVIEW_OUT: &str = "preview-out";
+/// The files and the preview pane beside them, each in a panel of its own.
+const FILES_AND_PREVIEW: &str = "files-preview";
 use crate::{explorer, stage, state, t, theme};
 use gpui_kit::base::ResizeHandleState;
 use std::rc::Rc;
@@ -340,7 +342,23 @@ impl Workspace {
     /// `files` with the preview pane at the end edge, its width kept in the settings.
     fn with_preview(&self, files: AnyElement, window: &Window, rtl: bool, cx: &mut Context<Self>) -> AnyElement {
         match self.preview_beside(cx) {
-            None => uncovered(PREVIEW_OUT, files).into_any_element(),
+            None => {
+                // In the place the files have in the window's tree beside the preview pane: the two's group,
+                // then their own panel in it, each under its component's name. What is drawn in the panes is
+                // kept by that place, and whatever arrived there would arrive again each time the preview pane
+                // came or went.
+                use gpui_kit::component::{ResizablePanel, ResizablePanelGroup};
+                let place: [ElementId; 4] = [
+                    ("resizable-panel", usize::from(rtl)).into(),
+                    std::any::type_name::<ResizablePanel>().into(),
+                    FILES_AND_PREVIEW.into(),
+                    std::any::type_name::<ResizablePanelGroup>().into(),
+                ];
+                let files = place.into_iter().fold(files, |files, name| {
+                    div().id(name).size_full().child(files).into_any_element()
+                });
+                uncovered(PREVIEW_OUT, files).into_any_element()
+            }
             Some(pane) => {
                 // At the end edge, its width kept in the settings: a drag of its handle saves the new width back to
                 // `preview_width`.
@@ -358,7 +376,7 @@ impl Workspace {
                 let side = resizable_panel().size(px(width)).child(pane);
                 // The preview is the last panel from the start, or the first when the window is mirrored.
                 let side_index = usize::from(!rtl);
-                let group = h_resizable("files-preview").on_resize(move |sizes, _, cx| {
+                let group = h_resizable(FILES_AND_PREVIEW).on_resize(move |sizes, _, cx| {
                     if let Some(width) = sizes.read(cx).sizes().get(side_index) {
                         let saved = dragged_preview_width(f32::from(*width));
                         state::update(cx, |settings| settings.preview_width = Some(saved));
