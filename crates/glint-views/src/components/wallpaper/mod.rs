@@ -692,39 +692,44 @@ impl Wallpaper {
         let shown = self.showing.as_ref()?;
         let (look, t) = (self.wanted.look, theme::tokens(cx));
         let share = look.opacity.share();
-        let dim_over = |shown: &Shown| look.dim_over(shown.tone, t.dark);
+        let dim_over = |shown: &Shown| {
+            let (light, dark) = (look.dim_over(shown.tone, false), look.dim_over(shown.tone, true));
+            light + (dark - light) * t.darkness
+        };
         let mut layers = Vec::with_capacity(2);
         let dim = if let Some((before, since)) = &self.leaving {
             let come = ease_in_out((since.elapsed().as_secs_f32() / FADE.as_secs_f32()).clamp(0., 1.));
-            // Drawn under the one that comes, the one that leaves shows as much as the two together are to.
-            let under = 1. - share * come;
-            let leaves = if under > 0.001 { share * (1. - come) / under } else { 0. };
+            let (leaves, comes) = handed_over(share, come);
             layers.extend(before.layer(leaves));
-            layers.extend(shown.layer(share * come));
+            layers.extend(shown.layer(comes));
             dim_over(before) + (dim_over(shown) - dim_over(before)) * come
         } else {
             layers.extend(shown.layer(share));
             dim_over(shown)
         };
-        let (mut kept, held) = (Vec::with_capacity(3), &mut self.over);
-        let mut over = |what: Over, ink: Hsla, shows: f32| -> Option<(Arc<RenderImage>, f32)> {
-            if shows <= 0. {
-                return None;
+        let (from, to, come) = theme::turning(cx).unwrap_or((t, t, 1.));
+        let (mut kept, held) = (Vec::with_capacity(4), &mut self.over);
+        // The picture of something in a color of the theme, and while the theme turns the ones in both its colors.
+        let mut over = |what: Over, ink: fn(&theme::Tokens) -> Hsla, shows: f32| -> Vec<(Arc<RenderImage>, f32)> {
+            let (before, after) = (Key::new(what, scale, ink(from)), Key::new(what, scale, ink(to)));
+            let (leaves, comes) = handed_over(shows, if before == after { 1. } else { come });
+            let mut pictures = Vec::with_capacity(2);
+            for (key, shows) in [(before, leaves), (after, comes)] {
+                if shows > 0. {
+                    kept.push(key);
+                    pictures.extend(held.get(key).map(|picture| (picture, shows)));
+                }
             }
-            let key = Key::new(what, scale, ink);
-            kept.push(key);
-            Some((held.get(key)?, shows))
+            pictures
         };
-        let edges = over(Over::Edges, t.chrome, look.vignette.share());
-        let (ink, most) = match look.texture {
-            Texture::None | Texture::Linen | Texture::Paper => (black(), MOST_TEXTURE.1),
-            Texture::Scanlines | Texture::Dots => (t.chrome, MOST_TEXTURE.0),
-            Texture::Grid => (t.primary, MOST_TEXTURE.0),
+        let edges = over(Over::Edges, |t| t.chrome, look.vignette.share());
+        let (ink, most): (fn(&theme::Tokens) -> Hsla, f32) = match look.texture {
+            Texture::None | Texture::Linen | Texture::Paper => (|_| black(), MOST_TEXTURE.1),
+            Texture::Scanlines | Texture::Dots => (|t| t.chrome, MOST_TEXTURE.0),
+            Texture::Grid => (|t| t.primary, MOST_TEXTURE.0),
         };
-        let tiles = [
-            over(Over::Texture(look.texture), ink, look.texture_strength.share() * most),
-            over(Over::Grain, black(), look.grain.share() * MOST_GRAIN),
-        ];
+        let mut tiles = over(Over::Texture(look.texture), ink, look.texture_strength.share() * most);
+        tiles.extend(over(Over::Grain, |_| black(), look.grain.share() * MOST_GRAIN));
         self.over.keep_only(&kept);
         Some(Scene {
             layers,
@@ -732,10 +737,18 @@ impl Wallpaper {
             gray: look.gray,
             washes: [t.chrome.opacity(dim), t.primary.opacity(look.tint.share() * MOST_TINT)],
             edges,
-            tiles: tiles.into_iter().flatten().collect(),
+            tiles,
             moving: self.leaving.is_some() || left,
         })
     }
+}
+
+/// How much shows of what leaves and of what comes over it, `come` of the way (0 to 1): as much of the two together as
+/// `share` all along.
+fn handed_over(share: f32, come: f32) -> (f32, f32) {
+    let under = 1. - share * come;
+    let leaves = if under > 0.001 { share * (1. - come) / under } else { 0. };
+    (leaves, share * come)
 }
 
 #[cfg(test)]

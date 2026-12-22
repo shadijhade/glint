@@ -180,8 +180,9 @@ pub(super) struct Scene {
     pub(super) gray: bool,
     /// The colors laid over all of it, each as opaque as it is to be: what dims it, then what tints it.
     pub(super) washes: [Hsla; 2],
-    /// The picture of the fading edges, stretched over the window, and how much of it shows.
-    pub(super) edges: Option<(Arc<RenderImage>, f32)>,
+    /// The picture of the fading edges, stretched over the window, and how much of it shows. While the theme turns,
+    /// the one that leaves and then the one that comes.
+    pub(super) edges: Vec<(Arc<RenderImage>, f32)>,
     /// What is drawn over that again and again, each pixel of it one of the screen's: a texture and the grain,
     /// with how much of each shows.
     pub(super) tiles: Vec<(Arc<RenderImage>, f32)>,
@@ -286,7 +287,7 @@ impl Scene {
                 window.paint_quad(fill(all, wash));
             }
         }
-        if let Some((edges, shows)) = &self.edges {
+        for (edges, shows) in &self.edges {
             window.with_element_opacity(Some(*shows), |window| one(edges, 0, false, whole, whole, window));
         }
         for (tile, shows) in &self.tiles {

@@ -9,7 +9,8 @@
 //! [`motion`] holds the durations and curves, and [`size`] the type scale and radii.
 //!
 //! [`apply`] recomputes everything. It runs at start, when the settings change, when Windows switches between light
-//! and dark ([`on_appearance_changed`]), and when its accent color changes ([`read_windows_accent`]).
+//! and dark ([`on_appearance_changed`]), and when its accent color changes ([`read_windows_accent`]). The colors on
+//! screen go to the new ones over a moment (`turn.rs`).
 
 use crate::unheard::{Unheard, unheard};
 use glint_model::store::{Accent, Backdrop, FontSize, Settings, TextWeight, Theme as ThemeSetting};
@@ -22,6 +23,9 @@ use gpui_kit::{
 pub mod elevation;
 pub mod motion;
 pub mod size;
+mod turn;
+
+use turn::Colors;
 
 /// Windows 11's UI font; Segoe UI before it.
 const SANS: &str = "Segoe UI Variable Text";
@@ -52,10 +56,13 @@ fn from_rgb([r, g, b]: [u8; 3]) -> Hsla {
 }
 
 /// Glint's colors, by role.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Tokens {
     /// Whether these are the dark set.
     pub dark: bool,
+    /// How dark they are: 0 for the light set, 1 for the dark one, and between the two while one turns to the other. For
+    /// what differs between them and is no color, such as how strong a shadow is ([`elevation`]).
+    pub darkness: f32,
     /// The opaque fill of the content, for what must hide what is under it.
     pub background: Hsla,
     /// Text and icons on `background`, `chrome` and `sheet`.
@@ -75,6 +82,8 @@ pub struct Tokens {
     pub current: Hsla,
     /// The fill of a panel set apart in a page, such as a preview's frame or the readme.
     pub card: Hsla,
+    /// The raised part of a choice between options: white in the light, lighter than the card in the dark.
+    pub raised: Hsla,
     /// The fill of menus, flyouts and other floating panels.
     pub popover: Hsla,
     /// Text on `popover`.
@@ -152,6 +161,7 @@ impl Tokens {
         let primary = hsl(333., 71., 51.);
         Self {
             dark: false,
+            darkness: 0.,
             background: hsl(0., 0., 100.),
             foreground: hsl(240., 10., 10.),
             chrome: hsl(240., 6., 95.6),
@@ -159,6 +169,7 @@ impl Tokens {
             glass: hsla(0., 0., 1., 0.62),
             current: hsla(240. / 360., 0.1, 0.1, 0.075),
             card: hsl(0., 0., 100.),
+            raised: hsl(0., 0., 100.),
             popover: hsl(0., 0., 100.),
             popover_foreground: hsl(240., 10., 10.),
             // Pink-600 here, pink-500 in the dark: at least 4.5:1 as text and under white text.
@@ -198,6 +209,7 @@ impl Tokens {
         let primary = hsl(330., 81., 60.);
         Self {
             dark: true,
+            darkness: 1.,
             // Dark text on the accent, as Windows 11 has in the dark.
             primary,
             primary_foreground: hsl(240., 10., 6.),
@@ -210,6 +222,7 @@ impl Tokens {
             glass: hsla(240. / 360., 0.2, 1., 0.085),
             current: hsla(240. / 360., 0.2, 1., 0.09),
             card: hsl(240., 6., 13.5),
+            raised: hsl(240., 9., 95.5).opacity(0.16),
             popover: hsl(240., 6., 15.),
             popover_foreground: hsl(240., 9., 95.5),
             muted: hsl(240., 5., 16.5),
@@ -421,10 +434,9 @@ impl From<&Settings> for Looks {
     }
 }
 
-/// What the theme is now: the tokens in use, and the facts they were made from.
+/// What the theme is now: the looks that were chosen, and the facts the colors are made from with them.
 pub struct GlintTheme {
     looks: Looks,
-    tokens: Tokens,
     backdrop: Option<WindowBackgroundAppearance>,
     windows_accent: Option<WindowsAccent>,
     /// Pixels in a rem: the text-size setting (14, 16 or 18).
@@ -432,12 +444,11 @@ pub struct GlintTheme {
 }
 
 impl GlintTheme {
-    /// The theme until [`apply`] first runs: `looks`, with light tokens and no material.
+    /// The theme until [`apply`] first runs: `looks`, with no material.
     fn unapplied(looks: Looks) -> Self {
         Self {
             rem: pixels_of(looks.font_size),
             looks,
-            tokens: Tokens::new(false, None),
             backdrop: None,
             windows_accent: None,
         }
@@ -486,6 +497,7 @@ fn place_notices(theme: &mut Theme, at: NoticesAt) {
 pub fn set_looks(cx: &mut App, looks: Looks) -> bool {
     let Some(theme) = cx.try_global::<GlintTheme>() else {
         cx.set_global(GlintTheme::unapplied(looks));
+        turn::show(Colors::new(Tokens::light(), false, false), false, cx);
         return true;
     };
     if theme.looks == looks {
@@ -497,7 +509,20 @@ pub fn set_looks(cx: &mut App, looks: Looks) -> bool {
 
 /// Glint's tokens now. Cheap: a global lookup.
 pub fn tokens(cx: &App) -> &Tokens {
-    &cx.global::<GlintTheme>().tokens
+    &turn::shown(cx).tokens
+}
+
+/// The tokens the ones on screen end as: others than [`tokens`] only for the moment in which the theme turns. For what
+/// is worked out from them once, at a cost, and not drawn from them in every frame.
+pub fn settled(cx: &App) -> &Tokens {
+    &turn::coming(cx).tokens
+}
+
+/// While the theme turns: the tokens it comes from, the ones it goes to, and how far it is, 0 to 1. For a picture made in
+/// a color of theirs: the one in the color before goes as the one in the color after comes, and none is made for each
+/// color between the two.
+pub fn turning(cx: &App) -> Option<(&Tokens, &Tokens, f32)> {
+    turn::turning(cx).map(|(from, to, come)| (&from.tokens, &to.tokens, come))
 }
 
 /// Pixels in a rem now (the text-size setting). Windows set it with `window.set_rem_size` so rem-based sizes
@@ -556,12 +581,7 @@ pub fn chrome_clear(cx: &App) -> bool {
 /// material a step back in the dark (Mica's dark gray is as light as the sheet; veiled, the sheet stands off it)
 /// and nothing in the light (Mica's light gray already sits under the white sheet).
 pub fn window_fill(cx: &App) -> Hsla {
-    let t = tokens(cx);
-    match (backdrop_on(cx), t.dark) {
-        (false, _) => t.chrome,
-        (true, true) => hsla(240. / 360., 0.2, 0.03, 0.42),
-        (true, false) => hsla(0., 0., 0., 0.),
-    }
+    turn::shown(cx).fill
 }
 
 /// The glint as a fill: [`Tokens::glint_from`] to [`Tokens::glint_to`], sweeping along the reading direction.
@@ -792,18 +812,21 @@ pub fn glint_accent(cx: &App) -> Hsla {
 pub fn windows_accent(cx: &App) -> Option<Hsla> {
     let theme = cx.try_global::<GlintTheme>()?;
     let accent = theme.windows_accent.as_ref()?;
-    Some(Tokens::new(theme.tokens.dark, Some(accent)).primary)
+    Some(Tokens::new(tokens(cx).dark, Some(accent)).primary)
 }
 
 fn set_windows_accent(cx: &mut App, accent: WindowsAccent) {
-    if cx.has_global::<GlintTheme>() {
+    // The first one comes while the window opens, which isn't to be seen turning to it.
+    let gently = if cx.has_global::<GlintTheme>() {
         let theme = cx.global_mut::<GlintTheme>();
         if theme.windows_accent.as_ref() == Some(&accent) {
             return;
         }
-        theme.windows_accent = Some(accent);
-    }
-    apply(cx);
+        theme.windows_accent.replace(accent).is_some()
+    } else {
+        false
+    };
+    apply_to(cx, gently);
 }
 
 /// Windows changed between light and dark: follows it when the theme setting is "System".
@@ -839,6 +862,11 @@ pub fn sync_scrollbars_with_windows(cx: &mut App) {
 /// Recomputes the tokens from the looks [`set_looks`] stored and Windows' state, and maps them onto
 /// gpui-component's theme. Call after anything the theme depends on changed.
 pub fn apply(cx: &mut App) {
+    apply_to(cx, true);
+}
+
+/// [`apply`], the colors on screen going to the new ones over a moment (`gently`) or there at once.
+fn apply_to(cx: &mut App, gently: bool) {
     #[cfg(any(test, feature = "test-support"))]
     cx.set_global(Applied(times_applied(cx) + 1));
     let (looks, windows_accent) = {
@@ -869,24 +897,33 @@ pub fn apply(cx: &mut App) {
         None
     };
     cx.text_system().set_heavier(looks.text_weight.raise());
-    let families = families(&looks, cx);
-    let font_size = pixels_of(looks.font_size);
-    let chrome = if backdrop.is_some() || looks.picture.is_some() {
-        hsla(0., 0., 0., 0.)
-    } else {
-        tokens.chrome
-    };
+    let colors = Colors::new(tokens, backdrop.is_some(), looks.picture.is_some());
     cx.set_global(GlintTheme {
+        rem: pixels_of(looks.font_size),
         looks,
-        tokens: tokens.clone(),
         backdrop,
         windows_accent,
-        rem: font_size,
     });
+    turn::show(colors, gently, cx);
+    dress(cx);
+}
 
+/// Maps what is chosen and the colors shown now onto gpui-component's theme.
+fn dress(cx: &mut App) {
+    let (looks, font_size) = {
+        let theme = cx.global::<GlintTheme>();
+        (theme.looks.clone(), theme.rem)
+    };
+    let families = families(&looks, cx);
+    let colors = turn::shown(cx).clone();
     // gpui-component loads its registered theme for the mode, and only then are colors edited (its docs:
     // "edit colors in a second update after switching mode").
-    Theme::change(if dark { ThemeMode::Dark } else { ThemeMode::Light }, None, cx);
+    let mode = if colors.tokens.dark {
+        ThemeMode::Dark
+    } else {
+        ThemeMode::Light
+    };
+    Theme::change(mode, None, cx);
     let notices_at = cx.try_global::<NoticesAt>().copied().unwrap_or_default();
     Theme::update(cx, |theme| {
         place_notices(theme, notices_at);
@@ -901,13 +938,14 @@ pub fn apply(cx: &mut App) {
         theme.motion.duration_fast = motion::FAST;
         theme.motion.duration_normal = motion::BASE;
         theme.motion.duration_slow = motion::SLOW;
-        map_colors(theme, &tokens, chrome);
+        map_colors(theme, &colors);
     });
 }
 
-/// Glint's tokens onto the colors gpui-component's controls read. Hover and pressed states are the
+/// Glint's colors onto the ones gpui-component's controls read. Hover and pressed states are the
 /// translucent `accent` fill laid over the surface.
-fn map_colors(theme: &mut Theme, t: &Tokens, chrome: Hsla) {
+fn map_colors(theme: &mut Theme, colors: &Colors) {
+    let (t, chrome) = (&colors.tokens, colors.bars);
     let hover = t.accent;
     let pressed = t.pressed;
     let c = &mut theme.colors;
@@ -941,8 +979,7 @@ fn map_colors(theme: &mut Theme, t: &Tokens, chrome: Hsla) {
     c.link = t.primary;
     c.link_hover = t.primary.opacity(0.85);
     c.link_active = t.primary.opacity(0.7);
-    // What a dialog dims the window with: enough to set the dialog off, not so much the files vanish.
-    c.overlay = hsla(240. / 360., 0.2, 0.03, if t.dark { 0.55 } else { 0.28 });
+    c.overlay = colors.dim;
     c.list = t.background;
     c.list_even = t.background;
     c.list_head = t.background;

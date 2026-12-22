@@ -13,20 +13,23 @@ fn shadow(y: f32, blur: f32, spread: f32, alpha: f32) -> BoxShadow {
     }
 }
 
+/// How opaque a shadow is that is `light` in the light and `dark` in the dark.
+fn strong(light: f32, dark: f32, cx: &App) -> f32 {
+    light + (dark - light) * tokens(cx).darkness
+}
+
 /// Something resting on the sheet: a card, a thumbnail, a chip being dragged.
 pub fn raised(cx: &App) -> Vec<BoxShadow> {
-    let dark = tokens(cx).dark;
     vec![
-        shadow(1., 2., 0., if dark { 0.35 } else { 0.08 }),
-        shadow(2., 6., -1., if dark { 0.25 } else { 0.06 }),
+        shadow(1., 2., 0., strong(0.08, 0.35, cx)),
+        shadow(2., 6., -1., strong(0.06, 0.25, cx)),
     ]
 }
 
 /// Something floating over the window: a menu, the palette, a notice.
 pub fn floating(cx: &App) -> Vec<BoxShadow> {
-    let dark = tokens(cx).dark;
     vec![
-        shadow(2., 6., 0., if dark { 0.30 } else { 0.06 }),
-        shadow(12., 32., -4., if dark { 0.55 } else { 0.16 }),
+        shadow(2., 6., 0., strong(0.06, 0.30, cx)),
+        shadow(12., 32., -4., strong(0.16, 0.55, cx)),
     ]
 }

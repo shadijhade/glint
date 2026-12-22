@@ -60,37 +60,31 @@ impl Key {
     }
 }
 
-/// The three pictures that may lie over a wallpaper, each kept until another is asked for in its place.
+/// The pictures that lie over a wallpaper, each kept while it is drawn.
 #[derive(Default)]
-pub(super) struct Kept {
-    grain: Option<(Key, Picture)>,
-    texture: Option<(Key, Picture)>,
-    edges: Option<(Key, Picture)>,
-}
+pub(super) struct Kept(Vec<(Key, Picture)>);
 
 impl Kept {
-    /// The picture for `key`, made unless it is the one held.
+    /// The picture for `key`, made unless it is held.
     pub(super) fn get(&mut self, key: Key) -> Option<Arc<RenderImage>> {
-        let held = match key.over {
-            Over::Grain => &mut self.grain,
-            Over::Texture(_) => &mut self.texture,
-            Over::Edges => &mut self.edges,
-        };
-        if held.as_ref().is_none_or(|(of, _)| *of != key) {
-            let pixels = drawn(key)?;
-            let frame = Frame::from_parts(pixels, 0, 0, Delay::from_numer_denom_ms(0, 1));
-            *held = Some((key, Picture::new(Arc::new(RenderImage::new([frame])))));
+        if let Some((_, picture)) = self.0.iter().find(|(held, _)| *held == key) {
+            return picture.get().cloned();
         }
-        held.as_ref().and_then(|(_, picture)| picture.get().cloned())
+        let frame = Frame::from_parts(drawn(key)?, 0, 0, Delay::from_numer_denom_ms(0, 1));
+        let made = Arc::new(RenderImage::new([frame]));
+        self.0.push((key, Picture::new(made.clone())));
+        Some(made)
     }
 
     /// Lets go of those that `wanted` doesn't name: their memory, and at the next frame the GPU's.
     pub(super) fn keep_only(&mut self, wanted: &[Key]) {
-        for held in [&mut self.grain, &mut self.texture, &mut self.edges] {
-            if held.as_ref().is_some_and(|(key, _)| !wanted.contains(key)) {
-                *held = None;
-            }
-        }
+        self.0.retain(|(key, _)| wanted.contains(key));
+    }
+
+    /// The keys of those held, in the order they were made in.
+    #[cfg(test)]
+    pub(super) fn keys(&self) -> Vec<Key> {
+        self.0.iter().map(|(key, _)| *key).collect()
     }
 }
 
@@ -440,12 +434,14 @@ mod tests {
         );
         let lines = key(Over::Texture(Texture::Scanlines), 1);
         let drawn = kept.get(lines).unwrap();
-        let other = kept.get(key(Over::Texture(Texture::Dots), 1)).unwrap();
-        assert!(!Arc::ptr_eq(&drawn, &other), "one texture at a time");
+        let dots = key(Over::Texture(Texture::Dots), 1);
+        assert!(!Arc::ptr_eq(&drawn, &kept.get(dots).unwrap()));
         assert!(kept.get(key(Over::Texture(Texture::None), 1)).is_none());
-        kept.keep_only(&[grain]);
-        assert!(kept.grain.is_some() && kept.texture.is_none());
+        assert_eq!(kept.keys(), [grain, lines, dots]);
+        kept.keep_only(&[dots, grain]);
+        assert_eq!(kept.keys(), [grain, dots]);
+        assert!(Arc::ptr_eq(&first, &kept.get(grain).unwrap()));
         kept.keep_only(&[]);
-        assert!(kept.grain.is_none());
+        assert_eq!(kept.keys(), []);
     }
 }

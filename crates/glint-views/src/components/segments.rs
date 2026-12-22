@@ -141,13 +141,7 @@ fn between(from: Bounds<Pixels>, to: Bounds<Pixels>, part: f32) -> Bounds<Pixels
 /// The raised part, the first thing in the trough and drawn over all of it: `place` is where in the trough the
 /// chosen option is in the frame being drawn. See [`Marker`].
 fn raised(chosen: Option<usize>, place: Rc<Cell<Option<Bounds<Pixels>>>>, cx: &App) -> impl IntoElement + use<> {
-    let t = theme::tokens(cx);
-    // White in the light, lighter than the card in the dark.
-    let color = if t.dark {
-        t.foreground.opacity(0.16)
-    } else {
-        t.background
-    };
+    let color = theme::tokens(cx).raised;
     let (shadows, still) = (theme::elevation::raised(cx), cx.reduce_motion());
     canvas(
         |_, _, _| {},

@@ -664,7 +664,7 @@ impl DiskUsage {
             width,
             height,
             mode: self.mode,
-            colors: MapColors::new(crate::theme::tokens(cx)),
+            colors: MapColors::new(crate::theme::settled(cx)),
             now_ms,
             rtl: i18n::is_rtl(),
         };

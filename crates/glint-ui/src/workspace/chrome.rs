@@ -39,7 +39,8 @@ impl Workspace {
     pub(super) fn place_tone(&mut self, cx: &App) -> Hsla {
         use glint_model::location::Place;
         let explorer = explorer::explorer(cx).read(cx);
-        let accent = theme::tokens(cx).primary;
+        // The light turns by itself, once, to the accent there will be.
+        let accent = theme::settled(cx).primary;
         let Some(tab) = explorer.active_tab() else {
             return accent;
         };

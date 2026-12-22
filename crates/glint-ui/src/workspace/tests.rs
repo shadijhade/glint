@@ -352,6 +352,23 @@ fn the_windows_light_is_the_color_of_the_place_shown_and_turns_when_the_place_ch
         (light.hue, light.from, light.turn),
         (Some(accent.h), Some(documents.h), turns + 1)
     );
+    // While the theme turns the accent is another in every frame: the light goes straight for the last of them.
+    let (now, last) = visual.update(|_, cx| {
+        use glint_model::store::Theme;
+        cx.set_reduce_motion(false);
+        let other = if theme::tokens(cx).dark {
+            Theme::Light
+        } else {
+            Theme::Dark
+        };
+        state::update(cx, |settings| settings.theme = other);
+        let looks = theme::Looks::from(state::settings(cx));
+        theme::set_looks(cx, looks);
+        theme::apply(cx);
+        (theme::tokens(cx).primary, theme::settled(cx).primary)
+    });
+    assert!(now == accent && last != accent);
+    assert_eq!(tone(&mut visual), last);
 }
 
 #[gpui_kit::test]

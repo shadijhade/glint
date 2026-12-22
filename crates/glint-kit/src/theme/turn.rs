@@ -1,0 +1,333 @@
+//! The colors on screen, and their way to others. When the theme turns from dark to light, or takes another accent or
+//! another material, the colors go there over a moment, all of them together, instead of the whole window changing
+//! between two frames. On the way everything is drawn as at any other time, in the colors of that moment: no view
+//! knows of it.
+
+use super::{Tokens, motion};
+use gpui_kit::component::Theme;
+use gpui_kit::{App, Global, Hsla, Rgba, Task, ease_in_out, hsla};
+use std::time::{Duration, Instant};
+
+/// How long the colors stay as they are on the way: no longer than a frame, whatever the screen.
+const STEP: Duration = Duration::from_millis(8);
+
+/// All the colors the windows are drawn in.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Colors {
+    pub(super) tokens: Tokens,
+    /// What the window itself is filled with, under everything ([`super::window_fill`]).
+    pub(super) fill: Hsla,
+    /// What the kit's own bars are filled with: the chrome color, or nothing while something shows through the chrome.
+    pub(super) bars: Hsla,
+    /// What a dialog dims the window with: enough to set the dialog off, not so much the files vanish.
+    pub(super) dim: Hsla,
+}
+
+/// The colors on screen, and where they are going.
+struct Shown {
+    colors: Colors,
+    turn: Option<Turn>,
+    /// Takes them there. The ones before stop when others are to be shown.
+    _steps: Task<()>,
+}
+
+impl Global for Shown {}
+
+struct Turn {
+    from: Colors,
+    to: Colors,
+    since: Instant,
+    /// How far they are, 0 to 1.
+    come: f32,
+}
+
+/// The colors on screen.
+pub(super) fn shown(cx: &App) -> &Colors {
+    &cx.global::<Shown>().colors
+}
+
+/// The colors on screen once they are where they are going.
+pub(super) fn coming(cx: &App) -> &Colors {
+    let shown = cx.global::<Shown>();
+    shown.turn.as_ref().map_or(&shown.colors, |turn| &turn.to)
+}
+
+/// While the colors are on their way: the ones they come from, the ones they go to, and how far they are, 0 to 1.
+pub(super) fn turning(cx: &App) -> Option<(&Colors, &Colors, f32)> {
+    let turn = cx.global::<Shown>().turn.as_ref()?;
+    Some((&turn.from, &turn.to, turn.come))
+}
+
+/// Shows `to` from here on: at once, or `gently`, over a moment, where a window is open and more changes than how much
+/// of a picture is covered. The caller dresses the kit in what is shown now ([`super::dress`]).
+pub(super) fn show(to: Colors, gently: bool, cx: &mut App) {
+    let gently = gently && !cx.reduce_motion() && !cx.windows().is_empty();
+    let from = cx.try_global::<Shown>().map(|shown| &shown.colors);
+    let Some(from) = from.filter(|from| gently && from.differs(&to)).cloned() else {
+        cx.set_global(Shown {
+            colors: to,
+            turn: None,
+            _steps: Task::ready(()),
+        });
+        return;
+    };
+    let steps = cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor().timer(STEP).await;
+            if cx.update(step) {
+                break;
+            }
+        }
+    });
+    let since = cx.background_executor().now();
+    cx.set_global(Shown {
+        colors: from.clone(),
+        turn: Some(Turn {
+            from,
+            to,
+            since,
+            come: 0.,
+        }),
+        _steps: steps,
+    });
+}
+
+/// Takes the colors on to where they are by now, and says whether they are there.
+fn step(cx: &mut App) -> bool {
+    let now = cx.background_executor().now();
+    let shown = cx.global_mut::<Shown>();
+    let Some(turn) = &mut shown.turn else {
+        return true;
+    };
+    let over = motion::SLOW.mul_f32(motion::slowed());
+    let t = now.saturating_duration_since(turn.since).as_secs_f32() / over.as_secs_f32();
+    turn.come = ease_in_out(t.min(1.));
+    let colors = if t < 1. {
+        turn.from.between(&turn.to, turn.come)
+    } else {
+        turn.to.clone()
+    };
+    if t >= 1. {
+        shown.turn = None;
+    }
+    let turned = colors.tokens.dark != shown.colors.tokens.dark;
+    shown.colors = colors.clone();
+    if turned {
+        super::dress(cx);
+    } else {
+        // This draws every window again.
+        Theme::update(cx, |theme| super::map_colors(theme, &colors));
+    }
+    t >= 1.
+}
+
+impl Colors {
+    /// `tokens` and what goes with them, over a `material` of Windows' or a `picture` behind the window.
+    pub(super) fn new(tokens: Tokens, material: bool, picture: bool) -> Self {
+        let clear = hsla(0., 0., 0., 0.);
+        Self {
+            fill: match (material, tokens.dark) {
+                (false, _) => tokens.chrome,
+                (true, true) => hsla(240. / 360., 0.2, 0.03, 0.42),
+                (true, false) => clear,
+            },
+            bars: if material || picture { clear } else { tokens.chrome },
+            dim: hsla(240. / 360., 0.2, 0.03, if tokens.dark { 0.55 } else { 0.28 }),
+            tokens,
+        }
+    }
+
+    /// Whether `to` are other colors, and not the same ones covering more or less of a picture, which follows the hand
+    /// that sets it.
+    fn differs(&self, to: &Self) -> bool {
+        let of = |colors: &Self| (colors.tokens.dark, colors.tokens.primary, colors.fill, colors.bars);
+        of(self) != of(to)
+    }
+
+    /// The ones at `t` (0 to 1) of the way to `to`. What there is only one of for the dark and one for the light, a
+    /// picture say, changes half way.
+    fn between(&self, to: &Self, t: f32) -> Self {
+        let (from, there) = (&self.tokens, &to.tokens);
+        macro_rules! tokens {
+            ($($name:ident)+) => {
+                Tokens {
+                    dark: if t < 0.5 { from.dark } else { there.dark },
+                    darkness: from.darkness + (there.darkness - from.darkness) * t,
+                    $($name: between(from.$name, there.$name, t),)+
+                }
+            };
+        }
+        Self {
+            tokens: tokens! {
+                background foreground chrome sheet glass current card raised popover popover_foreground primary
+                primary_foreground muted muted_foreground accent pressed selected selected_hover selected_inactive
+                stroke glint_from glint_to destructive destructive_foreground border input ring field field_focus
+                success warning tk_keyword tk_string tk_number tk_function tk_tag tk_attr
+            },
+            fill: between(self.fill, to.fill, t),
+            bars: between(self.bars, to.bars, t),
+            dim: between(self.dim, to.dim, t),
+        }
+    }
+}
+
+/// The color at `t` (0 to 1) of the way from `a` to `b`, in as much of each as it is opaque: on its way to a color,
+/// nothing is that color all along.
+fn between(a: Hsla, b: Hsla, t: f32) -> Hsla {
+    let (from, to) = (Rgba::from(a), Rgba::from(b));
+    let (of_a, of_b) = (from.a * (1. - t), to.a * t);
+    let alpha = of_a + of_b;
+    if alpha <= 0. {
+        return if t < 0.5 { a } else { b };
+    }
+    let part = |a: f32, b: f32| (a * of_a + b * of_b) / alpha;
+    Rgba {
+        r: part(from.r, to.r),
+        g: part(from.g, to.g),
+        b: part(from.b, to.b),
+        a: alpha,
+    }
+    .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{
+        Accent, Looks, ThemeSetting, WindowsAccent, apply, set_looks, set_windows_accent, settled, tokens, window_fill,
+    };
+    use super::*;
+    use crate::testing;
+    use glint_model::store::{Backdrop, Settings};
+    use glint_model::wallpaper::Percent;
+    use gpui_kit::{Context, IntoElement, Render, TestAppContext, VisualTestContext, Window, div};
+
+    struct Empty;
+
+    impl Render for Empty {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+        }
+    }
+
+    /// The light looks with `change` made to them.
+    fn looks(change: impl FnOnce(&mut Looks)) -> Looks {
+        let mut looks = Looks {
+            theme: ThemeSetting::Light,
+            backdrop: Backdrop::Solid,
+            ..Looks::from(&Settings::default())
+        };
+        change(&mut looks);
+        looks
+    }
+
+    fn put(looks: Looks, cx: &mut App) {
+        set_looks(cx, looks);
+        apply(cx);
+    }
+
+    /// The lightness of what the window is filled with, once `on` more has passed.
+    fn after(on: Duration, cx: &mut VisualTestContext) -> f32 {
+        cx.executor().advance_clock(on);
+        cx.run_until_parked();
+        cx.update(|_, cx| window_fill(cx).l)
+    }
+
+    #[gpui_kit::test]
+    fn the_colors_go_to_the_new_ones_over_a_moment_and_end_as_they_are(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let (mut visual, _) = testing::open_window(cx, |_, cx| gpui_kit::AppContext::new(cx, |_| Empty));
+        let (light, dark) = (Tokens::light(), Tokens::dark());
+        visual.update(|_, cx| {
+            put(looks(|_| {}), cx);
+            cx.set_reduce_motion(false);
+            put(looks(|looks| looks.theme = ThemeSetting::Dark), cx);
+            assert_eq!(tokens(cx), &light, "from the ones on screen");
+            assert_eq!(settled(cx), &dark);
+        });
+        let first = after(motion::SLOW / 4, &mut visual);
+        assert!(first < light.chrome.l && first > dark.chrome.l, "{first}");
+        visual.update(|_, cx| assert!(!tokens(cx).dark && !Theme::global(cx).mode.is_dark()));
+        let second = after(motion::SLOW / 2, &mut visual);
+        assert!(second < first && second > dark.chrome.l, "{second}");
+        visual.update(|_, cx| assert!(tokens(cx).dark && Theme::global(cx).mode.is_dark()));
+        after(motion::SLOW, &mut visual);
+        visual.update(|_, cx| {
+            assert_eq!((tokens(cx), settled(cx)), (&dark, &dark));
+            assert_eq!(
+                (window_fill(cx), Theme::global(cx).background),
+                (dark.chrome, dark.background)
+            );
+            assert!(cx.global::<Shown>().turn.is_none());
+            // Back again, and on from where they are when the theme is applied once more on the way.
+            put(looks(|_| {}), cx);
+        });
+        let back = after(motion::SLOW / 2, &mut visual);
+        visual.update(|_, cx| {
+            apply(cx);
+            assert!((window_fill(cx).l - back).abs() < 1e-6);
+        });
+        after(motion::SLOW, &mut visual);
+        visual.update(|_, cx| assert_eq!(tokens(cx), &light));
+    }
+
+    #[gpui_kit::test]
+    fn what_a_hand_sets_and_what_nobody_sees_is_shown_at_once(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let dark = || looks(|looks| looks.theme = ThemeSetting::Dark);
+        cx.update(|cx| {
+            cx.set_reduce_motion(false);
+            put(looks(|_| {}), cx);
+            put(dark(), cx);
+            assert_eq!(tokens(cx), &Tokens::dark(), "no window is open");
+            cx.set_reduce_motion(true);
+        });
+        let (mut visual, _) = testing::open_window(cx, |_, cx| gpui_kit::AppContext::new(cx, |_| Empty));
+        visual.update(|_, cx| {
+            put(looks(|_| {}), cx);
+            assert_eq!(tokens(cx), &Tokens::light(), "motion is reduced");
+            // How much of the picture behind the window is covered, while the slider is dragged.
+            put(looks(|looks| looks.picture = Some(Percent::new(60))), cx);
+            cx.set_reduce_motion(false);
+            put(looks(|looks| looks.picture = Some(Percent::new(70))), cx);
+            assert!((tokens(cx).sheet.a - 0.7).abs() < 1e-6);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_window_opens_in_the_accent_of_windows_and_turns_to_the_next_one(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let (mut visual, _) = testing::open_window(cx, |_, cx| gpui_kit::AppContext::new(cx, |_| Empty));
+        let accent = |of: u8| WindowsAccent {
+            accent: [0, of, 200],
+            light: [[60, of, 220], [100, of, 240], [150, of, 250]],
+            dark: [[0, of, 150], [0, of, 100], [0, of, 60]],
+        };
+        visual.update(|_, cx| {
+            put(looks(|looks| looks.accent = Accent::Windows), cx);
+            cx.set_reduce_motion(false);
+            set_windows_accent(cx, accent(120));
+            let first = Tokens::new(false, Some(&accent(120)));
+            assert_eq!(tokens(cx), &first);
+            set_windows_accent(cx, accent(60));
+            assert_eq!(
+                (tokens(cx), settled(cx)),
+                (&first, &Tokens::new(false, Some(&accent(60))))
+            );
+        });
+    }
+
+    #[test]
+    fn a_color_that_comes_out_of_nothing_is_itself_all_the_way() {
+        let (nothing, gray) = (hsla(0., 0., 0., 0.), hsla(0.5, 0.2, 0.9, 1.));
+        let half = between(nothing, gray, 0.5);
+        assert!(
+            (half.l - gray.l).abs() < 1e-3 && (half.a - 0.5).abs() < 1e-6,
+            "{half:?}"
+        );
+        let (black, white) = (hsla(0., 0., 0., 1.), hsla(0., 0., 1., 1.));
+        assert!((between(black, white, 0.25).l - 0.25).abs() < 1e-3);
+    }
+}
