@@ -799,7 +799,8 @@ fn not_hung(previewer: Previewer) -> Result<Previewer, Refusal> {
 fn program_job(request: Request, previewer: Previewer, program: Result<Use, CallError>) {
     match open(&request, previewer, program) {
         Ok((drawing, area)) => {
-            // A handler can take the keyboard (Office does): the list keeps it.
+            // A handler can take the keyboard (Office does): the list keeps it. That brings the window to the front, over
+            // the pop-up, until `put_up` gives the pop-up its owner.
             request.owner.focus();
             put_up(Shown { request, drawing, area });
         }

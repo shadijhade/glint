@@ -6,7 +6,9 @@ use async_channel::{Receiver, TryRecvError};
 use glint_model::paths::into_text;
 use glint_win::message::{pump, send_close};
 use glint_win::preview::stage::{Answer, Call, Stage};
+use glint_win::window::each_top_level;
 use std::collections::HashSet;
+use std::ops::ControlFlow;
 use std::sync::MutexGuard;
 use std::time::Instant;
 use windows::Win32::Foundation::E_FAIL;
@@ -115,6 +117,20 @@ fn popup() -> Option<Hwnd> {
     HOST.with(|host| Some(host.borrow().shown.as_ref()?.drawing.popup.handle()))
 }
 
+/// The highest of the top-level windows that `is` one.
+fn highest(is: impl Fn(Hwnd) -> bool) -> Option<Hwnd> {
+    let mut found = None;
+    each_top_level(|window| {
+        found = is(window).then_some(window);
+        if found.is_some() {
+            ControlFlow::Break(())
+        } else {
+            ControlFlow::Continue(())
+        }
+    });
+    found
+}
+
 fn stopped(lost: Lost) -> Event {
     Event::Unavailable(Reason::Stopped(lost))
 }
@@ -145,6 +161,26 @@ fn a_preview_is_laid_out_once_over_its_pane_and_ends_with_its_view() {
     assert!(pump_until(|| scene.stage.alive() == SPARE), "the handler is let go of");
     assert!(!shown.is_window());
     assert_eq!(events.try_recv(), Err(TryRecvError::Closed));
+}
+
+/// Office's previewers take the keyboard while they draw. The window comes to the front as it gets it back, and Windows
+/// left the pop-up behind it, where nobody saw it until the window was next activated (#75).
+#[test]
+fn a_preview_is_over_a_window_that_came_to_the_front_while_it_was_drawn() {
+    let scene = Scene::new();
+    let owner = scene.owner();
+    scene.stage.during(Call::DoPreview, move || {
+        // The keyboard stays the user's here, so the window is put above the pop-up by hand.
+        let drawn_in = |window: Hwnd| window.process_id() == std::process::id() && window.guest().is_some();
+        if let Some(popup) = highest(drawn_in) {
+            owner.put_above(popup);
+        }
+    });
+    let (_, events) = scene.show(&file("behind.xlsx"));
+    assert_eq!(events.try_recv(), Ok(Event::Ready));
+    let shown = popup().expect("a pop-up");
+    assert!(shown.is_visible());
+    assert_eq!(highest(|window| window == shown || window == owner), Some(shown));
 }
 
 #[test]
