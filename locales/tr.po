@@ -10467,10 +10467,11 @@ msgstr "Kenar çubuğundaki bulut sürücüleri"
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
 "The folders of iCloud Drive, Google Drive and others on this PC, under This "
-"PC"
+"PC. A mirrored Google Drive is found only in your user folder"
 msgstr ""
 "iCloud Drive, Google Drive ve diğerlerinin bu bilgisayardaki klasörleri, Bu "
-"bilgisayar altında"
+"bilgisayar altında. Yansıtılan Google Drive yalnızca kullanıcı klasörünüzde "
+"aranır"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Sidebar"

@@ -11086,10 +11086,11 @@ msgstr "التخزين السحابي في الشريط الجانبي"
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
 "The folders of iCloud Drive, Google Drive and others on this PC, under This "
-"PC"
+"PC. A mirrored Google Drive is found only in your user folder"
 msgstr ""
 "مجلدات iCloud Drive وGoogle Drive وغيرهما على هذا الكمبيوتر، ضمن «هذا "
-"الكمبيوتر»"
+"الكمبيوتر». لا يُبحث عن نسخة Google Drive المطابقة إلا في مجلد المستخدم "
+"الخاص بك"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Sidebar"

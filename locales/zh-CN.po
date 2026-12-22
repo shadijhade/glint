@@ -10071,8 +10071,9 @@ msgstr "侧边栏中的云盘"
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
 "The folders of iCloud Drive, Google Drive and others on this PC, under This "
-"PC"
-msgstr "iCloud 云盘、Google Drive 等在此电脑上的文件夹，显示在“此电脑”下"
+"PC. A mirrored Google Drive is found only in your user folder"
+msgstr ""
+"iCloud 云盘、Google Drive 等在此电脑上的文件夹，显示在“此电脑”下。镜像的 Google Drive 只在你的用户文件夹中查找"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Sidebar"

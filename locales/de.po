@@ -10602,10 +10602,11 @@ msgstr "Cloudspeicher in der Seitenleiste"
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
 "The folders of iCloud Drive, Google Drive and others on this PC, under This "
-"PC"
+"PC. A mirrored Google Drive is found only in your user folder"
 msgstr ""
 "Die Ordner von iCloud Drive, Google Drive und anderen auf diesem PC, unter "
-"„Dieser PC“"
+"„Dieser PC“. Ein gespiegeltes Google Drive wird nur in Ihrem Benutzerordner "
+"gesucht"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Sidebar"

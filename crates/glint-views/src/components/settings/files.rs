@@ -193,7 +193,7 @@ impl SettingsView {
                 "sidebar-clouds",
                 t!("Cloud drives in the sidebar"),
                 Some(t!(
-                    "The folders of iCloud Drive, Google Drive and others on this PC, under This PC"
+                    "The folders of iCloud Drive, Google Drive and others on this PC, under This PC. A mirrored Google Drive is found only in your user folder"
                 )),
                 s.clouds.in_sidebar,
                 |s, v| s.clouds.in_sidebar = v,

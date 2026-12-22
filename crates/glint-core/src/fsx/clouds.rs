@@ -160,9 +160,25 @@ fn mirrored(home: &Path) -> Vec<PathBuf> {
             })
         })
         .map(|entry| entry.path())
-        .filter(|folder| std::fs::read(folder.join("desktop.ini")).is_ok_and(has_googles_icon))
+        .filter(|folder| start_of(&folder.join("desktop.ini")).is_ok_and(has_googles_icon))
         .collect()
 }
+
+/// The first [`INI_READ`] bytes of the file at `path`. A folder's `desktop.ini` isn't always Google Drive's, and one
+/// that is large or damaged is not read whole each time the clouds are looked for.
+///
+/// # Errors
+///
+/// When the file can't be opened or read.
+fn start_of(path: &Path) -> std::io::Result<Vec<u8>> {
+    use std::io::Read as _;
+    let mut start = Vec::new();
+    std::fs::File::open(path)?.take(INI_READ).read_to_end(&mut start)?;
+    Ok(start)
+}
+
+/// How much of a `desktop.ini` is read: Google Drive's is a few lines, its icon near the top.
+const INI_READ: u64 = 8 * 1024;
 
 /// Whether a `desktop.ini` gives its folder Google Drive's icon. The file is in the PC's code page or in UTF-16, and
 /// what is looked for is ASCII, so without its NULs either reads the same.
@@ -261,10 +277,14 @@ mod tests {
         };
         let google = "[.ShellClassInfo]\r\nIconResource=C:\\Program Files\\Google\\GoogleDriveFS.exe,128\r\n";
         let wide: Vec<u8> = google.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        // Only the start of a desktop.ini is read: an icon there counts however long the file is, one past it doesn't.
+        let padding = ";".repeat(64 * 1024);
         let mut wanted = vec![
             folder("Meu Drive", google.as_bytes(), true),
             folder("ملفاتي", &wide, true),
+            folder("Long", format!("{google}{padding}").as_bytes(), true),
         ];
+        folder("Late", format!("{padding}\r\n{google}").as_bytes(), true);
         folder(
             "Music",
             b"[.ShellClassInfo]\r\nIconResource=imageres.dll,-108\r\n",

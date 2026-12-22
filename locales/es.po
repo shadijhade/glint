@@ -10550,10 +10550,10 @@ msgstr "Unidades en la nube en la barra lateral"
 #: crates/glint-views/src/components/settings/files.rs
 msgid ""
 "The folders of iCloud Drive, Google Drive and others on this PC, under This "
-"PC"
+"PC. A mirrored Google Drive is found only in your user folder"
 msgstr ""
 "Las carpetas de iCloud Drive, Google Drive y otros en este equipo, dentro de "
-"Este equipo"
+"Este equipo. Un Google Drive duplicado solo se busca en tu carpeta de usuario"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Sidebar"
