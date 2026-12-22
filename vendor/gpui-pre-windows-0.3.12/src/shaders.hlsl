@@ -261,6 +261,16 @@ float2 to_tile_position(float2 unit_vertex, AtlasTile tile) {
     return (float2(tile.bounds.origin) + unit_vertex * float2(tile.bounds.size)) / atlas_size;
 }
 
+// Glint: where samples of a tile may be taken, half a pixel inside it: a sprite drawn at another size is sampled between
+// its pixels, and at its edge between it and what lies beside it in the atlas, which showed as a line along that edge.
+float4 tile_limits(AtlasTile tile) {
+    float2 atlas_size;
+    t_sprite.GetDimensions(atlas_size.x, atlas_size.y);
+    float2 origin = float2(tile.bounds.origin);
+    float2 end = origin + float2(tile.bounds.size);
+    return float4((origin + 0.5) / atlas_size, (end - 0.5) / atlas_size);
+}
+
 // Selects corner radius based on quadrant.
 float pick_corner_radius(float2 center_to_point, Corners corner_radii) {
     if (center_to_point.x < 0.) {
@@ -1150,6 +1160,7 @@ struct MonochromeSprite {
 struct MonochromeSpriteVertexOutput {
     float4 position: SV_Position;
     float2 tile_position: POSITION;
+    nointerpolation float4 limits: TEXCOORD0;
     nointerpolation float4 color: COLOR;
     float4 clip_distance: SV_ClipDistance;
 };
@@ -1157,6 +1168,7 @@ struct MonochromeSpriteVertexOutput {
 struct MonochromeSpriteFragmentInput {
     float4 position: SV_Position;
     float2 tile_position: POSITION;
+    nointerpolation float4 limits: TEXCOORD0;
     nointerpolation float4 color: COLOR;
     float4 clip_distance: SV_ClipDistance;
 };
@@ -1176,13 +1188,14 @@ MonochromeSpriteVertexOutput monochrome_sprite_vertex(uint vertex_id: SV_VertexI
     MonochromeSpriteVertexOutput output;
     output.position = device_position;
     output.tile_position = tile_position;
+    output.limits = tile_limits(sprite.tile);
     output.color = color;
     output.clip_distance = clip_distance;
     return output;
 }
 
 float4 monochrome_sprite_fragment(MonochromeSpriteFragmentInput input): SV_Target {
-    float sample = t_sprite.Sample(s_sprite, input.tile_position).r;
+    float sample = t_sprite.Sample(s_sprite, clamp(input.tile_position, input.limits.xy, input.limits.zw)).r;
     float alpha_corrected = apply_contrast_and_gamma_correction(sample, input.color.rgb, grayscale_enhanced_contrast, gamma_ratios);
     return float4(input.color.rgb, input.color.a * alpha_corrected);
 }
@@ -1192,7 +1205,7 @@ MonochromeSpriteVertexOutput subpixel_sprite_vertex(uint vertex_id: SV_VertexID,
 }
 
 SubpixelSpriteFragmentOutput subpixel_sprite_fragment(MonochromeSpriteFragmentInput input) {
-    float3 sample = t_sprite.Sample(s_sprite, input.tile_position).rgb;
+    float3 sample = t_sprite.Sample(s_sprite, clamp(input.tile_position, input.limits.xy, input.limits.zw)).rgb;
     if (is_bgr) {
         sample = sample.bgr;
     }
@@ -1255,13 +1268,8 @@ PolychromeSpriteVertexOutput polychrome_sprite_vertex(uint vertex_id: SV_VertexI
 
 float4 polychrome_sprite_fragment(PolychromeSpriteFragmentInput input): SV_Target {
     PolychromeSprite sprite = poly_sprites[input.sprite_id];
-    // Glint: a picture drawn at another size is sampled between its pixels, and at its edge between it and what lies
-    // beside it in the atlas, which showed as a line along that edge. Samples stay half a pixel inside.
-    float2 atlas_size;
-    t_sprite.GetDimensions(atlas_size.x, atlas_size.y);
-    float2 tile_origin = float2(sprite.tile.bounds.origin);
-    float2 tile_end = tile_origin + float2(sprite.tile.bounds.size);
-    float2 tile_position = clamp(input.tile_position, (tile_origin + 0.5) / atlas_size, (tile_end - 0.5) / atlas_size);
+    float4 limits = tile_limits(sprite.tile);
+    float2 tile_position = clamp(input.tile_position, limits.xy, limits.zw);
     float4 sample = t_sprite.Sample(s_sprite, tile_position);
     float distance = quad_sdf(input.position.xy, sprite.bounds, sprite.corner_radii);
 
