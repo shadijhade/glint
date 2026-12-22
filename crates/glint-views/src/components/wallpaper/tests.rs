@@ -421,6 +421,7 @@ fn what_is_drawn_in_the_themes_colors_is_made_once_for_each_theme_as_it_turns(cx
         visual.executor().advance_clock(on);
         visual.run_until_parked();
         visual.update(|window, cx| {
+            window.simulate_next_frame(cx);
             window.render_frame(cx);
             let scene = wallpaper(cx).update(cx, |wallpaper, cx| wallpaper.scene(cx)).unwrap();
             let shows: Vec<f32> = scene.edges.iter().map(|(_, shows)| *shows).collect();

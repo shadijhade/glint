@@ -5,11 +5,8 @@
 
 use super::{Tokens, motion};
 use gpui_kit::component::Theme;
-use gpui_kit::{App, Global, Hsla, Rgba, Task, ease_in_out, hsla};
-use std::time::{Duration, Instant};
-
-/// How long the colors stay as they are on the way: no longer than a frame, whatever the screen.
-const STEP: Duration = Duration::from_millis(8);
+use gpui_kit::{App, Global, Hsla, Rgba, Task, Window, ease_in_out, hsla};
+use std::time::Instant;
 
 /// All the colors the windows are drawn in.
 #[derive(Clone, Debug, PartialEq)]
@@ -27,8 +24,8 @@ pub(super) struct Colors {
 struct Shown {
     colors: Colors,
     turn: Option<Turn>,
-    /// Takes them there. The ones before stop when others are to be shown.
-    _steps: Task<()>,
+    /// Has them there in time when no window has a frame. The one before stops when others are to be shown.
+    _in_time: Task<()>,
 }
 
 impl Global for Shown {}
@@ -67,19 +64,20 @@ pub(super) fn show(to: Colors, gently: bool, cx: &mut App) {
         cx.set_global(Shown {
             colors: to,
             turn: None,
-            _steps: Task::ready(()),
+            _in_time: Task::ready(()),
         });
         return;
     };
-    let steps = cx.spawn(async move |cx| {
+    let since = cx.background_executor().now();
+    // The windows' frames take them there, and a hidden window has none.
+    let in_time = cx.spawn(async move |cx| {
         loop {
-            cx.background_executor().timer(STEP).await;
+            cx.background_executor().timer(motion::SLOW).await;
             if cx.update(step) {
                 break;
             }
         }
     });
-    let since = cx.background_executor().now();
     cx.set_global(Shown {
         colors: from.clone(),
         turn: Some(Turn {
@@ -88,7 +86,24 @@ pub(super) fn show(to: Colors, gently: bool, cx: &mut App) {
             since,
             come: 0.,
         }),
-        _steps: steps,
+        _in_time: in_time,
+    });
+    // The window this is done in, if any, can be reached only after it.
+    cx.defer(move |cx| {
+        for window in cx.windows() {
+            window.update(cx, |_, window, _| step_with(window, since)).ok();
+        }
+    });
+}
+
+/// Takes the colors on at every frame of `window`, until the turn that began at `since` is over. A timer would not
+/// keep step with the screen: on Windows one comes every 15 to 16 ms, however short it is.
+fn step_with(window: &Window, since: Instant) {
+    window.on_next_frame(move |window, cx| {
+        let turn = cx.global::<Shown>().turn.as_ref();
+        if turn.is_some_and(|turn| turn.since == since) && !step(cx) {
+            step_with(window, since);
+        }
     });
 }
 
@@ -199,7 +214,8 @@ mod tests {
     use crate::testing;
     use glint_model::store::{Backdrop, Settings};
     use glint_model::wallpaper::Percent;
-    use gpui_kit::{Context, IntoElement, Render, TestAppContext, VisualTestContext, Window, div};
+    use gpui_kit::{Context, IntoElement, Render, TestAppContext, VisualTestContext, div};
+    use std::time::Duration;
 
     struct Empty;
 
@@ -225,11 +241,19 @@ mod tests {
         apply(cx);
     }
 
-    /// The lightness of what the window is filled with, once `on` more has passed.
-    fn after(on: Duration, cx: &mut VisualTestContext) -> f32 {
+    /// Lets `on` pass without a frame.
+    fn pass(on: Duration, cx: &mut VisualTestContext) {
         cx.executor().advance_clock(on);
         cx.run_until_parked();
-        cx.update(|_, cx| window_fill(cx).l)
+    }
+
+    /// The lightness of what the window is filled with, in the frame that comes once `on` more has passed.
+    fn after(on: Duration, cx: &mut VisualTestContext) -> f32 {
+        pass(on, cx);
+        cx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+            window_fill(cx).l
+        })
     }
 
     #[gpui_kit::test]
@@ -269,6 +293,41 @@ mod tests {
         });
         after(motion::SLOW, &mut visual);
         visual.update(|_, cx| assert_eq!(tokens(cx), &light));
+    }
+
+    #[gpui_kit::test]
+    fn every_frame_takes_the_colors_on_and_a_window_without_frames_has_them_in_time(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        cx.update(testing::init);
+        let (mut visual, _) = testing::open_window(cx, |_, cx| gpui_kit::AppContext::new(cx, |_| Empty));
+        let frame = |visual: &mut VisualTestContext| {
+            visual.update(|window, cx| (window.simulate_next_frame(cx), tokens(cx).darkness))
+        };
+        let wear = |visual: &mut VisualTestContext, theme: ThemeSetting| {
+            visual.update(|_, cx| put(looks(|looks| looks.theme = theme), cx));
+        };
+        wear(&mut visual, ThemeSetting::Light);
+        visual.update(|_, cx| cx.set_reduce_motion(false));
+        frame(&mut visual);
+        wear(&mut visual, ThemeSetting::Dark);
+        let mut before = 0.;
+        for _ in 0..10 {
+            pass(motion::SLOW / 12, &mut visual);
+            let (asked, darkness) = frame(&mut visual);
+            assert_eq!(asked, 1, "a frame asks for the next one");
+            assert!(darkness > before && darkness < 1., "{before} and then {darkness}");
+            before = darkness;
+        }
+        // Another turn begins on the way: the frames are asked for by that one alone.
+        pass(motion::SLOW / 100, &mut visual);
+        wear(&mut visual, ThemeSetting::Light);
+        assert_eq!(frame(&mut visual).0, 2);
+        assert_eq!(frame(&mut visual).0, 1);
+        // No frame comes, and it is over: nothing asks for one any more.
+        pass(motion::SLOW, &mut visual);
+        visual.update(|_, cx| assert_eq!(tokens(cx), &Tokens::light()));
+        assert_eq!(frame(&mut visual), (1, 0.));
+        assert_eq!(frame(&mut visual).0, 0);
     }
 
     #[gpui_kit::test]
