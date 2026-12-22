@@ -11,10 +11,10 @@ import Icon from "./Icon.astro";
 import Label from "./Label.astro";
 import Lines from "./Lines.astro";
 
-const shots = import.meta.glob<{ default: ImageMetadata }>("../../../screenshots/*.png", { eager: true });
+const shots = import.meta.glob<{ default: ImageMetadata }>("../../../screenshots/*.webp", { eager: true });
 const shot = (name: string) => {
-  const found = Object.entries(shots).find(([path]) => path.endsWith(`/${name}.png`));
-  if (!found) throw new Error(`screenshots/${name}.png is missing`);
+  const found = Object.entries(shots).find(([path]) => path.endsWith(`/${name}.webp`));
+  if (!found) throw new Error(`screenshots/${name}.webp is missing`);
   return found[1].default;
 };
 ---
@@ -28,8 +28,9 @@ const shot = (name: string) => {
 
     <figure class="demo" data-reveal>
       <div class="frame">
-        <video data-demo muted loop playsinline preload="none" poster="/media/glint-demo.webp" width="1600" height="1000" aria-label={MORE.demo.alt}>
-          <source src="/media/glint-demo.mp4" type="video/mp4" />
+        <video data-demo muted loop playsinline preload="none" poster="/media/glint-trailer.webp" width="1920" height="1080" aria-label={MORE.demo.alt}>
+          <source src="/media/glint-trailer-av1.mp4" type='video/mp4; codecs="av01.0.08M.10"' />
+          <source src="/media/glint-trailer.mp4" type="video/mp4" />
         </video>
       </div>
       <figcaption>{MORE.demo.caption}</figcaption>
@@ -102,7 +103,7 @@ const shot = (name: string) => {
     display: block;
     width: 100%;
     height: auto;
-    aspect-ratio: 16 / 10;
+    aspect-ratio: 16 / 9;
   }
 
   .demo figcaption {
