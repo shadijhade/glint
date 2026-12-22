@@ -33,6 +33,7 @@ impl Sidebar {
     pub(super) fn set_editing(&mut self, editing: bool, cx: &mut Context<Self>) {
         if self.editing != editing {
             self.editing = editing;
+            self.switched += 1;
             self.refresh(cx);
             cx.notify();
         }

@@ -29,6 +29,41 @@ impl World {
             row.checked()
         })
     }
+
+    /// How opaque the most opaque thing that a row or a button filled in the last frame is.
+    fn filled(&mut self) -> f32 {
+        self.cx.update(|window, _| {
+            let row = px(40.).scale(window.scale_factor());
+            let quads = window.painted_quads().into_iter();
+            quads
+                .filter(|quad| quad.bounds.size.height < row)
+                .filter_map(|quad| quad.background.as_solid())
+                .fold(0., |most, fill| fill.a.max(most))
+        })
+    }
+}
+
+#[gpui_kit::test]
+fn what_is_listed_comes_in_as_the_edit_begins_and_as_it_ends(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let mut w = world(cx);
+    w.cx.update(|_, cx| cx.set_reduce_motion(false));
+    w.rest(400);
+    let before = w.filled();
+    for editing in [true, false] {
+        w.sidebar.update(&mut w.cx, |s, cx| s.set_editing(editing, cx));
+        w.frame();
+        let coming = w.filled();
+        w.rest(400);
+        let there = w.filled();
+        assert!(coming > 0. && coming < there * 0.9, "{coming} of {there}");
+        // What is done in it is simply there.
+        w.press("end");
+        w.frame();
+        assert!(w.filled() > there * 0.99);
+    }
+    assert!((w.filled() - before).abs() < 0.01);
 }
 
 #[gpui_kit::test]

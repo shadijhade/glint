@@ -281,6 +281,8 @@ pub struct Sidebar {
     landing: Option<Landing>,
     /// The sidebar is being edited (`edit.rs`).
     editing: bool,
+    /// How many times the edit began or ended: what is drawn from then on arrives.
+    switched: usize,
     /// What is offered beside the dialog of a program, in a window that answers one.
     offer: Option<Offer>,
     /// The eject buttons' focus, by drive, so Tab reaches them.
@@ -368,6 +370,7 @@ impl Sidebar {
             dragged_folders: None,
             landing: None,
             editing: false,
+            switched: 0,
             offer,
             eject_focus: HashMap::new(),
             _subscriptions: subscriptions,
@@ -973,6 +976,17 @@ impl Render for Sidebar {
         let t = theme::tokens(cx).clone();
         self.prepare_frame(window, cx);
         let fade = self.frame.fade_below.then(|| Self::fade_below(&t, cx));
+        // The edit lists the places closer together and more of them, so none stays where it was as it begins or ends.
+        let switched = self.switched;
+        let arriving = move |part: &'static str, drawn: Div| match switched {
+            0 => drawn.into_any_element(),
+            _ => arrives((part, switched), drawn, Arrival::fade()),
+        };
+        let head = match &self.offer {
+            _ if self.editing => Some(Self::draw_edit_head(cx)),
+            Some(_) => None,
+            None => Some(self.draw_workspaces(cx).into_any_element()),
+        };
         div()
             .id("places")
             .role(Role::Navigation)
@@ -988,12 +1002,9 @@ impl Render for Sidebar {
             .pt(space(2.))
             .text_size(theme::size::SM)
             .text_color(t.foreground)
-            .children(match &self.offer {
-                _ if self.editing => Some(Self::draw_edit_head(cx)),
-                Some(_) => None,
-                None => Some(self.draw_workspaces(cx).into_any_element()),
-            })
-            .child(
+            .children(head.map(|head| arriving("places-head", div().flex_none().w_full().child(head))))
+            .child(arriving(
+                "places-list",
                 div()
                     .relative()
                     .flex_1()
@@ -1010,7 +1021,7 @@ impl Render for Sidebar {
                     .child(list(self.list.clone(), cx.processor(Sidebar::draw_line)).size_full())
                     .children(fade)
                     .children(self.landing_mark(&t, cx)),
-            )
+            ))
             .children(
                 self.workspace_menu
                     .as_ref()
