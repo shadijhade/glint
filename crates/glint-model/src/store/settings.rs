@@ -319,6 +319,8 @@ pub struct Settings {
     pub file_dialogs: FileDialogSettings,
     /// The sidebar.
     pub sidebar: SidebarSettings,
+    /// The cloud drives' folders.
+    pub clouds: CloudSettings,
     /// Copying and deleting.
     pub file_ops: FileOpSettings,
     /// Copying and moving without the queue.
@@ -443,6 +445,13 @@ pub struct SidebarSettings {
     /// The sidebar's Quick access as tiles, two to a line; off, one place a line, each with the folder tree's
     /// arrow.
     pub sidebar_tiles: bool,
+}
+
+/// The folders that cloud drives (iCloud Drive, Google Drive…) keep on this PC.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CloudSettings {
+    /// Whether they are in the sidebar, under This PC, off by default.
+    pub in_sidebar: bool,
 }
 
 /// Copying and moving without the queue.
@@ -658,6 +667,7 @@ impl Default for Settings {
                 tree_follows: false,
                 sidebar_tiles: true,
             },
+            clouds: CloudSettings::default(),
             transfers: TransferSettings { fast: true },
             file_ops: FileOpSettings {
                 copy_queue: false,
@@ -723,6 +733,7 @@ impl Serialize for Settings {
             is_chosen(&self.preview_height),
             is_chosen(&self.sidebar_hidden),
             is_chosen(&self.sidebar_order),
+            self.clouds.in_sidebar,
             is_chosen(&self.custom_commands),
             !self.transfers.fast,
             !self.grid.folder_pictures,
@@ -800,6 +811,7 @@ impl Serialize for Settings {
         out.serialize_field("sidebarFolded", &self.sidebar_folded)?;
         write_chosen(&mut out, "sidebarHidden", &self.sidebar_hidden)?;
         write_chosen(&mut out, "sidebarOrder", &self.sidebar_order)?;
+        write_chosen(&mut out, "sidebarClouds", &self.clouds.in_sidebar)?;
         out.serialize_field("quickRenames", &self.quick_renames)?;
         out.serialize_field("quickFolders", &self.quick_folders)?;
         out.serialize_field("windowsPreviewers", &self.preview.windows_previewers)?;
@@ -896,6 +908,7 @@ lenient_deserialize!(Settings {
     "sidebarFolded" => sidebar_folded,
     "sidebarHidden" => sidebar_hidden,
     "sidebarOrder" => sidebar_order,
+    "sidebarClouds" => clouds.in_sidebar,
     "quickRenames" => quick_renames,
     "quickFolders" => quick_folders,
     "windowsPreviewers" => preview.windows_previewers,

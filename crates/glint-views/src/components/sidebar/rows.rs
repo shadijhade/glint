@@ -6,6 +6,7 @@
 
 use super::tree::{Kids, Tree};
 use crate::explorer::{Drive, DriveKind, KnownFolder, KnownId, drive_name};
+use glint_core::fsx::CloudDrive;
 use glint_model::file_dialog::Offered;
 use glint_model::location::{self, Location};
 use glint_model::marks::{Label as MarkLabel, label_of};
@@ -25,6 +26,7 @@ pub(super) enum Glyph {
     /// A pinned folder (and every folder in the tree): the folder icon in the folder's tone.
     Folder,
     Drive(DriveKind),
+    Cloud,
     RecycleBin,
 }
 
@@ -380,7 +382,7 @@ impl Row {
             Glyph::Known(id) => Some(SidebarPart::Known(id)),
             Glyph::RecycleBin => Some(SidebarPart::RecycleBin),
             // glint-core names a drive's root as text.
-            Glyph::Drive(_) => Some(SidebarPart::Drive(place.location.text().into_owned())),
+            Glyph::Drive(_) | Glyph::Cloud => Some(SidebarPart::Drive(place.location.text().into_owned())),
             Glyph::Folder => None,
         }
     }
@@ -402,6 +404,8 @@ pub(super) struct Inputs<'a> {
     pub location: &'a Location,
     pub known: &'a [KnownFolder],
     pub drives: &'a [Drive],
+    /// The cloud drives, none unless they are wanted (`settings.clouds.in_sidebar`).
+    pub clouds: &'a [CloudDrive],
     pub pinned: &'a [Location],
     /// The names pinned places were given in the sidebar, by their map keys (`AppState::pin_names`).
     pub pin_names: &'a BTreeMap<String, String>,
@@ -758,7 +762,7 @@ fn push_pin(rows: &mut Vec<Row>, i: &Inputs, p: &Location, tile: bool) {
     }
 }
 
-/// This PC: its title opens it; the drives in it; the Recycle Bin.
+/// This PC: its title opens it; the drives in it; the cloud drives; the Recycle Bin.
 fn push_this_pc(rows: &mut Vec<Row>, i: &Inputs) {
     let folded = i.is_folded(SidebarSection::ThisPc);
     rows.push(Row::Heading {
@@ -774,6 +778,9 @@ fn push_this_pc(rows: &mut Vec<Row>, i: &Inputs) {
     }
     for d in i.drives_of(SidebarSection::ThisPc) {
         push_drive(rows, i, d);
+    }
+    for cloud in i.clouds {
+        push_cloud(rows, i, cloud);
     }
     if i.shows(&SidebarPart::RecycleBin) {
         rows.push(Row::Place(Place {
@@ -824,6 +831,32 @@ fn push_drive(rows: &mut Vec<Row>, i: &Inputs, d: &Drive) {
         tree,
         capacity: (d.total != 0).then_some((d.total, d.free)),
         eject: ejectable.then_some(name),
+        added: None,
+        gutter: i.folder_tree,
+        tile: false,
+    }));
+    if tree.is_some() {
+        push_kids(rows, i, &place, 0);
+    }
+}
+
+/// A cloud drive's folder, with the folders open in its tree.
+fn push_cloud(rows: &mut Vec<Row>, i: &Inputs, cloud: &CloudDrive) {
+    let place = Location::from_path(&cloud.path);
+    if !i.shows(&SidebarPart::Drive(place.text().into_owned())) {
+        return;
+    }
+    let tree = i.tree_of(&place);
+    rows.push(Row::Place(Place {
+        glyph: Glyph::Cloud,
+        label: Label::Plain(cloud.name.clone().into()),
+        location: place.clone(),
+        active: i.here(&place),
+        // The tooltip shows the path as text.
+        detail: place.text().into_owned().into(),
+        tree,
+        capacity: None,
+        eject: None,
         added: None,
         gutter: i.folder_tree,
         tile: false,
@@ -1098,6 +1131,7 @@ mod tests {
     struct World {
         known: Vec<KnownFolder>,
         drives: Vec<Drive>,
+        clouds: Vec<CloudDrive>,
         pinned: Vec<String>,
         pin_names: BTreeMap<String, String>,
         quick_pins: BTreeSet<String>,
@@ -1128,6 +1162,7 @@ mod tests {
                     drive("E:\\", "Photos", DriveKind::Removable, 0, 0),
                     drive("\\\\wsl.localhost\\Ubuntu", "Ubuntu", DriveKind::Wsl, 0, 0),
                 ],
+                clouds: Vec::new(),
                 pinned: vec!["D:\\Work\\تقارير".to_string()],
                 pin_names: BTreeMap::new(),
                 quick_pins: BTreeSet::new(),
@@ -1164,6 +1199,7 @@ mod tests {
                 location: &Location::parse(path),
                 known: &self.known,
                 drives: &self.drives,
+                clouds: &self.clouds,
                 pinned: &pinned,
                 pin_names: &self.pin_names,
                 quick_pins: &self.quick_pins,
@@ -1236,6 +1272,46 @@ mod tests {
         bare.saved.clear();
         let text = describe(&bare.rows("", true));
         assert!(!text.contains(&"# Pinned".to_string()) && !text.contains(&"# Searches".to_string()));
+    }
+
+    #[test]
+    fn the_cloud_drives_are_after_the_drives_unless_hidden() {
+        let mut world = World::new();
+        let without = describe(&world.rows("", true));
+        let [icloud, google] = ["C:\\Users\\me\\iCloudDrive", "C:\\Users\\me\\Meu Drive"];
+        world.clouds = [("iCloud Drive", icloud), ("Meu Drive", google)]
+            .map(|(name, path)| CloudDrive {
+                name: name.into(),
+                path: path.into(),
+            })
+            .into();
+        let rows = world.rows(icloud, true);
+        let at = without.iter().position(|row| row == "Recycle Bin").unwrap();
+        let mut with = without.clone();
+        with.splice(at..at, ["iCloud Drive", "Meu Drive"].map(String::from));
+        assert_eq!(describe(&rows), with);
+        let Row::Place(place) = &rows[at] else {
+            panic!("{:?}", rows[at])
+        };
+        assert!(place.active && place.tree.is_some() && place.detail == icloud);
+        assert_eq!(rows[at].target(), Some(&Location::parse(icloud)));
+        // Hidden as a drive is, and still there while the sidebar is edited.
+        let part = rows[at].part().unwrap();
+        assert_eq!(part, SidebarPart::Drive(icloud.into()));
+        part.set_hidden(&mut world.hidden, true);
+        with.remove(at);
+        assert_eq!(describe(&world.rows("", true)), with);
+        let hidden = |row: &Row| matches!(row, Row::Edit(edit) if edit.part == Some(part.clone()) && !edit.shown);
+        assert!(world.edit_rows().iter().any(hidden));
+        // One that was pinned too stays, as a drive does.
+        world.pinned.push(google.into());
+        let there = |row: &&Row| row.target().is_some_and(|place| place.same(&Location::parse(google)));
+        let rows = world.rows("", true);
+        let google: Vec<&Row> = rows.iter().filter(there).collect();
+        assert!(
+            matches!(google[..], [Row::Place(pin), Row::Place(cloud)] if pin.is_pin() && cloud.glyph == Glyph::Cloud),
+            "{google:?}"
+        );
     }
 
     #[test]

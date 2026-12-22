@@ -58,6 +58,8 @@ pub enum Emblem {
     Disc,
     /// A Linux (WSL) distribution: a chamfered shell chassis with a `>` prompt and lit `_` cursor.
     Wsl,
+    /// A cloud drive's folder: a cloud with a lit base.
+    Cloud,
     /// The Recycle Bin: a tapered fluted vessel, distinct from drive hardware.
     RecycleBin,
 }
@@ -117,6 +119,7 @@ impl Emblem {
             Self::Network => IconName::Server,
             Self::Disc => IconName::Disc,
             Self::Wsl => IconName::SquareTerminal,
+            Self::Cloud => IconName::Cloud,
             Self::RecycleBin => IconName::Trash,
         }
     }
@@ -280,6 +283,7 @@ pub(super) fn svg(px: u16, emblem: Emblem, accent: Hsla, dark: bool, active: boo
         Emblem::Network => network(&p, dark),
         Emblem::Disc => disc(&p, accent, dark),
         Emblem::Wsl => wsl(&p),
+        Emblem::Cloud => cloud(&p),
         Emblem::RecycleBin => recycle_bin(&p),
     };
     format!(
@@ -554,6 +558,16 @@ fn wsl(p: &Palette) -> String {
          <rect x=\"12.4\" y=\"13.4\" width=\"4.8\" height=\"2.1\" rx=\".95\" fill=\"{jewel}\"/>",
         rim = p.rim,
         bright = p.bright,
+        jewel = p.jewel,
+    )
+}
+
+fn cloud(p: &Palette) -> String {
+    format!(
+        "<path d=\"M17.4 19.4H8.8a6.8 6.8 0 1 1 6.5-8.8h2.1a4.4 4.4 0 1 1 0 8.8Z\" fill=\"url(#b)\" \
+         stroke=\"{rim}\" stroke-width=\"1.25\" stroke-linejoin=\"round\"/>\
+         <path d=\"M8.8 16.2h8\" stroke=\"{jewel}\" stroke-width=\"1.7\" stroke-linecap=\"round\"/>",
+        rim = p.rim,
         jewel = p.jewel,
     )
 }

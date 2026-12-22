@@ -10595,6 +10595,19 @@ msgstr ""
 "seine Ordner mit seinem Pfeil auf"
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Cloud drives in the sidebar"
+msgstr "Cloudspeicher in der Seitenleiste"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The folders of iCloud Drive, Google Drive and others on this PC, under This "
+"PC"
+msgstr ""
+"Die Ordner von iCloud Drive, Google Drive und anderen auf diesem PC, unter "
+"„Dieser PC“"
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "Sidebar"
 msgstr "Seitenleiste"
 

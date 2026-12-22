@@ -53,6 +53,9 @@ struct Fakes {
     /// While set, the `tagged` source waits until this channel is closed or sent to (a drive the index doesn't cover).
     tagged_hold: Mutex<Option<async_channel::Receiver<()>>>,
     sets: Mutex<Vec<TagsChange>>,
+    /// The cloud drives on this PC, and how many times they were looked for.
+    clouds: Mutex<Vec<CloudDrive>>,
+    clouds_asked: Mutex<usize>,
 }
 
 impl Default for Fakes {
@@ -69,6 +72,8 @@ impl Default for Fakes {
             tagged_asked: Mutex::default(),
             tagged_hold: Mutex::default(),
             sets: Mutex::default(),
+            clouds: Mutex::default(),
+            clouds_asked: Mutex::default(),
         }
     }
 }
@@ -95,7 +100,7 @@ impl tags::Backend for NoTags {
 impl Fakes {
     fn sources(self: &Arc<Self>) -> Sources {
         let (for_folders, for_counts, for_tags) = (self.clone(), self.clone(), self.clone());
-        let (for_marks, for_tagged) = (self.clone(), self.clone());
+        let (for_marks, for_tagged, for_clouds) = (self.clone(), self.clone(), self.clone());
         Sources {
             subfolders: Arc::new(move |path, hidden| {
                 let folders = for_folders.clone();
@@ -134,6 +139,13 @@ impl Fakes {
                         let _ = hold.recv().await;
                     }
                     tagged.tagged.lock().unwrap().clone()
+                })
+            }),
+            clouds: Arc::new(move || {
+                let clouds = for_clouds.clone();
+                Box::pin(async move {
+                    *clouds.clouds_asked.lock().unwrap() += 1;
+                    Ok(clouds.clouds.lock().unwrap().clone())
                 })
             }),
         }
@@ -2546,6 +2558,95 @@ fn a_places_menu_is_asked_for_with_what_of_the_sidebar_it_is(cx: &mut TestAppCon
         w.requests.borrow().last(),
         Some(SidebarRequest::ContextMenu { seat, .. }) if seat.part.is_none()
     ));
+}
+
+#[gpui_kit::test]
+fn the_cloud_drives_are_looked_for_and_shown_only_while_they_are_wanted(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let folder = format!("{HOME}\\iCloudDrive");
+    w.disk.folder(&folder, vec![file(&folder, "a.txt", 5, 1)]);
+    let cloud = |name: &str, path: &str| CloudDrive {
+        name: name.into(),
+        path: path.into(),
+    };
+    *w.fakes.clouds.lock().unwrap() = vec![cloud("iCloud Drive", &folder)];
+    let without = w.names();
+    let want = |w: &mut World, on: bool| {
+        w.cx.update(|_, cx| state::update(cx, |s| s.clouds.in_sidebar = on));
+        w.cx.run_until_parked();
+    };
+    w.explorer.update(&mut w.cx, |_, cx| cx.notify());
+    w.cx.run_until_parked();
+    assert_eq!(*w.fakes.clouds_asked.lock().unwrap(), 0, "nobody wants them");
+
+    want(&mut w, true);
+    w.settle(|w| w.names().contains(&"iCloud Drive".to_string()));
+    let mut with = without.clone();
+    let bin = with.iter().position(|name| name == "Recycle Bin").unwrap();
+    with.insert(bin, "iCloud Drive".into());
+    assert_eq!(w.names(), with);
+    w.click("iCloud Drive");
+    w.settle(|w| w.path() == folder && !w.tab_loading());
+    assert_eq!(w.selected("iCloud Drive"), Some(true));
+
+    // Another cloud's program started, and brought a drive with it.
+    let google = cloud("Meu Drive", &format!("{HOME}\\Meu Drive"));
+    w.fakes.clouds.lock().unwrap().push(google);
+    let mut drives = w.explorer.read_with(&w.cx, |e, _| e.drives().to_vec());
+    drives[1].label = "Backup".into();
+    w.disk.set_drives(drives);
+    let read = w.explorer.update(&mut w.cx, Explorer::refresh_drives);
+    w.cx.foreground_executor().block_test(read);
+    w.settle(|w| w.names().contains(&"Meu Drive".to_string()));
+
+    // One set up in another window is there on coming back to this one.
+    w.cx.deactivate_window();
+    w.cx.run_until_parked();
+    let dropbox = cloud("Dropbox", &format!("{HOME}\\Dropbox"));
+    w.fakes.clouds.lock().unwrap().push(dropbox);
+    w.cx.update(|window, _| window.activate_window());
+    w.settle(|w| w.names().contains(&"Dropbox".to_string()));
+
+    want(&mut w, false);
+    let names = w.names();
+    assert!(!names.contains(&"iCloud Drive".to_string()) && !names.contains(&"Meu Drive".to_string()));
+}
+
+#[gpui_kit::test]
+fn the_tree_follows_the_folder_below_its_cloud_drive_also_when_that_is_a_tile(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let icloud = format!("{HOME}\\iCloudDrive");
+    let photos = format!("{icloud}\\Photos");
+    w.disk.folder(&icloud, vec![folder(&icloud, "Photos")]);
+    w.disk.folder(&photos, vec![file(&photos, "a.txt", 5, 1)]);
+    *w.fakes.clouds.lock().unwrap() = vec![CloudDrive {
+        name: "iCloud Drive".into(),
+        path: icloud.clone().into(),
+    }];
+    w.pin(&icloud);
+    w.cx.update(|_, cx| {
+        persistence::update_app(cx, |app| {
+            app.put_pin(&Location::parse(&icloud), SidebarSection::QuickAccess, None);
+        });
+        state::update(cx, |s| s.clouds.in_sidebar = true);
+    });
+    w.tiles(true);
+    let cloud = |w: &mut World| {
+        let is_cloud = |row: &Row| matches!(row, Row::Place(place) if place.glyph == rows::Glyph::Cloud);
+        w.rows().iter().find(|row| is_cloud(row)).map(Row::is_open)
+    };
+    w.settle(|w| cloud(w) == Some(false));
+    w.explorer.update(&mut w.cx, |e, cx| {
+        e.navigate(Location::from_path(&photos), NavOptions::default(), cx);
+    });
+    w.settle(|w| w.path() == photos && !w.tab_loading());
+    // Followed only from here: the drive opens down to Home, where it began, and stays open.
+    w.cx.update(|_, cx| state::update(cx, |s| s.sidebar.tree_follows = true));
+    w.settle(|w| cloud(w) == Some(true));
+    let drive = w.row_of("p:C:\\");
+    assert!(!w.rows()[drive].is_open(), "and the drive it is on doesn't");
 }
 
 #[gpui_kit::test]

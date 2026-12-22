@@ -995,6 +995,7 @@ mod tests {
             Emblem::Network,
             Emblem::Disc,
             Emblem::Wsl,
+            Emblem::Cloud,
             Emblem::RecycleBin,
         ];
         cx.update(|cx| {
@@ -1104,6 +1105,7 @@ mod tests {
             (Emblem::Network, drive_tone),
             (Emblem::Disc, drive_tone),
             (Emblem::Wsl, theme::place_tone(Place::Wsl, cx)),
+            (Emblem::Cloud, drive_tone),
             (Emblem::RecycleBin, theme::place_tone(Place::RecycleBin, cx)),
         ]
     }

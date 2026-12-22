@@ -10852,6 +10852,19 @@ msgstr ""
 "каждое раскрывает свои папки стрелкой"
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Cloud drives in the sidebar"
+msgstr "Облачные диски на боковой панели"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The folders of iCloud Drive, Google Drive and others on this PC, under This "
+"PC"
+msgstr ""
+"Папки iCloud Drive, Google Drive и других на этом компьютере, в разделе "
+"«Этот компьютер»"
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "Sidebar"
 msgstr "Боковая панель"
 

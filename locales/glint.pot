@@ -10041,6 +10041,17 @@ msgid ""
 msgstr ""
 
 #: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Cloud drives in the sidebar"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The folders of iCloud Drive, Google Drive and others on this PC, under This "
+"PC"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/files.rs
 msgid "Sidebar"
 msgstr ""
 

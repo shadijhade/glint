@@ -189,6 +189,16 @@ impl SettingsView {
                 t,
             )
             .into_any_element(),
+            Self::flag(
+                "sidebar-clouds",
+                t!("Cloud drives in the sidebar"),
+                Some(t!(
+                    "The folders of iCloud Drive, Google Drive and others on this PC, under This PC"
+                )),
+                s.clouds.in_sidebar,
+                |s, v| s.clouds.in_sidebar = v,
+                t,
+            ),
         ];
         widgets::section("sidebar", t!("Sidebar"), None, rows, t)
     }

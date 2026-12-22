@@ -492,6 +492,7 @@ impl Sidebar {
                 };
                 (mark, tone)
             }
+            Glyph::Cloud => (Emblem::Cloud, theme::place_tone(Tone::Drive, cx)),
             Glyph::RecycleBin => (Emblem::RecycleBin, theme::place_tone(Tone::RecycleBin, cx)),
         };
         emblem(mark, across, tone, active || nearly, cx)

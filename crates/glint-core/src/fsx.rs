@@ -1,6 +1,7 @@
 //! File-system access for the explorer: one Win32 enumeration pass per folder (names, sizes,
 //! dates and attributes all come with it), natural folders-first sorting, drives and previews.
 
+mod clouds;
 mod create;
 mod drives;
 mod folders;
@@ -17,6 +18,7 @@ mod write;
 use crate::host::async_runtime::JoinError;
 use crate::remote::smb::Refusal;
 use crate::{archive, said};
+pub use clouds::{CloudDrive, cloud_drives};
 pub use create::{NewItem, create_entry, create_numbered};
 pub(crate) use create::{before_extension, create_numbered_in, numbered};
 pub use drives::{Drive, DriveKind, list_drives};

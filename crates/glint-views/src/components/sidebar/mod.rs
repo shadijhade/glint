@@ -39,13 +39,14 @@ use crate::persistence::Persistence;
 use crate::platform::file_dialog;
 use crate::state::UiState;
 use crate::{persistence, state, t, theme};
+use glint_core::fsx::CloudDrive;
 use glint_model::entries::{FileEntry, RawEntry, with_details};
 use glint_model::file_types::kind_of;
 use glint_model::location::Location;
 use glint_model::marks::Label as MarkLabel;
 use glint_model::paths::into_text;
 use glint_model::sidebar::{SidebarPart, SidebarSection};
-use glint_model::store::{PinnedSet, RemoteConnection, SavedSearch};
+use glint_model::store::{CloudSettings, PinnedSet, RemoteConnection, SavedSearch};
 use order::Landing;
 pub use order::{DraggedPlace, place_is_dragged};
 use rows::{
@@ -182,6 +183,7 @@ struct Seen {
     drives: Arc<[crate::explorer::Drive]>,
     listing: Option<SeenListing>,
     switches: Switches,
+    clouds: CloudSettings,
     /// Quick access as tiles, the sections folded, the parts hidden, and the sections' order (the settings').
     tiles: bool,
     folded: Vec<String>,
@@ -221,6 +223,15 @@ struct Frame {
     roomy: bool,
 }
 
+/// The cloud drives (`read_clouds`).
+#[derive(Default)]
+struct Clouds {
+    /// As they were last found while they were wanted.
+    found: Vec<CloudDrive>,
+    /// Whether they are being looked for.
+    reading: bool,
+}
+
 /// The places and the folder tree.
 pub struct Sidebar {
     explorer: Entity<Explorer>,
@@ -239,6 +250,7 @@ pub struct Sidebar {
     tree: Tree,
     /// Saved searches' counts, by [`rows::count_key`].
     counts: HashMap<String, String>,
+    clouds: Clouds,
     /// Every tag instant search lists, with its count (empty where it lists none), and how many times it was asked
     /// (an older answer arriving late is dropped).
     indexed_tags: Vec<(String, u64)>,
@@ -321,10 +333,11 @@ impl Sidebar {
                     this.refresh(cx);
                 })
             },
-            // Coming back to the window: the saved searches' counts are read again.
+            // Coming back to the window: the saved searches' counts and the cloud drives are read again.
             cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
                     this.recount(cx);
+                    this.read_clouds(cx);
                 }
             }),
         ];
@@ -344,6 +357,7 @@ impl Sidebar {
             cursor: None,
             tree: Tree::default(),
             counts: HashMap::new(),
+            clouds: Clouds::default(),
             indexed_tags: Vec::new(),
             indexed_labels: Vec::new(),
             tags_asked: 0,
@@ -491,6 +505,7 @@ impl Sidebar {
             listing: listing.as_ref().map(|(_, entries)| SeenListing::of(entries)),
             location,
             switches,
+            clouds: state::settings(cx).clouds,
             tiles,
             folded,
             hidden,
@@ -517,6 +532,11 @@ impl Sidebar {
             tree_follows,
             show_hidden,
         } = now.switches;
+        // The cloud drives: once they are wanted, and when the drives change, as they do when a cloud's program starts.
+        let looked = |seen: &Seen| seen.clouds.in_sidebar && Arc::ptr_eq(&seen.drives, &now.drives);
+        if now.clouds.in_sidebar && !self.seen.as_ref().is_some_and(looked) {
+            self.read_clouds(cx);
+        }
         // Hidden folders shown or hidden: what is open is read again.
         if show_hidden != self.last_hidden {
             self.last_hidden = show_hidden;
@@ -548,6 +568,12 @@ impl Sidebar {
                     .map(|k| into_text(&k.path))
                     .chain(now.pinned.iter().filter(|p| !is_tile(p)).map(|p| p.text().into_owned()))
                     .chain(now.drives.iter().map(|d| d.path.clone()))
+                    .chain(
+                        self.shown_clouds(now)
+                            .iter()
+                            .map(|c| into_text(&c.path))
+                            .filter(|c| !now.hidden.contains(c)),
+                    )
                     .collect();
                 self.reveal_in_tree(&now.location.text(), &roots, cx);
             }
@@ -564,6 +590,11 @@ impl Sidebar {
         }
     }
 
+    /// The cloud drives, while the settings have them in the sidebar.
+    fn shown_clouds(&self, now: &Seen) -> &[CloudDrive] {
+        if now.clouds.in_sidebar { &self.clouds.found } else { &[] }
+    }
+
     /// Something the list is made from may have changed: reads it, follows what changed
     /// ([`Sidebar::follow_changes`]), then rebuilds the rows and replaces the part of the list that differs.
     fn refresh(&mut self, cx: &mut Context<Self>) {
@@ -575,6 +606,7 @@ impl Sidebar {
             location: &now.location,
             known: &now.known,
             drives: &now.drives,
+            clouds: self.shown_clouds(&now),
             pinned: &now.pinned,
             pin_names: &now.pin_names,
             quick_pins: &now.quick_pins,
@@ -641,6 +673,7 @@ impl Sidebar {
                     tree_follows: s.sidebar.tree_follows,
                     show_hidden: s.show_hidden,
                 }
+            && seen.clouds == s.clouds
             && seen.tiles == s.sidebar.sidebar_tiles
             && seen.folded == s.sidebar_folded
             && seen.hidden == s.sidebar_hidden

@@ -152,7 +152,7 @@ pub enum SidebarPart {
     Known(KnownId),
     /// The Recycle Bin, under the drives.
     RecycleBin,
-    /// A drive or a Linux system, by its root: `E:\`, `\\wsl.localhost\Ubuntu`.
+    /// A drive or a Linux system, by its root: `E:\`, `\\wsl.localhost\Ubuntu`. A cloud drive, by its folder.
     Drive(String),
     /// A section, with all that is in it.
     Section(SidebarSection),
