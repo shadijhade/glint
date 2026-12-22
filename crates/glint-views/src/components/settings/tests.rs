@@ -694,6 +694,36 @@ fn a_segmented_choice_marks_the_chosen_option_and_writes_the_setting(cx: &mut Te
     assert_eq!(settings(&mut visual).font_size, glint_model::store::FontSize::Large);
 }
 
+#[gpui_kit::test]
+fn the_keyboards_ring_goes_round_each_card_of_the_theme(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, _) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "appearance");
+    // The card with the ring round all of it, its picture and its name.
+    let ringed = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            let (ring, scale) = (crate::theme::tokens(cx).ring, window.scale_factor());
+            let quads = window.painted_quads();
+            (0..3).find(|i| {
+                let card = window.find(format!("settings-choice-theme-{i}")).bounds().scale(scale);
+                quads
+                    .iter()
+                    .any(|quad| quad.border_color == ring && quad.bounds == card)
+            })
+        })
+    };
+    assert_eq!(ringed(&mut visual), None);
+    let mut shown = Vec::new();
+    for _ in 0..12 {
+        visual.update(|window, cx| window.press("tab", cx));
+        visual.run_until_parked();
+        shown.extend(ringed(&mut visual));
+    }
+    assert_eq!(shown, [0, 1, 2]);
+}
+
 #[test]
 fn no_key_of_the_window_is_one_quick_search_takes_from_every_app() {
     // Quick search's shortcut is Windows-wide, so the same chord bound in the window never arrives there

@@ -134,6 +134,13 @@ pub(super) fn themes(slot: &str, chosen: Theme, cx: &App) -> AnyElement {
                 .flex_none()
                 .items_center()
                 .gap(space(1.5))
+                // The keyboard's ring is round the picture and its name, clear of the outline of the one chosen, and
+                // takes no room.
+                .p(px(3.))
+                .m(px(-4.))
+                .rounded(theme::size::RADIUS_LG + px(8.))
+                .border_1()
+                .border_color(transparent_black())
                 .cursor_pointer()
                 .child(
                     div()
@@ -151,7 +158,7 @@ pub(super) fn themes(slot: &str, chosen: Theme, cx: &App) -> AnyElement {
                         .when(is_chosen, |name| name.font_weight(FontWeight::MEDIUM))
                         .child(label),
                 )
-                .focus_visible(move |style| style.text_color(ring))
+                .focus_visible(move |style| style.border_color(ring))
                 .on_click(move |_, _, cx| state::update(cx, |settings| settings.theme = option))
         }))
         .into_any_element()
