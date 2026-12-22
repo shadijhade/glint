@@ -185,6 +185,7 @@ impl CleanupDialog {
                     this.pick_size(title, cx);
                 }
             }),
+            escape_clears(&query, cx),
             // Typing narrows the list as it comes: the projection is made here, once, not in the frame.
             cx.subscribe_in(&query, window, |this, _, event: &InputEvent, _, cx| {
                 if matches!(event, InputEvent::Change) {

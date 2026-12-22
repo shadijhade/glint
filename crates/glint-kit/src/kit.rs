@@ -59,9 +59,9 @@ pub mod prelude {
     };
     pub use super::{
         CapacityTone, Logical, Page, Picture, Z_FLYOUT, Z_HINTS, Z_PEEK, align_row, back_icon, bring_into_view,
-        capacity_bar, clears_on_escape, col, drive_icon, focus_ring, forward_icon, free_of, icon, is_nearly_full,
-        isolate, keeps_wheel, kind_icon, known_icon, loading_sweep, menu_max_height, release_images, release_returned,
-        row, row_start, space, tooltip,
+        capacity_bar, clears_on_escape, col, drive_icon, escape_clears, focus_ring, forward_icon, free_of, icon,
+        is_nearly_full, isolate, keeps_wheel, kind_icon, known_icon, loading_sweep, menu_max_height, release_images,
+        release_returned, row, row_start, space, tooltip,
     };
     pub use super::{Confirm, IndexPath, Select, SelectEvent, SelectState};
     pub use super::{h_resizable, resizable_panel, v_resizable};
@@ -835,6 +835,20 @@ pub fn clears_on_escape(
             cx.stop_propagation();
         }
     }
+}
+
+/// [`clears_on_escape`] for a box in a dialog. A dialog's own Escape is a key binding, which runs before any listener, so
+/// there the box itself takes the key while it has text, and lets an empty one's go on. It does for as long as the
+/// subscription is kept.
+pub fn escape_clears<V: 'static>(input: &gpui_kit::Entity<InputState>, cx: &mut Context<V>) -> gpui_kit::Subscription {
+    cx.subscribe(input, |_, input, event: &InputEvent, cx| {
+        if matches!(event, InputEvent::Change) {
+            input.update(cx, |input, _| {
+                let typed = !input.value().is_empty();
+                input.set_clean_on_escape(typed);
+            });
+        }
+    })
 }
 
 /// Takes `images` out of `window`'s GPU atlas: pictures no view draws any more, such as those a cache let go of.

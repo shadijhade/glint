@@ -323,18 +323,12 @@ impl CleanupDialog {
                     .gap(space(2.))
                     .items_center()
                     .child(
-                        div()
-                            .id("cleanup-search")
-                            .flex_1()
-                            .min_w_0()
-                            .max_w(rems(30.))
-                            .on_key_down(clears_on_escape(&self.query))
-                            .child(
-                                Input::new(&self.query)
-                                    .small()
-                                    .cleanable(true)
-                                    .aria_label(t!("Search the results by path")),
-                            ),
+                        div().id("cleanup-search").flex_1().min_w_0().max_w(rems(30.)).child(
+                            Input::new(&self.query)
+                                .small()
+                                .cleanable(true)
+                                .aria_label(t!("Search the results by path")),
+                        ),
                     )
                     .child(Self::select_row(
                         "cleanup-sort",
