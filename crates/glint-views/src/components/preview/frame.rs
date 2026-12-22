@@ -42,8 +42,7 @@ use gpui_kit::{Subscription, Task, canvas};
 use std::cell::Cell;
 use std::rc::Rc;
 
-/// The least width the marks keep beside the details, in spacing units: what their three buttons take at rest. It is
-/// less than the pane at its narrowest.
+/// The least width the marks keep beside the details, in spacing units: what their three buttons take at rest.
 const MARKS_LEAST: f32 = 56.;
 
 /// A preview narrower than this, in rems, leaves the folder an item is in out of its strip.
@@ -707,10 +706,18 @@ impl EntryView {
         let line = line
             .alone(little)
             .narrow(across > px(0.) && across < theme::rem_size(cx) * NARROW);
-        // The marks take what the line leaves of the width, and never less than their buttons need. With little room
-        // they are left to the list, which has them too.
+        // The marks take what the line leaves of the width, and a row of their own where that is less than their buttons
+        // need; in a pane that is narrower than those too, they wrap. With little room they are left to the list, which
+        // has them too.
         let marks = self.marks.clone().filter(|_| !little);
-        let marks = marks.map(|marks| div().flex_1().min_w(space(MARKS_LEAST)).child(marks));
+        let marks = marks.map(|marks| {
+            div()
+                .flex_grow(1.)
+                .flex_shrink(1.)
+                .flex_basis(space(MARKS_LEAST))
+                .min_w_0()
+                .child(marks)
+        });
         let rows = open.then(|| {
             div()
                 .id(format!("{prefix}-details-rows"))

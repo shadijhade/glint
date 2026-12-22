@@ -442,14 +442,14 @@ fn the_panes_width_follows_the_saved_width_inside_its_limits() {
     // Unsaved: 28% of the container, at most 28 rem.
     near(pane_width(None, 1000., rem, false), 280.);
     near(pane_width(None, 3000., rem, false), 448.);
-    // Saved: kept, unless it leaves the list less than its share (19 rem here) or goes past 60%.
+    // Saved: kept, unless it leaves the list less than its share (14 rem here) or goes past 60%.
     near(pane_width(Some(400.), 1200., rem, false), 400.);
     near(pane_width(Some(2000.), 1200., rem, false), 720.);
     near(pane_width(Some(2000.), 800., rem, false), 480.);
-    near(pane_width(Some(2000.), 600., rem, false), 296.);
+    near(pane_width(Some(2000.), 500., rem, false), 276.);
     // A narrow container: the minimum, 16 rem, or what is left, wins.
     near(pane_width(Some(100.), 1200., rem, false), 256.);
-    near(pane_width(Some(100.), 400., rem, false), 96.);
+    near(pane_width(Some(100.), 400., rem, false), 176.);
     // From md the list keeps 30 rem.
     near(pane_width(Some(2000.), 1000., rem, true), 520.);
 }
