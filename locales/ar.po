@@ -2338,7 +2338,6 @@ msgstr "الخروج من Glint"
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
-#: crates/glint-views/src/components/tab_strip/draw.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
 msgid "Open"
@@ -9872,6 +9871,11 @@ msgstr "عناصر التحكم في المشغل"
 msgid "Seek"
 msgstr "موضع التشغيل"
 
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "In Quick Look, {0} and {1} go back and on"
+msgstr "في النظرة السريعة، يتراجع {0} ويتقدم {1}"
+
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Volume"
 msgstr "مستوى الصوت"
@@ -13528,6 +13532,10 @@ msgstr "قائمة الجزء"
 msgid "This pane: swap, show a folder in the other pane, even out, close"
 msgstr "هذا الجزء: تبديل، وعرض مجلد في الجزء الآخر، ومساواة العرض، وإغلاق"
 
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Open tabs"
+msgstr "علامات التبويب المفتوحة"
+
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Left pane"
 msgstr "الجزء الأيسر"
@@ -16154,6 +16162,14 @@ msgstr "مسح البحث، ثم تصغير النافذة"
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Quick search, from any app"
 msgstr "البحث السريع، من أي تطبيق"
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Find a shortcut"
+msgstr "البحث عن اختصار"
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "No shortcut has “{words}” in it"
+msgstr "لا يوجد اختصار يتضمن «{words}»"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "F1 or Ctrl+/ shows this sheet from anywhere in Glint"

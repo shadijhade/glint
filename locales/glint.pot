@@ -2059,7 +2059,6 @@ msgstr ""
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
-#: crates/glint-views/src/components/tab_strip/draw.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
 msgid "Open"
@@ -9039,6 +9038,11 @@ msgstr ""
 msgid "Seek"
 msgstr ""
 
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "In Quick Look, {0} and {1} go back and on"
+msgstr ""
+
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Volume"
 msgstr ""
@@ -12145,6 +12149,10 @@ msgstr ""
 msgid "This pane: swap, show a folder in the other pane, even out, close"
 msgstr ""
 
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Open tabs"
+msgstr ""
+
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Left pane"
 msgstr ""
@@ -14289,6 +14297,14 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Quick search, from any app"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Find a shortcut"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "No shortcut has “{words}” in it"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/shortcuts.rs

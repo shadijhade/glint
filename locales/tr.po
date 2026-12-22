@@ -2181,7 +2181,6 @@ msgstr "Glint'ten çık"
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
-#: crates/glint-views/src/components/tab_strip/draw.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
 msgid "Open"
@@ -9383,6 +9382,11 @@ msgstr "Oynatma denetimleri"
 msgid "Seek"
 msgstr "Sar"
 
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "In Quick Look, {0} and {1} go back and on"
+msgstr "Hızlı Bakış’ta {0} ve {1} geri ve ileri gider"
+
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Volume"
 msgstr "Ses düzeyi"
@@ -12662,6 +12666,10 @@ msgstr "Bölme menüsü"
 msgid "This pane: swap, show a folder in the other pane, even out, close"
 msgstr "Bu bölme: yer değiştir, diğer bölmedeki klasörü göster, eşitle, kapat"
 
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Open tabs"
+msgstr "Açık sekmeler"
+
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Left pane"
 msgstr "Sol bölme"
@@ -14885,6 +14893,14 @@ msgstr "Aramayı temizle, sonra pencereyi simge durumuna küçült"
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Quick search, from any app"
 msgstr "Hızlı arama, herhangi bir uygulamadan"
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Find a shortcut"
+msgstr "Kısayol bul"
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "No shortcut has “{words}” in it"
+msgstr "“{words}” içeren kısayol yok"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "F1 or Ctrl+/ shows this sheet from anywhere in Glint"

@@ -2238,7 +2238,6 @@ msgstr "Salir de Glint"
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
-#: crates/glint-views/src/components/tab_strip/draw.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
 msgid "Open"
@@ -9461,6 +9460,11 @@ msgstr "Controles del reproductor"
 msgid "Seek"
 msgstr "Posición"
 
+#. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
+#: crates/glint-views/src/components/preview/player/draw.rs
+msgid "In Quick Look, {0} and {1} go back and on"
+msgstr "En Vista rápida, {0} y {1} retroceden y avanzan"
+
 #: crates/glint-views/src/components/preview/player/draw.rs
 msgid "Volume"
 msgstr "Volumen"
@@ -12763,6 +12767,10 @@ msgstr ""
 "Este panel: intercambiar, mostrar una carpeta en el otro panel, igualar, "
 "cerrar"
 
+#: crates/glint-views/src/components/tab_strip/draw.rs
+msgid "Open tabs"
+msgstr "Pestañas abiertas"
+
 #: crates/glint-views/src/components/tab_strip/mod.rs
 msgid "Left pane"
 msgstr "Panel izquierdo"
@@ -14991,6 +14999,14 @@ msgstr "Borrar la búsqueda y luego minimizar la ventana"
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "Quick search, from any app"
 msgstr "Búsqueda rápida, desde cualquier aplicación"
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "Find a shortcut"
+msgstr "Buscar un atajo"
+
+#: crates/glint-views/src/dialogs/shortcuts.rs
+msgid "No shortcut has “{words}” in it"
+msgstr "Ningún atajo contiene «{words}»"
 
 #: crates/glint-views/src/dialogs/shortcuts.rs
 msgid "F1 or Ctrl+/ shows this sheet from anywhere in Glint"
