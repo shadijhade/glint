@@ -39,6 +39,29 @@ fn the_folders_card_counts_no_items_before_the_folder_is_read(cx: &mut TestAppCo
     env.until("the folder is read", |env| env.has("0 items"));
 }
 
+/// Nor does the card count what a search has found while it has found nothing and is still looking.
+#[gpui_kit::test]
+fn the_folders_card_counts_no_items_while_a_search_has_found_none(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    assert!(env.has("25 items"));
+    let live = env.disk.live_find("rep");
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.run_find("rep", &explorer::Wider::default(), cx).detach();
+    });
+    env.visual.run_until_parked();
+    assert!(!env.has("25 items"), "the card is about what was found");
+    assert!(!env.has("0 items"), "nothing is counted while it looks");
+    let ended = explorer::Found::Finished {
+        count: 0,
+        elapsed: 1.,
+        limited: false,
+        fuzzy: false,
+    };
+    live.try_send(ended).expect("the search listens");
+    env.until("the search has ended", |env| env.has("0 items"));
+}
+
 #[gpui_kit::test]
 fn one_file_is_shown_once_the_selection_has_rested(cx: &mut TestAppContext) {
     let _guard = testing::lock();

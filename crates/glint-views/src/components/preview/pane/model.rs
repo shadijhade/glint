@@ -43,10 +43,13 @@ impl Scan {
     }
 }
 
-/// Whether there is a count of `tab`'s items to tell. There is none while its first listing is on its way: it has
-/// no rows then, and "0 items" would be said of a folder that has some.
+/// Whether there is a count of `tab`'s items to tell. There is none while its first listing is on its way, nor
+/// while a search that has found nothing is still looking: it has no rows then, and "0 items" would be said of a
+/// folder that has some.
 fn counted(tab: &Tab) -> bool {
-    !tab.rows.is_empty() || !matches!(tab.load, LoadState::Idle | LoadState::Loading)
+    let coming =
+        matches!(tab.load, LoadState::Idle | LoadState::Loading) || tab.find.as_ref().is_some_and(|find| find.running);
+    !tab.rows.is_empty() || !coming
 }
 
 impl Summary {
