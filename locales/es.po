@@ -5878,6 +5878,10 @@ msgid "What grew"
 msgstr "Qué creció"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Color map by"
+msgstr "Colorear mapa por"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
 msgid "Color tiles by file type (T)"
 msgstr "Colorear mosaicos por tipo de archivo (T)"
 
@@ -5904,10 +5908,6 @@ msgid ""
 msgstr ""
 "Colorear mosaicos según lo que creció en el último día, semana o mes, a "
 "partir de las marcas diarias del índice de Búsqueda instantánea (T)"
-
-#: crates/glint-views/src/components/disk_usage/view.rs
-msgid "Color map by"
-msgstr "Colorear mapa por"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
 msgid "tiles"
@@ -6002,10 +6002,6 @@ msgstr "Nada crece dentro de un archivo comprimido."
 msgid "Windows asks for administrator approval"
 msgstr "Windows pide aprobación de administrador"
 
-#: crates/glint-views/src/components/disk_usage/view.rs
-msgid "What grew in the last"
-msgstr "Qué creció en los últimos"
-
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/disk_usage/view.rs
 msgid "{n} day"
@@ -6015,6 +6011,10 @@ msgstr "{n} día"
 #: crates/glint-views/src/components/disk_usage/view.rs
 msgid "{n} days"
 msgstr "{n} días"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "What grew in the last"
+msgstr "Qué creció en los últimos"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
 msgid "Couldn't map “{title}”"
@@ -11048,6 +11048,25 @@ msgstr "Requiere Glint instalado con su instalador o con Scoop"
 
 #: crates/glint-views/src/components/settings/integration.rs
 msgid ""
+"Folders and Win+E open here, other programs' Open and Save dialogs show "
+"Glint, and Glint waits in the tray from when you sign in. Each can be "
+"changed on its own below."
+msgstr ""
+"Las carpetas y Win+E se abren aquí, los cuadros Abrir y Guardar de otros "
+"programas muestran Glint, y Glint espera en la bandeja desde que inicias "
+"sesión. Cada cosa se puede cambiar por separado más abajo."
+
+#: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Use Glint as the main file explorer"
+msgstr "Usar Glint como explorador de archivos principal"
+
+#: crates/glint-views/src/components/settings/integration.rs
+msgid "In place of File Explorer"
+msgstr "En lugar del Explorador de archivos"
+
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
 "While Glint is running, Win+E opens This PC here instead of File Explorer. "
 "To have it at any time, turn on Keep running in the tray and Start with "
 "Windows."
@@ -11320,6 +11339,10 @@ msgstr "Actualizar todo"
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "On {keys}, from any app"
 msgstr "Con {keys}, desde cualquier aplicación"
+
+#: crates/glint-views/src/components/settings/overview.rs
+msgid "Glint is the main file explorer"
+msgstr "Glint es el explorador de archivos principal"
 
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "Folders open in Glint"

@@ -290,6 +290,7 @@ impl SettingsView {
             cx.observe_global::<persistence::Persistence>(|_, cx| cx.notify()),
             cx.observe(&tools, |_, _, cx| cx.notify()),
             cx.observe(&instant, |_, _, cx| cx.notify()),
+            cx.observe(&integration, |_, _, cx| cx.notify()),
         ];
         subscriptions.shrink_to_fit();
         widgets::mark(None);

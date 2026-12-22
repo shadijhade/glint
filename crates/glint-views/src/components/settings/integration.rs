@@ -1,12 +1,15 @@
-//! Settings → Windows → File Explorer: "Open in Glint" on its right-click menu, opening folders here when they are
-//! double-clicked, and Win+E. Core does the registry work (verbs.rs).
+//! Settings → Windows: one switch that has Glint wherever Windows would show File Explorer, and the switches it stands for:
+//! "Open in Glint" on File Explorer's right-click menu, opening folders here when they are double-clicked, and Win+E. Core
+//! does the registry work (verbs.rs).
 
+use super::SettingsView;
 use super::backend::Backend;
 use super::widgets::{self, bad};
 use crate::kit::prelude::*;
-use crate::{t, theme};
+use crate::{state, t, theme};
 use glint_core::verbs::Integration;
 use glint_core::win_e::needs_glint_running;
+use glint_model::store::Settings;
 use std::sync::Arc;
 
 /// The three switches, divided like rows of the card they sit in.
@@ -72,19 +75,80 @@ impl FileExplorerRows {
     }
 }
 
-impl Render for FileExplorerRows {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = theme::tokens(cx).clone();
-        let (available, menu, by_default, win_e) = self.flags();
-        let store = self.state.as_ref().is_some_and(|s| s.store);
-        let disabled = !available || self.working;
-        let unavailable = if store {
+impl FileExplorerRows {
+    /// Why this copy of Glint can't change File Explorer's settings.
+    fn unavailable(&self) -> SharedString {
+        if self.state.as_ref().is_some_and(|s| s.store) {
             t!(
                 "Windows doesn't let apps from the Microsoft Store change File Explorer's settings. Glint's setup program, from glint.rafd.tech, can"
             )
         } else {
             t!("Needs Glint installed with its setup program or Scoop")
+        }
+    }
+}
+
+impl SettingsView {
+    /// Whether Glint is wherever Windows and other programs would show File Explorer, and there from sign-in on, as the
+    /// one switch leaves it.
+    pub(super) fn is_main_explorer(&self, s: &Settings, cx: &App) -> bool {
+        let (available, _, by_default, win_e) = self.integration.read(cx).flags();
+        let there = s.startup.keep_in_tray && s.startup.start_with_windows;
+        available && by_default && win_e && s.file_dialogs.on && there
+    }
+
+    /// The one switch.
+    pub(super) fn main_explorer(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let rows = self.integration.read(cx);
+        let available = rows.flags().0;
+        let hint = if available {
+            t!(
+                "Folders and Win+E open here, other programs' Open and Save dialogs show Glint, and Glint waits in the tray from when you sign in. Each can be changed on its own below."
+            )
+        } else {
+            rows.unavailable()
         };
+        let disabled = !available || rows.working;
+        let row = widgets::switch_row(
+            "main-explorer",
+            t!("Use Glint as the main file explorer"),
+            Some(hint),
+            self.is_main_explorer(s, cx),
+            disabled,
+            widgets::toggler(cx, Self::take_over),
+            t,
+        );
+        widgets::section(
+            "main-explorer",
+            t!("In place of File Explorer"),
+            None,
+            vec![row.into_any_element()],
+            t,
+        )
+    }
+
+    /// Everything the switch stands for, on or off. Turned off, Glint stays in the tray as it was, and on File Explorer's
+    /// menu if it is there.
+    fn take_over(&mut self, on: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.integration.update(cx, |rows, cx| {
+            let menu = rows.flags().1;
+            rows.change(on || menu, on, on, window, cx);
+        });
+        state::update(cx, |s| {
+            s.file_dialogs.on = on;
+            if on {
+                s.startup.keep_in_tray = true;
+                s.startup.start_with_windows = true;
+            }
+        });
+    }
+}
+
+impl Render for FileExplorerRows {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = theme::tokens(cx).clone();
+        let (available, menu, by_default, win_e) = self.flags();
+        let disabled = !available || self.working;
         let win_e_hint = if needs_glint_running() {
             t!(
                 "While Glint is running, Win+E opens This PC here instead of File Explorer. To have it at any time, turn on Keep running in the tray and Start with Windows."
@@ -94,7 +158,8 @@ impl Render for FileExplorerRows {
                 "Win+E opens This PC here instead of File Explorer. Turning it off, or uninstalling Glint, gives Win+E back to File Explorer."
             )
         };
-        let hint = |text: SharedString| Some(if available { text } else { unavailable.clone() });
+        // Why they can't be changed is said once, by the switch for all of them.
+        let hint = |text: SharedString| available.then_some(text);
         let rows = [
             widgets::switch_row(
                 "file-explorer-menu",

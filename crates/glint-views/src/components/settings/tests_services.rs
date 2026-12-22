@@ -180,6 +180,38 @@ fn file_explorer_switches_change_together(cx: &mut TestAppContext) {
     });
 }
 
+/// One switch has Glint wherever File Explorer would be, and there from sign-in on. Turned off, File Explorer is back, and
+/// Glint stays in the tray and on File Explorer's menu.
+#[gpui_kit::test]
+fn one_switch_makes_glint_the_main_explorer_and_gives_the_place_back(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "file-explorer");
+    let is_main = |visual: &mut VisualTestContext| {
+        view.read_with(visual, |view, cx| view.is_main_explorer(state::settings(cx), cx))
+    };
+    assert!(!is_main(&mut visual));
+    reveal(&mut visual, &view, "settings-switch-main-explorer");
+    click(&mut visual, "settings-switch-main-explorer");
+    settle(&mut visual, |_| {
+        fake.calls()
+            .contains(&"set_explorer_integration true true Some(true)".to_string())
+    });
+    settle(&mut visual, is_main);
+    let now = settings(&mut visual);
+    assert!(now.file_dialogs.on && now.startup.keep_in_tray && now.startup.start_with_windows);
+    click(&mut visual, "settings-switch-main-explorer");
+    settle(&mut visual, |_| {
+        fake.calls()
+            .contains(&"set_explorer_integration true false Some(false)".to_string())
+    });
+    settle(&mut visual, |visual| !is_main(visual));
+    let now = settings(&mut visual);
+    assert!(!now.file_dialogs.on);
+    assert!(now.startup.keep_in_tray, "it stays in the tray");
+}
+
 #[gpui_kit::test]
 fn the_icons_settings_draws_are_in_the_embedded_assets(_cx: &mut TestAppContext) {
     use gpui_kit::AssetSource as _;

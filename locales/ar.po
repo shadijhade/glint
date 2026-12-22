@@ -6018,6 +6018,10 @@ msgid "What grew"
 msgstr "ما نما"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Color map by"
+msgstr "تلوين الخريطة حسب"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
 msgid "Color tiles by file type (T)"
 msgstr "تلوين المربعات حسب نوع الملف (T)"
 
@@ -6043,10 +6047,6 @@ msgid ""
 msgstr ""
 "تلوين المربعات حسب ما نما في آخر يوم أو أسبوع أو شهر، من السجلات اليومية "
 "لفهرس البحث الفوري (T)"
-
-#: crates/glint-views/src/components/disk_usage/view.rs
-msgid "Color map by"
-msgstr "تلوين الخريطة حسب"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
 msgid "tiles"
@@ -6137,10 +6137,6 @@ msgstr "لا شيء ينمو داخل أرشيف."
 msgid "Windows asks for administrator approval"
 msgstr "يطلب Windows موافقة المسؤول"
 
-#: crates/glint-views/src/components/disk_usage/view.rs
-msgid "What grew in the last"
-msgstr "ما نما خلال آخر"
-
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/disk_usage/view.rs
 msgid "{n} day"
@@ -6171,6 +6167,10 @@ msgstr "{n} أيام"
 msgctxt "many"
 msgid "{n} days"
 msgstr "{n} يومًا"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "What grew in the last"
+msgstr "ما نما خلال آخر"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
 msgid "Couldn't map “{title}”"
@@ -11613,6 +11613,25 @@ msgstr "يتطلب تثبيت Glint باستخدام برنامج الإعداد
 
 #: crates/glint-views/src/components/settings/integration.rs
 msgid ""
+"Folders and Win+E open here, other programs' Open and Save dialogs show "
+"Glint, and Glint waits in the tray from when you sign in. Each can be "
+"changed on its own below."
+msgstr ""
+"تُفتح المجلدات وWin+E هنا، ويظهر Glint مكان مربعات حوار الفتح والحفظ في "
+"البرامج الأخرى، وينتظر Glint في منطقة الإعلام منذ تسجيل دخولك. ويمكن تغيير "
+"كل منها على حدة أدناه."
+
+#: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Use Glint as the main file explorer"
+msgstr "استخدام Glint كمستكشف الملفات الرئيسي"
+
+#: crates/glint-views/src/components/settings/integration.rs
+msgid "In place of File Explorer"
+msgstr "مكان مستكشف الملفات"
+
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
 "While Glint is running, Win+E opens This PC here instead of File Explorer. "
 "To have it at any time, turn on Keep running in the tray and Start with "
 "Windows."
@@ -11905,6 +11924,10 @@ msgstr "تحديث الكل"
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "On {keys}, from any app"
 msgstr "على {keys}، من أي تطبيق"
+
+#: crates/glint-views/src/components/settings/overview.rs
+msgid "Glint is the main file explorer"
+msgstr "Glint هو مستكشف الملفات الرئيسي"
 
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "Folders open in Glint"

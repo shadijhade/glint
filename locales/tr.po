@@ -5809,6 +5809,10 @@ msgid "What grew"
 msgstr "Neler büyüdü?"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
+msgid "Color map by"
+msgstr "Renk haritası:"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
 msgid "Color tiles by file type (T)"
 msgstr "Döşemeleri dosya türüne göre renklendir (T)"
 
@@ -5835,10 +5839,6 @@ msgid ""
 msgstr ""
 "Döşemeleri, anında arama dizininin günlük işaretlerine göre son bir gün, "
 "hafta veya ayda büyüyenlere göre renklendir (T)"
-
-#: crates/glint-views/src/components/disk_usage/view.rs
-msgid "Color map by"
-msgstr "Renk haritası:"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
 msgid "tiles"
@@ -5931,10 +5931,6 @@ msgstr "Bir arşivin içinde hiçbir şey büyümez."
 msgid "Windows asks for administrator approval"
 msgstr "Windows yönetici onayı ister"
 
-#: crates/glint-views/src/components/disk_usage/view.rs
-msgid "What grew in the last"
-msgstr "Şu sürede büyüyenler:"
-
 #. a count of one: {n} is 1
 #: crates/glint-views/src/components/disk_usage/view.rs
 msgid "{n} day"
@@ -5944,6 +5940,10 @@ msgstr "{n} gün"
 #: crates/glint-views/src/components/disk_usage/view.rs
 msgid "{n} days"
 msgstr "{n} gün"
+
+#: crates/glint-views/src/components/disk_usage/view.rs
+msgid "What grew in the last"
+msgstr "Şu sürede büyüyenler:"
 
 #: crates/glint-views/src/components/disk_usage/view.rs
 msgid "Couldn't map “{title}”"
@@ -10961,6 +10961,25 @@ msgstr "Glint'in kurulum programıyla veya Scoop ile yüklenmiş olması gerekir
 
 #: crates/glint-views/src/components/settings/integration.rs
 msgid ""
+"Folders and Win+E open here, other programs' Open and Save dialogs show "
+"Glint, and Glint waits in the tray from when you sign in. Each can be "
+"changed on its own below."
+msgstr ""
+"Klasörler ve Win+E burada açılır, diğer programların Aç ve Kaydet iletişim "
+"kutularında Glint görünür ve Glint oturum açtığınızdan itibaren tepside "
+"bekler. Her biri aşağıda ayrı ayrı değiştirilebilir."
+
+#: crates/glint-views/src/components/settings/integration.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Use Glint as the main file explorer"
+msgstr "Glint'i ana dosya gezgini olarak kullan"
+
+#: crates/glint-views/src/components/settings/integration.rs
+msgid "In place of File Explorer"
+msgstr "Dosya Gezgini yerine"
+
+#: crates/glint-views/src/components/settings/integration.rs
+msgid ""
 "While Glint is running, Win+E opens This PC here instead of File Explorer. "
 "To have it at any time, turn on Keep running in the tray and Start with "
 "Windows."
@@ -11232,6 +11251,10 @@ msgstr "Tümünü güncelle"
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "On {keys}, from any app"
 msgstr "{keys} ile, her uygulamadan"
+
+#: crates/glint-views/src/components/settings/overview.rs
+msgid "Glint is the main file explorer"
+msgstr "Ana dosya gezgini Glint"
 
 #: crates/glint-views/src/components/settings/overview.rs
 msgid "Folders open in Glint"

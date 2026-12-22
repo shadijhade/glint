@@ -236,6 +236,7 @@ impl SettingsView {
             "quick-look" => Self::quick_look(&s, t),
             "copying" => Self::copying(&s, t),
             "deleting" => Self::deleting(&s, t),
+            "main-explorer" => self.main_explorer(&s, t, cx),
             "file-explorer" => self.file_explorer(t),
             "file-dialogs" => Self::file_dialogs(&s, t),
             "context-menu" => self.custom_menu.clone().into_any_element(),

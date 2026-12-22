@@ -200,7 +200,7 @@ impl Page {
             Page::Find => &["find-files-by-name", "search-text-ripgrep", "text-search-skips"],
             Page::Quick => &["quick-search", "background"],
             Page::Tools => &["tools"],
-            Page::Windows => &["file-explorer", "file-dialogs"],
+            Page::Windows => &["main-explorer", "file-explorer", "file-dialogs"],
             Page::About => &["about"],
         }
     }
@@ -488,6 +488,11 @@ pub const SEARCH: &[Entry] = &[
         Page::Copying,
         glint_model::english!("Ask before moving to the Recycle Bin"),
         "delete confirm recycle bin trash",
+    ),
+    entry(
+        Page::Windows,
+        glint_model::english!("Use Glint as the main file explorer"),
+        "default replace instead of windows explorer everywhere always take over folders win+e dialogs",
     ),
     entry(
         Page::Windows,
