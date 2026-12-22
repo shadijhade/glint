@@ -26,6 +26,8 @@ thread_local! {
     static MARKED: std::cell::RefCell<Option<SharedString>> = const { std::cell::RefCell::new(None) };
     /// Where the marked row was drawn last, for Settings to scroll it into view.
     static MARKED_AT: Cell<Option<Bounds<Pixels>>> = const { Cell::new(None) };
+    /// How much of the mark is left, of one ([`mark_left`]).
+    static MARK_LEFT: Cell<f32> = const { Cell::new(1.) };
     /// The title over the page on screen ([`on_page`]).
     static PAGE: std::cell::RefCell<Option<SharedString>> = const { std::cell::RefCell::new(None) };
 }
@@ -39,6 +41,11 @@ pub fn on_page(title: Option<SharedString>) {
 pub fn mark(label: Option<SharedString>) {
     MARKED.with(|marked| *marked.borrow_mut() = label);
     MARKED_AT.with(|at| at.set(None));
+}
+
+/// Says how much of the mark is left, of one, for the rows drawn from here on: it goes out over its last moment.
+pub fn mark_left(left: f32) {
+    MARK_LEFT.with(|mark| mark.set(left));
 }
 
 /// Where the marked row was drawn last, if it was.
@@ -56,7 +63,7 @@ pub fn with_mark<E: Styled + ParentElement>(row: E, label: &str, t: &theme::Toke
     if !marked(label) {
         return row;
     }
-    row.bg(t.primary.opacity(0.10)).child(
+    row.bg(t.primary.opacity(0.10 * MARK_LEFT.with(Cell::get))).child(
         canvas(
             |bounds, _, _| MARKED_AT.with(|at| at.set(Some(bounds))),
             |_, (), _, _| {},

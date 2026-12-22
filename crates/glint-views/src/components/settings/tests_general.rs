@@ -635,6 +635,23 @@ fn settings_stops_looking_for_what_search_found_once_the_mark_is_gone(cx: &mut T
     assert!(!looks(&mut visual));
 }
 
+/// The mark on what search opened is whole until its last moment, and goes out over that.
+#[test]
+fn the_mark_on_what_search_opened_goes_out_over_its_last_moment() {
+    let now = Instant::now();
+    let until = Some(now + MARKED_FOR);
+    let left = |after: Duration, still: bool| SettingsView::mark_left(until, now + after, still);
+    assert_eq!(left(Duration::ZERO, false), 1.);
+    assert_eq!(left(MARKED_FOR.saturating_sub(MARK_FADES), false), 1.);
+    let midway = MARKED_FOR.saturating_sub(MARK_FADES / 2);
+    let half = left(midway, false);
+    assert!((half - 0.5).abs() < 0.01, "{half}");
+    assert_eq!(left(MARKED_FOR, false), 0.);
+    assert_eq!(left(MARKED_FOR + MARK_FADES, false), 0.);
+    assert_eq!(left(midway, true), 1., "with motion reduced it is there, then gone");
+    assert_eq!(SettingsView::mark_left(None, now, false), 1.);
+}
+
 /// A notice that came up while the Settings dialog was open was drawn under it, so its Undo could not be
 /// pressed and a press where it was closed the dialog instead.
 #[gpui_kit::test]

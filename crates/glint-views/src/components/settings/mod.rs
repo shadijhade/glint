@@ -68,6 +68,8 @@ impl Global for AboutSlot {}
 
 /// How long a row search opened stays marked.
 const MARKED_FOR: Duration = Duration::from_millis(2600);
+/// How long the mark takes to go out, at the end of that.
+const MARK_FADES: Duration = theme::motion::SLOW;
 /// How long a section that was asked for is kept at the top of its page while the page settles.
 const SECTION_HELD: Duration = Duration::from_millis(600);
 
@@ -490,19 +492,42 @@ impl SettingsView {
         widgets::mark(Some(crate::i18n::translate(found.label)));
         self.marked_until = Some(Instant::now() + MARKED_FOR);
         self.reveal_mark = true;
-        cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(MARKED_FOR).await;
-            this.update(cx, |this, cx| {
-                if this.marked_until.is_some_and(|until| until <= Instant::now()) {
-                    this.marked_until = None;
-                    widgets::mark(None);
+        // A frame when the mark starts to go out (the page draws the rest of them), and one when it has gone.
+        for (after, gone) in [(MARKED_FOR.saturating_sub(MARK_FADES), false), (MARKED_FOR, true)] {
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(after).await;
+                this.update(cx, |this, cx| {
+                    if gone && this.marked_until.is_some_and(|until| until <= Instant::now()) {
+                        this.marked_until = None;
+                        widgets::mark(None);
+                    }
                     cx.notify();
-                }
+                })
+                .ok();
             })
-            .ok();
-        })
-        .detach();
+            .detach();
+        }
         cx.notify();
+    }
+
+    /// How much of the mark is left at `now`, of one: all of it until its last moment, over which it goes out.
+    /// `still` (motion reduced): all of it until it is gone.
+    fn mark_left(until: Option<Instant>, now: Instant, still: bool) -> f32 {
+        match until {
+            Some(until) if !still => {
+                (until.saturating_duration_since(now).as_secs_f32() / MARK_FADES.as_secs_f32()).min(1.)
+            }
+            _ => 1.,
+        }
+    }
+
+    /// Tells the rows how much of the mark is left, and asks for the next frame while it goes out.
+    fn dim_mark(&self, window: &Window, cx: &App) {
+        let left = Self::mark_left(self.marked_until, Instant::now(), cx.reduce_motion());
+        widgets::mark_left(left);
+        if left < 1. {
+            window.request_animation_frame();
+        }
     }
 
     /// Moves the page by `dy` pixels (negative: up), as far as it goes.
@@ -634,6 +659,7 @@ impl Render for SettingsView {
         let query = self.search.read(cx).value().trim().to_string();
         let found = (!query.is_empty()).then(|| pages::find(&query));
 
+        self.dim_mark(window, cx);
         widgets::on_page(found.is_none().then(|| self.page.name()));
         let body = match &found {
             None => self.page_body(&t, cx),
