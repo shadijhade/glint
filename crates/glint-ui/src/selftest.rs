@@ -177,10 +177,15 @@ fn fly_step(step: &str, cx: &mut App) {
     // `key:<keystroke>` (made up, as the pointer is: `key:enter`, `key:escape`).
     // Also: `rename:<pattern>` (Batch rename over the folder's files, with that pattern), `do:<command>` (one of the
     // window's commands by its name: `do:CompareFiles`), and `versions`, `xray`, `sums` and `server`, the dialogs that
-    // open for the selected item or from a menu.
+    // open for the selected item or from a menu; `quick` (the Quick Search window comes or goes) and `quick:<keystroke>` (a
+    // key pressed in it).
     let head: (&str, &str) = step.split_once(':').unwrap_or((step, ""));
     if matches!(head.0, "do" | "versions" | "xray" | "sums" | "server") {
         fly_item_step(head, cx);
+        return;
+    }
+    if head.0 == "quick" {
+        fly_quick_step(head.1, cx);
         return;
     }
     if matches!(head.0, "import" | "export" | "settings" | "key" | "rename") {
@@ -385,6 +390,26 @@ fn fly_item_step(head: (&str, &str), cx: &mut App) {
         _ => dialogs::remote::open_add(window, cx),
     })
     .ok();
+}
+
+/// A step in the Quick Search window: `key` is pressed in it, or it comes or goes when there is none.
+fn fly_quick_step(key: &str, cx: &mut App) {
+    use crate::components::quick_search;
+    if key.is_empty() {
+        quick_search::toggle(cx);
+        return;
+    }
+    // As in the main window, the few keys of a tour live as long as the app.
+    let key: &'static str = Box::leak(key.to_string().into_boxed_str());
+    let quick = cx
+        .windows()
+        .into_iter()
+        .find(|window| quick_search::is_quick_window(cx, *window));
+    if let (Some(quick), Ok(keystroke)) = (quick, Keystroke::parse(key)) {
+        quick
+            .update(cx, |_, window, cx| window.dispatch_keystroke(keystroke, cx))
+            .ok();
+    }
 }
 
 /// A step that runs one of the window's own commands.
