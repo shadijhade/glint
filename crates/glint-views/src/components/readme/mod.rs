@@ -155,15 +155,19 @@ impl ReadmeCard {
         cx.notify();
     }
 
+    /// What a click on the toggle does now.
+    fn tip(cx: &App) -> SharedString {
+        if state::settings(cx).folder.readme_open {
+            t!("Fold the README")
+        } else {
+            t!("Show the README")
+        }
+    }
+
     /// The always-visible line: the toggle with the README's name and title, and the button that hides READMEs.
     fn header(&self, open: bool, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let title = self.title().filter(|title| !title.is_empty()).cloned();
         let name = self.entry.name.clone();
-        let tip = if open {
-            t!("Fold the README")
-        } else {
-            t!("Show the README")
-        };
 
         let chevron =
             div()
@@ -174,7 +178,7 @@ impl ReadmeCard {
             .id("readme-toggle")
             .role(Role::Button)
             .aria_label(t!("README: {name}", name = name.clone()))
-            .aria_description(tip.clone())
+            .aria_description(Self::tip(cx))
             .aria_expanded(open)
             .test_support()
             .tab_index(0)
@@ -188,7 +192,9 @@ impl ReadmeCard {
             .cursor_pointer()
             .hover(|style| style.text_color(t.foreground))
             .focus_visible(|style| style.bg(t.accent))
-            .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
+            // Worded when it comes up: one that was on its way when the click came would offer what the click
+            // has just done.
+            .tooltip(|window, cx| tooltip(Self::tip(cx), window, cx))
             .on_click(cx.listener(|_, _, _, cx| Self::toggle(cx)))
             .child(chevron)
             .child(icon(IconName::BookOpen).size_3p5().flex_none().text_color(t.primary))
