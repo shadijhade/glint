@@ -199,13 +199,13 @@ impl ThisPc {
             .align_start()
             .text_start()
             .child(name_line)
-            .child(div().my(space(2.)).w_full().children(capacity_bar(
-                tile.total,
-                tile.free,
-                space(1.5),
-                CapacityTone::Accent,
-                cx,
-            )))
+            .child(
+                match capacity_bar(tile.total, tile.free, space(1.5), CapacityTone::Accent, cx) {
+                    Some(bar) => div().my(space(2.)).w_full().child(bar),
+                    // Nothing is known of how full it is: its place stands under its name.
+                    None => div().h(space(1.)),
+                },
+            )
             .child(
                 row_start()
                     .w_full()

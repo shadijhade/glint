@@ -553,6 +553,8 @@ impl Render for ThisPc {
             .role(Role::Group)
             .aria_label(t!("Devices and drives"))
             .test_support()
+            // The tiles of a row are as tall as the tallest of them.
+            .items_stretch()
             .flex_wrap()
             .gap(space(3.))
             .children(drives);
