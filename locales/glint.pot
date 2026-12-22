@@ -10514,8 +10514,7 @@ msgstr ""
 #: crates/glint-views/src/components/settings/integration.rs
 msgid ""
 "Folders and Win+E open here, other programs' Open and Save dialogs show "
-"Glint, and Glint waits in the tray from when you sign in. Each can be "
-"changed on its own below."
+"Glint, and Glint waits in the tray from when you sign in"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/integration.rs

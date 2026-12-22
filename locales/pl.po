@@ -11278,12 +11278,10 @@ msgstr "Wymaga Glint zainstalowanego za pomocą instalatora lub Scoop"
 #: crates/glint-views/src/components/settings/integration.rs
 msgid ""
 "Folders and Win+E open here, other programs' Open and Save dialogs show "
-"Glint, and Glint waits in the tray from when you sign in. Each can be "
-"changed on its own below."
+"Glint, and Glint waits in the tray from when you sign in"
 msgstr ""
 "Foldery i Win+E otwierają się tutaj, okna otwierania i zapisywania innych "
-"programów pokazują Glint, a Glint czeka w zasobniku od zalogowania. Każdą z "
-"tych rzeczy można zmienić osobno poniżej."
+"programów pokazują Glint, a Glint czeka w zasobniku od zalogowania"
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -17489,6 +17487,15 @@ msgstr "Usunięto „{name}” z Ostatnich"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "Usunięto {what} z Ostatnich"
+
+#~ msgid ""
+#~ "Folders and Win+E open here, other programs' Open and Save dialogs show "
+#~ "Glint, and Glint waits in the tray from when you sign in. Each can be "
+#~ "changed on its own below."
+#~ msgstr ""
+#~ "Foldery i Win+E otwierają się tutaj, okna otwierania i zapisywania innych "
+#~ "programów pokazują Glint, a Glint czeka w zasobniku od zalogowania. Każdą "
+#~ "z tych rzeczy można zmienić osobno poniżej."
 
 #~ msgid "Of the first 256 MB ·"
 #~ msgstr "Z pierwszych 256 MB ·"

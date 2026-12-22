@@ -10967,12 +10967,11 @@ msgstr "Glint'in kurulum programıyla veya Scoop ile yüklenmiş olması gerekir
 #: crates/glint-views/src/components/settings/integration.rs
 msgid ""
 "Folders and Win+E open here, other programs' Open and Save dialogs show "
-"Glint, and Glint waits in the tray from when you sign in. Each can be "
-"changed on its own below."
+"Glint, and Glint waits in the tray from when you sign in"
 msgstr ""
 "Klasörler ve Win+E burada açılır, diğer programların Aç ve Kaydet iletişim "
 "kutularında Glint görünür ve Glint oturum açtığınızdan itibaren tepside "
-"bekler. Her biri aşağıda ayrı ayrı değiştirilebilir."
+"bekler"
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -16636,6 +16635,15 @@ msgstr "“{name}” son öğelerden çıkarıldı"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "{what} son öğelerden çıkarıldı"
+
+#~ msgid ""
+#~ "Folders and Win+E open here, other programs' Open and Save dialogs show "
+#~ "Glint, and Glint waits in the tray from when you sign in. Each can be "
+#~ "changed on its own below."
+#~ msgstr ""
+#~ "Klasörler ve Win+E burada açılır, diğer programların Aç ve Kaydet "
+#~ "iletişim kutularında Glint görünür ve Glint oturum açtığınızdan itibaren "
+#~ "tepside bekler. Her biri aşağıda ayrı ayrı değiştirilebilir."
 
 #~ msgid "Of the first 256 MB ·"
 #~ msgstr "İlk 256 MB için ·"

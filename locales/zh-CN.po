@@ -10544,10 +10544,8 @@ msgstr "需要 Glint 通过其安装程序或 Scoop 安装"
 #: crates/glint-views/src/components/settings/integration.rs
 msgid ""
 "Folders and Win+E open here, other programs' Open and Save dialogs show "
-"Glint, and Glint waits in the tray from when you sign in. Each can be "
-"changed on its own below."
-msgstr ""
-"文件夹和 Win+E 在此打开，其他程序的打开和保存对话框显示 Glint，并且 Glint 从你登录起就在托盘中待命。以下每一项都可以单独更改。"
+"Glint, and Glint waits in the tray from when you sign in"
+msgstr "文件夹和 Win+E 在此打开，其他程序的打开和保存对话框显示 Glint，并且 Glint 从你登录起就在托盘中待命"
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -16043,6 +16041,13 @@ msgstr "已将“{name}”从“最近”移除"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "已将 {what} 从“最近”移除"
+
+#~ msgid ""
+#~ "Folders and Win+E open here, other programs' Open and Save dialogs show "
+#~ "Glint, and Glint waits in the tray from when you sign in. Each can be "
+#~ "changed on its own below."
+#~ msgstr ""
+#~ "文件夹和 Win+E 在此打开，其他程序的打开和保存对话框显示 Glint，并且 Glint 从你登录起就在托盘中待命。以下每一项都可以单独更改。"
 
 #~ msgid "Of the first 256 MB ·"
 #~ msgstr "前 256 MB 的 ·"

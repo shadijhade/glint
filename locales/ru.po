@@ -11381,12 +11381,11 @@ msgstr "Нужен Glint, установленный программой уст
 #: crates/glint-views/src/components/settings/integration.rs
 msgid ""
 "Folders and Win+E open here, other programs' Open and Save dialogs show "
-"Glint, and Glint waits in the tray from when you sign in. Each can be "
-"changed on its own below."
+"Glint, and Glint waits in the tray from when you sign in"
 msgstr ""
 "Папки и Win+E открываются здесь, вместо диалогов открытия и сохранения "
 "других программ появляется Glint, и он ждёт в области уведомлений с момента "
-"входа в систему. Каждое можно изменить отдельно ниже."
+"входа в систему"
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -18031,6 +18030,15 @@ msgstr "Убрано из недавних: «{name}»"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "Убрано из недавних: {what}"
+
+#~ msgid ""
+#~ "Folders and Win+E open here, other programs' Open and Save dialogs show "
+#~ "Glint, and Glint waits in the tray from when you sign in. Each can be "
+#~ "changed on its own below."
+#~ msgstr ""
+#~ "Папки и Win+E открываются здесь, вместо диалогов открытия и сохранения "
+#~ "других программ появляется Glint, и он ждёт в области уведомлений с "
+#~ "момента входа в систему. Каждое можно изменить отдельно ниже."
 
 #~ msgid "Of the first 256 MB ·"
 #~ msgstr "По первым 256 МБ ·"

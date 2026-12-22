@@ -103,7 +103,7 @@ impl SettingsView {
         let available = rows.flags().0;
         let hint = if available {
             t!(
-                "Folders and Win+E open here, other programs' Open and Save dialogs show Glint, and Glint waits in the tray from when you sign in. Each can be changed on its own below."
+                "Folders and Win+E open here, other programs' Open and Save dialogs show Glint, and Glint waits in the tray from when you sign in"
             )
         } else {
             rows.unavailable()

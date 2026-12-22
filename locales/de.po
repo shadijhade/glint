@@ -11110,12 +11110,10 @@ msgstr "Erfordert Glint, installiert mit seinem Setup-Programm oder Scoop"
 #: crates/glint-views/src/components/settings/integration.rs
 msgid ""
 "Folders and Win+E open here, other programs' Open and Save dialogs show "
-"Glint, and Glint waits in the tray from when you sign in. Each can be "
-"changed on its own below."
+"Glint, and Glint waits in the tray from when you sign in"
 msgstr ""
 "Ordner und Win+E öffnen sich hier, die Öffnen- und Speichern-Dialoge anderer "
-"Programme zeigen Glint, und Glint wartet ab der Anmeldung im Infobereich. "
-"Jedes davon lässt sich unten einzeln ändern."
+"Programme zeigen Glint, und Glint wartet ab der Anmeldung im Infobereich"
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -16823,6 +16821,15 @@ msgstr "„{name}“ aus „Zuletzt verwendet“ entfernt"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "{what} aus „Zuletzt verwendet“ entfernt"
+
+#~ msgid ""
+#~ "Folders and Win+E open here, other programs' Open and Save dialogs show "
+#~ "Glint, and Glint waits in the tray from when you sign in. Each can be "
+#~ "changed on its own below."
+#~ msgstr ""
+#~ "Ordner und Win+E öffnen sich hier, die Öffnen- und Speichern-Dialoge "
+#~ "anderer Programme zeigen Glint, und Glint wartet ab der Anmeldung im "
+#~ "Infobereich. Jedes davon lässt sich unten einzeln ändern."
 
 #~ msgid "Of the first 256 MB ·"
 #~ msgstr "Von den ersten 256 MB ·"

@@ -11619,12 +11619,10 @@ msgstr "يتطلب تثبيت Glint باستخدام برنامج الإعداد
 #: crates/glint-views/src/components/settings/integration.rs
 msgid ""
 "Folders and Win+E open here, other programs' Open and Save dialogs show "
-"Glint, and Glint waits in the tray from when you sign in. Each can be "
-"changed on its own below."
+"Glint, and Glint waits in the tray from when you sign in"
 msgstr ""
 "تُفتح المجلدات وWin+E هنا، ويظهر Glint مكان مربعات حوار الفتح والحفظ في "
-"البرامج الأخرى، وينتظر Glint في منطقة الإعلام منذ تسجيل دخولك. ويمكن تغيير "
-"كل منها على حدة أدناه."
+"البرامج الأخرى، وينتظر Glint في منطقة الإعلام منذ تسجيل دخولك"
 
 #: crates/glint-views/src/components/settings/integration.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -19124,6 +19122,15 @@ msgstr "تمت إزالة «{name}» من الأخيرة"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "تمت إزالة {what} من الأخيرة"
+
+#~ msgid ""
+#~ "Folders and Win+E open here, other programs' Open and Save dialogs show "
+#~ "Glint, and Glint waits in the tray from when you sign in. Each can be "
+#~ "changed on its own below."
+#~ msgstr ""
+#~ "تُفتح المجلدات وWin+E هنا، ويظهر Glint مكان مربعات حوار الفتح والحفظ في "
+#~ "البرامج الأخرى، وينتظر Glint في منطقة الإعلام منذ تسجيل دخولك. ويمكن "
+#~ "تغيير كل منها على حدة أدناه."
 
 #~ msgid "Of the first 256 MB ·"
 #~ msgstr "لأول 256 MB ·"
