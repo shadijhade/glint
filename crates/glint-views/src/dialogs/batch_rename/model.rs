@@ -12,7 +12,7 @@ use crate::{core_bridge, t};
 use glint_core::batch_rename::{BatchRenameResult, RenamePair};
 use glint_model::chardiff::{self, CharDiff};
 use glint_model::entries::FileEntry;
-use glint_model::format::{fixed, now_ms, plural};
+use glint_model::format::{format_decimal, now_ms, plural};
 use glint_model::marks::Marks;
 use glint_model::paths::{base_name, join_path, parent_path};
 use gpui_kit::Task;
@@ -113,7 +113,7 @@ impl Applied {
         t!(
             "Renamed {what} in {ms} ms",
             what = self.what(),
-            ms = fixed(self.elapsed_ms, 1)
+            ms = format_decimal(self.elapsed_ms, 1)
         )
     }
 

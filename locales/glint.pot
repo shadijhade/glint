@@ -5851,7 +5851,7 @@ msgid "{n}%"
 msgstr ""
 
 #: crates/glint-views/src/components/disk_usage/words.rs
-msgid "<0.1%"
+msgid "<{n}%"
 msgstr ""
 
 #: crates/glint-views/src/components/disk_usage/words.rs

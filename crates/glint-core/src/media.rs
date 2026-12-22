@@ -8,7 +8,7 @@ use crate::host::async_runtime::{JoinError, spawn_blocking};
 use chrono::{Local, NaiveDateTime, TimeZone};
 use glint_model::english;
 use glint_model::entries::{MediaFacts, Span};
-use glint_model::format::plural;
+use glint_model::format::{format_number, plural};
 use glint_model::i18n::{Separator, join};
 use glint_model::num::{nearest_f64, saturating_i64, saturating_u64};
 use glint_query::Prop;
@@ -335,7 +335,7 @@ fn camera_name(make: Option<String>, model: Option<String>) -> Option<String> {
 /// An exposure as a camera says it: "1/250 s", "2.5 s".
 fn exposure(seconds: f64) -> String {
     if seconds >= 0.3 {
-        let n = ((seconds * 10.0).round() / 10.0).to_string();
+        let n = format_number((seconds * 10.0).round() / 10.0);
         crate::said(english!("{n} s"), &[("n", &n)])
     } else {
         let n = (1.0 / seconds).round().to_string();
@@ -393,7 +393,7 @@ fn picture_details<R: std::io::Read + std::io::Seek>(
         settings.push(exposure(t));
     }
     if let Some(f) = rational(ExifTag::FNumber) {
-        let n = ((f * 10.0).round() / 10.0).to_string();
+        let n = format_number((f * 10.0).round() / 10.0);
         settings.push(crate::said(english!("f/{n}"), &[("n", &n)]));
     }
     if let Some(iso) = get(ExifTag::ISOSpeedRatings)
@@ -534,7 +534,7 @@ fn quality(bitrate: Option<u32>, rate: Option<u32>, depth: Option<u8>, channel_c
             // For translators: a song's sample rate, in the Quality row of its preview: "44.1 kHz".
             crate::said(
                 english!("{rate} kHz"),
-                &[("rate", &(f64::from(r) / 1000.0).to_string())],
+                &[("rate", &format_number(f64::from(r) / 1000.0))],
             )
         }),
         depth.filter(|b| *b > 0).map(|b| {

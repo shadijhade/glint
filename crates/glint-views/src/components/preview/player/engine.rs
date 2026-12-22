@@ -4,6 +4,7 @@
 //! Both are an [`Engine`]: the view sends it [`Command`]s (never waiting for an answer) and reads the
 //! [`Event`]s it sends back on a channel, and takes the newest picture with [`Engine::take_frame`].
 
+use glint_model::format::format_number;
 use glint_win::media::engine::EngineError;
 use gpui_kit::RenderImage;
 use std::sync::Arc;
@@ -131,9 +132,7 @@ pub fn next_speed(rate: f64) -> f64 {
 /// `1×`, `1.25×`: a speed as the button says it.
 #[must_use]
 pub fn speed_label(rate: f64) -> String {
-    let text = format!("{rate:.2}");
-    let text = text.trim_end_matches('0').trim_end_matches('.');
-    format!("{text}×")
+    format!("{}×", format_number((rate * 100.).round() / 100.))
 }
 
 /// 3:07, or 1:02:09, from milliseconds.

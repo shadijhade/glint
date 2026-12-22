@@ -20,12 +20,12 @@ pub use glint_model::i18n::{Separator, join, list, list_with_more};
 /// The layout mirrored as for a right-to-left language whatever the language: only ever set by tests.
 static MIRROR: AtomicBool = AtomicBool::new(false);
 
-/// Start-up, before the theme: picks the language (`GLINT_LANGUAGE`, else Windows' display languages), and has whole
-/// numbers grouped as Windows' region settings say. The tests do neither, so they read English on every PC.
+/// Start-up, before the theme: picks the language (`GLINT_LANGUAGE`, else Windows' display languages), and has
+/// numbers written as Windows' region settings say. The tests do neither, so they read English on every PC.
 pub fn init() {
     let asked = std::env::var("GLINT_LANGUAGE").ok();
     model::set_current(chosen(asked.as_deref(), os_languages));
-    glint_model::format::use_windows_grouping();
+    glint_model::format::use_windows_numbers();
 }
 
 /// The language `GLINT_LANGUAGE` asks for (`asked`), else the first of Windows' display languages Glint has a

@@ -8,7 +8,7 @@ use crate::core_bridge::pixels_of;
 use crate::kit::label_and_value;
 use crate::kit::prelude::*;
 use crate::{i18n, t, theme};
-use glint_model::format::format_count;
+use glint_model::format::{format_count, format_decimal};
 use glint_model::num::usize_from_u64;
 use glint_model::paths::base_name;
 use gpui_kit::{Image, ImageFormat, MouseButton, MouseDownEvent, ObjectFit, RenderImage, img, point};
@@ -486,10 +486,10 @@ impl PicturesPane {
                 } else {
                     t!(
                         "{percent}% ({count} px) differ",
-                        percent = format!(
-                            "{:.2}",
+                        percent = format_decimal(
                             glint_model::num::nearest_f64(d.changed) / glint_model::num::nearest_f64(d.total.max(1))
-                                * 100.
+                                * 100.,
+                            2
                         ),
                         count = format_count(usize::try_from(d.changed).unwrap_or(usize::MAX))
                     )

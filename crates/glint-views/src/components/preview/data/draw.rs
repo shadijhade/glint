@@ -7,7 +7,7 @@ use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::kit::rtl_line;
 use crate::{t, theme};
-use glint_model::format::{format_count, plural};
+use glint_model::format::{format_count, format_decimal, plural};
 use glint_model::json_tree::PAGE;
 use std::ops::Range;
 
@@ -421,7 +421,7 @@ pub(super) fn values_said(values: usize, truncated: bool, how: &str, ms: &str) -
 /// "1.2" or "34": a duration in ms as the status line says it.
 fn elapsed_text(ms: f64) -> String {
     if ms < 10. {
-        format!("{ms:.1}")
+        format_decimal(ms, 1)
     } else {
         format!("{}", ms.round())
     }

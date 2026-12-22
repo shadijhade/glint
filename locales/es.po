@@ -6173,8 +6173,8 @@ msgid "{n}%"
 msgstr "{n}%"
 
 #: crates/glint-views/src/components/disk_usage/words.rs
-msgid "<0.1%"
-msgstr "<0.1%"
+msgid "<{n}%"
+msgstr "<{n}%"
 
 #: crates/glint-views/src/components/disk_usage/words.rs
 msgid "on {when}"

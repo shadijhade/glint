@@ -1,11 +1,11 @@
 //! Sizes, dates, times and durations as people read them, in their own locale.
 //!
 //! Dates and times use Windows' own formatting (`GetDateFormatEx` and `GetTimeFormatEx`) for the user's locale.
-//! Whole numbers are grouped here with the separator and grouping Windows gives the locale, because they are drawn
-//! for every row of every frame and asking Windows each time cost eight calls. The public functions use the
+//! Numbers are written here with the grouping and the marks Windows gives the locale, because they are drawn for
+//! every row of every frame and asking Windows each time cost eight calls. The public functions use the
 //! user's locale. The `_in` functions take a locale name such as "en-US", or `None` for the user's locale, so tests
-//! don't depend on this PC's settings. Whole numbers are grouped as in English until the window calls
-//! [`use_windows_grouping`] at start, as the language is English until it calls `i18n::set_current`: a test that
+//! don't depend on this PC's settings. Numbers are written as in English until the window calls
+//! [`use_windows_numbers`] at start, as the language is English until it calls `i18n::set_current`: a test that
 //! reads "1,234" passes on a Windows that writes "1.234".
 //!
 //! Dates are local time. "Today" and "Yesterday" are judged against local midnight. Those two words, [`plural`]'s
@@ -31,7 +31,8 @@ const MINUTE: i64 = 60_000;
 /// How many formatted dates a cache holds before it is cleared.
 const MAX_CACHE_SIZE: usize = 4096;
 
-/// 1536 becomes "1.5 KB", and 12345678 becomes "12 MB". Plain bytes stay whole: "512 B".
+/// 1536 becomes "1.5 KB", or "1,5 KB" where Windows' region has a decimal comma, and 12345678 becomes "12 MB". Plain
+/// bytes stay whole: "512 B".
 // A value of 10 or more in its unit is rounded to a whole number: 12345678 gives "12 MB", not "11.8 MB".
 #[must_use]
 pub fn format_size(bytes: u64) -> String {
@@ -84,27 +85,22 @@ fn format_size_in(bytes: u64, locale: Option<&str>) -> String {
     text
 }
 
-/// What goes before the decimals of a size or a duration: a point, and in Portuguese the mark of Windows' region
-/// settings. The groups of whole numbers follow those settings too, so in Portuguese one mark never stands for both:
-/// "1.023 KB" goes with "1,5 KB", and on a Windows set to an English region "1,023 KB" goes with "1.5 KB".
+/// What goes before a number's decimals. It comes from the settings that give whole numbers their groups, so one mark
+/// never stands for both: "1.023 KB" goes with "1,5 KB", and "1,023 KB" with "1.5 KB".
 fn decimal_mark(locale: Option<&str>) -> Cow<'static, str> {
-    if crate::i18n::current() != Language::PtBr {
-        return Cow::Borrowed(".");
-    }
     match locale {
         None => Cow::Borrowed(DigitGroups::user().decimal.as_str()),
         Some(_) => Cow::Owned(DigitGroups::read(locale).decimal),
     }
 }
 
-/// Whether whole numbers are grouped as Windows' region settings say ([`use_windows_grouping`]).
-static WINDOWS_GROUPING: AtomicBool = AtomicBool::new(false);
+/// Whether numbers are written as Windows' region settings say ([`use_windows_numbers`]).
+static WINDOWS_NUMBERS: AtomicBool = AtomicBool::new(false);
 
-/// From now on, whole numbers are grouped as Windows' region settings say ("1.234" in pt-BR) and not as in English,
-/// and decimals in Portuguese begin with Windows' mark.
+/// From now on, numbers are written as Windows' region settings say ("1.234" and "1,5" in pt-BR) and not as in English.
 /// The window calls it once at start, before its first frame. Tests never do, so they read the same on every PC.
-pub fn use_windows_grouping() {
-    WINDOWS_GROUPING.store(true, Ordering::Relaxed);
+pub fn use_windows_numbers() {
+    WINDOWS_NUMBERS.store(true, Ordering::Relaxed);
 }
 
 /// A count in the user's own grouping: 1234 becomes "1,234" in en-US.
@@ -181,20 +177,39 @@ pub fn format_duration(ms: f64) -> String {
 }
 
 fn format_duration_in(ms: f64, locale: Option<&str>) -> String {
-    let decimal = |number, digits| fixed(number, digits).replace('.', &decimal_mark(locale));
     if ms < 10.0 {
-        format!("{} ms", decimal(ms, 1))
+        format!("{} ms", format_decimal_in(ms, 1, locale))
     } else if ms < 1000.0 {
         format!("{} ms", ms.round())
     } else {
-        format!("{} s", decimal(ms / 1000.0, 2))
+        format!("{} s", format_decimal_in(ms / 1000.0, 2, locale))
     }
 }
 
-/// `x`, which is 0 or more, with `digits` decimals. An exact half rounds up (0.25 becomes "0.3"), where `format!`
-/// alone rounds it to the even digit.
+/// `x`, which is 0 or more, with `digits` decimals: 3.16 with one becomes "3.2", or "3,2" where Windows' region has a
+/// decimal comma. For a number whose unit is in the sentence around it, such as a percentage.
 #[must_use]
-pub fn fixed(x: f64, digits: usize) -> String {
+pub fn format_decimal(x: f64, digits: usize) -> String {
+    format_decimal_in(x, digits, None)
+}
+
+fn format_decimal_in(x: f64, digits: usize, locale: Option<&str>) -> String {
+    fixed(x, digits).replace('.', &decimal_mark(locale))
+}
+
+/// `x` with the decimals it has: 48 becomes "48", and 44.1 becomes "44.1" or "44,1".
+#[must_use]
+pub fn format_number(x: f64) -> String {
+    format_number_in(x, None)
+}
+
+fn format_number_in(x: f64, locale: Option<&str>) -> String {
+    number_text(x).replace('.', &decimal_mark(locale))
+}
+
+/// `x`, which is 0 or more, with `digits` decimals after a point. An exact half rounds up (0.25 becomes "0.3"), where
+/// `format!` alone rounds it to the even digit.
+fn fixed(x: f64, digits: usize) -> String {
     // Only the odd multiples of this are exactly halfway between two answers.
     let half = 0.5f64.powi(i32::try_from(digits).unwrap_or(i32::MAX).saturating_add(1));
     let x = if ((x / half) % 2.0).total_cmp(&1.0).is_eq() {
@@ -620,13 +635,13 @@ impl DigitGroups {
         }
     }
 
-    /// The user's settings, read once per run, after [`use_windows_grouping`]. A change to the region settings shows
+    /// The user's settings, read once per run, after [`use_windows_numbers`]. A change to the region settings shows
     /// from Glint's next start. Before it, English's ("1,234", "1.5").
     fn user() -> &'static DigitGroups {
         // Windows reports the region settings once per run, so one value serves every call.
         static USER: OnceLock<DigitGroups> = OnceLock::new();
         static ENGLISH: OnceLock<DigitGroups> = OnceLock::new();
-        if WINDOWS_GROUPING.load(Ordering::Relaxed) {
+        if WINDOWS_NUMBERS.load(Ordering::Relaxed) {
             USER.get_or_init(|| DigitGroups::read(None))
         } else {
             ENGLISH.get_or_init(|| DigitGroups::from_code(",".to_owned(), 3))

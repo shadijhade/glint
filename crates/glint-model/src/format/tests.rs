@@ -345,23 +345,32 @@ fn brazilian_portuguese_numbers_and_nouns() {
     });
 }
 
-/// The comma came with the language and the groups with Windows' region, so a Portuguese Glint on an English region
-/// wrote "1,023 KB" beside "1,5 KB".
+/// The groups came from Windows' region and the decimals had a point, so a Glint on a German region wrote "1.023 KB"
+/// beside "1.5 KB". The language has no say in either.
 #[test]
-fn decimals_in_portuguese_follow_the_region_as_the_groups_do() {
+fn decimals_follow_the_region_as_the_groups_do() {
     let written = |locale| {
-        let sizes = [1023 * 1024, 1536].map(|bytes| format_size_in(bytes, locale));
-        (sizes, format_duration_in(1234.0, locale))
+        [
+            format_size_in(1023 * 1024, locale),
+            format_size_in(1536, locale),
+            format_duration_in(0.42, locale),
+            format_duration_in(1234.0, locale),
+            format_decimal_in(3.16, 1, locale),
+            format_number_in(44.1, locale),
+            format_number_in(48.0, locale),
+        ]
     };
-    let said = |sizes: [&str; 2], time: &str| (sizes.map(str::to_owned), time.to_owned());
-    crate::i18n::speaking(Language::PtBr, || {
-        assert_eq!(written(Some("pt-BR")), said(["1.023 KB", "1,5 KB"], "1,23 s"));
-        assert_eq!(written(Some("en-US")), said(["1,023 KB", "1.5 KB"], "1.23 s"));
-        // As in English until the window asks for Windows' settings, so that tests read the same on every PC.
-        assert_eq!(written(None), said(["1,023 KB", "1.5 KB"], "1.23 s"));
-    });
-    // The other languages write a point.
-    assert_eq!(written(Some("pt-BR")), said(["1.023 KB", "1.5 KB"], "1.23 s"));
+    let comma = ["1.023 KB", "1,5 KB", "0,4 ms", "1,23 s", "3,2", "44,1", "48"];
+    let point = ["1,023 KB", "1.5 KB", "0.4 ms", "1.23 s", "3.2", "44.1", "48"];
+    for language in [Language::En, Language::De, Language::PtBr, Language::Ar] {
+        crate::i18n::speaking(language, || {
+            assert_eq!(written(Some("de-DE")), comma, "{language:?}");
+            assert_eq!(written(Some("pt-BR")), comma, "{language:?}");
+            assert_eq!(written(Some("en-US")), point, "{language:?}");
+            // As in English until the window asks for Windows' settings, so that tests read the same on every PC.
+            assert_eq!(written(None), point, "{language:?}");
+        });
+    }
 }
 
 #[test]
@@ -446,10 +455,13 @@ fn groups_follow_their_sizes_from_the_right() {
 }
 
 #[test]
-fn whole_numbers_are_grouped_as_in_english_until_the_window_asks_for_windows_grouping() {
-    // No test calls `use_windows_grouping`, so this holds on a Windows that writes "1.204" too.
+fn numbers_are_written_as_in_english_until_the_window_asks_for_windows_settings() {
+    // No test calls `use_windows_numbers`, so this holds on a Windows that writes "1.204" and "1,5" too.
     assert_eq!(format_count(1204), "1,204");
     assert_eq!(format_size(1_024_000), "1,000 KB");
+    assert_eq!(format_size(1536), "1.5 KB");
+    assert_eq!(format_decimal(1.5, 1), "1.5");
+    assert_eq!(format_number(1.5), "1.5");
 }
 
 /// The result of Windows' `GetNumberFormatEx` for `digits` with the locale's separator and grouping, which is

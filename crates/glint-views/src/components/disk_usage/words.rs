@@ -5,7 +5,7 @@ use crate::i18n;
 use crate::t;
 use glint_model::entries::FileEntry;
 use glint_model::file_types::type_label;
-use glint_model::format::{format_date, format_size, plural};
+use glint_model::format::{format_date, format_decimal, format_size, plural};
 use glint_model::i18n::translate;
 use glint_model::num::{saturating_i64, saturating_u64, saturating_usize};
 use glint_model::usage::{UsageMap, WAS_NOT_THERE, WRITTEN_SINCE, is_folder};
@@ -21,9 +21,9 @@ pub(super) fn share(bytes: f64, total: f64) -> String {
         // Math.round: halves go up.
         t!("{n}%", n = (pct + 0.5).floor()).to_string()
     } else if pct >= 0.1 {
-        t!("{n}%", n = format!("{pct:.1}")).to_string()
+        t!("{n}%", n = format_decimal(pct, 1)).to_string()
     } else {
-        t!("<0.1%").to_string()
+        t!("<{n}%", n = format_decimal(0.1, 1)).to_string()
     }
 }
 
