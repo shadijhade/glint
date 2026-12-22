@@ -4426,17 +4426,7 @@ msgstr ""
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/copy_queue/mod.rs
 #: crates/glint-views/src/components/settings/transfer.rs
-#: crates/glint-views/src/components/sidebar/pins.rs
-#: crates/glint-views/src/components/sidebar/tag_dialogs.rs
-#: crates/glint-views/src/components/sidebar/workspaces.rs
-#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
-#: crates/glint-views/src/dialogs/comment.rs
-#: crates/glint-views/src/dialogs/marks_export.rs
-#: crates/glint-views/src/dialogs/marks_import.rs
 #: crates/glint-views/src/dialogs/mod.rs
-#: crates/glint-views/src/dialogs/password.rs
-#: crates/glint-views/src/dialogs/remote.rs
-#: crates/glint-views/src/dialogs/tags/dialog.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Cancel"
 msgstr ""
@@ -4558,6 +4548,11 @@ msgid "Basket: {summary}"
 msgstr ""
 
 #: crates/glint-views/src/components/basket_drawer.rs
+#: crates/glint-views/src/components/command_bar/mod.rs
+msgid "Basket"
+msgstr ""
+
+#: crates/glint-views/src/components/basket_drawer.rs
 msgid "Clear"
 msgstr ""
 
@@ -4575,16 +4570,7 @@ msgid "Close the basket (Esc)"
 msgstr ""
 
 #: crates/glint-views/src/components/basket_drawer.rs
-msgid "Compare needs exactly two files in the basket"
-msgstr ""
-
-#: crates/glint-views/src/components/basket_drawer.rs
 msgid "Open a folder here first: it takes what the basket holds"
-msgstr ""
-
-#: crates/glint-views/src/components/basket_drawer.rs
-#: crates/glint-views/src/components/command_bar/menus.rs
-msgid "Batch rename"
 msgstr ""
 
 #: crates/glint-views/src/components/basket_drawer.rs
@@ -4596,10 +4582,7 @@ msgid "Compare"
 msgstr ""
 
 #: crates/glint-views/src/components/basket_drawer.rs
-#: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/preview/pane/several.rs
-#: crates/glint-views/src/components/status_bar/pieces.rs
-msgid "Zip"
+msgid "Compare needs exactly two files in the basket"
 msgstr ""
 
 #: crates/glint-views/src/components/basket_drawer.rs
@@ -4613,12 +4596,19 @@ msgid "Copy here"
 msgstr ""
 
 #: crates/glint-views/src/components/basket_drawer.rs
-msgid "Drag any row to take all of it out of the window"
+#: crates/glint-views/src/components/command_bar/menus.rs
+msgid "Batch rename"
 msgstr ""
 
 #: crates/glint-views/src/components/basket_drawer.rs
-#: crates/glint-views/src/components/command_bar/mod.rs
-msgid "Basket"
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "Zip"
+msgstr ""
+
+#: crates/glint-views/src/components/basket_drawer.rs
+msgid "Drag any row to take all of it out of the window"
 msgstr ""
 
 #: crates/glint-views/src/components/basket_drawer.rs
@@ -7834,7 +7824,6 @@ msgstr ""
 #: crates/glint-views/src/dialogs/marks_export.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
 #: crates/glint-views/src/dialogs/marks_import.rs
-#: crates/glint-views/src/dialogs/xray.rs
 msgid "Close"
 msgstr ""
 
@@ -14780,15 +14769,15 @@ msgid "Copied {name}"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/xray.rs
-msgid "Of the first 256 MB ·"
+msgid "Of the whole file, in {time}"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/xray.rs
+msgid "Of the first 256 MB, in {time}"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "Hash the whole file"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/xray.rs
-msgid "{ms} ms"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/xray.rs
@@ -14808,19 +14797,11 @@ msgid "Couldn't X-Ray this item"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/xray.rs
-msgid "SHA-256, BLAKE3 and CRC32 of the whole file"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/xray.rs
-msgid "SHA-256, BLAKE3 and CRC32 of the first 256 MB"
+msgid "A SHA-256, BLAKE3 or CRC32 checksum, as a download page publishes it"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "Checksums"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/xray.rs
-msgid "A SHA-256, BLAKE3 or CRC32 checksum, as a download page publishes it"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/xray.rs

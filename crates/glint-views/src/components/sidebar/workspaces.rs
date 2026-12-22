@@ -9,6 +9,7 @@
 use super::Sidebar;
 use crate::components::menus::{Entry, Node};
 use crate::components::tab_strip::menu as tab_menu;
+use crate::dialogs::{cancel_button, last_line};
 use crate::explorer::explorer;
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
@@ -394,25 +395,14 @@ impl Render for NameDialog {
                     .text_size(theme::size::XS)
                     .text_color(color)
                     .child(line)
-            }))
-            .child(
-                row_start()
-                    .pack_end()
-                    .gap(space(2.))
-                    .child(
-                        Button::new("workspace-cancel")
-                            .ghost()
-                            .label(t!("Cancel"))
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new("workspace-ok")
-                            .primary()
-                            .label(self.ok.clone())
-                            .disabled(!self.allowed(cx))
-                            .on_click(cx.listener(|this, _, window, cx| this.accept(window, cx))),
-                    ),
-            )
+            })).child(last_line([
+                cancel_button("workspace-cancel"),
+                Button::new("workspace-ok")
+                    .primary()
+                    .label(self.ok.clone())
+                    .disabled(!self.allowed(cx))
+                    .on_click(cx.listener(|this, _, window, cx| this.accept(window, cx))),
+            ]))
     }
 }
 

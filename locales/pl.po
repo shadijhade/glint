@@ -4761,17 +4761,7 @@ msgstr "Więcej"
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/copy_queue/mod.rs
 #: crates/glint-views/src/components/settings/transfer.rs
-#: crates/glint-views/src/components/sidebar/pins.rs
-#: crates/glint-views/src/components/sidebar/tag_dialogs.rs
-#: crates/glint-views/src/components/sidebar/workspaces.rs
-#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
-#: crates/glint-views/src/dialogs/comment.rs
-#: crates/glint-views/src/dialogs/marks_export.rs
-#: crates/glint-views/src/dialogs/marks_import.rs
 #: crates/glint-views/src/dialogs/mod.rs
-#: crates/glint-views/src/dialogs/password.rs
-#: crates/glint-views/src/dialogs/remote.rs
-#: crates/glint-views/src/dialogs/tags/dialog.rs
 #: crates/glint-views/src/dialogs/versions.rs
 msgid "Cancel"
 msgstr "Anuluj"
@@ -4893,6 +4883,11 @@ msgid "Basket: {summary}"
 msgstr "Koszyk: {summary}"
 
 #: crates/glint-views/src/components/basket_drawer.rs
+#: crates/glint-views/src/components/command_bar/mod.rs
+msgid "Basket"
+msgstr "Koszyk"
+
+#: crates/glint-views/src/components/basket_drawer.rs
 msgid "Clear"
 msgstr "Wyczyść"
 
@@ -4910,17 +4905,8 @@ msgid "Close the basket (Esc)"
 msgstr "Zamknij koszyk (Esc)"
 
 #: crates/glint-views/src/components/basket_drawer.rs
-msgid "Compare needs exactly two files in the basket"
-msgstr "Porównanie wymaga dokładnie dwóch plików w koszyku"
-
-#: crates/glint-views/src/components/basket_drawer.rs
 msgid "Open a folder here first: it takes what the basket holds"
 msgstr "Najpierw otwórz tutaj folder — trafią do niego elementy z koszyka"
-
-#: crates/glint-views/src/components/basket_drawer.rs
-#: crates/glint-views/src/components/command_bar/menus.rs
-msgid "Batch rename"
-msgstr "Zbiorcza zmiana nazw"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/groups.rs
@@ -4931,11 +4917,8 @@ msgid "Compare"
 msgstr "Porównaj"
 
 #: crates/glint-views/src/components/basket_drawer.rs
-#: crates/glint-views/src/components/command_bar/menus.rs
-#: crates/glint-views/src/components/preview/pane/several.rs
-#: crates/glint-views/src/components/status_bar/pieces.rs
-msgid "Zip"
-msgstr "Spakuj"
+msgid "Compare needs exactly two files in the basket"
+msgstr "Porównanie wymaga dokładnie dwóch plików w koszyku"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 #: crates/glint-views/src/components/command_bar/menus.rs
@@ -4948,13 +4931,20 @@ msgid "Copy here"
 msgstr "Kopiuj tutaj"
 
 #: crates/glint-views/src/components/basket_drawer.rs
-msgid "Drag any row to take all of it out of the window"
-msgstr "Przeciągnij dowolny wiersz, aby wynieść całą zawartość poza okno"
+#: crates/glint-views/src/components/command_bar/menus.rs
+msgid "Batch rename"
+msgstr "Zbiorcza zmiana nazw"
 
 #: crates/glint-views/src/components/basket_drawer.rs
-#: crates/glint-views/src/components/command_bar/mod.rs
-msgid "Basket"
-msgstr "Koszyk"
+#: crates/glint-views/src/components/command_bar/menus.rs
+#: crates/glint-views/src/components/preview/pane/several.rs
+#: crates/glint-views/src/components/status_bar/pieces.rs
+msgid "Zip"
+msgstr "Spakuj"
+
+#: crates/glint-views/src/components/basket_drawer.rs
+msgid "Drag any row to take all of it out of the window"
+msgstr "Przeciągnij dowolny wiersz, aby wynieść całą zawartość poza okno"
 
 #: crates/glint-views/src/components/basket_drawer.rs
 msgid "In the basket ({n})"
@@ -8370,7 +8360,6 @@ msgstr ""
 #: crates/glint-views/src/dialogs/marks_export.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
 #: crates/glint-views/src/dialogs/marks_import.rs
-#: crates/glint-views/src/dialogs/xray.rs
 msgid "Close"
 msgstr "Zamknij"
 
@@ -15930,16 +15919,16 @@ msgid "Copied {name}"
 msgstr "Skopiowano {name}"
 
 #: crates/glint-views/src/dialogs/xray.rs
-msgid "Of the first 256 MB ·"
-msgstr "Z pierwszych 256 MB ·"
+msgid "Of the whole file, in {time}"
+msgstr "Całego pliku, w {time}"
+
+#: crates/glint-views/src/dialogs/xray.rs
+msgid "Of the first 256 MB, in {time}"
+msgstr "Pierwszych 256 MB, w {time}"
 
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "Hash the whole file"
 msgstr "Oblicz skrót całego pliku"
-
-#: crates/glint-views/src/dialogs/xray.rs
-msgid "{ms} ms"
-msgstr "{ms} ms"
 
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "Hashing the whole file…"
@@ -15958,21 +15947,13 @@ msgid "Couldn't X-Ray this item"
 msgstr "Nie udało się prześwietlić tego elementu"
 
 #: crates/glint-views/src/dialogs/xray.rs
-msgid "SHA-256, BLAKE3 and CRC32 of the whole file"
-msgstr "SHA-256, BLAKE3 i CRC32 całego pliku"
-
-#: crates/glint-views/src/dialogs/xray.rs
-msgid "SHA-256, BLAKE3 and CRC32 of the first 256 MB"
-msgstr "SHA-256, BLAKE3 i CRC32 pierwszych 256 MB"
+msgid "A SHA-256, BLAKE3 or CRC32 checksum, as a download page publishes it"
+msgstr ""
+"Suma kontrolna SHA-256, BLAKE3 lub CRC32, taka jak na stronie pobierania"
 
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "Checksums"
 msgstr "Sumy kontrolne"
-
-#: crates/glint-views/src/dialogs/xray.rs
-msgid "A SHA-256, BLAKE3 or CRC32 checksum, as a download page publishes it"
-msgstr ""
-"Suma kontrolna SHA-256, BLAKE3 lub CRC32, taka jak na stronie pobierania"
 
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "File X-Ray: {name}"
@@ -17480,6 +17461,18 @@ msgstr "Usunięto „{name}” z Ostatnich"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "Usunięto {what} z Ostatnich"
+
+#~ msgid "Of the first 256 MB ·"
+#~ msgstr "Z pierwszych 256 MB ·"
+
+#~ msgid "{ms} ms"
+#~ msgstr "{ms} ms"
+
+#~ msgid "SHA-256, BLAKE3 and CRC32 of the whole file"
+#~ msgstr "SHA-256, BLAKE3 i CRC32 całego pliku"
+
+#~ msgid "SHA-256, BLAKE3 and CRC32 of the first 256 MB"
+#~ msgstr "SHA-256, BLAKE3 i CRC32 pierwszych 256 MB"
 
 #~ msgid "Prev"
 #~ msgstr "Poprz."

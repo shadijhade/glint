@@ -4,6 +4,7 @@
 //! [`set_marks`] (Undo, [`tags::TagsChanged`], the words of a failure). `Enter` is a new line, `Ctrl+Enter` saves,
 //! `Escape` leaves without saving.
 
+use super::cancel_button;
 use super::tags::set_marks;
 use crate::explorer::tags;
 use crate::kit::prelude::*;
@@ -268,12 +269,7 @@ impl Render for CommentDialog {
                             .text_color(t.muted_foreground)
                             .child(t!("Ctrl+Enter saves")),
                     )
-                    .child(
-                        Button::new("comment-cancel")
-                            .ghost()
-                            .label(t!("Cancel"))
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
+                    .child(cancel_button("comment-cancel"))
                     .child(
                         Button::new("comment-save")
                             .primary()

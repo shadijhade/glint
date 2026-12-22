@@ -467,14 +467,8 @@ fn field(label: SharedString, hint: Option<SharedString>, content: impl IntoElem
         .items_start()
         .gap(space(3.))
         .child(
-            div()
-                .w(space(28.))
-                .flex_none()
-                .pt(space(1.5))
-                .text_size(theme::size::XS)
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(t.muted_foreground)
-                .child(label),
+            // Level with its box, whatever stands under that.
+            row_start().w(space(28.)).h(space(6.)).flex_none().child(label),
         )
         .child(
             col()
@@ -612,7 +606,7 @@ impl RemoteDialog {
     /// The fields of the form, the test's result and what to know about where the password goes.
     fn fields(&self, test: Option<&Test>, t: &theme::Tokens) -> Div {
         let mut fields = col()
-            .gap(space(3.))
+            .gap(space(4.))
             .child(field(t!("Name"), None, self.text_box(Field::Name, t!("Name")), t))
             .child(field(
                 t!("Address"),
@@ -697,29 +691,21 @@ impl RemoteDialog {
     fn footer(
         editing: Option<&RemoteConnection>,
         (ready, saving, running): (bool, bool, bool),
-        t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let mut footer = align_row(2.)
-            .px(space(4.))
-            .py(space(3.))
-            .border_t_1()
-            .border_color(t.border)
-            .child(
-                Button::new("remote-test-button")
-                    .outline()
-                    .small()
-                    .icon(IconName::PlugZap)
-                    .label(t!("Test"))
-                    .disabled(!ready || running)
-                    .on_click(cx.listener(|this, _, _, cx| this.form.update(cx, Form::run_test))),
-            );
+        let mut footer = align_row(2.).pt(space(4.)).child(
+            Button::new("remote-test-button")
+                .outline()
+                .icon(IconName::PlugZap)
+                .label(t!("Test"))
+                .disabled(!ready || running)
+                .on_click(cx.listener(|this, _, _, cx| this.form.update(cx, Form::run_test))),
+        );
         if let Some(editing) = editing {
             let id = editing.id.clone();
             footer = footer.child(
                 Button::new("remote-remove")
                     .ghost()
-                    .small()
                     .danger()
                     .icon(IconName::Trash)
                     .label(t!("Remove"))
@@ -731,17 +717,10 @@ impl RemoteDialog {
         }
         footer = footer
             .child(div().flex_1())
-            .child(
-                Button::new("remote-cancel")
-                    .ghost()
-                    .small()
-                    .label(t!("Cancel"))
-                    .on_click(|_, window, cx| window.close_dialog(cx)),
-            )
+            .child(super::cancel_button("remote-cancel"))
             .child(
                 Button::new("remote-save")
                     .primary()
-                    .small()
                     .label(if editing.is_some() {
                         t!("Save")
                     } else {
@@ -770,7 +749,7 @@ impl Render for RemoteDialog {
         // Enter outside a box is Save, as it is in one.
         super::main_action(cx, ready && !saving, |this, _, cx| this.form.update(cx, Form::save));
         let running = matches!(test, Some(Test::Running));
-        let footer = Self::footer(editing.as_ref(), (ready, saving, running), &t, cx);
+        let footer = Self::footer(editing.as_ref(), (ready, saving, running), cx);
 
         let subtitle = t!("It opens like a folder on this PC: read, write, copy and drag as anywhere else");
         col()
@@ -784,13 +763,14 @@ impl Render for RemoteDialog {
                 div()
                     .id("remote-body")
                     .max_h(rems(34.))
+                    // Room for the ring around the box that has the keyboard, outside the dialog's own margins.
+                    .mx(px(-3.))
                     .overflow_y_scrollbar()
-                    .px(space(4.))
-                    .pt(space(1.))
-                    .pb(space(4.))
                     .child(
                         col()
-                            .gap(space(3.))
+                            .px(px(3.))
+                            .pb(px(3.))
+                            .gap(space(4.))
                             .child(
                                 div()
                                     .id("remote-subtitle")

@@ -1,6 +1,6 @@
 //! The two dialogs a tag's menu opens: renaming it everywhere, and taking it off every file.
 
-use crate::dialogs::tags;
+use crate::dialogs::{cancel_button, last_line, tags};
 use crate::kit::prelude::*;
 use crate::{t, theme};
 use glint_model::format::plural;
@@ -106,24 +106,14 @@ impl Render for RenameTag {
                     .text_color(t.muted_foreground)
                     .child(finding)
             }))
-            .child(
-                row_start()
-                    .pack_end()
-                    .gap(space(2.))
-                    .child(
-                        Button::new("rename-tag-cancel")
-                            .ghost()
-                            .label(t!("Cancel"))
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new("rename-tag-ok")
-                            .primary()
-                            .label(t!("Rename"))
-                            .disabled(!known)
-                            .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
-                    ),
-            )
+            .child(last_line([
+                cancel_button("rename-tag-cancel"),
+                Button::new("rename-tag-ok")
+                    .primary()
+                    .label(t!("Rename"))
+                    .disabled(!known)
+                    .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
+            ]))
     }
 }
 
@@ -188,24 +178,14 @@ impl Render for TakeOffTag {
                     .test_support()
                     .child(message),
             )
-            .child(
-                row_start()
-                    .pack_end()
-                    .gap(space(2.))
-                    .child(
-                        Button::new("take-off-tag-cancel")
-                            .ghost()
-                            .label(t!("Cancel"))
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new("take-off-tag-ok")
-                            .primary()
-                            .label(t!("Take off"))
-                            .disabled(!known)
-                            .on_click(cx.listener(|this, _, window, cx| this.take_off(window, cx))),
-                    ),
-            )
+            .child(last_line([
+                cancel_button("take-off-tag-cancel"),
+                Button::new("take-off-tag-ok")
+                    .primary()
+                    .label(t!("Take off"))
+                    .disabled(!known)
+                    .on_click(cx.listener(|this, _, window, cx| this.take_off(window, cx))),
+            ]))
     }
 }
 

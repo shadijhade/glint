@@ -4,7 +4,7 @@ use super::suggest::{self, Suggesting};
 use super::{
     Backend, MOST_OFFERED, Tags, has_tag, hub, is_comma, parse_typed, set_tags, shared_tags, tag_color, toggled,
 };
-use crate::dialogs::{main_action, show_out_of};
+use crate::dialogs::{cancel_button, last_line, main_action, show_out_of};
 use crate::kit::prelude::*;
 use crate::{core_bridge, t, theme};
 use glint_model::paths::base_name;
@@ -361,22 +361,14 @@ impl TagsDialog {
 
     /// Cancel and Save.
     fn buttons(loading: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        row_start()
-            .pack_end()
-            .gap(space(2.))
-            .child(
-                Button::new("tags-cancel")
-                    .ghost()
-                    .label(t!("Cancel"))
-                    .on_click(|_, window, cx| window.close_dialog(cx)),
-            )
-            .child(
-                Button::new("tags-save")
-                    .primary()
-                    .label(t!("Save"))
-                    .disabled(loading)
-                    .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
-            )
+        last_line([
+            cancel_button("tags-cancel"),
+            Button::new("tags-save")
+                .primary()
+                .label(t!("Save"))
+                .disabled(loading)
+                .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
+        ])
     }
 }
 

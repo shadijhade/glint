@@ -12,6 +12,7 @@
 //! [`Task::PutPin`]: crate::components::menus::Task::PutPin
 
 use super::{groups, hidden, rows};
+use crate::dialogs::{cancel_button, last_line};
 use crate::kit::prelude::*;
 use crate::notices::kept::{self, Change};
 use crate::{persistence, t, theme};
@@ -185,22 +186,12 @@ impl Render for PinName {
                     .text_color(t.muted_foreground)
                     .child(t!("Leave it empty to use its own name.")),
             )
-            .child(
-                row_start()
-                    .pack_end()
-                    .gap(space(2.))
-                    .child(
-                        Button::new("pin-name-cancel")
-                            .ghost()
-                            .label(t!("Cancel"))
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new("pin-name-ok")
-                            .primary()
-                            .label(t!("Rename"))
-                            .on_click(cx.listener(|this, _, window, cx| this.accept(window, cx))),
-                    ),
-            )
+            .child(last_line([
+                cancel_button("pin-name-cancel"),
+                Button::new("pin-name-ok")
+                    .primary()
+                    .label(t!("Rename"))
+                    .on_click(cx.listener(|this, _, window, cx| this.accept(window, cx))),
+            ]))
     }
 }

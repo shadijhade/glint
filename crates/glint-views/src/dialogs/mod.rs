@@ -203,6 +203,20 @@ fn show_with<V: Render>(
     });
 }
 
+/// A dialog's Cancel: the quiet button before its main one, which closes it as Escape does.
+#[must_use]
+pub fn cancel_button(id: &'static str) -> Button {
+    Button::new(id)
+        .ghost()
+        .label(crate::t!("Cancel"))
+        .on_click(|_, window, cx| window.close_dialog(cx))
+}
+
+/// A dialog's last line: `buttons` at its end, the main one last.
+pub fn last_line(buttons: impl IntoIterator<Item = Button>) -> Div {
+    row_start().pack_end().gap(space(2.)).pt(space(1.)).children(buttons)
+}
+
 /// What kind of question [`confirm`] or [`choose`] asks, which decides how its main button is drawn and whether Enter
 /// presses it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

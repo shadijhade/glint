@@ -10,7 +10,7 @@
 //! but only while Settings' labels are still what the import made them.
 
 use super::action_run::CoreError;
-use super::{main_action, show};
+use super::{cancel_button, last_line, main_action, show};
 use crate::kit::prelude::*;
 use crate::platform::pickers;
 use crate::{core_bridge, i18n, state, t, theme};
@@ -308,24 +308,14 @@ impl Render for ImportDialog {
                 let plan = plan.clone();
                 let can = self.can_import();
                 main_action(cx, can, ImportDialog::apply);
-                root.child(self.preview(&plan, &t, cx)).child(
-                    row_start()
-                        .pack_end()
-                        .gap(space(2.))
-                        .child(
-                            Button::new("marks-import-cancel")
-                                .ghost()
-                                .label(t!("Cancel"))
-                                .on_click(|_, window, cx| window.close_dialog(cx)),
-                        )
-                        .child(
-                            Button::new("marks-import-apply")
-                                .primary()
-                                .label(t!("Import"))
-                                .disabled(!can)
-                                .on_click(cx.listener(|this, _, window, cx| this.apply(window, cx))),
-                        ),
-                )
+                root.child(self.preview(&plan, &t, cx)).child(last_line([
+                    cancel_button("marks-import-cancel"),
+                    Button::new("marks-import-apply")
+                        .primary()
+                        .label(t!("Import"))
+                        .disabled(!can)
+                        .on_click(cx.listener(|this, _, window, cx| this.apply(window, cx))),
+                ]))
             }
         }
     }

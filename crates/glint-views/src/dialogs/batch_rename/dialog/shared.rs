@@ -21,7 +21,7 @@ pub(super) fn field(label: SharedString, boxes: impl IntoElement, t: &theme::Tok
         .child(
             row_start()
                 .w(space(20.))
-                .h(space(7.))
+                .h(space(6.))
                 .flex_none()
                 .text_color(t.muted_foreground)
                 .child(label),

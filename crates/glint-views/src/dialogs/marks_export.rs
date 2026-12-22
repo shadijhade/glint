@@ -321,13 +321,7 @@ impl ExportDialog {
                 )
             })
             .when(!running && !finished, |this| {
-                this.child(
-                    Button::new("marks-export-cancel")
-                        .outline()
-                        .label(t!("Cancel"))
-                        .on_click(|_, window, cx| window.close_dialog(cx)),
-                )
-                .child(
+                this.child(super::cancel_button("marks-export-cancel")).child(
                     Button::new("marks-export-start")
                         .primary()
                         .label(t!("Export"))

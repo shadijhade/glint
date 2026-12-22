@@ -3,6 +3,7 @@
 //! An archive's password is kept in memory by glint-core until Glint closes (that is core's doing). The password to
 //! compress with is never kept: it lives in the dialog's two boxes, which go with the dialog.
 
+use crate::components::segments::{Segment, segmented};
 use crate::explorer::Subject;
 use crate::kit::prelude::*;
 use crate::kit::spoken;
@@ -420,6 +421,23 @@ impl Render for CompressPasswordDialog {
         let mismatch = !again.is_empty() && again != self.password.read(cx).value();
         let ready = self.ready(cx);
         super::main_action(cx, ready, CompressPasswordDialog::submit);
+        let this = cx.weak_entity();
+        let formats = segmented(
+            "compress-format",
+            t!("Format"),
+            &self.format,
+            PASSWORD_FORMATS
+                .map(|format| Segment::new(format, format_label(format)))
+                .into(),
+            move |format, _, cx| {
+                this.update(cx, |this, cx| {
+                    this.format = format;
+                    cx.notify();
+                })
+                .ok();
+            },
+            cx,
+        );
         col()
             .id("compress-password")
             .role(Role::Group)
@@ -437,28 +455,7 @@ impl Render for CompressPasswordDialog {
                         "AES-256. Glint doesn't keep the password: without it, nothing in the archive can be read."
                     )),
             )
-            .child(
-                align_row(1.5)
-                    .id("compress-format")
-                    .role(Role::RadioGroup)
-                    .aria_label(t!("Format"))
-                    .test_support()
-                    .children(PASSWORD_FORMATS.into_iter().map(|format| {
-                        let chosen = self.format == format;
-                        Button::new(("compress-format", format as usize))
-                            .small()
-                            .when(chosen, ButtonVariants::primary)
-                            .when(!chosen, Button::outline)
-                            .role(Role::RadioButton)
-                            .toggled(chosen)
-                            .accessibility_label(format_label(format))
-                            .label(format_label(format))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.format = format;
-                                cx.notify();
-                            }))
-                    })),
-            )
+            .child(row_start().child(formats))
             .child(Input::new(&self.password).aria_label(t!("Password")))
             .child(Input::new(&self.again).aria_label(t!("The password again")))
             .when(mismatch, |this| {
@@ -473,24 +470,14 @@ impl Render for CompressPasswordDialog {
                         .child(t!("The two aren't the same.")),
                 )
             })
-            .child(
-                row_start()
-                    .pack_end()
-                    .gap(space(2.))
-                    .child(
-                        Button::new("compress-cancel")
-                            .ghost()
-                            .label(t!("Cancel"))
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
-                    .child(
-                        Button::new("compress-go")
-                            .primary()
-                            .label(t!("Compress"))
-                            .disabled(!ready)
-                            .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx))),
-                    ),
-            )
+            .child(super::last_line([
+                super::cancel_button("compress-cancel"),
+                Button::new("compress-go")
+                    .primary()
+                    .label(t!("Compress"))
+                    .disabled(!ready)
+                    .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx))),
+            ]))
     }
 }
 
@@ -724,7 +711,7 @@ mod tests {
         // Pick 7z, then Compress.
         visual.update(|window, cx| {
             window.render_frame(cx);
-            window.click(("compress-format", CompressFormat::SevenZ as usize), cx);
+            window.click("compress-format-0", cx);
         });
         visual.run_until_parked();
         visual.update(|window, cx| {

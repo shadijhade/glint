@@ -5,6 +5,7 @@ use super::BatchRenameDialog;
 use crate::components::segments::{Segment, segmented};
 use crate::dialogs::batch_rename::engine::Simulation;
 use crate::dialogs::batch_rename::model::{Applied, RenameMode, undo_batch};
+use crate::dialogs::cancel_button;
 use crate::explorer::UndoId;
 use crate::kit::prelude::*;
 use crate::{notices, t, theme};
@@ -98,18 +99,10 @@ impl BatchRenameDialog {
             .child(div().flex_1().min_w_0().child(status))
             .child(
                 align_row(2.)
-                    .child(
-                        Button::new("batch-rename-cancel")
-                            .outline()
-                            .small()
-                            .label(t!("Cancel"))
-                            .disabled(running)
-                            .on_click(|_, window, cx| window.close_dialog(cx)),
-                    )
+                    .child(cancel_button("batch-rename-cancel").disabled(running))
                     .child(
                         Button::new("batch-rename-apply")
                             .primary()
-                            .small()
                             .label(t!("Rename {what}", what = plural(changed, "item")))
                             .loading(running)
                             .disabled(!can_apply)
