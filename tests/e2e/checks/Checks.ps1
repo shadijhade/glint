@@ -608,8 +608,8 @@ Add-Check 'custom-menu' "a command made in Settings is in the folder menu and in
     Assert-Eventually { Get-SettingsDialog } 'Ctrl+, opens Settings'
     Invoke-Click (Find-El -Type Edit -Name 'Search settings')
     Send-Text 'right-click menu'
-    Assert-Eventually { Get-Button 'Files*Right-click menu' } 'the search in Settings finds the section'
-    Click-Button 'Files*Right-click menu'
+    Assert-Eventually { Get-Button 'Right-click menu*Right-click menu' } 'the search in Settings finds the section'
+    Click-Button 'Right-click menu*Right-click menu'
     Assert-Eventually { Get-Button 'Add a command' } 'and shows it'
     Click-Button 'Add a command'
     Assert-Eventually { Find-El -Type Edit -Name 'Command' } 'Add a command makes one and opens its boxes'

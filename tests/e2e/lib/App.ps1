@@ -218,8 +218,10 @@ function Get-Button {
 }
 
 # A notification ("Copied 1 item") floats over the top of the toolbar for a few seconds and takes the clicks meant for
-# the buttons under it. Its own close button is a small square near the top: click it away.
+# the buttons under it. Its own close button is a small square near the top: click it away. At 100% scale the close
+# button of Settings is as small and as near the top.
 function Clear-Toasts {
+    if (Get-SettingsDialog) { return }
     foreach ($b in @(Find-Els -Type Button -Name 'Close')) {
         $r = Get-Rect $b
         if ($r.W -le 24 -and $r.T -lt 140) {
