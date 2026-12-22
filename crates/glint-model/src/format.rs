@@ -68,7 +68,12 @@ fn format_size_in(bytes: u64, locale: Option<&str>) -> String {
     if whole < 10 << shift {
         // The nearest tenth, taking the larger when two are equally near.
         let tenths = u64::try_from((whole * 10 + half) >> shift).unwrap_or(u64::MAX);
-        let _ = write!(text, "{}.{}", tenths / 10, tenths % 10);
+        let decimal = if crate::i18n::current() == Language::PtBr {
+            ','
+        } else {
+            '.'
+        };
+        let _ = write!(text, "{}{decimal}{}", tenths / 10, tenths % 10);
     } else {
         // Halves go up.
         let rounded = u64::try_from((whole + half) >> shift).unwrap_or(u64::MAX);
@@ -150,12 +155,20 @@ fn plural_sentence_in(
 /// 0.42 becomes "0.4 ms", 12.3 becomes "12 ms", 1234 becomes "1.23 s".
 #[must_use]
 pub fn format_duration(ms: f64) -> String {
+    let decimal = |number, digits| {
+        let value = fixed(number, digits);
+        if crate::i18n::current() == Language::PtBr {
+            value.replace('.', ",")
+        } else {
+            value
+        }
+    };
     let text = if ms < 10.0 {
-        format!("{} ms", fixed(ms, 1))
+        format!("{} ms", decimal(ms, 1))
     } else if ms < 1000.0 {
         format!("{} ms", ms.round())
     } else {
-        format!("{} s", fixed(ms / 1000.0, 2))
+        format!("{} s", decimal(ms / 1000.0, 2))
     };
     in_order(text, crate::i18n::current())
 }

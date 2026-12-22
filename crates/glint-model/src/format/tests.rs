@@ -330,6 +330,22 @@ fn russian_counts_agree_with_their_last_digits() {
 }
 
 #[test]
+fn brazilian_portuguese_numbers_and_nouns() {
+    crate::i18n::speaking(Language::PtBr, || {
+        assert_eq!(format_size(1536), "1,5 KB");
+        assert_eq!(format_duration(0.42), "0,4 ms");
+        assert_eq!(format_duration(1234.0), "1,23 s");
+        assert_eq!(plural(1, "folder"), "1 pasta");
+        assert_eq!(plural(2, "folder"), "2 pastas");
+        assert_eq!(plural(0, "file"), "0 arquivos");
+        assert_eq!(plural(1, "file"), "1 arquivo");
+        assert_eq!(plural(2, "file"), "2 arquivos");
+        assert_eq!(plural(2, "item"), "2 itens");
+        assert_eq!(plural(2, "label"), "2 rótulos");
+    });
+}
+
+#[test]
 fn polish_counts_agree_with_their_last_digits() {
     let files = |n| plural_in(n, "file", Some("en-US"), Language::Pl);
     assert_eq!(
