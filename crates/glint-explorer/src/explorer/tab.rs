@@ -606,6 +606,17 @@ impl Tab {
         self.listing.as_ref().and_then(|l| l.archive.as_ref())
     }
 
+    /// Whether there is a count of its items to tell. There is none of a folder that hasn't been listed, nor while a
+    /// search that has found nothing is still looking: there are no rows then, and "0 items" would be said of a folder
+    /// that has some.
+    pub fn is_counted(&self) -> bool {
+        let known = match &self.find {
+            Some(find) => !find.running,
+            None => !matches!(self.load, LoadState::Idle | LoadState::Loading | LoadState::Failed(_)),
+        };
+        known || !self.rows.is_empty()
+    }
+
     /// Whether Windows keeps the folder closed to this account.
     pub fn is_closed(&self) -> bool {
         matches!(self.load, LoadState::NoAccess(_))

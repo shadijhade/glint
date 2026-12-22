@@ -179,6 +179,8 @@ pub struct Summary {
     pub has_listing: bool,
     /// The rows the list shows.
     pub shown: usize,
+    /// None is there yet, and some may come: there is no count to give ([`Tab::is_counted`]).
+    pub uncounted: bool,
     /// Items the "Show hidden items" setting left out.
     pub hidden: usize,
     /// Rows selected. Their paths are read when a button needs them ([`Tab::selected_paths`]): with everything in a big
@@ -254,6 +256,7 @@ impl Summary {
             drives,
             has_listing: tab.listing.is_some(),
             shown: tab.rows.len(),
+            uncounted: !tab.is_counted(),
             hidden: tab.rows.hidden,
             selected,
             selected_files,
@@ -409,14 +412,15 @@ pub(crate) fn counts(s: &Summary) -> SharedString {
     i18n::join(&parts, Separator::Dot).into()
 }
 
-/// What [`counts`] says before the selection's size: the items (or "No access"), how many are hidden, and how many
-/// are selected.
+/// What [`counts`] says before the selection's size: the items (or "No access", or nothing while there is no count of
+/// them), how many are hidden, and how many are selected.
 pub(crate) fn count_parts(s: &Summary) -> Vec<String> {
-    let mut parts = vec![if s.rights.no_access && !s.has_listing && s.find.is_none() {
-        t!("No access").to_string()
-    } else {
-        items(s.shown).to_string()
-    }];
+    let mut parts = Vec::new();
+    if s.rights.no_access && !s.has_listing && s.find.is_none() {
+        parts.push(t!("No access").to_string());
+    } else if !s.uncounted {
+        parts.push(items(s.shown).to_string());
+    }
     if s.hidden > 0 {
         parts.push(plural(s.hidden, "hidden item"));
     }
