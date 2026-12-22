@@ -4978,7 +4978,6 @@ msgstr "显示隐藏项目"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/frame.rs
-#: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Compare “{a}” and “{b}”"
 msgstr "比较“{a}”和“{b}”"
 
@@ -5204,6 +5203,7 @@ msgid "Couldn't compare deeper: {error}"
 msgstr "无法更深入比较：{error}"
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
+#: crates/glint-views/src/dialogs/compare_files/text/options.rs
 msgid "Compare options"
 msgstr "比较选项"
 
@@ -5220,6 +5220,7 @@ msgid "Selected across panes:"
 msgstr "跨窗格选中："
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
+#: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Compare files"
 msgstr "比较文件"
 
@@ -13534,16 +13535,8 @@ msgid "Go to byte offset"
 msgstr "转到字节偏移"
 
 #: crates/glint-views/src/dialogs/compare_files/bytes.rs
-msgid "Prev"
-msgstr "上一个"
-
-#: crates/glint-views/src/dialogs/compare_files/bytes.rs
 msgid "Previous difference (Alt+Up)"
 msgstr "上一处差异（Alt+↑）"
-
-#: crates/glint-views/src/dialogs/compare_files/bytes.rs
-msgid "Next"
-msgstr "下一个"
 
 #: crates/glint-views/src/dialogs/compare_files/bytes.rs
 msgid "Next difference (Alt+Down)"
@@ -13570,10 +13563,6 @@ msgid "Compare as"
 msgstr "比较为"
 
 #: crates/glint-views/src/dialogs/compare_files/dialog.rs
-msgid "Swap"
-msgstr "交换"
-
-#: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Swap the sides"
 msgstr "交换两侧"
 
@@ -13594,6 +13583,10 @@ msgid "This image can't be shown here"
 msgstr "此图片无法在此显示"
 
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
+msgid "Show them"
+msgstr "显示它们"
+
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Swipe"
 msgstr "滑动"
 
@@ -13604,10 +13597,6 @@ msgstr "叠加"
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Pixel diff"
 msgstr "像素差异"
-
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-msgid "Show them"
-msgstr "显示它们"
 
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Where the swipe is"
@@ -13672,6 +13661,22 @@ msgstr "在任一文件中查找文本…"
 msgid "Diff minimap — click to jump to change"
 msgstr "差异缩略图——点击跳到更改处"
 
+#: crates/glint-views/src/dialogs/compare_files/text/options.rs
+msgid "By the code's structure"
+msgstr "按代码结构"
+
+#: crates/glint-views/src/dialogs/compare_files/text/options.rs
+msgid "Ignore spaces at the ends of lines"
+msgstr "忽略行尾空格"
+
+#: crates/glint-views/src/dialogs/compare_files/text/options.rs
+msgid "Ignore all spaces"
+msgstr "忽略所有空格"
+
+#: crates/glint-views/src/dialogs/compare_files/text/options.rs
+msgid "Ignore case differences"
+msgstr "忽略大小写差异"
+
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "lines"
 msgstr "行"
@@ -13703,8 +13708,8 @@ msgid "Compared line by line with intra-line word & character highlighting"
 msgstr "逐行比较，带行内单词和字符高亮"
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "· {engine} in {time}"
-msgstr "· 用时 {time} {engine}"
+msgid "{engine} in {time}"
+msgstr "用时 {time} {engine}"
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid ""
@@ -13717,41 +13722,24 @@ msgid "Rows to show"
 msgstr "要显示的行"
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
+msgid "Every line"
+msgstr "所有行"
+
+#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "Context"
 msgstr "上下文"
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "Diffs"
-msgstr "差异"
+msgid "The changes and the lines around them"
+msgstr "更改及其周围的行"
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "WS: Exact"
-msgstr "空白：精确"
+msgid "Changes"
+msgstr "更改"
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "Whitespace: comparing all whitespace (click to ignore trailing)"
-msgstr "空白：比较所有空白（点击忽略行尾）"
-
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "WS: Trim"
-msgstr "空白：裁剪"
-
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid ""
-"Whitespace: ignoring trailing whitespace (click to ignore all whitespace)"
-msgstr "空白：忽略行尾空白（点击忽略所有空白）"
-
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "WS: Ignore"
-msgstr "空白：忽略"
-
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "Whitespace: ignoring all whitespace (click to compare all)"
-msgstr "空白：忽略所有空白（点击比较全部）"
-
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "Ignore case differences"
-msgstr "忽略大小写差异"
+msgid "Only the lines that changed"
+msgstr "仅更改的行"
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "Find in files (Ctrl+F)"
@@ -13764,14 +13752,6 @@ msgstr "上一处更改（Alt+↑）"
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "Next change (Alt+Down)"
 msgstr "下一处更改（Alt+↓）"
-
-#: crates/glint-views/src/dialogs/compare_files/text.rs
-msgid "Using Difftastic structural diff (click for line-by-line diff)"
-msgstr "使用 Difftastic 结构差异（点击使用逐行差异）"
-
-#: crates/glint-views/src/dialogs/compare_files/text.rs
-msgid "Using line-by-line diff (click for Difftastic structural diff)"
-msgstr "使用逐行差异（点击使用 Difftastic 结构差异）"
 
 #: crates/glint-views/src/dialogs/compare_files/text.rs
 msgid "Comparing the files…"
@@ -16056,6 +16036,46 @@ msgstr "已将“{name}”从“最近”移除"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "已将 {what} 从“最近”移除"
+
+#~ msgid "Prev"
+#~ msgstr "上一个"
+
+#~ msgid "Next"
+#~ msgstr "下一个"
+
+#~ msgid "Swap"
+#~ msgstr "交换"
+
+#~ msgid "· {engine} in {time}"
+#~ msgstr "· 用时 {time} {engine}"
+
+#~ msgid "Diffs"
+#~ msgstr "差异"
+
+#~ msgid "WS: Exact"
+#~ msgstr "空白：精确"
+
+#~ msgid "Whitespace: comparing all whitespace (click to ignore trailing)"
+#~ msgstr "空白：比较所有空白（点击忽略行尾）"
+
+#~ msgid "WS: Trim"
+#~ msgstr "空白：裁剪"
+
+#~ msgid ""
+#~ "Whitespace: ignoring trailing whitespace (click to ignore all whitespace)"
+#~ msgstr "空白：忽略行尾空白（点击忽略所有空白）"
+
+#~ msgid "WS: Ignore"
+#~ msgstr "空白：忽略"
+
+#~ msgid "Whitespace: ignoring all whitespace (click to compare all)"
+#~ msgstr "空白：忽略所有空白（点击比较全部）"
+
+#~ msgid "Using Difftastic structural diff (click for line-by-line diff)"
+#~ msgstr "使用 Difftastic 结构差异（点击使用逐行差异）"
+
+#~ msgid "Using line-by-line diff (click for Difftastic structural diff)"
+#~ msgstr "使用逐行差异（点击使用 Difftastic 结构差异）"
 
 #~ msgid "1. Find and replace"
 #~ msgstr "1. 查找和替换"

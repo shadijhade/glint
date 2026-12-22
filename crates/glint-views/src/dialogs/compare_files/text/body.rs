@@ -41,7 +41,6 @@ impl TextPane {
         col()
             .size_full()
             .min_h_0()
-            .child(self.side_headers(t, cx))
             .child(self.toolbar(analysis, t, cx))
             .when(self.find.open, |this| this.child(self.find_bar(t, cx)))
             .child(

@@ -3,8 +3,9 @@
 use super::backend::{Backend, CoreBackend, Side, is_picture};
 use super::bytes::BytesPane;
 use super::pictures::PicturesPane;
-use super::text::{PaneEvent, TextModel, TextPane, pill, side_tone};
+use super::text::{PaneEvent, TextModel, TextPane, side_tone};
 use crate::actions;
+use crate::components::segments::{Segment, segmented_small};
 use crate::components::settings::tools::Tools;
 use crate::kit::page_list;
 use crate::kit::prelude::*;
@@ -167,18 +168,10 @@ impl CompareDialog {
         }
     }
 
-    /// `Compare “a” and “b”`, in the order shown.
-    pub fn title(&self) -> SharedString {
+    /// The folder of each file, in the order shown.
+    fn folders(&self) -> [String; 2] {
         let (a, b) = self.sides();
-        t!("Compare “{a}” and “{b}”", a = isolate(a.name()), b = isolate(b.name()))
-    }
-
-    /// Where the files are: each folder once.
-    fn subtitle(&self) -> String {
-        let (a, b) = self.sides();
-        let mut folders = vec![parent_path(&a.path), parent_path(&b.path)];
-        folders.dedup();
-        i18n::join(&folders, i18n::Separator::Dot)
+        [parent_path(&a.path), parent_path(&b.path)]
     }
 
     /// Makes the view for the current choice (a new one every time).
@@ -259,72 +252,100 @@ impl CompareDialog {
         }
     }
 
-    /// The Text / Pictures / Bytes switch and Swap.
-    fn controls(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let views = self.views();
-        let switch = pill(t)
-            .id("compare-views")
-            .role(Role::Group)
-            .aria_label(t!("Compare as"))
-            .test_support()
-            .children(views.into_iter().enumerate().map(|(n, view)| {
-                let (glyph, label) = match view {
-                    View::Text => (IconName::FileText, t!("Text")),
-                    View::Pictures => (IconName::Image, t!("Pictures")),
-                    View::Bytes => (IconName::Binary, t!("Bytes")),
-                };
-                Button::new(("compare-view", n))
-                    .ghost()
-                    .xsmall()
-                    .selected(self.view == view)
-                    .icon(glyph)
-                    .label(label.clone())
-                    .accessibility_label(label)
-                    .on_click(cx.listener(move |this, _, window, cx| this.set_view(view, window, cx)))
-            }));
+    /// The Text / Pictures / Bytes switch.
+    fn switch(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let views = self.views().into_iter().map(|view| {
+            let label = match view {
+                View::Text => t!("Text"),
+                View::Pictures => t!("Pictures"),
+                View::Bytes => t!("Bytes"),
+            };
+            Segment::new(view, label)
+        });
+        let this = cx.weak_entity();
+        segmented_small(
+            "compare-view",
+            t!("Compare as"),
+            &self.view,
+            views.collect(),
+            move |view, window, cx| {
+                this.update(cx, |this, cx| this.set_view(view, window, cx)).ok();
+            },
+            cx,
+        )
+    }
+
+    /// The names of both files over what they hold, with Swap between them. Files of two folders say which.
+    fn names(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let sides: [Side; 2] = self.sides().into();
+        let folders = self.folders();
+        let apart = folders[0] != folders[1];
+        let halves = sides.into_iter().zip(folders).enumerate().map(|(n, (side, folder))| {
+            let path = SharedString::from(side.path.clone());
+            row()
+                .id(("compare-name", n))
+                .role(Role::Group)
+                .aria_label(side.name())
+                .test_support()
+                .flex_1()
+                .min_w_0()
+                .gap(space(2.))
+                .px(space(3.5))
+                .py(space(1.5))
+                // Room for Swap, which stands on the line between the two.
+                .map(|half| {
+                    if n == 0 {
+                        half.pr(space(6.))
+                    } else {
+                        half.pl(space(6.)).border_l_1().border_color(t.border)
+                    }
+                })
+                .tooltip(move |window, cx| tooltip(path.clone(), window, cx))
+                .child(div().size_2().flex_none().rounded_full().bg(side_tone(n).opacity(0.7)))
+                .child(
+                    div()
+                        .flex_shrink_0()
+                        .max_w_full()
+                        .truncate()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(t.foreground)
+                        .child(isolate(side.name())),
+                )
+                .when(apart, |half| {
+                    half.child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_color(t.muted_foreground)
+                            .child(isolate(folder)),
+                    )
+                })
+        });
         let swap = Button::new("compare-swap")
-            .ghost()
+            .outline()
             .xsmall()
             .icon(IconName::ArrowLeftRight)
-            .label(t!("Swap"))
             .tooltip(t!("Swap the sides"))
             .accessibility_label(t!("Swap the sides"))
             .on_click(cx.listener(|this, _, window, cx| this.swap(window, cx)));
-        row_start().gap(space(2.)).flex_none().child(switch).child(swap)
-    }
-
-    /// The names of both files, over the pictures and the bytes (the text view has its own).
-    fn names(&self, t: &theme::Tokens) -> impl IntoElement {
-        let sides: [Side; 2] = self.sides().into();
         row()
             .id("compare-names")
+            .relative()
             .w_full()
             .flex_none()
             .border_b_1()
             .border_color(t.border)
             .bg(t.chrome.opacity(0.6))
             .text_size(theme::size::XS)
-            .children(sides.into_iter().enumerate().map(|(n, side)| {
+            .children(halves)
+            .child(
                 row()
-                    .id(("compare-name", n))
-                    .role(Role::Group)
-                    .aria_label(side.name())
-                    .test_support()
-                    .flex_1()
-                    .min_w_0()
-                    .gap(space(2.))
-                    .px(space(3.5))
-                    .py(space(1.5))
-                    .when(n == 1, |this| this.border_l_1().border_color(t.border))
-                    .child(div().size_2().flex_none().rounded_full().bg(side_tone(n).opacity(0.7)))
-                    .child(
-                        div()
-                            .truncate()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(t.foreground)
-                            .child(isolate(side.name())),
-                    )
-            }))
+                    .absolute()
+                    .inset_0()
+                    .justify_center()
+                    .child(div().rounded(theme::size::RADIUS_SM).bg(t.background).child(swap)),
+            )
     }
 }
 
@@ -335,7 +356,9 @@ impl Render for CompareDialog {
         // 92% of the window's height less the dialog's title and padding, within 64 rem.
         let height = (window.viewport_size().height * 0.92 - rem * 8.).clamp(rem * 20., rem * 64.);
         let (a, b) = self.sides();
-        let subtitle = self.subtitle();
+        let [folder, other] = self.folders();
+        // Files of two folders say theirs beside their names.
+        let place = if folder == other { folder } else { String::new() };
         let body: AnyElement = match &self.body {
             Body::Text(pane) => pane.clone().into_any_element(),
             Body::Pictures(pane) => pane.clone().into_any_element(),
@@ -373,9 +396,9 @@ impl Render for CompareDialog {
                             .truncate()
                             .text_size(theme::size::XS)
                             .text_color(t.muted_foreground)
-                            .child(isolate(subtitle)),
+                            .child(isolate(place)),
                     )
-                    .child(self.controls(&t, cx)),
+                    .child(self.switch(cx)),
             )
             .child(
                 col()
@@ -385,7 +408,7 @@ impl Render for CompareDialog {
                     .border_1()
                     .border_color(t.border)
                     .overflow_hidden()
-                    .when(self.view != View::Text, |this| this.child(self.names(&t)))
+                    .child(self.names(&t, cx))
                     .child(div().flex_1().min_h_0().child(body)),
             )
     }
@@ -429,10 +452,10 @@ pub fn open_with(
     let shown = view.clone();
     // The dialog layer takes the keyboard when it opens; Alt+Down and the others need it in the content.
     let after = view.clone();
-    window.open_dialog(cx, move |dialog, _window, cx| {
+    window.open_dialog(cx, move |dialog, _window, _cx| {
         let closing = shown.clone();
         dialog
-            .title(shown.read(cx).title())
+            .title(t!("Compare files"))
             .right_to_left(i18n::is_rtl())
             .w(width)
             .centered()

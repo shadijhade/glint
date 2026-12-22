@@ -439,10 +439,6 @@ impl Backend for Fake {
     }
 }
 
-fn has_id(cx: &mut VisualTestContext, id: impl Into<ElementId> + Clone) -> bool {
-    testing::has_id(cx, id)
-}
-
 fn rows_drawn(cx: &mut VisualTestContext) -> usize {
     cx.update(|window, cx| {
         window.render_frame(cx);
@@ -635,7 +631,7 @@ fn the_context_view_folds_what_is_the_same_and_a_click_unfolds_it(cx: &mut TestA
     // Context: three rows around each change, the rest folded.
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.click(("compare-filter", 1usize), cx);
+        window.click("compare-filter-1", cx);
     });
     visual.update(TestWindowExt::render_frame);
     let shown = pane.read_with(&visual, |p, _| p.shown().to_vec());
@@ -664,10 +660,10 @@ fn the_context_view_folds_what_is_the_same_and_a_click_unfolds_it(cx: &mut TestA
     visual.update(TestWindowExt::render_frame);
     assert_eq!(pane.read_with(&visual, |p, _| p.shown().len()), shown.len() - 1 + 18);
     // Diffs: the changed rows alone; All: back to every row.
-    visual.update(|window, cx| window.click(("compare-filter", 2usize), cx));
+    visual.update(|window, cx| window.click("compare-filter-2", cx));
     visual.update(TestWindowExt::render_frame);
     assert_eq!(pane.read_with(&visual, |p, _| p.shown().len()), 2);
-    visual.update(|window, cx| window.click(("compare-filter", 0usize), cx));
+    visual.update(|window, cx| window.click("compare-filter-0", cx));
     visual.update(TestWindowExt::render_frame);
     assert_eq!(pane.read_with(&visual, |p, _| p.shown().len()), 40);
 }
@@ -743,7 +739,7 @@ fn going_to_a_match_shows_it_through_a_fold_or_a_filter(cx: &mut TestAppContext)
     // Context folds the rows far from a change, row 30 among them.
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.click(("compare-filter", 1usize), cx);
+        window.click("compare-filter-1", cx);
     });
     visual.update(TestWindowExt::render_frame);
     assert!(!shown_row(&visual, 30), "row 30 is folded");
@@ -758,7 +754,7 @@ fn going_to_a_match_shows_it_through_a_fold_or_a_filter(cx: &mut TestAppContext)
     visual.run_until_parked();
     assert!(shown_row(&visual, 30), "the fold did not open");
     // Diffs keeps only the changed rows; going to the match switches back to All.
-    visual.update(|window, cx| window.click(("compare-filter", 2usize), cx));
+    visual.update(|window, cx| window.click("compare-filter-2", cx));
     visual.update(TestWindowExt::render_frame);
     assert!(!shown_row(&visual, 30), "row 30 isn't a change");
     visual.update(|window, cx| window.press("enter", cx));
@@ -767,54 +763,104 @@ fn going_to_a_match_shows_it_through_a_fold_or_a_filter(cx: &mut TestAppContext)
     drop(pane);
 }
 
+/// The options are rows that go on and off: one kind of spaces at a time, and the code's structure alone, as Difftastic
+/// takes everything into account. Its row is there where the structure can be gone by.
 #[test]
-fn the_ast_switch_names_the_engine_that_compared_the_files() {
-    use super::text::ast_tip;
+fn the_options_go_on_and_off() {
+    use super::text::{Pick, options_rows};
+    let labels = |options, structural| -> Vec<(String, bool)> {
+        let rows = options_rows(options, structural).into_iter();
+        rows.filter_map(|node| match node {
+            crate::components::menus::Node::Item(entry) => Some((entry.label.to_string(), entry.check == Some(true))),
+            _ => None,
+        })
+        .collect()
+    };
+    let row = |label: &str, on| (label.to_string(), on);
+    let plain = CompareOptions::default();
+    let ends = Pick::Whitespace(IgnoreWhitespace::Trailing).of(plain, true);
     assert_eq!(
-        ast_tip(Some(TextEngine::Difftastic)).as_str(),
-        "Using Difftastic structural diff (click for line-by-line diff)"
+        labels(ends, Some(false)),
+        [
+            row("By the code's structure", false),
+            row("Ignore spaces at the ends of lines", true),
+            row("Ignore all spaces", false),
+            row("Ignore case differences", false),
+        ]
     );
-    assert_eq!(
-        ast_tip(Some(TextEngine::Lines)).as_str(),
-        "Using line-by-line diff (click for Difftastic structural diff)"
-    );
-    assert_eq!(
-        ast_tip(None).as_str(),
-        "Using line-by-line diff (click for Difftastic structural diff)"
-    );
+    assert_eq!(labels(plain, None).len(), 3, "Difftastic isn't there");
+    let all = Pick::Whitespace(IgnoreWhitespace::All).of(ends, false);
+    assert_eq!(all.ignore_whitespace, IgnoreWhitespace::All);
+    assert_eq!(Pick::Whitespace(IgnoreWhitespace::All).of(all, false), plain);
+    let case = Pick::Case.of(all, false);
+    assert!(case.ignore_case && case.ignore_whitespace == IgnoreWhitespace::All);
+    assert_eq!(Pick::Structure.of(case, false), plain, "nothing is left out of account");
+    assert!(Pick::Structure.of(plain, true).line_mode, "it was on");
 }
 
 #[gpui_kit::test]
-fn whitespace_and_case_options_compare_again(cx: &mut TestAppContext) {
-    // WS: Exact -> Trim -> Ignore -> Exact (the button is named by what a click does).
-    const EXACT: &str = "Whitespace: comparing all whitespace (click to ignore trailing)";
-    const TRIM: &str = "Whitespace: ignoring trailing whitespace (click to ignore all whitespace)";
-    const IGNORE: &str = "Whitespace: ignoring all whitespace (click to compare all)";
+fn an_option_chosen_in_the_menu_compares_again(cx: &mut TestAppContext) {
+    use super::text::Pick;
+    use crate::components::menus::{MenuViewEvent, Run};
     let _guard = testing::lock();
     let mut visual = window(cx);
     let fake = pair();
     let dialog = open_texts(&mut visual, &fake);
-    let model = model_of(&visual, &dialog);
-    assert!(has(&mut visual, EXACT));
-    visual.update(|window, cx| window.click("compare-whitespace", cx));
-    settle(&mut visual, "WS: Trim", |cx| has(cx, TRIM));
+    let (model, pane) = (model_of(&visual, &dialog), text_pane(&visual, &dialog));
+    let choose = |visual: &mut VisualTestContext, pick: Pick| {
+        testing::click(visual, "compare-options");
+        let menu = pane.read_with(visual, |pane, _| pane.options_menu().expect("a menu").view().clone());
+        let checked = pane.read_with(visual, |pane, cx| pane.options_menu().expect("a menu").checked(cx));
+        visual.update(|_, cx| menu.update(cx, |_, cx| cx.emit(MenuViewEvent::Chose(Run::pick(pick)))));
+        visual.run_until_parked();
+        checked
+    };
+    assert_eq!(choose(&mut visual, Pick::Whitespace(IgnoreWhitespace::All)), [""; 0]);
     assert_eq!(
         model.read_with(&visual, |m, _| m.options().ignore_whitespace),
-        IgnoreWhitespace::Trailing
+        IgnoreWhitespace::All
     );
-    visual.update(|window, cx| window.click("compare-whitespace", cx));
-    settle(&mut visual, "WS: Ignore", |cx| has(cx, IGNORE));
-    visual.update(|window, cx| window.click("compare-whitespace", cx));
-    settle(&mut visual, "WS: Exact", |cx| has(cx, EXACT));
-    visual.update(|window, cx| window.click("compare-case", cx));
-    settle(&mut visual, "ignoring case", |cx| {
-        model.read_with(cx, |m, _| m.options().ignore_case)
-    });
+    assert_eq!(choose(&mut visual, Pick::Case), ["Ignore all spaces"]);
+    assert!(model.read_with(&visual, |m, _| m.options().ignore_case));
     settle(&mut visual, "the comparison", |cx| {
         model.read_with(cx, |m, _| !m.running())
     });
-    // The Difftastic switch isn't there without the tool.
-    assert!(!has_id(&mut visual, "compare-ast"));
+}
+
+/// Enter and Escape are the dialog's keys: an open menu has them before it does.
+#[gpui_kit::test]
+fn the_options_menu_is_driven_by_the_keyboard_inside_the_dialog(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut visual = window(cx);
+    let fake = pair();
+    let dialog = open_texts(&mut visual, &fake);
+    let (model, pane) = (model_of(&visual, &dialog), text_pane(&visual, &dialog));
+    let press = |visual: &mut VisualTestContext, key: &str| {
+        visual.update(|window, cx| {
+            window.render_frame(cx);
+            window.press(key, cx);
+        });
+        visual.run_until_parked();
+    };
+    let open = |visual: &VisualTestContext| pane.read_with(visual, |pane, _| pane.options_menu().is_some());
+    testing::click(&mut visual, "compare-options");
+    assert!(open(&visual));
+    press(&mut visual, "escape");
+    assert!(!open(&visual), "Escape closed the menu");
+    assert!(has(&mut visual, "Compare a.txt and b.txt"), "and left the dialog");
+    // The click isn't the press that closed it.
+    visual.executor().advance_clock(Duration::from_secs(1));
+    testing::click(&mut visual, "compare-options");
+    press(&mut visual, "end");
+    press(&mut visual, "enter");
+    assert!(!open(&visual));
+    assert!(
+        model.read_with(&visual, |m, _| m.options().ignore_case),
+        "Enter chose the last row"
+    );
+    settle(&mut visual, "the comparison", |cx| {
+        model.read_with(cx, |m, _| !m.running())
+    });
 }
 
 #[gpui_kit::test]
@@ -933,12 +979,12 @@ fn swap_exchanges_the_sides_and_the_view_buttons_switch_views(cx: &mut TestAppCo
     // Bytes, then back to text.
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.click(("compare-view", 1usize), cx);
+        window.click("compare-view-1", cx);
     });
     visual.run_until_parked();
     assert_eq!(dialog.read_with(&visual, |d, _| d.view()), View::Bytes);
     settle(&mut visual, "the bytes", |cx| has(cx, "Bytes side by side"));
-    visual.update(|window, cx| window.click(("compare-view", 0usize), cx));
+    visual.update(|window, cx| window.click("compare-view-0", cx));
     visual.run_until_parked();
     assert_eq!(dialog.read_with(&visual, |d, _| d.view()), View::Text);
 }
@@ -1150,7 +1196,7 @@ fn two_pictures_open_in_the_pictures_view_and_the_pixel_diff_counts_what_differs
         });
         assert!(speaking(Language::Pseudo, || has(&mut visual, &apart)), "{apart}");
     }
-    assert_eq!(role_of(&mut visual, "Show them"), Some(Role::Group));
+    assert_eq!(role_of(&mut visual, "Show them"), Some(Role::RadioGroup));
     visual.update(|window, cx| {
         window.render_frame(cx);
         assert!(
@@ -1168,14 +1214,14 @@ fn two_pictures_open_in_the_pictures_view_and_the_pixel_diff_counts_what_differs
     ] {
         visual.update(|window, cx| {
             window.render_frame(cx);
-            window.click(("compare-picture-mode", n), cx);
+            window.click(format!("compare-picture-mode-{n}"), cx);
         });
         visual.run_until_parked();
         assert_eq!(pane.read_with(&visual, |p, _| p.mode()), mode);
         visual.update(TestWindowExt::render_frame);
     }
     // The same pixels: nothing differs.
-    visual.update(|window, cx| window.click(("compare-picture-mode", 3usize), cx));
+    visual.update(|window, cx| window.click("compare-picture-mode-3", cx));
     settle(&mut visual, "the diff", |cx| {
         pane.read_with(cx, |p, _| p.difference().is_some())
     });
@@ -1230,7 +1276,7 @@ fn a_replaced_difference_picture_leaves_the_atlas(cx: &mut TestAppContext) {
     });
     visual.update(|window, cx| {
         window.render_frame(cx);
-        window.click(("compare-picture-mode", 3usize), cx);
+        window.click("compare-picture-mode-3", cx);
     });
     settle(&mut visual, "the diff", |cx| {
         pane.read_with(cx, |p, _| p.difference().is_some())
@@ -1246,7 +1292,7 @@ fn a_replaced_difference_picture_leaves_the_atlas(cx: &mut TestAppContext) {
     for n in [0usize, 3] {
         visual.update(|window, cx| {
             window.render_frame(cx);
-            window.click(("compare-picture-mode", n), cx);
+            window.click(format!("compare-picture-mode-{n}"), cx);
         });
         visual.run_until_parked();
     }

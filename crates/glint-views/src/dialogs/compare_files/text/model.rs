@@ -36,6 +36,8 @@ pub(crate) struct TextModel {
     running: bool,
     /// Compared again with Difftastic once it was installed (done once).
     difftastic_retried: bool,
+    /// Difftastic knows no structure in these files.
+    plain: bool,
 }
 
 impl EventEmitter<TextEvent> for TextModel {}
@@ -52,6 +54,7 @@ impl TextModel {
             generation: 0,
             running: false,
             difftastic_retried: false,
+            plain: false,
         }
     }
 
@@ -68,8 +71,9 @@ impl TextModel {
         self.options
     }
 
-    pub(crate) fn side(&self, side: usize) -> &Side {
-        &self.sides[side.min(1)]
+    /// Whether Difftastic knows no structure in these files, as it said when it was asked.
+    pub(crate) fn plain(&self) -> bool {
+        self.plain
     }
 
     /// Whether a comparison is under way (what is shown is the one before).
@@ -116,6 +120,7 @@ impl TextModel {
         self.running = false;
         match result {
             Ok(analysis) => {
+                self.plain |= analysis.compare.plain;
                 self.analysis = Some(analysis);
                 self.state = State::Ready;
                 cx.emit(TextEvent::Compared);

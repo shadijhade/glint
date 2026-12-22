@@ -1,6 +1,7 @@
 //! The text comparison: its model and its view.
 
 use super::analysis::{Analysis, ChangeBlock, Item, RowFilter, matching_rows, visible_index_of, visible_items};
+use crate::components::menus::Dropdown;
 use crate::components::settings::tools::Tools;
 use crate::kit::prelude::*;
 use crate::{t, theme};
@@ -18,19 +19,13 @@ mod draw;
 mod find;
 mod helpers;
 mod model;
+mod options;
 mod toolbar;
 
-pub(super) use helpers::{pill, side_tone};
+pub(super) use helpers::side_tone;
 pub(super) use model::{State, TextEvent, TextModel};
-
-/// What the AST switch says it is doing, from the engine that compared the files.
-pub(super) fn ast_tip(engine: Option<TextEngine>) -> SharedString {
-    if engine == Some(TextEngine::Difftastic) {
-        t!("Using Difftastic structural diff (click for line-by-line diff)")
-    } else {
-        t!("Using line-by-line diff (click for Difftastic structural diff)")
-    }
-}
+#[cfg(test)]
+pub(super) use options::{Pick, rows as options_rows};
 
 /// What the text pane asks of the dialog around it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -78,6 +73,8 @@ pub(super) struct TextPane {
     at: Option<usize>,
     pub(super) scroll: UniformListScrollHandle,
     find: Find,
+    /// The options' menu.
+    options: Dropdown,
     /// Where the minimap was drawn last, for turning a click into a row.
     minimap: Rc<Cell<Bounds<Pixels>>>,
     _subscriptions: Vec<Subscription>,
@@ -124,11 +121,34 @@ impl TextPane {
                 generation: 0,
                 _typing: typing,
             },
+            options: Dropdown::default(),
             minimap: Rc::new(Cell::new(Bounds::default())),
             _subscriptions: subscriptions,
         };
         pane.model.update(cx, TextModel::run);
         pane
+    }
+
+    /// Whether the files were compared by their structure; None where that can't be chosen (Difftastic isn't installed, or
+    /// knows no structure in them).
+    pub(super) fn structural(&self, cx: &App) -> Option<bool> {
+        let installed = self
+            .tools
+            .as_ref()
+            .and_then(|tools| tools.read(cx).tool("difftastic"))
+            .is_some_and(|tool| tool.origin.is_some());
+        let model = self.model.read(cx);
+        (installed && !model.plain()).then(|| {
+            model
+                .analysis()
+                .is_some_and(|analysis| analysis.compare.engine == Some(TextEngine::Difftastic))
+        })
+    }
+
+    /// The options' menu on screen.
+    #[cfg(test)]
+    pub(super) fn options_menu(&self) -> Option<&crate::components::menus::OpenMenu> {
+        self.options.menu()
     }
 
     #[cfg(test)]

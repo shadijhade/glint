@@ -4973,7 +4973,6 @@ msgstr ""
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/frame.rs
-#: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Compare “{a}” and “{b}”"
 msgstr ""
 
@@ -5199,6 +5198,7 @@ msgid "Couldn't compare deeper: {error}"
 msgstr ""
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
+#: crates/glint-views/src/dialogs/compare_files/text/options.rs
 msgid "Compare options"
 msgstr ""
 
@@ -5215,6 +5215,7 @@ msgid "Selected across panes:"
 msgstr ""
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
+#: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Compare files"
 msgstr ""
 
@@ -13496,15 +13497,7 @@ msgid "Go to byte offset"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/bytes.rs
-msgid "Prev"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/compare_files/bytes.rs
 msgid "Previous difference (Alt+Up)"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/compare_files/bytes.rs
-msgid "Next"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/bytes.rs
@@ -13532,10 +13525,6 @@ msgid "Compare as"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/dialog.rs
-msgid "Swap"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Swap the sides"
 msgstr ""
 
@@ -13556,6 +13545,10 @@ msgid "This image can't be shown here"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
+msgid "Show them"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Swipe"
 msgstr ""
 
@@ -13565,10 +13558,6 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Pixel diff"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-msgid "Show them"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
@@ -13634,6 +13623,22 @@ msgstr ""
 msgid "Diff minimap — click to jump to change"
 msgstr ""
 
+#: crates/glint-views/src/dialogs/compare_files/text/options.rs
+msgid "By the code's structure"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/compare_files/text/options.rs
+msgid "Ignore spaces at the ends of lines"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/compare_files/text/options.rs
+msgid "Ignore all spaces"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/compare_files/text/options.rs
+msgid "Ignore case differences"
+msgstr ""
+
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "lines"
 msgstr ""
@@ -13665,7 +13670,7 @@ msgid "Compared line by line with intra-line word & character highlighting"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "· {engine} in {time}"
+msgid "{engine} in {time}"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
@@ -13679,40 +13684,23 @@ msgid "Rows to show"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
+msgid "Every line"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "Context"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "Diffs"
+msgid "The changes and the lines around them"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "WS: Exact"
+msgid "Changes"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "Whitespace: comparing all whitespace (click to ignore trailing)"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "WS: Trim"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid ""
-"Whitespace: ignoring trailing whitespace (click to ignore all whitespace)"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "WS: Ignore"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "Whitespace: ignoring all whitespace (click to compare all)"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "Ignore case differences"
+msgid "Only the lines that changed"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
@@ -13725,14 +13713,6 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "Next change (Alt+Down)"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/compare_files/text.rs
-msgid "Using Difftastic structural diff (click for line-by-line diff)"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/compare_files/text.rs
-msgid "Using line-by-line diff (click for Difftastic structural diff)"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/text.rs

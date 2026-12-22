@@ -5323,7 +5323,6 @@ msgstr "Показать скрытые элементы"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/frame.rs
-#: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Compare “{a}” and “{b}”"
 msgstr "Сравнить «{a}» и «{b}»"
 
@@ -5571,6 +5570,7 @@ msgid "Couldn't compare deeper: {error}"
 msgstr "Не удалось сравнить глубже: {error}"
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
+#: crates/glint-views/src/dialogs/compare_files/text/options.rs
 msgid "Compare options"
 msgstr "Параметры сравнения"
 
@@ -5587,6 +5587,7 @@ msgid "Selected across panes:"
 msgstr "Выделено в панелях:"
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
+#: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Compare files"
 msgstr "Сравнить файлы"
 
@@ -14755,16 +14756,8 @@ msgid "Go to byte offset"
 msgstr "Перейти к смещению байта"
 
 #: crates/glint-views/src/dialogs/compare_files/bytes.rs
-msgid "Prev"
-msgstr "Назад"
-
-#: crates/glint-views/src/dialogs/compare_files/bytes.rs
 msgid "Previous difference (Alt+Up)"
 msgstr "Предыдущее различие (Alt+Up)"
-
-#: crates/glint-views/src/dialogs/compare_files/bytes.rs
-msgid "Next"
-msgstr "Далее"
 
 #: crates/glint-views/src/dialogs/compare_files/bytes.rs
 msgid "Next difference (Alt+Down)"
@@ -14791,10 +14784,6 @@ msgid "Compare as"
 msgstr "Сравнить как"
 
 #: crates/glint-views/src/dialogs/compare_files/dialog.rs
-msgid "Swap"
-msgstr "Поменять местами"
-
-#: crates/glint-views/src/dialogs/compare_files/dialog.rs
 msgid "Swap the sides"
 msgstr "Поменять стороны местами"
 
@@ -14815,6 +14804,10 @@ msgid "This image can't be shown here"
 msgstr "Это изображение нельзя показать здесь"
 
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
+msgid "Show them"
+msgstr "Показать их"
+
+#: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Swipe"
 msgstr "Шторка"
 
@@ -14825,10 +14818,6 @@ msgstr "Наложение"
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Pixel diff"
 msgstr "Разница пикселей"
-
-#: crates/glint-views/src/dialogs/compare_files/pictures.rs
-msgid "Show them"
-msgstr "Показать их"
 
 #: crates/glint-views/src/dialogs/compare_files/pictures.rs
 msgid "Where the swipe is"
@@ -14904,6 +14893,22 @@ msgstr "Найти текст в любом из файлов…"
 msgid "Diff minimap — click to jump to change"
 msgstr "Миникарта различий — щёлкните, чтобы перейти к изменению"
 
+#: crates/glint-views/src/dialogs/compare_files/text/options.rs
+msgid "By the code's structure"
+msgstr "По структуре кода"
+
+#: crates/glint-views/src/dialogs/compare_files/text/options.rs
+msgid "Ignore spaces at the ends of lines"
+msgstr "Не учитывать пробелы в конце строк"
+
+#: crates/glint-views/src/dialogs/compare_files/text/options.rs
+msgid "Ignore all spaces"
+msgstr "Не учитывать никакие пробелы"
+
+#: crates/glint-views/src/dialogs/compare_files/text/options.rs
+msgid "Ignore case differences"
+msgstr "Не учитывать регистр"
+
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "lines"
 msgstr "построчно"
@@ -14937,8 +14942,8 @@ msgid "Compared line by line with intra-line word & character highlighting"
 msgstr "Сравнение построчно, с подсветкой слов и знаков внутри строк"
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "· {engine} in {time}"
-msgstr "· {engine} за {time}"
+msgid "{engine} in {time}"
+msgstr "{engine} за {time}"
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid ""
@@ -14953,43 +14958,24 @@ msgid "Rows to show"
 msgstr "Какие строки показывать"
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
+msgid "Every line"
+msgstr "Все строки"
+
+#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "Context"
 msgstr "Контекст"
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "Diffs"
-msgstr "Различия"
+msgid "The changes and the lines around them"
+msgstr "Изменения и строки вокруг них"
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "WS: Exact"
-msgstr "Пробелы: точно"
+msgid "Changes"
+msgstr "Изменения"
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "Whitespace: comparing all whitespace (click to ignore trailing)"
-msgstr ""
-"Пробелы: сравниваются все (щёлкните, чтобы не учитывать их в конце строк)"
-
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "WS: Trim"
-msgstr "Пробелы: без концов"
-
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid ""
-"Whitespace: ignoring trailing whitespace (click to ignore all whitespace)"
-msgstr ""
-"Пробелы: не учитываются в конце строк (щёлкните, чтобы не учитывать никакие)"
-
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "WS: Ignore"
-msgstr "Пробелы: без учёта"
-
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "Whitespace: ignoring all whitespace (click to compare all)"
-msgstr "Пробелы: не учитываются никакие (щёлкните, чтобы сравнивать все)"
-
-#: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
-msgid "Ignore case differences"
-msgstr "Не учитывать регистр"
+msgid "Only the lines that changed"
+msgstr "Только изменённые строки"
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "Find in files (Ctrl+F)"
@@ -15002,15 +14988,6 @@ msgstr "Предыдущее изменение (Alt+Up)"
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "Next change (Alt+Down)"
 msgstr "Следующее изменение (Alt+Down)"
-
-#: crates/glint-views/src/dialogs/compare_files/text.rs
-msgid "Using Difftastic structural diff (click for line-by-line diff)"
-msgstr "Сравнение по структуре через Difftastic (щёлкните для построчного)"
-
-#: crates/glint-views/src/dialogs/compare_files/text.rs
-msgid "Using line-by-line diff (click for Difftastic structural diff)"
-msgstr ""
-"Построчное сравнение (щёлкните для сравнения по структуре через Difftastic)"
 
 #: crates/glint-views/src/dialogs/compare_files/text.rs
 msgid "Comparing the files…"
@@ -18045,6 +18022,51 @@ msgstr "Убрано из недавних: «{name}»"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "Убрано из недавних: {what}"
+
+#~ msgid "Prev"
+#~ msgstr "Назад"
+
+#~ msgid "Next"
+#~ msgstr "Далее"
+
+#~ msgid "Swap"
+#~ msgstr "Поменять местами"
+
+#~ msgid "· {engine} in {time}"
+#~ msgstr "· {engine} за {time}"
+
+#~ msgid "Diffs"
+#~ msgstr "Различия"
+
+#~ msgid "WS: Exact"
+#~ msgstr "Пробелы: точно"
+
+#~ msgid "Whitespace: comparing all whitespace (click to ignore trailing)"
+#~ msgstr ""
+#~ "Пробелы: сравниваются все (щёлкните, чтобы не учитывать их в конце строк)"
+
+#~ msgid "WS: Trim"
+#~ msgstr "Пробелы: без концов"
+
+#~ msgid ""
+#~ "Whitespace: ignoring trailing whitespace (click to ignore all whitespace)"
+#~ msgstr ""
+#~ "Пробелы: не учитываются в конце строк (щёлкните, чтобы не учитывать "
+#~ "никакие)"
+
+#~ msgid "WS: Ignore"
+#~ msgstr "Пробелы: без учёта"
+
+#~ msgid "Whitespace: ignoring all whitespace (click to compare all)"
+#~ msgstr "Пробелы: не учитываются никакие (щёлкните, чтобы сравнивать все)"
+
+#~ msgid "Using Difftastic structural diff (click for line-by-line diff)"
+#~ msgstr "Сравнение по структуре через Difftastic (щёлкните для построчного)"
+
+#~ msgid "Using line-by-line diff (click for Difftastic structural diff)"
+#~ msgstr ""
+#~ "Построчное сравнение (щёлкните для сравнения по структуре через "
+#~ "Difftastic)"
 
 #~ msgid "1. Find and replace"
 #~ msgstr "1. Поиск и замена"

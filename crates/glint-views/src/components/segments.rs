@@ -283,6 +283,8 @@ fn row_of<T: PartialEq + Clone + 'static>(
                 .when_some(hint.or(title), |option, tip| {
                     option.tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
                 })
+                // A press leaves the keyboard where it is, as a button's does.
+                .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                 .on_click(move |_, window, cx| on_change(value.clone(), window, cx))
                 .children(color.map(|color| div().flex_none().size(space(2.5)).rounded_full().bg(color)))
                 .child(label)

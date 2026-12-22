@@ -1,8 +1,9 @@
 //! The pictures view.
 
 use super::backend::Side;
-use super::text::{TextPane, pill};
+use super::text::TextPane;
 use crate::components::preview::picture;
+use crate::components::segments::{Segment, segmented_small};
 use crate::core_bridge::pixels_of;
 use crate::kit::label_and_value;
 use crate::kit::prelude::*;
@@ -422,27 +423,23 @@ pub(super) enum PictureError {
 
 impl PicturesPane {
     /// The row that picks how the pictures are shown.
-    fn mode_buttons(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let modes = [
-            (PictureMode::Side, t!("Side by side")),
-            (PictureMode::Swipe, t!("Swipe")),
-            (PictureMode::Onion, t!("Onion skin")),
-            (PictureMode::Diff, t!("Pixel diff")),
-        ];
-        pill(t)
-            .id("compare-picture-modes")
-            .role(Role::Group)
-            .aria_label(t!("Show them"))
-            .test_support()
-            .children(modes.into_iter().enumerate().map(|(n, (mode, label))| {
-                Button::new(("compare-picture-mode", n))
-                    .ghost()
-                    .xsmall()
-                    .selected(self.mode == mode)
-                    .label(label.clone())
-                    .accessibility_label(label)
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_mode(mode, cx)))
-            }))
+    fn mode_buttons(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let this = cx.weak_entity();
+        segmented_small(
+            "compare-picture-mode",
+            t!("Show them"),
+            &self.mode,
+            vec![
+                Segment::new(PictureMode::Side, t!("Side by side")),
+                Segment::new(PictureMode::Swipe, t!("Swipe")),
+                Segment::new(PictureMode::Onion, t!("Onion skin")),
+                Segment::new(PictureMode::Diff, t!("Pixel diff")),
+            ],
+            move |mode, _, cx| {
+                this.update(cx, |this, cx| this.set_mode(mode, cx)).ok();
+            },
+            cx,
+        )
     }
 
     /// The stepper that sets the swipe line or the onion skin, in those two modes.
@@ -547,7 +544,7 @@ impl PicturesPane {
             .border_color(t.border)
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground)
-            .child(self.mode_buttons(t, cx))
+            .child(self.mode_buttons(cx))
             .children(self.mode_stepper(cx))
             .children(self.diff_controls(t, cx))
             .child(div().flex_1())
