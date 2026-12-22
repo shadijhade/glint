@@ -1,5 +1,7 @@
 use super::toasts::{ToolInstall, ToolInstaller, closed_words, notice_for, reading_key, reading_percent};
-use super::tray_settings::{configure_tray, follow_start_with_windows, one_at_a_time, refused_words};
+use super::tray_settings::{
+    ShortcutAsk, configure_tray, follow_start_with_windows, one_at_a_time, refused_words, shortcut_set,
+};
 use super::*;
 use crate::components::settings::Backend;
 use crate::components::settings::tests::{Fake, click, go_to, open_settings};
@@ -283,15 +285,15 @@ fn a_failed_save_says_why_in_a_whole_sentence_for_each_kind(cx: &mut TestAppCont
     let _guard = testing::lock();
     let mut w = world(cx);
     // A folder Windows can't make, as no name can hold `<`, and a file with no folder to go in. Nothing is written.
-    let refused = persistence::write_atomic(&std::env::temp_dir().join("glint<save>").join("state.json"), b"{}")
-        .expect_err("no folder can be named so");
+    let folder = std::env::temp_dir().join("glint<save>");
+    let refused = persistence::write_atomic(&folder.join("state.json"), b"{}").expect_err("no folder can be named so");
     let unplaced = persistence::write_atomic(std::path::Path::new(""), b"{}").expect_err("\"\" has no folder");
     let windows = std::io::Error::from_raw_os_error(123).to_string();
     let unencodable = serde_json::from_str::<u8>("x").expect_err("x isn't a number");
     let cases = [
         (
             persistence::SaveError::Write(refused),
-            format!("Couldn't write the settings file: {windows}"),
+            format!("Couldn't write in {}: {windows}", into_text(folder)),
         ),
         (
             persistence::SaveError::Write(unplaced),
@@ -312,6 +314,41 @@ fn a_failed_save_says_why_in_a_whole_sentence_for_each_kind(cx: &mut TestAppCont
         w.settle();
         assert_eq!(w.notifications(), shown, "each failure is said");
     }
+}
+
+#[test]
+fn a_run_that_saves_nothing_says_why() {
+    let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+    let said = |why| {
+        let (title, text) = unsaved_words(why);
+        (title.to_string(), text.to_string())
+    };
+    let (title, text) = said(persistence::Unsaved::Unreadable);
+    assert_eq!(title, "Your saved settings couldn't be read");
+    assert!(text.ends_with("What you change now won't be saved."), "{text}");
+    let (title, text) = said(persistence::Unsaved::InUse);
+    assert_eq!(title, "Changes won't be saved");
+    assert!(text.contains("on this PC or on another one"), "{text}");
+    assert_eq!(
+        said(persistence::Unsaved::ReadOnly),
+        (
+            "Changes won't be saved".into(),
+            r"Glint can't write in E:\Glint\data.".into()
+        )
+    );
+}
+
+/// Settings that can't be read, in a folder that can't be written: why everything looks new, and why it stays so.
+#[gpui_kit::test]
+fn each_reason_that_a_run_saves_nothing_is_told(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    w.cx.update(|cx| {
+        persistence::init_unsaved(cx, &[persistence::Unsaved::ReadOnly, persistence::Unsaved::Unreadable]);
+        notify_settings_trouble(cx);
+    });
+    w.settle();
+    assert_eq!(w.notifications(), 2);
 }
 
 #[gpui_kit::test]
@@ -686,6 +723,31 @@ fn changes_sent_while_one_is_made_wait_for_it_and_only_the_last_is_made(cx: &mut
     w.settle();
     assert_eq!(made_now(), [1, 3, 4]);
     assert_eq!(*heard.borrow(), [(3, Err("refused")), (4, Ok(()))]);
+}
+
+/// The shortcut that another app has is said, but not as a portable copy starts: beside the PC's own Glint it would be said
+/// at every start.
+#[gpui_kit::test]
+fn a_portable_copy_starts_without_a_word_about_a_shortcut_that_is_taken(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let mut said = |at_start| {
+        let ask = ShortcutAsk {
+            keys: Some("Ctrl+Alt+Space".into()),
+            at_start,
+        };
+        let taken = tray::HotkeyError::Taken {
+            shortcut: "Ctrl+Alt+Space".into(),
+            source: None,
+        };
+        w.cx.update(|cx| shortcut_set(cx, ask, Err(taken)));
+        w.settle();
+        w.notifications()
+    };
+    assert_eq!(said(true), 1);
+    let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+    assert_eq!(said(true), 1, "nothing more as it starts");
+    assert_eq!(said(false), 2, "one chosen in Settings is answered");
 }
 
 #[gpui_kit::test]

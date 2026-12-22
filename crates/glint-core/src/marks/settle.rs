@@ -26,9 +26,10 @@ static STOP: AtomicBool = AtomicBool::new(false);
 /// Starts it on a thread of its own, after the delay, on the quiet lane. Called once at start. Never in a debug
 /// build: a copy run from the repository (a look at the app, the end-to-end checks) has a profile of its own but
 /// this PC's drives and index, and a version the installed service shares until the release, so it would rewrite
-/// the person's own files with its scratch profile's labels.
+/// the person's own files with its scratch profile's labels. Never in a portable copy either: it is newer than those
+/// tags, and the drives may be somebody else's.
 pub fn start() {
-    if cfg!(debug_assertions) {
+    if cfg!(debug_assertions) || crate::portable::is_portable() {
         return;
     }
     crate::spawn_or_note("marks-settle", || {
@@ -207,9 +208,9 @@ fn run_with(seam: &Seam<'_>, labels: &[Label], file: &Path, stop: &dyn Fn() -> b
     }
 }
 
-/// The drives the service covers (ready), as it names them; None when it isn't there or isn't this version.
+/// The drives the service covers (ready), as it names them; None when it isn't there or is older than this app.
 fn index_drives() -> Option<Vec<String>> {
-    if !crate::find::same_service() {
+    if !crate::find::service_is_current() {
         return None;
     }
     let status = glint_index::client::status().ok()?;

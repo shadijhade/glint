@@ -468,11 +468,15 @@ fn import_settings_part(
     labels_here: &[Label],
 ) -> SettingsTaken {
     let mut known = known_settings(file.part_value(Part::Settings));
+    let portable = glint_core::portable::is_portable();
+    if portable {
+        known.retain(|option, _| !OUTSIDE.contains(&option.as_str()));
+    }
     let old_labels = known
         .remove("labels")
         .filter(|_| file.part_value(Part::Labels).is_none());
     let mut settings = if replace {
-        Settings::default()
+        super::first_settings()
     } else {
         state.settings.clone()
     };
@@ -482,12 +486,29 @@ fn import_settings_part(
     settings.custom_commands = custom::merged(&commands_here, &settings.custom_commands);
     // The Settings part leaves the labels to the Labels part (or to an old file's own).
     settings.labels = labels_here.to_vec();
+    if portable {
+        keep_to_its_window(&mut settings, &state.settings);
+    }
     state.settings = settings;
     SettingsTaken {
         count: offered - left_out,
         left_out,
         old_labels,
     }
+}
+
+/// The options that reach past Glint's own window, by their names in a file, which a portable copy doesn't take. The file
+/// is mostly an installed Glint's, and with these on it would take from that one on its own PC, and stay running on
+/// another. So would the switch of Open and Save dialogs, an option with a list of programs beside it, which is taken.
+const OUTSIDE: [&str; 3] = ["quickShortcut", "keepInTray", "startWithWindows"];
+
+/// Leaves [`OUTSIDE`] and the switch of the dialogs in `settings` as they are `here`, where replacing or the file has
+/// changed them.
+fn keep_to_its_window(settings: &mut Settings, here: &Settings) {
+    settings.quick_shortcut.clone_from(&here.quick_shortcut);
+    settings.file_dialogs.on = here.file_dialogs.on;
+    settings.startup.keep_in_tray = here.startup.keep_in_tray;
+    settings.startup.start_with_windows = here.startup.start_with_windows;
 }
 
 /// What taking the Settings part did.

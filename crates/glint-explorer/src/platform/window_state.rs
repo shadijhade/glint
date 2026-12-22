@@ -248,8 +248,8 @@ pub fn show_hwnd(hwnd: Hwnd) {
 
 /// `save_window` for a bare handle (the quit path may only have the handle).
 pub fn save_hwnd(hwnd: Hwnd) {
-    // The place is the main window's to keep.
-    if crate::platform::secondary::is_secondary() {
+    // The place is the main window's to keep, and a portable copy's the Glint's that has its folder.
+    if crate::platform::secondary::is_secondary() || glint_core::portable::held_elsewhere() {
         return;
     }
     let Some(file) = FILE.get() else { return };

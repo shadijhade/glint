@@ -265,6 +265,10 @@ impl Explorer {
     /// The folders shown in the panes now go to Rust, for the next start to read ahead (`startup_hint`), a
     /// moment after they last changed.
     pub(super) fn hint_startup(&mut self, cx: &mut Context<Self>) {
+        // The next start opens the main window's tabs, whatever another window shows.
+        if crate::platform::secondary::is_secondary() {
+            return;
+        }
         // glint-core reads the folders ahead by their text.
         let paths: Vec<String> = self
             .visible_tabs()

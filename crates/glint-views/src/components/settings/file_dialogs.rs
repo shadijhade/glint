@@ -7,15 +7,26 @@ use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::store::Settings;
 
+/// When Glint stands in for the dialogs, and what keeps it there. Nothing starts a portable copy with Windows.
+pub(super) fn when_it_stands_in() -> SharedString {
+    if glint_core::portable::is_portable() {
+        t!(
+            "Other programs' Open, Save As and folder dialogs show Glint in their place while Glint is running. To keep that when its window is closed, turn on Keep running in the tray. Programs that run as administrator keep Windows' dialogs."
+        )
+    } else {
+        t!(
+            "Other programs' Open, Save As and folder dialogs show Glint in their place while Glint is running. To have it at any time, turn on Keep running in the tray and Start with Windows. Programs that run as administrator keep Windows' dialogs."
+        )
+    }
+}
+
 impl SettingsView {
     /// The switch, then the programs left to Windows' dialogs, each with a button that gives it Glint again.
     pub(super) fn file_dialogs(s: &Settings, t: &theme::Tokens) -> AnyElement {
         let mut rows = vec![Self::flag(
             "file-dialogs",
             t!("Use Glint in Open and Save dialogs"),
-            Some(t!(
-                "Other programs' Open, Save As and folder dialogs show Glint in their place while Glint is running. To have it at any time, turn on Keep running in the tray and Start with Windows. Programs that run as administrator keep Windows' dialogs."
-            )),
+            Some(when_it_stands_in()),
             s.file_dialogs.on,
             |s, on| s.file_dialogs.on = on,
             t,

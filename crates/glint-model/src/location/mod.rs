@@ -10,9 +10,10 @@ mod stand_in;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use stand_in::StandIns;
+
 use crate::{archives, path_json, paths};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use stand_in::StandIns;
 use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
 use std::hash::{Hash, Hasher};

@@ -7,7 +7,7 @@ use crate::components::segments::{Segment, segmented};
 use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_core::index::HistoryAnswer;
+use glint_core::index::{HistoryAnswer, ONLY_ASKS, can_change};
 use glint_model::format::{format_duration, format_full_date, plural};
 
 impl HistoryDialog {
@@ -67,7 +67,8 @@ impl HistoryDialog {
             .child(row_start().gap(space(1.)).child(spans).child(refresh))
     }
 
-    /// What the service said when it gave no history: the off or too-old notice with its button, or the reason.
+    /// What the service said when it gave no history: the off or too-old notice with its button, or the reason. A portable
+    /// copy has no button for it, and says whose service it uses.
     pub(super) fn problem_view(problem: &Problem, t: &theme::Tokens, cx: &Context<Self>) -> AnyElement {
         match problem {
             Problem::Off | Problem::TooOld => {
@@ -84,10 +85,20 @@ impl HistoryDialog {
                         t!("Update instant search"),
                     )
                 };
+                let can_change = can_change();
+                let why = if can_change {
+                    t!(
+                        "Its service reads each drive's change journal, which Windows keeps anyway: once it's {state}, what was renamed, moved and deleted shows here, from as far back as the journal goes.",
+                        state = state
+                    )
+                } else {
+                    i18n::translate(ONLY_ASKS)
+                };
                 col()
                     .id("history-problem")
                     .role(Role::Alert)
                     .aria_label(title.clone())
+                    .aria_description(why.clone())
                     .test_support()
                     .items_center()
                     .gap(space(3.))
@@ -100,12 +111,9 @@ impl HistoryDialog {
                             .max_w(space(144.))
                             .text_size(theme::size::XS)
                             .text_color(t.muted_foreground)
-                            .child(t!(
-                                "Its service reads each drive's change journal, which Windows keeps anyway: once it's {state}, what was renamed, moved and deleted shows here, from as far back as the journal goes.",
-                                state = state
-                            )),
+                            .child(why),
                     )
-                    .child(
+                    .children(can_change.then(|| {
                         Button::new("history-enable")
                             .small()
                             .mt(space(1.))
@@ -113,8 +121,8 @@ impl HistoryDialog {
                             .label(button.clone())
                             .accessibility_label(button)
                             .tooltip(t!("Windows asks for administrator approval"))
-                            .on_click(cx.listener(|_, _, window, cx| HistoryDialog::enable(window, cx))),
-                    )
+                            .on_click(cx.listener(|_, _, window, cx| HistoryDialog::enable(window, cx)))
+                    }))
                     .into_any_element()
             }
             Problem::Other(reason) => col()

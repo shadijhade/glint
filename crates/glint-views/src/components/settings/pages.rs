@@ -226,6 +226,9 @@ const fn entry(page: Page, label: &'static str, words: &'static str) -> Entry {
     Entry { page, label, words }
 }
 
+/// The row of About that says where Glint keeps its settings.
+const SETTINGS_FOLDER: &str = glint_model::english!("Settings folder");
+
 /// Every setting search finds. The labels are the rows' own (English is the key of the words drawn), so a
 /// row renamed in its page must be renamed here too, and a new switch needs an entry:
 /// `search_brings_what_it_found_into_view_in_another_language` and
@@ -646,6 +649,11 @@ pub const SEARCH: &[Entry] = &[
         glint_model::english!("Install updates automatically"),
         "update upgrade new version background restart scoop",
     ),
+    entry(
+        Page::About,
+        SETTINGS_FOLDER,
+        "portable data configuration config backup back up state.json appdata location path move another pc",
+    ),
 ];
 
 /// What search found: each entry whose name or words have every word typed at the start of one of theirs, the
@@ -663,6 +671,8 @@ pub fn find(query: &str) -> Vec<&'static Entry> {
     };
     let mut found: Vec<(bool, &'static Entry)> = SEARCH
         .iter()
+        // The Microsoft Store's copy can't show its folder, so it has no such row.
+        .filter(|entry| entry.label != SETTINGS_FOLDER || !glint_core::packaged())
         .filter_map(|entry| {
             // The name on screen, when it isn't the English one. A word is looked for anywhere in it: Chinese puts no
             // spaces between words, German joins them, and Arabic puts the article on them.

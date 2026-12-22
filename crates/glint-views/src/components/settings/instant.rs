@@ -7,6 +7,8 @@
 //! Turning it on or off runs as the views' one turn ([`IndexModel::turn_with`]), so that no other view starts one
 //! meanwhile and every view shows how it went. The card reads the service again whenever the shared model changes,
 //! which asks while a drive is being read.
+//!
+//! A portable copy only shows how the service does ([`can_change`]).
 
 use super::backend::{Backend, IndexInfo, IndexState, Volume};
 use super::widgets::{self, bad, good};
@@ -15,7 +17,7 @@ use crate::core_bridge::CallError;
 use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::{t, theme};
-use glint_core::index::{VolumeSource, VolumeState};
+use glint_core::index::{ONLY_ASKS, VolumeSource, VolumeState, can_change};
 use glint_model::format::{format_duration, format_size, plural};
 use glint_model::num::usize_from_u64;
 use std::sync::Arc;
@@ -241,7 +243,13 @@ pub(super) fn state_hint(state: IndexState, volumes: &[Volume], info: Option<&In
     match state {
         IndexState::On if volumes.is_empty() => t!("Starting…"),
         IndexState::On => i18n::join(&volumes.iter().map(describe_volume).collect::<Vec<_>>(), Separator::Dot).into(),
+        IndexState::Stopped if !can_change() => {
+            t!("Installed, but the service isn't running. An installed Glint can start it again.")
+        }
         IndexState::Stopped => t!("Installed, but the service isn't running. Turning it on starts it again."),
+        IndexState::NoAccess if !can_change() => {
+            t!("Another account on this PC turned it on. An installed Glint can allow yours too.")
+        }
         IndexState::NoAccess => t!("Another account on this PC turned it on. Allow yours too to use it."),
         IndexState::Untrusted => match info.and_then(|i| i.error.clone()) {
             Some(error) => error.into(),
@@ -277,8 +285,11 @@ fn enable_label(state: IndexState) -> SharedString {
 }
 
 impl InstantSearch {
-    /// What turning it on does, and what removes it.
+    /// What turning it on does, and what removes it. A portable copy says whose service it uses.
     fn explanation(&self) -> String {
+        if !can_change() {
+            return i18n::translate(ONLY_ASKS).to_string();
+        }
         let mut text = t!(
             "Turning it on asks for administrator approval once: a small Windows service reads your NTFS drives' file tables, follows their change journals, and answers only your account and administrators. Like Everything, it knows the name, size and date of every file on those drives, including files your account can't open. Turning it off removes the service and its index files."
         )
@@ -299,7 +310,8 @@ impl Render for InstantSearch {
         let info = self.info.clone();
         let state = info.as_ref().map_or(IndexState::Off, |i| i.state);
         let volumes = info.as_ref().map(|i| i.volumes.clone()).unwrap_or_default();
-        let outdated = info.as_ref().is_some_and(IndexInfo::outdated);
+        let can_change = can_change();
+        let outdated = can_change && info.as_ref().is_some_and(IndexInfo::outdated);
         let hint = state_hint(state, &volumes, info.as_ref());
         let title = state_title(state, outdated);
         let enable_label = enable_label(state);
@@ -363,7 +375,7 @@ impl Render for InstantSearch {
                             .when(working, |this| {
                                 this.child(div().size_4().text_color(t.muted_foreground).child(Spinner::new()))
                             })
-                            .when(state != IndexState::On || outdated, |this| {
+                            .when(can_change && (state != IndexState::On || outdated), |this| {
                                 this.child(
                                     widgets::primary_button("instant-on", enable_label, Some(IconName::ShieldCheck))
                                         .disabled(working)
@@ -375,7 +387,7 @@ impl Render for InstantSearch {
                                         .on_click(cx.listener(|this, _, window, cx| this.turn_on(window, cx))),
                                 )
                             })
-                            .when(matches!(state, IndexState::On | IndexState::Stopped), |this| {
+                            .when(can_change && matches!(state, IndexState::On | IndexState::Stopped), |this| {
                                 this.child(
                                     widgets::button("instant-off", t!("Turn off"), None)
                                         .disabled(working)

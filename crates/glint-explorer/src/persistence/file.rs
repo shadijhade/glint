@@ -2,15 +2,18 @@
 
 use super::error::{SaveError, WriteError};
 use glint_core::fsx::{Unreported, unreported};
-use glint_model::store::{AppState, parse_persisted, persisted_json};
+use glint_core::portable;
+use glint_model::store::{AppState, Travel, parse_persisted_at, persisted_json};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 /// The saved state's file name, in the app data folder.
 pub(super) const STATE_FILE: &str = "state.json";
 
-/// Where the state is saved: `%APPDATA%\com.shado.shadui-ripgrep\state.json`.
+/// Where the state is saved: `%APPDATA%\com.shado.shadui-ripgrep\state.json`, or `data\state.json` beside a portable
+/// copy's program.
 #[must_use]
 pub fn state_path() -> Option<PathBuf> {
     glint_core::host::PathResolver
@@ -20,15 +23,46 @@ pub fn state_path() -> Option<PathBuf> {
 }
 
 /// What loading found.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Loaded {
-    /// The saved state, or the defaults.
+    /// The saved state, or what a first start has.
     pub state: AppState,
+    /// How the state is saved again, in a portable copy ([`StateFile`]).
+    pub travel: Option<Travel>,
     /// Set when the file was not a saved state: where it was moved to.
     pub set_aside: Option<PathBuf>,
     /// The file is there but couldn't be read, or wasn't a saved state and couldn't be moved aside: this
     /// run must not save over it (the defaults it started with would replace what the person had).
     pub keep_file: bool,
+}
+
+impl Loaded {
+    /// The saved `state`, which a portable copy saves again as `travel` says.
+    fn saved((state, travel): (AppState, Travel)) -> Self {
+        Self {
+            state,
+            travel: portable::is_portable().then_some(travel),
+            set_aside: None,
+            keep_file: false,
+        }
+    }
+
+    /// No saved state: what a first start has. `keep_file` when there is a file all the same.
+    fn first(keep_file: bool) -> Self {
+        let state = AppState {
+            settings: super::first_settings(),
+            ..AppState::default()
+        };
+        Self {
+            keep_file,
+            ..Self::saved((state, Travel::new(portable::anchors())))
+        }
+    }
+
+    /// No saved state, as reading the file failed.
+    fn unread(error: &std::io::Error) -> Self {
+        Self::first(error.kind() != std::io::ErrorKind::NotFound)
+    }
 }
 
 /// Seconds since 1970, for names.
@@ -61,34 +95,24 @@ pub(super) fn set_aside(path: &Path) -> Option<PathBuf> {
 
 /// The text of a state file, without the byte order mark a hand edit may have put first. None when the bytes aren't
 /// UTF-8, which every saved state is, as replacement characters for them would be saved over what the file held.
-pub(super) fn state_text(bytes: &[u8]) -> Option<&str> {
+fn state_text(bytes: &[u8]) -> Option<&str> {
     std::str::from_utf8(bytes)
         .ok()
         .map(|text| text.trim_start_matches('\u{feff}'))
+}
+
+/// The saved state that is in a file as `bytes`, with its paths as this PC has them. None when it isn't one.
+pub(super) fn parse(bytes: &[u8]) -> Option<(AppState, Travel)> {
+    parse_persisted_at(state_text(bytes)?, portable::anchors())
 }
 
 /// [`load_from`] for a window that mustn't write: text that isn't a saved state gives the defaults and the
 /// file stays where it is (the main window moves it aside).
 #[must_use]
 pub fn load_read_only(path: &Path) -> Loaded {
-    let bytes = match std::fs::read(path) {
-        Ok(bytes) => bytes,
-        Err(error) => {
-            return Loaded {
-                keep_file: error.kind() != std::io::ErrorKind::NotFound,
-                ..Loaded::default()
-            };
-        }
-    };
-    match state_text(&bytes).and_then(parse_persisted) {
-        Some(state) => Loaded {
-            state,
-            ..Loaded::default()
-        },
-        None => Loaded {
-            keep_file: true,
-            ..Loaded::default()
-        },
+    match std::fs::read(path) {
+        Ok(bytes) => parse(&bytes).map_or_else(|| Loaded::first(true), Loaded::saved),
+        Err(error) => Loaded::unread(&error),
     }
 }
 
@@ -99,25 +123,15 @@ pub fn load_read_only(path: &Path) -> Loaded {
 pub fn load_from(path: &Path) -> Loaded {
     let bytes = match std::fs::read(path) {
         Ok(bytes) => bytes,
-        Err(error) => {
-            return Loaded {
-                keep_file: error.kind() != std::io::ErrorKind::NotFound,
-                ..Loaded::default()
-            };
-        }
+        Err(error) => return Loaded::unread(&error),
     };
-    if let Some(state) = state_text(&bytes).and_then(parse_persisted) {
-        return Loaded {
-            state,
-            set_aside: None,
-            keep_file: false,
-        };
+    if let Some(state) = parse(&bytes) {
+        return Loaded::saved(state);
     }
     let aside = set_aside(path);
     Loaded {
-        state: AppState::default(),
-        keep_file: aside.is_none(),
-        set_aside: aside,
+        set_aside: aside.clone(),
+        ..Loaded::first(aside.is_none())
     }
 }
 
@@ -219,12 +233,42 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), WriteError> {
     })
 }
 
-/// Writes `state` to `path` in the saved shape.
-///
-/// # Errors
-///
-/// When `state` can't be encoded or the file can't be written: see [`write_atomic`].
-pub(super) fn save_to(path: &Path, state: &AppState) -> Result<(), SaveError> {
-    let json = persisted_json(state).map_err(SaveError::Encode)?;
-    Ok(write_atomic(path, json.as_bytes())?)
+/// The file the state is saved in, and how it is written there.
+#[derive(Debug)]
+pub struct StateFile {
+    /// Where the file is.
+    pub path: PathBuf,
+    /// How a portable copy writes its paths, so that the next PC finds them. Any other writes them as they are. The worker
+    /// saves by it, and quitting does when there is none.
+    travel: Option<Mutex<Travel>>,
+}
+
+impl From<PathBuf> for StateFile {
+    fn from(path: PathBuf) -> Self {
+        Self::new(path, None)
+    }
+}
+
+impl StateFile {
+    /// The file at `path`, whose paths are written as `travel` says.
+    pub(super) fn new(path: PathBuf, travel: Option<Travel>) -> Self {
+        Self {
+            path,
+            travel: travel.map(Mutex::new),
+        }
+    }
+
+    /// Writes `state` in the saved shape.
+    ///
+    /// # Errors
+    ///
+    /// When `state` can't be encoded or the file can't be written: see [`write_atomic`].
+    pub(super) fn save(&self, state: &AppState) -> Result<(), SaveError> {
+        let json = match &self.travel {
+            // After a panic half way it may have forgotten which paths are another PC's. The state is saved all the same.
+            Some(travel) => travel.lock().unwrap_or_else(PoisonError::into_inner).json(state),
+            None => persisted_json(state),
+        };
+        Ok(write_atomic(&self.path, json.map_err(SaveError::Encode)?.as_bytes())?)
+    }
 }

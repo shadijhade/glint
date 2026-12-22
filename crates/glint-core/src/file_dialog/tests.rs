@@ -268,19 +268,31 @@ fn a_dialog_is_hidden_while_a_window_stands_in_for_it_and_seen_again_after() {
             preview: true,
         };
         assert_eq!(*heard.lock().unwrap(), [("app.exe".to_owned(), closes)]);
+        // One that was left to Windows, and one that another Glint has: no window comes in its place.
+        let nothing = |_| -> io::Result<Child> { panic!("nothing is started") };
+        stand_in(window, "app.exe", SHOWN_WITHIN, nothing);
+        window.set_mark(MARK, None).unwrap();
+        let other = NamedMutex::create(&taken_name(window)).unwrap();
+        stand_in(window, "app.exe", SHOWN_WITHIN, nothing);
+        assert_eq!(window.mark(MARK), None);
+        drop(other);
         // One that says nothing in time is stopped.
         let since = Instant::now();
-        stand_in(
-            window,
-            "app.exe",
-            Duration::from_millis(50),
-            start(format!("{A_SECOND}& {A_SECOND}& {A_SECOND}")),
-        );
+        let mut started = 0;
+        let slow = start(format!("{A_SECOND}& {A_SECOND}& {A_SECOND}"));
+        stand_in(window, "app.exe", Duration::from_millis(50), |of| {
+            started += 1;
+            slow(of)
+        });
         assert!(since.elapsed() < Duration::from_secs(2), "{:?}", since.elapsed());
         assert_eq!(window.mark(MARK), Some(LEFT));
         // One that can't be started.
-        stand_in(window, "app.exe", SHOWN_WITHIN, |_| Err(io::ErrorKind::NotFound.into()));
-        assert_eq!(window.mark(MARK), Some(LEFT));
+        window.set_mark(MARK, None).unwrap();
+        stand_in(window, "app.exe", SHOWN_WITHIN, |_| {
+            started += 1;
+            Err(io::ErrorKind::NotFound.into())
+        });
+        assert_eq!((window.mark(MARK), started), (Some(LEFT), 2));
         assert_eq!(watching().stand_ins, [] as [u32; 0]);
         dialog.cancel().unwrap();
     });

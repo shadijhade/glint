@@ -5,10 +5,13 @@ use crate::components::settings::SettingsView;
 use crate::components::settings::tests::{
     Fake, click, frame, go_to, has, label_of, lock, open_settings, reveal, settings, settle,
 };
+use crate::explorer::fake::{FakeDisk, file};
 use crate::kit::prelude::*;
 use crate::testing::{self, Scratch};
-use crate::{persistence, state};
+use crate::{explorer, persistence, state};
+use glint_core::portable::testing::{as_portable, with_ignored_mark};
 use glint_model::location::Location;
+use glint_model::paths::into_text;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{ClipboardItem, TestAppContext, VisualTestContext};
 use std::sync::Arc;
@@ -427,6 +430,129 @@ fn about_has_no_check_in_the_stores_copy(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn about_has_no_check_in_a_debug_build(cx: &mut TestAppContext) {
     about_without_updates(cx, crate::updater::Policy::Off, "Updates are off in a debug build");
+}
+
+/// The first question of issue #82: where the settings are. The row says so, and opens the folder in a tab of its own.
+#[gpui_kit::test]
+fn about_says_where_the_settings_are_and_opens_the_folder(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let _pretended = as_portable(r"E:\Glint");
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let disk = FakeDisk::new();
+    disk.folder("C:\\", vec![]);
+    disk.folder(r"E:\Glint\data", vec![file(r"E:\Glint\data", "state.json", 5, 5)]);
+    let opened = visual.update(|_, cx| {
+        explorer::init_with(cx, disk.source());
+        explorer::explorer(cx).update(cx, |e, cx| e.init_explorer(Vec::new(), cx))
+    });
+    visual.foreground_executor().block_test(opened);
+    go_to(&mut visual, "about");
+    reveal(&mut visual, &view, "settings-button-about-folder");
+    assert_eq!(
+        hint_of(&mut visual, "Settings folder").as_deref(),
+        Some(concat!(
+            r"E:\Glint\data",
+            "\n",
+            "A portable Glint keeps everything here. To back it up or take it along, copy the folder Glint is in"
+        ))
+    );
+    let before = visual.update(|_, cx| explorer::explorer(cx).read(cx).tabs().count());
+    click(&mut visual, "settings-button-about-folder");
+    visual.run_until_parked();
+    let (shown, tabs) = visual.update(|window, cx| {
+        assert!(!window.has_active_dialog(cx), "Settings goes first");
+        let explorer = explorer::explorer(cx).read(cx);
+        (explorer.current_location().text().into_owned(), explorer.tabs().count())
+    });
+    assert_eq!((shown.as_str(), tabs), (r"E:\Glint\data", before + 1));
+}
+
+/// A portable copy in a folder that can't be written keeps nothing there, and may not have been able to make it.
+#[gpui_kit::test]
+fn about_promises_nothing_where_nothing_can_be_saved(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let _pretended = as_portable(r"E:\Glint");
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let disk = FakeDisk::new();
+    disk.folder("C:\\", vec![]);
+    disk.folder(r"E:\Glint", vec![file(r"E:\Glint", "Glint.exe", 5, 5)]);
+    let opened = visual.update(|_, cx| {
+        persistence::init_unsaved(cx, &[persistence::Unsaved::ReadOnly]);
+        explorer::init_with(cx, disk.source());
+        explorer::explorer(cx).update(cx, |e, cx| e.init_explorer(Vec::new(), cx))
+    });
+    visual.foreground_executor().block_test(opened);
+    go_to(&mut visual, "about");
+    reveal(&mut visual, &view, "settings-button-about-folder");
+    assert_eq!(
+        hint_of(&mut visual, "Settings folder").as_deref(),
+        Some("E:\\Glint\\data\nChanges won't be saved")
+    );
+    click(&mut visual, "settings-button-about-folder");
+    visual.run_until_parked();
+    let shown = visual.update(|_, cx| {
+        let explorer = explorer::explorer(cx).read(cx);
+        explorer.current_location().text().into_owned()
+    });
+    assert_eq!(shown, r"E:\Glint");
+}
+
+/// The mark beside a copy that an installer looks after changes nothing, and that is said where its settings are.
+#[gpui_kit::test]
+fn about_says_when_the_portable_mark_does_not_count(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, _) = open_settings(cx, &fake, None);
+    go_to(&mut visual, "about");
+    let folder = glint_core::host::PathResolver.app_data_dir().expect("a data folder");
+    let folder = into_text(folder);
+    assert_eq!(
+        hint_of(&mut visual, "Settings folder").as_deref(),
+        Some(folder.as_str())
+    );
+    let _pretended = with_ignored_mark();
+    let hint = hint_of(&mut visual, "Settings folder").unwrap_or_default();
+    assert!(
+        hint.starts_with(&folder) && hint.contains("doesn't count"),
+        "the same folder, and why: {hint}"
+    );
+}
+
+/// A portable copy is the person's to update: nothing of it is installed.
+#[gpui_kit::test]
+fn a_portable_copy_is_updated_by_unpacking_the_new_one(cx: &mut TestAppContext) {
+    use crate::updater::{Install, Policy};
+    let _guard = testing::lock();
+    let fake = Arc::new(Fake::new());
+    let (mut visual, view) = open_settings(cx, &fake, None);
+    let rig = with_updates(&mut visual, Policy::SelfUpdating, "0.9.5");
+    rig.fake.serve("0.99.0", crate::updater::tests::SIG_GOOD);
+    go_to(&mut visual, "about");
+    reveal(&mut visual, &view, "settings-button-about-update");
+    click(&mut visual, "settings-button-about-update");
+    settle(&mut visual, |cx| has(cx, "Version 0.99.0 is available"));
+    let available = visual
+        .update(|_, cx| rig.updater.read(cx).available().cloned())
+        .expect("0.99.0 is offered");
+    let words = || {
+        let (_, hint, button) = super::install_words(&available, Policy::LinkOnly, &Install::None, false, None);
+        (hint.to_string(), button.to_string())
+    };
+    assert_eq!(
+        words(),
+        ("Download the installer from GitHub".into(), "Download".into()),
+        "a copy that was only unpacked"
+    );
+    let _pretended = as_portable(r"E:\Glint");
+    assert_eq!(
+        words(),
+        (
+            "Get Glint-portable.zip, quit Glint, and unpack the zip over Glint's folder".into(),
+            "Download".into()
+        )
+    );
 }
 
 #[gpui_kit::test]

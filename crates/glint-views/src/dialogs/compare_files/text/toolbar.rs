@@ -152,7 +152,7 @@ impl TextPane {
             .loading(busy)
             .disabled(busy)
             .tooltip(t!(
-                "Difftastic compares code by its structure: what changed in it, not its layout. It installs with winget."
+                "Difftastic compares code by its structure: what changed in it, not its layout."
             ))
             .on_click(move |_, window, cx| {
                 tools.update(cx, |tools, cx| tools.install("difftastic".to_string(), window, cx));

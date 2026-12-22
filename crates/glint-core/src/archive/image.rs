@@ -236,8 +236,8 @@ impl ImageSource {
             }
             return failed;
         }
-        let out = std::env::temp_dir()
-            .join("Glint")
+        let out = crate::host::PathResolver
+            .temp_dir()
             .join(format!("7z-{}-{}", std::process::id(), unique()));
         let list = out.with_extension("txt");
         let result = (|| -> Result<(), Failure> {

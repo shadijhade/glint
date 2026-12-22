@@ -17,6 +17,7 @@ use glint_model::file_dialog::{FileDialogSettings, program_name};
 use glint_win::dialogs::is_dialog_box;
 use glint_win::file_dialog::{Look, look};
 use glint_win::process::image_path;
+use glint_win::sync::NamedMutex;
 use glint_win::window::{Hwnd, each_top_level};
 use std::ffi::OsString;
 use std::io::{self, BufRead as _, BufReader, Read};
@@ -265,15 +266,27 @@ struct Hidden {
     dialog: Hwnd,
     /// The process it is hidden for, as it is marked.
     by: usize,
+    /// Tells the other Glint that this one has the dialog.
+    _taken: NamedMutex,
 }
 
 impl Hidden {
-    /// Hides `dialog`. `None` when Windows doesn't let this Glint do that, as with a program that runs with more rights.
+    /// Hides `dialog`. `None` when another Glint has it, as a portable one beside the installed one may, and when Windows
+    /// doesn't let this Glint do that, as with a program that runs with more rights.
     fn take(dialog: Hwnd) -> Option<Self> {
+        // The mark alone isn't enough: both Glints hear of the dialog at the same moment.
+        let taken = NamedMutex::create(&taken_name(dialog)).ok()?;
+        if taken.existed() || dialog.mark(MARK).is_some() {
+            return None;
+        }
         let by = std::process::id() as usize;
         // Marked first: a dialog that is hidden and not marked would never be found again.
         dialog.set_mark(MARK, Some(by)).ok()?;
-        let hidden = Self { dialog, by };
+        let hidden = Self {
+            dialog,
+            by,
+            _taken: taken,
+        };
         if dialog.set_faded(true).is_err() {
             return None;
         }
@@ -295,6 +308,11 @@ impl Drop for Hidden {
             leave(self.dialog);
         }
     }
+}
+
+/// The mutex that the Glint which hides `dialog` has.
+fn taken_name(dialog: Hwnd) -> String {
+    format!(r"Local\{MARK}.{:x}", dialog.raw())
 }
 
 /// Leaves `dialog` to Windows: it is seen again, and no Glint stands in for it any more.

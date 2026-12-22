@@ -440,11 +440,14 @@ fn secondary_startup(
     Ok(Some((window, Startup::Run(Request::default()))))
 }
 
-/// The name this build's instances are known by: debug builds have a name of their own. `GLINT_INSTANCE` gives a debug
-/// build another one, so that it runs beside a debug build that is open already, with its own Settings and tray icon.
+/// The name this build's instances are known by. A portable copy goes by its folder, so that it runs beside every other
+/// Glint, and a launch reaches the one of its own folder. Debug builds have a name of their own; `GLINT_INSTANCE` gives
+/// one another, so that it runs beside a debug build that is open already, with its own Settings and tray icon.
 fn instance_name() -> &'static str {
     static NAME: OnceLock<String> = OnceLock::new();
-    if cfg!(debug_assertions) {
+    if let Some(folder) = glint_core::portable::name() {
+        folder
+    } else if cfg!(debug_assertions) {
         NAME.get_or_init(|| std::env::var("GLINT_INSTANCE").unwrap_or_else(|_| "debug".into()))
     } else {
         "v1"
@@ -929,6 +932,15 @@ mod tests {
     use std::io::{self, BufRead, BufReader, Read, Write};
     use std::process::{Child, Command, Stdio};
     use std::sync::mpsc;
+
+    /// Two copies of one name are one Glint: the later one hands its folders to the first.
+    #[test]
+    fn a_portable_copy_is_an_instance_of_its_own() {
+        let other = instance_name();
+        let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+        assert_eq!(Some(instance_name()), glint_core::portable::name());
+        assert_ne!(instance_name(), other);
+    }
 
     /// A folder of the test's own: tests run in parallel, and each deletes its folder when done.
     fn scratch(test: &str) -> std::path::PathBuf {

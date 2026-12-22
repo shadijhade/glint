@@ -1,6 +1,6 @@
 //! What can fail when the saved state or a settings file is written or read.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Why [`write_atomic`](super::file::write_atomic) couldn't put a file in place.
 #[derive(Debug, thiserror::Error)]
@@ -32,6 +32,18 @@ pub enum WriteError {
         /// Why, in Windows' words.
         source: std::io::Error,
     },
+}
+
+impl WriteError {
+    /// The folder that was to be written in.
+    #[must_use]
+    pub fn folder(&self) -> Option<&Path> {
+        match self {
+            Self::NoFolder => None,
+            Self::MakeFolder { folder, .. } => Some(folder),
+            Self::Write { temp: file, .. } | Self::Replace { path: file, .. } => file.parent(),
+        }
+    }
 }
 
 /// Why a change to the saved state wasn't made ([`try_update_app`](super::try_update_app)). Nothing was changed.

@@ -324,7 +324,7 @@ fn playable(path: &Path, stop: &AtomicBool, part: &(dyn Fn(f32) + Sync)) -> Resu
         return Err(Error::NothingToPlay);
     }
     let key = copy_name(path, &meta);
-    let dir = std::env::temp_dir().join("Glint").join("playable");
+    let dir = crate::host::PathResolver.temp_dir().join("playable");
     fs::create_dir_all(&dir)?;
     let audio_only = info.video.is_empty();
     let out = dir.join(format!("{key}.{}", if audio_only { "m4a" } else { "mp4" }));

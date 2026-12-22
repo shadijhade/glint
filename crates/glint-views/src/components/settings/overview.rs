@@ -51,6 +51,9 @@ impl SettingsView {
     fn instant_line(&self, cx: &mut Context<Self>) -> Line {
         let instant = self.instant.read(cx);
         let working = instant.working(cx);
+        // A portable copy can't turn it on, so it asks for nothing.
+        let can_change = glint_core::index::can_change();
+        let wants = if can_change { Tone::Wants } else { Tone::Plain };
         let (value, tone, offer) = match instant.info() {
             None => (t!("Looking…"), Tone::Plain, false),
             Some(info) => match info.state {
@@ -68,8 +71,12 @@ impl SettingsView {
                     };
                     (value, Tone::Good, false)
                 }
-                IndexState::Off => (t!("Off: names are searched drive by drive"), Tone::Wants, true),
-                IndexState::Stopped => (t!("Stopped"), Tone::Wants, true),
+                IndexState::Off => (t!("Off: names are searched drive by drive"), wants, can_change),
+                IndexState::Stopped => (t!("Stopped"), wants, can_change),
+                // To a portable copy it is off, as it can't allow this account either.
+                IndexState::NoAccess if !can_change => {
+                    (t!("Off: names are searched drive by drive"), Tone::Plain, false)
+                }
                 IndexState::NoAccess | IndexState::Untrusted => (t!("Needs your attention"), Tone::Wants, false),
             },
         };

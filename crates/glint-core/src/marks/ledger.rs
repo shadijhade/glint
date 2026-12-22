@@ -86,7 +86,7 @@ impl Locked {
             .open(&lock)
         {
             Ok(file) => Ok(Some(Locked { _file: file })),
-            Err(error) if held(&error) => Ok(None),
+            Err(error) if crate::fsx::held_open(&error) => Ok(None),
             Err(error) => Err(error),
         }
     }
@@ -97,15 +97,6 @@ fn lock_path(path: &Path) -> PathBuf {
     let mut lock = path.as_os_str().to_owned();
     lock.push(".lock");
     PathBuf::from(lock)
-}
-
-/// Whether `error` is Windows refusing an open of a file that another holds without sharing.
-fn held(error: &std::io::Error) -> bool {
-    use windows::Win32::Foundation::{ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION};
-    let held = [ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION];
-    error
-        .raw_os_error()
-        .is_some_and(|code| held.iter().any(|held| held.0.cast_signed() == code))
 }
 
 /// Why the ledger couldn't be saved.

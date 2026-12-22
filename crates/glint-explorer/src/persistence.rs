@@ -2,7 +2,9 @@
 //!
 //! The state is JSON in `<app data dir>/state.json`. Loading happens once at start. A file that is not a saved
 //! state is renamed aside (`state.corrupt-<time>.json`), never deleted. Saving is debounced, atomic and done by a
-//! worker thread ([`Saver`]).
+//! worker thread ([`Saver`]). A portable copy's folder can be open in a Glint on another PC, or be one that can't be
+//! written: this run then reads the file and saves nothing ([`Unsaved`]). What it saves names its folders so that the
+//! next PC finds them (`glint_model::store::Travel`).
 //!
 //! A secondary window (`platform::secondary`) never writes the file and follows the main window's changes
 //! (`follow_main`, [`apply_reloaded`]). What the main window keeps for every window, such as the pinned folders and
@@ -13,7 +15,7 @@
 //! in [`Persistence`].
 
 use crate::unheard::{Unheard, unheard};
-use glint_model::store::{AppState, PinnedSet, Session, Settings, parse_persisted};
+use glint_model::store::{AppState, PinnedSet, Session, Settings};
 use gpui_kit::{App, Global};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,7 +29,7 @@ use error::SettingsPartError;
 pub use error::{
     ExportError, ExportFileError, NotChanged, ReadSettingsError, SaveError, SettingsFileError, WriteError,
 };
-pub use file::{load_from, load_read_only, state_path, sweep_scratch, write_atomic};
+pub use file::{StateFile, load_from, load_read_only, state_path, sweep_scratch, write_atomic};
 pub use saver::{Said, Saver};
 use settings_file::settings_json;
 pub use settings_file::*;
@@ -39,12 +41,11 @@ pub struct Persistence {
     /// the file: what tells the window's own changes from the main window's ([`apply_reloaded`]). None in the main
     /// window.
     follows: Option<AppState>,
-    /// None when this run mustn't write the file ([`file::Loaded::keep_file`]), and in a secondary window.
+    /// None when this run mustn't write the file (`unsaved`), and in a secondary window.
     saver: Option<Saver>,
     set_aside: Option<PathBuf>,
-    /// This run saves nothing, because the file was there but couldn't be read or moved aside
-    /// ([`file::Loaded::keep_file`]).
-    file_kept: bool,
+    /// Why this run saves nothing. Empty when it saves, and in a secondary window.
+    unsaved: Vec<Unsaved>,
     /// Shows a save that failed ([`on_save_failed`]). Until it is set, a failure shows nothing.
     on_failed: Option<fn(&mut App, &SaveError)>,
     /// A secondary window's watch on the file, for as long as the app runs.
@@ -63,12 +64,52 @@ struct Follow {
 
 impl Global for Persistence {}
 
+/// Why the main window saves nothing in this run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unsaved {
+    /// The file was there but couldn't be read, or wasn't a saved state and couldn't be moved aside.
+    Unreadable,
+    /// Another Glint has the folder of this portable copy open, on another PC or in another session of Windows.
+    InUse,
+    /// The folder of this portable copy can't be written.
+    ReadOnly,
+}
+
+/// The settings of a first start, which Reset goes back to: the defaults. A portable copy has no shortcut for Quick
+/// search until it is given one, as it would take that of the PC's own Glint.
+#[must_use]
+pub fn first_settings() -> Settings {
+    let mut settings = Settings::default();
+    if glint_core::portable::is_portable() {
+        settings.quick_shortcut = None;
+    }
+    settings
+}
+
 /// Start-up step after `state::init`: loads `state.json`, puts its settings in `state`, starts watching the settings
 /// for changes and saves on quit. Without an app data folder nothing is loaded or saved.
 pub fn init(cx: &mut App) {
-    match state_path() {
-        Some(path) => init_at(cx, &path),
-        None => glint_core::crash::note(format_args!("no app data folder; settings won't be saved")),
+    let Some(path) = state_path() else {
+        glint_core::crash::note(format_args!("no app data folder; settings won't be saved"));
+        return;
+    };
+    load(cx, &path, folder_held());
+}
+
+/// Takes the data folder of a portable copy for this run. None when it may be written, and in a secondary window, whose
+/// main window has it.
+fn folder_held() -> Option<Unsaved> {
+    use glint_core::portable::{Hold, hold};
+    if crate::platform::secondary::is_secondary() {
+        return None;
+    }
+    match hold() {
+        Hold::Held => None,
+        Hold::InUse => Some(Unsaved::InUse),
+        Hold::ReadOnly(error) => {
+            glint_core::crash::note(format_args!("the data folder can't be written: {error}"));
+            Some(Unsaved::ReadOnly)
+        }
     }
 }
 
@@ -79,11 +120,26 @@ pub fn init_with(cx: &mut App, app: AppState) {
     cx.set_global(held);
 }
 
-/// [`init`] with the state file at `path`.
+/// [`init_with`] of the defaults, in a run that saves nothing because of `why` (tests).
+#[cfg(any(test, feature = "test-support"))]
+pub fn init_unsaved(cx: &mut App, why: &[Unsaved]) {
+    let held = without_file(cx, AppState::default());
+    cx.set_global(Persistence {
+        unsaved: why.to_vec(),
+        ..held
+    });
+}
+
+/// [`init`] with the state file at `path`, in a folder that is this run's.
 pub fn init_at(cx: &mut App, path: &Path) {
+    load(cx, path, None);
+}
+
+/// Loads the state file at `path`, which this run doesn't write when `folder` says why its folder isn't this run's.
+fn load(cx: &mut App, path: &Path, folder: Option<Unsaved>) {
     // A secondary window reads the file and never writes it.
     let secondary = crate::platform::secondary::is_secondary();
-    let loaded = if secondary {
+    let loaded = if secondary || folder.is_some() {
         load_read_only(path)
     } else {
         load_from(path)
@@ -96,12 +152,21 @@ pub fn init_at(cx: &mut App, path: &Path) {
         ));
     }
     let held = without_file(cx, loaded.state);
+    let unsaved: Vec<Unsaved> = if secondary {
+        Vec::new()
+    } else {
+        folder
+            .into_iter()
+            .chain(loaded.keep_file.then_some(Unsaved::Unreadable))
+            .collect()
+    };
     // Whether this run writes the file.
-    let writes = !loaded.keep_file && !secondary;
+    let writes = unsaved.is_empty() && !secondary;
     if writes {
         sweep_scratch(path);
     }
-    let (saver, asks, asked) = match writes.then(|| Saver::start_asking(path.to_path_buf())) {
+    let file = StateFile::new(path.to_path_buf(), loaded.travel);
+    let (saver, asks, asked) = match writes.then(|| Saver::start_asking(file)) {
         Some((saver, asks, asked)) => (Some(saver), Some(asks), Some(asked)),
         None => (None, None, None),
     };
@@ -109,7 +174,7 @@ pub fn init_at(cx: &mut App, path: &Path) {
     cx.set_global(Persistence {
         saver,
         set_aside: loaded.set_aside,
-        file_kept: loaded.keep_file && !secondary,
+        unsaved,
         _follow: follow,
         _asks: asks,
         ..held
@@ -164,7 +229,7 @@ fn without_file(cx: &mut App, mut app: AppState) -> Persistence {
         follows,
         saver: None,
         set_aside: None,
-        file_kept: false,
+        unsaved: Vec::new(),
         on_failed: None,
         _follow: None,
         _asks: None,
@@ -203,7 +268,7 @@ fn apply_debug_overrides(cx: &mut App) {
 /// a bad file aside (a half-written or foreign file is passed over until the next change).
 fn read_saved(path: &Path) -> Option<AppState> {
     let bytes = std::fs::read(path).ok()?;
-    file::state_text(&bytes).and_then(parse_persisted)
+    file::parse(&bytes).map(|(state, _)| state)
 }
 
 /// Watches `path` and takes each new copy of it ([`apply_reloaded`]), read off the UI thread. None when Windows
@@ -579,10 +644,10 @@ pub fn corrupt_file_set_aside(cx: &App) -> Option<&Path> {
     cx.try_global::<Persistence>().and_then(|p| p.set_aside.as_deref())
 }
 
-/// Whether this run leaves the state file alone and saves nothing: the file was there at start but couldn't be read,
-/// or wasn't a saved state and couldn't be moved aside.
-pub fn file_kept(cx: &App) -> bool {
-    cx.try_global::<Persistence>().is_some_and(|p| p.file_kept)
+/// Why this run leaves the state file alone and saves nothing: each reason there is. Empty when it saves, and in a
+/// secondary window.
+pub fn unsaved(cx: &App) -> &[Unsaved] {
+    cx.try_global::<Persistence>().map_or(&[], |p| &p.unsaved)
 }
 
 fn save_soon(cx: &App) {

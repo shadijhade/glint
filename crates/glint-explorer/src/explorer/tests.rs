@@ -1931,7 +1931,21 @@ fn the_folder_shown_is_told_to_the_outside_world(cx: &mut TestAppContext) {
     assert!(!effects.iter().any(|e| matches!(e, Effect::StartupHint(_))));
     cx.executor().advance_clock(Duration::from_millis(1600));
     cx.run_until_parked();
+    let hints = |h: &Harness| {
+        let effects = h.disk.effects();
+        effects.iter().filter(|e| matches!(e, Effect::StartupHint(_))).count()
+    };
     assert!(h.disk.effects().contains(&Effect::StartupHint(vec!["C:\\a".into()])));
+    assert_eq!(hints(&h), 1);
+    // Another window's folders aren't what the next start opens.
+    {
+        use crate::platform::secondary::{as_secondary, window_on};
+        let _mode = as_secondary(window_on("C:\\b"));
+        assert!(h.go(cx, "C:\\b"));
+        cx.executor().advance_clock(Duration::from_millis(1600));
+        cx.run_until_parked();
+        assert_eq!(hints(&h), 1);
+    }
     // The bench mark is written once.
     h.run(cx, |e, _| {
         e.first_folder_painted();

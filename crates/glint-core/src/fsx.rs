@@ -139,6 +139,18 @@ pub(crate) fn tidy(result: io::Result<()>) {
     unreported(gone, Unreported::Scratch);
 }
 
+/// Whether `error` is Windows refusing what was asked of a file because of another open handle of it: one that doesn't
+/// share it (`ERROR_SHARING_VIOLATION`), or a lock on the part read or written (`ERROR_LOCK_VIOLATION`). Unlike
+/// [`Transient`] it leaves out a refused access.
+pub(crate) fn held_open(error: &io::Error) -> bool {
+    use windows::Win32::Foundation::{ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION};
+    error.raw_os_error().is_some_and(|code| {
+        [ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION]
+            .iter()
+            .any(|held| held.0.cast_signed() == code)
+    })
+}
+
 impl Error {
     /// Whether it failed for want of an archive's password: none yet, or the one given doesn't open it.
     #[must_use]

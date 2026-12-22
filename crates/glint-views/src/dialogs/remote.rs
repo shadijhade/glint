@@ -635,9 +635,15 @@ impl RemoteDialog {
             fields = fields.child(Self::test_row(test, t));
         }
 
-        let safe = t!(
-            "Windows' own SMB client opens it, without a drive letter or a place in File Explorer. The password stays in Windows Credential Manager, never in Glint's settings."
-        );
+        let safe = if glint_core::portable::is_portable() {
+            t!(
+                "Windows' own SMB client opens it, without a drive letter or a place in File Explorer. Windows Credential Manager keeps the password until you sign out of Windows. It's never in Glint's folder."
+            )
+        } else {
+            t!(
+                "Windows' own SMB client opens it, without a drive letter or a place in File Explorer. The password stays in Windows Credential Manager, never in Glint's settings."
+            )
+        };
         fields = fields.child(
             div()
                 .id("remote-safe")

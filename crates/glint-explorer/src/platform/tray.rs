@@ -10,6 +10,7 @@
 
 use crate::t;
 use crate::unheard::{Unheard, unheard};
+use glint_core::portable::looked_after;
 use glint_win::CallError;
 use glint_win::hotkey::{Hotkey, Stopper};
 use glint_win::icon::SharedIcon;
@@ -17,6 +18,7 @@ use glint_win::menu::PopupMenu;
 use glint_win::message::{AppMessage, Poster, Procedure, Window};
 use glint_win::tray::{Click, Refused, TrayIcon};
 use glint_win::window::{Hwnd, Point};
+use gpui_kit::SharedString;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -228,13 +230,22 @@ impl Procedure for TrayProcedure {
     }
 }
 
+/// What the icon says under the pointer: which Glint it is, as a portable one can run beside the PC's own.
+fn tip() -> SharedString {
+    if glint_core::portable::is_portable() {
+        t!("Glint (portable)")
+    } else {
+        t!("Glint")
+    }
+}
+
 /// Puts the icon in the tray. Used on turning it on and on `TaskbarCreated`.
 ///
 /// # Errors
 ///
 /// When Explorer won't show the icon.
 fn add_icon(tray: &Tray) -> Result<(), Refused> {
-    let version4 = tray.icon.show(&t!("Glint"))?;
+    let version4 = tray.icon.show(&tip())?;
     VERSION4.store(version4, Ordering::SeqCst);
     Ok(())
 }
@@ -406,7 +417,8 @@ const STARTUP_TASK: &str = "GlintTray";
 
 /// Starts Glint in the tray when this user signs in, or stops doing so. The Microsoft Store copy uses its
 /// package's startup task; every other copy the Run key, under the app's name, running the exe File Explorer's
-/// entries run, as the uninstallers expect. Blocking (the Store's task waits on Windows): call it off the UI
+/// entries run, as the uninstallers expect. A portable copy changes nothing: the entry is an installed Glint's, and
+/// its own would stay on the PC after it. Blocking (the Store's task waits on Windows): call it off the UI
 /// thread, as with `async_runtime::spawn_blocking(move || tray::set_start_with_windows(on))`.
 ///
 /// # Errors
@@ -414,7 +426,7 @@ const STARTUP_TASK: &str = "GlintTray";
 /// When the Run key or the Store's startup task can't be changed.
 pub fn set_start_with_windows(enabled: bool) -> Result<(), StartupError> {
     // What starts with Windows is the main process's to decide.
-    if crate::platform::secondary::is_secondary() {
+    if crate::platform::secondary::is_secondary() || glint_core::portable::is_portable() {
         return Ok(());
     }
     // A debug build runs from a target folder: it must never change what an installed Glint starts with.
@@ -425,9 +437,15 @@ pub fn set_start_with_windows(enabled: bool) -> Result<(), StartupError> {
         return startup_task(enabled);
     }
     let changed = if enabled {
-        let exe = match installed_exe() {
-            Some(exe) => exe,
-            None => std::env::current_exe().map_err(StartupError::NoExe)?,
+        let exe = if let Some(exe) = installed_exe() {
+            exe
+        } else {
+            let exe = std::env::current_exe().map_err(StartupError::NoExe)?;
+            // A copy that was only unpacked has the settings of an installed one: the entry stays that one's.
+            if !looked_after(&exe) && read_run(RUN_KEY, RUN_NAME).is_some_and(|command| runs_installed(&command)) {
+                return Ok(());
+            }
+            exe
         };
         write_run(RUN_KEY, RUN_NAME, &run_command(&exe))
     } else {
@@ -441,8 +459,18 @@ fn run_command(exe: &std::path::Path) -> String {
     format!("\"{}\" --tray", exe.display())
 }
 
+/// Whether `command`, a Run value as [`run_command`] writes it, starts a Glint that is still there and that an installer
+/// looks after.
+fn runs_installed(command: &str) -> bool {
+    let quoted = command.strip_prefix('"').and_then(|rest| rest.split_once('"'));
+    quoted.is_some_and(|(exe, _)| {
+        let exe = std::path::Path::new(exe);
+        exe.is_file() && looked_after(exe)
+    })
+}
+
 /// The exe File Explorer's entries run: this one when the setup program installed it, or a Scoop copy's `current`
-/// link. A portable copy or a dev build has none.
+/// link. A portable copy, one that was only unpacked or a dev build has none.
 use glint_core::verbs::installed_exe;
 
 /// Writes a string value under `key` in `HKEY_CURRENT_USER` (making the key if needed).
@@ -483,7 +511,6 @@ fn delete_run(key: &str, name: &str) -> windows::core::Result<()> {
 }
 
 /// A string value, if there is one.
-#[cfg(test)]
 fn read_run(key: &str, name: &str) -> Option<String> {
     use windows::Win32::System::Registry::KEY_QUERY_VALUE;
     use windows_registry::Type;
@@ -543,6 +570,34 @@ mod tests {
     fn run_command_quotes_the_exe_and_starts_in_the_tray() {
         let exe = std::path::Path::new(r"C:\Program Files\Glint\Glint.exe");
         assert_eq!(run_command(exe), r#""C:\Program Files\Glint\Glint.exe" --tray"#);
+    }
+
+    #[test]
+    fn the_entry_of_an_installed_glint_is_told_from_every_other() {
+        let folder = std::env::temp_dir().join(format!("glint-tray-entry-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("a folder");
+        let file = |name: &str| {
+            let path = folder.join(name);
+            std::fs::write(&path, "").expect("a file");
+            path
+        };
+        let exe = file("Glint.exe");
+        // An older copy that was only unpacked: the newer one beside it takes the entry over, as it always did.
+        assert!(!runs_installed(&run_command(&exe)));
+        for installer in ["uninstall.exe", "install.json"] {
+            let record = file(installer);
+            assert!(runs_installed(&run_command(&exe)), "{installer}");
+            assert!(
+                !runs_installed(&run_command(&folder.join("gone.exe"))),
+                "it isn't there"
+            );
+            std::fs::remove_file(record).expect("removes");
+        }
+        // What nobody's Glint wrote.
+        for command in ["", "\"", "Glint.exe --tray"] {
+            assert!(!runs_installed(command), "{command}");
+        }
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]

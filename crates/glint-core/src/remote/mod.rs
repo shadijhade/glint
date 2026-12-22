@@ -1,6 +1,7 @@
 //! Remote connections: Windows shares (`\\nas\photos`) and servers (`\\nas`, which lists its shares), signed in to with
 //! Windows' own SMB client (smb.rs). The app sends its connections, without their passwords, at start and whenever they
-//! change ([`remote_configure`]); Windows Credential Manager keeps the passwords (`"<app>/remote/<id>"`).
+//! change ([`remote_configure`]); Windows Credential Manager keeps the passwords (`"<app>/remote/<id>"`). A portable
+//! copy's stay there only until the user signs out of Windows, as the PC may be somebody else's.
 
 pub mod smb;
 
@@ -134,14 +135,21 @@ pub fn init(app: &str) {
     let _ = APP.set(app.to_string());
 }
 
-/// Connections' secrets, in Windows Credential Manager as generic credentials `"<app>/remote/<id>"`.
+/// Connections' secrets, in Windows Credential Manager as generic credentials `"<app>/remote/<id>"`, or
+/// `"<app> portable-<digest>/remote/<id>"` for a portable copy: its connections are its own, also where another Glint has
+/// one of the same id.
 pub(crate) mod secrets {
     use super::{SecretError, WindowsError, is_not_found};
-    use glint_win::security::credentials;
+    use crate::portable;
+    use glint_win::security::credentials::{self, Lasting};
 
     /// A connection's credential's name.
     pub(crate) fn target(id: &str) -> String {
-        format!("{}/remote/{id}", super::APP.get().map_or("Glint", String::as_str))
+        let app = super::APP.get().map_or("Glint", String::as_str);
+        match portable::name() {
+            Some(copy) => format!("{app} {copy}/remote/{id}"),
+            None => format!("{app}/remote/{id}"),
+        }
     }
 
     /// Keeps the secret of connection `id` in Credential Manager.
@@ -178,7 +186,12 @@ pub(crate) mod secrets {
     /// When `secret` is too long for a credential, or Credential Manager can't keep it.
     pub(crate) fn write_target(target: &str, secret: &str) -> Result<(), WindowsError> {
         let user = target.rsplit('/').next().unwrap_or(target);
-        credentials::write(target, user, secret.as_bytes()).map_err(WindowsError::from)
+        let lasting = if portable::is_portable() {
+            Lasting::UntilSignOut
+        } else {
+            Lasting::UntilDeleted
+        };
+        credentials::write(target, user, secret.as_bytes(), lasting).map_err(WindowsError::from)
     }
 
     /// The secret Credential Manager keeps under `target`; None when it keeps none.
@@ -230,6 +243,16 @@ mod tests {
         assert!(said(ERROR_NOT_FOUND.to_hresult()).is_ok());
         assert!(said(E_ACCESSDENIED).is_err());
         assert!(nothing_kept_is_fine(Ok(())).is_ok());
+    }
+
+    #[test]
+    fn a_portable_copys_passwords_go_by_a_name_of_its_own() {
+        let installed = secrets::target("nas");
+        assert!(installed.ends_with("/remote/nas"), "{installed}");
+        let _pretended = crate::portable::testing::as_portable(r"E:\Glint");
+        let portable = secrets::target("nas");
+        assert!(portable.ends_with(" portable-test/remote/nas"), "{portable}");
+        assert_ne!(portable, installed);
     }
 
     #[test]

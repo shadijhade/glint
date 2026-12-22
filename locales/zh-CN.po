@@ -899,6 +899,12 @@ msgstr "操作意外失败"
 msgid "Stopped before it finished"
 msgstr "在完成前停止"
 
+#: crates/glint-core/src/index.rs
+msgid ""
+"A portable Glint uses instant search when an installed Glint has turned it "
+"on. It can't turn it on, update it or turn it off itself."
+msgstr "已安装的 Glint 开启即时搜索后，便携版 Glint 也可以使用它，但自己不能开启、更新或关闭它。"
+
 #. a count of one: {n} is 1
 #: crates/glint-core/src/jq.rs
 msgid "{n} second"
@@ -1318,6 +1324,10 @@ msgid ""
 msgstr "Glint 无法读取它在凭据管理器中为 {share} 保存的密码：{error}"
 
 #: crates/glint-core/src/remote/smb.rs
+msgid "Glint has no password for {share} on this PC"
+msgstr "Glint 在此电脑上没有 {share} 的密码"
+
+#: crates/glint-core/src/remote/smb.rs
 msgid "{server} didn't take that user name and password"
 msgstr "{server} 未接受该用户名和密码"
 
@@ -1493,6 +1503,12 @@ msgstr "Windows 找不到程序 {name}"
 #: crates/glint-core/src/shell/error.rs
 msgid "Only a drive with a letter can be ejected"
 msgstr "只能弹出有驱动器号的驱动器"
+
+#: crates/glint-core/src/shell/error.rs
+msgid ""
+"Glint is running from this drive. Quit Glint, then eject the drive in File "
+"Explorer."
+msgstr "Glint 正从此驱动器运行。请退出 Glint，然后在文件资源管理器中弹出该驱动器。"
 
 #: crates/glint-core/src/shell/error.rs
 msgid "Windows didn't eject it: something on it may still be open"
@@ -2036,6 +2052,10 @@ msgstr "Glint 在 Windows 的“启动应用”中被关闭（设置 → 应用 
 msgid "Windows doesn't let Glint start when you sign in"
 msgstr "Windows 不允许 Glint 在登录时启动"
 
+#: crates/glint-explorer/src/platform/tray.rs
+msgid "Glint (portable)"
+msgstr "Glint（便携版）"
+
 #: crates/glint-explorer/src/platform/tray.rs crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -2057,7 +2077,7 @@ msgstr "快速搜索"
 msgid "Quit Glint"
 msgstr "退出 Glint"
 
-#: crates/glint-kit/src/actions.rs
+#: crates/glint-kit/src/actions.rs crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -3184,12 +3204,17 @@ msgid "Install"
 msgstr "安装"
 
 #: crates/glint-ui/src/about.rs
-msgid "Download the installer from GitHub"
-msgstr "从 GitHub 下载安装程序"
+msgid ""
+"Get Glint-portable.zip, quit Glint, and unpack the zip over Glint's folder"
+msgstr "下载 Glint-portable.zip，退出 Glint，然后将压缩包解压并覆盖到 Glint 所在的文件夹"
 
 #: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 msgid "Download"
 msgstr "下载"
+
+#: crates/glint-ui/src/about.rs
+msgid "Download the installer from GitHub"
+msgstr "从 GitHub 下载安装程序"
 
 #: crates/glint-ui/src/about.rs
 msgid "You have the latest version"
@@ -3306,6 +3331,32 @@ msgstr "版本、工具和即时搜索状态，用于粘贴到错误报告"
 #: crates/glint-ui/src/about.rs
 msgid "Copy diagnostics"
 msgstr "复制诊断"
+
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/startup.rs
+msgid "Changes won't be saved"
+msgstr "更改不会被保存"
+
+#: crates/glint-ui/src/about.rs
+msgid ""
+"A portable Glint keeps everything here. To back it up or take it along, copy "
+"the folder Glint is in"
+msgstr "便携版 Glint 将所有内容保存在这里。要备份或带走它，请复制 Glint 所在的文件夹"
+
+#: crates/glint-ui/src/about.rs
+msgid ""
+"The .portable file beside Glint doesn't count, as an installer looks after "
+"this copy. The portable one is Glint-portable.zip, on GitHub"
+msgstr ""
+"Glint 旁边的 .portable 文件不起作用，因为此副本由安装程序管理。便携版是 GitHub 上的 Glint-portable.zip"
+
+#: crates/glint-ui/src/about.rs
+msgid "Open the settings folder"
+msgstr "打开设置文件夹"
+
+#: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Settings folder"
+msgstr "设置文件夹"
 
 #: crates/glint-ui/src/about.rs
 msgid "Reset settings"
@@ -3513,9 +3564,8 @@ msgid "Glint couldn't write them out as text."
 msgstr "Glint 无法将它们写成文本。"
 
 #: crates/glint-ui/src/startup.rs
-#: crates/glint-views/src/components/settings/transfer.rs
-msgid "Couldn't write the settings file: {reason}"
-msgstr "无法写入设置文件：{reason}"
+msgid "Couldn't write in {folder}: {reason}"
+msgstr "无法写入 {folder}：{reason}"
 
 #: crates/glint-ui/src/startup.rs
 #: crates/glint-views/src/components/settings/transfer.rs
@@ -3529,18 +3579,30 @@ msgid ""
 msgstr "Glint 无法在设置更改时随即保存。它们会在 Glint 退出时保存。"
 
 #: crates/glint-ui/src/startup.rs
-msgid ""
-"Glint started with its defaults and left the file as it is. What you change "
-"now won't be saved."
-msgstr "Glint 以默认值启动，并将该文件原样保留。你现在所做的更改不会被保存。"
+msgid "Glint started with its defaults and kept the old file as {name}."
+msgstr "Glint 以默认值启动，并将旧文件保留为 {name}。"
 
 #: crates/glint-ui/src/startup.rs
 msgid "Your saved settings couldn't be read"
 msgstr "无法读取你保存的设置"
 
 #: crates/glint-ui/src/startup.rs
-msgid "Glint started with its defaults and kept the old file as {name}."
-msgstr "Glint 以默认值启动，并将旧文件保留为 {name}。"
+msgid ""
+"Glint started with its defaults and left the file as it is. What you change "
+"now won't be saved."
+msgstr "Glint 以默认值启动，并将该文件原样保留。你现在所做的更改不会被保存。"
+
+#: crates/glint-ui/src/startup.rs
+msgid ""
+"This portable Glint is also open elsewhere, on this PC or on another one, "
+"and that one does the saving. To save here, close it there and start Glint "
+"again."
+msgstr ""
+"此便携版 Glint 也在别处打开，可能在这台电脑上，也可能在另一台电脑上，更改只在那里保存。若要在这里保存，请先关闭那一个，再重新启动 Glint。"
+
+#: crates/glint-ui/src/startup.rs
+msgid "Glint can't write in {folder}."
+msgstr "Glint 无法写入 {folder}。"
 
 #: crates/glint-ui/src/startup.rs
 msgid "Close Glint?"
@@ -6496,6 +6558,25 @@ msgid ""
 "It may be asleep, switched off, or on another network. “{share}” opens as "
 "soon as {server} answers."
 msgstr "它可能处于睡眠状态、已关机或位于其他网络。{server} 一有响应，“{share}”就会打开。"
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"Glint knows your user name for “{share}”, but no password is kept on this "
+"PC. Type it to sign in."
+msgstr "Glint 知道你在“{share}”上的用户名，但此电脑上没有保存密码。请输入密码以登录。"
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{server} wants a user name and password. A portable Glint keeps the password "
+"until you sign out of Windows, and never in its folder."
+msgstr "{server} 需要用户名和密码。便携版 Glint 会将密码保留到你注销 Windows 为止，且绝不会保存在自己的文件夹中。"
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{server} wants a user name and password for “{share}”. A portable Glint "
+"keeps the password until you sign out of Windows, and never in its folder."
+msgstr ""
+"{server} 需要“{share}”的用户名和密码。便携版 Glint 会将密码保留到你注销 Windows 为止，且绝不会保存在自己的文件夹中。"
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid ""
@@ -9792,9 +9873,14 @@ msgid "Right-click menu"
 msgstr "右键菜单"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Use Glint in Open and Save dialogs"
-msgstr "在打开和保存对话框中使用 Glint"
+msgid ""
+"Other programs' Open, Save As and folder dialogs show Glint in their place "
+"while Glint is running. To keep that when its window is closed, turn on Keep "
+"running in the tray. Programs that run as administrator keep Windows' "
+"dialogs."
+msgstr ""
+"Glint 运行时，其他程序的“打开”“另存为”和文件夹对话框会改为显示 "
+"Glint。若要在关闭其窗口后仍然如此，请打开“在托盘中保持运行”。以管理员身份运行的程序仍使用 Windows 对话框。"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid ""
@@ -9805,6 +9891,11 @@ msgid ""
 msgstr ""
 "Glint 运行时，其他程序的“打开”“另存为”和文件夹对话框会改为显示 Glint。若要随时可用，请打开“在托盘中保持运行”和“随 Windows "
 "启动”。以管理员身份运行的程序仍使用 Windows 对话框。"
+
+#: crates/glint-views/src/components/settings/file_dialogs.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Use Glint in Open and Save dialogs"
+msgstr "在打开和保存对话框中使用 Glint"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Programs that keep Windows' dialogs"
@@ -10262,6 +10353,10 @@ msgid "A shortcut of your own"
 msgstr "自定义快捷键"
 
 #: crates/glint-views/src/components/settings/general.rs
+msgid "In the tray, when you sign in"
+msgstr "登录时在托盘中"
+
+#: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Keep running in the tray"
 msgstr "在托盘中保持运行"
@@ -10286,10 +10381,6 @@ msgstr "Glint 会在没有图标的情况下继续运行。要恢复窗口，请
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Start with Windows"
 msgstr "随 Windows 启动"
-
-#: crates/glint-views/src/components/settings/general.rs
-msgid "In the tray, when you sign in"
-msgstr "登录时在托盘中"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "In the background"
@@ -10455,8 +10546,20 @@ msgstr "正在启动…"
 
 #: crates/glint-views/src/components/settings/instant.rs
 msgid ""
+"Installed, but the service isn't running. An installed Glint can start it "
+"again."
+msgstr "已安装，但服务未运行。已安装的 Glint 可以重新启动它。"
+
+#: crates/glint-views/src/components/settings/instant.rs
+msgid ""
 "Installed, but the service isn't running. Turning it on starts it again."
 msgstr "已安装，但服务未运行。开启它会重新启动。"
+
+#: crates/glint-views/src/components/settings/instant.rs
+msgid ""
+"Another account on this PC turned it on. An installed Glint can allow yours "
+"too."
+msgstr "此电脑上的另一个账户开启了它。已安装的 Glint 也可以允许你的账户使用。"
 
 #: crates/glint-views/src/components/settings/instant.rs
 msgid "Another account on this PC turned it on. Allow yours too to use it."
@@ -11196,6 +11299,16 @@ msgstr "再次查找每个工具"
 #: crates/glint-views/src/components/settings/tools.rs
 msgid ""
 "ripgrep and fd come with Glint, and pdu's engine is built in. Other tools "
+"install when a feature needs them, in this Glint's own folder, from the "
+"tool's own release, which Glint checks against the checksum it knows for it "
+"before unpacking anything."
+msgstr ""
+"ripgrep 和 fd 随 Glint 提供，pdu 的引擎为内置。其他工具在功能需要时安装到此 Glint "
+"自己的文件夹中，来自工具自身的发布，Glint 在解压任何内容前会用它所知的校验和核对。"
+
+#: crates/glint-views/src/components/settings/tools.rs
+msgid ""
+"ripgrep and fd come with Glint, and pdu's engine is built in. Other tools "
 "install when a feature needs them, for your account only, from the tool's "
 "own release, which Glint checks against the checksum it knows for it before "
 "unpacking anything. winget is only tried when that download can't be had."
@@ -11349,6 +11462,10 @@ msgstr "{n} 个记住的文件夹"
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "{n} remembered folders"
 msgstr "{n} 个记住的文件夹"
+
+#: crates/glint-views/src/components/settings/transfer.rs
+msgid "Couldn't write the settings file: {reason}"
+msgstr "无法写入设置文件：{reason}"
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "Couldn't read the settings file: {reason}"
@@ -13727,8 +13844,8 @@ msgstr "用时 {time} {engine}"
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid ""
 "Difftastic compares code by its structure: what changed in it, not its "
-"layout. It installs with winget."
-msgstr "Difftastic 按结构比较代码：比较其内容变化，而非布局。它通过 winget 安装。"
+"layout."
+msgstr "Difftastic 按结构比较代码：比较其内容变化，而非布局。"
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "Rows to show"
@@ -14364,6 +14481,15 @@ msgid ""
 "Empty to sign in as you, or as Windows already does for that server. A NAS's "
 "own account can be NAS\\name."
 msgstr "留空则以你的身份登录，或使用 Windows 已为该服务器保存的登录信息。NAS 自己的账户可写作 NAS\\name。"
+
+#: crates/glint-views/src/dialogs/remote.rs
+msgid ""
+"Windows' own SMB client opens it, without a drive letter or a place in File "
+"Explorer. Windows Credential Manager keeps the password until you sign out "
+"of Windows. It's never in Glint's folder."
+msgstr ""
+"由 Windows 自带的 SMB 客户端打开，不占盘符，也不出现在文件资源管理器中。Windows 凭据管理器会将密码保留到你注销 Windows "
+"为止。密码绝不会在 Glint 的文件夹中。"
 
 #: crates/glint-views/src/dialogs/remote.rs
 msgid ""
@@ -16041,6 +16167,11 @@ msgstr "已将“{name}”从“最近”移除"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "已将 {what} 从“最近”移除"
+
+#~ msgid ""
+#~ "Difftastic compares code by its structure: what changed in it, not its "
+#~ "layout. It installs with winget."
+#~ msgstr "Difftastic 按结构比较代码：比较其内容变化，而非布局。它通过 winget 安装。"
 
 #~ msgid ""
 #~ "Folders and Win+E open here, other programs' Open and Save dialogs show "

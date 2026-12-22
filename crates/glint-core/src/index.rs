@@ -1,13 +1,16 @@
 //! Instant search: whether its service runs, and turning it on or off. Both changes run the
 //! bundled service executable elevated, so Windows asks for administrator approval each time;
-//! nothing runs elevated unless the user turns it on here.
+//! nothing runs elevated unless the user turns it on here. A portable copy only asks the service
+//! ([`can_change`]).
 
 use crate::fsx::Entry;
 use crate::host::Window;
 use crate::host::async_runtime::{JoinError, spawn_blocking};
+use crate::said;
 pub use glint_index::client::ElevatedError;
 use glint_index::proto::HitOf;
 pub use glint_index::proto::{VolumeSource, VolumeState, VolumeStatus};
+use glint_model::english;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -42,17 +45,45 @@ pub struct IndexInfo {
     pub error: Option<String>,
 }
 
+/// Whether this copy may turn the service on or off, or update it. A portable one may not: the service is installed on
+/// the PC and starts with Windows, so it would stay there once the copy has gone, with nothing to take it out. Every
+/// button that changes the service is there only when this is true.
+#[must_use]
+pub fn can_change() -> bool {
+    !crate::portable::is_portable()
+}
+
+/// A portable copy was asked to change the service ([`can_change`]).
+#[derive(Debug, thiserror::Error)]
+#[error("{}", said(ONLY_ASKS, &[]))]
+pub struct OnlyAsks;
+
+/// What a portable copy says where another one turns instant search on or off.
+pub const ONLY_ASKS: &str = english!(
+    "A portable Glint uses instant search when an installed Glint has turned it on. It can't turn it on, update it or turn it off itself."
+);
+
+/// Passes for a copy that may change the service.
+///
+/// # Errors
+///
+/// [`OnlyAsks`] in a portable copy.
+fn may_change() -> Result<(), OnlyAsks> {
+    can_change().then_some(()).ok_or(OnlyAsks)
+}
+
 pub(crate) fn info() -> IndexInfo {
     use glint_index::client::{self, Error};
     use std::sync::atomic::{AtomicBool, Ordering};
     // A copy that isn't the Microsoft Store's says once that it uses the service, so it stays when the
-    // Store's copy that installed it goes; a service from before closes the pipe on that.
+    // Store's copy that installed it goes; a service from before closes the pipe on that. A portable copy
+    // doesn't: the service would stay on this PC for a Glint that isn't.
     static CLAIMED: AtomicBool = AtomicBool::new(false);
     let mut info = IndexInfo {
         app_version: glint_index::VERSION,
         ..Default::default()
     };
-    let status = if crate::store_package().is_none() && !CLAIMED.load(Ordering::SeqCst) {
+    let status = if can_change() && crate::store_package().is_none() && !CLAIMED.load(Ordering::SeqCst) {
         match client::claim() {
             Ok(Some(status)) => {
                 CLAIMED.store(true, Ordering::SeqCst);
@@ -265,6 +296,9 @@ pub(crate) fn bundled() -> Result<PathBuf, BundledError> {
 /// Why a running service couldn't be updated without administrator approval.
 #[derive(Debug, thiserror::Error)]
 pub enum QuietUpdateError {
+    /// This copy is portable.
+    #[error(transparent)]
+    Portable(#[from] OnlyAsks),
     /// The service couldn't be asked which version it runs.
     #[error(transparent)]
     Status(glint_index::client::Error),
@@ -305,10 +339,12 @@ pub enum QuietUpdateError {
 ///
 /// # Errors
 ///
-/// When the service can't be reached, isn't older than this app, has no signature or executable to send here, refuses
-/// the update, or doesn't come back as the new version within two minutes. The variant says which.
+/// When this copy is portable, or the service can't be reached, isn't older than this app, has no signature or
+/// executable to send here, refuses the update, or doesn't come back as the new version within two minutes. The variant
+/// says which.
 fn update_quietly() -> Result<(), QuietUpdateError> {
     use glint_index::client;
+    may_change()?;
     let running = client::status().map_err(QuietUpdateError::Status)?.version;
     if !newer(glint_index::VERSION, &running) {
         return Err(QuietUpdateError::NotOlder { running });
@@ -353,9 +389,11 @@ pub enum UpdateError {
 ///
 /// # Errors
 ///
-/// `NoProgram` when the service's executable is missing next to the app, `Elevated` when installing it fails or the
-/// UAC prompt is declined ([`EnableError::is_cancelled`]), and `Task` when the blocking task is cancelled or panics.
+/// `Portable` in a portable copy, `NoProgram` when the service's executable is missing next to the app, `Elevated` when
+/// installing it fails or the UAC prompt is declined ([`EnableError::is_cancelled`]), and `Task` when the blocking task
+/// is cancelled or panics.
 pub async fn index_enable(window: Window) -> Result<IndexInfo, EnableError> {
+    may_change()?;
     let owner = window.hwnd().ok().map(|h| h.0 as isize);
     spawn_blocking(move || {
         if update_quietly().is_ok() {
@@ -371,6 +409,9 @@ pub async fn index_enable(window: Window) -> Result<IndexInfo, EnableError> {
 /// Why instant search couldn't be turned on.
 #[derive(Debug, thiserror::Error)]
 pub enum EnableError {
+    /// This copy is portable.
+    #[error(transparent)]
+    Portable(#[from] OnlyAsks),
     /// The service's program wasn't found.
     #[error(transparent)]
     NoProgram(#[from] BundledError),
@@ -393,6 +434,9 @@ impl EnableError {
 /// Why instant search couldn't be turned off.
 #[derive(Debug, thiserror::Error)]
 pub enum DisableError {
+    /// This copy is portable.
+    #[error(transparent)]
+    Portable(#[from] OnlyAsks),
     /// The service's program wasn't found.
     #[error(transparent)]
     NoProgram(#[from] BundledError),
@@ -408,9 +452,10 @@ pub enum DisableError {
 ///
 /// # Errors
 ///
-/// `NoProgram` when the service's executable is missing next to the app, `Elevated` when the elevated run fails or the
-/// UAC prompt is declined, and `Task` when the blocking task is cancelled or panics.
+/// `Portable` in a portable copy, `NoProgram` when the service's executable is missing next to the app, `Elevated` when
+/// the elevated run fails or the UAC prompt is declined, and `Task` when the blocking task is cancelled or panics.
 pub async fn index_disable(window: Window) -> Result<IndexInfo, DisableError> {
+    may_change()?;
     let owner = window.hwnd().ok().map(|h| h.0 as isize);
     spawn_blocking(move || {
         let service = bundled()?;
@@ -513,6 +558,35 @@ mod tests {
         // Each comes without a path and closed, and a folder without its size.
         let rest: Vec<_> = listed.iter().map(|e| (e.path.is_none(), e.attrs, e.size)).collect();
         assert_eq!(rest, [(true, 0x20 | CLOSED, 0), (true, 0x20 | CLOSED, 1)]);
+    }
+
+    /// A portable copy leaves the service to the installed Glint, whatever asks it to change the service, and says so in
+    /// the interface's language.
+    #[test]
+    fn a_portable_copy_may_not_change_the_service() {
+        use crate::host::async_runtime::block_on;
+        use glint_model::i18n::{Language, speaking};
+        assert!(may_change().is_ok(), "any other copy may");
+        let _pretended = crate::portable::testing::as_portable(r"E:\Glint");
+        let refused = may_change().expect_err("a portable one may not");
+        assert_eq!(refused.to_string(), ONLY_ASKS);
+        assert_eq!(EnableError::from(OnlyAsks).to_string(), ONLY_ASKS);
+        let said = speaking(Language::Pseudo, || refused.to_string());
+        assert!(said.starts_with('[') && said.ends_with(']'), "{said}");
+
+        // Each of the ways to change it asks first. No service's program is beside the tests', so that one that didn't
+        // would still change nothing.
+        assert!(matches!(update_quietly(), Err(QuietUpdateError::Portable(_))));
+        let app = crate::host::AppHandle::new(|_| {}, |_| {}, |_| {});
+        let window = || Window::new(app.clone(), "test", 0, || 1.);
+        assert!(matches!(
+            block_on(index_enable(window())),
+            Err(EnableError::Portable(_))
+        ));
+        assert!(matches!(
+            block_on(index_disable(window())),
+            Err(DisableError::Portable(_))
+        ));
     }
 
     /// That the service's program is missing is said in the interface's language, by its name.

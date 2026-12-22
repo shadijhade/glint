@@ -1,6 +1,6 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::error::{SaveError, SettingsFileError, WriteError};
-use super::file::{STATE_FILE, save_to, scratch_name};
+use super::file::{STATE_FILE, scratch_name};
 use super::saver::DEBOUNCE;
 use super::*;
 use glint_model::custom::CustomCommand;
@@ -24,6 +24,11 @@ fn temp_dir(name: &str) -> PathBuf {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("temp folder");
     dir
+}
+
+/// Writes `state` to `path` as a copy that isn't portable does.
+fn save_to(path: &Path, state: &AppState) {
+    StateFile::from(path.to_path_buf()).save(state).expect("saves");
 }
 
 fn sample() -> AppState {
@@ -54,7 +59,7 @@ fn state_survives_a_save_and_a_load() {
     let dir = temp_dir("roundtrip");
     let path = dir.join(STATE_FILE);
     let state = sample();
-    save_to(&path, &state).expect("saves");
+    save_to(&path, &state);
     let loaded = load_from(&path);
     assert_eq!(loaded.state, state);
     assert!(loaded.set_aside.is_none());
@@ -221,7 +226,7 @@ fn a_file_whose_state_is_not_an_object_is_set_aside() {
 fn a_state_file_that_is_not_utf8_is_set_aside_whole_and_never_read_with_replacements() {
     let dir = temp_dir("not-utf8");
     let path = dir.join(STATE_FILE);
-    save_to(&path, &sample()).expect("saves");
+    save_to(&path, &sample());
     // A byte that is never UTF-8, in the name of the pinned folder.
     let mut bytes = std::fs::read(&path).expect("reads");
     let at = bytes.windows(4).position(|w| w == b"Work").expect("the pinned folder");
@@ -497,12 +502,149 @@ fn a_file_that_cannot_be_read_is_left_alone_and_the_run_saves_nothing(cx: &mut g
     cx.update(|cx| {
         crate::testing::init(cx);
         init_at(cx, &path);
-        assert!(file_kept(cx) && corrupt_file_set_aside(cx).is_none());
+        assert_eq!(unsaved(cx), [Unsaved::Unreadable]);
+        assert!(corrupt_file_set_aside(cx).is_none());
         crate::state::update(cx, |s| s.show_hidden = true);
         save_now(cx);
     });
     assert!(path.is_dir(), "left as it was");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A portable copy whose folder another Glint has, or that can't be written: it shows what is saved there, and leaves
+/// every file as it is.
+#[gpui_kit::test]
+fn a_run_that_the_folder_is_not_for_reads_the_state_and_writes_nothing(cx: &mut gpui_kit::TestAppContext) {
+    let _guard = crate::testing::lock();
+    for (test, why) in [
+        ("folder-in-use", Unsaved::InUse),
+        ("folder-read-only", Unsaved::ReadOnly),
+    ] {
+        let dir = temp_dir(test);
+        let path = dir.join(STATE_FILE);
+        save_to(&path, &sample());
+        let before = std::fs::read(&path).expect("reads");
+        cx.update(|cx| {
+            crate::testing::init(cx);
+            load(cx, &path, Some(why));
+            assert_eq!(unsaved(cx), [why]);
+            assert_eq!(app(cx).map(|app| app.pinned.clone()), Some(sample().pinned));
+            crate::state::update(cx, |s| s.show_hidden = !s.show_hidden);
+            save_now(cx);
+        });
+        assert_eq!(std::fs::read(&path).expect("reads"), before);
+        // One that isn't a saved state isn't moved aside either.
+        std::fs::write(&path, b"{ not json").expect("writes");
+        cx.update(|cx| {
+            load(cx, &path, Some(why));
+            assert_eq!(unsaved(cx), [why, Unsaved::Unreadable], "both are to be told");
+            assert!(corrupt_file_set_aside(cx).is_none());
+        });
+        let there = std::fs::read_dir(&dir).expect("lists").count();
+        assert_eq!(there, 1, "nothing beside it");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[test]
+fn a_portable_copys_first_start_leaves_the_quick_search_shortcut_to_the_pcs_own_glint() {
+    let dir = temp_dir("first-start");
+    let path = dir.join(STATE_FILE);
+    let shortcut = |loaded: &file::Loaded| loaded.state.settings.quick_shortcut.clone();
+    assert_eq!(shortcut(&load_from(&path)), Settings::default().quick_shortcut);
+    let _pretended = glint_core::portable::testing::as_portable(&dir);
+    let first = load_from(&path);
+    assert_eq!(shortcut(&first), None);
+    // It stays off once it is saved, rather than coming back as the default.
+    save_to(&path, &first.state);
+    assert_eq!(shortcut(&load_from(&path)), None);
+    // A file that isn't a saved state is a first start again.
+    std::fs::write(&path, b"{ not json").expect("writes");
+    assert_eq!(shortcut(&load_read_only(&path)), None);
+    assert_eq!(shortcut(&load_from(&path)), None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A stick that has another letter on the next PC, and a folder that was moved: what is pinned in a portable copy's folder
+/// is found where the folder is now.
+#[gpui_kit::test]
+fn what_is_in_a_portable_copys_folder_is_found_where_the_folder_is_next(cx: &mut gpui_kit::TestAppContext) {
+    use glint_core::portable::testing::as_portable;
+    let _guard = crate::testing::lock();
+    let dir = temp_dir("travels");
+    let (here, there) = (dir.join("here"), dir.join("there"));
+    std::fs::create_dir_all(&here).expect("makes");
+    let pinned = |folder: &Path| {
+        vec![
+            Location::from_path(folder.join("npp")),
+            Location::from_path(r"\\nas\photos"),
+        ]
+    };
+    let copy = as_portable(&here);
+    cx.update(|cx| {
+        crate::testing::init(cx);
+        init_at(cx, &here.join(STATE_FILE));
+        update_app(cx, |app| app.pinned = pinned(&here));
+        save_now(cx);
+    });
+    assert_eq!(load_from(&here.join(STATE_FILE)).state.pinned, pinned(&here));
+    std::fs::rename(&here, &there).expect("moves");
+    let path = there.join(STATE_FILE);
+    let copy = {
+        drop(copy);
+        // For an installed Glint that is given the file, the folder is where it was.
+        assert_eq!(load_from(&path).state.pinned, pinned(&here));
+        as_portable(&there)
+    };
+    assert_eq!(load_from(&path).state.pinned, pinned(&there));
+    assert_eq!(read_saved(&path).map(|state| state.pinned), Some(pinned(&there)));
+    drop(copy);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An installed Glint's settings brought into a portable copy: what reaches past Glint's own window stays as it is, and
+/// isn't counted as taken.
+#[test]
+fn a_portable_copy_takes_no_setting_from_a_file_that_reaches_past_its_window() {
+    let mut installed = sample();
+    installed.settings.theme = Theme::Light;
+    installed.settings.quick_shortcut = Some("Ctrl+Shift+Space".into());
+    installed.settings.file_dialogs.on = true;
+    installed.settings.file_dialogs.left_to_windows = vec!["paint.exe".into()];
+    installed.settings.startup.keep_in_tray = true;
+    installed.settings.startup.start_with_windows = true;
+    let file = file_of(&export_settings(&installed, &[Part::Settings], 0).expect("exports"));
+    let imported = |replace| {
+        let mut state = AppState {
+            settings: first_settings(),
+            ..AppState::default()
+        };
+        let took = import_settings(&mut state, &file, &[Part::Settings], replace);
+        assert_eq!(state.settings.theme, Theme::Light, "the rest comes");
+        let settings = state.settings;
+        assert_eq!(
+            settings.file_dialogs.left_to_windows,
+            ["paint.exe"],
+            "a list turns nothing on"
+        );
+        let switches = (
+            settings.quick_shortcut,
+            settings.file_dialogs.on,
+            settings.startup.keep_in_tray,
+            settings.startup.start_with_windows,
+        );
+        (switches, took[0].count)
+    };
+    let all_on = (Some("Ctrl+Shift+Space".to_owned()), true, true, true);
+    let (switches, count) = imported(true);
+    assert_eq!(switches, all_on);
+    assert_eq!(imported(false), (all_on, count));
+    let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+    let all_off = (None, false, false, false);
+    for replace in [true, false] {
+        // The option of the dialogs is taken, but for its switch.
+        assert_eq!(imported(replace), (all_off.clone(), count - 3));
+    }
 }
 
 fn labelled() -> AppState {
@@ -1186,7 +1328,7 @@ fn a_secondary_window_reads_the_settings_and_never_writes_anything(cx: &mut gpui
     let _secondary = crate::platform::secondary::as_secondary(crate::platform::secondary::window_on("C:\\Work"));
     let dir = temp_dir("secondary-no-writes");
     let path = dir.join(STATE_FILE);
-    save_to(&path, &with_session()).expect("saves");
+    save_to(&path, &with_session());
     let before = contents(&dir);
     cx.update(|cx| {
         crate::testing::init(cx);
@@ -1234,7 +1376,7 @@ fn a_secondary_window_leaves_a_file_that_is_not_a_saved_state_where_it_is(cx: &m
 fn reading_without_writing_gives_the_same_state_as_loading() {
     let dir = temp_dir("read-only");
     let path = dir.join(STATE_FILE);
-    save_to(&path, &sample()).expect("saves");
+    save_to(&path, &sample());
     assert_eq!(load_read_only(&path).state, load_from(&path).state);
     // A missing file is the defaults, and nothing is made.
     let missing = dir.join("nothing.json");
@@ -1250,7 +1392,7 @@ fn a_secondary_window_takes_the_main_windows_new_state(cx: &mut gpui_kit::TestAp
     let _secondary = crate::platform::secondary::as_secondary(crate::platform::secondary::window_on("C:\\Work"));
     let dir = temp_dir("secondary-reload");
     let path = dir.join(STATE_FILE);
-    save_to(&path, &with_session()).expect("saves");
+    save_to(&path, &with_session());
     // What a changed state in the main window looks like: a light theme, another pinned folder.
     let mut newer = sample();
     newer.settings.theme = Theme::Light;
@@ -1291,7 +1433,7 @@ fn a_secondary_window_refuses_changes_to_what_the_main_window_keeps(cx: &mut gpu
     let _secondary = crate::platform::secondary::as_secondary(crate::platform::secondary::window_on("C:\\Work"));
     let dir = temp_dir("secondary-refuses");
     let path = dir.join(STATE_FILE);
-    save_to(&path, &with_session()).expect("saves");
+    save_to(&path, &with_session());
     let started = cx.update(|cx| {
         crate::testing::init(cx);
         init_at(cx, &path);
@@ -1340,7 +1482,7 @@ fn a_secondary_windows_own_changes_stay_until_the_main_window_makes_the_same_one
     let _secondary = crate::platform::secondary::as_secondary(crate::platform::secondary::window_on("C:\\Work"));
     let dir = temp_dir("secondary-own");
     let path = dir.join(STATE_FILE);
-    save_to(&path, &sample()).expect("saves");
+    save_to(&path, &sample());
     cx.update(|cx| {
         crate::testing::init(cx);
         init_at(cx, &path);
@@ -1389,7 +1531,7 @@ fn a_secondary_window_hands_the_main_windows_visits_views_and_tags_to_their_keep
     let _secondary = crate::platform::secondary::as_secondary(crate::platform::secondary::window_on("C:\\Work"));
     let dir = temp_dir("secondary-keepers");
     let path = dir.join(STATE_FILE);
-    save_to(&path, &with_session()).expect("saves");
+    save_to(&path, &with_session());
     let disk = crate::explorer::fake::FakeDisk::new();
     cx.update(|cx| {
         crate::testing::init(cx);
@@ -1439,7 +1581,7 @@ fn settings_reload_when_the_file_changes(cx: &mut gpui_kit::TestAppContext) {
     let path = dir.join(STATE_FILE);
     let mut first = sample();
     first.settings.theme = Theme::Dark;
-    save_to(&path, &first).expect("saves");
+    save_to(&path, &first);
     cx.executor().allow_parking();
     cx.update(|cx| {
         crate::testing::init(cx);
@@ -1449,7 +1591,7 @@ fn settings_reload_when_the_file_changes(cx: &mut gpui_kit::TestAppContext) {
     // The main window saves a new theme (the same atomic replace it always uses).
     let mut second = sample();
     second.settings.theme = Theme::Light;
-    save_to(&path, &second).expect("saves");
+    save_to(&path, &second);
     let mut followed = false;
     for _ in 0..600 {
         cx.run_until_parked();
@@ -1523,7 +1665,7 @@ fn a_state_file_written_by_this_release_still_loads() {
     assert_eq!(loaded.state, with_session());
     // And what is saved now is the same shape.
     let saved = dir.join("again.json");
-    save_to(&saved, &loaded.state).expect("saves");
+    save_to(&saved, &loaded.state);
     let again: Value = serde_json::from_slice(&std::fs::read(&saved).expect("reads")).expect("json");
     let today: Value = serde_json::from_str(TODAY).expect("json");
     for key in [

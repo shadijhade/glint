@@ -83,9 +83,14 @@ impl FileExplorerRows {
                 "Windows doesn't let apps from the Microsoft Store change File Explorer's settings. Glint's setup program, from glint.rafd.tech, can"
             )
         } else {
-            t!("Needs Glint installed with its setup program or Scoop")
+            needs_installing()
         }
     }
+}
+
+/// Why a switch that needs an installed Glint is greyed out.
+pub(super) fn needs_installing() -> SharedString {
+    t!("Needs Glint installed with its setup program or Scoop")
 }
 
 impl SettingsView {

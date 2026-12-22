@@ -805,6 +805,36 @@ fn a_server_that_wants_a_password_is_signed_in_to_for_all_it_shares(cx: &mut Tes
     );
 }
 
+/// A connection from another PC's settings has its user name and no password: that is said, not that the password was
+/// refused. A portable copy, which keeps a password until its person signs out of Windows, says so where it asks for one.
+#[gpui_kit::test]
+fn a_share_without_a_password_on_this_pc_asks_for_it(cx: &mut TestAppContext) {
+    use glint_core::remote::smb::Trouble;
+    let _guard = testing::lock();
+    let disk = FakeDisk::new();
+    let share = "\\\\nas\\photos";
+    disk.refuse_share(share, Trouble::NoPassword);
+    let mut ui = open(cx, &disk, share);
+    assert_eq!(
+        ui.described("Sign in to nas").as_deref(),
+        Some("Glint knows your user name for “photos”, but no password is kept on this PC. Type it to sign in.")
+    );
+    assert_eq!(ui.role_of("Sign in…"), Some(Role::Button));
+    let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+    for trouble in [Trouble::NoPassword, Trouble::SignIn] {
+        disk.refuse_share(share, trouble);
+        ui.explorer.update(&mut ui.visual, |e, cx| e.reload(None, cx).detach());
+        ui.frame();
+        assert_eq!(
+            ui.described("Sign in to nas").as_deref(),
+            Some(
+                "nas wants a user name and password for “photos”. A portable Glint keeps the password until you sign out of Windows, and never in its folder."
+            ),
+            "{trouble:?}"
+        );
+    }
+}
+
 #[gpui_kit::test]
 fn a_share_whose_kept_password_cannot_be_read_says_so_and_offers_a_new_one(cx: &mut TestAppContext) {
     use glint_core::remote::smb::Trouble;

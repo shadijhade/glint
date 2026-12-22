@@ -2,9 +2,8 @@
 //! setups. Progress goes to stdout and to the installer's status line.
 
 use super::installs::{Installs, Progress, Stage, install};
-use super::{Error, get, set_dir};
+use super::{Error, get, local_data_dir, set_dir};
 use crate::host::async_runtime::spawn_blocking;
-use crate::host::identifier;
 use crate::host::ipc::Channel;
 use crate::proc;
 use glint_model::i18n::{Language, speaking};
@@ -42,7 +41,7 @@ pub fn cli() -> Option<i32> {
         say("Usage: Glint.exe tools install <tool>... [--data <folder>] [--installer <window>]");
         return Some(2);
     }
-    let Some(data) = data.or_else(|| Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(identifier()))) else {
+    let Some(data) = data.or_else(local_data_dir) else {
         say("Glint's data folder isn't known: give it with --data");
         return Some(1);
     };

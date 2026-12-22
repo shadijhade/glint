@@ -194,7 +194,7 @@ impl Drawing {
 fn folder() -> io::Result<PathBuf> {
     // Once in this process, as another Glint's pictures may be here too.
     static SWEPT: Once = Once::new();
-    let folder = std::env::temp_dir().join("Glint").join("eps");
+    let folder = crate::host::PathResolver.temp_dir().join("eps");
     fs::create_dir_all(&folder)?;
     SWEPT.call_once(|| sweep(&folder, LEFT_BEHIND));
     Ok(folder)

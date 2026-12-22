@@ -537,10 +537,10 @@ impl FileList {
         cx: &mut Context<Self>,
     ) -> ShareStory {
         let (icon_name, heading, text, actions) = match trouble {
-            Trouble::SignIn => (
+            Trouble::SignIn | Trouble::NoPassword => (
                 IconName::KeyRound,
                 t!("Sign in to {server}", server = server),
-                sign_in_words(server, share, server_alone(&buttons.path).is_some()),
+                sign_in_words(trouble, server, share, server_alone(&buttons.path).is_some()),
                 vec![buttons.sign_in(t!("Sign in…"), true, cx), buttons.open_in_explorer(cx)],
             ),
             Trouble::WrongPassword => (
@@ -746,9 +746,28 @@ impl ShareButtons {
     }
 }
 
-/// What signing in to `share`, or to `server` on its own for everything it shares, takes.
-fn sign_in_words(server: &str, share: &str, alone: bool) -> SharedString {
-    if alone {
+/// What signing in to `share`, or to `server` on its own for everything it shares, takes, and how long the password is
+/// kept. A password that was typed once is asked for again (`NoPassword`) when the settings came from another PC, without
+/// it, or a portable copy kept it until the person signed out of Windows.
+fn sign_in_words(trouble: Trouble, server: &str, share: &str, alone: bool) -> SharedString {
+    let portable = glint_core::portable::is_portable();
+    if trouble == Trouble::NoPassword && !portable {
+        t!(
+            "Glint knows your user name for “{share}”, but no password is kept on this PC. Type it to sign in.",
+            share = share
+        )
+    } else if portable && alone {
+        t!(
+            "{server} wants a user name and password. A portable Glint keeps the password until you sign out of Windows, and never in its folder.",
+            server = server
+        )
+    } else if portable {
+        t!(
+            "{server} wants a user name and password for “{share}”. A portable Glint keeps the password until you sign out of Windows, and never in its folder.",
+            server = server,
+            share = share
+        )
+    } else if alone {
         t!(
             "{server} wants a user name and password. Glint keeps them in Windows Credential Manager and signs in by itself from then on.",
             server = server

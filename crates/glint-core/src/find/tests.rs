@@ -1,6 +1,6 @@
 #![expect(clippy::disallowed_methods, reason = "tests check their own paths as text")]
 use super::fd::{fd_args, matching, openable};
-use super::index::{Answered, Ask, add_hits, any_service_reads, index_request, search_index};
+use super::index::{Answered, Ask, add_hits, any_service_reads, index_request, reads_all_of, search_index};
 use super::*;
 use glint_index::client::{self, PathEvent};
 use glint_index::proto::{HitOf, SearchRequest};
@@ -182,6 +182,14 @@ fn an_older_service_is_asked_only_for_names() {
     ] {
         assert!(!reads(query), "{query}");
     }
+}
+
+#[test]
+fn a_service_of_this_version_or_a_newer_one_is_asked_for_everything() {
+    assert!(reads_all_of("0.27.0", "0.27.0") && reads_all_of("0.30.0", "0.27.0"));
+    // A build from the repository beside a service of its own version.
+    assert!(reads_all_of("0.27.0-dev", "0.27.0-dev"));
+    assert!(!reads_all_of("0.26.0", "0.27.0") && !reads_all_of("", "0.27.0"));
 }
 
 #[test]

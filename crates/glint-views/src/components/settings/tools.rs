@@ -527,13 +527,7 @@ impl Render for Tools {
             }
             sections.push(group_card(group, rows, &t));
         }
-        sections.push(
-            widgets::note(
-                t!("ripgrep and fd come with Glint, and pdu's engine is built in. Other tools install when a feature needs them, for your account only, from the tool's own release, which Glint checks against the checksum it knows for it before unpacking anything. winget is only tried when that download can't be had."),
-                &t,
-            )
-            .into_any_element(),
-        );
+        sections.push(widgets::note(where_from(), &t).into_any_element());
         col()
             .id("settings-tools")
             .role(Role::Group)
@@ -542,6 +536,20 @@ impl Render for Tools {
             .w_full()
             .gap(space(4.))
             .children(sections)
+    }
+}
+
+/// Where the tools come from, and where they go. A portable copy keeps what it downloads in its folder, and has winget
+/// install nothing on the PC.
+pub(super) fn where_from() -> SharedString {
+    if glint_core::portable::is_portable() {
+        t!(
+            "ripgrep and fd come with Glint, and pdu's engine is built in. Other tools install when a feature needs them, in this Glint's own folder, from the tool's own release, which Glint checks against the checksum it knows for it before unpacking anything."
+        )
+    } else {
+        t!(
+            "ripgrep and fd come with Glint, and pdu's engine is built in. Other tools install when a feature needs them, for your account only, from the tool's own release, which Glint checks against the checksum it knows for it before unpacking anything. winget is only tried when that download can't be had."
+        )
     }
 }
 

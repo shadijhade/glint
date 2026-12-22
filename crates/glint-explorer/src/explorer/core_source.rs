@@ -610,10 +610,11 @@ impl Source for CoreSource {
             let on = info.state == glint_core::index::IndexState::On;
             Some(SearchIndex {
                 on,
-                can_turn_on: matches!(
-                    info.state,
-                    glint_core::index::IndexState::Off | glint_core::index::IndexState::Stopped
-                ),
+                can_turn_on: glint_core::index::can_change()
+                    && matches!(
+                        info.state,
+                        glint_core::index::IndexState::Off | glint_core::index::IndexState::Stopped
+                    ),
                 outdated: SearchIndex::outdated_by(on, info.version.as_deref(), info.app_version),
                 ready: info
                     .volumes

@@ -103,8 +103,12 @@ const RETIRED_TEMP: &[&str] = &[
     "Glint/TimeMachine",
 ];
 
-/// Deletes what the removed features left in Glint's data folders, if they're there, and the links' handler.
+/// Deletes what the removed features left in Glint's data folders, if they're there, and the links' handler. A portable
+/// copy is newer than all of those features, so what is there is another Glint's.
 pub fn sweep() {
+    if crate::portable::is_portable() {
+        return;
+    }
     sweep_sync_roots();
     // Windows keeps a packaged copy's registry writes to itself. The Store's copy declared its handler instead.
     if !crate::packaged() {

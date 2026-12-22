@@ -144,6 +144,9 @@ pub enum Trouble {
     SignIn,
     /// The user name and password Glint keeps for it were refused.
     WrongPassword,
+    /// The connection names a user, and Credential Manager here keeps no password for it: a portable copy's settings
+    /// went to another PC, say. It wants one.
+    NoPassword,
     /// The account is known there, but may not open the share, or see what the server shares.
     NotAllowed,
     /// The account is locked out: too many wrong passwords.
@@ -172,7 +175,12 @@ impl Trouble {
     fn about_account(self) -> bool {
         matches!(
             self,
-            Trouble::SignIn | Trouble::WrongPassword | Trouble::Locked | Trouble::Disabled | Trouble::Expired
+            Trouble::SignIn
+                | Trouble::WrongPassword
+                | Trouble::NoPassword
+                | Trouble::Locked
+                | Trouble::Disabled
+                | Trouble::Expired
         )
     }
 }
@@ -407,6 +415,7 @@ fn sign_in(
     kept: Result<Option<String>, SecretError>,
     connect: impl FnOnce(&str, &str, &str) -> Result<String, Refusal>,
 ) -> Result<String, Refusal> {
+    let unkept = matches!(kept, Ok(None));
     let password = password_of(place, kept)?;
     let key = place.to_lowercase();
     let tried = fingerprint(&connection.user, &password);
@@ -430,7 +439,15 @@ fn sign_in(
         }
     };
     let answer = flight
-        .get_or_init(|| attempt(place, connection, &password, tried, connect))
+        .get_or_init(|| {
+            let account = Account {
+                connection,
+                password: &password,
+                unkept,
+                tried,
+            };
+            attempt(place, &account, connect)
+        })
         .clone();
     // Its answer is kept above: the next sign-in asked for is a new one.
     let mut flights = lock(&FLIGHTS);
@@ -443,21 +460,48 @@ fn sign_in(
     answer
 }
 
-/// One sign-in to `place` through `connect`, with `connection`'s user name and `password` (`tried` is their
-/// fingerprint): what it reached is kept as signed in, and a refusal of the account as refused.
+/// Who a sign-in is as.
+struct Account<'a> {
+    /// The connection, which names the user.
+    connection: &'a Connection,
+    password: &'a str,
+    /// Credential Manager keeps no password for the connection, not even an empty one.
+    unkept: bool,
+    /// The fingerprint of the user name and the password.
+    tried: u64,
+}
+
+impl Account<'_> {
+    /// What it is that the server refused, when its answer says that it wants somebody else. An account can be one
+    /// without a password, so it is tried without one too.
+    fn refused(&self) -> Trouble {
+        let named = !self.connection.user.trim().is_empty();
+        match (named, self.unkept) {
+            (true, true) => Trouble::NoPassword,
+            (false, _) if self.password.is_empty() => Trouble::SignIn,
+            _ => Trouble::WrongPassword,
+        }
+    }
+}
+
+/// One sign-in to `place` through `connect`, as `account`: what it reached is kept as signed in, and a refusal of the
+/// account as refused.
 ///
 /// # Errors
 ///
 /// A `Refusal` when the sign-in is refused.
 fn attempt(
     place: &str,
-    connection: &Connection,
-    password: &str,
-    tried: u64,
+    account: &Account,
     connect: impl FnOnce(&str, &str, &str) -> Result<String, Refusal>,
 ) -> Result<String, Refusal> {
     let key = place.to_lowercase();
-    let kept = !connection.user.trim().is_empty() || !password.is_empty();
+    let &Account {
+        connection,
+        password,
+        tried,
+        ..
+    } = account;
     match connect(place, &connection.user, password) {
         Ok(reached) => {
             lock(&REFUSED).remove(&key);
@@ -482,8 +526,15 @@ fn attempt(
             Ok(place.to_owned())
         }
         Err(mut refusal) => {
-            if refusal.trouble == Some(Trouble::SignIn) && kept {
-                refusal.trouble = Some(Trouble::WrongPassword);
+            if refusal.trouble == Some(Trouble::SignIn) {
+                let trouble = account.refused();
+                refusal.trouble = Some(trouble);
+                if trouble == Trouble::NoPassword {
+                    refusal.message = said(
+                        english!("Glint has no password for {share} on this PC"),
+                        &[("share", place)],
+                    );
+                }
             }
             // Not tried again until the user name or password changes: a NAS may lock the account after a few.
             if refusal.trouble.is_some_and(Trouble::about_account) {
@@ -634,8 +685,8 @@ pub fn refusal(place: &str, code: u32) -> Refusal {
         Some(Trouble::Unsigned) => on_server(english!(
             "{server} doesn't sign what it sends, which Windows here requires"
         )),
-        // `trouble_of` never gives these two.
-        Some(Trouble::Asleep { .. } | Trouble::PasswordUnreadable) | None => match code {
+        // `trouble_of` never gives these three.
+        Some(Trouble::Asleep { .. } | Trouble::PasswordUnreadable | Trouble::NoPassword) | None => match code {
             win::ERROR_BAD_NET_NAME if !name.is_empty() => said(
                 english!("{server} has no share named “{name}”"),
                 &[("server", server), ("name", name)],
@@ -1614,6 +1665,36 @@ mod tests {
         });
         assert_eq!(signed.as_deref(), Ok(share));
         lock(&SIGNED_IN).remove(&share.to_lowercase());
+    }
+
+    #[test]
+    fn a_refusal_says_whether_there_was_a_password_to_refuse() {
+        let share = r"\\nas-no-password-for-glint\photos";
+        let asked = |user: &str, kept: Option<&str>| {
+            let connection = Connection {
+                id: "no-password".into(),
+                endpoint: share.into(),
+                user: user.into(),
+            };
+            let refused = sign_in(share, &connection, Ok(kept.map(str::to_owned)), |_, _, _| {
+                Err(refusal(share, win::ERROR_LOGON_FAILURE))
+            })
+            .expect_err("the server refuses all of them");
+            lock(&REFUSED).remove(&share.to_lowercase());
+            refused
+        };
+        let none_here = asked("me", None);
+        assert_eq!(none_here.trouble, Some(Trouble::NoPassword));
+        assert_eq!(
+            none_here.message,
+            r"Glint has no password for \\nas-no-password-for-glint\photos on this PC"
+        );
+        // One that is kept, an empty one included, is one that was refused.
+        for kept in ["", "pa55"] {
+            assert_eq!(asked("me", Some(kept)).trouble, Some(Trouble::WrongPassword));
+        }
+        // This account of Windows is tried where the connection names nobody.
+        assert_eq!(asked("", None).trouble, Some(Trouble::SignIn));
     }
 
     #[test]

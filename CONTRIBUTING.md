@@ -70,6 +70,7 @@ Eleven crates make a workspace (`Cargo.toml`): `crates/glint` is `Glint.exe` (a 
 | `crates/glint-model/src/custom.rs`, `crates/glint-core/src/shell/imp/command.rs`, `crates/glint-views/src/components/settings/custom_menu.rs` | The commands a person adds to the right-click menus: what one can be and how its line is read, starting it, and its boxes in Settings |
 | `crates/glint-kit/src/theme.rs`, `crates/glint-model/src/color.rs` | Windows 11's Mica and the accent color; colors as the theme's tokens |
 | `crates/glint-core/src/openers.rs` | Open in… (the editors and terminals found) |
+| `crates/glint-core/src/portable.rs`, `scripts/portable.mjs` | The portable Glint, which keeps everything in its own folder ([docs/portable.md](docs/portable.md)); its zip, made from the setup |
 | `crates/glint-index/`, `crates/glint-core/src/index.rs` | The opt-in instant-search service (NTFS MFT + USN journal): names, folder sizes, maps, what grew and what moved ([docs/instant-search.md](docs/instant-search.md)); turning it on and off from the app |
 | `crates/glint/binaries/` | `pinned.json`: the versions and SHA-256 digests of the bundled `rg` and `fd`. `node scripts/fetch-tools.mjs` downloads the programs here; they are not in git |
 | `crates/glint/installer/` | The NSIS installer: its pages, hooks, look and artwork, and the **Extra tools** page ([crates/glint/installer/README.md](crates/glint/installer/README.md)) |
@@ -160,7 +161,7 @@ Windows refuses to start a program that imports a DLL or function it doesn't hav
 Releases are built and signed on GitHub, and only the maintainer makes them.
 
 1.  On `master`, set the new version in `Cargo.toml` and run `cargo update --workspace`. Write what's new in `README.md` and `crates/glint/msix/listing.json`. Commit it as `Release vX.Y.Z` and push.
-2.  Run the [Release](.github/workflows/release.yml) workflow. Once CI has passed on that commit, it leaves a draft release with the signed installer and notes drafted from the commits.
+2.  Run the [Release](.github/workflows/release.yml) workflow. Once CI has passed on that commit, it leaves a draft release with the signed installer, the portable zip made from it ([docs/portable.md](docs/portable.md)) and notes drafted from the commits.
 3.  Edit the notes, try the installer, and publish the draft. That creates the tag and offers the update to installed copies, and the [Packages](.github/workflows/packages.yml) workflow sends the release on to Scoop, winget and the Microsoft Store, each once its secret is set.
 
 The workflow's **dry-run** option builds and signs everything without making a release. A published release's files can't be changed, and the updater never installs an older version, so a broken release is fixed by a newer one.

@@ -3,6 +3,7 @@
 //! History. Each control reads `state::settings` and writes through `state::update`.
 
 use super::SettingsView;
+use super::integration::needs_installing;
 use super::labels;
 use super::shortcut;
 use super::widgets::{self, Named, named, setting_row};
@@ -396,8 +397,14 @@ impl SettingsView {
             .into_any_element()
     }
 
-    /// Glint without its window: in the tray, and from when a person signs in.
+    /// Glint without its window: in the tray, and from when a person signs in, which a portable copy can't be.
     fn background(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let portable = glint_core::portable::is_portable();
+        let starts_hint = if portable {
+            needs_installing()
+        } else {
+            t!("In the tray, when you sign in")
+        };
         let rows = vec![
             Self::flag(
                 "keep-in-tray",
@@ -424,9 +431,9 @@ impl SettingsView {
             widgets::switch_row(
                 "start-with-windows",
                 t!("Start with Windows"),
-                Some(t!("In the tray, when you sign in")),
-                s.startup.start_with_windows && s.startup.keep_in_tray,
-                !s.startup.keep_in_tray,
+                Some(starts_hint),
+                s.startup.start_with_windows && s.startup.keep_in_tray && !portable,
+                portable || !s.startup.keep_in_tray,
                 |on, _, cx| state::update(cx, |s| s.startup.start_with_windows = on),
                 t,
             )

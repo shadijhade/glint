@@ -211,9 +211,11 @@ pub(super) enum Button {
 }
 
 /// The card for what the service said, or None when there is nothing to offer or say: the service wasn't asked
-/// yet, Settings explains the states a click can't fix (another account's service, an impostor), or all is well.
+/// yet, Settings explains the states a click can't fix (another account's service, an impostor, a service that a
+/// portable copy can't turn on), or all is well.
 pub(super) fn card(index: Option<&Index>) -> Option<Card> {
     let index = index?;
+    let can_change = glint_core::index::can_change();
     if matches!(index.state, IndexState::NoAccess | IndexState::Untrusted) {
         return None;
     }
@@ -230,6 +232,9 @@ pub(super) fn card(index: Option<&Index>) -> Option<Card> {
         .map(|v| v.drive.clone())
         .collect();
     let on = index.state == IndexState::On;
+    if !on && !can_change {
+        return None;
+    }
     if on && reading.is_empty() && failed.is_empty() && !index.volumes.is_empty() {
         return None;
     }
@@ -245,7 +250,7 @@ pub(super) fn card(index: Option<&Index>) -> Option<Card> {
     };
     let button = if !on {
         Some(Button::TurnOn)
-    } else if !failed.is_empty() && reading.is_empty() {
+    } else if can_change && !failed.is_empty() && reading.is_empty() {
         Some(Button::Retry)
     } else {
         None
@@ -422,6 +427,20 @@ mod tests {
             assert_eq!(card.button, Some(Button::TurnOn));
             assert!(!card.busy);
         }
+    }
+
+    /// A portable copy uses the service of an installed Glint and can't change it: it says how that does, without a
+    /// button.
+    #[test]
+    fn a_portable_copys_card_has_no_button() {
+        let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+        for state in [IndexState::Off, IndexState::Stopped] {
+            assert_eq!(card(Some(&index(state, vec![]))), None, "{state:?}");
+        }
+        let failed = card(Some(&index(IndexState::On, vec![volume("D:", false, true, 0, 0)]))).expect("a card");
+        assert_eq!(failed.button, None);
+        let starting = card(Some(&index(IndexState::On, vec![]))).expect("a card");
+        assert_eq!(starting.words, Words::Starting);
     }
 
     #[test]

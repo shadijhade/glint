@@ -436,10 +436,14 @@ fn updating_service() -> Notification {
 /// the one that ships with the app by itself when it can (from after 0.9, and when the build has the release's
 /// signature for it), with "Updating instant search…" while it does and "Instant search is updated" after. Otherwise it
 /// keeps running the version it had, and a notice offers the update with administrator approval, once per app version
-/// (remembered in the saved state). Nothing waits on the UI thread.
+/// (remembered in the saved state). A portable copy leaves the service to the installed Glint that turned it on. Nothing
+/// waits on the UI thread.
 pub fn service_update(window: &mut Window, cx: &mut App) {
     // The main process looks after the service; a secondary window would offer the same update twice.
     if crate::platform::secondary::is_secondary() || cx.has_global::<ServiceChecked>() {
+        return;
+    }
+    if !glint_core::index::can_change() {
         return;
     }
     let Some(source) = service_source(cx) else {
@@ -1149,6 +1153,22 @@ mod service_tests {
             Err(IndexError::Failed("never asked".into())),
         );
         let _secondary = crate::platform::secondary::as_secondary(crate::platform::secondary::window_on("C:\\"));
+        rig.start();
+        assert!(rig.asked().is_empty(), "not even its status is asked");
+        assert_eq!(rig.notifications(), 0);
+    }
+
+    /// The service is the installed Glint's to update, not a portable copy's beside it.
+    #[gpui_kit::test]
+    fn a_portable_copy_leaves_the_service_to_the_installed_glint(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+        let mut rig = rig(
+            cx,
+            Ok(info(IndexState::On, "0.9.5", "0.10.0")),
+            Ok(info(IndexState::On, "0.10.0", "0.10.0")),
+            Err(IndexError::Failed("never asked".into())),
+        );
         rig.start();
         assert!(rig.asked().is_empty(), "not even its status is asked");
         assert_eq!(rig.notifications(), 0);

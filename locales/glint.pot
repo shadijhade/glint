@@ -896,6 +896,12 @@ msgstr ""
 msgid "Stopped before it finished"
 msgstr ""
 
+#: crates/glint-core/src/index.rs
+msgid ""
+"A portable Glint uses instant search when an installed Glint has turned it "
+"on. It can't turn it on, update it or turn it off itself."
+msgstr ""
+
 #. a count of one: {n} is 1
 #: crates/glint-core/src/jq.rs
 msgid "{n} second"
@@ -1315,6 +1321,10 @@ msgid ""
 msgstr ""
 
 #: crates/glint-core/src/remote/smb.rs
+msgid "Glint has no password for {share} on this PC"
+msgstr ""
+
+#: crates/glint-core/src/remote/smb.rs
 msgid "{server} didn't take that user name and password"
 msgstr ""
 
@@ -1489,6 +1499,12 @@ msgstr ""
 
 #: crates/glint-core/src/shell/error.rs
 msgid "Only a drive with a letter can be ejected"
+msgstr ""
+
+#: crates/glint-core/src/shell/error.rs
+msgid ""
+"Glint is running from this drive. Quit Glint, then eject the drive in File "
+"Explorer."
 msgstr ""
 
 #: crates/glint-core/src/shell/error.rs
@@ -2031,6 +2047,10 @@ msgstr ""
 msgid "Windows doesn't let Glint start when you sign in"
 msgstr ""
 
+#: crates/glint-explorer/src/platform/tray.rs
+msgid "Glint (portable)"
+msgstr ""
+
 #: crates/glint-explorer/src/platform/tray.rs crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -2052,7 +2072,7 @@ msgstr ""
 msgid "Quit Glint"
 msgstr ""
 
-#: crates/glint-kit/src/actions.rs
+#: crates/glint-kit/src/actions.rs crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -3179,11 +3199,16 @@ msgid "Install"
 msgstr ""
 
 #: crates/glint-ui/src/about.rs
-msgid "Download the installer from GitHub"
+msgid ""
+"Get Glint-portable.zip, quit Glint, and unpack the zip over Glint's folder"
 msgstr ""
 
 #: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 msgid "Download"
+msgstr ""
+
+#: crates/glint-ui/src/about.rs
+msgid "Download the installer from GitHub"
 msgstr ""
 
 #: crates/glint-ui/src/about.rs
@@ -3300,6 +3325,31 @@ msgstr ""
 
 #: crates/glint-ui/src/about.rs
 msgid "Copy diagnostics"
+msgstr ""
+
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/startup.rs
+msgid "Changes won't be saved"
+msgstr ""
+
+#: crates/glint-ui/src/about.rs
+msgid ""
+"A portable Glint keeps everything here. To back it up or take it along, copy "
+"the folder Glint is in"
+msgstr ""
+
+#: crates/glint-ui/src/about.rs
+msgid ""
+"The .portable file beside Glint doesn't count, as an installer looks after "
+"this copy. The portable one is Glint-portable.zip, on GitHub"
+msgstr ""
+
+#: crates/glint-ui/src/about.rs
+msgid "Open the settings folder"
+msgstr ""
+
+#: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Settings folder"
 msgstr ""
 
 #: crates/glint-ui/src/about.rs
@@ -3508,8 +3558,7 @@ msgid "Glint couldn't write them out as text."
 msgstr ""
 
 #: crates/glint-ui/src/startup.rs
-#: crates/glint-views/src/components/settings/transfer.rs
-msgid "Couldn't write the settings file: {reason}"
+msgid "Couldn't write in {folder}: {reason}"
 msgstr ""
 
 #: crates/glint-ui/src/startup.rs
@@ -3524,9 +3573,7 @@ msgid ""
 msgstr ""
 
 #: crates/glint-ui/src/startup.rs
-msgid ""
-"Glint started with its defaults and left the file as it is. What you change "
-"now won't be saved."
+msgid "Glint started with its defaults and kept the old file as {name}."
 msgstr ""
 
 #: crates/glint-ui/src/startup.rs
@@ -3534,7 +3581,20 @@ msgid "Your saved settings couldn't be read"
 msgstr ""
 
 #: crates/glint-ui/src/startup.rs
-msgid "Glint started with its defaults and kept the old file as {name}."
+msgid ""
+"Glint started with its defaults and left the file as it is. What you change "
+"now won't be saved."
+msgstr ""
+
+#: crates/glint-ui/src/startup.rs
+msgid ""
+"This portable Glint is also open elsewhere, on this PC or on another one, "
+"and that one does the saving. To save here, close it there and start Glint "
+"again."
+msgstr ""
+
+#: crates/glint-ui/src/startup.rs
+msgid "Glint can't write in {folder}."
 msgstr ""
 
 #: crates/glint-ui/src/startup.rs
@@ -6486,6 +6546,24 @@ msgstr ""
 msgid ""
 "It may be asleep, switched off, or on another network. “{share}” opens as "
 "soon as {server} answers."
+msgstr ""
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"Glint knows your user name for “{share}”, but no password is kept on this "
+"PC. Type it to sign in."
+msgstr ""
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{server} wants a user name and password. A portable Glint keeps the password "
+"until you sign out of Windows, and never in its folder."
+msgstr ""
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{server} wants a user name and password for “{share}”. A portable Glint "
+"keeps the password until you sign out of Windows, and never in its folder."
 msgstr ""
 
 #: crates/glint-views/src/components/file_list/states.rs
@@ -9777,8 +9855,11 @@ msgid "Right-click menu"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Use Glint in Open and Save dialogs"
+msgid ""
+"Other programs' Open, Save As and folder dialogs show Glint in their place "
+"while Glint is running. To keep that when its window is closed, turn on Keep "
+"running in the tray. Programs that run as administrator keep Windows' "
+"dialogs."
 msgstr ""
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
@@ -9787,6 +9868,11 @@ msgid ""
 "while Glint is running. To have it at any time, turn on Keep running in the "
 "tray and Start with Windows. Programs that run as administrator keep "
 "Windows' dialogs."
+msgstr ""
+
+#: crates/glint-views/src/components/settings/file_dialogs.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Use Glint in Open and Save dialogs"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
@@ -10236,6 +10322,10 @@ msgid "A shortcut of your own"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
+msgid "In the tray, when you sign in"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Keep running in the tray"
 msgstr ""
@@ -10259,10 +10349,6 @@ msgstr ""
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Start with Windows"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/general.rs
-msgid "In the tray, when you sign in"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
@@ -10429,7 +10515,19 @@ msgstr ""
 
 #: crates/glint-views/src/components/settings/instant.rs
 msgid ""
+"Installed, but the service isn't running. An installed Glint can start it "
+"again."
+msgstr ""
+
+#: crates/glint-views/src/components/settings/instant.rs
+msgid ""
 "Installed, but the service isn't running. Turning it on starts it again."
+msgstr ""
+
+#: crates/glint-views/src/components/settings/instant.rs
+msgid ""
+"Another account on this PC turned it on. An installed Glint can allow yours "
+"too."
 msgstr ""
 
 #: crates/glint-views/src/components/settings/instant.rs
@@ -11165,6 +11263,14 @@ msgstr ""
 #: crates/glint-views/src/components/settings/tools.rs
 msgid ""
 "ripgrep and fd come with Glint, and pdu's engine is built in. Other tools "
+"install when a feature needs them, in this Glint's own folder, from the "
+"tool's own release, which Glint checks against the checksum it knows for it "
+"before unpacking anything."
+msgstr ""
+
+#: crates/glint-views/src/components/settings/tools.rs
+msgid ""
+"ripgrep and fd come with Glint, and pdu's engine is built in. Other tools "
 "install when a feature needs them, for your account only, from the tool's "
 "own release, which Glint checks against the checksum it knows for it before "
 "unpacking anything. winget is only tried when that download can't be had."
@@ -11315,6 +11421,10 @@ msgstr ""
 #. a count other than one: {n} is the number
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "{n} remembered folders"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/transfer.rs
+msgid "Couldn't write the settings file: {reason}"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/transfer.rs
@@ -13689,7 +13799,7 @@ msgstr ""
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid ""
 "Difftastic compares code by its structure: what changed in it, not its "
-"layout. It installs with winget."
+"layout."
 msgstr ""
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
@@ -14325,6 +14435,13 @@ msgstr ""
 msgid ""
 "Empty to sign in as you, or as Windows already does for that server. A NAS's "
 "own account can be NAS\\name."
+msgstr ""
+
+#: crates/glint-views/src/dialogs/remote.rs
+msgid ""
+"Windows' own SMB client opens it, without a drive letter or a place in File "
+"Explorer. Windows Credential Manager keeps the password until you sign out "
+"of Windows. It's never in Glint's folder."
 msgstr ""
 
 #: crates/glint-views/src/dialogs/remote.rs

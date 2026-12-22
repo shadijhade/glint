@@ -18,6 +18,7 @@ use crate::platform::window_state::ProgressState;
 use crate::platform::{file_dialog, launch, preview_host, secondary, tray, window_state};
 use crate::{core_bridge, explorer, persistence, state, t, workspace};
 use glint_model::location::Location;
+use glint_model::paths::into_text;
 use glint_win::window::{Hwnd, Show};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -79,7 +80,7 @@ pub(crate) fn start(cx: &mut App, request: launch::Request) {
         return;
     }
     glint_core::startup::mark("window placed");
-    notify_corrupt_settings(cx);
+    notify_settings_trouble(cx);
 
     // The first folders (last time's tabs, or what Glint was started with), then later launches: those wait
     // for the first ones, since the restored session would replace tabs placed before it. (A secondary window has
@@ -213,9 +214,14 @@ fn notify_save_failed(cx: &mut App, why: &persistence::SaveError) {
 fn save_failed_words(why: &persistence::SaveError) -> SharedString {
     match why {
         persistence::SaveError::Encode(_) => t!("Glint couldn't write them out as text."),
-        persistence::SaveError::Write(_) => match crate::i18n::os_reason(why) {
-            Some(reason) => t!("Couldn't write the settings file: {reason}", reason = reason),
-            None => t!("Couldn't write the settings file."),
+        persistence::SaveError::Write(error) => match (error.folder(), crate::i18n::os_reason(why)) {
+            // The folder is the person's to look after in a portable copy, on a stick that may be full or unplugged.
+            (Some(folder), Some(reason)) => t!(
+                "Couldn't write in {folder}: {reason}",
+                folder = into_text(folder),
+                reason = reason
+            ),
+            _ => t!("Couldn't write the settings file."),
         },
         persistence::SaveError::NoWorker(_) => {
             t!("Glint couldn't start saving them as they change. They will be saved when Glint quits.")
@@ -223,17 +229,12 @@ fn save_failed_words(why: &persistence::SaveError) -> SharedString {
     }
 }
 
-/// Tells the person when the saved settings couldn't be read: they were set aside, or left where they are, and then
-/// this run saves nothing.
-fn notify_corrupt_settings(cx: &mut App) {
-    if persistence::file_kept(cx) {
-        notify(
-            cx,
-            Notification::warning(t!(
-                "Glint started with its defaults and left the file as it is. What you change now won't be saved."
-            ))
-            .title(t!("Your saved settings couldn't be read")),
-        );
+/// Tells the person when this run saves nothing, and why, and when what was saved couldn't be read and was set aside.
+fn notify_settings_trouble(cx: &mut App) {
+    for why in persistence::unsaved(cx).to_vec() {
+        let (title, text) = unsaved_words(why);
+        // It is so until Glint ends, so the notice goes when it is closed.
+        notify(cx, Notification::warning(text).title(title).autohide(false));
     }
     if let Some(aside) = persistence::corrupt_file_set_aside(cx) {
         #[expect(
@@ -253,6 +254,28 @@ fn notify_corrupt_settings(cx: &mut App) {
             .title(t!("Your saved settings couldn't be read")),
         );
     }
+}
+
+/// What the person is told when this run saves nothing: a title, and why.
+fn unsaved_words(why: persistence::Unsaved) -> (SharedString, SharedString) {
+    let title = match why {
+        persistence::Unsaved::Unreadable => t!("Your saved settings couldn't be read"),
+        persistence::Unsaved::InUse | persistence::Unsaved::ReadOnly => t!("Changes won't be saved"),
+    };
+    let text = match why {
+        persistence::Unsaved::Unreadable => {
+            t!("Glint started with its defaults and left the file as it is. What you change now won't be saved.")
+        }
+        // On another PC, in another session of Windows, or one here that no longer answers.
+        persistence::Unsaved::InUse => t!(
+            "This portable Glint is also open elsewhere, on this PC or on another one, and that one does the saving. To save here, close it there and start Glint again."
+        ),
+        persistence::Unsaved::ReadOnly => {
+            let folder = glint_core::host::PathResolver.app_data_dir().unwrap_or_default();
+            t!("Glint can't write in {folder}.", folder = into_text(folder))
+        }
+    };
+    (title, text)
 }
 
 /// The function that shows the main window once (when `wanted`), also called by a timer. The main window comes up

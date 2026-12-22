@@ -45,12 +45,14 @@ windows = { workspace = true, features = [
 [features]
 # The test helpers (`testing`), the fake disk (`explorer::fake`) and the test-only items, for the tests of the
 # crates above. The app is built without it.
-test-support = ["gpui-kit/test-support", "glint-kit/test-support"]
+test-support = ["gpui-kit/test-support", "glint-core/test-support", "glint-kit/test-support"]
 
 # Headless window tests (gpui-kit's test module) need gpui-kit's test-support feature. It is a dev-dependency
 # only: the app itself is built without it.
 [dev-dependencies]
 gpui-kit = { version = "=0.9.1", features = ["test-support"] }
+# A portable copy that the tests pretend to be (`glint_core::portable::testing`).
+glint-core = { path = "../glint-core", features = ["test-support"] }
 # The kit's test helpers (`glint_kit::testing`) and its test-only items, for the same tests.
 glint-kit = { path = "../glint-kit", features = ["test-support"] }
 # A previewer that the preview host's tests play.

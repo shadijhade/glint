@@ -942,6 +942,14 @@ msgstr "İşlem beklenmedik şekilde başarısız oldu"
 msgid "Stopped before it finished"
 msgstr "Bitmeden durduruldu"
 
+#: crates/glint-core/src/index.rs
+msgid ""
+"A portable Glint uses instant search when an installed Glint has turned it "
+"on. It can't turn it on, update it or turn it off itself."
+msgstr ""
+"Taşınabilir Glint, yüklü bir Glint açtıysa anında aramayı kullanır. Onu "
+"kendisi açamaz, güncelleyemez veya kapatamaz."
+
 #. a count of one: {n} is 1
 #: crates/glint-core/src/jq.rs
 msgid "{n} second"
@@ -1391,6 +1399,10 @@ msgstr ""
 "okuyamadı: {error}"
 
 #: crates/glint-core/src/remote/smb.rs
+msgid "Glint has no password for {share} on this PC"
+msgstr "Glint'in bu bilgisayarda {share} için parolası yok"
+
+#: crates/glint-core/src/remote/smb.rs
 msgid "{server} didn't take that user name and password"
 msgstr "{server} bu kullanıcı adını ve parolayı kabul etmedi"
 
@@ -1586,6 +1598,14 @@ msgstr "Windows {name} programını bulamıyor"
 #: crates/glint-core/src/shell/error.rs
 msgid "Only a drive with a letter can be ejected"
 msgstr "Yalnızca harfi olan bir sürücü çıkarılabilir"
+
+#: crates/glint-core/src/shell/error.rs
+msgid ""
+"Glint is running from this drive. Quit Glint, then eject the drive in File "
+"Explorer."
+msgstr ""
+"Glint bu sürücüden çalışıyor. Glint'ten çıkın, ardından sürücüyü Dosya "
+"Gezgini'nde çıkarın."
 
 #: crates/glint-core/src/shell/error.rs
 msgid "Windows didn't eject it: something on it may still be open"
@@ -2153,6 +2173,10 @@ msgstr ""
 msgid "Windows doesn't let Glint start when you sign in"
 msgstr "Oturum açtığınızda Windows Glint'in başlatılmasına izin vermiyor"
 
+#: crates/glint-explorer/src/platform/tray.rs
+msgid "Glint (portable)"
+msgstr "Glint (taşınabilir)"
+
 #: crates/glint-explorer/src/platform/tray.rs crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -2174,7 +2198,7 @@ msgstr "Hızlı arama"
 msgid "Quit Glint"
 msgstr "Glint'ten çık"
 
-#: crates/glint-kit/src/actions.rs
+#: crates/glint-kit/src/actions.rs crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/answer_bar/draw.rs
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/menus/item/rows.rs
@@ -3325,12 +3349,19 @@ msgid "Install"
 msgstr "Yükle"
 
 #: crates/glint-ui/src/about.rs
-msgid "Download the installer from GitHub"
-msgstr "Yükleyiciyi GitHub'dan indirin"
+msgid ""
+"Get Glint-portable.zip, quit Glint, and unpack the zip over Glint's folder"
+msgstr ""
+"Glint-portable.zip dosyasını indirin, Glint'ten çıkın ve zip'i Glint'in "
+"klasörünün üzerine çıkarın"
 
 #: crates/glint-ui/src/about.rs crates/glint-ui/src/updater/view.rs
 msgid "Download"
 msgstr "İndir"
+
+#: crates/glint-ui/src/about.rs
+msgid "Download the installer from GitHub"
+msgstr "Yükleyiciyi GitHub'dan indirin"
 
 #: crates/glint-ui/src/about.rs
 msgid "You have the latest version"
@@ -3452,6 +3483,36 @@ msgstr ""
 #: crates/glint-ui/src/about.rs
 msgid "Copy diagnostics"
 msgstr "Tanılamayı kopyala"
+
+#: crates/glint-ui/src/about.rs crates/glint-ui/src/startup.rs
+msgid "Changes won't be saved"
+msgstr "Değişiklikler kaydedilmeyecek"
+
+#: crates/glint-ui/src/about.rs
+msgid ""
+"A portable Glint keeps everything here. To back it up or take it along, copy "
+"the folder Glint is in"
+msgstr ""
+"Taşınabilir Glint her şeyi burada tutar. Yedeklemek veya yanınızda götürmek "
+"için Glint'in bulunduğu klasörü kopyalayın"
+
+#: crates/glint-ui/src/about.rs
+msgid ""
+"The .portable file beside Glint doesn't count, as an installer looks after "
+"this copy. The portable one is Glint-portable.zip, on GitHub"
+msgstr ""
+"Glint'in yanındaki .portable dosyası geçerli değil, çünkü bu kopyayı bir "
+"yükleyici yönetiyor. Taşınabilir olan, GitHub'daki Glint-portable.zip "
+"dosyasıdır"
+
+#: crates/glint-ui/src/about.rs
+msgid "Open the settings folder"
+msgstr "Ayarlar klasörünü aç"
+
+#: crates/glint-ui/src/about.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Settings folder"
+msgstr "Ayarlar klasörü"
 
 #: crates/glint-ui/src/about.rs
 msgid "Reset settings"
@@ -3669,9 +3730,8 @@ msgid "Glint couldn't write them out as text."
 msgstr "Glint bunları metin olarak yazamadı."
 
 #: crates/glint-ui/src/startup.rs
-#: crates/glint-views/src/components/settings/transfer.rs
-msgid "Couldn't write the settings file: {reason}"
-msgstr "Ayarlar dosyası yazılamadı: {reason}"
+msgid "Couldn't write in {folder}: {reason}"
+msgstr "{folder} içine yazılamadı: {reason}"
 
 #: crates/glint-ui/src/startup.rs
 #: crates/glint-views/src/components/settings/transfer.rs
@@ -3687,6 +3747,15 @@ msgstr ""
 "kaydedilecekler."
 
 #: crates/glint-ui/src/startup.rs
+msgid "Glint started with its defaults and kept the old file as {name}."
+msgstr ""
+"Glint varsayılan değerleriyle başladı ve eski dosyayı {name} olarak tuttu."
+
+#: crates/glint-ui/src/startup.rs
+msgid "Your saved settings couldn't be read"
+msgstr "Kayıtlı ayarlarınız okunamadı"
+
+#: crates/glint-ui/src/startup.rs
 msgid ""
 "Glint started with its defaults and left the file as it is. What you change "
 "now won't be saved."
@@ -3695,13 +3764,18 @@ msgstr ""
 "değiştirdiğiniz şey kaydedilmeyecek."
 
 #: crates/glint-ui/src/startup.rs
-msgid "Your saved settings couldn't be read"
-msgstr "Kayıtlı ayarlarınız okunamadı"
+msgid ""
+"This portable Glint is also open elsewhere, on this PC or on another one, "
+"and that one does the saving. To save here, close it there and start Glint "
+"again."
+msgstr ""
+"Bu taşınabilir Glint başka bir yerde, bu bilgisayarda veya başka birinde de "
+"açık ve değişiklikler yalnızca orada kaydediliyor. Burada kaydetmek için onu "
+"orada kapatıp Glint'i yeniden başlatın."
 
 #: crates/glint-ui/src/startup.rs
-msgid "Glint started with its defaults and kept the old file as {name}."
-msgstr ""
-"Glint varsayılan değerleriyle başladı ve eski dosyayı {name} olarak tuttu."
+msgid "Glint can't write in {folder}."
+msgstr "Glint {folder} içine yazamıyor."
 
 #: crates/glint-ui/src/startup.rs
 msgid "Close Glint?"
@@ -6764,6 +6838,31 @@ msgid ""
 msgstr ""
 "Uykuda, kapalı veya başka bir ağda olabilir. {server} cevap verir vermez "
 "“{share}” açılır."
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"Glint knows your user name for “{share}”, but no password is kept on this "
+"PC. Type it to sign in."
+msgstr ""
+"Glint “{share}” için kullanıcı adınızı biliyor, ancak bu bilgisayarda "
+"kayıtlı parola yok. Oturum açmak için parolayı yazın."
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{server} wants a user name and password. A portable Glint keeps the password "
+"until you sign out of Windows, and never in its folder."
+msgstr ""
+"{server} kullanıcı adı ve parola istiyor. Taşınabilir Glint parolayı siz "
+"Windows oturumunu kapatana kadar tutar ve asla kendi klasöründe saklamaz."
+
+#: crates/glint-views/src/components/file_list/states.rs
+msgid ""
+"{server} wants a user name and password for “{share}”. A portable Glint "
+"keeps the password until you sign out of Windows, and never in its folder."
+msgstr ""
+"{server}, “{share}” için kullanıcı adı ve parola istiyor. Taşınabilir Glint "
+"parolayı siz Windows oturumunu kapatana kadar tutar ve asla kendi klasöründe "
+"saklamaz."
 
 #: crates/glint-views/src/components/file_list/states.rs
 msgid ""
@@ -10143,9 +10242,16 @@ msgid "Right-click menu"
 msgstr "Sağ tıklama menüsü"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Use Glint in Open and Save dialogs"
-msgstr "Açma ve Kaydetme iletişim kutularında Glint'i kullan"
+msgid ""
+"Other programs' Open, Save As and folder dialogs show Glint in their place "
+"while Glint is running. To keep that when its window is closed, turn on Keep "
+"running in the tray. Programs that run as administrator keep Windows' "
+"dialogs."
+msgstr ""
+"Glint çalışırken diğer programların Aç, Farklı Kaydet ve klasör iletişim "
+"kutularının yerinde Glint görünür. Penceresi kapatıldığında da böyle kalması "
+"için “Bildirim alanında çalışmaya devam et” seçeneğini açın. Yönetici olarak "
+"çalışan programlar Windows iletişim kutularını kullanmaya devam eder."
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid ""
@@ -10159,6 +10265,11 @@ msgstr ""
 "alanında çalışmaya devam et” ve “Windows ile başlat” seçeneklerini açın. "
 "Yönetici olarak çalışan programlar Windows iletişim kutularını kullanmaya "
 "devam eder."
+
+#: crates/glint-views/src/components/settings/file_dialogs.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Use Glint in Open and Save dialogs"
+msgstr "Açma ve Kaydetme iletişim kutularında Glint'i kullan"
 
 #: crates/glint-views/src/components/settings/file_dialogs.rs
 msgid "Programs that keep Windows' dialogs"
@@ -10662,6 +10773,10 @@ msgid "A shortcut of your own"
 msgstr "Kendi kısayolunuz"
 
 #: crates/glint-views/src/components/settings/general.rs
+msgid "In the tray, when you sign in"
+msgstr "Oturum açtığınızda bildirim alanında başlar"
+
+#: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Keep running in the tray"
 msgstr "Bildirim alanında çalışmaya devam et"
@@ -10690,10 +10805,6 @@ msgstr ""
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Start with Windows"
 msgstr "Windows ile başlat"
-
-#: crates/glint-views/src/components/settings/general.rs
-msgid "In the tray, when you sign in"
-msgstr "Oturum açtığınızda bildirim alanında başlar"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "In the background"
@@ -10864,8 +10975,23 @@ msgstr "Başlıyor…"
 
 #: crates/glint-views/src/components/settings/instant.rs
 msgid ""
+"Installed, but the service isn't running. An installed Glint can start it "
+"again."
+msgstr ""
+"Yüklü, ancak hizmet çalışmıyor. Yüklü bir Glint onu yeniden başlatabilir."
+
+#: crates/glint-views/src/components/settings/instant.rs
+msgid ""
 "Installed, but the service isn't running. Turning it on starts it again."
 msgstr "Yüklü, ancak hizmet çalışmıyor. Açtığınızda yeniden başlatılır."
+
+#: crates/glint-views/src/components/settings/instant.rs
+msgid ""
+"Another account on this PC turned it on. An installed Glint can allow yours "
+"too."
+msgstr ""
+"Bunu bu bilgisayardaki başka bir hesap açtı. Yüklü bir Glint sizin "
+"hesabınıza da izin verebilir."
 
 #: crates/glint-views/src/components/settings/instant.rs
 msgid "Another account on this PC turned it on. Allow yours too to use it."
@@ -11648,6 +11774,18 @@ msgstr "Tüm araçları yeniden ara"
 #: crates/glint-views/src/components/settings/tools.rs
 msgid ""
 "ripgrep and fd come with Glint, and pdu's engine is built in. Other tools "
+"install when a feature needs them, in this Glint's own folder, from the "
+"tool's own release, which Glint checks against the checksum it knows for it "
+"before unpacking anything."
+msgstr ""
+"ripgrep ve fd, Glint ile birlikte gelir; pdu'nun motoru yerleşiktir. Diğer "
+"araçlar, bir özellik gerektirdiğinde bu Glint'in kendi klasörüne, aracın "
+"kendi yayınından yüklenir; Glint hiçbir şeyi açmadan önce indirilen dosyayı "
+"bildiği sağlama toplamıyla karşılaştırır."
+
+#: crates/glint-views/src/components/settings/tools.rs
+msgid ""
+"ripgrep and fd come with Glint, and pdu's engine is built in. Other tools "
 "install when a feature needs them, for your account only, from the tool's "
 "own release, which Glint checks against the checksum it knows for it before "
 "unpacking anything. winget is only tried when that download can't be had."
@@ -11804,6 +11942,10 @@ msgstr "{n} hatırlanan klasör"
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "{n} remembered folders"
 msgstr "{n} hatırlanan klasör"
+
+#: crates/glint-views/src/components/settings/transfer.rs
+msgid "Couldn't write the settings file: {reason}"
+msgstr "Ayarlar dosyası yazılamadı: {reason}"
 
 #: crates/glint-views/src/components/settings/transfer.rs
 msgid "Couldn't read the settings file: {reason}"
@@ -14256,10 +14398,10 @@ msgstr "{time} içinde {engine}"
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid ""
 "Difftastic compares code by its structure: what changed in it, not its "
-"layout. It installs with winget."
+"layout."
 msgstr ""
 "Difftastic, kodu yapısına göre karşılaştırır: düzenini değil, içinde neyin "
-"değiştiğini gösterir. winget ile yüklenir."
+"değiştiğini gösterir."
 
 #: crates/glint-views/src/dialogs/compare_files/text/toolbar.rs
 msgid "Rows to show"
@@ -14920,6 +15062,17 @@ msgstr ""
 "Kendi hesabınızla veya Windows'un bu sunucuda zaten kullandığı hesapla "
 "oturum açmak için boş bırakın. NAS'ın kendi hesabı NAS\\name biçiminde "
 "olabilir."
+
+#: crates/glint-views/src/dialogs/remote.rs
+msgid ""
+"Windows' own SMB client opens it, without a drive letter or a place in File "
+"Explorer. Windows Credential Manager keeps the password until you sign out "
+"of Windows. It's never in Glint's folder."
+msgstr ""
+"Bunu Windows'un kendi SMB istemcisi açar; sürücü harfi almaz ve Dosya "
+"Gezgini'nde yer kaplamaz. Windows Kimlik Bilgisi Yöneticisi, parolayı siz "
+"Windows oturumunu kapatana kadar tutar. Parola asla Glint'in klasöründe "
+"bulunmaz."
 
 #: crates/glint-views/src/dialogs/remote.rs
 msgid ""
@@ -16635,6 +16788,13 @@ msgstr "“{name}” son öğelerden çıkarıldı"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "{what} son öğelerden çıkarıldı"
+
+#~ msgid ""
+#~ "Difftastic compares code by its structure: what changed in it, not its "
+#~ "layout. It installs with winget."
+#~ msgstr ""
+#~ "Difftastic, kodu yapısına göre karşılaştırır: düzenini değil, içinde "
+#~ "neyin değiştiğini gösterir. winget ile yüklenir."
 
 #~ msgid ""
 #~ "Folders and Win+E open here, other programs' Open and Save dialogs show "

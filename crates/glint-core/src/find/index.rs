@@ -50,7 +50,7 @@ pub(super) fn search_index(
     cancel: &IndexCancel,
     out: &mut Out<'_>,
 ) -> Result<Option<Answered>, Error> {
-    let request = index_request(roots, query, options, options.index.marks && same_service());
+    let request = index_request(roots, query, options, options.index.marks && service_is_current());
     let mut answered = None;
     let asked = ask(&request, cancel, &mut |event| {
         if stop.load(Ordering::SeqCst) {
@@ -116,31 +116,37 @@ pub(super) fn add_hits(hits: Vec<HitOf<PathBuf>>, out: &mut Out<'_>) {
     }
 }
 
-/// Whether the running service is this app's version (so it reads every filter this app knows). Asked before
-/// every search with a filter or a path (as each key is typed), and the service counts every record to answer,
-/// so the answer is kept a minute; a service that didn't answer is asked again next time.
-pub(crate) fn same_service() -> bool {
+/// Whether the running service is this app's version or a newer one, so that it reads every filter this app knows:
+/// what the service is asked for is only ever added to (`proto`), and the installed Glint beside a portable one is
+/// often newer. Asked before every search with a filter or a path (as each key is typed), and the service counts
+/// every record to answer, so the answer is kept a minute; a service that didn't answer is asked again next time.
+pub(crate) fn service_is_current() -> bool {
     // Process-wide because one service answers for every search, and the answer is kept for `KNOWN_FOR`.
     static KNOWN: std::sync::Mutex<Option<(bool, std::time::Instant)>> = std::sync::Mutex::new(None);
     const KNOWN_FOR: std::time::Duration = std::time::Duration::from_secs(60);
-    if let Some((same, at)) = *KNOWN.lock().unwrap_or_else(PoisonError::into_inner)
+    if let Some((current, at)) = *KNOWN.lock().unwrap_or_else(PoisonError::into_inner)
         && at.elapsed() < KNOWN_FOR
     {
-        return same;
+        return current;
     }
     let Ok(status) = client::status() else {
         return false;
     };
-    let same = status.version == glint_index::VERSION;
-    *KNOWN.lock().unwrap_or_else(PoisonError::into_inner) = Some((same, std::time::Instant::now()));
-    same
+    let current = reads_all_of(&status.version, glint_index::VERSION);
+    *KNOWN.lock().unwrap_or_else(PoisonError::into_inner) = Some((current, std::time::Instant::now()));
+    current
+}
+
+/// Whether a service of the version `service` reads everything an app of the version `app` asks.
+pub(super) fn reads_all_of(service: &str, app: &str) -> bool {
+    service == app || crate::index::newer(service, app)
 }
 
 /// Whether the running service reads all of a query: an older one reads ext: and the like, and paths
 /// (src\lib, path:docs), as part of a name and finds nothing, so fd answers those until it's updated.
 /// Asking it can wait on its pipe.
 pub(crate) fn service_reads(terms: &[String], filters: &Filters) -> bool {
-    any_service_reads(terms, filters) || same_service()
+    any_service_reads(terms, filters) || service_is_current()
 }
 
 /// A query of names alone, which every version of the service reads.

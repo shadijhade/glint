@@ -1,8 +1,9 @@
 //! The wrapper the state is saved in, and reading it back.
 
-use super::{AppState, PERSIST_VERSION};
+use super::{Anchors, AppState, PERSIST_VERSION, Travel};
 use serde::Serialize;
 use serde_json::{Map, Value};
+use std::collections::HashSet;
 
 /// The saved wrapper around the state.
 #[derive(Serialize)]
@@ -38,15 +39,34 @@ pub fn load_persisted(text: &str) -> AppState {
 /// state, never one to take for the defaults.
 #[must_use]
 pub fn parse_persisted(text: &str) -> Option<AppState> {
+    parse_persisted_at(text, Anchors::default()).map(|(state, _)| state)
+}
+
+/// [`parse_persisted`] on the PC with the anchors `here`, where the paths that a portable copy wrote from its own lead to
+/// the same folders. A path from an anchor that isn't known here is what it was on the PC that saved it. The [`Travel`]
+/// is what a portable copy saves the state with again.
+#[must_use]
+pub fn parse_persisted_at(text: &str, here: Anchors) -> Option<(AppState, Travel)> {
     let mut wrapper = serde_json::from_str::<Map<String, Value>>(text).ok()?;
     if wrapper.get("version").and_then(Value::as_i64) != Some(PERSIST_VERSION) {
         return None;
     }
-    let Some(Value::Object(fields)) = wrapper.remove("state") else {
+    let mut fields = wrapper.remove("state")?;
+    let mut travel = Travel::new(here);
+    let travelled = wrapper.get("at").map(Anchors::read);
+    if let Some(was) = &travelled {
+        travel.read(&mut fields, was);
+    }
+    let Value::Object(fields) = fields else {
         return None;
     };
     let mut state = AppState::default();
     state.read_fields(fields);
+    if travelled.is_some() {
+        // Folders of two PCs can be one path here, and a place is pinned once.
+        let mut pinned = HashSet::new();
+        state.pinned.retain(|place| pinned.insert(place.map_key().into_owned()));
+    }
     // A connection that isn't a share's loads with no id: it goes (see `SHARE`).
     state.remotes.retain(|remote| !remote.id.is_empty());
     // A workspace entry that wasn't one (damaged, or from a newer Glint) loads as an empty shell: it goes too.
@@ -64,5 +84,5 @@ pub fn parse_persisted(text: &str) -> Option<AppState> {
     state
         .quick_pins
         .retain(|key| pinned.iter().any(|p| p.map_key() == key.as_str()));
-    Some(state)
+    Some((state, travel))
 }

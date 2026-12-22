@@ -117,9 +117,10 @@ pub fn init_with(cx: &mut App, housekeeping: bool) {
     })
     .detach();
 
-    // At quit, the engine finishes its archive work.
+    // At quit, the engine finishes its archive work, and a portable copy's temp folder goes.
     cx.on_app_quit(|_| async {
         glint_core::archive::finish();
+        glint_core::portable::clear_temp(crate::platform::secondary::is_secondary());
     })
     .detach();
 

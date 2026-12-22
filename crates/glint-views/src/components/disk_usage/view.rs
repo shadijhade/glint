@@ -13,6 +13,7 @@ use crate::components::segments::{Segment, segmented_small};
 use crate::explorer::TabId;
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
+use glint_core::index::can_change;
 use glint_model::format::{format_size, plural};
 use glint_model::num::{saturating_u64, usize_from_u64};
 use glint_model::usage::{UsageEngine, UsageMap, growth_leaders};
@@ -371,7 +372,7 @@ impl DiskUsage {
         };
         growth_row(t)
             .child(div().min_w_0().truncate().child(why))
-            .children(action.map(|label| {
+            .children(action.filter(|_| can_change()).map(|label| {
                 Button::new("disk-usage-growth-enable")
                     .custom(
                         ButtonCustomVariant::new(cx)
@@ -545,7 +546,7 @@ impl DiskUsage {
                     })),
             );
         }
-        if current.is_some_and(|s| s.map.service_too_old) {
+        if can_change() && current.is_some_and(|s| s.map.service_too_old) {
             bar = bar.child(
                 Button::new("disk-usage-update-service")
                     .custom(

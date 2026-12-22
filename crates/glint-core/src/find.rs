@@ -21,7 +21,7 @@ use glint_model::english;
 use glint_model::marks::Wanted;
 use glint_model::paths::into_text;
 use glint_query::{Filters, Prop, Query, QueryError, parse, without_props};
-pub(crate) use index::same_service;
+pub(crate) use index::service_is_current;
 use index::{Ask, service_reads};
 use marks::MarkedBy;
 use pass::{Checker, Pass};
@@ -104,7 +104,7 @@ pub struct IndexOptions {
     /// ones it comes to (quick search's and Files' order; fd's stays its own).
     pub rank: bool,
     /// Plain words also look in tags and comments (a hit says which it was: [`FindEvent::Marked`]). Sent only to a
-    /// service that is this app's version, which is the one that knows it.
+    /// service of this app's version or a newer one, which knows it.
     pub marks: bool,
 }
 

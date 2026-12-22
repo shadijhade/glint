@@ -504,6 +504,38 @@ fn an_index_that_is_off_offers_to_turn_it_on_and_then_reads_it(cx: &mut TestAppC
     assert_eq!(on, Some(IndexState::On));
 }
 
+/// A portable copy can't turn it on or update it: it says whose service it uses instead.
+#[gpui_kit::test]
+fn a_portable_copy_offers_no_instant_search_for_the_history(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    testing::set_rtl(false);
+    let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+    let mut visual = window(cx);
+    for (problem, title) in [
+        (Problem::Off, "This comes from instant search, which isn't on"),
+        (
+            Problem::TooOld,
+            "The instant search service running is from before this history",
+        ),
+    ] {
+        let fake = Fake::new(Err(problem));
+        visual.update(|window, cx| open_with(window, cx, fake.source(), ""));
+        settle(&mut visual, |cx| has(cx, title));
+        let (why, button) = visual.update(|window, cx| {
+            window.render_frame(cx);
+            let notice = window.find("history-problem");
+            (
+                notice.description().map(str::to_owned),
+                window.try_find("history-enable").is_some(),
+            )
+        });
+        assert_eq!(why.as_deref(), Some(glint_core::index::ONLY_ASKS));
+        assert!(!button, "{title}");
+        visual.update(WindowExt::close_dialog);
+        visual.run_until_parked();
+    }
+}
+
 /// A declined approval prompt says nothing, and the history isn't read again.
 #[gpui_kit::test]
 fn a_declined_prompt_to_turn_it_on_says_nothing(cx: &mut TestAppContext) {

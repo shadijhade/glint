@@ -63,10 +63,11 @@ pub struct Index {
 }
 
 impl Index {
-    /// Whether the status bar offers to turn instant search on: it isn't running.
+    /// Whether the status bar offers to turn instant search on: it isn't running, and this copy of Glint may change
+    /// that.
     #[must_use]
     pub fn can_turn_on(&self) -> bool {
-        matches!(self.state, IndexState::Off | IndexState::Stopped)
+        glint_core::index::can_change() && matches!(self.state, IndexState::Off | IndexState::Stopped)
     }
 
     /// The first drive being read, if one is.
@@ -459,6 +460,10 @@ mod tests {
         assert!(offered(IndexState::Stopped).can_turn_on());
         assert!(!offered(IndexState::On).can_turn_on());
         assert!(!offered(IndexState::Untrusted).can_turn_on());
+        // A portable copy only uses the service.
+        let _pretended = glint_core::portable::testing::as_portable(r"E:\Glint");
+        assert!(!offered(IndexState::Off).can_turn_on());
+        assert!(!offered(IndexState::Stopped).can_turn_on());
     }
 
     #[test]

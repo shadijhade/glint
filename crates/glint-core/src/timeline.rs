@@ -490,7 +490,7 @@ fn live_events(root_lower: &str) -> Vec<LiveFsEvent> {
 
 /// The instant search service, the one running on this PC or a stand-in in tests.
 trait Service {
-    /// Whether it runs and is this app's version, so it supports every filter the query uses.
+    /// Whether it runs and is no older than this app, so it supports every filter the query uses.
     fn current(&self) -> bool;
 
     /// How many files are below `folder`, all the way down. None when the index doesn't have the folder or its
@@ -510,7 +510,7 @@ struct Installed<'a>(&'a Cancel);
 
 impl Service for Installed<'_> {
     fn current(&self) -> bool {
-        crate::find::same_service()
+        crate::find::service_is_current()
     }
 
     fn files_below(&self, folder: &Path) -> Option<u64> {
@@ -525,7 +525,7 @@ impl Service for Installed<'_> {
 /// What changed below `root` within `window_ms`, from one query to the instant search index, by the walk's rules.
 /// None when the index can't cover the whole folder, which is then walked. That is when the folder isn't a plain one
 /// on a drive letter (a share, a `\\?\` path, a place of Glint's own, a folder in an archive) or is a link, when the
-/// service isn't running or isn't this app's version, when it doesn't index the drive or have the folder, and when
+/// service isn't running or is older than this app, when it doesn't index the drive or have the folder, and when
 /// its answer fails part way. `linked(folder, name)` is true when the walk skips that name as a link
 /// ([`Links::has`]).
 ///
@@ -1068,7 +1068,7 @@ mod tests {
 
     type Reply = Box<dyn Fn() -> (Vec<Event>, Option<client::Error>)>;
 
-    /// A stand-in for the service, set up with whether it's this app's version, how many files it counts below the
+    /// A stand-in for the service, set up with whether it's no older than the app, how many files it counts below the
     /// folder, and its answer to a search (its events, then an error part way or none). It keeps the folders it
     /// counted in and the requests it was sent.
     struct Fake {
@@ -1182,8 +1182,7 @@ mod tests {
 
     #[test]
     fn the_walk_answers_what_the_index_cant() {
-        // When the service isn't this app's version, or the folder or its drive isn't in the index, nothing is
-        // searched.
+        // When the service is older than the app, or the folder or its drive isn't in the index, nothing is searched.
         for service in [
             Fake {
                 current: false,

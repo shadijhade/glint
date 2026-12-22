@@ -307,6 +307,7 @@ fn what_the_shell_couldnt_do_is_said_in_the_interfaces_language() {
                 error: denied(),
             },
             Error::NotADrive,
+            Error::RunsFromHere,
             Error::NotEjected,
             Error::RotationPanicked,
             Error::Panicked,

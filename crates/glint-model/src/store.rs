@@ -21,10 +21,11 @@ mod session;
 mod settings;
 #[cfg(test)]
 mod tests;
+mod travel;
 
 pub(crate) use lenient::lenient_deserialize;
 pub use ordered::OrderedMap;
-pub use persist::{load_persisted, parse_persisted, persisted_json};
+pub use persist::{load_persisted, parse_persisted, parse_persisted_at, persisted_json};
 pub use remote::RemoteConnection;
 pub(crate) use saved_paths::{PathsOut, read_paths};
 pub use search::{HistoryItem, MatchOptions, Mode, SearchOptionKey, SearchOptions};
@@ -39,6 +40,7 @@ pub use settings::{
     QuickLookSettings, Settings, SidebarSettings, StartFolder, StartupSettings, StripSettings, TextSearchSettings,
     TextWeight, Theme, TransferSettings, TraySettings,
 };
+pub use travel::{Anchors, Travel, Volume};
 
 /// The saved wrapper's version, always 0. A file of another version is not read.
 pub const PERSIST_VERSION: i64 = 0;

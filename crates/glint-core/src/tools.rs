@@ -19,8 +19,8 @@ pub use replace::sweep;
 pub use status::{ToolStatus, tools_status, version_of};
 
 use crate::archive;
+use crate::host::PathResolver;
 use crate::host::async_runtime::JoinError;
-use crate::host::identifier;
 use crate::{proc, said};
 use glint_model::english;
 use std::io;
@@ -363,7 +363,7 @@ pub fn set_dir(dir: PathBuf) {
 /// so its downloaded tools, models and indexes are found there too.
 pub fn init_outside_app() {
     if DIR.get().is_none()
-        && let Some(data) = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join(identifier()))
+        && let Some(data) = local_data_dir()
     {
         set_dir(data.join("tools"));
     }
@@ -392,9 +392,9 @@ pub(crate) fn data_dir() -> Option<PathBuf> {
     DIR.get().and_then(|d| d.parent()).map(Path::to_path_buf)
 }
 
-/// Glint's local data folder (LOCALAPPDATA\<identifier>), known before the app is (startup.rs).
+/// Glint's local data folder, known before the app is (startup.rs).
 pub(crate) fn local_data_dir() -> Option<PathBuf> {
-    Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(identifier()))
+    PathResolver.app_local_data_dir().ok()
 }
 
 #[cfg(test)]
