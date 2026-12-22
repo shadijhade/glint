@@ -590,7 +590,7 @@ impl TabStrip {
         div().relative().flex_none().child(measure).child(btn)
     }
 
-    /// What the list is, over it: "Tabs" (or which pane's), then its buttons at the end edge. A tab dropped
+    /// What the list is, over it: "Open tabs" (or which pane's), then its buttons at the end edge. A tab dropped
     /// on the header goes to the end of the list, and a double-click on it makes a tab.
     pub(super) fn list_header(
         &self,
@@ -604,7 +604,7 @@ impl TabStrip {
         let count = data.tabs.len();
         let new_tab = Self::new_tab_button(data, cx);
         let pane_button = data.side.map(|_| self.pane_menu_button(data, cx));
-        let heading = data.side.map_or_else(|| t!("Open"), pane_at);
+        let heading = data.side.map_or_else(|| t!("Open tabs"), pane_at);
         row_start()
             .id(SharedString::from(format!("tab-header-{index}")))
             .w_full()
