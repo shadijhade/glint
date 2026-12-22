@@ -6,6 +6,7 @@
 //!
 //! The view is an overlay over the bottom end corner above the status bar, so the workspace adds it as the last
 //! child of its relative root. It draws nothing while there are no jobs, and only the pill while hidden and jobs run.
+//! The panel goes by itself once every job has gone well (`mind_leaving`).
 //! Core tells the jobs at most every 150 ms; each event replaces the list.
 
 mod job;
@@ -21,12 +22,13 @@ use glint_core::queue::{FailureKind, JobKind, JobState, JobView};
 use glint_model::format::format_count;
 use glint_model::num::{nearest_f32, saturating_u64};
 use gpui_kit::{Animation, AnimationExt as _, FocusHandle, HighlightStyle, KeyDownEvent, StyledText};
-use job::failures_label;
+use job::{failures_label, went_well};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::ops::Range;
 use std::pin::Pin;
 use std::sync::Arc;
+use std::time::Duration;
 
 pub use job::{finished, job_from, job_title, status_line, taskbar};
 
@@ -120,6 +122,10 @@ pub struct CopyQueue {
     slides: HashMap<u64, (f32, f32, u32)>,
     /// The panel's keyboard focus (a press inside it takes it), so Escape can hide it.
     focus: FocusHandle,
+    /// Whether the pointer is on the panel.
+    pointed: bool,
+    /// The wait before the panel goes by itself, while there is one.
+    leaving: Option<Task<()>>,
     _events: Option<Subscription>,
 }
 
@@ -167,6 +173,8 @@ impl CopyQueue {
             errors_open: HashSet::new(),
             slides: HashMap::new(),
             focus: cx.focus_handle(),
+            pointed: false,
+            leaving: None,
             _events: events,
         }
     }
@@ -191,20 +199,38 @@ impl CopyQueue {
         self.open
     }
 
-    /// Opens the panel.
+    /// Opens the panel. One that was about to go by itself has its whole time again: a job is on its way to it.
     pub fn show(&mut self, cx: &mut Context<Self>) {
-        self.set_open(true, cx);
+        self.leaving = None;
+        self.open = true;
+        cx.notify();
     }
 
-    /// Hides the panel; the jobs carry on.
+    /// Hides the panel; the jobs carry on. Once they have all ended no pill stands for them, so they leave the list
+    /// as well: the next job would bring them back.
     pub fn hide(&mut self, cx: &mut Context<Self>) {
-        self.set_open(false, cx);
+        if !self.running() {
+            self.send(Command::Clear);
+        }
+        self.open = false;
+        cx.notify();
     }
 
-    fn set_open(&mut self, open: bool, cx: &mut Context<Self>) {
-        if self.open != open {
-            self.open = open;
-            cx.notify();
+    /// Has the panel go by itself once it has nothing more to say for [`STAYS_FOR`]: every job went well, and neither
+    /// the pointer nor the keyboard is on it. When something didn't go it stays until someone closes it. `shown` is
+    /// whether the panel is drawn. Called in every frame, as whatever changes the answer draws one.
+    fn mind_leaving(&mut self, shown: bool, window: &Window, cx: &mut Context<Self>) {
+        // A panel that is no longer drawn isn't told that the pointer has left it.
+        self.pointed &= shown;
+        // A press inside gives it the keyboard too, and that alone doesn't hold it: only keys pressed there do.
+        let keyboard = window.last_input_was_keyboard() && self.focus.contains_focused(window, cx);
+        if !shown || self.pointed || keyboard || !self.jobs.iter().all(went_well) {
+            self.leaving = None;
+        } else if self.leaving.is_none() {
+            self.leaving = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(STAYS_FOR).await;
+                this.update(cx, Self::hide).ok();
+            }));
         }
     }
 
@@ -222,6 +248,8 @@ impl CopyQueue {
             }
         }
         self.jobs = jobs;
+        // What has just been told is there to be read for the whole of its time.
+        self.leaving = None;
         self.sync_taskbar(cx);
         cx.notify();
     }
@@ -278,7 +306,10 @@ fn share_of(job: &JobView) -> f64 {
 
 /// How long a bar takes to reach the number core just told: as long as core waits between news, so it is always
 /// on its way and never waits.
-const SLIDE: std::time::Duration = std::time::Duration::from_millis(150);
+const SLIDE: Duration = Duration::from_millis(150);
+
+/// How long the panel stays once every job has gone well: as long as a notice that asks for nothing.
+const STAYS_FOR: Duration = Duration::from_secs(5);
 
 /// The ids of buttons that carry a job's number.
 fn job_key(id: u64) -> usize {
@@ -779,6 +810,7 @@ fn frame() -> Div {
 impl Render for CopyQueue {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let _span = crate::perf::span("copy queue");
+        self.mind_leaving(self.open && !self.jobs.is_empty(), window, cx);
         if self.jobs.is_empty() {
             return div().into_any_element();
         }
@@ -819,6 +851,10 @@ impl Render for CopyQueue {
                             this.hide(cx);
                             cx.emit(CopyQueueEvent::Hidden);
                         }
+                    }))
+                    .on_hover(cx.listener(|this, over: &bool, _, cx| {
+                        this.pointed = *over;
+                        cx.notify();
                     }))
                     // The panel is over the window's content: clicks on it go no further.
                     .occlude()

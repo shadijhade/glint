@@ -124,6 +124,7 @@ pub(super) fn move_within_drive(job: &Job, sources: Vec<PathBuf>, dest: &Path) -
                     Transfer::Move,
                 ));
                 job.set(|v| {
+                    v.renamed += 1;
                     v.made.push(Made {
                         from: into_text(&source),
                         to: into_text(to),

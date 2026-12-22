@@ -1006,6 +1006,28 @@ fn from_and_to(test: &str) -> (PathBuf, PathBuf, PathBuf) {
     (dir, from, to)
 }
 
+/// A move within a drive copies no file, so the items it renamed are a count of their own. With one of them a job is
+/// done, though another item had gone: it was said to have failed, as no file had been copied.
+#[test]
+fn a_move_within_its_drive_counts_the_items_it_renames() {
+    let (dir, from, to) = from_and_to("renamed");
+    let (note, album, gone) = (from.join("note.txt"), from.join("album"), from.join("gone.txt"));
+    std::fs::write(&note, "kept").unwrap();
+    std::fs::create_dir(&album).unwrap();
+    std::fs::write(album.join("song"), "kept").unwrap();
+    let job = job_on(JobKind::Move, &[&note, &album, &gone], &to);
+    run(&job);
+    let _ = std::fs::remove_dir_all(&dir);
+    let view = told(&job);
+    assert_eq!((view.renamed, view.files, view.files_done), (2, 0, 0));
+    assert_eq!(view.state, JobState::Done);
+    assert!(
+        matches!(&view.errors[..], [failure] if failure.path == into_text(&gone)),
+        "{:?}",
+        view.errors
+    );
+}
+
 #[test]
 fn an_item_moved_within_its_drive_has_the_rights_of_its_new_folder() {
     use glint_win::security::inheritance::FolderRights;

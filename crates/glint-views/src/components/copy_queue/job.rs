@@ -5,6 +5,7 @@
 
 use crate::explorer::Subject;
 use crate::i18n::{self, Separator};
+use crate::kit::label_and_value;
 use crate::platform::window_state::ProgressState;
 use crate::t;
 use glint_core::queue::{FailureKind, JobKind, JobState, JobView};
@@ -18,6 +19,11 @@ use std::collections::HashSet;
 #[must_use]
 pub fn finished(job: &JobView) -> bool {
     job.state.finished()
+}
+
+/// Whether a job has ended with nothing left to tell of it: all that was asked for went, or the person cancelled it.
+pub(super) fn went_well(job: &JobView) -> bool {
+    matches!(job.state, JobState::Done | JobState::Cancelled) && job.errors.is_empty()
 }
 
 /// `STATES[job.state]`: the state in words.
@@ -68,18 +74,34 @@ pub(super) fn took(job: &JobView) -> String {
     }
 }
 
+/// How a finished job ended and what it did: "Done: 10 files (12 MB)". What a move renamed into place is counted in
+/// items, as none of its files was copied: "Done: 2 items", and "Done: 2 items and 1 file (3 KB)" when a taken name
+/// had it copy one more.
+fn done_line(job: &JobView, state: &str) -> SharedString {
+    let files = plural(usize_from_u64(job.files_done), "file");
+    let what = if job.renamed == 0 {
+        files
+    } else {
+        let items = plural(usize_from_u64(job.renamed), "item");
+        if job.files_done == 0 {
+            return label_and_value(state, &items);
+        }
+        i18n::list(&[items, files])
+    };
+    t!(
+        "{state}: {files} ({size})",
+        state = state,
+        files = what,
+        size = format_size(job.bytes_done)
+    )
+}
+
 /// The status line under a job's title: how far it is, or how it ended.
 #[must_use]
 pub fn status_line(job: &JobView) -> String {
     let state = state_text(job.state);
     if finished(job) {
-        let mut line = t!(
-            "{state}: {files} ({size})",
-            state = state,
-            files = plural(usize_from_u64(job.files_done), "file"),
-            size = format_size(job.bytes_done)
-        )
-        .to_string();
+        let mut line = done_line(job, &state).to_string();
         let took = took(job);
         if !took.is_empty() {
             line = i18n::join(
@@ -87,13 +109,15 @@ pub fn status_line(job: &JobView) -> String {
                 Separator::Sentence,
             );
         }
-        if job.verify {
+        // With no file copied there was nothing to check.
+        if job.verify && job.files_done > 0 {
             // Compared in signed numbers: more errors than files isn't "all checked". A file that went without its
-            // marks was checked.
+            // marks was checked. Beside items that were renamed, which nothing checked, the files that were are counted.
             let verified = i64::try_from(job.verified).unwrap_or(i64::MAX);
             let files_done = i64::try_from(job.files_done).unwrap_or(i64::MAX);
             let errors = i64::try_from(job.failures(FailureKind::NotDone)).unwrap_or(i64::MAX);
-            let checked = if verified == files_done - errors || verified == files_done {
+            let all = verified == files_done - errors || verified == files_done;
+            let checked = if all && job.renamed == 0 {
                 t!("each one checked")
             } else {
                 t!("{n} checked", n = format_count(usize_from_u64(job.verified)))

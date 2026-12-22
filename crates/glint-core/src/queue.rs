@@ -183,7 +183,8 @@ pub enum JobState {
     Done,
     /// Stopped by the user before it finished.
     Cancelled,
-    /// Nothing was copied, there was no room, or the worker panicked. `errors` says which.
+    /// Nothing was copied or moved (each item failed, or there was no room), or the worker panicked. `errors` says
+    /// which.
     Failed,
 }
 
@@ -220,6 +221,9 @@ pub struct JobView {
     pub bytes_done: u64,
     /// Files read back and found the same as their originals.
     pub verified: u64,
+    /// The items a move has renamed into place, within a drive. None of their files was copied, so they are in no
+    /// other count.
+    pub renamed: u64,
     /// The file being processed, as a path. None when the job isn't at a file.
     pub current: Option<String>,
     /// Bytes a second, lately.
@@ -441,6 +445,7 @@ fn told(job: &Job) -> JobView {
         bytes: view.bytes,
         bytes_done: view.bytes_done,
         verified: view.verified,
+        renamed: view.renamed,
         current: view.current.clone(),
         speed: view.speed,
         started: view.started,
