@@ -890,6 +890,80 @@ fn beside_the_island_the_words_fold_to_two_lines_then_to_none_and_the_chip_to_it
     assert!(bounds(&mut win, "status-insight").is_none(), "no chip without room");
 }
 
+/// Beside the island what is selected has a line of its own, and a folder's size comes under it a moment after
+/// the folder is selected. The line's room is kept for that moment, so what is selected does not move when the
+/// size comes. Kept for nothing, the room is given up: what is selected glides to the bar's middle, stays there
+/// on the next folder, and glides up again when a line does come. With motion reduced it is simply there.
+#[gpui_kit::test]
+fn the_line_under_what_is_selected_has_its_room_before_it_comes(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for reduced in [false, true] {
+        let mut win = window(cx);
+        go(&mut win, "C:\\a");
+        beside(&mut win, 100.);
+        win.visual.update(|_, cx| cx.set_reduce_motion(reduced));
+        // A file's size is known with the file: two lines.
+        with_explorer(&mut win, |e, cx| e.select_only(Some(Path::new("C:\\a\\one.txt")), cx));
+        let two = bounds(&mut win, "status-counts").expect("the words");
+        // A folder: nothing is known of it yet, and its line has its room.
+        with_explorer(&mut win, |e, cx| e.select_only(Some(Path::new("C:\\a\\sub")), cx));
+        assert!(has(&mut win, "1 selected item"), "nothing is said that isn't known");
+        assert_eq!(bounds(&mut win, "status-counts"), Some(two), "reduced {reduced}");
+        // The selection settles, Aware asks, and the answer comes within the moment: nothing has moved.
+        wait(&mut win, 200);
+        answer(&mut win, 0, "C:\\a\\sub", Part::Inside(ins(40, 5000, true)));
+        assert_eq!(bounds(&mut win, "status-counts"), Some(two), "reduced {reduced}");
+
+        // A folder Aware gets no answer about: the room is kept while it looks, and then given up.
+        go(&mut win, "C:\\");
+        with_explorer(&mut win, |e, cx| e.select_only(Some(Path::new("C:\\big")), cx));
+        assert_eq!(bounds(&mut win, "status-counts"), Some(two), "reduced {reduced}");
+        wait(&mut win, 200);
+        wait(&mut win, 800);
+        assert_eq!(bounds(&mut win, "status-counts"), Some(two), "it is still looking");
+        wait(&mut win, 1010);
+        let alone = bounds(&mut win, "status-counts").expect("the words");
+        let step = (two.size.height - alone.size.height) / 2.;
+        assert!(step > px(2.), "one line: {alone:?} after {two:?}");
+        let sunk = alone.top() - two.top();
+        if reduced {
+            assert!((sunk - step).abs() < px(0.5), "there at once: {sunk:?} of {step:?}");
+        } else {
+            assert!(sunk < step - px(2.), "on its way there: {sunk:?} of {step:?}");
+            wait(&mut win, 400);
+        }
+        let alone = bounds(&mut win, "status-counts").expect("the words");
+        assert!(
+            (alone.top() - two.top() - step).abs() < px(0.5),
+            "{alone:?} after {two:?}"
+        );
+        // The next folder nothing is known of: what is selected stays where it is.
+        with_explorer(&mut win, |e, cx| e.select_only(Some(Path::new("C:\\busy")), cx));
+        assert_eq!(bounds(&mut win, "status-counts"), Some(alone), "reduced {reduced}");
+        wait(&mut win, 100);
+        assert_eq!(bounds(&mut win, "status-counts"), Some(alone), "reduced {reduced}");
+        // An answer comes after all: what is selected goes up to make room, at a glide.
+        wait(&mut win, 100);
+        let asked = win.senders.borrow().len();
+        let told = Answer {
+            path: "C:\\busy".into(),
+            part: Part::Inside(ins(100, 1000, true)),
+        };
+        assert!(win.senders.borrow()[asked - 1].try_send(told).is_ok());
+        wait(&mut win, 20);
+        let came = bounds(&mut win, "status-counts").expect("the words");
+        assert_eq!(came.size.height, two.size.height, "reduced {reduced}");
+        if reduced {
+            assert_eq!(came, two);
+        } else {
+            assert!(came.top() - two.top() > px(2.), "on its way up: {came:?} to {two:?}");
+            wait(&mut win, 400);
+            assert_eq!(bounds(&mut win, "status-counts"), Some(two));
+        }
+        win.visual.update(|_, cx| cx.set_reduce_motion(true));
+    }
+}
+
 /// The folder is written to: three notices, so the chip says "Changing now".
 fn change(win: &mut Win, folder: &str) {
     for _ in 0..3 {

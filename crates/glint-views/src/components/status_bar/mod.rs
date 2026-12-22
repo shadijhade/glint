@@ -29,6 +29,7 @@ use glint_model::paths::into_text;
 use index::{Index, IndexModel, Volume};
 use std::cell::Cell;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 use summary::{Summary, Thumbs, stages, thumbs_stage};
 
 /// The bar's height: the dock's, at the foot of the sheet (the commands' island sits over its middle).
@@ -40,6 +41,11 @@ const LARGE: f32 = 32.;
 const EXTRA_LARGE: f32 = 36.;
 /// How many kinds the popover lists as chips.
 const CHIPS: usize = 6;
+/// How long the room of the line under what is selected is kept while nothing is known to say there. Aware
+/// looks into a folder once the selection has settled, and most answer within this.
+const LINE_WAIT: Duration = Duration::from_millis(400);
+/// How long it is kept while Aware is still looking into what is selected (a slow drive).
+const LINE_WAIT_LOOKING: Duration = Duration::from_secs(2);
 
 pub use chips::Insight;
 
@@ -76,6 +82,15 @@ impl Rolled {
     }
 }
 
+/// The line under what is selected, in the dock's two lines.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Line {
+    /// Its room is kept though nothing stands there yet.
+    kept: bool,
+    /// How far under their place the words are drawn, on their way to it.
+    lift: Pixels,
+}
+
 /// The status bar: a GPUI entity the workspace places at the bottom of the window.
 pub struct StatusBar {
     explorer: Entity<Explorer>,
@@ -92,6 +107,13 @@ pub struct StatusBar {
     /// The weight of the selection and the files inside it, as last drawn: where their next roll starts.
     rolled_size: Rolled,
     rolled_inside: Rolled,
+    /// Since when what is selected, on its own line beside the island, has had nothing under it, and the task
+    /// that draws the bar again when the room kept for a line may be given up. None once another selection is
+    /// made.
+    bare: Option<(Instant, Task<()>)>,
+    /// The room of the line under what is selected was given up: nothing came there in time. What is selected
+    /// then stays in the bar's middle until a line does come.
+    line_gone: bool,
     /// The chip at the dock's end is a tab stop.
     insight_focus: FocusHandle,
     /// The selection's counts, kept from one change of the explorer to the next.
@@ -197,6 +219,8 @@ impl StatusBar {
             details_focus: cx.focus_handle(),
             thumbs,
             segment_focus: Vec::new(),
+            bare: None,
+            line_gone: false,
             beside: Rc::default(),
             _subscriptions: subscriptions,
         }
@@ -220,6 +244,7 @@ impl StatusBar {
             self.feed.close();
         }
         // The entries the words look into, and the folder the chip may speak of.
+        let before = std::mem::take(&mut self.selected);
         (self.selected, self.folder) = match self.explorer.read(cx).active_tab() {
             Some(tab) => {
                 let chosen = if (1..=sentence::MOST).contains(&summary.selected) {
@@ -238,8 +263,52 @@ impl StatusBar {
             }
             None => (Vec::new(), String::new()),
         };
+        // Another selection: what is known of it has its moment to come (`line_awaited`).
+        if !before
+            .iter()
+            .map(|entry| &entry.path)
+            .eq(self.selected.iter().map(|entry| &entry.path))
+        {
+            self.bare = None;
+        }
         self.summary = summary;
         self.dirty = false;
+    }
+
+    /// Whether the room of the line under what is selected is kept though nothing stands there (`lines` is
+    /// `Some(false)`, see [`Self::lines_of`]): for a moment after the selection is made, in which what is known
+    /// of a folder usually comes. Given up at once, what is selected went down and came up again on every folder
+    /// the selection passed. Once it was kept for nothing it is not kept again until a line has come: where
+    /// nothing is found out about folders, what is selected stays in the bar's middle.
+    fn line_awaited(&mut self, lines: Option<bool>, cx: &mut Context<Self>) -> bool {
+        if lines != Some(false) {
+            (self.bare, self.line_gone) = (None, false);
+            return false;
+        }
+        let Some(aware) = crate::aware::try_shared(cx).filter(|_| !self.line_gone) else {
+            self.line_gone = true;
+            return false;
+        };
+        let now = cx.background_executor().now();
+        let (since, _) = self.bare.get_or_insert_with(|| {
+            // Drawn again when the room may be given up.
+            let over = cx.spawn(async move |bar, cx| {
+                for wait in [LINE_WAIT, LINE_WAIT_LOOKING.saturating_sub(LINE_WAIT)] {
+                    cx.background_executor().timer(wait).await;
+                    if bar.update(cx, |_, cx| cx.notify()).is_err() {
+                        return;
+                    }
+                }
+            });
+            (now, over)
+        });
+        let waited = now.saturating_duration_since(*since);
+        let looking = || {
+            let aware = aware.read(cx);
+            self.selected.iter().any(|entry| aware.settling(entry))
+        };
+        self.line_gone = waited >= LINE_WAIT && (waited >= LINE_WAIT_LOOKING || !looking());
+        !self.line_gone
     }
 
     /// The first click of the press that closes the popover is the press's own, so it does nothing else.
@@ -457,12 +526,16 @@ enum ChipRoom {
 
 /// The selection's words where the dock's start is tight: what is selected, and what is known of it under it in
 /// smaller letters.
-fn two_lines(head: AnyElement, rest: Option<AnyElement>) -> AnyElement {
+fn two_lines(head: AnyElement, rest: Option<AnyElement>, kept: bool) -> AnyElement {
+    let rest = rest
+        .map(|rest| div().text_size(theme::size::XXS).child(rest))
+        // The room of a line that may yet come is a line of nothing.
+        .or_else(|| kept.then(|| div().h(rems(1.))));
     col()
         .justify_center()
         .line_height(rems(1.))
         .child(head)
-        .children(rest.map(|rest| div().text_size(theme::size::XXS).child(rest)))
+        .children(rest)
         .into_any_element()
 }
 
@@ -592,16 +665,38 @@ impl Render for StatusBar {
         let size_roll = self.rolled_size.step(deep.bytes);
         let inside_roll = self.rolled_inside.step(deep.inside);
         let insight = self.insight(cx);
+        // What is selected, on a line of its own beside the island, stands half a line lower when nothing is
+        // under it. A folder's size comes there a moment after the folder is selected: the line's room is kept
+        // for that moment, so nothing moves. When the room is given up, or a line comes later still, what is
+        // selected glides the half line.
+        let lines = Self::lines_of(&self.summary, &deep, wide);
+        let kept = self.line_awaited(lines, cx);
+        let sunk = lines.map_or(px(0.), |two| {
+            let alone = !(two || kept);
+            window.rem_size() * 0.5 * settling("status-bar-words", usize::from(alone), true, window, cx)
+        });
         let s = &self.summary;
 
-        let left = Self::left(s, &deep, (size_roll, inside_roll), wide, &t, cx);
+        let left = Self::left(
+            s,
+            &deep,
+            (size_roll, inside_roll),
+            wide,
+            Line { kept, lift: sunk },
+            &t,
+            cx,
+        );
         let right = self.right(s, insight, wide, thumbs.as_ref(), &t, cx);
         // An end never runs under the island: it is cut at its own room. The start's words are at the bar's
         // start edge, the end's against its end edge, whatever is between them. Each end takes the pointer over what
-        // it shows (it occludes the dock, whose empty room moves the window).
+        // it shows (it occludes the dock, whose empty room moves the window). The start is as tall as the bar: its
+        // words are cut at its sides, not over and under themselves while they glide.
         let left = div()
             .flex_none()
             .min_w_0()
+            .h_full()
+            .flex()
+            .items_center()
             .overflow_hidden()
             .occlude()
             .when(side > 0., |left| left.max_w(px(side)))

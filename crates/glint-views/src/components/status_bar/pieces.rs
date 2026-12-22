@@ -7,7 +7,7 @@ use super::summary::{
     thumbs_title,
 };
 use super::{
-    CHIPS, ChipRoom, Rolls, Room, StatusBar, StatusBarEvent, Wide, chips, indexing_text, sentence, summary,
+    CHIPS, ChipRoom, Line, Rolls, Room, StatusBar, StatusBarEvent, Wide, chips, indexing_text, sentence, summary,
     timing_block, tint, two_lines,
 };
 use crate::components::viz;
@@ -62,19 +62,30 @@ impl StatusBar {
             )
     }
 
+    /// Beside the island, with little room, the words start at the selection: it has a line of its own.
+    fn brief(s: &Summary, wide: Wide) -> bool {
+        wide.docked && !wide.reaches(Room::Large) && s.selected > 0
+    }
+
+    /// Whether the words are those ([`Self::brief`]), and then whether a line of what is known of the selection
+    /// stands under the one that says what is selected.
+    pub(super) fn lines_of(s: &Summary, deep: &sentence::Deep, wide: Wide) -> Option<bool> {
+        Self::brief(s, wide).then(|| sentence::pieces_in(s, deep, true).len() > 1)
+    }
+
     /// The counts on the left (`shown`, hidden, selected and the selection's size, with what is known of what
     /// is inside it), and Copy paths when several are selected and the window is wide. `rolls` are where the
-    /// size and the files inside roll from, once they are known.
+    /// size and the files inside roll from, once they are known; `line` is the line under what is selected.
     pub(super) fn left(
         s: &Summary,
         deep: &sentence::Deep,
         rolls: Rolls,
         wide: Wide,
+        line: Line,
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        // Beside the island, with little room, the words start at the selection.
-        let brief = wide.docked && !wide.reaches(Room::Large) && s.selected > 0;
+        let brief = Self::brief(s, wide);
         let text: SharedString = if s.this_pc {
             drives(s.drives)
         } else if brief {
@@ -95,6 +106,7 @@ impl StatusBar {
             two_lines(
                 div().truncate().child(head).into_any_element(),
                 (!rest.is_empty()).then(|| div().truncate().child(rest).into_any_element()),
+                line.kept,
             )
         } else {
             div().truncate().child(text.clone()).into_any_element()
@@ -153,6 +165,7 @@ impl StatusBar {
                     .test_support()
                     // Words longer than the room beside the island end in an ellipsis.
                     .when(wide.side > 0., |counts| counts.max_w(px(wide.side)).overflow_hidden())
+                    .when(line.lift != px(0.), |counts| counts.relative().top(line.lift))
                     // No room for a word: none is drawn (a screen reader is still told).
                     .children(wide.words.then_some(words)),
             )
@@ -283,7 +296,7 @@ impl StatusBar {
                 i18n::Separator::Dot,
             ));
         match head {
-            Some(head) => two_lines(head, Some(row.into_any_element())),
+            Some(head) => two_lines(head, Some(row.into_any_element()), false),
             None => row.into_any_element(),
         }
     }
