@@ -3,7 +3,7 @@
 use crate::components::menus::kinds::{shared_by, takes_marks};
 use crate::components::menus::on_disk;
 use crate::components::seen_listing::SeenListing;
-use crate::explorer::{self, Rows, Selection, Tab};
+use crate::explorer::{self, LoadState, Rows, Selection, Tab};
 use glint_model::entries::{FileEntry, is_archived, is_recycled};
 use glint_model::paths::into_text;
 
@@ -18,6 +18,8 @@ pub struct Summary {
     /// The folder, or where a search looks.
     pub path: String,
     pub items: usize,
+    /// The folder has been read, so `items` is how many it holds ([`counted`]).
+    pub counted: bool,
     /// Everything inside, once known: the Recycle Bin's, from its listing.
     pub total: Option<u64>,
     /// Windows keeps this account out of it: there is nothing listed to count.
@@ -41,6 +43,12 @@ impl Scan {
     }
 }
 
+/// Whether there is a count of `tab`'s items to tell. There is none while its first listing is on its way: it has
+/// no rows then, and "0 items" would be said of a folder that has some.
+fn counted(tab: &Tab) -> bool {
+    !tab.rows.is_empty() || !matches!(tab.load, LoadState::Idle | LoadState::Loading)
+}
+
 impl Summary {
     /// What `tab` shows, with what its listing was scanned for and the total its folder sizes came to (the bin's own
     /// total comes first).
@@ -54,6 +62,7 @@ impl Summary {
                 .map_or_else(|| tab.location.text(), |find| find.scope.text())
                 .into_owned(),
             items: tab.rows.len(),
+            counted: counted(tab),
             total: scan.total.or(sized),
             no_access: tab.is_closed() && !find,
         }
@@ -190,6 +199,7 @@ pub(super) struct Fingerprint {
     pub(super) selection: Selection,
     pub(super) summary_path: String,
     closed: bool,
+    counted: bool,
     /// The folder sizes measured for the folder, once done.
     sized: Option<u64>,
 }
@@ -202,6 +212,7 @@ impl PartialEq for Fingerprint {
             && self.selection.same_paths(&other.selection)
             && self.summary_path == other.summary_path
             && self.closed == other.closed
+            && self.counted == other.counted
             && self.sized == other.sized
     }
 }
@@ -220,6 +231,7 @@ impl Fingerprint {
                 .map_or_else(|| tab.location.text(), |f| f.scope.text())
                 .into_owned(),
             closed: tab.is_closed(),
+            counted: counted(tab),
             sized,
         }
     }

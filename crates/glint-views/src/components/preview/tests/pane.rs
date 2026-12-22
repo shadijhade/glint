@@ -18,6 +18,27 @@ fn nothing_selected_shows_the_folders_card(cx: &mut TestAppContext) {
     assert!(env.has("Preview pane"));
 }
 
+/// The card counts the items of a folder that has been read. Of one whose first listing is on its way it says the
+/// name alone: "0 items" would be said of a folder that has some.
+#[gpui_kit::test]
+fn the_folders_card_counts_no_items_before_the_folder_is_read(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    assert!(env.has("25 items"));
+    // A tab opens on the folder in it, which is empty, and the read of that one is held back.
+    let inside = env.path("sub");
+    let held = env.disk.hold(&inside);
+    env.explorer.update(&mut env.visual, |e, cx| {
+        e.new_tab(Some(Location::from_path(&inside)), cx);
+    });
+    env.visual.run_until_parked();
+    assert!(env.has("Select a file to preview it"), "the card of the tab in front");
+    assert!(!env.has("25 items"), "the tab before is not what the card is about");
+    assert!(!env.has("0 items"), "nothing is counted yet");
+    drop(held);
+    env.until("the folder is read", |env| env.has("0 items"));
+}
+
 #[gpui_kit::test]
 fn one_file_is_shown_once_the_selection_has_rested(cx: &mut TestAppContext) {
     let _guard = testing::lock();

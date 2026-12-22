@@ -360,7 +360,7 @@ impl PreviewPane {
             .child(div().mb(space(1.)).child(picture))
             .child(folder_name(t, name))
             // This PC holds drives, which nothing here was counted of.
-            .children((!this_pc).then(|| folder_line(items_and_total(summary.items, summary.total))))
+            .children((!this_pc).then(|| counted_line(summary, || items_and_total(summary.items, summary.total))))
             .child(folder_hint(t, t!("Select a file to preview it")))
             .into_any_element()
     }
@@ -399,7 +399,7 @@ fn special_folder(summary: &Summary, t: &theme::Tokens, cx: &App) -> Option<AnyE
             folder_card("preview-bin", t!("Recycle Bin"), cx)
                 .child(muted_icon(IconName::Trash))
                 .child(folder_name(t, t!("Recycle Bin")))
-                .child(folder_line(items_and_total(summary.items, total)))
+                .child(counted_line(summary, || items_and_total(summary.items, total)))
                 .child(folder_hint(t, t!("Select an item to look at it before you restore it")))
                 .into_any_element(),
         );
@@ -409,7 +409,7 @@ fn special_folder(summary: &Summary, t: &theme::Tokens, cx: &App) -> Option<AnyE
             folder_card("preview-gallery", t!("Gallery"), cx)
                 .child(muted_icon(IconName::Images))
                 .child(folder_name(t, t!("Gallery")))
-                .child(folder_line(items(summary.items)))
+                .child(counted_line(summary, || items(summary.items)))
                 .child(folder_hint(t, t!("Select one to look at it")))
                 .into_any_element(),
         );
@@ -419,9 +419,9 @@ fn special_folder(summary: &Summary, t: &theme::Tokens, cx: &App) -> Option<AnyE
             folder_card("preview-recent", t!("Recent"), cx)
                 .child(muted_icon(IconName::Clock))
                 .child(folder_name(t, t!("Recent")))
-                .child(folder_line(
-                    t!("{items} opened lately", items = items(summary.items)).to_string(),
-                ))
+                .child(counted_line(summary, || {
+                    t!("{items} opened lately", items = items(summary.items)).to_string()
+                }))
                 .child(folder_hint(t, t!("Select a file to preview it")))
                 .into_any_element(),
         );
@@ -456,6 +456,16 @@ fn items_and_total(count: usize, total: Option<u64>) -> String {
 pub(super) fn no_access_line(count: usize) -> String {
     let counted = if count > 0 { items(count) } else { String::new() };
     i18n::join(&[counted, t!("No access").to_string()], Separator::Dot)
+}
+
+/// The line of the card that counts the folder's items, which `line` words. Until the folder has been read it is
+/// empty, and there: the lines around it stay where they are when the count comes.
+fn counted_line(summary: &Summary, line: impl FnOnce() -> String) -> AnyElement {
+    if summary.counted {
+        folder_line(line()).into_any_element()
+    } else {
+        div().child("\u{a0}").into_any_element()
+    }
 }
 
 /// A line of facts on the folder's card.
