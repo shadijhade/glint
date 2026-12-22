@@ -650,6 +650,74 @@ fn in_a_narrow_pane_a_smart_button_loses_its_word_then_goes_and_never_leaves_the
     assert_eq!(again.size.width, whole.size.width);
 }
 
+/// What stands at the head's end is made for the width the head has in the frame that draws it. A pane made
+/// narrower at once (another opens beside it) shows no frame of the chips it had room for before, and a button
+/// never one frame out of its pane. (A head too narrow for an end at all gives it up, and has it back, a frame
+/// later: it goes by its own width as last drawn. Where the end is there it is right for the width it has.)
+#[gpui_kit::test]
+fn the_heads_end_is_right_in_the_first_frame_of_a_new_width(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    // What the frame on screen shows, without drawing another.
+    let shown = |visual: &mut VisualTestContext| {
+        visual.update(|window, _| {
+            let chips = (0..CHIPS)
+                .filter(|&chip| window.try_find(("pane-head-chip", chip)).is_some())
+                .count();
+            let rest = window
+                .try_find("pane-head-rest")
+                .and_then(|rest| rest.label().map(str::to_string));
+            let pill = window.try_find((Lens::History.id(), 0usize)).map(|pill| pill.bounds());
+            let end = window.try_find("pane-head-end").map(|end| end.bounds());
+            (chips, rest, pill, end)
+        })
+    };
+    {
+        let (_head, mut visual) = open_every_kind(cx);
+        let mut before = shown(&mut visual);
+        let mut changes = 0;
+        for width in [520u16, 340, 760, 900] {
+            // The resize draws one frame.
+            visual.simulate_resize(size(px(f32::from(width)), px(600.)));
+            let first = shown(&mut visual);
+            testing::frames(&mut visual);
+            let settled = shown(&mut visual);
+            assert!(settled.3.is_some(), "at {width}: the head has an end");
+            assert_eq!(first, settled, "at {width}");
+            changes += usize::from((settled.0, &settled.1) != (before.0, &before.1));
+            before = settled;
+        }
+        assert!(changes >= 3, "the widths ask for different chips: {changes}");
+    }
+    let (head, mut visual, _) = open_photos(cx);
+    go(&mut visual, "C:\\Repo");
+    assert_eq!(lenses_of(&head, &mut visual), [Lens::History]);
+    testing::frames(&mut visual);
+    let (.., whole, _) = shown(&mut visual);
+    let whole = whole.expect("a wide pane shows the button");
+    let mut seen = [false; 3];
+    for width in [330u16, 900, 200, 900, 160, 900] {
+        visual.simulate_resize(size(px(f32::from(width)), px(600.)));
+        let first = shown(&mut visual);
+        testing::frames(&mut visual);
+        let settled = shown(&mut visual);
+        match (first.3, settled.3) {
+            (Some(_), Some(_)) => assert_eq!(first, settled, "at {width}"),
+            (_, None) => assert_eq!(first.2, None, "at {width}: no button in a head too narrow for one"),
+            (None, Some(_)) => {}
+        }
+        let (.., pill, end) = first;
+        if let Some(pill) = pill {
+            let end = end.expect("the button is in the end");
+            assert!(
+                pill.left() >= end.left() && pill.right() <= end.right() && pill.size.height <= end.size.height,
+                "at {width}: {pill:?} in {end:?}"
+            );
+        }
+        seen[pill.map_or(2, |pill| usize::from(pill.size.width < whole.size.width))] = true;
+    }
+    assert_eq!(seen, [true; 3], "whole, its icon alone, and gone");
+}
+
 #[gpui_kit::test]
 fn an_arrival_is_a_different_place_not_a_refresh_or_a_search(cx: &mut TestAppContext) {
     let _guard = testing::lock();

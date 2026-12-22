@@ -86,9 +86,9 @@ pub struct PaneHead {
     last_place: Option<(TabId, Location)>,
     /// What is to be worked out again.
     stale: Stale,
-    /// How wide the chips' and buttons' place was when last drawn, in pixels (below 0 until it has been).
-    room: Rc<Cell<f32>>,
-    /// How wide the head was, the same way.
+    /// What had a chip in the frame last drawn: the band lights the kinds of the chip for the rest from it.
+    fit: draw::Fit,
+    /// How wide the head was when last drawn, in pixels (below 0 until it has been).
     across: Rc<Cell<f32>>,
     /// The chip or the part of the band that the pointer is on.
     pointed: Option<band::Pointed>,
@@ -172,7 +172,7 @@ impl PaneHead {
                 head: true,
                 labels: true,
             },
-            room: Rc::new(Cell::new(-1.)),
+            fit: draw::Fit::default(),
             across: Rc::new(Cell::new(-1.)),
             pointed: None,
             rest: rest::Rest::default(),
@@ -577,10 +577,7 @@ impl Render for PaneHead {
         let narrow = self.across.get() >= 0. && self.across.get() < f32::from(NARROW.to_pixels(window.rem_size()));
         let short = narrow || self.is_low(window, cx);
         let name = Self::name_block(&head, short, &t).when(narrow, |name| name.flex_1().max_w(relative(1.)));
-        let lenses = self.lenses_now(&head, cx);
-        let pills = self.pills(&lenses, window);
-        let fit = self.fit(&head, &lenses, pills, window);
-        let end = (!narrow).then(|| self.end_block(&head, fit, &lenses, pills, &t, cx));
+        let end = (!narrow).then(|| Self::end_block(cx));
         let name_row = row_start()
             .relative()
             .w_full()
@@ -590,7 +587,7 @@ impl Render for PaneHead {
             .child(self.zooms(name, cx))
             .children(end)
             .children(self.tile_buttons(narrow, cx));
-        let band = self.band(&head, fit, cx);
+        let band = self.band(&head, self.fit, cx);
         let (name_row, band) = self.arrive(name_row, band, cx);
         let beside = self.beside_note(&head, &t, cx);
         col()
