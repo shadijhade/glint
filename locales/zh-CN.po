@@ -4693,8 +4693,8 @@ msgstr "恢复：将选中项放回各自被删除的文件夹"
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid ""
 "Empty the Recycle Bin: everything in it, on every drive, deleted for good "
-"(Windows asks first)"
-msgstr "清空回收站：彻底删除其中所有驱动器上的所有内容（Windows 会先询问）"
+"(Glint asks first)"
+msgstr "清空回收站：彻底删除其中所有驱动器上的所有内容（Glint 会先询问）"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs

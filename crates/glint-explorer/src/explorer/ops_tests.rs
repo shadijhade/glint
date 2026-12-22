@@ -2256,13 +2256,12 @@ fn emptying_the_recycle_bin_says_so_only_when_windows_emptied_it(cx: &mut TestAp
     assert!(h.go(cx, glint_model::paths::RECYCLE_BIN));
     assert_eq!(h.names(cx), ["one.txt"]);
 
-    // Windows asked and the answer was no.
-    h.disk.set_recycle_answer(false);
+    // Cancelled while Windows emptied it.
+    h.disk.cancel_next();
     h.task(cx, Explorer::empty_recycle_bin);
     assert!(!h.said().contains(&OpNotice::EmptiedBin));
     assert_eq!(h.disk.bin_names(), ["one.txt"]);
 
-    h.disk.set_recycle_answer(true);
     h.task(cx, Explorer::empty_recycle_bin);
     assert!(h.said().contains(&OpNotice::EmptiedBin));
     assert_eq!(h.disk.bin_names(), Vec::<String>::new());

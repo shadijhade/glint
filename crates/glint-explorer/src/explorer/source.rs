@@ -95,7 +95,7 @@ pub trait Source {
     /// Paste as link: links to `sources` made in `dest` (junctions, hardlinks, shortcuts), what was made and what
     /// couldn't be (`glint_core::links::paste_as_links`). It fails only when core's task gave no answer.
     fn paste_as_links(&self, sources: Vec<PathBuf>, dest: PathBuf) -> Fut<Result<links::Report, JoinError>>;
-    /// Empties the Recycle Bin, every drive's, after Windows' own question: whether it's empty now.
+    /// Empties the Recycle Bin, every drive's, without asking: whether it's empty now (false when it was cancelled).
     fn recycle_empty(&self) -> Fut<Result<bool, FileOpError>>;
     /// A folder or empty file in `parent`, numbered like Explorer when the name is taken: its path.
     fn create_entry(&self, parent: &Path, name: &str, item: NewItem) -> Fut<Result<PathBuf, CreateError>>;

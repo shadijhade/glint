@@ -43,11 +43,6 @@ impl FakeDisk {
         self.state.borrow_mut().paste_file = name.map(str::to_string);
     }
 
-    /// What Windows' "Empty the Recycle Bin" question is answered (default yes).
-    pub fn set_recycle_answer(&self, yes: bool) {
-        self.state.borrow_mut().answers.recycle = yes;
-    }
-
     /// The kinds the New menu has.
     pub fn set_new_kinds(&self, kinds: Vec<NewKind>) {
         self.state.borrow_mut().new_kinds = kinds;

@@ -4945,10 +4945,10 @@ msgstr ""
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid ""
 "Empty the Recycle Bin: everything in it, on every drive, deleted for good "
-"(Windows asks first)"
+"(Glint asks first)"
 msgstr ""
 "Vaciar la Papelera de reciclaje: elimina de forma permanente todo su "
-"contenido en todas las unidades (Windows pregunta primero)"
+"contenido en todas las unidades (Glint pregunta primero)"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs

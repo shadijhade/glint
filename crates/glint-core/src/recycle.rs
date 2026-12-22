@@ -1,7 +1,7 @@
 //! The Recycle Bin, a place Glint opens like a folder (`shell:RecycleBinFolder`, File Explorer's name
 //! for it): what's in it, every drive's, as the shell lists it, each item with the name it had, the
 //! folder it was deleted from, when, and its size (a folder's, everything in it), from the `$I` record
-//! Windows keeps next to its `$R` file. Emptying it asks first, as File Explorer does. Restoring and
+//! Windows keeps next to its `$R` file. The window asks before it is emptied. Restoring and
 //! deleting for good are file operations on each item's `$R` path (`shell/file_op.rs`).
 
 use crate::fsx::{self, Entry};
@@ -126,12 +126,12 @@ pub fn listing(started: Instant) -> Result<fsx::Listing, shell::Error> {
     })
 }
 
-/// Empties the Recycle Bin, every drive's, as File Explorer does: Windows asks first, then shows its
-/// progress. Whether it's empty now (false when the person said no).
+/// Empties the Recycle Bin, every drive's, which the person was asked about already: Windows shows its
+/// progress. Whether it's empty now (false when they cancelled it).
 ///
 /// # Errors
 ///
-/// When Windows can't empty the Recycle Bin (saying no isn't an error), or the task fails.
+/// When Windows can't empty the Recycle Bin (cancelling isn't an error), or the task fails.
 pub async fn recycle_empty(window: crate::host::Window) -> Result<bool, shell::Error> {
     let owner = shell::owner(&window);
     spawn_blocking(move || imp::empty(owner)).await?
@@ -157,11 +157,11 @@ mod imp {
         in_sta(|| Ok(recycle_bin::items()?))?
     }
 
-    /// Empties the Recycle Bin: false when the person said no.
+    /// Empties the Recycle Bin, which the person was asked about already: false when they cancelled it while it ran.
     ///
     /// # Errors
     ///
-    /// When Windows can't empty it; declining is not an error.
+    /// When Windows can't empty it; cancelling is not an error.
     pub(super) fn empty(owner: isize) -> Result<bool, Error> {
         in_sta(move || {
             let emptied = recycle_bin::empty(Some(Hwnd::from_raw(owner)));

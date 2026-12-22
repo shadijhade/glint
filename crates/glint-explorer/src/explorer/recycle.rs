@@ -90,7 +90,7 @@ impl Explorer {
         self.delete_shown(ask.tab, ask.paths, op, ask.next, cx)
     }
 
-    /// Empties the Recycle Bin, every drive's, after Windows' own question.
+    /// Empties the Recycle Bin, every drive's, which the window asked about already.
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn empty_recycle_bin(&mut self, cx: &mut Context<Self>) -> Task<()> {
         let emptying = self.source.recycle_empty();
@@ -99,7 +99,7 @@ impl Explorer {
             this.update(cx, |this, cx| {
                 match result {
                     Ok(true) => cx.emit(ExplorerEvent::Operation(OpNotice::EmptiedBin)),
-                    // Windows asked and the answer was no.
+                    // It was cancelled while it ran.
                     Ok(false) => {}
                     Err(error) => cx.emit(ExplorerEvent::Operation(OpNotice::Failed {
                         what: Failing::EmptyBin,

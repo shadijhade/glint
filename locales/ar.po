@@ -5056,10 +5056,10 @@ msgstr "استعادة: إعادة كل عنصر محدد إلى المجلد ا
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid ""
 "Empty the Recycle Bin: everything in it, on every drive, deleted for good "
-"(Windows asks first)"
+"(Glint asks first)"
 msgstr ""
 "إفراغ سلة المحذوفات: حذف كل ما فيها نهائيًا، على كل محركات الأقراص (يسأل "
-"Windows أولًا)"
+"Glint أولًا)"
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs

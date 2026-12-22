@@ -57,7 +57,7 @@ impl CommandBar {
         // long for the line.
         let restore_tip = t!("Restore: the selection back into the folder each was deleted from");
         let empty_tip =
-            t!("Empty the Recycle Bin: everything in it, on every drive, deleted for good (Windows asks first)");
+            t!("Empty the Recycle Bin: everything in it, on every drive, deleted for good (Glint asks first)");
         let delete_name = keyed("Delete for good ({0})", &[&actions::Delete]);
         group
             .child(

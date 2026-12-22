@@ -262,7 +262,7 @@ impl Source for FakeDisk {
             if let Some(message) = state.fail.take() {
                 return Err(FileOpError::Shell(core_error(message)));
             }
-            if !state.answers.recycle {
+            if std::mem::take(&mut state.answers.cancel) {
                 return Ok(false);
             }
             state.folders.insert(key(RECYCLE_BIN), empty_folder());

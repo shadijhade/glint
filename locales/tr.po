@@ -4878,10 +4878,10 @@ msgstr "Geri Yükle: seçimi her birinin silindiği klasöre geri yükleyin"
 #: crates/glint-views/src/components/command_bar/groups.rs
 msgid ""
 "Empty the Recycle Bin: everything in it, on every drive, deleted for good "
-"(Windows asks first)"
+"(Glint asks first)"
 msgstr ""
 "Geri Dönüşüm Kutusu’nu boşalt. Tüm sürücülerin geri dönüşüm kutularındaki "
-"öğeler kalıcı olarak silinir. Windows önce onay ister."
+"öğeler kalıcı olarak silinir. Glint önce onay ister."
 
 #. {0}, {1}: the keys that do it (Ctrl+X), which Glint fills in
 #: crates/glint-views/src/components/command_bar/groups.rs
