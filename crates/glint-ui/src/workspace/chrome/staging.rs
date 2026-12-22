@@ -190,6 +190,29 @@ impl Workspace {
             if before.find || now.find {
                 return Some(Plan::Swap);
             }
+            // In columns the folders stand side by side, the one gone into at the end: into it or out of it,
+            // they move on one, and the views step that way. A zoom about a row would draw each column
+            // twice, the one where it was and the other where it went.
+            let columns = before.shown == Some(Shown::Columns) && now.shown == Some(Shown::Columns);
+            let to_the_start = !crate::i18n::is_rtl();
+            if columns && stage::step_toward(&before.path, &now.path).is_some() {
+                return Some(Plan::Sidestep {
+                    to_the_left: to_the_start,
+                });
+            }
+            if columns && stage::step_toward(&now.path, &before.path).is_some() {
+                return Some(Plan::Sidestep {
+                    to_the_left: !to_the_start,
+                });
+            }
+            // Another folder of the same column: the column they are both in stays as it is.
+            if columns
+                && Path::new(&before.path)
+                    .parent()
+                    .is_some_and(|above| Path::new(&now.path).parent() == Some(above))
+            {
+                return Some(Plan::Twin);
+            }
             // Into a folder the old view showed (or one inside it): from its row or tile.
             if let Some(step) = stage::step_toward(&before.path, &now.path) {
                 let step = Path::new(&step);
@@ -230,6 +253,9 @@ impl Workspace {
         match (before.shown, now.shown) {
             (before, now) if before == now => None,
             (Some(Shown::List), Some(Shown::Grid)) | (Some(Shown::Grid), Some(Shown::List)) => Some(Plan::Morph),
+            // The folder's head is the same over the columns as over the list: it is drawn once, where it is.
+            (Some(Shown::Columns), Some(Shown::List | Shown::Grid))
+            | (Some(Shown::List | Shown::Grid), Some(Shown::Columns)) => Some(Plan::Twin),
             _ => Some(Plan::Swap),
         }
     }

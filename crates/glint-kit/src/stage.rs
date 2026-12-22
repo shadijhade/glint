@@ -20,6 +20,9 @@ use std::time::{Duration, Instant};
 const STEP: f32 = 1.06;
 /// How much a view gives when it goes somewhere unrelated, and when there is nowhere to go.
 const NUDGE: f32 = 1.035;
+/// How far the views step aside when folders that stand side by side move on one, in pixels: enough to say
+/// which way they went.
+const SIDESTEP: f32 = 16.;
 
 /// Where the camera goes as one view gives way to the next.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -83,6 +86,16 @@ impl Flight {
         }
     }
 
+    /// Both views stepping a little to one side, the old one clearing as it goes and the new one coming as
+    /// fast: the way things went that stand side by side.
+    fn aside(about: Point<Pixels>, to_the_left: bool) -> Self {
+        let by = px(if to_the_left { -SIDESTEP } else { SIDESTEP });
+        Self {
+            to: point(about.x + by, about.y),
+            ..Self::across(1., about, theme::motion::BASE)
+        }
+    }
+
     /// The flight at `t`, the part of its time gone (0 to 1; later is its end).
     #[must_use]
     pub fn at(&self, t: f32) -> Moment {
@@ -141,6 +154,12 @@ pub enum Plan {
     /// new one. What the two draw alike stays as it is; only what differs (how far down the tab is, what is
     /// selected in it) is seen to change.
     Twin,
+    /// The folders stand side by side (the columns) and have moved on one: both views step a little the way
+    /// they went, the old one clearing as it goes.
+    Sidestep {
+        /// Whether they went to the left: into a folder, in English.
+        to_the_left: bool,
+    },
     /// The same items laid out another way (the list for the grid): the old view clears where it is while the
     /// new one's items fly to their places from where the old one drew them (the view flies them: [`Morph`]).
     Morph,
@@ -170,6 +189,7 @@ impl Plan {
             Plan::Rise(_) => "rise",
             Plan::Swap => "swap",
             Plan::Twin => "twin",
+            Plan::Sidestep { .. } => "sidestep",
             Plan::Morph => "morph",
             Plan::Resize { .. } => "resize",
             Plan::Bump { .. } => "bump",
@@ -206,6 +226,7 @@ impl Plan {
             Plan::Swap => Flight::across(NUDGE, middle, theme::motion::BASE),
             // A view that grew as it left would draw every name the two share twice, a little apart.
             Plan::Twin => Flight::over(middle, theme::motion::BASE, 0.5),
+            Plan::Sidestep { to_the_left } => Flight::aside(middle, *to_the_left),
             Plan::Resize { ratio, pivot } => {
                 let about = pivot.and_then(inside).unwrap_or(middle);
                 Flight {
@@ -830,6 +851,31 @@ mod tests {
         let along = morph.progress(began + theme::motion::MORPH / 2).expect("half way");
         assert!(along > 0.5 && along < 1., "{along}");
         assert_eq!(morph.progress(began + theme::motion::MORPH), None);
+    }
+
+    #[test]
+    fn a_sidestep_takes_both_views_the_same_way() {
+        let about = point(px(400.), px(300.));
+        for to_the_left in [true, false] {
+            let flight = Flight::aside(about, to_the_left);
+            let way = if to_the_left { -1. } else { 1. };
+            // The old view starts where it was, and the new one a step behind it.
+            let start = flight.at(0.);
+            let (leaving, there) = start.leaving.expect("the old view");
+            assert!(leaving.is_identity() && (there - 1.).abs() < 1e-3);
+            let behind = f32::from(start.arriving.0.translate.x);
+            assert!((behind + way * SIDESTEP).abs() < 1e-3, "{behind}");
+            // On the way both have gone the same way, neither of them larger or smaller.
+            let moment = flight.at(0.3);
+            let (leaving, _) = moment.leaving.expect("still clearing");
+            assert!(f32::from(leaving.translate.x) * way > 0.);
+            assert!(f32::from(moment.arriving.0.translate.x) * way < 0.);
+            assert!((leaving.scale - 1.).abs() < 1e-3 && (moment.arriving.0.scale - 1.).abs() < 1e-3);
+            assert!(leaving.translate.y == px(0.) && moment.arriving.0.translate.y == px(0.));
+            // The new view ends in its place, alone.
+            let end = flight.at(1.);
+            assert!(end.leaving.is_none() && end.arriving.0.is_identity());
+        }
     }
 
     #[test]

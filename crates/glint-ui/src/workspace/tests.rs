@@ -590,6 +590,58 @@ fn a_pane_is_cued_into_a_folder_out_of_it_and_over_to_somewhere_else(cx: &mut Te
     assert_eq!(cue(&mut visual), (start + 8, "bump"));
 }
 
+/// In columns the folders stand side by side: into one or out of it they move on one, and the views step that
+/// way (mirrored in Arabic). Another folder of the same column, and the same folder as columns, are drawn
+/// where they are.
+#[gpui_kit::test]
+fn columns_step_the_way_the_folders_went(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    for rtl in [false, true] {
+        let (mut visual, workspace) = open_workspace_on(cx, rtl, |disk| {
+            disk.folder("C:\\Work\\docs", Vec::new());
+            disk.folder("D:\\Else", Vec::new());
+        });
+        // The pane's last cue: its name, and the way it steps when it is a sidestep.
+        let cue = |visual: &mut VisualTestContext| {
+            visual.run_until_parked();
+            visual.update(|window, cx| {
+                window.render_frame(cx);
+                let cue = workspace.read(cx).panes[0].stage.cue.as_ref().expect("a cue");
+                let to_the_left = match cue.plan {
+                    crate::stage::Plan::Sidestep { to_the_left } => Some(to_the_left),
+                    _ => None,
+                };
+                (cue.plan.name(), to_the_left)
+            })
+        };
+        let go = |visual: &mut VisualTestContext, path: &str| {
+            let location = Location::parse(path);
+            visual.update(|_, cx| {
+                Workspace::explorer(cx, |e, cx| e.navigate(location, explorer::NavOptions::default(), cx));
+            });
+        };
+        // The same folder as columns: its head stays, and nothing steps.
+        visual.update(|_, cx| Workspace::choose_view(ViewMode::Columns, cx));
+        assert_eq!(cue(&mut visual), ("twin", None), "rtl {rtl}");
+        // Into a folder: the columns move on one toward the start.
+        go(&mut visual, "C:\\Work\\src");
+        assert_eq!(cue(&mut visual), ("sidestep", Some(!rtl)), "rtl {rtl}");
+        // Another folder of the same column.
+        go(&mut visual, "C:\\Work\\docs");
+        assert_eq!(cue(&mut visual), ("twin", None), "rtl {rtl}");
+        // Out again: the other way.
+        visual.update(|_, cx| Workspace::explorer(cx, |e, cx| e.go_up(cx).detach()));
+        assert_eq!(cue(&mut visual), ("sidestep", Some(rtl)), "rtl {rtl}");
+        // Somewhere else is somewhere else, in columns too.
+        go(&mut visual, "D:\\Else");
+        assert_eq!(cue(&mut visual), ("swap", None), "rtl {rtl}");
+        // And the list again, in the same folder.
+        visual.update(|_, cx| Workspace::choose_view(ViewMode::List, cx));
+        assert_eq!(cue(&mut visual), ("twin", None), "rtl {rtl}");
+        testing::set_rtl(false);
+    }
+}
+
 /// A tab opened on the folder shown draws the same rows where the other drew them. Were it to arrive as a view
 /// of somewhere else does, the one growing as it leaves, every name would be drawn twice a little apart.
 #[gpui_kit::test]
