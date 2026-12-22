@@ -2469,6 +2469,16 @@ msgid "Redo"
 msgstr "重做"
 
 #: crates/glint-kit/src/kit.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/dialogs/marks_export.rs
+#: crates/glint-views/src/dialogs/marks_import/happened.rs
+#: crates/glint-views/src/dialogs/marks_import.rs
+msgid "Close"
+msgstr "关闭"
+
+#: crates/glint-kit/src/kit.rs
 msgid "{free} free of {total}"
 msgstr "{total} 中剩余 {free}"
 
@@ -7833,15 +7843,6 @@ msgstr "将此搜索从侧边栏移除"
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "Keep this search in the sidebar, to run it again with one click"
 msgstr "将此搜索保留在侧边栏，以便一键重新运行"
-
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/preview/frame/menu.rs
-#: crates/glint-views/src/components/preview/frame.rs
-#: crates/glint-views/src/dialogs/marks_export.rs
-#: crates/glint-views/src/dialogs/marks_import/happened.rs
-#: crates/glint-views/src/dialogs/marks_import.rs
-msgid "Close"
-msgstr "关闭"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "Back to the folder (Esc)"

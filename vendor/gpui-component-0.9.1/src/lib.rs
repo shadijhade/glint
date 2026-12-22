@@ -179,3 +179,19 @@ pub(crate) fn test_redraw(window: &mut gpui::Window, cx: &mut gpui::App) {
     window.refresh();
     window.draw(cx).clear(cx);
 }
+
+/// Glint: what the buttons that close a dialog and a notification are called.
+struct CloseName(fn() -> gpui::SharedString);
+impl gpui::Global for CloseName {}
+
+/// Glint: a screen reader calls the buttons that close a dialog and a notification what `name` gives, in the language of
+/// the interface, in place of "Close".
+pub fn set_close_name(name: fn() -> gpui::SharedString, cx: &mut gpui::App) {
+    cx.set_global(CloseName(name));
+}
+
+/// What those buttons are called now.
+pub(crate) fn close_name(cx: &gpui::App) -> gpui::SharedString {
+    cx.try_global::<CloseName>()
+        .map_or_else(|| "Close".into(), |name| (name.0)())
+}

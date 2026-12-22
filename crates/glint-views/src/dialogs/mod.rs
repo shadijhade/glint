@@ -407,6 +407,20 @@ mod tests {
         assert_eq!(main.get(), 1, "enabled again, Enter works");
     }
 
+    /// The kit draws the button that closes a dialog; its name is Glint's, in the interface's language.
+    #[gpui_kit::test]
+    fn the_button_that_closes_it_is_named_in_the_interfaces_language(cx: &mut TestAppContext) {
+        use glint_model::i18n::{Language, speaking};
+        let _guard = testing::lock();
+        let (mut visual, ..) = open(cx, 3, true);
+        assert!(testing::has(&mut visual, "Close"));
+        let named = speaking(Language::De, || {
+            visual.update(|window, _| window.refresh());
+            testing::has(&mut visual, "Schließen")
+        });
+        assert!(named);
+    }
+
     #[gpui_kit::test]
     fn escape_closes_a_dialog(cx: &mut TestAppContext) {
         let _guard = testing::lock();

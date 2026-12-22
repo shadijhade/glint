@@ -25,10 +25,11 @@ pub use presence::{
     Arrival, FoldArrow, Leaves, Uncovered, afterimages, arrives, fold_arrow, leaves, settling, uncovered,
 };
 
-/// Gives the kit's controls what they take from Glint: the menu of a text box, in the interface's language. It comes
-/// after `gpui_kit::init`.
+/// Gives the kit's controls what they take from Glint, in the interface's language: the menu of a text box, and what the
+/// button is called that closes a dialog or a notice. It comes after `gpui_kit::init`.
 pub fn init(cx: &mut App) {
     gpui_kit::component::input::set_context_menu(edit_menu::of, cx);
+    gpui_kit::component::set_close_name(|| crate::t!("Close"), cx);
 }
 
 /// What `build` makes for the box it is given, built once that box is laid out: in the same frame, so it is

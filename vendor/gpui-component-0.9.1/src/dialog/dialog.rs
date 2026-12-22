@@ -827,10 +827,22 @@ impl RenderOnce for Dialog {
                                                     )
                                                 })
                                                 .when_some(self.title, |this, title| {
+                                                    // Glint: a long title ends, or wraps, before the button that
+                                                    // closes the dialog.
+                                                    let beside = if self.props.close_button {
+                                                        px(24.)
+                                                    } else {
+                                                        px(0.)
+                                                    };
+                                                    let (left, right) = if self.props.right_to_left {
+                                                        (beside, px(0.))
+                                                    } else {
+                                                        (px(0.), beside)
+                                                    };
                                                     this.child(
                                                         DialogTitle::new()
-                                                            .pl(paddings.left)
-                                                            .pr(paddings.right)
+                                                            .pl(paddings.left + left)
+                                                            .pr(paddings.right + right)
                                                             .when(
                                                                 self.props.right_to_left,
                                                                 |title| title.text_right(),
@@ -871,6 +883,7 @@ impl RenderOnce for Dialog {
                                             )
                                         })
                                         .children(self.props.close_button.then(|| {
+                                            let close_name = crate::close_name(cx);
                                             let top = (paddings.top - px(10.)).max(px(8.));
                                             let right = (paddings.right - px(10.)).max(px(8.));
 
@@ -888,7 +901,7 @@ impl RenderOnce for Dialog {
                                                         .small()
                                                         .ghost()
                                                         .icon(IconName::Close)
-                                                        .accessibility_label("Close")
+                                                        .accessibility_label(close_name)
                                                 })
                                         }))
                                         .when(closing, |surface| {

@@ -2595,6 +2595,16 @@ msgid "Redo"
 msgstr "Yinele"
 
 #: crates/glint-kit/src/kit.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/dialogs/marks_export.rs
+#: crates/glint-views/src/dialogs/marks_import/happened.rs
+#: crates/glint-views/src/dialogs/marks_import.rs
+msgid "Close"
+msgstr "Kapat"
+
+#: crates/glint-kit/src/kit.rs
 msgid "{free} free of {total}"
 msgstr "{total} alanın {free} kadarı boş"
 
@@ -8132,15 +8142,6 @@ msgstr "Bu aramayı kenar çubuğundan çıkar"
 msgid "Keep this search in the sidebar, to run it again with one click"
 msgstr ""
 "Tek tıklamayla tekrar çalıştırmak için bu aramayı kenar çubuğunda tutun"
-
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/preview/frame/menu.rs
-#: crates/glint-views/src/components/preview/frame.rs
-#: crates/glint-views/src/dialogs/marks_export.rs
-#: crates/glint-views/src/dialogs/marks_import/happened.rs
-#: crates/glint-views/src/dialogs/marks_import.rs
-msgid "Close"
-msgstr "Kapat"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "Back to the folder (Esc)"

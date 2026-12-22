@@ -2674,6 +2674,16 @@ msgid "Redo"
 msgstr "Wiederholen"
 
 #: crates/glint-kit/src/kit.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/dialogs/marks_export.rs
+#: crates/glint-views/src/dialogs/marks_import/happened.rs
+#: crates/glint-views/src/dialogs/marks_import.rs
+msgid "Close"
+msgstr "Schließen"
+
+#: crates/glint-kit/src/kit.rs
 msgid "{free} free of {total}"
 msgstr "{free} frei von {total}"
 
@@ -8257,15 +8267,6 @@ msgid "Keep this search in the sidebar, to run it again with one click"
 msgstr ""
 "Diese Suche in der Seitenleiste behalten, um sie mit einem Klick erneut "
 "auszuführen"
-
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/preview/frame/menu.rs
-#: crates/glint-views/src/components/preview/frame.rs
-#: crates/glint-views/src/dialogs/marks_export.rs
-#: crates/glint-views/src/dialogs/marks_import/happened.rs
-#: crates/glint-views/src/dialogs/marks_import.rs
-msgid "Close"
-msgstr "Schließen"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "Back to the folder (Esc)"

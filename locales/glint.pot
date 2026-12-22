@@ -2464,6 +2464,16 @@ msgid "Redo"
 msgstr ""
 
 #: crates/glint-kit/src/kit.rs
+#: crates/glint-views/src/components/pane_bars/mod.rs
+#: crates/glint-views/src/components/preview/frame/menu.rs
+#: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/dialogs/marks_export.rs
+#: crates/glint-views/src/dialogs/marks_import/happened.rs
+#: crates/glint-views/src/dialogs/marks_import.rs
+msgid "Close"
+msgstr ""
+
+#: crates/glint-kit/src/kit.rs
 msgid "{free} free of {total}"
 msgstr ""
 
@@ -7820,15 +7830,6 @@ msgstr ""
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "Keep this search in the sidebar, to run it again with one click"
-msgstr ""
-
-#: crates/glint-views/src/components/pane_bars/mod.rs
-#: crates/glint-views/src/components/preview/frame/menu.rs
-#: crates/glint-views/src/components/preview/frame.rs
-#: crates/glint-views/src/dialogs/marks_export.rs
-#: crates/glint-views/src/dialogs/marks_import/happened.rs
-#: crates/glint-views/src/dialogs/marks_import.rs
-msgid "Close"
 msgstr ""
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
