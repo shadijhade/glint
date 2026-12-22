@@ -4696,6 +4696,7 @@ msgstr "Więcej w oknie dialogowym systemu Windows"
 #: crates/glint-views/src/components/preview/frame/find.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Find"
 msgstr "Znajdź"
 
@@ -6468,6 +6469,7 @@ msgstr "Data"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Name"
 msgstr "Nazwa"
@@ -13491,10 +13493,6 @@ msgid "This picture is Glint's wallpaper now"
 msgstr "Ten obraz jest teraz tapetą Glint"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-msgid "1. Find and replace"
-msgstr "1. Znajdź i zamień"
-
-#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Regex"
 msgstr "Regex"
 
@@ -13515,8 +13513,12 @@ msgid "Replace with"
 msgstr "Zamień na"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-msgid "2. Pattern and case"
-msgstr "2. Wzorzec i wielkość liter"
+msgid "Find and replace"
+msgstr "Znajdź i zamień"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+msgid "Pattern"
+msgstr "Wzorzec"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Start #"
@@ -13527,17 +13529,21 @@ msgid "Step"
 msgstr "Krok"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-msgid "Pattern"
-msgstr "Wzorzec"
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "Reading the files' details…"
+msgstr "Odczytywanie szczegółów plików…"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Letter case"
 msgstr "Wielkość liter"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
-msgid "Reading the files' details…"
-msgstr "Odczytywanie szczegółów plików…"
+msgid "Pattern and case"
+msgstr "Wzorzec i wielkość liter"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+msgid "Case"
+msgstr "Wielkość"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Rename by example (FlashFill)"
@@ -13582,12 +13588,6 @@ msgstr "Reguły"
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "By example"
 msgstr "Według przykładu"
-
-#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
-msgid "Every item is renamed, or none is, and Undo puts the names back"
-msgstr ""
-"Zmienione zostaną nazwy wszystkich elementów albo żadnego, a polecenie "
-"Cofnij przywraca poprzednie nazwy"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "Undo last batch"
@@ -13709,6 +13709,12 @@ msgstr "Nie udało się zmienić nazw elementów"
 #: crates/glint-views/src/dialogs/batch_rename/dialog.rs
 msgid "Rename items"
 msgstr "Zmień nazwy elementów"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog.rs
+msgid "Every item is renamed, or none is, and Undo puts the names back"
+msgstr ""
+"Zmienione zostaną nazwy wszystkich elementów albo żadnego, a polecenie "
+"Cofnij przywraca poprzednie nazwy"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog.rs
 msgid "New names"
@@ -17498,6 +17504,12 @@ msgstr "Usunięto „{name}” z Ostatnich"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "Usunięto {what} z Ostatnich"
+
+#~ msgid "1. Find and replace"
+#~ msgstr "1. Znajdź i zamień"
+
+#~ msgid "2. Pattern and case"
+#~ msgstr "2. Wzorzec i wielkość liter"
 
 #~ msgid ""
 #~ "Glint's pink, or the color chosen in Windows' Settings → Personalization "

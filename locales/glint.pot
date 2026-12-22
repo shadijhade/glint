@@ -4361,6 +4361,7 @@ msgstr ""
 #: crates/glint-views/src/components/preview/frame/find.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Find"
 msgstr ""
 
@@ -6047,6 +6048,7 @@ msgstr ""
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Name"
 msgstr ""
@@ -12544,10 +12546,6 @@ msgid "This picture is Glint's wallpaper now"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-msgid "1. Find and replace"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Regex"
 msgstr ""
 
@@ -12568,7 +12566,11 @@ msgid "Replace with"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-msgid "2. Pattern and case"
+msgid "Find and replace"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+msgid "Pattern"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
@@ -12580,7 +12582,8 @@ msgid "Step"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-msgid "Pattern"
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "Reading the files' details…"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
@@ -12588,8 +12591,11 @@ msgid "Letter case"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
-msgid "Reading the files' details…"
+msgid "Pattern and case"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+msgid "Case"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
@@ -12634,10 +12640,6 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "By example"
-msgstr ""
-
-#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
-msgid "Every item is renamed, or none is, and Undo puts the names back"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
@@ -12734,6 +12736,10 @@ msgstr ""
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog.rs
 msgid "Rename items"
+msgstr ""
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog.rs
+msgid "Every item is renamed, or none is, and Undo puts the names back"
 msgstr ""
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog.rs

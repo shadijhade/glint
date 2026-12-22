@@ -4729,6 +4729,7 @@ msgstr "المزيد في مربع حوار Windows"
 #: crates/glint-views/src/components/preview/frame/find.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Find"
 msgstr "بحث"
 
@@ -6539,6 +6540,7 @@ msgstr "التاريخ"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Name"
 msgstr "الاسم"
@@ -14056,10 +14058,6 @@ msgid "This picture is Glint's wallpaper now"
 msgstr "هذه الصورة هي الآن خلفية Glint"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-msgid "1. Find and replace"
-msgstr "1. البحث والاستبدال"
-
-#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Regex"
 msgstr "تعبير عادي"
 
@@ -14080,8 +14078,12 @@ msgid "Replace with"
 msgstr "النص البديل"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-msgid "2. Pattern and case"
-msgstr "2. النمط وحالة الأحرف"
+msgid "Find and replace"
+msgstr "البحث والاستبدال"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+msgid "Pattern"
+msgstr "النمط"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Start #"
@@ -14092,17 +14094,21 @@ msgid "Step"
 msgstr "الخطوة"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-msgid "Pattern"
-msgstr "النمط"
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "Reading the files' details…"
+msgstr "جارٍ قراءة تفاصيل الملفات…"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Letter case"
 msgstr "حالة الأحرف"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
-msgid "Reading the files' details…"
-msgstr "جارٍ قراءة تفاصيل الملفات…"
+msgid "Pattern and case"
+msgstr "النمط وحالة الأحرف"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+msgid "Case"
+msgstr "حالة الأحرف"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Rename by example (FlashFill)"
@@ -14147,10 +14153,6 @@ msgstr "القواعد"
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "By example"
 msgstr "بالمثال"
-
-#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
-msgid "Every item is renamed, or none is, and Undo puts the names back"
-msgstr "تُعاد تسمية كل العناصر أو لا شيء منها، ويعيد التراجع الأسماء كما كانت"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "Undo last batch"
@@ -14305,6 +14307,10 @@ msgstr "تعذّرت إعادة تسمية العناصر"
 #: crates/glint-views/src/dialogs/batch_rename/dialog.rs
 msgid "Rename items"
 msgstr "إعادة تسمية العناصر"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog.rs
+msgid "Every item is renamed, or none is, and Undo puts the names back"
+msgstr "تُعاد تسمية كل العناصر أو لا شيء منها، ويعيد التراجع الأسماء كما كانت"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog.rs
 msgid "New names"
@@ -19133,6 +19139,12 @@ msgstr "تمت إزالة «{name}» من الأخيرة"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "تمت إزالة {what} من الأخيرة"
+
+#~ msgid "1. Find and replace"
+#~ msgstr "1. البحث والاستبدال"
+
+#~ msgid "2. Pattern and case"
+#~ msgstr "2. النمط وحالة الأحرف"
 
 #~ msgid ""
 #~ "Glint's pink, or the color chosen in Windows' Settings → Personalization "

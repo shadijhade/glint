@@ -4615,6 +4615,7 @@ msgstr "Más en el cuadro de diálogo de Windows"
 #: crates/glint-views/src/components/preview/frame/find.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Find"
 msgstr "Buscar"
 
@@ -6365,6 +6366,7 @@ msgstr "Fecha"
 #: crates/glint-views/src/components/menus/folder.rs
 #: crates/glint-views/src/components/palette/commands/groups.rs
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Name"
 msgstr "Nombre"
@@ -13170,10 +13172,6 @@ msgid "This picture is Glint's wallpaper now"
 msgstr "Esta imagen es ahora el fondo de Glint"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-msgid "1. Find and replace"
-msgstr "1. Buscar y reemplazar"
-
-#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Regex"
 msgstr "Regex"
 
@@ -13194,8 +13192,12 @@ msgid "Replace with"
 msgstr "Reemplazar por"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-msgid "2. Pattern and case"
-msgstr "2. Patrón y mayúsculas/minúsculas"
+msgid "Find and replace"
+msgstr "Buscar y reemplazar"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+msgid "Pattern"
+msgstr "Patrón"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Start #"
@@ -13206,17 +13208,21 @@ msgid "Step"
 msgstr "Incremento"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-msgid "Pattern"
-msgstr "Patrón"
+#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
+msgid "Reading the files' details…"
+msgstr "Leyendo los detalles de los archivos…"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Letter case"
 msgstr "Mayúsculas y minúsculas"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
-#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
-msgid "Reading the files' details…"
-msgstr "Leyendo los detalles de los archivos…"
+msgid "Pattern and case"
+msgstr "Patrón y mayúsculas/minúsculas"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
+msgid "Case"
+msgstr "Mayúsculas"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/cards.rs
 msgid "Rename by example (FlashFill)"
@@ -13261,12 +13267,6 @@ msgstr "Reglas"
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "By example"
 msgstr "Con un ejemplo"
-
-#: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
-msgid "Every item is renamed, or none is, and Undo puts the names back"
-msgstr ""
-"Se renombran todos los elementos o ninguno, y Deshacer devuelve los nombres "
-"anteriores"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog/chrome.rs
 msgid "Undo last batch"
@@ -13372,6 +13372,12 @@ msgstr "No se pudieron renombrar los elementos"
 #: crates/glint-views/src/dialogs/batch_rename/dialog.rs
 msgid "Rename items"
 msgstr "Renombrar elementos"
+
+#: crates/glint-views/src/dialogs/batch_rename/dialog.rs
+msgid "Every item is renamed, or none is, and Undo puts the names back"
+msgstr ""
+"Se renombran todos los elementos o ninguno, y Deshacer devuelve los nombres "
+"anteriores"
 
 #: crates/glint-views/src/dialogs/batch_rename/dialog.rs
 msgid "New names"
@@ -16750,6 +16756,12 @@ msgstr "Se quitó “{name}” de Recientes"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "Quitado de Recientes: {what}"
+
+#~ msgid "1. Find and replace"
+#~ msgstr "1. Buscar y reemplazar"
+
+#~ msgid "2. Pattern and case"
+#~ msgstr "2. Patrón y mayúsculas/minúsculas"
 
 #~ msgid ""
 #~ "Glint's pink, or the color chosen in Windows' Settings → Personalization "

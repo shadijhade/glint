@@ -2,6 +2,7 @@
 //! items' marks couldn't be read.
 
 use super::BatchRenameDialog;
+use crate::components::segments::{Segment, segmented};
 use crate::dialogs::batch_rename::engine::Simulation;
 use crate::dialogs::batch_rename::model::{Applied, RenameMode, undo_batch};
 use crate::explorer::UndoId;
@@ -10,59 +11,32 @@ use crate::{notices, t, theme};
 use glint_model::format::{format_count, plural, plural_sentence};
 
 impl BatchRenameDialog {
-    /// The mode switch.
-    fn mode_switch(mode: RenameMode, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        row_start()
-            .id("batch-rename-mode")
-            .role(Role::RadioGroup)
-            .aria_label(t!("Rename mode"))
-            .test_support()
-            .gap(space(1.))
-            .p(space(0.5))
-            .rounded(theme::size::RADIUS_SM)
-            .bg(t.muted.opacity(0.5))
-            .child(
-                Button::new("batch-rename-mode-rules")
-                    .ghost()
-                    .xsmall()
-                    .selected(mode == RenameMode::Rules)
-                    .toggled(mode == RenameMode::Rules)
-                    .label(t!("Rules"))
-                    .on_click(cx.listener(|this, _, window, cx| this.switch_mode(RenameMode::Rules, window, cx))),
-            )
-            .child(
-                Button::new("batch-rename-mode-example")
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::Sparkles)
-                    .selected(mode == RenameMode::ByExample)
-                    .toggled(mode == RenameMode::ByExample)
-                    .label(t!("By example"))
-                    .on_click(cx.listener(|this, _, window, cx| this.switch_mode(RenameMode::ByExample, window, cx))),
-            )
-    }
-
     /// The mode switch, the last batch's Undo and Reset.
     pub(super) fn header(
         mode: RenameMode,
         last: Option<(Applied, UndoId)>,
         running: bool,
-        t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let mode_switch = Self::mode_switch(mode, t, cx);
+        let this = cx.weak_entity();
+        let modes = segmented(
+            "batch-rename-mode",
+            t!("Rename mode"),
+            &mode,
+            vec![
+                Segment::new(RenameMode::Rules, t!("Rules")),
+                Segment::new(RenameMode::ByExample, t!("By example")),
+            ],
+            move |mode, window, cx| {
+                this.update(cx, |this, cx| this.switch_mode(mode, window, cx)).ok();
+            },
+            cx,
+        );
         row_start()
-            .gap(space(3.))
+            .gap(space(2.))
             .items_center()
-            .child(mode_switch)
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    .child(t!("Every item is renamed, or none is, and Undo puts the names back")),
-            )
+            .child(modes)
+            .child(div().flex_1())
             .children(last.map(|(applied, step)| {
                 let what = applied.what();
                 Button::new("batch-rename-undo-last")
@@ -136,7 +110,6 @@ impl BatchRenameDialog {
                         Button::new("batch-rename-apply")
                             .primary()
                             .small()
-                            .icon(IconName::Sparkles)
                             .label(t!("Rename {what}", what = plural(changed, "item")))
                             .loading(running)
                             .disabled(!can_apply)

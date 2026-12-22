@@ -1,4 +1,4 @@
-//! What more than one part of the dialog draws with: the card, the diff text and the placeholders.
+//! What more than one part of the dialog draws with: the form's lines, the diff text and the placeholders.
 
 use crate::kit::prelude::*;
 use crate::{t, theme};
@@ -7,17 +7,26 @@ use glint_model::chardiff::Edit;
 use glint_model::text::trim;
 use std::ops::Range;
 
-/// A rules card: bordered, on the card color.
-pub(super) fn card(t: &theme::Tokens) -> Div {
-    col()
-        .flex_1()
-        .min_w_0()
-        .gap(space(2.))
-        .p(space(3.))
-        .rounded(theme::size::RADIUS)
-        .border_1()
-        .border_color(t.border)
-        .bg(t.card)
+/// A part of the form: its lines under one another.
+pub(super) fn part() -> Div {
+    col().w_full().gap(space(3.))
+}
+
+/// A line of the form: what it is about, and what is chosen for it. The lines' boxes start under one another.
+pub(super) fn field(label: SharedString, boxes: impl IntoElement, t: &theme::Tokens) -> Div {
+    row_start()
+        .w_full()
+        .items_start()
+        .gap(space(3.))
+        .child(
+            row_start()
+                .w(space(20.))
+                .h(space(7.))
+                .flex_none()
+                .text_color(t.muted_foreground)
+                .child(label),
+        )
+        .child(div().flex_1().min_w_0().child(boxes))
 }
 
 /// A name's pieces as the text that is drawn and the runs `style` lays over the pieces it gives one for (byte ranges

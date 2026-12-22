@@ -21,7 +21,7 @@ const ROW: Rems = rems(ROW_REMS);
 /// The share of the window's height the dialog may take, and what the rest of it needs (title, header, the
 /// two cards, the list's heading, the footer and the gaps), in rems.
 const LIST_OF_WINDOW: f32 = 0.88;
-const OTHER_REMS: f32 = 30.;
+const OTHER_REMS: f32 = 25.;
 
 mod cards;
 mod chrome;
@@ -399,7 +399,7 @@ impl Render for BatchRenameDialog {
         // aren't copied each time it is drawn.
         let frame = &self.frame;
         let (mode, reading, running) = (frame.mode, frame.reading, frame.running);
-        let header = Self::header(mode, Self::last_batch(cx), running, &t, cx);
+        let header = Self::header(mode, Self::last_batch(cx), running, cx);
         let cards = match mode {
             RenameMode::Rules => vec![
                 self.find_card(&frame.rules, frame.sim.regex_error.as_ref(), &t, &mono, cx)
@@ -440,15 +440,17 @@ impl Render for BatchRenameDialog {
             .text_size(theme::size::SM)
             // The dialog layer sits outside the workspace's tree, so the start-aligned text is set here too.
             .text_start()
-            .pt(space(1.))
+            .child(
+                div()
+                    .text_color(t.muted_foreground)
+                    .child(t!("Every item is renamed, or none is, and Undo puts the names back")),
+            )
             .child(header)
             .child(
-                row_start()
-                    .items_start()
+                col()
                     .gap(space(3.))
-                    .p(space(4.))
-                    .rounded(theme::size::RADIUS)
-                    .bg(t.muted.opacity(0.2))
+                    .pt(space(1.))
+                    .pb(space(2.))
                     .text_size(theme::size::XS)
                     .children(cards),
             )
