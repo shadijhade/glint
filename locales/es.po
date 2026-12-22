@@ -3479,6 +3479,7 @@ msgstr "Todos en una hoja: F1 o Ctrl+/ en cualquier lugar"
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/dialogs/history/chrome.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
 msgid "Show"
 msgstr "Mostrar"
@@ -4050,6 +4051,7 @@ msgstr "Nueva ventana"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/settings/cleanup.rs
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Clean up"
 msgstr "Limpieza"
 
@@ -5870,6 +5872,10 @@ msgid ""
 msgstr ""
 "{who} mapeó esta carpeta en {duration}; apareció en pantalla {shown} después "
 "del clic."
+
+#: crates/glint-views/src/components/disk_usage/mod.rs
+msgid "mapped in {duration}"
+msgstr "mapeado en {duration}"
 
 #: crates/glint-views/src/components/disk_usage/model.rs
 msgid "Glint's engine isn't ready yet"
@@ -8212,11 +8218,9 @@ msgstr ""
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
-#: crates/glint-views/src/dialogs/history.rs
 #: crates/glint-views/src/dialogs/marks_export.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
 #: crates/glint-views/src/dialogs/marks_import.rs
-#: crates/glint-views/src/dialogs/timeline/chrome.rs
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "Close"
 msgstr "Cerrar"
@@ -14418,6 +14422,10 @@ msgstr "{n} líneas sin cambios"
 #: crates/glint-views/src/dialogs/history.rs
 msgid "Part of a name or a path…"
 msgstr "Parte de un nombre o una ruta…"
+
+#: crates/glint-views/src/dialogs/history/chrome.rs
+msgid "How far back"
+msgstr "Hasta cuándo atrás"
 
 #: crates/glint-views/src/dialogs/history/chrome.rs
 msgid "This comes from instant search, which isn't on"

@@ -146,16 +146,10 @@ pub(super) fn pick_item(
     match pick {
         Pick::Tab => item
             .w_full()
-            .h(rems(1.75))
+            .h(space(7.5))
             .border_color(t.background.opacity(0.))
-            .text_size(theme::size::XS)
-            .font_weight(FontWeight::MEDIUM)
-            .when(on, |item| item.bg(t.background).text_color(t.primary))
-            .when(!on, |item| {
-                item.text_color(t.muted_foreground).when(enabled, |item| {
-                    item.hover(|item| item.bg(t.foreground.opacity(0.05)).text_color(t.foreground))
-                })
-            }),
+            .when(on, |item| item.bg(t.current).font_weight(FontWeight::MEDIUM))
+            .when(!on && enabled, |item| item.hover(|item| item.bg(t.accent))),
     }
 }
 
@@ -174,5 +168,4 @@ pub(super) struct Frame {
     /// A recycle is under way: the lines choose nothing until it ends.
     pub(super) busy: bool,
     pub(super) t: theme::Tokens,
-    pub(super) mono: SharedString,
 }

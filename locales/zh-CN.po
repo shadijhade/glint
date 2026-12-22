@@ -3280,6 +3280,7 @@ msgstr "全部速查表：任意位置按 F1 或 Ctrl+/"
 
 #: crates/glint-ui/src/about.rs
 #: crates/glint-views/src/components/preview/frame.rs
+#: crates/glint-views/src/dialogs/history/chrome.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
 msgid "Show"
 msgstr "显示"
@@ -3811,6 +3812,7 @@ msgstr "新建窗口"
 #: crates/glint-views/src/components/command_bar/menus.rs
 #: crates/glint-views/src/components/settings/cleanup.rs
 #: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/dialogs/cleanup/dialog/chrome.rs
 msgid "Clean up"
 msgstr "清理"
 
@@ -5585,6 +5587,10 @@ msgid ""
 "{who} mapped this folder in {duration}; it was on screen {shown} after the "
 "click."
 msgstr "{who} 用时 {duration} 绘制了此文件夹；点击后 {shown} 显示到屏幕。"
+
+#: crates/glint-views/src/components/disk_usage/mod.rs
+msgid "mapped in {duration}"
+msgstr "用时 {duration} 绘制"
 
 #: crates/glint-views/src/components/disk_usage/model.rs
 msgid "Glint's engine isn't ready yet"
@@ -7834,11 +7840,9 @@ msgstr "将此搜索保留在侧边栏，以便一键重新运行"
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
-#: crates/glint-views/src/dialogs/history.rs
 #: crates/glint-views/src/dialogs/marks_export.rs
 #: crates/glint-views/src/dialogs/marks_import/happened.rs
 #: crates/glint-views/src/dialogs/marks_import.rs
-#: crates/glint-views/src/dialogs/timeline/chrome.rs
 #: crates/glint-views/src/dialogs/xray.rs
 msgid "Close"
 msgstr "关闭"
@@ -13785,6 +13789,10 @@ msgstr "{n} 行未更改"
 #: crates/glint-views/src/dialogs/history.rs
 msgid "Part of a name or a path…"
 msgstr "名称或路径的一部分…"
+
+#: crates/glint-views/src/dialogs/history/chrome.rs
+msgid "How far back"
+msgstr "回溯多久"
 
 #: crates/glint-views/src/dialogs/history/chrome.rs
 msgid "This comes from instant search, which isn't on"

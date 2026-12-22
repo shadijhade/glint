@@ -87,7 +87,7 @@ impl CleanupDialog {
             .test_support()
             .w_full()
             .h(ROW)
-            .px(space(3.))
+            .px(space(6.))
             .gap(space(2.))
             .when(!frame.busy, Styled::cursor_pointer)
             .border_b_1()
@@ -166,7 +166,7 @@ impl CleanupDialog {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let (t, ready, mono) = (&frame.t, &*frame.ready, &frame.mono);
+        let (t, ready) = (&frame.t, &*frame.ready);
         let Some(found) = ready.scan.items.get(item) else {
             return div().into_any_element();
         };
@@ -202,8 +202,10 @@ impl CleanupDialog {
             .test_support()
             .w_full()
             .h(ROW)
-            .px(space(3.))
-            .gap(space(2.))
+            // Its box is under its group's, which has the arrow before it.
+            .ps(14.)
+            .pe(6.)
+            .gap(space(2.5))
             .when(!frame.busy, Styled::cursor_pointer)
             .border_b_1()
             .border_color(t.border)
@@ -231,12 +233,13 @@ impl CleanupDialog {
             )
             .child(box_mark(if on { Mark::All } else { Mark::Off }, t))
             .child(mark)
-            .child(col().flex_1().min_w_0().align_start().child(Self::path_line(
-                ix,
-                &shown_path,
-                full_path,
-                mono.clone(),
-            )))
+            .child(
+                col()
+                    .flex_1()
+                    .min_w_0()
+                    .align_start()
+                    .child(Self::path_line(ix, &shown_path, full_path)),
+            )
             .children(date)
             .when(size_shown, |line| {
                 line.child(div().w(rems(4.)).flex_none().text_end().child(format_size(found.size)))
@@ -356,12 +359,7 @@ impl CleanupDialog {
                 .child(thumbnail::thumbnail_square(&look, kind, THUMB, 18., false, cx))
                 .into_any_element()
         } else {
-            let tone = theme::kind_tone(kind, cx);
-            icon(kind_icon(kind.icon))
-                .size(rems(0.875))
-                .flex_none()
-                .text_color(tone.color)
-                .into_any_element()
+            crate::art::kind(kind, (theme::rem_size(cx) * 1.25).round(), cx).into_any_element()
         }
     }
 
@@ -374,7 +372,6 @@ impl CleanupDialog {
         div()
             .id(("cleanup-date", ix))
             .flex_none()
-            .text_size(theme::size::XXS)
             .text_color(if old { t.muted_foreground } else { t.foreground })
             .tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
             .child(text)
@@ -382,7 +379,7 @@ impl CleanupDialog {
 
     /// An item's path, kept legible when it is cut: the folder part gives way first, so the leaf stays in sight.
     /// The whole path is the tooltip.
-    fn path_line(ix: usize, shown: &str, full: SharedString, mono: SharedString) -> impl IntoElement {
+    fn path_line(ix: usize, shown: &str, full: SharedString) -> impl IntoElement + use<> {
         let (head, leaf) = split_path(shown);
         div()
             .id(("cleanup-path", ix))
@@ -390,7 +387,7 @@ impl CleanupDialog {
             .items_center()
             .min_w_0()
             .w_full()
-            .font_family(mono)
+            .text_size(theme::size::SM)
             .tooltip(move |window, cx| tooltip(full.clone(), window, cx))
             // A path reads left to right in every language: its pieces keep that order, and in the mirrored
             // layout the line sits at the start edge.
@@ -431,16 +428,16 @@ impl CleanupDialog {
         self.open_line_menu(self.cursor, point(x, y), window, cx);
     }
 
-    /// The results area: a message for each state that isn't a list, else the list.
+    /// The results area: a message for each state that isn't a list, else the list. `page` is about how tall it is.
     pub(super) fn results(
         &mut self,
         snap: &Snap,
-        height: Pixels,
+        page: Pixels,
         t: &theme::Tokens,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        self.page = super::page_rows(height, window.rem_size());
+        self.page = super::page_rows(page, window.rem_size());
         let folder = base_name(&snap.root).to_string();
         let folder = if folder.is_empty() { snap.root.clone() } else { folder };
         let shown_folder = isolate(folder.clone());
@@ -468,8 +465,8 @@ impl CleanupDialog {
             .id("cleanup-results")
             .relative()
             .w_full()
-            .h(height)
-            .flex_none()
+            .flex_1()
+            .min_h_0()
             .child(body)
             .into_any_element()
     }
@@ -486,7 +483,6 @@ impl CleanupDialog {
         let lines = ready.lines.len();
         self.cursor = self.cursor.min(lines.saturating_sub(1));
         let focused = self.focus.is_focused(window);
-        let mono = theme::mono_font(cx);
         let now = now_ms();
         let frame = Rc::new(Frame {
             kind: snap.kind,
@@ -498,7 +494,6 @@ impl CleanupDialog {
             now,
             busy: snap.busy,
             t: t.clone(),
-            mono,
         });
         let list = uniform_list(
             "cleanup-list",
