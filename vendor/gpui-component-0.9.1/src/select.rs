@@ -1,8 +1,8 @@
 use gpui::{
     AnyElement, App, ClickEvent, Context, DismissEvent, Edges, ElementId, Entity, EventEmitter,
     FocusHandle, Focusable, Hsla, InteractiveElement, IntoElement, Length, ParentElement, Render,
-    RenderOnce, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, Window,
-    deferred, div, prelude::FluentBuilder, px, rems,
+    RenderOnce, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, TextAlign,
+    Window, deferred, div, prelude::FluentBuilder, px, rems,
 };
 use gpui_base::TestSupportExt as _;
 use rust_i18n::t;
@@ -543,6 +543,8 @@ where
         let bounds = self.state.bounds;
         let allow_open = !(self.state.open || self.state.disabled);
         let outline_visible = self.state.open || (is_focused && !self.state.disabled);
+        // Glint: in text that is aligned to the right, as all of a right-to-left interface is, the caret is at the left.
+        let mirrored = window.text_style().text_align == TextAlign::Right;
 
         let (bg, fg) = input_style(self.state.disabled, cx);
 
@@ -591,6 +593,7 @@ where
                         .child(
                             h_flex()
                                 .id("inner")
+                                .when(mirrored, |this| this.flex_row_reverse())
                                 .w_full()
                                 .min_w_0()
                                 .overflow_hidden()
