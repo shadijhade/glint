@@ -2737,6 +2737,59 @@ fn nothing_in_the_panes_arrives_again_as_the_preview_pane_comes_and_goes(cx: &mu
     }
 }
 
+/// A pane's head is made for the width its pane has in the same frame: low in a narrow pane, tall where there is
+/// room. Read back from the frame before, it stayed tall for the first frame of panes the preview pane had just
+/// made narrow, and the files under it moved up a frame later.
+#[gpui_kit::test]
+fn a_panes_head_is_made_for_the_width_its_pane_has_in_the_same_frame(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    visual.update(|_, cx| explorer::explorer(cx).update(cx, Explorer::toggle_dual));
+    // How tall and how wide the first pane's head is in the frame on screen, and how wide its pane. No other
+    // frame is drawn to find out.
+    let head = |visual: &mut VisualTestContext| {
+        visual.update(|window, _| {
+            let head = window.find(("pane-head", 0usize)).bounds().size;
+            let pane = window.find(("pane", 0usize)).bounds().size.width;
+            (f32::from(head.height), f32::from(head.width), f32::from(pane))
+        })
+    };
+    let settled = |visual: &mut VisualTestContext| {
+        for _ in 0..3 {
+            visual.run_until_parked();
+            visual.update(TestWindowExt::render_frame);
+            visual.executor().advance_clock(std::time::Duration::from_millis(600));
+        }
+        head(visual)
+    };
+    settled(&mut visual);
+    let mut tall = Vec::new();
+    for _ in 0..3 {
+        // The toggle draws one frame.
+        visual.update(|window, cx| window.dispatch_action(actions::TogglePreview.boxed_clone(), cx));
+        let first = head(&mut visual);
+        let then = settled(&mut visual);
+        let shown = workspace.read_with(&visual, |w, _| w.preview.is_some());
+        assert!(
+            (first.1 - first.2).abs() < 0.5,
+            "the head is as wide as its pane: {first:?}"
+        );
+        assert!(
+            (first.2 - then.2).abs() < 0.5,
+            "the pane has its room at once: {first:?} {then:?}"
+        );
+        assert!(
+            (first.0 - then.0).abs() < 0.5,
+            "preview pane {shown}: {first:?} {then:?}"
+        );
+        tall.push(then.0);
+    }
+    assert!(
+        (tall[0] - tall[1]).abs() > 4. && (tall[0] - tall[2]).abs() < 0.5,
+        "the head is lower in the narrow panes: {tall:?}"
+    );
+}
+
 /// The line over the pane the keyboard is in goes across when the keyboard changes panes: out of the one, into
 /// the other. With one pane coming or going it stays with its pane, and with motion reduced it is simply there.
 /// Panes that lie one above the other each draw it whole, the one left for as long as it takes to clear.

@@ -89,13 +89,23 @@ impl Workspace {
         let several = laid_out.count() > 1;
         let shows_items = shows_rows || matches!(shown_in(pane, cx), Some(Shown::Columns));
         let headed = (shows_items || several) && self.dialog.is_none();
-        let view = col()
-            .size_full()
-            .child(div().flex_none().child(views.path.clone()))
-            .when(headed, |view| view.child(self.head(pane, several, views, cx)))
-            .child(div().flex_none().child(views.bars.clone()))
-            .child(div().flex_none().child(views.compare.clone()))
-            .child(div().flex_1().min_h_0().child(view));
+        let head = headed.then(|| self.head(pane, several, views, cx).into_any_element());
+        let (path, bars, compare) = (views.path.clone(), views.bars.clone(), views.compare.clone());
+        let told = views.head.read(cx).told();
+        // Made once the pane has its box, so that the head is told how wide it is in this frame before it is
+        // drawn: it is as wide as its pane.
+        let view = fitted(move |bounds, _, _| {
+            told.set(f32::from(bounds.size.width));
+            col()
+                .size_full()
+                .child(div().flex_none().child(path))
+                .children(head)
+                .child(div().flex_none().child(bars))
+                .child(div().flex_none().child(compare))
+                .child(div().flex_1().min_h_0().child(view))
+                .into_any_element()
+        })
+        .size_full();
         // On its stage: going into a folder, out of one, or anywhere else flies there.
         let view = stage::stage(&slot.stage.hand, slot.stage.cue.clone(), view);
         let framed = div()

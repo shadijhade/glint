@@ -90,6 +90,8 @@ pub struct PaneHead {
     fit: draw::Fit,
     /// How wide the head was when last drawn, in pixels (below 0 until it has been).
     across: Rc<Cell<f32>>,
+    /// How wide the head is in the frame being drawn, where whoever lays its pane out says so ([`Self::told`]).
+    told: Rc<Cell<f32>>,
     /// The chip or the part of the band that the pointer is on.
     pointed: Option<band::Pointed>,
     /// The menu of the kinds with no chip of their own.
@@ -174,6 +176,7 @@ impl PaneHead {
             },
             fit: draw::Fit::default(),
             across: Rc::new(Cell::new(-1.)),
+            told: Rc::new(Cell::new(-1.)),
             pointed: None,
             rest: rest::Rest::default(),
             places: Dropdown::default(),
@@ -191,6 +194,14 @@ impl PaneHead {
             followed: false,
             subscriptions,
         }
+    }
+
+    /// Where to write how wide the head is, in pixels, before it is drawn. The head is lower in a narrow pane, and
+    /// what it reads back of itself is the width of the frame before: a pane made narrow at once would have a
+    /// tall head for a frame, and the files under it would move a frame later.
+    #[must_use]
+    pub fn told(&self) -> Rc<Cell<f32>> {
+        self.told.clone()
     }
 
     /// What the head says now (tests).
@@ -574,7 +585,10 @@ impl Render for PaneHead {
         };
         let t = theme::tokens(cx).clone();
         let rem = theme::rem_size(cx);
-        let narrow = self.across.get() >= 0. && self.across.get() < f32::from(NARROW.to_pixels(window.rem_size()));
+        let across = Some(self.told.get())
+            .filter(|told| *told >= 0.)
+            .unwrap_or_else(|| self.across.get());
+        let narrow = across >= 0. && across < f32::from(NARROW.to_pixels(window.rem_size()));
         let short = narrow || self.is_low(window, cx);
         let name = Self::name_block(&head, short, &t).when(narrow, |name| name.flex_1().max_w(relative(1.)));
         let end = (!narrow).then(|| Self::end_block(cx));
