@@ -295,6 +295,7 @@ fn every_icon_the_skeleton_draws_is_in_the_embedded_assets() {
 
 #[test]
 fn isolate_wraps_only_text_that_starts_right_to_left() {
+    let _guard = crate::testing::lock();
     // Arabic and Hebrew names get RLI … PDI.
     assert_eq!(isolate("تقرير الربع 1.pdf"), "\u{2067}تقرير الربع 1.pdf\u{2069}");
     assert_eq!(isolate("קובץ.txt"), "\u{2067}קובץ.txt\u{2069}");
