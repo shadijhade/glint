@@ -5449,6 +5449,18 @@ msgid "Open a folder in the other pane to compare"
 msgstr "Karşılaştırmak için diğer bölmede bir klasör açın"
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "Sync {n} →"
+msgstr "{n} öğeyi eşitle →"
+
+#: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "← Sync {n}"
+msgstr "← {n} öğeyi eşitle"
+
+#: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "Sync {n}"
+msgstr "{n} öğeyi eşitle"
+
+#: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "Stop comparing panes"
 msgstr "Bölmeleri karşılaştırmayı durdur"
 
@@ -5464,14 +5476,6 @@ msgstr "Farkları seç ({n})"
 #: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "Select all items that differ in this pane"
 msgstr "Bu bölmede farklı olan tüm öğeleri seçin"
-
-#: crates/glint-views/src/components/compare_bar/mod.rs
-msgid "Sync {n} →"
-msgstr "{n} öğeyi eşitle →"
-
-#: crates/glint-views/src/components/compare_bar/mod.rs
-msgid "← Sync {n}"
-msgstr "← {n} öğeyi eşitle"
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "Copy what's missing or newer here, in subfolders too, to the other pane"

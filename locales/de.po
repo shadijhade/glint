@@ -5559,6 +5559,18 @@ msgid "Open a folder in the other pane to compare"
 msgstr "Öffnen Sie zum Vergleichen einen Ordner im anderen Bereich"
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "Sync {n} →"
+msgstr "Abgleichen {n} →"
+
+#: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "← Sync {n}"
+msgstr "← Abgleichen {n}"
+
+#: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "Sync {n}"
+msgstr "Abgleichen {n}"
+
+#: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "Stop comparing panes"
 msgstr "Bereichsvergleich beenden"
 
@@ -5574,14 +5586,6 @@ msgstr "Unterschiede auswählen ({n})"
 #: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "Select all items that differ in this pane"
 msgstr "Alle Elemente auswählen, die sich in diesem Bereich unterscheiden"
-
-#: crates/glint-views/src/components/compare_bar/mod.rs
-msgid "Sync {n} →"
-msgstr "Abgleichen {n} →"
-
-#: crates/glint-views/src/components/compare_bar/mod.rs
-msgid "← Sync {n}"
-msgstr "← Abgleichen {n}"
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "Copy what's missing or newer here, in subfolders too, to the other pane"

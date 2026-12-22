@@ -5238,6 +5238,18 @@ msgid "Open a folder in the other pane to compare"
 msgstr "在另一窗格中打开一个文件夹以进行比较"
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "Sync {n} →"
+msgstr "同步 {n} →"
+
+#: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "← Sync {n}"
+msgstr "← 同步 {n}"
+
+#: crates/glint-views/src/components/compare_bar/mod.rs
+msgid "Sync {n}"
+msgstr "同步 {n}"
+
+#: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "Stop comparing panes"
 msgstr "停止比较窗格"
 
@@ -5253,14 +5265,6 @@ msgstr "选择差异（{n}）"
 #: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "Select all items that differ in this pane"
 msgstr "选择此窗格中所有不同的项目"
-
-#: crates/glint-views/src/components/compare_bar/mod.rs
-msgid "Sync {n} →"
-msgstr "同步 {n} →"
-
-#: crates/glint-views/src/components/compare_bar/mod.rs
-msgid "← Sync {n}"
-msgstr "← 同步 {n}"
 
 #: crates/glint-views/src/components/compare_bar/mod.rs
 msgid "Copy what's missing or newer here, in subfolders too, to the other pane"

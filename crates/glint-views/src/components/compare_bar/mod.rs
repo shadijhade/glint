@@ -19,6 +19,7 @@ use crate::state::UiState;
 use crate::theme::Tone;
 use crate::{i18n, state, t, theme};
 use glint_model::format::format_count;
+use glint_model::mosaic::Side;
 use glint_model::paths::into_text;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -690,7 +691,7 @@ impl CompareBar {
 
     /// The bar when there is nothing to compare yet: it says what would make something to compare.
     fn nothing_to_compare(
-        bar: impl ParentElement + IntoElement,
+        bar: impl ParentElement + Styled + IntoElement,
         info: &CompareInfo,
         stop: Button,
         pane: usize,
@@ -722,15 +723,37 @@ impl CompareBar {
                 .tooltip(pair_words(pair).1)
                 .on_click(cx.listener(move |_, _, window, cx| Self::compare_files(&chosen, window, cx)))
         });
-        bar.children(words.map(|words| {
+        // One line: the words give way to the buttons, and are whole in their tooltip.
+        let words = words.map(|words| {
+            let whole = words.clone();
             div()
+                .id(("compare-nothing", pane))
+                .flex_1()
                 .min_w_0()
                 .truncate()
                 .text_color(t.muted_foreground)
+                .tooltip(move |window, cx| tooltip(whole.clone(), window, cx))
                 .child(isolate(words))
-        }))
-        .child(end_group().children(alone).child(stop))
-        .into_any_element()
+        });
+        bar.flex_nowrap()
+            .children(words)
+            .child(end_group().flex_none().children(alone).child(stop))
+            .into_any_element()
+    }
+
+    /// What Sync says for `count` items: an arrow points at the other pane, from the side of the words that pane is at.
+    /// There is none where the panes lie one above the other.
+    fn sync_label(&self, count: usize, cx: &App) -> SharedString {
+        let explorer = self.explorer.read(cx);
+        let other = explorer.other_pane(self.pane);
+        let side = other.and_then(|other| explorer.mosaic().across_from(self.pane, other));
+        let n = format_count(count);
+        let toward = |at_the_end: bool| if at_the_end == i18n::is_rtl() { "←" } else { "→" };
+        match side {
+            Some(Side::End) => t!("Sync {n} →", n = n).replace('→', toward(true)).into(),
+            Some(_) => t!("← Sync {n}", n = n).replace('←', toward(false)).into(),
+            None => t!("Sync {n}", n = n),
+        }
     }
 
     fn compare_bar(&self, info: &CompareInfo, cx: &mut Context<Self>) -> AnyElement {
@@ -777,17 +800,7 @@ impl CompareBar {
             .disabled(differences == 0)
             .on_click(cx.listener(|this, _, _, cx| this.select_differences(cx)));
 
-        // The left pane's Sync points at the other pane, wherever that is on screen.
-        let toward = if (pane == 0) == i18n::is_rtl() { "←" } else { "→" };
-        let sync_label: SharedString = if pane == 0 {
-            t!("Sync {n} →", n = format_count(info.sync.count))
-                .replace('→', toward)
-                .into()
-        } else {
-            t!("← Sync {n}", n = format_count(info.sync.count))
-                .replace('←', toward)
-                .into()
-        };
+        let sync_label = self.sync_label(info.sync.count, cx);
         let sync = pill(cx, &t, ("compare-sync", pane), true)
             .label(sync_label)
             .tooltip(if info.sync.deep {
