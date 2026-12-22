@@ -94,11 +94,15 @@ pub(super) fn tracks_for(columns: &[ColumnId], located: bool, width_in_rems: f32
 /// The least room the name keeps, in rems: past it, columns go, and then the date is without its time ([`fit`]).
 pub(super) const NAME_ROOM: f32 = 14.;
 
-/// The least room the name keeps beside a date without its time, in rems: past it, the date goes too.
-const NAME_LEAST: f32 = 7.5;
+/// The least room the name keeps beside a date without its time, in rems: past it, the date goes too. With its icon and
+/// what is around it, that is some dozen letters.
+const NAME_LEAST: f32 = 10.;
 
 /// How wide a date without its time is, in rems.
 const SHORT_DATE: f32 = 6.25;
+
+/// How wide a size is beside such a date, in rems: no wider than its figures, which the name has more use for.
+const SHORT_SIZE: f32 = 4.5;
 
 /// How dates are written in their column.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -135,10 +139,10 @@ pub(super) fn fit(
 
 /// How wide a column of `width` is drawn where dates are written so, with a rem of `rem` in the same unit.
 pub(super) fn drawn_width(id: ColumnId, dates: Dates, width: f32, rem: f32) -> f32 {
-    if dates == Dates::Short && id == ColumnId::Modified {
-        width.min(SHORT_DATE * rem)
-    } else {
-        width
+    match (dates, id) {
+        (Dates::Short, ColumnId::Modified) => width.min(SHORT_DATE * rem),
+        (Dates::Short, ColumnId::Size) => width.min(SHORT_SIZE * rem),
+        _ => width,
     }
 }
 
@@ -240,14 +244,14 @@ mod tests {
         assert_eq!(left(43.), (labelled, Dates::Whole));
         // Then the date is without its time, and goes once there is no room for the name beside that either. The size
         // always stays.
-        for total in [28., 20.] {
+        for total in [28., 21.] {
             assert_eq!(
                 left(total),
                 (vec![ColumnId::Modified, ColumnId::Size], Dates::Short),
                 "{total}"
             );
         }
-        assert_eq!(left(18.), (vec![ColumnId::Size], Dates::Whole));
+        assert_eq!(left(20.), (vec![ColumnId::Size], Dates::Whole));
         // The name is never asked for more than there is: with nothing left to take out, it stays as it is.
         let (tracks, _) = fit(&[ColumnId::Size], false, 16., width_of);
         assert_eq!(tracks, [GridTrack::Name, GridTrack::Column(ColumnId::Size)]);
@@ -257,7 +261,9 @@ mod tests {
             80.,
             "one dragged narrower stays so"
         );
-        assert_eq!(drawn_width(ColumnId::Size, Dates::Short, 160., 16.), 160.);
+        assert_eq!(drawn_width(ColumnId::Size, Dates::Short, 88., 16.), 72.);
+        assert_eq!(drawn_width(ColumnId::Size, Dates::Whole, 88., 16.), 88.);
+        assert_eq!(drawn_width(ColumnId::Type, Dates::Short, 160., 16.), 160.);
     }
 
     #[test]
