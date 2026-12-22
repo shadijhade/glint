@@ -4,6 +4,7 @@
 //! Every control has a role and a name, and a row with a hint gives it to the control as its description, so a
 //! screen reader says "Show hidden items, on. Files and folders Windows marks as hidden".
 
+use crate::components::segments::{self, Segment};
 use crate::kit::prelude::*;
 use crate::theme;
 use std::cell::Cell;
@@ -351,8 +352,7 @@ pub fn refusal(slot: &[&str], words: SharedString, t: &theme::Tokens) -> AnyElem
         .into_any_element()
 }
 
-/// A row of options of which one is chosen, in one trough with the chosen one raised out of it. `name` is what the choice
-/// is called for a screen reader; each option is a radio button that says whether it is the chosen one.
+/// [`segments::segmented`] for Settings: `slot` names it (`settings-choice-theme`), and its options by their place.
 pub fn segmented<T: PartialEq + Clone + 'static>(
     slot: &str,
     name: SharedString,
@@ -361,81 +361,15 @@ pub fn segmented<T: PartialEq + Clone + 'static>(
     on_change: impl Fn(T, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> AnyElement {
-    let options = options
-        .into_iter()
-        .map(|(option, label)| (option, label, None))
-        .collect();
-    segmented_colors(slot, name, current, options, on_change, cx)
-}
-
-/// [`segmented`] for options that can each have a color, shown as a dot before the name.
-pub fn segmented_colors<T: PartialEq + Clone + 'static>(
-    slot: &str,
-    name: SharedString,
-    current: &T,
-    options: Vec<(T, SharedString, Option<Hsla>)>,
-    on_change: impl Fn(T, &mut Window, &mut App) + 'static,
-    cx: &App,
-) -> AnyElement {
-    let t = theme::tokens(cx);
-    let on_change: OnChange<T> = Rc::new(on_change);
-    // What stands out of the trough: white in the light, lighter than the card in the dark.
-    let raised = if t.dark {
-        t.foreground.opacity(0.16)
-    } else {
-        t.background
-    };
-    let (over, ring) = (t.foreground, t.ring);
-    row_start()
-        .id(id(&["settings-choice", slot]))
-        .role(Role::RadioGroup)
-        .aria_label(name)
-        .test_support()
-        // Many choices take a second line where one has no room for them.
-        .flex_wrap()
-        .p(px(2.))
-        .gap(px(2.))
-        .rounded(theme::size::RADIUS_LG)
-        .bg(t.foreground.opacity(0.06))
-        .children(options.into_iter().enumerate().map(|(i, (option, label, color))| {
-            let chosen = &option == current;
-            let on_change = on_change.clone();
-            row_start()
-                .id(id(&["settings-choice", slot, &i.to_string()]))
-                .role(Role::RadioButton)
-                .aria_label(label.clone())
-                .aria_toggled(if chosen { Toggled::True } else { Toggled::False })
-                .test_support()
-                .tab_index(0)
-                .flex_none()
-                .justify_center()
-                .gap(space(1.5))
-                .h(space(6.))
-                .px(space(2.5))
-                .rounded(theme::size::RADIUS)
-                .border_1()
-                .border_color(transparent_black())
-                .text_size(theme::size::XS)
-                .cursor_pointer()
-                .map(|option| {
-                    if chosen {
-                        option
-                            .bg(raised)
-                            .text_color(over)
-                            .font_weight(FontWeight::MEDIUM)
-                            .shadow(theme::elevation::raised(cx))
-                    } else {
-                        option
-                            .text_color(t.muted_foreground)
-                            .hover(move |style| style.text_color(over))
-                    }
-                })
-                .focus_visible(move |style| style.border_color(ring))
-                .on_click(move |_, window, cx| on_change(option.clone(), window, cx))
-                .children(color.map(|color| div().flex_none().size(space(2.5)).rounded_full().bg(color)))
-                .child(label)
-        }))
-        .into_any_element()
+    let options = options.into_iter().map(|(value, label)| Segment::new(value, label));
+    segments::segmented(
+        &id(&["settings-choice", slot]),
+        name,
+        current,
+        options.collect(),
+        on_change,
+        cx,
+    )
 }
 
 /// A chip: a pattern or a name with a cross that takes it out (`PatternEditor`'s chips).

@@ -58,12 +58,6 @@ impl TimelineDialog {
             .items_center()
             .justify_between()
             .gap(space(2.))
-            .px(space(3.5))
-            .py(space(2.5))
-            .rounded(theme::size::RADIUS_LG)
-            .border_1()
-            .border_color(t.border)
-            .bg(t.muted.opacity(0.2))
             .text_size(theme::size::XS)
             .child(div().font_weight(FontWeight::SEMIBOLD).child(touched))
             .child(div().text_color(t.muted_foreground).child(looked));

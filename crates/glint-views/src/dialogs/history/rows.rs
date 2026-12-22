@@ -16,6 +16,9 @@ use glint_model::paths::parent_path;
 use std::path::PathBuf;
 use std::rc::Rc;
 
+/// The group of a row, whose button shows while the pointer is on it.
+const ROW_GROUP: &str = "history-row";
+
 /// Where a row says an item was and, when it has moved on since, the folder it is in now, set apart by the
 /// language's separator.
 pub(super) fn place_line(place: &str, moved_on_to: Option<&str>) -> String {
@@ -29,21 +32,15 @@ pub(super) fn place_line(place: &str, moved_on_to: Option<&str>) -> String {
 }
 
 impl HistoryDialog {
-    /// The kind of change, as a badge in its color.
-    fn kind_badge(kind: Kind, tone: Hsla) -> impl IntoElement {
-        row_start()
-            .w(space(22.))
+    /// The kind of change, as its sign in its color.
+    fn kind_sign(kind: Kind, t: &theme::Tokens) -> impl IntoElement + use<> {
+        row()
+            .size(space(8.))
             .flex_none()
-            .items_center()
-            .gap(space(1.))
-            .rounded(theme::size::RADIUS_SM)
-            .px(space(1.5))
-            .py(space(0.5))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(tone)
-            .bg(tone.opacity(0.15))
-            .child(icon(kind_icon(kind)).size_3().flex_none())
-            .child(kind_label(kind))
+            .justify_center()
+            .rounded(theme::size::RADIUS_LG)
+            .bg(t.muted)
+            .child(icon(kind_icon(kind)).size_4().text_color(kind_tone(kind, t)))
     }
 
     /// The button that shows the item where it is now or opens the folder it was in, if there is one.
@@ -58,9 +55,13 @@ impl HistoryDialog {
             IconName::FolderOpen
         };
         row_start()
-            .w(space(14.))
+            .w(space(7.))
             .flex_none()
             .pack_end()
+            // Quiet until the pointer is on its row, or the keyboard on it.
+            .opacity(0.)
+            .group_hover(ROW_GROUP, |button| button.opacity(1.))
+            .in_focus(|button| button.opacity(1.))
             .children(jump.map(|(folder, select, title)| {
                 Button::new(("history-open", index))
                     .ghost()
@@ -82,12 +83,10 @@ impl HistoryDialog {
             }))
     }
 
-    /// One change: its badge, its name and place, its time, and a button to show it where it is now or to open
-    /// the folder it was in. `index` is the change's place in the answer. `first` and `last` say where it sits in
-    /// its day's card: the card's top and bottom edges are drawn by its first and last rows.
-    fn event_row(index: usize, e: &HistoryEvent, (first, last): (bool, bool), t: &theme::Tokens) -> impl IntoElement {
+    /// One change: its sign, its name and place, what happened to it and when, and a button to show it where it is now
+    /// or to open the folder it was in. `index` is the change's place in the answer.
+    fn event_row(index: usize, e: &HistoryEvent, t: &theme::Tokens) -> impl IntoElement + use<> {
         let kind = e.kind;
-        let tone = kind_tone(kind, t);
         let (name, place) = describe(e);
         // Still in the Recycle Bin is no place to show: it's restored from there.
         let still_there = e.now.as_deref().filter(|path| !in_recycle_bin(path));
@@ -116,21 +115,16 @@ impl HistoryDialog {
                 &i18n::join(&[name.as_str(), &place], i18n::Separator::Comma),
             ))
             .test_support()
+            .group(ROW_GROUP)
+            .w_full()
             .items_center()
             .gap(space(3.))
-            .px(space(3.))
-            .py(space(2.))
+            .px(space(2.))
+            .py(space(1.5))
             .text_size(theme::size::XS)
-            // The day's card: its sides and the line under each row, its top on the first row, its corners at both
-            // ends.
-            .border_x_1()
-            .border_b_1()
-            .border_color(t.border)
-            .bg(t.card)
-            .when(first, |this| this.border_t_1().rounded_t(theme::size::RADIUS_LG))
-            .when(last, |this| this.rounded_b(theme::size::RADIUS_LG))
+            .rounded(theme::size::RADIUS)
             .hover(|style| style.bg(t.accent))
-            .child(Self::kind_badge(kind, tone))
+            .child(Self::kind_sign(kind, t))
             .child(
                 col()
                     .flex_1()
@@ -139,7 +133,7 @@ impl HistoryDialog {
                     .text_start()
                     .child(
                         div()
-                            .font_weight(FontWeight::MEDIUM)
+                            .text_size(theme::size::SM)
                             .text_color(t.foreground)
                             .truncate()
                             .child(isolate(name)),
@@ -152,14 +146,22 @@ impl HistoryDialog {
                     ),
             )
             .child(
-                div()
+                col()
                     .id(("history-time", index))
                     .flex_none()
+                    .map(|end| {
+                        if i18n::is_rtl() {
+                            end.items_start()
+                        } else {
+                            end.items_end()
+                        }
+                    })
                     .text_color(t.muted_foreground)
                     .tooltip({
                         let full: SharedString = format_full_date(e.time).into();
                         move |window, cx| tooltip(full.clone(), window, cx)
                     })
+                    .child(kind_label(kind))
                     .child(time_of_day(e.time)),
             )
             .child(action)
@@ -178,9 +180,9 @@ impl HistoryDialog {
                 };
                 match item {
                     Item::Day(heading) => div()
-                        .px(space(1.))
+                        .px(space(2.))
                         .pt(space(if ix == 0 { 0. } else { 4. }))
-                        .pb(space(1.5))
+                        .pb(space(1.))
                         .text_size(theme::size::XS)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(t.muted_foreground)
@@ -190,16 +192,7 @@ impl HistoryDialog {
                         let Some(event) = this.shown.answer.as_ref().and_then(|answer| answer.events.get(*at)) else {
                             return div().into_any_element();
                         };
-                        // The card's top is drawn by its first row (the one after a heading), its bottom by its last.
-                        let first = !matches!(
-                            ix.checked_sub(1).and_then(|prev| items.get(prev)),
-                            Some(Item::Change(_))
-                        );
-                        let last = !matches!(items.get(ix + 1), Some(Item::Change(_)));
-                        div()
-                            .px(space(1.))
-                            .child(Self::event_row(*at, event, (first, last), &t))
-                            .into_any_element()
+                        Self::event_row(*at, event, &t).into_any_element()
                     }
                 }
             }),

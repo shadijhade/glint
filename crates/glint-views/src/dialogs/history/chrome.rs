@@ -3,6 +3,7 @@
 use super::model::{Filter, History, Problem, Span};
 use super::words::count_text;
 use super::{HistoryDialog, MAX};
+use crate::components::segments::{Segment, segmented};
 use crate::i18n::{self, Separator};
 use crate::kit::prelude::*;
 use crate::{t, theme};
@@ -10,30 +11,45 @@ use glint_core::index::HistoryAnswer;
 use glint_model::format::{format_duration, format_full_date, plural};
 
 impl HistoryDialog {
-    /// The span buttons and the refresh button, then the search box at the end of the row.
-    pub(super) fn toolbar(&self, span: Span, loading: bool, t: &theme::Tokens, cx: &Context<Self>) -> impl IntoElement {
-        let spans = row_start()
-            .gap(space(0.5))
-            .p(space(0.5))
-            .rounded(theme::size::RADIUS)
-            .border_1()
-            .border_color(t.border)
-            .bg(t.muted.opacity(0.4))
-            .children(Span::ALL.into_iter().enumerate().map(|(i, option)| {
-                Button::new(("history-span", i))
-                    .ghost()
-                    .xsmall()
-                    .selected(option == span)
-                    .label(option.label())
-                    .tooltip(option.title())
-                    .accessibility_label(option.title())
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.history.update(cx, |history, cx| history.set_span(option, cx));
-                    }))
-            }));
+    /// The search box, which most come here for.
+    pub(super) fn search(&self, t: &theme::Tokens) -> impl IntoElement + use<> {
+        Input::new(&self.input)
+            .prefix(icon(IconName::Search).size_4().text_color(t.muted_foreground))
+            .cleanable(true)
+            .aria_label(t!("Part of a name or a path…"))
+    }
+
+    /// What of it is shown, then how far back it goes, and the refresh button.
+    pub(super) fn toolbar(&self, span: Span, loading: bool, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let this = cx.weak_entity();
+        let filters = Filter::ALL.map(|filter| Segment::new(filter, filter.label()));
+        let filters = segmented(
+            "history-filter",
+            t!("Show"),
+            &self.filter,
+            filters.into(),
+            move |filter, _, cx| {
+                this.update(cx, |this, cx| {
+                    this.filter = filter;
+                    cx.notify();
+                })
+                .ok();
+            },
+            cx,
+        );
+        let history = self.history.clone();
+        let spans = Span::ALL.map(|span| Segment::new(span, span.label()).titled(span.title()));
+        let spans = segmented(
+            "history-span",
+            t!("How far back"),
+            &span,
+            spans.into(),
+            move |span, _, cx| history.update(cx, |history, cx| history.set_span(span, cx)),
+            cx,
+        );
         let refresh = Button::new("history-refresh")
             .ghost()
-            .xsmall()
+            .small()
             .icon(IconName::RefreshCw)
             .loading(loading)
             .tooltip(t!("Refresh (F5)"))
@@ -41,43 +57,14 @@ impl HistoryDialog {
             .on_click(cx.listener(|this, _, _, cx| {
                 this.history.update(cx, History::load);
             }));
-        let search = Input::new(&self.input)
-            .small()
-            .w(space(64.))
-            .aria_label(t!("Part of a name or a path…"));
         row_start()
             .w_full()
             .flex_wrap()
             .justify_between()
             .items_center()
             .gap(space(2.))
-            .child(row_start().gap(space(2.)).child(spans).child(refresh))
-            .child(search)
-    }
-
-    /// The filter chips, in a band under the toolbar.
-    pub(super) fn filters(&self, t: &theme::Tokens, cx: &Context<Self>) -> impl IntoElement {
-        row_start()
-            .flex_wrap()
-            .items_center()
-            .gap(space(1.))
-            .px(space(4.))
-            .py(space(2.))
-            .border_b_1()
-            .border_color(t.border)
-            .bg(t.muted.opacity(0.2))
-            .text_size(theme::size::XS)
-            .children(Filter::ALL.into_iter().enumerate().map(|(i, option)| {
-                Button::new(("history-filter", i))
-                    .ghost()
-                    .small()
-                    .selected(option == self.filter)
-                    .label(option.label())
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.filter = option;
-                        cx.notify();
-                    }))
-            }))
+            .child(filters)
+            .child(row_start().gap(space(1.)).child(spans).child(refresh))
     }
 
     /// What the service said when it gave no history: the off or too-old notice with its button, or the reason.

@@ -33,6 +33,7 @@ pub(crate) mod read_ahead;
 pub mod readme;
 pub mod row_facts;
 pub(crate) mod seen_listing;
+pub mod segments;
 pub mod settings;
 pub mod shown;
 pub mod sidebar;

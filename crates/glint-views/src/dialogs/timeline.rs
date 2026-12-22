@@ -111,8 +111,6 @@ impl TimelineDialog {
 impl Render for TimelineDialog {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
-        // Enter is the footer's one button.
-        super::main_action(cx, true, |_, window, cx| window.close_dialog(cx));
         let model = self.model.read(cx);
         let state = model.state().clone();
         let root = model.root().to_string();
@@ -127,24 +125,6 @@ impl Render for TimelineDialog {
                 base.to_string()
             }
         };
-        let mono = theme::mono_font(cx);
-
-        let header = row_start()
-            .gap(space(3.))
-            .items_center()
-            .justify_between()
-            .flex_wrap()
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .font_family(mono)
-                    .text_size(theme::size::XS)
-                    .text_color(t.muted_foreground)
-                    .child(isolate(root.clone())),
-            )
-            .child(Self::horizons(current, loading, &t, cx));
 
         let body: AnyElement = match (&state, &report) {
             (State::Loading, _) => Self::message(
@@ -178,9 +158,15 @@ impl Render for TimelineDialog {
             .text_size(theme::size::SM)
             // The dialog layer sits outside the workspace's tree, so the start-aligned text is set here too.
             .text_start()
-            .pt(space(1.))
-            .child(header)
-            .child(self.toolbar(report.as_deref(), &t, cx))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(t.muted_foreground)
+                    .child(isolate(root)),
+            )
+            .child(self.search(&t))
+            .child(self.toolbar(report.as_deref(), (current, loading), &t, cx))
             .child(div().min_h(space(LIST_HEIGHT)).child(body))
             .child(footer)
     }

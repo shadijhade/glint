@@ -2,6 +2,7 @@
 
 use super::SettingsView;
 use super::widgets::{self, named, setting_row, stacked_row};
+use crate::components::segments::{self, Segment};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::store::{Accent, Backdrop, InterfaceSize, Settings, Theme};
@@ -18,13 +19,13 @@ impl SettingsView {
             setting_row(
                 t!("Accent color"),
                 Some(t!("Glint's pink, or the color chosen in Windows")),
-                vec![widgets::segmented_colors(
-                    "accent",
+                vec![segments::segmented(
+                    "settings-choice-accent",
                     t!("Accent color"),
                     &s.accent,
                     vec![
-                        (Accent::Glint, t!("Glint"), Some(theme::glint_accent(cx))),
-                        (Accent::Windows, t!("Windows"), theme::windows_accent(cx)),
+                        Segment::new(Accent::Glint, t!("Glint")).colored(Some(theme::glint_accent(cx))),
+                        Segment::new(Accent::Windows, t!("Windows")).colored(theme::windows_accent(cx)),
                     ],
                     |value, _, cx| state::update(cx, |settings| settings.accent = value),
                     cx,
