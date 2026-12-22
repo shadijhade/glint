@@ -27,6 +27,7 @@ impl Render for Host {
 
 struct Rig {
     visual: VisualTestContext,
+    host: Entity<Host>,
     bar: Entity<AddressBar>,
     explorer: Entity<Explorer>,
     disk: FakeDisk,
@@ -124,6 +125,7 @@ fn rig_full(cx: &mut TestAppContext, rtl: bool, width: f32, start: &str, history
     });
     let mut rig = Rig {
         visual,
+        host,
         bar,
         explorer,
         disk,
@@ -155,6 +157,48 @@ impl Rig {
         }
         self.visual.run_until_parked();
         self.visual.update(TestWindowExt::render_frame);
+    }
+
+    /// Gives the bar another width. One frame is drawn for it before this returns, and no more.
+    fn resize(&mut self, width: f32) {
+        self.visual.update(|_, cx| {
+            self.host.update(cx, |host, cx| {
+                host.width = px(width);
+                cx.notify();
+            });
+        });
+    }
+
+    /// The first crumb the frame on screen shows (it draws no other): those before it are in the "…". Every one
+    /// from there on must be shown whole in the crumbs' row, the first of them where the row begins.
+    fn first_crumb(&mut self, rtl: bool) -> usize {
+        let n = self.bar.read_with(&self.visual, |bar, _| bar.seen.crumbs.len());
+        let (row, shown) = self.visual.update(|window, _| {
+            let row = window.find("address-crumbs").bounds();
+            let shown: Vec<(usize, Bounds<Pixels>)> = (0..n)
+                .filter_map(|i| window.try_find(("address-crumb", i)).map(|crumb| (i, crumb.bounds())))
+                .collect();
+            (row, shown)
+        });
+        let (first, at) = *shown.first().expect("a crumb on show");
+        assert_eq!(
+            shown.len(),
+            n - first,
+            "rtl {rtl}: every crumb from {first} on: {shown:?}"
+        );
+        for (i, crumb) in &shown {
+            assert!(
+                crumb.left() >= row.left() - px(0.5) && crumb.right() <= row.right() + px(0.5),
+                "rtl {rtl}: crumb {i} is cut, {crumb:?} in {row:?}"
+            );
+        }
+        let gap = if rtl {
+            row.right() - at.right()
+        } else {
+            at.left() - row.left()
+        };
+        assert!(gap.abs() < px(0.5), "rtl {rtl}: {gap:?} before crumb {first}");
+        first
     }
 
     fn path(&mut self) -> String {
@@ -974,13 +1018,14 @@ fn a_narrow_bar_folds_the_first_folders_into_a_menu(cx: &mut TestAppContext) {
     assert_eq!(rig.path(), "C:\\");
 }
 
-/// Going on down a path that folds: the frame that first draws the crumbs has them folded for the folder gone
-/// into. At the fold of the folder left, it would show a name cut at its start and count again after it.
+/// The crumbs are folded for the room the bar has in the frame that draws them: going on down a path, and when the
+/// bar is given another width at once (a pane opens beside it, the search box takes its room). Folded for the room
+/// of the frame before, that frame showed a name cut at its start, or a gap where one was to come back.
 #[gpui_kit::test]
-fn crumbs_no_frame_has_shown_are_folded_in_their_first_one(cx: &mut TestAppContext) {
+fn the_crumbs_are_folded_for_the_room_of_the_frame_that_draws_them(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     for rtl in [false, true] {
-        let mut rig = rig(cx, rtl, 700., "C:\\Users");
+        let mut rig = rig(cx, rtl, 1100., "C:\\Users");
         let mut path = String::from("C:\\Users");
         for part in [
             "me",
@@ -995,31 +1040,40 @@ fn crumbs_no_frame_has_shown_are_folded_in_their_first_one(cx: &mut TestAppConte
             rig.disk.folder(&path, vec![]);
         }
         let above = path.rsplit_once('\\').expect("a folder above").0.to_string();
-        let fold = |rig: &mut Rig| {
-            rig.bar.read_with(&rig.visual, |bar, _| {
-                let measure = bar.measure.borrow();
-                (measure.layout.folded, measure.corrected)
-            })
-        };
         rig.go(&above);
-        let (folded, corrected) = fold(&mut rig);
+        let folded = rig.first_crumb(rtl);
         assert!(folded > 0, "rtl {rtl}: the path folds");
         // One more folder at the end, and one more gives way to it.
         rig.go(&path);
-        let (deeper, after) = fold(&mut rig);
+        let deeper = rig.first_crumb(rtl);
         assert!(deeper > folded, "rtl {rtl}: {deeper} after {folded}");
+        // A narrower bar: the one frame drawn since has more of them in the "…", and none cut.
+        rig.resize(600.);
+        let narrower = rig.first_crumb(rtl);
+        assert!(narrower > deeper, "rtl {rtl}: {narrower} after {deeper}");
+        // As wide as it was: those with room are back in that frame, with no gap before them.
+        rig.resize(1100.);
+        assert_eq!(rig.first_crumb(rtl), deeper, "rtl {rtl}");
+        // The search box takes its room from the bar as it gets the keyboard, and gives it back.
+        rig.visual
+            .update(|window, cx| rig.bar.update(cx, |bar, cx| bar.focus_search(window, cx)));
+        let beside_search = rig.first_crumb(rtl);
+        assert!(beside_search >= deeper, "rtl {rtl}: {beside_search} after {deeper}");
+        rig.settle();
         assert_eq!(
-            after, corrected,
-            "rtl {rtl}: a frame was drawn at the fold of the folder left"
+            rig.first_crumb(rtl),
+            beside_search,
+            "rtl {rtl}: the frames after show the same"
         );
-        // And up again: the one that gave way is back in the frame that has room for it.
-        rig.go(&above);
-        assert_eq!(fold(&mut rig), (folded, corrected), "rtl {rtl}");
-        // To a path with nothing to fold, and back to one that folds: the "…" goes and comes with its room.
+        // To a path with nothing to fold, where the "…" goes, and back to one that folds.
         rig.go("C:\\Users");
-        assert_eq!(fold(&mut rig), (0, corrected), "rtl {rtl}");
-        rig.go(&path);
-        assert_eq!(fold(&mut rig), (deeper, corrected), "rtl {rtl}");
+        assert_eq!(rig.first_crumb(rtl), 0, "rtl {rtl}");
+        assert!(
+            rig.visual
+                .update(|window, _| window.try_find("address-folded").is_none())
+        );
+        rig.go(&above);
+        assert!(rig.first_crumb(rtl) > 0, "rtl {rtl}");
         testing::set_rtl(false);
     }
 }

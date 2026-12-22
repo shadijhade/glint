@@ -1,8 +1,8 @@
 //! Drawing the field: the crumbs at its start, where a path is typed with its suggestions, and the search at its end.
 
 use super::{
-    AddressBar, AddressBarEvent, CrumbView, DRAG_THRESHOLD, Look, Room, Suggestion, crumb_folder, crumb_takes_files,
-    flyout, keys, look_icon, suggestion_name, tip,
+    AddressBar, AddressBarEvent, Beside, CrumbView, DRAG_THRESHOLD, Look, Needs, Start, Suggestion, crumb_folder,
+    crumb_takes_files, flyout, keys, look_icon, suggestion_name, tip,
 };
 use super::{ListCancel, ListComplete, ListDown, ListUp};
 use crate::actions::GoToCopied;
@@ -14,9 +14,14 @@ use crate::platform::dragdrop::{self, DragEnd, DragError, Offer};
 use crate::{i18n, t, theme};
 use glint_model::location::Location;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 /// The least width of the empty part after the crumbs, which a click types a path in.
 const TYPE_AREA: Rems = rems(1.);
+/// The crumbs' row is never narrower than this, however short its names.
+const ROW_LEAST: Rems = rems(3.);
+/// The room at each end of the crumbs' bar.
+const BAR_PAD: Rems = rems(0.25);
 
 impl AddressBar {
     /// One field for where you are and what you look for: the crumbs at its start, the search at its end.
@@ -27,7 +32,7 @@ impl AddressBar {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let seen = self.seen.clone();
-        let field = self.address_field(t, window, cx);
+        let field = self.address_field(t, cx);
         let search = self.search_box(t, window, cx);
         // One field for where you are and what you look for: the crumbs at its start, the search at its end,
         // a hairline between them. It lights (and shows the glint under it) while either half is typed in.
@@ -83,18 +88,13 @@ impl AddressBar {
     }
 
     /// The start of the bar's field: the crumbs, or the path being typed.
-    fn address_field(
-        &mut self,
-        t: &theme::Tokens,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
+    fn address_field(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let seen = self.seen.clone();
         let editing = seen.editing && self.editing;
         let inner = if editing {
             self.edit_area(t, cx).into_any_element()
         } else {
-            self.crumb_bar(t, window, cx).into_any_element()
+            Self::crumb_bar(cx).into_any_element()
         };
         row_start()
             .id("address-field")
@@ -240,136 +240,169 @@ impl AddressBar {
         .with_priority(Z_HINTS)
     }
 
-    /// The fold of crumbs no frame has shown, worked out before they are drawn: their cells are laid out and
-    /// not drawn, and the room is what the last frame's crumbs had. Drawn at the fold of the folder left, a
-    /// frame shows a name cut at its start, and only then counts again. The count after the paint
-    /// (`fold_counter`) still has the last word: it corrects this when the room is not what it was.
-    fn fold_ahead(&mut self, beside: [bool; 3], t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) {
-        use std::hash::{Hash as _, Hasher as _};
-        let seen = self.seen.clone();
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        for crumb in &seen.crumbs {
-            (&crumb.name, crumb.place, crumb.archive).hash(&mut hasher);
-        }
-        let crumbs = hasher.finish();
-        let (room, tiny) = {
-            let mut m = self.measure.borrow_mut();
-            if std::mem::replace(&mut m.fold_for, crumbs) == crumbs {
-                return;
-            }
-            (m.room, m.layout.tiny)
-        };
-        // Beside other things (from This PC to a folder) the room is not the last frame's: left to the count.
-        let (Some(room), n @ 1..) = (room.filter(|room| room.beside == beside), seen.crumbs.len()) else {
-            return;
-        };
-        let all = size(AvailableSpace::MaxContent, AvailableSpace::MaxContent);
-        let wide: Vec<Pixels> = seen
-            .crumbs
-            .iter()
-            .enumerate()
-            .map(|(i, crumb)| {
-                let cell = self.crumb_cell(i, crumb, i + 1 == n, true, t, cx);
-                cell.into_any_element().layout_as_root(all, window, cx).width
-            })
-            .collect();
-        // What the crumbs from `first` on need.
-        let from = |first: usize| wide[first..].iter().fold(px(0.), |sum, &cell| sum + cell);
-        let dots = if tiny {
-            px(0.)
-        } else {
-            let dots = self.folded_crumbs(1, t, cx);
-            dots.into_any_element().layout_as_root(all, window, cx).width
-        };
-        // Without the "…" the row has its room too.
-        let open = room.wide + if room.dots { dots } else { px(0.) };
-        let (folded, shift) = if from(0) <= open + px(0.5) {
-            (0, px(0.))
-        } else {
-            let left = open - dots;
-            let folded = (1..n).find(|&first| from(first) <= left + px(0.5)).unwrap_or(n - 1);
-            // The crumbs are packed against the row's end: the first one shown starts this far into it.
-            (folded, (left - from(folded)).max(px(0.)))
-        };
-        let mut m = self.measure.borrow_mut();
-        m.layout.folded = folded;
-        m.shift = shift;
+    /// The crumbs: "This PC", its chevron, the folded "…", each folder and its chevron, the copy button. They are
+    /// built once the bar's box is laid out (`fitted`), for the width it has in this frame: how many folders fold
+    /// into the "…" is worked out from what each needs, not counted from what a frame painted. Counted, a bar whose
+    /// room was changing (the search box opening, the window dragged wider) showed in every frame the fold of the
+    /// room before: a name cut at its start, or a gap where one was to come back.
+    fn crumb_bar(cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let bar = cx.entity();
+        fitted(move |bounds, window, cx| bar.update(cx, |bar, cx| bar.crumbs_in(bounds.size.width, window, cx)))
+            .h_full()
+            .min_w_0()
+            .flex_1()
     }
 
-    /// The crumbs: "This PC", its chevron, the folded "…", each folder and its chevron, the copy button.
-    fn crumb_bar(&mut self, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The crumbs of a bar `wide`.
+    fn crumbs_in(&mut self, wide: Pixels, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let t = theme::tokens(cx).clone();
         let seen = self.seen.clone();
         let on_this_pc = seen.location.is_this_pc();
-        let n = seen.crumbs.len();
-        // This PC, with its chevron: a narrow bar leaves them out for the folder you're in.
-        let show_root = !self.measure.borrow().layout.narrow || on_this_pc;
-        let has_copy = !on_this_pc && !seen.crumbs.first().is_some_and(|c| c.place);
-        let beside = [show_root, on_this_pc, has_copy];
-        self.fold_ahead(beside, t, window, cx);
-        let layout = self.measure.borrow().layout;
-        let folded = layout.folded.min(n.saturating_sub(1));
-
-        let this_pc = show_root.then(|| Self::this_pc_button(on_this_pc, t, cx));
-        let roots_chevron = show_root.then(|| {
-            let chevron = flyout::Chevron {
-                id: "address-roots".into(),
-                label: t!("Drives and places"),
-                at: flyout::At::Roots,
-                folder: Location::default(),
-                active_child: seen.crumbs.first().map(|c| c.location.clone()),
-            };
-            self.chevron(chevron, t, cx)
-        });
-
-        // The folders above those that fit, in a menu; narrower still, only the folder you're in.
-        let dots = (folded > 0 && !layout.tiny).then(|| self.folded_crumbs(folded, t, cx));
-
-        let crumbs_row = self.crumbs_row(folded, t, cx);
-
-        let bar_probe = self.bar_probe(cx);
-
-        let empty = Self::type_area(t, cx);
-
-        let copy = has_copy.then(|| self.copy_button(t, cx));
-
-        // The room the crumbs have in this frame: their row's and what the empty part after it could give up.
-        let row_at = 2 + [this_pc.is_some(), roots_chevron.is_some(), dots.is_some()]
-            .into_iter()
-            .filter(|&there| there)
-            .count();
-        let (measure, has_dots) = (self.measure.clone(), dots.is_some());
-        let note_room = move |bounds: Vec<Bounds<Pixels>>, window: &mut Window, _: &mut App| {
-            let (Some(row), Some(empty)) = (bounds.get(row_at), bounds.get(row_at + 1)) else {
-                return;
-            };
-            let spare = (empty.size.width - TYPE_AREA.to_pixels(window.rem_size())).max(px(0.));
-            measure.borrow_mut().room = Some(Room {
-                wide: row.size.width + spare,
-                dots: has_dots,
-                beside,
-            });
+        let rem = window.rem_size();
+        let root = match (on_this_pc, wide >= rem * 16.) {
+            (true, _) => Start::Named,
+            (false, true) => Start::Picture,
+            (false, false) => Start::Gone,
         };
+        let beside = Beside {
+            root,
+            copy: !on_this_pc && !seen.crumbs.first().is_some_and(|c| c.place),
+            dots: wide >= rem * 9.,
+        };
+        let folded = self.fold(wide, beside, &t, window, cx);
 
-        row_start()
-            .on_children_prepainted(note_room)
+        let this_pc = (root != Start::Gone).then(|| Self::this_pc_button(on_this_pc, &t, cx));
+        let roots_chevron = (root != Start::Gone).then(|| self.roots_chevron(&t, cx));
+        // The folders above those that fit, in a menu; narrower still, only the folder you're in.
+        let dots = (folded > 0 && beside.dots).then(|| self.folded_crumbs(folded, &t, cx));
+        let crumbs_row = self.crumbs_row(folded, &t, cx);
+        let empty = Self::type_area(&t, cx);
+        let copy = beside.copy.then(|| self.copy_button(&t, cx));
+
+        let bar = row_start()
             .id("address-crumb-bar")
             .test_support()
             .group("address-bar-row")
             .relative()
-            .h_full()
+            .size_full()
             .min_w_0()
-            .flex_1()
             .items_center()
             .overflow_hidden()
-            .px(space(1.))
-            .child(bar_probe)
-            .child(self.peek.clone())
+            .px(BAR_PAD);
+        bar.child(self.peek.clone())
             .children(this_pc)
             .children(roots_chevron)
             .children(dots)
             .child(crumbs_row)
             .child(empty)
             .children(copy)
+            .into_any_element()
+    }
+
+    /// What the bar's parts need across. Each is laid out as it is drawn, and not drawn (as the command bar's groups
+    /// are); the widths are kept until the crumbs, the letters or what stands beside them change.
+    fn needs(&mut self, beside: Beside, t: &theme::Tokens, window: &mut Window, cx: &mut Context<Self>) -> Rc<Needs> {
+        use std::hash::{Hash as _, Hasher as _};
+        let seen = self.seen.clone();
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        for crumb in &seen.crumbs {
+            (&crumb.name, crumb.place, crumb.archive).hash(&mut hasher);
+        }
+        let (rem, style) = (window.rem_size(), window.text_style());
+        (beside.root, beside.copy).hash(&mut hasher);
+        (
+            f32::from(rem).to_bits(),
+            f32::from(style.font_size.to_pixels(rem)).to_bits(),
+        )
+            .hash(&mut hasher);
+        (&style.font_family, i18n::is_rtl()).hash(&mut hasher);
+        if beside.root == Start::Named {
+            // In the interface's language.
+            t!("This PC").hash(&mut hasher);
+        }
+        let of = hasher.finish();
+        if let Some(needs) = self.measure.borrow().needs.clone().filter(|needs| needs.of == of) {
+            return needs;
+        }
+        let n = seen.crumbs.len();
+        let crumbs = seen
+            .crumbs
+            .iter()
+            .enumerate()
+            .map(|(i, crumb)| {
+                let cell = self.crumb_cell(i, crumb, i + 1 == n, false, t, cx);
+                across(cell, window, cx)
+            })
+            .collect();
+        let dots = if n == 0 {
+            px(0.)
+        } else {
+            let dots = self.folded_crumbs(1, t, cx);
+            across(dots, window, cx)
+        };
+        let root = if beside.root == Start::Gone {
+            px(0.)
+        } else {
+            let button = Self::this_pc_button(beside.root == Start::Named, t, cx);
+            let chevron = self.roots_chevron(t, cx);
+            across(button, window, cx) + across(chevron, window, cx)
+        };
+        let copy = if beside.copy {
+            let copy = self.copy_button(t, cx);
+            across(copy, window, cx)
+        } else {
+            px(0.)
+        };
+        let needs = Rc::new(Needs {
+            of,
+            crumbs,
+            dots,
+            root,
+            copy,
+        });
+        self.measure.borrow_mut().needs = Some(needs.clone());
+        needs
+    }
+
+    /// How many crumbs from the start fold into the "…" in a bar `wide`: the fewest that leave the others their
+    /// room, with the room after them that a click types a path in.
+    fn fold(
+        &mut self,
+        wide: Pixels,
+        beside: Beside,
+        t: &theme::Tokens,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> usize {
+        let n = self.seen.crumbs.len();
+        if n < 2 {
+            return 0;
+        }
+        let needs = self.needs(beside, t, window, cx);
+        let rem = window.rem_size();
+        // What the crumbs from `first` on need: their row is never narrower than `ROW_LEAST`.
+        let from = |first: usize| {
+            let cells = needs.crumbs[first..].iter().fold(px(0.), |sum, &cell| sum + cell);
+            cells.max(ROW_LEAST.to_pixels(rem))
+        };
+        let open = wide - BAR_PAD.to_pixels(rem) * 2. - needs.root - needs.copy - TYPE_AREA.to_pixels(rem);
+        if from(0) <= open + px(0.5) {
+            return 0;
+        }
+        let left = if beside.dots { open - needs.dots } else { open };
+        (1..n).find(|&first| from(first) <= left + px(0.5)).unwrap_or(n - 1)
+    }
+
+    /// The chevron after "This PC": the drives and places.
+    fn roots_chevron(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let chevron = flyout::Chevron {
+            id: "address-roots".into(),
+            label: t!("Drives and places"),
+            at: flyout::At::Roots,
+            folder: Location::default(),
+            active_child: self.seen.crumbs.first().map(|c| c.location.clone()),
+        };
+        self.chevron(chevron, t, cx)
     }
 
     /// "This PC" at the start of the crumbs; on This PC itself it carries its name.
@@ -460,103 +493,44 @@ impl AddressBar {
             .child(chevron)
     }
 
-    /// Counts, after the paint, how many crumbs are clipped at the start edge (to fold them into the "…") and how
-    /// far the rest is to move to close the gap they leave.
-    fn fold_counter(
-        &self,
-        entity: WeakEntity<Self>,
-        shift: Pixels,
-    ) -> impl Fn(Vec<Bounds<Pixels>>, &mut Window, &mut App) + 'static {
-        let measure = self.measure.clone();
-        move |bounds: Vec<Bounds<Pixels>>, _: &mut Window, cx: &mut App| {
-            // The last child is the probe below: the row's own box. The others are the crumbs.
-            let Some((row, cells)) = bounds.split_last() else {
-                return;
-            };
-            let rtl = i18n::is_rtl();
-            // Where each cell is laid out, before it was moved: clipped at the start edge (left in English,
-            // right in Arabic) means it doesn't fit.
-            let start_of = |cell: &Bounds<Pixels>| {
-                if rtl { cell.right() - shift } else { cell.left() + shift }
-            };
-            let outside = |cell: &Bounds<Pixels>| {
-                if rtl {
-                    start_of(cell) > row.right() + px(0.5)
-                } else {
-                    start_of(cell) < row.left() - px(0.5)
-                }
-            };
-            let folded = cells.iter().take_while(|cell| outside(cell)).count();
-            // The first crumb that fits starts this far in from the row's start: the gap to close.
-            let gap = match cells.get(folded).filter(|_| folded > 0) {
-                Some(first) if rtl => (row.right() - start_of(first)).max(px(0.)),
-                Some(first) => (start_of(first) - row.left()).max(px(0.)),
-                None => px(0.),
-            };
-            let mut m = measure.borrow_mut();
-            m.cells = cells.to_vec();
-            if m.layout.folded != folded || (m.shift - gap).abs() > px(0.5) {
-                m.layout.folded = folded;
-                m.shift = gap;
-                #[cfg(test)]
-                {
-                    m.corrected += 1;
-                }
-                drop(m);
-                let entity = entity.clone();
-                cx.defer(move |cx| {
-                    entity.update(cx, |_, cx| cx.notify()).ok();
-                });
-            }
-        }
-    }
-
-    /// The crumbs, packed against the end so it is the first ones that run out of room; they are clipped, and
-    /// measured after the paint to know how many to fold into the "…".
+    /// The crumbs that are not folded, from the start edge. The folder you're in gives up the end of its name when
+    /// it alone is wider than the row.
     fn crumbs_row(&mut self, folded: usize, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let seen = self.seen.clone();
         let n = seen.crumbs.len();
-        let entity = cx.entity().downgrade();
-        // Each cell is drawn `shift` toward the start of where it is laid out (see `Measure::shift`).
-        let shift = self.measure.borrow().shift;
         let cells: Vec<_> = seen
             .crumbs
             .iter()
             .enumerate()
-            .map(|(i, crumb)| {
-                let last = i + 1 == n;
-                let cell = self.crumb_cell(i, crumb, last, i < folded, t, cx);
-                // The last one is as wide as the row at most, and its name is cut from there on.
-                let moved = div().flex_none().relative().when(last, Styled::max_w_full).child(cell);
-                if i18n::is_rtl() {
-                    moved.right(-shift)
-                } else {
-                    moved.left(-shift)
-                }
-            })
+            .skip(folded)
+            .map(|(i, crumb)| self.crumb_cell(i, crumb, i + 1 == n, true, t, cx))
             .collect();
-        let count_folded = self.fold_counter(entity, shift);
+        // Where each is painted, for the crumb under dragged files.
+        let measure = self.measure.clone();
+        let note_cells = move |cells: Vec<Bounds<Pixels>>, _: &mut Window, _: &mut App| {
+            let mut m = measure.borrow_mut();
+            m.first = folded;
+            m.cells = cells;
+        };
         row_start()
-            .on_children_prepainted(count_folded)
+            .on_children_prepainted(note_cells)
             .id("address-crumbs")
             .role(Role::List)
             .aria_label(t!("Folders"))
             .test_support()
             .relative()
             .h(space(6.))
-            .min_w(space(12.))
+            .min_w(ROW_LEAST)
             .overflow_hidden()
-            .when(!i18n::is_rtl(), Styled::justify_end)
-            .when(i18n::is_rtl(), Styled::justify_start)
             .children(cells)
-            .child(canvas(|_, _, _| (), |_, (), _, _| ()).absolute().size_full())
             // Files held over a folder crumb: a drop there goes into the folder, and the drag's words say so.
             // (One listener for the row, finding the crumb under the pointer from where they were painted.)
             .on_drag_move(cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
                 let at = event.event.position;
                 let under = if event.bounds.contains(&at) {
-                    let cells = this.measure.borrow().cells.clone();
-                    cells.iter().position(|cell| cell.contains(&at))
+                    let m = this.measure.borrow();
+                    let shown = m.cells.iter().position(|cell| cell.contains(&at));
+                    shown.map(|shown| m.first + shown)
                 } else {
                     None
                 }
@@ -588,32 +562,6 @@ impl AddressBar {
                     Explorer::drop_files(paths, &dest, action, cx).detach();
                 });
             }))
-    }
-
-    /// Measures the bar itself, for the classes that drop "This PC" and the "…" when it is narrow.
-    fn bar_probe(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let entity = cx.entity().downgrade();
-        let measure = self.measure.clone();
-        canvas(
-            move |bounds, window, cx| {
-                let width = bounds.size.width;
-                let rem = window.rem_size();
-                let (narrow, tiny) = (width < rem * 16., width < rem * 9.);
-                let mut m = measure.borrow_mut();
-                if m.layout.narrow != narrow || m.layout.tiny != tiny {
-                    m.layout.narrow = narrow;
-                    m.layout.tiny = tiny;
-                    drop(m);
-                    let entity = entity.clone();
-                    cx.defer(move |cx| {
-                        entity.update(cx, |_, cx| cx.notify()).ok();
-                    });
-                }
-            },
-            |_, (), _, _| (),
-        )
-        .absolute()
-        .size_full()
     }
 
     /// The empty part of the field: a click types a path.
@@ -796,23 +744,21 @@ impl AddressBar {
             .child(div().min_w_0().truncate().child(isolate(name)))
     }
 
-    /// One folder of the path: its button and the chevron after it. Folded ones stay in the row, invisible,
-    /// so the room they take can be measured.
+    /// One folder of the path: its button and the chevron after it. One that is only laid out to be measured is not
+    /// `drawn`.
     fn crumb_cell(
         &mut self,
         i: usize,
         crumb: &CrumbView,
         last: bool,
-        folded: bool,
+        drawn: bool,
         t: &theme::Tokens,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let button = self.crumb_button(i, crumb, last, t, cx);
         // Hop mode (Alt+J): a crumb on show is a target, and a hint on it opens its folder, as a click does (the
         // keyboard goes back to where it was).
-        let button = if folded {
-            button
-        } else {
+        let button = if drawn {
             crate::components::hop::mark(button, || {
                 let (explorer, location) = (self.explorer.clone(), crumb.location.clone());
                 crate::components::hop::Mark::new(
@@ -826,6 +772,8 @@ impl AddressBar {
                     },
                 )
             })
+        } else {
+            button
         };
         // What's in the Recycle Bin, Recent or the Gallery isn't a folder to go into.
         let chevron = (!crumb.place).then(|| {
@@ -844,8 +792,13 @@ impl AddressBar {
             // are what gives way.
             .flex_none()
             .when(last, |c| c.min_w_0().max_w_full())
-            .when(folded, Styled::invisible)
             .child(button)
             .children(chevron)
     }
+}
+
+/// How wide `element` is with nothing to hold it in: it is laid out, and not drawn.
+fn across(element: impl IntoElement, window: &mut Window, cx: &mut App) -> Pixels {
+    let all = size(AvailableSpace::MaxContent, AvailableSpace::MaxContent);
+    element.into_any_element().layout_as_root(all, window, cx).width
 }

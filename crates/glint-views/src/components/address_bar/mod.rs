@@ -276,15 +276,39 @@ impl Seen {
     }
 }
 
-/// What the last frame measured of the crumbs, which decides how many fold into the "…" menu.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Layout {
-    /// Crumbs from the start that don't fit and are in the "…" menu.
-    folded: usize,
-    /// Narrower than 16 rem: "This PC" and its chevron give way to the folder you're in.
-    narrow: bool,
-    /// Narrower than 9 rem: the "…" goes too.
-    tiny: bool,
+/// "This PC" at the start of the crumbs, with its chevron.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Start {
+    /// Left out: a bar narrower than 16 rem has the folder you're in instead.
+    Gone,
+    /// Its picture.
+    Picture,
+    /// On This PC, where it carries its name.
+    Named,
+}
+
+/// What stands beside the crumbs in their bar, which its width and the place decide.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Beside {
+    root: Start,
+    /// The copy button.
+    copy: bool,
+    /// The "…" for the folders that don't fit: a bar narrower than 9 rem has none.
+    dots: bool,
+}
+
+/// What the parts of the crumbs' bar need across, each measured by laying it out without drawing it.
+struct Needs {
+    /// What they were measured for: the crumbs' names, the letters and what stands beside them.
+    of: u64,
+    /// Each crumb's cell: its button and the chevron after it.
+    crumbs: Vec<Pixels>,
+    /// The "…" with its chevron.
+    dots: Pixels,
+    /// "This PC" with its chevron, when the bar has them.
+    root: Pixels,
+    /// The copy button, when the bar has one.
+    copy: Pixels,
 }
 
 /// The address bar. See the module notes; build it with [`AddressBar::new`] and place it in the toolbar.
@@ -345,32 +369,15 @@ pub struct AddressBar {
     _subscriptions: Vec<Subscription>,
 }
 
-/// What the paint of a frame learned: handed from the measuring callbacks to the next render.
+/// What the crumbs' bar keeps from one frame for the next.
 #[derive(Default)]
 struct Measure {
-    layout: Layout,
-    /// How far the crumbs are moved toward the start edge, to close the gap the last folded crumb leaves.
-    shift: Pixels,
-    /// Where each crumb's cell was painted (window coordinates), for the crumb under dragged files.
+    /// What its parts need across (`AddressBar::needs`), kept while nothing they depend on changes.
+    needs: Option<Rc<Needs>>,
+    /// The first crumb shown: those before it are in the "…".
+    first: usize,
+    /// Where each crumb shown was painted (window coordinates), for the crumb under dragged files.
     cells: Vec<Bounds<Pixels>>,
-    /// The room the crumbs had in the last frame, for the fold of crumbs not drawn yet (`fold_ahead`).
-    room: Option<Room>,
-    /// The crumbs the fold was last worked out for ahead of their frame: a hash of their names.
-    fold_for: u64,
-    /// How many frames were drawn at a fold their own paint found wrong.
-    #[cfg(test)]
-    corrected: usize,
-}
-
-/// The most the crumbs' row could be given in a frame.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Room {
-    /// The row's width and what the empty part after it had to spare.
-    wide: Pixels,
-    /// Whether the "…" was before the row: it takes its room from the crumbs.
-    dots: bool,
-    /// What else was in the bar: "This PC", its name on it, the copy button. With others, the room is another.
-    beside: [bool; 3],
 }
 
 impl EventEmitter<AddressBarEvent> for AddressBar {}
