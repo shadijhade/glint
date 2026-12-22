@@ -15,8 +15,6 @@ use crate::explorer::{self, Explorer};
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
 use glint_model::location::Location;
-use std::cell::Cell;
-use std::rc::Rc;
 
 #[cfg(test)]
 mod tests;
@@ -28,8 +26,6 @@ const WIDEST: f32 = 11.;
 pub struct PanePath {
     explorer: Entity<Explorer>,
     pane: usize,
-    /// How wide the folders' place was when last drawn, in pixels (0 until it has been).
-    room: Rc<Cell<f32>>,
     /// The drives and places, from the button at the start.
     places: Dropdown,
     /// The folders there is no room for, from the "…".
@@ -51,7 +47,6 @@ impl PanePath {
         PanePath {
             explorer,
             pane,
-            room: Rc::default(),
             places: Dropdown::default(),
             above: Dropdown::default(),
             _subscriptions: subscriptions,
@@ -162,6 +157,40 @@ impl PanePath {
             .into_any_element()
     }
 
+    /// The folders of the line in a place `room` wide: those there is room for, after the "…" that has the
+    /// others. Made once the place is laid out (`fitted`), so a pane that is made narrower at once shows no frame
+    /// of the folders it had room for before.
+    fn folders_in(
+        &mut self,
+        crumbs: &[CrumbView],
+        headed: bool,
+        room: f32,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let t = theme::tokens(cx).clone();
+        let widths: Vec<f32> = crumbs.iter().map(|crumb| width_of(&crumb.name, window)).collect();
+        let folded = left_out(&widths, width_of("…", window), room);
+        let dots = (folded > 0).then(|| self.above_button(&crumbs[..folded], cx).into_any_element());
+        let last = crumbs.len().saturating_sub(1);
+        let shown = crumbs
+            .iter()
+            .enumerate()
+            .skip(folded)
+            .map(|(i, crumb)| match i == last {
+                true if !headed => self.here_crumb(crumb, &t),
+                is_last => self.crumb(i, crumb, !is_last, &t),
+            });
+        row_start()
+            .size_full()
+            .min_w_0()
+            .items_center()
+            .overflow_hidden()
+            .children(dots)
+            .children(shown)
+            .into_any_element()
+    }
+
     /// A folder above the one shown, with the chevron to the next one in the line when there is one.
     fn crumb(&self, i: usize, crumb: &CrumbView, chevron: bool, t: &theme::Tokens) -> AnyElement {
         let path: SharedString = crumb.location.text().into_owned().into();
@@ -233,7 +262,7 @@ fn width_of(name: &str, window: &Window) -> f32 {
 }
 
 impl Render for PanePath {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let headed = is_headed(self.pane, cx);
         let crumbs = if self.shows(cx) {
             self.crumbs(headed, cx)
@@ -249,23 +278,15 @@ impl Render for PanePath {
             return div().into_any_element();
         }
         let t = theme::tokens(cx).clone();
-        let widths: Vec<f32> = crumbs.iter().map(|crumb| width_of(&crumb.name, window)).collect();
-        let room = match self.room.get() {
-            measured if measured > 0. => measured,
-            _ => f32::from(window.viewport_size().width) / 2.,
-        };
-        let folded = left_out(&widths, width_of("…", window), room);
-        let (measure, id, last) = (self.room.clone(), cx.entity_id(), crumbs.len() - 1);
-        let dots = (folded > 0).then(|| self.above_button(&crumbs[..folded], cx).into_any_element());
-        let shown: Vec<AnyElement> = crumbs
-            .iter()
-            .enumerate()
-            .skip(folded)
-            .map(|(i, crumb)| match i == last {
-                true if !headed => self.here_crumb(crumb, &t),
-                is_last => self.crumb(i, crumb, !is_last, &t),
-            })
-            .collect();
+        let path = cx.entity();
+        // As tall as its buttons.
+        let folders = fitted(move |bounds, window, cx| {
+            let room = f32::from(bounds.size.width);
+            path.update(cx, |path, cx| path.folders_in(&crumbs, headed, room, window, cx))
+        })
+        .flex_1()
+        .min_w_0()
+        .h(rems(1.25));
         row_start()
             .id(("pane-path", self.pane))
             .role(Role::Navigation)
@@ -277,31 +298,7 @@ impl Render for PanePath {
             .px(space(4.))
             .pt(space(1.5))
             .children((!headed).then(|| self.places_button(&t, cx)))
-            .child(
-                row_start()
-                    .relative()
-                    .flex_1()
-                    .min_w_0()
-                    .items_center()
-                    .overflow_hidden()
-                    .children(dots)
-                    .children(shown)
-                    // Its width, for the next frame (a redraw asked for while drawing is dropped).
-                    .child(
-                        canvas(
-                            move |bounds, window, _| {
-                                let width = f32::from(bounds.size.width);
-                                if (measure.get() - width).abs() > 0.5 {
-                                    measure.set(width);
-                                    window.on_next_frame(move |_, cx| cx.notify(id));
-                                }
-                            },
-                            |_, (), _, _| {},
-                        )
-                        .absolute()
-                        .inset_0(),
-                    ),
-            )
+            .child(folders)
             .children(self.places.layer())
             .children(self.above.layer())
             .into_any_element()
