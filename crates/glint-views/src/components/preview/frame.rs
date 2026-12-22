@@ -45,6 +45,9 @@ use std::rc::Rc;
 /// less than the pane at its narrowest.
 const MARKS_LEAST: f32 = 56.;
 
+/// A preview narrower than this, in rems, leaves the folder an item is in out of its strip.
+const NARROW: f32 = 24.;
+
 /// The height of the header's first line, as [`space`] counts.
 pub(super) const HEADER: f32 = 10.;
 
@@ -728,7 +731,10 @@ impl EntryView {
             }),
         );
         let little = self.place.has_little_room(cx);
-        let line = line.alone(little);
+        let across = self.body.get().size.width;
+        let line = line
+            .alone(little)
+            .narrow(across > px(0.) && across < theme::rem_size(cx) * NARROW);
         // The marks take what the line leaves of the width, and never less than their buttons need. With little room
         // they are left to the list, which has them too.
         let marks = self.marks.clone().filter(|_| !little);

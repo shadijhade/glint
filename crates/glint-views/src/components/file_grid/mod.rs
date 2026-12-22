@@ -13,6 +13,7 @@ mod commands;
 mod covers;
 mod drop;
 mod empty;
+mod folder_picture;
 mod header;
 mod keys;
 mod pane;
@@ -24,6 +25,8 @@ mod settle;
 mod tile;
 
 pub mod thumbnail;
+
+pub use folder_picture::FolderPicture;
 
 #[cfg(test)]
 mod tests;

@@ -50,6 +50,8 @@ pub struct DetailsLine {
     open: bool,
     /// It has the strip to itself, where there is little room.
     alone: bool,
+    /// The strip is too narrow for the folder the item is in: what is said of the item is whole instead.
+    narrow: bool,
     open_location: Press,
     toggle: Press,
 }
@@ -69,6 +71,7 @@ impl DetailsLine {
             brief,
             open,
             alone: false,
+            narrow: false,
             open_location: Rc::new(open_location),
             toggle: Rc::new(toggle),
         }
@@ -78,6 +81,13 @@ impl DetailsLine {
     #[must_use]
     pub fn alone(mut self, alone: bool) -> Self {
         self.alone = alone;
+        self
+    }
+
+    /// In a narrow strip it leaves out the folder the item is in, which would cut short what is said of the item.
+    #[must_use]
+    pub fn narrow(mut self, narrow: bool) -> Self {
+        self.narrow = narrow;
         self
     }
 
@@ -174,7 +184,7 @@ impl RenderOnce for DetailsLine {
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground)
             .children((!open).then_some(words))
-            .children(place.filter(|_| !open && !self.alone))
+            .children(place.filter(|_| !open && !self.alone && !self.narrow))
             .child(chevron);
         if self.alone {
             return line.w_full().justify_between();
