@@ -16,6 +16,7 @@ use glint_core::fsx::TextPreview as TextRead;
 use glint_model::entries::{FileEntry, is_locked, is_online_only};
 use glint_model::markdown::markdown_title;
 use gpui_kit::Task;
+use gpui_kit::base::{SignedDuration, Transition, transition};
 
 /// The names a folder's README goes by, in the order one is picked.
 const README_NAMES: [&str; 5] = [
@@ -235,16 +236,23 @@ impl Render for ReadmeCard {
         }
         // It opens to a share of the window: the document scrolls inside it.
         let height = (window.viewport_size().height * 0.4).max(space_px(10., cx));
+        // How much of that it has. It opens and folds over a moment, and the files under the card are pushed
+        // down as it comes and follow it back: they don't jump its height in one frame. A card first drawn
+        // open is open.
+        let unfolded = transition("readme-unfolded", if open { 1. } else { 0. }, unfolding(), window, cx);
         let header = self.header(open, &t, cx);
         let document = match &self.load {
-            Load::Shown { view: Some(view), .. } if open => Some(
+            Load::Shown { view: Some(view), .. } if unfolded > 0. => Some(
                 div()
                     .id("readme-document")
-                    .h(height)
+                    .test_support()
+                    .h((height * unfolded).round())
                     .min_h_0()
                     .overflow_hidden()
                     .bg(t.card)
-                    .child(view.clone()),
+                    // As tall as it is once open, all the way: the document is drawn out from under the
+                    // card's line, and isn't laid out again for every height its box has on the way.
+                    .child(div().h(height).child(view.clone())),
             ),
             _ => None,
         };
@@ -262,6 +270,15 @@ impl Render for ReadmeCard {
             .children(document)
             .into_any_element()
     }
+}
+
+/// How the document's box opens and folds: as things move between two places, and a frame in already, so that
+/// the frame after the click shows it.
+fn unfolding() -> Transition {
+    let slowed = theme::motion::slowed();
+    Transition::new(theme::motion::BASE.mul_f32(slowed))
+        .delay(SignedDuration::negative(theme::motion::HEAD_START.mul_f32(slowed)))
+        .ease(theme::motion::glide)
 }
 
 /// `n` rems in pixels at the text-size setting.
