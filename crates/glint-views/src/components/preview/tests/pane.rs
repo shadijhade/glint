@@ -47,6 +47,23 @@ fn one_file_is_shown_once_the_selection_has_rested(cx: &mut TestAppContext) {
     assert_eq!(env.fake.count("text "), 1, "the file is read once");
 }
 
+/// A pane made over a selected file shows it from its first frame: the selection rested before there was a pane,
+/// and the folder's card would be there for a moment otherwise.
+#[gpui_kit::test]
+fn a_pane_made_over_a_selected_file_shows_it_at_once(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    env.select("notes.txt");
+    let made = env
+        .visual
+        .update(|window, cx| cx.new(|cx| PreviewPane::new(window, cx)));
+    let shown = made.read_with(&env.visual, |pane, _| pane.shown().clone());
+    assert!(
+        matches!(shown, Shown::One(ref entry) if entry.name == "notes.txt"),
+        "{shown:?}"
+    );
+}
+
 #[gpui_kit::test]
 fn clearing_the_selection_brings_the_folders_card_back_at_once(cx: &mut TestAppContext) {
     let _guard = testing::lock();

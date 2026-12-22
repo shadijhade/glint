@@ -117,6 +117,7 @@ impl PreviewPane {
             _subscriptions: subscriptions,
         };
         pane.refresh(window, cx);
+        pane.show_rested(window, cx);
         pane
     }
 
@@ -247,6 +248,15 @@ impl PreviewPane {
         let wanted = self.wanted.take();
         self.resolving = wanted.is_some();
         wanted
+    }
+
+    /// Shows what one selected item comes to without waiting for the selection to rest: for a pane made over a
+    /// selection, which rested before there was a pane. Its first frames would be the folder's card otherwise.
+    fn show_rested(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some((rows, selection)) = self.wanted.take_if(|(_, selection)| selection.len() == 1) {
+            self.stop_resolving();
+            self.set_shown(resolve(&rows, &selection), window, cx);
+        }
     }
 
     /// Lets go of the selection being worked out, and of the one that waits.
