@@ -410,6 +410,13 @@ fn groups_follow_their_sizes_from_the_right() {
     assert_eq!(grouped(3, "0"), "0");
 }
 
+#[test]
+fn whole_numbers_are_grouped_as_in_english_until_the_window_asks_for_windows_grouping() {
+    // No test calls `use_windows_grouping`, so this holds on a Windows that writes "1.204" too.
+    assert_eq!(format_count(1204), "1,204");
+    assert_eq!(format_size(1_024_000), "1,000 KB");
+}
+
 /// The result of Windows' `GetNumberFormatEx` for `digits` with the locale's separator and grouping, which is
 /// how Glint formatted numbers before grouping moved here. `DigitGroups::push` is checked against it.
 fn windows_grouped(digits: &str, locale: Option<&str>) -> String {

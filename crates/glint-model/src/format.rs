@@ -4,7 +4,9 @@
 //! Whole numbers are grouped here with the separator and grouping Windows gives the locale, because they are drawn
 //! for every row of every frame and asking Windows each time cost eight calls. The public functions use the
 //! user's locale. The `_in` functions take a locale name such as "en-US", or `None` for the user's locale, so tests
-//! don't depend on this PC's settings.
+//! don't depend on this PC's settings. Whole numbers are grouped as in English until the window calls
+//! [`use_windows_grouping`] at start, as the language is English until it calls `i18n::set_current`: a test that
+//! reads "1,234" passes on a Windows that writes "1.234".
 //!
 //! Dates are local time. "Today" and "Yesterday" are judged against local midnight. Those two words, [`plural`]'s
 //! counts and [`plural_sentence`]'s sentences come from the i18n catalog for the given `Language`.
@@ -14,6 +16,7 @@ use crate::num::{nearest_f64, saturating_u64};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Write as _;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -78,6 +81,15 @@ fn format_size_in(bytes: u64, locale: Option<&str>) -> String {
     text.push(' ');
     text.push_str(UNITS[unit]);
     text
+}
+
+/// Whether whole numbers are grouped as Windows' region settings say ([`use_windows_grouping`]).
+static WINDOWS_GROUPING: AtomicBool = AtomicBool::new(false);
+
+/// From now on, whole numbers are grouped as Windows' region settings say ("1.234" in pt-BR) and not as in English.
+/// The window calls it once at start, before its first frame. Tests never do, so they read the same on every PC.
+pub fn use_windows_grouping() {
+    WINDOWS_GROUPING.store(true, Ordering::Relaxed);
 }
 
 /// A count in the user's own grouping: 1234 becomes "1,234" in en-US.
@@ -583,11 +595,17 @@ impl DigitGroups {
         DigitGroups::from_code(separator, grouping)
     }
 
-    /// The user's grouping, read once per run. A change to the region settings shows from Glint's next start.
+    /// The user's grouping, read once per run, after [`use_windows_grouping`]. A change to the region settings shows
+    /// from Glint's next start. Before it, English's ("1,234").
     fn user() -> &'static DigitGroups {
         // Windows reports the region settings once per run, so one value serves every call.
         static USER: OnceLock<DigitGroups> = OnceLock::new();
-        USER.get_or_init(|| DigitGroups::read(None))
+        static ENGLISH: OnceLock<DigitGroups> = OnceLock::new();
+        if WINDOWS_GROUPING.load(Ordering::Relaxed) {
+            USER.get_or_init(|| DigitGroups::read(None))
+        } else {
+            ENGLISH.get_or_init(|| DigitGroups::from_code(",".to_owned(), 3))
+        }
     }
 
     /// Writes `digits` (plain ASCII digits) onto `out` with the separator between groups, as NUMBERFMT does. The
