@@ -447,6 +447,8 @@ impl Workspace {
         } else {
             card.into_any_element()
         };
+        // Hidden, or moved beside the files, it goes where it was, back toward the foot it came from.
+        let card = leaves("sidebar-preview-out", card).toward((0.5, 1.));
         let foot = resizable_panel()
             .size(px(height))
             .size_range(px(preview::MIN_HEIGHT)..px(0.7 * tall))

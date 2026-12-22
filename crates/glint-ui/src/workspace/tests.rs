@@ -2719,6 +2719,45 @@ fn the_preview_pane_comes_to_the_place_it_is_moved_to(cx: &mut TestAppContext) {
     assert!(!came(&mut visual));
 }
 
+/// The preview pane at the sidebar's foot is painted on its way out for a moment, where it was: hidden, and
+/// moved back beside the files.
+#[gpui_kit::test]
+fn the_preview_at_the_sidebars_foot_is_painted_on_its_way_out(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, _workspace) = open_workspace(cx, false);
+    let going = |visual: &mut VisualTestContext| {
+        visual.run_until_parked();
+        visual.update(TestWindowExt::render_frame);
+        visual.update(|_, cx| crate::kit::leaving(cx))
+    };
+    let act = |visual: &mut VisualTestContext, action: &dyn Action| {
+        visual.update(|window, cx| window.dispatch_action(action.boxed_clone(), cx));
+    };
+    let a_moment = std::time::Duration::from_millis(400);
+    visual.update(|_, cx| cx.set_reduce_motion(false));
+    // Moved to the sidebar's foot: the pane beside the files is the one that goes.
+    act(&mut visual, &actions::MovePreview);
+    assert_eq!(going(&mut visual), 1);
+    visual.executor().advance_clock(a_moment);
+    assert_eq!(going(&mut visual), 0);
+    assert!(visual.update(|window, _| window.try_find("sidebar-preview").is_some()));
+    // Hidden there.
+    act(&mut visual, &actions::TogglePreview);
+    assert_eq!(going(&mut visual), 1);
+    assert!(visual.update(|window, _| window.try_find("sidebar-preview").is_none()));
+    visual.executor().advance_clock(a_moment);
+    assert_eq!(going(&mut visual), 0);
+    // Shown again, and moved back beside the files.
+    act(&mut visual, &actions::TogglePreview);
+    going(&mut visual);
+    visual.executor().advance_clock(a_moment);
+    assert_eq!(going(&mut visual), 0);
+    act(&mut visual, &actions::MovePreview);
+    assert_eq!(going(&mut visual), 1);
+    visual.executor().advance_clock(a_moment);
+    assert_eq!(going(&mut visual), 0);
+}
+
 /// The preview pane's coming and going leaves the panes where they are in the window's tree: nothing in them
 /// arrives a second time. The line under a head, which grows to its width as the head arrives, is whole in the
 /// first frame of the room the files have next.
