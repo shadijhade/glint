@@ -78,6 +78,37 @@ pub fn lowered(folder: bool, box_px: f32, icon_px: f32, cx: &App) -> Pixels {
     (px(under) - theme::rem_size(cx)).max(px(0.))
 }
 
+/// Where the lower corners of what a tile draws are, in logical pixels: its marks stand on them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Corners {
+    /// From either side of the tile's square.
+    pub side: f32,
+    /// From its foot.
+    pub foot: f32,
+}
+
+/// The corners of what a tile draws for `look` in its `box_px` square, where Glint's own picture is `icon_px` across and of
+/// a `folder` or a file. A narrow picture's are taken to be a little apart, as there can be marks on both.
+pub fn corners(look: &Look, folder: bool, box_px: f32, icon_px: f32, cx: &App) -> Corners {
+    let (folder, across) = match look {
+        Look::Picture(drawn) | Look::StandIn(drawn) if !drawn.icon => {
+            let side = (box_px - drawn.width) / 2.;
+            return Corners {
+                side: side.min(box_px / 4.),
+                foot: 0.,
+            };
+        }
+        Look::Folder(_) => (true, (box_px * FOLDER_FILLS).round()),
+        Look::Picture(_) | Look::StandIn(_) | Look::Icon => (folder, icon_px),
+    };
+    let around = (box_px - across) / 2.;
+    let lowered = f32::from(lowered(folder, box_px, across, cx));
+    Corners {
+        side: around + across * crate::art::beside(folder),
+        foot: around + across * crate::art::under(folder) - lowered,
+    }
+}
+
 /// A kind's picture, `icon_px` square: Glint's folder, or the kind's page ([`crate::art`]).
 pub fn kind_icon_filled(kind: &Kind, icon_px: Pixels, cx: &App) -> Div {
     crate::art::kind(kind, icon_px, cx)

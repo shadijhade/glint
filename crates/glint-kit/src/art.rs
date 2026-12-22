@@ -417,6 +417,12 @@ pub fn under(folder: bool) -> f32 {
     1. - if folder { POCKET_FOOT } else { PAGE_FOOT } / 48.
 }
 
+/// How much of a picture's square is empty at either side of a folder, or of a file's page, as [`under`] says it.
+#[must_use]
+pub fn beside(folder: bool) -> f32 {
+    if folder { 4. / 48. } else { 8. / 48. }
+}
+
 /// How far what is behind something reaches under it. No further, since one picture shows through another on a tile that
 /// is drawn faint (a cut or a hidden item).
 const LAP: f32 = 0.6;

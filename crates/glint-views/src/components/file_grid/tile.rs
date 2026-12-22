@@ -2,7 +2,7 @@
 //! gathered once in a [`Frame`] when the grid renders, so the list callback that draws the visible rows only reads it.
 
 use super::covers::{FolderCovers, PrintSize};
-use super::thumbnail::{FOLDER_FILLS, Look, PAGE_FILLS, Thumbnails, Want, lowered, thumbnail_square};
+use super::thumbnail::{Corners, FOLDER_FILLS, Look, PAGE_FILLS, Thumbnails, Want, corners, lowered, thumbnail_square};
 use crate::art::Print;
 use crate::components::file_list::diff;
 use crate::components::menus::tooltip_under;
@@ -411,8 +411,8 @@ fn tile(frame: &Rc<Frame>, i: usize, entry: &FileEntry, cx: &App) -> AnyElement 
 
     let renaming = frame.rename.as_ref().filter(|rename| rename.path == entry.path);
     let plate = Plate::of(frame, entry, shown_focus || renaming.is_some(), cx);
-    let (square, status) = picture_square(frame, i, entry, thumb, plate, cx);
-    let (square, seen, comment) = marks_corner(frame, i, entry, square, plate, cx);
+    let (square, status, corners) = picture_square(frame, i, entry, thumb, plate, cx);
+    let (square, seen, comment) = marks_corner(frame, i, entry, square, (plate, corners), cx);
     let square = scrub_and_lego(frame, i, entry, square, cx);
 
     let location = if frame.place.located() && !frame.place.gallery() {
@@ -513,7 +513,7 @@ fn prints_in(frame: &Frame, entry: &FileEntry, cx: &App) -> Vec<Print> {
 }
 
 /// The picture of a tile: Glint's own for a known folder or the thumbnail, with the badges that say how it differs, and
-/// its cloud and lock marks. Also says how the item differs from the other pane's.
+/// its cloud and lock marks. Also says how the item differs from the other pane's, and where the picture's corners are.
 fn picture_square(
     frame: &Frame,
     i: usize,
@@ -521,7 +521,7 @@ fn picture_square(
     thumb: f32,
     plate: Plate,
     cx: &App,
-) -> (Div, Option<DiffStatus>) {
+) -> (Div, Option<DiffStatus>, Corners) {
     let t = &frame.tokens;
     let look = frame.thumbs.read(cx).look_arriving(entry, thumb, frame.scale);
     if look.arriving() {
@@ -529,6 +529,7 @@ fn picture_square(
     }
     let kind = kind_of(entry);
     let icon_px = (thumb * if entry.dir { FOLDER_FILLS } else { PAGE_FILLS }).round();
+    let corners = corners(&look, entry.dir, thumb, icon_px, cx);
     let known = entry
         .dir
         .then(|| crate::explorer::explorer(cx).read(cx).known_id_of(&entry.path))
@@ -563,12 +564,12 @@ fn picture_square(
         square = square.child(top_badge(pill, t));
     }
     if let Some(state) = cloud_state(entry) {
-        square = square.child(corner_mark(i, "cloud", cloud_mark(state, t), plate));
+        square = square.child(corner_mark(i, "cloud", cloud_mark(state, t), (plate, corners), cx));
     }
     if is_locked(entry) {
-        square = square.child(corner_mark(i, "lock", lock_mark(entry, t), plate));
+        square = square.child(corner_mark(i, "lock", lock_mark(entry, t), (plate, corners), cx));
     }
-    (square, status)
+    (square, status, corners)
 }
 
 /// The item's tags, label and comment: the dots and the note on the picture's corner. Also gives the marks the name
@@ -578,7 +579,7 @@ fn marks_corner<'a>(
     i: usize,
     entry: &FileEntry,
     mut square: Div,
-    plate: Plate,
+    (plate, corners): (Plate, Corners),
     cx: &'a App,
 ) -> (Div, Option<Shown>, Option<&'a str>) {
     let t = &frame.tokens;
@@ -597,19 +598,13 @@ fn marks_corner<'a>(
             .and_then(|seen| tag_dots(("file-grid-tags", i), &seen.tags, cx));
         let note = comment.map(|comment| note_mark(i, comment, t));
         if dots.is_some() || note.is_some() {
-            let corner = div()
-                .absolute()
-                .bottom(plate.foot())
+            let mark = div()
                 .flex()
                 .items_center()
                 .gap(space(0.5))
                 .children(dots)
                 .children(note);
-            square = square.child(if i18n::is_rtl() {
-                corner.right(space(0.5))
-            } else {
-                corner.left(space(0.5))
-            });
+            square = square.child(on_corner(mark, i18n::is_rtl(), (plate, corners), cx));
         }
     }
     (square, seen, comment)
@@ -689,7 +684,7 @@ impl Plate {
     /// How far the marks on the picture's bottom corners are from its edge: over a plate that is there to stay.
     fn foot(self) -> Rems {
         match self {
-            Plate::None | Plate::Pointed => space(0.5),
+            Plate::None | Plate::Pointed => space(1.),
             Plate::Shown => space(4.),
         }
     }
@@ -1053,20 +1048,31 @@ fn top_badge(pill: impl IntoElement, t: &theme::Tokens) -> Div {
 }
 
 /// A small mark on the thumbnail's bottom corner at the reading direction's end.
-fn corner_mark(i: usize, what: &'static str, mark: Mark, plate: Plate) -> impl IntoElement {
-    let corner = div()
+fn corner_mark(i: usize, what: &'static str, mark: Mark, at: (Plate, Corners), cx: &App) -> impl IntoElement + use<> {
+    let mark = div()
         .id((SharedString::from(format!("file-grid-{what}")), i))
         .role(Role::Image)
         .aria_label(mark.label)
         .test_support()
-        .absolute()
-        .bottom(plate.foot())
         .size(rems(1.))
         .child(icon(mark.glyph).size(rems(1.)).text_color(mark.color));
-    if i18n::is_rtl() {
-        corner.left(space(0.5))
+    on_corner(mark, !i18n::is_rtl(), at, cx)
+}
+
+/// Puts `mark` on the lower corner of a tile's picture at its `right` or its left, and over the plate of the name that is
+/// there to stay. It stands on a chip of its own: a green dot would be lost on a green page.
+fn on_corner(mark: impl IntoElement, right: bool, (plate, corners): (Plate, Corners), cx: &App) -> Div {
+    let chip = row()
+        .p(space(0.5))
+        .rounded_full()
+        .bg(theme::tokens(cx).background)
+        .shadow(theme::elevation::raised(cx))
+        .child(mark);
+    let corner = div().absolute().bottom(px(corners.foot)).pb(plate.foot()).child(chip);
+    if right {
+        corner.right(px(corners.side)).pr(space(1.))
     } else {
-        corner.right(space(0.5))
+        corner.left(px(corners.side)).pl(space(1.))
     }
 }
 
