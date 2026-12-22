@@ -11,6 +11,7 @@ use crate::kit::prelude::*;
 use crate::kit::rtl_line;
 use crate::{art, i18n, t, theme};
 use glint_model::num::nearest_f32;
+use gpui_kit::base::actions::{Cancel, Confirm};
 
 impl MenuView {
     /// What a row begins with: its picture, its dot, its check mark or its icon, if it has any.
@@ -1036,6 +1037,9 @@ impl MenuView {
                 menu.key_context("Menu")
                     .track_focus(&self.focus)
                     .on_key_down(cx.listener(Self::on_key_down))
+                    // In a dialog these two keys are the dialog's own, as actions: a menu open in it has them first.
+                    .on_action(cx.listener(|this, _: &Confirm, _, cx| _ = this.press("enter", cx)))
+                    .on_action(cx.listener(|this, _: &Cancel, _, cx| _ = this.press("escape", cx)))
             })
     }
 

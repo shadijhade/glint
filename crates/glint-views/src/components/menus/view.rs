@@ -646,6 +646,18 @@ impl MenuView {
             return;
         }
         let key = event.keystroke.key.as_str();
+        if !self.press(key, cx) {
+            // Anything else that is text starts or goes on a filter.
+            let Some(text) = event.keystroke.key_char.as_deref().filter(|text| visible_text(text)) else {
+                return;
+            };
+            self.type_text(text, cx);
+        }
+        cx.stop_propagation();
+    }
+
+    /// What `key` does in the menu. False when it does nothing there.
+    pub(super) fn press(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
         // The keyboard waits for Windows' menu: these take it back to this one, and go on from the row.
         if self.windows_column() == Some(self.active) && matches!(key, "up" | "down" | "home" | "end") {
             self.leave(cx);
@@ -685,15 +697,9 @@ impl MenuView {
                     self.say_dismissed(cx);
                 }
             }
-            _ => {
-                // Anything else that is text starts or goes on a filter.
-                let Some(text) = event.keystroke.key_char.as_deref().filter(|text| visible_text(text)) else {
-                    return;
-                };
-                self.type_text(text, cx);
-            }
+            _ => return false,
         }
-        cx.stop_propagation();
+        true
     }
 
     /// Tells the host the menu was dismissed (once).
