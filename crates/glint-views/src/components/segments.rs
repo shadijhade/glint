@@ -4,7 +4,9 @@
 use crate::kit::prelude::*;
 use crate::theme;
 use glint_model::format::format_count;
+use std::cell::Cell;
 use std::rc::Rc;
+use std::time::Instant;
 
 /// What choosing an option does, in the window and app it is chosen in.
 type OnChoose<T> = Rc<dyn Fn(T, &mut Window, &mut App)>;
@@ -73,8 +75,107 @@ enum Size {
     Small,
 }
 
+/// What is raised out of the trough, under the chosen option: where it is drawn in the trough, and its way to the
+/// option chosen next.
+#[derive(Debug, Default)]
+struct Marker {
+    chosen: Option<usize>,
+    /// Where it was drawn when another option was chosen, and when that was.
+    from: Option<(Bounds<Pixels>, Instant)>,
+    drawn: Option<Bounds<Pixels>>,
+}
+
+impl Marker {
+    /// Told at `now` which option is chosen and where in the trough that one is: where the raised part is drawn,
+    /// and whether it is still on its way. It glides to the option chosen next from where it is drawn; under the
+    /// first one chosen it is simply there, as it is under each when `still` (motion reduced).
+    fn told(
+        &mut self,
+        chosen: Option<usize>,
+        to: Option<Bounds<Pixels>>,
+        now: Instant,
+        still: bool,
+    ) -> (Option<Bounds<Pixels>>, bool) {
+        if chosen != self.chosen {
+            let began = now.checked_sub(theme::motion::HEAD_START).unwrap_or(now);
+            self.from = self.drawn.filter(|_| self.chosen.is_some()).map(|drawn| (drawn, began));
+            self.chosen = chosen;
+        }
+        if still {
+            self.from = None;
+        }
+        let Some(to) = to.filter(|_| chosen.is_some()) else {
+            (self.from, self.drawn) = (None, None);
+            return (None, false);
+        };
+        let over = theme::motion::BASE.mul_f32(theme::motion::slowed());
+        let at = match self.from {
+            Some((from, began)) => {
+                let part = now.saturating_duration_since(began).as_secs_f32() / over.as_secs_f32();
+                if part < 1. {
+                    between(from, to, theme::motion::glide(part))
+                } else {
+                    self.from = None;
+                    to
+                }
+            }
+            None => to,
+        };
+        self.drawn = Some(at);
+        (Some(at), self.from.is_some())
+    }
+}
+
+/// The box `part` of the way from one box to another.
+fn between(from: Bounds<Pixels>, to: Bounds<Pixels>, part: f32) -> Bounds<Pixels> {
+    let mix = |from: Pixels, to: Pixels| from + (to - from) * part;
+    Bounds::new(
+        point(mix(from.origin.x, to.origin.x), mix(from.origin.y, to.origin.y)),
+        size(
+            mix(from.size.width, to.size.width),
+            mix(from.size.height, to.size.height),
+        ),
+    )
+}
+
+/// The raised part, the first thing in the trough and drawn over all of it: `place` is where in the trough the
+/// chosen option is in the frame being drawn. See [`Marker`].
+fn raised(chosen: Option<usize>, place: Rc<Cell<Option<Bounds<Pixels>>>>, cx: &App) -> impl IntoElement + use<> {
+    let t = theme::tokens(cx);
+    // White in the light, lighter than the card in the dark.
+    let color = if t.dark {
+        t.foreground.opacity(0.16)
+    } else {
+        t.background
+    };
+    let (shadows, still) = (theme::elevation::raised(cx), cx.reduce_motion());
+    canvas(
+        |_, _, _| {},
+        move |trough, (), window, cx| {
+            let now = cx.background_executor().now();
+            let (at, moving) = window.with_global_id("raised".into(), |id, window| {
+                window.with_element_state(id, |marker: Option<Marker>, _| {
+                    let mut marker = marker.unwrap_or_default();
+                    (marker.told(chosen, place.get(), now, still), marker)
+                })
+            });
+            if let Some(at) = at {
+                let at = Bounds::new(trough.origin + at.origin, at.size);
+                window.paint_drop_shadows(at, Corners::all(theme::size::RADIUS), &shadows);
+                window.paint_quad(fill(at, color).corner_radii(theme::size::RADIUS));
+            }
+            if moving {
+                window.request_animation_frame();
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+}
+
 /// The row of `options`, found by `id` and each option by `id`, a dash and its place. `name` is what the choice is called
-/// for a screen reader; each option is a radio button that says whether it is the chosen one.
+/// for a screen reader; each option is a radio button that says whether it is the chosen one. What is raised is drawn
+/// where the chosen option is in the frame being drawn, and glides to the option chosen next.
 pub fn segmented<T: PartialEq + Clone + 'static>(
     id: &str,
     name: SharedString,
@@ -112,24 +213,29 @@ fn row_of<T: PartialEq + Clone + 'static>(
     };
     let t = theme::tokens(cx);
     let on_change: OnChoose<T> = Rc::new(on_change);
-    // What stands out of the trough: white in the light, lighter than the card in the dark.
-    let raised = if t.dark {
-        t.foreground.opacity(0.16)
-    } else {
-        t.background
-    };
     let (over, ring) = (t.foreground, t.ring);
+    let chosen = options.iter().position(|option| &option.value == current);
+    // Where the chosen option is in the trough, told as the frame is laid out and read as it is painted.
+    let place: Rc<Cell<Option<Bounds<Pixels>>>> = Rc::default();
+    let told = place.clone();
     row_start()
+        .on_children_prepainted(move |drawn, _, _| {
+            // The first is the raised part's own, as large as the trough.
+            let at = chosen.and_then(|chosen| Some((drawn.first()?, drawn.get(chosen + 1)?)));
+            told.set(at.map(|(trough, option)| Bounds::new(option.origin - trough.origin, option.size)));
+        })
         .id(SharedString::from(id.to_owned()))
         .role(Role::RadioGroup)
         .aria_label(name)
         .test_support()
+        .relative()
         // Many choices take a second line where one has no room for them.
         .flex_wrap()
         .p(px(2.))
         .gap(px(2.))
         .rounded(theme::size::RADIUS_LG)
         .bg(t.foreground.opacity(0.06))
+        .child(raised(chosen, place, cx))
         .children(options.into_iter().enumerate().map(|(i, option)| {
             let Segment {
                 value,
@@ -145,7 +251,7 @@ fn row_of<T: PartialEq + Clone + 'static>(
                 Some(count) => SharedString::from(format!("{said} ({count})")),
                 None => said,
             };
-            let chosen = &value == current;
+            let chosen = chosen == Some(i);
             let on_change = on_change.clone();
             row_start()
                 .id(SharedString::from(format!("{id}-{i}")))
@@ -166,11 +272,7 @@ fn row_of<T: PartialEq + Clone + 'static>(
                 .cursor_pointer()
                 .map(|option| {
                     if chosen {
-                        option
-                            .bg(raised)
-                            .text_color(over)
-                            .font_weight(FontWeight::MEDIUM)
-                            .shadow(theme::elevation::raised(cx))
+                        option.text_color(over).font_weight(FontWeight::MEDIUM)
                     } else {
                         option
                             .text_color(t.muted_foreground)
@@ -187,4 +289,63 @@ fn row_of<T: PartialEq + Clone + 'static>(
                 .children(count.map(|count| div().text_color(t.muted_foreground).child(count)))
         }))
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Marker;
+    use crate::kit::prelude::{Bounds, point, px, size};
+    use crate::theme::motion::BASE;
+
+    /// What is raised under the chosen option glides to the one chosen next, from where it is drawn. Under the
+    /// first one chosen it is simply there, as it is under each with motion reduced, and nothing is raised while
+    /// none is chosen.
+    #[test]
+    fn the_raised_part_glides_to_the_option_chosen_next() {
+        let option = |left: f32, wide: f32| Bounds::new(point(px(left), px(2.)), size(px(wide), px(20.)));
+        let (first, second, third) = (option(2., 40.), option(44., 60.), option(106., 50.));
+        let start = std::time::Instant::now();
+        let mut marker = Marker::default();
+        assert_eq!(marker.told(Some(0), Some(first), start, false), (Some(first), false));
+        // Another is chosen: a frame of the way already, and no further than that.
+        let (at, moving) = marker.told(Some(1), Some(second), start, false);
+        let at = at.expect("marked");
+        assert!(moving && at.left() > first.left() && at.left() < px(12.), "{at:?}");
+        let half = start + BASE / 2;
+        let (midway, moving) = marker.told(Some(1), Some(second), half, false);
+        let midway = midway.expect("marked");
+        assert!(
+            moving && midway.left() > at.left() && midway.left() < second.left(),
+            "{midway:?}"
+        );
+        assert!(
+            midway.size.width > first.size.width && midway.size.width < second.size.width,
+            "{midway:?}"
+        );
+        // One more on the way: it goes on from where it is drawn.
+        let (turned, moving) = marker.told(Some(2), Some(third), half, false);
+        let turned = turned.expect("marked");
+        assert!(
+            moving && turned.left() >= midway.left() && turned.left() < midway.left() + px(12.),
+            "{turned:?}"
+        );
+        assert_eq!(
+            marker.told(Some(2), Some(third), half + BASE, false),
+            (Some(third), false)
+        );
+        assert_eq!(
+            marker.told(Some(0), Some(first), half + BASE, true),
+            (Some(first), false),
+            "motion reduced"
+        );
+        assert_eq!(
+            marker.told(None, Some(first), half + BASE, false),
+            (None, false),
+            "none is chosen"
+        );
+        assert_eq!(
+            marker.told(Some(1), Some(second), half + BASE, false),
+            (Some(second), false)
+        );
+    }
 }
