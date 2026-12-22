@@ -684,7 +684,8 @@ impl QuickSearch {
             .on_click(
                 cx.listener(move |this, event: &ClickEvent, _, cx| this.open(path.clone(), event.modifiers().alt, cx)),
             )
-            .child(kind_icon_filled(kind, theme::rem_size(cx), cx))
+            // As tall as the two lines beside it let it be.
+            .child(kind_icon_filled(kind, (theme::rem_size(cx) * 1.5).round(), cx))
             .child(
                 col()
                     .flex_1()
@@ -740,6 +741,10 @@ impl QuickSearch {
             .id("quick-search-lead")
             .test_support()
             .window_control_area(WindowControlArea::Drag)
+            // Over the rows' pictures, as what is typed is over their names.
+            .w(space(6.))
+            .flex()
+            .justify_center()
             .flex_none()
             .child(if self.progress.busy {
                 Spinner::new().large().color(t.primary).into_any_element()
@@ -751,8 +756,7 @@ impl QuickSearch {
             });
         row_start()
             .flex_none()
-            .gap(space(3.))
-            .px(space(4.))
+            .px(space(4.5))
             .border_b_1()
             .border_color(t.border)
             .child(lead)
