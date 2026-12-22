@@ -838,7 +838,7 @@ fn growth_colors_show_what_grew_and_the_days_picker_maps_again(cx: &mut TestAppC
     let before = env.fake.asked().len();
     env.visual.update(|window, cx| {
         window.render_frame(cx);
-        window.click(("disk-usage-days", 30usize), cx);
+        window.click("disk-usage-days-2", cx);
     });
     env.settle();
     assert_eq!(env.visual.update(|_, cx| crate::state::settings(cx).growth_days), 30);

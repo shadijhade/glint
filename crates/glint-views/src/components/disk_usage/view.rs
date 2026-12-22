@@ -9,6 +9,7 @@ use super::{DiskUsage, DiskUsageEvent, Drawn, Hover};
 use crate::actions;
 use crate::components::file_list::calm::centered;
 use crate::components::menus::is_disk_folder;
+use crate::components::segments::{Segment, segmented_small};
 use crate::explorer::TabId;
 use crate::kit::prelude::*;
 use crate::{i18n, state, t, theme};
@@ -80,60 +81,27 @@ impl DiskUsage {
         }));
     }
 
-    /// The segmented "Color map by" picker.
-    fn mode_picker(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let modes = [
-            (
-                ColorMode::Type,
-                IconName::Layers,
-                t!("Type"),
-                t!("Color tiles by file type (T)"),
-            ),
-            (
-                ColorMode::Age,
-                IconName::Flame,
-                t!("Age"),
-                t!("Color tiles by when they last changed, from today (hot) to over a year ago (frozen) (T)"),
-            ),
-            (
-                ColorMode::Growth,
-                IconName::TrendingUp,
-                t!("Growth"),
-                t!(
+    /// The "Color map by" picker.
+    fn mode_picker(&self, cx: &mut Context<Self>) -> AnyElement {
+        let this = cx.weak_entity();
+        segmented_small(
+            "disk-usage-mode",
+            t!("Color map by"),
+            &self.mode,
+            vec![
+                Segment::new(ColorMode::Type, t!("Type")).hinted(t!("Color tiles by file type (T)")),
+                Segment::new(ColorMode::Age, t!("Age")).hinted(t!(
+                    "Color tiles by when they last changed, from today (hot) to over a year ago (frozen) (T)"
+                )),
+                Segment::new(ColorMode::Growth, t!("Growth")).hinted(t!(
                     "Color tiles by what grew in the last day, week or month, from the instant search index's daily marks (T)"
-                ),
-            ),
-        ];
-        row_start()
-            .id("disk-usage-modes")
-            .role(Role::RadioGroup)
-            .aria_label(t!("Color map by"))
-            .test_support()
-            .flex_none()
-            .p(space(0.5))
-            .gap(space(0.5))
-            .rounded(theme::size::RADIUS)
-            .bg(t.foreground.opacity(0.05))
-            .children(modes.into_iter().enumerate().map(|(i, (mode, glyph, label, tip))| {
-                let chosen = self.mode == mode;
-                Button::new(("disk-usage-mode", i))
-                    .custom(
-                        ButtonCustomVariant::new(cx)
-                            .color(if chosen { t.background } else { t.background.opacity(0.) })
-                            .foreground(if chosen { t.primary } else { t.muted_foreground })
-                            .hover(if chosen { t.background } else { t.accent })
-                            .active(if chosen { t.background } else { t.accent }),
-                    )
-                    .role(Role::RadioButton)
-                    .accessibility_label(label.clone())
-                    .toggled(chosen)
-                    .icon(glyph)
-                    .label(label)
-                    .tooltip(tip)
-                    .xsmall()
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_mode(mode, cx)))
-            }))
-            .into_any_element()
+                )),
+            ],
+            move |mode, _, cx| {
+                this.update(cx, |this, cx| this.set_mode(mode, cx)).ok();
+            },
+            cx,
+        )
     }
 
     /// One legend entry: a swatch and a name. Hovering lights its tiles on the map; clicking keeps them lit.
@@ -272,7 +240,7 @@ impl DiskUsage {
             return Some(self.no_growth(map, t, cx));
         };
 
-        let day_buttons = self.day_buttons(run, days, t, cx);
+        let day_buttons = self.day_buttons(run, days, cx);
 
         let grew = glint_model::usage::grew_by(map, 0);
         let headline = words::growth_headline(title, grew, growth.since);
@@ -422,41 +390,21 @@ impl DiskUsage {
     }
 
     /// What grew in the last 1, 7 or 30 days: the choice is kept, and the map is made again for it.
-    fn day_buttons(&self, run: &Run, days: u32, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn day_buttons(&self, run: &Run, days: u32, cx: &mut Context<Self>) -> AnyElement {
         let usage = self.usage.clone();
         let (tab, folder) = (self.tab(cx), run.folder.clone());
-        row_start()
-            .id("disk-usage-growth-days")
-            .role(Role::RadioGroup)
-            .aria_label(t!("What grew in the last"))
-            .test_support()
-            .flex_none()
-            .p(space(0.5))
-            .gap(space(0.5))
-            .rounded(theme::size::RADIUS)
-            .bg(t.foreground.opacity(0.05))
-            .children([1u32, 7, 30].into_iter().map(|d| {
-                let chosen = days == d;
-                let label = plural(usize_from_u64(u64::from(d)), "day");
-                let (usage, folder) = (usage.clone(), folder.clone());
-                Button::new(("disk-usage-days", d as usize))
-                    .custom(
-                        ButtonCustomVariant::new(cx)
-                            .color(if chosen { t.background } else { t.background.opacity(0.) })
-                            .foreground(if chosen { t.primary } else { t.muted_foreground })
-                            .hover(if chosen { t.background } else { t.accent })
-                            .active(if chosen { t.background } else { t.accent }),
-                    )
-                    .role(Role::RadioButton)
-                    .accessibility_label(label.clone())
-                    .toggled(chosen)
-                    .label(label)
-                    .xsmall()
-                    .on_click(move |_, _, cx| {
-                        state::update(cx, |settings| settings.growth_days = d);
-                        usage.update(cx, |usage, cx| usage.map_folder(tab, &folder, false, cx));
-                    })
-            }))
+        let spans = [1u32, 7, 30].map(|days| Segment::new(days, plural(usize_from_u64(u64::from(days)), "day")));
+        segmented_small(
+            "disk-usage-days",
+            t!("What grew in the last"),
+            &days,
+            spans.into(),
+            move |days, _, cx| {
+                state::update(cx, |settings| settings.growth_days = days);
+                usage.update(cx, |usage, cx| usage.map_folder(tab, &folder, false, cx));
+            },
+            cx,
+        )
     }
 
     /// What the body says instead of the map: working, failed, stopped, or nothing to show (`body`).
@@ -575,7 +523,7 @@ impl DiskUsage {
                     }))
                     .children((run.running && current.is_some()).then(|| Spinner::new().xsmall().color(t.primary))),
             )
-            .child(self.mode_picker(t, cx));
+            .child(self.mode_picker(cx));
         if offers_clean_up(run) {
             // Clean up takes its folder as text.
             let folder = run.folder.text().into_owned();
