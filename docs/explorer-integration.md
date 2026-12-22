@@ -1,6 +1,6 @@
 # Opening folders from File Explorer
 
-Glint can open folders for the rest of Windows. These options are off until you turn them on in **Settings → Files**, and none needs administrator rights.
+Glint can open folders for the rest of Windows. These options are off until you turn them on in **Settings → Windows**, and none needs administrator rights.
 
 -   **Open in Glint from File Explorer** adds *Open in Glint* to the right-click menu of folders, drives, network shares and the empty space in a folder or on the desktop. On Windows 11 it's under **Show more options** (or Shift+right-click): Windows 11's shorter menu only lists apps that ship as packages.
 -   **Open folders in Glint by default** makes that entry what a double-click runs. Double-clicking a folder in File Explorer or on the desktop opens it in Glint, and so does anything else that opens a folder the default way, such as `start C:\Projects` in a terminal. Apps that ask Windows to *explore* a folder instead (Chromium and Electron apps do, for their *Open folder*) get Glint too: the option takes the folders' `explore` verb, which is on no menu. Turning it on turns the menu entry on too (the bold entry at the top of a folder's menu is the default), and turning the menu entry off turns it off.

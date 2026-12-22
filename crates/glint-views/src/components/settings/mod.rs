@@ -9,10 +9,13 @@
 //! [`pattern`], [`instant`], [`tools`], [`integration`], [`transfer`], `general.rs` and `backend`, the calls to
 //! core and Windows' dialogs (a fake in the tests). The app makes About, through [`AboutSlot`].
 
+mod appearance;
 mod backend;
 mod cleanup;
 mod custom_menu;
 mod file_dialogs;
+mod files;
+mod frame;
 mod general;
 pub mod instant;
 pub mod integration;
@@ -105,6 +108,10 @@ pub struct SettingsView {
     focus: FocusHandle,
     /// The page shown.
     page: Page,
+    /// The list of pages.
+    side_scroll: ScrollHandle,
+    /// The page's name is to be brought into view there.
+    reveal_page: bool,
     /// The sections the page drew last, in order (their positions in the scrolling column).
     order: Vec<&'static str>,
     /// A section asked for, scrolled to once its page has drawn it.
@@ -273,6 +280,7 @@ impl SettingsView {
                 }
                 _ => {}
             }),
+            escape_clears(&search, cx),
             cx.observe_global_in::<state::UiState>(window, |this, window, cx| {
                 this.sync_inputs(window, cx);
                 cx.notify();
@@ -291,6 +299,8 @@ impl SettingsView {
             scroll: scroll.clone(),
             focus: cx.focus_handle(),
             page,
+            side_scroll: ScrollHandle::new(),
+            reveal_page: true,
             order: Vec::new(),
             pending_section: section.map(str::to_string),
             held_section: None,
@@ -432,6 +442,7 @@ impl SettingsView {
         self.held_section = None;
         if self.page != page {
             self.page = page;
+            self.reveal_page = true;
             self.order.clear();
             widgets::mark(None);
             self.marked_until = None;
@@ -468,9 +479,7 @@ impl SettingsView {
         let slot = section.strip_prefix("settings-").unwrap_or(section);
         match self.order.iter().position(|s| *s == slot) {
             Some(0) | None => self.scroll.set_offset(point(px(0.), px(0.))),
-            // The page's header is the body's first child: a section is one further down than its place in `order`
-            // (without that, Labels opened on the middle of the page above it).
-            Some(at) => self.scroll.scroll_to_top_of_item(at + 1),
+            Some(at) => self.scroll.scroll_to_top_of_item(at),
         }
     }
 
@@ -544,228 +553,72 @@ impl SettingsView {
         self.scroll.set_offset(offset);
         cx.notify();
     }
+}
 
-    /// The side list: the search box over the pages, in groups.
-    fn side(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let rtl = crate::i18n::is_rtl();
-        let searching = !self.search.read(cx).value().is_empty();
-        let updates = self.tools.read(cx).counts().updates;
-        let mut items: Vec<AnyElement> = vec![self.search_box(t)];
-        let mut last_group = None;
-        for page in Page::ALL {
-            let group = page.group();
-            if last_group != Some(group) {
-                last_group = Some(group);
-                items.extend(group.heading().map(|heading| Self::group_heading(&heading, t)));
-            }
-            let chosen = page == self.page && !searching;
-            items.push(Self::page_row(page, chosen, updates, t, cx));
-        }
-        col()
-            .id("settings-sections")
-            .role(Role::Navigation)
-            .aria_label(t!("Settings sections"))
-            .test_support()
-            .w(space(52.))
-            .flex_none()
-            .h_full()
-            .overflow_y_scroll()
-            .gap(space(0.25))
-            .p(space(2.))
-            .border_color(t.border)
-            .when(rtl, Styled::border_l_1)
-            .when(!rtl, Styled::border_r_1)
-            .children(items)
-    }
-
-    /// The box that searches every page.
-    fn search_box(&self, t: &theme::Tokens) -> AnyElement {
-        div()
-            .id("settings-search")
-            .flex_none()
-            .pb(space(2.))
-            .child(
-                Input::new(&self.search)
-                    .small()
-                    .prefix(icon(IconName::Search).size_3p5().text_color(t.muted_foreground))
-                    .cleanable(true)
-                    .aria_label(t!("Search settings")),
-            )
-            .into_any_element()
-    }
-
-    /// The small capitals over a group of pages.
-    fn group_heading(heading: &str, t: &theme::Tokens) -> AnyElement {
-        div()
-            .flex_none()
-            .pt(space(2.5))
-            .pb(space(0.5))
-            .px(space(2.5))
-            .text_size(theme::size::XXS)
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(t.muted_foreground)
-            .child(heading.to_uppercase())
-            .into_any_element()
-    }
-
-    /// A page in the side list, with the count of updates waiting on the Tools page.
-    fn page_row(page: Page, chosen: bool, updates: usize, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let name = page.name();
-        let (over, foreground, pressed, ring) = (t.accent, t.foreground, t.pressed, t.ring);
-        let badge = (page == Page::Tools && updates > 0).then(|| {
-            div()
-                .flex_none()
-                .px(space(1.5))
-                .rounded_full()
-                .bg(t.primary)
-                .text_size(theme::size::XXS)
-                .text_color(t.primary_foreground)
-                .child(updates.to_string())
-        });
-        // A row of its own rather than the kit's button, which centres its label: a list of names reads from the
-        // start edge, each behind its sign.
-        row_start()
-            .id(widgets::id(&["settings-nav", page.slot()]))
-            .role(Role::Button)
-            .aria_label(name.clone())
-            .aria_selected(chosen)
-            .test_support()
-            .tab_index(0)
-            .w_full()
-            .flex_none()
-            .h(space(7.))
-            .gap(space(2.5))
-            .px(space(2.5))
-            .rounded(theme::size::RADIUS)
-            .border_1()
-            .border_color(transparent_black())
-            .cursor_pointer()
-            .text_color(if chosen { t.foreground } else { t.muted_foreground })
-            .when(chosen, |row| row.bg(over).font_weight(FontWeight::MEDIUM))
-            .hover(move |style| style.bg(over).text_color(foreground))
-            .active(move |style| style.bg(pressed))
-            .focus_visible(move |style| style.border_color(ring))
-            .on_click(cx.listener(move |this, _, window, cx| this.show_page(page, window, cx)))
-            .child(icon(page.icon()).size_4().flex_none().text_color(if chosen {
-                t.primary
+impl SettingsView {
+    /// The sections of the page on screen, each arriving with it, and the order they are in.
+    fn page_body(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut body: Vec<AnyElement> = Vec::new();
+        self.order.clear();
+        for slot in self.page.sections() {
+            let section = if *slot == Page::Overview.slot() {
+                Some(self.overview(t, cx))
             } else {
-                t.muted_foreground
-            }))
-            .child(div().flex_1().min_w_0().truncate().child(name))
-            .children(badge)
-            .into_any_element()
+                self.section_of(slot, t, cx)
+            };
+            if let Some(section) = section {
+                self.order.push(slot);
+                let section = div().w_full().flex_none().child(section);
+                body.push(arrives(
+                    ("settings-section-in", body.len()),
+                    section,
+                    Arrival::from(0., 6.),
+                ));
+            }
+        }
+        body
     }
 
-    /// The top of a page: its sign in a tile of the accent's tint, its name and what it is for.
-    fn page_header(&self, t: &theme::Tokens) -> impl IntoElement {
-        let page = self.page;
-        row_start()
-            .id("settings-page-header")
-            .role(Role::Heading)
-            .aria_label(page.name())
-            .aria_description(page.about())
-            .test_support()
-            .flex_none()
-            .gap(space(3.))
-            .pb(space(1.))
-            .child(
-                div()
-                    .size(space(10.))
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(theme::size::RADIUS_LG)
-                    .bg(t.selected)
-                    .child(icon(page.icon()).size_5().text_color(t.primary)),
-            )
+    /// The part of the page that scrolls, and moves by the keyboard.
+    fn page_scroll(&self, body: Vec<AnyElement>, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        // The scrollbar is this one's, not the page's own: it would scroll away with the page.
+        div()
+            .relative()
+            .w_full()
+            .flex_1()
+            .min_h_0()
             .child(
                 col()
-                    .min_w_0()
-                    .child(
-                        div()
-                            .text_size(rems(1.125))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(page.name()),
-                    )
-                    .child(
-                        div()
-                            .text_size(theme::size::XS)
-                            .text_color(t.muted_foreground)
-                            .child(page.about()),
-                    ),
+                    .id("settings-body")
+                    .role(Role::Group)
+                    .aria_label(t!("Settings page"))
+                    .test_support()
+                    .track_focus(&self.focus)
+                    .key_context("SettingsBody")
+                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                        let page = this.scroll.bounds().size.height - px(40.);
+                        let step = match event.keystroke.key.as_str() {
+                            "pagedown" => page,
+                            "pageup" => -page,
+                            "down" => px(48.),
+                            "up" => px(-48.),
+                            "home" => px(-1.0e6),
+                            "end" => px(1.0e6),
+                            _ => return,
+                        };
+                        this.scroll_by(step);
+                        cx.notify();
+                    }))
+                    .size_full()
+                    .px(space(8.))
+                    .pt(space(1.))
+                    .pb(space(8.))
+                    .gap(space(7.))
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+                    .children(body),
             )
-    }
-
-    /// What the search box found, or that it found nothing.
-    fn results(query: &str, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let found = pages::find(query);
-        if found.is_empty() {
-            return vec![
-                div()
-                    .id("settings-nothing-found")
-                    .role(Role::Status)
-                    .aria_label(t!("No setting matches “{words}”", words = query))
-                    .test_support()
-                    .py(space(10.))
-                    .text_center()
-                    .text_color(t.muted_foreground)
-                    .child(t!("No setting matches “{words}”", words = query))
-                    .into_any_element(),
-            ];
-        }
-        let rows: Vec<AnyElement> = found
-            .into_iter()
-            .enumerate()
-            .map(|(i, entry)| {
-                let (over, ring) = (t.accent, t.ring);
-                row_start()
-                    .id(widgets::id(&["settings-found", &i.to_string()]))
-                    .role(Role::Button)
-                    .aria_label(SharedString::from(format!(
-                        "{} › {}",
-                        entry.page.name(),
-                        crate::i18n::translate(entry.label)
-                    )))
-                    .test_support()
-                    .tab_index(0)
-                    .w_full()
-                    .gap(space(3.))
-                    .px(space(4.))
-                    .py(space(2.5))
-                    .border_1()
-                    .border_color(transparent_black())
-                    .cursor_pointer()
-                    .hover(move |style| style.bg(over))
-                    .focus_visible(move |style| style.border_color(ring))
-                    .on_click(cx.listener(move |this, _, window, cx| this.open_found(entry, window, cx)))
-                    .child(icon(entry.page.icon()).size_4().flex_none().text_color(t.primary))
-                    .child(
-                        col()
-                            .flex_1()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .text_size(theme::size::SM)
-                                    .child(crate::i18n::translate(entry.label)),
-                            )
-                            .child(
-                                div()
-                                    .text_size(theme::size::XS)
-                                    .text_color(t.muted_foreground)
-                                    .child(entry.page.name()),
-                            ),
-                    )
-                    .child(
-                        icon(IconName::ChevronRight)
-                            .size_4()
-                            .flex_none()
-                            .text_color(t.muted_foreground),
-                    )
-                    .into_any_element()
-            })
-            .collect();
-        vec![widgets::section("search", t!("Found"), None, rows, t)]
+            .vertical_scrollbar(&self.scroll)
     }
 }
 
@@ -773,31 +626,20 @@ impl Render for SettingsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::tokens(cx).clone();
         let viewport = window.viewport_size();
-        let rem = theme::rem_size(cx);
-        // min(85vh, 46rem), less the dialog's own title bar.
-        let height = (viewport.height * 0.85).min(rem * 46.) - px(56.);
-        let wide = viewport.width >= px(768.);
+        // min(88vh, 48rem).
+        let height = (viewport.height * 0.88).min(theme::rem_size(cx) * 48.);
+        let narrow = viewport.width < theme::rem_size(cx) * 48.;
         let query = self.search.read(cx).value().trim().to_string();
+        let found = (!query.is_empty()).then(|| pages::find(&query));
 
-        let mut body: Vec<AnyElement> = Vec::new();
-        let mut order: Vec<&'static str> = Vec::new();
-        if query.is_empty() {
-            body.push(self.page_header(&t).into_any_element());
-            if self.page == Page::Overview {
-                order.push("overview");
-                body.push(self.overview(&t, cx));
-            } else {
-                for slot in self.page.sections() {
-                    if let Some(section) = self.section_of(slot, &t, cx) {
-                        order.push(slot);
-                        body.push(section);
-                    }
-                }
+        widgets::on_page(found.is_none().then(|| self.page.name()));
+        let body = match &found {
+            None => self.page_body(&t, cx),
+            Some(found) => {
+                self.order.clear();
+                vec![Self::results(found, &query, &t, cx)]
             }
-        } else {
-            body.extend(Self::results(&query, &t, cx));
-        }
-        self.order = order;
+        };
         // A section asked for: now the page knows where its sections are.
         if let Some(section) = self.pending_section.take() {
             self.scroll_to(&section, cx);
@@ -810,7 +652,7 @@ impl Render for SettingsView {
         }
         self.reveal_marked(cx);
 
-        col()
+        row_start()
             .id("settings")
             .role(Role::Group)
             .aria_label(t!("Settings"))
@@ -829,50 +671,14 @@ impl Render for SettingsView {
                     cx.stop_propagation();
                 }
             }))
+            .child(self.side(narrow, &t, cx))
             .child(
-                row_start()
+                col()
                     .flex_1()
-                    .min_h_0()
-                    .when(wide, |this| this.child(self.side(&t, cx)))
-                    .child(
-                        // The scrollbar is this one's, not the page's own: it would scroll away with the page.
-                        div()
-                            .relative()
-                            .min_w_0()
-                            .flex_1()
-                            .h_full()
-                            .child(
-                                col()
-                                    .id("settings-body")
-                                    .role(Role::Group)
-                                    .aria_label(t!("Settings page"))
-                                    .test_support()
-                                    .track_focus(&self.focus)
-                                    .key_context("SettingsBody")
-                                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                                        let page = this.scroll.bounds().size.height - px(40.);
-                                        let step = match event.keystroke.key.as_str() {
-                                            "pagedown" => page,
-                                            "pageup" => -page,
-                                            "down" => px(48.),
-                                            "up" => px(-48.),
-                                            "home" => px(-1.0e6),
-                                            "end" => px(1.0e6),
-                                            _ => return,
-                                        };
-                                        this.scroll_by(step);
-                                        cx.notify();
-                                    }))
-                                    .size_full()
-                                    .px(space(6.))
-                                    .py(space(5.))
-                                    .gap(space(5.))
-                                    .overflow_y_scroll()
-                                    .track_scroll(&self.scroll)
-                                    .children(body),
-                            )
-                            .vertical_scrollbar(&self.scroll),
-                    ),
+                    .min_w_0()
+                    .h_full()
+                    .child(self.page_header(found.map(|found| found.len()), narrow, &t))
+                    .child(self.page_scroll(body, cx)),
             )
     }
 }
@@ -918,9 +724,9 @@ pub fn open_with(
     }
     let view = cx.new(|cx| SettingsView::new(backend, store, section, window, cx));
     cx.set_global(Open(view.downgrade()));
-    // 54 rem wide, but never wider than 92% of the window (`w-[min(92vw,54rem)]`).
-    let width = (window.viewport_size().width * 0.92).min(theme::rem_size(cx) * 54.);
-    dialogs::show(window, cx, t!("Settings"), width, view.clone());
+    // 58 rem wide, but never wider than 92% of the window.
+    let width = (window.viewport_size().width * 0.92).min(theme::rem_size(cx) * 58.);
+    dialogs::show_whole(window, cx, width, view.clone());
     let focus = view.read(cx).focus.clone();
     window.defer(cx, move |window, cx| window.focus(&focus, cx));
     view

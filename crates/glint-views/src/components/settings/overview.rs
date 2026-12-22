@@ -1,27 +1,27 @@
 //! Settings → Overview, the page Settings opens on: how Glint is set up at a glance, and what would make it better.
 //!
-//! Three tiles, each with what matters most and the one thing to do about it: Instant search (on, with how many
-//! files it knows, or Index all drives), Tools (how many are ready, Update all) and Theme (System, Light or Dark,
-//! chosen right there). A tile's name opens its page.
+//! A line for each thing worth setting up, with how it stands and the one thing to do about it: Instant search (on, with
+//! how many files it knows, or Index all drives), Quick search (its key), Tools (how many are ready, Update all) and
+//! Windows (which program folders open in). A line opens its page. The theme is chosen right there.
 
 use super::SettingsView;
+use super::appearance::themes;
 use super::backend::IndexState;
 use super::pages::Page;
 use super::widgets;
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::format::format_count;
-use glint_model::store::Theme;
 
-/// What a tile shows: its page, a value line, and its button if it has one.
-struct Tile {
+/// What a line shows: its page, how that stands, and its button if it has one.
+struct Line {
     page: Page,
     value: SharedString,
     tone: Tone,
     action: Option<AnyElement>,
 }
 
-/// How a tile's value reads: fine, wanting something, or plain.
+/// How that reads: fine, wanting something, or plain.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tone {
     Good,
@@ -32,25 +32,23 @@ enum Tone {
 impl SettingsView {
     /// The Overview page's body.
     pub(super) fn overview(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let tiles = vec![self.instant_tile(cx), self.tools_tile(cx), Self::theme_tile(cx)];
+        let mut lines = vec![self.instant_line(cx), Self::quick_line(cx), self.tools_line(cx)];
+        lines.extend(self.windows_line(cx));
+        let lines = lines.into_iter().map(|line| Self::line(line, t, cx)).collect();
+        let theme = themes("overview-theme", state::settings(cx).theme, cx);
         col()
             .id("settings-overview")
             .role(Role::Group)
             .aria_label(t!("Overview"))
             .test_support()
             .w_full()
-            .gap(space(5.))
-            .child(
-                div()
-                    .grid()
-                    .grid_cols(2)
-                    .gap(space(3.))
-                    .children(tiles.into_iter().map(|tile| Self::tile(tile, t, cx))),
-            )
+            .gap(space(7.))
+            .child(widgets::card(lines, t))
+            .child(col().child(widgets::title_row(t!("Theme"), None, None, t)).child(theme))
             .into_any_element()
     }
 
-    fn instant_tile(&self, cx: &mut Context<Self>) -> Tile {
+    fn instant_line(&self, cx: &mut Context<Self>) -> Line {
         let instant = self.instant.read(cx);
         let working = instant.working(cx);
         let (value, tone, offer) = match instant.info() {
@@ -84,7 +82,7 @@ impl SettingsView {
                 }))
                 .into_any_element()
         });
-        Tile {
+        Line {
             page: Page::Instant,
             value,
             tone,
@@ -92,7 +90,7 @@ impl SettingsView {
         }
     }
 
-    fn tools_tile(&self, cx: &mut Context<Self>) -> Tile {
+    fn tools_line(&self, cx: &mut Context<Self>) -> Line {
         let tools = self.tools.read(cx);
         let counts = tools.counts();
         let (value, tone) = if !tools.loaded() {
@@ -116,7 +114,7 @@ impl SettingsView {
                 }))
                 .into_any_element()
         });
-        Tile {
+        Line {
             page: Page::Tools,
             value,
             tone,
@@ -124,95 +122,94 @@ impl SettingsView {
         }
     }
 
-    fn theme_tile(cx: &mut Context<Self>) -> Tile {
-        let current = state::settings(cx).theme;
-        let choice = widgets::segmented(
-            "overview-theme",
-            t!("Theme"),
-            &current,
-            vec![
-                (Theme::System, t!("System")),
-                (Theme::Light, t!("Light")),
-                (Theme::Dark, t!("Dark")),
-            ],
-            |value, _, cx| state::update(cx, |s| s.theme = value),
-            cx,
-        );
-        Tile {
-            page: Page::Appearance,
-            value: match current {
-                Theme::System => t!("Follows Windows"),
-                Theme::Light => t!("Light, whatever Windows does"),
-                Theme::Dark => t!("Dark, whatever Windows does"),
-            },
-            tone: Tone::Plain,
-            action: Some(choice),
+    /// Quick search: the key it is on, or that it is off.
+    fn quick_line(cx: &App) -> Line {
+        let (value, tone) = match &state::settings(cx).quick_shortcut {
+            Some(keys) => (t!("On {keys}, from any app", keys = keys.as_str()), Tone::Good),
+            None => (t!("Off"), Tone::Plain),
+        };
+        Line {
+            page: Page::Quick,
+            value,
+            tone,
+            action: None,
         }
     }
 
-    /// One tile: its page's sign and name (which open the page), the value line, and its button.
-    fn tile(tile: Tile, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let page = tile.page;
-        let dot = match tile.tone {
+    /// Which program Windows opens folders in; nothing for a copy of Glint that can't change it.
+    fn windows_line(&self, cx: &App) -> Option<Line> {
+        let (available, on_menu, by_default, _) = self.integration.read(cx).flags();
+        let (value, tone) = if by_default {
+            (t!("Folders open in Glint"), Tone::Good)
+        } else if on_menu {
+            (t!("Glint is on File Explorer's menu"), Tone::Good)
+        } else {
+            (t!("Folders open in File Explorer"), Tone::Plain)
+        };
+        available.then_some(Line {
+            page: Page::Windows,
+            value,
+            tone,
+            action: None,
+        })
+    }
+
+    /// One line: its page's sign and name, how that stands, and its button. A press anywhere else on it opens the page.
+    fn line(line: Line, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let page = line.page;
+        let dot = match line.tone {
             Tone::Good => Some(t.success),
             Tone::Wants => Some(t.warning),
             Tone::Plain => None,
         };
         let (over, ring) = (t.accent, t.ring);
-        col()
-            .id(widgets::id(&["settings-tile", page.slot()]))
-            .role(Role::Group)
-            .aria_label(page.name())
-            .aria_description(tile.value.clone())
-            .test_support()
-            .min_w_0()
-            .gap(space(2.5))
-            .p(space(4.))
+        let sign = row()
+            .size(space(9.))
+            .flex_none()
+            .justify_center()
             .rounded(theme::size::RADIUS_LG)
-            .border_1()
-            .border_color(t.border)
-            .bg(t.card)
-            .child(
-                row_start()
-                    .id(widgets::id(&["settings-tile-open", page.slot()]))
-                    .role(Role::Link)
-                    .aria_label(t!("Open {page}", page = page.name()))
-                    .test_support()
-                    .tab_index(0)
-                    .gap(space(2.))
-                    .rounded(theme::size::RADIUS)
-                    .border_1()
-                    .border_color(transparent_black())
-                    .cursor_pointer()
-                    .hover(move |style| style.bg(over))
-                    .focus_visible(move |style| style.border_color(ring))
-                    .on_click(cx.listener(move |this, _, window, cx| this.show_page(page, window, cx)))
-                    .child(icon(page.icon()).size_4().flex_none().text_color(t.primary))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(page.name()),
-                    )
-                    .child(
-                        icon(IconName::ChevronRight)
-                            .size_3p5()
-                            .flex_none()
-                            .text_color(t.muted_foreground),
-                    ),
-            )
+            .bg(t.muted)
+            .child(icon(page.icon()).size(space(4.5)).text_color(t.foreground));
+        let words = col()
+            .flex_1()
+            .min_w_0()
+            .child(div().truncate().font_weight(FontWeight::MEDIUM).child(page.name()))
             .child(
                 row_start()
                     .min_w_0()
-                    .gap(space(2.))
+                    .gap(space(1.5))
                     .text_size(theme::size::XS)
                     .text_color(t.muted_foreground)
                     .children(dot.map(|color| div().size(space(1.5)).flex_none().rounded_full().bg(color)))
-                    .child(div().min_w_0().child(tile.value)),
-            )
-            .children(tile.action.map(|action| row_start().pt(space(0.5)).child(action)))
+                    .child(div().min_w_0().truncate().child(line.value.clone())),
+            );
+        // The button's press is its own.
+        let action = line.action.map(|action| {
+            div()
+                .flex_none()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(action)
+        });
+        row_start()
+            .id(widgets::id(&["settings-tile", page.slot()]))
+            .role(Role::Link)
+            .aria_label(page.name())
+            .aria_description(line.value)
+            .test_support()
+            .tab_index(0)
+            .gap(space(3.5))
+            .px(space(4.))
+            .py(space(3.))
+            .border_1()
+            .border_color(transparent_black())
+            .cursor_pointer()
+            .hover(move |style| style.bg(over))
+            .focus_visible(move |style| style.border_color(ring))
+            .on_click(cx.listener(move |this, _, window, cx| this.show_page(page, window, cx)))
+            .child(sign)
+            .child(words)
+            .children(action)
+            .child(widgets::leads_on(t))
             .into_any_element()
     }
 }

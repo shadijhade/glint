@@ -1,4 +1,4 @@
-//! Tests of Settings → Files → Labels and Marks: the section's rows, the edits through
+//! Tests of Settings → Labels: the section's rows, the edits through
 //! the page, the switch, taking back the last import through a fake source, search, the keyboard and Arabic.
 
 use super::labels::{self, PALETTE, Source, TakeBackFailed};
@@ -112,7 +112,7 @@ fn an_import() -> LastImport {
 }
 
 /// Settings on the Files page, over a fake source.
-fn open_files(
+fn open_labels(
     cx: &mut TestAppContext,
     last: Option<LastImport>,
 ) -> (VisualTestContext, Entity<SettingsView>, Arc<FakeSource>) {
@@ -123,7 +123,7 @@ fn open_files(
     visual.update(|_, cx| labels::set_source(cx, given));
     // Focus events (and so blur) only reach an active window.
     visual.update(|window, _| window.activate_window());
-    go_to(&mut visual, "files");
+    go_to(&mut visual, "labels");
     settle(&mut visual, |_| true);
     (visual, view, source)
 }
@@ -152,17 +152,10 @@ fn press(cx: &mut VisualTestContext, key: &str) {
 #[gpui_kit::test]
 fn the_section_draws_a_row_a_label_in_order_each_with_its_name(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, view, _) = open_files(cx, None);
+    let (mut visual, view, _) = open_labels(cx, None);
     assert_eq!(
         visual.update(|_, cx| view.read(cx).sections().to_vec()),
-        [
-            "files",
-            "file-dialogs",
-            "context-menu",
-            "labels",
-            "marks",
-            "quick-names"
-        ]
+        ["labels", "marks"]
     );
     for (i, label) in default_labels().iter().enumerate() {
         let row = visual.update(|window, cx| {
@@ -181,7 +174,7 @@ fn the_section_draws_a_row_a_label_in_order_each_with_its_name(cx: &mut TestAppC
 #[gpui_kit::test]
 fn a_name_typed_in_the_box_renames_on_enter_and_on_leaving_it(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, view, _) = open_files(cx, None);
+    let (mut visual, view, _) = open_labels(cx, None);
     reveal(&mut visual, &view, "settings-labelrow-0");
     let first = name_box(&mut visual, 0);
     type_into(&mut visual, &first, "Important");
@@ -202,7 +195,7 @@ fn a_name_typed_in_the_box_renames_on_enter_and_on_leaving_it(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn a_refusal_shows_its_words_under_the_box_and_changes_nothing_and_escape_puts_the_name_back(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, view, _) = open_files(cx, None);
+    let (mut visual, view, _) = open_labels(cx, None);
     reveal(&mut visual, &view, "settings-labelrow-1");
     let second = name_box(&mut visual, 1);
     type_into(&mut visual, &second, "green");
@@ -231,7 +224,7 @@ fn a_refusal_shows_its_words_under_the_box_and_changes_nothing_and_escape_puts_t
 #[gpui_kit::test]
 fn a_color_pressed_in_the_popup_recolors_that_label_alone(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, _, _) = open_files(cx, None);
+    let (mut visual, _, _) = open_labels(cx, None);
     assert!(!testing::has_id(&mut visual, "settings-label-colors-0"));
     click(&mut visual, "settings-label-dot-0");
     for (k, color) in PALETTE.iter().enumerate() {
@@ -260,7 +253,7 @@ fn a_color_pressed_in_the_popup_recolors_that_label_alone(cx: &mut TestAppContex
 #[gpui_kit::test]
 fn move_down_remove_and_undo_change_the_list_and_put_it_back(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, _, _) = open_files(cx, None);
+    let (mut visual, _, _) = open_labels(cx, None);
     assert_eq!(disabled(&mut visual, "settings-button-label-up-0"), Some(true));
     assert_eq!(disabled(&mut visual, "settings-button-label-down-6"), Some(true));
     assert_eq!(disabled(&mut visual, "settings-button-label-down-0"), Some(false));
@@ -282,7 +275,7 @@ fn move_down_remove_and_undo_change_the_list_and_put_it_back(cx: &mut TestAppCon
 #[gpui_kit::test]
 fn add_a_label_adds_one_is_off_at_32_and_back_to_the_seven_colors_resets(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, _, _) = open_files(cx, None);
+    let (mut visual, _, _) = open_labels(cx, None);
     click(&mut visual, "settings-button-label-add");
     let now = labels_now(&mut visual);
     assert_eq!((now.len(), now[7].name.as_str()), (8, "New label"));
@@ -312,7 +305,7 @@ fn add_a_label_adds_one_is_off_at_32_and_back_to_the_seven_colors_resets(cx: &mu
 #[gpui_kit::test]
 fn the_switch_turns_following_xyplorer_on_and_off(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, _, _) = open_files(cx, None);
+    let (mut visual, _, _) = open_labels(cx, None);
     assert_eq!(role_of(&mut visual, "Keep following XYplorer"), Some(Role::Switch));
     assert!(!settings(&mut visual).app.follow_xyplorer);
     click(&mut visual, "settings-switch-follow-xyplorer");
@@ -324,7 +317,7 @@ fn the_switch_turns_following_xyplorer_on_and_off(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_last_import_row_says_its_numbers_and_take_back_asks_the_source_once_with_its_journal(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, _, source) = open_files(cx, Some(an_import()));
+    let (mut visual, _, source) = open_labels(cx, Some(an_import()));
     settle(&mut visual, |cx| {
         cx.update(|_, cx| labels::open_panels(cx).is_some_and(|(_, m)| m.read(cx).said().is_some()))
     });
@@ -427,7 +420,7 @@ fn what_a_take_back_left_as_it_was_is_named_or_counted() {
 #[gpui_kit::test]
 fn a_take_back_that_could_not_put_every_mark_back_says_so_beside_what_it_put_back(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, _, source) = open_files(cx, Some(an_import()));
+    let (mut visual, _, source) = open_labels(cx, Some(an_import()));
     lock(&source.refused).push("C:\\c.txt".into());
     let told: Arc<Mutex<Vec<Vec<String>>>> = Arc::default();
     let log = told.clone();
@@ -457,7 +450,7 @@ fn a_take_back_whose_settings_close_before_it_ends_still_puts_the_labels_back_an
 ) {
     let _guard = testing::lock();
     let (last, before, made) = an_import_that_renamed_the_first_label("مهم");
-    let (mut visual, _, source) = open_files(cx, Some(last));
+    let (mut visual, _, source) = open_labels(cx, Some(last));
     visual.update(|_, cx| state::update(cx, |s| s.labels = made.clone()));
     let (open, gate) = async_channel::bounded(1);
     *lock(&source.gate) = Some(gate);
@@ -495,7 +488,7 @@ fn a_take_back_whose_settings_close_before_it_ends_still_puts_the_labels_back_an
 #[gpui_kit::test]
 fn with_no_import_the_row_says_so_and_the_button_is_off(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, _, source) = open_files(cx, None);
+    let (mut visual, _, source) = open_labels(cx, None);
     settle(&mut visual, |cx| {
         cx.update(|_, cx| labels::open_panels(cx).is_some_and(|(_, m)| m.read(cx).said().is_some()))
     });
@@ -509,7 +502,7 @@ fn with_no_import_the_row_says_so_and_the_button_is_off(cx: &mut TestAppContext)
 #[gpui_kit::test]
 fn both_sections_are_found_by_search_and_the_keyboard_reaches_the_controls(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, view, _) = open_files(cx, None);
+    let (mut visual, view, _) = open_labels(cx, None);
     for (words, label) in [
         ("labels", "Labels"),
         ("add a", "Add a label"),
@@ -519,7 +512,7 @@ fn both_sections_are_found_by_search_and_the_keyboard_reaches_the_controls(cx: &
         assert!(
             pages::find(words)
                 .iter()
-                .any(|e| e.label == label && e.page == Page::Files),
+                .any(|e| e.label == label && e.page == Page::Labels),
             "{words}"
         );
     }
@@ -541,7 +534,7 @@ fn both_sections_are_found_by_search_and_the_keyboard_reaches_the_controls(cx: &
 #[gpui_kit::test]
 fn a_label_with_an_arabic_name_mirrors_and_nothing_overlaps(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, view, _) = open_files(cx, None);
+    let (mut visual, view, _) = open_labels(cx, None);
     visual.update(|_, cx| state::update(cx, |s| s.labels[0].name = "مهم جدا".into()));
     testing::set_rtl(true);
     visual.update(|_, cx| cx.refresh_windows());
@@ -592,7 +585,7 @@ fn take_back_puts_the_labels_back_after_the_marks_only_while_they_are_what_the_i
     let _guard = testing::lock();
     // The labels are still what it made (an Arabic name, mirrored by nothing here: only kept whole): back they go.
     let (last, before, made) = an_import_that_renamed_the_first_label("مهم");
-    let (mut visual, _, source) = open_files(cx, Some(last));
+    let (mut visual, _, source) = open_labels(cx, Some(last));
     visual.update(|_, cx| state::update(cx, |s| s.labels = made.clone()));
     settle(&mut visual, |cx| {
         disabled(cx, "settings-button-take-back-import") == Some(false)
@@ -616,7 +609,7 @@ fn take_back_leaves_labels_changed_since_and_a_journal_without_labels_puts_back_
 ) {
     let _guard = testing::lock();
     let (last, _, made) = an_import_that_renamed_the_first_label("مهم");
-    let (mut visual, _, source) = open_files(cx, Some(last));
+    let (mut visual, _, source) = open_labels(cx, Some(last));
     let mut theirs = made;
     theirs[2].name = "Mine".into();
     visual.update(|_, cx| state::update(cx, |s| s.labels = theirs.clone()));
@@ -631,7 +624,7 @@ fn take_back_leaves_labels_changed_since_and_a_journal_without_labels_puts_back_
     assert_eq!(labels_now(&mut visual), theirs, "their labels stay");
 
     // A journal written before the labels were kept: the marks alone.
-    let (mut visual, _, source) = open_files(cx, Some(an_import()));
+    let (mut visual, _, source) = open_labels(cx, Some(an_import()));
     let mut now = default_labels();
     now[0].name = "Renamed".into();
     visual.update(|_, cx| state::update(cx, |s| s.labels = now.clone()));
@@ -648,7 +641,7 @@ fn take_back_leaves_labels_changed_since_and_a_journal_without_labels_puts_back_
 
 /// Settings on the Files page as [`open_files`] opens it, beside an explorer whose Ctrl+Z steps it sees, with a fake
 /// undo runner.
-fn open_files_beside_an_explorer(
+fn open_labels_beside_an_explorer(
     cx: &mut TestAppContext,
     last: Option<LastImport>,
 ) -> (
@@ -663,7 +656,7 @@ fn open_files_beside_an_explorer(
         explorer::explorer(cx)
     });
     let runner = cx.update(FakeUndoRunner::install);
-    let (visual, _, source) = open_files(cx, last);
+    let (visual, _, source) = open_labels(cx, last);
     (visual, source, explorer, runner)
 }
 
@@ -677,7 +670,7 @@ fn its_step() -> UndoAction {
 #[gpui_kit::test]
 fn take_back_drops_the_ctrl_z_step_of_the_same_import(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, source, explorer, runner) = open_files_beside_an_explorer(cx, Some(an_import()));
+    let (mut visual, source, explorer, runner) = open_labels_beside_an_explorer(cx, Some(an_import()));
     let (other, import) = visual.update(|_, cx| {
         explorer.update(cx, |e, cx| {
             let copy = UndoAction::Recycle(vec!["C:\\a\\copy.txt".into()]);
@@ -708,7 +701,7 @@ fn take_back_drops_the_ctrl_z_step_of_the_same_import(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_take_back_that_fails_keeps_the_ctrl_z_step_of_the_import(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, source, explorer, _runner) = open_files_beside_an_explorer(cx, Some(an_import()));
+    let (mut visual, source, explorer, _runner) = open_labels_beside_an_explorer(cx, Some(an_import()));
     let import =
         visual.update(|_, cx| explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::Import(3), its_step(), cx)));
     *lock(&source.fails) = true;
@@ -728,7 +721,7 @@ fn a_take_back_that_fails_keeps_the_ctrl_z_step_of_the_import(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn the_row_asks_again_once_ctrl_z_took_the_import_back(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, source, explorer, runner) = open_files_beside_an_explorer(cx, Some(an_import()));
+    let (mut visual, source, explorer, runner) = open_labels_beside_an_explorer(cx, Some(an_import()));
     let step = visual.update(|_, cx| explorer.update(cx, |e, cx| e.remember_undo(UndoWhat::Import(3), its_step(), cx)));
     settle(&mut visual, |cx| {
         disabled(cx, "settings-button-take-back-import") == Some(false)
@@ -748,7 +741,7 @@ fn the_row_asks_again_once_ctrl_z_took_the_import_back(cx: &mut TestAppContext) 
 #[gpui_kit::test]
 fn a_take_back_that_left_items_as_they_were_says_so(cx: &mut TestAppContext) {
     let _guard = testing::lock();
-    let (mut visual, _, source) = open_files(cx, Some(an_import()));
+    let (mut visual, _, source) = open_labels(cx, Some(an_import()));
     lock(&source.left).push("C:\\c.txt".into());
     let notices = |cx: &mut VisualTestContext| cx.update(|window, cx| window.notifications(cx).len());
     assert_eq!(notices(&mut visual), 0);

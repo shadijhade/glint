@@ -377,6 +377,8 @@ mod tests {
         let s = settings(&mut visual);
         assert_eq!((s.font_size, s.text_weight), (FontSize::ExtraLarge, TextWeight::Bold));
 
+        // Back up to the section's title, which its choices are below.
+        go_to(&mut visual, "text");
         click(&mut visual, "settings-button-text-reset");
         let (s, own) = (settings(&mut visual), Settings::default());
         assert_eq!((s.font, s.code_font), (own.font, own.code_font));

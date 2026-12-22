@@ -18,13 +18,17 @@ pub enum Page {
     Appearance,
     Wallpaper,
     Files,
+    Preview,
+    Copying,
+    Labels,
+    Menu,
     History,
     Cleanup,
     Instant,
-    Find,
     Quick,
-    Inside,
+    Find,
     Tools,
+    Windows,
     About,
 }
 
@@ -54,18 +58,22 @@ impl Group {
 
 impl Page {
     /// Every page, in the list's order.
-    pub const ALL: [Page; 12] = [
+    pub const ALL: [Page; 16] = [
         Page::Overview,
         Page::Appearance,
         Page::Wallpaper,
         Page::Files,
+        Page::Preview,
+        Page::Copying,
+        Page::Labels,
+        Page::Menu,
         Page::History,
         Page::Cleanup,
         Page::Instant,
-        Page::Find,
         Page::Quick,
-        Page::Inside,
+        Page::Find,
         Page::Tools,
+        Page::Windows,
         Page::About,
     ];
 
@@ -77,13 +85,17 @@ impl Page {
             Page::Appearance => "appearance",
             Page::Wallpaper => "wallpaper",
             Page::Files => "files",
+            Page::Preview => "preview",
+            Page::Copying => "copying",
+            Page::Labels => "labels",
+            Page::Menu => "context-menu",
             Page::History => "history",
             Page::Cleanup => "cleanup",
             Page::Instant => "instant-search",
             Page::Find => "find-files-by-name",
             Page::Quick => "quick-search",
-            Page::Inside => "search-text-ripgrep",
             Page::Tools => "tools",
+            Page::Windows => "file-explorer",
             Page::About => "about",
         }
     }
@@ -96,13 +108,17 @@ impl Page {
             Page::Appearance => t!("Appearance"),
             Page::Wallpaper => t!("Wallpapers"),
             Page::Files => t!("Files"),
+            Page::Preview => t!("Preview"),
+            Page::Copying => t!("Copying and deleting"),
+            Page::Labels => t!("Labels"),
+            Page::Menu => t!("Right-click menu"),
             Page::History => t!("History"),
             Page::Cleanup => t!("Clean up"),
             Page::Instant => t!("Instant search"),
             Page::Find => t!("Find files"),
             Page::Quick => t!("Quick search"),
-            Page::Inside => t!("Inside files"),
             Page::Tools => t!("Tools"),
+            Page::Windows => t!("Windows"),
             Page::About => t!("About"),
         }
     }
@@ -115,13 +131,17 @@ impl Page {
             Page::Appearance => IconName::Palette,
             Page::Wallpaper => IconName::Wallpaper,
             Page::Files => IconName::Files,
+            Page::Preview => IconName::PanelRight,
+            Page::Copying => IconName::Copy,
+            Page::Labels => IconName::Tag,
+            Page::Menu => IconName::MousePointerClick,
             Page::History => IconName::ClockArrowLeft,
             Page::Cleanup => IconName::BrushCleaning,
             Page::Instant => IconName::Zap,
             Page::Find => IconName::FileSearch,
             Page::Quick => IconName::Search,
-            Page::Inside => IconName::TextSearch,
             Page::Tools => IconName::Wrench,
+            Page::Windows => IconName::AppWindow,
             Page::About => IconName::Info,
         }
     }
@@ -133,14 +153,18 @@ impl Page {
             Page::Overview => t!("How Glint is set up, and what could make it better"),
             Page::Appearance => t!("Theme, colors, and the font, size and weight of text"),
             Page::Wallpaper => t!("Pictures behind Glint's window, when they change and the effects over them"),
-            Page::Files => t!("What folders show, how they open, and copying"),
+            Page::Files => t!("What folders show, how they open, and the sidebar beside them"),
+            Page::Preview => t!("The preview pane, and Quick Look on Space"),
+            Page::Copying => t!("Who copies and moves, how it is checked, and what is asked first"),
+            Page::Labels => t!("Colors, tags and comments on your files, and where they are kept"),
+            Page::Menu => t!("Commands of your own, and names given in one press"),
             Page::History => t!("Where you've been, and what Glint remembers of it"),
             Page::Cleanup => t!("What Clean up asks, looks ahead at and leaves out"),
             Page::Instant => t!("Every drive's files found as you type, kept up to date as they change"),
-            Page::Find => t!("Finding files by name where instant search doesn't reach"),
+            Page::Find => t!("Searching a folder by name and by what files say, and what to leave out"),
             Page::Quick => t!("A search box from anywhere, on a shortcut of yours"),
-            Page::Inside => t!("Searching what files say, and what to leave out"),
             Page::Tools => t!("The programs Glint drives, installed and kept up to date here"),
+            Page::Windows => t!("Glint in the place of File Explorer, and of other programs' Open and Save dialogs"),
             Page::About => t!("Version, updates, your settings file and help"),
         }
     }
@@ -150,9 +174,11 @@ impl Page {
         match self {
             Page::Overview => Group::Start,
             Page::Appearance | Page::Wallpaper => Group::Look,
-            Page::Files | Page::History | Page::Cleanup => Group::Browse,
-            Page::Instant | Page::Find | Page::Quick | Page::Inside => Group::Search,
-            Page::Tools | Page::About => Group::Glint,
+            Page::Files | Page::Preview | Page::Copying | Page::Labels | Page::Menu | Page::History | Page::Cleanup => {
+                Group::Browse
+            }
+            Page::Instant | Page::Quick | Page::Find => Group::Search,
+            Page::Tools | Page::Windows | Page::About => Group::Glint,
         }
     }
 
@@ -161,23 +187,20 @@ impl Page {
     pub fn sections(self) -> &'static [&'static str] {
         match self {
             Page::Overview => &["overview"],
-            Page::Appearance => &["appearance", "text"],
+            Page::Appearance => &["appearance", "text", "touchpad"],
             Page::Wallpaper => &["wallpaper"],
-            Page::Files => &[
-                "files",
-                "file-dialogs",
-                "context-menu",
-                "labels",
-                "marks",
-                "quick-names",
-            ],
+            Page::Files => &["files", "listing", "grid", "sidebar", "panes", "gallery"],
+            Page::Preview => &["preview", "quick-look"],
+            Page::Copying => &["copying", "deleting"],
+            Page::Labels => &["labels", "marks"],
+            Page::Menu => &["context-menu", "quick-names"],
             Page::History => &["history"],
             Page::Cleanup => &["cleanup"],
             Page::Instant => &["instant-search"],
-            Page::Find => &["find-files-by-name"],
+            Page::Find => &["find-files-by-name", "search-text-ripgrep", "text-search-skips"],
             Page::Quick => &["quick-search"],
-            Page::Inside => &["search-text-ripgrep", "text-search-skips"],
             Page::Tools => &["tools"],
+            Page::Windows => &["file-explorer", "file-dialogs"],
             Page::About => &["about"],
         }
     }
@@ -387,22 +410,22 @@ pub const SEARCH: &[Entry] = &[
         "hide file names tiles thumbnails pictures icons labels",
     ),
     entry(
-        Page::Files,
+        Page::Preview,
         glint_model::english!("Play music and videos with Space"),
         "autoplay auto start quick look mp3 audio sound video",
     ),
     entry(
-        Page::Files,
+        Page::Preview,
         glint_model::english!("Preview pane"),
         "preview panel quick look side",
     ),
     entry(
-        Page::Files,
+        Page::Preview,
         glint_model::english!("Where the preview pane is"),
         "preview panel place position side sidebar bottom foot",
     ),
     entry(
-        Page::Files,
+        Page::Preview,
         glint_model::english!("Use Windows' previewers"),
         "preview handlers office word excel powerpoint fonts explorer",
     ),
@@ -427,17 +450,17 @@ pub const SEARCH: &[Entry] = &[
         "hide show remove order reorder move edit customize sections quick access places recent gallery home desktop documents downloads pictures music videos drives network linux wsl recycle bin labels tags searches navigation pane",
     ),
     entry(
-        Page::Files,
+        Page::Copying,
         glint_model::english!("Copy and move with Glint's queue"),
         "copy queue transfers paste",
     ),
     entry(
-        Page::Files,
+        Page::Copying,
         glint_model::english!("Copy and move faster"),
         "fast copies moves transfers windows",
     ),
     entry(
-        Page::Files,
+        Page::Copying,
         glint_model::english!("Check each copy the queue makes"),
         "verify copies checksum",
     ),
@@ -462,27 +485,27 @@ pub const SEARCH: &[Entry] = &[
         "icons size grid zoom",
     ),
     entry(
-        Page::Files,
+        Page::Copying,
         glint_model::english!("Ask before moving to the Recycle Bin"),
         "delete confirm recycle bin trash",
     ),
     entry(
-        Page::Files,
+        Page::Windows,
         glint_model::english!("Open in Glint from File Explorer"),
         "explorer right-click context menu shell folders drives",
     ),
     entry(
-        Page::Files,
+        Page::Windows,
         glint_model::english!("Open folders in Glint by default"),
         "explorer default file manager replace double-click desktop",
     ),
     entry(
-        Page::Files,
+        Page::Windows,
         glint_model::english!("Win+E opens Glint"),
         "explorer windows key shortcut this pc replace",
     ),
     entry(
-        Page::Files,
+        Page::Windows,
         glint_model::english!("Use Glint in Open and Save dialogs"),
         "file dialog save as open browse select folder picker download other programs replace windows",
     ),
@@ -492,33 +515,33 @@ pub const SEARCH: &[Entry] = &[
         "photos pictures gallery",
     ),
     entry(
-        Page::Files,
+        Page::Menu,
         glint_model::english!("Right-click menu"),
         "context menu custom commands add a command program open with terminal prompt powershell",
     ),
     entry(
-        Page::Files,
+        Page::Labels,
         glint_model::english!("Labels"),
         "label colors names rename tags marks",
     ),
-    entry(Page::Files, glint_model::english!("Add a label"), "new label color"),
+    entry(Page::Labels, glint_model::english!("Add a label"), "new label color"),
     entry(
-        Page::Files,
+        Page::Labels,
         glint_model::english!("Keep following XYplorer"),
         "xyplorer tag.dat marks follow import",
     ),
     entry(
-        Page::Files,
+        Page::Labels,
         glint_model::english!("Take back the last import"),
         "undo import xyplorer marks",
     ),
     entry(
-        Page::Files,
+        Page::Menu,
         glint_model::english!("Quick renames"),
         "rename as batch rename pattern date time one click",
     ),
     entry(
-        Page::Files,
+        Page::Menu,
         glint_model::english!("Quick folders"),
         "new folder date time name one click",
     ),
@@ -562,6 +585,11 @@ pub const SEARCH: &[Entry] = &[
     ),
     entry(
         Page::Find,
+        glint_model::english!("Line limit"),
+        "search inside files text results maximum matches",
+    ),
+    entry(
+        Page::Find,
         glint_model::english!("Skip what .gitignore lists"),
         "gitignore ignore",
     ),
@@ -588,7 +616,7 @@ pub const SEARCH: &[Entry] = &[
     ),
     // Inside files
     entry(
-        Page::Inside,
+        Page::Find,
         glint_model::english!("Open files with"),
         "editor code notepad open with",
     ),
@@ -661,7 +689,7 @@ mod tests {
                 assert_eq!(Page::of_section(&format!("settings-{section}")), Some(page));
             }
         }
-        assert_eq!(Page::of_section("text-search-skips"), Some(Page::Inside));
+        assert_eq!(Page::of_section("text-search-skips"), Some(Page::Find));
         assert_eq!(Page::of_section("check"), None, "Check went with YARA-X");
     }
 

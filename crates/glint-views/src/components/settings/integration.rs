@@ -1,4 +1,4 @@
-//! Settings → Files → File Explorer: "Open in Glint" on its right-click menu, opening folders here when they are
+//! Settings → Windows → File Explorer: "Open in Glint" on its right-click menu, opening folders here when they are
 //! double-clicked, and Win+E. Core does the registry work (verbs.rs).
 
 use super::backend::Backend;
@@ -134,10 +134,7 @@ impl Render for FileExplorerRows {
                 &t,
             ),
         ];
-        col().children(rows.into_iter().enumerate().map(|(i, row)| {
-            div()
-                .when(i > 0, |this| this.border_t_1().border_color(t.border))
-                .child(row)
-        }))
+        let rows = rows.into_iter().map(IntoElement::into_any_element).collect();
+        col().children(widgets::divided(rows, &t))
     }
 }

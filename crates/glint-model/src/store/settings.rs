@@ -279,7 +279,7 @@ pub struct Settings {
     pub dual_split: Option<f64>,
     /// The disk-usage map's Growth colors: what grew in the last this many days (1, 7 or 30).
     pub growth_days: u32,
-    /// The labels a file can carry, in their order (Settings → Files → Labels).
+    /// The labels a file can carry, in their order (Settings → Labels).
     pub labels: Vec<Label>,
     /// The sidebar's sections that are folded to their title, by that title as the code names it ("Tags").
     pub sidebar_folded: Vec<String>,

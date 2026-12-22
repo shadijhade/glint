@@ -205,7 +205,7 @@ impl Explorer {
     }
 
     /// Paste with the copy queue: what's on the clipboard copied (or, cut, moved) into `dest` in turn, with Pause
-    /// and Resume, and checked after copying (Settings → Files).
+    /// and Resume, and checked after copying (Settings → Copying and deleting).
     #[must_use = "dropping the task stops waiting for it; `.detach()` it to let it run"]
     pub fn paste_queued(&mut self, dest: Option<&Path>, cx: &mut Context<Self>) -> Task<()> {
         let dest = dest.map_or_else(|| self.current_dest(), Path::to_path_buf);

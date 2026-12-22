@@ -155,7 +155,7 @@ pub struct MovePane {
 #[derive(Clone, PartialEq, Eq, Debug, Action)]
 #[action(namespace = glint, no_json)]
 pub struct LabelSelection {
-    /// The label's place in Settings → Files → Labels, counting from 0.
+    /// The label's place in Settings → Labels, counting from 0.
     pub index: usize,
 }
 

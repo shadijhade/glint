@@ -477,7 +477,7 @@ fn opening_at_about_shows_its_page_and_marks_it_on_the_left(cx: &mut TestAppCont
     // A section that shares a page opens that page.
     visual.update(|_, cx| view.update(cx, |view, cx| view.scroll_to("text-search-skips", cx)));
     frame(&mut visual);
-    assert_eq!(visual.update(|_, cx| view.read(cx).page()), Page::Inside);
+    assert_eq!(visual.update(|_, cx| view.read(cx).page()), Page::Find);
     // A second request while it's open doesn't stack another dialog on it.
     let again = visual.update(|window, cx| {
         let backend: Arc<dyn Backend> = fake.clone();
@@ -503,17 +503,20 @@ fn the_overview_says_how_glint_is_set_up(cx: &mut TestAppContext) {
         said(cx, "instant-search").as_deref() == Some("Off: names are searched drive by drive")
     });
     assert_eq!(view.read_with(&visual, |v, _| v.page()), Page::Overview);
-    for tile in ["instant-search", "tools", "appearance"] {
+    for tile in ["instant-search", "quick-search", "tools"] {
         assert!(
             visual.update(|window, cx| {
                 window.render_frame(cx);
                 window.try_find(format!("settings-tile-{tile}")).is_some()
             }),
-            "the {tile} tile"
+            "the {tile} line"
         );
     }
-    // A tile's name opens its page.
-    click(&mut visual, "settings-tile-open-tools");
+    // The theme is chosen here too.
+    click(&mut visual, "settings-choice-overview-theme-1");
+    assert_eq!(settings(&mut visual).theme, glint_model::store::Theme::Dark);
+    // A line opens its page.
+    click(&mut visual, "settings-tile-tools");
     assert_eq!(view.read_with(&visual, |v, _| v.page()), Page::Tools);
 }
 
@@ -552,10 +555,10 @@ fn search_brings_what_it_found_into_view_in_another_language(cx: &mut TestAppCon
     let _guard = testing::lock();
     speaking(Language::De, || {
         let (mut visual, view) = open_settings(cx, &Arc::new(Fake::new()), None);
-        // Tools is the name of a page, and the app draws About.
+        // The name of a page is over it, and the app draws About.
         let rows = pages::SEARCH
             .iter()
-            .filter(|found| !matches!(found.page, Page::Tools | Page::About));
+            .filter(|found| found.page != Page::About && crate::i18n::translate(found.label) != found.page.name());
         for found in rows {
             visual.update(|window, cx| view.update(cx, |view, cx| view.open_found(found, window, cx)));
             // Drawn, scrolled to, and drawn there.

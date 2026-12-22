@@ -37,7 +37,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, RwLock};
 
-/// The labels of this PC, handed over by the interface (Settings → Files → Labels); None until it does.
+/// The labels of this PC, handed over by the interface (Settings → Labels); None until it does.
 static LABELS: RwLock<Option<Vec<Label>>> = RwLock::new(None);
 
 /// Tells core the PC's labels, so a write settles a 0.16 color tag into the label it is shown as.

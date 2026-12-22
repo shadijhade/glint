@@ -25,6 +25,13 @@ thread_local! {
     static MARKED: std::cell::RefCell<Option<SharedString>> = const { std::cell::RefCell::new(None) };
     /// Where the marked row was drawn last, for Settings to scroll it into view.
     static MARKED_AT: Cell<Option<Bounds<Pixels>>> = const { Cell::new(None) };
+    /// The title over the page on screen ([`on_page`]).
+    static PAGE: std::cell::RefCell<Option<SharedString>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Says what title the page on screen has: a section called the same has no title of its own.
+pub fn on_page(title: Option<SharedString>) {
+    PAGE.with(|page| *page.borrow_mut() = title);
 }
 
 /// Marks the row drawn with `label` (search opened its page), or takes the mark off.
@@ -59,15 +66,65 @@ pub fn with_mark<E: Styled + ParentElement>(row: E, label: &str, t: &theme::Toke
 }
 
 /// The least height of a settings row: the same for a switch, a button and a select, so the pages' rows line up.
-const ROW_MIN: Rems = space_rows(12.);
+const ROW_MIN: Rems = space_rows(13.);
+/// A hint is no wider than this, or its lines are too long to read.
+const HINT_MOST: Rems = rems(32.);
 
 /// [`space`] as a constant.
 const fn space_rows(n: f32) -> Rems {
     rems(n * 0.25)
 }
 
-/// A section: its title (and an optional action at the other end of it) over a card of rows divided by lines.
-/// `slot` names it for the section list and for scrolling to it (`settings-about`).
+/// Rows on a card, a line between them that starts where their text does.
+#[must_use]
+pub fn card(rows: Vec<AnyElement>, t: &theme::Tokens) -> Div {
+    col()
+        .w_full()
+        .rounded(theme::size::RADIUS_LG)
+        .border_1()
+        .border_color(t.border)
+        .bg(t.card)
+        .overflow_hidden()
+        .children(divided(rows, t))
+}
+
+/// `rows` with the line a card has between them.
+pub fn divided(rows: Vec<AnyElement>, t: &theme::Tokens) -> impl Iterator<Item = Div> + use<> {
+    let line = t.border;
+    rows.into_iter().enumerate().map(move |(i, row)| {
+        div()
+            .when(i > 0, |this| this.child(div().mx(space(4.)).h(px(1.)).bg(line)))
+            .child(row)
+    })
+}
+
+/// The title over a card, with a `sign` before it if it has one and what can be done about all of it at the other end. It
+/// starts where the card's edge is, so a page's sections line up under one another.
+#[must_use]
+pub fn title_row(
+    title: SharedString,
+    sign: Option<IconName>,
+    action: Option<AnyElement>,
+    t: &theme::Tokens,
+) -> impl IntoElement + use<> {
+    with_mark(row_start().relative().min_h(space(7.)).mb(space(1.5)), &title, t)
+        .gap(space(2.))
+        .children(sign.map(|sign| icon(sign).size_4().flex_none().text_color(t.muted_foreground)))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_size(theme::size::SM)
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_start()
+                .child(title),
+        )
+        .children(action)
+}
+
+/// A section: its title (and an optional action at the other end of it) over a card of rows. The one that is what its page
+/// is about has no title: the page says it. `slot` names it for the section list and for scrolling to it
+/// (`settings-about`).
 #[must_use]
 pub fn section(
     slot: &str,
@@ -76,39 +133,16 @@ pub fn section(
     children: Vec<AnyElement>,
     t: &theme::Tokens,
 ) -> AnyElement {
-    let divided = children.into_iter().enumerate().map(|(i, child)| {
-        div()
-            .when(i > 0, |this| this.border_t_1().border_color(t.border))
-            .child(child)
-    });
+    let is_the_pages = PAGE.with(|page| page.borrow().as_ref() == Some(&title));
+    let titled = !is_the_pages || action.is_some();
     col()
         .id(id(&["settings", slot]))
         .role(Role::Group)
         .aria_label(title.clone())
         .test_support()
         .w_full()
-        .child(
-            // The title starts where the card's edge is, so a page's sections line up under one another.
-            with_mark(row_start().relative().h(space(7.)).mb(space(2.)), &title, t)
-                .justify_between()
-                .child(
-                    div()
-                        .text_size(theme::size::SM)
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(title),
-                )
-                .children(action),
-        )
-        .child(
-            col()
-                .w_full()
-                .rounded(theme::size::RADIUS_LG)
-                .border_1()
-                .border_color(t.border)
-                .bg(t.card)
-                .overflow_hidden()
-                .children(divided),
-        )
+        .when(titled, |section| section.child(title_row(title, None, action, t)))
+        .child(card(children, t))
         .into_any_element()
 }
 
@@ -127,6 +161,7 @@ fn label_block(label: SharedString, hint: Option<SharedString>, muted: bool, t: 
         .children(hint.map(|hint| {
             div()
                 .mt(space(0.5))
+                .max_w(HINT_MOST)
                 .text_size(theme::size::XS)
                 .text_start()
                 .text_color(t.muted_foreground)
@@ -192,6 +227,17 @@ pub fn stacked_row(
         .child(label_block(label, hint, false, t))
         .child(controls)
         .into_any_element()
+}
+
+/// The sign at the end of a line that opens something.
+#[must_use]
+pub fn leads_on(t: &theme::Tokens) -> impl IntoElement + use<> {
+    let sign = if crate::i18n::is_rtl() {
+        IconName::ChevronLeft
+    } else {
+        IconName::ChevronRight
+    };
+    icon(sign).size_4().flex_none().text_color(t.muted_foreground)
 }
 
 /// A paragraph of fine print inside a card.
@@ -305,8 +351,8 @@ pub fn refusal(slot: &[&str], words: SharedString, t: &theme::Tokens) -> AnyElem
         .into_any_element()
 }
 
-/// A row of options of which one is chosen, drawn as one pill (`Segmented`). `name` is what the choice is
-/// called for a screen reader; each option is a radio button that says whether it is the chosen one.
+/// A row of options of which one is chosen, in one trough with the chosen one raised out of it. `name` is what the choice
+/// is called for a screen reader; each option is a radio button that says whether it is the chosen one.
 pub fn segmented<T: PartialEq + Clone + 'static>(
     slot: &str,
     name: SharedString,
@@ -315,8 +361,31 @@ pub fn segmented<T: PartialEq + Clone + 'static>(
     on_change: impl Fn(T, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> AnyElement {
+    let options = options
+        .into_iter()
+        .map(|(option, label)| (option, label, None))
+        .collect();
+    segmented_colors(slot, name, current, options, on_change, cx)
+}
+
+/// [`segmented`] for options that can each have a color, shown as a dot before the name.
+pub fn segmented_colors<T: PartialEq + Clone + 'static>(
+    slot: &str,
+    name: SharedString,
+    current: &T,
+    options: Vec<(T, SharedString, Option<Hsla>)>,
+    on_change: impl Fn(T, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
     let t = theme::tokens(cx);
     let on_change: OnChange<T> = Rc::new(on_change);
+    // What stands out of the trough: white in the light, lighter than the card in the dark.
+    let raised = if t.dark {
+        t.foreground.opacity(0.16)
+    } else {
+        t.background
+    };
+    let (over, ring) = (t.foreground, t.ring);
     row_start()
         .id(id(&["settings-choice", slot]))
         .role(Role::RadioGroup)
@@ -324,27 +393,47 @@ pub fn segmented<T: PartialEq + Clone + 'static>(
         .test_support()
         // Many choices take a second line where one has no room for them.
         .flex_wrap()
-        .p(space(0.5))
-        .gap(space(0.5))
-        .rounded(theme::size::RADIUS)
-        .bg(t.foreground.opacity(0.05))
-        .children(options.into_iter().enumerate().map(|(i, (option, label))| {
+        .p(px(2.))
+        .gap(px(2.))
+        .rounded(theme::size::RADIUS_LG)
+        .bg(t.foreground.opacity(0.06))
+        .children(options.into_iter().enumerate().map(|(i, (option, label, color))| {
             let chosen = &option == current;
             let on_change = on_change.clone();
-            Button::new(id(&["settings-choice", slot, &i.to_string()]))
-                .custom(
-                    ButtonCustomVariant::new(cx)
-                        .color(if chosen { t.background } else { t.background.opacity(0.) })
-                        .foreground(if chosen { t.foreground } else { t.muted_foreground })
-                        .hover(if chosen { t.background } else { t.accent })
-                        .active(if chosen { t.background } else { t.accent }),
-                )
+            row_start()
+                .id(id(&["settings-choice", slot, &i.to_string()]))
                 .role(Role::RadioButton)
-                .accessibility_label(label.clone())
-                .toggled(chosen)
-                .label(label)
-                .xsmall()
+                .aria_label(label.clone())
+                .aria_toggled(if chosen { Toggled::True } else { Toggled::False })
+                .test_support()
+                .tab_index(0)
+                .flex_none()
+                .justify_center()
+                .gap(space(1.5))
+                .h(space(6.))
+                .px(space(2.5))
+                .rounded(theme::size::RADIUS)
+                .border_1()
+                .border_color(transparent_black())
+                .text_size(theme::size::XS)
+                .cursor_pointer()
+                .map(|option| {
+                    if chosen {
+                        option
+                            .bg(raised)
+                            .text_color(over)
+                            .font_weight(FontWeight::MEDIUM)
+                            .shadow(theme::elevation::raised(cx))
+                    } else {
+                        option
+                            .text_color(t.muted_foreground)
+                            .hover(move |style| style.text_color(over))
+                    }
+                })
+                .focus_visible(move |style| style.border_color(ring))
                 .on_click(move |_, window, cx| on_change(option.clone(), window, cx))
+                .children(color.map(|color| div().flex_none().size(space(2.5)).rounded_full().bg(color)))
+                .child(label)
         }))
         .into_any_element()
 }

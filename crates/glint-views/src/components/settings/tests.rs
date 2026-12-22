@@ -516,7 +516,11 @@ fn a_page_that_fits_does_not_scroll(cx: &mut TestAppContext) {
     for page in Page::ALL {
         go_to(&mut visual, page.slot());
         let (room, further) = view.read_with(&visual, |v, _| (v.scroll.bounds(), v.scroll.max_offset().y));
-        let last = view.read_with(&visual, |v, _| v.scroll.bounds_for_item(v.order.len()));
+        // About is the app's: here it is a page with nothing on it.
+        let Some(last) = view.read_with(&visual, |v, _| v.order.len().checked_sub(1)) else {
+            continue;
+        };
+        let last = view.read_with(&visual, |v, _| v.scroll.bounds_for_item(last));
         let ends = last.expect("the page's last part is drawn").bottom();
         if ends < room.bottom() {
             assert_eq!(further, px(0.), "{}", page.slot());
@@ -597,14 +601,19 @@ fn settings_opens_as_a_named_dialog_with_every_section_listed(cx: &mut TestAppCo
     for (slot, name) in [
         ("overview", "Overview"),
         ("appearance", "Appearance"),
+        ("wallpaper", "Wallpapers"),
         ("files", "Files"),
+        ("preview", "Preview"),
+        ("copying", "Copying and deleting"),
+        ("labels", "Labels"),
+        ("context-menu", "Right-click menu"),
         ("history", "History"),
         ("cleanup", "Clean up"),
         ("instant-search", "Instant search"),
-        ("find-files-by-name", "Find files"),
         ("quick-search", "Quick search"),
-        ("search-text-ripgrep", "Inside files"),
+        ("find-files-by-name", "Find files"),
         ("tools", "Tools"),
+        ("file-explorer", "Windows"),
         ("about", "About"),
     ] {
         let found = visual.update(|window, cx| {
@@ -620,13 +629,16 @@ fn settings_opens_as_a_named_dialog_with_every_section_listed(cx: &mut TestAppCo
     }
     assert_eq!(role_of(&mut visual, "Settings sections"), Some(Role::Navigation));
     assert!(!has(&mut visual, "Check"), "Check went with YARA-X");
-    assert!(!has(&mut visual, "Text search skips") || view.read_with(&visual, |v, _| v.page()) == Page::Inside);
-    // It opens on the Overview, one page at a time; Inside files has ripgrep's section first.
+    assert!(!has(&mut visual, "Text search skips") || view.read_with(&visual, |v, _| v.page()) == Page::Find);
+    // It opens on the Overview, one page at a time. Find files goes on inside the files.
     assert_eq!(view.read_with(&visual, |v, _| v.page()), Page::Overview);
     assert_eq!(view.read_with(&visual, |v, _| v.sections().to_vec()), ["overview"]);
     go_to(&mut visual, "search-text-ripgrep");
     let order = visual.update(|_, cx| view.read(cx).sections().to_vec());
-    assert_eq!(order, ["search-text-ripgrep", "text-search-skips"]);
+    assert_eq!(
+        order,
+        ["find-files-by-name", "search-text-ripgrep", "text-search-skips"]
+    );
     assert_eq!(SettingsView::all_sections().last().copied(), Some("about"));
 }
 

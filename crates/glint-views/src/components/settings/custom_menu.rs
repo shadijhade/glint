@@ -1,4 +1,4 @@
-//! Settings → Files → Right-click menu: the commands a person adds to the right-click menus, made, changed, put in
+//! Settings → Right-click menu: the commands a person adds to the right-click menus, made, changed, put in
 //! order, switched off and taken out.
 //!
 //! A command is edited in its own row, in two boxes and a few choices. A choice is kept as it is made. What is typed is
@@ -214,7 +214,7 @@ impl Editing {
     }
 }
 
-/// Settings → Files → Right-click menu: a row a command, those being edited with their boxes and choices under them.
+/// Settings → Right-click menu: a row a command, those being edited with their boxes and choices under them.
 pub(crate) struct CommandRows {
     editing: Vec<Editing>,
     /// The command taken out last and the place it had, while it can be put back there.

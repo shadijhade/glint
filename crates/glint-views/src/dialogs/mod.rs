@@ -120,6 +120,12 @@ pub fn show<V: Render>(window: &mut Window, cx: &mut App, title: SharedString, w
     show_unless(window, cx, title, width, view, |_| false);
 }
 
+/// [`show`] for a view that is the whole dialog, from edge to edge, and says itself what it is: Settings, whose list of
+/// pages goes up to the dialog's corners. The dialog's close button lies over its top end corner.
+pub fn show_whole<V: Render>(window: &mut Window, cx: &mut App, width: Pixels, view: Entity<V>) {
+    show_with(window, cx, None, width, view, |_| false, None);
+}
+
 /// [`show`] for a dialog about one item of the pane the keyboard is in: it opens out of that item's row or tile
 /// (`Dialog::opens_from`, as Quick Look does), and plainly when the item isn't on screen.
 pub fn show_out_of<V: Render>(
@@ -130,7 +136,7 @@ pub fn show_out_of<V: Render>(
     view: Entity<V>,
     path: String,
 ) {
-    show_with(window, cx, title, width, view, |_| false, Some(path));
+    show_with(window, cx, Some(title), width, view, |_| false, Some(path));
 }
 
 /// [`show`] for a dialog that can't be left while `busy` says so (a run under way): Escape, the close button and
@@ -143,14 +149,14 @@ pub fn show_unless<V: Render>(
     view: Entity<V>,
     busy: impl Fn(&App) -> bool + 'static,
 ) {
-    show_with(window, cx, title, width, view, busy, None);
+    show_with(window, cx, Some(title), width, view, busy, None);
 }
 
-/// What [`show_unless`] and [`show_out_of`] share: `from` is the item the dialog opens out of, if any.
+/// What the others share: `from` is the item the dialog opens out of, if any. With no `title` the view is the whole dialog.
 fn show_with<V: Render>(
     window: &mut Window,
     cx: &mut App,
-    title: SharedString,
+    title: Option<SharedString>,
     width: Pixels,
     view: Entity<V>,
     busy: impl Fn(&App) -> bool + 'static,
@@ -176,8 +182,11 @@ fn show_with<V: Render>(
         };
         // Enter in a text box belongs to the box (the dialog listens to its PressEnter); anywhere else in the
         // dialog it is the main button. Returning false keeps the dialog open: the main action closes it itself.
+        let dialog = match title.clone() {
+            Some(title) => dialog.title(title),
+            None => dialog.p_0(),
+        };
         dialog
-            .title(title.clone())
             .right_to_left(i18n::is_rtl())
             .w(width)
             .on_cancel({

@@ -547,41 +547,14 @@ impl Render for Tools {
 
 /// One group's card: its sign and name over its tools' rows.
 fn group_card(group: Group, rows: Vec<AnyElement>, t: &theme::Tokens) -> AnyElement {
-    let divided = rows.into_iter().enumerate().map(|(i, row)| {
-        div()
-            .when(i > 0, |this| this.border_t_1().border_color(t.border))
-            .child(row)
-    });
     col()
         .id(widgets::id(&["settings-tools-group", group.slot()]))
         .role(Role::Group)
         .aria_label(group.name())
         .test_support()
         .w_full()
-        .child(
-            row_start()
-                .h(space(7.))
-                .px(space(1.))
-                .mb(space(2.))
-                .gap(space(2.))
-                .child(icon(group.icon()).size_4().flex_none().text_color(t.muted_foreground))
-                .child(
-                    div()
-                        .text_size(theme::size::SM)
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(group.name()),
-                ),
-        )
-        .child(
-            col()
-                .w_full()
-                .rounded(theme::size::RADIUS_LG)
-                .border_1()
-                .border_color(t.border)
-                .bg(t.card)
-                .overflow_hidden()
-                .children(divided),
-        )
+        .child(widgets::title_row(group.name(), Some(group.icon()), None, t))
+        .child(widgets::card(rows, t))
         .into_any_element()
 }
 

@@ -385,12 +385,8 @@ impl Render for InstantSearch {
                             }),
                     ),
             )
-            .child(
-                div()
-                    .border_t_1()
-                    .border_color(t.border)
-                    .child(widgets::note(note, &t)),
-            )
+            .child(div().mx(space(4.)).h(px(1.)).bg(t.border))
+            .child(widgets::note(note, &t))
     }
 }
 

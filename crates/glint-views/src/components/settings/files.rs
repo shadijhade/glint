@@ -1,0 +1,451 @@
+//! Settings → Files, Preview, Copying and deleting, and Windows: what Glint starts with and what folders show, the preview
+//! and Quick Look, who copies and moves, and where Glint stands in for File Explorer.
+
+use super::SettingsView;
+use super::widgets::{self, named, setting_row};
+use crate::components::tab_strip::Glyph;
+use crate::explorer::same_item;
+use crate::kit::prelude::*;
+use crate::platform::pickers;
+use crate::{actions, core_bridge, state, t, theme};
+use glint_model::grid::{TILE_SIZES, TileSize};
+use glint_model::store::{PreviewPlace, Settings, StartFolder};
+
+impl SettingsView {
+    /// What Glint opens on.
+    pub(super) fn starting(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let rows = vec![
+            Self::flag(
+                "restore-tabs",
+                t!("Reopen my tabs"),
+                Some(t!("Each pane's tabs, as they were when the app closed")),
+                s.startup.restore_tabs,
+                |s, v| s.startup.restore_tabs = v,
+                t,
+            ),
+            Self::choice(
+                named(
+                    "start-folder",
+                    if s.startup.restore_tabs {
+                        t!("Otherwise open")
+                    } else {
+                        t!("Open on start")
+                    },
+                    None,
+                ),
+                &s.start_folder,
+                vec![
+                    (StartFolder::Home, t!("Home")),
+                    (StartFolder::Recent, t!("Recent")),
+                    (StartFolder::ThisPc, t!("This PC")),
+                    (StartFolder::Last, t!("Last folder")),
+                ],
+                |s, v| s.start_folder = v,
+                t,
+                cx,
+            ),
+        ];
+        widgets::section("files", t!("When Glint starts"), None, rows, t)
+    }
+
+    /// What a folder lists, and how.
+    pub(super) fn listing(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![
+            Self::flag(
+                "show-hidden",
+                t!("Show hidden items"),
+                Some(t!("Files and folders Windows marks as hidden · Ctrl+H")),
+                s.show_hidden,
+                |s, v| s.show_hidden = v,
+                t,
+            ),
+            Self::flag(
+                "folders-first",
+                t!("Folders first"),
+                None,
+                s.folders_first,
+                |s, v| s.folders_first = v,
+                t,
+            ),
+            Self::flag(
+                "per-folder-views",
+                t!("Each folder keeps its own view"),
+                Some(t!(
+                    "Its columns, sort, grouping and list or grid, as you last set them there; until then, its kind's (a folder of pictures shows dimensions and when each was taken). Right-click the list's header for the columns"
+                )),
+                s.folder.per_folder_views,
+                |s, v| s.folder.per_folder_views = v,
+                t,
+            ),
+            Self::flag(
+                "list-thumbnails",
+                t!("Thumbnails in the list"),
+                Some(t!(
+                    "Pictures and videos show a small one in place of their type's icon. Programs and shortcuts show their own icon. The grid view (Ctrl+Shift+2) shows thumbnails for every file Windows has one of."
+                )),
+                s.preview.list_thumbnails,
+                |s, v| s.preview.list_thumbnails = v,
+                t,
+            ),
+            Self::flag(
+                "list-stripes",
+                t!("Stripes in the list"),
+                Some(t!("A light shade on every other row")),
+                s.list.stripes,
+                |s, v| s.list.stripes = v,
+                t,
+            ),
+            Self::flag(
+                "show-readme",
+                t!("A folder's README above the list"),
+                Some(t!("Its README.md, folded to its title until you open it")),
+                s.folder.show_readme,
+                |s, v| s.folder.show_readme = v,
+                t,
+            ),
+        ];
+        widgets::section("listing", t!("The list"), None, rows, t)
+    }
+
+    /// The grid's tiles.
+    pub(super) fn grid(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let rows = vec![
+            Self::choice(
+                named(
+                    "tile-size",
+                    t!("Tile size in the grid"),
+                    Some(t!(
+                        "In every tab. Ctrl+wheel, Ctrl+= and Ctrl+- in the grid change it for one tab."
+                    )),
+                ),
+                &s.tile_size,
+                TILE_SIZES
+                    .iter()
+                    .map(|spec| (spec.size, tile_label(spec.size)))
+                    .collect::<Vec<(TileSize, SharedString)>>(),
+                |s, v| s.tile_size = v,
+                t,
+                cx,
+            ),
+            Self::flag(
+                "tile-names",
+                t!("Names in the grid"),
+                Some(t!(
+                    "Off, a picture stands alone and says its name while the pointer is on it. Folders and other files keep theirs, over the foot of the tile."
+                )),
+                s.grid.names,
+                |s, v| s.grid.names = v,
+                t,
+            ),
+            Self::flag(
+                "folder-pictures",
+                t!("Pictures on folders"),
+                Some(t!(
+                    "In the grid, the first pictures in a folder stand in its pocket, or its album's cover does. The folders of a network drive stay plain."
+                )),
+                s.grid.folder_pictures,
+                |s, v| s.grid.folder_pictures = v,
+                t,
+            ),
+        ];
+        widgets::section("grid", t!("The grid"), None, rows, t)
+    }
+
+    /// The sidebar's places, folders and tiles.
+    pub(super) fn sidebar(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![
+            Self::edit_sidebar(t),
+            Self::flag(
+                "folder-tree",
+                t!("Folders in the sidebar"),
+                Some(t!(
+                    "Drives, Quick access and pinned folders open with their arrow to show the folders in them"
+                )),
+                s.sidebar.folder_tree,
+                |s, v| s.sidebar.folder_tree = v,
+                t,
+            ),
+            widgets::switch_row(
+                "tree-follows",
+                t!("Open the sidebar to the folder shown"),
+                Some(t!(
+                    "Its drive opens down to it as you go, as File Explorer's Expand to open folder"
+                )),
+                s.sidebar.tree_follows,
+                !s.sidebar.folder_tree,
+                |on, _, cx| state::update(cx, |s| s.sidebar.tree_follows = on),
+                t,
+            )
+            .into_any_element(),
+            widgets::switch_row(
+                "sidebar-tiles",
+                t!("Quick access as tiles"),
+                Some(t!(
+                    "Two places to a line in the sidebar. Off, one to a line, each opening its folders with its arrow"
+                )),
+                s.sidebar.sidebar_tiles,
+                false,
+                |on, _, cx| state::update(cx, |s| s.sidebar.sidebar_tiles = on),
+                t,
+            )
+            .into_any_element(),
+        ];
+        widgets::section("sidebar", t!("Sidebar"), None, rows, t)
+    }
+
+    /// The way to edit the sidebar, which happens in the sidebar itself.
+    fn edit_sidebar(t: &theme::Tokens) -> AnyElement {
+        let edit = widgets::button("edit-sidebar", t!("Edit sidebar"), Some(IconName::SlidersHorizontal)).on_click(
+            |_, window, cx| {
+                window.close_dialog(cx);
+                window.dispatch_action(Box::new(actions::EditSidebar), cx);
+            },
+        );
+        setting_row(
+            t!("What the sidebar shows"),
+            Some(t!("Hide sections and places, or put them in another order")),
+            vec![edit.into_any_element()],
+            t,
+        )
+    }
+
+    /// Folders side by side.
+    pub(super) fn panes(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![Self::flag(
+            "pane-paths",
+            t!("A path over each pane"),
+            Some(t!(
+                "With folders side by side, each has its own line of folders to press, whichever one the keyboard is in"
+            )),
+            s.panes.paths,
+            |s, v| s.panes.paths = v,
+            t,
+        )];
+        widgets::section("panes", t!("Panes"), None, rows, t)
+    }
+
+    /// The gallery's folders besides Pictures and Videos.
+    pub(super) fn gallery(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        widgets::section("gallery", t!("Gallery"), None, Self::gallery_folders(s, t, cx), t)
+    }
+
+    /// The gallery's folders besides Pictures and Videos: added with a folder picker, each taken out with its
+    /// cross.
+    fn gallery_folders(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut rows: Vec<AnyElement> = vec![setting_row(
+            t!("Gallery folders"),
+            Some(t!(
+                "Besides Pictures and Videos: their photos and videos show in the Gallery, with everything below them"
+            )),
+            vec![widgets::button("gallery-add", t!("Add a folder"), Some(IconName::Plus))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.browse(
+                        &t!("A folder for the gallery"),
+                        String::new(),
+                        window,
+                        cx,
+                        |s, picked| {
+                            // The picker names the folder as text.
+                            let picked = std::path::PathBuf::from(picked);
+                            if !s.gallery_folders.iter().any(|f| same_item(f, &picked)) {
+                                s.gallery_folders.push(picked);
+                            }
+                        },
+                    );
+                }))
+                .into_any_element()],
+            t,
+        )
+        .into_any_element()];
+        let across = theme::rem_size(cx) * 1.125;
+        for (i, path) in s.gallery_folders.iter().enumerate() {
+            let removed = path.clone();
+            #[expect(clippy::disallowed_methods, reason = "the row names the folder on screen")]
+            let folder = path.to_string_lossy().into_owned();
+            rows.push(
+                row_start()
+                    .id(widgets::id(&["settings-gallery", &i.to_string()]))
+                    .role(Role::ListItem)
+                    .aria_label(SharedString::from(folder.clone()))
+                    .test_support()
+                    .gap(space(2.))
+                    .px(space(4.))
+                    .py(space(1.5))
+                    .text_size(theme::size::SM)
+                    .child(Glyph::Folder.picture(across, false, cx))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_start()
+                            .child(isolate(folder.clone())),
+                    )
+                    .child(
+                        Button::new(widgets::id(&["settings-gallery-remove", &i.to_string()]))
+                            .ghost()
+                            .small()
+                            .icon(IconName::X)
+                            .tooltip(t!("Take it out of the gallery"))
+                            .accessibility_label(t!("Take {folder} out of the gallery", folder = folder))
+                            .on_click(move |_, _, cx| {
+                                let removed = removed.clone();
+                                state::update(cx, |s| {
+                                    s.gallery_folders.retain(|f| f.as_os_str() != removed.as_os_str());
+                                });
+                            }),
+                    )
+                    .into_any_element(),
+            );
+        }
+        rows
+    }
+
+    /// Asks for a folder and hands it to `apply` (which changes the settings) when one is picked (`browse`).
+    pub(crate) fn browse(
+        &mut self,
+        title: &str,
+        start: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        apply: fn(&mut Settings, String),
+    ) {
+        let owner = core_bridge::hwnd_of(window);
+        let picked = self
+            .backend
+            .pick_folder(title.to_owned(), Some(start).filter(|s| !s.is_empty()), owner);
+        cx.spawn_in(window, async move |_, cx| {
+            if let Some(folder) = pickers::chosen(picked, cx).await {
+                cx.update(|_, cx| state::update(cx, |settings| apply(settings, folder)))
+                    .ok();
+            }
+        })
+        .detach();
+    }
+
+    /// The preview pane, and what it shows files with.
+    pub(super) fn preview(s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let rows = vec![
+            Self::flag(
+                "preview-pane",
+                t!("Preview pane"),
+                Some(t!("Alt+P")),
+                s.preview.show_preview_pane,
+                |s, v| s.preview.show_preview_pane = v,
+                t,
+            ),
+            Self::choice(
+                named(
+                    "preview-place",
+                    t!("Where the preview pane is"),
+                    Some(t!(
+                        "In the sidebar it keeps its place under the folders, and the files have the whole width"
+                    )),
+                ),
+                &s.preview_place,
+                vec![
+                    (PreviewPlace::Files, t!("Beside the files")),
+                    (PreviewPlace::Sidebar, t!("In the sidebar")),
+                ],
+                |s, v| s.preview_place = v,
+                t,
+                cx,
+            ),
+            Self::flag(
+                "windows-previewers",
+                t!("Use Windows' previewers"),
+                Some(t!(
+                    "For the files Glint doesn't show itself, such as older Office documents and fonts, as File Explorer's preview pane does"
+                )),
+                s.preview.windows_previewers,
+                |s, v| s.preview.windows_previewers = v,
+                t,
+            ),
+        ];
+        widgets::section("preview", t!("Preview"), None, rows, t)
+    }
+
+    /// Quick Look, over the files.
+    pub(super) fn quick_look(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![Self::flag(
+            "quick-look-plays",
+            t!("Play music and videos with Space"),
+            Some(t!(
+                "Quick Look starts them as it opens. The preview pane waits for Play."
+            )),
+            s.quick_look.plays,
+            |s, v| s.quick_look.plays = v,
+            t,
+        )];
+        widgets::section("quick-look", t!("Quick Look"), None, rows, t)
+    }
+
+    /// Who copies and moves, and how.
+    pub(super) fn copying(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![
+            Self::flag(
+                "fast-transfers",
+                t!("Copy and move faster"),
+                Some(t!(
+                    "Glint copies small files and folders between this PC's SSDs itself, several at a time, and moves files to another place on their drive at once. Big copies, folders to move, and what needs a question are left to Windows. Off, Windows does all of it"
+                )),
+                s.transfers.fast,
+                |s, v| s.transfers.fast = v,
+                t,
+            ),
+            Self::flag(
+                "copy-queue",
+                t!("Copy and move with Glint's queue"),
+                Some(t!(
+                    "Paste, drops and the other pane's copies wait their turn in the copy queue, with Pause and Resume, instead of Windows' copy dialog. It copies small files several at a time, so folders of thousands of them go much faster. Paste with the copy queue is in the folder's menu either way"
+                )),
+                s.file_ops.copy_queue,
+                |s, v| s.file_ops.copy_queue = v,
+                t,
+            ),
+            Self::flag(
+                "verify-copies",
+                t!("Check each copy the queue makes"),
+                Some(t!(
+                    "Each copy is read back from the disk and compared with its original (BLAKE3): it takes longer, and catches a disk or a cable that changes what it's given"
+                )),
+                s.file_ops.verify_copies,
+                |s, v| s.file_ops.verify_copies = v,
+                t,
+            ),
+        ];
+        widgets::section("copying", t!("Copying and moving"), None, rows, t)
+    }
+
+    /// What deleting asks first.
+    pub(super) fn deleting(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![Self::flag(
+            "confirm-delete",
+            t!("Ask before moving to the Recycle Bin"),
+            Some(t!("Deleting permanently (Shift+Del) always asks")),
+            s.file_ops.confirm_delete,
+            |s, v| s.file_ops.confirm_delete = v,
+            t,
+        )];
+        widgets::section("deleting", t!("Deleting"), None, rows, t)
+    }
+
+    /// Glint on File Explorer's menu, and in its place.
+    pub(super) fn file_explorer(&self, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![self.integration.clone().into_any_element()];
+        widgets::section("file-explorer", t!("File Explorer"), None, rows, t)
+    }
+}
+
+/// A grid tile size's name (`TILE_SIZES`' labels).
+fn tile_label(size: TileSize) -> SharedString {
+    match size {
+        TileSize::Small => t!("Small"),
+        TileSize::Medium => t!("Medium"),
+        TileSize::Large => t!("Large"),
+        TileSize::XLarge => t!("Extra large"),
+        TileSize::Huge => t!("Huge"),
+        TileSize::Enormous => t!("Enormous"),
+        TileSize::Gigantic => t!("Gigantic"),
+    }
+}

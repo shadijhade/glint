@@ -1,4 +1,4 @@
-//! Settings → Files → Open and Save dialogs: Glint in place of other programs' Open, Save As and folder dialogs, and the
+//! Settings → Windows → Open and Save dialogs: Glint in place of other programs' Open, Save As and folder dialogs, and the
 //! programs that keep Windows' own.
 
 use super::SettingsView;

@@ -1,4 +1,4 @@
-//! Tests of Settings → Files → Right-click menu: a command added, edited, moved, switched off and taken out through the
+//! Tests of Settings → Right-click menu: a command added, edited, moved, switched off and taken out through the
 //! page, what is refused, what is kept when, the keyboard and the mirrored layout.
 
 use super::tests::*;
@@ -27,7 +27,7 @@ fn open_commands(cx: &mut TestAppContext, labels: &[&str]) -> (VisualTestContext
         // Focus events (and so blur) only reach an active window.
         window.activate_window();
     });
-    go_to(&mut visual, "files");
+    go_to(&mut visual, "context-menu");
     settle(&mut visual, |_| true);
     (visual, view)
 }
@@ -66,7 +66,7 @@ fn type_in(cx: &mut VisualTestContext, input: &Entity<InputState>, text: &str) {
 fn a_command_is_added_and_made_into_another_through_its_boxes_and_choices(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let (mut visual, view) = open_commands(cx, &[]);
-    assert_eq!(role_of(&mut visual, "Right-click menu"), Some(Role::Group));
+    assert_eq!(role_of(&mut visual, "Right-click menu"), Some(Role::Heading));
     click(&mut visual, ADD);
     assert_eq!(labels(&mut visual), ["New command"]);
     let [name, line] = boxes(&mut visual, &view, "cmd-1").expect("a new command is opened");
