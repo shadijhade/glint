@@ -18,6 +18,7 @@ use crate::{i18n, t, theme};
 use glint_model::entries::FileEntry;
 use glint_model::file_types::{has_row_picture, kind_of};
 use glint_model::format::{format_count, format_size, plural};
+use glint_model::num::nearest_f32;
 use glint_model::paths::{base_name, parent_path};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -46,7 +47,7 @@ const CONTEXT: &str = "BasketDrawer";
 /// A row's height, in rems of spacing (`space`).
 const ROW: f32 = 11.;
 /// How many rows the drawer shows before it scrolls.
-const MOST_ROWS: usize = 6;
+const MOST_ROWS: f32 = 6.5;
 /// The size of a row's picture, in logical pixels. Small on purpose: thumbnails the service makes for it are tiny.
 const PICTURE: f32 = 32.;
 /// The pointer moving this far (squared, in pixels) with the button down starts a drag out.
@@ -451,6 +452,8 @@ impl BasketDrawer {
             .filter_map(|i| self.paths.get(i).cloned().map(|path| (i, path)))
             .map(|(i, path)| {
                 let on_it = i == self.cursor;
+                // Where the keyboard is shows once it is used: it says nothing to a mouse.
+                let lit = on_it && window.last_input_was_keyboard();
                 let name = self.row_name(&path);
                 let shown = self
                     .entries
@@ -476,7 +479,7 @@ impl BasketDrawer {
                     .rounded(theme::size::RADIUS_ROW)
                     .cursor_pointer()
                     .hover(|s| s.bg(t.accent))
-                    .when(on_it, |row| row.bg(t.selected))
+                    .when(lit, |row| row.bg(t.selected))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.cursor = i;
                         cx.notify();
@@ -524,57 +527,45 @@ impl BasketDrawer {
             .collect()
     }
 
-    /// One of the jobs as a button: a picture and a word.
-    fn job_button(
-        id: &'static str,
-        picture: IconName,
-        label: SharedString,
-        why: Option<SharedString>,
-        cx: &mut Context<Self>,
-        run: impl Fn(&mut Self, &mut Context<Self>) + 'static,
-    ) -> impl IntoElement {
-        let off = why.is_some();
-        let tip = why.unwrap_or_else(|| label.clone());
-        Button::new(id)
-            .ghost()
-            .small()
-            .icon(picture)
-            .label(label.clone())
-            .accessibility_label(label)
-            .tooltip(tip)
-            .disabled(off)
-            .on_click(cx.listener(move |this, _, _, cx| run(this, cx)))
-    }
-
-    /// The summary of what the basket holds, the clear button and the close button.
+    /// The heading, what the basket holds, and the buttons that empty it and that close the drawer.
     fn header(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let summary = summary_line(self.paths.len(), self.size_words(), self.folders());
         let heading = t!("Basket: {summary}", summary = &summary);
         row_start()
             .items_center()
             .gap(space(2.))
-            .px(space(2.))
-            .child(icon(IconName::Package).size_4().text_color(t.primary))
+            .ps(3.)
+            .pe(1.)
             .child(
-                div()
+                row_start()
                     .id("basket-summary")
                     .role(Role::Status)
                     .aria_label(heading)
                     .test_support()
                     .flex_1()
                     .min_w_0()
-                    .truncate()
-                    .text_size(theme::size::SM)
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(isolate(summary)),
+                    .gap(space(2.))
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_size(theme::size::SM)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(t!("Basket")),
+                    )
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(theme::size::XS)
+                            .text_color(t.muted_foreground)
+                            .child(isolate(summary)),
+                    ),
             )
             .child(
                 Button::new("basket-clear")
                     .ghost()
                     .small()
-                    .icon(IconName::Trash)
                     .label(t!("Clear"))
-                    .accessibility_label(t!("Clear"))
                     .tooltip(t!("Empty the basket: the files stay where they are"))
                     .on_click(cx.listener(|this, _, _, cx| this.clear(cx))),
             )
@@ -585,57 +576,71 @@ impl BasketDrawer {
                 t!("Close the basket (Esc)"),
                 cx.listener(|this, _, window, cx| this.close(window, cx)),
             ))
-            .pe(1.)
     }
 
-    /// The jobs the basket does with what it holds.
-    fn jobs(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    /// The jobs the basket does with what it holds: the two it is for in words, the others as pictures.
+    fn jobs(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let here = |id, picture, label: SharedString| {
+            let off = !self.here;
+            let tip = if off {
+                t!("Open a folder here first: it takes what the basket holds")
+            } else {
+                label.clone()
+            };
+            Button::new(id)
+                .outline()
+                .small()
+                .icon(picture)
+                .label(label)
+                .tooltip(tip)
+                .disabled(off)
+        };
         let two = self.compare_pair().is_some();
-        let compare_why = (!two).then(|| t!("Compare needs exactly two files in the basket"));
-        let here_why = (!self.here).then(|| t!("Open a folder here first: it takes what the basket holds"));
+        let compare_tip = if two {
+            t!("Compare")
+        } else {
+            t!("Compare needs exactly two files in the basket")
+        };
         row_start()
-            .flex_wrap()
-            .gap(space(1.))
-            .px(space(1.))
-            .child(Self::job_button(
+            .items_center()
+            .gap(space(1.5))
+            .ps(3.)
+            .pe(1.)
+            .pt(space(2.))
+            .border_t_1()
+            .border_color(t.border)
+            .child(
+                here("basket-move", IconName::FolderInput, t!("Move here"))
+                    .on_click(cx.listener(|this, _, _, cx| this.move_here(cx))),
+            )
+            .child(
+                here("basket-copy", IconName::Copy, t!("Copy here"))
+                    .on_click(cx.listener(|this, _, _, cx| this.copy_here(cx))),
+            )
+            .child(div().flex_1())
+            .child(tool_button(
                 "basket-rename",
                 IconName::PenLine,
                 t!("Batch rename"),
-                None,
-                cx,
-                |_, cx| Self::rename(cx),
+                t!("Batch rename"),
+                cx.listener(|_, _, _, cx| Self::rename(cx)),
             ))
-            .child(Self::job_button(
-                "basket-compare",
-                IconName::GitCompareArrows,
-                t!("Compare"),
-                compare_why,
-                cx,
-                BasketDrawer::compare,
-            ))
-            .child(Self::job_button(
+            .child(
+                tool_button(
+                    "basket-compare",
+                    IconName::GitCompareArrows,
+                    t!("Compare"),
+                    compare_tip,
+                    cx.listener(|this, _, _, cx| this.compare(cx)),
+                )
+                .disabled(!two),
+            )
+            .child(tool_button(
                 "basket-zip",
                 IconName::Package,
                 t!("Zip"),
-                None,
-                cx,
-                |_, cx| Self::zip(cx),
-            ))
-            .child(Self::job_button(
-                "basket-move",
-                IconName::FolderInput,
-                t!("Move here"),
-                here_why.clone(),
-                cx,
-                BasketDrawer::move_here,
-            ))
-            .child(Self::job_button(
-                "basket-copy",
-                IconName::Copy,
-                t!("Copy here"),
-                here_why,
-                cx,
-                BasketDrawer::copy_here,
+                t!("Zip"),
+                cx.listener(|_, _, _, cx| Self::zip(cx)),
             ))
     }
 }
@@ -647,10 +652,11 @@ impl Render for BasketDrawer {
         }
         let t = theme::tokens(cx).clone();
         let count = self.paths.len();
-        let rows = count.min(MOST_ROWS);
+        // More than there is room for: half of the next one shows that the list goes on.
+        let rows = nearest_f32(count).min(MOST_ROWS);
 
         let header = self.header(&t, cx);
-        let jobs = self.jobs(cx);
+        let jobs = self.jobs(&t, cx);
 
         let list = uniform_list(
             "basket-items",
@@ -658,11 +664,11 @@ impl Render for BasketDrawer {
             cx.processor(|this, range: Range<usize>, window, cx| this.rows(range, window, cx)),
         )
         .track_scroll(&self.scroll)
-        .h(space(ROW) * glint_model::num::nearest_f32(rows))
+        .h(space(ROW) * rows)
         .min_h_0();
 
         let hint = div()
-            .px(space(2.))
+            .px(space(3.))
             .text_size(theme::size::XS)
             .text_color(t.muted_foreground)
             .child(t!("Drag any row to take all of it out of the window"));
@@ -723,7 +729,6 @@ impl Render for BasketDrawer {
                 }),
             )
             .child(div().flex_none().child(header))
-            .child(div().flex_none().child(jobs))
             .child(
                 col()
                     .min_h_0()
@@ -732,9 +737,11 @@ impl Render for BasketDrawer {
                     .aria_label(t!("In the basket ({n})", n = format_count(count)))
                     .test_support()
                     .px(space(1.))
-                    .child(list),
+                    .child(list)
+                    .vertical_scrollbar(&self.scroll),
             )
             .child(hint.flex_none())
+            .child(div().flex_none().child(jobs))
             .into_any_element()
     }
 }
