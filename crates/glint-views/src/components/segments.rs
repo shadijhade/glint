@@ -15,6 +15,8 @@ pub struct Segment<T> {
     label: SharedString,
     /// What it is called where `label` is an abbreviation ("24h"): its tooltip, and its name for a screen reader.
     title: Option<SharedString>,
+    /// What its tooltip says of it.
+    hint: Option<SharedString>,
     /// A color it stands for, shown as a dot before the label.
     color: Option<Hsla>,
     /// How many there are of it, after the label.
@@ -28,6 +30,7 @@ impl<T> Segment<T> {
             value,
             label: label.into(),
             title: None,
+            hint: None,
             color: None,
             count: None,
         }
@@ -37,6 +40,13 @@ impl<T> Segment<T> {
     #[must_use]
     pub fn titled(mut self, title: SharedString) -> Self {
         self.title = Some(title);
+        self
+    }
+
+    /// With `hint` for its tooltip.
+    #[must_use]
+    pub fn hinted(mut self, hint: SharedString) -> Self {
+        self.hint = Some(hint);
         self
     }
 
@@ -55,6 +65,14 @@ impl<T> Segment<T> {
     }
 }
 
+/// How tall the options are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Size {
+    Usual,
+    /// Among small text: over a preview.
+    Small,
+}
+
 /// The row of `options`, found by `id` and each option by `id`, a dash and its place. `name` is what the choice is called
 /// for a screen reader; each option is a radio button that says whether it is the chosen one.
 pub fn segmented<T: PartialEq + Clone + 'static>(
@@ -65,6 +83,33 @@ pub fn segmented<T: PartialEq + Clone + 'static>(
     on_change: impl Fn(T, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> AnyElement {
+    row_of((id, Size::Usual), name, current, options, on_change, cx)
+}
+
+/// [`segmented`], smaller.
+pub fn segmented_small<T: PartialEq + Clone + 'static>(
+    id: &str,
+    name: SharedString,
+    current: &T,
+    options: Vec<Segment<T>>,
+    on_change: impl Fn(T, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
+    row_of((id, Size::Small), name, current, options, on_change, cx)
+}
+
+fn row_of<T: PartialEq + Clone + 'static>(
+    (id, size): (&str, Size),
+    name: SharedString,
+    current: &T,
+    options: Vec<Segment<T>>,
+    on_change: impl Fn(T, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
+    let (tall, pad, text) = match size {
+        Size::Usual => (6., 2.5, theme::size::XS),
+        Size::Small => (5., 2., theme::size::XXS),
+    };
     let t = theme::tokens(cx);
     let on_change: OnChoose<T> = Rc::new(on_change);
     // What stands out of the trough: white in the light, lighter than the card in the dark.
@@ -90,6 +135,7 @@ pub fn segmented<T: PartialEq + Clone + 'static>(
                 value,
                 label,
                 title,
+                hint,
                 color,
                 count,
             } = option;
@@ -111,12 +157,12 @@ pub fn segmented<T: PartialEq + Clone + 'static>(
                 .flex_none()
                 .justify_center()
                 .gap(space(1.5))
-                .h(space(6.))
-                .px(space(2.5))
+                .h(space(tall))
+                .px(space(pad))
                 .rounded(theme::size::RADIUS)
                 .border_1()
                 .border_color(transparent_black())
-                .text_size(theme::size::XS)
+                .text_size(text)
                 .cursor_pointer()
                 .map(|option| {
                     if chosen {
@@ -132,8 +178,8 @@ pub fn segmented<T: PartialEq + Clone + 'static>(
                     }
                 })
                 .focus_visible(move |style| style.border_color(ring))
-                .when_some(title, |option, title| {
-                    option.tooltip(move |window, cx| tooltip(title.clone(), window, cx))
+                .when_some(hint.or(title), |option, tip| {
+                    option.tooltip(move |window, cx| tooltip(tip.clone(), window, cx))
                 })
                 .on_click(move |_, window, cx| on_change(value.clone(), window, cx))
                 .children(color.map(|color| div().flex_none().size(space(2.5)).rounded_full().bg(color)))

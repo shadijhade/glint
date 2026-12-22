@@ -84,7 +84,8 @@ impl DetailsLine {
         self
     }
 
-    /// In a narrow strip it leaves out the folder the item is in, which would cut short what is said of the item.
+    /// In a narrow strip it leaves out the folder the item is in and the time of day, which would cut short what is said
+    /// of the item.
     #[must_use]
     pub fn narrow(mut self, narrow: bool) -> Self {
         self.narrow = narrow;
@@ -159,6 +160,11 @@ impl RenderOnce for DetailsLine {
         // The words do what the button does, for the pointer. The keyboard and a screen reader have the button.
         let toggle = self.toggle.clone();
         let line = SharedString::from(self.brief.line.clone());
+        let shown = if self.narrow {
+            SharedString::from(self.brief.short.clone())
+        } else {
+            line.clone()
+        };
         let hovered = t.foreground;
         let words = div()
             .id(part(self.prefix, "-brief"))
@@ -170,7 +176,7 @@ impl RenderOnce for DetailsLine {
             .cursor_pointer()
             .hover(move |words| words.text_color(hovered))
             .on_click(move |event, window, cx| toggle(event, window, cx))
-            .child(one_line(part(self.prefix, "-brief-words"), rtl_line(line)));
+            .child(one_line(part(self.prefix, "-brief-words"), rtl_line(shown)));
         let place = self.brief.place.as_ref().map(|place| self.place(place, t));
         let line = row_start()
             .id(part(self.prefix, "-line"))

@@ -27,6 +27,7 @@ use crate::components::command_bar::{Facts, Pair};
 use crate::components::menus::Node;
 use crate::components::menus::kinds::takes_marks;
 use crate::components::menus::{OpenMenu, Opens, on_disk};
+use crate::components::segments::{Segment, segmented_small};
 use crate::dialogs::compare_files;
 use crate::dialogs::password::{Unlocks, unlocks};
 use crate::explorer::{self, ExplorerEvent};
@@ -433,58 +434,29 @@ impl EntryView {
 
 impl EntryView {
     /// The switch between the views of the entry (text, hex, …), when there is more than one.
-    fn views_switch(
-        &self,
-        prefix: &'static str,
-        t: &theme::Tokens,
-        cx: &mut Context<Self>,
-    ) -> Option<impl IntoElement + use<>> {
-        let current = self.built.key.view;
+    fn views_switch(&self, prefix: &'static str, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let choices = views(&self.entry);
-        (choices.len() > 1).then(|| {
-            row_start()
-                .id(format!("{prefix}-views"))
-                .role(Role::Group)
-                .aria_label(t!("Show"))
-                .test_support()
-                .flex_none()
-                .ms(2.)
-                .rounded(theme::size::RADIUS)
-                .bg(t.muted)
-                .p(px(2.))
-                .children(choices.into_iter().enumerate().map(|(i, choice)| {
-                    let active = current == choice.view;
-                    let view = choice.view;
-                    Button::new((SharedString::from(format!("{prefix}-view")), i))
-                        .custom(
-                            ButtonCustomVariant::new(cx)
-                                .color(match (active, t.dark) {
-                                    (true, true) => t.pressed,
-                                    (true, false) => t.background,
-                                    (false, _) => t.background.opacity(0.),
-                                })
-                                .foreground(if active { t.primary } else { t.muted_foreground })
-                                .hover(t.accent)
-                                .active(t.accent),
-                        )
-                        .compact()
-                        .h(px(20.))
-                        .px(space(1.5))
-                        .text_size(theme::size::XXS)
-                        .font_weight(FontWeight::MEDIUM)
-                        .label(choice.label.clone())
-                        .selected(active)
-                        .toggled(active)
-                        .accessibility_label(choice.label.clone())
-                        .tooltip(choice.title)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.chosen.update(cx, |chosen, cx| {
-                                chosen.view = view;
-                                cx.notify();
-                            });
-                        }))
-                }))
-        })
+        if choices.len() < 2 {
+            return None;
+        }
+        let options = choices
+            .into_iter()
+            .map(|choice| Segment::new(choice.view, choice.label).hinted(choice.title));
+        let chosen = self.chosen.clone();
+        let switch = segmented_small(
+            &format!("{prefix}-views"),
+            t!("Show"),
+            &self.built.key.view,
+            options.collect(),
+            move |view, _, cx| {
+                chosen.update(cx, |chosen, cx| {
+                    chosen.view = view;
+                    cx.notify();
+                });
+            },
+            cx,
+        );
+        Some(row_start().flex_none().ms(2.).child(switch))
     }
 
     /// The header's buttons: compare, restore, open, the item's menu, maximize and close, as far as each applies. A
@@ -579,7 +551,7 @@ impl EntryView {
     ) -> impl IntoElement + use<> {
         // With little room the switch isn't there, unless another view than the file's own was chosen: the way back.
         let choose = !self.place.has_little_room(cx) || self.built.key.view != View::File;
-        let show = choose.then(|| self.views_switch(prefix, t, cx)).flatten();
+        let show = choose.then(|| self.views_switch(prefix, cx)).flatten();
         let name = self.entry.name.clone();
         let path = self.entry.original_path().unwrap_or_else(|| self.entry.path.clone());
         let path = SharedString::from(into_text(path));

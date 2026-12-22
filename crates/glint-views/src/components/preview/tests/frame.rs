@@ -33,10 +33,10 @@ fn markdown_is_rendered_and_can_be_shown_as_written_or_as_bytes(cx: &mut TestApp
     assert!(env.has("Show"));
     let on = |env: &mut Env| ["Rendered", "Source", "Hex"].map(|view| env.element(view).checked());
     assert_eq!(on(&mut env), [Some(true), Some(false), Some(false)]);
-    env.click(("preview-view", 1usize));
+    env.click("preview-views-1");
     assert_eq!(env.body(), Some(Body::Text));
     assert_eq!(on(&mut env), [Some(false), Some(true), Some(false)]);
-    env.click(("preview-view", 2usize));
+    env.click("preview-views-2");
     assert_eq!(env.body(), Some(Body::Hex));
     // The choice is kept from file to file; a file without that view is shown as it is.
     env.select("notes.txt");
@@ -82,7 +82,7 @@ fn json_is_a_tree_with_a_text_view(cx: &mut TestAppContext) {
     env.select("data.json");
     assert_eq!(env.body(), Some(Body::Tree(DataFormat::Json)));
     assert!(env.has("Tree") && env.has("Text"));
-    env.click(("preview-view", 1usize));
+    env.click("preview-views-1");
     assert_eq!(env.body(), Some(Body::Text));
     let view = env.visual.update(|_, cx| chosen(cx));
     view.update(&mut env.visual, |c, _| c.view = View::File);
@@ -104,7 +104,7 @@ fn a_workbook_shows_a_table_or_windows_previewer(cx: &mut TestAppContext) {
     env.select("sheet.xlsx");
     assert!(env.has("Table") && env.has("Previewer") && env.has("Hex"));
     // Previewer is the second button: Windows' own, over the icon.
-    env.click(("preview-view", 1usize));
+    env.click("preview-views-1");
     assert_eq!(env.body(), Some(Body::Shell));
     assert!(
         env.fake
@@ -126,7 +126,7 @@ fn a_document_shows_its_text_or_windows_previewer(cx: &mut TestAppContext) {
     assert_eq!(env.fake.logged(), [format!("document {path}")], "Windows isn't asked");
     let shown = ["Text", "Previewer", "Hex"].map(|view| env.element(view).checked());
     assert_eq!(shown, [Some(true), Some(false), Some(false)]);
-    env.click(("preview-view", 1usize));
+    env.click("preview-views-1");
     assert_eq!(env.body(), Some(Body::Shell));
     assert!(env.fake.logged().contains(&format!("show 1 {path}")));
     let view = env.visual.update(|_, cx| chosen(cx));

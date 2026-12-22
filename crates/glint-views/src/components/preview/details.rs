@@ -12,7 +12,7 @@ use glint_core::media::medium_of;
 use glint_model::english;
 use glint_model::entries::{FileEntry, is_archived, is_recycled};
 use glint_model::file_types::type_label;
-use glint_model::format::{format_date, format_full_date, format_size, plural};
+use glint_model::format::{format_date, format_day_shared, format_full_date, format_size, now_ms, plural};
 use glint_model::num::usize_from_u64;
 use glint_model::paths::{base_name, into_text, parent_path};
 use gpui_kit::SharedString;
@@ -118,6 +118,8 @@ pub struct Brief {
     /// What it is, how big and when it was changed (or deleted), set apart as the interface's language does: "PNG
     /// image · 279 KB · Dec 13, 2026 3:32 PM".
     pub line: String,
+    /// The same without the time of day, for a narrow preview.
+    pub short: String,
     /// The folder it is in, when it is in one.
     pub place: Option<Place>,
 }
@@ -131,10 +133,12 @@ pub fn brief(entry: &FileEntry) -> Brief {
     if !entry.dir || recycled {
         facts.push(format_size(entry.size));
     }
-    let date = format_date(entry.modified, None, i18n::language());
-    if !date.is_empty() {
-        facts.push(date);
-    }
+    let with = |date: String| {
+        let facts = facts.iter().cloned().chain(Some(date).filter(|date| !date.is_empty()));
+        i18n::join(&facts.collect::<Vec<_>>(), i18n::Separator::Dot)
+    };
+    let line = with(format_date(entry.modified, None, i18n::language()));
+    let short = with(format_day_shared(entry.modified, now_ms(), i18n::language()).to_string());
     let (key, path) = if recycled {
         let origin = entry.origin.as_deref().map(into_text).unwrap_or_default();
         (english!("Deleted from"), origin)
@@ -147,10 +151,7 @@ pub fn brief(entry: &FileEntry) -> Brief {
         path,
         link: !recycled,
     });
-    Brief {
-        line: i18n::join(&facts, i18n::Separator::Dot),
-        place,
-    }
+    Brief { line, short, place }
 }
 
 /// A place on OpenStreetMap.
