@@ -95,7 +95,7 @@ impl FileGrid {
     /// The tiles are not the ones drawn last. Where they are the same ones with a few more or fewer, in the
     /// same layout, the tiles in view go to their places from where they were (`settle.rs`); anything else is
     /// simply shown. Before the scroll is kept: it is told from what was drawn last.
-    pub(super) fn settle_tiles(&mut self, pane: &PaneView, m: &Measured, cx: &App) {
+    pub(super) fn settle_tiles(&mut self, pane: &PaneView, m: &Measured, window: &Window, cx: &App) {
         let same_place = self.placed_for.as_ref() == Some(&(pane.tab_id, pane.grid_key()));
         let same_order = self.settle.order.replace(pane.sort) == Some(pane.sort);
         let same_layout = self.layout == Some(m.layout);
@@ -118,12 +118,13 @@ impl FileGrid {
                     row: m.layout.row_height,
                     cols: m.cols,
                     lines: m.line_count,
+                    drawn: self.settle.painted.lines(),
                 };
                 let (before, now) = (self.settle.tiles.as_deref(), cx.background_executor().now());
                 settle::Settle::between(old, &pane.rows, &view, before, now)
             })
             .flatten()
-            .map(Rc::new);
+            .map(|settle| Rc::new(settle.with_images(&self.settle.painted, window)));
     }
 
     /// The layout of this frame: tiles of the tab's size, as they fill the room the pane has. The view's box is
@@ -342,6 +343,7 @@ impl FileGrid {
         Rc::new(tile::Frame {
             morph,
             settle,
+            painted: self.settle.painted.clone(),
             rem: m.room.rem,
             peeks,
             focus: pane.selection.focus().map(Path::to_path_buf),

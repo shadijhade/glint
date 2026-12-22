@@ -40,6 +40,14 @@ fn way_of(env: &mut Env, tile: usize) -> Option<Way> {
     })
 }
 
+/// How many tiles that went from the rows they were in are drawn on their way out in this frame.
+fn going_out(env: &mut Env) -> usize {
+    env.frame();
+    env.grid.read_with(&env.visual, |grid, _| {
+        grid.settle.tiles.as_ref().map_or(0, |settle| settle.gone().len())
+    })
+}
+
 fn settling(env: &mut Env) -> bool {
     env.frame();
     env.grid.read_with(&env.visual, |grid, _| grid.settle.tiles.is_some())
@@ -66,6 +74,12 @@ fn tiles_after_a_file_that_went_come_a_place_nearer_and_one_that_came_is_uncover
             "tile {tile}: {way:?}"
         );
     }
+    // The one that went is drawn while they come over it, and so is the first tile of each row after it, which is
+    // in the row before now.
+    let cols = env
+        .grid
+        .read_with(&env.visual, |grid, _| grid.metrics.expect("drawn").cols);
+    assert_eq!(going_out(&mut env), 1 + 11 / cols, "{cols} across");
     // Every tile is laid out, and pressed, where it rests.
     env.click(1);
     assert_eq!(env.selected(), ["f002.dat"]);
@@ -133,6 +147,7 @@ fn at_its_end_a_grid_that_lost_its_last_row_brings_the_tiles_down_to_where_it_en
             "tile {tile}: {way:?}"
         );
     }
+    assert_eq!(going_out(&mut env), 1, "the last tile goes down out of view");
     env.visual.executor().advance_clock(Duration::from_millis(400));
     assert!(!settling(&mut env));
 }

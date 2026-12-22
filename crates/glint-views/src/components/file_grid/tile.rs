@@ -5,6 +5,7 @@ use super::covers::{FolderCovers, PrintSize};
 use super::thumbnail::{Corners, FOLDER_FILLS, Look, PAGE_FILLS, Thumbnails, Want, corners, lowered, thumbnail_square};
 use crate::art::Print;
 use crate::components::file_list::diff;
+use crate::components::file_list::gone::Painted;
 use crate::components::menus::tooltip_under;
 use crate::components::row_facts::{Media, RowFacts, Want as FactsWant};
 use crate::dialogs::tags::{tag_color, tag_dots};
@@ -107,6 +108,8 @@ pub(super) struct Frame {
     pub morph: Option<(crate::stage::Morph, f32)>,
     /// A few items came or went: the tiles are on their way to their places, this far along.
     pub settle: Option<(Rc<super::settle::Settle>, f32)>,
+    /// What each tile painted last, for one that goes to be painted on its way out.
+    pub painted: Painted,
 }
 
 /// What was last asked of the facts, so a frame that draws the same tiles asks nothing again.
@@ -204,7 +207,8 @@ pub(super) fn rows_in(frame: &Rc<Frame>, range: Range<usize>, window: &mut Windo
             let mut tiles = Vec::with_capacity(cols);
             for i in (r * cols).max(first)..((r + 1) * cols).min(end) {
                 if let Some(entry) = frame.rows.get(i) {
-                    let cell = tile(frame, i, entry, cx);
+                    let cell = frame.painted.noted(i, tile(frame, i, entry, cx));
+                    let cell = cell.flex_none().w(px(frame.tile.width)).h_full().into_any_element();
                     let way = frame.settle.as_ref().and_then(|(settle, along)| settle.way(i, *along));
                     tiles.push(match way {
                         Some(way) => super::settle::drawn(cell, way, frame.tile.width, frame.tile.height, rtl),

@@ -10,6 +10,7 @@ pub(crate) mod asks;
 pub(crate) mod calm;
 mod cells;
 pub mod diff;
+pub(crate) mod gone;
 mod header;
 mod incoming;
 mod keys;
@@ -525,6 +526,8 @@ pub struct FileList {
     morph: Option<crate::stage::Morph>,
     /// The lines on their way to their places since a few rows came or went, while that lasts (`settle.rs`).
     settle: Option<Rc<settle::Settle>>,
+    /// What each line painted last, for one that goes to be painted on its way out (`gone.rs`).
+    painted: gone::Painted,
     /// A press or a marquee is under way: the window-level mouse listeners act.
     tracking: Rc<Cell<bool>>,
     /// A rectangle being dragged over the empty part.
@@ -587,6 +590,7 @@ impl FileList {
             landing: None,
             morph: None,
             settle: None,
+            painted: gone::Painted::default(),
             tracking: Rc::new(Cell::new(false)),
             marquee: None,
             autoscroll: None,
@@ -1031,6 +1035,12 @@ impl FileList {
         range
             .map(|line| {
                 let drawn = self.line_element(&frame, &frame.tokens, line, cx);
+                let drawn = self
+                    .painted
+                    .noted(line, drawn)
+                    .w_full()
+                    .h(ROW_HEIGHT)
+                    .into_any_element();
                 // A few rows have just come or gone: the line is on its way to its place.
                 let way = frame
                     .settle
@@ -1199,13 +1209,17 @@ impl FileList {
                 let (top, back) = (self.scroll_top().min(end), (self.scroll_top() - end).max(0.));
                 // The lines in view, and the ones a turn of the wheel brings in before they are in their places.
                 let first = saturating_usize((top / row).floor());
-                let seen = first.saturating_sub(settle::MOST)
-                    ..first + saturating_usize((tall / row).ceil()) + 1 + settle::MOST;
+                let seen = settle::View {
+                    seen: first.saturating_sub(settle::MOST)
+                        ..first + saturating_usize((tall / row).ceil()) + 1 + settle::MOST,
+                    drawn: self.painted.lines(),
+                    back: back / row,
+                };
                 let (before, now) = (self.settle.as_deref(), cx.background_executor().now());
-                settle::Settle::between(&old.rows, &view.rows, seen, back / row, before, now)
+                settle::Settle::between(&old.rows, &view.rows, &seen, before, now)
             })
             .flatten()
-            .map(Rc::new);
+            .map(|settle| Rc::new(settle.with_images(&self.painted, window)));
     }
 
     /// What this frame's lines are drawn from.
@@ -1317,6 +1331,13 @@ impl FileList {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let measure = self.width_probe(cx);
+        let (gone, along) = frame
+            .settle
+            .as_ref()
+            .map_or((Vec::new(), 1.), |(settle, along)| (settle.gone().to_vec(), *along));
+        let gone = gone::layer(&self.painted, &self.scroll, gone, move |gone, place| {
+            settle::going(gone, along, place)
+        });
         let list = uniform_list("file-list-lines", frame.lines, cx.processor(Self::render_lines))
             // Every line is a row high (`cells.rs`): said, so that no row is built and laid out each frame to
             // measure it.
@@ -1330,6 +1351,7 @@ impl FileList {
             .min_h_0()
             .overflow_hidden()
             .child(measure)
+            .child(gone)
             .child(
                 div()
                     .id("file-list-box")

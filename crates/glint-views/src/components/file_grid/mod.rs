@@ -754,7 +754,7 @@ impl FileGrid {
             *off = crate::components::file_list::asks::recent_is_off(cx);
         }
         let measured = self.measure(&pane, wide, window, cx);
-        self.settle_tiles(&pane, &measured, cx);
+        self.settle_tiles(&pane, &measured, window, cx);
         self.keep_scroll(&pane, &measured, cx);
         self.follow_focus(&pane, &measured);
         self.track_scroll(&pane, &measured, cx);
