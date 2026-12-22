@@ -522,7 +522,8 @@ fn a_page_that_fits_does_not_scroll(cx: &mut TestAppContext) {
         };
         let last = view.read_with(&visual, |v, _| v.scroll.bounds_for_item(last));
         let ends = last.expect("the page's last part is drawn").bottom();
-        if ends < room.bottom() {
+        // With the air that is under a page.
+        if ends + px(32.) <= room.bottom() {
             assert_eq!(further, px(0.), "{}", page.slot());
             fit.push(page);
         }

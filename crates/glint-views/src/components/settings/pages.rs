@@ -198,7 +198,7 @@ impl Page {
             Page::Cleanup => &["cleanup"],
             Page::Instant => &["instant-search"],
             Page::Find => &["find-files-by-name", "search-text-ripgrep", "text-search-skips"],
-            Page::Quick => &["quick-search"],
+            Page::Quick => &["quick-search", "background"],
             Page::Tools => &["tools"],
             Page::Windows => &["file-explorer", "file-dialogs"],
             Page::About => &["about"],

@@ -115,6 +115,17 @@ fn pressed(exclusions: &[String], items: &[&str]) -> Vec<String> {
     }
 }
 
+/// What the results of a search inside files open in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OpensIn {
+    /// What Windows opens the file in.
+    Default,
+    /// An editor found on this PC, by its id.
+    Editor(&'static str),
+    /// A program that was typed.
+    Typed,
+}
+
 /// What a bit of history is cleared by: the searches kept for Home, or the folders Ctrl+K ranks.
 #[derive(Clone, Copy)]
 pub(super) enum Clear {
@@ -240,6 +251,7 @@ impl SettingsView {
             ),
             "find-files-by-name" => self.find(&s, t, cx),
             "quick-search" => self.quick_search(&s, t, cx),
+            "background" => Self::background(&s, t),
             "search-text-ripgrep" => self.search_text(&s, t, cx),
             "text-search-skips" => self.text_skips(&s, t, cx),
             "tools" => self.tools.clone().into_any_element(),
@@ -347,7 +359,6 @@ impl SettingsView {
             options.push((Some(custom.clone()), custom.clone().into()));
         }
         let hint = shortcut::hint(self.quick_taken.as_deref(), s.quick_shortcut.as_deref());
-        let has_custom = !self.shortcut_box.read(cx).value().trim().is_empty();
         let rows = vec![
             Self::choice(
                 named("quick-shortcut", t!("Keyboard shortcut"), Some(hint)),
@@ -357,30 +368,36 @@ impl SettingsView {
                 t,
                 cx,
             ),
-            col()
-                .gap(space(1.5))
-                .px(space(4.))
-                .py(space(3.))
-                .child(
-                    row_start()
-                        .gap(space(2.))
-                        .child(
-                            div()
-                                .w(space(56.))
-                                .child(Input::new(&self.shortcut_box).aria_label(t!("Another quick search shortcut"))),
-                        )
-                        .child(
-                            widgets::button("quick-shortcut-set", t!("Set"), None)
-                                .disabled(!has_custom)
-                                .on_click(cx.listener(|this, _, window, cx| this.set_custom_shortcut(window, cx))),
-                        ),
-                )
-                .children(
-                    self.shortcut_error
-                        .clone()
-                        .map(|error| widgets::refusal(&["settings-shortcut-error"], error, t)),
-                )
-                .into_any_element(),
+            self.own_shortcut(t, cx),
+        ];
+        widgets::section("quick-search", t!("Quick search"), None, rows, t)
+    }
+
+    /// A shortcut that is none of those offered, typed.
+    fn own_shortcut(&self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let typed = !self.shortcut_box.read(cx).value().trim().is_empty();
+        let input = div().w(space(56.)).child(
+            Input::new(&self.shortcut_box)
+                .small()
+                .aria_label(t!("Another quick search shortcut")),
+        );
+        let set = widgets::button("quick-shortcut-set", t!("Set"), None)
+            .disabled(!typed)
+            .on_click(cx.listener(|this, _, window, cx| this.set_custom_shortcut(window, cx)));
+        let controls = vec![input.into_any_element(), set.into_any_element()];
+        let refused = self.shortcut_error.clone().map(|error| {
+            let refusal = widgets::refusal(&["settings-shortcut-error"], error, t);
+            div().px(space(4.)).pb(space(3.)).child(refusal)
+        });
+        col()
+            .child(setting_row(t!("A shortcut of your own"), None, controls, t))
+            .children(refused)
+            .into_any_element()
+    }
+
+    /// Glint without its window: in the tray, and from when a person signs in.
+    fn background(s: &Settings, t: &theme::Tokens) -> AnyElement {
+        let rows = vec![
             Self::flag(
                 "keep-in-tray",
                 t!("Keep running in the tray"),
@@ -414,52 +431,17 @@ impl SettingsView {
             )
             .into_any_element(),
         ];
-        widgets::section("quick-search", t!("Quick search"), None, rows, t)
+        widgets::section("background", t!("In the background"), None, rows, t)
     }
 
     fn search_text(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "glint-core names the editors it finds by text, and this only picks the one shown as chosen"
-        )]
-        let chosen = self
-            .editors
-            .iter()
-            .find(|e| e.path.to_lowercase() == s.editor_path.to_string_lossy().trim().to_lowercase())
-            .map(|e| e.id);
-        let editor_picker: Vec<AnyElement> = if self.editors.is_empty() {
-            Vec::new()
-        } else {
-            vec![widgets::segmented(
-                "editor-picker",
-                t!("An editor found on this PC"),
-                &chosen,
-                self.editors
-                    .iter()
-                    .map(|e| (Some(e.id), SharedString::from(e.name)))
-                    .collect::<Vec<_>>(),
-                {
-                    let editors = self.editors.clone();
-                    move |picked, _, cx| {
-                        if let Some(editor) = editors.iter().find(|e| Some(e.id) == picked) {
-                            let path = editor.path.clone();
-                            state::update(cx, move |s| s.editor_path = path.into());
-                        }
-                    }
-                },
-                cx,
-            )]
-        };
-        let mut editor_controls = vec![
-            div()
-                .w(space(52.))
-                .child(Input::new(&self.editor_path).aria_label(t!("Open files with")))
-                .into_any_element(),
-        ];
-        editor_controls.extend(editor_picker);
         let rows = vec![
             Self::choice(
-                named("max-results", t!("Line limit"), Some(t!("Stops searching after this many matching lines"))),
+                named(
+                    "max-results",
+                    t!("Line limit"),
+                    Some(t!("Stops searching after this many matching lines")),
+                ),
                 &s.max_results,
                 vec![
                     (Some(1_000), "1k".into()),
@@ -471,15 +453,63 @@ impl SettingsView {
                 t,
                 cx,
             ),
-            setting_row(
-                t!("Open files with"),
-                Some(t!("A program name or path, e.g. code or notepad++ (results open at their line), or an editor found on this PC")),
-                editor_controls,
-                t,
-            )
-            .into_any_element(),
+            self.opening_files(s, t, cx),
         ];
         widgets::section("search-text-ripgrep", t!("Search inside files"), None, rows, t)
+    }
+
+    /// What a result opens in: Windows' choice, an editor found on this PC, or the program typed.
+    fn opening_files(&self, s: &Settings, t: &theme::Tokens, cx: &App) -> AnyElement {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "glint-core names the editors it finds by text, and this only picks the one shown as chosen"
+        )]
+        let path = s.editor_path.to_string_lossy().trim().to_lowercase();
+        let found = self.editors.iter().find(|editor| editor.path.to_lowercase() == path);
+        let chosen = match found {
+            Some(editor) => OpensIn::Editor(editor.id),
+            None if path.is_empty() => OpensIn::Default,
+            None => OpensIn::Typed,
+        };
+        let editors = self.editors.iter();
+        let editors = editors.map(|editor| (OpensIn::Editor(editor.id), SharedString::from(editor.name)));
+        let options: Vec<_> = std::iter::once((OpensIn::Default, t!("System default")))
+            .chain(editors)
+            .collect();
+        let picker = (options.len() > 1).then(|| {
+            let editors = self.editors.clone();
+            widgets::segmented(
+                "editor-picker",
+                t!("An editor found on this PC"),
+                &chosen,
+                options,
+                move |picked, _, cx| {
+                    let path = match picked {
+                        OpensIn::Editor(id) => editors.iter().find(|editor| editor.id == id).map(|e| e.path.clone()),
+                        OpensIn::Default | OpensIn::Typed => None,
+                    };
+                    state::update(cx, |s| s.editor_path = path.unwrap_or_default().into());
+                },
+                cx,
+            )
+        });
+        let typed = div()
+            .flex_1()
+            .min_w(space(52.))
+            .child(Input::new(&self.editor_path).small().aria_label(t!("Open files with")));
+        widgets::stacked_row(
+            t!("Open files with"),
+            Some(t!(
+                "A program name or path, e.g. code or notepad++ (results open at their line), or an editor found on this PC"
+            )),
+            row_start()
+                .flex_wrap()
+                .gap(space(2.))
+                .children(picker)
+                .child(typed)
+                .into_any_element(),
+            t,
+        )
     }
 
     fn text_skips(&self, s: &Settings, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
@@ -522,13 +552,7 @@ impl SettingsView {
                 .h_auto()
                 .py(space(2.))
                 .border_1()
-                .border_color(if all {
-                    t.primary.opacity(0.4)
-                } else if active > 0 {
-                    t.ring.opacity(0.6)
-                } else {
-                    t.border
-                })
+                .border_color(if all { t.primary.opacity(0.4) } else { t.border })
                 .on_click(move |_, _, cx| {
                     state::update(cx, |s| s.exclusions = pressed(&s.exclusions, items));
                 })
@@ -548,7 +572,7 @@ impl SettingsView {
                                 .flex_1()
                                 .text_end()
                                 .text_size(theme::size::XS)
-                                .text_color(t.muted_foreground)
+                                .text_color(if active > 0 { t.foreground } else { t.muted_foreground })
                                 .child(format!("{active}/{}", items.len())),
                         ),
                 )

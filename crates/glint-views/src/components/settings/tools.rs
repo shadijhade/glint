@@ -373,7 +373,7 @@ impl Tools {
                     None => t!("Install"),
                 };
                 controls.push(
-                    widgets::primary_button(&format!("{slot}-install"), label, Some(IconName::Download))
+                    widgets::button(&format!("{slot}-install"), label, Some(IconName::Download))
                         .tooltip(install_hint(tool))
                         .on_click(cx.listener(move |this, _, window, cx| this.install(id.clone(), window, cx)))
                         .into_any_element(),

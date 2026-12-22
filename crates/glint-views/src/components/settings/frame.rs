@@ -16,6 +16,7 @@ impl SettingsView {
         let searching = !self.search.read(cx).value().is_empty();
         let updates = self.tools.read(cx).counts().updates;
         let mut items: Vec<AnyElement> = Vec::new();
+        let mut shown = None;
         let mut last_group = None;
         for page in Page::ALL {
             let group = page.group();
@@ -23,11 +24,21 @@ impl SettingsView {
                 items.extend(Self::group_start(group, narrow, t));
             }
             let chosen = page == self.page && !searching;
-            // A page that was opened from elsewhere can be out of sight in the list.
             if chosen && std::mem::take(&mut self.reveal_page) {
-                self.side_scroll.scroll_to_item(items.len());
+                shown = Some(items.len());
             }
             items.push(Self::page_row(page, (chosen, narrow), updates, t, cx));
+        }
+        // A page that was opened from elsewhere can be out of sight in the list. The one next to it comes into view with it,
+        // so that it isn't at the very edge.
+        if let Some(at) = shown {
+            let above = |row: Bounds<Pixels>| row.top() < self.side_scroll.bounds().top();
+            let next = if self.side_scroll.bounds_for_item(at).is_some_and(above) {
+                at.saturating_sub(1)
+            } else {
+                (at + 1).min(items.len() - 1)
+            };
+            self.side_scroll.scroll_to_item(next);
         }
         let list = col()
             .id("settings-sections")
@@ -44,6 +55,8 @@ impl SettingsView {
         // It fades out at its foot while there is more of it below than the air under its last page.
         let below = self.side_scroll.max_offset().y + self.side_scroll.offset().y;
         let more = below > theme::rem_size(cx) * 0.8;
+        // As round as the dialog inside its border, whose corners it has.
+        let corner = theme::size::RADIUS_XL - px(1.);
         let list = div()
             .relative()
             .w_full()
@@ -57,14 +70,19 @@ impl SettingsView {
                     .left_0()
                     .right_0()
                     .h(space(8.))
+                    .map(|fade| {
+                        if i18n::is_rtl() {
+                            fade.rounded_br(corner)
+                        } else {
+                            fade.rounded_bl(corner)
+                        }
+                    })
                     .bg(linear_gradient(
                         180.,
                         linear_color_stop(t.chrome.opacity(0.), 0.),
                         linear_color_stop(t.chrome, 1.),
                     ))
             }));
-        // As round as the dialog inside its border, whose corners it has.
-        let corner = theme::size::RADIUS_XL - px(1.);
         let side = col()
             .flex_none()
             .h_full()

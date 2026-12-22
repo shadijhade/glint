@@ -9488,9 +9488,7 @@ msgid "Accent color"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/appearance.rs
-msgid ""
-"Glint's pink, or the color chosen in Windows' Settings → Personalization → "
-"Colors"
+msgid "Glint's pink, or the color chosen in Windows"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/appearance.rs
@@ -9757,15 +9755,19 @@ msgid "Run for each"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
-msgid "Your own commands, in the right-click menus and the command palette"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "{count} commands at most"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Add a command"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Your own commands"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "In the right-click menus and the command palette"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
@@ -10229,6 +10231,10 @@ msgid "Set"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
+msgid "A shortcut of your own"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Keep running in the tray"
 msgstr ""
@@ -10259,12 +10265,7 @@ msgid "In the tray, when you sign in"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
-msgid "An editor found on this PC"
-msgstr ""
-
-#: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Open files with"
+msgid "In the background"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
@@ -10277,13 +10278,26 @@ msgid "Stops searching after this many matching lines"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
-msgid ""
-"A program name or path, e.g. code or notepad++ (results open at their line), "
-"or an editor found on this PC"
+msgid "Search inside files"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
-msgid "Search inside files"
+msgid "System default"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "An editor found on this PC"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Open files with"
+msgstr ""
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid ""
+"A program name or path, e.g. code or notepad++ (results open at their line), "
+"or an editor found on this PC"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/general.rs
@@ -10686,7 +10700,7 @@ msgid "Add a pattern: folder, *.log, or file name"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/mod.rs
-msgid "System default"
+msgid "A program's name or path"
 msgstr ""
 
 #: crates/glint-views/src/components/settings/mod.rs

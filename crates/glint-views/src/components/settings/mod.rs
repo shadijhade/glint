@@ -240,7 +240,7 @@ impl SettingsView {
             window,
             cx,
             &settings.editor_path.to_string_lossy(),
-            t!("System default"),
+            t!("A program's name or path"),
         );
         let shortcut_box = input(window, cx, "", t!("Another shortcut, e.g. Ctrl+Alt+K"));
         let search = input(window, cx, "", t!("Search settings"));

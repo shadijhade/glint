@@ -9501,10 +9501,8 @@ msgid "Accent color"
 msgstr "强调色"
 
 #: crates/glint-views/src/components/settings/appearance.rs
-msgid ""
-"Glint's pink, or the color chosen in Windows' Settings → Personalization → "
-"Colors"
-msgstr "Glint 的粉色，或 Windows 设置 → 个性化 → 颜色中所选的颜色"
+msgid "Glint's pink, or the color chosen in Windows"
+msgstr "Glint 的粉色，或 Windows 中选择的颜色"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -9772,16 +9770,20 @@ msgid "Run for each"
 msgstr "为每个运行一次"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
-msgid "Your own commands, in the right-click menus and the command palette"
-msgstr "你自己的命令，显示在右键菜单和命令面板中"
-
-#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "{count} commands at most"
 msgstr "最多 {count} 个命令"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Add a command"
 msgstr "添加命令"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Your own commands"
+msgstr "自定义命令"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "In the right-click menus and the command palette"
+msgstr "在右键菜单和命令面板中"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -10255,6 +10257,10 @@ msgid "Set"
 msgstr "设置"
 
 #: crates/glint-views/src/components/settings/general.rs
+msgid "A shortcut of your own"
+msgstr "自定义快捷键"
+
+#: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Keep running in the tray"
 msgstr "在托盘中保持运行"
@@ -10285,13 +10291,8 @@ msgid "In the tray, when you sign in"
 msgstr "登录时在托盘中"
 
 #: crates/glint-views/src/components/settings/general.rs
-msgid "An editor found on this PC"
-msgstr "在此电脑上找到的编辑器"
-
-#: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Open files with"
-msgstr "打开文件的方式"
+msgid "In the background"
+msgstr "在后台"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -10303,14 +10304,27 @@ msgid "Stops searching after this many matching lines"
 msgstr "达到这么多匹配行后停止搜索"
 
 #: crates/glint-views/src/components/settings/general.rs
+msgid "Search inside files"
+msgstr "在文件内搜索"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "System default"
+msgstr "系统默认"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "An editor found on this PC"
+msgstr "在此电脑上找到的编辑器"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Open files with"
+msgstr "打开文件的方式"
+
+#: crates/glint-views/src/components/settings/general.rs
 msgid ""
 "A program name or path, e.g. code or notepad++ (results open at their line), "
 "or an editor found on this PC"
 msgstr "程序名称或路径，例如 code 或 notepad++（结果在其行处打开），或此电脑上找到的编辑器"
-
-#: crates/glint-views/src/components/settings/general.rs
-msgid "Search inside files"
-msgstr "在文件内搜索"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "{name}, {active} of {total}"
@@ -10717,8 +10731,8 @@ msgid "Add a pattern: folder, *.log, or file name"
 msgstr "添加模式：文件夹、*.log 或文件名"
 
 #: crates/glint-views/src/components/settings/mod.rs
-msgid "System default"
-msgstr "系统默认"
+msgid "A program's name or path"
+msgstr "程序名称或路径"
 
 #: crates/glint-views/src/components/settings/mod.rs
 msgid "Another shortcut, e.g. Ctrl+Alt+K"
@@ -16028,6 +16042,14 @@ msgstr "已将“{name}”从“最近”移除"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "已将 {what} 从“最近”移除"
+
+#~ msgid ""
+#~ "Glint's pink, or the color chosen in Windows' Settings → Personalization "
+#~ "→ Colors"
+#~ msgstr "Glint 的粉色，或 Windows 设置 → 个性化 → 颜色中所选的颜色"
+
+#~ msgid "Your own commands, in the right-click menus and the command palette"
+#~ msgstr "你自己的命令，显示在右键菜单和命令面板中"
 
 #~ msgid ""
 #~ "With two panes side by side, each has its own line of folders to press, "

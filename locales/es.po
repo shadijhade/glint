@@ -9917,12 +9917,8 @@ msgid "Accent color"
 msgstr "Color de énfasis"
 
 #: crates/glint-views/src/components/settings/appearance.rs
-msgid ""
-"Glint's pink, or the color chosen in Windows' Settings → Personalization → "
-"Colors"
-msgstr ""
-"El rosa de Glint o el color elegido en Configuración → Personalización → "
-"Colores de Windows"
+msgid "Glint's pink, or the color chosen in Windows"
+msgstr "El rosa de Glint o el color elegido en Windows"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -10206,17 +10202,20 @@ msgid "Run for each"
 msgstr "Ejecutar para cada uno"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
-msgid "Your own commands, in the right-click menus and the command palette"
-msgstr ""
-"Tus propios comandos, en los menús contextuales y en la paleta de comandos"
-
-#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "{count} commands at most"
 msgstr "Máximo {count} comandos"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Add a command"
 msgstr "Agregar un comando"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Your own commands"
+msgstr "Tus propios comandos"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "In the right-click menus and the command palette"
+msgstr "En los menús contextuales y la paleta de comandos"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -10743,6 +10742,10 @@ msgid "Set"
 msgstr "Establecer"
 
 #: crates/glint-views/src/components/settings/general.rs
+msgid "A shortcut of your own"
+msgstr "Un atajo propio"
+
+#: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Keep running in the tray"
 msgstr "Seguir ejecutándose en la bandeja"
@@ -10777,13 +10780,8 @@ msgid "In the tray, when you sign in"
 msgstr "En la bandeja, al iniciar sesión"
 
 #: crates/glint-views/src/components/settings/general.rs
-msgid "An editor found on this PC"
-msgstr "Un editor encontrado en este equipo"
-
-#: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Open files with"
-msgstr "Abrir archivos con"
+msgid "In the background"
+msgstr "En segundo plano"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -10795,16 +10793,29 @@ msgid "Stops searching after this many matching lines"
 msgstr "Detiene la búsqueda después de esta cantidad de líneas coincidentes"
 
 #: crates/glint-views/src/components/settings/general.rs
+msgid "Search inside files"
+msgstr "Buscar dentro de archivos"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "System default"
+msgstr "Predeterminado del sistema"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "An editor found on this PC"
+msgstr "Un editor encontrado en este equipo"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Open files with"
+msgstr "Abrir archivos con"
+
+#: crates/glint-views/src/components/settings/general.rs
 msgid ""
 "A program name or path, e.g. code or notepad++ (results open at their line), "
 "or an editor found on this PC"
 msgstr ""
 "Un nombre o ruta de programa, p. ej., code o notepad++ (los resultados se "
 "abren en su línea), o un editor encontrado en este equipo"
-
-#: crates/glint-views/src/components/settings/general.rs
-msgid "Search inside files"
-msgstr "Buscar dentro de archivos"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "{name}, {active} of {total}"
@@ -11244,8 +11255,8 @@ msgid "Add a pattern: folder, *.log, or file name"
 msgstr "Agregar un patrón: carpeta, *.log o nombre de archivo"
 
 #: crates/glint-views/src/components/settings/mod.rs
-msgid "System default"
-msgstr "Predeterminado del sistema"
+msgid "A program's name or path"
+msgstr "Nombre o ruta de un programa"
 
 #: crates/glint-views/src/components/settings/mod.rs
 msgid "Another shortcut, e.g. Ctrl+Alt+K"
@@ -16731,6 +16742,17 @@ msgstr "Se quitó “{name}” de Recientes"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "Quitado de Recientes: {what}"
+
+#~ msgid ""
+#~ "Glint's pink, or the color chosen in Windows' Settings → Personalization "
+#~ "→ Colors"
+#~ msgstr ""
+#~ "El rosa de Glint o el color elegido en Configuración → Personalización → "
+#~ "Colores de Windows"
+
+#~ msgid "Your own commands, in the right-click menus and the command palette"
+#~ msgstr ""
+#~ "Tus propios comandos, en los menús contextuales y en la paleta de comandos"
 
 #~ msgid ""
 #~ "With two panes side by side, each has its own line of folders to press, "

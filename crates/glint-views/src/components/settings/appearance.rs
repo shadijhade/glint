@@ -17,9 +17,7 @@ impl SettingsView {
             stacked_row(t!("Theme"), None, themes("theme", s.theme, cx), t),
             setting_row(
                 t!("Accent color"),
-                Some(t!(
-                    "Glint's pink, or the color chosen in Windows' Settings → Personalization → Colors"
-                )),
+                Some(t!("Glint's pink, or the color chosen in Windows")),
                 vec![widgets::segmented_colors(
                     "accent",
                     t!("Accent color"),

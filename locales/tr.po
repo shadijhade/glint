@@ -9836,12 +9836,8 @@ msgid "Accent color"
 msgstr "Vurgu rengi"
 
 #: crates/glint-views/src/components/settings/appearance.rs
-msgid ""
-"Glint's pink, or the color chosen in Windows' Settings → Personalization → "
-"Colors"
-msgstr ""
-"Glint pembesi veya Windows’ta Ayarlar → Kişiselleştirme → Renkler bölümünde "
-"seçilen renk"
+msgid "Glint's pink, or the color chosen in Windows"
+msgstr "Glint’in pembesi ya da Windows’ta seçilen renk"
 
 #: crates/glint-views/src/components/settings/appearance.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -10125,16 +10121,20 @@ msgid "Run for each"
 msgstr "Her biri için çalıştır"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
-msgid "Your own commands, in the right-click menus and the command palette"
-msgstr "Sağ tıklama menülerindeki ve komut paletindeki kendi komutlarınız"
-
-#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "{count} commands at most"
 msgstr "En fazla {count} komut"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Add a command"
 msgstr "Komut ekle"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Your own commands"
+msgstr "Kendi komutlarınız"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "In the right-click menus and the command palette"
+msgstr "Sağ tıklama menülerinde ve komut paletinde"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -10657,6 +10657,10 @@ msgid "Set"
 msgstr "Ayarla"
 
 #: crates/glint-views/src/components/settings/general.rs
+msgid "A shortcut of your own"
+msgstr "Kendi kısayolunuz"
+
+#: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Keep running in the tray"
 msgstr "Bildirim alanında çalışmaya devam et"
@@ -10691,13 +10695,8 @@ msgid "In the tray, when you sign in"
 msgstr "Oturum açtığınızda bildirim alanında başlar"
 
 #: crates/glint-views/src/components/settings/general.rs
-msgid "An editor found on this PC"
-msgstr "Bu bilgisayarda bulunan bir düzenleyici"
-
-#: crates/glint-views/src/components/settings/general.rs
-#: crates/glint-views/src/components/settings/pages.rs
-msgid "Open files with"
-msgstr "Dosyaları şununla aç"
+msgid "In the background"
+msgstr "Arka planda"
 
 #: crates/glint-views/src/components/settings/general.rs
 #: crates/glint-views/src/components/settings/pages.rs
@@ -10709,16 +10708,29 @@ msgid "Stops searching after this many matching lines"
 msgstr "Bu kadar eşleşen satırdan sonra aramayı durdurur"
 
 #: crates/glint-views/src/components/settings/general.rs
+msgid "Search inside files"
+msgstr "Dosyaların içinde ara"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "System default"
+msgstr "Sistem varsayılanı"
+
+#: crates/glint-views/src/components/settings/general.rs
+msgid "An editor found on this PC"
+msgstr "Bu bilgisayarda bulunan bir düzenleyici"
+
+#: crates/glint-views/src/components/settings/general.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Open files with"
+msgstr "Dosyaları şununla aç"
+
+#: crates/glint-views/src/components/settings/general.rs
 msgid ""
 "A program name or path, e.g. code or notepad++ (results open at their line), "
 "or an editor found on this PC"
 msgstr ""
 "Bir program adı veya yolu, ör. code veya notepad++ (sonuçlar kendi satırında "
 "açılır) veya bu bilgisayarda bulunan bir düzenleyici"
-
-#: crates/glint-views/src/components/settings/general.rs
-msgid "Search inside files"
-msgstr "Dosyaların içinde ara"
 
 #: crates/glint-views/src/components/settings/general.rs
 msgid "{name}, {active} of {total}"
@@ -11155,8 +11167,8 @@ msgid "Add a pattern: folder, *.log, or file name"
 msgstr "Bir desen ekleyin: klasör, *.log veya dosya adı"
 
 #: crates/glint-views/src/components/settings/mod.rs
-msgid "System default"
-msgstr "Sistem varsayılanı"
+msgid "A program's name or path"
+msgstr "Bir programın adı veya yolu"
 
 #: crates/glint-views/src/components/settings/mod.rs
 msgid "Another shortcut, e.g. Ctrl+Alt+K"
@@ -16622,6 +16634,16 @@ msgstr "“{name}” son öğelerden çıkarıldı"
 #: crates/glint-views/src/notices.rs
 msgid "Took {what} out of Recent"
 msgstr "{what} son öğelerden çıkarıldı"
+
+#~ msgid ""
+#~ "Glint's pink, or the color chosen in Windows' Settings → Personalization "
+#~ "→ Colors"
+#~ msgstr ""
+#~ "Glint pembesi veya Windows’ta Ayarlar → Kişiselleştirme → Renkler "
+#~ "bölümünde seçilen renk"
+
+#~ msgid "Your own commands, in the right-click menus and the command palette"
+#~ msgstr "Sağ tıklama menülerindeki ve komut paletindeki kendi komutlarınız"
 
 #~ msgid ""
 #~ "With two panes side by side, each has its own line of folders to press, "

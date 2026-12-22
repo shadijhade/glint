@@ -256,12 +256,16 @@ fn text_boxes_write_the_settings_as_they_are_typed_and_follow_a_change_from_else
     go_to(&mut visual, "search-text-ripgrep");
     assert!(has(&mut visual, "An editor found on this PC"));
     assert!(!has(&mut visual, "Windows Terminal"));
-    click(&mut visual, "settings-choice-editor-picker-0");
+    click(&mut visual, "settings-choice-editor-picker-1");
     assert_eq!(settings(&mut visual).editor_path, Path::new("C:\\Code.exe"));
     assert_eq!(
         visual.update(|_, cx| editor.read(cx).value().to_string()),
         "C:\\Code.exe"
     );
+    // And Windows' choice empties the box.
+    click(&mut visual, "settings-choice-editor-picker-0");
+    assert_eq!(settings(&mut visual).editor_path, Path::new(""));
+    assert_eq!(visual.update(|_, cx| editor.read(cx).value().to_string()), "");
     // Changing a setting from elsewhere (Reset, an import) puts its text back in the box.
     visual.update(|_, cx| state::update(cx, |s| s.editor_path = "E:\\Else.exe".into()));
     visual.run_until_parked();

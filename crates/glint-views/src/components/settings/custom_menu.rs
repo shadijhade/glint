@@ -647,48 +647,35 @@ impl Render for CommandRows {
         let t = theme::tokens(cx).clone();
         let commands = state::settings(cx).custom_commands.clone();
         let full = commands.len() >= MOST_COMMANDS;
-        let mut rows = vec![
-            widgets::note(
-                t!("Your own commands, in the right-click menus and the command palette"),
-                &t,
-            )
-            .into_any_element(),
-        ];
+        let most = t!("{count} commands at most", count = MOST_COMMANDS);
+        let most = full.then(|| {
+            div()
+                .id("settings-command-full")
+                .role(Role::Label)
+                .aria_label(most.clone())
+                .test_support()
+                .text_size(theme::size::XS)
+                .text_color(t.muted_foreground)
+                .child(most)
+                .into_any_element()
+        });
+        let add = widgets::button("command-add", t!("Add a command"), Some(IconName::Plus))
+            .disabled(full)
+            .on_click(cx.listener(|this, _, window, cx| this.add(window, cx)));
+        let mut rows = vec![widgets::setting_row(
+            t!("Your own commands"),
+            Some(t!("In the right-click menus and the command palette")),
+            most.into_iter().chain([add.into_any_element()]).collect(),
+            &t,
+        )];
         for (at, command) in commands.iter().enumerate() {
             rows.push(self.row(at, commands.len(), command, &t, cx));
         }
         self.changed = None;
         if let Some((at, command)) = &self.removed {
-            // The note is the first row.
+            // The first row is the button that adds one.
             rows.insert(1 + commands.len().min(*at), Self::removed_row(command, &t, cx));
         }
-        let most = t!("{count} commands at most", count = MOST_COMMANDS);
-        rows.push(
-            row_start()
-                .px(space(4.))
-                .py(space(3.))
-                .gap(space(2.))
-                .flex_wrap()
-                .items_center()
-                .child(
-                    widgets::button("command-add", t!("Add a command"), Some(IconName::Plus))
-                        .disabled(full)
-                        .on_click(cx.listener(|this, _, window, cx| this.add(window, cx))),
-                )
-                .when(full, |row| {
-                    row.child(
-                        div()
-                            .id("settings-command-full")
-                            .role(Role::Label)
-                            .aria_label(most.clone())
-                            .test_support()
-                            .text_size(theme::size::XS)
-                            .text_color(t.muted_foreground)
-                            .child(most),
-                    )
-                })
-                .into_any_element(),
-        );
         let left_is_here = commands.iter().any(|command| Some(&command.id) == self.left.as_ref());
         div()
             .w_full()
