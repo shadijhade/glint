@@ -422,7 +422,9 @@ impl Render for Notification {
         let action = self
             .action_builder
             .clone()
-            .map(|builder| builder(self, window, cx).small().mr_3p5());
+            .map(|builder| builder(self, window, cx).small());
+        // Glint: the whole of it is mirrored where the interface reads from right to left.
+        let rtl = cx.theme().notification.right_to_left;
 
         let transition_status = self.transition_status;
         let closing = transition_status == ToastTransitionStatus::Ending;
@@ -436,6 +438,7 @@ impl Render for Notification {
         BaseToast::new("notification")
             .transition_status(transition_status)
             .h_flex()
+            .when(rtl, |this| this.flex_row_reverse())
             .group("")
             .occlude()
             .relative()
@@ -450,13 +453,15 @@ impl Render for Notification {
             .gap_3()
             .refine_style(&self.style)
             .when_some(icon, |this, icon| {
-                this.child(div().absolute().top(px(18.)).left_4().child(icon))
+                let at = div().absolute().top(px(18.));
+                this.child(if rtl { at.right_4() } else { at.left_4() }.child(icon))
             })
             .child(
                 v_flex()
                     .flex_1()
                     .overflow_hidden()
-                    .when(has_icon, |this| this.pl_6())
+                    .when(rtl, |this| this.text_right())
+                    .when(has_icon, |this| if rtl { this.pr_6() } else { this.pl_6() })
                     .when_some(self.title.clone(), |this, title| {
                         this.child(div().text_sm().font_semibold().child(title))
                     })
@@ -465,12 +470,14 @@ impl Render for Notification {
                     })
                     .when_some(content, |this, content| this.child(content)),
             )
-            .when_some(action, |this, action| this.child(action))
+            .when_some(action, |this, action| {
+                this.child(if rtl { action.ml_3p5() } else { action.mr_3p5() })
+            })
             .child(
                 div()
                     .absolute()
                     .top_1()
-                    .right_1()
+                    .map(|this| if rtl { this.left_1() } else { this.right_1() })
                     .invisible()
                     .group_hover("", |this| this.visible())
                     .child(
@@ -562,6 +569,8 @@ pub struct NotificationSettings {
     pub max_items: usize,
     /// The width of the notifications, default: 382px
     pub width: Pixels,
+    /// Glint: notifications are read from right to left, default: false
+    pub right_to_left: bool,
     /// Where notifications are delivered, default: [`NotificationDelivery::InApp`]
     ///
     /// A single notification can override this with [`Notification::delivery`].
@@ -581,6 +590,7 @@ impl Default for NotificationSettings {
             },
             max_items: 10,
             width: DEFAULT_NOTIFICATION_WIDTH,
+            right_to_left: false,
             delivery: NotificationDelivery::default(),
         }
     }

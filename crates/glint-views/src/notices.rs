@@ -1362,3 +1362,34 @@ mod service_tests {
         assert_eq!(rig.notifications(), 0);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::kit::prelude::*;
+    use crate::{testing, theme};
+    use gpui_kit::TestAppContext;
+
+    /// A notice stands at the end that the interface reads to, and what is pressed on it is at that end of it.
+    #[gpui_kit::test]
+    fn a_notice_is_mirrored_with_the_interface(cx: &mut TestAppContext) {
+        let _guard = testing::lock();
+        let mut visual = testing::window(cx);
+        for rtl in [false, true] {
+            testing::set_rtl(rtl);
+            visual.update(|window, cx| {
+                theme::apply(cx);
+                let notice = Notification::info("words").title("title");
+                let notice = notice.action(|_, _, _| Button::new("notice-action").label("Do it"));
+                window.push_notification(notice, cx);
+            });
+            visual.run_until_parked();
+            let action = testing::bounds_of(&mut visual, "notice-action");
+            let across = visual.update(|window, _| window.viewport_size().width);
+            let from_the_end = if rtl { action.left() } else { across - action.right() };
+            assert!(from_the_end < px(60.), "{rtl}: {action:?} of {across:?}");
+            visual.update(Window::clear_notifications);
+            testing::settle_notifications(&mut visual);
+        }
+        testing::set_rtl(false);
+    }
+}

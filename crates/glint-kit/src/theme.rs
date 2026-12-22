@@ -465,10 +465,11 @@ pub fn set_notices_at(cx: &mut App, at: NoticesAt) {
     Theme::update(cx, |theme| place_notices(theme, at));
 }
 
-/// Where notices go in `theme`, and how far from the window's edges.
+/// Where notices go in `theme`, how far from the window's edges, and which way they read.
 fn place_notices(theme: &mut Theme, at: NoticesAt) {
     let rtl = crate::i18n::is_rtl();
     let settings = &mut theme.notification;
+    settings.right_to_left = rtl;
     settings.placement = match at {
         NoticesAt::Foot if rtl => Anchor::BottomLeft,
         NoticesAt::Foot => Anchor::BottomRight,
