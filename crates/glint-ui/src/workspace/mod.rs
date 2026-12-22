@@ -393,10 +393,11 @@ impl Workspace {
         subscriptions.push(cx.observe_in(&tm, window, |this, _, window, cx| this.follow_panes(window, cx)));
         // Back in front: Windows' "Animation effects" and "Always show scrollbars" switches are read again (someone
         // who turns animations off in Settings comes back to a Glint that has stopped moving).
-        subscriptions.push(cx.observe_window_activation(window, |_, window, cx| {
+        subscriptions.push(cx.observe_window_activation(window, |this, window, cx| {
             if window.is_window_active() {
                 theme::motion::sync_with_windows(cx);
                 theme::sync_scrollbars_with_windows(cx);
+                this.menus.update(cx, |menus, cx| menus.read_plugins(cx));
             }
             // Someone is looking: the updater hears it, and notices that waited while the window was hidden show.
             crate::updater::window_active(window, cx);

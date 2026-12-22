@@ -263,6 +263,7 @@ const ICONS_THE_SKELETON_DRAWS: &[IconName] = &[
     IconName::PlugZap,
     IconName::Plus,
     IconName::Presentation,
+    IconName::Puzzle,
     IconName::Radar,
     IconName::RefreshCw,
     IconName::Regex,

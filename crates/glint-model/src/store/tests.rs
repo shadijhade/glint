@@ -338,6 +338,16 @@ fn notices_and_recent_tags_are_saved_and_loaded() {
 }
 
 #[test]
+fn allowed_plugins_are_written_only_once_there_are_any() {
+    let mut state = AppState::default();
+    assert!(!persisted_json(&state).unwrap().contains("allowedPlugins"));
+    state.allowed_plugins.insert("picture-tools".into(), "a1".into());
+    let json = persisted_json(&state).unwrap();
+    assert!(json.contains(r#""allowedPlugins":{"picture-tools":"a1"}"#), "{json}");
+    assert_eq!(load_persisted(&json), state);
+}
+
+#[test]
 fn saved_default_state_loads_back_equal() {
     let json = persisted_json(&AppState::default()).unwrap();
     assert_eq!(load_persisted(&json), AppState::default());

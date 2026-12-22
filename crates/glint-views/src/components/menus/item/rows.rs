@@ -3,7 +3,7 @@
 use super::{Cloud, Facts, TEXT_PICTURES, entry_node, is_program, path_text};
 use crate::components::menus::kinds::{can_rotate, can_wallpaper, is_picture_file, on_disk};
 use crate::components::menus::spec::{Command, Entry, Node, Task, separator, when};
-use crate::components::menus::{CloudPin, CompressFormat, MenuEvent, custom, quick, send_to};
+use crate::components::menus::{CloudPin, CompressFormat, MenuData, MenuEvent, custom, plugins, quick, send_to};
 use crate::explorer::{JobKind, QuarterTurn, is_disk_image};
 use crate::kit::prelude::*;
 use crate::{drops, t};
@@ -13,7 +13,9 @@ use glint_model::location::Location;
 use glint_model::paths::{is_gallery, is_recent, is_recycle_bin};
 use glint_model::text::shortened;
 use std::borrow::Cow;
+use std::cell::LazyCell;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 impl Facts<'_> {
     /// The quick-action strip: Cut, Copy, Rename, Copy path, Share, Pin and Delete.
@@ -318,17 +320,28 @@ impl Facts<'_> {
         }
     }
 
-    /// The commands the person added, between lines of their own, for items another program can reach.
+    /// The commands the person added and those of plugins, between lines of their own, for items another program can
+    /// reach.
     pub(super) fn custom_rows(&self, m: &mut Vec<Option<Node>>) {
-        let commands = &self.c.data.custom;
-        if commands.is_empty() || !self.targets.iter().all(on_disk) {
+        let MenuData {
+            custom: added,
+            plugins: found,
+            ..
+        } = &self.c.data;
+        if (added.is_empty() && found.is_empty()) || !self.targets.iter().all(on_disk) {
             return;
         }
-        m.push(Some(separator()));
-        m.extend(custom::rows(commands, custom::menu_of(self.targets), || {
-            custom::items(self.targets)
-        }));
-        m.push(Some(separator()));
+        let menu = custom::menu_of(self.targets);
+        let items = LazyCell::new(|| custom::items(self.targets));
+        let targets = || Arc::clone(&items);
+        let mut rows = custom::rows(added, menu, targets);
+        rows.extend(plugins::rows(found, plugins::in_menu_of(menu, self.targets), targets));
+        // A line with nothing to set apart would stay over a heading.
+        if !rows.is_empty() {
+            m.push(Some(separator()));
+            m.extend(rows);
+            m.push(Some(separator()));
+        }
     }
 
     /// What kind of thing it is: a heading and the rows of each kind that applies to the items.

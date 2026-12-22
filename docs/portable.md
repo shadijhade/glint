@@ -10,22 +10,23 @@ Download `Glint-portable.zip` from the [latest release](https://github.com/shadi
 
 **The file does nothing beside a Glint that an installer looks after**: the setup program's, Scoop's and the Microsoft Store's. File Explorer's entries and Start with Windows would go on running such a copy, and Scoop puts every version in a new folder, which would leave `data` behind in the old one. Settings → About says so there.
 
-**To bring over what an installed Glint has**, use **Export…** in its Settings → About, then **Import…** in the portable one's. That takes along its settings with your own commands, pinned folders, saved searches, connections, history and each folder's view, but not the open tabs or what is in `marks.jsonl`. Four settings stay as they are, because they reach outside Glint's window: the quick search shortcut, **Use Glint in Open and Save dialogs**, **Keep running in the tray** and **Start with Windows**.
+**To bring over what an installed Glint has**, use **Export…** in its Settings → About, then **Import…** in the portable one's. That takes along its settings with your own commands, pinned folders, saved searches, connections, history and each folder's view, but not the open tabs, the plugins or what is in `marks.jsonl`. Four settings stay as they are, because they reach outside Glint's window: the quick search shortcut, **Use Glint in Open and Save dialogs**, **Keep running in the tray** and **Start with Windows**.
 
 ## What is in `data`
 
 | Name | Holds |
 | :--- | :--- |
-| `state.json` | the settings, pinned folders, tabs, saved searches, the commands you added to the right-click menus, and connections without their passwords |
+| `state.json` | the settings, pinned folders, tabs, saved searches, the commands you added to the right-click menus, the plugins you allowed, and connections without their passwords |
 | `marks.jsonl` | labels, tags and comments that can be written neither in their files nor beside them ([marks.md](marks.md)) |
 | `tools\` | the tools Glint downloaded ([tools.md](tools.md)) |
+| `plugins\` | the plugins you put there ([plugins.md](plugins.md)) |
 | `imports\` | what taking back an import from XYplorer needs |
 | `window.json`, `startup.json`, `updater.json` | where the window was, and other small things Glint remembers |
 | `gallery-meta.bin`, `shares.json` | caches, made again when they are gone |
 | `panics.log` | the crash log |
 | `glint.lock` | nothing: the Glint that saves here holds it open |
 
-**Settings → About** shows where this folder is and opens it. You can copy it while Glint runs. The setup program's and Scoop's Glint show `%APPDATA%\com.shado.shadui-ripgrep` there, with `state.json` and `updater.json`. The rest of what they keep is in `%LOCALAPPDATA%\com.shado.shadui-ripgrep`.
+**Settings → About** shows where this folder is and opens it. You can copy it while Glint runs. The setup program's and Scoop's Glint show `%APPDATA%\com.shado.shadui-ripgrep` there, with `state.json`, `updater.json` and `plugins\`. The rest of what they keep is in `%LOCALAPPDATA%\com.shado.shadui-ripgrep`.
 
 ## Folders on another PC
 

@@ -1365,6 +1365,30 @@ msgstr "Glint nie zna tego programu."
 msgid "{name} isn't installed anymore."
 msgstr "Program {name} nie jest już zainstalowany."
 
+#: crates/glint-core/src/plugins.rs
+msgid "Plugins don't run while Glint runs as administrator."
+msgstr "Wtyczki nie działają, gdy Glint jest uruchomiony jako administrator."
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"Glint can't use its {file} as it is now. Settings → Right-click menu says "
+"why."
+msgstr ""
+"Glint nie może użyć pliku {file} tej wtyczki w obecnej postaci. Powód "
+"znajdziesz w Ustawienia → Menu kontekstowe."
+
+#: crates/glint-core/src/plugins.rs
+msgid "The plugin doesn't have this command anymore."
+msgstr "Ta wtyczka nie ma już tego polecenia."
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"There are more than {count} files and folders or {size} in its folder, too "
+"much to check before each run."
+msgstr ""
+"W folderze wtyczki jest ponad {count} plików i folderów lub {size}: to za "
+"dużo, by sprawdzać je przed każdym uruchomieniem."
+
 #: crates/glint-core/src/proc.rs
 msgid "{exe} is missing next to the app; reinstall the app"
 msgstr "Brak pliku {exe} obok aplikacji; zainstaluj aplikację ponownie"
@@ -2324,6 +2348,7 @@ msgstr "Zakończ Glint"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/settings/plugins.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
@@ -5011,6 +5036,7 @@ msgid "That command is no longer in Settings"
 msgstr "Tego polecenia nie ma już w Ustawieniach"
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
+#: crates/glint-views/src/dialogs/plugin.rs
 msgid "Couldn't run “{name}”"
 msgstr "Nie udało się uruchomić „{name}”"
 
@@ -11094,7 +11120,7 @@ msgstr "{token} może być w argumentach, a nie w nazwie programu"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "A command has {count} arguments at most"
-msgstr "Polecenie może mieć najwyżej {count} argumentów"
+msgstr "Polecenie może mieć najwyżej {count} argumenty"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "A quote is open: close it, or take it out"
@@ -11117,6 +11143,35 @@ msgid ""
 msgstr ""
 "Usuń znak ^ przed {token}: przez niego Wiersz polecenia mógłby uruchomić "
 "część nazwy"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"Take out the character {code}: it can't be seen, or turns the text around"
+msgstr "Usuń znak {code}: jest niewidoczny albo zmienia kierunek tekstu"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Take out the long row of spaces: what comes after it is easy to miss"
+msgstr "Usuń długi ciąg spacji: łatwo przeoczyć to, co jest po nim"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "A command line has {count} characters at most"
+msgstr "Wiersz polecenia może mieć najwyżej {count} znaków"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"Glint doesn't check “{path}” before each run. Use an ordinary file in the "
+"plugin's folder instead."
+msgstr ""
+"Glint nie sprawdza „{path}” przed każdym uruchomieniem. Użyj zamiast tego "
+"zwykłego pliku w folderze wtyczki."
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"“{text}” isn't an extension. Write what comes after the last dot of a name, "
+"such as png."
+msgstr ""
+"„{text}” nie jest rozszerzeniem. Wpisz to, co następuje po ostatniej kropce "
+"nazwy, na przykład png."
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Empty space"
@@ -11207,6 +11262,7 @@ msgid "Run for each"
 msgstr "Uruchom dla każdego"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/plugins.rs
 msgid "{count} commands at most"
 msgstr "Najwyżej {count} poleceń"
 
@@ -12482,8 +12538,8 @@ msgstr ""
 "przechowywane"
 
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Commands of your own, and names given in one press"
-msgstr "Własne polecenia i nazwy nadawane jednym kliknięciem"
+msgid "Commands of your own, plugins, and names given in one press"
+msgstr "Własne polecenia, wtyczki i nazwy nadawane jednym kliknięciem"
 
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Where you've been, and what Glint remembers of it"
@@ -12965,6 +13021,11 @@ msgstr "Panele z mrożonego szkła"
 msgid "Pane opacity"
 msgstr "Krycie paneli"
 
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugins folder"
+msgstr "Folder wtyczek"
+
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add a folder or pattern"
 msgstr "Dodaj folder lub wzorzec"
@@ -13014,6 +13075,49 @@ msgstr "Usuń {name}"
 #: crates/glint-views/src/components/studio/choose.rs
 msgid "Add"
 msgstr "Dodaj"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "There is no {file} in this folder"
+msgstr "W tym folderze nie ma pliku {file}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} is over {size}"
+msgstr "Plik {file} ma ponad {size}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} isn't saved as UTF-8"
+msgstr "Plik {file} nie jest zapisany w kodowaniu UTF-8"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Couldn't read its {file}: {reason}"
+msgstr "Nie udało się odczytać pliku {file}: {reason}"
+
+#. {reason} is in English, and says what isn't as JSON has it, and in which line.
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} is wrong: {reason}"
+msgstr "Plik {file} zawiera błąd: {reason}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} has no commands"
+msgstr "Plik {file} nie zawiera poleceń"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Command {number}: {problem}"
+msgstr "Polecenie {number}: {problem}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid ""
+"Each folder in it with a {file} adds commands to the right-click menus and "
+"the command palette. Glint asks before a plugin runs for the first time, and "
+"again once its files change."
+msgstr ""
+"Każdy znajdujący się w nim folder z plikiem {file} dodaje polecenia do menu "
+"kontekstowych i palety poleceń. Glint pyta, zanim wtyczka uruchomi się po "
+"raz pierwszy, i ponownie, gdy zmienią się jej pliki."
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugins"
+msgstr "Wtyczki"
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -17347,6 +17451,40 @@ msgstr "Spakuj „{name}” z hasłem"
 msgid "Compress {what} with a password"
 msgstr "Spakuj {what} z hasłem"
 
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Run the plugin “{name}”?"
+msgstr "Uruchomić wtyczkę „{name}”?"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "What it runs"
+msgstr "Co uruchamia"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid ""
+"It can do whatever you can: change and delete your files, and use the "
+"internet. Allow it only if you trust where it comes from. Glint asks again "
+"once its files change."
+msgstr ""
+"Może zrobić wszystko, co możesz zrobić Ty: zmieniać i usuwać Twoje pliki "
+"oraz korzystać z internetu. Zezwól na nią tylko wtedy, gdy ufasz jej źródłu. "
+"Glint zapyta ponownie, gdy zmienią się jej pliki."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Its files have changed since you allowed it."
+msgstr "Jej pliki zmieniły się, odkąd na nią zezwolono."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Some of its files came from the internet."
+msgstr "Niektóre z jej plików pochodzą z internetu."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Look at its files"
+msgstr "Zobacz jej pliki"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Allow and run"
+msgstr "Zezwól i uruchom"
+
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connected: there's nothing there yet"
 msgstr "Połączono: na razie nic tam nie ma"
@@ -19481,6 +19619,9 @@ msgstr "Usunięto {what} z Ostatnich"
 
 #~ msgid "Theme, colors, and the font, size and weight of text"
 #~ msgstr "Motyw, kolory oraz czcionka, rozmiar i grubość tekstu"
+
+#~ msgid "Commands of your own, and names given in one press"
+#~ msgstr "Własne polecenia i nazwy nadawane jednym kliknięciem"
 
 #~ msgid ""
 #~ "Difftastic compares code by its structure: what changed in it, not its "

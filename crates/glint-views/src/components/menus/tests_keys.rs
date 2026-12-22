@@ -165,6 +165,7 @@ fn event_key(event: &MenuEvent) -> Option<String> {
             JobKind::Copy => "do:copy-to-choose",
         },
         MenuEvent::CustomCommand { id, .. } => return Some(format!("do:custom:{id}")),
+        MenuEvent::PluginCommand { plugin, label, .. } => return Some(format!("do:plugin:{plugin}:{label}")),
     };
     Some(key.to_string())
 }

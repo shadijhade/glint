@@ -26,7 +26,7 @@ const MARK: &str = "Zone.Identifier";
 const LONGEST_MARK: u64 = 16 * 1024;
 
 /// The zone of the internet.
-const INTERNET: u32 = 3;
+pub(crate) const INTERNET: u32 = 3;
 
 /// An NTFS alternate data stream of a file.
 #[derive(Clone, Debug)]

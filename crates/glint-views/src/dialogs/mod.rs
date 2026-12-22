@@ -23,6 +23,7 @@ pub mod marks_export;
 pub mod marks_import;
 pub mod media_tools;
 pub mod password;
+pub mod plugin;
 pub mod remote;
 pub mod shortcuts;
 pub mod tags;
@@ -194,8 +195,9 @@ fn show_with<V: Render>(
                 move |_, _, cx| !busy(cx)
             })
             .on_ok(move |_, window, cx| {
-                if !typing(window) {
-                    run_main(id, window, cx);
+                // With no main action the key goes on, to the button the keyboard is on.
+                if !typing(window) && !run_main(id, window, cx) {
+                    cx.propagate();
                 }
                 false
             })

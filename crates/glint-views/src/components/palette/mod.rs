@@ -2,10 +2,10 @@
 //!
 //! Type a few letters of a folder you have been to or of a command and Enter takes you there or does it. Text that
 //! looks like a path gets a "Go to" line first. [`Palette`] is opened with [`open`] / [`toggle`]; `commands` holds the
-//! commands, their ranking and highlights; [`Sources`] finds the editors. It is a dialog of the kit's dialog layer; its
-//! keys are bound here, not in `actions::BINDINGS`. A command that does things to files tells the window a
-//! [`MenuEvent`](crate::components::menus::MenuEvent) through the menus' host ([`crate::components::menus::run`]); one
-//! that only changes the explorer or a setting is a [`commands::Change`].
+//! commands, their ranking and highlights; [`Sources`] finds the editors and the plugins. It is a dialog of the kit's
+//! dialog layer; its keys are bound here, not in `actions::BINDINGS`. A command that does things to files tells the
+//! window a [`MenuEvent`](crate::components::menus::MenuEvent) through the menus' host
+//! ([`crate::components::menus::run`]); one that only changes the explorer or a setting is a [`commands::Change`].
 
 pub mod commands;
 mod keys;
@@ -26,6 +26,7 @@ use crate::notices::report;
 use crate::{persistence, state, t, theme};
 use glint_model::location::Location;
 use glint_model::paths::into_text;
+use glint_model::plugins::Plugin;
 use gpui_kit::{HighlightStyle, ScrollStrategy, StyledText, Task, UniformListScrollHandle};
 use std::future::Future;
 use std::ops::Range;
@@ -49,15 +50,20 @@ pub struct Tools {
 /// Reads the [`Tools`] for a folder.
 pub type ToolsSource = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Tools> + Send>> + Send + Sync>;
 
+/// Reads the plugins that can be used.
+pub type PluginsSource = Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Vec<Plugin>> + Send>> + Send + Sync>;
+
 /// Where the palette gets what takes work: glint-core in the app, fakes in tests.
 #[derive(Clone)]
 pub struct Sources {
     /// The editors, asked for when the palette opens.
     pub tools: ToolsSource,
+    /// The plugins, asked for then as well. Neither waits for the other.
+    pub plugins: PluginsSource,
 }
 
 impl Sources {
-    /// glint-core's openers.
+    /// glint-core's openers and plugins.
     #[must_use]
     pub fn core() -> Self {
         Sources {
@@ -69,15 +75,18 @@ impl Sources {
                     }
                 })
             }),
+            // The menus' own read notes why there are none.
+            plugins: Arc::new(|| Box::pin(async { glint_core::plugins::usable().await.unwrap_or_default() })),
         }
     }
 
-    /// Sources that find no editors, so a test asks nothing of this PC.
+    /// Sources that find no editors and no plugins, so a test asks nothing of this PC.
     #[cfg(any(test, feature = "test-support"))]
     #[must_use]
     pub fn none() -> Self {
         Sources {
             tools: Arc::new(|_| Box::pin(async { Tools::default() })),
+            plugins: Arc::new(|| Box::pin(async { Vec::new() })),
         }
     }
 }
@@ -106,6 +115,7 @@ pub struct Palette {
     active: usize,
     scroll: UniformListScrollHandle,
     tools_task: Keep<Task<()>>,
+    plugins_task: Keep<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -138,11 +148,14 @@ impl Palette {
             active: 0,
             scroll: UniformListScrollHandle::new(),
             tools_task: Keep::default(),
+            plugins_task: Keep::default(),
             _subscriptions: subscriptions,
         };
         palette.remake_results();
         let tools = palette.ask_tools(cx);
         palette.tools_task.hold(tools);
+        let plugins = palette.ask_plugins(cx);
+        palette.plugins_task.hold(plugins);
         // The dialog layer takes the focus when it opens; the box takes it from there.
         window.defer(cx, move |window, cx| {
             input.update(cx, |input, cx| input.focus(window, cx));
@@ -160,6 +173,21 @@ impl Palette {
             };
             this.update(cx, |this, cx| {
                 this.inputs.openers = tools.openers;
+                this.remake_commands(cx);
+            })
+            .ok();
+        })
+    }
+
+    /// Reads the plugins (each time the palette opens) and adds their commands to the list.
+    fn ask_plugins(&self, cx: &mut Context<Self>) -> Task<()> {
+        let asking = (self.sources.plugins)();
+        cx.spawn(async move |this, cx| {
+            let Ok(plugins) = glint_core::host::async_runtime::spawn(asking).await else {
+                return;
+            };
+            this.update(cx, |this, cx| {
+                this.inputs.plugins = plugins;
                 this.remake_commands(cx);
             })
             .ok();

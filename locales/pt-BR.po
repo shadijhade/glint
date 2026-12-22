@@ -1294,6 +1294,31 @@ msgstr "O Glint não reconhece esse programa."
 msgid "{name} isn't installed anymore."
 msgstr "A instalação de {name} foi removida."
 
+#: crates/glint-core/src/plugins.rs
+msgid "Plugins don't run while Glint runs as administrator."
+msgstr ""
+"Plugins não são executados enquanto o Glint está aberto como administrador."
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"Glint can't use its {file} as it is now. Settings → Right-click menu says "
+"why."
+msgstr ""
+"O Glint não pode usar o {file} do plugin como está agora. Veja o motivo em "
+"Configurações → Menu do botão direito."
+
+#: crates/glint-core/src/plugins.rs
+msgid "The plugin doesn't have this command anymore."
+msgstr "O plugin não tem mais este comando."
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"There are more than {count} files and folders or {size} in its folder, too "
+"much to check before each run."
+msgstr ""
+"A pasta do plugin tem mais de {count} arquivos e pastas ou {size}. Isso é "
+"demais para verificar antes de cada execução."
+
 #: crates/glint-core/src/proc.rs
 msgid "{exe} is missing next to the app; reinstall the app"
 msgstr "Falta {exe} na pasta do aplicativo. Reinstale o aplicativo"
@@ -2230,6 +2255,7 @@ msgstr "Sair do Glint"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/settings/plugins.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
@@ -4894,6 +4920,7 @@ msgid "That command is no longer in Settings"
 msgstr "O comando foi removido das Configurações"
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
+#: crates/glint-views/src/dialogs/plugin.rs
 msgid "Couldn't run “{name}”"
 msgstr "Não foi possível executar “{name}”"
 
@@ -10842,6 +10869,38 @@ msgstr ""
 "parte de um nome"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"Take out the character {code}: it can't be seen, or turns the text around"
+msgstr ""
+"Remova o caractere {code}: ele é invisível ou inverte a direção do texto"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Take out the long row of spaces: what comes after it is easy to miss"
+msgstr ""
+"Remova a longa sequência de espaços: o que vem depois dela passa "
+"despercebido facilmente"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "A command line has {count} characters at most"
+msgstr "Uma linha de comando pode ter até {count} caracteres"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"Glint doesn't check “{path}” before each run. Use an ordinary file in the "
+"plugin's folder instead."
+msgstr ""
+"O Glint não verifica “{path}” antes de cada execução. Use em vez disso um "
+"arquivo comum da pasta do plugin."
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"“{text}” isn't an extension. Write what comes after the last dot of a name, "
+"such as png."
+msgstr ""
+"“{text}” não é uma extensão. Escreva o que vem depois do último ponto do "
+"nome, como png."
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Empty space"
 msgstr "Espaço vazio"
 
@@ -10929,6 +10988,7 @@ msgid "Run for each"
 msgstr "Executar por item"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/plugins.rs
 msgid "{count} commands at most"
 msgstr "Até {count} comandos"
 
@@ -12190,8 +12250,9 @@ msgid "Colors, tags and comments on your files, and where they are kept"
 msgstr "Cores, tags e comentários dos arquivos e onde ficam salvos"
 
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Commands of your own, and names given in one press"
-msgstr "Comandos personalizados e nomes que você pode aplicar com uma tecla"
+msgid "Commands of your own, plugins, and names given in one press"
+msgstr ""
+"Comandos personalizados, plugins e nomes que você pode aplicar com um clique"
 
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Where you've been, and what Glint remembers of it"
@@ -12670,6 +12731,11 @@ msgstr "Painéis foscos"
 msgid "Pane opacity"
 msgstr "Opacidade dos painéis"
 
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugins folder"
+msgstr "Pasta de plugins"
+
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add a folder or pattern"
 msgstr "Adicionar pasta ou padrão"
@@ -12719,6 +12785,49 @@ msgstr "Remover {name}"
 #: crates/glint-views/src/components/studio/choose.rs
 msgid "Add"
 msgstr "Adicionar"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "There is no {file} in this folder"
+msgstr "Não há um {file} nesta pasta"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} is over {size}"
+msgstr "O {file} ultrapassa o limite de {size}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} isn't saved as UTF-8"
+msgstr "O {file} não está salvo em UTF-8"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Couldn't read its {file}: {reason}"
+msgstr "Não foi possível ler o {file}: {reason}"
+
+#. {reason} is in English, and says what isn't as JSON has it, and in which line.
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} is wrong: {reason}"
+msgstr "O {file} tem um erro: {reason}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} has no commands"
+msgstr "O {file} não tem comandos"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Command {number}: {problem}"
+msgstr "Comando {number}: {problem}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid ""
+"Each folder in it with a {file} adds commands to the right-click menus and "
+"the command palette. Glint asks before a plugin runs for the first time, and "
+"again once its files change."
+msgstr ""
+"Cada pasta dentro dela com um {file} adiciona comandos aos menus do botão "
+"direito e à paleta de comandos. O Glint pergunta antes de executar um plugin "
+"pela primeira vez, e de novo quando os arquivos dele mudam."
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugins"
+msgstr "Plugins"
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -16867,6 +16976,40 @@ msgstr "Compactar “{name}” com senha"
 msgid "Compress {what} with a password"
 msgstr "Compactar {what} com senha"
 
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Run the plugin “{name}”?"
+msgstr "Executar o plugin “{name}”?"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "What it runs"
+msgstr "O que ele executa"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid ""
+"It can do whatever you can: change and delete your files, and use the "
+"internet. Allow it only if you trust where it comes from. Glint asks again "
+"once its files change."
+msgstr ""
+"Ele pode fazer tudo o que você pode: alterar e excluir seus arquivos e usar "
+"a internet. Permita somente se você confia na origem dele. O Glint pergunta "
+"de novo quando os arquivos dele mudam."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Its files have changed since you allowed it."
+msgstr "Os arquivos dele mudaram desde que você permitiu a execução."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Some of its files came from the internet."
+msgstr "Alguns dos arquivos dele vieram da internet."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Look at its files"
+msgstr "Ver os arquivos dele"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Allow and run"
+msgstr "Permitir e executar"
+
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connected: there's nothing there yet"
 msgstr "Conexão estabelecida. O local ainda está vazio"
@@ -18653,3 +18796,6 @@ msgstr "Remoção dos Recentes: {what}"
 
 #~ msgid "Theme, colors, and the font, size and weight of text"
 #~ msgstr "Tema, cores, fonte, tamanho e espessura do texto"
+
+#~ msgid "Commands of your own, and names given in one press"
+#~ msgstr "Comandos personalizados e nomes que você pode aplicar com uma tecla"

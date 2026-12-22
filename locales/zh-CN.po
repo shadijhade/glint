@@ -1234,6 +1234,26 @@ msgstr "Glint 不认识该程序。"
 msgid "{name} isn't installed anymore."
 msgstr "{name} 已不再安装。"
 
+#: crates/glint-core/src/plugins.rs
+msgid "Plugins don't run while Glint runs as administrator."
+msgstr "Glint 以管理员身份运行时，插件不运行。"
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"Glint can't use its {file} as it is now. Settings → Right-click menu says "
+"why."
+msgstr "Glint 无法使用该插件目前的 {file}。原因见 设置 → 右键菜单。"
+
+#: crates/glint-core/src/plugins.rs
+msgid "The plugin doesn't have this command anymore."
+msgstr "该插件已没有此命令。"
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"There are more than {count} files and folders or {size} in its folder, too "
+"much to check before each run."
+msgstr "该插件的文件夹中有超过 {count} 个文件和文件夹，或大小超过 {size}，内容太多，无法在每次运行前检查。"
+
 #: crates/glint-core/src/proc.rs
 msgid "{exe} is missing next to the app; reinstall the app"
 msgstr "应用旁缺少 {exe}；请重新安装该应用"
@@ -2094,6 +2114,7 @@ msgstr "退出 Glint"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/settings/plugins.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
@@ -4682,6 +4703,7 @@ msgid "That command is no longer in Settings"
 msgstr "该命令已不在设置中"
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
+#: crates/glint-views/src/dialogs/plugin.rs
 msgid "Couldn't run “{name}”"
 msgstr "无法运行“{name}”"
 
@@ -10452,6 +10474,31 @@ msgid ""
 msgstr "请去掉 {token} 前面的 ^：因为它，命令提示符可能会把名称的一部分当作命令运行"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"Take out the character {code}: it can't be seen, or turns the text around"
+msgstr "请去掉字符 {code}：它不可见，或会改变文字方向"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Take out the long row of spaces: what comes after it is easy to miss"
+msgstr "请删除这一长串空格：其后的内容很容易被忽略"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "A command line has {count} characters at most"
+msgstr "命令行最多 {count} 个字符"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"Glint doesn't check “{path}” before each run. Use an ordinary file in the "
+"plugin's folder instead."
+msgstr "Glint 不会在每次运行前检查“{path}”。请改用插件文件夹中的普通文件。"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"“{text}” isn't an extension. Write what comes after the last dot of a name, "
+"such as png."
+msgstr "“{text}”不是扩展名。请填写名称中最后一个点之后的部分，例如 png。"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Empty space"
 msgstr "空白处"
 
@@ -10538,6 +10585,7 @@ msgid "Run for each"
 msgstr "为每个运行一次"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/plugins.rs
 msgid "{count} commands at most"
 msgstr "最多 {count} 个命令"
 
@@ -11698,8 +11746,8 @@ msgid "Colors, tags and comments on your files, and where they are kept"
 msgstr "文件上的颜色、标签和备注，以及它们保存在哪里"
 
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Commands of your own, and names given in one press"
-msgstr "你自己的命令，以及一键使用的名称"
+msgid "Commands of your own, plugins, and names given in one press"
+msgstr "你自己的命令、插件，以及一键使用的名称"
 
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Where you've been, and what Glint remembers of it"
@@ -12175,6 +12223,11 @@ msgstr "磨砂窗格"
 msgid "Pane opacity"
 msgstr "窗格不透明度"
 
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugins folder"
+msgstr "插件文件夹"
+
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add a folder or pattern"
 msgstr "添加文件夹或模式"
@@ -12224,6 +12277,46 @@ msgstr "移除 {name}"
 #: crates/glint-views/src/components/studio/choose.rs
 msgid "Add"
 msgstr "添加"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "There is no {file} in this folder"
+msgstr "此文件夹中没有 {file}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} is over {size}"
+msgstr "它的 {file} 超过 {size}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} isn't saved as UTF-8"
+msgstr "它的 {file} 未保存为 UTF-8"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Couldn't read its {file}: {reason}"
+msgstr "无法读取它的 {file}：{reason}"
+
+#. {reason} is in English, and says what isn't as JSON has it, and in which line.
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} is wrong: {reason}"
+msgstr "它的 {file} 有误：{reason}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} has no commands"
+msgstr "它的 {file} 中没有命令"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Command {number}: {problem}"
+msgstr "命令 {number}：{problem}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid ""
+"Each folder in it with a {file} adds commands to the right-click menus and "
+"the command palette. Glint asks before a plugin runs for the first time, and "
+"again once its files change."
+msgstr "其中每个带有 {file} 的文件夹都会向右键菜单和命令面板添加命令。插件首次运行前，Glint 会先询问；其文件更改后会再次询问。"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugins"
+msgstr "插件"
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -16234,6 +16327,37 @@ msgstr "带密码压缩“{name}”"
 msgid "Compress {what} with a password"
 msgstr "带密码压缩 {what}"
 
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Run the plugin “{name}”?"
+msgstr "运行插件“{name}”？"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "What it runs"
+msgstr "它运行的内容"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid ""
+"It can do whatever you can: change and delete your files, and use the "
+"internet. Allow it only if you trust where it comes from. Glint asks again "
+"once its files change."
+msgstr "它能做你能做的一切：更改和删除你的文件，以及使用互联网。仅在信任其来源时才允许。它的文件更改后，Glint 会再次询问。"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Its files have changed since you allowed it."
+msgstr "自你允许以来，它的文件已更改。"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Some of its files came from the internet."
+msgstr "它的部分文件来自互联网。"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Look at its files"
+msgstr "查看它的文件"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Allow and run"
+msgstr "允许并运行"
+
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connected: there's nothing there yet"
 msgstr "已连接：那里还没有内容"
@@ -17980,6 +18104,9 @@ msgstr "已将 {what} 从“最近”移除"
 
 #~ msgid "Theme, colors, and the font, size and weight of text"
 #~ msgstr "主题、颜色，以及文本的字体、大小和粗细"
+
+#~ msgid "Commands of your own, and names given in one press"
+#~ msgstr "你自己的命令，以及一键使用的名称"
 
 #~ msgid ""
 #~ "Difftastic compares code by its structure: what changed in it, not its "

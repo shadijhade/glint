@@ -1375,6 +1375,30 @@ msgstr "Glint не знает эту программу."
 msgid "{name} isn't installed anymore."
 msgstr "{name} больше не установлен."
 
+#: crates/glint-core/src/plugins.rs
+msgid "Plugins don't run while Glint runs as administrator."
+msgstr "Плагины не работают, когда Glint запущен от имени администратора."
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"Glint can't use its {file} as it is now. Settings → Right-click menu says "
+"why."
+msgstr ""
+"Glint не может использовать {file} плагина в нынешнем виде. Причина указана "
+"в Настройки → Контекстное меню."
+
+#: crates/glint-core/src/plugins.rs
+msgid "The plugin doesn't have this command anymore."
+msgstr "У плагина больше нет этой команды."
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"There are more than {count} files and folders or {size} in its folder, too "
+"much to check before each run."
+msgstr ""
+"В его папке больше {count} файлов и папок или {size}: слишком много, чтобы "
+"проверять перед каждым запуском."
+
 #: crates/glint-core/src/proc.rs
 msgid "{exe} is missing next to the app; reinstall the app"
 msgstr "{exe} отсутствует рядом с приложением; переустановите приложение"
@@ -2324,6 +2348,7 @@ msgstr "Выйти из Glint"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/settings/plugins.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
@@ -5002,6 +5027,7 @@ msgid "That command is no longer in Settings"
 msgstr "Этой команды больше нет в настройках"
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
+#: crates/glint-views/src/dialogs/plugin.rs
 msgid "Couldn't run “{name}”"
 msgstr "Не удалось выполнить «{name}»"
 
@@ -11214,6 +11240,36 @@ msgstr ""
 "имени"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"Take out the character {code}: it can't be seen, or turns the text around"
+msgstr "Уберите символ {code}: его не видно, или он меняет направление текста"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Take out the long row of spaces: what comes after it is easy to miss"
+msgstr ""
+"Уберите длинный ряд пробелов: то, что стоит после него, легко не заметить"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "A command line has {count} characters at most"
+msgstr "Командная строка — не более {count} символов"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"Glint doesn't check “{path}” before each run. Use an ordinary file in the "
+"plugin's folder instead."
+msgstr ""
+"Glint не проверяет «{path}» перед каждым запуском. Используйте вместо этого "
+"обычный файл в папке плагина."
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"“{text}” isn't an extension. Write what comes after the last dot of a name, "
+"such as png."
+msgstr ""
+"«{text}» — не расширение. Напишите то, что стоит после последней точки "
+"имени, например png."
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Empty space"
 msgstr "Пустое место"
 
@@ -11302,6 +11358,7 @@ msgid "Run for each"
 msgstr "Запустить для каждого"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/plugins.rs
 msgid "{count} commands at most"
 msgstr "Не более {count} команд"
 
@@ -12588,8 +12645,9 @@ msgid "Colors, tags and comments on your files, and where they are kept"
 msgstr "Цвета, теги и комментарии к вашим файлам и место, где они хранятся"
 
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Commands of your own, and names given in one press"
-msgstr "Ваши собственные команды и имена, которые даются одним нажатием"
+msgid "Commands of your own, plugins, and names given in one press"
+msgstr ""
+"Ваши собственные команды, плагины и имена, которые даются одним нажатием"
 
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Where you've been, and what Glint remembers of it"
@@ -13068,6 +13126,11 @@ msgstr "Матовые панели"
 msgid "Pane opacity"
 msgstr "Непрозрачность панелей"
 
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugins folder"
+msgstr "Папка плагинов"
+
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add a folder or pattern"
 msgstr "Добавить папку или шаблон"
@@ -13117,6 +13180,49 @@ msgstr "Удалить {name}"
 #: crates/glint-views/src/components/studio/choose.rs
 msgid "Add"
 msgstr "Добавить"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "There is no {file} in this folder"
+msgstr "В этой папке нет {file}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} is over {size}"
+msgstr "Размер {file} больше {size}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} isn't saved as UTF-8"
+msgstr "Файл {file} сохранён не в UTF-8"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Couldn't read its {file}: {reason}"
+msgstr "Не удалось прочесть {file}: {reason}"
+
+#. {reason} is in English, and says what isn't as JSON has it, and in which line.
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} is wrong: {reason}"
+msgstr "В {file} ошибка: {reason}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} has no commands"
+msgstr "В {file} нет команд"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Command {number}: {problem}"
+msgstr "Команда {number}: {problem}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid ""
+"Each folder in it with a {file} adds commands to the right-click menus and "
+"the command palette. Glint asks before a plugin runs for the first time, and "
+"again once its files change."
+msgstr ""
+"Каждая папка в ней с файлом {file} добавляет команды в контекстные меню и "
+"палитру команд. Glint спрашивает перед первым запуском плагина и снова, "
+"когда его файлы изменятся."
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugins"
+msgstr "Плагины"
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -17604,6 +17710,40 @@ msgstr "Сжать «{name}» с паролем"
 msgid "Compress {what} with a password"
 msgstr "Сжать {what} с паролем"
 
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Run the plugin “{name}”?"
+msgstr "Запустить плагин «{name}»?"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "What it runs"
+msgstr "Что он запускает"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid ""
+"It can do whatever you can: change and delete your files, and use the "
+"internet. Allow it only if you trust where it comes from. Glint asks again "
+"once its files change."
+msgstr ""
+"Он может всё, что можете вы: изменять и удалять ваши файлы и пользоваться "
+"интернетом. Разрешайте его, только если доверяете источнику. Glint спросит "
+"снова, когда его файлы изменятся."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Its files have changed since you allowed it."
+msgstr "Его файлы изменились с тех пор, как вы его разрешили."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Some of its files came from the internet."
+msgstr "Некоторые его файлы загружены из интернета."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Look at its files"
+msgstr "Посмотреть его файлы"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Allow and run"
+msgstr "Разрешить и запустить"
+
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connected: there's nothing there yet"
 msgstr "Подключено: там пока ничего нет"
@@ -20029,6 +20169,9 @@ msgstr "Убрано из недавних: {what}"
 
 #~ msgid "Theme, colors, and the font, size and weight of text"
 #~ msgstr "Тема, цвета, а также шрифт, размер и насыщенность текста"
+
+#~ msgid "Commands of your own, and names given in one press"
+#~ msgstr "Ваши собственные команды и имена, которые даются одним нажатием"
 
 #~ msgid ""
 #~ "Difftastic compares code by its structure: what changed in it, not its "

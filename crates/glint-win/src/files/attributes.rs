@@ -7,9 +7,9 @@ use std::os::windows::io::{AsHandle, AsRawHandle};
 use std::path::Path;
 use windows::Win32::Foundation::{FILETIME, HANDLE};
 use windows::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, FILE_FLAGS_AND_ATTRIBUTES, GetFileAttributesExW, GetFileAttributesW,
-    GetFileExInfoStandard, GetFileInformationByHandle, GetFileTime, INVALID_FILE_ATTRIBUTES, SetFileAttributesW,
-    SetFileTime, WIN32_FILE_ATTRIBUTE_DATA,
+    BY_HANDLE_FILE_INFORMATION, FILE_FLAGS_AND_ATTRIBUTES, FILE_TYPE_DISK, GetFileAttributesExW, GetFileAttributesW,
+    GetFileExInfoStandard, GetFileInformationByHandle, GetFileTime, GetFileType, INVALID_FILE_ATTRIBUTES,
+    SetFileAttributesW, SetFileTime, WIN32_FILE_ATTRIBUTE_DATA,
 };
 use windows::core::PCWSTR;
 
@@ -95,6 +95,14 @@ pub fn identity(file: &impl AsHandle) -> io::Result<Identity> {
         volume_serial: info.dwVolumeSerialNumber,
         file_index: (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow),
     })
+}
+
+/// Whether the open `file` is one of a disk or a share. A link can lead to a pipe too, which may never come to an end for
+/// whoever reads it.
+#[must_use]
+pub fn is_on_disk(file: &impl AsHandle) -> bool {
+    // SAFETY: the handle is open while `file` is borrowed, which lasts through the call.
+    unsafe { GetFileType(HANDLE(file.as_handle().as_raw_handle())) == FILE_TYPE_DISK }
 }
 
 /// The three dates of a file or folder, as Windows keeps them, to give back unchanged. Unlike std's `FileTimes`, a

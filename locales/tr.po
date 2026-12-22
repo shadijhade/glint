@@ -1299,6 +1299,30 @@ msgstr "Glint o programı bilmiyor."
 msgid "{name} isn't installed anymore."
 msgstr "{name} artık yüklü değil."
 
+#: crates/glint-core/src/plugins.rs
+msgid "Plugins don't run while Glint runs as administrator."
+msgstr "Glint yönetici olarak çalışırken eklentiler çalışmaz."
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"Glint can't use its {file} as it is now. Settings → Right-click menu says "
+"why."
+msgstr ""
+"Glint, eklentinin {file} dosyasını şu anki haliyle kullanamıyor. Nedeni "
+"Ayarlar → Sağ tıklama menüsü bölümünde yazıyor."
+
+#: crates/glint-core/src/plugins.rs
+msgid "The plugin doesn't have this command anymore."
+msgstr "Eklentide artık bu komut yok."
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"There are more than {count} files and folders or {size} in its folder, too "
+"much to check before each run."
+msgstr ""
+"Klasöründe {count} dosya ve klasörden veya {size} boyutundan fazlası var: "
+"her çalıştırmadan önce denetlemek için çok fazla."
+
 #: crates/glint-core/src/proc.rs
 msgid "{exe} is missing next to the app; reinstall the app"
 msgstr "Uygulamanın yanında {exe} eksik; uygulamayı yeniden yükleyin"
@@ -2215,6 +2239,7 @@ msgstr "Glint'ten çık"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/settings/plugins.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
@@ -4871,6 +4896,7 @@ msgid "That command is no longer in Settings"
 msgstr "Bu komut artık Ayarlar'da değil"
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
+#: crates/glint-views/src/dialogs/plugin.rs
 msgid "Couldn't run “{name}”"
 msgstr "“{name}” çalıştırılamadı"
 
@@ -10820,6 +10846,37 @@ msgstr ""
 "bir bölümünü çalıştırabilir"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"Take out the character {code}: it can't be seen, or turns the text around"
+msgstr ""
+"{code} karakterini kaldırın: görünmüyor ya da metnin yönünü değiştiriyor"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Take out the long row of spaces: what comes after it is easy to miss"
+msgstr ""
+"Uzun boşluk dizisini kaldırın: ardından geleni gözden kaçırmak kolaydır"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "A command line has {count} characters at most"
+msgstr "Bir komut satırı en fazla {count} karakter olabilir"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"Glint doesn't check “{path}” before each run. Use an ordinary file in the "
+"plugin's folder instead."
+msgstr ""
+"Glint, “{path}” öğesini her çalıştırmadan önce denetlemez. Bunun yerine "
+"eklentinin klasöründeki sıradan bir dosyayı kullanın."
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"“{text}” isn't an extension. Write what comes after the last dot of a name, "
+"such as png."
+msgstr ""
+"“{text}” bir uzantı değil. Bir addaki son noktadan sonra geleni yazın, "
+"örneğin png."
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Empty space"
 msgstr "Boş alan"
 
@@ -10892,7 +10949,7 @@ msgstr "Öğe türü"
 #. any kind of items, beside "Files" and "Folders".
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Any"
-msgstr "Herhangi"
+msgstr "Hepsi"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "With several selected"
@@ -10907,6 +10964,7 @@ msgid "Run for each"
 msgstr "Her biri için çalıştır"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/plugins.rs
 msgid "{count} commands at most"
 msgstr "En fazla {count} komut"
 
@@ -12168,8 +12226,8 @@ msgstr ""
 "Dosyalarınızdaki renkler, etiketler ve yorumlar ile bunların saklandığı yer"
 
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Commands of your own, and names given in one press"
-msgstr "Kendi komutlarınız ve tek basışta verilen adlar"
+msgid "Commands of your own, plugins, and names given in one press"
+msgstr "Kendi komutlarınız, eklentiler ve tek basışta verilen adlar"
 
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Where you've been, and what Glint remembers of it"
@@ -12648,6 +12706,11 @@ msgstr "Buzlu cam bölmeler"
 msgid "Pane opacity"
 msgstr "Bölme opaklığı"
 
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugins folder"
+msgstr "Eklentiler klasörü"
+
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add a folder or pattern"
 msgstr "Klasör veya desen ekle"
@@ -12697,6 +12760,49 @@ msgstr "Kaldır: {name}"
 #: crates/glint-views/src/components/studio/choose.rs
 msgid "Add"
 msgstr "Ekle"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "There is no {file} in this folder"
+msgstr "Bu klasörde {file} yok"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} is over {size}"
+msgstr "{file} dosyası {size} boyutunu aşıyor"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} isn't saved as UTF-8"
+msgstr "{file} dosyası UTF-8 olarak kaydedilmemiş"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Couldn't read its {file}: {reason}"
+msgstr "{file} dosyası okunamadı: {reason}"
+
+#. {reason} is in English, and says what isn't as JSON has it, and in which line.
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} is wrong: {reason}"
+msgstr "{file} dosyası hatalı: {reason}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} has no commands"
+msgstr "{file} dosyasında komut yok"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Command {number}: {problem}"
+msgstr "Komut {number}: {problem}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid ""
+"Each folder in it with a {file} adds commands to the right-click menus and "
+"the command palette. Glint asks before a plugin runs for the first time, and "
+"again once its files change."
+msgstr ""
+"Buradaki, içinde {file} olan her klasör sağ tıklama menülerine ve komut "
+"paletine komutlar ekler. Glint, bir eklenti ilk kez çalışmadan önce sorar; "
+"dosyaları değiştiğinde yeniden sorar."
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugins"
+msgstr "Eklentiler"
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -16837,6 +16943,40 @@ msgstr "“{name}” öğesini parolayla sıkıştır"
 msgid "Compress {what} with a password"
 msgstr "Parolayla sıkıştır: {what}"
 
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Run the plugin “{name}”?"
+msgstr "“{name}” eklentisi çalıştırılsın mı?"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "What it runs"
+msgstr "Neleri çalıştırır"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid ""
+"It can do whatever you can: change and delete your files, and use the "
+"internet. Allow it only if you trust where it comes from. Glint asks again "
+"once its files change."
+msgstr ""
+"Sizin yapabildiğiniz her şeyi yapabilir: dosyalarınızı değiştirip silebilir "
+"ve interneti kullanabilir. Yalnızca geldiği yere güveniyorsanız izin verin. "
+"Dosyaları değiştiğinde Glint yeniden sorar."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Its files have changed since you allowed it."
+msgstr "İzin verdiğinizden beri dosyaları değişti."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Some of its files came from the internet."
+msgstr "Dosyalarından bazıları internetten geldi."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Look at its files"
+msgstr "Dosyalarına bak"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Allow and run"
+msgstr "İzin ver ve çalıştır"
+
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connected: there's nothing there yet"
 msgstr "Bağlandı: orada henüz bir şey yok"
@@ -18630,6 +18770,9 @@ msgstr "{what} son öğelerden çıkarıldı"
 
 #~ msgid "Theme, colors, and the font, size and weight of text"
 #~ msgstr "Tema, renkler, yazı tipi, boyut ve kalınlık"
+
+#~ msgid "Commands of your own, and names given in one press"
+#~ msgstr "Kendi komutlarınız ve tek basışta verilen adlar"
 
 #~ msgid ""
 #~ "Difftastic compares code by its structure: what changed in it, not its "

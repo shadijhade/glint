@@ -1,4 +1,4 @@
-//! Starting the commands a person added to the right-click menus (`glint_model::custom`).
+//! Starting the commands a person added to the right-click menus (`glint_model::custom`), and those of plugins.
 
 use super::super::Error;
 use super::open::CREATE_NEW_CONSOLE;
@@ -20,22 +20,30 @@ const LONGEST_LINE: usize = 32_767;
 /// and closes before that can be read.
 const LONGEST_PROMPT_LINE: usize = 8_191 - 41;
 
-/// Runs `command` on `targets`. What it starts is left running, whatever becomes of Glint.
+/// Runs `command` on `targets`. What it starts is left running, whatever becomes of Glint. `plugin` is the folder of the
+/// plugin that it is a command of, if it is one's.
 ///
 /// # Errors
 ///
 /// When there are too many targets, or its program can't be found or started. Runs after one that fails aren't started.
-pub(crate) fn run_custom_command(command: &CustomCommand, targets: &[Target]) -> Result<(), Error> {
-    let runs = custom::runs(command, targets).map_err(|TooManyRuns| Error::TooManyRuns)?;
+pub(crate) fn run_custom_command(
+    command: &CustomCommand,
+    targets: &[Target],
+    plugin: Option<&Path>,
+) -> Result<(), Error> {
+    let runs = custom::runs(command, targets, plugin).map_err(|TooManyRuns| Error::TooManyRuns)?;
     let path = std::env::var_os("PATH").unwrap_or_default();
     let path: Vec<PathBuf> = std::env::split_paths(&path).collect();
-    let program = find_program(&command.program, &path).ok_or_else(|| Error::NoProgram(command.program.clone()))?;
+    let name = command.program_in(plugin);
+    let Some(program) = find_program(&name, &path) else {
+        return Err(Error::NoProgram(name));
+    };
     for run in &runs {
         let started = command_for(&program, command, run)?
             .creation_flags(CREATE_NEW_CONSOLE)
             .spawn();
         started.map_err(|error| Error::Program {
-            name: command.program.clone(),
+            name: name.clone(),
             error,
         })?;
     }
@@ -132,6 +140,7 @@ fn names_its_own_line(line: &OsStr) -> bool {
 mod tests {
     use super::*;
     use crate::testing::name_with;
+    use glint_model::plugins::Plugin;
     use std::fs;
 
     /// Keeps a console program's window off the screen.
@@ -175,7 +184,7 @@ mod tests {
         let path: Vec<PathBuf> = std::env::split_paths(&path).collect();
         let found = find_program(program, &path).expect("it is there");
         let custom = custom(program, args);
-        let runs = custom::runs(&custom, targets).expect("few enough");
+        let runs = custom::runs(&custom, targets, None).expect("few enough");
         command_for(&found, &custom, &runs[0]).expect("it can run")
     }
 
@@ -289,6 +298,57 @@ mod tests {
         }
     }
 
+    /// The folder has an `&` in its name, and a script is run by Command Prompt.
+    #[test]
+    fn a_plugins_own_program_is_found_in_its_folder_and_told_where_that_is() {
+        let dir = TempDir::new("plugin");
+        dir.file("where am i.cmd", "@echo %1>%2");
+        let command = custom("{plugin}/where am i.cmd", &["{plugin}/data", "{parent}/told.txt"]);
+        let plugin = Some(dir.0.as_path());
+        let program = find_program(&command.program_in(plugin), &[]).expect("it is there");
+        assert_eq!(program, dir.0.join("where am i.cmd"));
+        let runs = custom::runs(&command, &[dir.file("a.txt", "")], plugin).expect("few enough");
+        let mut start = command_for(&program, &command, &runs[0]).expect("it can run");
+        let ended = start.creation_flags(CREATE_NO_WINDOW).status().expect("it starts");
+        assert!(ended.success());
+        assert_eq!(read(&dir, "told.txt").trim(), format!(r#""{}/data""#, dir.0.display()));
+
+        let missing = custom("{plugin}/no such.exe", &[]);
+        assert!(matches!(
+            run_custom_command(&missing, &[], plugin),
+            Err(Error::NoProgram(name)) if name == format!("{}/no such.exe", dir.0.display())
+        ));
+    }
+
+    /// The first is the line docs/plugins.md has. Command Prompt takes a `/` in the path of a script for a switch.
+    #[test]
+    fn a_plugins_script_runs_from_a_line_of_command_prompts() {
+        let dir = TempDir::new("plugin-line");
+        let plugin = dir.0.join("R&D tools");
+        fs::create_dir(&plugin).unwrap();
+        for script in ["make list.cmd", "list.cmd"] {
+            fs::write(plugin.join(script), "@echo %1>told.txt").unwrap();
+        }
+        let file = [dir.file("a b.txt", "")];
+        let prompt = find_program("cmd.exe", &[r"C:\Windows\System32".into()]).expect("it is there");
+        for (line, runs) in [
+            (r#"cmd.exe /C \"{plugin}\\make list.cmd\" {folder}"#, true),
+            (r"cmd.exe /C {plugin}\\list.cmd {folder}", true),
+            ("cmd.exe /C {plugin}/list.cmd {folder}", false),
+        ] {
+            let manifest = format!(r#"{{"commands": [{{"label": "List", "run": "{line}"}}]}}"#);
+            let read = Plugin::read("tools", &manifest).expect("a manifest without a fault");
+            let command = &read.commands[0].command;
+            let filled = custom::runs(command, &file, Some(&plugin)).expect("few enough");
+            let mut start = command_for(&prompt, command, &filled[0]).expect("it can run");
+            start.creation_flags(CREATE_NO_WINDOW).output().expect("it starts");
+            let told = fs::read_to_string(dir.0.join("told.txt")).ok();
+            let folder = runs.then(|| format!(r#""{}""#, dir.0.display()));
+            assert_eq!(told.as_deref().map(str::trim), folder.as_deref(), "{line}");
+            let _ = fs::remove_file(dir.0.join("told.txt"));
+        }
+    }
+
     #[test]
     fn a_program_is_found_as_at_a_prompt() {
         let dir = TempDir::new("find");
@@ -374,7 +434,7 @@ mod tests {
     fn what_cant_run_says_why_and_starts_nothing() {
         let dir = TempDir::new("refused");
         let file = dir.file("a.txt", "");
-        let run = |command: &CustomCommand, targets: &[Target]| run_custom_command(command, targets).unwrap_err();
+        let run = |command: &CustomCommand, targets: &[Target]| run_custom_command(command, targets, None).unwrap_err();
         let missing = custom("glint-has-no-such-program", &[]);
         assert!(matches!(
             run(&missing, std::slice::from_ref(&file)),
@@ -432,7 +492,7 @@ mod tests {
         let path = find_program(&script, &[]).expect("it is there");
         let command = custom(&*script, &["{names}"]);
         let fits = |count: usize| {
-            let run = custom::runs(&command, &named(count)).expect("one run").remove(0);
+            let run = custom::runs(&command, &named(count), None).expect("one run").remove(0);
             command_for(&path, &command, &run).is_ok()
         };
         let most = (1..500).take_while(|count| fits(*count)).count();
@@ -452,7 +512,7 @@ mod tests {
         };
         let check = |switches: &[&str], target: &Target| {
             let command = custom("cmd.exe", &[switches, &["/C", "echo {name}"]].concat());
-            let run = custom::runs(&command, std::slice::from_ref(target))
+            let run = custom::runs(&command, std::slice::from_ref(target), None)
                 .expect("one run")
                 .remove(0);
             command_for(prompt, &command, &run)

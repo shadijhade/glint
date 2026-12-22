@@ -18,6 +18,7 @@ use glint_model::grid::TileSize;
 use glint_model::groups::GroupBy;
 use glint_model::i18n::Language;
 use glint_model::location::Location;
+use glint_model::plugins::Plugin;
 use glint_model::rank::{Visit, frecency, fuzzy_indices, fuzzy_score};
 use glint_model::store::{PreviewPlace, RemoteConnection, SavedSearch, Theme, ViewMode};
 use glint_model::text::trim;
@@ -387,6 +388,8 @@ pub struct Inputs {
     pub new_kinds: Vec<(String, String)>,
     /// The commands the person added to the right-click menus.
     pub custom: Vec<CustomCommand>,
+    /// The plugins that can be used (read in the background).
+    pub plugins: Vec<Plugin>,
     /// The window answers a program's dialog.
     pub in_dialog: bool,
 }

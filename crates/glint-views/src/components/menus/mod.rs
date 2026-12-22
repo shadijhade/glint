@@ -21,6 +21,7 @@ mod item;
 pub(crate) mod kinds;
 mod open;
 mod opening;
+pub(crate) mod plugins;
 pub mod quick;
 mod running;
 pub mod send_to;
@@ -41,6 +42,8 @@ mod tests_head;
 mod tests_host;
 #[cfg(test)]
 mod tests_keys;
+#[cfg(test)]
+mod tests_plugins;
 #[cfg(test)]
 mod tests_quick;
 #[cfg(test)]
@@ -358,7 +361,7 @@ fn folder_entry(path: &str, modified: i64) -> FileEntry {
 impl EventEmitter<MenuEvent> for MenuHost {}
 
 impl MenuHost {
-    /// A host that reads the editors and New kinds from glint-core.
+    /// A host that reads the editors, New kinds and plugins from glint-core.
     pub fn new(cx: &mut Context<Self>) -> Self {
         Self::with_sources(Sources::core(), cx)
     }
@@ -376,6 +379,7 @@ impl MenuHost {
             shell_calls: std::rc::Rc::default(),
         };
         host.read_lists(true, cx);
+        host.read_plugins(cx);
         cx.set_global(SharedHost(cx.weak_entity()));
         host
     }
@@ -571,6 +575,22 @@ impl MenuHost {
                     Ok(list) => this.data.new_kinds = list,
                     Err(error) => glint_core::crash::note(format_args!("couldn't read the kinds of New: {error}")),
                 }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Reads the plugins in the background: for each menu, and when the person comes back to the window, as they do once
+    /// they have put one in its folder or changed one. No menu waits for it.
+    pub fn read_plugins(&self, cx: &mut Context<Self>) {
+        let plugins = (self.sources.plugins)();
+        cx.spawn(async move |this, cx| {
+            let plugins = core_bridge::call(plugins).await;
+            this.update(cx, |this, _| match plugins {
+                Ok(list) => this.data.plugins = list,
+                // The list stays as it was.
+                Err(error) => glint_core::crash::note(format_args!("couldn't read the plugins: {error}")),
             })
             .ok();
         })

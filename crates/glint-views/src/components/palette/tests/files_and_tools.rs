@@ -12,6 +12,7 @@ use glint_model::custom::{CustomCommand, Kinds, Scope};
 use glint_model::entries::attr;
 use glint_model::location::{Location, Place};
 use glint_model::paths::into_text;
+use glint_model::plugins::Plugin;
 use glint_model::store::SavedSearch;
 use std::path::{Path, PathBuf};
 
@@ -400,6 +401,59 @@ fn a_persons_command_is_found_by_its_label_and_has_its_icon() {
     let found = rank(&offered, "wsl");
     assert_eq!(found[0].label.as_ref(), "Öffne im WSL");
     assert_eq!(found[0].icon, IconName::Wrench);
+}
+
+/// The commands of plugins that `inputs` offer, each with the paths it runs on.
+fn of_plugins(inputs: &Inputs) -> Vec<(String, Vec<PathBuf>)> {
+    let commands = actions(inputs);
+    let offered = commands.iter().filter(|command| command.id.starts_with("plugin:"));
+    let asked = offered.map(|command| match menu_event(command) {
+        MenuEvent::PluginCommand { plugin, label, targets } => {
+            assert_eq!(command.id, format!("plugin:{plugin}:{label}"));
+            assert_eq!(command.label.as_ref(), label);
+            (label, targets.iter().map(|target| target.path.clone()).collect())
+        }
+        other => panic!("{} runs {other:?}", command.id),
+    });
+    asked.collect()
+}
+
+#[test]
+fn a_plugins_commands_are_for_the_selection_or_the_folder_and_found_by_the_plugins_name_too() {
+    let manifest = r#"{"name": "Picture tools", "commands": [
+        {"label": "Halve", "run": "halve.exe {paths}", "types": ["png"], "icon": "wrench"},
+        {"label": "Sort", "run": "sort.exe {paths}"}
+    ]}"#;
+    let plugin = Plugin::read("picture-tools", manifest).expect("a manifest without a fault");
+    let with = |names: &[&str]| Inputs {
+        plugins: vec![plugin.clone()],
+        ..with_selected(names)
+    };
+    let row = |label: &str, paths: &[&str]| (label.to_string(), paths.iter().map(PathBuf::from).collect::<Vec<_>>());
+    let (picture, words) = (path("a.png"), path("a.txt"));
+    assert_eq!(
+        of_plugins(&with(&["a.png"])),
+        [row("Halve", &[&picture]), row("Sort", &[&picture])]
+    );
+    assert_eq!(
+        of_plugins(&with(&["a.png", "a.txt"])),
+        [row("Sort", &[&picture, &words])]
+    );
+    assert_eq!(of_plugins(&with(&[])), [row("Sort", &[HERE])]);
+    let mut archive = with(&["a.png"]);
+    archive.listing.in_archive = true;
+    archive.chosen_entries[0].attrs |= attr::IN_ARCHIVE;
+    assert_eq!(of_plugins(&archive), []);
+
+    let offered = all(&with(&["a.png"]));
+    let found = rank(&offered, "picture tools");
+    let found: Vec<_> = found.iter().map(|command| command.label.as_ref()).collect();
+    assert!(found.contains(&"Halve") && found.contains(&"Sort"), "{found:?}");
+    let halve = find(&offered, "plugin:picture-tools:Halve").expect("it is offered");
+    assert_eq!(
+        (halve.icon, halve.detail.as_deref()),
+        (IconName::Wrench, Some("Picture tools"))
+    );
 }
 
 #[test]

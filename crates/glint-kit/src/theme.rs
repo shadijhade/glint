@@ -49,7 +49,9 @@ use turn::Colors;
 const SANS: &str = "Segoe UI Variable Text";
 const SANS_FALLBACK: &str = "Segoe UI";
 const MONO: &str = "Cascadia Mono";
-const MONO_FALLBACK: &str = "Consolas";
+/// Every Windows has it, and it draws a sign or a box for each character that no family has. A line that somebody has to
+/// see as it is stands in this one, whatever they chose for code.
+pub const CONSOLAS: &str = "Consolas";
 
 /// `hsl(h s% l%)`: hue in degrees, saturation and lightness in percent.
 #[must_use]
@@ -784,7 +786,7 @@ pub fn own_families(cx: &mut App) -> Families {
     };
     let own = Families {
         text: first(SANS, SANS_FALLBACK, cx).into(),
-        code: first(MONO, MONO_FALLBACK, cx).into(),
+        code: first(MONO, CONSOLAS, cx).into(),
     };
     cx.set_global(own.clone());
     own

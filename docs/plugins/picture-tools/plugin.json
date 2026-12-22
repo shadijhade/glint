@@ -1,0 +1,10 @@
+{
+  "name": "Picture tools",
+  "commands": [
+    {
+      "label": "Resize to half",
+      "types": ["png", "jpg", "jpeg", "bmp"],
+      "run": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File {plugin}/half.ps1 {paths}"
+    }
+  ]
+}

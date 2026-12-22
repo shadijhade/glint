@@ -8,6 +8,7 @@ use crate::actions;
 use crate::explorer::fake::{FakeDisk, file, folder, path_with_unit};
 use crate::explorer::{Drive, DriveKind, Explorer, KnownFolder, KnownId, init_with};
 use crate::testing::{self, Board};
+use glint_core::openers::Opener;
 use glint_model::aware::Clip;
 use glint_model::grid::TileSize;
 use glint_model::location::Place;
@@ -759,6 +760,40 @@ fn typing_filters_and_arrows_and_enter_run_a_command(cx: &mut TestAppContext) {
     w.press("enter");
     w.cx.run_until_parked();
     assert_eq!(*w.got.borrow(), vec!["new-tab", "settings"]);
+}
+
+/// The plugins' folder can be on a slow drive.
+#[gpui_kit::test]
+fn the_editors_do_not_wait_for_the_plugins(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut w = world(cx);
+    let (answer, answered) = async_channel::bounded::<Vec<Plugin>>(1);
+    w.open_with(Sources {
+        tools: Arc::new(|_| {
+            let editor = Opener {
+                id: "vscode",
+                name: "VS Code",
+                terminal: false,
+                path: "code.exe".into(),
+            };
+            Box::pin(async { Tools { openers: vec![editor] } })
+        }),
+        plugins: Arc::new(move || {
+            let answered = answered.clone();
+            Box::pin(async move { answered.recv().await.unwrap_or_default() })
+        }),
+    });
+    let has = |w: &mut World, label: &str| w.results().iter().any(|result| result == label);
+    w.settle(|w| has(w, "Open this folder in VS Code"));
+    assert!(!has(&mut w, "Sort"));
+    let plugin = Plugin::read(
+        "sorts",
+        r#"{"commands": [{"label": "Sort", "run": "sort.exe {paths}"}]}"#,
+    );
+    let plugins = vec![plugin.expect("a manifest without a fault")];
+    answer.try_send(plugins).expect("the palette waits for them");
+    w.settle(|w| has(w, "Sort"));
+    assert!(has(&mut w, "Open this folder in VS Code"), "both are there");
 }
 
 #[gpui_kit::test]

@@ -1,7 +1,7 @@
 //! What the menus read that isn't in the explorer: the editors and terminals found on this PC, the kinds File
-//! Explorer's New menu has, the tags on the items, the next Undo, the paired PCs.
+//! Explorer's New menu has, the plugins, the tags on the items, the next Undo, the paired PCs.
 //!
-//! The first two come from glint-core, read in the background ([`Sources`]) when the host is made and again each time
+//! The first three come from glint-core, read in the background ([`Sources`]) when the host is made and again each time
 //! a menu opens, so a menu never waits: it shows what was last read. Windows' own menu comes from there too, when it is
 //! asked for ([`windows`](super::windows)). Tests give [`Sources`] fakes.
 
@@ -13,6 +13,7 @@ use glint_core::newmenu::NewKind;
 use glint_core::openers::Opener;
 use glint_model::custom::CustomCommand;
 use glint_model::marks::{Label, Marks};
+use glint_model::plugins::Plugin;
 use gpui_kit::App;
 use std::collections::HashMap;
 use std::future::Future;
@@ -26,6 +27,8 @@ pub struct MenuData {
     pub openers: Vec<Opener>,
     /// The kinds of file Windows' New menu has.
     pub new_kinds: Vec<NewKind>,
+    /// The plugins that can be used, whose commands the menus have.
+    pub plugins: Vec<Plugin>,
     /// The tags each item has, by its path in lower case: what the rows read, for the items the menu is about. An item
     /// not read yet is missing.
     pub tags: HashMap<String, Vec<String>>,
@@ -82,13 +85,15 @@ impl MenuData {
 /// A boxed async read.
 pub(super) type Fut<T> = Pin<Box<dyn Future<Output = Result<T, CoreError>> + Send>>;
 
-/// Where the two lists and Windows' own menu come from: glint-core in the app, fakes in tests.
+/// Where the three lists and Windows' own menu come from: glint-core in the app, fakes in tests.
 #[derive(Clone)]
 pub struct Sources {
     /// `openers::openers`.
     pub openers: Arc<dyn Fn() -> Fut<Vec<Opener>> + Send + Sync>,
     /// `newmenu::new_kinds`.
     pub new_kinds: Arc<dyn Fn() -> Fut<Vec<NewKind>> + Send + Sync>,
+    /// `plugins::usable`.
+    pub plugins: Arc<dyn Fn() -> Fut<Vec<Plugin>> + Send + Sync>,
     /// `shellmenu::SideMenu`.
     pub windows_menu: ReadMenu,
 }
@@ -108,17 +113,19 @@ impl Sources {
             new_kinds: Arc::new(|| {
                 Box::pin(async { glint_core::newmenu::new_kinds().await.map_err(CoreError::failed) })
             }),
+            plugins: Arc::new(|| Box::pin(async { glint_core::plugins::usable().await.map_err(CoreError::failed) })),
             windows_menu: Self::core_menu(),
         }
     }
 
-    /// Nothing found anywhere (a PC with no editors and no New kinds).
+    /// Nothing found anywhere (a PC with no editors, no New kinds and no plugins).
     #[cfg(test)]
     #[must_use]
     pub fn empty() -> Sources {
         Sources {
             openers: Arc::new(|| Box::pin(async { Ok(Vec::new()) })),
             new_kinds: Arc::new(|| Box::pin(async { Ok(Vec::new()) })),
+            plugins: Arc::new(|| Box::pin(async { Ok(Vec::new()) })),
             windows_menu: Self::core_menu(),
         }
     }

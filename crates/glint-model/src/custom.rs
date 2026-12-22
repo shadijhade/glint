@@ -17,14 +17,21 @@
 //! | `{names}` | every item, an argument each: its name where the command starts in its folder, else its path |
 //!
 //! `{{` and `}}` are a brace each, and a brace that isn't a token's stands for itself.
+//!
+//! The commands of a plugin ([`crate::plugins`]) are read and run by the same rules. They have one more token, in their
+//! program too: `{plugin}`, the plugin's folder.
 
+use crate::paths::into_text;
 use crate::store::{clean_name, lenient_deserialize};
+use crate::text::shortened;
+use regex::Regex;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
 use std::iter::once;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 pub use line::for_terminal;
 
@@ -42,6 +49,15 @@ pub const LONGEST_LABEL: usize = 80;
 /// The most programs one click starts ([`Repeat::Each`]): a command for each of ten thousand selected files would take
 /// the PC down with it.
 pub const MOST_RUNS: usize = 100;
+
+/// The token of a plugin's folder.
+const PLUGIN: &str = "plugin";
+
+/// The most spaces and tabs there can be in a row in the command line of a plugin.
+pub const WIDEST_GAP: usize = 8;
+
+/// The longest command line a command of a plugin has, in characters: whoever is asked to allow it reads all of it.
+pub const LONGEST_LINE: usize = 2_000;
 
 /// A command the person added to Glint's right-click menus.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -182,6 +198,20 @@ impl CustomCommand {
         line
     }
 
+    /// Its program as it is started. `plugin` is the folder of the plugin that it is a command of, if it is one's.
+    #[must_use]
+    pub fn program_in(&self, plugin: Option<&Path>) -> String {
+        let Some(plugin) = plugin else {
+            return self.program.clone();
+        };
+        let text = |piece| match piece {
+            Piece::Text(own) => own.to_owned(),
+            Piece::Token(PLUGIN) => into_text(plugin),
+            Piece::Token(other) => as_written(other),
+        };
+        pieces(&self.program).into_iter().map(text).collect()
+    }
+
     /// Whether a whole path is filled in somewhere in its arguments, so that it can find the items wherever it starts.
     #[must_use]
     pub fn has_paths(&self) -> bool {
@@ -228,6 +258,19 @@ pub enum Problem {
     ListInsideText(String),
     /// With a `^` before this token, or before a quote it counts on, Command Prompt would take a name apart.
     EscapedToken(String),
+    /// This character in the command line of a plugin draws as nothing or turns the text around it, so the line would
+    /// look like another one to whoever is asked to allow it.
+    HiddenCharacter(char),
+    /// There is a longer gap in the command line of a plugin than [`WIDEST_GAP`]: what comes after it would be out of
+    /// sight for whoever is asked to allow it.
+    WideGap,
+    /// The command line of a plugin is over [`LONGEST_LINE`] characters.
+    LongLine,
+    /// This path in the command line of a plugin leads to what isn't read in its folder before each run, so nobody would
+    /// be asked again once it has changed.
+    Unread(String),
+    /// This is written for the end of a file's name in a plugin, and no name ends like it.
+    NotAnExtension(String),
 }
 
 /// `label` as command `id` of `commands` can have it, its words with single spaces between them.
@@ -236,6 +279,18 @@ pub enum Problem {
 ///
 /// When it is empty or too long, or another command has it.
 pub fn check_label(commands: &[CustomCommand], id: &str, label: &str) -> Result<String, Problem> {
+    label_beside(commands.iter().filter(|command| command.id != id), label)
+}
+
+/// `label` as a command beside `others` can have it, its words with single spaces between them.
+///
+/// # Errors
+///
+/// As [`check_label`].
+pub(crate) fn label_beside<'a>(
+    others: impl Iterator<Item = &'a CustomCommand>,
+    label: &str,
+) -> Result<String, Problem> {
     let label = clean_name(label, usize::MAX);
     if label.is_empty() {
         return Err(Problem::EmptyLabel);
@@ -243,7 +298,7 @@ pub fn check_label(commands: &[CustomCommand], id: &str, label: &str) -> Result<
     if label.chars().count() > LONGEST_LABEL {
         return Err(Problem::LongLabel);
     }
-    if has_label(commands.iter().filter(|command| command.id != id), &label) {
+    if has_label(others, &label) {
         return Err(Problem::DuplicateLabel);
     }
     Ok(label)
@@ -276,6 +331,91 @@ fn free_label(commands: &[CustomCommand], label: String) -> String {
 /// When a quote isn't closed, no program is named, there are too many arguments, or a token is unknown or where it
 /// can't be filled in.
 pub fn read_command_line(line: &str) -> Result<(String, Vec<String>), Problem> {
+    read_line(line, is_one)
+}
+
+/// [`read_command_line`] for a command of a plugin, which can have `{plugin}` in it. Whoever is asked to allow the
+/// plugin has to see all that the line has.
+///
+/// # Errors
+///
+/// As [`read_command_line`], and when something in it wouldn't be seen or isn't read before each run, or its program has
+/// a token that isn't `{plugin}`.
+pub(crate) fn read_plugin_line(line: &str) -> Result<(String, Vec<String>), Problem> {
+    if line.chars().count() > LONGEST_LINE {
+        return Err(Problem::LongLine);
+    }
+    if let Some(hidden) = HIDDEN.find(line).and_then(|found| found.as_str().chars().next()) {
+        return Err(Problem::HiddenCharacter(hidden));
+    }
+    if line.split(|c| !is_blank(c)).any(|gap| gap.len() > WIDEST_GAP) {
+        return Err(Problem::WideGap);
+    }
+    if let Some(path) = unread_path(line) {
+        return Err(Problem::Unread(shortened(&path, LONGEST_LABEL).into_owned()));
+    }
+    let read = |line: &str| read_line(line, |token| is_one(token) || token == PLUGIN);
+    let (program, args) = read(line)?;
+    // What runs is the line as it is drawn, where a quote inside a word is gone: it can hide Command Prompt's switch.
+    let drawn = CustomCommand {
+        program,
+        args,
+        ..CustomCommand::default()
+    };
+    let (program, args) = read(&drawn.command_line())?;
+    // In a command of the person's own, such a word is a part of the program's name.
+    if let Some(unknown) = tokens(&program).find(|token| *token != PLUGIN) {
+        return Err(Problem::UnknownToken(unknown.to_owned()));
+    }
+    Ok((program, args))
+}
+
+/// Whether `c` parts the words of a command line.
+fn is_blank(c: char) -> bool {
+    matches!(c, ' ' | '\t')
+}
+
+/// The first path in `line` to what `glint_core::plugins` doesn't read in the plugin's folder: a second stream of a file,
+/// whose name follows a `:`, and what is in Git's own folder.
+fn unread_path(line: &str) -> Option<String> {
+    let mut quoted = false;
+    let ends = |c| {
+        quoted ^= c == '"';
+        !quoted && is_blank(c)
+    };
+    let folder = as_written(PLUGIN);
+    // Docker takes the folder as `{plugin}:/plugin`.
+    let is_stream = |name: &str| name.split_once(':').is_some_and(|(_, stream)| !stream.is_empty());
+    line.split(ends).find_map(|word| {
+        // Command Prompt takes a `^` out of a name, and a quote.
+        let word = word.replace(['"', '^'], "");
+        let (_, inside) = word.split_once(&folder)?;
+        let is_unread = inside.split(['/', '\\']).any(|name| is_git(name) || is_stream(name));
+        is_unread.then(|| format!("{folder}{inside}"))
+    })
+}
+
+/// Whether Windows takes `name` for Git's own folder: in any case, with dots and spaces after it, and by the short name
+/// it gives a folder called that.
+fn is_git(name: &str) -> bool {
+    let name = name.trim_end_matches(['.', ' ']).to_ascii_lowercase();
+    let is_number = |number: &str| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+    name == ".git" || name.strip_prefix("git~").is_some_and(is_number)
+}
+
+/// A character that draws as nothing, or turns the text around it: controls, spaces but the common one and the tab, what
+/// only shapes the letters beside it, numbers that no character has, and the braille sign without a dot. For each of the
+/// others Consolas has a sign or a box.
+static HIDDEN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\x{2800}--[ \t]]").expect("a pattern that compiles")
+});
+
+/// The program and the arguments of `line`. `is_one` is whether a token is filled in with one text there.
+///
+/// # Errors
+///
+/// As [`read_command_line`].
+fn read_line(line: &str, is_one: impl Fn(&str) -> bool) -> Result<(String, Vec<String>), Problem> {
     let (line, prompt_line) = line::split_at_switch(line);
     let prompt_line = prompt_line.trim();
     line::check_prompt_line(prompt_line)?;
@@ -284,7 +424,7 @@ pub fn read_command_line(line: &str) -> Result<(String, Vec<String>), Problem> {
         .next()
         .filter(|program| !program.trim().is_empty())
         .ok_or(Problem::EmptyProgram)?;
-    if let Some(token) = tokens(&program).find(|token| is_one(token) || is_list(token)) {
+    if let Some(token) = tokens(&program).find(|token| *token != PLUGIN && (is_one(token) || is_list(token))) {
         return Err(Problem::ProgramHasToken(token.to_owned()));
     }
     let mut args: Vec<String> = words.collect();
@@ -419,14 +559,15 @@ impl Run {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TooManyRuns;
 
-/// The runs of `command` on `targets`, with the tokens of its arguments filled in. A token that can't be stays as it is
-/// written ([`Problem::UnknownToken`], [`Problem::ListInsideText`], [`Problem::EscapedToken`]): Settings refuses it, and
-/// a settings file edited by hand can have it.
+/// The runs of `command` on `targets`, with the tokens of its arguments filled in: `{plugin}` with `plugin`, the folder
+/// of the plugin that it is a command of, if it is one's. A token that can't be stays as it is written
+/// ([`Problem::UnknownToken`], [`Problem::ListInsideText`], [`Problem::EscapedToken`]): Settings refuses it, and a
+/// settings file edited by hand can have it.
 ///
 /// # Errors
 ///
 /// When there would be more than [`MOST_RUNS`].
-pub fn runs(command: &CustomCommand, targets: &[Target]) -> Result<Vec<Run>, TooManyRuns> {
+pub fn runs(command: &CustomCommand, targets: &[Target], plugin: Option<&Path>) -> Result<Vec<Run>, TooManyRuns> {
     let for_each_run = match command.repeat {
         Repeat::Once => targets.len().max(1),
         Repeat::Each => 1,
@@ -435,11 +576,11 @@ pub fn runs(command: &CustomCommand, targets: &[Target]) -> Result<Vec<Run>, Too
     if runs.len() > MOST_RUNS {
         return Err(TooManyRuns);
     }
-    Ok(runs.filter_map(|targets| run_on(command, targets)).collect())
+    Ok(runs.filter_map(|targets| run_on(command, targets, plugin)).collect())
 }
 
 /// One run of `command` on all of `targets`, or None when there are none.
-fn run_on(command: &CustomCommand, targets: &[Target]) -> Option<Run> {
+fn run_on(command: &CustomCommand, targets: &[Target], plugin: Option<&Path>) -> Option<Run> {
     let first = targets.first()?;
     let folder = match targets {
         [only] if only.is_folder => &only.path,
@@ -463,8 +604,10 @@ fn run_on(command: &CustomCommand, targets: &[Target]) -> Option<Run> {
                 }
             })
             .collect(),
+        PLUGIN => plugin.map(Path::as_os_str).into_iter().collect(),
         _ => Vec::new(),
     };
+    let is_one = |token: &str| is_one(token) || (token == PLUGIN && plugin.is_some());
     let in_arg = if line::is_terminal(&command.program) {
         for_terminal
     } else {
@@ -601,7 +744,7 @@ mod tests {
 
     /// The one run of `line` on `targets`.
     fn run(line: &str, targets: &[Target]) -> Run {
-        let mut runs = runs(&command(line), targets).expect("few enough runs");
+        let mut runs = runs(&command(line), targets, None).expect("few enough runs");
         assert_eq!(runs.len(), 1, "{line}");
         runs.remove(0)
     }
@@ -792,7 +935,7 @@ mod tests {
         ] {
             let mut braces = command("a.exe");
             braces.args = vec![arg.into()];
-            let ready = runs(&braces, &targets).expect("one run");
+            let ready = runs(&braces, &targets, None).expect("one run");
             assert_eq!(ready[0].args, [becomes], "{arg}");
         }
     }
@@ -801,7 +944,7 @@ mod tests {
     fn a_token_settings_would_refuse_runs_as_it_is_written() {
         let mut edited = command("a.exe");
         edited.args = strings(&["{fodler}", "--files={paths}"]);
-        let ready = runs(&edited, &[file(r"D:\a.txt"), file(r"D:\b.txt")]).expect("one run");
+        let ready = runs(&edited, &[file(r"D:\a.txt"), file(r"D:\b.txt")], None).expect("one run");
         assert_eq!(ready[0].args, ["{fodler}", "--files={paths}"]);
     }
 
@@ -809,15 +952,15 @@ mod tests {
     fn a_command_for_each_item_runs_once_for_each_up_to_a_hundred() {
         let mut each = command("a.exe {path} {paths} {folder}");
         each.repeat = Repeat::Each;
-        let two = runs(&each, &[folder(r"D:\src"), file(r"E:\b.txt")]).expect("two runs");
+        let two = runs(&each, &[folder(r"D:\src"), file(r"E:\b.txt")], None).expect("two runs");
         let args: Vec<_> = two.into_iter().map(|run| run.args).collect();
         assert_eq!(args, [[r"D:\src"; 3], [r"E:\b.txt", r"E:\b.txt", r"E:\"]]);
         let many: Vec<Target> = (0..=MOST_RUNS).map(|n| file(format!(r"D:\{n}.txt"))).collect();
-        assert_eq!(runs(&each, &many), Err(TooManyRuns));
-        assert_eq!(runs(&each, &many[1..]).map(|runs| runs.len()), Ok(MOST_RUNS));
+        assert_eq!(runs(&each, &many, None), Err(TooManyRuns));
+        assert_eq!(runs(&each, &many[1..], None).map(|runs| runs.len()), Ok(MOST_RUNS));
         each.repeat = Repeat::Once;
-        assert_eq!(runs(&each, &many).map(|runs| runs.len()), Ok(1));
-        assert_eq!(runs(&each, &[]), Ok(Vec::new()), "nothing to run on");
+        assert_eq!(runs(&each, &many, None).map(|runs| runs.len()), Ok(1));
+        assert_eq!(runs(&each, &[], None), Ok(Vec::new()), "nothing to run on");
     }
 
     #[test]
@@ -840,7 +983,7 @@ mod tests {
         let mut edited = command("cmd.exe");
         edited.args = strings(&["/K", "copy", "{path}", r"D:\My Files", "&&", "exit"]);
         assert_eq!(edited.command_line(), r#"cmd.exe /K copy {path} "D:\My Files" && exit"#);
-        let ready = runs(&edited, &items).expect("one run");
+        let ready = runs(&edited, &items, None).expect("one run");
         assert_eq!(ready[0].prompt_line, r#"copy "D:\R&D\a b.txt" "D:\My Files" && exit"#);
         assert_eq!(read_command_line(r#"cmd.exe /C echo "{name}"#), Err(Problem::OpenQuote));
         assert_eq!(
@@ -874,7 +1017,7 @@ mod tests {
         }
         let mut edited = command("cmd.exe");
         edited.args = strings(&["/C", r#"type {path} & echo ^"{name}^""#]);
-        let ready = runs(&edited, &item).expect("one run");
+        let ready = runs(&edited, &item, None).expect("one run");
         assert_eq!(ready[0].prompt_line, r#"type "D:\R&D\a&b.txt" & echo ^"{name}^""#);
         // In quotes a `^` is itself, as in what `findstr` looks for. Others do no harm, nor do those after the name.
         for (line, reads) in [

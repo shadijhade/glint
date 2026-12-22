@@ -1412,6 +1412,30 @@ msgstr "لا يعرف Glint هذا البرنامج."
 msgid "{name} isn't installed anymore."
 msgstr "لم يعد {name} مثبتًا."
 
+#: crates/glint-core/src/plugins.rs
+msgid "Plugins don't run while Glint runs as administrator."
+msgstr "لا تعمل المكونات الإضافية أثناء تشغيل Glint كمسؤول."
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"Glint can't use its {file} as it is now. Settings → Right-click menu says "
+"why."
+msgstr ""
+"لا يستطيع Glint استخدام {file} الخاص بالمكون الإضافي بحالته الحالية. السبب "
+"مذكور في الإعدادات ← القائمة المختصرة."
+
+#: crates/glint-core/src/plugins.rs
+msgid "The plugin doesn't have this command anymore."
+msgstr "لم يعد هذا الأمر موجودًا في المكون الإضافي."
+
+#: crates/glint-core/src/plugins.rs
+msgid ""
+"There are more than {count} files and folders or {size} in its folder, too "
+"much to check before each run."
+msgstr ""
+"يوجد في مجلده أكثر من {count} من الملفات والمجلدات أو {size}، وهذا أكثر من "
+"أن يُفحص قبل كل تشغيل."
+
 #: crates/glint-core/src/proc.rs
 msgid "{exe} is missing next to the app; reinstall the app"
 msgstr "{exe} مفقود بجوار التطبيق؛ أعد تثبيت التطبيق"
@@ -2372,6 +2396,7 @@ msgstr "الخروج من Glint"
 #: crates/glint-views/src/components/preview/frame/menu.rs
 #: crates/glint-views/src/components/preview/frame.rs
 #: crates/glint-views/src/components/preview/pdf/draw.rs
+#: crates/glint-views/src/components/settings/plugins.rs
 #: crates/glint-views/src/components/sidebar/groups.rs
 #: crates/glint-views/src/dialogs/password.rs
 #: crates/glint-views/src/dialogs/versions.rs crates/glint-views/src/notices.rs
@@ -5033,6 +5058,7 @@ msgid "That command is no longer in Settings"
 msgstr "لم يعد هذا الأمر موجودًا في الإعدادات"
 
 #: crates/glint-ui/src/workspace/commands/menu.rs
+#: crates/glint-views/src/dialogs/plugin.rs
 msgid "Couldn't run “{name}”"
 msgstr "تعذر تشغيل «{name}»"
 
@@ -11443,6 +11469,34 @@ msgid ""
 msgstr "احذف ^ التي تسبق {token}: بسببها قد ينفّذ موجه الأوامر جزءًا من الاسم"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"Take out the character {code}: it can't be seen, or turns the text around"
+msgstr "أزل الحرف {code}: فهو غير مرئي أو يغيّر اتجاه النص"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "Take out the long row of spaces: what comes after it is easy to miss"
+msgstr "أزل سلسلة المسافات الطويلة: فما يأتي بعدها يسهل ألا يُلاحظ"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid "A command line has {count} characters at most"
+msgstr "سطر الأمر {count} حرف على الأكثر"
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"Glint doesn't check “{path}” before each run. Use an ordinary file in the "
+"plugin's folder instead."
+msgstr ""
+"لا يفحص Glint «{path}» قبل كل تشغيل. استخدم بدلًا منه ملفًا عاديًا في مجلد "
+"المكون الإضافي."
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
+msgid ""
+"“{text}” isn't an extension. Write what comes after the last dot of a name, "
+"such as png."
+msgstr ""
+"النص «{text}» ليس امتدادًا. اكتب ما يأتي بعد آخر نقطة في الاسم، مثل png."
+
+#: crates/glint-views/src/components/settings/custom_menu.rs
 msgid "Empty space"
 msgstr "المساحة الفارغة"
 
@@ -11531,6 +11585,7 @@ msgid "Run for each"
 msgstr "تشغيل لكل عنصر"
 
 #: crates/glint-views/src/components/settings/custom_menu.rs
+#: crates/glint-views/src/components/settings/plugins.rs
 msgid "{count} commands at most"
 msgstr "الحد الأقصى {count} أمرًا"
 
@@ -12831,8 +12886,8 @@ msgid "Colors, tags and comments on your files, and where they are kept"
 msgstr "الألوان والوسوم والتعليقات على ملفاتك، ومكان حفظها"
 
 #: crates/glint-views/src/components/settings/pages.rs
-msgid "Commands of your own, and names given in one press"
-msgstr "أوامرك الخاصة، وأسماء تُعطى بضغطة واحدة"
+msgid "Commands of your own, plugins, and names given in one press"
+msgstr "أوامرك الخاصة، والمكونات الإضافية، وأسماء تُعطى بضغطة واحدة"
 
 #: crates/glint-views/src/components/settings/pages.rs
 msgid "Where you've been, and what Glint remembers of it"
@@ -13309,6 +13364,11 @@ msgstr "أجزاء بزجاج مصنفر"
 msgid "Pane opacity"
 msgstr "عتامة الأجزاء"
 
+#: crates/glint-views/src/components/settings/pages.rs
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugins folder"
+msgstr "مجلد المكونات الإضافية"
+
 #: crates/glint-views/src/components/settings/pattern.rs
 msgid "Add a folder or pattern"
 msgstr "إضافة مجلد أو نمط"
@@ -13358,6 +13418,49 @@ msgstr "إزالة {name}"
 #: crates/glint-views/src/components/studio/choose.rs
 msgid "Add"
 msgstr "إضافة"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "There is no {file} in this folder"
+msgstr "لا يوجد {file} في هذا المجلد"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} is over {size}"
+msgstr "حجم {file} أكبر من {size}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} isn't saved as UTF-8"
+msgstr "الملف {file} غير محفوظ بترميز UTF-8"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Couldn't read its {file}: {reason}"
+msgstr "تعذرت قراءة {file}: {reason}"
+
+#. {reason} is in English, and says what isn't as JSON has it, and in which line.
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} is wrong: {reason}"
+msgstr "في {file} خطأ: {reason}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Its {file} has no commands"
+msgstr "لا توجد أوامر في {file}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Command {number}: {problem}"
+msgstr "الأمر {number}: {problem}"
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid ""
+"Each folder in it with a {file} adds commands to the right-click menus and "
+"the command palette. Glint asks before a plugin runs for the first time, and "
+"again once its files change."
+msgstr ""
+"كل مجلد بداخله يحتوي على {file} يضيف أوامر إلى القوائم المختصرة ولوحة "
+"الأوامر. يسأل Glint قبل أن يعمل المكون الإضافي لأول مرة، ويسأل مجددًا عندما "
+"تتغير ملفاته."
+
+#: crates/glint-views/src/components/settings/plugins.rs
+msgid "Plugins"
+msgstr "المكونات الإضافية"
 
 #: crates/glint-views/src/components/settings/shortcut.rs
 msgid ""
@@ -18125,6 +18228,39 @@ msgstr "ضغط «{name}» بكلمة مرور"
 msgid "Compress {what} with a password"
 msgstr "ضغط {what} بكلمة مرور"
 
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Run the plugin “{name}”?"
+msgstr "هل تريد تشغيل المكون الإضافي «{name}»؟"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "What it runs"
+msgstr "ما يشغّله المكون الإضافي"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid ""
+"It can do whatever you can: change and delete your files, and use the "
+"internet. Allow it only if you trust where it comes from. Glint asks again "
+"once its files change."
+msgstr ""
+"يمكنه فعل كل ما يمكنك فعله: تغيير ملفاتك وحذفها واستخدام الإنترنت. اسمح به "
+"فقط إذا كنت تثق بمصدره. يسأل Glint مجددًا عندما تتغير ملفاته."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Its files have changed since you allowed it."
+msgstr "تغيّرت ملفاته منذ أن سمحت به."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Some of its files came from the internet."
+msgstr "بعض ملفاته من الإنترنت."
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Look at its files"
+msgstr "عرض ملفاته"
+
+#: crates/glint-views/src/dialogs/plugin.rs
+msgid "Allow and run"
+msgstr "السماح والتشغيل"
+
 #: crates/glint-views/src/dialogs/remote.rs
 msgid "Connected: there's nothing there yet"
 msgstr "تم الاتصال: لا يوجد شيء هناك بعد"
@@ -21117,6 +21253,9 @@ msgstr "تمت إزالة {what} من الأخيرة"
 
 #~ msgid "Theme, colors, and the font, size and weight of text"
 #~ msgstr "السمة والألوان، وخط النص وحجمه وسُمكه"
+
+#~ msgid "Commands of your own, and names given in one press"
+#~ msgstr "أوامرك الخاصة، وأسماء تُعطى بضغطة واحدة"
 
 #~ msgid ""
 #~ "Difftastic compares code by its structure: what changed in it, not its "

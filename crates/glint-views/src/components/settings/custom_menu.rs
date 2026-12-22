@@ -11,8 +11,9 @@ use crate::components::menus::custom::{ICONS, icon_of};
 use crate::kit::prelude::*;
 use crate::{state, t, theme};
 use glint_model::custom::{
-    self, CustomCommand, Kinds, LONGEST_LABEL, MOST_ARGS, MOST_COMMANDS, Problem, Repeat, Scope,
+    self, CustomCommand, Kinds, LONGEST_LABEL, LONGEST_LINE, MOST_ARGS, MOST_COMMANDS, Problem, Repeat, Scope,
 };
+use glint_model::format::format_count;
 
 actions!(
     glint_settings_commands,
@@ -72,8 +73,8 @@ fn change(cx: &mut App, id: &str, change: impl FnOnce(&mut CustomCommand)) {
     });
 }
 
-/// Why a text can't be kept, as its box says it.
-fn words(problem: &Problem) -> SharedString {
+/// Why a text can't be kept, as its box says it, or why a plugin's command can't be used.
+pub(super) fn words(problem: &Problem) -> SharedString {
     let braced = |token: &str| format!("{{{token}}}");
     match problem {
         Problem::EmptyLabel => t!("Give the command a name"),
@@ -98,6 +99,23 @@ fn words(problem: &Problem) -> SharedString {
         Problem::EscapedToken(token) => t!(
             "Take out the ^ before {token}: because of it, Command Prompt could run a part of a name",
             token = braced(token)
+        ),
+        Problem::HiddenCharacter(hidden) => t!(
+            "Take out the character {code}: it can't be seen, or turns the text around",
+            code = format!("U+{:04X}", u32::from(*hidden))
+        ),
+        Problem::WideGap => t!("Take out the long row of spaces: what comes after it is easy to miss"),
+        Problem::LongLine => t!(
+            "A command line has {count} characters at most",
+            count = format_count(LONGEST_LINE)
+        ),
+        Problem::Unread(path) => t!(
+            "Glint doesn't check “{path}” before each run. Use an ordinary file in the plugin's folder instead.",
+            path = path
+        ),
+        Problem::NotAnExtension(text) => t!(
+            "“{text}” isn't an extension. Write what comes after the last dot of a name, such as png.",
+            text = text
         ),
     }
 }

@@ -4,14 +4,15 @@ use super::groups::{Place, menu};
 use super::{ActionMaker, Command, Inputs, Kind, Run, shortcut_of};
 use crate::actions;
 use crate::components::menus::kinds::{is_marks_file, on_disk};
-use crate::components::menus::{CompressFormat, MenuEvent, custom, key_text, why_not_clean_up};
+use crate::components::menus::{CompressFormat, MenuEvent, custom, key_text, plugins, why_not_clean_up};
 use crate::explorer::JobKind;
 use crate::kit::prelude::*;
 use crate::t;
-use glint_model::custom::{CustomCommand, Menu, Target};
+use glint_model::custom::{Menu, Target};
 use glint_model::entries::{FileEntry, is_archive_file, is_archived};
 use glint_model::file_types::PreviewKind;
 use glint_model::paths::into_text;
+use glint_model::plugins::PluginCommand;
 use std::cell::LazyCell;
 use std::sync::Arc;
 
@@ -303,10 +304,10 @@ pub(super) fn tools(inputs: &Inputs, place: &Place) -> Vec<Command> {
     out
 }
 
-/// The commands the person added to the right-click menus, each once: for what is selected when that menu has it, else
-/// for the folder shown.
+/// The commands the person added to the right-click menus and those of plugins, each once: for what is selected when that
+/// menu has it, else for the folder shown.
 pub(super) fn custom_commands(inputs: &Inputs, place: &Place) -> Vec<Command> {
-    if inputs.custom.is_empty() {
+    if inputs.custom.is_empty() && inputs.plugins.is_empty() {
         return Vec::new();
     }
     let chosen = inputs.chosen_entries.as_slice();
@@ -315,22 +316,43 @@ pub(super) fn custom_commands(inputs: &Inputs, place: &Place) -> Vec<Command> {
     // Made for the first command that runs on them: a hundred thousand files can be selected.
     let items = LazyCell::new(|| custom::items(chosen));
     let folder = LazyCell::new(|| custom::folder(inputs.path.to_path_buf()));
-    let listed = |command: &CustomCommand| {
-        let targets: &Arc<[Target]> = if on_chosen.is_some_and(|menu| command.is_in(menu)) {
-            &items
-        } else if on_folder.is_some_and(|menu| command.is_in(menu)) {
-            &folder
+    let targets = |is_for_chosen: bool, is_for_folder: bool| -> Option<&Arc<[Target]>> {
+        if is_for_chosen {
+            Some(&items)
         } else {
-            return None;
-        };
+            is_for_folder.then(|| &*folder)
+        }
+    };
+    let added = inputs.custom.iter().filter_map(|command| {
+        let is_in = |menu| command.is_in(menu);
+        let targets = targets(on_chosen.is_some_and(is_in), on_folder.is_some_and(is_in))?;
         Some(menu(
             &format!("custom-{}", command.id),
             command.label.clone(),
             custom::icon_of(command).icon,
             custom::event(command, targets),
         ))
-    };
-    inputs.custom.iter().filter_map(listed).collect()
+    });
+    let in_chosen = on_chosen.map(|menu| plugins::in_menu_of(menu, chosen));
+    let in_folder = on_folder.map(|_| plugins::in_folder_menu());
+    let of_plugins = inputs.plugins.iter().flat_map(|plugin| {
+        let listed = |command: &PluginCommand| {
+            let is_for_chosen = in_chosen.as_ref().is_some_and(|is_in| is_in(command));
+            let is_for_folder = in_folder.as_ref().is_some_and(|is_in| is_in(command));
+            let targets = targets(is_for_chosen, is_for_folder)?;
+            let label = &command.command.label;
+            let mut row = menu(
+                &format!("plugin:{}:{label}", plugin.id),
+                label.clone(),
+                custom::icon_of(&command.command).icon,
+                plugins::event(plugin, command, targets),
+            );
+            row.detail = Some(plugin.name.clone().into());
+            Some(row)
+        };
+        plugin.commands.iter().filter_map(listed).collect::<Vec<_>>()
+    });
+    added.chain(of_plugins).collect()
 }
 
 /// X-Ray, comparing, the folder's history and cleaning up.

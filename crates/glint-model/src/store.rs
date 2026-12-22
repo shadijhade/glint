@@ -156,6 +156,11 @@ pub struct AppState {
     /// Where the dialogs that Glint answered for other programs were used. Not written before one was.
     #[serde(skip_serializing_if = "is_untouched")]
     pub file_dialogs: DialogMemory,
+    /// The plugins that the person allowed to run, by the names of their folders, each with the fingerprint that its
+    /// files had (`glint_core::plugins`). A settings file never holds them: one from somebody else would allow what this
+    /// person was never asked about. Not written while empty.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub allowed_plugins: BTreeMap<String, String>,
 }
 
 /// Whether nothing was kept in a part of the state yet.
@@ -186,6 +191,7 @@ impl Default for AppState {
             recent_tags: Vec::new(),
             notices: BTreeMap::new(),
             file_dialogs: DialogMemory::default(),
+            allowed_plugins: BTreeMap::new(),
         }
     }
 }
@@ -219,6 +225,7 @@ lenient_deserialize!(AppState {
     "recentTags" => recent_tags,
     "notices" => notices,
     "fileDialogs" => file_dialogs,
+    "allowedPlugins" => allowed_plugins,
 });
 
 /// An id that starts with `prefix` and that none of `ids` is: it counts on from the highest in use. A damaged id at u64's

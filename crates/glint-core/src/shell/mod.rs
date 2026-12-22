@@ -11,7 +11,7 @@ use glint_model::custom::{CustomCommand, Target};
 use glint_model::paths::into_text;
 use glint_win::shell::drag::DropEffect;
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use thread::ShellThread;
 
@@ -186,7 +186,16 @@ pub async fn open_terminal(path: PathBuf) -> Result<(), Error> {
 ///
 /// When there are too many items for it, its program can't be found or started, or the task fails.
 pub async fn run_custom_command(command: CustomCommand, targets: Arc<[Target]>) -> Result<(), Error> {
-    spawn_blocking(move || imp::run_custom_command(&command, &targets)).await?
+    spawn_blocking(move || imp::run_custom_command(&command, &targets, None)).await?
+}
+
+/// [`run_custom_command`] for a command of the plugin in the folder at `plugin`.
+///
+/// # Errors
+///
+/// As [`run_custom_command`].
+pub(crate) fn run_plugin_command(command: &CustomCommand, targets: &[Target], plugin: &Path) -> Result<(), Error> {
+    imp::run_custom_command(command, targets, Some(plugin))
 }
 
 /// Opens the native Windows 11 Share flyout (Nearby Sharing, Phone Link, Outlook, Teams…) for `paths`.

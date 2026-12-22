@@ -167,4 +167,10 @@ pub enum MenuEvent {
     ChooseSendTo { paths: Vec<PathBuf>, kind: JobKind },
     /// A command the person added to the menus, by its id in Settings. The rows of one menu share what they run on.
     CustomCommand { id: String, targets: Arc<[Target]> },
+    /// The command called `label` of the plugin in the folder called `plugin`.
+    PluginCommand {
+        plugin: String,
+        label: String,
+        targets: Arc<[Target]>,
+    },
 }

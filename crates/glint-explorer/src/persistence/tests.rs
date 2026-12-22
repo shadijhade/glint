@@ -15,6 +15,7 @@ use glint_model::store::{
 };
 use glint_model::style::ThemeFile;
 use serde_json::{Map, Value};
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use std::time::{Duration, Instant};
@@ -1231,6 +1232,21 @@ fn the_exported_file_never_holds_a_secret_field() {
     }
 }
 
+/// A file from somebody else would allow a plugin that this person was never asked about.
+#[test]
+fn a_settings_file_neither_holds_nor_brings_the_allowed_plugins() {
+    let mut state = sample();
+    state.allowed_plugins.insert("picture-tools".into(), "a1".into());
+    let text = export_settings(&state, &ALL_PARTS, 0).expect("exports");
+    assert!(!text.contains("picture-tools"), "{text}");
+    let brings = r#"{"glint":"settings","version":1,"pinned":["D:\\a"],"allowedPlugins":{"other":"b2"}}"#;
+    let file = SettingsFile::parse(brings).expect("parses");
+    for merge in [true, false] {
+        import_settings(&mut state, &file, &ALL_PARTS, merge);
+        assert_eq!(state.allowed_plugins.keys().collect::<Vec<_>>(), ["picture-tools"]);
+    }
+}
+
 /// A path in `C:\` named `name` and an unpaired surrogate, which no valid Unicode text can hold.
 fn not_unicode(name: &str) -> PathBuf {
     let mut units: Vec<u16> = format!("C:\\{name}").encode_utf16().collect();
@@ -1490,6 +1506,10 @@ fn a_secondary_window_refuses_changes_to_what_the_main_window_keeps(cx: &mut gpu
         );
         assert_eq!(try_update_app(cx, |a| a.options.ocr = true), Ok(()));
         assert!(app(cx).is_some_and(|a| a.options.ocr && a.pinned == started.pinned));
+        // What was allowed here isn't asked about again as long as the window is open.
+        let allowed = BTreeMap::from([("picture-tools".to_string(), "a1".to_string())]);
+        assert_eq!(try_update_app(cx, |a| a.allowed_plugins.clone_from(&allowed)), Ok(()));
+        assert!(app(cx).is_some_and(|a| a.allowed_plugins == allowed));
     });
     end_secondary_run(cx, &dir);
 }
@@ -1524,12 +1544,16 @@ fn a_secondary_windows_own_changes_stay_until_the_main_window_makes_the_same_one
             s.show_hidden = true;
             s.tile_size = TileSize::Large;
         });
-        update_app(cx, |a| a.options.matching.case_sensitive = true);
+        update_app(cx, |a| {
+            a.options.matching.case_sensitive = true;
+            a.allowed_plugins.insert("mine".into(), "a1".into());
+        });
     });
-    // The main window saves a light theme and another pin.
+    // The main window saves a light theme, another pin and another plugin.
     let mut newer = sample();
     newer.settings.theme = Theme::Light;
     newer.pinned.push(Location::from_path("C:\\Newly"));
+    newer.allowed_plugins.insert("theirs".into(), "b1".into());
     cx.update(|cx| {
         apply_reloaded(cx, newer.clone());
         let live = crate::state::settings(cx);
@@ -1541,6 +1565,7 @@ fn a_secondary_windows_own_changes_stay_until_the_main_window_makes_the_same_one
         let saved = app(cx).expect("a saved state");
         assert!(saved.options.matching.case_sensitive);
         assert_eq!(saved.pinned, newer.pinned);
+        assert_eq!(saved.allowed_plugins.keys().collect::<Vec<_>>(), ["mine", "theirs"]);
         assert!(saved.settings.show_hidden, "and are what the window keeps");
     });
     // Then it changes the tiles too.
@@ -1552,6 +1577,37 @@ fn a_secondary_windows_own_changes_stay_until_the_main_window_makes_the_same_one
         assert!(live.show_hidden);
     });
     end_secondary_run(cx, &dir);
+}
+
+#[test]
+fn a_plugin_is_allowed_as_the_window_that_was_asked_last_has_it() {
+    let plugins = |of: &[(&str, &str)]| -> BTreeMap<String, String> {
+        of.iter()
+            .map(|(plugin, files)| ((*plugin).to_owned(), (*files).to_owned()))
+            .collect()
+    };
+    let base = plugins(&[("both", "1"), ("mine", "1"), ("neither", "1"), ("theirs", "1")]);
+    let mine = plugins(&[
+        ("both", "2"),
+        ("mine", "2"),
+        ("mine new", "1"),
+        ("neither", "1"),
+        ("theirs", "1"),
+    ]);
+    let theirs = plugins(&[("both", "3"), ("mine", "1"), ("theirs", "2"), ("theirs new", "1")]);
+    let followed = followed_plugins(&base, mine, theirs);
+    let kept = [
+        ("both", "3"),
+        ("mine", "2"),
+        ("mine new", "1"),
+        ("theirs", "2"),
+        ("theirs new", "1"),
+    ];
+    assert_eq!(
+        followed,
+        plugins(&kept),
+        "one that the main window no longer has is gone"
+    );
 }
 
 /// The main window's new visits and folder views reach a secondary window's explorer, which keeps its own tabs, and

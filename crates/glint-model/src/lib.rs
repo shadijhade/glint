@@ -47,6 +47,7 @@ pub mod page_text;
 pub mod path_json;
 pub mod paths;
 pub mod plain;
+pub mod plugins;
 pub mod po;
 #[cfg(test)]
 mod proptests;

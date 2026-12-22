@@ -17,6 +17,7 @@
 use crate::unheard::{Unheard, unheard};
 use glint_model::store::{AppState, PinnedSet, Session, Settings};
 use gpui_kit::{App, Global};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -362,9 +363,9 @@ pub fn hand_to_keepers(cx: &mut App, tags_before: &[String]) {
 
 /// What a secondary window holds once the main window saved `theirs`, when it last took `base` and holds `mine`: the
 /// main window's state, but for each part that only the window changed since `base`. A part is a field of the state,
-/// or one setting as it is saved. The window's tabs and last folder are always its own. The parts the main window
-/// keeps for every window ([`changes_what_main_keeps`]) are never the window's to change, so they are the main
-/// window's.
+/// one setting as it is saved, or one allowed plugin. The window's tabs and last folder are always its own. The parts
+/// the main window keeps for every window ([`changes_what_main_keeps`]) are never the window's to change, so they are
+/// the main window's.
 fn followed(base: &AppState, mine: AppState, theirs: AppState) -> AppState {
     /// The window's part when only it changed it since `base`, else the main window's.
     fn pick<T: PartialEq>(base: &T, mine: T, theirs: T) -> T {
@@ -398,6 +399,7 @@ fn followed(base: &AppState, mine: AppState, theirs: AppState) -> AppState {
         recent_tags,
         notices,
         file_dialogs,
+        allowed_plugins,
     } = mine;
     AppState {
         query: pick(&base.query, query, theirs.query),
@@ -420,7 +422,24 @@ fn followed(base: &AppState, mine: AppState, theirs: AppState) -> AppState {
         recent_tags: pick(&base.recent_tags, recent_tags, theirs.recent_tags),
         notices: pick(&base.notices, notices, theirs.notices),
         file_dialogs: pick(&base.file_dialogs, file_dialogs, theirs.file_dialogs),
+        allowed_plugins: followed_plugins(&base.allowed_plugins, allowed_plugins, theirs.allowed_plugins),
     }
+}
+
+/// The plugins a secondary window may run once the main window saved `theirs`, when it last took `base` and holds
+/// `mine`: the main window's, with those that only the window was allowed since `base`.
+fn followed_plugins(
+    base: &BTreeMap<String, String>,
+    mine: BTreeMap<String, String>,
+    mut theirs: BTreeMap<String, String>,
+) -> BTreeMap<String, String> {
+    for (plugin, files) in mine {
+        let was = base.get(&plugin);
+        if was != Some(&files) && theirs.get(&plugin) == was {
+            theirs.insert(plugin, files);
+        }
+    }
+    theirs
 }
 
 /// The settings a secondary window uses once the main window saved `theirs`, when it last took `base` and uses
@@ -537,8 +556,8 @@ fn try_update_app_if(cx: &mut App, change: impl FnOnce(&mut AppState) -> bool) -
 }
 
 /// Whether `after` changes, past `before`, what the main window keeps for every window: all but a secondary window's
-/// own parts, which are its last search and the search switches, the views and visits of its folders, its tabs and
-/// its last folder. A secondary window keeps those as long as it is open.
+/// own parts, which are its last search and the search switches, the views and visits of its folders, its tabs, its last
+/// folder and the plugins it was allowed to run. A secondary window keeps those as long as it is open.
 fn changes_what_main_keeps(before: &AppState, after: &AppState) -> bool {
     // Every part is named, so a new one has to be placed.
     let AppState {
@@ -550,6 +569,7 @@ fn changes_what_main_keeps(before: &AppState, after: &AppState) -> bool {
         folder_views: _,
         last_folder: _,
         session: _,
+        allowed_plugins: _,
         history,
         settings,
         pinned,

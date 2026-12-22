@@ -403,6 +403,7 @@ fn expected() -> AppState {
         ]),
         // Newer than the file.
         file_dialogs: glint_model::file_dialog::DialogMemory::default(),
+        allowed_plugins: BTreeMap::new(),
     }
 }
 

@@ -11,7 +11,7 @@ use super::event::MenuEvent;
 use super::item::{closed_note, open_in_menu, read_only_note, shared_note};
 use super::kinds::on_a_drive;
 use super::spec::{Command, Entry, Node, Task, separator, visible_items, when};
-use super::{NoCleanup, custom, quick, why_not_clean_up};
+use super::{NoCleanup, custom, plugins, quick, why_not_clean_up};
 use crate::explorer::{NoAccess, TabId};
 use crate::kit::prelude::*;
 use crate::{i18n, notices, t};
@@ -485,7 +485,8 @@ impl Facts<'_> {
         ]
     }
 
-    /// The rows after the view menus: Terminal and the commands the person added, then Search here and Folder sizes.
+    /// The rows after the view menus: Terminal, the commands the person added and those of plugins, then Search here and
+    /// Folder sizes.
     fn place_rows(&self, m: &mut Vec<Option<Node>>) {
         let Facts {
             place,
@@ -506,7 +507,9 @@ impl Facts<'_> {
         }));
         // Recent and the Gallery are places with no folder for a program to start in.
         if reads && place.is_folder_path() {
-            let rows = custom::rows(&c.data.custom, Menu::Folder, || custom::folder(self.folder_path()));
+            let targets = || custom::folder(self.folder_path());
+            let mut rows = custom::rows(&c.data.custom, Menu::Folder, targets);
+            rows.extend(plugins::rows(&c.data.plugins, plugins::in_folder_menu(), targets));
             if !rows.is_empty() {
                 m.extend(rows);
                 m.push(Some(separator()));
