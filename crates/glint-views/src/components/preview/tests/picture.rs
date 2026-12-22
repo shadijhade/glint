@@ -150,6 +150,56 @@ fn close(a: f32, b: f32) -> bool {
 }
 
 #[gpui_kit::test]
+fn gif_controls_in_the_pane_and_quick_look_leave_stills_and_space_alone(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let moving = testing::pictures::gif((60, 34), (60, 34), 5, &[]);
+    let still = testing::pictures::gif((60, 34), (60, 34), 1, &[]);
+    env.open_files("motion", &[("moving.gif", &moving), ("still.gif", &still)]);
+    env.select("moving.gif");
+    let button = "preview-gif-play";
+    assert!(env.has_id(button));
+    let label = |env: &mut Env| testing::by_id(&mut env.visual, button).label().unwrap().to_string();
+    let initial = label(&mut env);
+    assert!(matches!(initial.as_str(), "Play" | "Pause"));
+    env.click(button);
+    assert_ne!(label(&mut env), initial);
+    env.click(button);
+    assert_eq!(label(&mut env), initial);
+    env.look();
+    env.click_in_look(button);
+    env.press("space");
+    assert!(env.looked_at().is_none());
+    env.select("still.gif");
+    assert!(!env.has_id(button));
+    env.select("moving.gif");
+    assert!(env.has_id(button), "reopening should still animate");
+}
+
+#[gpui_kit::test]
+fn switching_back_or_opening_quick_look_reuses_the_decoded_gif(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut env = setup(cx);
+    let animated = testing::pictures::gif((64, 40), (64, 40), 9, &[]);
+    let still = testing::pictures::gif((20, 14), (20, 14), 1, &[]);
+    env.open_files("reuse", &[("active.gif", &animated), ("static.gif", &still)]);
+    env.select("active.gif");
+    assert!(env.has_id("preview-gif-play"));
+    // A second disk access would fail. Only the harness's temporary fixture goes away.
+    std::fs::remove_file(env.path("active.gif")).expect("remove temporary test file");
+    env.look();
+    env.click_in_look("preview-gif-play");
+    env.press("space");
+    env.select("static.gif");
+    assert!(!env.has_id("preview-gif-play"));
+    env.select("active.gif");
+    assert!(
+        env.has_id("preview-gif-play"),
+        "the cached animation must survive switching away"
+    );
+}
+
+#[gpui_kit::test]
 fn a_picture_is_drawn_here_and_says_its_size(cx: &mut TestAppContext) {
     let _guard = testing::lock();
     let mut picture = Picture::small(cx);

@@ -3,6 +3,7 @@
 //!
 //! A picture is read [`Whole`] and then made as large as it is drawn, which is all the GPU has to hold of it.
 
+use super::movie::{Plan, Source};
 use super::reduce::Reduced;
 use crate::components::preview::sources::{Drawable, Sources};
 use crate::core_bridge;
@@ -104,6 +105,9 @@ pub(crate) struct Whole {
 enum MadeOf {
     Pixels {
         picture: DynamicImage,
+        // Keep the original GIF until the foreground preview asks for motion.
+        // Embedded pictures and wallpaper stills keep using the normal path.
+        gif: Option<Vec<u8>>,
         /// How many pixels it has by itself, each way. Those of a large Photoshop document are fewer here.
         own: (u32, u32),
         turn: Orientation,
@@ -218,13 +222,16 @@ impl Whole {
     /// The picture whose file is `bytes`, with the extension `ext`. Its pixels are decoded here, which is work for a
     /// background thread. None when it isn't of a kind read here, is broken, or would take more than [`MAX_DECODED`].
     pub(crate) fn of(bytes: Vec<u8>, ext: &str, renderer: SvgRenderer, permit: Permit) -> Option<Self> {
-        let made_of = if sniff(&bytes, ext)? == ImageFormat::Svg {
+        let format = sniff(&bytes, ext)?;
+        let made_of = if format == ImageFormat::Svg {
             MadeOf::Shapes {
                 shapes: Box::new(drawing(&bytes, MAX_BYTES, &renderer)?),
                 renderer,
             }
         } else {
-            let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
+            let reader = ImageReader::new(Cursor::new(bytes.as_slice()))
+                .with_guessed_format()
+                .ok()?;
             let mut decoder = reader.into_decoder().ok()?;
             let (width, height) = decoder.dimensions();
             // The decoder's own limits leave out the memory for what it hands over. Of an animation that is the first
@@ -236,6 +243,7 @@ impl Whole {
                 own: (width, height),
                 turn: decoder.orientation().unwrap_or(Orientation::NoTransforms),
                 picture: DynamicImage::from_decoder(decoder).ok()?,
+                gif: (format == ImageFormat::Gif).then_some(bytes),
             }
         };
         Some(Self {
@@ -266,6 +274,7 @@ impl Whole {
         Ok(Self {
             made_of: MadeOf::Pixels {
                 picture: picture.into(),
+                gif: None,
                 own: pixels.own,
                 turn: Orientation::NoTransforms,
             },
@@ -299,6 +308,39 @@ impl Whole {
                 shapes: false,
             },
         }
+    }
+
+    /// Return frame zero without waiting for the animation. The remaining work
+    /// and the decode permit travel together to the background worker.
+    ///
+    /// # Errors
+    ///
+    /// Returns the reason the first picture could not be drawn, or
+    /// [`NoPicture::Unknown`] if the preview is no longer wanted.
+    pub(super) fn preview(
+        mut self,
+        drawn: Size<f32>,
+        waited_for: &dyn Fn() -> bool,
+    ) -> Result<(Decoded, Option<Source>), NoPicture> {
+        if !waited_for() {
+            return Err(NoPicture::Unknown);
+        }
+        if let MadeOf::Pixels {
+            gif: Some(bytes), own, ..
+        } = &self.made_of
+            && let Some(plan) = Plan::of(bytes, *own)
+            && let MadeOf::Pixels {
+                gif: Some(bytes),
+                picture,
+                ..
+            } = self.made_of
+        {
+            let (first, source) = plan
+                .first(picture, bytes, self.permit.take())
+                .ok_or(NoPicture::Unknown)?;
+            return Ok((first, Some(source)));
+        }
+        self.at(drawn, waited_for).map(|still| (still, None))
     }
 
     /// The picture to draw at `drawn`, in the screen's own pixels. It has at least as many as that, while there are so
@@ -569,6 +611,7 @@ mod tests {
         let read = Whole {
             made_of: MadeOf::Pixels {
                 picture: RgbaImage::new(40, 30).into(),
+                gif: None,
                 own: (4000, 3000),
                 turn: Orientation::Rotate90,
             },
@@ -825,7 +868,7 @@ mod tests {
     }
 
     #[test]
-    fn an_animation_is_read_as_its_first_frame() {
+    fn embedded_pictures_keep_their_first_frame() {
         for (animation, own) in [
             (gif((100, 80), (100, 80), 8, &[]), size(100., 80.)),
             // What is broken after its first frame doesn't matter.
@@ -837,6 +880,33 @@ mod tests {
             let decoded = animation.at(own, &|| true).expect("its first frame is shown");
             assert_eq!(decoded.image.frame_count(), 1);
         }
+    }
+
+    #[test]
+    fn preview_plays_a_gif_but_leaves_single_frames_and_webp_alone() {
+        let bytes = gif((100, 80), (100, 80), 8, &[]);
+        let slide = whole(bytes.clone()).unwrap();
+        let own = slide.own_size().size;
+        let (first, movie) = slide.preview(own, &|| true).unwrap();
+        let source = movie.unwrap();
+        let movie = source.clip.clone();
+        assert!(Arc::ptr_eq(&first.image, &movie.first));
+        assert_eq!(movie.rest.len(), 7);
+        assert_eq!(movie.delays.len(), 8);
+        assert!(movie.delays.iter().all(|&ms| ms > 0));
+        assert!(
+            movie.rest.iter().all(|frame| frame.get().is_none()),
+            "frame zero must be independent of later frames"
+        );
+        source.fill(|| true).unwrap();
+        assert!(movie.rest.iter().all(|frame| frame.get().is_some()));
+        assert!(whole(bytes).unwrap().preview(own, &|| false).is_err());
+        for still in [gif((10, 10), (10, 10), 1, &[]), webp((4, 4), 3)] {
+            assert!(whole(still).unwrap().preview(own, &|| true).unwrap().1.is_none());
+        }
+        let long = gif((2, 2), (2, 2), 601, &[]);
+        let (_, movie) = whole(long).unwrap().preview(own, &|| true).unwrap();
+        assert!(movie.is_none(), "a long sequence should never loop only its beginning");
     }
 
     #[test]

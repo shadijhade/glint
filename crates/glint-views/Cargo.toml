@@ -19,6 +19,8 @@ glint-win = { path = "../glint-win" }
 glint-kit = { path = "../glint-kit" }
 glint-explorer = { path = "../glint-explorer" }
 async-channel = "2"
+# Already used by image. Count GIF frames without decompressing the pixels before the preview opens.
+gif = { version = "0.14", default-features = false, features = ["std"] }
 # Already in the build (GPUI, glint-core, usvg), these decoders too (GPUI's): the preview's pictures, and pixels
 # straight into a RenderImage (PDF pages).
 image = { version = "0.25", default-features = false, features = [

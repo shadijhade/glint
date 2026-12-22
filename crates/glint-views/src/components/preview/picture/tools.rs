@@ -83,6 +83,11 @@ impl PictureView {
     /// The row under the picture, and what it has room for.
     pub(super) fn tools(&self, ready: &Ready, window: &mut Window, cx: &mut Context<Self>) -> (AnyElement, InRow) {
         let tools = self.tools_for(ready);
+        // Like the overflow menu, keep playback reachable even in a narrow pane.
+        let gap = space(GAP).to_pixels(window.rem_size());
+        let player_width = self
+            .play_button(cx)
+            .map_or(px(0.), |button| width_of(button, window, cx) + gap);
         let in_row = Widths {
             zoom: width_of(self.zoom_buttons(ready, cx), window, cx),
             size: width_of(size_of(ready), window, cx),
@@ -91,9 +96,9 @@ impl PictureView {
                 .map(|&tool| width_of(self.chip(tool, cx), window, cx))
                 .collect(),
             menu: width_of(self.menu_button(cx), window, cx),
-            gap: space(GAP).to_pixels(window.rem_size()),
+            gap,
         }
-        .fit(self.space_for(window).width);
+        .fit(self.space_for(window).width - player_width);
         let row = row_start()
             .id("preview-picture-tools")
             .role(Role::Toolbar)
@@ -102,6 +107,7 @@ impl PictureView {
             .size_full()
             .justify_center()
             .gap(space(GAP))
+            .children(self.play_button(cx))
             .when(in_row.size, |row| row.child(size_of(ready)))
             .when(in_row.zoom, |row| row.child(self.zoom_buttons(ready, cx)))
             .children(tools[..in_row.tools].iter().map(|&tool| self.chip(tool, cx)))

@@ -11,7 +11,7 @@
 //! of its own frames and none while the window is in the background or Windows asks for no motion.
 
 mod effects;
-mod frames;
+pub(crate) mod frames;
 mod layer;
 mod prepare;
 mod set;
