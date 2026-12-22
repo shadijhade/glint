@@ -175,8 +175,14 @@ fn fly_step(step: &str, cx: &mut App) {
     }
     // The marks' dialogs and keys: `import:<file>`, `export` (of the folder shown), `settings:<section>`,
     // `key:<keystroke>` (made up, as the pointer is: `key:enter`, `key:escape`).
-    // Also: `rename:<pattern>` (Batch rename over the folder's files, with that pattern).
+    // Also: `rename:<pattern>` (Batch rename over the folder's files, with that pattern), `do:<command>` (one of the
+    // window's commands by its name: `do:CompareFiles`), and `versions`, `xray`, `sums` and `server`, the dialogs that
+    // open for the selected item or from a menu.
     let head: (&str, &str) = step.split_once(':').unwrap_or((step, ""));
+    if matches!(head.0, "do" | "versions" | "xray" | "sums" | "server") {
+        fly_item_step(head, cx);
+        return;
+    }
     if matches!(head.0, "import" | "export" | "settings" | "key" | "rename") {
         fly_dialog_step(head, cx);
         return;
@@ -354,6 +360,33 @@ fn fly_dialog_step(head: (&str, &str), cx: &mut App) {
     .ok();
 }
 
+/// A step that runs a command by its name, or opens a dialog of the selected item: `head` is its name and what follows
+/// the colon.
+fn fly_item_step(head: (&str, &str), cx: &mut App) {
+    use crate::dialogs;
+    let Some(main) = startup::main_window(cx) else {
+        return;
+    };
+    // The dialogs take the item's path as text.
+    let item = explorer::explorer(cx)
+        .read(cx)
+        .active_tab()
+        .and_then(|tab| tab.selected_paths().into_iter().next())
+        .map(into_text)
+        .unwrap_or_default();
+    main.update(cx, |_, window, cx| match head {
+        ("do", command) => match cx.build_action(&format!("glint::{command}"), None) {
+            Ok(action) => window.dispatch_action(action, cx),
+            Err(error) => eprintln!("glint: fly: {error}"),
+        },
+        ("versions", _) => dialogs::versions::open(window, cx, item, |_, _, _| {}),
+        ("xray", _) => dialogs::xray::open(window, cx, item),
+        ("sums", _) => dialogs::check_sums::open(window, cx, item),
+        _ => dialogs::remote::open_add(window, cx),
+    })
+    .ok();
+}
+
 /// A step that runs one of the window's own commands.
 fn fly_command_step(step: &str, cx: &mut App) {
     if let (Some(main), Some(workspace)) = (startup::main_window(cx), startup::main_workspace(cx)) {
@@ -396,6 +429,15 @@ fn fly_explorer_step(step: &str, cx: &mut App) {
                 .active_tab()
                 .and_then(|tab| tab.rows.get(nth).map(|entry| entry.path.clone()));
             e.select_only(path.as_deref(), cx);
+        }
+        Some(("add", nth)) => {
+            let nth: usize = nth.parse().unwrap_or(0);
+            let path = e
+                .active_tab()
+                .and_then(|tab| tab.rows.get(nth).map(|entry| entry.path.clone()));
+            if let Some(path) = path {
+                e.toggle_selected(&path, cx);
+            }
         }
         Some(("in", nth)) => {
             let nth: usize = nth.parse().unwrap_or(0);
