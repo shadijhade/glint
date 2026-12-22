@@ -119,10 +119,12 @@ struct Showing {
 /// opens with, and what a change of folder brings, is simply there.
 #[derive(Clone, Copy, Debug, Default)]
 struct Beside {
-    /// The preview pane came as its setting was turned on.
+    /// The preview pane came as its setting was turned on, or as it was moved to its other place.
     preview_came: bool,
     /// The preview pane's setting as last seen, to tell when it is turned on.
     preview_wanted: bool,
+    /// Whether the preview pane's place was the sidebar's foot when last seen, to tell when it is moved.
+    preview_in_sidebar: bool,
 }
 
 /// The line over the pane the keyboard is in, with several panes on show, and where it came from.
@@ -350,6 +352,7 @@ impl Workspace {
             active_line: ActiveLine::default(),
             beside: Beside {
                 preview_wanted: state::settings(cx).preview.show_preview_pane,
+                preview_in_sidebar: preview::is_in_sidebar(cx),
                 ..Beside::default()
             },
             dialog,
@@ -689,6 +692,8 @@ impl Workspace {
     fn sync_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let wanted = state::settings(cx).preview.show_preview_pane;
         let asked = !std::mem::replace(&mut self.beside.preview_wanted, wanted) && wanted;
+        let in_sidebar = preview::is_in_sidebar(cx);
+        let moved = std::mem::replace(&mut self.beside.preview_in_sidebar, in_sidebar) != in_sidebar;
         match (preview::should_show(cx), self.preview.is_some()) {
             (true, false) => {
                 self.preview = Some(cx.new(|cx| PreviewPane::new(window, cx)));
@@ -697,6 +702,11 @@ impl Workspace {
             }
             (false, true) => {
                 self.preview = None;
+                cx.notify();
+            }
+            // Moved to its other place, it comes there as one that was asked for does.
+            (true, true) if moved => {
+                self.beside.preview_came = self.has_shown();
                 cx.notify();
             }
             _ => {}

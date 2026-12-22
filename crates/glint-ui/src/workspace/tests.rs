@@ -2688,6 +2688,37 @@ fn a_pane_the_person_opens_arrives_and_what_the_window_opens_with_is_there(cx: &
     assert_eq!(came(&mut visual), (true, false));
 }
 
+/// The preview pane moved to its other place comes there as one that was asked for does, also in a window
+/// that opened with it: the person asked for it there.
+#[gpui_kit::test]
+fn the_preview_pane_comes_to_the_place_it_is_moved_to(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let (mut visual, workspace) = open_workspace(cx, false);
+    let came = |visual: &mut VisualTestContext| {
+        visual.run_until_parked();
+        visual.update(TestWindowExt::render_frame);
+        workspace.read_with(visual, |w, _| w.beside.preview_came)
+    };
+    assert!(!came(&mut visual), "the window opened with its preview pane");
+    let beside = bounds_of(&mut visual, "preview-pane");
+    visual.update(|window, cx| window.dispatch_action(Box::new(actions::MovePreview), cx));
+    assert!(came(&mut visual), "it comes to the sidebar's foot");
+    assert!(visual.update(|window, _| window.try_find("sidebar-preview").is_some()));
+    visual.update(|window, cx| window.dispatch_action(Box::new(actions::MovePreview), cx));
+    assert!(came(&mut visual), "and back beside the files");
+    assert!(visual.update(|window, _| window.try_find("sidebar-preview").is_none()));
+    assert_eq!(bounds_of(&mut visual, "preview-pane"), beside);
+    // A change of folder brings it back as it brings any: it is simply there.
+    for to in [glint_model::paths::THIS_PC, "C:\\Work"] {
+        let to = Location::parse(to);
+        visual.update(|_, cx| {
+            Workspace::explorer(cx, |e, cx| e.navigate(to, explorer::NavOptions::default(), cx));
+        });
+        came(&mut visual);
+    }
+    assert!(!came(&mut visual));
+}
+
 /// The preview pane's coming and going leaves the panes where they are in the window's tree: nothing in them
 /// arrives a second time. The line under a head, which grows to its width as the head arrives, is whole in the
 /// first frame of the room the files have next.
