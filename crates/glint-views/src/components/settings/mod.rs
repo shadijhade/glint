@@ -569,8 +569,10 @@ impl SettingsView {
             if let Some(section) = section {
                 self.order.push(slot);
                 let section = div().w_full().flex_none().child(section);
+                // By its own name, not its place in the page: the sections of the page opened next are others,
+                // and arrive, where the ones in the same places would be taken for these.
                 body.push(arrives(
-                    ("settings-section-in", body.len()),
+                    widgets::id(&["settings-section-in", slot]),
                     section,
                     Arrival::from(0., 6.),
                 ));
