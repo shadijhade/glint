@@ -18,7 +18,7 @@ pub struct Summary {
     /// The folder, or where a search looks.
     pub path: String,
     pub items: usize,
-    /// The folder has been read, so `items` is how many it holds ([`counted`]).
+    /// The folder has been read, so `items` is how many it holds (`counted`, below).
     pub counted: bool,
     /// Everything inside, once known: the Recycle Bin's, from its listing.
     pub total: Option<u64>,
