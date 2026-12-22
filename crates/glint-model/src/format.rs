@@ -13,6 +13,7 @@
 
 use crate::cut::Cut;
 use crate::num::{nearest_f64, saturating_u64};
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -71,12 +72,7 @@ fn format_size_in(bytes: u64, locale: Option<&str>) -> String {
     if whole < 10 << shift {
         // The nearest tenth, taking the larger when two are equally near.
         let tenths = u64::try_from((whole * 10 + half) >> shift).unwrap_or(u64::MAX);
-        let decimal = if crate::i18n::current() == Language::PtBr {
-            ','
-        } else {
-            '.'
-        };
-        let _ = write!(text, "{}{decimal}{}", tenths / 10, tenths % 10);
+        let _ = write!(text, "{}{}{}", tenths / 10, decimal_mark(locale), tenths % 10);
     } else {
         // Halves go up.
         let rounded = u64::try_from((whole + half) >> shift).unwrap_or(u64::MAX);
@@ -88,10 +84,24 @@ fn format_size_in(bytes: u64, locale: Option<&str>) -> String {
     text
 }
 
+/// What goes before the decimals of a size or a duration: a point, and in Portuguese the mark of Windows' region
+/// settings. The groups of whole numbers follow those settings too, so in Portuguese one mark never stands for both:
+/// "1.023 KB" goes with "1,5 KB", and on a Windows set to an English region "1,023 KB" goes with "1.5 KB".
+fn decimal_mark(locale: Option<&str>) -> Cow<'static, str> {
+    if crate::i18n::current() != Language::PtBr {
+        return Cow::Borrowed(".");
+    }
+    match locale {
+        None => Cow::Borrowed(DigitGroups::user().decimal.as_str()),
+        Some(_) => Cow::Owned(DigitGroups::read(locale).decimal),
+    }
+}
+
 /// Whether whole numbers are grouped as Windows' region settings say ([`use_windows_grouping`]).
 static WINDOWS_GROUPING: AtomicBool = AtomicBool::new(false);
 
-/// From now on, whole numbers are grouped as Windows' region settings say ("1.234" in pt-BR) and not as in English.
+/// From now on, whole numbers are grouped as Windows' region settings say ("1.234" in pt-BR) and not as in English,
+/// and decimals in Portuguese begin with Windows' mark.
 /// The window calls it once at start, before its first frame. Tests never do, so they read the same on every PC.
 pub fn use_windows_grouping() {
     WINDOWS_GROUPING.store(true, Ordering::Relaxed);
@@ -167,22 +177,18 @@ fn plural_sentence_in(
 /// 0.42 becomes "0.4 ms", 12.3 becomes "12 ms", 1234 becomes "1.23 s".
 #[must_use]
 pub fn format_duration(ms: f64) -> String {
-    let decimal = |number, digits| {
-        let value = fixed(number, digits);
-        if crate::i18n::current() == Language::PtBr {
-            value.replace('.', ",")
-        } else {
-            value
-        }
-    };
-    let text = if ms < 10.0 {
+    in_order(format_duration_in(ms, None), crate::i18n::current())
+}
+
+fn format_duration_in(ms: f64, locale: Option<&str>) -> String {
+    let decimal = |number, digits| fixed(number, digits).replace('.', &decimal_mark(locale));
+    if ms < 10.0 {
         format!("{} ms", decimal(ms, 1))
     } else if ms < 1000.0 {
         format!("{} ms", ms.round())
     } else {
         format!("{} s", decimal(ms / 1000.0, 2))
-    };
-    in_order(text, crate::i18n::current())
+    }
 }
 
 /// `x`, which is 0 or more, with `digits` decimals. An exact half rounds up (0.25 becomes "0.3"), where `format!`
@@ -568,10 +574,11 @@ fn grouping_code(spec: &str) -> u32 {
     if code == 0 { 3 } else { code }
 }
 
-/// How a locale groups the digits of whole numbers: the separator and the parsed group sizes, nearest the end
-/// first.
+/// How a locale writes numbers: the separator and the parsed sizes of a whole number's digit groups, nearest the end
+/// first, and the mark before decimals.
 struct DigitGroups {
     separator: String,
+    decimal: String,
     #[cfg(test)]
     grouping: u32,
     sizes: [usize; 10],
@@ -592,6 +599,7 @@ impl DigitGroups {
         sizes[..count].reverse();
         DigitGroups {
             separator,
+            decimal: ".".to_owned(),
             #[cfg(test)]
             grouping,
             sizes,
@@ -605,11 +613,15 @@ impl DigitGroups {
         let separator = locale
             .setting(Setting::DigitSeparator)
             .unwrap_or_else(|_| ",".to_owned());
-        DigitGroups::from_code(separator, grouping)
+        let groups = DigitGroups::from_code(separator, grouping);
+        match locale.setting(Setting::DecimalMark) {
+            Ok(decimal) => DigitGroups { decimal, ..groups },
+            Err(_) => groups,
+        }
     }
 
-    /// The user's grouping, read once per run, after [`use_windows_grouping`]. A change to the region settings shows
-    /// from Glint's next start. Before it, English's ("1,234").
+    /// The user's settings, read once per run, after [`use_windows_grouping`]. A change to the region settings shows
+    /// from Glint's next start. Before it, English's ("1,234", "1.5").
     fn user() -> &'static DigitGroups {
         // Windows reports the region settings once per run, so one value serves every call.
         static USER: OnceLock<DigitGroups> = OnceLock::new();

@@ -6058,15 +6058,15 @@ msgstr "Os arquivos e as pastas que você abrir no Glint ou em outros aplicativo
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 msgid "the Recycle Bin"
-msgstr "Lixeira"
+msgstr "na Lixeira"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 msgid "this folder"
-msgstr "esta pasta"
+msgstr "nesta pasta"
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 msgid "Nothing in {place} matches “{filter}”."
-msgstr "Nenhum item em {place} corresponde a “{filter}”."
+msgstr "Nenhum item {place} corresponde a “{filter}”."
 
 #: crates/glint-views/src/components/file_grid/empty.rs
 #: crates/glint-views/src/components/file_list/states.rs
@@ -7176,7 +7176,7 @@ msgstr "Girar para a esquerda"
 #: crates/glint-views/src/components/menus/item/rows.rs
 #: crates/glint-views/src/components/preview/picture/tools.rs
 msgid "Set as desktop background"
-msgstr "Definir como plano de fundo da área de trabalho"
+msgstr "Definir como fundo da área de trabalho"
 
 #: crates/glint-views/src/components/menus/item/rows.rs
 msgid "Copy the text in it"
@@ -7721,7 +7721,7 @@ msgstr "Colar usando a fila de cópia para pausar, retomar e verificar cada cóp
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid "Basket: open or close its drawer"
-msgstr "Abrir ou fechar a cesta"
+msgstr "Cesta: abrir ou fechar"
 
 #: crates/glint-views/src/components/palette/commands/groups.rs
 msgid ""
@@ -7901,7 +7901,7 @@ msgstr "Pesquisar também no conteúdo dos arquivos. Em uma unidade inteira, iss
 #: crates/glint-views/src/components/pane_bars/mod.rs
 #: crates/glint-views/src/components/preview/marks/draw.rs
 msgid "Saved"
-msgstr "Salva"
+msgstr "Salvo"
 
 #: crates/glint-views/src/components/pane_bars/mod.rs
 msgid "Take this search out of the sidebar"
@@ -8514,7 +8514,7 @@ msgstr "Comparar “{a}” e “{b}” (Ctrl+M)"
 
 #: crates/glint-views/src/components/preview/frame.rs
 msgid "Restore: back into {folder}"
-msgstr "Restaurar em {folder}"
+msgstr "Restaurar para {folder}"
 
 #: crates/glint-views/src/components/preview/frame.rs
 msgid "the folder it was deleted from"
@@ -10040,6 +10040,20 @@ msgid ""
 "Two places to a line in the sidebar. Off, one to a line, each opening its "
 "folders with its arrow"
 msgstr "Dois locais por linha na barra lateral. Se desativado, cada local ocupa uma linha e tem uma seta para ver as subpastas"
+
+#: crates/glint-views/src/components/settings/files.rs
+#: crates/glint-views/src/components/settings/pages.rs
+msgid "Cloud drives in the sidebar"
+msgstr "Unidades de nuvem na barra lateral"
+
+#: crates/glint-views/src/components/settings/files.rs
+msgid ""
+"The folders of iCloud Drive, Google Drive and others on this PC, under This "
+"PC. A mirrored Google Drive is found only in your user folder"
+msgstr ""
+"As pastas do iCloud Drive, do Google Drive e de outros serviços neste "
+"computador, em Este Computador. Um Google Drive espelhado só é encontrado na "
+"sua pasta de usuário"
 
 #: crates/glint-views/src/components/settings/files.rs
 msgid "Sidebar"
@@ -13415,7 +13429,7 @@ msgstr "o índice"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "found by {engine} in {time}"
-msgstr "localização por {engine} em {time}"
+msgstr "localização com {engine} em {time}"
 
 #: crates/glint-views/src/dialogs/cleanup/rules.rs
 msgid "the first {n} listed"

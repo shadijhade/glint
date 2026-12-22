@@ -332,9 +332,9 @@ fn russian_counts_agree_with_their_last_digits() {
 #[test]
 fn brazilian_portuguese_numbers_and_nouns() {
     crate::i18n::speaking(Language::PtBr, || {
-        assert_eq!(format_size(1536), "1,5 KB");
-        assert_eq!(format_duration(0.42), "0,4 ms");
-        assert_eq!(format_duration(1234.0), "1,23 s");
+        assert_eq!(format_size_in(1536, Some("pt-BR")), "1,5 KB");
+        assert_eq!(format_duration_in(0.42, Some("pt-BR")), "0,4 ms");
+        assert_eq!(format_duration_in(1234.0, Some("pt-BR")), "1,23 s");
         assert_eq!(plural(1, "folder"), "1 pasta");
         assert_eq!(plural(2, "folder"), "2 pastas");
         assert_eq!(plural(0, "file"), "0 arquivos");
@@ -343,6 +343,25 @@ fn brazilian_portuguese_numbers_and_nouns() {
         assert_eq!(plural(2, "item"), "2 itens");
         assert_eq!(plural(2, "label"), "2 rótulos");
     });
+}
+
+/// The comma came with the language and the groups with Windows' region, so a Portuguese Glint on an English region
+/// wrote "1,023 KB" beside "1,5 KB".
+#[test]
+fn decimals_in_portuguese_follow_the_region_as_the_groups_do() {
+    let written = |locale| {
+        let sizes = [1023 * 1024, 1536].map(|bytes| format_size_in(bytes, locale));
+        (sizes, format_duration_in(1234.0, locale))
+    };
+    let said = |sizes: [&str; 2], time: &str| (sizes.map(str::to_owned), time.to_owned());
+    crate::i18n::speaking(Language::PtBr, || {
+        assert_eq!(written(Some("pt-BR")), said(["1.023 KB", "1,5 KB"], "1,23 s"));
+        assert_eq!(written(Some("en-US")), said(["1,023 KB", "1.5 KB"], "1.23 s"));
+        // As in English until the window asks for Windows' settings, so that tests read the same on every PC.
+        assert_eq!(written(None), said(["1,023 KB", "1.5 KB"], "1.23 s"));
+    });
+    // The other languages write a point.
+    assert_eq!(written(Some("pt-BR")), said(["1.023 KB", "1.5 KB"], "1.23 s"));
 }
 
 #[test]

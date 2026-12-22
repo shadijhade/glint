@@ -12,7 +12,7 @@ Glint's interface is written in English, and each language's translation is a ge
 | `es.po` | Spanish, translated by Trsitamskull ([#30](https://github.com/shadijhade/glint/issues/30)) |
 | `tr.po` | Turkish |
 | `pl.po` | Polish, translated by uxandai ([#30](https://github.com/shadijhade/glint/issues/30)) |
-| `pt-BR.po` | Portuguese (Brazil) ([#30](https://github.com/shadijhade/glint/issues/30)) |
+| `pt-BR.po` | Portuguese (Brazil), translated by PortgasDev ([#30](https://github.com/shadijhade/glint/issues/30)) |
 
 Glint shows a language when Windows' display language is that language. Any text a catalog hasn't translated yet
 shows in English, so a catalog can be finished a piece at a time. The German, Arabic and Russian catalogs are

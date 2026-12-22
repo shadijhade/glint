@@ -524,7 +524,7 @@ mod tests {
         let one = Subject::One("report.docx".into());
         assert_eq!(compress_title(&one), "Compress “report.docx” with a password");
         assert_eq!(compress_title(&Subject::Many(3)), "Compress 3 items with a password");
-        // Spanish quotes a name as English does, so nothing could be told from it here.
+        // Spanish and Portuguese quote a name as English does, so nothing could be told from them here.
         for language in [Language::De, Language::Ar, Language::ZhHans, Language::Ru, Language::Pl] {
             // The count's sentence is the one the catalogs word already.
             let counted = speaking(language, || compress_title(&Subject::Many(3)));

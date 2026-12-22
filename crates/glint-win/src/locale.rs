@@ -9,9 +9,9 @@ use windows::Win32::Foundation::SYSTEMTIME;
 use windows::Win32::Globalization::{
     COMPARE_STRING_FLAGS, CP_OEMCP, CSTR_EQUAL, CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, DATE_LONGDATE,
     ENUM_DATE_FORMATS_FLAGS, GetACP, GetDateFormatEx, GetLocaleInfoEx, GetNumberFormatEx, GetOEMCP, GetTimeFormatEx,
-    GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, LINGUISTIC_IGNOREDIACRITIC, LOCALE_SGROUPING, LOCALE_SLONGDATE,
-    LOCALE_STHOUSAND, MUI_LANGUAGE_NAME, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar, NUMBERFMTW,
-    NormalizationKC, NormalizeString, SORT_DIGITSASNUMBERS, TIME_FORMAT_FLAGS, TIME_NOSECONDS,
+    GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, LINGUISTIC_IGNOREDIACRITIC, LOCALE_SDECIMAL, LOCALE_SGROUPING,
+    LOCALE_SLONGDATE, LOCALE_STHOUSAND, MUI_LANGUAGE_NAME, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar,
+    NUMBERFMTW, NormalizationKC, NormalizeString, SORT_DIGITSASNUMBERS, TIME_FORMAT_FLAGS, TIME_NOSECONDS,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -59,6 +59,8 @@ pub enum Setting {
     DigitGrouping,
     /// What goes between digit groups, as "," (`LOCALE_STHOUSAND`).
     DigitSeparator,
+    /// What goes before a number's decimals, as "." (`LOCALE_SDECIMAL`).
+    DecimalMark,
     /// The picture of the long date, as "dddd, MMMM d, yyyy" (`LOCALE_SLONGDATE`).
     LongDatePicture,
 }
@@ -143,6 +145,7 @@ impl Locale {
         let kind = match setting {
             Setting::DigitGrouping => LOCALE_SGROUPING,
             Setting::DigitSeparator => LOCALE_STHOUSAND,
+            Setting::DecimalMark => LOCALE_SDECIMAL,
             Setting::LongDatePicture => LOCALE_SLONGDATE,
         };
         read_text("GetLocaleInfoEx", |buffer| {
@@ -579,6 +582,7 @@ mod tests {
         let shown = us.time(&moment, Seconds::Shown).unwrap_or_default();
         assert!(shown.contains(":15:09"), "{shown:?}");
         assert_eq!(us.setting(Setting::DigitSeparator).ok().as_deref(), Some(","));
+        assert_eq!(us.setting(Setting::DecimalMark).ok().as_deref(), Some("."));
         assert_eq!(us.group_digits("1234567", ",", 3).ok().as_deref(), Some("1,234,567"));
     }
 
