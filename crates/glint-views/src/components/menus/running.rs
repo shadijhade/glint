@@ -1,17 +1,25 @@
 //! How the host shows a menu, and carries out what a menu's row chose.
 
 use super::open::give_back;
-use super::{MenuHost, MenuView, MenuViewEvent, Open, Run, Shown, Task};
+use super::{Command, MenuHost, MenuView, MenuViewEvent, Open, Run, Shown, Task};
 use crate::components::preview::Cover;
 use crate::core_bridge::{self, main_window};
-use crate::explorer::{Explorer, NavOptions, OpenHow, try_explorer};
+use crate::explorer::{ClipboardMode, Explorer, NavOptions, OpenHow, try_explorer};
 use crate::kit::prelude::*;
 use crate::notices::report;
 use crate::{aware, clipboard, t};
+use glint_model::entries::FileEntry;
 use glint_model::location::Location;
 use glint_model::paths::{into_text, is_network_path};
 use std::path::Path;
 use std::time::Duration;
+
+/// Whether `item` is what pane `pane` has selected, which the commands go to.
+fn is_selected(item: &FileEntry, pane: usize, cx: &App) -> bool {
+    try_explorer(cx)
+        .and_then(|explorer| Some(explorer.read(cx).pane_tab(pane)?.selection.contains(&item.path)))
+        .unwrap_or(true)
+}
 
 impl MenuHost {
     /// Shows `nodes` at `at`, taking the keyboard.
@@ -75,8 +83,51 @@ impl MenuHost {
         Self::rest_aware(cx);
         cx.notify();
         give_back(&open.view, open.focus.as_ref(), &event, window, cx);
-        if let MenuViewEvent::Chose(run) = event {
-            self.run(run, open.pane, open.at, window, cx);
+        let MenuViewEvent::Chose(run) = event else { return };
+        match (run, open.targets.as_slice()) {
+            (Run::Command(command), [item]) if !is_selected(item, open.pane, cx) => {
+                Self::run_beside(command, item, window, cx);
+            }
+            (run, _) => self.run(run, open.pane, open.at, window, cx),
+        }
+    }
+
+    /// Chooses `command` in the menu that is open, for a test that doesn't draw it.
+    #[cfg(test)]
+    pub(crate) fn choose(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
+        self.on_view(MenuViewEvent::Chose(Run::Command(command)), window, cx);
+    }
+
+    /// Runs `command` with `item`, which the tab doesn't have selected, as a column beside its own shows it. Commands go
+    /// to the selection, so the item's folder opens first, with it selected, and what is renamed or deleted is seen.
+    /// The clipboard takes it from where it is, and a folder is just opened.
+    fn run_beside(command: Command, item: &FileEntry, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(explorer) = try_explorer(cx) else {
+            return;
+        };
+        let path = &item.path;
+        let mut take = |mode| {
+            let paths = vec![path.clone()];
+            explorer.update(cx, |e, cx| e.copy_to_clipboard(paths, mode, cx).detach());
+        };
+        match command {
+            Command::Copy => take(ClipboardMode::Copy),
+            Command::Cut => take(ClipboardMode::Cut),
+            Command::CopyPath => clipboard::copy_paths(&[into_text(path)], window, cx),
+            Command::Open if item.dir => {
+                let folder = Location::from_path(path.clone());
+                explorer.update(cx, |e, cx| e.navigate(folder, NavOptions::default(), cx));
+            }
+            _ => {
+                let going = explorer.update(cx, |e, cx| e.reveal_in_app(path, cx));
+                cx.spawn_in(window, async move |_, cx| {
+                    if going.await {
+                        cx.update(|window, cx| window.dispatch_action(command.action(), cx))
+                            .ok();
+                    }
+                })
+                .detach();
+            }
         }
     }
 

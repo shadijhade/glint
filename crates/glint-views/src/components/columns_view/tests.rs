@@ -604,7 +604,7 @@ fn a_pane_in_another_view_reads_nothing_for_its_columns_and_keeps_nothing(cx: &m
     assert_eq!(above, Some(Location::parse(PROJECTS)));
 }
 
-use crate::components::menus::{MenuHost, Sources};
+use crate::components::menus::{Command, MenuHost, Sources};
 use gpui_kit::test::{ClickOptions, TestEventExt as _};
 use gpui_kit::{MouseButton, point, px};
 
@@ -644,6 +644,38 @@ fn a_right_click_on_a_row_opens_that_items_menu_and_on_the_empty_part_the_column
         "the folder menu is open"
     );
     assert_eq!(rig.path(), PROJECTS, "a right-click goes nowhere");
+}
+
+/// The commands of a menu go to the tab's selection, which isn't what a side column's menu was opened for.
+#[gpui_kit::test]
+fn what_a_side_columns_menu_does_is_done_to_its_item(cx: &mut TestAppContext) {
+    let _guard = testing::lock();
+    let mut rig = setup(cx, false);
+    let host = menus_for(&mut rig);
+    let there = rig.path();
+    let name = "الصور";
+    let choose = |rig: &mut Rig, command| {
+        rig.frame();
+        let index = rig.index_of(Which::Parent, name);
+        rig.visual
+            .update(|window, cx| window.right_click(row_id(Which::Parent, index), cx));
+        settle(&mut rig.visual);
+        rig.visual
+            .update(|window, cx| host.update(cx, |host, cx| host.choose(command, window, cx)));
+        settle(&mut rig.visual);
+    };
+    let item = Path::new(PROJECTS).with_file_name(name);
+    choose(&mut rig, Command::CopyPath);
+    assert_eq!(testing::clipboard_text(&mut rig.visual), Some(into_text(&item)));
+    assert_eq!(rig.path(), there, "copying goes nowhere");
+
+    choose(&mut rig, Command::Delete);
+    let selected = rig.visual.read(|cx| explorer(cx).read(cx).selected_paths());
+    assert_eq!(
+        selected,
+        [item],
+        "it is selected in its own folder, for the command to go to it"
+    );
 }
 
 #[gpui_kit::test]
